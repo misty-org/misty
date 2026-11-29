@@ -2,6 +2,7 @@ import {
   activeLayoutView,
   allLayoutViews,
   appendTab,
+  appendTabBehind,
   mapLayoutViews,
   singleViewTab,
 } from "../panes/layout_tabs";
@@ -32,6 +33,7 @@ export function workspaceOpenActions(
         dockLeaves(current.layout.root)[0];
       const previous = pane.views[0];
       const replacePane =
+        !request.background &&
         Boolean(previous?.placeholder || previous?.fresh) &&
         (!request.forceNew || Boolean(request.paneId));
       const existing =
@@ -44,6 +46,7 @@ export function workspaceOpenActions(
                   compareViewRecency(a, b),
               )[0]
           : undefined;
+      if (existing && request.background) return existing;
       if (existing) {
         get().focusView(existing.id);
         if (request.syncExistingRoute && existing.route !== request.route)
@@ -74,7 +77,9 @@ export function workspaceOpenActions(
               history: undefined,
             })),
           }
-        : appendTab(current.layout, singleViewTab(tab));
+        : request.background
+          ? appendTabBehind(current.layout, singleViewTab(tab))
+          : appendTab(current.layout, singleViewTab(tab));
       set({
         ...withLayout(current, layout),
         lastUsedViewByGroup: {

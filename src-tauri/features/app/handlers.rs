@@ -41,6 +41,7 @@ pub fn invoke_handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static 
             crate::app::macos_window_effects::mac_rounded_corners::enable_modern_window_style,
             crate::app::macos_window_effects::mac_traffic_lights::set_traffic_lights_visible,
             crate::app::macos_window_effects::window_surface::set_window_surface,
+            crate::app::macos_window_effects::window_zoom::window_zoom_toggle,
             crate::app::commands::app_snapshot,
             crate::agents::commands::agents_device_snapshot,
             crate::agents::commands::agents_list_scoped_files,

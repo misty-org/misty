@@ -1,8 +1,6 @@
 // Adapted from Kura (MIT, Copyright (c) 2026 Kura contributors). See NOTICE.
-import { PanelLeft, PanelRight, Settings } from "lucide-react";
-import { BottomBar, Button, IconButton, Progress, Text } from "@misty/ui";
+import { Button, Progress, Text } from "@misty/ui";
 import type { FreeSpace, Progress as FilesProgress } from "@/features/files";
-import { openSettings } from "@/features/settings";
 import { countText, formatBytes } from "./format";
 
 export function FilesListFooter({
@@ -59,47 +57,5 @@ export function FilesListFooter({
         ) : null}
       </div>
     </footer>
-  );
-}
-
-export function FilesBottomBar({
-  sidebar,
-  onSidebar,
-  inspector,
-  onInspector,
-}: {
-  sidebar: boolean;
-  onSidebar(on: boolean): void;
-  inspector?: boolean;
-  onInspector?: (on: boolean) => void;
-}) {
-  return (
-    <BottomBar
-      aria-label="Files"
-      start={
-        <>
-          <IconButton
-            label={sidebar ? "Hide sidebar" : "Show sidebar"}
-            aria-pressed={sidebar}
-            onClick={() => onSidebar(!sidebar)}
-          >
-            <PanelLeft />
-          </IconButton>
-          <IconButton label="Files settings" onClick={() => openSettings("drive")}>
-            <Settings />
-          </IconButton>
-        </>
-      }
-    >
-      {onInspector ? (
-        <IconButton
-          label={inspector ? "Hide preview" : "Show preview"}
-          aria-pressed={inspector}
-          onClick={() => onInspector(!inspector)}
-        >
-          <PanelRight />
-        </IconButton>
-      ) : null}
-    </BottomBar>
   );
 }

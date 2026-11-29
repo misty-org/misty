@@ -164,7 +164,8 @@ export function EmbeddedUniversalPreviewView(props: {
   if (isPdf && props.url)
     return (
       <ToolSuspense
-        tool="PDF viewer"
+        label="Loading the PDF viewer"
+        what="the PDF viewer"
         frame={(state) => (
           <Surface tone="card" className="h-full min-h-130 w-full">
             {state}

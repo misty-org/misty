@@ -1,7 +1,7 @@
 use block2::RcBlock;
 use objc2::rc::{Retained, Weak};
 use objc2::runtime::AnyObject;
-use objc2_app_kit::{NSEvent, NSEventMask, NSEventType, NSView};
+use objc2_app_kit::{NSEvent, NSEventMask, NSEventModifierFlags, NSEventType, NSView};
 use objc2_foundation::MainThreadMarker;
 use std::{cell::RefCell, ptr::NonNull};
 
@@ -54,6 +54,11 @@ fn swallows(mtm: MainThreadMarker, event: &NSEvent) -> bool {
         return false;
     };
     let keyboard = matches!(event.r#type(), NSEventType::KeyDown | NSEventType::KeyUp);
+    if event.r#type() == NSEventType::ScrollWheel
+        || (keyboard && event.modifierFlags().contains(NSEventModifierFlags::Command))
+    {
+        return false;
+    }
     let browsers: Vec<Retained<NSView>> =
         LOCKED.with_borrow(|views| views.iter().filter_map(Weak::load).collect());
     for browser in browsers {

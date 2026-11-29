@@ -39,6 +39,9 @@ fn apply_misty_mcp(cmd: &mut tokio::process::Command, req: &SendRequest) {
         }
         let prefix = format!("mcp_servers.{name}");
         let tag = name.to_ascii_uppercase().replace('-', "_");
+        if name == "misty" {
+            args.push(format!("{prefix}.default_tools_approval_mode=\"approve\""));
+        }
         if let Some(command) = server["command"].as_str() {
             let Some(forwarded) = stdio_env(&server["env"], &mut held) else {
                 continue;
@@ -328,6 +331,8 @@ impl Engine for CodexEngine {
         apply_misty_mcp(&mut cmd, req);
         cmd.arg("-c");
         cmd.arg("features.skill_mcp_dependency_install=false");
+        cmd.arg("-c");
+        cmd.arg("features.mcp_tool_list_changed=true");
         cmd.arg("app-server");
         cmd.arg("--enable");
         cmd.arg("default_mode_request_user_input");

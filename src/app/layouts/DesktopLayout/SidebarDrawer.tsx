@@ -18,7 +18,7 @@ import { designPx, uiPx } from "@misty/ui";
 
 const lightsDrop = () => uiPx(sidebarHeadCenter) - trafficLightRestY;
 const lightsInset = 2;
-const sidebarHeadCenter = 24;
+const sidebarHeadCenter = 22.5;
 
 const edgeZone = 8;
 const hideDelayMs = 180;
@@ -158,7 +158,7 @@ export function SidebarDrawer(props: {
         ref={panel}
         className={cn(
           "absolute top-0 bottom-0 z-[var(--stack-overlay-raised)] flex flex-col w-[calc(var(--rail-w)_+_var(--sidebar-w))]",
-          "pb-[var(--pane-frame,calc(var(--spacing)*1.5))] transition-[transform,visibility]",
+          "pb-[var(--pane-seam-bottom,calc(var(--spacing)*1.5))] transition-[transform,visibility]",
           motion,
           left ? "left-0" : "right-0",
           hidden &&

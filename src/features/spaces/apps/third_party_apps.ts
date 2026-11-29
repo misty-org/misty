@@ -27,10 +27,6 @@ export interface CatalogApp extends AppWrap {
   banner?: string;
   screenshots?: string[];
   permissions: string[];
-  mcp_program?: {
-    program: string;
-    builds: Record<string, { url: string; sha256: string; size: number }>;
-  };
 }
 
 export const registryApps = (): readonly CatalogApp[] =>

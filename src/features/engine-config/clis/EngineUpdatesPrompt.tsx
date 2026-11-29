@@ -15,7 +15,7 @@ import {
   Spinner,
   Text,
 } from "@misty/ui";
-import { ENGINE_IDS, ENGINE_NAMES, type EngineId } from "../channels/engines";
+import { ENGINE_NAMES, OFFERED_ENGINES, type EngineId } from "../channels/engines";
 import { cliApi, type CliVersionStatus } from "./api";
 import { hasCliUpdate, noteCliStatus } from "./use_cli_version_status";
 
@@ -49,13 +49,13 @@ export function EngineUpdatesPrompt({ accountScope }: { accountScope: string }) 
     let closed = false;
     const timer = setTimeout(() => {
       if (!claimCheck()) return;
-      void Promise.all(ENGINE_IDS.map((engine) => cliApi.status(engine).catch(() => null))).then(
-        (statuses) => {
-          if (closed) return;
-          for (const status of statuses) if (status) noteCliStatus(status);
-          setBehind(statuses.filter((status): status is CliVersionStatus => hasCliUpdate(status)));
-        },
-      );
+      void Promise.all(
+        OFFERED_ENGINES.map((engine) => cliApi.status(engine).catch(() => null)),
+      ).then((statuses) => {
+        if (closed) return;
+        for (const status of statuses) if (status) noteCliStatus(status);
+        setBehind(statuses.filter((status): status is CliVersionStatus => hasCliUpdate(status)));
+      });
     }, startDelayMs);
     return () => {
       closed = true;

@@ -8,7 +8,6 @@ use super::app_server;
 use super::bundle;
 use super::commands::install_bundle;
 use super::manifest::{valid_id, valid_version, Permission};
-use super::program;
 use crate::app::runtime::MistyRuntime;
 use crate::project::person_window;
 
@@ -121,9 +120,20 @@ fn changed(app: &AppHandle) {
 }
 
 #[tauri::command]
-pub fn apps_installed(webview: Webview, app: AppHandle) -> Result<Vec<InstalledApp>, String> {
+pub async fn apps_installed(webview: Webview, app: AppHandle) -> Result<Vec<InstalledApp>, String> {
     person_window(&webview)?;
-    list(&app)
+    let listed = list(&app)?;
+    let (present, missing): (Vec<_>, Vec<_>) = tauri::async_runtime::spawn_blocking(move || {
+        listed.into_iter().partition(|installed| {
+            !bundle::bundle_gone(&installed.app_id, &installed.version)
+        })
+    })
+    .await
+    .map_err(|error| error.to_string())?;
+    for gone in &missing {
+        forget(&app, &gone.app_id)?;
+    }
+    Ok(present)
 }
 
 #[tauri::command]
@@ -187,13 +197,11 @@ pub async fn apps_remove(webview: Webview, app: AppHandle, app_id: String) -> Re
         return Err("That isn't an app id.".into());
     }
     forget(&app, &app_id)?;
-    program::withdraw(&app_id);
     let server = app_server::remove(&app_id).await;
     let removed = {
         let app_id = app_id.clone();
         tauri::async_runtime::spawn_blocking(move || {
-            bundle::remove_all_versions(&bundle::cache_root()?, &app_id)?;
-            program::remove_all(&app_id)
+            bundle::remove_all_versions(&bundle::cache_root()?, &app_id)
         })
         .await
         .map_err(|error| error.to_string())?

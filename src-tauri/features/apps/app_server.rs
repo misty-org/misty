@@ -13,7 +13,27 @@ use tokio::process::Child;
 use tokio::sync::{oneshot, Mutex};
 
 use super::manifest::{valid_id, valid_version};
-use super::program::{platform, Build};
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct Build {
+    pub url: String,
+    pub sha256: String,
+    pub size: u64,
+}
+
+pub fn platform() -> Option<&'static str> {
+    if cfg!(all(target_os = "macos", target_arch = "aarch64")) {
+        Some("macos-aarch64")
+    } else if cfg!(all(target_os = "macos", target_arch = "x86_64")) {
+        Some("macos-x86_64")
+    } else if cfg!(all(target_os = "linux", target_arch = "x86_64")) {
+        Some("linux-x86_64")
+    } else if cfg!(all(target_os = "linux", target_arch = "aarch64")) {
+        Some("linux-aarch64")
+    } else {
+        None
+    }
+}
 
 #[cfg(target_os = "macos")]
 const PROFILE: &str = r#"
@@ -527,9 +547,78 @@ pub async fn stop(app_id: &str) {
     let slot = slot(app_id);
     let mut running = slot.lock().await;
     if let Some(mut server) = running.take() {
+        end_group(&server.child);
         let _ = server.child.kill().await;
+        forget_pid(app_id);
     }
     remember_url(app_id, None);
+}
+
+pub fn shutdown() {
+    let slots: Vec<(String, Slot)> = SERVERS
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+        .iter()
+        .map(|(app_id, slot)| (app_id.clone(), slot.clone()))
+        .collect();
+    for (app_id, slot) in slots {
+        if let Ok(mut running) = slot.try_lock() {
+            if let Some(mut server) = running.take() {
+                end_group(&server.child);
+                let _ = server.child.start_kill();
+                forget_pid(&app_id);
+            }
+        }
+    }
+}
+
+fn end_group(child: &Child) {
+    #[cfg(unix)]
+    if let Some(pid) = child.id() {
+        unsafe { libc::kill(-(pid as i32), libc::SIGKILL) };
+    }
+    #[cfg(not(unix))]
+    let _ = child;
+}
+
+fn pid_file(app_id: &str) -> Option<PathBuf> {
+    valid_id(app_id).then(|| {
+        home()
+            .ok()
+            .map(|home| home.join("app-servers").join(app_id).join("server.pid"))
+    })?
+}
+
+fn forget_pid(app_id: &str) {
+    if let Some(path) = pid_file(app_id) {
+        let _ = fs::remove_file(path);
+    }
+}
+
+fn end_leftover(app_id: &str, program: &Path) {
+    let Some(path) = pid_file(app_id) else {
+        return;
+    };
+    let Ok(text) = fs::read_to_string(&path) else {
+        return;
+    };
+    let _ = fs::remove_file(&path);
+    let Ok(pid) = text.trim().parse::<u32>() else {
+        return;
+    };
+    let mut system = sysinfo::System::new();
+    let target = sysinfo::Pid::from_u32(pid);
+    system.refresh_processes(sysinfo::ProcessesToUpdate::Some(&[target]), true);
+    let ours = system
+        .process(target)
+        .and_then(|process| process.exe())
+        .is_some_and(|exe| fs::canonicalize(exe).ok() == fs::canonicalize(program).ok());
+    #[cfg(unix)]
+    if ours {
+        unsafe { libc::kill(-(pid as i32), libc::SIGKILL) };
+    }
+    #[cfg(not(unix))]
+    let _ = ours;
 }
 
 pub async fn remove(app_id: &str) -> Result<(), String> {
@@ -557,6 +646,7 @@ async fn start(pinned: &Pinned, program: &Path) -> Result<Running, String> {
     let temp = data.join("tmp");
     fs::create_dir_all(&temp)
         .map_err(|error| format!("Couldn't make the app's data folder: {error}"))?;
+    end_leftover(&pinned.app_id, program);
     let port = free_port()?;
     let parent = std::process::id().to_string();
     let args: Vec<String> = pinned
@@ -584,9 +674,14 @@ async fn start(pinned: &Pinned, program: &Path) -> Result<Running, String> {
         .stdout(std::process::Stdio::piped())
         .stderr(std::process::Stdio::piped())
         .kill_on_drop(true);
+    #[cfg(unix)]
+    command.process_group(0);
     let mut child = command
         .spawn()
         .map_err(|error| format!("Couldn't start the app's server: {error}"))?;
+    if let (Some(path), Some(pid)) = (pid_file(&pinned.app_id), child.id()) {
+        let _ = fs::write(path, pid.to_string());
+    }
     let log: Arc<StdMutex<VecDeque<String>>> = Arc::default();
     let (ready_tx, ready_rx) = oneshot::channel::<()>();
     let ready_tx = Arc::new(StdMutex::new(Some(ready_tx)));
@@ -627,12 +722,16 @@ async fn start(pinned: &Pinned, program: &Path) -> Result<Running, String> {
     let ended = tokio::select! {
         ready = ready_rx => ready.is_err(),
         _ = tokio::time::sleep(START_LIMIT) => {
+            end_group(&child);
             let _ = child.kill().await;
+            forget_pid(&pinned.app_id);
             return Err("The app's server took too long to start.".into());
         }
     };
     if ended || !matches!(child.try_wait(), Ok(None)) {
+        end_group(&child);
         let _ = child.kill().await;
+        forget_pid(&pinned.app_id);
         let last = log
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner())

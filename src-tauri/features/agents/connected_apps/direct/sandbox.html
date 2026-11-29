@@ -1,0 +1,40 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="color-scheme" content="light dark">
+<style>html,body{margin:0;height:100%;background:transparent}iframe{display:block;border:0;width:100%;height:100%;background:transparent;color-scheme:inherit}</style>
+</head>
+<body>
+<script>
+(() => {
+  const host = __MISTY_HOST__;
+  if (window.top === window.self) return;
+  const features = { camera: "camera", microphone: "microphone", geolocation: "geolocation", clipboardWrite: "clipboard-write" };
+  const reserved = (message) => message && typeof message.method === "string" && message.method.startsWith("ui/notifications/sandbox-");
+  const view = document.createElement("iframe");
+  view.setAttribute("sandbox", "allow-scripts allow-forms");
+  document.body.appendChild(view);
+  window.addEventListener("message", (event) => {
+    const message = event.data;
+    if (event.source === window.parent) {
+      if (event.origin !== host) return;
+      if (message && message.method === "ui/notifications/sandbox-resource-ready") {
+        const params = message.params || {};
+        const allow = Object.keys(params.permissions || {}).filter((key) => features[key]).map((key) => features[key]).join("; ");
+        if (allow) view.setAttribute("allow", allow);
+        if (typeof params.html === "string") view.srcdoc = params.html;
+        return;
+      }
+      if (reserved(message) || !view.contentWindow) return;
+      view.contentWindow.postMessage(message, "*");
+    } else if (event.source === view.contentWindow) {
+      if (reserved(message)) return;
+      window.parent.postMessage(message, host);
+    }
+  });
+  window.parent.postMessage({ jsonrpc: "2.0", method: "ui/notifications/sandbox-proxy-ready", params: {} }, host);
+})();
+</script>
+</body>
+</html>

@@ -3,6 +3,7 @@ export interface McpTool {
   description?: string;
   inputSchema?: Record<string, unknown>;
   annotations?: Record<string, unknown>;
+  _meta?: Record<string, unknown>;
 }
 
 export interface McpCallResult {

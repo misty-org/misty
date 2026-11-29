@@ -178,7 +178,6 @@ function ProjectRows({
 export function FilesSidebar({
   current,
   granted,
-  picking,
   places,
   tags,
   macos,
@@ -189,7 +188,6 @@ export function FilesSidebar({
 }: {
   current: FilesPlace | null;
   granted: boolean;
-  picking: boolean;
   places: Places | null;
   tags: FinderTag[];
   macos: boolean;
@@ -259,15 +257,13 @@ export function FilesSidebar({
               label="Starred"
               onGo={onGo}
             />
-            {!picking ? (
-              <PlaceRow
-                place={{ kind: "trash" }}
-                current={current}
-                icon={Trash2}
-                label="Trash"
-                onGo={onGo}
-              />
-            ) : null}
+            <PlaceRow
+              place={{ kind: "trash" }}
+              current={current}
+              icon={Trash2}
+              label="Trash"
+              onGo={onGo}
+            />
           </NavList>
         </Section>
       ) : (

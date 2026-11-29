@@ -140,7 +140,12 @@ export function AgentBrowser({ conversationId }: { conversationId?: string }) {
           {hands}
           {foot}
         </div>
-        <AgentBrowserStage scopeId={view.shownScope} locked={locked} picture={view.picture} />
+        <AgentBrowserStage
+          scopeId={view.shownScope}
+          locked={locked}
+          picture={view.picture}
+          runId={runId}
+        />
         {elementPick.pick ? (
           <PickedElementCard
             pick={elementPick.pick}

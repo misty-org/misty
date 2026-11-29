@@ -41,9 +41,15 @@ pub(in crate::browser) fn placed(
     )
 }
 
-pub(crate) fn set(app: &AppHandle, webview: &Webview, size: Option<(f64, f64)>) -> Result<(), String> {
+pub(crate) fn set(
+    app: &AppHandle,
+    webview: &Webview,
+    size: Option<(f64, f64)>,
+) -> Result<(), String> {
     let home = {
-        let mut sizes = sizes().lock().map_err(|_| "Misty's page sizes are unavailable.")?;
+        let mut sizes = sizes()
+            .lock()
+            .map_err(|_| "Misty's page sizes are unavailable.")?;
         match size {
             Some(size) => {
                 sizes.asked.insert(webview.label().to_owned(), size);

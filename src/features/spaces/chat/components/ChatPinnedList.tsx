@@ -136,7 +136,7 @@ export function ChatPinnedList({
   return (
     <section
       aria-label="Pinned messages"
-      className="misty-scrollbar-flush min-h-0 flex-1 overflow-y-auto pt-4 pb-4"
+      className="misty-scrollbar-flush misty-scrollbar-stable min-h-0 flex-1 overflow-y-auto pt-4 pb-4"
     >
       {list.messages.map((message) => (
         <ChannelMessage

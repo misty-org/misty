@@ -17,7 +17,7 @@ const OWN_SOURCES: &str = if cfg!(windows) {
 };
 
 fn policy(frame_parent: &str, inline_scripts: bool, hosts: &[String]) -> String {
-    server_policy(frame_parent, inline_scripts, hosts, None)
+    server_policy(frame_parent, inline_scripts, false, hosts, None)
 }
 
 fn local_server(url: &str) -> bool {
@@ -29,13 +29,15 @@ fn local_server(url: &str) -> bool {
 fn server_policy(
     frame_parent: &str,
     inline_scripts: bool,
+    eval_scripts: bool,
     hosts: &[String],
     server: Option<&str>,
 ) -> String {
-    let inline = if inline_scripts {
-        " 'unsafe-inline'"
-    } else {
-        ""
+    let inline = match (inline_scripts, eval_scripts) {
+        (true, true) => " 'unsafe-inline' 'unsafe-eval'",
+        (true, false) => " 'unsafe-inline'",
+        (false, true) => " 'unsafe-eval'",
+        (false, false) => "",
     };
     let mut network: String = hosts
         .iter()
@@ -59,9 +61,8 @@ const SHIM_PATH: &str = "/__misty/shim.js";
 const SHIM_TAG: &str = r#"<script src="/__misty/shim.js"></script>"#;
 
 const SCREEN: &str = include_str!("screen.js");
-const SDK_PATH: &str = "/__misty/sdk.js";
-const SDK_TAG: &str = r#"<script src="/__misty/sdk.js"></script>"#;
 const SCREEN_PATH: &str = "/__misty/screen.js";
+const VIEW_PATH: &str = "/__misty/mcp-view";
 const SERVER_FILE: &str = "__misty/server.js";
 const SCREEN_TAG: &str = r#"<script src="/__misty/screen.js"></script>"#;
 
@@ -114,7 +115,7 @@ async fn serve_page(
     let mount = frames::mount_of(label).ok_or(StatusCode::FORBIDDEN)?;
     match requested(request.uri()).ok_or(StatusCode::FORBIDDEN)? {
         Target::Bytes(reference) => page_bytes(request, mount, &reference),
-        Target::Shim | Target::Screen | Target::Sdk if frames::serves(label, None) => {
+        Target::Shim | Target::Screen | Target::View if frames::serves(label, None) => {
             serve(request, frame_parent).await
         }
         Target::App { id, version, .. } if frames::runs(mount, &id, &version) => {
@@ -175,7 +176,7 @@ fn status(code: StatusCode) -> Response<Cow<'static, [u8]>> {
 pub(crate) enum Target {
     Shim,
     Screen,
-    Sdk,
+    View,
     Bytes(String),
     App {
         id: String,
@@ -192,8 +193,8 @@ pub(crate) fn requested(uri: &tauri::http::Uri) -> Option<Target> {
     if path == SCREEN_PATH {
         return Some(Target::Screen);
     }
-    if path == SDK_PATH {
-        return Some(Target::Sdk);
+    if path == VIEW_PATH {
+        return Some(Target::View);
     }
     if let Some(reference) = path.strip_prefix(frames::BYTES_PATH) {
         return Some(Target::Bytes(reference.to_owned()));
@@ -273,17 +274,11 @@ async fn serve(
                 policy(frame_parent, false, &[]),
             )
         }
-        Target::Sdk => {
-            return reply(
-                super::frames::SDK_SCRIPT.as_bytes().to_vec(),
-                "text/javascript; charset=utf-8",
-                policy(frame_parent, false, &[]),
-            )
-        }
+        Target::View => return view_page(request),
         Target::Bytes(_) => return Err(StatusCode::FORBIDDEN),
         Target::App { id, version, file } => (id, version, file),
     };
-    let (mime, body, inline_scripts, hosts, server) = tokio::task::spawn_blocking(move || {
+    let (mime, body, scripts, hosts, server, views) = tokio::task::spawn_blocking(move || {
         let dir = bundle::locate(&id, &version).map_err(|_| StatusCode::NOT_FOUND)?;
         let manifest = bundle::manifest_in(&dir, &id, &version)
             .ok()
@@ -303,9 +298,10 @@ async fn serve(
             return Ok::<_, StatusCode>((
                 "text/javascript; charset=utf-8",
                 script.into_bytes(),
-                false,
+                (false, false),
                 Vec::new(),
                 server,
+                false,
             ));
         }
         let file = if requested_file.is_empty() {
@@ -321,6 +317,9 @@ async fn serve(
             std::io::ErrorKind::NotFound => StatusCode::NOT_FOUND,
             _ => StatusCode::FORBIDDEN,
         })?;
+        if super::added_files::refused(&id, &version, &file, &body) {
+            return Err(StatusCode::NOT_FOUND);
+        }
         if manifest.shim && file == manifest.entry {
             body = with_shim(&body);
         }
@@ -330,7 +329,6 @@ async fn serve(
             if let (true, Some(adapter)) = (adapts, manifest.adapter.as_deref()) {
                 let up = "../".repeat(manifest.entry.matches('/').count());
                 body = with_tag(&body, &format!(r#"<script src="{up}{adapter}"></script>"#));
-                body = with_tag(&body, SDK_TAG);
             }
             body = with_tag(&body, SCREEN_TAG);
             if manifest.server {
@@ -346,15 +344,53 @@ async fn serve(
             .iter()
             .map(|entry| entry.host.clone())
             .collect();
-        Ok::<_, StatusCode>((mime_of(&file), body, manifest.inline_scripts, hosts, server))
+        Ok::<_, StatusCode>((
+            mime_of(&file),
+            body,
+            (manifest.inline_scripts, manifest.eval_scripts),
+            hosts,
+            server,
+            manifest.mcp == Some(super::manifest::McpKind::McpApps),
+        ))
     })
     .await
     .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)??;
-    reply(
-        body,
-        mime,
-        server_policy(frame_parent, inline_scripts, &hosts, server.as_deref()),
+    let policy = server_policy(
+        frame_parent,
+        scripts.0,
+        scripts.1,
+        &hosts,
+        server.as_deref(),
+    );
+    let policy = if views {
+        policy.replace("frame-src 'none'", &format!("frame-src {OWN_SOURCES}"))
+    } else {
+        policy
+    };
+    reply(body, mime, policy)
+}
+
+fn view_page(request: &Request<Vec<u8>>) -> Result<Response<Cow<'static, [u8]>>, StatusCode> {
+    let uri = request.uri();
+    let host = match (uri.scheme_str(), uri.host()) {
+        (Some(scheme), Some(host)) => format!("{scheme}://{host}"),
+        _ => return Err(StatusCode::FORBIDDEN),
+    };
+    let declared = crate::agents::connected_apps::direct::sandbox::declared_at(
+        &uri.to_string(),
+        VIEW_PATH,
     )
+    .ok_or(StatusCode::NOT_FOUND)?;
+    let policy = crate::agents::connected_apps::direct::sandbox::policy(&declared, OWN_SOURCES);
+    let body = crate::agents::connected_apps::direct::sandbox::page(&host).into_bytes();
+    Response::builder()
+        .header(header::CONTENT_TYPE, "text/html; charset=utf-8")
+        .header(header::CONTENT_LENGTH, body.len())
+        .header(header::X_CONTENT_TYPE_OPTIONS, "nosniff")
+        .header(header::CONTENT_SECURITY_POLICY, policy)
+        .header(header::CACHE_CONTROL, "no-store")
+        .body(Cow::Owned(body))
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)
 }
 
 fn reply(

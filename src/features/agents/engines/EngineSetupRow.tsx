@@ -1,7 +1,7 @@
 import { Check } from "lucide-react";
 import { useEffect, type KeyboardEvent } from "react";
 import { ENGINE_NAMES, type EngineId } from "@/features/engine-config/channels";
-import { cn, hasMark, LogoInitial, Mark, SetupState, Surface, Text } from "@misty/ui";
+import { cn, hasMark, LogoInitial, Mark, PaneLoading, Surface, Text } from "@misty/ui";
 import { useEngineReadiness } from "./engine_readiness";
 import { EngineNextStep } from "./EngineNextStep";
 
@@ -73,10 +73,10 @@ export function EngineSetupRow({
         ) : null}
       </span>
       {state === "checking" ? (
-        <SetupState
-          size="row"
-          tool="check"
+        <PaneLoading
           label={`Checking ${name}`}
+          what="the check"
+          row
           onRetry={view.refresh}
           className="shrink-0"
         />

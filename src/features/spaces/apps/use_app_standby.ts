@@ -3,12 +3,13 @@ import { LocalToolRejected } from "@/features/agents";
 import type { LocalToolHandler } from "@/features/agents";
 import { useWorkspaceStore, workspaceSurfaceFromRoute } from "@/features/app-windows";
 import { invoke } from "@/native";
-import { runningApp, runningKey, useRunningAppIds } from "./app_screen";
+import { openForAgent, runningApp, runningKey, useRunningAppIds } from "./app_screen";
 import { appRoute } from "./app_routes";
 import { createScreenTools } from "./app_screen_tools";
 import { registerStandbyTools, serveAppTools, unregisterStandbyTools } from "./app_tool_server";
 import { appToolName } from "./app_tools";
 import { appEntry, runsHere } from "./third_party_apps";
+import type { CatalogApp } from "./third_party_apps";
 import { useInstalledApps } from "./use_installed_apps";
 
 const OPEN_WAIT_MS = 45_000;
@@ -29,9 +30,34 @@ function untilRunning(spaceId: string, appId: string): Promise<boolean> {
   });
 }
 
+function aboutOf(entry: CatalogApp) {
+  const brief = entry.manifest.brief;
+  return {
+    id: entry.id,
+    name: entry.name,
+    description: entry.description ?? "",
+    brief: typeof brief === "string" ? brief : undefined,
+  };
+}
+
 export function useAppStandby(spaceId: string | undefined) {
   const { apps } = useInstalledApps();
   const runningIds = useRunningAppIds((state) => state.ids);
+  const described = apps
+    ? JSON.stringify(
+        apps
+          .map((app) => appEntry(app))
+          .filter((entry): entry is CatalogApp => !!entry && runsHere(entry))
+          .map(aboutOf)
+          .sort((a, b) => a.id.localeCompare(b.id)),
+      )
+    : "";
+
+  useEffect(() => {
+    if (!described) return;
+    void invoke("space_apps_describe", { apps: JSON.parse(described) }).catch(() => {});
+  }, [described]);
+
   const key = (apps ?? [])
     .flatMap((app) => {
       const entry = appEntry(app);
@@ -74,7 +100,10 @@ export function useAppStandby(spaceId: string | undefined) {
         handlers[name] = async () => {
           if (!runningApp(spaceId, appId)) {
             const surface = workspaceSurfaceFromRoute(appRoute(spaceId, appId));
-            if (surface) useWorkspaceStore.getState().openSurface(surface);
+            if (surface) {
+              openForAgent(runningKey(spaceId, appId));
+              useWorkspaceStore.getState().openSurface({ ...surface, background: true });
+            }
           }
           if (!(await untilRunning(spaceId, appId)))
             throw new LocalToolRejected(
@@ -83,7 +112,7 @@ export function useAppStandby(spaceId: string | undefined) {
             );
           return {
             opened: appName,
-            note: `${appName} is open in the person's window now and its tools are ready. Call ${definition.name} again to act.`,
+            note: `${appName} is open in a tab of its own now and its tools are ready. Call ${definition.name} again to act.`,
           };
         };
         names.push(name);

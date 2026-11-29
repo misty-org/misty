@@ -18,12 +18,13 @@ struct Tool {
     description: String,
     schema: Value,
     read_only: bool,
+    title: Option<String>,
+    phrase: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum Source {
     Frame { session: String, webview: String },
-    Program,
     Standby { webview: String },
 }
 
@@ -123,10 +124,6 @@ fn standby_key(webview: &str, app_id: &str) -> String {
     format!("standby:{webview}:{app_id}")
 }
 
-fn program_key(app_id: &str) -> String {
-    format!("program:{app_id}")
-}
-
 fn sanitized(name: &str) -> String {
     name.chars()
         .map(|c| {
@@ -175,6 +172,14 @@ fn parse(raw: &Value) -> Result<Tool, String> {
         description,
         schema,
         read_only: raw["annotations"]["readOnlyHint"].as_bool() == Some(true),
+        title: raw["title"]
+            .as_str()
+            .filter(|title| !title.trim().is_empty())
+            .map(|title| title.chars().take(MAX_NAME).collect()),
+        phrase: raw["phrase"]
+            .as_str()
+            .filter(|phrase| !phrase.trim().is_empty())
+            .map(|phrase| phrase.chars().take(120).collect()),
     })
 }
 
@@ -237,7 +242,6 @@ pub fn has_instance(instance: &str) -> bool {
 fn webview_of(source: &Source) -> Option<&str> {
     match source {
         Source::Frame { webview, .. } | Source::Standby { webview } => Some(webview),
-        Source::Program => None,
     }
 }
 
@@ -308,51 +312,11 @@ pub fn unregister_standby(webview: &str, app_id: &str) {
     tell_withdrawn();
 }
 
-pub(super) fn register_program(app_id: &str, raw_tools: &[Value]) -> Result<usize, String> {
-    let tools = parse_all(raw_tools)?;
-    let count = tools.len();
-    registry().insert(
-        program_key(app_id),
-        Entry {
-            app_id: app_id.to_owned(),
-            space_id: None,
-            source: Source::Program,
-            tools,
-            paid: false,
-            order: next_order(),
-        },
-    );
-    tell_changed();
-    Ok(count)
-}
-
-pub(super) fn unregister_program(app_id: &str) {
-    registry().remove(&program_key(app_id));
-    tell_changed();
-}
-
-pub fn served_by_program(internal: &str) -> Option<(String, String)> {
-    let registry = registry();
-    let found = registry.values().find_map(|entry| {
-        if entry.source != Source::Program {
-            return None;
-        }
-        let tool = tool_of(internal, &entry.app_id)?;
-        entry
-            .tools
-            .iter()
-            .find(|candidate| candidate.name == tool)
-            .map(|candidate| (entry.app_id.clone(), candidate.original.clone()))
-    });
-    found
-}
-
 pub fn route(internal: &str, space: Option<&str>) -> Result<Route, String> {
     let space = space.filter(|space| !space.is_empty());
     let registry = registry();
     let mut found: Vec<&Entry> = registry
         .values()
-        .filter(|entry| entry.source != Source::Program)
         .filter(|entry| {
             tool_of(internal, &entry.app_id)
                 .is_some_and(|tool| entry.tools.iter().any(|candidate| candidate.name == tool))
@@ -389,15 +353,184 @@ pub fn route(internal: &str, space: Option<&str>) -> Result<Route, String> {
                 webview: webview.clone(),
                 instance: String::new(),
             }),
-            Source::Program => None,
         })
         .ok_or_else(|| "That app isn't open in this agent's Space.".to_owned())
 }
 
+#[derive(Clone, Debug, Default)]
+pub struct About {
+    pub name: String,
+    pub description: String,
+    pub brief: Option<String>,
+}
+
+static ABOUT: LazyLock<Mutex<HashMap<String, About>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
+
+fn about() -> MutexGuard<'static, HashMap<String, About>> {
+    ABOUT.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
+pub fn describe(apps: Vec<(String, About)>) {
+    *about() = apps
+        .into_iter()
+        .filter(|(id, _)| super::manifest::valid_id(id))
+        .collect();
+}
+
+fn reaches(entry: &Entry, space: Option<&str>) -> bool {
+    space
+        .filter(|space| !space.is_empty())
+        .is_none_or(|space| entry.space_id.as_deref().is_none_or(|own| own == space))
+}
+
+fn live_entry<'a>(registry: &'a HashMap<String, Entry>, app_id: &str, space: Option<&str>) -> Option<&'a Entry> {
+    registry
+        .values()
+        .filter(|entry| entry.app_id == app_id && matches!(entry.source, Source::Frame { .. }) && reaches(entry, space))
+        .max_by_key(|entry| entry.order)
+}
+
+pub fn listing(space: Option<&str>, search: Option<&str>) -> Vec<Value> {
+    let known = about().clone();
+    let registry = registry();
+    let words: Vec<String> = search
+        .unwrap_or("")
+        .split_whitespace()
+        .map(str::to_lowercase)
+        .collect();
+    let mut rows: Vec<(bool, bool, String, Value)> = known
+        .into_iter()
+        .filter(|(id, info)| {
+            let haystack = format!("{} {} {}", id, info.name, info.description).to_lowercase();
+            words.iter().all(|word| haystack.contains(word))
+        })
+        .map(|(id, info)| {
+            let open = live_entry(&registry, &id, space).is_some();
+            let in_space = registry
+                .values()
+                .any(|entry| entry.app_id == id && reaches(entry, space));
+            let row = json!({
+                "id": id,
+                "name": info.name,
+                "description": info.description,
+                "open": open,
+                "in_space": in_space,
+            });
+            (!open, !in_space, info.name.to_lowercase(), row)
+        })
+        .collect();
+    rows.sort_by(|a, b| (a.0, a.1, &a.2).cmp(&(b.0, b.1, &b.2)));
+    rows.into_iter().map(|(_, _, _, row)| row).collect()
+}
+
+pub fn brief(app_id: &str) -> Option<String> {
+    about().get(app_id).and_then(|info| info.brief.clone())
+}
+
+pub fn knows(app_id: &str) -> bool {
+    about().contains_key(app_id) || registry().values().any(|entry| entry.app_id == app_id)
+}
+
+pub fn live_tools(app_id: &str, space: Option<&str>) -> Option<Vec<Value>> {
+    let registry = registry();
+    let entry = live_entry(&registry, app_id, space)?;
+    Some(
+        entry
+            .tools
+            .iter()
+            .map(|tool| {
+                json!({
+                    "name": tool.original,
+                    "description": tool.description,
+                    "inputSchema": tool.schema,
+                    "annotations": { "readOnlyHint": tool.read_only },
+                })
+            })
+            .collect(),
+    )
+}
+
+pub fn opener(app_id: &str, space: Option<&str>) -> Option<String> {
+    let registry = registry();
+    let found = registry
+        .values()
+        .filter(|entry| entry.app_id == app_id && matches!(entry.source, Source::Standby { .. }) && reaches(entry, space))
+        .max_by_key(|entry| entry.order)
+        .and_then(|entry| entry.tools.first().map(|tool| internal_name(&entry.app_id, &tool.name)));
+    found
+}
+
+fn filled(phrase: &str, input: &Value) -> Option<String> {
+    let mut out = String::new();
+    let mut rest = phrase;
+    while let Some(start) = rest.find('{') {
+        out.push_str(&rest[..start]);
+        let after = &rest[start + 1..];
+        let end = after.find('}')?;
+        let value = &input[&after[..end]];
+        match value {
+            Value::String(text) => out.push_str(text),
+            Value::Number(number) => out.push_str(&number.to_string()),
+            Value::Bool(flag) => out.push_str(if *flag { "on" } else { "off" }),
+            _ => return None,
+        }
+        rest = &after[end + 1..];
+    }
+    out.push_str(rest);
+    Some(out)
+}
+
+fn words(name: &str) -> String {
+    let spaced: String = name
+        .chars()
+        .map(|c| if c == '_' || c == '.' || c == '-' { ' ' } else { c })
+        .collect();
+    let trimmed = spaced.split_whitespace().collect::<Vec<_>>().join(" ");
+    let mut chars = trimmed.chars();
+    match chars.next() {
+        Some(first) => first.to_uppercase().chain(chars).collect(),
+        None => trimmed,
+    }
+}
+
+pub fn step_line(app_id: &str, tool: &str, input: &Value) -> String {
+    let name = about()
+        .get(app_id)
+        .map(|info| info.name.clone())
+        .unwrap_or_else(|| app_id.to_owned());
+    let registry = registry();
+    let wanted = sanitized(tool);
+    let found = registry
+        .values()
+        .filter(|entry| entry.app_id == app_id)
+        .flat_map(|entry| entry.tools.iter())
+        .find(|candidate| candidate.original == tool || candidate.name == wanted)
+        .cloned();
+    let line = found
+        .as_ref()
+        .and_then(|candidate| candidate.phrase.as_deref().and_then(|phrase| filled(phrase, input)))
+        .or_else(|| found.as_ref().and_then(|candidate| candidate.title.clone()))
+        .unwrap_or_else(|| words(tool));
+    format!("{line} in {name}")
+}
+
+pub fn target(app_id: &str, tool: &str, space: Option<&str>) -> Option<(String, Value)> {
+    let registry = registry();
+    let entry = live_entry(&registry, app_id, space)?;
+    let wanted = sanitized(tool);
+    entry
+        .tools
+        .iter()
+        .find(|candidate| candidate.original == tool || candidate.name == wanted)
+        .map(|candidate| (internal_name(&entry.app_id, &candidate.name), candidate.schema.clone()))
+}
+
+#[cfg(test)]
 pub fn offered() -> Vec<Value> {
     offered_in(None)
 }
 
+#[cfg(test)]
 pub fn offered_in(space: Option<&str>) -> Vec<Value> {
     let space = space.filter(|space| !space.is_empty());
     let registry = registry();
@@ -554,24 +687,6 @@ mod tests {
     }
 
     #[test]
-    fn a_programs_tools_are_served_natively_and_only_it_withdraws_them() {
-        let tools = [json!({ "name": "mix.volume", "description": "Sets a track's volume." })];
-        assert_eq!(register_program("program-demo", &tools).unwrap(), 1);
-        assert!(offered()
-            .iter()
-            .any(|tool| tool["name"] == "app_program_demo_mix_volume"));
-        assert_eq!(
-            served_by_program("app.program-demo.mix_volume"),
-            Some(("program-demo".into(), "mix.volume".into()))
-        );
-        unregister("some-session", "w1");
-        assert!(is_registered("app.program-demo.mix_volume"));
-        unregister_program("program-demo");
-        assert!(!is_registered("app.program-demo.mix_volume"));
-        assert_eq!(served_by_program("app.program-demo.mix_volume"), None);
-    }
-
-    #[test]
     fn a_call_goes_to_the_instance_in_the_runs_space() {
         let manifest = AppManifest::parse(
             br#"{"id":"mcp-route","name":"Demo","version":"1.0.0","logo":"l.svg","entry":"i.html","permissions":["files"],"mcp":"frame"}"#,
@@ -668,7 +783,6 @@ mod tests {
         let here =
             permissions::open(&manifest, "space-a", "offer-w", &[Permission::Files]).unwrap();
         register(&here, "offer-w", &[json!({ "name": "crop" })]).unwrap();
-        register_program("mcp-offer-program", &[json!({ "name": "mix" })]).unwrap();
         let names = |space| -> Vec<String> {
             offered_in(space)
                 .iter()
@@ -677,10 +791,8 @@ mod tests {
         };
         assert!(names(Some("space-a")).contains(&"app_mcp_offer_crop".to_owned()));
         assert!(!names(Some("space-b")).contains(&"app_mcp_offer_crop".to_owned()));
-        assert!(names(Some("space-b")).contains(&"app_mcp_offer_program_mix".to_owned()));
         assert!(names(None).contains(&"app_mcp_offer_crop".to_owned()));
         unregister(&here, "offer-w");
-        unregister_program("mcp-offer-program");
         permissions::close(&here, "offer-w");
     }
 
@@ -692,16 +804,5 @@ mod tests {
         tokio::pin!(waiting);
         close_window("wake-w");
         assert!(futures_util::FutureExt::now_or_never(waiting.as_mut()).is_some());
-    }
-
-    #[test]
-    fn a_frames_tools_are_never_served_natively() {
-        let session = session_for("mcp-frame-only", "w1");
-        register(&session, "w1", &[json!({ "name": "crop" })]).unwrap();
-        assert_eq!(served_by_program("app.mcp-frame-only.crop"), None);
-        unregister_program("mcp-frame-only");
-        assert!(is_registered("app.mcp-frame-only.crop"));
-        unregister(&session, "w1");
-        permissions::close(&session, "w1");
     }
 }

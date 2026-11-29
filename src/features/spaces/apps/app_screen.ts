@@ -126,46 +126,75 @@ export interface AgentInApp {
 
 interface AppControlState {
   agents: Record<string, AgentInApp | undefined>;
+  crew: Record<string, AgentInApp[] | undefined>;
   held: Record<string, boolean | undefined>;
+  fast: Record<string, boolean | undefined>;
   point(instance: string, agent: AgentInApp): void;
   leave(instance: string): void;
+  leaveRun(instance: string, runId: string): void;
   takeBack(instance: string): void;
   handBack(instance: string): void;
+  speedUp(instance: string): void;
 }
 
 const RUN_ENDS = new Set(["invocation.completed", "invocation.failed", "invocation.canceled"]);
 
-const runWatches = new Map<string, { runId: string; stop: () => void }>();
+const runWatches = new Map<string, Map<string, () => void>>();
 
-function unwatchRun(instance: string) {
-  runWatches.get(instance)?.stop();
+function unwatchRuns(instance: string) {
+  for (const stop of runWatches.get(instance)?.values() ?? []) stop();
   runWatches.delete(instance);
 }
 
+function unwatchRun(instance: string, runId: string) {
+  const watches = runWatches.get(instance);
+  watches?.get(runId)?.();
+  watches?.delete(runId);
+  if (watches && !watches.size) runWatches.delete(instance);
+}
+
 function watchRun(instance: string, runId: string | undefined) {
-  if (runId && runWatches.get(instance)?.runId === runId) return;
-  unwatchRun(instance);
-  if (!runId) return;
+  if (!runId || runWatches.get(instance)?.has(runId)) return;
   const stop = watchAllRunEvents((ended, event) => {
     if (ended !== runId || !RUN_ENDS.has(event.type)) return;
-    if (useAppControl.getState().agents[instance]?.runId === runId)
-      useAppControl.getState().leave(instance);
+    useAppControl.getState().leaveRun(instance, runId);
   });
-  runWatches.set(instance, { runId, stop });
+  const watches = runWatches.get(instance) ?? new Map<string, () => void>();
+  watches.set(runId, stop);
+  runWatches.set(instance, watches);
 }
 
 export const useAppControl = create<AppControlState>((set, get) => ({
   agents: {},
+  crew: {},
   held: {},
+  fast: {},
   point: (instance, agent) => {
     watchRun(instance, agent.runId);
-    set((state) => ({ agents: { ...state.agents, [instance]: agent } }));
+    set((state) => {
+      const crew = (state.crew[instance] ?? []).filter((other) => other.agentId !== agent.agentId);
+      return {
+        agents: { ...state.agents, [instance]: agent },
+        crew: { ...state.crew, [instance]: [...crew, agent] },
+      };
+    });
   },
   leave: (instance) => {
-    unwatchRun(instance);
+    unwatchRuns(instance);
     set((state) => ({
       agents: { ...state.agents, [instance]: undefined },
+      crew: { ...state.crew, [instance]: undefined },
       held: { ...state.held, [instance]: undefined },
+      fast: { ...state.fast, [instance]: undefined },
+    }));
+  },
+  leaveRun: (instance, runId) => {
+    unwatchRun(instance, runId);
+    const crew = (get().crew[instance] ?? []).filter((agent) => agent.runId !== runId);
+    if (!crew.length) return get().leave(instance);
+    set((state) => ({
+      agents: { ...state.agents, [instance]: crew[crew.length - 1] },
+      crew: { ...state.crew, [instance]: crew },
     }));
   },
   takeBack: (instance) => {
@@ -173,7 +202,14 @@ export const useAppControl = create<AppControlState>((set, get) => ({
     set((state) => ({ held: { ...state.held, [instance]: true } }));
   },
   handBack: (instance) => set((state) => ({ held: { ...state.held, [instance]: undefined } })),
+  speedUp: (instance) =>
+    set((state) => ({ fast: { ...state.fast, [instance]: !state.fast[instance] } })),
 }));
+
+export function appCrew(spaceId: string, appId: string): AgentInApp[] {
+  const handle = runningApp(spaceId, appId);
+  return handle ? (useAppControl.getState().crew[handle.instance] ?? []) : [];
+}
 
 export function watchAgentControl(
   instance: string,
@@ -209,6 +245,17 @@ export interface RunningAppHandle {
 const running = new Map<string, RunningAppHandle>();
 
 export const runningKey = (spaceId: string, appId: string) => `${spaceId}/${appId}`;
+
+const openingForAgent = new Set<string>();
+
+export const appOpenForAgentEvent = "misty:app-open-for-agent";
+
+export function openForAgent(key: string) {
+  openingForAgent.add(key);
+  window.dispatchEvent(new CustomEvent<string>(appOpenForAgentEvent, { detail: key }));
+}
+
+export const takeOpenForAgent = (key: string) => openingForAgent.delete(key);
 
 export const useRunningAppIds = create<{ ids: string[] }>(() => ({ ids: [] }));
 const publish = () =>

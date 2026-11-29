@@ -562,10 +562,8 @@ impl LocalToolHost for AppToolHost {
             };
             let files = call.name.starts_with("files.");
             let memory = call.name.starts_with("memory.");
-            let answer = match crate::apps::mcp::served_by_program(&call.name)
-                .filter(|_| !files && !memory)
-            {
-                None if memory => Some(
+            let answer = if memory {
+                Some(
                     match crate::engines::agent_memory::call(
                         &self.app,
                         &facts,
@@ -577,8 +575,9 @@ impl LocalToolHost for AppToolHost {
                         Ok(result) => Answer::Done { result },
                         Err((code, message)) => Answer::Failed { code, message },
                     },
-                ),
-                None if files => Some(
+                )
+            } else if files {
+                Some(
                     match crate::files::agent_paths::tools::call(
                         &self.app,
                         &facts.agent_id,
@@ -594,26 +593,9 @@ impl LocalToolHost for AppToolHost {
                             message: refused.message,
                         },
                     },
-                ),
-                Some((app_id, tool)) => Some(
-                    match crate::apps::program::call(
-                        &call.run_id,
-                        &app_id,
-                        &tool,
-                        admitted.input.clone(),
-                    )
-                    .await
-                    {
-                        crate::apps::program::Outcome::Done(result) => Answer::Done { result },
-                        crate::apps::program::Outcome::Failed { code, message } => {
-                            Answer::Failed { code, message }
-                        }
-                        crate::apps::program::Outcome::Uncertain(message) => {
-                            Answer::Uncertain { message }
-                        }
-                    },
-                ),
-                None => self.ask(&admitted, &facts).await,
+                )
+            } else {
+                self.ask(&admitted, &facts).await
             };
             let outcome = match answer {
                 Some(Answer::Done { result }) => {

@@ -121,9 +121,9 @@ pub(crate) async fn wait_mounted(space: &str, most: Duration) -> Result<PathBuf,
     .await;
     match waited {
         Ok(Ok(path)) => Ok(path),
-        Ok(Err(why)) if !why.is_empty() => Err(format!(
-            "This Space's files aren't on this computer: {why}"
-        )),
+        Ok(Err(why)) if !why.is_empty() => {
+            Err(format!("This Space's files aren't on this computer: {why}"))
+        }
         _ => Err("This Space's files aren't on this computer yet. Try again in a moment.".into()),
     }
 }

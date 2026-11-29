@@ -1,6 +1,6 @@
 import { useLayoutEffect, useMemo, useRef, type FormEvent, type ReactNode } from "react";
 import { Hash, Lock } from "lucide-react";
-import { ChannelDivider, ChannelWelcome } from "@misty/ui";
+import { ChannelDivider, ChannelWelcome, cn, composerScrollClass } from "@misty/ui";
 import { SystemErrorNotice } from "@/shared/platform/system_errors";
 import type { SpaceMessage } from "../../api/dto/entities";
 import type { SpaceChatMessagesProps } from "./ChatMessages";
@@ -84,7 +84,10 @@ export function ChatMessageList(props: SpaceChatMessagesProps) {
     <div
       ref={props.scrollRef}
       onScroll={props.onScroll}
-      className="misty-scrollbar-flush flex min-h-0 flex-1 flex-col overflow-y-auto [overflow-anchor:none]"
+      className={cn(
+        "misty-scrollbar-flush misty-scrollbar-stable flex min-h-0 flex-1 flex-col overflow-y-auto [overflow-anchor:none]",
+        composerScrollClass,
+      )}
     >
       <div
         role="log"

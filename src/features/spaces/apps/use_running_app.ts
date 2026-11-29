@@ -24,7 +24,7 @@ export interface AppManifest {
   entry: string;
   opens: string[];
   permissions: string[];
-  mcp?: "frame" | "binary" | "adapter";
+  mcp?: "frame" | "binary" | "adapter" | "mcp-apps";
   webview: boolean;
   own_origin?: boolean;
   inline_scripts?: boolean;
@@ -216,10 +216,11 @@ export function useRunningApp(options: {
             snapshot: page ? () => page.snapshot() : undefined,
             page,
           });
+          const framed = running.mcp === "frame" || running.mcp === "mcp-apps";
           tools = offerAppTools({
             appId,
             session: opened,
-            mcp: running.mcp === "frame",
+            mcp: framed,
             page: screen,
             extra: screenTools,
           });
@@ -236,7 +237,7 @@ export function useRunningApp(options: {
                 topic === "agents.control"
                   ? watchAgentControl(opened, owner, emit)
                   : base.subscribe(topic, params, emit, end),
-              mcp: running.mcp === "frame" ? (message) => offered.receive(message) : undefined,
+              mcp: framed ? (message) => offered.receive(message) : undefined,
             }),
           });
           channel.start();

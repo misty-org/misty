@@ -2,7 +2,7 @@
 import { Check } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { DesktopSettingsRow } from "@/features/settings";
-import { Button, SetupState, useNotice, Text } from "@misty/ui";
+import { Button, PaneLoading, useNotice, Text } from "@misty/ui";
 import { computerUseApi, type ComputerUsePermissions } from "./computer_use_attachment";
 
 function Grant(props: {
@@ -15,10 +15,10 @@ function Grant(props: {
   return (
     <DesktopSettingsRow label={props.label}>
       {props.granted === undefined ? (
-        <SetupState
-          size="row"
-          tool="permission check"
+        <PaneLoading
           label="Checking permissions"
+          what="the permission check"
+          row
           error={props.checkError}
           onRetry={props.onRetry}
         />

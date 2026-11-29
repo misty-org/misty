@@ -30,7 +30,7 @@ thread_local! {
     static WINDOW_RING: RefCell<Option<WindowRing>> = const { RefCell::new(None) };
 }
 
-pub(crate) fn page_ring(view: *mut c_void, active: bool) {
+pub(crate) fn page_ring(view: *mut c_void, active: bool, tint: Option<(f64, f64, f64)>) {
     // SAFETY: the caller passes a live WKWebView, retained here as the block capture was.
     let page = unsafe { Retained::retain(view.cast::<NSView>()) }.map(MainOnly);
     on_main_later(move |mtm| {
@@ -45,8 +45,19 @@ pub(crate) fn page_ring(view: *mut c_void, active: bool) {
             return;
         }
         match mist {
-            None => fade_in::<NSView>(&mist_in(mtm, &page, None), waiting_alpha()),
-            Some(mist) => mist.fit(),
+            None => {
+                let mist = mist_in(mtm, &page, None);
+                if let Some(tint) = tint {
+                    mist.tint(tint);
+                }
+                fade_in::<NSView>(&mist, waiting_alpha());
+            }
+            Some(mist) => {
+                if let Some(tint) = tint {
+                    mist.tint(tint);
+                }
+                mist.fit();
+            }
         }
     });
 }

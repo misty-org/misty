@@ -29,20 +29,40 @@ fn spawn<T: Send + 'static>(
     Ok(receiver)
 }
 
-async fn devtools(view: &Webview, method: &'static str, parameters: Value) -> Result<Value, String> {
-    webview2::cdp(view, method, &parameters).await.map_err(String::from)
+async fn devtools(
+    view: &Webview,
+    method: &'static str,
+    parameters: Value,
+) -> Result<Value, String> {
+    webview2::cdp(view, method, &parameters)
+        .await
+        .map_err(String::from)
 }
 
-pub(super) fn capture(view: &Webview, region: [f64; 4], image_width: f64, lossless: bool) -> Started<Value> {
+pub(super) fn capture(
+    view: &Webview,
+    region: [f64; 4],
+    image_width: f64,
+    lossless: bool,
+) -> Started<Value> {
     let view = view.clone();
     spawn(async move {
         let [x, y, width, height] = region;
-        if ![x, y, width, height, image_width].iter().all(|n| n.is_finite()) || width < 1.0 || height < 1.0 {
+        if ![x, y, width, height, image_width]
+            .iter()
+            .all(|n| n.is_finite())
+            || width < 1.0
+            || height < 1.0
+        {
             return Err("Capture region is invalid.".into());
         }
         let metrics = devtools(&view, "Page.getLayoutMetrics", json!({})).await?;
-        let page_x = metrics["cssVisualViewport"]["pageX"].as_f64().unwrap_or(0.0);
-        let page_y = metrics["cssVisualViewport"]["pageY"].as_f64().unwrap_or(0.0);
+        let page_x = metrics["cssVisualViewport"]["pageX"]
+            .as_f64()
+            .unwrap_or(0.0);
+        let page_y = metrics["cssVisualViewport"]["pageY"]
+            .as_f64()
+            .unwrap_or(0.0);
         let scale = image_width / width;
         let mut parameters = json!({
             "format": if lossless { "png" } else { "jpeg" },
@@ -55,7 +75,10 @@ pub(super) fn capture(view: &Webview, region: [f64; 4], image_width: f64, lossle
         let _ = webview2::evaluate(&view, OVERLAY_HIDE.to_owned(), None).await;
         let shot = devtools(&view, "Page.captureScreenshot", parameters).await;
         let _ = webview2::evaluate(&view, OVERLAY_SHOW.to_owned(), None).await;
-        let data = shot?["data"].as_str().ok_or("WebView2 returned no picture.")?.to_owned();
+        let data = shot?["data"]
+            .as_str()
+            .ok_or("WebView2 returned no picture.")?
+            .to_owned();
         Ok(json!({
             "dataUrl": format!("data:image/{};base64,{data}", if lossless { "png" } else { "jpeg" }),
             "width": (width * scale).round(),
@@ -120,7 +143,9 @@ pub(super) fn cookies(view: &Webview, request: Value) -> Started<Value> {
             .cloned()
             .collect();
         if action == "list" || action == "get" {
-            return Ok(json!({"ok": true, "cookies": picked.iter().map(described).collect::<Vec<_>>()}));
+            return Ok(
+                json!({"ok": true, "cookies": picked.iter().map(described).collect::<Vec<_>>()}),
+            );
         }
         for cookie in &picked {
             devtools(
@@ -265,7 +290,9 @@ pub(super) fn hold_dialogs(view: &Webview, on: bool) -> Started<()> {
                     return Ok(());
                 };
                 let holding = TABS.with(|tabs| {
-                    tabs.borrow().get(&own).is_some_and(|tab| tab.holding && tab.held.is_none())
+                    tabs.borrow()
+                        .get(&own)
+                        .is_some_and(|tab| tab.holding && tab.held.is_none())
                 });
                 if !holding {
                     return Ok(());
@@ -296,34 +323,56 @@ pub(super) fn hold_dialogs(view: &Webview, on: bool) -> Started<()> {
             let mut token = 0i64;
             // SAFETY: registering an event handler on the live view, on the UI thread.
             if unsafe { core.add_ScriptDialogOpening(&handler, &mut token) }.is_ok() {
-                TABS.with(|tabs| tabs.borrow_mut().entry(label.to_owned()).or_default().installed = true);
+                TABS.with(|tabs| {
+                    tabs.borrow_mut()
+                        .entry(label.to_owned())
+                        .or_default()
+                        .installed = true
+                });
             }
         }
         // SAFETY: the live view's settings, on the UI thread.
         if let Ok(settings) = unsafe { core.Settings() } {
             let _ = unsafe { settings.SetAreDefaultScriptDialogsEnabled(!on) };
         }
-        TABS.with(|tabs| tabs.borrow_mut().entry(label.to_owned()).or_default().holding = on);
+        TABS.with(|tabs| {
+            tabs.borrow_mut()
+                .entry(label.to_owned())
+                .or_default()
+                .holding = on
+        });
     })
 }
 
 pub(super) fn held_dialog(view: &Webview) -> Started<Option<Value>> {
     on_ui(view, |_, label| {
         TABS.with(|tabs| {
-            tabs.borrow().get(label).and_then(|tab| tab.held.as_ref()).map(|held| {
-                let mut described = json!({"kind": held.kind, "message": held.message, "held": true});
-                if let Some(text) = &held.default_text {
-                    described["defaultText"] = json!(text);
-                }
-                described
-            })
+            tabs.borrow()
+                .get(label)
+                .and_then(|tab| tab.held.as_ref())
+                .map(|held| {
+                    let mut described =
+                        json!({"kind": held.kind, "message": held.message, "held": true});
+                    if let Some(text) = &held.default_text {
+                        described["defaultText"] = json!(text);
+                    }
+                    described
+                })
         })
     })
 }
 
-pub(super) fn answer_dialog(view: &Webview, accept: bool, text: Option<String>) -> Started<Option<Value>> {
+pub(super) fn answer_dialog(
+    view: &Webview,
+    accept: bool,
+    text: Option<String>,
+) -> Started<Option<Value>> {
     on_ui(view, move |_, label| {
-        let held = TABS.with(|tabs| tabs.borrow_mut().get_mut(label).and_then(|tab| tab.held.take()))?;
+        let held = TABS.with(|tabs| {
+            tabs.borrow_mut()
+                .get_mut(label)
+                .and_then(|tab| tab.held.take())
+        })?;
         let mut answered = json!({"kind": held.kind, "message": held.message, "accepted": accept || held.kind == "alert"});
         // SAFETY: the held event's arguments and deferral, completed on the UI thread.
         unsafe {

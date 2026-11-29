@@ -191,39 +191,43 @@ function AgentsPageSkeleton({ chat }: { chat: boolean }) {
     >
       <span className="sr-only">Agents</span>
       <div className="flex min-h-0 min-w-0 flex-1" aria-hidden="true">
-        <FramedPage header={<FramedBar start={<Skeleton className="h-3.5 w-40" />} />}>
-          <div className="flex flex-1 flex-col justify-end px-4 pt-4 pb-6">
-            {chat ? (
-              <div className="grid gap-4">
-                {replyWidths.slice(0, 3).map((width, index) => (
-                  <div key={index} className="flex gap-4">
-                    <Skeleton className="size-10 flex-none rounded-full" />
-                    <div className="grid flex-1 content-start gap-2 pt-1">
-                      <Skeleton className="h-3.5 w-32" />
-                      <Skeleton className={cn("h-3.5", width)} />
-                    </div>
+        <FramedPage toolbar={<FramedBar start={<Skeleton className="h-3.5 w-40" />} />}>
+          <div className="flex min-h-0 min-w-0 flex-1">
+            <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+              <div className="flex flex-1 flex-col justify-end px-4 pt-4 pb-6">
+                {chat ? (
+                  <div className="grid gap-4">
+                    {replyWidths.slice(0, 3).map((width, index) => (
+                      <div key={index} className="flex gap-4">
+                        <Skeleton className="size-10 flex-none rounded-full" />
+                        <div className="grid flex-1 content-start gap-2 pt-1">
+                          <Skeleton className="h-3.5 w-32" />
+                          <Skeleton className={cn("h-3.5", width)} />
+                        </div>
+                      </div>
+                    ))}
                   </div>
+                ) : (
+                  <div className="grid justify-items-start gap-2">
+                    <Skeleton className="mb-2 size-16 rounded-full" />
+                    <Skeleton className="h-7 w-40" />
+                    <Skeleton className="h-3.5 w-72" />
+                  </div>
+                )}
+              </div>
+              <div className={composerDockClass}>{composer}</div>
+            </div>
+            <Separator orientation="vertical" />
+            <Surface tone="sidebar" className="flex min-h-0 flex-none">
+              <div className="flex flex-none flex-col gap-1 px-3 pt-[calc((var(--ui-header)-var(--spacing)*8)/2)] pb-2">
+                {Array.from({ length: 4 }, (_, index) => (
+                  <SkeletonControl key={index} kind="icon" />
                 ))}
               </div>
-            ) : (
-              <div className="grid justify-items-start gap-2">
-                <Skeleton className="mb-2 size-16 rounded-full" />
-                <Skeleton className="h-7 w-40" />
-                <Skeleton className="h-3.5 w-72" />
-              </div>
-            )}
+            </Surface>
           </div>
-          <div className={composerDockClass}>{composer}</div>
         </FramedPage>
       </div>
-      <Separator orientation="vertical" />
-      <Surface tone="sidebar" className="flex min-h-0 flex-none" aria-hidden="true">
-        <div className="flex flex-none flex-col gap-1 px-3 pt-[calc((var(--ui-header)-var(--spacing)*8)/2)] pb-2">
-          {Array.from({ length: 4 }, (_, index) => (
-            <SkeletonControl key={index} kind="icon" />
-          ))}
-        </div>
-      </Surface>
     </div>
   );
 }

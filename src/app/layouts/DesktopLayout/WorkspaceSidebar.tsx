@@ -56,7 +56,8 @@ export function WorkspaceSidebar(props: { position?: TabSide; onOpen(view: Works
         <Surface tone="chrome" className="@container/misty-sidebar flex min-h-0 flex-1 flex-col">
           <div
             className={cn(
-              "misty-sidebar-head flex h-(--ui-header) min-h-(--ui-header) min-w-0 shrink-0 items-center gap-1 overflow-hidden px-3",
+              "misty-sidebar-head flex h-(--ui-window-header) min-h-(--ui-window-header)",
+              "pt-[var(--pane-seam-top,0px)] min-w-0 shrink-0 items-center gap-1 overflow-hidden px-3",
               clearsLights && "pl-21",
             )}
             data-misty-window-titlebar-region="true"

@@ -110,10 +110,9 @@ impl Hub {
             .into_iter()
             .filter(|area| area.starts_with(home) && area != home)
             .filter(|area| {
-                !self
-                    .folders
-                    .keys()
-                    .any(|folder| folder.starts_with(area) || area.parent() == Some(folder.as_path()))
+                !self.folders.keys().any(|folder| {
+                    folder.starts_with(area) || area.parent() == Some(folder.as_path())
+                })
             })
             .take(QUIET_LIMIT)
             .collect()
@@ -200,8 +199,7 @@ mod backend {
         FSEventStreamContext, FSEventStreamCreate, FSEventStreamEventFlags, FSEventStreamEventId,
         FSEventStreamInvalidate, FSEventStreamRef, FSEventStreamRelease,
         FSEventStreamSetDispatchQueue, FSEventStreamSetExclusionPaths, FSEventStreamStart,
-        FSEventStreamStop,
-        FSEventsGetCurrentEventId,
+        FSEventStreamStop, FSEventsGetCurrentEventId,
     };
 
     use super::{deliver, Event, Root, LAST};

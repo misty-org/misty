@@ -56,6 +56,12 @@ export function appendTab(layout: WorkspaceLayout, tab: WorkspaceTab): Workspace
   return activateTab({ ...layout, tabs: [...kept, tab] }, tab.id);
 }
 
+export function appendTabBehind(layout: WorkspaceLayout, tab: WorkspaceTab): WorkspaceLayout {
+  const tabs = layoutTabs(layout);
+  const active = layout.activeTabId ?? tabs[0]?.id;
+  return activateTab({ ...layout, tabs: [...tabs, tab] }, active ?? tab.id);
+}
+
 export function singleViewTab(view: WorkspaceView): WorkspaceTab {
   const pane = createDockLeaf([view]);
   return { id: `layout:${view.id}`, root: pane, focusedPaneId: pane.id };

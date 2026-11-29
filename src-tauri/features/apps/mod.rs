@@ -1,3 +1,4 @@
+pub mod added_files;
 pub mod agent_files;
 pub mod app_server;
 pub mod bundle;
@@ -8,5 +9,5 @@ pub mod logo_cache;
 pub mod manifest;
 pub mod mcp;
 pub mod permissions;
-pub mod program;
+pub mod schema_check;
 pub mod scheme;

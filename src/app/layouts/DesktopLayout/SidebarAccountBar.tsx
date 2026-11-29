@@ -20,7 +20,7 @@ export function SidebarAccountBar(props: {
       <Surface
         tone="chrome"
         className={cn(
-          "flex min-w-0 flex-1 flex-col justify-end pt-2 pb-[calc(var(--spacing)*2+var(--pane-frame,calc(var(--spacing)*1.5)))]",
+          "flex min-w-0 flex-1 flex-col justify-end pt-2 pb-5",
           left
             ? "pl-2 pr-[calc(var(--spacing)*2+var(--pane-frame,calc(var(--spacing)*1.5)))]"
             : "pr-2 pl-[calc(var(--spacing)*2+var(--pane-frame,calc(var(--spacing)*1.5)))]",

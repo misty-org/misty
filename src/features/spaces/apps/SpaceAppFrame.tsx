@@ -1,4 +1,4 @@
-import { SetupState, useNotice } from "@misty/ui";
+import { PaneLoading, useNotice } from "@misty/ui";
 import { useEffect, useState } from "react";
 import { AppPageStage } from "./AppPageStage";
 import { useAppControl } from "./app_screen";
@@ -35,7 +35,7 @@ export function SpaceAppFrame({
     source,
     makeHandlers,
   });
-  const [channel, setChannel] = useState(true);
+  const [channel, setChannel] = useState<boolean | null>(null);
   const instance = app.status === "ready" ? app.instance : "";
   const agent = useAppControl((state) => (instance ? state.agents[instance] : undefined));
   const held = useAppControl((state) => Boolean(instance && state.held[instance]));
@@ -47,27 +47,31 @@ export function SpaceAppFrame({
   const ready = app.status === "ready";
   useEffect(() => {
     setSilent(false);
-    if (!ready || connected || !active || !channel) return;
+    if (!ready || connected || !active || channel !== true) return;
     const timer = window.setTimeout(() => setSilent(true), START_TIMEOUT_MS);
     return () => window.clearTimeout(timer);
   }, [ready, connected, active, appId, channel]);
 
   if (!active) return null;
   if (app.status === "failed")
-    return <SetupState tool={appName} named error={app.error} onRetry={retry} />;
+    return (
+      <PaneLoading label={`Loading ${appName}`} what={appName} error={app.error} onRetry={retry} />
+    );
   if (silent && !connected)
     return (
-      <SetupState
-        tool={appName}
-        named
+      <PaneLoading
+        label={`Loading ${appName}`}
+        what={appName}
         error={`${appName} started but never connected to Misty.`}
         onRetry={() => {
           setSilent(false);
+          setChannel(null);
           retry();
         }}
       />
     );
-  if (app.status === "setup") return <SetupState tool={appName} named stallAfterMs={false} />;
+  if (app.status === "setup")
+    return <PaneLoading label={`Loading ${appName}`} what={appName} stallAfterMs={false} />;
   return (
     <AppPageStage
       key={`${appId}@${version}`}

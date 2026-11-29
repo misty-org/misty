@@ -21,9 +21,10 @@ function guard(locked, view = window, depth = 0, nativeGuard = false) {
   });
   observer.observe(view.document, { childList: true, subtree: true });
   view.__MISTY_AGENT_INPUT_OBSERVER__ = observer;
-  for (const type of ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'click', 'dblclick', 'keydown', 'keyup', 'beforeinput', 'paste', 'drop', 'wheel']) {
+  for (const type of ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'click', 'dblclick', 'keydown', 'keyup', 'beforeinput', 'paste', 'drop']) {
     view.addEventListener(type, event => {
       if (!view.__MISTY_AGENT_INPUT_LOCKED__) return;
+      if ((type === 'keydown' || type === 'keyup') && (event.metaKey || event.ctrlKey)) return;
       if (event.isTrusted && !view.__MISTY_AGENT_NATIVE_INPUT_GUARD__) {
         event.preventDefault();
         event.stopImmediatePropagation();

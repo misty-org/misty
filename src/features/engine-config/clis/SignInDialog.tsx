@@ -23,7 +23,7 @@ import {
   FieldError,
   Input,
   Label,
-  SetupState,
+  PaneLoading,
   Surface,
   Text,
   DialogFooter,
@@ -164,7 +164,7 @@ function SignInTerminal({ request, onClose }: { request: SignInRequest; onClose:
         <div className="grid min-h-0 flex-1 gap-3 overflow-y-auto pr-1">
           <div className="flex items-start gap-3" role="status">
             {line === null ? (
-              <SetupState size="row" tool="sign-in" onRetry={retry} />
+              <PaneLoading label="Loading the sign-in" what="the sign-in" row onRetry={retry} />
             ) : (
               <Text size="body" tone={startError === null ? undefined : "danger"} wrap>
                 {line}
@@ -397,7 +397,7 @@ export function CliTerminal({
         <div ref={hostRef} className="size-full" />
         {!ready && !error ? (
           <div className="absolute inset-2">
-            <SetupState tool="terminal" />
+            <PaneLoading label="Loading the terminal" what="the terminal" />
           </div>
         ) : null}
       </Surface>

@@ -953,6 +953,7 @@ const MIGRATIONS: &[&str] = &[
          permissions TEXT NOT NULL DEFAULT '[]',
          installed_at INTEGER NOT NULL
      ) WITHOUT ROWID;",
+    "ALTER TABLE agent_run_ledger ADD COLUMN agent_id TEXT NOT NULL DEFAULT '';",
 ];
 
 #[derive(Debug, Clone)]

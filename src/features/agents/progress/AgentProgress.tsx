@@ -46,6 +46,7 @@ import { usageLimitNotice, usageLimitNotices } from "./usage_limits";
 import { countEditLines } from "./payload/edit_line_stats";
 import { hasToolPayload, ToolPayloadViewer } from "./payload/ToolPayloadViewer";
 import { safeTauriAssetUrl } from "@/shared/platform/tauri";
+import { ConnectedAppView, hasConnectedAppView } from "../connected-apps/ConnectedAppView";
 
 export const kindIcons: Record<ToolKind, LucideIcon> = {
   command: SquareTerminal,
@@ -256,6 +257,8 @@ function Step({ step }: { step: ProgressStep }) {
   const target = stepTarget(step);
   const failed = step.state === "failed";
   const output = exploring(step) ? null : stepOutput(step);
+  const appView = hasConnectedAppView(step);
+  const opens = Boolean(output) || appView;
   const lines = step.args === undefined ? null : countEditLines(step.args);
   const end =
     step.state === "failed"
@@ -277,9 +280,9 @@ function Step({ step }: { step: ProgressStep }) {
         target={target ? looksLikePath(target) ? <ToolPath path={target} /> : target : undefined}
         meta={meta}
         state={running ? "running" : failed ? "failed" : "done"}
-        open={output ? open : undefined}
-        onToggle={output ? () => setOpen(!open) : undefined}
-        controls={output ? outputId : undefined}
+        open={opens ? open : undefined}
+        onToggle={opens ? () => setOpen(!open) : undefined}
+        controls={opens ? outputId : undefined}
       />
       {failed && !open ? (
         <ToolBody>
@@ -288,9 +291,12 @@ function Step({ step }: { step: ProgressStep }) {
           </Text>
         </ToolBody>
       ) : null}
-      {output ? (
+      {opens ? (
         <Fold id={outputId} open={open} onReveal={() => setOpen(true)}>
-          <ToolBody>{output}</ToolBody>
+          <ToolBody>
+            {appView && open ? <ConnectedAppView args={step.args} result={step.result} /> : null}
+            {output}
+          </ToolBody>
         </Fold>
       ) : null}
     </li>

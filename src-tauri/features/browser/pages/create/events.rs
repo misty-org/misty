@@ -48,7 +48,7 @@ pub(super) fn page_load(
             .and_then(|sessions| sessions.get(page_id).map(agent_controls_page))
             .unwrap_or(false);
         if controlled {
-            draw_agent_ring(&webview, true);
+            draw_agent_ring(&webview, true, ring_agent(&page_app, page_id).as_deref());
         }
     }
     let _ = apply_browser_pointer_tracking(&webview, renderer(webview.window().label()).tracking);

@@ -29,8 +29,7 @@ pub(super) async fn visual_browser(
     view.show().map_err(|e| e.to_string())?;
     #[cfg(any(target_os = "macos", windows, target_os = "linux"))]
     {
-        let picture =
-            crate::browser::agent_pages::page_agent::picture(app, state, request).await?;
+        let picture = crate::browser::agent_pages::page_agent::picture(app, state, request).await?;
         if picture["dataUrl"].is_string() {
             observed["viewport"] = picture["view"].clone();
             observed["image"] = picture;

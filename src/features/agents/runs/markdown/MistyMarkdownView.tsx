@@ -115,8 +115,8 @@ const baseComponents: Components = {
     if (language === "misty-sketch")
       return (
         <ToolSuspense
-          tool="sketch"
           label="Drawing the sketch"
+          what="the sketch"
           frame={(state) => <div className="my-3 h-70">{state}</div>}
         >
           <SketchBlock source={hastText(code)} />

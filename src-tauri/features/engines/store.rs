@@ -222,7 +222,9 @@ pub fn scratch_chats(store: &Store) -> Result<Vec<(String, String)>, String> {
         .prepare("SELECT account, conversation_id FROM chat_folders WHERE kind = 'scratch'")
         .map_err(text)?;
     let rows = statement
-        .query_map([], |row| Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?)))
+        .query_map([], |row| {
+            Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+        })
         .map_err(text)?;
     rows.collect::<Result<_, _>>().map_err(text)
 }

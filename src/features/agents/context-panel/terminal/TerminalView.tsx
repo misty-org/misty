@@ -2,7 +2,7 @@
 import type { IDisposable, Terminal } from "@xterm/xterm";
 import type { FitAddon } from "@xterm/addon-fit";
 import { memo, useCallback, useEffect, useRef, useState } from "react";
-import { cn, SetupState } from "@misty/ui";
+import { cn, PaneLoading } from "@misty/ui";
 import { errorText } from "../project_api";
 import {
   TERMINAL_FONT_SIZE,
@@ -242,8 +242,9 @@ export const TerminalView = memo(function TerminalView({
           hidden={Boolean(error)}
         />
         {error || !ready ? (
-          <SetupState
-            tool="terminal"
+          <PaneLoading
+            label="Loading the terminal"
+            what="the terminal"
             error={error}
             onRetry={() => {
               setError(null);

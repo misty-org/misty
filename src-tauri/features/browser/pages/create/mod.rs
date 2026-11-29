@@ -147,6 +147,7 @@ pub async fn browser_webview_create(
     crate::browser::kiri_link::host_messages::install(&webview)?;
     crate::browser::agent_pages::frames::install(&webview)?;
     crate::browser::page_media::install(&webview)?;
+    crate::browser::file_inputs::install(&webview)?;
     #[cfg(target_os = "macos")]
     crate::browser::pages::url_observer::install(&app, &webview, &request.id)?;
     #[cfg(windows)]

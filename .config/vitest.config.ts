@@ -21,6 +21,10 @@ export default defineConfig({
         find: /^@misty\/sdk$/,
         replacement: new URL("../../misty-sdk/packages/sdk/src/index.ts", import.meta.url).pathname,
       },
+      {
+        find: /^@misty\/sdk\/mcp-apps$/,
+        replacement: new URL("../../misty-sdk/packages/sdk/src/mcp_apps.ts", import.meta.url).pathname,
+      },
     ],
   },
   test: {

@@ -23,6 +23,7 @@ use super::support::reduce_motion;
 
 pub(super) const ACTING_ALPHA: f64 = 1.0;
 pub(super) const WAITING_ALPHA: f64 = 0.4;
+const PULSE_HALF: f64 = 1.0;
 
 thread_local! {
     static MISTS: RefCell<Vec<Weak<MistView>>> = const { RefCell::new(Vec::new()) };
@@ -101,7 +102,15 @@ fn number(value: f64) -> Retained<AnyObject> {
     )))
 }
 
-fn breathe(layer: &CALayer, key: &str, from: &AnyObject, to: &AnyObject, duration: f64) {
+fn pulse_phase() -> f64 {
+    let millis = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|elapsed| elapsed.as_millis() % 2000)
+        .unwrap_or(0);
+    millis as f64 / 1000.0
+}
+
+fn breathe(layer: &CALayer, key: &str, from: &AnyObject, to: &AnyObject, duration: f64, on_clock: bool) {
     let key = NSString::from_str(key);
     let animation = CABasicAnimation::animationWithKeyPath(Some(&key));
     // SAFETY: plain value setters on a fresh animation.
@@ -110,6 +119,9 @@ fn breathe(layer: &CALayer, key: &str, from: &AnyObject, to: &AnyObject, duratio
         animation.setToValue(Some(to));
     }
     animation.setDuration(duration);
+    if on_clock {
+        animation.setBeginTime(objc2_quartz_core::CACurrentMediaTime() - pulse_phase());
+    }
     animation.setAutoreverses(true);
     animation.setRepeatCount(f32::INFINITY);
     let timing =
@@ -131,6 +143,20 @@ impl MistView {
 
     fn layers(&self) -> Option<(&Retained<CAShapeLayer>, &Retained<CAShapeLayer>)> {
         Some((self.ivars().near.get()?, self.ivars().wide.get()?))
+    }
+
+    pub(crate) fn tint(&self, (red, green, blue): (f64, f64, f64)) {
+        let Some((near, wide)) = self.layers() else {
+            return;
+        };
+        let color = NSColor::colorWithSRGBRed_green_blue_alpha(red, green, blue, 1.0).CGColor();
+        CATransaction::begin();
+        CATransaction::setDisableActions(true);
+        for fog in [near, wide] {
+            fog.setFillColor(Some(&color));
+            fog.setShadowColor(Some(&color));
+        }
+        CATransaction::commit();
     }
 
     pub(super) fn set_radius(&self, radius: f64) {
@@ -162,9 +188,9 @@ impl MistView {
             wide.removeAllAnimations();
             return;
         }
-        breathe(near, "shadowOpacity", &number(0.3), &number(1.0), 2.4);
-        breathe(near, "shadowRadius", &number(14.0), &number(30.0), 2.4);
-        breathe(wide, "shadowOpacity", &number(0.12), &number(0.42), 2.4);
+        breathe(near, "shadowOpacity", &number(0.3), &number(1.0), PULSE_HALF, true);
+        breathe(near, "shadowRadius", &number(14.0), &number(30.0), PULSE_HALF, true);
+        breathe(wide, "shadowOpacity", &number(0.12), &number(0.42), PULSE_HALF, true);
         // SAFETY: plain value constructors.
         let (left, right) = unsafe {
             (
@@ -172,7 +198,7 @@ impl MistView {
                 NSValue::valueWithSize(NSSize::new(-5.0, 3.0)),
             )
         };
-        breathe(wide, "shadowOffset", &left, &right, 14.0);
+        breathe(wide, "shadowOffset", &left, &right, 14.0, false);
     }
 
     pub(super) fn fit(&self) {

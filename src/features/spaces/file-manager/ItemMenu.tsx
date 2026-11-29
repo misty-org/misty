@@ -56,7 +56,6 @@ import { usePlacesStore } from "./use_files_places";
 
 export interface MenuContext {
   granted: boolean;
-  picking: boolean;
   macos: boolean;
   actions: FileActions;
   starred: ReadonlySet<string>;
@@ -112,7 +111,7 @@ export function ItemMenu({ items, ctx }: { items: FileItem[]; ctx: MenuContext }
   const item = items[0];
   const one = items.length === 1;
   const source = item.source;
-  if (sourceOf(item).inTrash) return ctx.picking ? null : <TrashRows items={items} ctx={ctx} />;
+  if (sourceOf(item).inTrash) return <TrashRows items={items} ctx={ctx} />;
   const { actions } = ctx;
   const onDisk = items.every((each) => each.source.kind === "disk") && ctx.granted;
   const local = items.every((each) => localPath(each) !== undefined);
@@ -133,7 +132,7 @@ export function ItemMenu({ items, ctx }: { items: FileItem[]; ctx: MenuContext }
         shortcut={keys.open}
         onSelect={() => actions.open(item)}
       />
-      {one && opensOutside && !ctx.picking ? (
+      {one && opensOutside ? (
         <MenuSubmenu icon={AppWindow} label="Open with">
           {drive ? (
             <DriveOpenWithItems
@@ -162,180 +161,176 @@ export function ItemMenu({ items, ctx }: { items: FileItem[]; ctx: MenuContext }
           onSelect={() => ctx.info(item)}
         />
       ) : null}
-      {ctx.picking ? null : (
+      {drive && one && !isSpaceTrash(item) ? (
         <>
-          {drive && one && !isSpaceTrash(item) ? (
-            <>
-              <MenuSeparator />
-              {drive.waits_large ? (
-                <MenuItem
-                  icon={CloudUpload}
-                  label="Sync this file"
-                  onSelect={() =>
-                    void driveNative.syncLarge(drive.space_id, drive.path).catch(() =>
-                      notify({
-                        message: `${drive.name} couldn't be synced. Try again.`,
-                        tone: "error",
-                      }),
-                    )
-                  }
-                />
-              ) : null}
-              <MenuItem
-                icon={Pencil}
-                label="Rename"
-                shortcut={keys.rename}
-                onSelect={() => actions.rename(item)}
-              />
-            </>
-          ) : null}
-          {local ? (
-            <>
-              <MenuSeparator />
-              {one ? (
-                <MenuItem
-                  icon={Pencil}
-                  label="Rename"
-                  shortcut={keys.rename}
-                  onSelect={() => actions.rename(item)}
-                />
-              ) : onDisk ? (
-                <MenuItem
-                  icon={Pencil}
-                  label={`Rename ${items.length} items`}
-                  onSelect={() => actions.batchRename(items)}
-                />
-              ) : null}
-              <MenuItem
-                icon={CopyPlus}
-                label="Duplicate"
-                shortcut={keys.duplicate}
-                onSelect={() => actions.duplicate(items)}
-              />
-              {onDisk ? (
-                one && isArchive(item.name) ? (
-                  <MenuItem
-                    icon={PackageOpen}
-                    label="Expand"
-                    onSelect={() => actions.extract(item)}
-                  />
-                ) : (
-                  <MenuItem
-                    icon={FileArchive}
-                    label="Compress"
-                    onSelect={() => actions.compress(items)}
-                  />
-                )
-              ) : null}
-              {onDisk && one ? (
-                <MenuItem icon={Link} label="Make alias" onSelect={() => actions.makeAlias(item)} />
-              ) : null}
-            </>
-          ) : null}
-          {onDisk ? (
-            <>
-              <MenuSeparator />
-              {ctx.macos && ctx.tags.length ? (
-                <MenuSubmenu icon={Tag} label="Tags">
-                  <TagRows items={items} ctx={ctx} />
-                </MenuSubmenu>
-              ) : null}
-              <MenuItem
-                icon={allStarred ? StarOff : Star}
-                label={allStarred ? "Unstar" : "Star"}
-                onSelect={() => actions.star(items, !allStarred)}
-              />
-            </>
-          ) : null}
           <MenuSeparator />
-          {local ? (
+          {drive.waits_large ? (
             <MenuItem
-              icon={Copy}
-              label="Copy"
-              shortcut={keys.copy}
-              onSelect={() => actions.clip(items, false)}
-            />
-          ) : null}
-          {local && ctx.granted ? (
-            <MenuItem
-              icon={Scissors}
-              label="Cut"
-              shortcut={keys.cut}
-              onSelect={() => actions.clip(items, true)}
+              icon={CloudUpload}
+              label="Sync this file"
+              onSelect={() =>
+                void driveNative.syncLarge(drive.space_id, drive.path).catch(() =>
+                  notify({
+                    message: `${drive.name} couldn't be synced. Try again.`,
+                    tone: "error",
+                  }),
+                )
+              }
             />
           ) : null}
           <MenuItem
-            icon={ClipboardCopy}
-            label="Copy path"
-            shortcut={keys.copyPath}
-            onSelect={() => actions.copyPath(items)}
+            icon={Pencil}
+            label="Rename"
+            shortcut={keys.rename}
+            onSelect={() => actions.rename(item)}
           />
+        </>
+      ) : null}
+      {local ? (
+        <>
+          <MenuSeparator />
           {one ? (
             <MenuItem
-              icon={FolderSearch}
-              label={reveal}
-              shortcut={keys.reveal}
-              onSelect={() => actions.reveal(item)}
+              icon={Pencil}
+              label="Rename"
+              shortcut={keys.rename}
+              onSelect={() => actions.rename(item)}
             />
-          ) : null}
-          {onDisk && (folders.length === 2 || (one && item.folder)) ? (
-            <>
-              <MenuSeparator />
-              {folders.length === 2 && items.length === 2 ? (
-                <MenuItem icon={Diff} label="Compare" onSelect={() => actions.compare(items)} />
-              ) : null}
-              {one && path ? (
-                <MenuItem
-                  icon={Files}
-                  label="Find duplicates"
-                  onSelect={() => actions.duplicates(path)}
-                />
-              ) : null}
-            </>
-          ) : null}
-          <MenuSeparator />
-          {drive && one && isSpaceTrash(item) ? (
-            ctx.canPurge(drive.space_id) ? (
-              <MenuItem
-                icon={Trash2}
-                label="Empty trash"
-                danger
-                onSelect={() => actions.emptyTrash(drive.space_id)}
-              />
-            ) : null
-          ) : drive && items.every(inSpaceTrash) ? (
-            <>
-              {items.every(directlyInSpaceTrash) ? (
-                <MenuItem icon={Undo2} label="Put back" onSelect={() => actions.putBack(items)} />
-              ) : null}
-              {ctx.canPurge(drive.space_id) ? (
-                <MenuItem
-                  icon={Eraser}
-                  label="Delete immediately"
-                  danger
-                  onSelect={() => actions.deleteFromTrash(items)}
-                />
-              ) : null}
-            </>
-          ) : (
+          ) : onDisk ? (
             <MenuItem
-              icon={Trash2}
-              label="Move to Trash"
-              shortcut={keys.trash}
-              onSelect={() => void actions.trash(items)}
+              icon={Pencil}
+              label={`Rename ${items.length} items`}
+              onSelect={() => actions.batchRename(items)}
             />
-          )}
+          ) : null}
+          <MenuItem
+            icon={CopyPlus}
+            label="Duplicate"
+            shortcut={keys.duplicate}
+            onSelect={() => actions.duplicate(items)}
+          />
           {onDisk ? (
+            one && isArchive(item.name) ? (
+              <MenuItem
+                icon={PackageOpen}
+                label="Expand"
+                onSelect={() => actions.extract(item)}
+              />
+            ) : (
+              <MenuItem
+                icon={FileArchive}
+                label="Compress"
+                onSelect={() => actions.compress(items)}
+              />
+            )
+          ) : null}
+          {onDisk && one ? (
+            <MenuItem icon={Link} label="Make alias" onSelect={() => actions.makeAlias(item)} />
+          ) : null}
+        </>
+      ) : null}
+      {onDisk ? (
+        <>
+          <MenuSeparator />
+          {ctx.macos && ctx.tags.length ? (
+            <MenuSubmenu icon={Tag} label="Tags">
+              <TagRows items={items} ctx={ctx} />
+            </MenuSubmenu>
+          ) : null}
+          <MenuItem
+            icon={allStarred ? StarOff : Star}
+            label={allStarred ? "Unstar" : "Star"}
+            onSelect={() => actions.star(items, !allStarred)}
+          />
+        </>
+      ) : null}
+      <MenuSeparator />
+      {local ? (
+        <MenuItem
+          icon={Copy}
+          label="Copy"
+          shortcut={keys.copy}
+          onSelect={() => actions.clip(items, false)}
+        />
+      ) : null}
+      {local && ctx.granted ? (
+        <MenuItem
+          icon={Scissors}
+          label="Cut"
+          shortcut={keys.cut}
+          onSelect={() => actions.clip(items, true)}
+        />
+      ) : null}
+      <MenuItem
+        icon={ClipboardCopy}
+        label="Copy path"
+        shortcut={keys.copyPath}
+        onSelect={() => actions.copyPath(items)}
+      />
+      {one ? (
+        <MenuItem
+          icon={FolderSearch}
+          label={reveal}
+          shortcut={keys.reveal}
+          onSelect={() => actions.reveal(item)}
+        />
+      ) : null}
+      {onDisk && (folders.length === 2 || (one && item.folder)) ? (
+        <>
+          <MenuSeparator />
+          {folders.length === 2 && items.length === 2 ? (
+            <MenuItem icon={Diff} label="Compare" onSelect={() => actions.compare(items)} />
+          ) : null}
+          {one && path ? (
             <MenuItem
-              icon={Eraser}
-              label="Delete immediately"
-              shortcut={keys.deleteNow}
-              danger
-              onSelect={() => actions.deleteNow(items)}
+              icon={Files}
+              label="Find duplicates"
+              onSelect={() => actions.duplicates(path)}
             />
           ) : null}
         </>
+      ) : null}
+      <MenuSeparator />
+      {drive && one && isSpaceTrash(item) ? (
+        ctx.canPurge(drive.space_id) ? (
+          <MenuItem
+            icon={Trash2}
+            label="Empty trash"
+            danger
+            onSelect={() => actions.emptyTrash(drive.space_id)}
+          />
+        ) : null
+      ) : drive && items.every(inSpaceTrash) ? (
+        <>
+          {items.every(directlyInSpaceTrash) ? (
+            <MenuItem icon={Undo2} label="Put back" onSelect={() => actions.putBack(items)} />
+          ) : null}
+          {ctx.canPurge(drive.space_id) ? (
+            <MenuItem
+              icon={Eraser}
+              label="Delete immediately"
+              danger
+              onSelect={() => actions.deleteFromTrash(items)}
+            />
+          ) : null}
+        </>
+      ) : (
+        <MenuItem
+          icon={Trash2}
+          label="Move to Trash"
+          shortcut={keys.trash}
+          onSelect={() => void actions.trash(items)}
+        />
       )}
+      {onDisk ? (
+        <MenuItem
+          icon={Eraser}
+          label="Delete immediately"
+          shortcut={keys.deleteNow}
+          danger
+          onSelect={() => actions.deleteNow(items)}
+        />
+      ) : null}
     </>
   );
 }
@@ -343,15 +338,13 @@ export function ItemMenu({ items, ctx }: { items: FileItem[]; ctx: MenuContext }
 export function ItemMenuFor({ item }: { item: FileItem }) {
   const pane = usePane();
   const [items] = useState(() => targetsOf(pane, item));
-  const picking = Boolean(pane.pick);
   const starred = usePlacesStore((store) => store.starred);
   const tags = usePlacesStore((store) => store.tags);
   const spaces = useSpacesStore((store) => store.spaces);
-  const { setInfo } = useFilesChoices(picking);
+  const { setInfo } = useFilesChoices();
   const driveOpen = useDriveOpenWith();
   const ctx: MenuContext = {
     granted: pane.granted,
-    picking,
     macos: isMac,
     actions: pane.actions,
     starred,

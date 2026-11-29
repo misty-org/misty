@@ -15,9 +15,10 @@ export interface FilePickChoice {
 const FilePickBody = lazyTool(() => import("./FilePickBody"));
 
 /**
- * Misty's own file picker: Files in a dialog, picking from this computer, the person's projects and
- * every Space's drive. It hands back the picked items (`onPick`) or, with `folders`, the folder's path
- * (`onPickFolder`); whatever they turn into is the caller's, which may throw to say it failed.
+ * Misty's own file picker: the Files page itself in a dialog, everything it does included, picking
+ * from this computer, the person's projects and every Space's drive. It hands back the picked items
+ * (`onPick`) or, with `folders`, the folder's path (`onPickFolder`); whatever they turn into is the
+ * caller's, which may throw to say it failed.
  */
 export function FilePickDialog({
   choice,
@@ -54,17 +55,11 @@ export function FilePickDialog({
 
   return (
     <Dialog open onOpenChange={(isOpen) => !isOpen && !busy && onCancel()}>
-      <DialogContent
-        size="xl"
-        layout="scroll"
-        tone="page"
-        aria-describedby={undefined}
-        className="h-[min(--spacing(160),calc(100dvh-var(--spacing)*16))]"
-      >
+      <DialogContent size="media" hideClose aria-describedby={undefined}>
         <DialogTitle className="sr-only">
           {choice.title || (choice.folders ? "Choose a folder" : "Choose a file")}
         </DialogTitle>
-        <ToolSuspense tool="files" label="Setting up Files">
+        <ToolSuspense label="Loading Files" what="Files">
           <FilePickBody
             choice={choice}
             busy={busy}

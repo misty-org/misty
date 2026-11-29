@@ -23,6 +23,8 @@ pub enum McpKind {
     #[serde(alias = "program")]
     Binary,
     Adapter,
+    #[serde(rename = "mcp-apps")]
+    McpApps,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -82,6 +84,8 @@ pub struct AppManifest {
     #[serde(default)]
     pub inline_scripts: bool,
     #[serde(default)]
+    pub eval_scripts: bool,
+    #[serde(default)]
     pub shim: bool,
     /// The app's open-source license, as an SPDX expression.
     #[serde(default)]
@@ -96,6 +100,10 @@ pub struct AppManifest {
     pub adapter: Option<String>,
     #[serde(default)]
     pub server: bool,
+    #[serde(default)]
+    pub brief: Option<String>,
+    #[serde(default)]
+    pub tools: Vec<serde_json::Value>,
 }
 
 const MAX_MANIFEST_NAME: usize = 64;
@@ -282,6 +290,12 @@ mod tests {
         assert!(manifest.network[0].paid && !manifest.network[1].paid);
         assert_eq!(manifest.collab, Some(CollabKind::Room));
         assert_eq!(manifest.mcp, Some(McpKind::Adapter));
+        assert_eq!(
+            AppManifest::parse(json(r#","mcp":"mcp-apps""#).as_bytes())
+                .unwrap()
+                .mcp,
+            Some(McpKind::McpApps)
+        );
         assert_eq!(
             AppManifest::parse(json(r#","mcp":"program""#).as_bytes())
                 .unwrap()

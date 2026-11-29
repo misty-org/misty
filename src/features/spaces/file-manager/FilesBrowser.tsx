@@ -8,8 +8,8 @@ import { TransfersView } from "./TransfersView";
 import type { FilesPick, FilesPickFooter } from "./files_choices";
 
 /**
- * Files in one pane: the Files page, or the picker apps open (`pick`, with its `footer` of buttons
- * where the bottom bar would be). Transfers, outside the picker, open in a dialog over it.
+ * Files in one pane: the Files page, or the same page as the picker apps open (`pick`, with its
+ * `footer` of buttons in a bar of its own along the bottom). Transfers open in a dialog over it.
  */
 export function FilesBrowser({
   granted,
@@ -36,7 +36,7 @@ export function FilesBrowser({
             pick={pick}
             footer={footer}
             slots={slots}
-            onTransfers={pick ? undefined : () => setTransfers(true)}
+            onTransfers={() => setTransfers(true)}
           />
         )}
       </FilesFrame>

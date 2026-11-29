@@ -194,7 +194,7 @@ export function FilesPanel({ folder }: { folder: string }) {
         </div>
         {openFiles.map((path) => (
           <div key={path} className={viewClass} hidden={active !== path}>
-            <ToolSuspense tool="code editor">
+            <ToolSuspense label="Loading the code editor" what="the code editor">
               <EditorPane path={path} />
             </ToolSuspense>
           </div>

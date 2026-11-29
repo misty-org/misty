@@ -3,7 +3,7 @@ import { File, Image, Paperclip, Plus, Reply, Smile, X } from "lucide-react";
 import {
   type ActionBarItem,
   ComposerAttachment,
-  composerDockClass,
+  ComposerDock,
   ComposerStatusRow,
   DropdownMenu,
   DropdownMenuContent,
@@ -204,7 +204,7 @@ export function SpaceChatComposer(props: {
     </SuggestionList>
   ) : null;
   return (
-    <section aria-label="Message composer" className={composerDockClass}>
+    <ComposerDock aria-label="Message composer">
       <TypingLine label={props.typing.label || undefined} />
       <form
         ref={form}
@@ -323,6 +323,6 @@ export function SpaceChatComposer(props: {
           />
         </Suspense>
       ) : null}
-    </section>
+    </ComposerDock>
   );
 }

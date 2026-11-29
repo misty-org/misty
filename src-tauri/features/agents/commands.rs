@@ -107,6 +107,11 @@ pub(crate) use crate::agents::connected_apps::direct::commands::{
     direct_apps_catalog, direct_apps_check, direct_apps_connect, direct_apps_disconnect,
     direct_apps_icon, direct_apps_list,
 };
+pub(crate) use crate::agents::connected_apps::direct::views::{
+    __cmd__apps_view_call, __cmd__apps_view_open, __cmd__apps_view_read,
+    __tauri_command_name_apps_view_call, __tauri_command_name_apps_view_open,
+    __tauri_command_name_apps_view_read, apps_view_call, apps_view_open, apps_view_read,
+};
 #[cfg(any(target_os = "macos", windows, target_os = "linux"))]
 pub(crate) use crate::agents::cursor::{
     __cmd__cursor_companion_ask_close, __cmd__cursor_companion_ask_dismiss,

@@ -80,6 +80,7 @@
       "@tiptap/starter-kit": ["./node_modules/@tiptap/starter-kit/dist/index.d.ts"],
       "y-protocols/awareness": ["./node_modules/y-protocols/awareness.d.ts"],
       "@misty/sdk": ["../misty-sdk/packages/sdk/src/index.ts"],
+      "@misty/sdk/mcp-apps": ["../misty-sdk/packages/sdk/src/mcp_apps.ts"],
       "@tiptap/core": ["./node_modules/@tiptap/core/dist/index.d.ts"],
       "mammoth": ["./node_modules/mammoth/lib/index.d.ts"],
       "jszip": ["./node_modules/jszip/index.d.ts"],

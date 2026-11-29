@@ -18,7 +18,7 @@ vi.mock("@/features/settings", () => ({
   appThemeChangedEvent: "misty://app-theme-changed",
   appThemeSnapshot: () => ({
     tokens: {
-      background: mocks.theme,
+      surface: mocks.theme,
     },
   }),
 }));
@@ -47,9 +47,6 @@ vi.mock("@/shared/platform/os", () => ({
 }));
 vi.mock("../Router", () => ({
   AppRouter: () => null,
-}));
-vi.mock("@/features/spaces/file-pick", () => ({
-  FilePickHost: () => null,
 }));
 beforeEach(() => {
   vi.useFakeTimers();

@@ -134,7 +134,7 @@ export function useAgentChatSidePanel(props: {
       data-panel={surface}
     >
       {surface === "browser" ? (
-        <ToolSuspense tool="browser">
+        <ToolSuspense label="Loading the browser" what="the browser">
           <AgentBrowser key={browserChat} conversationId={browserChat} />
         </ToolSuspense>
       ) : surface === "goal" ? (
@@ -151,7 +151,10 @@ export function useAgentChatSidePanel(props: {
           }
         />
       ) : (
-        <ToolSuspense tool={surface === "terminal" ? "terminal" : `${surface} view`}>
+        <ToolSuspense
+          label={`Loading the ${surface === "terminal" ? "terminal" : `${surface} view`}`}
+          what={`the ${surface === "terminal" ? "terminal" : `${surface} view`}`}
+        >
           <AgentContextPanel
             tab={surface}
             conversationId={props.conversationId}
@@ -169,7 +172,7 @@ export function ChatSessionCard(props: { conversationId: string; agent: AgentPro
   if (!session || covered) return null;
   return (
     <SideCard label="Session" floating className="agent-studio-session context-panel">
-      <ToolSuspense tool="session card" size="inline">
+      <ToolSuspense label="Loading the session card" what="the session card" inline>
         <SessionPanel conversationId={props.conversationId} agent={props.agent} />
       </ToolSuspense>
     </SideCard>

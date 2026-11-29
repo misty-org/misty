@@ -13,13 +13,16 @@ describe.each(tabSides)("tabs on the %s", (tabs) => {
       `${remCss(dockingMetrics.titlebar)} 0px minmax(0, 1fr) 0px`,
     );
   });
-  it("keeps the window edge on the page's outer sides and the gap toward the sidebar", () => {
+  it("runs the page flush to the window's far edge and bottom, rounding only toward the sidebar's top", () => {
     const { frame } = dockingGeometry(layout);
-    const { gap, edge, paneRadius } = dockingMetrics;
-    const seams = { top: gap, bottom: edge, [tabs]: gap, [layout.navigation]: edge };
+    const { gap, paneRadius } = dockingMetrics;
+    const seams = { top: gap, bottom: 0, [tabs]: gap, [layout.navigation]: 0 };
     for (const side of ["top", "right", "bottom", "left"] as const)
       expect(frame[`--pane-seam-${side}`]).toBe(remCss(seams[side]));
-    expect(frame[`--pane-corner-bottom-${tabs}`]).toBe(remCss(edge + paneRadius));
+    expect(frame[`--pane-corner-top-${tabs}`]).toBe(remCss(gap + paneRadius));
+    expect(frame[`--pane-corner-top-${layout.navigation}`]).toBe(remCss(0));
+    expect(frame[`--pane-corner-bottom-${tabs}`]).toBe(remCss(0));
+    expect(frame[`--pane-corner-bottom-${layout.navigation}`]).toBe(remCss(0));
     expect(frame["--pane-seam-color"]).toBe("transparent");
   });
 });

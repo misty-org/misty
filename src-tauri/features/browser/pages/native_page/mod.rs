@@ -44,8 +44,10 @@ async fn answer<T: Send + 'static>(
 }
 
 #[cfg(any(target_os = "macos", windows, target_os = "linux"))]
-pub(crate) fn reply<T: Send + 'static>(
-) -> (impl FnOnce(Result<T, String>) + Send + 'static, tokio::sync::oneshot::Receiver<Result<T, String>>) {
+pub(crate) fn reply<T: Send + 'static>() -> (
+    impl FnOnce(Result<T, String>) + Send + 'static,
+    tokio::sync::oneshot::Receiver<Result<T, String>>,
+) {
     let (sender, receiver) = tokio::sync::oneshot::channel();
     let sender = std::sync::Mutex::new(Some(sender));
     (
@@ -142,7 +144,10 @@ pub(crate) async fn held_dialog(view: &Webview) -> Option<Value> {
     #[cfg(any(target_os = "macos", windows, target_os = "linux"))]
     {
         let receiver = platform::held_dialog(view).ok()?;
-        answer(receiver, 10, "Reading the dialog").await.ok().flatten()
+        answer(receiver, 10, "Reading the dialog")
+            .await
+            .ok()
+            .flatten()
     }
     #[cfg(not(any(target_os = "macos", windows, target_os = "linux")))]
     {
@@ -151,11 +156,18 @@ pub(crate) async fn held_dialog(view: &Webview) -> Option<Value> {
     }
 }
 
-pub(crate) async fn answer_dialog(view: &Webview, accept: bool, text: Option<String>) -> Option<Value> {
+pub(crate) async fn answer_dialog(
+    view: &Webview,
+    accept: bool,
+    text: Option<String>,
+) -> Option<Value> {
     #[cfg(any(target_os = "macos", windows, target_os = "linux"))]
     {
         let receiver = platform::answer_dialog(view, accept, text).ok()?;
-        answer(receiver, 10, "Answering the dialog").await.ok().flatten()
+        answer(receiver, 10, "Answering the dialog")
+            .await
+            .ok()
+            .flatten()
     }
     #[cfg(not(any(target_os = "macos", windows, target_os = "linux")))]
     {
@@ -218,7 +230,11 @@ pub(crate) fn cookie_action(request: &Value) -> Result<&str, String> {
 
 #[cfg(any(windows, target_os = "linux"))]
 pub(crate) fn same_site(request: &Value) -> Result<Option<&'static str>, String> {
-    match request["sameSite"].as_str().map(str::to_ascii_lowercase).as_deref() {
+    match request["sameSite"]
+        .as_str()
+        .map(str::to_ascii_lowercase)
+        .as_deref()
+    {
         None => Ok(None),
         Some("lax") => Ok(Some("Lax")),
         Some("strict") => Ok(Some("Strict")),
@@ -246,9 +262,21 @@ mod tests {
     fn cookies_are_picked_by_name_path_and_domain() {
         let cookie = json!({"name": "a", "path": "/", "domain": ".shop.example.com"});
         assert!(super::cookie_applies(&cookie, &json!({"name": "a"}), false));
-        assert!(!super::cookie_applies(&cookie, &json!({"name": "b"}), false));
+        assert!(!super::cookie_applies(
+            &cookie,
+            &json!({"name": "b"}),
+            false
+        ));
         assert!(super::cookie_applies(&cookie, &json!({"name": "b"}), true));
-        assert!(super::cookie_applies(&cookie, &json!({"domain": "www.shop.example.com"}), false));
-        assert!(!super::cookie_applies(&cookie, &json!({"domain": "example.com"}), false));
+        assert!(super::cookie_applies(
+            &cookie,
+            &json!({"domain": "www.shop.example.com"}),
+            false
+        ));
+        assert!(!super::cookie_applies(
+            &cookie,
+            &json!({"domain": "example.com"}),
+            false
+        ));
     }
 }

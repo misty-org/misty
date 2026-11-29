@@ -143,7 +143,7 @@ export function useChatSearchResults(props: {
       ) : !messages.length ? (
         <EmptyState inline title="Nothing matches" line="Try other words." />
       ) : (
-        <div className="misty-scrollbar-flush min-h-0 flex-1 overflow-y-auto pt-1 pb-4">
+        <div className="misty-scrollbar-flush misty-scrollbar-stable min-h-0 flex-1 overflow-y-auto pt-1 pb-4">
           {messages.map((message, index) => {
             const where = whereSaid(message);
             const previous = messages[index - 1];

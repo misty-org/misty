@@ -1,4 +1,4 @@
-import { ErrorState, ListRowSkeleton, PaneLoading, SetupState } from "@misty/ui";
+import { ErrorState, ListRowSkeleton, PaneLoading } from "@misty/ui";
 import { ConversationLoadState } from "../chat/components/ConversationStates";
 
 export interface SpacePageShape {
@@ -18,7 +18,7 @@ export function SpacePageLoadingPlaceholder(props: {
       />
     );
   }
-  if (!props.shape) return <SetupState tool="account switch" label={props.label} />;
+  if (!props.shape) return <PaneLoading label={props.label ?? "Loading"} />;
   return <SpacePageSkeleton {...props.shape} />;
 }
 

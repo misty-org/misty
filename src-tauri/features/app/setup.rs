@@ -23,6 +23,7 @@ pub fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         crate::browser::pages::macos::webkit_hooks::set_trusted_media_origins(own_page_origins(
             app.handle(),
         ));
+        crate::browser::pages::macos::webkit_hooks::set_open_panel_app(app.handle().clone());
         crate::browser::pages::macos::webkit_hooks::install();
     }
     #[cfg(all(desktop, debug_assertions))]

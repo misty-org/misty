@@ -77,6 +77,8 @@ const housekeeping = new Set([
   "browser.session",
   "browser.wait_for",
   "log.work.read",
+  "apps_list",
+  "app.tools",
   "integration.schemas",
   "integration.connected",
   "space.list",
@@ -252,7 +254,7 @@ function describeStep(step: RunStep, options: { folder?: string; page?: string }
     return action.includes("delegate")
       ? "Handed part of the work to another agent"
       : "Worked with another agent";
-  if (key.startsWith("app.")) return "Used a connected app";
+  if (key.startsWith("app.")) return step.target || "Used an app";
   if (key.startsWith("integration."))
     return action.includes("search") ? "Looked for a connected app" : "Used a connected app";
   if (key.startsWith("space.")) return "Worked in the Space";

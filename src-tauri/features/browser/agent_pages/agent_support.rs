@@ -25,6 +25,7 @@ pub fn browser_agent_set_locked(
     request: BrowserWebviewIdRequest,
     locked: bool,
     ring: Option<bool>,
+    agent: Option<String>,
 ) -> Result<(), String> {
     let view = app
         .get_webview(&webview_label(&request.id)?)
@@ -42,6 +43,11 @@ pub fn browser_agent_set_locked(
             if let Some(ring) = ring {
                 session.agent_ring = ring;
             }
+            session.ring_agent = if locked {
+                agent.filter(|agent| !agent.is_empty())
+            } else {
+                None
+            };
             agent_controls_page(session)
         })
     };

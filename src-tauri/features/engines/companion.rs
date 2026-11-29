@@ -65,7 +65,10 @@ mod tests {
 
     #[test]
     fn an_agent_s_turn_gets_its_screenshots_but_not_the_tutor_s_note() {
-        let turn = companion_turn(&json!({ "mode": "companion", "agent": { "name": "Ada" } }), true);
+        let turn = companion_turn(
+            &json!({ "mode": "companion", "agent": { "name": "Ada" } }),
+            true,
+        );
         assert!(turn.note.is_none());
     }
 

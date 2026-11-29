@@ -1,6 +1,5 @@
 import {
   PaneLoading,
-  SetupState,
   SidePanelHeader,
   Skeleton,
   SkeletonControl,
@@ -105,7 +104,7 @@ function ChangesHeadSkeleton() {
 }
 
 function TerminalSkeleton() {
-  return <SetupState tool="terminal" />;
+  return <PaneLoading label="Loading the terminal" what="the terminal" />;
 }
 
 export function ContextPanelSkeleton({

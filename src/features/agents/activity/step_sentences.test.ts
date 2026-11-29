@@ -52,7 +52,7 @@ describe("step sentences", () => {
       "Handed part of the work to a sub-agent",
       "Updated its plan",
       "Posted in the Space chat",
-      "Used a connected app",
+      "Used an app",
       "Opened github.com",
     ]);
   });

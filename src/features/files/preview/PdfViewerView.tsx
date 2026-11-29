@@ -1,5 +1,5 @@
 import type { PreviewErrorComponent } from "./preview_types";
-import { IconButton, SetupState, Surface, Text } from "@misty/ui";
+import { IconButton, PaneLoading, Surface, Text } from "@misty/ui";
 import { Minus, Plus } from "lucide-react";
 import pdfWorkerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -163,7 +163,7 @@ export default function PdfViewerView({
             onLoadError={(error) =>
               setLoadError(error instanceof Error ? error.message : "This PDF could not be opened.")
             }
-            loading={<SetupState tool="PDF viewer" size="inline" />}
+            loading={<PaneLoading label="Loading the PDF viewer" what="the PDF viewer" inline />}
           >
             {pageWidth <= 0
               ? null

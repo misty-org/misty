@@ -22,6 +22,7 @@ const customPropertyDefinitionOwners = new Set([
   "src/features/agents/tutor/cursor/CursorOverlayMarkup.tsx",
   "src/features/agents/panel/MistyPanelDock.tsx",
   "src/features/agents/methods/AgentWorkspaceFrame.tsx",
+  "src/features/agents/connected-apps/app_host_theme.ts",
 ]);
 const pointerFollowingFiles = new Set([
   "src/features/agents/tutor/cursor/cursor_overlay_loop.ts",

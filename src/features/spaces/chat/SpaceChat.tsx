@@ -304,7 +304,7 @@ export function SpaceChat({
     markSpaceRead: markRead,
   });
   const framedState = (state: ReactNode) => (
-    <FramedPage header={panel ? panelHeader : undefined}>{state}</FramedPage>
+    <FramedPage toolbar={panel ? panelHeader : undefined}>{state}</FramedPage>
   );
   if (
     conversationId &&
@@ -459,7 +459,7 @@ export function SpaceChat({
   if (panel)
     return (
       <FramedPage
-        header={panelHeader}
+        toolbar={panelHeader}
         end={threadColumn}
         autoSaveId="space-chat-panel"
         workMinWidth={200}
@@ -492,7 +492,7 @@ export function SpaceChat({
     />
   );
   return (
-    <FramedPage header={header} end={side} autoSaveId="space-chat">
+    <FramedPage toolbar={header} end={side} autoSaveId="space-chat">
       <ChatStageSplit stage={stage}>{chat}</ChatStageSplit>
     </FramedPage>
   );

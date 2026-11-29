@@ -6,11 +6,12 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
+  AgentWorkCover,
   LivePointer,
   notify,
   PageStage,
-  Pressable,
-  SetupState,
+  PaneLoading,
+  type AgentAtWork,
 } from "@misty/ui";
 import { listen } from "@tauri-apps/api/event";
 import { openUrl } from "@tauri-apps/plugin-opener";
@@ -26,13 +27,23 @@ import type { AgentProfile } from "@/shared/schemas";
 import { usePresentedPageHost, visibleBrowserBounds } from "@/features/browser";
 import { invoke } from "@/native";
 import { appZoomChangedEvent } from "@/shared/hooks/use_app_zoom";
-import { useAppControl } from "./app_screen";
+import {
+  appOpenForAgentEvent,
+  runningApp,
+  runningKey,
+  takeOpenForAgent,
+  useAppControl,
+  type AgentInApp,
+} from "./app_screen";
 import type { FrameTarget } from "./host_channel";
 import { createAppPageLink } from "./native_app_link";
 import type { AppPageView, SavedDownload } from "./use_running_app";
 
 const newMount = (appId: string) =>
   `${appId.replace(/[^A-Za-z0-9_-]/g, "_").slice(0, 60)}-${crypto.randomUUID().replaceAll("-", "").slice(0, 24)}`;
+
+const PARKED_WIDTH = 1280;
+const PARKED_HEIGHT = 800;
 
 function hostShown(host: HTMLElement): boolean {
   if (host.closest("[data-tab-kept], [hidden]")) return false;
@@ -81,9 +92,29 @@ function asked(kinds: string[]): string {
   return names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names[0]!;
 }
 
-function PointerFace({ agentId, name }: { agentId: string; name: string }) {
+function PointerFace({
+  agentId,
+  name,
+  size = "glyph",
+}: {
+  agentId: string;
+  name: string;
+  size?: "glyph" | "sm";
+}) {
   const agent = usePersonalAgentsStore((state) => state.agents.find((item) => item.id === agentId));
-  return <AgentAvatar agent={agent ?? ({ id: agentId, name } as AgentProfile)} size="glyph" />;
+  return <AgentAvatar agent={agent ?? ({ id: agentId, name } as AgentProfile)} size={size} />;
+}
+
+const noCrew: AgentInApp[] = [];
+
+function atWork(agent: AgentInApp): AgentAtWork {
+  return {
+    id: agent.agentId,
+    name: agent.name,
+    tone: personTone(agent.agentId),
+    doing: agent.doing,
+    face: <PointerFace agentId={agent.agentId} name={agent.name} size="sm" />,
+  };
 }
 
 export function AppPageStage({
@@ -127,7 +158,9 @@ export function AppPageStage({
   const nameRef = useRef(appName);
   nameRef.current = appName;
   const agent = useAppControl((state) => state.agents[instance]);
+  const crew = useAppControl((state) => state.crew[instance] ?? noCrew);
   const held = useAppControl((state) => Boolean(state.held[instance]));
+  const fast = useAppControl((state) => Boolean(state.fast[instance]));
   const lowered = Boolean(agent && !held);
   const shownAgent = agent && presented ? agent.agentId : undefined;
   useEffect(() => {
@@ -250,6 +283,27 @@ export function AppPageStage({
       wanted = undefined;
       if (bounds === undefined || disposed) return;
       if (!bounds) {
+        if (phase === "closed" && takeOpenForAgent(runningKey(spaceId, appId))) {
+          const rect = host.current?.getBoundingClientRect();
+          const parked = {
+            x: 0,
+            y: 0,
+            width: rect && rect.width >= 2 ? rect.width : PARKED_WIDTH,
+            height: rect && rect.height >= 2 ? rect.height : PARKED_HEIGHT,
+          };
+          const result = await invoke<{ channel: boolean }>("space_app_page_open", {
+            request: { mount, appId, version, spaceId, ...parked },
+          });
+          if (disposed) {
+            await invoke("space_app_page_close", { request: { mount } }).catch(() => undefined);
+            return;
+          }
+          channelRef.current?.(result.channel);
+          setOpened(true);
+          await invoke("space_app_page_hide", { request: { mount } });
+          phase = "hidden";
+          return;
+        }
         if (phase !== "shown") return;
         phase = "hidden";
         setPresented(false);
@@ -258,6 +312,7 @@ export function AppPageStage({
       }
       if (phase === "shown" && sent && sameBounds(sent, bounds)) return;
       if (phase === "closed") {
+        takeOpenForAgent(runningKey(spaceId, appId));
         const result = await invoke<{ channel: boolean }>("space_app_page_open", {
           request: { mount, appId, version, spaceId, ...bounds },
         });
@@ -314,6 +369,10 @@ export function AppPageStage({
         schedule();
     };
     const stopSettled = onBrowserSettled(schedule);
+    const asked = (event: Event) => {
+      if ((event as CustomEvent<string>).detail === runningKey(spaceId, appId)) schedule();
+    };
+    window.addEventListener(appOpenForAgentEvent, asked);
     window.addEventListener("resize", schedule);
     window.addEventListener("scroll", scrolled, true);
     window.addEventListener(browserRuntimeResumeEvent, schedule);
@@ -330,6 +389,7 @@ export function AppPageStage({
       resize.disconnect();
       hidden.disconnect();
       stopSettled();
+      window.removeEventListener(appOpenForAgentEvent, asked);
       window.removeEventListener("resize", schedule);
       window.removeEventListener("scroll", scrolled, true);
       window.removeEventListener(browserRuntimeResumeEvent, schedule);
@@ -358,37 +418,67 @@ export function AppPageStage({
     setMount(newMount(appId));
   };
 
-  if (failed) return <SetupState tool={appName} error={failed} onRetry={reopen} />;
+  if (failed)
+    return (
+      <PaneLoading label={`Loading ${appName}`} what={appName} error={failed} onRetry={reopen} />
+    );
   return (
     <div className="relative flex min-h-0 flex-1 flex-col">
       <PageStage hostRef={host} placed={opened} presented={presented}>
         {shownOnce ? null : (
-          <SetupState
-            tool={appName}
-            label={`Setting up ${appName}`}
+          <PaneLoading
+            label={`Loading ${appName}`}
+            what={appName}
             stallAfterMs={APP_START_STALL_MS}
             onRetry={reopen}
           />
         )}
       </PageStage>
-      {lowered && presented ? (
-        <Pressable
-          aria-label={`Take control of ${appName}`}
-          className="absolute inset-0"
-          onPointerDown={() => useAppControl.getState().takeBack(instance)}
-        />
-      ) : null}
-      {agent && size && presented ? (
+      {crew.length && size && presented ? (
         <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
-          <LivePointer
-            name={agent.name}
-            tone={personTone(agent.agentId)}
-            left={agent.x * size.width}
-            top={agent.y * size.height}
-            doing={agent.doing}
-            face={<PointerFace agentId={agent.agentId} name={agent.name} />}
-          />
+          {crew.map((member) => (
+            <LivePointer
+              key={member.agentId}
+              name={member.name}
+              tone={personTone(member.agentId)}
+              left={member.x * size.width}
+              top={member.y * size.height}
+              doing={member.doing}
+              face={<PointerFace agentId={member.agentId} name={member.name} />}
+            />
+          ))}
         </div>
+      ) : null}
+      {lowered && presented ? (
+        <AgentWorkCover
+          agents={crew.map(atWork)}
+          fast={fast}
+          onTakeOver={() => useAppControl.getState().takeBack(instance)}
+          onSpeedUp={() => useAppControl.getState().speedUp(instance)}
+          onStop={() => {
+            for (const runId of new Set(crew.map((member) => member.runId).filter(Boolean)))
+              void invoke("agent_run_cancel", { runId }).catch(() => {});
+            useAppControl.getState().leave(instance);
+          }}
+          onScroll={(dx, dy) => {
+            void runningApp(spaceId, appId)
+              ?.screen.command("person.scroll", { dx, dy })
+              .catch(() => {});
+          }}
+          onSelect={(from, to) => {
+            void runningApp(spaceId, appId)
+              ?.screen.command("person.select", { x1: from.x, y1: from.y, x2: to.x, y2: to.y })
+              .catch(() => {});
+          }}
+          onCopy={() => {
+            void runningApp(spaceId, appId)
+              ?.screen.command<{ text?: string }>("person.copied")
+              .then((copied) => {
+                if (copied?.text) return navigator.clipboard.writeText(copied.text);
+              })
+              .catch(() => {});
+          }}
+        />
       ) : null}
       <AlertDialog open={Boolean(question)} onOpenChange={(open) => !open && answer(false)}>
         <AlertDialogContent>

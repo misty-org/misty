@@ -17,11 +17,16 @@ import {
   MenuItem,
   MenuTrigger,
   notify,
-  SetupState,
+  PaneLoading,
   Text,
   Tooltip,
 } from "@misty/ui";
-import { ENGINE_DOCS_URLS, ENGINE_IDS, ENGINE_NAMES, type EngineId } from "../channels/engines";
+import {
+  ENGINE_DOCS_URLS,
+  ENGINE_NAMES,
+  OFFERED_ENGINES,
+  type EngineId,
+} from "../channels/engines";
 import { cliApi, type CliRemoveKind, type CliVersionStatus } from "./api";
 import { CliUpdateDialog } from "./CliUpdateDialog";
 import { SignInButton } from "./SignInButton";
@@ -149,7 +154,7 @@ function CliRow({ engine }: { engine: EngineId }) {
         }
       >
         {checking ? (
-          <SetupState size="row" tool="check" label={`Checking ${name}`} onRetry={refresh} />
+          <PaneLoading label={`Checking ${name}`} what="the check" row onRetry={refresh} />
         ) : (
           action
         )}
@@ -215,7 +220,7 @@ function CliRow({ engine }: { engine: EngineId }) {
 export function ClisSection() {
   return (
     <>
-      {ENGINE_IDS.map((engine) => (
+      {OFFERED_ENGINES.map((engine) => (
         <CliRow key={engine} engine={engine} />
       ))}
     </>

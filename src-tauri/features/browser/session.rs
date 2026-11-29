@@ -14,6 +14,7 @@ pub struct BrowserSessionState {
 pub(super) struct BrowserSession {
     pub(super) agent_input_locked: bool,
     pub(super) agent_ring: bool,
+    pub(super) ring_agent: Option<String>,
     pub(super) popup_parent: Option<String>,
     pub(super) origin_space_id: Option<String>,
     pub(super) store_id: Option<String>,

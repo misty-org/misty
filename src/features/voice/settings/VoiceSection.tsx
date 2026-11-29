@@ -279,7 +279,7 @@ function VoiceRow({ props }: { props: SettingsContentProps }) {
         label="Voice"
         description={
           progress?.total
-            ? `Setting up Voicebox, ${Math.round((progress.received / progress.total) * 100)}%.`
+            ? `Downloading Voicebox, ${Math.round((progress.received / progress.total) * 100)}%.`
             : "Misty and its agents speak through Voicebox."
         }
       >

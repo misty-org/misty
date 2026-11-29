@@ -9,12 +9,12 @@ mod permissions;
 pub use agent::{
     __cmd__space_app_page_agent, __cmd__space_app_page_emulate, __cmd__space_app_page_input,
     __cmd__space_app_page_navigate, __cmd__space_app_page_pdf, __cmd__space_app_page_picture,
-    __cmd__space_app_page_steps, __tauri_command_name_space_app_page_emulate,
-    __tauri_command_name_space_app_page_pdf, space_app_page_emulate, space_app_page_pdf,
-    __tauri_command_name_space_app_page_agent, __tauri_command_name_space_app_page_input,
-    __tauri_command_name_space_app_page_navigate, __tauri_command_name_space_app_page_picture,
-    __tauri_command_name_space_app_page_steps, space_app_page_agent, space_app_page_input,
-    space_app_page_navigate, space_app_page_picture, space_app_page_steps,
+    __cmd__space_app_page_steps, __tauri_command_name_space_app_page_agent,
+    __tauri_command_name_space_app_page_emulate, __tauri_command_name_space_app_page_input,
+    __tauri_command_name_space_app_page_navigate, __tauri_command_name_space_app_page_pdf,
+    __tauri_command_name_space_app_page_picture, __tauri_command_name_space_app_page_steps,
+    space_app_page_agent, space_app_page_emulate, space_app_page_input, space_app_page_navigate,
+    space_app_page_pdf, space_app_page_picture, space_app_page_steps,
 };
 use navigation::{refuse_outside, stays_in_app};
 pub use permissions::{
@@ -83,13 +83,15 @@ fn apps_store() -> Option<String> {
     Some(hex::encode(Sha256::digest(bytes)))
 }
 
-fn bundle_url(app_id: &str, version: &str) -> Result<Url, String> {
+fn bundle_url(app_id: &str, version: &str, entry: &str) -> Result<Url, String> {
     let address = if cfg!(windows) {
         format!("http://misty-app.{app_id}.localhost/{version}/")
     } else {
         format!("misty-app://{app_id}/{version}/")
     };
-    Url::parse(&address).map_err(|_| "That app can't be opened.".to_owned())
+    Url::parse(&address)
+        .and_then(|root| root.join(entry))
+        .map_err(|_| "That app can't be opened.".to_owned())
 }
 
 fn owned(caller: &Webview, mount: &str) -> Result<Option<Webview>, String> {
@@ -185,14 +187,14 @@ pub(crate) fn close_app_pages(app: &AppHandle) -> Result<(), String> {
     Ok(())
 }
 
-async fn installed_here(app_id: &str, version: &str) -> Result<(), String> {
+async fn installed_here(app_id: &str, version: &str) -> Result<String, String> {
     let (id, release) = (app_id.to_owned(), version.to_owned());
     let installed =
         tauri::async_runtime::spawn_blocking(move || bundle::installed_manifest(&id, &release))
             .await
             .map_err(|error| error.to_string())??;
     match installed {
-        Some(_) => Ok(()),
+        Some(manifest) => Ok(manifest.entry),
         None => Err("This app isn't on this computer yet.".into()),
     }
 }
@@ -216,7 +218,7 @@ pub async fn space_app_page_open(
     }
     frames::remember_app(&app);
     let owner = caller.window().label().to_owned();
-    installed_here(&app_id, &version).await?;
+    let entry = installed_here(&app_id, &version).await?;
     let (id, release) = (app_id.clone(), version.clone());
     let serves = tauri::async_runtime::spawn_blocking(move || {
         crate::apps::app_server::declared(&id, &release)
@@ -247,7 +249,7 @@ pub async fn space_app_page_open(
     let shortcuts =
         serde_json::to_string(&crate::browser::input::shortcuts::current_shortcut_bindings(&state))
             .unwrap_or_else(|_| "[]".to_owned());
-    let first_url = bundle_url(&app_id, &version)?;
+    let first_url = bundle_url(&app_id, &version, &entry)?;
     let window_app = app.clone();
     let download_app = app.clone();
     let download_mount = mount.clone();
@@ -304,6 +306,7 @@ pub async fn space_app_page_open(
         &shortcuts,
         kiri::channel::sender_script(),
     ))
+    .initialization_script(misty_page_runtime::DIALOGS)
     .initialization_script(misty_page_runtime::CONSOLE)
     .initialization_script(misty_page_runtime::NETWORK);
     #[cfg(windows)]
@@ -325,6 +328,7 @@ pub async fn space_app_page_open(
     crate::browser::kiri_link::host_messages::install(&page)?;
     permissions::install(&app, &page, &mount)?;
     crate::browser::page_media::install(&page)?;
+    crate::browser::file_inputs::install(&page)?;
     #[cfg(target_os = "macos")]
     crate::browser::history_downloads::downloads::macos::install(&page)?;
     #[cfg(windows)]

@@ -1,5 +1,6 @@
 import { openWebTabs, pageLabel, wakeWebTab, webTabOfScope } from "@/features/browser";
 import { deviceOffline, invalidRequest, notAllowed } from "./device_failures";
+import { noteTabAgent } from "./tab_agents";
 import { browserSessionMs, buildDeviceJob, settleDeviceJob } from "./device_job";
 import type { LocalToolRequest } from "./host";
 import {
@@ -69,6 +70,7 @@ export function runTabUse(request: LocalToolRequest, started: RunEntry) {
     const tabs = openedTabs(outcome.output.tabs, target.deviceId, 1);
     if (!tabs) throw deviceOffline(name, "returned an invalid browser session.");
     await joinRunTabs(entry.runId, tabs, { person_tab: "true" });
+    if (entry.agentId) noteTabAgent(scopeId, { agentId: entry.agentId, runId: entry.runId });
     return {
       status: "open",
       scopeId,

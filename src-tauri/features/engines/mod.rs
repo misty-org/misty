@@ -12,6 +12,7 @@
 //! every permission ask answered by Misty's own gate (`gate.rs`). See NOTICE.
 
 mod acp_session;
+mod app_gateway;
 mod acp_turn;
 pub(crate) mod agent_memory;
 pub mod agy;
@@ -387,7 +388,9 @@ fn binary_mark(bin: &str) -> Option<BinaryMark> {
 
 fn probed(bin: &str, mark: Option<BinaryMark>) -> Option<Option<String>> {
     let mark = mark?;
-    let known = PROBED.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    let known = PROBED
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
     known
         .get(bin)
         .filter(|(seen, _)| *seen == mark)

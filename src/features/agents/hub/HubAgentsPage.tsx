@@ -158,12 +158,14 @@ function NewAgentDialog({
             }}
           />
         </Field>
-        <AgentVoicePicker
-          name={name.trim() || suggested}
-          voice={voice}
-          disabled={busy}
-          onChange={setVoice}
-        />
+        <Field label="Voice">
+          <AgentVoicePicker
+            name={name.trim() || suggested}
+            voice={voice}
+            disabled={busy}
+            onChange={setVoice}
+          />
+        </Field>
         <FieldError message={error} />
       </DialogBody>
       <DialogFooter>

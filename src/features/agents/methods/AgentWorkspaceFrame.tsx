@@ -91,12 +91,12 @@ export function AgentWorkspaceFrame({
       className="agent-studio @container/agent-studio flex h-full min-h-0 min-w-0 flex-1 flex-row"
       data-page={page}
     >
-      <div className="flex min-h-0 min-w-0 flex-1">
-        <FramedPage
-          autoSaveId="agent-chat"
-          workMinWidth={CHAT_MIN_WIDTH}
-          header={page === "task" ? header : undefined}
-        >
+      <FramedPage
+        autoSaveId="agent-chat"
+        workMinWidth={CHAT_MIN_WIDTH}
+        toolbar={page === "task" ? header : undefined}
+      >
+        <div className="flex min-h-0 min-w-0 flex-1">
           <div className="relative isolate min-h-0 min-w-0 flex-1 overflow-hidden">
             <div
               ref={chatPageRef}
@@ -112,20 +112,20 @@ export function AgentWorkspaceFrame({
             {page === "task" && !theirs ? sidePanel : null}
             {page === "files" ? <FilesPageSlot /> : null}
           </div>
-        </FramedPage>
-      </div>
-      {page === "task" && railShown ? (
-        <>
-          <Separator orientation="vertical" />
-          <Surface tone="sidebar" className="flex min-h-0 flex-none">
-            <ContextRail
-              conversationId={conversationId}
-              disabled={disabled}
-              onNewTask={onNewTask}
-            />
-          </Surface>
-        </>
-      ) : null}
+          {page === "task" && railShown ? (
+            <>
+              <Separator orientation="vertical" />
+              <Surface tone="sidebar" className="flex min-h-0 flex-none">
+                <ContextRail
+                  conversationId={conversationId}
+                  disabled={disabled}
+                  onNewTask={onNewTask}
+                />
+              </Surface>
+            </>
+          ) : null}
+        </div>
+      </FramedPage>
     </div>
   );
 }

@@ -180,6 +180,7 @@ fn apply_browser_pointer_tracking(webview: &Webview, enabled: bool) -> Result<()
 pub mod agent_pages;
 #[cfg(desktop)]
 pub mod app_windows;
+pub mod file_inputs;
 pub mod history_downloads;
 pub mod input;
 pub mod kiri_link;

@@ -18,6 +18,7 @@ export interface RunRow {
   runId: string;
   conversationId: string;
   engine: string;
+  agentId?: string;
   mode: string;
   state: "running" | "needs-you" | "completed" | "failed" | "canceled";
   startedAt: number;

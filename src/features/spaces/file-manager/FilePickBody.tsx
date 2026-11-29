@@ -1,4 +1,4 @@
-import { Button, DialogFooter, EmptyState, SetupState, Spinner, Text } from "@misty/ui";
+import { Button, EmptyState, PaneLoading, Spinner, Text } from "@misty/ui";
 import { useAppStore } from "@/app/shell";
 import { useSpacesStore } from "../list/use_spaces_store";
 import { preferredDefaultSpace } from "../routes/default_space";
@@ -44,21 +44,19 @@ function PickFooter({
     ? Boolean(target)
     : Boolean(folder) || (files.length > 0 && reachable);
   return (
-    <DialogFooter className="px-6 pb-5 pt-3">
-      <div className="mr-auto flex min-w-0 items-center gap-2">
-        {busy ? <Spinner label="Opening files" /> : null}
-        {failure ? (
-          <Text tone="danger" role="alert">
-            {failure}
-          </Text>
-        ) : null}
-      </div>
-      <Button variant="quiet" size="lg" disabled={busy} onClick={onCancel}>
+    <>
+      {busy ? <Spinner label="Opening files" /> : null}
+      {failure ? (
+        <Text size="meta" tone="danger" role="alert">
+          {failure}
+        </Text>
+      ) : null}
+      <span className="flex-1" />
+      <Button variant="quiet" disabled={busy} onClick={onCancel}>
         Cancel
       </Button>
       <Button
         variant="primary"
-        size="lg"
         widthOf={["Open", "Choose"]}
         disabled={busy || !ready}
         onClick={() => {
@@ -69,7 +67,7 @@ function PickFooter({
       >
         {choice.folders ? "Choose" : "Open"}
       </Button>
-    </DialogFooter>
+    </>
   );
 }
 
@@ -107,9 +105,9 @@ export default function FilePickBody({
 
   if (grant.status === "checking" || grant.status === "failed")
     return (
-      <SetupState
-        tool="files"
+      <PaneLoading
         label="Checking access to your files"
+        what="Files"
         error={grant.status === "failed" ? grant.message : null}
         onRetry={check}
       />

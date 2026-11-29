@@ -2,7 +2,8 @@ import { invoke } from "@tauri-apps/api/core";
 import { useEffect, useRef, useState } from "react";
 import { usePresentedPageHost } from "@/features/browser";
 import { useBrowserRuntimeStore } from "@/features/app-windows";
-import { SetupState, Surface, Text } from "@misty/ui";
+import { PaneLoading, Surface, Text } from "@misty/ui";
+import { loadRunEntry } from "../tools/run_contexts";
 import { agentTab, setShownAgentTab, wakeAgentTab } from "../tabs/agent_tabs";
 import { useAgentBrowser } from "./agent_browser_store";
 import { agentPageKey, useAgentPageGeometry } from "./use_agent_page_geometry";
@@ -13,11 +14,26 @@ export function AgentBrowserStage({
   scopeId,
   locked,
   picture,
+  runId,
 }: {
   scopeId: string;
   locked: boolean;
   picture?: string;
+  runId?: string;
 }) {
+  const [agent, setAgent] = useState<string>();
+  useEffect(() => {
+    if (!runId) return;
+    let current = true;
+    void loadRunEntry(runId)
+      .then((entry) => {
+        if (current && entry?.agentId) setAgent(entry.agentId);
+      })
+      .catch(() => {});
+    return () => {
+      current = false;
+    };
+  }, [runId]);
   const ref = useRef<HTMLDivElement>(null);
   const viewId = useAgentBrowser((state) => state.tabs[scopeId]?.viewId ?? "");
   const presented = useBrowserRuntimeStore((state) =>
@@ -61,8 +77,9 @@ export function AgentBrowserStage({
       request: { id: viewId },
       locked,
       ring: locked,
+      agent: agent ?? null,
     }).catch(() => undefined);
-  }, [viewId, locked]);
+  }, [viewId, locked, agent]);
 
   return (
     <Surface
@@ -96,7 +113,11 @@ export function AgentBrowserStage({
           </Text>
         ) : (
           <div className="absolute inset-0">
-            <SetupState tool="browser" onRetry={() => setAttempt((value) => value + 1)} />
+            <PaneLoading
+              label="Loading the browser"
+              what="the browser"
+              onRetry={() => setAttempt((value) => value + 1)}
+            />
           </div>
         )}
       </Surface>

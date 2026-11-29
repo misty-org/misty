@@ -32,7 +32,6 @@ fn is_person_input(kind: gdk::EventType) -> bool {
             | MotionNotify
             | KeyPress
             | KeyRelease
-            | Scroll
             | TouchBegin
             | TouchUpdate
             | TouchEnd

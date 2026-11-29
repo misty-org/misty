@@ -70,7 +70,11 @@ export function SpaceChatPanel(props: { side: "left" | "right"; onClose: () => v
       }}
     >
       {space ? (
-        <ToolSuspense tool="chat" frame={(state) => <FramedPage header={bar}>{state}</FramedPage>}>
+        <ToolSuspense
+          label="Loading the chat"
+          what="the chat"
+          frame={(state) => <FramedPage toolbar={bar}>{state}</FramedPage>}
+        >
           <SpaceChat
             spaceId={space.id}
             spaceName={spaceNavigationName(space)}
@@ -81,7 +85,7 @@ export function SpaceChatPanel(props: { side: "left" | "right"; onClose: () => v
           />
         </ToolSuspense>
       ) : (
-        <FramedPage header={bar}>{chatSkeleton}</FramedPage>
+        <FramedPage toolbar={bar}>{chatSkeleton}</FramedPage>
       )}
     </Surface>
   );

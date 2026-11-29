@@ -39,7 +39,7 @@ baseline only shrinks. Write code that never trips one, rather than code that wa
 - `leading-icon-in-list-row`: list rows start with their text: use ListRow with label, state and menu, and no leading icon
 - `chip-row`: never a row of category chips or section buttons: stack a list's groups as Shelfs or under SectionHeadings, give a page's sections headed groups down the page, filter with CollectionFilterMenu, and put a bar's controls in CollectionControls
 - `sparkles-icon`: never the sparkles star (it reads as AI filler): pick an icon for what the thing is, such as Cpu for a model, Globe for web research or ScrollText for a skill
-- `skeleton-fallback`: load a tool's code with lazyTool inside ToolSuspense, which says "Setting up the code editor" and offers Try again; never a skeleton or PaneLoading fallback, which stand in for data only
+- `skeleton-fallback`: load a tool's code with lazyTool inside ToolSuspense, which shows PaneLoading's spinner and offers Try again if the code can't be fetched; never a bare Suspense with a skeleton or spinner fallback
 - `duckduckgo`: the agent browser opens on a blank page and searches with Google, never DuckDuckGo
 - `half-pixel-edge`: an edge is never 0.5px: use var(--hairline) or the hairline-outline utility (1px below 2x screens, 0.5px on them); a half pixel fades out on Windows' scaled displays and rounded corners look cut off
 - `focus-ring`: focus never draws a ring, outline or glow: a focused control shows its hover wash (Pressable, Button and IconButton already do), a field its edge

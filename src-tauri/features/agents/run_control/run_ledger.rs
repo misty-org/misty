@@ -67,8 +67,8 @@ pub(super) fn record_start(
     let chat = body["conversation_id"].as_str().unwrap_or("");
     connection.execute(
         "INSERT INTO agent_run_ledger
-             (run_id, account, conversation_id, engine, mode, started_at, updated_at, state)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?6, 'running')
+             (run_id, account, conversation_id, engine, mode, started_at, updated_at, state, agent_id)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?6, 'running', ?7)
          ON CONFLICT(run_id) DO NOTHING",
         params![
             run_id,
@@ -76,7 +76,8 @@ pub(super) fn record_start(
             chat,
             engine_of(body),
             facts.mode_id,
-            now
+            now,
+            facts.agent_id
         ],
     )?;
     connection.execute(
@@ -252,6 +253,7 @@ pub struct LedgerRow {
     pub run_id: String,
     pub conversation_id: String,
     pub engine: String,
+    pub agent_id: String,
     pub mode: String,
     pub state: String,
     pub started_at: i64,
@@ -271,7 +273,7 @@ pub(super) fn rows(
     }
     let marks = vec!["?"; chats.len()].join(",");
     let sql = format!(
-        "SELECT run_id, conversation_id, engine, mode, state, started_at, updated_at, tools, files
+        "SELECT run_id, conversation_id, engine, mode, state, started_at, updated_at, tools, files, agent_id
          FROM agent_run_ledger WHERE account = ? AND conversation_id IN ({marks})
          ORDER BY started_at DESC LIMIT ?"
     );
@@ -291,6 +293,7 @@ pub(super) fn rows(
             updated_at: row.get(6)?,
             tools: row.get(7)?,
             files: serde_json::from_str(&files).unwrap_or_default(),
+            agent_id: row.get(9)?,
         })
     })?;
     rows.collect()

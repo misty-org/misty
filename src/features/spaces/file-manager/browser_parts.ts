@@ -182,7 +182,6 @@ export function keyCommands(pane: PaneApi, extras: KeyExtras): FilesKeyCommands 
   const renamable = one !== undefined && sourceOf(one).canRename;
   const up = enclosing(state.place);
   const trashable = picked.length > 0 && picked.every((item) => sourceOf(item).canTrash);
-  const changes = !pick;
   const fixed = usePlacesStore.getState().places;
   const goTo = (which: "home" | "desktop" | "documents" | "downloads" | "applications") => {
     const path = fixed?.[which];
@@ -209,24 +208,24 @@ export function keyCommands(pane: PaneApi, extras: KeyExtras): FilesKeyCommands 
     forward: state.forward,
     quickLook: () => one && !one.folder && state.setQuick(one),
     info: () => extras.setInfo((on) => !on),
-    rename: changes && one && renamable ? () => actions.rename(one) : undefined,
-    duplicate: changes && local ? () => actions.duplicate(picked) : undefined,
-    copy: changes && local ? () => actions.clip(picked, false) : undefined,
-    cut: changes && local && granted ? () => actions.clip(picked, true) : undefined,
-    paste: changes && canPasteIn(state.place, granted) ? () => void actions.paste() : undefined,
+    rename: one && renamable ? () => actions.rename(one) : undefined,
+    duplicate: local ? () => actions.duplicate(picked) : undefined,
+    copy: local ? () => actions.clip(picked, false) : undefined,
+    cut: local && granted ? () => actions.clip(picked, true) : undefined,
+    paste: canPasteIn(state.place, granted) ? () => void actions.paste() : undefined,
     copyPath: () => picked.length && actions.copyPath(picked),
     reveal: () => one && actions.reveal(one),
-    trash: changes && trashable ? () => void actions.trash(picked) : undefined,
-    deleteNow: changes && granted && local ? () => actions.deleteNow(picked) : undefined,
+    trash: trashable ? () => void actions.trash(picked) : undefined,
+    deleteNow: granted && local ? () => actions.deleteNow(picked) : undefined,
     newFolder:
-      changes && canCreateIn(state.place, granted) ? () => actions.create("folder") : undefined,
-    undo: changes && granted ? () => void stepUndo("undo") : undefined,
-    redo: changes && granted ? () => void stepUndo("redo") : undefined,
+      canCreateIn(state.place, granted) ? () => actions.create("folder") : undefined,
+    undo: granted ? () => void stepUndo("undo") : undefined,
+    redo: granted ? () => void stepUndo("redo") : undefined,
     search: extras.focusSearch,
     toggleHidden: extras.toggleHidden,
     view: (which) => extras.setView(which),
     goTo: granted ? goTo : undefined,
-    goToFolder: changes && granted ? state.editPath : undefined,
+    goToFolder: granted ? state.editPath : undefined,
     clear: () => state.select([]),
   };
 }

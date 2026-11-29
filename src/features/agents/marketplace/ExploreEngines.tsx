@@ -1,6 +1,10 @@
 import { BookOpen, ExternalLink, RefreshCw } from "lucide-react";
 import { useState } from "react";
-import { ENGINE_DOCS_URLS, ENGINE_IDS, type EngineId } from "@/features/engine-config/channels";
+import {
+  ENGINE_DOCS_URLS,
+  OFFERED_ENGINES,
+  type EngineId,
+} from "@/features/engine-config/channels";
 import {
   cliApi,
   CliUpdateDialog,
@@ -45,7 +49,7 @@ import { useExploreNav, type BarAction } from "./explore_view";
 import { ActionButton } from "./ListingRows";
 import { sourceLabel } from "./PluginMaker";
 
-const isEngineId = (id: string): id is EngineId => ENGINE_IDS.some((engine) => engine === id);
+const isEngineId = (id: string): id is EngineId => OFFERED_ENGINES.some((engine) => engine === id);
 
 export function EngineTile({
   engine,

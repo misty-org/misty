@@ -27,9 +27,13 @@ pub struct DirectTool {
     pub input_schema: Value,
     pub read_only: bool,
     pub destructive: bool,
+    pub ui: Option<String>,
+    pub for_model: bool,
+    pub for_app: bool,
+    pub definition: Value,
 }
 
-fn upper(text: &str) -> String {
+pub(super) fn upper(text: &str) -> String {
     text.chars()
         .map(|c| {
             if c.is_ascii_alphanumeric() {
@@ -65,6 +69,10 @@ pub fn tool_of(app: &str, tool: &Value) -> Option<DirectTool> {
         input_schema: tool["inputSchema"].clone(),
         read_only: hint("readOnlyHint"),
         destructive: hint("destructiveHint"),
+        ui: super::views::resource_of(tool),
+        for_model: super::views::visible_to(tool, "model"),
+        for_app: super::views::visible_to(tool, "app"),
+        definition: tool.clone(),
         name,
     })
 }
@@ -76,7 +84,7 @@ fn tool_cache() -> &'static ToolCache {
     CACHE.get_or_init(Default::default)
 }
 
-fn http() -> Result<reqwest::Client, Failure> {
+pub(super) fn http() -> Result<reqwest::Client, Failure> {
     crate::engine_config::support::http_client().map_err(|_| {
         rejected(
             "apps_unreachable",
@@ -147,7 +155,7 @@ fn signed_out(connection: &Connection) -> Failure {
     )
 }
 
-async fn with_token<T, F, Fut>(
+pub(super) async fn with_token<T, F, Fut>(
     account: &str,
     connection: &Connection,
     work: F,
@@ -255,7 +263,12 @@ pub async fn search_into(
     let mut every = Vec::new();
     for connection in &list {
         if let Ok(tools) = tools_of(account, connection).await {
-            every.extend(tools.into_iter().map(|tool| (connection.clone(), tool)));
+            every.extend(
+                tools
+                    .into_iter()
+                    .filter(|tool| tool.for_model)
+                    .map(|tool| (connection.clone(), tool)),
+            );
         }
     }
     for query in queries {
@@ -313,7 +326,10 @@ pub async fn schemas(account: &str, slugs: &[String]) -> BTreeMap<String, Value>
         let Ok(tools) = tools_of(account, connection).await else {
             continue;
         };
-        for tool in tools.into_iter().filter(|tool| slugs.contains(&tool.slug)) {
+        for tool in tools
+            .into_iter()
+            .filter(|tool| tool.for_model && slugs.contains(&tool.slug))
+        {
             out.insert(
                 tool.slug.clone(),
                 json!({
@@ -327,7 +343,7 @@ pub async fn schemas(account: &str, slugs: &[String]) -> BTreeMap<String, Value>
     out
 }
 
-async fn resolve(
+pub(super) async fn resolve(
     account: &str,
     slug: &str,
     requested: &str,
@@ -341,7 +357,7 @@ async fn resolve(
         if let Some(tool) = tools_of(account, connection)
             .await?
             .into_iter()
-            .find(|tool| tool.slug == slug)
+            .find(|tool| tool.for_model && tool.slug == slug)
         {
             matches.push((connection.clone(), tool));
         }
@@ -448,6 +464,9 @@ pub async fn execute(account: &str, store: &Store, call: ExecuteCall) -> Result<
                 async move { client::call(http_ref, &url, &token, &name, arguments_ref).await }
             })
             .await?;
+            if tool_ref.ui.is_some() {
+                super::views::remember(&connection_ref.id, &tool_ref.name, arguments_ref, &result);
+            }
             Ok(Executed::Done {
                 result: shaped(slug_ref, &result)?,
             })

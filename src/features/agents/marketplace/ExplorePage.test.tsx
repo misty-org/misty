@@ -17,7 +17,7 @@ const top = (kind: string) => JSON.parse(shards[root.listings[kind].top.path]);
 const engines = [
   { id: "claude", name: "Claude Code", installed: true, version: "2", supportsMcp: true },
   { id: "codex", name: "Codex", installed: true, version: "1", supportsMcp: true },
-  { id: "gemini", name: "Gemini CLI", installed: true, version: "1", supportsMcp: true },
+  { id: "grok", name: "Grok CLI", installed: true, version: "1", supportsMcp: true },
 ];
 
 function answer(command: string, args?: Record<string, unknown>): unknown {
@@ -184,7 +184,7 @@ describe("Explore, from the registry's index", () => {
     };
     expect(sent.skill.registry.id).toBe(skill!.id);
     expect(sent.skill.bundle.sha256).toMatch(/^[0-9a-f]{64}$/);
-    expect(sent.targets.sort()).toEqual(["claude", "codex", "gemini"]);
+    expect(sent.targets.sort()).toEqual(["claude", "codex", "grok"]);
   });
 
   it("makes an agent from a template's bundled Markdown", async () => {
@@ -220,7 +220,7 @@ describe("Explore, from the registry's index", () => {
     };
     expect(request.id).toBe(plugin!.id);
     expect(request.native.sort()).toEqual(["claude", "codex"]);
-    expect(request.skillTargets).toEqual(["gemini"]);
+    expect(request.skillTargets).toEqual(["grok"]);
   });
 
   it("asks an MCP server's keys in its details sheet and runs it with them", async () => {

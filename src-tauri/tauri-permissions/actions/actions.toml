@@ -54,6 +54,9 @@ permissions = [
   "allow-apps-tool-execute",
   "allow-apps-tool-schemas",
   "allow-apps-tool-search",
+  "allow-apps-view-call",
+  "allow-apps-view-open",
+  "allow-apps-view-read",
   "allow-direct-apps-catalog",
   "allow-direct-apps-check",
   "allow-direct-apps-icon",
@@ -124,6 +127,7 @@ permissions = [
   "allow-system-memory-pressure",
   "allow-window-set-maximize-button",
   "allow-window-show-snap-layouts",
+  "allow-window-zoom-toggle",
 ]
 
 [[set]]
@@ -149,6 +153,7 @@ permissions = [
   "allow-browser-agent-grant-register",
   "allow-browser-agent-grant-revoke",
   "allow-browser-agent-set-locked",
+  "allow-browser-agent-tone-text",
   "allow-browser-clear-website-data",
   "allow-browser-context-menu-select",
   "allow-browser-page-cancel-pick",
@@ -473,6 +478,7 @@ permissions = [
   "allow-space-app-tools-standby",
   "allow-space-app-tools-withdraw",
   "allow-space-app-mcp-register",
+  "allow-space-apps-describe",
   "allow-space-app-mcp-unregister",
   "allow-space-app-agent-files",
   "allow-space-app-page-close",
@@ -494,8 +500,6 @@ permissions = [
   "allow-space-app-page-take-bytes",
   "allow-space-apps-forget-permissions",
   "allow-space-apps-sign-out",
-  "allow-space-app-program-offer",
-  "allow-space-app-program-withdraw",
   "allow-app-server-url",
   "allow-app-server-install",
   "allow-app-server-state",

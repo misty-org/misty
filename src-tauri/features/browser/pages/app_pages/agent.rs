@@ -25,6 +25,9 @@ const OPERATIONS: &[&str] = &[
     "networkClear",
     "networkRequest",
     "verify",
+    "dialogSeen",
+    "dropFiles",
+    "upload",
 ];
 
 #[derive(Debug, Deserialize)]
@@ -62,6 +65,16 @@ pub async fn space_app_page_agent(
         return Err("That isn't something Misty reads or does in an app.".into());
     }
     let page = owned(&caller, &request.mount)?.ok_or("The app has closed.")?;
+    if request.operation == "upload" {
+        let files = request.args["files"].clone();
+        let args = json!({
+            "documentId": request.args["documentId"],
+            "step": {"action": "upload", "ref": request.args["ref"]},
+            "file": files[0],
+            "files": files,
+        });
+        return call(&page, "perform", &args).await;
+    }
     call(&page, &request.operation, &request.args).await
 }
 
@@ -408,7 +421,10 @@ pub struct AppPagePdfRequest {
 }
 
 #[tauri::command]
-pub async fn space_app_page_pdf(caller: Webview, request: AppPagePdfRequest) -> Result<Value, String> {
+pub async fn space_app_page_pdf(
+    caller: Webview,
+    request: AppPagePdfRequest,
+) -> Result<Value, String> {
     crate::project::person_window(&caller)?;
     let page = owned(&caller, &request.mount)?.ok_or("The app has closed.")?;
     let host = AppHost {

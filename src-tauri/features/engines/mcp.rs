@@ -37,6 +37,7 @@ pub(crate) use agent_servers::agent_servers;
 mod tools;
 
 use tools::*;
+pub(super) use tools::{result_content, tool_error};
 pub(crate) use tools::{is_misty_wire_name, names_misty_tool};
 
 const CATALOG: &str = include_str!("../agents/runs/local_prompt/catalog.json");
@@ -102,10 +103,10 @@ earlier chat with this person. Use it before saying you don't remember.";
 const APPS_INSTRUCTIONS: &str = "The integration_* tools reach the apps the user connected in \
 Misty (such as Notion, Linear or Gmail), signed in as them: find a tool with integration_search, \
 then run it with integration_execute. Prefer them to the app's web page.";
-const APP_PROGRAM_INSTRUCTIONS: &str = "Some app_* tools belong to an app that runs on this computer, \
-such as SoundCraft: they work only in your working folder, so give them paths there, and their open \
-session stays from one call and turn to the next. To keep what one makes (a bounced mix, a saved \
-session), add the file to the Space with file_upload.";
+const APP_GATEWAY_INSTRUCTIONS: &str = "Apps installed in Misty (a drawing app, a music app, an \
+editor) are reached in three steps: apps_list finds the app for the job, app_tools lists that app's own \
+tools, and app_call calls one. An app's tools act only on that app, in its own tab where the person can \
+watch; if they don't cover a step, use the screen tools on that app's tab.";
 const SAVE_AS: &str = "saveAs";
 const SAVE_AS_HINT: &str = " To keep what a program collects, pass saveAs with a file in your \
 working folder (such as \"outputs/listings.json\"): the whole return value is written there (a string \
@@ -178,10 +179,7 @@ impl Caller {
         } else {
             INSTRUCTIONS
         };
-        let mut base = format!("{space} {APPS_INSTRUCTIONS} {RECALL_INSTRUCTIONS}");
-        if crate::apps::program::any_offered() {
-            base = format!("{base} {APP_PROGRAM_INSTRUCTIONS}");
-        }
+        let mut base = format!("{space} {APPS_INSTRUCTIONS} {APP_GATEWAY_INSTRUCTIONS} {RECALL_INSTRUCTIONS}");
         if crate::files::agent_paths::tools::disk_on() {
             base = format!("{base} {}", crate::files::agent_paths::tools::INSTRUCTIONS);
         }
@@ -318,6 +316,13 @@ async fn call_tool(app: &AppHandle, caller: &Caller, params: &Value) -> Value {
             }),
         };
     }
+    if super::app_gateway::is_gateway(name) {
+        let call_id = wire
+            .map(str::to_string)
+            .unwrap_or_else(|| format!("mcp_{}", uuid::Uuid::new_v4().simple()));
+        return super::app_gateway::call(app, &caller.run_id, call_id, name, &params["arguments"])
+            .await;
+    }
     if let Some((internal, _)) = crate::apps::mcp::resolve(name) {
         let host = AppToolHost { app: app.clone() };
         let outcome = host
@@ -414,8 +419,7 @@ async fn tools_for(app: &AppHandle, caller: &Caller) -> Vec<Value> {
     if super::agent_memory::place_of(&caller.run_id).is_some() {
         super::agent_memory::index::listen(app);
     }
-    let space = crate::agents::run_control::local_tools::space_of_run(app, &caller.run_id).await;
-    tools.extend(crate::apps::mcp::offered_in(space.as_deref()));
+    tools.extend(super::app_gateway::tools());
     tools
 }
 
@@ -566,30 +570,6 @@ fn close_sessions(gone: impl Fn(&str) -> bool) {
     });
 }
 
-fn tell_tool_changes() {
-    tauri::async_runtime::spawn(async move {
-        let mut changes = crate::apps::mcp::changes();
-        let mut offered = crate::apps::mcp::offered();
-        while changes.changed().await.is_ok() {
-            let now = crate::apps::mcp::offered();
-            if now == offered {
-                continue;
-            }
-            offered = now;
-            let peers: Vec<Peer<RoleServer>> = {
-                let mut open = open();
-                open.retain(|entry| !entry.peer.is_transport_closed());
-                open.iter().map(|entry| entry.peer.clone()).collect()
-            };
-            for peer in peers {
-                tauri::async_runtime::spawn(async move {
-                    let _ = peer.notify_tool_list_changed().await;
-                });
-            }
-        }
-    });
-}
-
 const USUAL_PORT: u16 = 47600;
 
 async fn port(app: &AppHandle) -> Option<u16> {
@@ -615,7 +595,6 @@ async fn port(app: &AppHandle) -> Option<u16> {
             StreamableHttpServerConfig::default(),
         );
         let router = Router::new().route("/mcp", any(serve)).with_state(service);
-        tell_tool_changes();
         tauri::async_runtime::spawn(async move {
             let _ = axum::serve(listener, router).await;
         });

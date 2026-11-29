@@ -8,7 +8,7 @@ const LabNoteBodyEditor = lazyTool(async () => {
 
 export function LiveNoteBodyEditor(props: LabNoteBodyEditorProps) {
   return (
-    <ToolSuspense tool="note editor" size="inline">
+    <ToolSuspense label="Loading the note editor" what="the note editor" inline>
       <LabNoteBodyEditor {...props} />
     </ToolSuspense>
   );

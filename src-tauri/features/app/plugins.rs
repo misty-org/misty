@@ -40,6 +40,10 @@ pub fn register(builder: Builder<Wry>) -> Builder<Wry> {
             crate::files::protocol::handle,
         )
         .register_asynchronous_uri_scheme_protocol(
+            crate::agents::connected_apps::direct::sandbox::SCHEME,
+            crate::agents::connected_apps::direct::sandbox::handle,
+        )
+        .register_asynchronous_uri_scheme_protocol(
             crate::apps::scheme::SCHEME,
             crate::apps::scheme::handle,
         )

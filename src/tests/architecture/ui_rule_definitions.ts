@@ -247,9 +247,9 @@ export const uiRules = {
     pattern: /fallback=\{\s*<(?:\w*Skeleton|PaneLoading)\b/g,
     jsx: true,
     guidance:
-      "load a tool's code with lazyTool inside ToolSuspense, which says \"Setting up the code " +
-      'editor" and offers Try again; never a skeleton or PaneLoading fallback, which stand in for data ' +
-      "only",
+      "load a tool's code with lazyTool inside ToolSuspense, which shows PaneLoading's spinner and " +
+      "offers Try again if the code can't be fetched; never a bare Suspense with a skeleton or spinner " +
+      "fallback",
   },
   duckduckgo: {
     pattern: /duckduckgo/gi,

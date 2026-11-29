@@ -33,7 +33,7 @@ import { channelsApi } from "./api";
 import { ChannelRow } from "./ChannelRow";
 import {
   CC_SWITCH_ENGINES,
-  ENGINE_IDS,
+  OFFERED_ENGINES,
   ENGINE_NAMES,
   OFFICIAL_EDITABLE_ENGINES,
   type EngineId,
@@ -75,7 +75,7 @@ export function EnginePicker({
         <SelectValue />
       </SelectTrigger>
       <SelectContent>
-        {ENGINE_IDS.map((id) => (
+        {OFFERED_ENGINES.map((id) => (
           <SelectItem
             key={id}
             value={id}

@@ -41,6 +41,9 @@ fn tool_name(raw: &str) -> String {
 
 fn target_of(args: &Value) -> String {
     let args = as_object(args).unwrap_or(Value::Null);
+    if let (Some(app), Some(tool)) = (args["app"].as_str(), args["tool"].as_str()) {
+        return clip(&crate::apps::mcp::step_line(app, tool, &args["input"]));
+    }
     ["file_path", "path", "notebook_path", "url", "href"]
         .iter()
         .find_map(|key| args[*key].as_str().filter(|text| !text.trim().is_empty()))

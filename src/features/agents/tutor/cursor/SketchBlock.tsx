@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Play, Shapes } from "lucide-react";
 import { openReading } from "@/features/voice";
-import { Button, notify, SetupState, sketchInk, Surface, Text } from "@misty/ui";
+import { Button, notify, PaneLoading, sketchInk, Surface, Text } from "@misty/ui";
 import { spacesSnapshot, windowSpace } from "@/features/app-windows";
 import { spacesGateway } from "../../spaces-gateway/spaces_gateway";
 import { withPictures } from "./companion_pictures";
@@ -156,7 +156,7 @@ export function SketchBlock({ source }: { source: string }) {
         <div ref={canvas} className="grid size-full place-items-center" />
         {!drawn && !failed && (
           <div className="absolute inset-0">
-            <SetupState tool="sketch" label="Drawing the sketch" />
+            <PaneLoading label="Drawing the sketch" what="the sketch" />
           </div>
         )}
       </Surface>

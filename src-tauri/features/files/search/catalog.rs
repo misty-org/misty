@@ -361,7 +361,10 @@ pub(super) fn store_progress(
             .map(|_| ())
             .map_err(manifest_error),
         None => manifest
-            .execute("DELETE FROM search_meta WHERE key = ?1", params![SCAN_AFTER])
+            .execute(
+                "DELETE FROM search_meta WHERE key = ?1",
+                params![SCAN_AFTER],
+            )
             .map(|_| ())
             .map_err(manifest_error),
     }

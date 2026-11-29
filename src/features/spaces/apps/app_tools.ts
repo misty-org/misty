@@ -3,6 +3,7 @@ import type { LocalToolHandler } from "@/features/agents";
 import { invoke } from "@/native";
 import { AGENT_META, agentOfRun, noteAppAgent } from "./app_agents";
 import { createAppMcpClient, McpRemoteError, McpUnreachable } from "./app_mcp_client";
+import type { McpTool } from "./app_mcp_client";
 import { registerAppTools, serveAppTools, unregisterAppTools } from "./app_tool_server";
 import type { HostChannel } from "./host_channel";
 import { agentFiles } from "./app_screen_tools";
@@ -59,6 +60,11 @@ async function withFiles(
   return next;
 }
 
+const forAgents = (tool: McpTool) => {
+  const visibility = schemaOf(schemaOf(tool._meta)?.ui)?.visibility;
+  return !Array.isArray(visibility) || visibility.includes("model");
+};
+
 const maybeRan = (error: unknown) =>
   new Error(
     `${messageOf(error)} It may or may not have run in the app; check before doing it again.`,
@@ -105,7 +111,7 @@ export function offerAppTools(options: {
   };
 
   const offer = async () => {
-    const tools = options.mcp ? await client.listTools() : [];
+    const tools = options.mcp ? (await client.listTools()).filter(forAgents) : [];
     if (!live) return;
     const handlers: Record<string, LocalToolHandler> = {
       ...(extra?.handlers((tool) => appToolName(appId, tool)) ?? {}),
@@ -160,6 +166,7 @@ export function offerAppTools(options: {
               call: callId,
               quiet: tool.annotations?.readOnlyHint === true,
               title: tool.title,
+              fast: useAppControl.getState().fast[session] === true,
             },
             { timeoutMs: PAGE_TOOL_LIMIT_MS },
           );

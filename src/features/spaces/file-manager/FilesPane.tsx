@@ -90,8 +90,7 @@ const MainArea = memo(function MainArea({
 }) {
   const pane = usePane();
   const { store } = pane;
-  const picking = Boolean(pane.pick);
-  const choices = useFilesChoices(picking);
+  const choices = useFilesChoices();
   const place = useBrowser((state) => state.place);
   const selected = useBrowser((state) => state.selected);
   const lead = useBrowser((state) => state.lead);
@@ -165,13 +164,12 @@ function PaneBody({
 }) {
   const pane = usePane();
   const { store, granted, pick, actions } = pane;
-  const picking = Boolean(pick);
-  const choices = useFilesChoices(picking);
+  const choices = useFilesChoices();
   const { hidden, sort, view } = choices;
   const place = useBrowser((state) => state.place);
   const query = useBrowser((state) => state.query);
   const listing = useListing(place, hidden);
-  useIgnoreOffer(place, listing.items, !picking);
+  useIgnoreOffer(place, listing.items, true);
   const index = useIndexStatus(granted);
   const searched = useIndexSearch(place, query, index);
   const base = searched
@@ -228,18 +226,17 @@ function PaneBody({
           },
           dropTarget:
             item.folder &&
-            !picking &&
             (item.source.kind === "drive" || localPath(item) !== undefined),
         });
         cards.current.set(item, made);
         return made;
       }),
-    [items, actions, store, picking],
+    [items, actions, store],
   );
 
   const drag = useMemo(
     () =>
-      picking || !browsable(place)
+      !browsable(place)
         ? undefined
         : {
             canDrop: (target: string) => {
@@ -263,11 +260,11 @@ function PaneBody({
             carries: (ids: ReadonlyArray<string>) =>
               carryFiles(ids.flatMap((id) => shown.get(id) ?? [])),
           },
-    [picking, place, shown, actions, store],
+    [place, shown, actions, store],
   );
   const dropHere = useMemo(
     () =>
-      picking || !takesDrop(place)
+      !takesDrop(place)
         ? undefined
         : {
             canDrop: (ids: ReadonlyArray<string>, copy: boolean) =>
@@ -275,7 +272,7 @@ function PaneBody({
             onDrop: (ids: ReadonlyArray<string>, copy: boolean) =>
               actions.dropInto(place, draggedItems(ids, shown), copy),
           },
-    [picking, place, shown, actions],
+    [place, shown, actions],
   );
 
   const hiddenToggle = browsable(place)
@@ -289,22 +286,18 @@ function PaneBody({
   );
   const hasItems = items.length > 0;
   const background = useMemo(
-    (): BackgroundMenu =>
-      picking
-        ? { hidden: hiddenToggle }
-        : {
-            create: canCreateIn(place, granted) ? actions.create : undefined,
-            paste: canPasteIn(place, granted) ? () => void actions.paste() : undefined,
-            duplicates:
-              granted && place.kind === "disk" ? () => actions.duplicates(place.path) : undefined,
-            emptyTrash:
-              mayEmptyTrash && hasItems ? () => actions.emptyTrash(trashSpace) : undefined,
-            goToFolder: granted ? () => store.getState().editPath() : undefined,
-            hidden: hiddenToggle,
-          },
+    (): BackgroundMenu => ({
+      create: canCreateIn(place, granted) ? actions.create : undefined,
+      paste: canPasteIn(place, granted) ? () => void actions.paste() : undefined,
+      duplicates:
+        granted && place.kind === "disk" ? () => actions.duplicates(place.path) : undefined,
+      emptyTrash:
+        mayEmptyTrash && hasItems ? () => actions.emptyTrash(trashSpace) : undefined,
+      goToFolder: granted ? () => store.getState().editPath() : undefined,
+      hidden: hiddenToggle,
+    }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [
-      picking,
       place,
       granted,
       actions,

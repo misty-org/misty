@@ -9,7 +9,7 @@ import {
 } from "./client/session";
 import { readDeploymentScope, resolveApiBase } from "./deployment/api";
 import { validEvent, type AccountEvent, type Subscriber } from "./account_event_model";
-
+import { onWindowFocus } from "@/shared/platform/window_focus";
 interface Subscription {
   listeners: Set<Subscriber>;
   controller: AbortController;
@@ -183,13 +183,13 @@ export function observeAccountChanges(
     if (event.topic === "reset" || topics.includes(event.topic)) schedule();
   });
   window.addEventListener("online", schedule);
-  window.addEventListener("focus", schedule);
+  const stopFocus = onWindowFocus(schedule);
   if (accountId) void run();
   return () => {
     disposed = true;
     clearTimeout(timer);
     window.removeEventListener("online", schedule);
-    window.removeEventListener("focus", schedule);
+    stopFocus();
     remove();
   };
 }

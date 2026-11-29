@@ -69,6 +69,14 @@ impl Registry {
         self.section("speech")
     }
 
+    pub fn app(&self, id: &str) -> Option<Value> {
+        let Value::Array(apps) = self.section("apps") else {
+            return None;
+        };
+        apps.into_iter()
+            .find(|entry| entry.get("id").and_then(Value::as_str) == Some(id))
+    }
+
     fn shard_ref(&self, kind: &str, category: Option<&str>) -> Option<ShardRef> {
         let listing = self.document.get("listings")?.get(kind)?;
         let entry = match category {
@@ -854,7 +862,7 @@ mod tests {
     fn the_bundled_copy_reads() {
         let registry = current();
         assert!(registry.section("apps").as_array().is_some());
-        assert!(registry.speech().get("voices").is_some());
+        assert!(registry.speech().get("hearing").is_some());
         assert!(registry.section("engines").as_array().is_some());
         assert!(registry.section("ignore").as_array().is_some());
         for kind in LISTINGS {

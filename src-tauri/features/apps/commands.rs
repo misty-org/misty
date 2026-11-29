@@ -2,12 +2,12 @@ use std::time::Duration;
 
 use tauri::{AppHandle, Webview};
 
+use super::added_files;
 use super::bundle;
 use super::installed;
 use super::manifest::{AppManifest, Permission};
 use super::mcp;
 use super::permissions::{self, Kind};
-use super::program;
 use crate::project::person_window;
 
 const MAX_DOWNLOAD_BYTES: u64 = 256 << 20;
@@ -130,42 +130,6 @@ pub(crate) async fn download(url: &str, max: u64) -> Result<Vec<u8>, String> {
 }
 
 #[tauri::command]
-pub async fn space_app_program_offer(
-    webview: Webview,
-    app_id: String,
-    version: String,
-) -> Result<usize, String> {
-    person_window(&webview)?;
-    let (spec, build) = program::pinned(&app_id, &version)?;
-    let here = {
-        let (app_id, version, spec) = (app_id.clone(), version.clone(), spec.clone());
-        tauri::async_runtime::spawn_blocking(move || program::installed(&app_id, &version, &spec))
-            .await
-            .map_err(|error| error.to_string())??
-    };
-    let path = match here {
-        Some(path) => path,
-        None => {
-            let archive = download(&build.url, program::MAX_ARCHIVE_BYTES).await?;
-            let (app_id, version, spec) = (app_id.clone(), version.clone(), spec.clone());
-            tauri::async_runtime::spawn_blocking(move || {
-                program::install(&app_id, &version, &spec, &build, &archive)
-            })
-            .await
-            .map_err(|error| error.to_string())??
-        }
-    };
-    program::offer(&app_id, &version, &spec, &path).await
-}
-
-#[tauri::command]
-pub fn space_app_program_withdraw(webview: Webview, app_id: String) -> Result<(), String> {
-    person_window(&webview)?;
-    program::withdraw(&app_id);
-    Ok(())
-}
-
-#[tauri::command]
 pub async fn space_app_session_open(
     webview: Webview,
     app: AppHandle,
@@ -180,6 +144,7 @@ pub async fn space_app_session_open(
         return Err("This computer has another version of the app. Open it again.".into());
     }
     let approved: Vec<Permission> = installed.permissions;
+    added_files::refresh(&app_id, &version).await?;
     let label = webview.label().to_owned();
     let generation = permissions::window_generation(&label);
     tauri::async_runtime::spawn_blocking(move || {
@@ -247,6 +212,36 @@ pub fn space_app_tools_standby(
 pub fn space_app_tools_withdraw(webview: Webview, app_id: String) -> Result<(), String> {
     person_window(&webview)?;
     mcp::unregister_standby(webview.label(), &app_id);
+    Ok(())
+}
+
+#[derive(serde::Deserialize)]
+pub struct AppAbout {
+    id: String,
+    name: String,
+    #[serde(default)]
+    description: String,
+    #[serde(default)]
+    brief: Option<String>,
+}
+
+#[tauri::command]
+pub fn space_apps_describe(webview: Webview, apps: Vec<AppAbout>) -> Result<(), String> {
+    person_window(&webview)?;
+    mcp::describe(
+        apps.into_iter()
+            .map(|app| {
+                (
+                    app.id,
+                    mcp::About {
+                        name: app.name,
+                        description: app.description,
+                        brief: app.brief.filter(|brief| !brief.trim().is_empty()),
+                    },
+                )
+            })
+            .collect(),
+    );
     Ok(())
 }
 

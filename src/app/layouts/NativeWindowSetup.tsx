@@ -14,7 +14,7 @@ export function NativeWindowSetup() {
     let disposed = false;
     let lastSurface = "";
     const syncSurface = async () => {
-      const color = appThemeSnapshot().tokens.background;
+      const color = appThemeSnapshot().tokens.surface;
       if (disposed || color === lastSurface) return;
       await setWindowSurface(color);
       lastSurface = color;

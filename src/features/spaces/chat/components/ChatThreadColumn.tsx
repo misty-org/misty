@@ -14,7 +14,8 @@ import {
   ChannelDivider,
   ChannelMessage,
   ChannelMessageText,
-  composerDockClass,
+  ComposerDock,
+  composerScrollClass,
   FramedBar,
   IconButton,
   TypingLine,
@@ -220,7 +221,7 @@ export function ChatThreadColumn({
       <div
         ref={listRef}
         onScroll={() => void loadOlderFromTop()}
-        className="misty-scrollbar-flush min-h-0 flex-1 overflow-y-auto pt-4 [overflow-anchor:none]"
+        className={`misty-scrollbar-flush misty-scrollbar-stable min-h-0 flex-1 overflow-y-auto pt-4 [overflow-anchor:none] ${composerScrollClass}`}
       >
         {root ? (
           <>
@@ -256,7 +257,7 @@ export function ChatThreadColumn({
         ) : null}
       </div>
       {canWrite && root ? (
-        <section aria-label="Reply composer" className={composerDockClass}>
+        <ComposerDock aria-label="Reply composer">
           <TypingLine label={typingLabel || undefined} />
           <form ref={form} onSubmit={submit}>
             <MessageComposer
@@ -300,7 +301,7 @@ export function ChatThreadColumn({
               }
             />
           </form>
-        </section>
+        </ComposerDock>
       ) : null}
     </section>
   );

@@ -1,5 +1,5 @@
 import { Volume2 } from "lucide-react";
-import { Button, IconButton, ListRow, ListRowSkeleton, notify, Text } from "@misty/ui";
+import { Button, IconButton, ListRow, notify, PaneLoading, Text } from "@misty/ui";
 import {
   previewVoice,
   useVoicebox,
@@ -46,7 +46,7 @@ export function AgentVoicePicker({
       notify({ message: String(reason), tone: "error" }),
     );
 
-  if (!voicebox) return <ListRowSkeleton label="Voices" rows={4} lines={2} />;
+  if (!voicebox) return <PaneLoading label="Checking Voicebox" inline />;
   if (!voicebox.runsHere) return null;
   if (!ready)
     return (
@@ -57,16 +57,16 @@ export function AgentVoicePicker({
         <Button onClick={() => requestOpenExplore("apps", VOICEBOX_APP_ID)}>Get Voicebox</Button>
       </div>
     );
-  if (error)
+  if (error || !voices)
     return (
-      <div className="grid justify-items-start gap-2">
-        <Text size="meta" tone="danger" wrap>
-          {error}
-        </Text>
-        <Button onClick={retry}>Try again</Button>
-      </div>
+      <PaneLoading
+        label="Starting Voicebox"
+        what="Voicebox"
+        inline
+        error={error}
+        onRetry={retry}
+      />
     );
-  if (!voices) return <ListRowSkeleton label="Voices" rows={4} lines={2} />;
   return (
     <div id={id} role="group" aria-label="Voice" className="grid max-h-64 overflow-y-auto">
       {voices.map((item) => (

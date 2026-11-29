@@ -1,4 +1,5 @@
 use crate::browser::*;
+use tauri::Manager;
 
 pub(in crate::browser) fn agent_controls_page(session: &BrowserSession) -> bool {
     session.agent_input_locked || session.agent_ring || session.grants.values().any(grant_acts)
@@ -19,6 +20,20 @@ pub(in crate::browser) fn grant_acts(grant: &BrowserGrant) -> bool {
     .any(|capability| grant.capabilities.contains(*capability))
 }
 
+pub(in crate::browser) fn ring_agent(app: &AppHandle, id: &str) -> Option<String> {
+    let state = app.try_state::<BrowserSessionState>()?;
+    let sessions = state.sessions.lock().ok()?;
+    let session = sessions.get(id)?;
+    session.ring_agent.clone().or_else(|| {
+        session
+            .grants
+            .values()
+            .filter(|grant| grant_acts(grant))
+            .map(|grant| grant.agent_id.clone())
+            .next()
+    })
+}
+
 pub(in crate::browser) fn sync_agent_ring(app: &AppHandle, id: &str, active: bool) {
     let Some(webview) = webview_label(id)
         .ok()
@@ -26,19 +41,28 @@ pub(in crate::browser) fn sync_agent_ring(app: &AppHandle, id: &str, active: boo
     else {
         return;
     };
+    let agent = ring_agent(app, id);
     #[cfg(target_os = "macos")]
-    let _ = webview.with_webview(move |platform| {
-        crate::agents::cursor::macos::ring_views::page_ring(platform.inner().cast(), active);
-    });
+    {
+        let tint = super::agent_tone::agent_rgb(agent.as_deref());
+        let _ = webview.with_webview(move |platform| {
+            crate::agents::cursor::macos::ring_views::page_ring(
+                platform.inner().cast(),
+                active,
+                Some(tint),
+            );
+        });
+    }
     #[cfg(not(target_os = "macos"))]
-    draw_agent_ring(&webview, active);
+    draw_agent_ring(&webview, active, agent.as_deref());
 }
 
 #[cfg(not(target_os = "macos"))]
-pub(in crate::browser) fn draw_agent_ring(webview: &Webview, active: bool) {
+pub(in crate::browser) fn draw_agent_ring(webview: &Webview, active: bool, agent: Option<&str>) {
     let _ = webview.eval(format!(
-        "{}({active})",
-        include_str!("../kiri_link/scripts/agent_ring.js").trim_end()
+        "{}({active}, \"{}\")",
+        include_str!("../kiri_link/scripts/agent_ring.js").trim_end(),
+        super::agent_tone::agent_css(agent)
     ));
 }
 

@@ -111,6 +111,7 @@ export interface OpenWorkspaceSurfaceRequest {
   sidebarVisible?: boolean;
   instancePolicy?: WorkspaceInstancePolicy;
   forceNew?: boolean;
+  background?: boolean;
   syncExistingRoute?: boolean;
   paneId?: string;
 }

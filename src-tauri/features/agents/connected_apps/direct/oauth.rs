@@ -60,7 +60,11 @@ pub fn initialize_body() -> Value {
         "method": "initialize",
         "params": {
             "protocolVersion": super::client::PROTOCOL_VERSION,
-            "capabilities": {},
+            "capabilities": {
+                "extensions": {
+                    "io.modelcontextprotocol/ui": { "mimeTypes": [super::views::MIME_TYPE] },
+                },
+            },
             "clientInfo": { "name": "Misty", "version": env!("CARGO_PKG_VERSION") },
         },
     })

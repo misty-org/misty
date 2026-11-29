@@ -46,7 +46,7 @@ export const appThemeChangedEvent = "misty://app-theme-changed";
 const palettes: Record<ResolvedAppTheme, BaseThemeTokens> = {
   dark: {
     background: "#131313",
-    surface: "#161616",
+    surface: "#1A1A1A",
     text: "#E0E0E0",
     textMuted: "#8C8C8C",
     accent: "#D8D8D8",
@@ -56,8 +56,8 @@ const palettes: Record<ResolvedAppTheme, BaseThemeTokens> = {
     danger: "#D89C8A",
   },
   light: {
-    background: "#F6F6F6",
-    surface: "#EEEEEE",
+    background: "#F3F3F3",
+    surface: "#FCFCFC",
     text: "#1F1F1F",
     textMuted: "#6B6B6B",
     accent: "#2B2B2B",
@@ -70,14 +70,14 @@ const palettes: Record<ResolvedAppTheme, BaseThemeTokens> = {
 
 const tabChrome: Record<ResolvedAppTheme, Record<string, string>> = {
   dark: {
-    "--workspace-tab-surface-top": "#1C1C1C",
-    "--workspace-tab-surface": "#171717",
+    "--workspace-tab-surface-top": "#1F1F1F",
+    "--workspace-tab-surface": "#1A1A1A",
     "--workspace-tab-text": "#C5C5C5",
     "--workspace-tab-muted": "#ABABAB",
   },
   light: {
     "--workspace-tab-surface-top": "#FFFFFF",
-    "--workspace-tab-surface": "#FAFAFA",
+    "--workspace-tab-surface": "#FCFCFC",
     "--workspace-tab-text": "#2B2B2B",
     "--workspace-tab-muted": "#5F5F5F",
   },
@@ -128,9 +128,9 @@ function snapshotFor(mode: ResolvedAppTheme): AppThemeSnapshot {
       ...base,
       surfaceRaised: mix(base.surface, base.text, light ? 0.04 : 0.025),
       surfaceHover: mix(base.surface, base.text, light ? 0.1 : 0.09),
-      border: mix(base.background, base.text, light ? 0.14 : 0.09),
-      borderStrong: mix(base.background, base.text, light ? 0.25 : 0.2),
-      textSubtle: mix(base.background, base.textMuted, 0.78),
+      border: mix(base.surface, base.text, light ? 0.14 : 0.09),
+      borderStrong: mix(base.surface, base.text, light ? 0.25 : 0.2),
+      textSubtle: mix(base.surface, base.textMuted, 0.78),
       primary: base.selection,
       primaryContrast: base.text,
       focus: base.text,
@@ -151,7 +151,7 @@ function applySnapshot(snapshot: AppThemeSnapshot): void {
   root.style.colorScheme = snapshot.mode;
   const cssTokens: Record<string, string> = {
     "--misty-theme-workspace": tokens.background,
-    "--misty-theme-bg": tokens.background,
+    "--misty-theme-bg": tokens.surface,
     "--misty-theme-sidebar": tokens.surface,
     "--misty-theme-card": tokens.surfaceRaised,
     "--misty-theme-border": tokens.border,

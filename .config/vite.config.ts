@@ -153,6 +153,12 @@ export default defineConfig(({ command, mode }) => {
             new URL("../../misty-sdk/packages/sdk/src/index.ts", import.meta.url),
           ),
         },
+        {
+          find: /^@misty\/sdk\/mcp-apps$/,
+          replacement: fileURLToPath(
+            new URL("../../misty-sdk/packages/sdk/src/mcp_apps.ts", import.meta.url),
+          ),
+        },
         ...Object.entries(nodeShims).map(([name, file]) => ({
           find: new RegExp(`^node:${name}$`),
           replacement: fileURLToPath(

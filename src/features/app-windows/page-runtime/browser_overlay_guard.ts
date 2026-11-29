@@ -1,6 +1,8 @@
 function findOpaqueBrowserPageAncestors(root: ParentNode = document): HTMLElement[] {
   const found = new Set<HTMLElement>();
-  for (const host of root.querySelectorAll<HTMLElement>("[data-browser-page-host]")) {
+  for (const host of root.querySelectorAll<HTMLElement>(
+    "[data-browser-page-host][data-browser-page-presented]",
+  )) {
     const rect = host.getBoundingClientRect();
     if (!rect.width || !rect.height) continue;
     for (let node: HTMLElement | null = host; node; node = node.parentElement) {

@@ -53,6 +53,15 @@ pub fn manifest_in(dir: &Path, id: &str, version: &str) -> Result<Option<AppMani
     Ok(Some(manifest))
 }
 
+pub fn bundle_gone(id: &str, version: &str) -> bool {
+    locate(id, version).is_ok_and(|dir| {
+        matches!(
+            fs::metadata(dir.join(MANIFEST_FILE)),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound
+        )
+    })
+}
+
 pub fn installed_manifest(id: &str, version: &str) -> Result<Option<AppManifest>, String> {
     manifest_in(&locate(id, version)?, id, version)
 }
@@ -118,6 +127,10 @@ pub struct AddFile {
 }
 
 const MAX_ADDED_BYTES: usize = 256 << 10;
+
+pub fn added_script_path(path: &str) -> bool {
+    safe_relative(path) && path.starts_with("misty/") && path.ends_with(".js")
+}
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Top {
@@ -228,10 +241,7 @@ fn add_wrapper(staging: &Path, id: &str, version: &str, wrap: &Wrap) -> Result<(
         if file.content.is_empty() {
             return Err("A file Misty adds to an app came without its content.".into());
         }
-        if !safe_relative(&file.path)
-            || !file.path.starts_with("misty/")
-            || !file.path.ends_with(".js")
-        {
+        if !added_script_path(&file.path) {
             return Err("A file Misty adds to an app is a script under misty/.".into());
         }
         let target = staging.join(&file.path);

@@ -44,6 +44,44 @@ const toConnections = (apps: DirectConnection[]) =>
 const shownAccess = new Map<string, AccessSnapshot>();
 const lastAccess = (accountId: string) => shownAccess.get(accountId) ?? emptyAccess(accountId);
 
+const fetching = new Map<
+  string,
+  Promise<
+    [PromiseSettledResult<DirectConnection[]>, PromiseSettledResult<AgentDeviceSnapshot | undefined>]
+  >
+>();
+
+function fetchAccess(accountId: string) {
+  const running = fetching.get(accountId);
+  if (running) return running;
+  const started = Promise.allSettled([
+    directAppsApi.list(),
+    hasTauriInternals() ? agentsDeviceSnapshot() : Promise.resolve(undefined),
+  ]);
+  fetching.set(accountId, started);
+  void started.finally(() => {
+    if (fetching.get(accountId) === started) fetching.delete(accountId);
+  });
+  return started;
+}
+
+const deviceShape = (snapshot: AgentDeviceSnapshot | undefined) =>
+  snapshot
+    ? JSON.stringify({
+        ...snapshot,
+        loadedAt: "",
+        device: snapshot.device ? { ...snapshot.device, lastSeenAt: null } : null,
+      })
+    : "";
+
+const sameAccess = (left: AccessSnapshot, right: AccessSnapshot) =>
+  left.accountId === right.accountId &&
+  left.loading === right.loading &&
+  left.connectionsError === right.connectionsError &&
+  left.deviceError === right.deviceError &&
+  JSON.stringify(left.connections) === JSON.stringify(right.connections) &&
+  deviceShape(left.device) === deviceShape(right.device);
+
 export function useAgentAccess(accountId: string, agentId = "") {
   const [state, setStateNow] = useState<AccessSnapshot>(() => lastAccess(accountId));
   const setState = useCallback((next: (previous: AccessSnapshot) => AccessSnapshot) => {
@@ -65,14 +103,11 @@ export function useAgentAccess(accountId: string, agentId = "") {
         return;
       }
       setState((previous) => (previous.accountId === accountId ? previous : lastAccess(accountId)));
-      const [apps, device] = await Promise.allSettled([
-        directAppsApi.list(),
-        hasTauriInternals() ? agentsDeviceSnapshot() : Promise.resolve(undefined),
-      ]);
+      const [apps, device] = await fetchAccess(accountId);
       if (!live || current !== request) return;
       setState((previous) => {
         const kept = previous.accountId === accountId ? previous : lastAccess(accountId);
-        return {
+        const next: AccessSnapshot = {
           accountId,
           connections: apps.status === "fulfilled" ? toConnections(apps.value) : kept.connections,
           device: device.status === "fulfilled" ? device.value : kept.device,
@@ -80,6 +115,7 @@ export function useAgentAccess(accountId: string, agentId = "") {
           connectionsError: apps.status === "rejected",
           deviceError: device.status === "rejected",
         };
+        return sameAccess(kept, next) ? kept : next;
       });
     };
     const stop = observeAccountChanges(accountId, ["connections", "devices"], refresh);

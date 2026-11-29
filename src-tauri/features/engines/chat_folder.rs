@@ -237,8 +237,8 @@ pub async fn chat_folder(
 }
 
 fn waiting_folder(db: &Store, account: &str, conversation: &str) -> ChatFolder {
-    let saved_scratch = store::chat_folder(db, account, conversation)
-        .is_some_and(|(_, kind)| kind == SCRATCH);
+    let saved_scratch =
+        store::chat_folder(db, account, conversation).is_some_and(|(_, kind)| kind == SCRATCH);
     match scratch_for(db, conversation) {
         Ok(scratch) if saved_scratch && file_access::fs::is_dir(&scratch) => ChatFolder {
             path: scratch.to_string_lossy().into_owned(),

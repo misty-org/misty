@@ -425,16 +425,22 @@
       case "upload": {
         const view = el?.ownerDocument.defaultView;
         if (!el || !(el instanceof view.HTMLInputElement) || el.type !== "file" || el.disabled) return fail("Give the ref of an enabled file input.");
-        const file = args.file;
-        if (!file || typeof file.base64 !== "string" || typeof file.name !== "string") return fail("The task file is unavailable.");
-        const bytes = Uint8Array.from(atob(file.base64), (char) => char.charCodeAt(0));
-        if (bytes.length !== file.byteSize) return fail("The task file size changed.");
+        const files = Array.isArray(args.files) && args.files.length ? args.files : [args.file];
+        if (files.some((file) => !file || typeof file.base64 !== "string" || typeof file.name !== "string")) return fail("The task file is unavailable.");
+        if (files.length > 1 && !el.multiple) return fail("That file input takes one file at a time.");
         const transfer = new view.DataTransfer();
-        transfer.items.add(new view.File([bytes], file.name, { type: file.mimeType }));
+        let byteSize = 0;
+        for (const file of files) {
+          const bytes = Uint8Array.from(atob(file.base64), (char) => char.charCodeAt(0));
+          if (bytes.length !== file.byteSize) return fail("The task file size changed.");
+          transfer.items.add(new view.File([bytes], file.name, { type: file.mimeType }));
+          byteSize += bytes.length;
+        }
         el.files = transfer.files;
         el.dispatchEvent(new view.Event("input", { bubbles: true }));
         el.dispatchEvent(new view.Event("change", { bubbles: true }));
-        return { ok: true, attempted: true, inputSelected: el.files?.length === 1 && el.files[0].size === bytes.length, name: file.name, byteSize: bytes.length, websiteUploadVerified: false };
+        const selected = Array.from(el.files || []);
+        return { ok: true, attempted: true, inputSelected: selected.length === files.length && selected.every((file, index) => file.size === files[index].byteSize), name: files[0].name, ...(files.length > 1 ? { names: files.map((file) => file.name) } : {}), byteSize, websiteUploadVerified: false };
       }
       default: return fail("Unsupported browser step.");
     }

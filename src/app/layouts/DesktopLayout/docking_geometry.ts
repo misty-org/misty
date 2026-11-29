@@ -36,9 +36,9 @@ export function dockingGeometry({
   };
   const seams = {
     top: gap,
-    bottom: edge,
-    left: navigation === "right" ? gap : edge,
-    right: navigation === "right" ? edge : gap,
+    bottom: 0,
+    left: navigation === "right" ? gap : 0,
+    right: navigation === "right" ? 0 : gap,
   };
   frame["--pane-frame"] = remCss(edge);
   frame["--pane-seam-color"] = "transparent";
@@ -48,7 +48,9 @@ export function dockingGeometry({
     frame[`--pane-seam-${side}`] = remCss(seams[side]);
   for (const y of ["top", "bottom"] as const)
     for (const x of ["left", "right"] as const)
-      frame[`--pane-corner-${y}-${x}`] = remCss(Math.max(seams[y], seams[x]) + paneRadius);
+      frame[`--pane-corner-${y}-${x}`] = remCss(
+        seams[y] && seams[x] ? Math.max(seams[y], seams[x]) + paneRadius : 0,
+      );
   const content: CSSProperties = { gridColumn: 2, gridRow: "1 / 4" };
   const railFlush = navigation === "right";
   return { frame, content, railFlush };

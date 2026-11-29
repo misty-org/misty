@@ -107,6 +107,8 @@ export { runtimeAiApi } from "./agents_runtime";
 export type { MistyActivityEntry } from "./conversations/state/activity";
 export type { GlobalAiConversation } from "./conversations/state/conversation_types";
 export { watchAllRunEvents } from "./runs/local-run/local_run_events";
+export { useTabAgents } from "./tools/tab_agents";
+export { useWebTabWorkers } from "./tools/WebTabWorkers";
 export { currentSpaceKey, folderName, useEnginesList } from "./engines/engines_api";
 export {
   isProjectChat,

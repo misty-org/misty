@@ -101,11 +101,21 @@ pub(in crate::browser) async fn execute(
             json!({"messages": result["messages"], "omitted": result["omitted"], "watched": result["watched"]})
         }
         "browser.network" if input["request"].is_number() => {
-            let result = call(&view, "networkRequest", json!({"id": input["request"]}), false).await?;
+            let result = call(
+                &view,
+                "networkRequest",
+                json!({"id": input["request"]}),
+                false,
+            )
+            .await?;
             if result["ok"] != true {
                 return Ok(rejected(
-                    result["errorCode"].as_str().unwrap_or("browser_network_missing"),
-                    result["error"].as_str().unwrap_or("That request isn't in the page's log."),
+                    result["errorCode"]
+                        .as_str()
+                        .unwrap_or("browser_network_missing"),
+                    result["error"]
+                        .as_str()
+                        .unwrap_or("That request isn't in the page's log."),
                 ));
             }
             json!({"request": result["request"], "note": result["note"]})

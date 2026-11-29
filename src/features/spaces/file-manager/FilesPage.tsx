@@ -1,4 +1,4 @@
-import { EmptyState, SetupState } from "@misty/ui";
+import { EmptyState, PaneLoading } from "@misty/ui";
 import { useSpacesStore } from "../list/use_spaces_store";
 import { preferredDefaultSpace } from "../routes/default_space";
 import { FilesBrowser } from "./FilesBrowser";
@@ -12,9 +12,9 @@ export function FilesPage() {
 
   if (grant.status === "checking" || grant.status === "failed")
     return (
-      <SetupState
-        tool="files"
+      <PaneLoading
         label="Checking access to your files"
+        what="Files"
         error={grant.status === "failed" ? grant.message : null}
         onRetry={check}
       />

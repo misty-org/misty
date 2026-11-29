@@ -7,7 +7,7 @@ const FilesPage = lazyTool(async () => {
 
 export function LazyFilesPage() {
   return (
-    <ToolSuspense tool="files" label="Checking access to your files">
+    <ToolSuspense label="Checking access to your files" what="Files">
       <FilesPage />
     </ToolSuspense>
   );

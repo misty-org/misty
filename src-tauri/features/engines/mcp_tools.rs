@@ -104,7 +104,7 @@ pub(super) fn image_block(url: &str) -> Option<Value> {
         .then(|| json!({ "type": "image", "data": data, "mimeType": media_type }))
 }
 
-pub(super) fn result_content(mut value: Value) -> Value {
+pub(in crate::engines) fn result_content(mut value: Value) -> Value {
     let mut pictures = Vec::new();
     if let Some(image) = value.get_mut("image").and_then(Value::as_object_mut) {
         if let Some(block) = image
@@ -144,7 +144,7 @@ pub(super) fn result_content(mut value: Value) -> Value {
     json!({ "content": content })
 }
 
-pub(super) fn tool_error(text: String) -> Value {
+pub(in crate::engines) fn tool_error(text: String) -> Value {
     json!({ "isError": true, "content": [{ "type": "text", "text": text }] })
 }
 
@@ -245,6 +245,7 @@ pub(crate) fn is_misty_wire_name(name: &str) -> bool {
         .any(|offered| offered == name)
         || crate::engines::agent_memory::WIRE_NAMES.contains(&name)
         || name == crate::engines::recall::RECALL
+        || crate::engines::app_gateway::is_gateway(name)
 }
 
 pub(crate) fn names_misty_tool(tool: &str) -> bool {

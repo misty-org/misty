@@ -25,7 +25,7 @@ export function SpaceSelector({
           heading
           label={name}
           value={name}
-          mark={<SpaceAvatar space={space} className="size-10" />}
+          mark={<SpaceAvatar space={space} className="size-full" />}
           markEdit={
             canChangeSpacePicture(space)
               ? { onEdit: picture.open, label: "Change picture", shape: "tile" }

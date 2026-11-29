@@ -173,3 +173,13 @@ pub async fn call(
         )
         .await
 }
+
+pub async fn read_resource(
+    http: &Client,
+    url: &str,
+    token: &str,
+    uri: &str,
+) -> Result<Value, CallError> {
+    let mut session = Session::open(http, url, token).await?;
+    session.call("resources/read", json!({ "uri": uri })).await
+}

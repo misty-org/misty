@@ -7,6 +7,8 @@ macro_rules! with_more_commands {
             #[cfg(desktop)]
             crate::browser::commands::browser_agent_set_locked,
             #[cfg(desktop)]
+            crate::browser::agent_pages::agent_tone::browser_agent_tone_text,
+            #[cfg(desktop)]
             crate::browser::commands::browser_context_menu_select,
             #[cfg(desktop)]
             crate::browser::commands::browser_shortcuts_update,
@@ -50,6 +52,9 @@ macro_rules! with_more_commands {
             crate::agents::commands::apps_tool_execute,
             crate::agents::commands::apps_tool_schemas,
             crate::agents::commands::apps_tool_search,
+            crate::agents::commands::apps_view_call,
+            crate::agents::commands::apps_view_open,
+            crate::agents::commands::apps_view_read,
             crate::agents::commands::direct_apps_catalog,
             crate::agents::commands::direct_apps_check,
             crate::agents::commands::direct_apps_icon,
@@ -452,9 +457,8 @@ macro_rules! with_more_commands {
             crate::apps::commands::space_app_tools_withdraw,
             crate::apps::commands::space_app_bundle_install,
             crate::apps::commands::space_app_mcp_register,
+            crate::apps::commands::space_apps_describe,
             crate::apps::commands::space_app_mcp_unregister,
-            crate::apps::commands::space_app_program_offer,
-            crate::apps::commands::space_app_program_withdraw,
             crate::apps::app_server::app_server_url,
             crate::apps::app_server::app_server_install,
             crate::apps::app_server::app_server_state,

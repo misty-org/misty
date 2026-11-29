@@ -5,7 +5,7 @@ import {
   DialogContent,
   DialogFooter,
   DialogTitle,
-  SetupState,
+  PaneLoading,
   Spinner,
   Text,
 } from "@misty/ui";
@@ -113,7 +113,7 @@ export function FilePickerDialog({
       >
         <DialogTitle className="sr-only">{`Open in ${appName}`}</DialogTitle>
         {granted === null ? (
-          <SetupState tool="files" label="Checking access to your files" />
+          <PaneLoading label="Checking access to your files" what="Files" />
         ) : (
           <FilesBrowser
             granted={granted}

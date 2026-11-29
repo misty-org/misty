@@ -1,4 +1,5 @@
 import { refreshCachedResource, useCachedResource } from "@/api/cache/cached_resource";
+import { OFFERED_ENGINES } from "@/features/engine-config/channels";
 import { invoke } from "@/native/invoke";
 import { spaceWindow } from "@/features/app-windows";
 import { agentAccountId } from "../personal/agent_account";
@@ -19,7 +20,10 @@ export interface EngineInfo {
 export { mistyEngine } from "./misty_engine";
 
 const enginesKey = "engines/list";
-const loadEngines = () => invoke<EngineInfo[]>("engines_list");
+const loadEngines = () =>
+  invoke<EngineInfo[]>("engines_list").then((engines) =>
+    OFFERED_ENGINES.flatMap((id) => engines.find((engine) => engine.id === id) ?? []),
+  );
 
 export const listEngines = () =>
   refreshCachedResource(enginesKey, loadEngines, "device", { join: true });

@@ -11,7 +11,6 @@ export type FilesView = "list" | "grid" | "columns";
 interface FilesChoices {
   view?: FilesView;
   hidden?: boolean;
-  sidebar?: boolean;
   inspector?: boolean;
   zoom?: CollectionZoom;
   folded?: string[];
@@ -31,7 +30,6 @@ const filesMemory = createUiMemory<FilesChoices>({
           ? saved.view
           : undefined,
       hidden: saved.hidden === true,
-      sidebar: typeof saved.sidebar === "boolean" ? saved.sidebar : undefined,
       inspector: typeof saved.inspector === "boolean" ? saved.inspector : undefined,
       zoom: saved.zoom === 0 || saved.zoom === 1 || saved.zoom === 2 ? saved.zoom : undefined,
       folded: Array.isArray(saved.folded)
@@ -61,39 +59,34 @@ export type FilesPickFooter = (
   here: FilesPlace,
 ) => ReactNode;
 
-export function useFilesChoices(picking: boolean) {
-  const memoryKey = picking ? "picker" : "page";
-  const pick = picking;
+const memoryKey = "page";
+
+export function useFilesChoices() {
   const remembered = filesMemory.useEntry(memoryKey);
   const view: FilesView = remembered?.view ?? "list";
   const hidden = remembered?.hidden === true;
   const setView = useCallback(
     (next: FilesView) => filesMemory.set(memoryKey, (now) => ({ ...now, view: next })),
-    [memoryKey],
+    [],
   );
   const toggleHidden = useCallback(
     () => filesMemory.set(memoryKey, (now) => ({ ...now, hidden: !now?.hidden })),
-    [memoryKey],
+    [],
   );
-  const sidebar = remembered?.sidebar ?? true;
-  const info = remembered?.inspector ?? !pick;
+  const info = remembered?.inspector ?? true;
   const zoom: CollectionZoom = remembered?.zoom ?? 1;
   const folded = remembered?.folded ?? [];
-  const setSidebar = useCallback(
-    (on: boolean) => filesMemory.set(memoryKey, (now) => ({ ...now, sidebar: on })),
-    [memoryKey],
-  );
   const setInfo = useCallback(
     (next: boolean | ((on: boolean) => boolean)) =>
       filesMemory.set(memoryKey, (now) => {
-        const was = now?.inspector ?? !pick;
+        const was = now?.inspector ?? true;
         return { ...now, inspector: typeof next === "function" ? next(was) : next };
       }),
-    [memoryKey, pick],
+    [],
   );
   const setZoom = useCallback(
     (next: CollectionZoom) => filesMemory.set(memoryKey, (now) => ({ ...now, zoom: next })),
-    [memoryKey],
+    [],
   );
   const setFolded = useCallback(
     (section: string, fold: boolean) =>
@@ -101,20 +94,18 @@ export function useFilesChoices(picking: boolean) {
         const rest = (now?.folded ?? []).filter((key) => key !== section);
         return { ...now, folded: fold ? [...rest, section] : rest };
       }),
-    [memoryKey],
+    [],
   );
 
   const setSort = useCallback(
     (next: FilesSort | undefined) => filesMemory.set(memoryKey, (now) => ({ ...now, sort: next })),
-    [memoryKey],
+    [],
   );
   return {
     view,
     setView,
     hidden,
     toggleHidden,
-    sidebar,
-    setSidebar,
     info,
     setInfo,
     zoom,

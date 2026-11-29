@@ -9,6 +9,7 @@ import { ShortcutRuntime } from "../ShortcutRuntime";
 import { PetRuntime } from "@/features/pets";
 import { RunNotifier } from "@/features/agents";
 import { TrayVisibility } from "@/features/app-windows";
+import { FilePickHost } from "@/features/spaces/file-pick";
 import { useAppZoom } from "@/shared/hooks/use_app_zoom";
 import { hasTauriInternals } from "@/shared/platform/tauri";
 import { platform as osPlatform } from "@/shared/platform/os";
@@ -64,6 +65,7 @@ export function RootLayout(props: {
         <RenderErrorBoundary>
           <AuthenticatedTreeOutlet />
         </RenderErrorBoundary>
+        <FilePickHost />
       </AuthProvider>
       <AppZoomIndicator visible={appZoom.indicatorVisible} percent={appZoom.zoomPercent} />
     </>

@@ -50,9 +50,8 @@ export const PaneToolbar = memo(function PaneToolbar({
   onTransfers?: () => void;
   tools: HTMLElement | null;
 }) {
-  const { store, granted, pick, actions, searchRef } = usePane();
-  const picking = Boolean(pick);
-  const choices = useFilesChoices(picking);
+  const { store, granted, actions, searchRef } = usePane();
+  const choices = useFilesChoices();
   const place = useBrowser((state) => state.place);
   const canBack = useBrowser((state) => state.at > 0);
   const canForward = useBrowser((state) => state.at < state.history.length - 1);
@@ -61,7 +60,7 @@ export const PaneToolbar = memo(function PaneToolbar({
   const selectedItems = useSelectedItems(shown);
   const places = usePlacesStore((state) => state.places);
   const spaces = useSpacesStore((state) => state.spaces);
-  const undo = useUndo(granted && !picking);
+  const undo = useUndo(granted);
   const state = store.getState();
 
   const go = state.go;
@@ -120,17 +119,15 @@ export const PaneToolbar = memo(function PaneToolbar({
     emptyTrash: mayEmpty && !empty ? () => actions.emptyTrash(trashSpace) : undefined,
   };
   const terminalAt = place.kind === "disk" || place.kind === "project" ? place.path : undefined;
-  const suggest: SearchSuggest | undefined = picking
-    ? undefined
-    : {
-        locations: searchLocations(places, spaces, granted),
-        indexed: granted,
-        onPlace: (next) => go(next, { root: true }),
-        onEntry: (entry) =>
-          entry.kind === "folder"
-            ? go({ kind: "disk", path: entry.path })
-            : go({ kind: "disk", path: parentOf(entry.path) }, { select: [entry.path] }),
-      };
+  const suggest: SearchSuggest = {
+    locations: searchLocations(places, spaces, granted),
+    indexed: granted,
+    onPlace: (next) => go(next, { root: true }),
+    onEntry: (entry) =>
+      entry.kind === "folder"
+        ? go({ kind: "disk", path: entry.path })
+        : go({ kind: "disk", path: parentOf(entry.path) }, { select: [entry.path] }),
+  };
   const columnsShown = choices.view === "columns" && browsable(place);
 
   return (
@@ -153,7 +150,7 @@ export const PaneToolbar = memo(function PaneToolbar({
         suggest={suggest}
         onTransfers={onTransfers}
       />
-      {picking || !tools ? null : (
+      {!tools ? null : (
         <Portal container={tools}>
           <FilesActionBar
             create={canCreateIn(place, granted) ? actions.create : undefined}
@@ -210,9 +207,8 @@ export const PaneToolbar = memo(function PaneToolbar({
 });
 
 export const PaneSidebar = memo(function PaneSidebar({ shown }: { shown: Map<string, FileItem> }) {
-  const { store, granted, pick, actions } = usePane();
-  const picking = Boolean(pick);
-  const choices = useFilesChoices(picking);
+  const { store, granted, actions } = usePane();
+  const choices = useFilesChoices();
   const place = useBrowser((state) => state.place);
   const places = usePlacesStore((state) => state.places);
   const tags = usePlacesStore((state) => state.tags);
@@ -220,21 +216,16 @@ export const PaneSidebar = memo(function PaneSidebar({ shown }: { shown: Map<str
     <FilesSidebar
       current={place}
       granted={granted}
-      picking={picking}
       places={places}
       tags={tags}
       macos={isMac}
       folded={choices.folded}
       onFold={choices.setFolded}
       onGo={(next) => store.getState().go(next, { root: true })}
-      drop={
-        picking
-          ? undefined
-          : {
-              canDrop: (at, ids, copy) => canDropIn(at, draggedItems(ids, shown), copy),
-              onDrop: (at, ids, copy) => actions.dropInto(at, draggedItems(ids, shown), copy),
-            }
-      }
+      drop={{
+        canDrop: (at, ids, copy) => canDropIn(at, draggedItems(ids, shown), copy),
+        onDrop: (at, ids, copy) => actions.dropInto(at, draggedItems(ids, shown), copy),
+      }}
     />
   );
 });

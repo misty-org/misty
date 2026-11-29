@@ -23,7 +23,6 @@ const MAX_FRAME_BYTES: usize = 300_000;
 const MAX_MESSAGE_BYTES: usize = 64 << 20;
 const MAX_HELD_BYTES: usize = 1 << 30;
 const RELAY: &str = include_str!("relay.js");
-pub const SDK_SCRIPT: &str = include_str!("../../../node_modules/@misty/sdk/dist/misty-sdk.js");
 
 struct Mount {
     app_id: String,

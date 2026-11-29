@@ -24,7 +24,7 @@ import { WorkspaceSearch } from "./search/WorkspaceSearch";
 import { openChatRoute, openNewChat, openWorkspaceRoute } from "./space_navigation";
 import { openAgentsPageEvent, SharedThreadsSync, TrayAgentsSync } from "@/features/agents";
 import { openRouteEvent } from "@/shared/lib/open_route";
-import { useAppPrograms, useAppStandby, useWindowSpace } from "@/features/spaces";
+import { useAppStandby, useWindowSpace } from "@/features/spaces";
 import type { WorkspaceTab } from "@/features/app-windows";
 import { useWorkspaceCanvasShortcuts } from "./use_workspace_canvas_shortcuts";
 import { useWorkspaceTabShortcuts } from "./use_workspace_tab_shortcuts";
@@ -111,7 +111,6 @@ export function WorkspaceCanvas(props: {
   );
 
   const windowSpace = useWindowSpace();
-  useAppPrograms();
   useAppStandby(windowSpace?.id);
   useEffect(() => {
     if (!windowSpace) return;

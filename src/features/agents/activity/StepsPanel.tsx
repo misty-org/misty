@@ -10,6 +10,9 @@ import { runStepsKey, useRunEvents } from "./use_run_steps";
 import { useNow } from "@/shared/hooks/use_now";
 import { openBrowserLog } from "../browser-log/browser_log_store";
 import { chatKey } from "../conversations/state/draft_chat";
+import { AgentAvatar } from "../personal/AgentAvatar";
+import { usePersonalAgentsStore } from "../personal/personal_agents_store";
+import type { AgentProfile } from "@/shared/schemas";
 
 function useChatRuns(conversationId: string) {
   const runs = useCachedResource(`agents/run-timeline:${conversationId}`, () =>
@@ -54,12 +57,20 @@ function RunStepsBody(props: { run: RunRow; folder?: string; conversationId: str
 
 const headClass = rowShapeWrap;
 
+function RunFace({ agentId }: { agentId: string }) {
+  const agent = usePersonalAgentsStore((state) => state.agents.find((item) => item.id === agentId));
+  return (
+    <AgentAvatar agent={agent ?? ({ id: agentId, name: "Agent" } as AgentProfile)} size="glyph" />
+  );
+}
+
 export function StepsPanel({ conversationId }: { conversationId: string }) {
   const { runs, failed, retry } = useChatRuns(conversationId);
   const { folder } = useChatFolder(conversationId);
   const [open, setOpen] = useState<Set<string>>(new Set());
   const latest = runs?.[0]?.runId ?? "";
   const now = useNow();
+  const several = new Set((runs ?? []).map((run) => run.agentId).filter(Boolean)).size > 1;
 
   if (failed)
     return (
@@ -81,6 +92,7 @@ export function StepsPanel({ conversationId }: { conversationId: string }) {
           <section key={run.runId} className="grid gap-1 pt-2">
             {run.runId === latest ? (
               <Text as="div" bare size="caption" weight="medium" className={headClass}>
+                {several && run.agentId ? <RunFace agentId={run.agentId} /> : null}
                 <span className="flex-1 text-left">{runWhen(run.startedAt, now)}</span>
                 <RunStateBadge state={run.state} />
               </Text>
@@ -102,6 +114,7 @@ export function StepsPanel({ conversationId }: { conversationId: string }) {
                 <Text bare tone="muted" className="flex shrink-0">
                   <FoldChevron open={expanded} />
                 </Text>
+                {several && run.agentId ? <RunFace agentId={run.agentId} /> : null}
                 <span className="flex-1 text-left">{runWhen(run.startedAt, now)}</span>
                 <RunStateBadge state={run.state} />
               </Pressable>

@@ -6,19 +6,17 @@ import {
 } from "@/features/app-windows";
 import { RenderErrorBoundary } from "../RenderErrorBoundary";
 import { QuietPane } from "@misty/ui";
+import {
+  loadAgentsSurface,
+  loadDirectSurface,
+  loadSpaceSurface,
+  loadWebSurface,
+} from "./workspace_surface_loaders";
 
-const SpaceWorkspaceSurface = lazy(() =>
-  import("@/features/spaces/overview/SpaceWorkspaceSurface").then((module) => ({
-    default: module.SpaceWorkspaceSurface,
-  })),
-);
-const AgentsPage = lazy(() => import("@/features/agents/page/AgentsPage"));
-const DirectSurface = lazy(() =>
-  import("@/features/direct/DirectSurface").then((module) => ({ default: module.DirectSurface })),
-);
-const WebTabSurface = lazy(() =>
-  import("./WebTabSurface").then((module) => ({ default: module.WebTabSurface })),
-);
+const SpaceWorkspaceSurface = lazy(loadSpaceSurface);
+const AgentsPage = lazy(loadAgentsSurface);
+const DirectSurface = lazy(loadDirectSurface);
+const WebTabSurface = lazy(loadWebSurface);
 
 export function WorkspaceSurface({ tab }: { tab: WorkspaceView }) {
   if (tab.placeholder) return <EmptyWorkspacePane />;

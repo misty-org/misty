@@ -11,11 +11,13 @@ import {
   STEP_ACTIONS,
   type AppStep,
   type PageAgentLink,
+  type PageFile,
 } from "./app_page_agent";
 import type { ScreenChannel } from "./app_screen";
 import { ScreenRefused, useAppControl } from "./app_screen";
 
 const ARRIVE_MS = 60;
+const WAIT_LIMIT_MS = 8_000;
 
 export interface ToolDefinition {
   name: string;
@@ -69,21 +71,33 @@ const objectOf = (value: unknown) =>
     ? (value as Record<string, unknown>)
     : undefined;
 
-export async function agentFiles(runId: string, paths: unknown) {
+async function filesOf(runId: string, paths: unknown) {
   if (!Array.isArray(paths) || !paths.length || !paths.every((path) => typeof path === "string"))
     throw new LocalToolRejected(
       "invalid_request",
       "Name files in your working folder, as a list of paths.",
     );
-  let found: { name: string; data: string }[];
   try {
-    found = await invoke<{ name: string; data: string }[]>("space_app_agent_files", {
+    return await invoke<{ name: string; data: string }[]>("space_app_agent_files", {
       runId,
       paths,
     });
   } catch (error) {
     throw new LocalToolRejected("invalid_request", String(error));
   }
+}
+
+async function agentFileData(runId: string, paths: unknown): Promise<PageFile[]> {
+  return (await filesOf(runId, paths)).map((file) => ({
+    name: file.name,
+    base64: file.data,
+    mimeType: "",
+    byteSize: atob(file.data).length,
+  }));
+}
+
+export async function agentFiles(runId: string, paths: unknown) {
+  const found = await filesOf(runId, paths);
   return found.map(
     (file) =>
       new File(
@@ -112,7 +126,7 @@ export function createScreenTools(options: {
         `every action answers with what it changed and a short read of ${appName} after it, with * ` +
         `before controls that are new, so there is no need to read or look again after each step. ` +
         `An app drawn on a canvas has little in its tree; picture it with screen_look and act on ` +
-        `points. fileChooser: true means the app is waiting for a file: hand it over with ` +
+        `points. fileChooser is the ref of a file input the app is waiting on: hand it a file with ` +
         `screen_upload. dialog is the last alert, confirm or prompt the app opened while you acted, ` +
         `and what Misty answered.`,
       inputSchema: { type: "object", properties: {}, additionalProperties: false },
@@ -325,8 +339,8 @@ export function createScreenTools(options: {
       name: "screen_click",
       description:
         `Click a control in ${appName} (its ref, or a point), as the person would. Your pointer moves ` +
-        `there in their window. If the click opens a file picker, the answer says fileChooser: true; ` +
-        `answer it with screen_upload.`,
+        `there in their window. If the click opens a file picker, the answer gives its ref as ` +
+        `fileChooser; answer it with screen_upload.`,
       inputSchema: {
         type: "object",
         properties: {
@@ -477,7 +491,8 @@ export function createScreenTools(options: {
       name: "screen_upload",
       description:
         `Hand files from your working folder to ${appName}: to the file picker it is waiting on (after ` +
-        `a click answered fileChooser: true), or dropped on the control with that ref. Save or copy a ` +
+        `a click answered with fileChooser), to the file input with that ref, or dropped on the ` +
+        `control with that ref. Save or copy a ` +
         `file into your working folder first. Nothing is typed out, so a file of any size goes at once.`,
       inputSchema: {
         type: "object",
@@ -515,145 +530,36 @@ export function createScreenTools(options: {
     const before = useAppControl.getState().agents[instance];
     useAppControl.getState().point(instance, { ...agent, runId, x: spot[0], y: spot[1] });
     const box = options.frame()?.getBoundingClientRect();
-    if (!before || !box) return;
+    if (!before || !box || useAppControl.getState().fast[instance]) return;
     const travel = pointerTravelMs(
       Math.hypot((spot[0] - before.x) * box.width, (spot[1] - before.y) * box.height),
     );
     if (travel) await new Promise((resolve) => window.setTimeout(resolve, travel + ARRIVE_MS));
   };
-  const spotOf = async (
-    input: Record<string, unknown> | undefined,
-  ): Promise<[number, number] | null> => {
-    if (!input) return null;
-    if (typeof input.ref === "string" && input.ref) {
-      const spot = await screen.command<{ x: number; y: number }>("locate", { ref: input.ref });
-      return [spot.x, spot.y];
-    }
-    if (input.x === undefined && input.y === undefined) return null;
+  const pointOn = (input: Record<string, unknown> | undefined): [number, number] | null => {
+    if (!input || (input.x === undefined && input.y === undefined)) return null;
     return [fraction(input.x, "x"), fraction(input.y, "y")];
   };
-  const needsTarget = async (input: Record<string, unknown> | undefined) => {
-    const spot = await spotOf(input);
+  const needsTarget = (input: Record<string, unknown> | undefined) => {
+    const spot = pointOn(input);
     if (!spot)
       throw new LocalToolRejected("invalid_request", "Give a ref from screen_read, or x and y.");
     return spot;
   };
-  const refOnly = (input: Record<string, unknown>) =>
-    spotOf(typeof input.ref === "string" ? { ref: input.ref } : undefined);
 
-  const acting =
-    (
-      run: (input: Record<string, unknown>, runId: string) => Promise<unknown>,
-      at?: (input: Record<string, unknown>) => Promise<[number, number] | null>,
-    ) =>
-    async (input: Record<string, unknown>, runId: string) => {
-      inControl();
-      try {
-        if (at) await pointTo(runId, await at(input));
-        return await run(input, runId);
-      } catch (error) {
-        if (error instanceof LocalToolRejected) throw error;
-        const message = error instanceof Error ? error.message : String(error);
-        if (error instanceof ScreenRefused)
-          throw new LocalToolRejected("app_screen_failed", message);
-        throw new Error(`${message} It may or may not have happened; look before doing it again.`);
-      }
-    };
+  const run: Record<string, (input: Record<string, unknown>, runId: string) => Promise<unknown>> =
+    {};
 
-  const look = async () => {
-    if (options.snapshot) {
-      try {
-        return { image: await options.snapshot() };
-      } catch {}
-    }
-    const frame = options.frame();
-    if (frame) {
-      const box = frame.getBoundingClientRect();
-      try {
-        const image = await invoke<{ dataUrl: string; width: number; height: number }>(
-          "space_app_snapshot",
-          {
-            x: box.left,
-            y: box.top,
-            width: box.width,
-            height: box.height,
-          },
-        );
-        return { image };
-      } catch {}
-    }
-    const drawn = await screen.command<{ dataUrl: string | null }>("look");
-    if (!drawn.dataUrl)
-      throw new Error(`Misty can't picture ${appName} here. Read it with screen_read instead.`);
-    return { image: { dataUrl: drawn.dataUrl } };
-  };
-
-  const run: Record<string, (input: Record<string, unknown>, runId: string) => Promise<unknown>> = {
-    screen_read: acting(() => screen.command("read")),
-    screen_look: acting(look),
-    screen_click: acting(
-      (input) =>
-        screen.command("click", {
-          ref: input.ref,
-          x: input.x,
-          y: input.y,
-          double: input.double === true,
-        }),
-      needsTarget,
-    ),
-    screen_hover: acting((input) => screen.command("hover", input), needsTarget),
-    screen_drag: acting(
-      async (input, runId) => {
-        const to = objectOf(input.to);
-        await needsTarget(to);
-        const done = await screen.command("drag", { from: objectOf(input.from), to });
-        await pointTo(runId, await spotOf(to).catch(() => null));
-        return done;
-      },
-      (input) => needsTarget(objectOf(input.from)),
-    ),
-    screen_type: acting((input) => {
-      if (typeof input.text !== "string")
-        throw new LocalToolRejected("invalid_request", "text is required.");
-      return screen.command("type", { text: input.text, ref: input.ref, submit: input.submit });
-    }, refOnly),
-    screen_fill: acting(
-      (input) => {
-        if (!Array.isArray(input.fields) || !input.fields.length)
-          throw new LocalToolRejected("invalid_request", "Give the fields to fill.");
-        return screen.command("fill", { fields: input.fields });
-      },
-      (input) => spotOf(Array.isArray(input.fields) ? objectOf(input.fields[0]) : undefined),
-    ),
-    screen_select: acting(
-      (input) => screen.command("select", { ref: input.ref, values: input.values }),
-      needsTarget,
-    ),
-    screen_key: acting((input) => {
-      if (typeof input.key !== "string" || !input.key)
-        throw new LocalToolRejected("invalid_request", "key is required.");
-      return screen.command("key", input);
-    }),
-    screen_scroll: acting((input) => screen.command("scroll", input), spotOf),
-    screen_wait: acting((input) => screen.command("wait", input)),
-    screen_dialog: acting((input) =>
-      screen.command("dialog", { accept: input.accept === true, text: input.text }),
-    ),
-    screen_upload: acting(
-      async (input, runId) =>
-        screen.command(
-          "upload",
-          { files: await agentFiles(runId, input.paths), ref: input.ref },
-          { timeoutMs: 60_000 },
-        ),
-      refOnly,
-    ),
-  };
-
-  if (options.page) {
+  if (!options.page) {
+    for (const definition of definitions)
+      run[definition.name] = async () => {
+        throw new LocalToolRejected("app_screen_failed", `${appName} isn't open here.`);
+      };
+  } else {
+    const link = options.page;
     let pointing = "";
     const page = createAppPage({
-      link: options.page,
+      link,
       screen,
       appName,
       pointTo: (spot) => pointTo(pointing, spot),
@@ -682,19 +588,9 @@ export function createScreenTools(options: {
       page.steps({ steps: [step], allowConsequential: allowed(input) });
     const refOf = (input: Record<string, unknown> | undefined) =>
       typeof input?.ref === "string" && input.ref ? input.ref : undefined;
-    const at = async (input: Record<string, unknown> | undefined) => {
-      const ref = refOf(input);
-      return ref ? page.pointOf(ref) : needsTarget(input);
-    };
-    const byPoint = async (
-      runId: string,
-      spot: [number, number],
-      action: Record<string, unknown>,
-      fallback: () => Promise<unknown>,
-    ) => {
-      await pointTo(runId, spot);
-      if (!(await page.nativeAt(action))) await fallback();
-      return page.report();
+    const inPixels = async (spot: [number, number]) => {
+      const view = await page.viewport();
+      return { x: spot[0] * view.width, y: spot[1] * view.height };
     };
     const modifiers = (input: Record<string, unknown>) =>
       (
@@ -707,9 +603,45 @@ export function createScreenTools(options: {
       )
         .filter(([flag]) => input[flag] === true)
         .map(([, name]) => name);
+
+    const look = async () => {
+      if (options.snapshot) {
+        try {
+          return { image: await options.snapshot() };
+        } catch {}
+      }
+      const frame = options.frame();
+      if (frame) {
+        const box = frame.getBoundingClientRect();
+        try {
+          const image = await invoke<{ dataUrl: string; width: number; height: number }>(
+            "space_app_snapshot",
+            {
+              x: box.left,
+              y: box.top,
+              width: box.width,
+              height: box.height,
+            },
+          );
+          return { image };
+        } catch {}
+      }
+      const picture = await link.picture({
+        documentId: await page.currentDocument(),
+        type: "jpeg",
+      });
+      if (typeof picture.dataUrl !== "string")
+        throw new LocalToolRejected(
+          "app_screen_failed",
+          `Misty can't picture ${appName} here. Read it with screen_read instead.`,
+        );
+      return {
+        image: { dataUrl: picture.dataUrl, width: picture.width, height: picture.height },
+      };
+    };
+
     Object.assign(run, {
       screen_console: onPage(async (input) => {
-        const link = options.page!;
         const seen = await link.agent("console", {
           since: 0,
           level: typeof input.level === "string" ? input.level : "info",
@@ -719,7 +651,6 @@ export function createScreenTools(options: {
         return { messages: seen.messages, omitted: seen.omitted };
       }),
       screen_network: onPage(async (input) => {
-        const link = options.page!;
         if (typeof input.request === "number") {
           const found = await link.agent("networkRequest", { id: input.request });
           if (found.ok !== true)
@@ -739,15 +670,12 @@ export function createScreenTools(options: {
         return { requests: seen.requests, omitted: seen.omitted };
       }),
       screen_highlight: onPage(async (input) => {
-        const answer = await options.page!.agent(
-          input.clear === true ? "highlightClear" : "highlight",
-          {
-            ...(typeof input.ref === "string" ? { ref: input.ref } : {}),
-            ...(Array.isArray(input.refs) ? { refs: input.refs } : {}),
-            ...(typeof input.label === "string" ? { label: input.label } : {}),
-            documentId: await page.currentDocument(),
-          },
-        );
+        const answer = await link.agent(input.clear === true ? "highlightClear" : "highlight", {
+          ...(typeof input.ref === "string" ? { ref: input.ref } : {}),
+          ...(Array.isArray(input.refs) ? { refs: input.refs } : {}),
+          ...(typeof input.label === "string" ? { label: input.label } : {}),
+          documentId: await page.currentDocument(),
+        });
         if (answer.ok !== true)
           throw new LocalToolRejected(
             "app_screen_failed",
@@ -756,14 +684,14 @@ export function createScreenTools(options: {
         return { highlighted: answer.highlighted };
       }),
       screen_emulate: onPage(async (input) => {
-        const answer = await options.page!.emulate(input);
+        const answer = await link.emulate(input);
         const failure = (answer.tool_error ?? null) as { message?: string } | null;
         if (failure) throw new LocalToolRejected("app_screen_failed", String(failure.message));
         return answer;
       }),
       screen_pdf: onPage(async (input, runId) => {
         try {
-          return await options.page!.pdf(runId, typeof input.path === "string" ? input.path : "");
+          return await link.pdf(runId, typeof input.path === "string" ? input.path : "");
         } catch (error) {
           throw new LocalToolRejected("app_screen_failed", String(error));
         }
@@ -771,7 +699,7 @@ export function createScreenTools(options: {
       screen_verify: onPage(async (input) => {
         if (!Array.isArray(input.checks))
           throw new LocalToolRejected("invalid_request", "Give the checks to make.");
-        const answer = await options.page!.agent("verify", {
+        const answer = await link.agent("verify", {
           checks: input.checks,
           documentId: await page.currentDocument(),
         });
@@ -785,13 +713,13 @@ export function createScreenTools(options: {
       screen_history: onPage(async (input) => {
         if (!["back", "forward", "reload"].includes(String(input.history)))
           throw new LocalToolRejected("invalid_request", "history is back, forward or reload.");
-        const answer = await options.page!.history(String(input.history));
+        const answer = await link.history(String(input.history));
         return { ...answer, ...(await page.report()) };
       }),
       screen_look: onPage(async (input) => {
         const wanted = typeof input.ref === "string" || input.fullPage === true;
         if (!wanted) return look();
-        const picture = await options.page!.picture({
+        const picture = await link.picture({
           ref: input.ref,
           fullPage: input.fullPage === true,
           documentId: await page.currentDocument(),
@@ -812,35 +740,28 @@ export function createScreenTools(options: {
           allowConsequential: allowed(input),
         });
       }),
-      screen_click: onPage((input, runId) => {
+      screen_click: onPage(async (input) => {
         const ref = refOf(input);
         const clickCount = input.double === true ? 2 : 1;
         if (ref) return one({ action: "click", ref, clickCount }, input);
-        return needsTarget(input).then((spot) =>
-          byPoint(runId, spot, { kind: "click", x: spot[0], y: spot[1], clickCount }, () =>
-            screen.command("click", { x: input.x, y: input.y, double: input.double === true }),
-          ),
-        );
+        const at = await inPixels(needsTarget(input));
+        return one({ action: "click_at", ...at, clickCount }, input);
       }),
-      screen_hover: onPage((input, runId) => {
+      screen_hover: onPage(async (input) => {
         const ref = refOf(input);
         if (ref) return one({ action: "hover", ref }, input);
-        return needsTarget(input).then((spot) =>
-          byPoint(runId, spot, { kind: "move", x: spot[0], y: spot[1] }, () =>
-            screen.command("hover", input),
-          ),
-        );
+        const at = await inPixels(needsTarget(input));
+        return one({ action: "move_to", ...at }, input);
       }),
-      screen_drag: onPage(async (input, runId) => {
-        const from = await at(objectOf(input.from));
-        const to = await at(objectOf(input.to));
-        await pointTo(runId, from);
-        await screen.command("drag", {
-          from: { x: from[0], y: from[1] },
-          to: { x: to[0], y: to[1] },
-        });
-        await pointTo(runId, to);
-        return page.report();
+      screen_drag: onPage(async (input) => {
+        const from = objectOf(input.from);
+        const to = objectOf(input.to);
+        const fromRef = refOf(from);
+        const toRef = refOf(to);
+        if (fromRef && toRef) return one({ action: "drag", ref: fromRef, to: toRef }, input);
+        const start = await inPixels(fromRef ? await page.pointOf(fromRef) : needsTarget(from));
+        const end = await inPixels(toRef ? await page.pointOf(toRef) : needsTarget(to));
+        return one({ action: "drag", x: start.x, y: start.y, toX: end.x, toY: end.y }, input);
       }),
       screen_type: onPage((input) => {
         if (typeof input.text !== "string")
@@ -865,18 +786,12 @@ export function createScreenTools(options: {
           input,
         ),
       ),
-      screen_key: onPage(async (input) => {
+      screen_key: onPage((input) => {
         if (typeof input.key !== "string" || !input.key)
           throw new LocalToolRejected("invalid_request", "key is required.");
-        const done = await one(
-          { action: "key", key: input.key, modifiers: modifiers(input) },
-          input,
-        );
-        if (objectOf(done.tool_error)?.code !== "browser_step_invalid") return done;
-        await screen.command("key", input);
-        return page.report();
+        return one({ action: "key", key: input.key, modifiers: modifiers(input) }, input);
       }),
-      screen_scroll: onPage((input, runId) => {
+      screen_scroll: onPage(async (input) => {
         const dy = typeof input.dy === "number" && Number.isFinite(input.dy) ? input.dy : 0;
         const ref = refOf(input);
         if (ref || (input.x === undefined && input.y === undefined))
@@ -889,51 +804,49 @@ export function createScreenTools(options: {
             },
             input,
           );
-        return needsTarget(input).then(async (spot) => {
-          await pointTo(runId, spot);
-          await screen.command("scroll", input);
-          return page.report();
-        });
+        const spot = needsTarget(input);
+        const view = await page.viewport();
+        const deltaY = Math.max(Math.min(Math.round(dy * view.height), 5000), -5000);
+        if (!deltaY) return page.report();
+        return one(
+          { action: "wheel", x: spot[0] * view.width, y: spot[1] * view.height, deltaY },
+          input,
+        );
       }),
+      screen_wait: onPage(async (input) => {
+        const text = typeof input.text === "string" && input.text ? input.text : undefined;
+        const gone = typeof input.gone === "string" && input.gone ? input.gone : undefined;
+        const asked = typeof input.timeout === "number" ? input.timeout : WAIT_LIMIT_MS;
+        const limit = Math.min(Math.max(asked, 0), WAIT_LIMIT_MS);
+        if (!text && !gone) {
+          await new Promise((resolve) => window.setTimeout(resolve, limit));
+          return { waited: limit };
+        }
+        const done = await one(
+          {
+            action: "wait_for",
+            text,
+            textGone: gone,
+            timeoutMs: Math.max(limit, 100),
+          },
+          input,
+        );
+        const record = Array.isArray(done.steps) ? objectOf(done.steps[0]) : undefined;
+        return { met: record?.met === true, ...done };
+      }),
+      screen_dialog: onPage(async (input) =>
+        page.answerNextDialog(
+          input.accept === true,
+          typeof input.text === "string" ? input.text : undefined,
+        ),
+      ),
       screen_upload: onPage(async (input, runId) => {
         const ref = refOf(input);
-        const spot = ref ? await page.pointOf(ref) : null;
+        const spot = ref ? await page.pointOf(ref).catch(() => null) : null;
         if (spot) await pointTo(runId, spot);
-        await screen.command(
-          "upload",
-          {
-            files: await agentFiles(runId, input.paths),
-            ...(spot ? { x: spot[0], y: spot[1] } : {}),
-          },
-          { timeoutMs: 60_000 },
-        );
-        return page.report();
+        return page.upload(ref, await agentFileData(runId, input.paths));
       }),
     });
-  } else {
-    run.screen_history = async () => {
-      throw new LocalToolRejected("app_screen_failed", `${appName} can't go back or forward here.`);
-    };
-    for (const name of ["screen_highlight", "screen_emulate", "screen_pdf"] as const) {
-      run[name] = async () => {
-        throw new LocalToolRejected("app_screen_failed", `${appName} can't do that here.`);
-      };
-    }
-    run.screen_verify = async () => {
-      throw new LocalToolRejected("app_screen_failed", `${appName} can't be checked here.`);
-    };
-    run.screen_network = async () => {
-      throw new LocalToolRejected("app_screen_failed", `${appName} can't show its requests here.`);
-    };
-    run.screen_console = async () => {
-      throw new LocalToolRejected("app_screen_failed", `${appName} can't show its console here.`);
-    };
-    run.screen_steps = async () => {
-      throw new LocalToolRejected(
-        "app_screen_failed",
-        `${appName} can't take steps here. Use the single actions.`,
-      );
-    };
   }
 
   const handlers = (name: (tool: string) => string): Record<string, LocalToolHandler> =>

@@ -1,11 +1,11 @@
 import { useState } from "react";
-import { ENGINE_IDS, type EngineId } from "@/features/engine-config/channels";
+import { OFFERED_ENGINES, type EngineId } from "@/features/engine-config/channels";
 import { DisclosureButton, ListCard } from "@misty/ui";
 import { EngineSetupRow, type EngineSetupState } from "./EngineSetupRow";
 
 const FEATURED_ENGINES: readonly EngineId[] = ["claude", "codex", "agy"];
 const otherEngines = (first: readonly EngineId[]) =>
-  ENGINE_IDS.filter((engine) => !first.includes(engine));
+  OFFERED_ENGINES.filter((engine) => !first.includes(engine));
 
 export function EnginesStep({
   onState,

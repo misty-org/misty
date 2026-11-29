@@ -1,9 +1,9 @@
 use std::{cell::RefCell, collections::HashMap};
 
+use gtk::prelude::WidgetExt;
 use serde_json::{json, Value};
 use tauri::Webview;
 use tokio::sync::oneshot::Receiver;
-use gtk::prelude::WidgetExt;
 use webkit2gtk::{
     CookieManagerExt, PrintOperationExt, ScriptDialog, ScriptDialogType, SnapshotOptions,
     SnapshotRegion, WebViewExt, WebsiteDataManagerExt,
@@ -15,7 +15,9 @@ type Started<T> = Result<Receiver<Result<T, String>>, String>;
 
 fn on_view<T: Send + 'static>(
     view: &Webview,
-    work: impl FnOnce(&webkit2gtk::WebView, &str, Box<dyn FnOnce(Result<T, String>) + Send>) + Send + 'static,
+    work: impl FnOnce(&webkit2gtk::WebView, &str, Box<dyn FnOnce(Result<T, String>) + Send>)
+        + Send
+        + 'static,
 ) -> Started<T> {
     let (done, receiver) = reply::<T>();
     let label = view.label().to_owned();
@@ -31,14 +33,18 @@ fn crop(
     height: i32,
 ) -> Result<(u32, u32, Vec<u8>), String> {
     use gtk::cairo::{Context, Format, ImageSurface};
-    let snapshot = ImageSurface::try_from(surface).map_err(|_| "WebKit returned an unreadable picture.".to_owned())?;
+    let snapshot = ImageSurface::try_from(surface)
+        .map_err(|_| "WebKit returned an unreadable picture.".to_owned())?;
     let [x, y, source_width, _] = source;
     let scale = f64::from(width) / source_width.max(1.0);
-    let mut copy = ImageSurface::create(Format::ARgb32, width.max(1), height.max(1)).map_err(|error| error.to_string())?;
+    let mut copy = ImageSurface::create(Format::ARgb32, width.max(1), height.max(1))
+        .map_err(|error| error.to_string())?;
     {
         let context = Context::new(&copy).map_err(|error| error.to_string())?;
         context.scale(scale, scale);
-        context.set_source_surface(&snapshot, -x, -y).map_err(|error| error.to_string())?;
+        context
+            .set_source_surface(&snapshot, -x, -y)
+            .map_err(|error| error.to_string())?;
         context.paint().map_err(|error| error.to_string())?;
     }
     copy.flush();
@@ -55,20 +61,29 @@ fn crop(
                 if alpha == 0 || alpha == 255 {
                     channel
                 } else {
-                    ((u32::from(channel) * 255 + u32::from(alpha) / 2) / u32::from(alpha)).min(255) as u8
+                    ((u32::from(channel) * 255 + u32::from(alpha) / 2) / u32::from(alpha)).min(255)
+                        as u8
                 }
             };
-            rgba.extend_from_slice(&[straight(word >> 16), straight(word >> 8), straight(word), alpha]);
+            rgba.extend_from_slice(&[
+                straight(word >> 16),
+                straight(word >> 8),
+                straight(word),
+                alpha,
+            ]);
         }
     }
     Ok((columns as u32, rows as u32, rgba))
 }
 
 fn encode(width: u32, height: u32, rgba: Vec<u8>, lossless: bool) -> Result<Vec<u8>, String> {
-    let image = image::RgbaImage::from_raw(width, height, rgba).ok_or("The picture's size didn't match its pixels.")?;
+    let image = image::RgbaImage::from_raw(width, height, rgba)
+        .ok_or("The picture's size didn't match its pixels.")?;
     let mut out = std::io::Cursor::new(Vec::new());
     if lossless {
-        image.write_to(&mut out, image::ImageFormat::Png).map_err(|error| error.to_string())?;
+        image
+            .write_to(&mut out, image::ImageFormat::Png)
+            .map_err(|error| error.to_string())?;
     } else {
         image::DynamicImage::ImageRgba8(image)
             .to_rgb8()
@@ -78,10 +93,20 @@ fn encode(width: u32, height: u32, rgba: Vec<u8>, lossless: bool) -> Result<Vec<
     Ok(out.into_inner())
 }
 
-pub(super) fn capture(view: &Webview, region: [f64; 4], image_width: f64, lossless: bool) -> Started<Value> {
+pub(super) fn capture(
+    view: &Webview,
+    region: [f64; 4],
+    image_width: f64,
+    lossless: bool,
+) -> Started<Value> {
     on_view(view, move |view, _, done| {
         let [x, y, width, height] = region;
-        if ![x, y, width, height, image_width].iter().all(|n| n.is_finite()) || width < 1.0 || height < 1.0 {
+        if ![x, y, width, height, image_width]
+            .iter()
+            .all(|n| n.is_finite())
+            || width < 1.0
+            || height < 1.0
+        {
             return done(Err("Capture region is invalid.".into()));
         }
         let css_width = f64::from(view.allocated_width().max(1)) / view.zoom_level().max(0.01);
@@ -131,13 +156,18 @@ pub(super) fn cookies(view: &Webview, request: Value) -> Started<Value> {
             Ok(action) => action.to_owned(),
             Err(error) => return done(Err(error)),
         };
-        let Some(manager) = view.website_data_manager().and_then(|data| data.cookie_manager()) else {
+        let Some(manager) = view
+            .website_data_manager()
+            .and_then(|data| data.cookie_manager())
+        else {
             return done(Err("This page has no cookie store.".into()));
         };
         if action == "set" {
             let (Some(name), Some(domain)) = (
                 request["name"].as_str().filter(|name| !name.is_empty()),
-                request["domain"].as_str().filter(|domain| !domain.is_empty()),
+                request["domain"]
+                    .as_str()
+                    .filter(|domain| !domain.is_empty()),
             ) else {
                 return done(Err("A cookie needs a name and a domain.".into()));
             };
@@ -161,12 +191,19 @@ pub(super) fn cookies(view: &Webview, request: Value) -> Started<Value> {
                     _ => soup::SameSitePolicy::None,
                 });
             }
-            if let Some(when) = request["expires"].as_f64().and_then(|at| webkit2gtk::glib::DateTime::from_unix_utc(at as i64).ok()) {
+            if let Some(when) = request["expires"]
+                .as_f64()
+                .and_then(|at| webkit2gtk::glib::DateTime::from_unix_utc(at as i64).ok())
+            {
                 cookie.set_expires(&when);
             }
             let shown = described(&mut cookie);
             manager.add_cookie(&mut cookie, None::<&gtk::gio::Cancellable>, move |added| {
-                done(added.map(|()| json!({"ok": true, "cookie": shown})).map_err(|error| error.to_string()));
+                done(
+                    added
+                        .map(|()| json!({"ok": true, "cookie": shown}))
+                        .map_err(|error| error.to_string()),
+                );
             });
             return;
         }
@@ -203,23 +240,36 @@ pub(super) fn cookies(view: &Webview, request: Value) -> Started<Value> {
 
 pub(super) fn emulate(view: &Webview, request: Value) -> Started<Value> {
     on_view(view, move |_, _, done| {
-        if request["colorScheme"].is_string() || request["media"].as_str().is_some_and(|media| media != "screen") {
+        if request["colorScheme"].is_string()
+            || request["media"]
+                .as_str()
+                .is_some_and(|media| media != "screen")
+        {
             return done(Err(
                 "WebKitGTK sets no color scheme or print media for one page; only its size can be changed here."
                     .into(),
             ));
         }
-        done(Ok(json!({"ok": true, "colorScheme": "no-preference", "media": "screen"})));
+        done(Ok(
+            json!({"ok": true, "colorScheme": "no-preference", "media": "screen"}),
+        ));
     })
 }
 
 pub(super) fn pdf(view: &Webview) -> Started<Vec<u8>> {
     on_view(view, move |view, label, done| {
-        let path = std::env::temp_dir().join(format!("misty-page-{}-{}.pdf", label.replace(['/', '\\'], "-"), uuid::Uuid::new_v4()));
+        let path = std::env::temp_dir().join(format!(
+            "misty-page-{}-{}.pdf",
+            label.replace(['/', '\\'], "-"),
+            uuid::Uuid::new_v4()
+        ));
         let settings = gtk::PrintSettings::new();
         settings.set_printer("Print to File");
         settings.set(gtk::PRINT_SETTINGS_OUTPUT_FILE_FORMAT, Some("pdf"));
-        settings.set(gtk::PRINT_SETTINGS_OUTPUT_URI, Some(&format!("file://{}", path.display())));
+        settings.set(
+            gtk::PRINT_SETTINGS_OUTPUT_URI,
+            Some(&format!("file://{}", path.display())),
+        );
         let operation = webkit2gtk::PrintOperation::new(view);
         operation.set_print_settings(&settings);
         let done = std::rc::Rc::new(RefCell::new(Some(done)));
@@ -227,7 +277,8 @@ pub(super) fn pdf(view: &Webview) -> Started<Vec<u8>> {
         let printed = path.clone();
         operation.connect_finished(move |_| {
             if let Some(done) = done.borrow_mut().take() {
-                let bytes = std::fs::read(&printed).map_err(|_| "WebKitGTK wrote no PDF.".to_owned());
+                let bytes =
+                    std::fs::read(&printed).map_err(|_| "WebKitGTK wrote no PDF.".to_owned());
                 let _ = std::fs::remove_file(&printed);
                 done(bytes);
             }
@@ -270,7 +321,11 @@ pub(super) fn hold_dialogs(view: &Webview, on: bool) -> Started<()> {
         if !installed {
             let own = label.to_owned();
             view.connect_script_dialog(move |_, dialog| {
-                let holding = TABS.with(|tabs| tabs.borrow().get(&own).is_some_and(|tab| tab.holding && tab.held.is_none()));
+                let holding = TABS.with(|tabs| {
+                    tabs.borrow()
+                        .get(&own)
+                        .is_some_and(|tab| tab.holding && tab.held.is_none())
+                });
                 if !holding {
                     return false;
                 }
@@ -282,17 +337,38 @@ pub(super) fn hold_dialogs(view: &Webview, on: bool) -> Started<()> {
                 };
                 let held = Held {
                     kind,
-                    message: dialog.message().map(|text| text.chars().take(500).collect()).unwrap_or_default(),
-                    default_text: (kind == "prompt").then(|| dialog.prompt_get_default_text().map(|text| text.to_string())).flatten(),
+                    message: dialog
+                        .message()
+                        .map(|text| text.chars().take(500).collect())
+                        .unwrap_or_default(),
+                    default_text: (kind == "prompt")
+                        .then(|| {
+                            dialog
+                                .prompt_get_default_text()
+                                .map(|text| text.to_string())
+                        })
+                        .flatten(),
                     dialog: dialog.clone(),
                 };
-                TABS.with(|tabs| tabs.borrow_mut().entry(own.clone()).or_default().held = Some(held));
+                TABS.with(|tabs| {
+                    tabs.borrow_mut().entry(own.clone()).or_default().held = Some(held)
+                });
                 super::dialog_held();
                 true
             });
-            TABS.with(|tabs| tabs.borrow_mut().entry(label.to_owned()).or_default().installed = true);
+            TABS.with(|tabs| {
+                tabs.borrow_mut()
+                    .entry(label.to_owned())
+                    .or_default()
+                    .installed = true
+            });
         }
-        TABS.with(|tabs| tabs.borrow_mut().entry(label.to_owned()).or_default().holding = on);
+        TABS.with(|tabs| {
+            tabs.borrow_mut()
+                .entry(label.to_owned())
+                .or_default()
+                .holding = on
+        });
         done(Ok(()));
     })
 }
@@ -300,20 +376,32 @@ pub(super) fn hold_dialogs(view: &Webview, on: bool) -> Started<()> {
 pub(super) fn held_dialog(view: &Webview) -> Started<Option<Value>> {
     on_view(view, |_, label, done| {
         done(Ok(TABS.with(|tabs| {
-            tabs.borrow().get(label).and_then(|tab| tab.held.as_ref()).map(|held| {
-                let mut described = json!({"kind": held.kind, "message": held.message, "held": true});
-                if let Some(text) = &held.default_text {
-                    described["defaultText"] = json!(text);
-                }
-                described
-            })
+            tabs.borrow()
+                .get(label)
+                .and_then(|tab| tab.held.as_ref())
+                .map(|held| {
+                    let mut described =
+                        json!({"kind": held.kind, "message": held.message, "held": true});
+                    if let Some(text) = &held.default_text {
+                        described["defaultText"] = json!(text);
+                    }
+                    described
+                })
         })))
     })
 }
 
-pub(super) fn answer_dialog(view: &Webview, accept: bool, text: Option<String>) -> Started<Option<Value>> {
+pub(super) fn answer_dialog(
+    view: &Webview,
+    accept: bool,
+    text: Option<String>,
+) -> Started<Option<Value>> {
     on_view(view, move |_, label, done| {
-        let Some(held) = TABS.with(|tabs| tabs.borrow_mut().get_mut(label).and_then(|tab| tab.held.take())) else {
+        let Some(held) = TABS.with(|tabs| {
+            tabs.borrow_mut()
+                .get_mut(label)
+                .and_then(|tab| tab.held.take())
+        }) else {
             return done(Ok(None));
         };
         let mut answered = json!({"kind": held.kind, "message": held.message, "accepted": accept || held.kind == "alert"});

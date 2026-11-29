@@ -13,7 +13,7 @@ import {
   type ReactNode,
 } from "react";
 import { useStableCallback } from "@/shared/hooks/use_stable_callback";
-import { PaneLoading, cn, composerDockClass, Text } from "@misty/ui";
+import { PaneLoading, cn, ComposerDock, composerScrollClass, Text } from "@misty/ui";
 import { useMistyWhileShown } from "../state/use_misty_while_shown";
 import { useCompanionState } from "../../tutor/cursor/companion_state";
 import {
@@ -353,7 +353,10 @@ export function AgentWorkspaceConversation({
       aria-label={`${agent?.name || "Misty"} conversation`}
     >
       <div
-        className="agent-conversation-scroll misty-scrollbar-flush min-h-0 flex-1 overflow-auto overscroll-contain [overflow-anchor:none]"
+        className={cn(
+          "agent-conversation-scroll misty-scrollbar-flush misty-scrollbar-stable min-h-0 flex-1 overflow-auto overscroll-contain [overflow-anchor:none]",
+          composerScrollClass,
+        )}
         ref={scrollRef}
         onScroll={(event) => {
           if (event.currentTarget.scrollTop < 72) void loadOlderMessages();
@@ -386,7 +389,7 @@ export function AgentWorkspaceConversation({
         messages={conversation?.messages}
         scrollRef={scrollRef}
       />
-      <div className={cn("agent-compose-area", composerDockClass)}>
+      <ComposerDock className="agent-compose-area">
         <AgentComposeError
           error={state.error}
           reconnect={state.working && Boolean(state.invocationId)}
@@ -468,7 +471,7 @@ export function AgentWorkspaceConversation({
             </>
           }
         />
-      </div>
+      </ComposerDock>
     </section>
   );
 }

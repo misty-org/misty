@@ -48,10 +48,24 @@ fn overrides(command: &tokio::process::Command) -> toml::Table {
     let mut result = toml::Table::new();
     for pair in args.windows(2) {
         if pair[0] == "-c" {
-            result.extend(toml::from_str::<toml::Table>(&pair[1]).unwrap());
+            merge(
+                &mut result,
+                toml::from_str::<toml::Table>(&pair[1]).unwrap(),
+            );
         }
     }
     result
+}
+
+fn merge(into: &mut toml::Table, from: toml::Table) {
+    for (key, value) in from {
+        match (into.get_mut(&key), value) {
+            (Some(toml::Value::Table(existing)), toml::Value::Table(more)) => merge(existing, more),
+            (_, value) => {
+                into.insert(key, value);
+            }
+        }
+    }
 }
 
 #[test]
@@ -228,4 +242,25 @@ fn host_command_disables_skill_mcp_dependency_install() {
             .unwrap_or_else(|| panic!("{args:?}"));
         assert!(flag < subcommand, "{args:?}");
     }
+}
+
+#[test]
+fn host_command_follows_tool_list_changes_and_trusts_mistys_own_tools() {
+    let mut req = base_req();
+    req.mcp_servers = Some(serde_json::json!({ "misty": { "url": "http://127.0.0.1:47600/mcp" } }));
+    let built = CodexEngine.host_command(&req, "fake-bin").unwrap();
+    let settings = overrides(&built.command);
+    assert_eq!(
+        settings
+            .get("features")
+            .and_then(|features| features.get("mcp_tool_list_changed")),
+        Some(&toml::Value::Boolean(true)),
+    );
+    assert_eq!(
+        settings
+            .get("mcp_servers")
+            .and_then(|servers| servers.get("misty"))
+            .and_then(|misty| misty.get("default_tools_approval_mode")),
+        Some(&toml::Value::String("approve".into())),
+    );
 }

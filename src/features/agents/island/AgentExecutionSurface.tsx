@@ -57,6 +57,7 @@ export function AgentExecutionSurface() {
       await invoke("browser_agent_set_locked", {
         request: { id },
         locked: execution.state === "running",
+        agent: execution.agentId ?? null,
       });
     };
     void layout().catch((e) => setError(String(e)));

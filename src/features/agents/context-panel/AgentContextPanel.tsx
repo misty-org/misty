@@ -70,7 +70,7 @@ export function AgentContextPanel(props: {
       ) : props.tab === "changes" ? (
         <ChangesPanel folder={folder} />
       ) : (
-        <ToolSuspense tool="terminal">
+        <ToolSuspense label="Loading the terminal" what="the terminal">
           <TerminalPanel chat={chat} folder={folder} />
         </ToolSuspense>
       )}
