@@ -73,14 +73,12 @@ export function DmWelcome({
       <ChannelWelcome
         icon={dm.kind === "group" ? undefined : Users}
         mark={dm.kind === "group" ? <GroupFace dm={dm} size="xl" /> : undefined}
-        align="center"
         title={name}
         line={`This is the beginning of the ${name} group.`}
       />
     );
   return (
     <ChannelWelcome
-      align="center"
       mark={<DmFace person={other} size="xl" />}
       title={other.username}
       line={`This is the beginning of your direct message history with ${other.username}.`}

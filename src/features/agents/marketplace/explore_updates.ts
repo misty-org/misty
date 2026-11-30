@@ -12,6 +12,7 @@ import {
 } from "@/native/registry";
 import { useRegistryEngineIds, useRegistryEngines } from "./engine_catalog";
 import { useSpeech } from "./ExploreSpeechParts";
+import { useExploreModels } from "./explore_models";
 import { exploreApps } from "./explore_apps";
 import { failureText } from "./explore_index";
 import { useInstallRecords } from "./explore_installs";
@@ -94,13 +95,21 @@ export const appProgress = (download: { received: number; total: number } | unde
 export function useDownloads(spaceId: string) {
   const apps = exploreApps().useExploreInstalledApps(spaceId);
   const { catalog, stateOf } = useSpeech();
+  const { models: modelList, stateOf: modelStateOf } = useExploreModels();
   const packages = new Set<string>();
   const speech = (catalog?.hearing ?? []).filter((entry) => {
     if (!stateOf(entry).downloading || packages.has(entry.packageKey)) return false;
     packages.add(entry.packageKey);
     return true;
   });
-  return { apps: apps.listed.filter((app) => apps.downloadOf(app.id)), speech, stateOf };
+  const models = (modelList ?? []).filter((model) => modelStateOf(model).downloading);
+  return {
+    apps: apps.listed.filter((app) => apps.downloadOf(app.id)),
+    speech,
+    models,
+    stateOf,
+    modelStateOf,
+  };
 }
 
 export function useAppUpdates(spaceId: string) {
@@ -150,7 +159,14 @@ export function useInstalledCount(spaceId: string) {
   const speech = useSpeechUpdates()?.length ?? 0;
   const plugins = usePluginUpdates().rows.length;
   return (
-    downloads.apps.length + downloads.speech.length + apps + skills + engines + speech + plugins
+    downloads.apps.length +
+    downloads.speech.length +
+    downloads.models.length +
+    apps +
+    skills +
+    engines +
+    speech +
+    plugins
   );
 }
 

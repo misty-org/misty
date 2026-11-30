@@ -26,17 +26,19 @@ use super::entry::{entry_for, FileKind};
 use super::listing::io_text;
 use super::transfer::{Failure, TransferResult};
 use super::undo::{self, Change};
-use super::{asked_paths, blocking, display_name, gated, person_window};
+use super::{display_name, gated};
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, ts_rs::TS)]
 #[serde(rename_all = "camelCase")]
 pub struct TrashedItem {
     pub id: String,
     pub name: String,
     pub original_path: String,
     pub trashed_path: String,
+    #[ts(type = "number")]
     pub trashed_at: i64,
     pub kind: FileKind,
+    #[ts(type = "number")]
     pub size: u64,
 }
 
@@ -174,12 +176,8 @@ fn protected(path: &Path) -> Option<&'static str> {
     if dirs::home_dir().is_some_and(|home| home.starts_with(path)) {
         return Some("Your home folder can't be removed here.");
     }
-    let in_a_drive = file_access::paths::misty_mount_dir().is_some_and(|mount| {
-        path.strip_prefix(&mount)
-            .is_ok_and(|inside| inside.components().count() >= 2)
-    });
     let misty = file_access::paths::misty_root_dir()
-        .is_some_and(|misty| misty.starts_with(path) || (path.starts_with(&misty) && !in_a_drive));
+        .is_some_and(|misty| misty.starts_with(path) || path.starts_with(&misty));
     if misty {
         return Some("That folder holds Misty's own data.");
     }
@@ -364,67 +362,32 @@ pub fn put_back_ids(ids: &[String]) -> (TransferResult, Vec<String>) {
     (result, left)
 }
 
-#[tauri::command]
-pub async fn files_trash(
-    app: tauri::AppHandle,
-    webview: tauri::Webview,
-    paths: Vec<String>,
-) -> Result<Vec<TrashedItem>, String> {
-    person_window(&webview)?;
-    let paths = asked_paths(&paths)?;
-    let window = webview.label().to_owned();
-    blocking(move || {
-        attach(&app);
-        let (trashed, failures) = trash_paths(&paths);
-        if !trashed.is_empty() {
-            let ids = trashed.iter().map(|item| item.id.clone()).collect();
-            undo::record(&window, "Move to Trash", Change::Trashed(ids));
-        }
-        match (trashed.is_empty(), failures.into_iter().next()) {
-            (true, Some(failure)) => Err(failure.error),
-            _ => Ok(trashed),
-        }
-    })
-    .await
+pub(crate) fn trash_now(window: &str, paths: &[PathBuf]) -> Result<Vec<TrashedItem>, String> {
+    let (trashed, failures) = trash_paths(paths);
+    if !trashed.is_empty() {
+        let ids = trashed.iter().map(|item| item.id.clone()).collect();
+        undo::record(window, "Move to Trash", Change::Trashed(ids));
+    }
+    match (trashed.is_empty(), failures.into_iter().next()) {
+        (true, Some(failure)) => Err(failure.error),
+        _ => Ok(trashed),
+    }
 }
 
-#[tauri::command]
-pub async fn files_trashed(
-    app: tauri::AppHandle,
-    webview: tauri::Webview,
-) -> Result<Vec<TrashedItem>, String> {
-    person_window(&webview)?;
-    blocking(move || {
-        attach(&app);
-        let items = ledger().clone();
-        let mut present = Vec::new();
-        let mut gone = Vec::new();
-        for item in items {
-            match system::still_there(&item.trashed_path) {
-                Some(true) => present.push(item),
-                Some(false) => gone.push(item.id),
-                None => {}
-            }
+pub(crate) fn trashed_now() -> Vec<TrashedItem> {
+    let items = ledger().clone();
+    let mut present = Vec::new();
+    let mut gone = Vec::new();
+    for item in items {
+        match system::still_there(&item.trashed_path) {
+            Some(true) => present.push(item),
+            Some(false) => gone.push(item.id),
+            None => {}
         }
-        forget(&gone);
-        present.sort_by(|a, b| b.trashed_at.cmp(&a.trashed_at));
-        Ok(present)
-    })
-    .await
-}
-
-#[tauri::command]
-pub async fn files_put_back(
-    app: tauri::AppHandle,
-    webview: tauri::Webview,
-    ids: Vec<String>,
-) -> Result<TransferResult, String> {
-    person_window(&webview)?;
-    blocking(move || {
-        attach(&app);
-        Ok(put_back_ids(&ids).0)
-    })
-    .await
+    }
+    forget(&gone);
+    present.sort_by(|a, b| b.trashed_at.cmp(&a.trashed_at));
+    present
 }
 
 pub(crate) fn delete_now(paths: &[PathBuf], stopped: &dyn Fn() -> bool) -> (Vec<Failure>, bool) {
@@ -449,58 +412,31 @@ pub(crate) fn delete_now(paths: &[PathBuf], stopped: &dyn Fn() -> bool) -> (Vec<
     (failures, false)
 }
 
-#[tauri::command]
-pub async fn files_delete_now(
-    app: tauri::AppHandle,
-    webview: tauri::Webview,
-    paths: Vec<String>,
-    op_id: String,
-) -> Result<Vec<Failure>, String> {
-    person_window(&webview)?;
-    let paths = asked_paths(&paths)?;
-    super::runtime::run(&app, &webview, &op_id, "Deleting", move |op| {
-        let stop = op.stop();
-        let (failures, _) = delete_now(&paths, &|| stop.stopped());
-        Ok(failures)
-    })
-    .await
-}
-
-#[tauri::command]
-pub async fn files_delete_trashed(
-    app: tauri::AppHandle,
-    webview: tauri::Webview,
-    ids: Vec<String>,
-) -> Result<Vec<Failure>, String> {
-    person_window(&webview)?;
-    blocking(move || {
-        attach(&app);
-        let mut failures = Vec::new();
-        let mut emptied = Vec::new();
-        for id in &ids {
-            let Some(item) = ledger().iter().find(|item| &item.id == id).cloned() else {
-                failures.push(Failure {
-                    path: id.clone(),
-                    error: "That item isn't in the Trash anymore.".into(),
-                });
-                continue;
-            };
-            let gone = match system::still_there(&item.trashed_path) {
-                Some(false) => Ok(()),
-                _ => system::delete(&item.trashed_path),
-            };
-            match gone {
-                Ok(()) => emptied.push(item.id),
-                Err(error) => failures.push(Failure {
-                    path: item.original_path.clone(),
-                    error: format!("{}: {error}", item.name),
-                }),
-            }
+pub(crate) fn delete_trashed_now(ids: &[String]) -> Vec<Failure> {
+    let mut failures = Vec::new();
+    let mut emptied = Vec::new();
+    for id in ids {
+        let Some(item) = ledger().iter().find(|item| &item.id == id).cloned() else {
+            failures.push(Failure {
+                path: id.clone(),
+                error: "That item isn't in the Trash anymore.".into(),
+            });
+            continue;
+        };
+        let gone = match system::still_there(&item.trashed_path) {
+            Some(false) => Ok(()),
+            _ => system::delete(&item.trashed_path),
+        };
+        match gone {
+            Ok(()) => emptied.push(item.id),
+            Err(error) => failures.push(Failure {
+                path: item.original_path.clone(),
+                error: format!("{}: {error}", item.name),
+            }),
         }
-        forget(&emptied);
-        Ok(failures)
-    })
-    .await
+    }
+    forget(&emptied);
+    failures
 }
 
 #[cfg(test)]

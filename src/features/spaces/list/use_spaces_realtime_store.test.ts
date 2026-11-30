@@ -311,7 +311,7 @@ function messageFixture(patch: Partial<SpaceMessage> = {}): SpaceMessage {
     sender_name: "Active user",
     sender_kind: "person",
     content: [{ type: "text", text: "Hello" }],
-    file_node_ids: [],
+    artifacts: [],
     created_at: "2026-07-15T00:00:00Z",
     ...patch,
   };

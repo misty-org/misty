@@ -4,10 +4,9 @@ import { spaceRequest } from "../api/api";
 export interface MemberAgentStatus {
   id: string;
   name: string;
-  state: "working" | "needs-you" | "landing" | "resting";
+  state: "working" | "needs-you" | "resting";
   doing: string;
   files?: string[];
-  waiting?: number;
 }
 
 export interface AgentActivityLine {
@@ -50,10 +49,8 @@ export function memberAgentsIn(
     .flatMap(([userId, heard]) => heard.agents.map((agent) => ({ userId, agent })));
 }
 
-export function doingLabel(doing: string, state: MemberAgentStatus["state"], waiting = 0): string {
+export function doingLabel(doing: string, state: MemberAgentStatus["state"]): string {
   if (state === "needs-you") return "Waiting for its person";
-  if (state === "landing")
-    return waiting > 0 ? `Landing its changes, ${waiting} waiting` : "Landing its changes";
   if (state === "resting") return "";
   return (
     {

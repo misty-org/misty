@@ -1,9 +1,14 @@
+use std::collections::{BTreeMap, HashMap};
 use std::path::PathBuf;
+use std::sync::{LazyLock, Mutex};
 use std::time::Duration;
 
+use database::store::Store;
+use reqwest::Method;
+use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
-use space_drive::{names, Drive, Kind, NewNode, Node, SpaceId, Version};
-use tauri::AppHandle;
+use sha2::{Digest, Sha256};
+use tauri::{AppHandle, Manager};
 
 use crate::agents::run_control::tool_policy::RunFacts;
 
@@ -14,7 +19,8 @@ use topics::INDEX;
 
 const READ_WAIT: Duration = Duration::from_secs(20);
 const PROMPT_WAIT: Duration = Duration::from_secs(5);
-const MOST_TOPIC_READ: u64 = 1024 * 1024;
+const MIRROR: &str = "agent-memory";
+const KNOWN: &str = ".misty-known.json";
 
 pub(crate) const MEMORY_READ: &str = "memory_read";
 pub(crate) const MEMORY_WRITE: &str = "memory_write";
@@ -30,7 +36,7 @@ pub(crate) const WIRE_NAMES: [&str; 5] = [
     SPACE_CLAIMS,
 ];
 
-const MEMORY_INSTRUCTIONS: &str = "This agent keeps its memory in its Space's drive, shared with \
+const MEMORY_INSTRUCTIONS: &str = "This agent keeps its memory on its Space's server, shared with \
 everyone in that Space who uses the agent: MEMORY.md is its index, one line per topic, and each topic \
 is a small Markdown file. Remember what will matter in later chats (decisions, preferences, facts \
 about the work and the people) with memory_write, change a topic with memory_edit, drop what is wrong \
@@ -41,12 +47,38 @@ const CLAIMS_INSTRUCTIONS: &str =
     "space_claims lists the files other members' agents are changing \
 in this Space right now; check it before changing files others may be working on.";
 
+#[derive(Clone)]
 pub(crate) struct Place {
     pub(crate) space: String,
     pub(crate) agent: String,
     pub(crate) by: String,
     pub(crate) run: String,
 }
+
+#[derive(Clone, Debug, Default, Deserialize, Serialize)]
+pub(crate) struct MemoryFile {
+    pub name: String,
+    #[serde(default)]
+    pub content: String,
+    #[serde(default)]
+    pub updated_at: String,
+    #[serde(default)]
+    pub updated_by: String,
+}
+
+#[derive(Deserialize)]
+struct Files {
+    #[serde(default)]
+    files: Vec<MemoryFile>,
+}
+
+struct Mirrored {
+    place: Place,
+    dir: PathBuf,
+    store: Store,
+}
+
+static MIRRORED: LazyLock<Mutex<HashMap<String, Mirrored>>> = LazyLock::new(Default::default);
 
 fn safe_id(id: &str) -> bool {
     !id.is_empty()
@@ -87,13 +119,9 @@ fn in_space(run_id: &str) -> bool {
     })
 }
 
-fn memory_folder(place: &Place) -> String {
-    index::folder_of(&place.agent)
-}
-
-fn memory_dir(place: &Place) -> Option<PathBuf> {
-    crate::spaces_drive::run_folder(&place.space)
-        .map(|mount| names::local_path(&mount, &memory_folder(place)))
+fn mirror_dir(place: &Place) -> Option<PathBuf> {
+    file_access::paths::misty_home_dir()
+        .map(|home| home.join(MIRROR).join(&place.space).join(&place.agent))
 }
 
 pub(crate) fn instructions(run_id: &str) -> Option<String> {
@@ -176,7 +204,7 @@ pub(crate) fn offered(run_id: &str) -> Vec<Value> {
         }));
         tools.push(json!({
             "name": MEMORY_FORGET,
-            "description": "Forget a topic: its file leaves this agent's memory (to the Space's .trash, where the person can bring it back) and its line leaves MEMORY.md.",
+            "description": "Forget a topic: its file leaves this agent's memory and its line leaves MEMORY.md.",
             "inputSchema": {
                 "type": "object",
                 "additionalProperties": false,
@@ -196,81 +224,70 @@ pub(crate) fn offered(run_id: &str) -> Vec<Value> {
     tools
 }
 
-fn drive_text(error: space_drive::DriveError) -> String {
-    crate::spaces_drive::error_text(error)
-}
-
-fn file_path(place: &Place, file: &str) -> String {
-    names::join(&memory_folder(place), file)
-}
-
-fn node(drive: &Drive, space: &SpaceId, path: &str) -> Result<Option<Node>, String> {
-    match drive.node_at(space, path) {
-        Ok(Some(node)) if node.kind == Kind::File => Ok(Some(node)),
-        Ok(Some(_)) => Err(format!("{path} is a folder, not a topic.")),
-        Ok(None) => Ok(None),
-        Err(error) => Err(drive_text(error)),
+fn memory_path(place: &Place, name: &str) -> String {
+    let segment = |text: &str| {
+        percent_encoding::utf8_percent_encode(text, percent_encoding::NON_ALPHANUMERIC).to_string()
+    };
+    let base = format!(
+        "/spaces/{}/agents/{}/memory",
+        segment(&place.space),
+        segment(&place.agent)
+    );
+    if name.is_empty() {
+        base
+    } else {
+        format!("{base}/{}", segment(name))
     }
 }
 
-async fn read_text(
-    drive: &Drive,
-    space: &SpaceId,
-    path: &str,
-    wait: Duration,
-) -> Result<Option<(String, Node)>, String> {
-    let Some(found) = node(drive, space, path)? else {
-        return Ok(None);
-    };
-    let bytes = tokio::time::timeout(wait, drive.read_capped(space, path, MOST_TOPIC_READ))
-        .await
-        .map_err(|_| {
-            format!("Misty couldn't fetch {path} from the Space in time. Try again in a moment.")
-        })?
-        .map_err(drive_text)?;
-    let text = String::from_utf8(bytes).map_err(|_| format!("{path} isn't text."))?;
-    Ok(Some((text, found)))
-}
-
-async fn read_index(
-    drive: &Drive,
-    space: &SpaceId,
-    place: &Place,
-) -> Result<(String, Option<Node>), String> {
-    Ok(
-        match read_text(drive, space, &file_path(place, INDEX), READ_WAIT).await? {
-            Some((text, found)) => (text, Some(found)),
-            None => (String::new(), None),
-        },
+pub(crate) async fn files_of(place: &Place) -> Result<Vec<MemoryFile>, String> {
+    let server = crate::server_api::active()?;
+    let listed: Files = tokio::time::timeout(
+        READ_WAIT,
+        server.json(Method::GET, &memory_path(place, ""), None),
     )
-}
-
-struct Save {
-    name: String,
-    text: String,
-    replace: Option<Node>,
-}
-
-async fn save_all(
-    drive: &Drive,
-    space: &SpaceId,
-    folder: String,
-    saves: Vec<Save>,
-) -> Result<(), String> {
-    let (drive, space) = (drive.clone(), space.clone());
-    tokio::task::spawn_blocking(move || {
-        for save in saves {
-            let replace = save
-                .replace
-                .map(|found| (found.id, found.version.unwrap_or(Version(0))));
-            drive
-                .write_bytes(&space, &folder, &save.name, save.text.as_bytes(), replace)
-                .map_err(drive_text)?;
-        }
-        Ok(())
-    })
     .await
-    .map_err(|error| error.to_string())?
+    .map_err(|_| "Misty couldn't fetch this agent's memory in time. Try again in a moment.")?
+    .map_err(String::from)?;
+    Ok(listed
+        .files
+        .into_iter()
+        .filter(|file| file.name == INDEX || topics::good_file(&file.name))
+        .collect())
+}
+
+async fn put(place: &Place, name: &str, content: &str) -> Result<(), String> {
+    let server = crate::server_api::active()?;
+    let _: Value = server
+        .json(
+            Method::PUT,
+            &memory_path(place, name),
+            Some(json!({ "content": content })),
+        )
+        .await?;
+    Ok(())
+}
+
+async fn remove(place: &Place, name: &str) -> Result<(), String> {
+    let server = crate::server_api::active()?;
+    match server
+        .send(Method::DELETE, &memory_path(place, name), None)
+        .await
+    {
+        Ok(()) => Ok(()),
+        Err(error) if error.status == 404 => Ok(()),
+        Err(error) => Err(error.message),
+    }
+}
+
+fn found<'a>(files: &'a [MemoryFile], name: &str) -> Option<&'a MemoryFile> {
+    files.iter().find(|file| file.name == name)
+}
+
+fn index_text(files: &[MemoryFile]) -> String {
+    found(files, INDEX)
+        .map(|file| file.content.clone())
+        .unwrap_or_default()
 }
 
 fn now() -> String {
@@ -301,6 +318,12 @@ fn refused(code: &str, message: impl Into<String>) -> (String, String) {
     (code.to_string(), message.into())
 }
 
+fn store_of(app: &AppHandle) -> Store {
+    app.state::<crate::app::runtime::MistyRuntime>()
+        .environment
+        .store()
+}
+
 pub(crate) async fn call(
     app: &AppHandle,
     facts: &RunFacts,
@@ -313,78 +336,53 @@ pub(crate) async fn call(
             "This run keeps no agent memory: only an agent's own chats in a Space do.",
         ));
     };
-    let drive =
-        crate::spaces_drive::drive().map_err(|message| refused("drive_unavailable", message))?;
-    let space = SpaceId(place.space.clone());
     let done = match name {
-        "memory.read" => read(&drive, &space, &place, &input).await,
-        "memory.write" => write(&drive, &space, &place, &input).await,
-        "memory.edit" => edit(&drive, &space, &place, &input).await,
-        "memory.forget" => {
-            forget(
-                &drive,
-                &space,
-                &place,
-                text_arg(&input, "topic").unwrap_or(""),
-            )
-            .await
-        }
+        "memory.read" => read(&place, &input).await,
+        "memory.write" => write(&place, &input).await,
+        "memory.edit" => edit(&place, &input).await,
+        "memory.forget" => forget(&place, text_arg(&input, "topic").unwrap_or("")).await,
         _ => Err(format!("There is no tool named {name}.")),
     };
     if name != "memory.read" && done.is_ok() {
-        index::refresh_soon(app, &place.space, &place.agent);
+        index::refresh_soon(store_of(app), &place.space, &place.agent);
     }
     done.map_err(|message| refused("memory_refused", message))
 }
 
-async fn read(
-    drive: &Drive,
-    space: &SpaceId,
-    place: &Place,
-    input: &Value,
-) -> Result<Value, String> {
-    let (index_text, _) = read_index(drive, space, place).await?;
+async fn read(place: &Place, input: &Value) -> Result<Value, String> {
+    let files = files_of(place).await?;
+    let index_text = index_text(&files);
     let topic = text_arg(input, "topic").unwrap_or("").trim();
     if topic.is_empty() {
-        let files: Vec<String> = match drive.entries(space, &memory_folder(place), None, Some(500))
-        {
-            Ok(page) => page
-                .entries
-                .into_iter()
-                .filter(|entry| entry.kind == Kind::File && topics::good_file(&entry.name))
-                .map(|entry| entry.name)
-                .collect(),
-            Err(space_drive::DriveError::NotFound) => Vec::new(),
-            Err(error) => return Err(drive_text(error)),
-        };
+        let names: Vec<String> = files
+            .iter()
+            .filter(|file| file.name != INDEX)
+            .map(|file| file.name.clone())
+            .collect();
         let shown = if index_text.trim().is_empty() {
             "This agent has no memory yet.".to_string()
         } else {
             index_text
         };
-        return Ok(json!({ "index": shown, "topics": files }));
+        return Ok(json!({ "index": shown, "topics": names }));
     }
     let file = topics::topic_file(topic, &index_text)?;
-    match read_text(drive, space, &file_path(place, &file), READ_WAIT).await? {
-        Some((text, _)) => Ok(json!({ "topic": file, "text": text })),
+    match found(&files, &file) {
+        Some(found) => Ok(json!({ "topic": file, "text": found.content })),
         None => Err(format!(
             "There's no topic {file} in this agent's memory. memory_read without a topic lists them."
         )),
     }
 }
 
-async fn write(
-    drive: &Drive,
-    space: &SpaceId,
-    place: &Place,
-    input: &Value,
-) -> Result<Value, String> {
+async fn write(place: &Place, input: &Value) -> Result<Value, String> {
     let title = topics::one_line(text_arg(input, "title").unwrap_or(""), 120);
     let body = text_arg(input, "body").unwrap_or("").trim().to_string();
     if title.is_empty() || body.is_empty() {
         return Err("memory_write needs a title and a body. Nothing was saved.".into());
     }
-    let (index_text, index_node) = read_index(drive, space, place).await?;
+    let files = files_of(place).await?;
+    let index_text = index_text(&files);
     let file = topics::topic_file(&title, &index_text)?;
     let text = topics::written(&title, &now(), &signed(place), &tags_arg(input), &body);
     topics::topic_fits(&text)?;
@@ -398,39 +396,19 @@ async fn write(
         &topics::index_line(&title, &file, &hook),
     );
     topics::index_fits(&next_index)?;
-    let existing = node(drive, space, &file_path(place, &file))?;
-    let replaced = existing.is_some();
-    let mut saves = vec![Save {
-        name: file.clone(),
-        text,
-        replace: existing,
-    }];
+    let replaced = found(&files, &file).is_some();
+    put(place, &file, &text).await?;
     if next_index != index_text {
-        saves.push(Save {
-            name: INDEX.into(),
-            text: next_index,
-            replace: index_node,
-        });
+        put(place, INDEX, &next_index).await?;
     }
-    save_all(drive, space, memory_folder(place), saves).await?;
-    Ok(json!({
-        "ok": true,
-        "topic": file,
-        "replaced": replaced,
-        "path": format!(".agents/{}/memory/{file}", place.agent),
-    }))
+    Ok(json!({ "ok": true, "topic": file, "replaced": replaced }))
 }
 
-async fn edit(
-    drive: &Drive,
-    space: &SpaceId,
-    place: &Place,
-    input: &Value,
-) -> Result<Value, String> {
-    let (index_text, index_node) = read_index(drive, space, place).await?;
+async fn edit(place: &Place, input: &Value) -> Result<Value, String> {
+    let files = files_of(place).await?;
+    let index_text = index_text(&files);
     let file = topics::topic_file(text_arg(input, "topic").unwrap_or(""), &index_text)?;
-    let Some((text, found)) = read_text(drive, space, &file_path(place, &file), READ_WAIT).await?
-    else {
+    let Some(text) = found(&files, &file).map(|found| found.content.clone()) else {
         return Err(format!(
             "There's no topic {file} in this agent's memory. memory_write makes a new one."
         ));
@@ -477,70 +455,43 @@ async fn edit(
     }
     let next = topics::restamped(&topic, &file, &now(), &signed(place), &body);
     topics::topic_fits(&next)?;
-    let mut saves = Vec::new();
+    let mut next_index = None;
     if let Some(hook) = text_arg(input, "hook") {
         let title = topics::title_of(&topics::split(&next).front, &file);
-        let next_index =
+        let changed =
             topics::with_line(&index_text, &file, &topics::index_line(&title, &file, hook));
-        topics::index_fits(&next_index)?;
-        if next_index != index_text {
-            saves.push(Save {
-                name: INDEX.into(),
-                text: next_index,
-                replace: index_node,
-            });
+        topics::index_fits(&changed)?;
+        if changed != index_text {
+            next_index = Some(changed);
         }
     }
-    saves.insert(
-        0,
-        Save {
-            name: file.clone(),
-            text: next,
-            replace: Some(found),
-        },
-    );
-    save_all(drive, space, memory_folder(place), saves).await?;
+    put(place, &file, &next).await?;
+    if let Some(next_index) = next_index {
+        put(place, INDEX, &next_index).await?;
+    }
     Ok(json!({ "ok": true, "topic": file }))
 }
 
-async fn forget(
-    drive: &Drive,
-    space: &SpaceId,
-    place: &Place,
-    topic: &str,
-) -> Result<Value, String> {
-    let (index_text, index_node) = read_index(drive, space, place).await?;
+async fn forget(place: &Place, topic: &str) -> Result<Value, String> {
+    let files = files_of(place).await?;
+    let index_text = index_text(&files);
     let file = topics::topic_file(topic, &index_text)?;
-    let found = node(drive, space, &file_path(place, &file))?;
+    let exists = found(&files, &file).is_some();
     let listed = topics::listed(&index_text, &file);
-    if found.is_none() && !listed {
+    if !exists && !listed {
         return Err(format!("There's no topic {file} in this agent's memory."));
     }
-    if let Some(found) = found {
-        let (drive, space) = (drive.clone(), space.clone());
-        tokio::task::spawn_blocking(move || drive.trash(&space, &found.id).map_err(drive_text))
-            .await
-            .map_err(|error| error.to_string())??;
+    if exists {
+        remove(place, &file).await?;
     }
     if listed {
-        let next_index = topics::without_line(&index_text, &file);
-        save_all(
-            drive,
-            space,
-            memory_folder(place),
-            vec![Save {
-                name: INDEX.into(),
-                text: next_index,
-                replace: index_node,
-            }],
-        )
-        .await?;
+        put(place, INDEX, &topics::without_line(&index_text, &file)).await?;
     }
     Ok(json!({ "ok": true, "forgot": file }))
 }
 
 pub(crate) async fn forget_from_view(
-    store: &database::store::Store,
+    store: &Store,
     space: &str,
     agent: &str,
     note_id: &str,
@@ -558,8 +509,7 @@ pub(crate) async fn forget_from_view(
         by: String::new(),
         run: String::new(),
     };
-    let drive = crate::spaces_drive::drive()?;
-    forget(&drive, &SpaceId(space.to_string()), &place, file).await?;
+    forget(&place, file).await?;
     index::refresh(store, space, agent).await
 }
 
@@ -575,79 +525,170 @@ pub(crate) async fn with_memory(
     let Some(place) = place_in("", body) else {
         return prompt;
     };
-    let Ok(drive) = crate::spaces_drive::drive() else {
+    let Ok(Ok(files)) = tokio::time::timeout(PROMPT_WAIT, files_of(&place)).await else {
         return prompt;
     };
-    let space = SpaceId(place.space.clone());
-    let Ok(Some((text, _))) =
-        read_text(&drive, &space, &file_path(&place, INDEX), PROMPT_WAIT).await
-    else {
-        return prompt;
-    };
-    let capped = topics::capped(&text);
+    let capped = topics::capped(&index_text(&files));
     if capped.trim().is_empty() {
         return prompt;
     }
     format!(
-        "{prompt}\n\n# Your memory\nThis is MEMORY.md, the index of your memory in the Space's drive \
-(.agents/{}/memory/). Read a topic in full with memory_read before relying on its line.\n\n{capped}",
-        place.agent
+        "{prompt}\n\n# Your memory\nThis is MEMORY.md, the index of your memory on the Space's \
+server. Read a topic in full with memory_read before relying on its line.\n\n{capped}"
     )
+}
+
+fn sha_of(content: &[u8]) -> String {
+    hex::encode(Sha256::digest(content))
+}
+
+fn read_known(dir: &std::path::Path) -> BTreeMap<String, String> {
+    file_access::fs::read(dir.join(KNOWN))
+        .ok()
+        .and_then(|bytes| serde_json::from_slice(&bytes).ok())
+        .unwrap_or_default()
+}
+
+fn write_known(dir: &std::path::Path, known: &BTreeMap<String, String>) {
+    if let Ok(bytes) = serde_json::to_vec(known) {
+        let _ = file_access::fs::write(dir.join(KNOWN), bytes);
+    }
+}
+
+fn local_files(dir: &std::path::Path) -> BTreeMap<String, Vec<u8>> {
+    let mut found = BTreeMap::new();
+    let Ok(entries) = file_access::fs::read_dir(dir) else {
+        return found;
+    };
+    for entry in entries.flatten() {
+        let name = entry.file_name().to_string_lossy().into_owned();
+        if name != INDEX && !topics::good_file(&name) {
+            continue;
+        }
+        if let Ok(bytes) = file_access::fs::read(entry.path()) {
+            found.insert(name, bytes);
+        }
+    }
+    found
+}
+
+fn fill_mirror(dir: &std::path::Path, files: &[MemoryFile]) -> Result<(), String> {
+    file_access::fs::create_dir_all(dir).map_err(|error| error.to_string())?;
+    let known = read_known(dir);
+    let local = local_files(dir);
+    let mut next = BTreeMap::new();
+    for file in files {
+        let sha = sha_of(file.content.as_bytes());
+        if local.get(&file.name).map(|bytes| sha_of(bytes)) != Some(sha.clone()) {
+            file_access::fs::write(dir.join(&file.name), file.content.as_bytes())
+                .map_err(|error| error.to_string())?;
+        }
+        next.insert(file.name.clone(), sha);
+    }
+    for name in known.keys() {
+        if !next.contains_key(name) && local.contains_key(name) {
+            let _ = file_access::fs::remove_file(dir.join(name));
+        }
+    }
+    write_known(dir, &next);
+    Ok(())
+}
+
+pub(crate) async fn before_turn(app: &AppHandle, run_id: &str, body: &Value, engine: &str) {
+    if engine != "claude" {
+        return;
+    }
+    let Some(place) = place_in(run_id, body) else {
+        return;
+    };
+    let Some(dir) = mirror_dir(&place) else {
+        return;
+    };
+    if let Ok(Ok(files)) = tokio::time::timeout(PROMPT_WAIT, files_of(&place)).await {
+        let (dir, files) = (dir.clone(), files);
+        let _ = tokio::task::spawn_blocking(move || fill_mirror(&dir, &files)).await;
+    } else {
+        let _ = file_access::fs::create_dir_all(&dir);
+    }
+    MIRRORED
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+        .insert(
+            run_id.to_owned(),
+            Mirrored {
+                place,
+                dir,
+                store: store_of(app),
+            },
+        );
+}
+
+pub(crate) fn after_turn(run_id: &str) {
+    let Some(mirrored) = MIRRORED
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+        .remove(run_id)
+    else {
+        return;
+    };
+    tauri::async_runtime::spawn(async move {
+        let dir = mirrored.dir.clone();
+        let Ok((known, local)) =
+            tokio::task::spawn_blocking(move || (read_known(&dir), local_files(&dir))).await
+        else {
+            return;
+        };
+        let mut next = known.clone();
+        let mut changed = false;
+        for (name, bytes) in &local {
+            let sha = sha_of(bytes);
+            if known.get(name) == Some(&sha) {
+                continue;
+            }
+            let Ok(content) = String::from_utf8(bytes.clone()) else {
+                continue;
+            };
+            if put(&mirrored.place, name, &content).await.is_ok() {
+                next.insert(name.clone(), sha);
+                changed = true;
+            }
+        }
+        for name in known.keys() {
+            if !local.contains_key(name) && remove(&mirrored.place, name).await.is_ok() {
+                next.remove(name);
+                changed = true;
+            }
+        }
+        if changed {
+            let dir = mirrored.dir.clone();
+            let _ = tokio::task::spawn_blocking(move || write_known(&dir, &next)).await;
+            index::refresh_soon(
+                mirrored.store.clone(),
+                &mirrored.place.space,
+                &mirrored.place.agent,
+            );
+        }
+    });
 }
 
 pub(crate) fn claude_memory_dir(req: &super::SendRequest) -> Option<String> {
     let token = super::mcp::token_in(req.mcp_servers.as_ref())?;
     let run = super::mcp::run_of(&token)?;
     let place = place_of(&run)?;
-    memory_dir(&place).map(|dir| dir.to_string_lossy().into_owned())
-}
-
-fn folder_made(drive: &Drive, space: &SpaceId, path: &str) -> Result<(), space_drive::DriveError> {
-    let mut parent = None;
-    let mut so_far = String::new();
-    for part in path.split('/').filter(|part| !part.is_empty()) {
-        so_far = format!("{so_far}/{part}");
-        let found = match drive.node_at(space, &so_far)? {
-            Some(found) if found.kind == Kind::Folder => found,
-            Some(_) => return Err(space_drive::DriveError::Exists),
-            None => drive.create_resolving(
-                space,
-                NewNode {
-                    parent: parent.clone(),
-                    name: part.to_string(),
-                    kind: Kind::Folder,
-                    content: None,
-                    mtime_ms: chrono::Utc::now().timestamp_millis(),
-                    id: None,
-                },
-                true,
-            )?,
-        };
-        parent = Some(found.id);
-    }
-    Ok(())
+    let dir = mirror_dir(&place)?;
+    file_access::fs::create_dir_all(&dir).ok()?;
+    Some(dir.to_string_lossy().into_owned())
 }
 
 pub(crate) fn run_dirs(run_id: &str) -> Vec<String> {
     let Some(place) = place_of(run_id) else {
         return Vec::new();
     };
-    let Some(dir) = memory_dir(&place) else {
+    let Some(dir) = mirror_dir(&place) else {
         return Vec::new();
     };
-    if !file_access::fs::is_dir(&dir) {
-        let Ok(drive) = crate::spaces_drive::drive() else {
-            return Vec::new();
-        };
-        if folder_made(
-            &drive,
-            &SpaceId(place.space.clone()),
-            &memory_folder(&place),
-        )
-        .is_err()
-        {
-            return Vec::new();
-        }
+    if file_access::fs::create_dir_all(&dir).is_err() {
+        return Vec::new();
     }
     vec![dir.to_string_lossy().into_owned()]
 }

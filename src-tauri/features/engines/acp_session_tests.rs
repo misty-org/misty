@@ -101,6 +101,27 @@ fn maps_session_update_kinds() {
         map_session_update(&json!({"sessionUpdate":"tool_call","status":"pending"})),
         AcpUpdate::Ignore
     );
+    let plan = json!({"sessionUpdate":"plan","entries":[
+        {"content":"Read the code","priority":"high","status":"completed"},
+        {"content":"Fix it","priority":"medium","status":"in_progress"},
+        {"content":"  ","status":"pending"},
+        {"content":"Ship","status":"pending"},
+    ]});
+    let AcpUpdate::Plan { items } = map_session_update(&plan) else {
+        panic!("a plan update is a task list");
+    };
+    let shown: Vec<(&str, &str)> = items
+        .iter()
+        .map(|item| (item.content.as_str(), item.status.as_str()))
+        .collect();
+    assert_eq!(
+        shown,
+        [
+            ("Read the code", "complete"),
+            ("Fix it", "active"),
+            ("Ship", "pending")
+        ]
+    );
     assert_eq!(
         map_session_update(&json!({"sessionUpdate":"agent_message_chunk","content":{}})),
         AcpUpdate::Ignore

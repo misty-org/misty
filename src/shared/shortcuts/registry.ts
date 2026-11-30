@@ -43,6 +43,14 @@ const shellCommands: ShortcutCommandDefinition[] = [
     allowInEditable: true,
     nativeMenu: true,
   }),
+  command("app.open_chat", "Open Chat", {
+    description: "Open a new chat tab.",
+    category: "Misty",
+    aliases: ["new chat", "message"],
+    mac: "Cmd+Shift+J",
+    windows: "Ctrl+Shift+J",
+    allowInEditable: true,
+  }),
   command("app.open_explore", "Open Explore", {
     description: "Open Explore: agent templates, apps, engines and more.",
     category: "Misty",
@@ -58,6 +66,22 @@ const shellCommands: ShortcutCommandDefinition[] = [
     mac: "Cmd+Shift+D",
     windows: "Ctrl+Shift+D",
     allowInEditable: true,
+  }),
+  command("space.open_tasks", "Open Projects", {
+    description: "Open the Space's projects and tasks.",
+    category: "Spaces",
+    aliases: ["projects", "issues", "todo", "tracker", "board"],
+    mac: "Cmd+Shift+L",
+    windows: "Ctrl+Shift+L",
+    allowInEditable: true,
+  }),
+  command("tasks.new", "New task", {
+    description: "Make a task in the open project.",
+    category: "Spaces",
+    scope: "tool:space",
+    aliases: ["issue", "todo", "create task"],
+    mac: null,
+    windows: null,
   }),
   command("app.open_browser", "Open Browser", {
     description: "Open a new browser tab.",

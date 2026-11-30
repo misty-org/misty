@@ -23,7 +23,7 @@ export function spansToText(content: SpaceMessage["content"]): string {
 
 export function hasAnyAttachment(message: SpaceMessage | undefined) {
   return Boolean(
-    message && (message.file_node_ids.length > 0 || (message.attachments?.length ?? 0) > 0),
+    message && ((message.artifacts?.length ?? 0) > 0 || (message.attachments?.length ?? 0) > 0),
   );
 }
 

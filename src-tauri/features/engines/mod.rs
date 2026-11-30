@@ -12,10 +12,10 @@
 //! every permission ask answered by Misty's own gate (`gate.rs`). See NOTICE.
 
 mod acp_session;
-mod app_gateway;
 mod acp_turn;
 pub(crate) mod agent_memory;
 pub mod agy;
+mod app_gateway;
 mod bridge;
 pub mod catalog;
 pub mod channels;
@@ -33,11 +33,13 @@ pub(crate) mod codex_rpc;
 mod codex_usage;
 pub mod commands;
 mod companion;
+pub(crate) mod concepts;
 mod events;
 pub mod folder_grant;
 pub(crate) mod gate;
 pub mod gemini;
 pub mod grok;
+mod grok_plan;
 pub mod hermes;
 pub mod history;
 pub mod history_commands;
@@ -54,6 +56,7 @@ pub mod modes;
 pub mod multirun;
 pub mod open_in_code;
 pub mod plan_review;
+pub mod project_clones;
 pub mod qoder;
 mod qoder_session;
 mod reader;
@@ -66,7 +69,7 @@ mod shell_env;
 pub mod slash;
 pub mod store;
 pub mod support;
-pub mod thread_work;
+pub mod thread_turns;
 pub mod turn;
 mod warm;
 pub(crate) mod warm_up;
@@ -227,6 +230,9 @@ pub trait Engine: Send + Sync {
     }
     fn plan_approval(&self) -> PlanApproval {
         PlanApproval::Legacy
+    }
+    fn concepts(&self) -> concepts::Concepts {
+        concepts::Concepts::BASE
     }
 }
 pub fn engine_by_id(id: &str) -> Option<Box<dyn Engine>> {
@@ -984,7 +990,6 @@ async fn send_message_inner_with_sink(
 fn launch_dirs(state: &crate::engines::support::EngineState, run_id: Option<&str>) -> Vec<String> {
     let mut dirs = state.db.granted_roots().unwrap_or_default();
     if let Some(run_id) = run_id {
-        dirs.extend(runs::space_dirs(run_id));
         dirs.extend(agent_memory::run_dirs(run_id));
     }
     if let Some(run_id) = run_id {
@@ -1551,6 +1556,9 @@ pub async fn respond_plan_review(
     }
 
     plan_review::mark_applied(&state.db, &plan_id, expected_revision, decision)?;
+    if decision == plan_review::PlanDecision::Approve && review.engine == "grok" {
+        grok_plan::left_plan(&review.session_id);
+    }
     if decision == plan_review::PlanDecision::Approve {
         plan_review::mark_execution(
             &state.db,
@@ -1690,7 +1698,8 @@ mod permission_tests {
         assert_eq!(codex.resolve_permission(None), "read-only");
         let grok = grok::GrokEngine;
         assert_eq!(grok.resolve_permission(Some("auto")), "manual");
-        assert_eq!(grok.resolve_permission(Some("plan")), "manual");
+        assert_eq!(grok.resolve_permission(Some("plan")), "plan");
+        assert_eq!(grok.resolve_permission(Some("read-only")), "manual");
     }
 
     #[test]
@@ -1723,10 +1732,16 @@ mod permission_tests {
 
     #[test]
     fn plan_capability_matrix_matches_the_adapter_evidence() {
-        let typed: Vec<(Box<dyn Engine>, plan_review::PlanReviewKind)> = vec![(
-            Box::new(codex::CodexEngine),
-            plan_review::PlanReviewKind::NextTurn,
-        )];
+        let typed: Vec<(Box<dyn Engine>, plan_review::PlanReviewKind)> = vec![
+            (
+                Box::new(codex::CodexEngine),
+                plan_review::PlanReviewKind::NextTurn,
+            ),
+            (
+                Box::new(grok::GrokEngine),
+                plan_review::PlanReviewKind::NativeRequest,
+            ),
+        ];
         for (engine, kind) in typed {
             let id = engine.id().to_string();
             match engine.plan_approval() {
@@ -1745,7 +1760,6 @@ mod permission_tests {
         }
 
         let unavailable: Vec<Box<dyn Engine>> = vec![
-            Box::new(grok::GrokEngine),
             Box::new(qoder::QoderEngine::new(qoder::QoderDistribution::Global)),
             Box::new(qoder::QoderEngine::new(qoder::QoderDistribution::Cn)),
         ];

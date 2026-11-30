@@ -25,7 +25,7 @@ use serde::Serialize;
 use tauri::{AppHandle, Emitter};
 
 use super::entry::FileEntry;
-use super::fs_events::{self, Event};
+use super::fs_events::{self, Event, Feeder};
 use super::listing::{io_text, sort_entries, Lister};
 use super::{asked_path, blocking, failed, person_window};
 
@@ -80,7 +80,7 @@ struct State {
 
 static STATE: LazyLock<Mutex<State>> = LazyLock::new(Mutex::default);
 static WATCHED: LazyLock<RwLock<HashSet<PathBuf>>> = LazyLock::new(RwLock::default);
-static SENDER: OnceLock<mpsc::Sender<Vec<Event>>> = OnceLock::new();
+static FEEDER: OnceLock<Feeder> = OnceLock::new();
 static NEXT_ID: AtomicU64 = AtomicU64::new(1);
 
 fn state() -> std::sync::MutexGuard<'static, State> {
@@ -111,65 +111,61 @@ fn watched_remove(real: &Path) {
         .remove(&fold(real));
 }
 
-pub(crate) fn take(events: &[Event]) {
-    let Some(sender) = SENDER.get() else { return };
-    let wanted: Vec<Event> = {
-        let watched = WATCHED
-            .read()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
-        if watched.is_empty() {
-            return;
-        }
-        events
-            .iter()
-            .filter(|event| {
-                event.rescan
-                    || watched.contains(&fold(&event.path))
-                    || event
-                        .path
-                        .parent()
-                        .is_some_and(|parent| watched.contains(&fold(parent)))
-            })
-            .cloned()
-            .collect()
-    };
-    if !wanted.is_empty() {
-        let _ = sender.send(wanted);
+fn wanted(events: Vec<Event>) -> Vec<Event> {
+    let watched = WATCHED
+        .read()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    if watched.is_empty() {
+        return Vec::new();
     }
+    events
+        .into_iter()
+        .filter(|event| {
+            event.is_rescan()
+                || event.touched().into_iter().any(|path| {
+                    watched.contains(&fold(path))
+                        || path
+                            .parent()
+                            .is_some_and(|parent| watched.contains(&fold(parent)))
+                })
+        })
+        .collect()
 }
 
 fn started(app: &AppHandle) -> Result<(), String> {
-    if SENDER.get().is_some() {
+    if FEEDER.get().is_some() {
         return Ok(());
     }
-    let (sender, receiver) = mpsc::channel::<Vec<Event>>();
-    if SENDER.set(sender).is_err() {
+    let events = fs_events::subscribe();
+    if FEEDER.set(events.feeder()).is_err() {
         return Ok(());
     }
     let app = app.clone();
     std::thread::Builder::new()
         .name("misty-files-folders".into())
-        .spawn(move || gather(receiver, &app))
+        .spawn(move || gather(events, &app))
         .map(drop)
         .map_err(|error| format!("Files couldn't follow folders: {error}"))
 }
 
-fn gather(receiver: mpsc::Receiver<Vec<Event>>, app: &AppHandle) {
-    while let Ok(first) = receiver.recv() {
+fn gather(events: fs_events::Subscription, app: &AppHandle) {
+    while let Some(first) = events.recv() {
         let started = Instant::now();
-        let mut batch = first;
+        let mut batch = wanted(first.events);
         loop {
             let left = MAX_DELAY.saturating_sub(started.elapsed());
             if left.is_zero() {
                 break;
             }
-            match receiver.recv_timeout(DEBOUNCE.min(left)) {
-                Ok(more) => batch.extend(more),
+            match events.recv_timeout(DEBOUNCE.min(left)) {
+                Ok(more) => batch.extend(wanted(more.events)),
                 Err(mpsc::RecvTimeoutError::Timeout) => break,
                 Err(mpsc::RecvTimeoutError::Disconnected) => return,
             }
         }
-        apply(app, &batch);
+        if !batch.is_empty() {
+            apply(app, &batch);
+        }
     }
 }
 
@@ -189,16 +185,18 @@ pub(crate) fn plan<'a>(
         let folded = fold(real);
         let mut work = Work::default();
         for event in events {
-            let path = fold(&event.path);
-            if folded.starts_with(&path) {
-                if event.rescan {
-                    work.reset = true;
-                } else {
-                    work.check = true;
-                }
-            } else if path.parent() == Some(folded.as_path()) {
-                if let Some(name) = event.path.file_name() {
-                    work.names.insert(name.to_owned());
+            for touched in event.touched() {
+                let path = fold(touched);
+                if folded.starts_with(&path) {
+                    if event.is_rescan() {
+                        work.reset = true;
+                    } else {
+                        work.check = true;
+                    }
+                } else if path.parent() == Some(folded.as_path()) {
+                    if let Some(name) = touched.file_name() {
+                        work.names.insert(name.to_owned());
+                    }
                 }
             }
         }
@@ -413,25 +411,15 @@ fn close(id: &str, webview: Option<&str>) {
 }
 
 fn resend(real: &Path, names: BTreeSet<OsString>, stale: bool) {
-    let Some(sender) = SENDER.get() else { return };
+    let Some(feeder) = FEEDER.get() else { return };
     let mut events: Vec<Event> = names
         .into_iter()
-        .map(|name| Event {
-            path: real.join(name),
-            rescan: false,
-            id: 0,
-        })
+        .map(|name| Event::changed(real.join(name)))
         .collect();
     if stale {
-        events.push(Event {
-            path: real.to_path_buf(),
-            rescan: true,
-            id: 0,
-        });
+        events.push(Event::rescan(real.to_path_buf(), 0));
     }
-    if !events.is_empty() {
-        let _ = sender.send(events);
-    }
+    feeder.feed(events);
 }
 
 fn open(
@@ -580,10 +568,10 @@ mod tests {
     }
 
     fn event(path: &str, rescan: bool) -> Event {
-        Event {
-            path: PathBuf::from(path),
-            rescan,
-            id: 1,
+        if rescan {
+            Event::rescan(PathBuf::from(path), 1)
+        } else {
+            Event::changed(PathBuf::from(path))
         }
     }
 
@@ -616,6 +604,27 @@ mod tests {
         assert!(plans[&PathBuf::from("/x/y")].reset);
         assert!(plans[&PathBuf::from("/q")].check);
         assert!(!plans[&PathBuf::from("/q")].reset);
+    }
+
+    #[test]
+    fn a_rename_reads_both_names_again() {
+        let folders = [PathBuf::from("/x"), PathBuf::from("/y")];
+        let plans = plan(
+            folders.iter(),
+            &[Event::renamed(
+                PathBuf::from("/x/old.txt"),
+                PathBuf::from("/y/new.txt"),
+                1,
+            )],
+        );
+        assert_eq!(
+            plans[&PathBuf::from("/x")].names.iter().collect::<Vec<_>>(),
+            [&OsString::from("old.txt")]
+        );
+        assert_eq!(
+            plans[&PathBuf::from("/y")].names.iter().collect::<Vec<_>>(),
+            [&OsString::from("new.txt")]
+        );
     }
 
     #[test]

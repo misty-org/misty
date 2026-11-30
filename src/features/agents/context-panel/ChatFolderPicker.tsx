@@ -11,11 +11,16 @@ import {
   Skeleton,
   useNotice,
 } from "@misty/ui";
+import type { AgentProfile } from "@/shared/schemas";
 import { folderName } from "../engines/engines_api";
+import { useAgentHomeSpace } from "../personal/AgentSpaceField";
+import { useChatProjects, useSpaceChatProjects, type ChatProject } from "../projects/chat_projects";
+import { ProjectCloneDialog } from "../projects/ProjectCloneDialog";
 import { useChatFolder, useChatFolders, useProjectFolders } from "../shared-folders/chat_folder";
 import { errorText } from "./project_api";
 
 const scratchValue = "scratch";
+const projectValue = "project:";
 
 type PickerLook = "button" | "row" | "heading";
 
@@ -27,28 +32,49 @@ function FolderMenu(props: {
   current: string;
   scratch: boolean;
   look: PickerLook;
+  spaceId?: string;
+  projectId?: string;
+  projectRepo?: string;
+  onProject?(project: ChatProject): Promise<unknown>;
   onPick(path: string): Promise<unknown>;
   onChoose(): Promise<unknown>;
 }) {
   const projects = useProjectFolders();
+  const spaceProjects = useSpaceChatProjects(props.spaceId);
+  const [cloning, setCloning] = useState<ChatProject | null>(null);
   const [error, setError] = useState("");
   useNotice(Boolean(error), { message: error, tone: "error", onDismiss: () => setError("") });
   const report = (work: Promise<unknown>) =>
     void work.catch((reason) => setError(errorText(reason)));
   const paths = projects?.map((project) => project.path) ?? [];
   if (props.current && !paths.includes(props.current)) paths.unshift(props.current);
-  const value = props.current
-    ? folderName(props.current)
-    : props.scratch
-      ? "Scratch"
-      : "No project";
+  const currentProject = props.projectId
+    ? spaceProjects.find((project) => project.id === props.projectId)
+    : undefined;
+  const pickProject = (project: ChatProject) => {
+    if (!props.onProject) return;
+    if (project.clone) report(props.onProject(project));
+    else setCloning(project);
+  };
+  const value = props.projectId
+    ? (currentProject?.name ?? props.projectRepo?.split("/").pop() ?? "Project")
+    : props.current
+      ? folderName(props.current)
+      : props.scratch
+        ? "Scratch"
+        : "No project";
   return (
     <DropdownMenu
       onOpenChange={(open) => {
-        if (open)
-          void useChatFolders
+        if (!open) return;
+        void useChatFolders
+          .getState()
+          .loadProjects()
+          .catch(() => undefined);
+        if (props.spaceId)
+          void useChatProjects
             .getState()
-            .loadProjects()
+            .load(props.spaceId)
             .catch(() => undefined);
       }}
     >
@@ -59,10 +85,30 @@ function FolderMenu(props: {
         size={props.look === "heading" ? "sm" : undefined}
       />
       <DropdownMenuContent align="start" width="xl">
+        {props.onProject && spaceProjects.length ? (
+          <>
+            <MenuRadioGroup
+              value={props.projectId ? `${projectValue}${props.projectId}` : ""}
+              onValueChange={(next) => {
+                const project = spaceProjects.find((each) => `${projectValue}${each.id}` === next);
+                if (project && project.id !== props.projectId) pickProject(project);
+              }}
+            >
+              {spaceProjects.map((project) => (
+                <MenuRadioItem
+                  key={project.id}
+                  value={`${projectValue}${project.id}`}
+                  label={project.name}
+                />
+              ))}
+            </MenuRadioGroup>
+            <MenuSeparator />
+          </>
+        ) : null}
         {props.scratch || paths.length ? (
           <>
             <MenuRadioGroup
-              value={props.current || scratchValue}
+              value={props.projectId ? "" : props.current || scratchValue}
               onValueChange={(next) => {
                 const path = next === scratchValue ? "" : next;
                 if (path !== props.current) report(props.onPick(path));
@@ -82,20 +128,34 @@ function FolderMenu(props: {
           onSelect={() => report(props.onChoose())}
         />
       </DropdownMenuContent>
+      {cloning ? (
+        <ProjectCloneDialog
+          key={cloning.id}
+          project={cloning}
+          onClose={() => setCloning(null)}
+          onCloned={(project) => {
+            setCloning(null);
+            if (props.onProject) report(props.onProject(project));
+          }}
+        />
+      ) : null}
     </DropdownMenu>
   );
 }
 
 export function ChatFolderPicker({
   conversationId,
+  agent,
   compact = false,
   heading = false,
 }: {
   conversationId: string | undefined;
+  agent?: AgentProfile;
   compact?: boolean;
   heading?: boolean;
 }) {
-  const { folder, kind, loaded, failed } = useChatFolder(conversationId);
+  const { folder, kind, project, loaded, failed } = useChatFolder(conversationId);
+  const home = useAgentHomeSpace(agent);
   if (!loaded && !failed)
     return (
       <Skeleton
@@ -107,8 +167,18 @@ export function ChatFolderPicker({
     <FolderMenu
       label="Chat folder"
       current={kind === "project" ? folder : ""}
-      scratch={false}
+      scratch
       look={pickerLook(compact, heading)}
+      spaceId={home?.space ? home.id : undefined}
+      projectId={kind === "repo" ? project?.projectId : undefined}
+      projectRepo={project?.repo}
+      onProject={(picked) =>
+        store().useProject(conversationId, {
+          spaceId: picked.spaceId,
+          projectId: picked.id,
+          repo: picked.repo,
+        })
+      }
       onPick={(path) =>
         path ? store().use(conversationId, path) : store().scratch(conversationId)
       }

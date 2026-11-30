@@ -109,7 +109,7 @@ pub fn handle(
     let thumbnails = ThumbnailCache::of(&app);
     tauri::async_runtime::spawn(async move {
         let _turn = match wanted {
-            Wanted::Thumbnail(_) => THUMBNAILS.acquire().await.ok(),
+            Wanted::Thumbnail(_) | Wanted::Frame(..) => THUMBNAILS.acquire().await.ok(),
             Wanted::File => None,
         };
         let failed_origin = origin.clone();
@@ -134,13 +134,14 @@ fn status(code: StatusCode, origin: &str) -> Served {
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Wanted {
     Thumbnail(u32),
+    Frame(u32, u8),
     File,
 }
 
 #[derive(Debug, PartialEq)]
 enum Source {
     Disk(PathBuf),
-    Drive { space: String, path: String },
+    Remote { source: String, path: String },
 }
 
 fn requested(uri: &tauri::http::Uri) -> Option<(Source, Wanted)> {
@@ -154,16 +155,17 @@ fn requested(uri: &tauri::http::Uri) -> Option<(Source, Wanted)> {
             .find(|(key, _)| key == name)
             .map(|(_, value)| value.as_str())
     };
-    let path = match value("space") {
-        Some(space) if !space.is_empty() && space.len() <= 128 => {
+    let path = match (value("space"), value("source")) {
+        (None, Some(source)) if !source.is_empty() && source.len() <= 128 => {
             let path = path.as_ref().to_str()?;
-            path.starts_with('/').then(|| Source::Drive {
-                space: space.to_owned(),
+            let path = path.trim_start_matches('/');
+            (!path.split('/').any(|part| part == "..")).then(|| Source::Remote {
+                source: source.to_owned(),
                 path: path.to_owned(),
             })?
         }
-        Some(_) => return None,
-        None => Source::Disk(super::asked_path(path.as_ref().to_str()?).ok()?),
+        (None, None) => Source::Disk(super::asked_path(path.as_ref().to_str()?).ok()?),
+        _ => return None,
     };
     let wanted = match value("kind")? {
         "thumbnail" => {
@@ -173,6 +175,13 @@ fn requested(uri: &tauri::http::Uri) -> Option<(Source, Wanted)> {
             Wanted::Thumbnail(size.clamp(16, 1024))
         }
         "file" => Wanted::File,
+        "frame" => {
+            let size = value("size")
+                .and_then(|size| size.parse::<u32>().ok())
+                .unwrap_or(256);
+            let index = value("n").and_then(|n| n.parse::<u8>().ok()).unwrap_or(0);
+            Wanted::Frame(size.clamp(16, 1024), index.min(9))
+        }
         _ => return None,
     };
     Some((path, wanted))
@@ -223,9 +232,9 @@ fn not_found(error: io::Error) -> StatusCode {
 
 enum Body {
     Disk(File),
-    Drive {
-        drive: space_drive::Drive,
-        space: space_drive::SpaceId,
+    Away,
+    Remote {
+        provider: std::sync::Arc<dyn sources::bytes::ByteProvider>,
         path: String,
     },
 }
@@ -247,15 +256,50 @@ impl Opened {
                 Read::by_ref(file).take(count).read_to_end(&mut body)?;
                 Ok(body)
             }
-            Body::Drive { drive, space, path } => drive
-                .content_range(space, path, start, count)
-                .map(|(bytes, _)| bytes),
+            Body::Away => Err(io::Error::other(
+                "Only in the cloud, so it isn't read for a thumbnail.",
+            )),
+            Body::Remote { provider, path } => {
+                let mut body = Vec::with_capacity(usize::try_from(count).unwrap_or(0));
+                while (body.len() as u64) < count {
+                    let at = start + body.len() as u64;
+                    let chunk = tauri::async_runtime::block_on(provider.read_range(
+                        path,
+                        at,
+                        count - body.len() as u64,
+                    ))
+                    .map_err(|error| io::Error::other(error.to_string()))?;
+                    if chunk.is_empty() {
+                        break;
+                    }
+                    body.extend_from_slice(&chunk);
+                }
+                Ok(body)
+            }
         }
     }
 }
 
-fn open(source: Source) -> Result<Opened, StatusCode> {
+fn open(source: Source, wanted: Wanted) -> Result<Opened, StatusCode> {
     match source {
+        Source::Disk(path)
+            if matches!(wanted, Wanted::Thumbnail(_) | Wanted::Frame(..))
+                && file_access::disk::fs_disk::symlink_metadata(&path)
+                    .is_ok_and(|meta| file_access::disk::placeholder(&meta)) =>
+        {
+            super::gated::stat(&path).map_err(not_found)?;
+            let meta = file_access::disk::fs_disk::symlink_metadata(&path).map_err(not_found)?;
+            let mut key = path.as_os_str().as_encoded_bytes().to_vec();
+            key.push(0);
+            key.extend(meta.len().to_le_bytes());
+            Ok(Opened {
+                body: Body::Away,
+                len: meta.len(),
+                quick_look: Some(path.clone()),
+                named: path,
+                key,
+            })
+        }
         Source::Disk(path) => {
             let file = super::gated::open_read(&path).map_err(not_found)?;
             let meta = file.metadata().map_err(not_found)?;
@@ -276,25 +320,29 @@ fn open(source: Source) -> Result<Opened, StatusCode> {
                 key,
             })
         }
-        Source::Drive { space, path } => {
-            let drive = crate::spaces_drive::drive().map_err(|_| StatusCode::NOT_FOUND)?;
-            let space = space_drive::SpaceId(space);
-            let node = drive
-                .node_at(&space, &path)
-                .map_err(|_| StatusCode::NOT_FOUND)?
-                .filter(|node| node.kind == space_drive::Kind::File)
-                .ok_or(StatusCode::NOT_FOUND)?;
-            let quick_look = drive.local_content(&space, &path).ok().flatten();
-            let mut key = format!("drive\0{}\0{}\0", space.0, path).into_bytes();
-            key.extend(node.sha256.as_deref().unwrap_or("").as_bytes());
-            key.extend(node.mtime_ms.to_le_bytes());
-            key.extend(node.size.to_le_bytes());
+        Source::Remote { source, path } => {
+            let (provider, stat, content) =
+                crate::sources_app::provider_for_preview(&source, &path)
+                    .map_err(|_| StatusCode::NOT_FOUND)?;
+            if stat.folder {
+                return Err(StatusCode::NOT_FOUND);
+            }
+            let key = match content {
+                Some(content) => format!("content\0{content}").into_bytes(),
+                None => {
+                    let mut key = format!("source\0{source}\0{path}\0").into_bytes();
+                    key.extend(stat.etag.as_deref().unwrap_or("").as_bytes());
+                    key.extend(stat.modified.to_le_bytes());
+                    key.extend(stat.size.to_le_bytes());
+                    key
+                }
+            };
             Ok(Opened {
-                len: node.size,
+                len: stat.size,
                 named: PathBuf::from(&path),
                 key,
-                quick_look,
-                body: Body::Drive { drive, space, path },
+                quick_look: None,
+                body: Body::Remote { provider, path },
             })
         }
     }
@@ -307,7 +355,7 @@ fn serve(
     origin: &str,
     thumbnails: Option<&ThumbnailCache>,
 ) -> Result<Served, StatusCode> {
-    let mut opened = open(source)?;
+    let mut opened = open(source, wanted)?;
     let base = Response::builder()
         .header(header::ACCESS_CONTROL_ALLOW_ORIGIN, origin)
         .header(header::X_CONTENT_TYPE_OPTIONS, "nosniff");
@@ -316,6 +364,19 @@ fn serve(
             let (body, mime) = small_original(&mut opened, size)
                 .or_else(|| cached_thumbnail(&mut opened, size, thumbnails))
                 .ok_or(StatusCode::NOT_FOUND)?;
+            base.header(
+                header::CACHE_CONTROL,
+                "private, max-age=31536000, immutable",
+            )
+            .header(header::CONTENT_TYPE, mime)
+            .header(header::CONTENT_SECURITY_POLICY, CONTENT_CSP)
+            .header(header::CONTENT_LENGTH, body.len())
+            .body(Cow::Owned(body))
+            .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)
+        }
+        Wanted::Frame(size, index) => {
+            let (body, mime) =
+                cached_frame(&mut opened, size, index, thumbnails).ok_or(StatusCode::NOT_FOUND)?;
             base.header(
                 header::CACHE_CONTROL,
                 "private, max-age=31536000, immutable",
@@ -386,6 +447,53 @@ fn cached_thumbnail(
     Some((body, mime))
 }
 
+#[cfg(not(target_os = "macos"))]
+fn cached_frame(
+    _opened: &mut Opened,
+    _size: u32,
+    _index: u8,
+    _cache: Option<&ThumbnailCache>,
+) -> Option<(Vec<u8>, &'static str)> {
+    None
+}
+
+#[cfg(target_os = "macos")]
+fn cached_frame(
+    opened: &mut Opened,
+    size: u32,
+    index: u8,
+    cache: Option<&ThumbnailCache>,
+) -> Option<(Vec<u8>, &'static str)> {
+    let mut key = opened.key.clone();
+    key.extend(b"\0frame");
+    key.push(index);
+    let kept = cache.map(|cache| cache.dir.join(thumbnail_name(&key, size)));
+    if let Some(kept) = &kept {
+        if let Ok(body) = file_access::fs::read(kept) {
+            if let Some(mime) = picture_mime(&body) {
+                return Some((body, mime));
+            }
+        }
+    }
+    let made = {
+        let path = opened.quick_look.clone()?;
+        let _turn = QUICK_LOOK.take();
+        super::video_frames::frame(&path, index, size)?
+    };
+    if let (Some(cache), Some(kept)) = (cache, kept) {
+        let partial = kept.with_extension(format!("{}.part", std::process::id()));
+        let saved = file_access::fs::create_dir_all(&cache.dir)
+            .and_then(|()| file_access::fs::write(&partial, &made.0))
+            .and_then(|()| file_access::fs::rename(&partial, &kept));
+        if saved.is_ok() {
+            cache.added(made.0.len() as u64);
+        } else {
+            let _ = file_access::fs::remove_file(&partial);
+        }
+    }
+    Some(made)
+}
+
 fn thumbnail_name(key: &[u8], size: u32) -> String {
     let mut hasher = Sha256::new();
     hasher.update(key);
@@ -454,13 +562,52 @@ fn thumbnail(opened: &mut Opened, size: u32) -> Option<(Vec<u8>, &'static str)> 
     }
     #[cfg(target_os = "macos")]
     {
-        quick_look(opened, size)
+        quick_look(opened, size).or_else(|| remote_poster(opened, size))
     }
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(windows)]
+    {
+        let path = opened.quick_look.as_deref()?;
+        if !matches!(opened.body, Body::Disk(_)) {
+            return None;
+        }
+        let (folder, name) = super::gated::parent(path, file_access::Access::Read).ok()?;
+        if !folder.metadata(&name).ok()?.is_file() {
+            return None;
+        }
+        super::shell_thumbnail::thumbnail(path, size)
+    }
+    #[cfg(not(any(target_os = "macos", windows)))]
     {
         let _ = &opened.quick_look;
         None
     }
+}
+
+#[cfg(target_os = "macos")]
+const POSTER_MOST: u64 = 256 * 1024 * 1024;
+
+#[cfg(target_os = "macos")]
+fn remote_poster(opened: &mut Opened, size: u32) -> Option<(Vec<u8>, &'static str)> {
+    if !matches!(opened.body, Body::Remote { .. }) || opened.len > POSTER_MOST {
+        return None;
+    }
+    let mime = served_mime(&opened.named)?;
+    if !mime.starts_with("video/") {
+        return None;
+    }
+    let bytes = opened.read(0, opened.len).ok()?;
+    let copy = std::env::temp_dir().join(format!(
+        "misty-poster-{}.{}",
+        uuid::Uuid::new_v4().simple(),
+        extension(&opened.named)
+    ));
+    file_access::fs::write(&copy, &bytes).ok()?;
+    let made = {
+        let _turn = QUICK_LOOK.take();
+        super::quick_look_thumbnail::thumbnail(&copy, size)
+    };
+    let _ = file_access::fs::remove_file(&copy);
+    made
 }
 
 fn is_media(mime: &str) -> bool {
@@ -563,22 +710,30 @@ mod tests {
         ))
         .is_none());
         assert!(requested(&uri("misty-disk://localhost/relative.png?kind=file")).is_none());
-        assert_eq!(
-            requested(&uri(
-                "misty-disk://localhost/%2FDesign%2Fa.png?kind=thumbnail&size=96&space=spc_1"
-            ))
-            .map(|(source, _)| source),
-            Some(Source::Drive {
-                space: "spc_1".into(),
-                path: "/Design/a.png".into()
-            })
-        );
+        assert!(requested(&uri(
+            "misty-disk://localhost/%2FDesign%2Fa.png?kind=thumbnail&size=96&space=spc_1"
+        ))
+        .is_none());
         assert!(requested(&uri(
             "misty-disk://localhost/%2FDesign%2F..%2Fa.png?kind=file&space=spc_1"
         ))
         .is_none());
         assert!(requested(&uri(
             "misty-disk://localhost/%2FDesign%2Fa.png?kind=file&space="
+        ))
+        .is_none());
+        assert_eq!(
+            requested(&uri(
+                "misty-disk://localhost/%2FPhotos%2Fa.jpg?kind=thumbnail&size=96&source=src_1"
+            ))
+            .map(|(source, _)| source),
+            Some(Source::Remote {
+                source: "src_1".into(),
+                path: "Photos/a.jpg".into()
+            })
+        );
+        assert!(requested(&uri(
+            "misty-disk://localhost/%2Fa.jpg?kind=file&source=src_1&space=spc_1"
         ))
         .is_none());
     }

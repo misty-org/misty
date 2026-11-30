@@ -42,6 +42,10 @@ impl Engine for AgyEngine {
     fn host_command(&self, req: &SendRequest, bin: &str) -> Result<BuiltCommand, String> {
         let mut cmd = command_for_binary(bin);
         cmd.arg("acp");
+        cmd.arg("--process-per-session");
+        if self.resolve_permission(req.permission.as_deref()) == "bypass" {
+            cmd.arg("--sandbox");
+        }
         let mut seen = std::collections::HashSet::new();
         for dir in &req.additional_dirs {
             let dir = dir.trim();
@@ -76,8 +80,20 @@ impl Engine for AgyEngine {
             mode("default", "Default", Asks, "manual"),
             mode("accept-edits", "Accept edits", Edits, "auto"),
             mode("plan", "Plan", Plans, "plan"),
+            mode("auto", "Auto", NoAsking, "bypass"),
         ];
         MODES
+    }
+
+    fn folder_sandbox(&self) -> bool {
+        cfg!(target_os = "macos")
+    }
+
+    fn concepts(&self) -> super::concepts::Concepts {
+        super::concepts::Concepts {
+            helpers: super::concepts::Support::Native,
+            ..super::concepts::Concepts::ACP
+        }
     }
 }
 

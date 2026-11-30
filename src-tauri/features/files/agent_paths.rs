@@ -23,6 +23,7 @@ pub(crate) fn admit_path(path: &Path, access: Access) -> Result<PathBuf, String>
         );
     }
     file_access::disk::check_agent(path, access).map_err(|error| super::failed(path, error))?;
+    super::agent_authorize::authorize(path, access)?;
     Ok(path.to_path_buf())
 }
 

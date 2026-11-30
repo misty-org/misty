@@ -216,11 +216,13 @@ export function createAppPage(options: {
         chooser = record.fileChooser;
     if (answering && records.length && records[0]?.action === "dialog") {
       const first = records[0];
-      answer.steps = records.slice(1).map((record) =>
-        record && typeof record.index === "number"
-          ? { ...record, index: record.index - 1 }
-          : record,
-      );
+      answer.steps = records
+        .slice(1)
+        .map((record) =>
+          record && typeof record.index === "number"
+            ? { ...record, index: record.index - 1 }
+            : record,
+        );
       if (typeof answer.ran === "number") answer.ran -= 1;
       if (typeof answer.completed === "number" && first?.ok === true) answer.completed -= 1;
     }

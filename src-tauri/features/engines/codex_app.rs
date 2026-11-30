@@ -57,6 +57,7 @@ use super::acp_session::{
     PROMPT_TIMEOUT, RPC_HANDSHAKE_TIMEOUT,
 };
 use super::codex_read_only;
+use super::events::{plan_status, HelperEvent, HelperKind, HelperState, TodoItem, TodosPayload};
 use super::images;
 use super::plan_review::{self, PlanDecision, PlanReview, PlanReviewKind};
 use super::{
@@ -122,6 +123,7 @@ struct TurnView {
     children: HashMap<String, String>,
     last_spawn: Option<String>,
     scope: Option<String>,
+    child_said: HashMap<String, String>,
 }
 
 impl TurnView {
@@ -159,8 +161,41 @@ fn handle_child_notification(
     params: &Value,
     thread: &str,
 ) -> Handled {
+    if matches!(method, "turn/completed" | "turn/failed") {
+        let Some(helper) = view.children.get(thread).cloned() else {
+            return Handled::Ignore;
+        };
+        let failed = method == "turn/failed"
+            || params.pointer("/turn/status").and_then(Value::as_str) == Some("failed");
+        let summary = view.child_said.remove(thread);
+        core.dispatch_event(
+            state,
+            HelperEvent::ended(
+                helper,
+                HelperKind::Agent,
+                if failed {
+                    HelperState::Failed
+                } else {
+                    HelperState::Done
+                },
+                summary,
+            ),
+        );
+        return Handled::Ignore;
+    }
     if !matches!(method, "item/started" | "item/completed") {
         return Handled::Ignore;
+    }
+    if method == "item/completed"
+        && params.pointer("/item/type").and_then(Value::as_str) == Some("agentMessage")
+    {
+        if let Some(said) = params
+            .pointer("/item/text")
+            .and_then(Value::as_str)
+            .filter(|said| !said.trim().is_empty())
+        {
+            view.child_said.insert(thread.to_string(), said.to_string());
+        }
     }
     let Some(item) = params.get("item") else {
         return Handled::Ignore;
@@ -450,6 +485,33 @@ fn handle_notification(
         view.set_scope(core, state, None);
     }
     match method {
+        "turn/plan/updated" => {
+            let items: Vec<TodoItem> = params
+                .get("plan")
+                .and_then(Value::as_array)
+                .into_iter()
+                .flatten()
+                .filter_map(|entry| {
+                    let step = entry
+                        .get("step")
+                        .and_then(Value::as_str)
+                        .map(str::trim)
+                        .filter(|step| !step.is_empty())?;
+                    Some(TodoItem::new(
+                        step,
+                        plan_status(entry.get("status").and_then(Value::as_str)),
+                    ))
+                })
+                .collect();
+            let explanation = params
+                .get("explanation")
+                .and_then(Value::as_str)
+                .map(str::to_string);
+            core.dispatch_event(
+                state,
+                EngineEvent::Todos(TodosPayload::whole(items, explanation)),
+            );
+        }
         "item/agentMessage/delta" => {
             if let Some(delta) = params.get("delta").and_then(Value::as_str) {
                 if !delta.is_empty() {
@@ -805,12 +867,34 @@ fn handle_item(
                 .filter_map(Value::as_str)
                 .map(str::to_string)
                 .collect();
+            let spawn = tool == "spawnAgent" || tool == "spawn_agent";
             if let Some(id) = item_id {
-                if tool == "spawnAgent" || tool == "spawn_agent" {
+                if spawn {
                     view.last_spawn = Some(id.to_string());
                     for receiver in &receivers {
                         view.children.insert(receiver.clone(), id.to_string());
                     }
+                    let title = item
+                        .get("prompt")
+                        .and_then(Value::as_str)
+                        .and_then(|prompt| prompt.lines().find(|line| !line.trim().is_empty()))
+                        .map(str::to_string);
+                    let failed = item.get("status").and_then(Value::as_str) == Some("failed");
+                    core.dispatch_event(
+                        state,
+                        match (completed, failed) {
+                            (false, _) => HelperEvent::started(id, HelperKind::Agent, title),
+                            (true, true) => {
+                                HelperEvent::ended(id, HelperKind::Agent, HelperState::Failed, None)
+                            }
+                            (true, false) => HelperEvent::updated(
+                                id,
+                                HelperKind::Agent,
+                                HelperState::Working,
+                                title,
+                            ),
+                        },
+                    );
                 }
             }
             if completed {
@@ -2971,9 +3055,13 @@ require('node:readline').createInterface({input: process.stdin}).on('line', line
             }),
         );
         let events = flushed(&core, &emitter);
-        assert_eq!(events.len(), 1, "{events:?}");
-        assert_eq!(events[0].0, "message");
-        assert_eq!(events[0].1["text"], json!("working on it"));
+        assert_eq!(events.len(), 2, "{events:?}");
+        assert_eq!(events[0].0, "todos");
+        assert_eq!(events[0].1["items"][0]["content"], json!("do a"));
+        assert_eq!(events[0].1["items"][0]["status"], json!("active"));
+        assert_eq!(events[1].0, "message");
+        assert_eq!(events[1].1["text"], json!("working on it"));
+        assert!(events.iter().all(|(kind, _)| kind != "plan_review"));
     }
 
     #[tokio::test]

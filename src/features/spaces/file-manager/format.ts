@@ -1,7 +1,7 @@
-import { formatDriveBytes } from "../drive";
+import { formatFileBytes } from "./file_mime";
 import { itemShape, type FileItem } from "./model";
 
-export const formatBytes = (bytes: number) => formatDriveBytes(bytes);
+export const formatBytes = (bytes: number) => formatFileBytes(bytes);
 
 const dateFormat = new Intl.DateTimeFormat([], {
   month: "short",

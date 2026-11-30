@@ -56,6 +56,9 @@ pub(crate) enum AcpUpdate {
         output: Option<Value>,
         error: Option<String>,
     },
+    Plan {
+        items: Vec<super::events::TodoItem>,
+    },
     Ignore,
 }
 
@@ -223,8 +226,36 @@ pub(crate) fn map_session_update(update: &Value) -> AcpUpdate {
                 error,
             }
         }
+        "plan" => AcpUpdate::Plan {
+            items: plan_entries(update),
+        },
         _ => AcpUpdate::Ignore,
     }
+}
+
+fn plan_entries(update: &Value) -> Vec<super::events::TodoItem> {
+    update
+        .get("entries")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(|entry| {
+            let content = entry
+                .get("content")
+                .or_else(|| entry.get("title"))
+                .and_then(Value::as_str)
+                .map(str::trim)
+                .filter(|content| !content.is_empty())?;
+            Some(super::events::TodoItem::new(
+                content,
+                super::events::plan_status(entry.get("status").and_then(Value::as_str)),
+            ))
+        })
+        .collect()
+}
+
+pub(crate) fn plan_event(items: Vec<super::events::TodoItem>) -> EngineEvent {
+    EngineEvent::Todos(super::events::TodosPayload::whole(items, None))
 }
 
 pub(crate) fn session_update_from_notification(params: &Value) -> AcpUpdate {

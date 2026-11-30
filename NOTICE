@@ -249,13 +249,6 @@ Codex (https://github.com/openai/codex)
   Copyright 2025 OpenAI.
 
 Kura (https://github.com/kannachi323/kura)
-  The Space drive's names (src-tauri/features/space_drive/src/names.rs) are ported from kuragine's
-  names.rs: drive paths, safe local names, numbering of names that collide by case, and the junk
-  names editors and the OS leave beside documents. The drive also adapts kuragine's ideas: its copy
-  records as the drive's base records, the subtree range query of its store, the debounce of its
-  watcher and the retry with backoff and Retry-After of its HTTP layer
-  (src-tauri/features/space_drive/src/store.rs, sync.rs and api.rs), and its FakeDrive test style
-  (src-tauri/features/space_drive/tests).
   Files, Misty's file manager (src-tauri/features/files and src/features/spaces/file-manager), is
   adapted from Kura's file manager: its folder listing, folder watch, Get Info and folder sizes,
   local changes, Trash with Put Back, Finder tags, names-only tantivy search, and its power tools
@@ -409,3 +402,92 @@ BU Bench (https://github.com/browser-use/benchmark)
 Twemoji (https://github.com/jdecked/twemoji)
   Misty draws emoji with @misty/ui's bundled Twemoji drawings, by Twitter, Inc and other
   contributors, licensed under CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
+
+Spacedrive (https://github.com/spacedriveapp/spacedrive)
+  Misty's agentic file layer follows Spacedrive's architecture, and parts of it are adapted from
+  Spacedrive's Apache-2.0 releases: the background job system (src-tauri/features/jobs, after its
+  task system and job manager), the resumable transfer plan (src-tauri/features/files/transfer.rs,
+  after its copy preflight, routing and strategies), the file operation registry
+  (src-tauri/features/file_ops), the file watcher (src-tauri/features/files/fs_events, after its
+  fs-watcher crate: the event type, the per-platform handlers' rename pairing and settling, and
+  reading the spelling a volume stores for a name), folder grants for agents with
+  their checks, protected names and audit (src-tauri/features/agents/file_grants.rs,
+  src-tauri/features/files/agent_authorize.rs), safe agent writes with preconditions, keep-both
+  names and staging (src-tauri/features/files/agent_write.rs), and sources: volume detection and
+  fingerprints, per-source stores, indexing, content identity, byte providers, cloud storage
+  through OpenDAL and the person's other computers over iroh, copies and duplicates across
+  places, file sync between places and media details (src-tauri/features/sources). Each
+  adapted file names Spacedrive in its header. Spacedrive releases before 2026-03-24 were AGPL-3.0;
+  Misty adapts only its later Apache-2.0 code.
+
+  Copyright 2026 Spacedrive Technology Inc.
+
+  Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file except
+  in compliance with the License. You may obtain a copy of the License at
+
+      http://www.apache.org/licenses/LICENSE-2.0
+
+  Unless required by applicable law or agreed to in writing, software distributed under the
+  License is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either
+  express or implied. See the License for the specific language governing permissions and
+  limitations under the License.
+
+OpenDAL (https://github.com/apache/opendal)
+  Cloud storage and network shares are reached through Apache OpenDAL, used as a library under the
+  Apache License, Version 2.0.
+
+russh (https://github.com/warp-tech/russh) and russh-sftp (https://github.com/AspectUnk/russh-sftp)
+  SFTP places are reached through russh and russh-sftp, used as libraries under the Apache License,
+  Version 2.0.
+
+iroh (https://github.com/n0-computer/iroh)
+  The person's computers connect to each other through iroh, used as a library under the MIT and
+  Apache 2.0 licenses, Copyright n0, inc.
+
+kamadak-exif (https://github.com/kamadak/exif-rs), imagesize (https://github.com/Roughsketch/imagesize)
+and lofty (https://github.com/Serial-ATA/lofty-rs)
+  A picture's EXIF, a picture's size and a video's or song's length are read with these libraries,
+  under the BSD 2-Clause license, the MIT license, and the MIT or Apache 2.0 licenses.
+
+MapLibre GL JS (https://github.com/maplibre/maplibre-gl-js)
+  Files' Map draws with MapLibre GL JS, under the BSD 3-Clause license, Copyright MapLibre
+  contributors. Its maps come from OpenFreeMap (https://openfreemap.org), with map data
+  © OpenStreetMap contributors (https://www.openstreetmap.org/copyright) and the OpenMapTiles schema,
+  credited on the map itself.
+
+mp4 (https://github.com/alfg/mp4-rust)
+  A video's size and codec are read with this library, under the MIT license.
+
+drag (https://github.com/crabnebula-dev/drag-rs)
+  Files dragged out of Misty's window into other apps are handed to the system's own drag with this
+  library, under the MIT or Apache 2.0 licenses, Copyright CrabNebula Ltd.
+
+ONNX Runtime (https://github.com/microsoft/onnxruntime) and ort (https://github.com/pykeio/ort)
+  The models helper (src-tauri/features/models/runtime/helper) runs embedding models with
+  Microsoft's ONNX Runtime, under the MIT license, Copyright (c) Microsoft Corporation, linked
+  statically from pyke's prebuilt release through ort, used as a library under the MIT or Apache 2.0
+  licenses, Copyright pyke.io.
+
+Search models, downloaded only when the person gets them in Explore
+  multilingual-e5-small (https://huggingface.co/intfloat/multilingual-e5-small), Copyright Microsoft
+  Corporation, under the MIT license, and SigLIP Base (https://huggingface.co/google/siglip-base-patch16-224),
+  Copyright Google LLC, under the Apache License, Version 2.0, both in the ONNX conversions published
+  by Xenova (https://huggingface.co/Xenova). Neither is shipped with Misty.
+
+Face and caption models, downloaded only when the person gets them in Explore
+  YuNet (face_detection_yunet_2023mar) and SFace (face_recognition_sface_2021dec) from OpenCV Zoo
+  (https://github.com/opencv/opencv_zoo), YuNet under the MIT license, Copyright Shiqi Yu, and SFace under
+  the Apache License, Version 2.0, Copyright Zhong Yaoyao; and vit-gpt2-image-captioning
+  (https://huggingface.co/nlpconnect/vit-gpt2-image-captioning), under the Apache License, Version 2.0,
+  in the ONNX conversion published by Xenova. None is shipped with Misty.
+
+FFmpeg (https://ffmpeg.org)
+  Files' footage tools run FFmpeg as a separate program, downloaded only when the person gets it, from
+  the Shaka Project's static builds (https://github.com/shaka-project/static-ffmpeg-binaries), under the
+  GNU General Public License, version 3. Misty doesn't link it or ship it; its source is at
+  https://github.com/FFmpeg/FFmpeg.
+
+tokenizers (https://github.com/huggingface/tokenizers) and image (https://github.com/image-rs/image)
+  The models helper reads text into tokens with Hugging Face's tokenizers, used as a library under
+  the Apache License, Version 2.0, and decodes and resizes pictures with image, used as a library
+  under the MIT or Apache 2.0 licenses.

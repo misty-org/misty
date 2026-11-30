@@ -19,6 +19,16 @@ async function loadExplore() {
   return { default: ExplorePage };
 }
 const Explore = lazy(loadExplore);
+async function loadTasks() {
+  const { TasksPage } = await import("../tasks/TasksPage");
+  return { default: TasksPage };
+}
+const Tasks = lazy(loadTasks);
+async function loadArtifacts() {
+  const { ArtifactsPage } = await import("../artifacts/ArtifactsPage");
+  return { default: ArtifactsPage };
+}
+const Artifacts = lazy(loadArtifacts);
 async function loadApp() {
   const { SpaceAppPage } = await import("../apps/SpaceAppPage");
   return { default: SpaceAppPage };
@@ -41,6 +51,12 @@ export async function preloadSpaceSection(section: string) {
     case "explore":
       await loadExplore();
       break;
+    case "tasks":
+      await loadTasks();
+      break;
+    case "artifacts":
+      await loadArtifacts();
+      break;
     case "app":
       await loadApp();
       break;
@@ -52,6 +68,8 @@ export async function preloadSpaceSection(section: string) {
 
 const sectionTabTitles: Record<string, string> = {
   explore: "Explore",
+  tasks: "Projects",
+  artifacts: "Artifacts",
 };
 
 export function SpaceSectionView(props: {
@@ -114,6 +132,10 @@ export function SpaceSectionView(props: {
           <LazyFilesPage />
         ) : section === "explore" ? (
           <Explore spaceId={spaceId} />
+        ) : section === "tasks" ? (
+          <Tasks spaceId={spaceId} space={space} />
+        ) : section === "artifacts" ? (
+          <Artifacts spaceId={spaceId} />
         ) : section === "app" ? (
           <App space={space} appId={itemId} workspaceTabId={props.workspaceTabId} />
         ) : section === "voice" ? (

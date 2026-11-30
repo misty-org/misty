@@ -42,8 +42,8 @@ export async function runDeviceAgentOperation(
       if (!job.spaceId) throw new Error("no_space");
       const bytes = await devicesNative.readSharedFile(job.scopeId, job.input, job.config);
       const name = target.relativePath.split(/[\\/]/).filter(Boolean).pop() || "file";
-      const saved = await spacesGateway.get().saveToDrive(job.spaceId, "/", name, bytes);
-      return { name, size: bytes.byteLength, path: saved.path, fileId: saved.id };
+      const saved = await spacesGateway.get().saveArtifact(job.spaceId, name, bytes);
+      return { name, size: bytes.byteLength, artifactId: saved.id };
     }
     case "folder.list":
       return invoke<Record<string, unknown>>("agents_list_scoped_files", {

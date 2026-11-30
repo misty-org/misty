@@ -19,6 +19,7 @@ use std::{
 
 use policy::{Policy, Shape};
 pub use real_path::{is_local_path, resolve as resolve_real_path};
+#[cfg(feature = "app")]
 use tauri::{AppHandle, Manager};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -46,7 +47,6 @@ pub enum Reach {
     BundledResources,
     #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     WebsiteData,
-    SpaceDrive,
     #[cfg(any(test, feature = "test-fixtures"))]
     TestFixtures,
 }
@@ -94,6 +94,7 @@ fn with_policy<T>(work: impl FnOnce(&mut Policy) -> T) -> T {
     work(&mut policy)
 }
 
+#[cfg(feature = "app")]
 pub fn configure(app: &AppHandle) {
     let path = app.path();
     let folders = [
@@ -117,11 +118,7 @@ pub fn configure(app: &AppHandle) {
     }
 }
 
-fn refused(path: &Path, access: Access) -> io::Error {
-    #[cfg(debug_assertions)]
-    eprintln!("[file gate] refused {access:?} on {}", path.display());
-    #[cfg(not(debug_assertions))]
-    let _ = (path, access);
+fn refused(_path: &Path, _access: Access) -> io::Error {
     io::Error::new(
         io::ErrorKind::PermissionDenied,
         "Misty doesn't have access to this location.",
@@ -208,23 +205,6 @@ pub fn allow_shared_folder(folder: &Path, access: Access) {
 
 pub fn revoke_shared_folder(folder: &Path) {
     with_policy(|policy| policy.remove(Reach::SharedFolder, folder));
-}
-
-pub fn allow_space_drive(folder: &Path) {
-    with_policy(|policy| policy.add(Reach::SpaceDrive, folder, Shape::Folder, Access::Write));
-}
-
-pub fn revoke_space_drive(folder: &Path) {
-    with_policy(|policy| policy.remove(Reach::SpaceDrive, folder));
-}
-
-pub fn is_in_space_drive(path: &Path) -> bool {
-    real_path::resolve(path).is_ok_and(|real| {
-        POLICY
-            .read()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
-            .reach_covers(Reach::SpaceDrive, &real)
-    })
 }
 
 pub fn allow_linked_folder(folder: &Path) {

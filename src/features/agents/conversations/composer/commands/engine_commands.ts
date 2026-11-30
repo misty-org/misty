@@ -3,6 +3,11 @@ import { confirmAction } from "@/shared/lib/confirm_action";
 import { openExternalLink } from "@/shared/platform/open_external_link";
 import type { SettingsSection } from "@/features/settings";
 import { engineCatalog, mistyEngine, type EngineCatalog } from "../../../engines/engines_api";
+import {
+  engineConceptsFor,
+  offers,
+  type EngineConcepts,
+} from "../../../engines/engine_concepts";
 import { agentAccountId } from "../../../personal/agent_account";
 import type { ContextPanelTab } from "../../../context-panel/context_panel_store";
 import { forkChat } from "../../state/chat_organizing";
@@ -81,10 +86,15 @@ export interface MistyCommandRow {
   hint?: string;
 }
 
-export function mistyCommandsFor(engine: string, engineNames: Set<string>): MistyCommandRow[] {
+export function mistyCommandsFor(
+  engine: string,
+  engineNames: Set<string>,
+  concepts: EngineConcepts,
+): MistyCommandRow[] {
   const outside = isOutside(engine);
   return mistyCommands
     .filter((command) => command.on === "all" || outside)
+    .filter((command) => !command.concept || offers(concepts, command.concept))
     .filter((command) => {
       const wins =
         command.wins === "always" ||
@@ -153,8 +163,12 @@ export async function runComposerCommand(
   const name = match[1].toLowerCase();
   const args = (match[2] ?? "").trim();
   const outside = isOutside(scope.engine);
+  const concepts = await engineConceptsFor(scope.engine);
   const own = mistyCommands.find(
-    (command) => named(command, name) && (command.on === "all" || outside),
+    (command) =>
+      named(command, name) &&
+      (command.on === "all" || outside) &&
+      (!command.concept || offers(concepts, command.concept)),
   );
   const wins =
     own?.wins === "always" ||

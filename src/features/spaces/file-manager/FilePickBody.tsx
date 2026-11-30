@@ -1,7 +1,5 @@
 import { Button, EmptyState, PaneLoading, Spinner, Text } from "@misty/ui";
 import { useAppStore } from "@/app/shell";
-import { useSpacesStore } from "../list/use_spaces_store";
-import { preferredDefaultSpace } from "../routes/default_space";
 import type { FilePickChoice } from "./FilePickDialog";
 import { FilesBrowser } from "./FilesBrowser";
 import { localPath, placeFolder, type FileItem, type FilesPlace } from "./model";
@@ -88,8 +86,6 @@ export default function FilePickBody({
 }) {
   const { grant, asking, check, ask } = useDiskGrant();
   const home = useAppStore((state) => state.app?.environment.homeDir) || undefined;
-  const spaces = useSpacesStore((state) => state.spaces);
-  const personal = preferredDefaultSpace(spaces);
 
   const granted = grant.status === "on";
   const asked = choice.start?.kind === "disk" && !granted ? undefined : choice.start;
@@ -99,9 +95,7 @@ export default function FilePickBody({
       ? choice.folders && home
         ? { kind: "disk", path: home }
         : { kind: "recent" }
-      : personal
-        ? { kind: "space-drive", spaceId: personal.id, path: "/" }
-        : undefined);
+      : undefined);
 
   if (grant.status === "checking" || grant.status === "failed")
     return (
@@ -112,7 +106,7 @@ export default function FilePickBody({
         onRetry={check}
       />
     );
-  if (grant.status === "off" && choice.start?.kind !== "space-drive")
+  if (grant.status === "off")
     return (
       <EmptyState
         title="Let Files open your disk"

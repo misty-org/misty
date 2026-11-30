@@ -14,6 +14,12 @@ pub(super) async fn decide(app: &AppHandle, run_id: &str, tool: &str, input: &Va
     if misty && !facts.planning {
         return Decision::Allow;
     }
+    let approved = facts.planning
+        && crate::engines::support::state()
+            .is_some_and(|state| crate::engines::plan_review::approved_in_run(&state.db, run_id));
+    if approved {
+        return Decision::Allow;
+    }
     match (facts.planning, facts.auto) {
         (true, _) => Decision::Deny(
             "This chat is planning, so nothing is changed yet. Finish the plan instead.".into(),

@@ -1,55 +1,38 @@
-import { useRef, useState } from "react";
 import { useStableCallback } from "@/shared/hooks/use_stable_callback";
 import type { GlobalAiConversation } from "../state/conversation_types";
 import { useMistyStore } from "../state/use_misty_store";
 import { resumePrompt, withLedgerRows, type LedgerRow } from "../../checkpoints/ledger";
-import {
-  removedRunIds,
-  restoreTurnFiles,
-  rewindFiles,
-  type RewindFiles,
-} from "../../checkpoints/turn_files";
-import type { RewindChoice } from "./RewindFilesDialog";
+import { loadThreadTurns, rewindThread, useThreadTurns } from "./thread_rewind";
 
 export function useConversationTurnActions(
   conversation: GlobalAiConversation | undefined,
   send: (prompt: string, resume: boolean) => void,
   reportError: (message: string) => void = () => undefined,
 ) {
-  const [filesAsk, setFilesAsk] = useState<RewindFiles | null>(null);
-  const answer = useRef<((choice: RewindChoice) => void) | null>(null);
-  const chooseFiles = useStableCallback((choice: RewindChoice) => {
-    const resolve = answer.current;
-    answer.current = null;
-    setFilesAsk(null);
-    resolve?.(choice);
-  });
   const rewindTo = async (fromMessageId: string): Promise<boolean> => {
     const conversationId = conversation?.id;
     const messages = conversation?.messages ?? [];
     const index = messages.findIndex((message) => message.id === fromMessageId);
     if (!conversationId || index < 0) return false;
-    const store = useMistyStore.getState();
-    if (store.working) {
-      store.rewindConversation(conversationId, fromMessageId);
-      return true;
-    }
-    const runIds = removedRunIds(messages, index);
-    const plan = await rewindFiles(runIds);
-    if (plan?.folders.length) {
-      const choice = await new Promise<RewindChoice>((resolve) => {
-        answer.current?.({ kind: "cancel" });
-        answer.current = resolve;
-        setFilesAsk(plan);
-      });
-      if (choice.kind === "cancel") return false;
-      if (choice.kind === "restore") {
+    if (!useMistyStore.getState().working) {
+      const turns =
+        useThreadTurns.getState().byThread[conversationId] ??
+        (await loadThreadTurns(conversationId));
+      const removed = new Set(
+        messages
+          .slice(index)
+          .flatMap((message) => (message.invocationId ? [message.invocationId] : [])),
+      );
+      const kept = messages
+        .slice(0, index)
+        .flatMap((message) => (message.invocationId ? [message.invocationId] : []));
+      const later = turns?.turns.filter((turn) => removed.has(turn.runId)) ?? [];
+      if (turns && later.length) {
+        const to = turns.turns
+          .filter((turn) => kept.includes(turn.runId))
+          .reduce((most, turn) => Math.max(most, turn.n), 0);
         try {
-          const { failed } = await restoreTurnFiles(runIds, choice.files);
-          if (failed.length)
-            reportError(
-              `${failed.length === 1 ? "A file" : `${failed.length} files`} couldn't be put back: ${failed.join(", ")}`,
-            );
+          await rewindThread(conversationId, to);
         } catch (error) {
           reportError(error instanceof Error ? error.message : String(error));
           return false;
@@ -84,5 +67,5 @@ export function useConversationTurnActions(
         .getState()
         .setMessageLedger(conversation.id, messageId, withLedgerRows(answer.content, rows));
   });
-  return { retryPrompt, resumeLedger, changeLedger, filesAsk, chooseFiles };
+  return { retryPrompt, resumeLedger, changeLedger };
 }

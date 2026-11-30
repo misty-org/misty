@@ -7,7 +7,14 @@ const NEEDLE: &str = concat!("file_access", "::", "disk");
 fn allowed(relative: &Path) -> bool {
     let mut parts = relative.components();
     match parts.next() {
-        Some(Component::Normal(first)) if first == "file_access" || first == "files" => true,
+        Some(Component::Normal(first))
+            if first == "file_access"
+                || first == "files"
+                || first == "sources"
+                || first == "misty_node" =>
+        {
+            true
+        }
         _ => relative == Path::new("permissions").join("disk.rs"),
     }
 }
@@ -48,6 +55,9 @@ fn the_allowed_places_are_files_the_gate_and_the_grant_switch() {
     assert!(allowed(Path::new("files/ops.rs")));
     assert!(allowed(Path::new("file_access/disk.rs")));
     assert!(allowed(&Path::new("permissions").join("disk.rs")));
+    assert!(allowed(Path::new("sources/src/index.rs")));
+    assert!(allowed(Path::new("misty_node/src/main.rs")));
+    assert!(!allowed(Path::new("agents/file_grants.rs")));
     assert!(!allowed(Path::new("permissions/lib.rs")));
     assert!(!allowed(Path::new("agents/run_control/tool_policy.rs")));
 }

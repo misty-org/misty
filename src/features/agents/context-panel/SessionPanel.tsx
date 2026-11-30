@@ -45,10 +45,10 @@ import { LineCounts } from "./git/LineCounts";
 import { chatUsage, formatCost, type ChatUsage } from "./chat_usage";
 import { formatTokens } from "../conversations/view/meta/format";
 import { Row, Section } from "./SessionRows";
-import { ThreadOutputs } from "./ThreadOutputs";
 import { ThreadLaneRows } from "./ThreadLaneRows";
 import { ContextSources, McpServers, StartCommandRows, TurnStats } from "./SessionSections";
 import {
+  endedState,
   useEngineTurnStore,
   type EngineTurn,
 } from "../conversations/view/engine/engine_turn_store";
@@ -195,7 +195,7 @@ export function SessionPanel(props: { conversationId: string; agent: AgentProfil
   const working = useMistyStore(
     (state) => state.working && state.invocationConversationId === props.conversationId,
   );
-  const helpers = turn?.subagents.filter((subagent) => subagent.state === "running").length ?? 0;
+  const helpers = turn?.helpers.filter((helper) => !endedState(helper.state)).length ?? 0;
   const context = usage.used && usage.window ? Math.min(1, usage.used / usage.window) : null;
   const engineName = outside ? (engine?.name ?? engineId) : "Misty";
   const contextValue =
@@ -310,15 +310,7 @@ export function SessionPanel(props: { conversationId: string; agent: AgentProfil
           icon={Folder}
           label="Folder"
           value={
-            kind === "project" ? (
-              <ChatFolderPicker conversationId={props.conversationId} compact />
-            ) : kind === "thread" ? (
-              <OverflowFadeText>
-                {folder.split(/[\\/]/).filter(Boolean).pop() ?? folder}
-              </OverflowFadeText>
-            ) : (
-              "Scratch"
-            )
+            <ChatFolderPicker conversationId={props.conversationId} agent={props.agent} compact />
           }
         />
         {outside ? null : (
@@ -367,8 +359,6 @@ export function SessionPanel(props: { conversationId: string; agent: AgentProfil
         ) : null}
         {folder ? <StartCommandRows conversationId={props.conversationId} folder={folder} /> : null}
       </Section>
-
-      <ThreadOutputs conversationId={props.conversationId} />
 
       <ContextSources engine={engineId} folder={folder} branch={git?.branch} />
 

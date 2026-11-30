@@ -4,8 +4,6 @@ import {
   LocalToolRejected,
   registerLocalTools,
   unregisterLocalTools,
-  useMistyStore,
-  useThreadWork,
   type LocalToolHandler,
 } from "@/features/agents";
 import { doingLabel, memberAgentsIn, useMemberAgents } from "./member_agents";
@@ -33,27 +31,11 @@ export const spaceClaimsTool: LocalToolHandler = async ({ runId, input }) => {
     .map(({ userId, agent }) => ({
       agent: agent.name,
       person: nameOf(userId),
-      doing: doingLabel(agent.doing, agent.state, agent.waiting),
+      doing: doingLabel(agent.doing, agent.state),
       files: agent.files ?? [],
     }));
-  const titles = new Map(
-    useMistyStore.getState().conversations.map((chat) => [chat.id, chat.title] as const),
-  );
-  const yours = Object.values(useThreadWork.getState().byConversation)
-    .filter((view) => view && view.spaceId === spaceId)
-    .filter((view) => view!.conversationId !== entry?.conversationId)
-    .filter((view) => view!.state === "working" || view!.state === "landing")
-    .map((view) => ({
-      thread: titles.get(view!.conversationId) || "A thread",
-      folder: view!.folder,
-      state: view!.state,
-    }));
-  if (claims.length || yours.length) return { claims, your_other_threads: yours };
-  return {
-    claims,
-    your_other_threads: yours,
-    note: "No other agent or thread is working in this Space right now.",
-  };
+  if (claims.length) return { claims };
+  return { claims, note: "No other agent is working in this Space right now." };
 };
 
 export function registerSpaceClaimsTool(): () => void {

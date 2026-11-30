@@ -8,6 +8,10 @@
 //! Every change goes to both, and the tantivy side commits first: an interrupted update leaves the
 //! manifest behind the index, never ahead, and since every add deletes the path's old document
 //! first, catching up never doubles an entry. A result is read from fast fields alone.
+//!
+//! Opening waits up to two seconds for the writer's lock when the last writer has only just let it
+//! go: tantivy gives no signal when a dropped writer's lock file is released, so there is nothing to
+//! wait on but the lock itself.
 use std::path::{Path, PathBuf};
 
 use file_access::{fs, Access};
@@ -102,6 +106,9 @@ pub(super) fn build_schema() -> (Schema, Fields) {
     (builder.build(), fields)
 }
 
+const LOCK_WAIT: std::time::Duration = std::time::Duration::from_secs(2);
+const LOCK_STEP: std::time::Duration = std::time::Duration::from_millis(20);
+
 fn index_error(error: impl std::fmt::Display) -> String {
     format!("The search index couldn't be opened: {error}")
 }
@@ -149,6 +156,22 @@ fn reset_manifest(manifest: &Connection) -> Result<(), String> {
         .map_err(manifest_error)
 }
 
+fn writer_of(index: &Index) -> Result<IndexWriter, String> {
+    let mut waited = std::time::Duration::ZERO;
+    loop {
+        match index.writer_with_num_threads(1, WRITER_BUDGET) {
+            Err(tantivy::TantivyError::LockFailure(
+                tantivy::directory::error::LockError::LockBusy,
+                _,
+            )) if waited < LOCK_WAIT => {
+                std::thread::sleep(LOCK_STEP);
+                waited += LOCK_STEP;
+            }
+            other => return other.map_err(index_error),
+        }
+    }
+}
+
 pub(super) fn open(root: &Path) -> Result<Catalog, String> {
     fs::create_dir_all(root).map_err(index_error)?;
     let manifest = fs::open_sqlite(root.join(MANIFEST_FILE)).map_err(manifest_error)?;
@@ -170,9 +193,7 @@ pub(super) fn open(root: &Path) -> Result<Catalog, String> {
         .reload_policy(ReloadPolicy::Manual)
         .try_into()
         .map_err(index_error)?;
-    let writer = index
-        .writer_with_num_threads(1, WRITER_BUDGET)
-        .map_err(index_error)?;
+    let writer = writer_of(&index)?;
     Ok(Catalog {
         _index: index,
         fields,

@@ -170,7 +170,6 @@ fn files_trash_never_deletes_outright() {
     let tool = include_str!("../../files/agent_tools_changes.rs");
     let moves = include_str!("../../files/agent_trash.rs");
     assert!(tool.contains("move_to_trash_for_agent("));
-    assert!(moves.contains(".in_trash("));
     let direct = ["trash", "::delete("].concat();
     for source in [tool, moves] {
         assert!(!source.contains(direct.as_str()));

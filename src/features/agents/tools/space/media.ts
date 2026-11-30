@@ -1,5 +1,4 @@
 import { invoke } from "@tauri-apps/api/core";
-import { agentFolderOf } from "../../artifacts/agent_artifacts";
 import { spacesGateway } from "../../spaces-gateway/spaces_gateway";
 import type { LocalToolHandler, LocalToolRequest } from "../host";
 import { loadRunEntry } from "../run_contexts";
@@ -22,7 +21,7 @@ const fetchMedia = routedTool("read", async (request, space) => {
   const gateway = spacesGateway.maybe();
   if (!gateway) throw refuse(UNAVAILABLE, "unavailable");
   const run = await chatOf(request);
-  const file = await gateway.driveFile(space.id, itemId);
+  const file = await gateway.artifactFile(space.id, itemId);
   const path = await invoke<string>("chat_media_save", new Uint8Array(await file.arrayBuffer()), {
     headers: {
       "x-account": encodeURIComponent(run.account),
@@ -33,29 +32,6 @@ const fetchMedia = routedTool("read", async (request, space) => {
   return { path, name: file.name, type: file.type, bytes: file.size };
 });
 
-const upload = routedTool("change", async (request, space) => {
-  const path = text(request.input, "path", { max: 4000 }).trim();
-  if (!path) throw refuse("path is required");
-  const gateway = spacesGateway.maybe();
-  if (!gateway) throw refuse(UNAVAILABLE, "unavailable");
-  const run = await chatOf(request);
-  let bytes: ArrayBuffer;
-  try {
-    bytes = await invoke<ArrayBuffer>("chat_media_load", {
-      account: run.account,
-      conversation: run.conversationId,
-      path,
-    });
-  } catch (error) {
-    throw refuse(typeof error === "string" ? error : "That file can't be read.");
-  }
-  const name =
-    text(request.input, "name", { max: 200 }).trim() || path.split(/[\\/]/).pop() || "file";
-  const saved = await gateway.saveToDrive(space.id, agentFolderOf(run.agentId), name, bytes);
-  return { saved: saved.name, path: saved.path, item_id: saved.id, bytes: bytes.byteLength };
-});
-
 export const mediaTools: Record<string, LocalToolHandler> = {
   "media.fetch": fetchMedia,
-  "file.upload": upload,
 };

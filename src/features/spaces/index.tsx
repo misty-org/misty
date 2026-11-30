@@ -9,9 +9,8 @@ export { SpaceInvitationRedemption } from "./components/SpaceInvitationRedemptio
 
 export { SpaceChatPanel } from "./chat/SpaceChatPanel";
 
-export { driveGateway } from "./drive/drive_gateway";
-export { DrivePickerPanel } from "./drive/DrivePickerPanel";
 export { handoffGateway } from "./handoffs/handoff_gateway";
+export { artifactGateway } from "./artifacts/artifact_gateway";
 export { liveGateway } from "./handoffs/live_gateway";
 export { spaceRequest } from "./api/api";
 export { fetchProtectedBlob } from "./api/protected_download";
@@ -73,6 +72,8 @@ export {
   isGroupDirectMessage,
 } from "./chat/sidebar/conversation_groups";
 export { conversationPath, spaceChatPath } from "./chat/chat_route";
+export { spaceTasksPath } from "./tasks/tasks_route";
+export { spaceArtifactsPath } from "./artifacts/artifacts_route";
 export type { Space } from "./api/dto/entities";
 
 export { LazyFilesPage as FilesPage } from "./file-manager/LazyFilesPage";

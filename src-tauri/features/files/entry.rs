@@ -3,13 +3,13 @@ use std::{ffi::OsStr, path::Path, time::SystemTime};
 use file_access::disk::{fs_disk, CheckedDir, DirItem, DiskFolder, ItemKind};
 use serde::{Deserialize, Serialize};
 
-#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize, ts_rs::TS)]
 pub struct FinderTag {
     pub name: String,
     pub color: u8,
 }
 
-#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize, ts_rs::TS)]
 #[serde(rename_all = "lowercase")]
 pub enum FileKind {
     Folder,
@@ -18,21 +18,27 @@ pub enum FileKind {
     Package,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, ts_rs::TS)]
 #[serde(rename_all = "camelCase")]
 pub struct FileEntry {
     pub name: String,
     pub path: String,
     pub kind: FileKind,
+    #[ts(type = "number")]
     pub size: u64,
+    #[ts(type = "number")]
     pub modified_ms: i64,
+    #[ts(type = "number")]
     pub created_ms: i64,
     pub hidden: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
     pub ext: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
     pub link_target: Option<String>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[ts(optional, as = "Option<Vec<FinderTag>>")]
     pub tags: Vec<FinderTag>,
 }
 

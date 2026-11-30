@@ -27,6 +27,54 @@ pub(super) struct Hit {
     pub name: String,
     pub is_dir: bool,
     pub hidden: bool,
+    pub size: u64,
+    pub modified_ms: u64,
+}
+
+#[derive(Clone, Debug, Default, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Narrow {
+    #[serde(default)]
+    pub folders: Option<bool>,
+    #[serde(default)]
+    pub size_at_least: Option<u64>,
+    #[serde(default)]
+    pub size_below: Option<u64>,
+    #[serde(default)]
+    pub modified_after: Option<u64>,
+    #[serde(default)]
+    pub extensions: Vec<String>,
+}
+
+impl Narrow {
+    fn passes(&self, hit: &Hit) -> bool {
+        if self.folders.is_some_and(|folders| folders != hit.is_dir) {
+            return false;
+        }
+        let file_only = self.size_at_least.is_some()
+            || self.size_below.is_some()
+            || !self.extensions.is_empty();
+        if file_only && hit.is_dir {
+            return false;
+        }
+        if self.size_at_least.is_some_and(|least| hit.size < least)
+            || self.size_below.is_some_and(|below| hit.size >= below)
+            || self
+                .modified_after
+                .is_some_and(|after| hit.modified_ms < after)
+        {
+            return false;
+        }
+        if self.extensions.is_empty() {
+            return true;
+        }
+        let extension = hit
+            .name
+            .rsplit_once('.')
+            .map(|(_, extension)| extension.to_ascii_lowercase())
+            .unwrap_or_default();
+        self.extensions.iter().any(|wanted| *wanted == extension)
+    }
 }
 
 pub(super) struct Superseded;
@@ -108,6 +156,8 @@ struct Columns {
     path: StrColumn,
     is_dir: Column<u64>,
     hidden: Column<u64>,
+    size: Option<Column<u64>>,
+    modified_ms: Option<Column<u64>>,
 }
 
 fn columns(searcher: &Searcher, segment: u32) -> Option<Columns> {
@@ -116,6 +166,8 @@ fn columns(searcher: &Searcher, segment: u32) -> Option<Columns> {
         path: fast.str(PATH).ok()??,
         is_dir: fast.u64(IS_DIR).ok()?,
         hidden: fast.u64(HIDDEN).ok()?,
+        size: fast.u64("size").ok(),
+        modified_ms: fast.u64("modified_ms").ok(),
     })
 }
 
@@ -152,6 +204,16 @@ fn gather(searcher: &Searcher, query: &dyn Query, limit: usize) -> Result<Vec<Hi
             path: text.clone(),
             is_dir: columns.is_dir.first(address.doc_id) == Some(1),
             hidden: columns.hidden.first(address.doc_id) == Some(1),
+            size: columns
+                .size
+                .as_ref()
+                .and_then(|column| column.first(address.doc_id))
+                .unwrap_or(0),
+            modified_ms: columns
+                .modified_ms
+                .as_ref()
+                .and_then(|column| column.first(address.doc_id))
+                .unwrap_or(0),
         });
     }
     Ok(hits)
@@ -162,6 +224,7 @@ pub(super) fn matches(
     fields: &Fields,
     query: &str,
     scope: Option<&Path>,
+    narrow: &Narrow,
     limit: usize,
     current: &dyn Fn() -> bool,
 ) -> Result<Result<Vec<Hit>, Superseded>, String> {
@@ -174,7 +237,7 @@ pub(super) fn matches(
     let searcher = reader.searcher();
     let rank = |hits: Vec<Hit>, seen: &mut HashSet<String>, into: &mut Vec<(f32, Hit)>| {
         for hit in hits {
-            if hit.hidden || !seen.insert(hit.path.clone()) {
+            if hit.hidden || !narrow.passes(&hit) || !seen.insert(hit.path.clone()) {
                 continue;
             }
             let score = score(&query, &hit.name, hit.is_dir);
@@ -355,7 +418,15 @@ mod tests {
         query: &str,
         scope: Option<&Path>,
     ) -> Vec<String> {
-        let Ok(Ok(hits)) = matches(reader, fields, query, scope, 50, &|| true) else {
+        let Ok(Ok(hits)) = matches(
+            reader,
+            fields,
+            query,
+            scope,
+            &Narrow::default(),
+            50,
+            &|| true,
+        ) else {
             panic!("the search should run");
         };
         hits.into_iter().map(|hit| hit.name).collect()
@@ -396,7 +467,15 @@ mod tests {
         let inside = names(&reader, &fields, "report", Some(Path::new("/home/me/work")));
         assert_eq!(inside, ["report-2026.txt"]);
         assert!(matches!(
-            matches(&reader, &fields, "report", None, 50, &|| false),
+            matches(
+                &reader,
+                &fields,
+                "report",
+                None,
+                &Narrow::default(),
+                50,
+                &|| false
+            ),
             Ok(Err(Superseded))
         ));
     }

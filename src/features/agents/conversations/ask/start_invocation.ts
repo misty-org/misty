@@ -19,6 +19,7 @@ import type {
 import { planDeepThinking } from "./conversation_turn";
 import { globalMistyError, globalMistyId } from "../state/global_misty_actions";
 import { historyTurns } from "../state/local_chats";
+import { rewoundConversation } from "../view/thread_rewind";
 import type { MistyState } from "../state/misty_state";
 import {
   patchConversationMessage,
@@ -121,7 +122,9 @@ export async function startInvocation(set: MistySet, get: MistyGet, turn: Prepar
       trigger: selection ? "selection" : companion?.continuation ? "continuation" : "message",
       requestedArtifactKind: handoff?.requestedArtifactKind,
       prompt: normalized,
-      historyTurns: historyTurns(get().conversations.find((c) => c.id === conversationId)),
+      historyTurns: historyTurns(
+        rewoundConversation(get().conversations.find((c) => c.id === conversationId)),
+      ),
       historyNotes: get().conversations.find((c) => c.id === conversationId)?.historyNotes,
       originDeviceId: await thisComputerDeviceId()
         .then((id) => id ?? undefined)

@@ -33,12 +33,19 @@ fn argv(req: &SendRequest) -> Vec<String> {
 #[test]
 fn runs_as_an_acp_server_with_the_added_folders() {
     assert!(AgyEngine.drives_own_transport());
-    assert_eq!(argv(&req(None)), ["acp"]);
+    assert_eq!(argv(&req(None)), ["acp", "--process-per-session"]);
     let mut with_dirs = req(None);
     with_dirs.additional_dirs = vec!["/a".into(), " ".into(), "/a".into(), "/b".into()];
     assert_eq!(
         argv(&with_dirs),
-        ["acp", "--add-dir", "/a", "--add-dir", "/b"]
+        [
+            "acp",
+            "--process-per-session",
+            "--add-dir",
+            "/a",
+            "--add-dir",
+            "/b"
+        ]
     );
     let built = AgyEngine.host_command(&req(None), "agy").unwrap();
     assert!(built.keep_stdin_open, "the gate answers on the pipe");
@@ -65,9 +72,16 @@ fn modes_match_the_installed_handshake() {
         .filter_map(|mode| mode["id"].as_str().map(str::to_string))
         .collect();
     let adapter: Vec<&str> = AgyEngine.modes().iter().map(|mode| mode.id).collect();
-    assert_eq!(adapter, ["default", "accept-edits", "plan"]);
+    assert_eq!(adapter, ["default", "accept-edits", "plan", "auto"]);
     assert!(adapter.iter().all(|id| listed.iter().any(|l| l == id)));
-    assert!(!AgyEngine.supported_permissions().contains(&"bypass"));
     assert_eq!(AgyEngine.resolve_permission(Some("manual")), "manual");
-    assert_eq!(AgyEngine.resolve_permission(Some("bypass")), "manual");
+    let sandboxed = AgyEngine.folder_sandbox();
+    assert_eq!(
+        AgyEngine.supported_permissions().contains(&"bypass"),
+        sandboxed
+    );
+    assert_eq!(
+        AgyEngine.resolve_permission(Some("bypass")),
+        if sandboxed { "bypass" } else { "manual" }
+    );
 }

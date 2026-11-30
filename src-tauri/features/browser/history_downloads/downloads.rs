@@ -27,18 +27,7 @@ pub(in crate::browser) fn handle_download_event(
                         .map(|pending| pending.expires_at > Utc::now())
                 })
                 .unwrap_or(false);
-            let space_id = state
-                .sessions
-                .lock()
-                .ok()
-                .and_then(|sessions| {
-                    sessions
-                        .get(tab_id)
-                        .and_then(|session| session.origin_space_id.clone())
-                })
-                .unwrap_or_default();
-            let Some((download_dir, own_folder)) =
-                browser_download_directory(app, agent_download, &space_id)
+            let Some((download_dir, own_folder)) = browser_download_directory(app, agent_download)
             else {
                 emit_download_failure(
                     app,
@@ -71,12 +60,7 @@ pub(in crate::browser) fn handle_download_event(
             *destination = path.clone();
             let record = requested_download(&state, tab_id, &url, &path);
             if record.initiator == "human" {
-                let saved_in = if crate::spaces_drive::run_folder(&space_id).is_some() {
-                    space_id.as_str()
-                } else {
-                    ""
-                };
-                super::library::download_started(&record.download_id, &record.url, &path, saved_in);
+                super::library::download_started(&record.download_id, &record.url, &path, "");
             }
             let _ = app.emit_to(
                 browser_owner_label(app, tab_id),

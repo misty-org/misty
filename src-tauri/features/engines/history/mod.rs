@@ -183,16 +183,45 @@ pub fn same_or_child(candidate: &Path, workspace: &Path) -> bool {
     candidate == workspace || candidate.starts_with(workspace)
 }
 
+const CLAUDE_FOLDER_NAME_MOST: usize = 200;
+
 pub fn claude_encode_project_path(path: &str) -> String {
-    path.chars()
-        .map(|c| {
-            if c.is_ascii_alphanumeric() || c == '-' {
-                c
-            } else {
-                '-'
-            }
+    let named: String = path
+        .encode_utf16()
+        .map(|unit| match char::from_u32(u32::from(unit)) {
+            Some(c) if c.is_ascii_alphanumeric() => c,
+            _ => '-',
         })
-        .collect()
+        .collect();
+    if named.len() <= CLAUDE_FOLDER_NAME_MOST {
+        return named;
+    }
+    let mut hash: i32 = 0;
+    for unit in path.encode_utf16() {
+        hash = hash
+            .wrapping_shl(5)
+            .wrapping_sub(hash)
+            .wrapping_add(i32::from(unit));
+    }
+    format!(
+        "{}-{}",
+        &named[..CLAUDE_FOLDER_NAME_MOST],
+        base36(i64::from(hash).unsigned_abs())
+    )
+}
+
+fn base36(mut value: u64) -> String {
+    const DIGITS: &[u8; 36] = b"0123456789abcdefghijklmnopqrstuvwxyz";
+    if value == 0 {
+        return "0".to_string();
+    }
+    let mut out = Vec::new();
+    while value > 0 {
+        out.push(DIGITS[(value % 36) as usize]);
+        value /= 36;
+    }
+    out.reverse();
+    String::from_utf8(out).unwrap_or_default()
 }
 
 pub fn content_text(value: Option<&Value>) -> String {
@@ -420,6 +449,18 @@ mod tests {
 
     fn stripped(text: &str) -> String {
         truncate_chars(&strip_title_noise(text), 80)
+    }
+
+    #[test]
+    fn claude_folder_names_match_claude_code() {
+        assert_eq!(claude_encode_project_path("/tmp/a b😀"), "-tmp-a-b--");
+        let long = format!(
+            "/Users/someone/{}project ü😀",
+            "very-long-folder-name/".repeat(12)
+        );
+        let named = claude_encode_project_path(&long);
+        assert_eq!(named.len(), 207);
+        assert!(named.ends_with("-very-long-rzr9ld"), "{named}");
     }
 
     #[test]

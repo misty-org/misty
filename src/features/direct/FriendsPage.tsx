@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { MessageCircle, Phone, ShieldOff, UserPlus, Users, Video } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import {
@@ -20,6 +20,8 @@ import {
   notify,
   useConfirmDelete,
 } from "@misty/ui";
+import { AgentPersonRows, NewAgentButton, useListedAgents } from "@/features/agents";
+import { startTour, useTours } from "@/features/onboarding";
 import { directApi, type Person } from "./api";
 import { dmPath, reloadDms, reloadFriends, useFriends } from "./direct_data";
 import { AddPeopleDialog } from "./AddPeopleDialog";
@@ -46,6 +48,11 @@ export function FriendsPage() {
   const inCall = useAnyCall();
   const { confirm, dialog } = useConfirmDelete();
   const list = friends.data;
+  const agents = useListedAgents(query);
+  const toursLoaded = useTours((state) => state.loaded);
+  useEffect(() => {
+    if (toursLoaded && !useTours.getState().seen.includes("agents")) startTour("agents");
+  }, [toursLoaded]);
   const incoming = list?.incoming ?? [];
   const everyone = list?.friends ?? [];
   const activities = useActivities(everyone);
@@ -143,7 +150,7 @@ export function FriendsPage() {
       );
     const pending = incoming.length + list.outgoing.length;
     const shown = list.friends.filter(matches);
-    if (query.trim() && !shown.length)
+    if (query.trim() && !shown.length && !agents.length)
       return (
         <EmptyState inline title="No friends match" line={`Nobody called “${query.trim()}”.`} />
       );
@@ -225,6 +232,11 @@ export function FriendsPage() {
             />
           ))}
         </FriendSection>
+        <div data-tour="friends-agents" className="contents">
+          <FriendSection title="Agents" count={agents.length}>
+            <AgentPersonRows agents={agents} />
+          </FriendSection>
+        </div>
         <FriendSection title="Online" count={online.length}>
           {online.map(friendRow)}
         </FriendSection>
@@ -306,6 +318,7 @@ export function FriendsPage() {
               <Button icon={Users} disabled={!everyone.length} onClick={() => startGroup()}>
                 New group
               </Button>
+              <NewAgentButton />
               <ToolbarDivider />
               <Popover open={adding} onOpenChange={setAdding}>
                 <PopoverTrigger asChild>

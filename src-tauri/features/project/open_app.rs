@@ -19,7 +19,7 @@ use crate::app::runtime::MistyRuntime;
 mod browser;
 mod custom;
 mod presets;
-mod program_icon;
+pub(crate) mod program_icon;
 #[cfg(test)]
 mod tests;
 

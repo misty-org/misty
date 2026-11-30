@@ -1,18 +1,18 @@
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { GlobalAiConversation } from "../state/conversation_types";
-import type * as TurnFiles from "../../checkpoints/turn_files";
+import type * as ThreadRewind from "./thread_rewind";
 
-const files = vi.hoisted(() => ({ plan: vi.fn(), restore: vi.fn() }));
+const turns = vi.hoisted(() => ({ load: vi.fn(), rewind: vi.fn() }));
 const store = vi.hoisted(() => ({
   working: false,
   rewindConversation: vi.fn(),
   setMessageLedger: vi.fn(),
 }));
-vi.mock("../../checkpoints/turn_files", async (original) => ({
-  ...(await original<typeof TurnFiles>()),
-  rewindFiles: files.plan,
-  restoreTurnFiles: files.restore,
+vi.mock("./thread_rewind", async (original) => ({
+  ...(await original<typeof ThreadRewind>()),
+  loadThreadTurns: turns.load,
+  rewindThread: turns.rewind,
 }));
 vi.mock("../state/use_misty_store", () => ({ useMistyStore: { getState: () => store } }));
 
@@ -22,7 +22,14 @@ const conversation = {
   id: "chat",
   messages: [
     { id: "u1", role: "user", mode: "ask", content: "Make a plan", createdAt: "" },
-    { id: "a1", role: "assistant", mode: "ask", content: "Plan", createdAt: "" },
+    {
+      id: "a1",
+      role: "assistant",
+      mode: "ask",
+      content: "Plan",
+      createdAt: "",
+      invocationId: "run-1",
+    },
     { id: "u2", role: "user", mode: "ask", content: "Fix it", createdAt: "" },
     {
       id: "a2",
@@ -30,29 +37,18 @@ const conversation = {
       mode: "ask",
       content: "Done",
       createdAt: "",
-      invocationId: "run-1",
+      invocationId: "run-2",
     },
   ],
 } as unknown as GlobalAiConversation;
 
-const plan = {
-  incomplete: false,
-  folders: [
-    {
-      folder: "/work",
-      files: [
-        { path: "a.ts", change: "restore", changedByYou: false },
-        { path: "b.ts", change: "restore", changedByYou: true },
-      ],
-    },
+const recorded = {
+  current: 2,
+  turns: [
+    { n: 1, runId: "run-1", files: [], artifacts: 0 },
+    { n: 2, runId: "run-2", files: ["a.ts"], artifacts: 0 },
   ],
 };
-
-function setup() {
-  const send = vi.fn();
-  const view = renderHook(() => useConversationTurnActions(conversation, send));
-  return { send, view };
-}
 
 afterEach(() => {
   cleanup();
@@ -60,74 +56,39 @@ afterEach(() => {
   store.working = false;
 });
 
-describe("resuming a task list past turns that changed files", () => {
-  it("sends nothing and keeps the chat when the person cancels", async () => {
-    files.plan.mockResolvedValue(plan);
-    const { send, view } = setup();
+describe("resuming a task list past later turns", () => {
+  it("rewinds the thread to the kept turn, then resumes", async () => {
+    turns.load.mockResolvedValue(recorded);
+    turns.rewind.mockResolvedValue(undefined);
+    const send = vi.fn();
+    const view = renderHook(() => useConversationTurnActions(conversation, send));
     act(() => view.result.current.resumeLedger("a1", []));
-    await waitFor(() => expect(view.result.current.filesAsk).toEqual(plan));
-    act(() => view.result.current.chooseFiles({ kind: "cancel" }));
-    await Promise.resolve();
-    expect(files.plan).toHaveBeenCalledWith(["run-1"]);
-    expect(files.restore).not.toHaveBeenCalled();
-    expect(store.rewindConversation).not.toHaveBeenCalled();
-    expect(send).not.toHaveBeenCalled();
-    expect(view.result.current.filesAsk).toBeNull();
-  });
-
-  it("puts back only the files the person chose, then resumes", async () => {
-    files.plan.mockResolvedValue(plan);
-    files.restore.mockResolvedValue({ restored: 1, failed: [] });
-    const { send, view } = setup();
-    act(() => view.result.current.resumeLedger("a1", []));
-    await waitFor(() => expect(view.result.current.filesAsk).not.toBeNull());
-    act(() =>
-      view.result.current.chooseFiles({
-        kind: "restore",
-        files: [{ folder: "/work", path: "a.ts" }],
-      }),
-    );
     await waitFor(() => expect(send).toHaveBeenCalledWith(expect.any(String), true));
-    expect(files.restore).toHaveBeenCalledWith(["run-1"], [{ folder: "/work", path: "a.ts" }]);
+    expect(turns.rewind).toHaveBeenCalledWith("chat", 1);
     expect(store.rewindConversation).toHaveBeenCalledWith("chat", "u2");
   });
 
-  it("can keep the files and still go back", async () => {
-    files.plan.mockResolvedValue(plan);
-    const { send, view } = setup();
-    act(() => view.result.current.resumeLedger("a1", []));
-    await waitFor(() => expect(view.result.current.filesAsk).not.toBeNull());
-    act(() => view.result.current.chooseFiles({ kind: "keep" }));
-    await waitFor(() => expect(send).toHaveBeenCalled());
-    expect(files.restore).not.toHaveBeenCalled();
-    expect(store.rewindConversation).toHaveBeenCalledWith("chat", "u2");
-  });
-
-  it("asks nothing when the removed turns changed no files", async () => {
-    files.plan.mockResolvedValue({ incomplete: false, folders: [] });
-    const { send, view } = setup();
-    act(() => view.result.current.resumeLedger("a1", []));
-    await waitFor(() => expect(send).toHaveBeenCalled());
-    expect(view.result.current.filesAsk).toBeNull();
-    expect(store.rewindConversation).toHaveBeenCalledWith("chat", "u2");
-  });
-
-  it("stops before resuming when the files can't be put back", async () => {
-    files.plan.mockResolvedValue(plan);
-    files.restore.mockRejectedValue(new Error("Misty isn't ready yet."));
+  it("stops before resuming when the thread can't be rewound", async () => {
+    turns.load.mockResolvedValue(recorded);
+    turns.rewind.mockRejectedValue(new Error("This thread is in the middle of a turn."));
     const send = vi.fn();
     const reportError = vi.fn();
     const view = renderHook(() => useConversationTurnActions(conversation, send, reportError));
     act(() => view.result.current.resumeLedger("a1", []));
-    await waitFor(() => expect(view.result.current.filesAsk).not.toBeNull());
-    act(() =>
-      view.result.current.chooseFiles({
-        kind: "restore",
-        files: [{ folder: "/work", path: "a.ts" }],
-      }),
+    await waitFor(() =>
+      expect(reportError).toHaveBeenCalledWith("This thread is in the middle of a turn."),
     );
-    await waitFor(() => expect(reportError).toHaveBeenCalledWith("Misty isn't ready yet."));
     expect(send).not.toHaveBeenCalled();
     expect(store.rewindConversation).not.toHaveBeenCalled();
+  });
+
+  it("only drops the messages when no turn was recorded", async () => {
+    turns.load.mockResolvedValue(null);
+    const send = vi.fn();
+    const view = renderHook(() => useConversationTurnActions(conversation, send));
+    act(() => view.result.current.resumeLedger("a1", []));
+    await waitFor(() => expect(send).toHaveBeenCalled());
+    expect(turns.rewind).not.toHaveBeenCalled();
+    expect(store.rewindConversation).toHaveBeenCalledWith("chat", "u2");
   });
 });

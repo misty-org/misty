@@ -17,22 +17,33 @@ use super::super::gated;
 use super::super::transfer::{Failure, TransferResult};
 use super::{display_name, failed, record, Change};
 
-#[derive(Clone, Copy, Debug, Deserialize, PartialEq)]
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, ts_rs::TS)]
 #[serde(rename_all = "lowercase")]
 pub enum At {
     Before,
     After,
 }
 
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Deserialize, ts_rs::TS)]
 #[serde(tag = "kind", rename_all = "lowercase")]
 pub enum RenameRule {
-    Replace { find: String, replace: String },
-    Add { text: String, at: At },
-    Format { base: String, start: u64, at: At },
+    Replace {
+        find: String,
+        replace: String,
+    },
+    Add {
+        text: String,
+        at: At,
+    },
+    Format {
+        base: String,
+        #[ts(type = "number")]
+        start: u64,
+        at: At,
+    },
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, ts_rs::TS)]
 #[serde(rename_all = "camelCase")]
 pub struct RenamePreview {
     pub from: String,

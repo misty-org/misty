@@ -18,6 +18,8 @@ pub mod bundles;
 pub mod files;
 pub mod installs;
 pub mod local;
+pub mod tool_commands;
+pub mod tools;
 
 const BUNDLED: &str = include_str!("../../../src/shared/registry/index.min.json");
 const BUNDLED_SHARDS: &str = include_str!("../../../src/shared/registry/shards.json");
@@ -32,6 +34,7 @@ const MAX_SIGNATURE_BYTES: usize = 4 << 10;
 const SCHEMA: u64 = 3;
 const LISTINGS: &[&str] = &["plugins", "skills", "templates", "mcps"];
 const SECTIONS: &[&str] = &["categories", "apps", "engines", "speech", "ignore"];
+const OPTIONAL_SECTIONS: &[&str] = &["models", "tools"];
 
 pub const REGISTRY_KEYS: &[(&str, &str)] = &[(
     "misty-registry-2",
@@ -67,6 +70,14 @@ impl Registry {
 
     pub fn speech(&self) -> Value {
         self.section("speech")
+    }
+
+    pub fn models(&self) -> Value {
+        self.section("models")
+    }
+
+    pub fn tools(&self) -> Value {
+        self.section("tools")
     }
 
     pub fn app(&self, id: &str) -> Option<Value> {
@@ -309,7 +320,7 @@ async fn refresh(app: &AppHandle, mut cached: Cached) -> Result<(), String> {
         return write_cached(app, &cached);
     }
     let mut texts = HashMap::new();
-    for shard in section_refs(&root)? {
+    for (_, shard) in section_refs(&root)? {
         let text = shard_text(app, &shard).await?;
         texts.insert(shard.path.clone(), text);
     }
@@ -328,16 +339,26 @@ async fn refresh(app: &AppHandle, mut cached: Cached) -> Result<(), String> {
     Ok(())
 }
 
-fn section_refs(root: &Value) -> Result<Vec<ShardRef>, String> {
-    SECTIONS
+fn section_refs(root: &Value) -> Result<Vec<(&'static str, ShardRef)>, String> {
+    let named = |name: &str| {
+        root.get("sections")
+            .and_then(|sections| sections.get(name))
+            .and_then(|entry| serde_json::from_value::<ShardRef>(entry.clone()).ok())
+    };
+    let mut refs = SECTIONS
         .iter()
         .map(|name| {
-            root.get("sections")
-                .and_then(|sections| sections.get(name))
-                .and_then(|entry| serde_json::from_value(entry.clone()).ok())
+            named(name)
+                .map(|shard| (*name, shard))
                 .ok_or_else(|| format!("The registry's index names no {name} section."))
         })
-        .collect()
+        .collect::<Result<Vec<_>, String>>()?;
+    refs.extend(
+        OPTIONAL_SECTIONS
+            .iter()
+            .filter_map(|name| named(name).map(|shard| (*name, shard))),
+    );
+    Ok(refs)
 }
 
 fn assembled(
@@ -350,14 +371,14 @@ fn assembled(
             document.insert(key.to_string(), value.clone());
         }
     }
-    for (name, shard) in SECTIONS.iter().zip(section_refs(root)?) {
+    for (name, shard) in section_refs(root)? {
         let body: Value = serde_json::from_str(&text_of(&shard)?)
             .map_err(|_| format!("The registry's {name} section isn't JSON."))?;
         let data = body
             .get("data")
             .cloned()
             .ok_or_else(|| format!("The registry's {name} section is empty."))?;
-        document.insert((*name).to_string(), data);
+        document.insert(name.to_string(), data);
     }
     Ok(Value::Object(document))
 }
@@ -366,7 +387,7 @@ fn named_shards(document: &Value) -> Vec<String> {
     let mut named: Vec<String> = section_refs(document)
         .unwrap_or_default()
         .into_iter()
-        .map(|shard| shard.sha256)
+        .map(|(_, shard)| shard.sha256)
         .collect();
     for kind in LISTINGS {
         let Some(listing) = document
@@ -829,7 +850,11 @@ mod tests {
             usable(&document),
             "the published root is schema {SCHEMA} with a publish time"
         );
-        let mut shards = section_refs(&document).expect("it names every section");
+        let mut shards: Vec<ShardRef> = section_refs(&document)
+            .expect("it names every section")
+            .into_iter()
+            .map(|(_, shard)| shard)
+            .collect();
         for kind in LISTINGS {
             let listing = &document["listings"][kind];
             shards.push(serde_json::from_value(listing["top"].clone()).expect("a top shard"));

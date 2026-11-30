@@ -1,5 +1,11 @@
-import { TurnStatus, useNow } from "@misty/ui";
-import { doingLabel, memberAgentsIn, useMemberAgents } from "../../list/member_agents";
+import { useState } from "react";
+import { ChannelMessage, TurnStatus } from "@misty/ui";
+import { doingLabel } from "../../list/member_agents";
+import type { AgentInChannel } from "../hooks/use_agents_in_channel";
+import { ChatAgentAvatar } from "./ChatAvatar";
+
+const time = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
+const fullDateTime = new Intl.DateTimeFormat(undefined, { dateStyle: "full", timeStyle: "short" });
 
 function fileName(path: string) {
   return path.split("/").filter(Boolean).pop() ?? path;
@@ -11,31 +17,22 @@ function listed(names: string[]) {
   return `${names.slice(0, 2).join(", ")} and ${names.length - 2} more`;
 }
 
-export function AgentWorkLine({
-  spaceId,
-  userId,
-  agentId,
-}: {
-  spaceId: string;
-  userId: string;
-  agentId: string;
-}) {
-  const bySpace = useMemberAgents((state) => state.bySpace);
-  const now = useNow();
-  const agent = memberAgentsIn({ bySpace }, spaceId, now).find(
-    (entry) => entry.userId === userId && entry.agent.id === agentId,
-  )?.agent;
-  if (!agent || agent.state === "resting") return null;
-  const waiting = agent.state === "needs-you";
-  const files = (agent.files ?? []).map(fileName);
-  const phrase = waiting
-    ? doingLabel(agent.doing, agent.state)
-    : files.length
-      ? `Changing ${listed(files)}`
-      : doingLabel(agent.doing, agent.state);
+export function AgentWorkLine({ entry }: { entry: AgentInChannel }) {
+  const [since] = useState(() => new Date());
+  const { status } = entry;
+  const waiting = status.state === "needs-you";
+  const files = (status.files ?? []).map(fileName);
+  const phrase =
+    !waiting && files.length ? `Changing ${listed(files)}` : doingLabel(status.doing, status.state);
   return (
-    <div className="pl-18">
+    <ChannelMessage
+      name={entry.name}
+      avatar={<ChatAgentAvatar agentId={entry.agentId} name={entry.name} size="lg" />}
+      time={time.format(since)}
+      timeFull={fullDateTime.format(since)}
+      dateTime={since.toISOString()}
+    >
       <TurnStatus phrase={phrase} waiting={waiting} />
-    </div>
+    </ChannelMessage>
   );
 }

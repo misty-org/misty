@@ -1,10 +1,4 @@
-import {
-  PaneLoading,
-  SidePanelHeader,
-  Skeleton,
-  SkeletonControl,
-  Text,
-} from "@misty/ui";
+import { PaneLoading, SidePanelHeader, Skeleton, SkeletonControl, Text } from "@misty/ui";
 import { StepsSkeleton } from "../activity/StepsSkeleton";
 import type { ContextPanelSurface } from "./context_panel_store";
 import { fileName } from "./files/paths";

@@ -442,6 +442,11 @@ impl Engine for GrokEngine {
     fn host_command(&self, req: &SendRequest, bin: &str) -> Result<BuiltCommand, String> {
         let mut cmd = command_for_binary(bin);
         cmd.arg("agent");
+        cmd.arg("--no-leader");
+        if self.resolve_permission(req.permission.as_deref()) == "bypass" {
+            cmd.arg("--always-approve");
+            cmd.env("GROK_SANDBOX", "workspace");
+        }
         if let Some(model) = req.model.as_deref() {
             cmd.arg("-m");
             cmd.arg(model);
@@ -477,16 +482,30 @@ impl Engine for GrokEngine {
         const MODES: &[super::modes::EngineMode] = &[
             mode("default", "Default", Asks, "manual"),
             mode("ask", "Ask", Asks, "ask"),
+            mode("plan", "Plan", Plans, "plan"),
+            mode("always-approve", "Always approve", NoAsking, "bypass"),
         ];
         MODES
+    }
+    fn folder_sandbox(&self) -> bool {
+        cfg!(target_os = "macos")
+    }
+    fn concepts(&self) -> super::concepts::Concepts {
+        super::concepts::Concepts {
+            helpers: super::concepts::Support::Native,
+            plan: super::concepts::Support::Native,
+            ..super::concepts::Concepts::ACP
+        }
     }
     fn supports_mcp(&self) -> bool {
         true
     }
 
     fn plan_approval(&self) -> super::plan_review::PlanApproval {
-        super::plan_review::PlanApproval::Unavailable {
-            reason: "Grok plan review rides ACP x.ai/toggle_plan_mode + x.ai/exit_plan_mode (1.0.40 binary strings), but the ExitPlanModeExtResponse schema is not recoverable from the binary: its 2 field names (decision discriminant and feedback text) and the approve/revise/abandon encoding are unknown, and toggle_plan_mode's enter-plan-mode params encoding is unverified; wiring it without a live frame capture would fabricate the approval reply, and today a plan request would silently degrade to bypassPermissions",
+        super::plan_review::PlanApproval::Typed {
+            review_kind: super::plan_review::PlanReviewKind::NativeRequest,
+            evidence: "1.0.77 binary: the x.ai/toggle_plan_mode notification takes only sessionId; x.ai/exit_plan_mode asks with sessionId, toolCallId and planContent and reads back outcome (approved, abandoned, anything else revises) and an optional feedback; each session keeps its state in plan_mode.json",
+            limitations: "the review answers the parked exit_plan_mode request, so it holds only while that turn's process is alive",
         }
     }
 }
@@ -521,6 +540,21 @@ mod tests {
             .map(|a| a.to_string_lossy().to_string())
             .collect();
         assert!(args.windows(2).any(|w| w == ["--effort", "high"]));
-        assert!(!args.contains(&"--always-approve".to_string()), "{args:?}");
+        let leader = args.iter().position(|a| a == "--no-leader");
+        assert!(leader.is_some_and(|at| Some(at) < args.iter().position(|a| a == "stdio")));
+        let sandboxed = built.command.as_std().get_envs().any(|(key, value)| {
+            key == "GROK_SANDBOX" && value == Some(std::ffi::OsStr::new("workspace"))
+        });
+        if GrokEngine.folder_sandbox() {
+            assert!(args.contains(&"--always-approve".to_string()), "{args:?}");
+            assert!(sandboxed);
+            assert!(
+                args.iter().position(|a| a == "--always-approve")
+                    < args.iter().position(|a| a == "stdio")
+            );
+        } else {
+            assert!(!args.contains(&"--always-approve".to_string()), "{args:?}");
+            assert!(!sandboxed);
+        }
     }
 }

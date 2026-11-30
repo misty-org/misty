@@ -3,6 +3,7 @@ import type { MistyImageAttachment } from "../state/conversation_types";
 import { useMistyStore } from "../state/use_misty_store";
 import type { Presentation } from "../../tutor/cursor/protocol";
 import { continuationScreen } from "../../runs/jobs/execution_handoff";
+import { dropRewoundTurns } from "./thread_rewind";
 
 export async function steerRunningTask(
   accountId: string,
@@ -21,6 +22,7 @@ export async function submitWorkspaceMessage(
   resume: boolean,
   companion: Presentation,
 ) {
+  await dropRewoundTurns(conversationId);
   const handoff = useMistyStore.getState().handoff;
   await useMistyStore.getState().submitAnswer(
     prompt,

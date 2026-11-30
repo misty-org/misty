@@ -251,6 +251,14 @@ export const uiRules = {
       "offers Try again if the code can't be fetched; never a bare Suspense with a skeleton or spinner " +
       "fallback",
   },
+  "popup-heading": {
+    pattern: /<(?:CommandGroup|CommandPaletteGroup)\b[^>]*\bheading=/g,
+    jsx: true,
+    guidance:
+      "a popup's list has no subheadings over its groups: order the rows so related ones sit " +
+      "together and part groups with a separator; a row that needs its group's name says it itself " +
+      "(New folder, Volume 50%)",
+  },
   duckduckgo: {
     pattern: /duckduckgo/gi,
     allow: searchSiteRecognizers,

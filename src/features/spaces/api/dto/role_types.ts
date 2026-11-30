@@ -31,6 +31,9 @@ export type SpacePermission =
   | "attachments.upload"
   | "storage.view_own_usage"
   | "ask.run"
+  | "artifacts.write"
+  | "artifacts.manage"
+  | "tasks.manage"
   | "space.leave"
   | "space.transfer"
   | "space.delete";

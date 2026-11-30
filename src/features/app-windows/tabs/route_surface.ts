@@ -88,10 +88,12 @@ function webTabId(path: string): string {
   return match ? match[1] : "";
 }
 
-type SpaceWorkspaceTool = "explore" | "social" | "files" | "space";
+type SpaceWorkspaceTool = "explore" | "social" | "files" | "tasks" | "artifacts" | "space";
 
 const spaceToolTitles: Record<SpaceWorkspaceTool, string> = {
   explore: "Explore",
+  tasks: "Projects",
+  artifacts: "Artifacts",
   social: "Chat",
   files: "Files",
   space: "Space",
@@ -124,5 +126,7 @@ function spaceToolFromSection(section: string | undefined): SpaceWorkspaceTool {
   if (section === "explore" || section === "agents") return "explore";
   if (section === "chat" || section === "social") return "social";
   if (section === "files" || section === "media" || section === "library") return "files";
+  if (section === "tasks") return "tasks";
+  if (section === "artifacts") return "artifacts";
   return "space";
 }

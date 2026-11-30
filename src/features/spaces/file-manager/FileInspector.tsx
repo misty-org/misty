@@ -7,6 +7,7 @@ import {
   EmptyState,
   ErrorState,
   ListRowSkeleton,
+  notify,
   PaneLoading,
   PropertyList,
   Separator,
@@ -16,8 +17,21 @@ import {
   TreeRow,
   type PropertyListItem,
 } from "@misty/ui";
-import { disk, type FileInfo, type FolderSize } from "@/features/files";
+import { FileVersions } from "./FileVersions";
+import { usePersonalAgentsStore } from "@/features/agents";
+import { disk, type AgentChange, type FileInfo, type FolderSize } from "@/features/files";
 import { FilePreview } from "./FilePreview";
+import { FootageSection, isFootage } from "./FootageSection";
+import {
+  captionRows,
+  copyRows,
+  labelRows,
+  mediaRows,
+  useCaption,
+  useCopies,
+  useLabels,
+  useMedia,
+} from "./InspectorFacts";
 import { countText, formatBytes, formatDate, kindOf, messageOf } from "./format";
 import { itemIcon } from "./FileItems";
 import { localPath, parentOf, placeInside, type FileItem, type FilesPlace } from "./model";
@@ -108,7 +122,62 @@ function Checksum({ path }: { path: string }) {
   );
 }
 
-function diskRows(item: FileItem, info: FileInfo, size: FolderSize | null): PropertyListItem[] {
+function ChangedBy({ path, change }: { path: string; change: AgentChange }) {
+  const name = usePersonalAgentsStore(
+    (state) => state.agents.find((agent) => agent.id === change.agentId)?.name ?? "An agent",
+  );
+  const [busy, setBusy] = useState(false);
+  const replaced = change.replaced;
+  return (
+    <span className="flex min-w-0 items-center gap-2">
+      <Text size="meta">{`${name}, ${formatDate(change.at)}`}</Text>
+      {replaced ? (
+        <Button
+          size="sm"
+          variant="quiet"
+          disabled={busy}
+          onClick={() => {
+            setBusy(true);
+            void disk
+              .undoAgentChange(path, replaced)
+              .then(
+                () => notify({ message: "The earlier version is back." }),
+                (cause) =>
+                  notify({ message: messageOf(cause, "It couldn't be undone."), tone: "error" }),
+              )
+              .finally(() => setBusy(false));
+          }}
+        >
+          Undo
+        </Button>
+      ) : null}
+    </span>
+  );
+}
+
+function useAgentChange(path: string | undefined, settled: boolean) {
+  const [change, setChange] = useState<AgentChange | null>(null);
+  useEffect(() => {
+    setChange(null);
+    if (!path || !settled) return;
+    let live = true;
+    void disk.agentChanges(path).then(
+      (rows) => live && setChange(rows[0] ?? null),
+      () => undefined,
+    );
+    return () => {
+      live = false;
+    };
+  }, [path, settled]);
+  return change;
+}
+
+function diskRows(
+  item: FileItem,
+  info: FileInfo,
+  size: FolderSize | null,
+  change: AgentChange | null,
+): PropertyListItem[] {
   const rows: PropertyListItem[] = [
     { label: "Name", value: item.name },
     { label: "Kind", value: info.kindLabel || kindOf(item) },
@@ -137,6 +206,11 @@ function diskRows(item: FileItem, info: FileInfo, size: FolderSize | null): Prop
   rows.push({ label: "Permissions", value: info.permissions });
   if (info.owner) rows.push({ label: "Owner", value: info.owner });
   if (!item.folder) rows.push({ label: "Checksum", value: <Checksum path={info.entry.path} /> });
+  if (change)
+    rows.push({
+      label: "Changed by",
+      value: <ChangedBy path={info.entry.path} change={change} />,
+    });
   return rows;
 }
 
@@ -147,12 +221,7 @@ function otherRows(item: FileItem): PropertyListItem[] {
     { label: "Kind", value: kindOf(item) },
     { label: "Size", value: item.folder ? "—" : formatBytes(item.size) },
   ];
-  if (source.kind === "drive") {
-    rows.push({ label: "Where", value: parentOf(source.entry.path) });
-    rows.push({ label: "Modified", value: formatDate(source.entry.mtime_ms) });
-    if (source.entry.modified_by_name)
-      rows.push({ label: "Changed by", value: source.entry.modified_by_name });
-  } else if (source.kind === "project") {
+  if (source.kind === "project") {
     rows.push(
       { label: "Where", value: parentOf(source.path) },
       { label: "Modified", value: formatDate(item.modifiedMs) },
@@ -227,6 +296,11 @@ function ItemDetails({
   const settled = useSettled();
   const disked = item.source.kind === "disk" ? localPath(item) : undefined;
   const { state, size } = useInfo(disked, item.folder, settled);
+  const change = useAgentChange(disked, settled);
+  const media = useMedia(item, settled);
+  const copies = useCopies(item, settled);
+  const labels = useLabels(item, settled);
+  const caption = useCaption(item, settled);
   const source = sourceOf(item);
   const previewed = !item.folder && !source.inTrash;
   const folderPreview = item.folder && placeInside(item, from) !== undefined;
@@ -245,7 +319,17 @@ function ItemDetails({
       <Separator className="mt-3" />
       <div className="px-3 pt-3">
         {!disked ? (
-          <PropertyList layout="info" label="Details" items={withSelection(otherRows(item))} />
+          <PropertyList
+            layout="info"
+            label="Details"
+            items={withSelection([
+              ...otherRows(item),
+              ...mediaRows(media, false),
+              ...captionRows(caption),
+              ...labelRows(labels),
+              ...copyRows(copies),
+            ])}
+          />
         ) : state.status === "loading" ? (
           <PaneLoading inline label="Reading its details" />
         ) : state.status === "failed" ? (
@@ -254,9 +338,25 @@ function ItemDetails({
           <PropertyList
             layout="info"
             label="Details"
-            items={withSelection(diskRows(item, state.info, size))}
+            items={withSelection([
+              ...diskRows(item, state.info, size, change),
+              ...mediaRows(media, Boolean(state.info.dimensions)),
+              ...captionRows(caption),
+              ...labelRows(labels),
+              ...copyRows(copies),
+            ])}
           />
         )}
+        {!item.folder && !source.inTrash && disked ? (
+          <div className="pt-3">
+            <FileVersions of={{ kind: "disk", path: disked }} settled={settled} />
+          </div>
+        ) : null}
+        {!source.inTrash && disked && isFootage(item.name) ? (
+          <div className="pt-3">
+            <FootageSection path={disked} settled={settled} />
+          </div>
+        ) : null}
       </div>
     </div>
   );

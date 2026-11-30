@@ -2,10 +2,9 @@ import { useCallback, useEffect } from "react";
 import { create } from "zustand";
 import { useShallow } from "zustand/react/shallow";
 import { disk, fileEvents, onFilesEvent, type FolderDelta } from "@/features/files";
-import { applyDriveChange, drivePath, onDriveChanged, type DriveChanged } from "../../drive";
 import { messageOf } from "../format";
 import { listPlace } from "../list_folder";
-import { diskItem, driveItem, placeKey, type FileItem, type FilesPlace } from "../model";
+import { diskItem, placeKey, type FileItem, type FilesPlace } from "../model";
 
 export type ListingStatus = "loading" | "ready" | "failed";
 
@@ -199,34 +198,11 @@ function openWatch(key: string, path: string, hidden: boolean) {
   );
 }
 
-function followDrive(key: string, spaceId: string, path: string, hidden: boolean) {
-  const folder = drivePath(path);
-  const keep = shownBy(hidden);
-  return onDriveChanged((changed: DriveChanged) => {
-    if (changed.space_id !== spaceId) return;
-    patch(key, (items) => {
-      const entries = items.flatMap((item) =>
-        item.source.kind === "drive" ? [item.source.entry] : [],
-      );
-      const next = applyDriveChange(folder, entries, changed);
-      if (next === entries) return items;
-      const known = new Map(
-        items.flatMap((item) =>
-          item.source.kind === "drive" ? [[item.source.entry, item] as const] : [],
-        ),
-      );
-      return next.map((entry) => known.get(entry) ?? driveItem(entry)).filter(keep);
-    });
-  });
-}
-
 function start(key: string) {
   const state = live.get(key);
   if (!state) return;
   const place = state.place;
   if (place.kind === "disk") return openWatch(key, place.path, state.hidden);
-  if (place.kind === "space-drive")
-    state.stop = followDrive(key, place.spaceId, place.path, state.hidden);
   read(key);
 }
 
@@ -272,8 +248,7 @@ export function refreshListing(key: string) {
 }
 
 export function refreshUnwatched() {
-  for (const [key, state] of live)
-    if (state.refs && state.place.kind !== "disk" && state.place.kind !== "space-drive") read(key);
+  for (const [key, state] of live) if (state.refs && state.place.kind !== "disk") read(key);
 }
 
 export function cachedListing(place: FilesPlace, hidden: boolean): FileItem[] | null {

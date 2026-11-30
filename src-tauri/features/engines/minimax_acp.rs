@@ -640,6 +640,9 @@ fn handle_session_update(
             };
             core.dispatch_event(state, super::tool_result_patch(name, Some(&result)));
         }
+        super::acp_session::AcpUpdate::Plan { items } => {
+            core.dispatch_event(state, super::acp_session::plan_event(items));
+        }
         super::acp_session::AcpUpdate::Ignore => {}
     }
 }

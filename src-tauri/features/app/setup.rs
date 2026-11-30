@@ -49,9 +49,19 @@ pub fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     app.manage(permissions::Backing(runtime.environment.store()));
     app.manage(runtime);
     crate::registry::start(app.handle());
+    crate::sources_app::open(app.handle());
+    crate::background::start(app.handle());
+    crate::sources_app::start();
+    crate::agents::outside_agents::start(app.handle());
     crate::engines::chat_folder::retire_agent_folders(app.handle());
+    crate::server_api::init(app.handle());
+    {
+        let retiring = app.handle().clone();
+        std::thread::spawn(move || crate::files::agent_trash::retire(&retiring));
+    }
     #[cfg(desktop)]
     crate::pets::overlay::init(app.handle());
+    crate::files::remember_app(app.handle());
     crate::engines::start(app);
     crate::agents::run_control::resume_at_launch(app.handle());
     #[cfg(desktop)]
@@ -60,6 +70,7 @@ pub fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     {
         let handle = app.handle().clone();
         crate::app::first_draw::after_first_draw(move || {
+            crate::files::trash::attach(&handle);
             crate::files::search::start_indexing(&handle);
         });
     }
@@ -76,8 +87,10 @@ pub fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     app.manage(voice::CaptureState::default());
     app.manage(voice::ShareAudioState::default());
     voice_speech::use_helper(voice::speech::helper_command);
+    models_runtime::use_helper(|| crate::app::workers::program("models"));
     app.manage(voice::speech::SpeechState::default());
     app.manage(voice::speech_models::SpeechModelsState::default());
+    app.manage(crate::models::ModelsState::default());
     #[cfg(desktop)]
     app.manage(BrowserExecutionState::default());
     #[cfg(desktop)]

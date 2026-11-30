@@ -11,6 +11,7 @@ export interface AppFileRef {
   mime: string;
   size: number;
   folder?: string;
+  version?: number;
   updated_at: string;
   in_use?: AppFileUse[];
 }

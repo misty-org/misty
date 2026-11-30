@@ -17,7 +17,7 @@ export {
   openAgentsPageEvent,
   type AgentsHubPage,
 } from "./hub/agents_hub_store";
-export { HubAgentsPage } from "./hub/HubAgentsPage";
+export { AgentPersonRows, NewAgentButton, useListedAgents } from "./hub/AgentPeople";
 export type { MarketTab } from "./marketplace/ExplorePage";
 export const loadExplorePage = () => import("./marketplace/ExplorePage");
 
@@ -186,10 +186,9 @@ export {
 export { provideExploreApps } from "./marketplace/explore_apps";
 
 export { filesPage } from "./methods/AgentWorkspaceFrame";
-export { threadClashes, type ThreadClashes } from "./threads/thread_work";
 export { openAgentThread } from "./tutor/cursor/tutor_handoff";
+export { startTaskThread } from "./threads/start_task_thread";
 export { SharedThreadsSync } from "./threads/SharedThreadsSync";
-export { useThreadWork, watchThreadWork } from "./threads/thread_work";
 export { useOthersThreads } from "./threads/agent_threads";
 export type { SharedThread } from "./threads/shared_threads";
 export { homeSpaceOf } from "./personal/agent_home_space";

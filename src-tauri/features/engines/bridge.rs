@@ -425,6 +425,33 @@ fn route(payload: &Value) {
             run_id,
             json!({ "type": "engine.choice", "model": data["model"], "effort": data["effort"] }),
         ),
+        "todos" => {
+            let mut event = json!({
+                "type": "engine.todos",
+                "items": data["items"],
+                "replace": data["replace"],
+            });
+            if let Some(explanation) = data["explanation"].as_str() {
+                event["explanation"] = json!(clip(explanation, 600));
+            }
+            send_to(run_id, event)
+        }
+        "helper" => {
+            let phase = data["phase"].as_str().unwrap_or("updated");
+            let mut event = json!({
+                "type": format!("helper.{phase}"),
+                "helperId": data["id"],
+                "kind": data["kind"],
+                "state": data["state"],
+            });
+            if let Some(title) = data["title"].as_str() {
+                event["title"] = json!(clip(title, 200));
+            }
+            if let Some(summary) = data["summary"].as_str() {
+                event["summary"] = json!(clip(summary, 4000));
+            }
+            send_to(run_id, event)
+        }
         "background_tasks" => {
             if let Some(view) = runs().get_mut(run_id) {
                 view.pending = data["pending"].as_u64().unwrap_or(0);

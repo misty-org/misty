@@ -1,13 +1,14 @@
-import { Fragment, memo, useMemo } from "react";
-import { Text } from "@misty/ui";
+import { Fragment, memo, useEffect, useMemo } from "react";
+import { ChannelDivider, Text } from "@misty/ui";
 import type { GlobalAiConversation } from "../state/conversation_types";
 import type { LedgerRow } from "../../checkpoints/ledger";
 import { LessonObjectives } from "../../tutor/lessons/LessonObjectives";
-import { AgentMessage, AgentThinkingRow } from "./AgentMessage";
+import { AgentMessage } from "./AgentMessage";
 import { AgentWelcome } from "./AgentWelcome";
 import type { AgentProfile } from "@/shared/schemas";
 import { SummarizedDivider } from "./AgentTranscriptParts";
 import { conversationTurns } from "./conversation_turns";
+import { keptMessages, loadThreadTurns, rewound, useThreadTurns } from "./thread_rewind";
 
 const transcriptClass = [
   "agent-transcript flex min-h-full w-full flex-col justify-end pt-4 pb-6",
@@ -22,10 +23,20 @@ export const AgentConversationView = memo(function AgentConversationView(props: 
   onResume?: (messageId: string, rows: LedgerRow[], only?: string[]) => void;
   onLedgerChange?: (messageId: string, rows: LedgerRow[]) => void;
   onEdit?: (text: string) => void;
-  onReply?: (quote: string) => void;
+  onReply?: (quote: string, mine: boolean) => void;
 }) {
   const messages = props.conversation?.messages;
   const turns = useMemo(() => conversationTurns(messages ?? []), [messages]);
+  const conversationId = props.conversation?.id ?? "";
+  const threadTurns = useThreadTurns((state) => state.byThread[conversationId]);
+  const lastReply = messages?.findLast((message) => message.role === "assistant");
+  const settledKey = `${lastReply?.id ?? ""}:${lastReply?.state ?? ""}`;
+  useEffect(() => {
+    if (conversationId) void loadThreadTurns(conversationId);
+  }, [conversationId, settledKey]);
+  const rewoundFrom = rewound(threadTurns)
+    ? messages?.[keptMessages(messages ?? [], threadTurns).length]
+    : undefined;
   if (!props.conversation?.messages.length) {
     return (
       <div className="grid min-h-full place-items-center px-8 py-20 text-center">
@@ -73,6 +84,12 @@ export const AgentConversationView = memo(function AgentConversationView(props: 
           };
           return (
             <Fragment key={turn.key}>
+              {rewoundFrom &&
+              (turn.prompt?.id === rewoundFrom.id || turn.answer?.id === rewoundFrom.id) ? (
+                <div className="px-4">
+                  <ChannelDivider label="Rewound to here" />
+                </div>
+              ) : null}
               {turn.prompt && <AgentMessage message={turn.prompt} {...handlers} />}
               {turn.answer && (
                 <AgentMessage
@@ -90,19 +107,6 @@ export const AgentConversationView = memo(function AgentConversationView(props: 
             </Fragment>
           );
         })}
-        {props.working &&
-        !props.conversation.messages.some(
-          (message) =>
-            message.role === "assistant" &&
-            (message.state === "pending" || message.state === "streaming"),
-        ) ? (
-          <AgentThinkingRow
-            agent={props.agent}
-            since={
-              [...props.conversation.messages].reverse().find((m) => m.role === "user")?.createdAt
-            }
-          />
-        ) : null}
       </div>
     </div>
   );

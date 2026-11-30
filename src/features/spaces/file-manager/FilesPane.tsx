@@ -1,4 +1,5 @@
 // Adapted from Kura (MIT, Copyright (c) 2026 Kura contributors). See NOTICE.
+import { FilesMap } from "./FilesMap";
 import {
   memo,
   useCallback,
@@ -11,15 +12,14 @@ import {
 } from "react";
 import { Portal, Surface, type CollectionItem } from "@misty/ui";
 import { disk } from "@/features/files";
-import { mimeFromName } from "../drive";
-import { useSpacesStore } from "../list/use_spaces_store";
+import { mimeFromName } from "./file_mime";
 import { acceptsFile } from "../apps/space_app_files";
 import { keyCommands } from "./browser_parts";
 import { ColumnsArea } from "./FilesColumnsArea";
 import type { FilesDialogs } from "./dialogs/UseFilesDialogs";
 import { FilesDialogsHost } from "./dialogs/UseFilesDialogs";
 import { canCreateIn, canPasteIn, createFileActions, fail } from "./file_actions";
-import { canDropIn, carryFiles, draggedItems, takesDrop } from "./file_drag";
+import { canDropIn, carryFiles, draggedItems, dragOut, takesDrop } from "./file_drag";
 import { collectionItem } from "./FileItems";
 import {
   useFilesChoices,
@@ -42,9 +42,7 @@ import { ItemMenuFor } from "./ItemMenu";
 import { finderOrdered } from "./list_folder";
 import {
   browsable,
-  isSpaceTrashFolder,
   localPath,
-  mayEmptySpaceTrash,
   parentOf,
   placeInside,
   placeKey,
@@ -55,10 +53,10 @@ import { PaneContext, usePane, type PaneApi } from "./pane_context";
 import { useArranged } from "./store/arrange";
 import { BrowserStoreContext, createBrowserStore, useBrowser } from "./store/browser_store";
 import { refreshUnwatched, useListing } from "./store/listing_cache";
-import { useDriveOpenWith } from "./use_drive_open_with";
 import { refreshPlaces, useLoadPlaces } from "./use_files_places";
 import { useIndexSearch, useIndexStatus } from "./use_listing";
-import { useIgnoreOffer } from "./use_ignore_offer";
+import { filtering, narrowOf, passes } from "./search_filters";
+import { useTranscribed } from "./use_transcribed";
 import { refreshUndo, runOperation } from "./use_operations";
 
 export interface PaneSlots {
@@ -151,16 +149,22 @@ const MainArea = memo(function MainArea({
   );
 });
 
+const months = new Intl.DateTimeFormat(undefined, {
+  month: "long",
+  year: "numeric",
+  timeZone: "UTC",
+});
+
+const monthOf = (ms: number) => (ms > 0 ? months.format(new Date(ms)) : "Undated");
+
 function PaneBody({
   slots,
   footer,
   onTransfers,
-  driveOpen,
 }: {
   slots: PaneSlots;
   footer?: FilesPickFooter;
   onTransfers?: () => void;
-  driveOpen: { current: (item: FileItem) => void };
 }) {
   const pane = usePane();
   const { store, granted, pick, actions } = pane;
@@ -168,15 +172,41 @@ function PaneBody({
   const { hidden, sort, view } = choices;
   const place = useBrowser((state) => state.place);
   const query = useBrowser((state) => state.query);
+  const filters = useBrowser((state) => state.filters);
   const listing = useListing(place, hidden);
-  useIgnoreOffer(place, listing.items, true);
   const index = useIndexStatus(granted);
-  const searched = useIndexSearch(place, query, index);
-  const base = searched
+  const searched = useIndexSearch(
+    place,
+    query,
+    index,
+    filters.where === "everywhere",
+    filters.by === "meaning",
+    narrowOf(filters),
+  );
+  const found = searched
     ? searched.status === "ready"
       ? searched.items
       : NO_ITEMS
     : (listing.items ?? NO_ITEMS);
+  const transcribed = useTranscribed(
+    found,
+    place.kind === "videos" && filters.transcribed === true,
+  );
+  const [chosen, setChosen] = useState<ReadonlySet<string> | null>(null);
+  const onMap = place.kind === "map";
+  useEffect(() => setChosen(null), [onMap]);
+  const base = useMemo(() => {
+    const pinned = onMap && chosen ? found.filter((item) => chosen.has(item.id)) : found;
+    const heard = transcribed
+      ? pinned.filter((item) => {
+          const path = localPath(item);
+          return path !== undefined && transcribed.has(path);
+        })
+      : pinned;
+    if (!filtering(filters)) return heard;
+    const now = Date.now();
+    return heard.filter((item) => passes(item, filters, now));
+  }, [found, filters, transcribed, onMap, chosen]);
   const accept = pick?.accept;
   const foldersOnly = Boolean(pick?.folders);
   const accepted = useMemo(
@@ -201,22 +231,14 @@ function PaneBody({
     pane.shown.current = shown;
   }, [pane, shown]);
 
-  const drives = useDriveOpenWith();
-  useLayoutEffect(() => {
-    driveOpen.current = (item) => {
-      if (item.source.kind !== "drive") return;
-      const apps = drives.appsFor(item.source.entry);
-      if (apps.length) drives.openIn(item.source.entry, apps[0].id);
-      else store.getState().setQuick(item);
-    };
-  });
-
   const cards = useRef(new WeakMap<FileItem, CollectionItem>());
+  const byMonth =
+    place.kind === "source" && place.photos === true && (!sort || sort.key === "modified");
   const collection = useMemo(
     () =>
       items.map((item) => {
         const kept = cards.current.get(item);
-        if (kept) return kept;
+        if (kept) return byMonth ? { ...kept, group: monthOf(item.modifiedMs) } : kept;
         const made = collectionItem(item, {
           onOpen: actions.open,
           menu: () => <ItemMenuFor item={item} />,
@@ -224,14 +246,12 @@ function PaneBody({
             const state = store.getState();
             if (!state.selected.has(item.id)) state.select([item.id]);
           },
-          dropTarget:
-            item.folder &&
-            (item.source.kind === "drive" || localPath(item) !== undefined),
+          dropTarget: item.folder && localPath(item) !== undefined,
         });
         cards.current.set(item, made);
-        return made;
+        return byMonth ? { ...made, group: monthOf(item.modifiedMs) } : made;
       }),
-    [items, actions, store],
+    [items, actions, store, byMonth],
   );
 
   const drag = useMemo(
@@ -241,9 +261,7 @@ function PaneBody({
         : {
             canDrop: (target: string) => {
               const item = shown.get(target);
-              return Boolean(
-                item?.folder && (item.source.kind === "drive" || localPath(item) !== undefined),
-              );
+              return Boolean(item?.folder && localPath(item) !== undefined);
             },
             onDrop: (target: string | null, ids: string[], copy: boolean) => {
               const dropped = draggedItems(ids, shown);
@@ -259,6 +277,7 @@ function PaneBody({
             },
             carries: (ids: ReadonlyArray<string>) =>
               carryFiles(ids.flatMap((id) => shown.get(id) ?? [])),
+            onLeave: (ids: ReadonlyArray<string>) => dragOut(ids, shown),
           },
     [place, shown, actions, store],
   );
@@ -278,12 +297,6 @@ function PaneBody({
   const hiddenToggle = browsable(place)
     ? { shown: hidden, toggle: choices.toggleHidden }
     : undefined;
-  const trashSpace = place.kind === "space-drive" && isSpaceTrashFolder(place) ? place.spaceId : "";
-  const mayEmptyTrash = useSpacesStore(
-    (state) =>
-      trashSpace !== "" &&
-      mayEmptySpaceTrash(state.spaces.find((space) => space.id === trashSpace)?.permissions),
-  );
   const hasItems = items.length > 0;
   const background = useMemo(
     (): BackgroundMenu => ({
@@ -291,23 +304,11 @@ function PaneBody({
       paste: canPasteIn(place, granted) ? () => void actions.paste() : undefined,
       duplicates:
         granted && place.kind === "disk" ? () => actions.duplicates(place.path) : undefined,
-      emptyTrash:
-        mayEmptyTrash && hasItems ? () => actions.emptyTrash(trashSpace) : undefined,
       goToFolder: granted ? () => store.getState().editPath() : undefined,
       hidden: hiddenToggle,
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [
-      place,
-      granted,
-      actions,
-      store,
-      hasItems,
-      hidden,
-      choices.toggleHidden,
-      mayEmptyTrash,
-      trashSpace,
-    ],
+    [place, granted, actions, store, hasItems, hidden, choices.toggleHidden],
   );
 
   const searching = Boolean(query.trim());
@@ -330,6 +331,11 @@ function PaneBody({
   return (
     <div className="relative flex size-full min-h-0 min-w-0 flex-col">
       <Surface tone="page" className="flex min-h-0 flex-1 flex-col">
+        {onMap ? (
+          <div className="min-h-0 basis-1/2">
+            <FilesMap onChosen={setChosen} />
+          </div>
+        ) : null}
         <MainArea
           listing={mainListing}
           items={collection}
@@ -392,7 +398,6 @@ export function FilesPane({
 }) {
   const [store] = useState(() => createBrowserStore(start, pick ? pick.multiple : true));
   const dialogs = useRef<FilesDialogs | null>(null);
-  const driveOpen = useRef<(item: FileItem) => void>(() => undefined);
   const pickRef = useRef(pick);
   useLayoutEffect(() => {
     pickRef.current = pick;
@@ -418,7 +423,6 @@ export function FilesPane({
           },
         }),
       ask: () => dialogs.current,
-      openDrive: (item) => driveOpen.current(item),
       changed,
       pick: pick
         ? (items) => pickRef.current?.onPick(items.filter((item) => !item.folder))
@@ -459,8 +463,8 @@ export function FilesPane({
   return (
     <BrowserStoreContext.Provider value={store}>
       <PaneContext.Provider value={value}>
-        <PaneBody slots={slots} footer={footer} onTransfers={onTransfers} driveOpen={driveOpen} />
-        <FilesDialogsHost onReady={onDialogs} trash={trashFound} />
+        <PaneBody slots={slots} footer={footer} onTransfers={onTransfers} />
+        <FilesDialogsHost onReady={onDialogs} trash={trashFound} apply={pane.actions.applyPlan} />
       </PaneContext.Provider>
     </BrowserStoreContext.Provider>
   );

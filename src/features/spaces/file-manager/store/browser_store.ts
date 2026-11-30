@@ -2,6 +2,7 @@
 import { createContext, useContext } from "react";
 import { createStore, useStore, type StoreApi } from "zustand";
 import type { FileItem, FilesPlace } from "../model";
+import { noFilters, type FilesFilters } from "../search_filters";
 import { samePlace } from "../model";
 
 type Modifiers = { shiftKey?: boolean; metaKey?: boolean; ctrlKey?: boolean };
@@ -21,6 +22,7 @@ export interface BrowserState {
   anchor?: string;
   lead?: string;
   query: string;
+  filters: FilesFilters;
   cut: ReadonlySet<string>;
   quick: FileItem | null;
   opId: string | null;
@@ -35,6 +37,7 @@ export interface BrowserState {
   move(delta: number, order: readonly string[], extend: boolean): void;
   selectAll(order: readonly string[]): void;
   setQuery(query: string): void;
+  setFilters(filters: FilesFilters): void;
   setCut(ids: readonly string[]): void;
   setQuick(item: FileItem | null): void;
   setOp(opId: string | null): void;
@@ -58,6 +61,7 @@ export function createBrowserStore(start: FilesPlace, multiple: boolean) {
     columnRoot: start,
     ...nothing,
     query: "",
+    filters: noFilters,
     cut: new Set(),
     quick: null,
     opId: null,
@@ -127,6 +131,7 @@ export function createBrowserStore(start: FilesPlace, multiple: boolean) {
       if (get().multiple) set(picked(order));
     },
     setQuery: (query) => set({ query }),
+    setFilters: (filters) => set({ filters }),
     setCut: (ids) => set({ cut: new Set(ids) }),
     setQuick: (quick) => set({ quick }),
     setOp: (opId) => set({ opId }),

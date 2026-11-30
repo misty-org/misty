@@ -223,7 +223,7 @@ export function useSpaceThread(options: {
         sender_name: current.currentUser.name || "You",
         sender_kind: "person",
         content,
-        file_node_ids: [],
+        artifacts: [],
         attachments: [],
         reactions: [],
         thread_root_id: rootId,

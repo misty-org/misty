@@ -23,6 +23,7 @@ pub struct ClaudeEngine {
     stopped_task_result_pending: Mutex<bool>,
     streamed_text: Mutex<bool>,
     local_text: Mutex<String>,
+    helpers: helpers::Helpers,
 }
 
 struct PendingTool {
@@ -43,12 +44,16 @@ impl ClaudeEngine {
             stopped_task_result_pending: Mutex::new(false),
             streamed_text: Mutex::new(false),
             local_text: Mutex::new(String::new()),
+            helpers: helpers::Helpers::default(),
         }
     }
 }
 
 #[path = "claude_sandbox.rs"]
 mod sandbox;
+
+#[path = "claude_helpers.rs"]
+mod helpers;
 
 #[path = "claude_control.rs"]
 pub(crate) mod control;
@@ -136,6 +141,25 @@ impl Engine for ClaudeEngine {
         folder_sandbox_runs()
     }
 
+    fn plan_approval(&self) -> super::plan_review::PlanApproval {
+        super::plan_review::PlanApproval::Typed {
+            review_kind: super::plan_review::PlanReviewKind::NativeRequest,
+            evidence: "2.1.332 stream-json: plan mode asks can_use_tool for ExitPlanMode with the plan in its input",
+            limitations: "the review answers the parked ExitPlanMode request, so it holds only while that turn's process is alive",
+        }
+    }
+
+    fn concepts(&self) -> super::concepts::Concepts {
+        use super::concepts::{Concepts, Support};
+        Concepts {
+            fork_at_turn: Support::Covered,
+            helpers: Support::Native,
+            task_list: Support::Native,
+            plan: Support::Native,
+            rewind: Support::Covered,
+        }
+    }
+
     fn supports_tool_constraints(&self) -> bool {
         true
     }
@@ -151,6 +175,7 @@ impl Engine for ClaudeEngine {
         cmd.arg("--include-partial-messages");
         cmd.arg("--permission-prompt-tool");
         cmd.arg("stdio");
+        cmd.env("CLAUDE_CODE_ENABLE_TODO_TOOLS", "1");
         let mut preapproved: Vec<&str> = Vec::new();
         let extra_dirs = extra_dirs(req);
         let memory_dir = super::agent_memory::claude_memory_dir(req);
@@ -304,7 +329,9 @@ impl Engine for ClaudeEngine {
             }
             return;
         }
+        let from = out.len();
         self.parse_value(&value, out);
+        self.helpers.follow_tools(out, from);
     }
 }
 
@@ -368,12 +395,15 @@ impl ClaudeEngine {
                             .unwrap_or_default();
                         out.push(EngineEvent::McpServers { servers, tools });
                     }
+                } else if subtype == Some("task_started") || subtype == Some("task_progress") {
+                    self.helpers.follow_task(subtype.unwrap_or(""), &value, out);
                 } else if subtype == Some("task_notification") {
                     if value.get("status").and_then(Value::as_str) == Some("stopped") {
                         if let Ok(mut lock) = self.stopped_task_result_pending.lock() {
                             *lock = true;
                         }
                     }
+                    self.helpers.follow_task("task_notification", &value, out);
                 } else if subtype == Some("background_tasks_changed") {
                     let pending = value
                         .get("tasks")
@@ -383,6 +413,7 @@ impl ClaudeEngine {
                     out.push(EngineEvent::BackgroundTasks { pending });
                 } else if subtype == Some("task_updated") {
                     record_task_update(&value);
+                    self.helpers.follow_task("task_updated", &value, out);
                 } else if subtype == Some("compact_boundary") {
                     if let Some(post_tokens) = value
                         .get("compactMetadata")
@@ -627,7 +658,17 @@ impl ClaudeEngine {
                         .and_then(Value::as_str)
                         .unwrap_or("")
                         .to_string();
-                    if tool_name == "AskUserQuestion" {
+                    let plan = (tool_name == "ExitPlanMode")
+                        .then(|| {
+                            helpers::plan_request(
+                                request_id,
+                                request.and_then(|r| r.get("input")).unwrap_or(&Value::Null),
+                            )
+                        })
+                        .flatten();
+                    if let Some(plan) = plan {
+                        out.push(plan);
+                    } else if tool_name == "AskUserQuestion" {
                         out.push(EngineEvent::Question {
                             request_id: request_id.to_string(),
                             tool_use_id: request

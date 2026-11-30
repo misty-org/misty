@@ -20,7 +20,7 @@ export function createSpaceChatApi(request: SpaceRequest) {
     sendMessage: (
       spaceId: string,
       content: MessageSpan[],
-      fileNodeIds: string[] = [],
+      artifactIds: string[] = [],
       attachmentIds: string[] = [],
       replyToMessageId = "",
       clientNonce = "",
@@ -33,7 +33,7 @@ export function createSpaceChatApi(request: SpaceRequest) {
         signal: AbortSignal.timeout(spaceMessageSendTimeoutMs),
         body: JSON.stringify({
           content,
-          file_node_ids: fileNodeIds,
+          artifact_ids: artifactIds,
           attachment_ids: attachmentIds,
           reply_to_message_id: replyToMessageId,
           thread_root_id: threadRootId,
@@ -55,11 +55,11 @@ export function createSpaceChatApi(request: SpaceRequest) {
       spaceId: string,
       messageId: string,
       content: MessageSpan[],
-      fileNodeIds: string[] = [],
+      artifactIds: string[] = [],
     ) =>
       request<SpaceMessage>(
         `/spaces/${encodeURIComponent(spaceId)}/messages/${encodeURIComponent(messageId)}`,
-        { method: "PUT", body: JSON.stringify({ content, file_node_ids: fileNodeIds }) },
+        { method: "PUT", body: JSON.stringify({ content, artifact_ids: artifactIds }) },
       ),
     deleteMessage: (spaceId: string, messageId: string) =>
       request(`/spaces/${encodeURIComponent(spaceId)}/messages/${encodeURIComponent(messageId)}`, {

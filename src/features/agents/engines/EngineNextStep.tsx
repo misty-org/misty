@@ -15,10 +15,12 @@ export function EngineNextStep({
   engine,
   view,
   state,
+  size,
 }: {
   engine: EngineId;
   view: ReturnType<typeof useEngineReadiness>["view"];
   state: EngineSetupState;
+  size?: "sm" | "md";
 }) {
   const flow = useCliUpdateFlow(engine);
   const [signingIn, setSigningIn] = useState<{ provider?: string } | null>(null);
@@ -26,12 +28,13 @@ export function EngineNextStep({
   return (
     <>
       {state === "failed" ? (
-        <Button icon={RefreshCw} disabled={view.loading} onClick={view.refresh}>
+        <Button icon={RefreshCw} size={size} disabled={view.loading} onClick={view.refresh}>
           Check again
         </Button>
       ) : state === "install" ? (
         <Button
           icon={Download}
+          size={size}
           disabled={view.updating}
           aria-label={`Install ${name}`}
           onClick={() => void flow.begin()}
@@ -41,6 +44,7 @@ export function EngineNextStep({
       ) : state === "get" ? (
         <Button
           icon={ExternalLink}
+          size={size}
           aria-label={`Get ${name}`}
           onClick={() =>
             void openUrl(ENGINE_DOCS_URLS[engine]).catch(() =>
@@ -51,7 +55,12 @@ export function EngineNextStep({
           Get it
         </Button>
       ) : state === "sign-in" ? (
-        <SignInButton engine={engine} label={`Sign in to ${name}`} onSignIn={setSigningIn} />
+        <SignInButton
+          engine={engine}
+          size={size}
+          label={`Sign in to ${name}`}
+          onSignIn={setSigningIn}
+        />
       ) : null}
       <CliUpdateDialog engine={engine} flow={flow} plain />
       <SignInDialog

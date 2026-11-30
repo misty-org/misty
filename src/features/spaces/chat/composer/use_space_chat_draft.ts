@@ -1,22 +1,20 @@
 import { spacesApi } from "../../api/api";
-import type { MessageAttachment } from "../../api/dto/entities";
+import type { MessageAttachment, SpaceMessageArtifact } from "../../api/dto/entities";
 import { useCallback, useMemo, useSyncExternalStore } from "react";
 import { readApiSessionGeneration } from "@/api/client/session";
 import type { Dispatch, SetStateAction } from "react";
-import type { PickedDriveFile } from "@/features/files";
-import { driveFileOf } from "../../drive/drive_files";
 import type { LibraryUploadResult } from "../../api/dto/entities";
 import { MAX_CHAT_ATTACHMENTS } from "./chat_draft_constants";
 type DraftState = {
   text: string;
-  selectedFileIds: string[];
+  selectedArtifacts: SpaceMessageArtifact[];
   pendingAttachments: MessageAttachment[];
   replyToMessageId: string;
   attachmentUploading: boolean;
 };
 const emptyDraft = (): DraftState => ({
   text: "",
-  selectedFileIds: [],
+  selectedArtifacts: [],
   pendingAttachments: [],
   replyToMessageId: "",
   attachmentUploading: false,
@@ -56,28 +54,31 @@ export function useSpaceChatDraft(spaceId: string, conversationId = "") {
       };
     return {
       setText: setter("text"),
-      setSelectedFileIds: setter("selectedFileIds"),
+      setSelectedArtifacts: setter("selectedArtifacts"),
       setPendingAttachments: setter("pendingAttachments"),
       setReplyToMessageId: setter("replyToMessageId"),
       setAttachmentUploading: setter("attachmentUploading"),
     };
   }, [key, session]);
-  const { text, selectedFileIds, pendingAttachments, replyToMessageId, attachmentUploading } =
+  const { text, selectedArtifacts, pendingAttachments, replyToMessageId, attachmentUploading } =
     state;
   const {
     setText,
-    setSelectedFileIds,
+    setSelectedArtifacts,
     setPendingAttachments,
     setReplyToMessageId,
     setAttachmentUploading,
   } = setters;
-  const attachmentSlotsLeft = Math.max(0, MAX_CHAT_ATTACHMENTS - pendingAttachments.length);
+  const attachmentSlotsLeft = Math.max(
+    0,
+    MAX_CHAT_ATTACHMENTS - pendingAttachments.length - selectedArtifacts.length,
+  );
   const reset = useCallback(() => {
     setText("");
-    setSelectedFileIds([]);
+    setSelectedArtifacts([]);
     setPendingAttachments([]);
     setReplyToMessageId("");
-  }, [setText, setSelectedFileIds, setPendingAttachments, setReplyToMessageId]);
+  }, [setText, setSelectedArtifacts, setPendingAttachments, setReplyToMessageId]);
   const discard = useCallback(
     (attachments: MessageAttachment[]) => {
       if (session !== readApiSessionGeneration()) return;
@@ -137,17 +138,19 @@ export function useSpaceChatDraft(spaceId: string, conversationId = "") {
       ),
     [spaceId, upload],
   );
-  const attachDriveFiles = useCallback(
-    (files: PickedDriveFile[]) =>
-      upload(
-        files.map((file) => async (conversation?: string) => {
-          const content = await driveFileOf(file);
-          return spacesApi.uploadLibraryBlob(spaceId, content, content.name, "attachment", {
-            conversationId: conversation,
-          });
-        }),
-      ),
-    [spaceId, upload],
+  const attachArtifacts = useCallback(
+    (artifacts: SpaceMessageArtifact[]) =>
+      setSelectedArtifacts((current) => {
+        const known = new Set(current.map((artifact) => artifact.id));
+        const added = artifacts.filter((artifact) => !known.has(artifact.id));
+        return [...current, ...added.slice(0, attachmentSlotsLeft)];
+      }),
+    [attachmentSlotsLeft, setSelectedArtifacts],
+  );
+  const removeArtifact = useCallback(
+    (id: string) =>
+      setSelectedArtifacts((current) => current.filter((artifact) => artifact.id !== id)),
+    [setSelectedArtifacts],
   );
   const attachFiles = useCallback(
     (files: File[]) =>
@@ -165,8 +168,8 @@ export function useSpaceChatDraft(spaceId: string, conversationId = "") {
     () => ({
       text,
       setText,
-      selectedFileIds,
-      setSelectedFileIds,
+      selectedArtifacts,
+      removeArtifact,
       pendingAttachments,
       setPendingAttachments,
       removeAttachment,
@@ -174,15 +177,14 @@ export function useSpaceChatDraft(spaceId: string, conversationId = "") {
       setReplyToMessageId,
       attachmentUploading,
       attachmentSlotsLeft,
-      isEmpty: !text.trim() && pendingAttachments.length === 0,
+      isEmpty: !text.trim() && pendingAttachments.length === 0 && selectedArtifacts.length === 0,
       reset,
       uploadAttachments,
-      attachDriveFiles,
+      attachArtifacts,
       attachFiles,
     }),
     [
       setText,
-      setSelectedFileIds,
       setPendingAttachments,
       setReplyToMessageId,
       attachmentSlotsLeft,
@@ -191,10 +193,11 @@ export function useSpaceChatDraft(spaceId: string, conversationId = "") {
       removeAttachment,
       replyToMessageId,
       reset,
-      selectedFileIds,
+      selectedArtifacts,
+      removeArtifact,
       text,
       uploadAttachments,
-      attachDriveFiles,
+      attachArtifacts,
       attachFiles,
     ],
   );

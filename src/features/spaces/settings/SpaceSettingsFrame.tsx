@@ -1,4 +1,4 @@
-import { HardDrive, ShieldCheck, UsersRound, type LucideIcon } from "lucide-react";
+import { ShieldCheck, UsersRound, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { NavList, NavRow, OverflowFadeText, Text, spaceIcons } from "@misty/ui";
 import { DesktopSettingsFrame } from "@/features/settings";
@@ -11,7 +11,6 @@ const pageRows: Record<SpaceSettingsPage, { label: string; icon: LucideIcon }> =
   overview: { label: "Overview", icon: spaceIcons.space },
   people: { label: "People", icon: UsersRound },
   roles: { label: "Roles", icon: ShieldCheck },
-  drive: { label: "Drive", icon: HardDrive },
 };
 
 export interface SpaceSettingsNav {

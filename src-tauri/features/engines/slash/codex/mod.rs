@@ -39,16 +39,8 @@ pub const COMMANDS: &[Command] = &[
     ),
     misty("rename", "Rename this Codex thread").hint("<name>"),
     misty("fork", "Fork this chat into a new Codex thread").hint("[prompt]"),
-    misty(
-        "side",
-        "Ask a side question in a throwaway fork of this chat",
-    )
-    .hint("<question>"),
-    misty(
-        "btw",
-        "Ask a side question in a throwaway fork of this chat",
-    )
-    .hint("<question>"),
+    misty("side", "Ask a side question in a thread beside this chat").hint("<question>"),
+    misty("btw", "Ask a side question in a thread beside this chat").hint("<question>"),
     misty("archive", "Archive this Codex thread"),
     misty(
         "approve",

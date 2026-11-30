@@ -1,9 +1,6 @@
 import { Clock, Download, FileText, HardDrive, House, Monitor, Star, Trash2 } from "lucide-react";
 import type { PathLineSegment } from "@misty/ui";
 import type { Places } from "@/features/files";
-import type { Space } from "../api/dto/entities";
-import { driveParent } from "../drive";
-import { spaceNavigationName } from "../routes/default_space";
 import { canCreateIn, canPasteIn } from "./file_actions";
 import type { FilesView } from "./files_choices";
 import type { FilesKeyCommands } from "./files_keys";
@@ -19,11 +16,14 @@ import {
 import type { PaneApi } from "./pane_context";
 import { sourceOf } from "./sources";
 import { lowerName } from "./store/arrange";
+import { FINDER_COLORS } from "./finder_colors";
 import { usePlacesStore } from "./use_files_places";
 import { stepUndo } from "./use_operations";
 
 const listNames: Partial<Record<FilesPlace["kind"], string>> = {
   recent: "Recent",
+  screenshots: "Screenshots",
+  videos: "Videos",
   starred: "Starred",
   trash: "Trash",
 };
@@ -38,7 +38,6 @@ function folderLabel(path: string, places: Places | null): string {
 export function pathSegments(
   place: FilesPlace,
   places: Places | null,
-  spaces: Space[],
   go: (place: FilesPlace) => void,
 ): PathLineSegment[] {
   switch (place.kind) {
@@ -55,29 +54,26 @@ export function pathSegments(
         label: nameOf(path),
         onSelect: () => go({ kind: "project", root: place.root, path }),
       }));
-    case "space-drive": {
-      const space = spaces.find((each) => each.id === place.spaceId);
-      const name = space ? spaceNavigationName(space) : "Space";
-      const root = {
-        id: "/",
-        label: name,
-        onSelect: () => go({ kind: "space-drive", spaceId: place.spaceId, path: "/" }),
-      };
+    case "tag":
+      return [{ id: "tag", label: place.name }];
+    case "source": {
       const parts = place.path.split("/").filter(Boolean);
       return [
-        root,
+        {
+          id: "",
+          label: place.name,
+          onSelect: () => go({ ...place, path: "" }),
+        },
         ...parts.map((part, index) => {
-          const path = `/${parts.slice(0, index + 1).join("/")}`;
+          const path = parts.slice(0, index + 1).join("/");
           return {
             id: path,
             label: part,
-            onSelect: () => go({ kind: "space-drive", spaceId: place.spaceId, path }),
+            onSelect: () => go({ ...place, path }),
           };
         }),
       ];
     }
-    case "tag":
-      return [{ id: "tag", label: place.name }];
     default:
       return [{ id: place.kind, label: listNames[place.kind] ?? "Files" }];
   }
@@ -87,11 +83,7 @@ export function typedPath(place: FilesPlace): string {
   return place.kind === "disk" || place.kind === "project" ? place.path : "";
 }
 
-export function searchLocations(
-  places: Places | null,
-  spaces: Space[],
-  granted: boolean,
-): SearchLocation[] {
+export function searchLocations(places: Places | null, granted: boolean): SearchLocation[] {
   const list: SearchLocation[] = [];
   if (granted && places) {
     const fixed: [string | undefined, string, SearchLocation["icon"]][] = [
@@ -134,14 +126,6 @@ export function searchLocations(
       },
     );
   }
-  for (const space of spaces)
-    list.push({
-      id: `space:${space.id}`,
-      label: spaceNavigationName(space),
-      detail: "Space",
-      icon: HardDrive,
-      place: { kind: "space-drive", spaceId: space.id, path: "/" },
-    });
   return list;
 }
 
@@ -154,10 +138,6 @@ export function enclosing(place: FilesPlace): FilesPlace | undefined {
     return place.path === place.root
       ? undefined
       : { kind: "project", root: place.root, path: parentOf(place.path) };
-  if (place.kind === "space-drive")
-    return place.path === "/"
-      ? undefined
-      : { kind: "space-drive", spaceId: place.spaceId, path: driveParent(place.path) };
   return undefined;
 }
 
@@ -217,8 +197,7 @@ export function keyCommands(pane: PaneApi, extras: KeyExtras): FilesKeyCommands 
     reveal: () => one && actions.reveal(one),
     trash: trashable ? () => void actions.trash(picked) : undefined,
     deleteNow: granted && local ? () => actions.deleteNow(picked) : undefined,
-    newFolder:
-      canCreateIn(state.place, granted) ? () => actions.create("folder") : undefined,
+    newFolder: canCreateIn(state.place, granted) ? () => actions.create("folder") : undefined,
     undo: granted ? () => void stepUndo("undo") : undefined,
     redo: granted ? () => void stepUndo("redo") : undefined,
     search: extras.focusSearch,
@@ -226,6 +205,15 @@ export function keyCommands(pane: PaneApi, extras: KeyExtras): FilesKeyCommands 
     view: (which) => extras.setView(which),
     goTo: granted ? goTo : undefined,
     goToFolder: granted ? state.editPath : undefined,
+    tagKey: picked.length
+      ? (index) => {
+          const tags = usePlacesStore.getState().tags;
+          const tag = (tags.length ? tags : FINDER_COLORS)[index];
+          if (!tag) return;
+          const on = !picked.every((item) => item.tags.some((other) => other.name === tag.name));
+          actions.tag(picked, tag, on);
+        }
+      : undefined,
     clear: () => state.select([]),
   };
 }

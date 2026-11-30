@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::{LazyLock, Mutex};
-use std::time::{Duration, Instant};
+use std::sync::Mutex;
+use std::time::Instant;
 
 use serde::{Deserialize, Serialize};
 use tauri::{State, Webview};
@@ -10,8 +10,6 @@ use super::speech::require_person;
 
 const INSTALL_EVENT: &str = "misty://speech-install";
 const COMPLETE: &str = ".complete";
-const CONNECT_TIMEOUT: Duration = Duration::from_secs(20);
-const DOWNLOAD_TIMEOUT: Duration = Duration::from_secs(3600);
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
 pub struct Package {
@@ -78,16 +76,16 @@ struct Catalog {
     support: Vec<SupportEntry>,
 }
 
-static CATALOG: LazyLock<Catalog> = LazyLock::new(|| {
+fn catalog() -> Catalog {
     serde_json::from_value(crate::registry::current().speech()).unwrap_or_default()
-});
-
-pub fn hearing(id: &str) -> Option<&'static HearingEntry> {
-    CATALOG.hearing.iter().find(|entry| entry.id == id)
 }
 
-fn vad_entry() -> Option<&'static SupportEntry> {
-    CATALOG.support.iter().find(|entry| entry.role == "vad")
+pub fn hearing(id: &str) -> Option<HearingEntry> {
+    catalog().hearing.into_iter().find(|entry| entry.id == id)
+}
+
+fn vad_entry() -> Option<SupportEntry> {
+    catalog().support.into_iter().find(|entry| entry.role == "vad")
 }
 
 fn models_dir() -> Option<PathBuf> {
@@ -241,7 +239,7 @@ pub async fn speech_catalog(
         .await
         .map_err(|_| "Misty couldn't read this computer's measure.".to_string())?;
     Ok(SpeechCatalog {
-        hearing: CATALOG
+        hearing: catalog()
             .hearing
             .iter()
             .map(|entry| Listed {
@@ -264,7 +262,7 @@ pub struct SpeechModelsState {
 
 fn entries_sharing(package: &Package) -> Vec<String> {
     let key = package_key(package);
-    CATALOG
+    catalog()
         .hearing
         .iter()
         .filter(|entry| package_key(&entry.package) == key)

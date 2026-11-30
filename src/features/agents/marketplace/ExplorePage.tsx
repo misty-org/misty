@@ -11,6 +11,7 @@ import {
   Users,
   type LucideIcon,
 } from "lucide-react";
+import { arch, platform } from "@/shared/platform/os";
 import { useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import {
@@ -36,6 +37,7 @@ import { ExploreSheet } from "./ExploreProducts";
 import { AppsPage } from "./ExploreApps";
 import { EnginesPage } from "./ExploreEngines";
 import { SpeechPage } from "./ExploreSpeech";
+import { ModelsPage } from "./ExploreModels";
 import { InstalledPage } from "./ExploreUpdates";
 import { useInstalledCount } from "./explore_updates";
 import { ListingList } from "./ListingList";
@@ -61,7 +63,10 @@ const rail: { value: Page; label: string; icon: LucideIcon }[] = [
   { value: "mcps", label: "MCP", icon: Cable },
   { value: "engines", label: "Engines", icon: appIcons.engines },
   { value: "speech", label: "Speech", icon: appIcons.speech },
+  { value: "models", label: "Models", icon: appIcons.models },
 ];
+
+const modelsRunHere = !(platform() === "macos" && /x86_64|x64|intel/i.test(arch()));
 
 const sorts = [
   { value: "popular", label: "Most popular", icon: ArrowDownWideNarrow },
@@ -207,12 +212,14 @@ export function ExplorePage({ spaceId }: ExplorePageProps) {
       className="grid size-full content-start gap-3 overflow-y-auto px-3 py-4"
     >
       <NavList>
-        {rail.map(({ value, label, icon: Icon }) => (
-          <NavRow key={value} current={page === value} onClick={() => goTab(value)}>
-            <Icon />
-            <OverflowFadeText>{label}</OverflowFadeText>
-          </NavRow>
-        ))}
+        {rail
+          .filter(({ value }) => value !== "models" || modelsRunHere)
+          .map(({ value, label, icon: Icon }) => (
+            <NavRow key={value} current={page === value} onClick={() => goTab(value)}>
+              <Icon />
+              <OverflowFadeText>{label}</OverflowFadeText>
+            </NavRow>
+          ))}
       </NavList>
       <Separator />
       <NavList>
@@ -229,7 +236,7 @@ export function ExplorePage({ spaceId }: ExplorePageProps) {
     </nav>
   );
 
-  const header = (
+  const header = (view.at === "list" || searchPages.has(page)) && (
     <ExploreBar
       view={view}
       page={page}
@@ -273,6 +280,7 @@ export function ExplorePage({ spaceId }: ExplorePageProps) {
   else if (view.page === "apps") body = <AppsPage spaceId={spaceId} />;
   else if (view.page === "engines") body = <EnginesPage />;
   else if (view.page === "speech") body = <SpeechPage spaceId={spaceId} />;
+  else if (view.page === "models") body = <ModelsPage />;
   else if (view.page === "mine") body = <InstalledPage spaceId={spaceId} />;
   else body = <KindPage kind={view.page} sort={sort} category={category} facet={facet} />;
 
@@ -281,7 +289,7 @@ export function ExplorePage({ spaceId }: ExplorePageProps) {
     <ExploreNavContext.Provider value={nav}>
       <FramedPage
         autoSaveId="explore"
-        header={header}
+        header={header || undefined}
         start={{
           id: "explore-rail",
           label: "Resize the rail",
@@ -413,7 +421,6 @@ function ExploreBar({
       </FramedBar>
     );
   }
-  if (!searchPages.has(page)) return <FramedBar />;
   const placeholder =
     page === "all"
       ? "Search apps, templates, skills and plugins"

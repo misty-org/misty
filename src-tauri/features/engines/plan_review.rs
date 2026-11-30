@@ -313,6 +313,23 @@ pub(crate) fn get_review(
     .map_err(|e| e.to_string())
 }
 
+pub(crate) fn approved_in_run(db: &Db, run_id: &str) -> bool {
+    let conn = db.0.lock();
+    conn.query_row(
+        "SELECT 1 FROM cli_plan_reviews WHERE run_id=?1 AND review_kind=?2 AND status=?3 LIMIT 1",
+        rusqlite::params![
+            run_id,
+            PlanReviewKind::NativeRequest.as_str(),
+            PlanStatus::Approved.as_str()
+        ],
+        |_| Ok(()),
+    )
+    .optional()
+    .ok()
+    .flatten()
+    .is_some()
+}
+
 #[derive(Debug)]
 pub(crate) enum SubmitOutcome {
     Claimed { previous: PlanStatus },

@@ -954,6 +954,55 @@ const MIGRATIONS: &[&str] = &[
          installed_at INTEGER NOT NULL
      ) WITHOUT ROWID;",
     "ALTER TABLE agent_run_ledger ADD COLUMN agent_id TEXT NOT NULL DEFAULT '';",
+    "CREATE TABLE agent_file_grants (
+         id TEXT PRIMARY KEY,
+         agent_id TEXT NOT NULL,
+         root TEXT NOT NULL,
+         caps TEXT NOT NULL,
+         kind TEXT NOT NULL,
+         label TEXT NOT NULL DEFAULT '',
+         created_at INTEGER NOT NULL,
+         expires_at INTEGER NOT NULL,
+         revoked_at INTEGER
+     ) WITHOUT ROWID;
+     CREATE INDEX agent_file_grants_agent ON agent_file_grants (agent_id, expires_at);
+     CREATE TABLE agent_file_audit (
+         id INTEGER PRIMARY KEY AUTOINCREMENT,
+         at INTEGER NOT NULL,
+         agent_id TEXT NOT NULL,
+         chat_id TEXT NOT NULL DEFAULT '',
+         grant_id TEXT,
+         op TEXT NOT NULL,
+         path TEXT NOT NULL,
+         result TEXT NOT NULL,
+         reason TEXT,
+         content_hash TEXT,
+         replaced TEXT,
+         bytes INTEGER
+     );
+     CREATE INDEX agent_file_audit_path ON agent_file_audit (path, at DESC);
+     CREATE INDEX agent_file_audit_agent ON agent_file_audit (agent_id, at DESC);",
+    "DROP TABLE IF EXISTS thread_work;
+     DROP TABLE IF EXISTS thread_outputs;
+     DELETE FROM agent_memory_recall;
+     DELETE FROM settings_state WHERE scope IN ('drive:cache-limit', 'drive:large-file-limit');
+     CREATE TABLE project_clones (
+         account_id TEXT NOT NULL,
+         space_id TEXT NOT NULL,
+         project_id TEXT NOT NULL,
+         path TEXT NOT NULL,
+         updated_at INTEGER NOT NULL,
+         PRIMARY KEY (account_id, space_id, project_id)
+     ) WITHOUT ROWID;
+     CREATE TABLE chat_projects (
+         account TEXT NOT NULL,
+         conversation_id TEXT NOT NULL,
+         space_id TEXT NOT NULL,
+         project_id TEXT NOT NULL,
+         repo TEXT NOT NULL DEFAULT '',
+         updated_at INTEGER NOT NULL,
+         PRIMARY KEY (account, conversation_id)
+     ) WITHOUT ROWID;",
 ];
 
 #[derive(Debug, Clone)]

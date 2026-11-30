@@ -68,6 +68,7 @@ export function EmbeddedUniversalPreviewView(props: {
   mediaStyle?: React.CSSProperties;
   autoPlay?: boolean;
   loop?: boolean;
+  startAt?: number;
   onVideoEnded?: () => void;
   onVideoMetadata?: () => void;
   onVideoTime?: () => void;
@@ -141,6 +142,7 @@ export function EmbeddedUniversalPreviewView(props: {
         mediaStyle={props.mediaStyle}
         autoPlay={props.autoPlay}
         loop={props.loop}
+        startAt={props.startAt}
         onEnded={props.onVideoEnded}
         onMetadata={props.onVideoMetadata}
         onTime={props.onVideoTime}
@@ -158,7 +160,14 @@ export function EmbeddedUniversalPreviewView(props: {
           ♫
         </Text>
         <strong>{props.name}</strong>
-        <audio className="w-full" src={props.url} controls />
+        <audio
+          className="w-full"
+          src={props.url}
+          controls
+          onLoadedMetadata={(event) => {
+            if (props.startAt) event.currentTarget.currentTime = props.startAt;
+          }}
+        />
       </Surface>
     );
   if (isPdf && props.url)
@@ -238,6 +247,7 @@ function PreviewVideo(props: {
   mediaStyle?: React.CSSProperties;
   autoPlay?: boolean;
   loop?: boolean;
+  startAt?: number;
   onEnded?: () => void;
   onMetadata?: () => void;
   onTime?: () => void;
@@ -269,7 +279,8 @@ function PreviewVideo(props: {
         autoPlay={props.autoPlay}
         loop={props.loop}
         onEnded={props.onEnded}
-        onLoadedMetadata={() => {
+        onLoadedMetadata={(event) => {
+          if (props.startAt) event.currentTarget.currentTime = props.startAt;
           setReady(true);
           props.onMetadata?.();
         }}

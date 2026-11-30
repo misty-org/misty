@@ -14,6 +14,8 @@ import type { McpEntry, PluginEntry } from "@/native/registry";
 import { AppSheet } from "./ExploreApps";
 import { EngineSheet } from "./ExploreEngines";
 import { SpeechSheet } from "./ExploreSpeechProducts";
+import { ModelSheet } from "./ExploreModelSheet";
+import { ToolSheet } from "./ExploreTools";
 import { useReadyEngines } from "./explore_installs";
 import { kindNames, rankText, useCategories } from "./explore_index";
 import type { ExploreItem, ListingItem } from "./explore_view";
@@ -32,6 +34,8 @@ export function ExploreSheet({
   if (item.kind === "apps") return <AppSheet spaceId={spaceId} id={item.id} onClose={onClose} />;
   if (item.kind === "engines") return <EngineSheet id={item.id} onClose={onClose} />;
   if (item.kind === "hearing") return <SpeechSheet id={item.id} onClose={onClose} />;
+  if (item.kind === "model") return <ModelSheet id={item.id} onClose={onClose} />;
+  if (item.kind === "tool") return <ToolSheet id={item.id} onClose={onClose} />;
   return <ListingSheet item={item as ListingItem} onClose={onClose} />;
 }
 

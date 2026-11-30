@@ -62,7 +62,8 @@
       "target/workers/misty-agent-shell",
       "target/workers/misty-document-processing",
       "target/workers/misty-page-reader",
-      "target/workers/misty-speech"
+      "target/workers/misty-speech",
+      "target/workers/misty-models"
     ],
     "resources": {
       "target/bundled/agent-catalogs/agency-agents.tar.zst": "agent-catalogs/agency-agents.tar.zst"

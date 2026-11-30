@@ -85,7 +85,7 @@ fn checks_summary(checks: &[GhCheck]) -> Option<&'static str> {
     Some(if waiting { "pending" } else { "passing" })
 }
 
-async fn gh_json<T: for<'de> Deserialize<'de>>(folder: &Path, args: &[&str]) -> Option<T> {
+pub(super) async fn gh_json<T: for<'de> Deserialize<'de>>(folder: &Path, args: &[&str]) -> Option<T> {
     let program = crate::engines::resolve::find_program("gh")?;
     let mut command = crate::engines::resolve::command_for(&program);
     command

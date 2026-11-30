@@ -87,8 +87,10 @@ const ASK_MODE_STOPS: &[&str] = &[
     "files.extract",
     "files.move",
     "files.rename",
+    "files.restore",
     "files.tag",
     "files.trash",
+    "files.write",
     "files.zip",
     "folder.send",
     "item.delete",
@@ -97,6 +99,7 @@ const ASK_MODE_STOPS: &[&str] = &[
     "message.send",
     "shell.run",
     "space.manage",
+    "task.comment",
     "thread.create",
     "thread.post",
 ];
@@ -117,13 +120,19 @@ const PLAN_REFUSES: &[&str] = &[
     "files.extract",
     "files.move",
     "files.rename",
+    "files.restore",
     "files.tag",
     "files.trash",
+    "files.write",
     "files.zip",
     "folder.send",
     "media.fetch",
     "screen.open",
     "shell.run",
+    "task.comment",
+    "task.create",
+    "task.link_pr",
+    "task.update",
 ];
 
 const DELETE_WORDS: &[&str] = &[
@@ -134,9 +143,19 @@ const DELETES_NO_FILE: &[&str] = &["item.delete"];
 
 const FILES_DELETE: &str = "files.delete";
 
-const MEMORY_READS: &[&str] = &["memory.read", "space.claims"];
+const MEMORY_READS: &[&str] = &[
+    "memory.read",
+    "space.claims",
+    "artifacts.list",
+    "artifacts.read",
+];
 
-const MEMORY_WRITES: &[&str] = &["memory.write", "memory.edit", "memory.forget"];
+const MEMORY_WRITES: &[&str] = &[
+    "memory.write",
+    "memory.edit",
+    "memory.forget",
+    "artifacts.save",
+];
 
 pub(crate) fn deletes(name: &str) -> bool {
     !name.starts_with("app.")
@@ -153,9 +172,9 @@ fn delete_decision(facts: &RunFacts, name: &str) -> Decision {
         return Decision::Refuse {
             code: "delete_off",
             message:
-                "Agents don't delete files. Move what should go with the files trash tool: a Space's \
-files go to its .trash and other files to the system Trash, where the person looks them over and \
-deletes them themselves. Nothing was deleted."
+                "Agents don't delete files. Move what should go with the files trash tool: files go to \
+the system Trash, where the person looks them over and deletes them themselves. Nothing was \
+deleted."
                     .to_owned(),
         };
     }
@@ -203,6 +222,9 @@ fn allowed_by_list(facts: &RunFacts, name: &str) -> bool {
         "memory.edit",
         "memory.forget",
         "space.claims",
+        "artifacts.list",
+        "artifacts.read",
+        "artifacts.save",
     ];
     facts.allowed_tools.is_empty()
         || ALWAYS.contains(&name)

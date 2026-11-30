@@ -130,7 +130,7 @@ function messageFixture(): SpaceMessage {
     sender_name: "Alex",
     sender_kind: "person",
     content: [{ type: "text", text: "Hello" }],
-    file_node_ids: [],
+    artifacts: [],
     created_at: "2026-08-15T20:00:00Z",
   };
 }

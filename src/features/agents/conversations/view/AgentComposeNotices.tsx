@@ -35,10 +35,12 @@ export function AgentComposeError({
 export function AgentReplyTarget({
   agentName,
   reply,
+  mine,
   cancel,
 }: {
   agentName: string;
   reply: string;
+  mine?: boolean;
   cancel: () => void;
 }) {
   if (!reply) return null;
@@ -49,7 +51,7 @@ export function AgentReplyTarget({
       </Text>
       <Text as="p" size="caption" tone="muted" className="m-0 flex-1">
         <Text bare tone="default">
-          Replying to {agentName}
+          Replying to {mine ? "yourself" : agentName}
         </Text>{" "}
         {reply}
       </Text>

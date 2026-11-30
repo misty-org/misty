@@ -58,6 +58,9 @@ pub fn allow_linked_folders(db: &database::store::Store) {
     for folder in super::multirun::worktree_folders(db) {
         file_access::allow_linked_folder(&folder);
     }
+    for folder in super::project_clones::all_clones(db) {
+        file_access::allow_linked_folder(&folder);
+    }
 }
 
 #[tauri::command]
@@ -270,4 +273,55 @@ pub async fn engine_chat_resume(
         store::keep_session(&db, &account, &conversation, &engine, &folder, &session_id)
     })
     .await
+}
+
+#[derive(serde::Serialize)]
+pub struct ThreadBranch {
+    pub native: bool,
+}
+
+#[tauri::command]
+pub async fn thread_branch(
+    webview: tauri::Webview,
+    state: State<'_, MistyRuntime>,
+    account: String,
+    conversation: String,
+    thread: String,
+    turn: usize,
+) -> Result<ThreadBranch, String> {
+    person_window(&webview)?;
+    if thread.trim().is_empty() || thread == conversation {
+        return Err("A thread needs a conversation of its own.".into());
+    }
+    let db = state.environment.store();
+    let found = {
+        let (db, account, conversation) = (db.clone(), account.clone(), conversation.clone());
+        blocking(move || {
+            let Some((folder, kind)) = store::chat_folder(&db, &account, &conversation) else {
+                return Ok(None);
+            };
+            if kind != "project" {
+                return Ok(None);
+            }
+            Ok(
+                store::session(&db, &account, &conversation, "codex", &folder)
+                    .map(|session| (folder, session)),
+            )
+        })
+        .await?
+    };
+    let Some((folder, session)) = found else {
+        return Ok(ThreadBranch { native: false });
+    };
+    let Ok(forked) =
+        super::codex::fork::fork_at_turn(std::path::Path::new(&folder), &session, turn).await
+    else {
+        return Ok(ThreadBranch { native: false });
+    };
+    blocking(move || {
+        store::set_chat_folder(&db, &account, &thread, &folder, "project")?;
+        store::keep_session(&db, &account, &thread, "codex", &folder, &forked)
+    })
+    .await?;
+    Ok(ThreadBranch { native: true })
 }

@@ -1,22 +1,39 @@
 import type { DirEntry } from "@/features/agents";
-import type { FileEntry, FinderTag, TrashedItem } from "@/features/files";
-import type { SpaceDrivePlace } from "../apps/file-picker/picker_places";
-import type { DriveEntry } from "../drive";
+import type {
+  AlbumItemRef,
+  FileEntry,
+  FinderTag,
+  ShownItem,
+  SourceStat,
+  TrashedItem,
+} from "@/features/files";
 
 export type FilesPlace =
   | { kind: "disk"; path: string }
   | { kind: "project"; root: string; path: string }
-  | SpaceDrivePlace
   | { kind: "recent" }
   | { kind: "starred" }
+  | { kind: "screenshots" }
+  | { kind: "videos" }
+  | { kind: "album"; id: string; name: string }
+  | { kind: "person"; id: string; name: string }
+  | { kind: "map" }
   | { kind: "tag"; name: string; color: number }
-  | { kind: "trash" };
+  | { kind: "trash" }
+  | {
+      kind: "source";
+      source: string;
+      name: string;
+      path: string;
+      writable: boolean;
+      photos?: boolean;
+    };
 
 export type FileSource =
   | { kind: "disk"; entry: FileEntry }
   | { kind: "project"; path: string }
-  | { kind: "drive"; entry: DriveEntry }
-  | { kind: "trash"; item: TrashedItem };
+  | { kind: "trash"; item: TrashedItem }
+  | { kind: "source"; source: string; stat: SourceStat; writable: boolean };
 
 export interface FileItem {
   id: string;
@@ -27,6 +44,7 @@ export interface FileItem {
   hidden: boolean;
   tags: FinderTag[];
   source: FileSource;
+  found?: { snippet: string; atMs?: number };
 }
 
 const separatorOf = (path: string) => (path.includes("\\") && !path.includes("/") ? "\\" : "/");
@@ -94,10 +112,14 @@ export function placeKey(place: FilesPlace): string {
       return `disk:${place.path}`;
     case "project":
       return `project:${place.path}`;
-    case "space-drive":
-      return `drive:${place.spaceId}:${place.path}`;
     case "tag":
       return `tag:${place.name}`;
+    case "album":
+      return `album:${place.id}`;
+    case "person":
+      return `person:${place.id}`;
+    case "source":
+      return `source:${place.source}:${place.photos ? "photos" : place.path}`;
     default:
       return place.kind;
   }
@@ -106,7 +128,7 @@ export function placeKey(place: FilesPlace): string {
 export const samePlace = (a: FilesPlace, b: FilesPlace) => placeKey(a) === placeKey(b);
 
 export const browsable = (place: FilesPlace) =>
-  place.kind === "disk" || place.kind === "project" || place.kind === "space-drive";
+  place.kind === "disk" || place.kind === "project" || place.kind === "source";
 
 export function placeInside(item: FileItem, from: FilesPlace): FilesPlace | undefined {
   if (!item.folder) return undefined;
@@ -118,8 +140,14 @@ export function placeInside(item: FileItem, from: FilesPlace): FilesPlace | unde
       root: from.kind === "project" ? from.root : source.path,
       path: source.path,
     };
-  if (source.kind === "drive")
-    return { kind: "space-drive", spaceId: source.entry.space_id, path: source.entry.path };
+  if (source.kind === "source" && from.kind === "source")
+    return {
+      kind: "source",
+      source: source.source,
+      name: from.name,
+      path: source.stat.path,
+      writable: from.writable,
+    };
   return undefined;
 }
 
@@ -163,16 +191,16 @@ export function projectItem(folder: string, entry: DirEntry): FileItem {
   };
 }
 
-export function driveItem(entry: DriveEntry): FileItem {
+export function sourceItem(source: string, stat: SourceStat, writable: boolean): FileItem {
   return {
-    id: `drive:${entry.id}`,
-    name: entry.name,
-    folder: entry.kind === "folder",
-    size: entry.size,
-    modifiedMs: entry.mtime_ms,
-    hidden: entry.name.startsWith("."),
-    tags: [],
-    source: { kind: "drive", entry },
+    id: `${source}:${stat.path}`,
+    name: stat.name,
+    folder: stat.folder,
+    size: stat.size,
+    modifiedMs: stat.modified,
+    hidden: stat.name.startsWith("."),
+    tags: stat.tags ?? [],
+    source: { kind: "source", source, stat, writable },
   };
 }
 
@@ -189,31 +217,22 @@ export function trashedItem(item: TrashedItem): FileItem {
   };
 }
 
-export const SPACE_TRASH = ".trash";
-
-const spaceTrashPath = (path: string) => path.toLowerCase() === `/${SPACE_TRASH}`;
-
-export const isSpaceTrashFolder = (place: FilesPlace) =>
-  place.kind === "space-drive" && spaceTrashPath(place.path);
-
-export const isSpaceTrash = (item: FileItem) =>
-  item.source.kind === "drive" && spaceTrashPath(item.source.entry.path);
-
-export const inSpaceTrash = (item: FileItem) =>
-  item.source.kind === "drive" &&
-  item.source.entry.path.toLowerCase().startsWith(`/${SPACE_TRASH}/`);
-
-export const directlyInSpaceTrash = (item: FileItem) =>
-  inSpaceTrash(item) &&
-  item.source.kind === "drive" &&
-  !item.source.entry.path.slice(SPACE_TRASH.length + 2).includes("/");
-
-export const mayEmptySpaceTrash = (permissions: readonly string[] | undefined) =>
-  Boolean(permissions?.includes("drive.purge") || permissions?.includes("administrator"));
-
 export function itemShape(item: FileItem): "folder" | "file" {
   if (item.folder) return "folder";
   const source = item.source;
   if (source.kind === "trash") return source.item.kind === "folder" ? "folder" : "file";
   return "file";
+}
+
+export function shownItem(item: ShownItem): FileItem {
+  return item.kind === "disk"
+    ? diskItem(item.entry)
+    : sourceItem(item.source, item.stat, item.writable);
+}
+
+export function albumRef(item: FileItem): AlbumItemRef | undefined {
+  if (item.source.kind === "disk") return { kind: "disk", path: item.source.entry.path };
+  if (item.source.kind === "source")
+    return { kind: "place", source: item.source.source, path: item.source.stat.path };
+  return undefined;
 }

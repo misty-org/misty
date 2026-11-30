@@ -190,7 +190,7 @@ export const askToRun = (engine: string, command: string) =>
     `Let ${engine} run this?`,
   );
 
-const actionLabels = ["Get", "Update", "Open", "Use", "Sign in", "Remove"];
+export const actionLabels = ["Get", "Update", "Open", "Use", "Sign in", "Remove"];
 
 export function ActionButton({
   action,

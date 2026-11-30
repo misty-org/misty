@@ -15,7 +15,7 @@ mod tasks;
 use about::{doctor, help, version};
 use dialogs::{context_usage, hooks, memory, permissions, plan, sandbox, skills, status};
 use mcp::mcp;
-use session::{branch, feedback, rename, side_question};
+use session::{branch, feedback, rename};
 use tasks::tasks;
 
 pub const COMMANDS: &[Command] = &[
@@ -117,7 +117,7 @@ pub const COMMANDS: &[Command] = &[
     .hint("<directive>"),
     misty(
         "btw",
-        "Ask a quick side question without interrupting the main conversation",
+        "Ask a side question in a thread beside this chat",
     )
     .hint("<question>"),
     misty("feedback", "Send feedback to Anthropic or report a bug").hint("<feedback>"),
@@ -198,7 +198,7 @@ pub async fn run(context: Context, name: &str) -> Result<Output, String> {
         "rename" => rename(&context).await,
         "branch" => branch(&context, false).await,
         "fork" => branch(&context, true).await,
-        "btw" => side_question(&context).await,
+        "btw" => Err("Send a message first. A side question opens as a thread beside the chat.".into()),
         "feedback" | "bug" => feedback(&context).await,
         "help" => help(&context).await,
         "version" => version(&context).await,

@@ -126,6 +126,7 @@ export const mistyCommands: readonly MistyCommand[] = [
     description: "Switch to Plan and send what follows",
     hint: "[task]",
     on: "all",
+    concept: "plan",
     wins: (args, engine) => engine !== "hermes" && args.trim().toLowerCase() !== "open",
     run: async (args, scope) => {
       const rest = await scope.plan(`/plan ${args}`.trim());

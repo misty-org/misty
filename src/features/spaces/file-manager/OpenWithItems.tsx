@@ -1,8 +1,6 @@
 import { useEffect, useState } from "react";
-import { AppLogoImage, MenuItem, MenuSeparator, Skeleton } from "@misty/ui";
+import { MenuItem, MenuSeparator, Skeleton } from "@misty/ui";
 import { disk, type AppChoice } from "@/features/files";
-import type { DriveEntry } from "../drive";
-import type { DriveOpenApp } from "./use_drive_open_with";
 
 export function DiskOpenWithItems({ path, onOpen }: { path: string; onOpen(app: string): void }) {
   const [apps, setApps] = useState<AppChoice[] | null>(null);
@@ -29,37 +27,6 @@ export function DiskOpenWithItems({ path, onOpen }: { path: string; onOpen(app: 
           />
           {index === 0 && app.isDefault && ordered.length > 1 ? <MenuSeparator /> : null}
         </div>
-      ))}
-    </>
-  );
-}
-
-export function DriveOpenWithItems({
-  entry,
-  apps,
-  onOpen,
-}: {
-  entry: DriveEntry;
-  apps: DriveOpenApp[];
-  onOpen(entry: DriveEntry, appId: string): void;
-}) {
-  if (!apps.length) return <MenuItem label="No apps in this Space open this" disabled />;
-  return (
-    <>
-      {apps.map((app) => (
-        <MenuItem
-          key={app.id}
-          icon={
-            <AppLogoImage
-              src={app.logo || undefined}
-              name={app.name}
-              size="row"
-              render={app.render}
-            />
-          }
-          label={app.name}
-          onSelect={() => onOpen(entry, app.id)}
-        />
       ))}
     </>
   );

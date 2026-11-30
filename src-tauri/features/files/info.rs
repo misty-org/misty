@@ -7,20 +7,19 @@ use std::{
     path::Path,
 };
 
-use file_access::disk::walk;
 use serde::Serialize;
 
 use super::entry::{entry_for, FileEntry, FileKind};
 use super::listing::io_text;
 use super::{asked_path, blocking, failed, gated, person_window};
 
-#[derive(Serialize)]
+#[derive(Serialize, ts_rs::TS)]
 pub struct Dimensions {
     pub width: u32,
     pub height: u32,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, ts_rs::TS)]
 #[serde(rename_all = "camelCase")]
 pub struct FileInfo {
     pub entry: FileEntry,
@@ -28,21 +27,76 @@ pub struct FileInfo {
     pub parent: String,
     pub permissions: String,
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
     pub owner: Option<String>,
     pub owned_by_you: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
     pub dimensions: Option<Dimensions>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
     pub default_app: Option<String>,
 }
 
-#[derive(Serialize)]
-pub struct FolderSize {
+#[derive(Serialize, ts_rs::TS)]
+#[serde(rename_all = "camelCase")]
+pub struct SizePart {
+    pub name: String,
+    pub path: String,
+    pub folder: bool,
+    #[ts(type = "number")]
     pub bytes: u64,
+    #[ts(type = "number")]
     pub items: u64,
 }
 
-#[derive(Serialize)]
+pub(crate) fn size_parts(
+    path: &Path,
+    op: &mut super::progress::Op,
+) -> Result<Vec<SizePart>, String> {
+    let stop = op.stop();
+    let dir = gated::dir(path, file_access::Access::Read, file_access::disk::walk::WalkFor::Person)
+        .map_err(|error| failed(path, io_text(&error)))?;
+    let mut parts = Vec::new();
+    for item in dir.read_dir().map_err(|error| failed(path, io_text(&error)))? {
+        if stop.stopped() {
+            return Err("The sizes were stopped.".into());
+        }
+        let child = path.join(&item.name);
+        let folder = item.kind == file_access::disk::ItemKind::Dir;
+        let away = file_access::disk::placeholder_flags(item.flags);
+        let (bytes, items) = if folder && !away {
+            file_access::disk::walk::tree_size_checked(
+                &child,
+                file_access::disk::walk::WalkFor::Person,
+                &|| stop.stopped(),
+            )
+            .map(|(bytes, items)| (bytes, items.saturating_sub(1)))
+            .unwrap_or((0, 0))
+        } else {
+            (item.len, 1)
+        };
+        parts.push(SizePart {
+            name: item.name.to_string_lossy().into_owned(),
+            path: child.display().to_string(),
+            folder,
+            bytes,
+            items,
+        });
+    }
+    parts.sort_by(|a, b| b.bytes.cmp(&a.bytes));
+    Ok(parts)
+}
+
+#[derive(Serialize, ts_rs::TS)]
+pub struct FolderSize {
+    #[ts(type = "number")]
+    pub bytes: u64,
+    #[ts(type = "number")]
+    pub items: u64,
+}
+
+#[derive(Serialize, ts_rs::TS)]
 pub struct FileHead {
     pub text: String,
     pub truncated: bool,
@@ -214,7 +268,7 @@ fn is_picture(ext: Option<&str>) -> bool {
     )
 }
 
-fn info(path: &Path) -> Result<FileInfo, String> {
+pub(crate) fn info(path: &Path) -> Result<FileInfo, String> {
     let entry = entry_for(path).map_err(|error| failed(path, io_text(&error)))?;
     let meta = gated::stat(path)
         .or_else(|error| match path.parent() {
@@ -238,34 +292,6 @@ fn info(path: &Path) -> Result<FileInfo, String> {
     })
 }
 
-#[tauri::command]
-pub async fn files_info(webview: tauri::Webview, path: String) -> Result<FileInfo, String> {
-    person_window(&webview)?;
-    let path = asked_path(&path)?;
-    blocking(move || info(&path)).await
-}
-
-#[tauri::command]
-pub async fn files_folder_size(
-    app: tauri::AppHandle,
-    webview: tauri::Webview,
-    path: String,
-    op_id: String,
-) -> Result<FolderSize, String> {
-    person_window(&webview)?;
-    let path = asked_path(&path)?;
-    super::runtime::run(&app, &webview, &op_id, "Calculating size", move |op| {
-        let stop = op.stop();
-        walk::tree_size_checked(&path, walk::WalkFor::Person, &|| stop.stopped())
-            .map(|(bytes, items)| FolderSize {
-                bytes,
-                items: items.saturating_sub(1),
-            })
-            .map_err(|error| failed(&path, io_text(&error)))
-    })
-    .await
-}
-
 pub(crate) fn read_head(path: &Path, limit: u64) -> Result<FileHead, String> {
     let limit = limit.clamp(1, MAX_HEAD);
     let file = gated::open_read(path).map_err(|error| failed(path, io_text(&error)))?;
@@ -281,17 +307,6 @@ pub(crate) fn read_head(path: &Path, limit: u64) -> Result<FileHead, String> {
         truncated,
         binary,
     })
-}
-
-#[tauri::command]
-pub async fn files_read_head(
-    webview: tauri::Webview,
-    path: String,
-    limit: u64,
-) -> Result<FileHead, String> {
-    person_window(&webview)?;
-    let path = asked_path(&path)?;
-    blocking(move || read_head(&path, limit)).await
 }
 
 const MAX_PICKED: u64 = 100 * 1024 * 1024;

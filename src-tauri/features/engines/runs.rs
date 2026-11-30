@@ -149,18 +149,6 @@ fn tutor_voice(body: &Value) -> bool {
 
 static APP: std::sync::OnceLock<AppHandle> = std::sync::OnceLock::new();
 
-static SPACE_DIRS: std::sync::LazyLock<std::sync::Mutex<HashMap<String, Vec<String>>>> =
-    std::sync::LazyLock::new(Default::default);
-
-pub(super) fn space_dirs(run_id: &str) -> Vec<String> {
-    SPACE_DIRS
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner())
-        .get(run_id)
-        .cloned()
-        .unwrap_or_default()
-}
-
 async fn project_thread_folder(
     app: &AppHandle,
     db: &database::store::Store,
@@ -204,11 +192,11 @@ async fn project_thread_folder(
 }
 
 pub(crate) async fn start(app: &AppHandle, run_id: String, body: Value) -> Result<(), String> {
-    let account = body["account"].as_str().unwrap_or("").to_string();
-    let conversation = body["conversation_id"].as_str().unwrap_or("").to_string();
+    let run = run_id.clone();
     let started = launch(app, run_id, body, false).await;
     if started.is_err() {
-        super::thread_work::after_run(app, account, conversation);
+        super::thread_turns::end(app, &run);
+        super::agent_memory::after_turn(&run);
     }
     started
 }
@@ -247,24 +235,18 @@ async fn launch(app: &AppHandle, run_id: String, body: Value, warming: bool) -> 
         named,
     )
     .await;
-    let opened = match super::thread_work::Place::of_request(&body) {
-        Some(place)
-            if named.is_empty()
-                && !conversation.is_empty()
-                && (!companion_turn || on_cursor(&body)) =>
-        {
-            Some(super::thread_work::open(app, &db, &facts.account, &conversation, &place).await?)
-        }
-        _ => None,
+    let thread_folder = if conversation.is_empty() {
+        None
+    } else {
+        super::project_clones::thread_worktree(&db, &facts.account, &conversation).await?
     };
     let (folder, session) = {
-        let (db, account, conversation, engine, run, thread_folder) = (
+        let (db, account, conversation, engine, run) = (
             db.clone(),
             facts.account.clone(),
             conversation.clone(),
             engine.clone(),
             run_id.clone(),
-            opened.as_ref().map(|opened| opened.cwd.clone()),
         );
         tokio::task::spawn_blocking(move || -> Result<_, String> {
             let folder = match thread_folder {
@@ -309,26 +291,6 @@ async fn launch(app: &AppHandle, run_id: String, body: Value, warming: bool) -> 
     } else {
         session
     };
-    if let Some(space) = body["engine"]["space"]
-        .as_str()
-        .filter(|space| !space.is_empty())
-    {
-        let dirs: Vec<String> = opened
-            .as_ref()
-            .map(|opened| opened.workspace.to_string_lossy().into_owned())
-            .into_iter()
-            .chain(
-                crate::spaces_drive::run_folder(space)
-                    .map(|drive| drive.to_string_lossy().into_owned()),
-            )
-            .collect();
-        if !dirs.is_empty() {
-            SPACE_DIRS
-                .lock()
-                .unwrap_or_else(|poisoned| poisoned.into_inner())
-                .insert(run_id.clone(), dirs);
-        }
-    }
     let folder_text = folder.to_string_lossy().into_owned();
     if !file_access::fs::is_dir(&folder) {
         return Err("That folder isn't one of your projects on this computer.".into());
@@ -371,18 +333,16 @@ async fn launch(app: &AppHandle, run_id: String, body: Value, warming: bool) -> 
         None => with_history(prompt, &body["history_turns"]),
     };
     let prompt = with_agent(prompt, &body["agent"], session.is_some());
-    let prompt = match (&session, &opened) {
-        (None, Some(opened)) => format!("{prompt}\n\n{}", opened.note),
-        _ => prompt,
-    };
+    super::agent_memory::before_turn(app, &run_id, &body, &engine).await;
     let prompt = super::agent_memory::with_memory(prompt, &body, &engine, session.is_some()).await;
+    let conversation_text = conversation.clone();
     live().insert(
         run_id.clone(),
         LiveRun {
             body: body.clone(),
             engine: engine.clone(),
             account: facts.account.clone(),
-            conversation,
+            conversation: conversation.clone(),
             folder: folder_text.clone(),
             images: images.clone(),
             parked: warming,
@@ -391,6 +351,10 @@ async fn launch(app: &AppHandle, run_id: String, body: Value, warming: bool) -> 
     );
     if !warming {
         bridge::open(&run_id, engine == "claude");
+        if facts.parent_run_id.is_empty() && !conversation_text.is_empty() {
+            super::thread_turns::begin(app, &run_id, &facts.account, &conversation_text, &folder)
+                .await;
+        }
     }
     let mut mcp_servers = super::mcp::servers_for(app, &run_id).await;
     if !agent_servers.is_empty() {

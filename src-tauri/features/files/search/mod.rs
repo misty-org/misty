@@ -28,7 +28,7 @@ use tantivy::IndexReader;
 use tauri::{AppHandle, Emitter};
 
 use super::entry::FileEntry;
-use super::fs_events::{self, Event, RESUMES};
+use super::fs_events::{self, Burst, Kind, RESUMES};
 use super::listing::Lister;
 use super::{asked_path, blocking, person_window};
 
@@ -62,7 +62,7 @@ pub struct IndexStatus {
 }
 
 enum Message {
-    Events(Vec<Event>),
+    Events(Burst),
     Note(PathBuf),
     Grant,
 }
@@ -163,13 +163,20 @@ impl Batch {
             Message::Note(path) => {
                 self.changed.insert(path);
             }
-            Message::Events(events) => {
-                for event in events {
-                    self.last = self.last.max(event.id);
-                    if event.rescan {
-                        self.rescan.insert(event.path);
-                    } else {
-                        self.changed.insert(event.path);
+            Message::Events(burst) => {
+                self.last = self.last.max(burst.through);
+                for event in burst.events {
+                    match event.kind {
+                        Kind::Rescan => {
+                            self.rescan.insert(event.path);
+                        }
+                        Kind::Renamed { from, to } => {
+                            self.changed.insert(from);
+                            self.changed.insert(to);
+                        }
+                        Kind::Created | Kind::Modified | Kind::Removed => {
+                            self.changed.insert(event.path);
+                        }
                     }
                 }
             }
@@ -421,6 +428,20 @@ fn shared(app: &AppHandle) -> Option<&'static Arc<Shared>> {
         })
     });
     if let Some(receiver) = receiver {
+        let events = fs_events::subscribe();
+        let forward = shared.clone();
+        let spawned = std::thread::Builder::new()
+            .name("misty-files-index-events".into())
+            .spawn(move || {
+                while let Some(burst) = events.recv() {
+                    if forward.following.load(Ordering::SeqCst) {
+                        forward.send(Message::Events(burst));
+                    }
+                }
+            });
+        if let Err(error) = spawned {
+            eprintln!("Files' search index couldn't follow changes: {error}");
+        }
         let actor = Actor {
             shared: shared.clone(),
             root,
@@ -445,14 +466,6 @@ pub fn start_indexing(app: &AppHandle) {
 pub fn grant_changed() {
     if let Some(shared) = SHARED.get() {
         shared.send(Message::Grant);
-    }
-}
-
-pub(crate) fn take(events: Vec<Event>) {
-    if let Some(shared) = SHARED.get() {
-        if shared.following.load(Ordering::SeqCst) {
-            shared.send(Message::Events(events));
-        }
     }
 }
 
@@ -523,6 +536,7 @@ fn search(
     shared: &Shared,
     text: &str,
     scope: Option<PathBuf>,
+    narrow: &query::Narrow,
     limit: usize,
     current: &dyn Fn() -> bool,
 ) -> Result<Vec<FileEntry>, String> {
@@ -537,7 +551,7 @@ fn search(
         ),
         None => None,
     };
-    let hits = match query::matches(&reader, &fields, text, scope.as_deref(), limit, current)? {
+    let hits = match query::matches(&reader, &fields, text, scope.as_deref(), narrow, limit, current)? {
         Ok(hits) => hits,
         Err(query::Superseded) => return Err(SUPERSEDED.into()),
     };
@@ -567,8 +581,10 @@ pub async fn files_search(
     query: String,
     scope: Option<String>,
     limit: usize,
+    narrow: Option<query::Narrow>,
 ) -> Result<Vec<FileEntry>, String> {
     person_window(&webview)?;
+    let narrow = narrow.unwrap_or_default();
     let scope = scope
         .filter(|scope| !scope.trim().is_empty())
         .map(|scope| asked_path(&scope))
@@ -594,6 +610,7 @@ pub async fn files_search(
             &shared,
             &query,
             scope,
+            &narrow,
             limit.clamp(1, MOST_RESULTS),
             &current,
         )
@@ -616,25 +633,24 @@ pub async fn files_index_status(webview: tauri::Webview) -> Result<IndexStatus, 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::files::fs_events::Event;
 
     #[test]
     fn a_burst_keeps_rescans_apart_and_remembers_its_last_event() {
         let mut batch = Batch::default();
-        batch.add(Message::Events(vec![
-            Event {
-                path: PathBuf::from("/home/a.txt"),
-                rescan: false,
-                id: 7,
-            },
-            Event {
-                path: PathBuf::from("/home/deep"),
-                rescan: true,
-                id: 9,
-            },
-        ]));
+        batch.add(Message::Events(Burst {
+            events: vec![
+                Event::new(PathBuf::from("/home/a.txt"), Kind::Modified, 7),
+                Event::rescan(PathBuf::from("/home/deep"), 9),
+                Event::renamed(PathBuf::from("/home/old"), PathBuf::from("/home/new"), 8),
+            ],
+            through: 9,
+        }));
         batch.add(Message::Note(PathBuf::from("/home/b.txt")));
         assert_eq!(batch.last, 9);
-        assert_eq!(batch.changed.len(), 2);
+        assert_eq!(batch.changed.len(), 4);
+        assert!(batch.changed.contains(&PathBuf::from("/home/old")));
+        assert!(batch.changed.contains(&PathBuf::from("/home/new")));
         assert_eq!(batch.rescan.len(), 1);
         assert!(!batch.grant);
     }

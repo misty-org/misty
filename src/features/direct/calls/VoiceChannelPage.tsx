@@ -107,7 +107,6 @@ function Lobby({
               <>
                 <DeviceChoices
                   kind="audioinput"
-                  title="Microphone"
                   value={mic}
                   onPick={(deviceId) => savedCallDevice.audioinput.getState().set(deviceId)}
                 />
@@ -128,7 +127,6 @@ function Lobby({
             menu={
               <DeviceChoices
                 kind="videoinput"
-                title="Camera"
                 value={camera}
                 onPick={(deviceId) => savedCallDevice.videoinput.getState().set(deviceId)}
               />

@@ -119,10 +119,9 @@ export function AccountIsland(props: {
       {picture.dialog}
       <CustomStatusDialog open={statusOpen} onOpenChange={setStatusOpen} />
       <div className="ml-auto flex flex-none items-center gap-2">
-        {expired ? null : <CallAudioControls onVoiceSettings={() => openSettings("voice")} />}
+        {expired ? null : <CallAudioControls quiet onVoiceSettings={() => openSettings("voice")} />}
         <IconButton
           label="Settings"
-          variant="secondary"
           aria-pressed={props.settingsOpen}
           onPointerEnter={() => void preloadSettingsWorkspace().catch(() => undefined)}
           onFocus={() => void preloadSettingsWorkspace().catch(() => undefined)}

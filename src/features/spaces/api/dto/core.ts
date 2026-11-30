@@ -59,6 +59,14 @@ export interface SpaceInvitationPreview {
   expires_at: string;
 }
 
+export interface SpaceMessageArtifact {
+  id: string;
+  name: string;
+  mime: string;
+  size: number;
+  current_version: number;
+}
+
 export interface SpaceMessage {
   seq: number;
   id: string;
@@ -74,7 +82,7 @@ export interface SpaceMessage {
   sender_agent_id?: string;
   sender?: SpaceMessageSender;
   content: MessageSpan[];
-  file_node_ids: string[];
+  artifacts?: SpaceMessageArtifact[];
   attachments?: MessageAttachment[];
   reactions?: SpaceMessageReaction[];
   reply_to_message_id?: string;

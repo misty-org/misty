@@ -1,15 +1,19 @@
 import { useState, type ReactNode } from "react";
 import {
-  InUseMark,
   TagDots,
   type CollectionColumn,
   type CollectionItem,
   type ColumnBrowserRow,
 } from "@misty/ui";
-import { personTone } from "@/features/agents";
-import { driveThumbnailUrl, FileNameIcon, thumbnailUrl } from "@/features/files";
-import { driveInUsePeople, driveSyncMark } from "../drive";
+import {
+  FileNameIcon,
+  frameUrl,
+  previewKind,
+  sourceThumbnailUrl,
+  thumbnailUrl,
+} from "@/features/files";
 import { formatBytes, formatDate, isPictured, kindOf } from "./format";
+import { isMac } from "./key_labels";
 import { itemShape, type FileItem } from "./model";
 
 const THUMBNAIL_PX = 256;
@@ -41,14 +45,17 @@ export const itemIcon = (item: FileItem) => (
 
 const tagMarks = (item: FileItem) => (item.tags.length ? <TagDots tags={item.tags} /> : undefined);
 
-export const driveHasContent = (state: string) => state !== "online" && state !== "downloading";
-
 export function thumbnailFor(item: FileItem): string | undefined {
   if (item.folder || !isPictured(item.name)) return undefined;
   const from = item.source;
   if (from.kind === "disk") return thumbnailUrl(from.entry.path, item.modifiedMs, THUMBNAIL_PX);
-  if (from.kind === "drive" && from.entry.kind === "file" && driveHasContent(from.entry.state))
-    return driveThumbnailUrl(from.entry.space_id, from.entry.path, item.modifiedMs, THUMBNAIL_PX);
+  if (from.kind === "source")
+    return sourceThumbnailUrl(
+      from.source,
+      from.stat.path,
+      from.stat.etag ?? String(from.stat.modified),
+      THUMBNAIL_PX,
+    );
   return undefined;
 }
 
@@ -74,8 +81,6 @@ export function collectionItem(
     dropTarget: boolean;
   },
 ): CollectionItem {
-  const drive = item.source.kind === "drive" ? item.source.entry : undefined;
-  const inUse = drive ? driveInUsePeople(drive, personTone) : [];
   return {
     id: item.id,
     title: item.name,
@@ -89,8 +94,9 @@ export function collectionItem(
       size: itemShape(item) === "folder" ? undefined : item.size,
     },
     marks: tagMarks(item),
-    marker: inUse.length ? <InUseMark people={inUse} /> : undefined,
-    sync: drive && drive.kind === "file" ? driveSyncMark(drive) : undefined,
+    snippet: item.found?.snippet || undefined,
+    frames: framesFor(item),
+    snippetAt: item.found?.atMs !== undefined ? momentOf(item.found.atMs) : undefined,
     dropTarget: options.dropTarget,
     menu: options.menu,
     menuLabel: `Actions for ${item.name}`,
@@ -98,6 +104,25 @@ export function collectionItem(
     onOpen: () => options.onOpen(item),
     selectable: true,
   };
+}
+
+const FRAME_COUNT = 10;
+
+function framesFor(item: FileItem): string[] | undefined {
+  if (item.folder || item.source.kind !== "disk" || !isMac) return undefined;
+  if (previewKind(item.name, "") !== "video") return undefined;
+  const path = item.source.entry.path;
+  return Array.from({ length: FRAME_COUNT }, (_, index) =>
+    frameUrl(path, index, item.modifiedMs, THUMBNAIL_PX),
+  );
+}
+
+function momentOf(ms: number) {
+  const seconds = Math.floor(ms / 1000);
+  const hours = Math.floor(seconds / 3600);
+  const minutes = Math.floor((seconds % 3600) / 60);
+  const rest = String(seconds % 60).padStart(2, "0");
+  return hours ? `${hours}:${String(minutes).padStart(2, "0")}:${rest}` : `${minutes}:${rest}`;
 }
 
 export function columnRow(item: FileItem, cut: boolean): ColumnBrowserRow {

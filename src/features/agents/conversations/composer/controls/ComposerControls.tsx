@@ -17,7 +17,6 @@ import {
   IconButton,
   Mark,
   MenuItem,
-  MenuLabel,
   MenuRadioGroup,
   MenuRadioItem,
   MenuSeparator,
@@ -125,7 +124,6 @@ export function engineModeItem(props: {
   if (modes.length < 2 || !current) return null;
   const rows = (
     <>
-      <MenuLabel>Mode</MenuLabel>
       <MenuRadioGroup
         value={current.id}
         onValueChange={(id) => {
@@ -165,8 +163,10 @@ export function vimItem(props: { on: boolean; mode: VimMode }): ActionBarItem | 
     priority: 2,
     rows: (
       <>
-        <MenuLabel>Vim keys</MenuLabel>
-        <MenuItem label="Turn off" onSelect={() => useComposerVim.getState().toggle(false)} />
+        <MenuItem
+          label="Turn off Vim keys"
+          onSelect={() => useComposerVim.getState().toggle(false)}
+        />
       </>
     ),
   });
@@ -251,7 +251,6 @@ export function modelEffortItem(props: {
         }));
   const rows = (
     <>
-      <MenuLabel>{props.engineName ?? "Model"}</MenuLabel>
       <MenuRadioGroup value={value} onValueChange={(model) => pick(model, effortFor(model))}>
         {list.map((model) => (
           <MenuRadioItem key={model.id} value={model.id} label={model.label} />
@@ -260,7 +259,6 @@ export function modelEffortItem(props: {
       {efforts.length ? (
         <>
           <MenuSeparator />
-          <MenuLabel>Reasoning effort</MenuLabel>
           <MenuRadioGroup value={effort} onValueChange={setEffort}>
             {efforts.map((level) => (
               <MenuRadioItem key={level} value={level} label={effortLabel(level, current)} />

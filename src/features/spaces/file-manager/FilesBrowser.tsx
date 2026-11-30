@@ -17,7 +17,7 @@ export function FilesBrowser({
   pick,
   footer,
 }: {
-  /** The disk grant is on; off, Files reaches the Space drives and the person's projects only. */
+  /** The disk grant is on; off, Files reaches the person's projects only. */
   granted: boolean;
   /** Where it opens. */
   start: FilesPlace;

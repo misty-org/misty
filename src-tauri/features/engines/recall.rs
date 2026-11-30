@@ -271,7 +271,6 @@ pub(crate) async fn agent_memory_list(
             .await
             .map_err(|error| error.to_string())?;
     if let Some(space) = space_id.filter(|space| !space.is_empty()) {
-        super::agent_memory::index::listen(tauri::Manager::app_handle(&webview));
         super::agent_memory::index::fresh(&store, &space, &agent_id).await;
         let (store, agent) = (store.clone(), agent_id.clone());
         let listed = tauri::async_runtime::spawn_blocking(move || {

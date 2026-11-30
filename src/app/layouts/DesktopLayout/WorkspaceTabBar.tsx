@@ -23,7 +23,8 @@ import { usePlayingSources } from "./page_media_views";
 import { GroupMenu, TabMenu } from "./WorkspaceTabMenus";
 import { NewTabMenu } from "./NewTabMenu";
 import { WorkspaceTabIcon } from "./WorkspaceTabIcon";
-import { preloadWorkspaceSurface } from "./workspace_surface_loaders";import { windowsCaptionSlotId } from "./WindowsTitlebarControls";
+import { preloadWorkspaceSurface } from "./workspace_surface_loaders";
+import { windowsCaptionSlotId } from "./WindowsTitlebarControls";
 
 export function WorkspaceTabBar(props: {
   gridColumn: number;

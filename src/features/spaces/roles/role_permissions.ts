@@ -40,4 +40,15 @@ export const permissionGroups: { title: string; permissions: PermissionInfo[] }[
     title: "Agents",
     permissions: [{ permission: "ask.run", label: "Ask the Space's agents" }],
   },
+  {
+    title: "Artifacts",
+    permissions: [
+      { permission: "artifacts.write", label: "Save artifacts" },
+      { permission: "artifacts.manage", label: "Manage artifacts" },
+    ],
+  },
+  {
+    title: "Projects",
+    permissions: [{ permission: "tasks.manage", label: "Manage others' tasks" }],
+  },
 ];

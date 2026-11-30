@@ -6,7 +6,7 @@ use std::{
 };
 
 use super::checked::{CheckedDir, DirItem, Gate, ItemKind, Verdict};
-use super::place::{cancelled, copy_file, is_cancelled};
+use super::place::{cancelled, copy_file, is_cancelled, stream_file};
 use super::{closed, closed_places};
 use crate::Access;
 
@@ -180,6 +180,7 @@ fn finish_dir(dir: &CheckedDir, mode: u32, modified: Option<SystemTime>) {
 
 struct Copier<'a> {
     gate: Gate,
+    resume: bool,
     outcome: CopyOutcome,
     progress: &'a mut dyn FnMut(u64, &Path) -> bool,
 }
@@ -228,7 +229,7 @@ impl Copier<'_> {
                         }
                         Err(error) => return Err(error),
                     };
-                    target.create_dir(&item.name)?;
+                    make_dir(target, &item.name, self.resume)?;
                     let made = target.child(&item.name, Access::Write)?;
                     self.dir(&inner, &made, depth + 1)?;
                     finish_dir(&made, item.mode, item.modified);
@@ -236,9 +237,14 @@ impl Copier<'_> {
                 }
                 ItemKind::File => {
                     let progress = &mut *self.progress;
-                    let copied = copy_file(source, &item.name, target, &item.name, &mut |bytes| {
-                        progress(bytes, &from)
-                    });
+                    let copied = copy_or_continue(
+                        source,
+                        &item.name,
+                        target,
+                        &item.name,
+                        self.resume,
+                        &mut |bytes| progress(bytes, &from),
+                    );
                     match copied {
                         Ok(bytes) => {
                             self.outcome.bytes += bytes;
@@ -251,6 +257,9 @@ impl Copier<'_> {
                     }
                 }
                 ItemKind::Link => {
+                    if self.resume && target.stat_at(&item.name).is_ok() {
+                        continue;
+                    }
                     let points = source.read_link(&item.name)?;
                     if self.gate == Gate::App || link_stays_inside(depth, &points) {
                         target.sys().symlink(&points, &item.name, &from)?;
@@ -266,6 +275,43 @@ impl Copier<'_> {
     }
 }
 
+fn make_dir(target: &CheckedDir, name: &OsStr, resume: bool) -> io::Result<()> {
+    match target.create_dir(name) {
+        Err(error) if resume && error.kind() == io::ErrorKind::AlreadyExists => {
+            match target.stat_at(name) {
+                Ok(stat) if stat.kind == ItemKind::Dir => Ok(()),
+                _ => Err(error),
+            }
+        }
+        other => other,
+    }
+}
+
+fn copy_or_continue(
+    from_dir: &CheckedDir,
+    from: &OsStr,
+    to_dir: &CheckedDir,
+    to: &OsStr,
+    resume: bool,
+    progress: &mut dyn FnMut(u64) -> bool,
+) -> io::Result<u64> {
+    if resume {
+        if let Ok(there) = to_dir.stat_at(to) {
+            let wanted = from_dir.stat_at(from)?;
+            if there.kind == ItemKind::File && there.len <= wanted.len {
+                if !progress(there.len) {
+                    return Err(cancelled());
+                }
+                return stream_file(from_dir, from, to_dir, to, there.len.max(1), progress);
+            }
+            if there.kind == ItemKind::File {
+                to_dir.remove_file(to)?;
+            }
+        }
+    }
+    copy_file(from_dir, from, to_dir, to, progress)
+}
+
 pub fn copy_tree_checked(
     from: &Path,
     to_dir: &Path,
@@ -273,7 +319,18 @@ pub fn copy_tree_checked(
     who: WalkFor,
     progress: &mut dyn FnMut(u64, &Path) -> bool,
 ) -> io::Result<CopyOutcome> {
-    copy_tree_with(from, to_dir, to_name, who.gate(), progress)
+    copy_tree_with(from, to_dir, to_name, who.gate(), false, progress)
+}
+
+pub fn copy_tree_resumable(
+    from: &Path,
+    to_dir: &Path,
+    to_name: &OsStr,
+    who: WalkFor,
+    resume: bool,
+    progress: &mut dyn FnMut(u64, &Path) -> bool,
+) -> io::Result<CopyOutcome> {
+    copy_tree_with(from, to_dir, to_name, who.gate(), resume, progress)
 }
 
 pub(crate) fn copy_tree_with(
@@ -281,6 +338,7 @@ pub(crate) fn copy_tree_with(
     to_dir: &Path,
     to_name: &OsStr,
     gate: Gate,
+    resume: bool,
     progress: &mut dyn FnMut(u64, &Path) -> bool,
 ) -> io::Result<CopyOutcome> {
     let (source_parent, name) = CheckedDir::open_parent(from, Access::Read, gate)?;
@@ -290,6 +348,7 @@ pub(crate) fn copy_tree_with(
     let from_real = source_parent.path().join(&name);
     let mut copy = Copier {
         gate,
+        resume,
         outcome: CopyOutcome::default(),
         progress,
     };
@@ -304,8 +363,8 @@ pub(crate) fn copy_tree_with(
                     format!("{} can't go inside itself.", name.to_string_lossy()),
                 ));
             }
-            target_parent.create_dir(&to_name)?;
-            created = true;
+            make_dir(&target_parent, &to_name, resume)?;
+            created = !resume;
             let target = target_parent.child(&to_name, Access::Write)?;
             copy.dir(&source, &target, 0)?;
             finish_dir(&target, stat.mode, stat.modified);
@@ -314,11 +373,12 @@ pub(crate) fn copy_tree_with(
         })(),
         ItemKind::File => {
             let progress = &mut *copy.progress;
-            copy_file(
+            copy_or_continue(
                 &source_parent,
                 &name,
                 &target_parent,
                 &to_name,
+                resume,
                 &mut |bytes| progress(bytes, &from_real),
             )
             .map(|bytes| {

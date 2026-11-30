@@ -5,6 +5,8 @@ pub mod agent_catalog;
 pub mod agents;
 mod app;
 pub mod apps;
+pub mod artifacts;
+pub mod background;
 pub mod bots;
 #[cfg(desktop)]
 pub mod browser;
@@ -18,9 +20,10 @@ pub mod known_names;
 #[cfg(desktop)]
 pub mod pets;
 pub mod project;
+pub mod models;
 pub mod registry;
-pub mod spaces_drive;
-pub mod spaces_folders;
+pub mod server_api;
+pub mod sources_app;
 mod voice;
 
 pub fn run() {

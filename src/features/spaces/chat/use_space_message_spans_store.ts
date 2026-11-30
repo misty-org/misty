@@ -98,8 +98,8 @@ export function patchedBySpaceEvent(
   if (event.type === "message.updated") {
     if (!Array.isArray(payload.content) || !messageId) return null;
     const content = payload.content as SpaceMessage["content"];
-    const fileNodeIds = Array.isArray(payload.file_node_ids)
-      ? (payload.file_node_ids as string[])
+    const artifacts = Array.isArray(payload.artifacts)
+      ? (payload.artifacts as SpaceMessage["artifacts"])
       : undefined;
     const editedAt = typeof payload.edited_at === "string" ? payload.edited_at : undefined;
     return current.map((message) =>
@@ -107,7 +107,7 @@ export function patchedBySpaceEvent(
         ? {
             ...message,
             content,
-            file_node_ids: fileNodeIds ?? message.file_node_ids,
+            artifacts: artifacts ?? message.artifacts,
             edited_at: editedAt ?? message.edited_at,
           }
         : message,
@@ -164,7 +164,6 @@ export function messageFromSpaceEvent(event: SpaceEvent): SpaceMessage | undefin
     typeof payload.space_id !== "string" ||
     typeof payload.seq !== "number" ||
     !Array.isArray(payload.content) ||
-    !Array.isArray(payload.file_node_ids) ||
     typeof payload.sender_user_id !== "string" ||
     typeof payload.sender_name !== "string" ||
     typeof payload.sender_kind !== "string" ||

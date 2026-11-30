@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { OFFERED_ENGINES } from "@/features/engine-config/channels";
 import { useRegistry } from "@/native/registry";
 
 export type EngineInstallRoute = "maker-build" | "npm" | "script" | "none";
@@ -11,8 +12,13 @@ export interface CatalogEngine {
   install: { route: EngineInstallRoute; npm?: string; windows?: string };
 }
 
-export const useRegistryEngines = (): readonly CatalogEngine[] =>
-  useRegistry((state) => state.engines) as readonly CatalogEngine[];
+export function useRegistryEngines(): readonly CatalogEngine[] {
+  const engines = useRegistry((state) => state.engines) as readonly CatalogEngine[];
+  return useMemo(
+    () => OFFERED_ENGINES.flatMap((id) => engines.filter((engine) => engine.id === id)),
+    [engines],
+  );
+}
 
 export function useRegistryEngineIds(): readonly string[] {
   const engines = useRegistryEngines();

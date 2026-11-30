@@ -3,6 +3,8 @@ import { readRunFollow } from "../../../runs/invocations/invocation_subscription
 import { watchAllRunEvents } from "../../../runs/local-run/local_run_events";
 import type {
   AiInvocationEvent,
+  EngineHelperKind,
+  EngineHelperState,
   EnginePlanReview,
   EngineQuestion,
   EngineTodo,
@@ -14,19 +16,21 @@ export interface EngineAsk {
   settled: boolean;
 }
 
-export interface EngineChildRow {
+export interface EngineHelperStep {
   id: string;
   name: string;
   state: "running" | "completed" | "failed";
   detail?: string;
 }
 
-export interface EngineSubagent {
+export interface EngineHelper {
   id: string;
-  name: string;
-  goal: string;
-  state: "running" | "completed" | "failed";
-  rows: EngineChildRow[];
+  kind: EngineHelperKind;
+  title: string;
+  state: EngineHelperState;
+  summary?: string;
+  steps: EngineHelperStep[];
+  told: boolean;
 }
 
 export interface EngineTurn {
@@ -34,6 +38,7 @@ export interface EngineTurn {
   answering: boolean;
   asks: EngineAsk[];
   todos: EngineTodo[];
+  todosNote?: string;
   planDraft: string;
   plan?: EnginePlanReview;
   compacting: boolean;
@@ -41,7 +46,7 @@ export interface EngineTurn {
   model?: string;
   effort?: string;
   background: number;
-  subagents: EngineSubagent[];
+  helpers: EngineHelper[];
   tools: Record<string, { name: string; goal: string }>;
   ended: boolean;
 }
@@ -54,7 +59,7 @@ const blank = (): EngineTurn => ({
   planDraft: "",
   compacting: false,
   background: 0,
-  subagents: [],
+  helpers: [],
   tools: {},
   ended: false,
 });
@@ -108,7 +113,29 @@ export function reduceEngineTurn(turn: EngineTurn, event: AiInvocationEvent): En
         ),
       };
     case "engine.todos":
-      return { ...turn, todos: mergeTodos(turn.todos, event.items ?? [], event.replace) };
+      return {
+        ...turn,
+        todos: mergeTodos(turn.todos, event.items ?? [], event.replace),
+        todosNote: event.replace ? event.explanation || undefined : turn.todosNote,
+      };
+    case "helper.started":
+    case "helper.updated":
+    case "helper.ended": {
+      const existing = turn.helpers.find((helper) => helper.id === event.helperId);
+      const next: EngineHelper = {
+        id: event.helperId,
+        kind: event.kind ?? existing?.kind ?? "agent",
+        title: event.title?.trim() || existing?.title || turn.tools[event.helperId]?.goal || "",
+        state:
+          existing && endedState(existing.state) && event.type !== "helper.ended"
+            ? existing.state
+            : event.state,
+        summary: event.summary || existing?.summary,
+        steps: existing?.steps ?? [],
+        told: true,
+      };
+      return { ...turn, helpers: upsertHelper(turn.helpers, next) };
+    }
     case "engine.plan_draft":
       return { ...turn, planDraft: event.replace ? event.text : turn.planDraft + event.text };
     case "engine.plan_review":
@@ -136,24 +163,24 @@ export function reduceEngineTurn(turn: EngineTurn, event: AiInvocationEvent): En
           tools: { ...turn.tools, [event.toolCallId]: { name: event.toolName, goal: "" } },
         };
       const parent = event.parentToolCallId;
-      const row: EngineChildRow = { id: event.toolCallId, name: event.toolName, state: "running" };
-      const existing = turn.subagents.find((subagent) => subagent.id === parent);
-      const task = turn.tools[parent];
-      const subagent: EngineSubagent = existing
-        ? { ...existing, state: "running", rows: [...existing.rows, row] }
+      const step: EngineHelperStep = {
+        id: event.toolCallId,
+        name: event.toolName,
+        state: "running",
+      };
+      const existing = turn.helpers.find((helper) => helper.id === parent);
+      if (existing?.steps.some((item) => item.id === step.id)) return turn;
+      const helper: EngineHelper = existing
+        ? { ...existing, steps: [...existing.steps, step] }
         : {
             id: parent,
-            name: task?.name ?? "Task",
-            goal: task?.goal ?? "",
-            state: "running",
-            rows: [row],
+            kind: "agent",
+            title: turn.tools[parent]?.goal ?? "",
+            state: "working",
+            steps: [step],
+            told: false,
           };
-      return {
-        ...turn,
-        subagents: existing
-          ? turn.subagents.map((item) => (item.id === parent ? subagent : item))
-          : [...turn.subagents, subagent],
-      };
+      return { ...turn, helpers: upsertHelper(turn.helpers, helper) };
     }
     case "tool.detail": {
       const detail = event.activity.detail;
@@ -165,14 +192,14 @@ export function reduceEngineTurn(turn: EngineTurn, event: AiInvocationEvent): En
       return {
         ...turn,
         tools,
-        subagents: turn.subagents.map((subagent) => ({
-          ...subagent,
-          goal:
-            subagent.id === event.toolCallId && !subagent.goal
+        helpers: turn.helpers.map((helper) => ({
+          ...helper,
+          title:
+            helper.id === event.toolCallId && !helper.title
               ? goalOf(event.activity.input)
-              : subagent.goal,
-          rows: subagent.rows.map((row) =>
-            row.id === event.toolCallId && detail ? { ...row, detail } : row,
+              : helper.title,
+          steps: helper.steps.map((step) =>
+            step.id === event.toolCallId && detail ? { ...step, detail } : step,
           ),
         })),
       };
@@ -182,13 +209,15 @@ export function reduceEngineTurn(turn: EngineTurn, event: AiInvocationEvent): En
       const state = event.type === "tool.failed" ? "failed" : "completed";
       return {
         ...turn,
-        subagents: turn.subagents.map((subagent) =>
-          subagent.id === event.toolCallId
-            ? { ...subagent, state }
+        helpers: turn.helpers.map((helper) =>
+          helper.id === event.toolCallId
+            ? helper.told
+              ? helper
+              : { ...helper, state: state === "failed" ? "failed" : "done" }
             : {
-                ...subagent,
-                rows: subagent.rows.map((row) =>
-                  row.id === event.toolCallId ? { ...row, state } : row,
+                ...helper,
+                steps: helper.steps.map((step) =>
+                  step.id === event.toolCallId ? { ...step, state } : step,
                 ),
               },
         ),
@@ -203,10 +232,21 @@ export function reduceEngineTurn(turn: EngineTurn, event: AiInvocationEvent): En
         compacting: false,
         retry: undefined,
         asks: turn.asks.map((ask) => ({ ...ask, settled: true })),
-        subagents: turn.subagents.map((subagent) =>
-          subagent.state === "running"
-            ? { ...subagent, state: event.type === "invocation.completed" ? "completed" : "failed" }
-            : subagent,
+        helpers: turn.helpers.map((helper) =>
+          endedState(helper.state)
+            ? helper
+            : {
+                ...helper,
+                state:
+                  event.type === "invocation.completed"
+                    ? "done"
+                    : event.type === "invocation.canceled"
+                      ? "stopped"
+                      : "failed",
+                steps: helper.steps.map((step) =>
+                  step.state === "running" ? { ...step, state: "failed" } : step,
+                ),
+              },
         ),
       };
     default:
@@ -214,9 +254,20 @@ export function reduceEngineTurn(turn: EngineTurn, event: AiInvocationEvent): En
   }
 }
 
+export function endedState(state: EngineHelperState) {
+  return state === "done" || state === "failed" || state === "stopped";
+}
+
+function upsertHelper(helpers: EngineHelper[], next: EngineHelper) {
+  return helpers.some((helper) => helper.id === next.id)
+    ? helpers.map((helper) => (helper.id === next.id ? next : helper))
+    : [...helpers, next];
+}
+
 const engineEvent = (type: string) =>
   type === "thinking.delta" ||
   type.startsWith("engine.") ||
+  type.startsWith("helper.") ||
   type.startsWith("tool.") ||
   type === "response.delta" ||
   type.startsWith("invocation.");
@@ -251,7 +302,10 @@ export async function restoreEngineTurn(runId: string) {
   const follow = await readRunFollow(runId).catch(() => undefined);
   if (
     !follow?.events.some(
-      (event) => event.type === "thinking.delta" || event.type.startsWith("engine."),
+      (event) =>
+        event.type === "thinking.delta" ||
+        event.type.startsWith("engine.") ||
+        event.type.startsWith("helper."),
     )
   )
     return;

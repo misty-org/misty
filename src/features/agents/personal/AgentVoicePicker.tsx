@@ -59,13 +59,7 @@ export function AgentVoicePicker({
     );
   if (error || !voices)
     return (
-      <PaneLoading
-        label="Starting Voicebox"
-        what="Voicebox"
-        inline
-        error={error}
-        onRetry={retry}
-      />
+      <PaneLoading label="Starting Voicebox" what="Voicebox" inline error={error} onRetry={retry} />
     );
   return (
     <div id={id} role="group" aria-label="Voice" className="grid max-h-64 overflow-y-auto">

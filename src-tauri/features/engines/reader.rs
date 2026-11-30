@@ -492,6 +492,12 @@ impl TurnCore {
             EngineEvent::PlanReviewReady { record, context } => {
                 state.gen_end();
                 let mut record = *record;
+                if record.run_id.is_none() {
+                    record.run_id = Some(self.run_id.clone());
+                }
+                if record.session_id.is_empty() {
+                    record.session_id = state.native_session_id.clone().unwrap_or_default();
+                }
                 if let Some(db) = &self.db {
                     match plan_review::record_review(db, &record) {
                         Ok(revision) => record.revision = revision,
@@ -716,6 +722,16 @@ impl TurnCore {
                     "background_tasks",
                     serde_json::json!({ "pending": pending }),
                 );
+            }
+            EngineEvent::Todos(todos) => {
+                if let Ok(value) = serde_json::to_value(todos) {
+                    state.push(&self.sink, &self.run_id, &self.engine_id, "todos", value);
+                }
+            }
+            EngineEvent::Helper(helper) => {
+                if let Ok(value) = serde_json::to_value(helper) {
+                    state.push(&self.sink, &self.run_id, &self.engine_id, "helper", value);
+                }
             }
             EngineEvent::Scope { parent } => {
                 state.push(

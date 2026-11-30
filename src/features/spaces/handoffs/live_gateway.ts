@@ -8,7 +8,6 @@ import { LiveNoteBodyEditor } from "../journal/notes/components/LiveNoteBodyEdit
 import { handoffBody } from "./space_posts";
 import { VisibilityMenu } from "../components/VisibilityMenu";
 import { setItemVisibility, type ItemVisibility } from "../api/visibility";
-import { driveFileById } from "../drive/drive_files";
 
 const noteChanged = (spaceId: string) =>
   window.dispatchEvent(
@@ -20,8 +19,6 @@ export const liveGateway = {
     const me = useUserStore.getState().me;
     return me ? { userId: me.id, name: me.username || me.email } : undefined;
   },
-
-  driveFile: (spaceId: string, itemId: string) => driveFileById(spaceId, itemId),
 
   async createNotebookDoc(spaceId: string, title: string, markdown: string) {
     const note = await notesApi.createWithMarkdown(spaceId, title, markdown);

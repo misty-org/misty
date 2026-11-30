@@ -206,10 +206,6 @@ pub(crate) use crate::agents::run_control::step_pictures::{
 pub(crate) use crate::agents::run_control::tool_gate::{
     __cmd__agent_program_opens, __tauri_command_name_agent_program_opens, agent_program_opens,
 };
-pub(crate) use crate::agents::run_control::turn_rewind::{
-    __cmd__agent_turn_files, __cmd__agent_turn_restore, __tauri_command_name_agent_turn_files,
-    __tauri_command_name_agent_turn_restore, agent_turn_files, agent_turn_restore,
-};
 pub(crate) use crate::agents::run_control::windows::{
     __cmd__agent_window_account, __tauri_command_name_agent_window_account, agent_window_account,
 };

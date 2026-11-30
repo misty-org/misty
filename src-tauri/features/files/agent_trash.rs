@@ -1,7 +1,6 @@
 use std::path::{Path, PathBuf};
 
 use file_access::disk::fs_disk;
-use space_drive::SpaceId;
 use tauri::{AppHandle, Manager};
 
 use super::display_name;
@@ -11,7 +10,6 @@ mod moves;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Landed {
-    SpaceTrash,
     SystemTrash,
 }
 
@@ -23,49 +21,7 @@ fn connect(app: &AppHandle) -> Result<rusqlite::Connection, String> {
         .map_err(|error| error.to_string())
 }
 
-fn drive_item(path: &Path) -> Option<(SpaceId, String)> {
-    if !file_access::is_in_space_drive(path) {
-        return None;
-    }
-    for status in crate::spaces_drive::all_statuses() {
-        let Some(mount) = crate::spaces_drive::run_folder(&status.space_id.0) else {
-            continue;
-        };
-        let real_mount = file_access::fs::canonicalize(&mount).unwrap_or_else(|_| mount.clone());
-        let real_path = file_access::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
-        let inside = path
-            .strip_prefix(&mount)
-            .or_else(|_| real_path.strip_prefix(&real_mount));
-        if let Ok(inside) = inside {
-            return space_drive::names::path_from_components(inside)
-                .ok()
-                .map(|drive_path| (status.space_id.clone(), drive_path));
-        }
-    }
-    None
-}
-
 pub fn move_to_trash_for_agent(app: &AppHandle, path: &Path) -> Result<Landed, String> {
-    if let Some((space, drive_path)) = drive_item(path) {
-        let drive = crate::spaces_drive::drive()?;
-        let node = drive
-            .node_at(&space, &drive_path)
-            .map_err(crate::spaces_drive::error_text)?
-            .ok_or_else(|| format!("{} isn't there any more.", display_name(path)))?;
-        if drive
-            .in_trash(&space, &node.id)
-            .map_err(crate::spaces_drive::error_text)?
-        {
-            return Err(format!(
-                "{} is already in the Space's .trash, which only a person empties.",
-                display_name(path)
-            ));
-        }
-        drive
-            .trash(&space, &node.id)
-            .map_err(crate::spaces_drive::error_text)?;
-        return Ok(Landed::SpaceTrash);
-    }
     super::trash::attach(app);
     let (_, failures) = super::trash::trash_paths(&[path.to_path_buf()]);
     match failures.into_iter().next() {
@@ -143,6 +99,5 @@ mod tests {
         let source = include_str!("agent_trash.rs");
         let direct = ["trash", "::delete("].concat();
         assert!(!source.contains(&direct));
-        assert!(source.contains(".in_trash("));
     }
 }

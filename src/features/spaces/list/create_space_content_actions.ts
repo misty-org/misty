@@ -27,13 +27,13 @@ export function createSpaceContentActions(
     sendMessage: async (
       spaceId,
       text,
-      fileNodeIds = [],
+      artifactIds = [],
       attachmentIds = [],
       replyToMessageId = "",
       optimisticMessage,
     ) => {
       const trimmed = text.trim();
-      if (!trimmed && attachmentIds.length === 0 && fileNodeIds.length === 0) return;
+      if (!trimmed && attachmentIds.length === 0 && artifactIds.length === 0) return;
       set((state) => ({
         sending: true,
         error: null,
@@ -53,7 +53,7 @@ export function createSpaceContentActions(
         const response = await spacesApi.sendMessage(
           spaceId,
           spans,
-          fileNodeIds,
+          artifactIds,
           attachmentIds,
           replyToMessageId,
           optimisticMessage?.client_nonce,
@@ -92,14 +92,14 @@ export function createSpaceContentActions(
         throw error;
       }
     },
-    updateMessage: async (spaceId, messageId, text, fileNodeIds = [], content) => {
+    updateMessage: async (spaceId, messageId, text, artifactIds = [], content) => {
       set({
         error: null,
       });
       try {
         const spans =
           content ?? buildMessageSpans(text.trim(), get().membersBySpace[spaceId] ?? []);
-        const saved = await spacesApi.updateMessage(spaceId, messageId, spans, fileNodeIds);
+        const saved = await spacesApi.updateMessage(spaceId, messageId, spans, artifactIds);
         set((state) => ({
           messagesBySpace: {
             ...state.messagesBySpace,

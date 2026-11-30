@@ -1,29 +1,44 @@
 import type { GlobalAiMessage } from "../state/conversation_types";
 import { useMistyStore } from "../state/use_misty_store";
-import { MessageActions, notify, type MessageAction } from "@misty/ui";
+import {
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuTrigger,
+  MessageToolRows,
+  MessageTools,
+  notify,
+  type MessageTool,
+} from "@misty/ui";
 import { say, stopSaying, useSpeechSupport } from "@/features/voice";
 import { usePersonalAgentsStore } from "../../personal/personal_agents_store";
 import {
   Copy,
   Forward,
+  MessagesSquare,
   PencilLine,
+  Redo2,
   RefreshCw,
   Reply,
   RotateCcw,
   Square,
   ThumbsDown,
   ThumbsUp,
+  Undo2,
   Volume2,
 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
 import { useSpaceWindowStore } from "@/features/app-windows";
 import { spacesGateway } from "../../spaces-gateway/spaces_gateway";
 import { HandOffDialog } from "./HandOffDialog";
 import { formatCost } from "../../context-panel/chat_usage";
 import { formatTokens, tookText } from "./meta/format";
+import { createThreadFrom } from "./side_thread";
+import { forwardThread, rewindThread, useThreadTurns, type ThreadTurns } from "./thread_rewind";
+import { offers, useEngineConcepts, type EngineConcepts } from "../../engines/engine_concepts";
 
-export function AgentMessageActions(props: {
+export type AgentMessageToolProps = {
   conversationId?: string;
+  engine?: string;
   message: GlobalAiMessage;
   text: string;
   working: boolean;
@@ -31,62 +46,128 @@ export function AgentMessageActions(props: {
   resendable?: boolean;
   onRetry: (prompt: string) => void;
   onEdit?: (text: string) => void;
-  onReply?: (quote: string) => void;
+  onReply?: (quote: string, mine: boolean) => void;
+};
+
+export function AgentMessageFrame({
+  live,
+  render,
+  ...props
+}: AgentMessageToolProps & {
+  live?: boolean;
+  render: (bar: ReactNode, active: boolean) => ReactElement;
 }) {
   const { message } = props;
   const state = message.state ?? "completed";
   const user = message.role === "user";
   const [handOff, setHandOff] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [contextOpen, setContextOpen] = useState(false);
   useSpaceWindowStore((store) => store.identity.key);
-  const space = !user ? spacesGateway.maybe()?.sharedWindowSpace() : undefined;
-  const speech = useReadAloud(props.text, props.conversationId);
-  if (state === "pending" || state === "streaming") return null;
-  const canRetry = state === "failed" && message.retryable && props.retryPrompt;
-  const actions: MessageAction[] = [];
-  if (props.text)
-    actions.push({
-      id: "copy",
-      icon: Copy,
-      label: "Copy",
-      onSelect: () => navigator.clipboard.writeText(props.text),
-    });
-  if (user && props.onEdit)
-    actions.push({
-      id: "edit",
-      icon: PencilLine,
-      label: "Edit as new message",
-      onSelect: () => props.onEdit?.(props.text),
-    });
-  if (user && props.resendable)
-    actions.push({
-      id: "again",
-      icon: RefreshCw,
-      label: "Ask again",
-      disabled: props.working,
-      onSelect: () => props.onRetry(props.text),
-    });
-  if (!user && props.onReply && props.text)
-    actions.push({
+  const space = spacesGateway.maybe()?.sharedWindowSpace();
+  const speech = useReadAloud(props.text, user ? undefined : props.conversationId);
+  const threadTurns = useThreadTurns((store) =>
+    props.conversationId ? store.byThread[props.conversationId] : undefined,
+  );
+  const moving = useThreadTurns((store) =>
+    props.conversationId ? Boolean(store.moving[props.conversationId]) : false,
+  );
+  const concepts = useEngineConcepts(props.engine);
+  if (live || state === "pending" || state === "streaming") return render(undefined, false);
+  const tools = agentMessageTools(props, {
+    speech,
+    threadTurns,
+    moving,
+    concepts,
+    handOff: space ? () => setHandOff(true) : undefined,
+  });
+  if (!tools.length) return render(undefined, false);
+  return (
+    <>
+      <ContextMenu onOpenChange={setContextOpen}>
+        <ContextMenuTrigger asChild>
+          {render(
+            <MessageTools tools={tools} open={menuOpen} onOpenChange={setMenuOpen} />,
+            menuOpen || contextOpen,
+          )}
+        </ContextMenuTrigger>
+        <ContextMenuContent aria-label="Message actions">
+          <MessageToolRows tools={tools} />
+        </ContextMenuContent>
+      </ContextMenu>
+      {handOff && space ? (
+        <HandOffDialog space={space} draft={props.text} onClose={() => setHandOff(false)} />
+      ) : null}
+    </>
+  );
+}
+
+function agentMessageTools(
+  props: AgentMessageToolProps,
+  extra: {
+    speech: ReturnType<typeof useReadAloud>;
+    handOff?: () => void;
+    threadTurns?: ThreadTurns;
+    moving?: boolean;
+    concepts?: EngineConcepts;
+  },
+): MessageTool[] {
+  const { message, text } = props;
+  const state = message.state ?? "completed";
+  const user = message.role === "user";
+  const tools: MessageTool[] = [];
+  if (props.onReply && text)
+    tools.push({
       id: "reply",
       icon: Reply,
       label: "Reply",
-      onSelect: (event) => props.onReply?.(selectedText(event.currentTarget) || props.text),
+      quick: !(user && props.onEdit),
+      onSelect: () => props.onReply?.(selectedTextIn(message.id) || text, user),
     });
-  if (!user && props.text && space)
-    actions.push({
-      id: "handoff",
-      icon: Forward,
-      label: "Hand off",
-      onSelect: () => setHandOff(true),
+  if (user && props.onEdit)
+    tools.push({
+      id: "edit",
+      icon: PencilLine,
+      label: "Edit as new message",
+      quick: true,
+      onSelect: () => props.onEdit?.(text),
     });
+  if (
+    props.conversationId &&
+    state === "completed" &&
+    (!user || text) &&
+    offers(extra.concepts, "fork_at_turn")
+  ) {
+    const conversationId = props.conversationId;
+    tools.push({
+      id: "thread",
+      icon: MessagesSquare,
+      label: "Create thread",
+      quick: true,
+      onSelect: () => void createThreadFrom(conversationId, message.id),
+    });
+  }
+  if (text)
+    tools.push({
+      id: "copy",
+      icon: Copy,
+      label: "Copy text",
+      onSelect: () => void navigator.clipboard.writeText(text),
+    });
+  if (text && extra.speech)
+    tools.push({
+      id: "read",
+      icon: extra.speech.speaking ? Square : Volume2,
+      label: extra.speech.speaking ? "Stop reading" : "Read aloud",
+      onSelect: extra.speech.toggle,
+    });
+  if (text && extra.handOff)
+    tools.push({ id: "handoff", icon: Forward, label: "Hand off", onSelect: extra.handOff });
   if (!user && message.invocationId && props.conversationId && state === "completed") {
+    const conversationId = props.conversationId;
     const rate = (rating: "good" | "bad") =>
-      rateMessage(
-        props.conversationId!,
-        message.id,
-        message.rating === rating ? undefined : rating,
-      );
-    actions.push(
+      rateMessage(conversationId, message.id, message.rating === rating ? undefined : rating);
+    tools.push(
       {
         id: "good",
         icon: ThumbsUp,
@@ -103,29 +184,51 @@ export function AgentMessageActions(props: {
       },
     );
   }
-  if (!user && props.text && speech)
-    actions.push({
-      id: "read",
-      icon: speech.speaking ? Square : Volume2,
-      label: speech.speaking ? "Stop reading" : "Read aloud",
-      onSelect: speech.toggle,
+  const turn = extra.threadTurns?.turns.find((item) => item.runId === message.invocationId);
+  if (
+    !user &&
+    turn &&
+    extra.threadTurns &&
+    offers(extra.concepts, "rewind") &&
+    props.conversationId &&
+    turn.n !== extra.threadTurns.current
+  ) {
+    const conversationId = props.conversationId;
+    const back = turn.n < extra.threadTurns.current;
+    tools.push({
+      id: back ? "rewind" : "forward",
+      icon: back ? Undo2 : Redo2,
+      label: back ? "Rewind to here" : "Forward to here",
+      disabled: props.working || extra.moving,
+      onSelect: () =>
+        void (back ? rewindThread : forwardThread)(conversationId, turn.n).catch((error: unknown) =>
+          notify({
+            message: error instanceof Error ? error.message : String(error),
+            tone: "error",
+          }),
+        ),
     });
-  if (canRetry)
-    actions.push({
+  }
+  if (user && props.resendable)
+    tools.push({
+      id: "again",
+      icon: RefreshCw,
+      label: "Ask again",
+      disabled: props.working,
+      onSelect: () => props.onRetry(text),
+    });
+  if (state === "failed" && message.retryable && props.retryPrompt) {
+    const prompt = props.retryPrompt;
+    tools.push({
       id: "retry",
       icon: RotateCcw,
       label: "Try again",
+      quick: true,
       disabled: props.working,
-      onSelect: () => props.onRetry(props.retryPrompt!),
+      onSelect: () => props.onRetry(prompt),
     });
-  return (
-    <>
-      <MessageActions align="start" alwaysVisible actions={actions} />
-      {handOff && space ? (
-        <HandOffDialog space={space} draft={props.text} onClose={() => setHandOff(false)} />
-      ) : null}
-    </>
-  );
+  }
+  return tools;
 }
 
 function rateMessage(conversationId: string, messageId: string, rating?: "good" | "bad") {
@@ -143,9 +246,9 @@ function rateMessage(conversationId: string, messageId: string, rating?: "good" 
   }));
 }
 
-function selectedText(button: HTMLElement) {
+function selectedTextIn(messageId: string) {
   const selection = window.getSelection();
-  const message = button.closest("[data-message]");
+  const message = document.querySelector(`[data-message-id="${CSS.escape(messageId)}"]`);
   if (!selection || selection.isCollapsed || !message) return "";
   const range = selection.getRangeAt(0);
   return message.contains(range.commonAncestorContainer) ? selection.toString().trim() : "";

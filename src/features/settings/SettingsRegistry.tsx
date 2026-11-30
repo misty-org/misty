@@ -22,6 +22,7 @@ type SettingsArea =
   | "privacy"
   | "server"
   | "general"
+  | "files"
   | "interface"
   | "voice"
   | "shortcuts"
@@ -41,6 +42,7 @@ export const settingsAreas: Record<SettingsArea, SettingsAreaInfo> = {
   privacy: { label: "Privacy", icon: Lock },
   server: { label: "Server", icon: Server },
   general: { label: "General", icon: SlidersHorizontal },
+  files: { label: "Files", icon: spaceIcons.files },
   interface: { label: "Interface", icon: Palette },
   voice: { label: "Voice", icon: appIcons.speech },
   shortcuts: { label: "Shortcuts", icon: Keyboard },
@@ -53,7 +55,7 @@ export const settingsAreas: Record<SettingsArea, SettingsAreaInfo> = {
 
 export const settingsGroups: readonly { label: string; areas: readonly SettingsArea[] }[] = [
   { label: "Account", areas: ["profile", "privacy", "server"] },
-  { label: "App", areas: ["general", "interface", "voice", "shortcuts", "advanced"] },
+  { label: "App", areas: ["general", "files", "interface", "voice", "shortcuts", "advanced"] },
   { label: "AI", areas: ["agents", "permissions", "tutor", "engines"] },
 ];
 
@@ -94,12 +96,15 @@ const settingsBlocks: readonly SettingsBlock[] = [
   section("privacy", "requests", "Friends", resource),
   section("privacy", "privacy", "This computer", { also: ["apps-data"] }),
   section("server", "server", "Connection"),
-  section("server", "drive", "Drive", { also: ["thumbnails"] }),
+  section("server", "drive", "Thumbnails", { also: ["thumbnails"] }),
   section("general", "general", "Startup", { also: ["menu-bar"] }),
   section("general", "notifications", "Notifications"),
   section("general", "search", "Search"),
   section("general", "browser", "Browser"),
   section("general", "updates", "Updates"),
+  section("files", "files-versions", "Versions"),
+  section("files", "files-backups", "Backups"),
+  section("files", "files-faces", "Faces"),
   section("interface", "appearance", "Theme"),
   section("interface", "display", "Display", { also: ["accessibility"] }),
   section("interface", "fonts", "Fonts"),
@@ -114,10 +119,10 @@ const settingsBlocks: readonly SettingsBlock[] = [
   section("advanced", "network", "Network", { also: ["advanced"] }),
   section("advanced", "performance", "Performance"),
   section("advanced", "diagnostics", "Diagnostics"),
-  section("agents", "agents-list", "Your agents", { ...resource, tour: "agents-list" }),
   section("agents", "agents-defaults", "Chats"),
   section("agents", "agents-screens", "Screens"),
   section("agents", "agent-activity", "Activity"),
+  section("agents", "agents-outside", "Outside"),
   section("permissions", "agents-permissions", "Limits", resource),
   section("permissions", "agents-approvals", "Approvals", resource),
   section("permissions", "agents-folders", "Shared folders", resource),

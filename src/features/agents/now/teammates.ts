@@ -8,7 +8,7 @@ export interface TeammateAgent {
   name: string;
   owner: string;
   ownerPicture?: string;
-  state: StudioState | "landing";
+  state: StudioState;
   doing: string;
   files: string[];
 }

@@ -63,7 +63,7 @@ pub(crate) fn encode_png(width: u32, height: u32, rgba: Vec<u8>) -> Option<Vec<u
 }
 
 #[cfg(target_os = "macos")]
-fn program_icon_png(path: &Path) -> Option<Vec<u8>> {
+pub(crate) fn program_icon_png(path: &Path) -> Option<Vec<u8>> {
     use objc2::runtime::AnyObject;
     use objc2_app_kit::{NSBitmapImageFileType, NSBitmapImageRep, NSWorkspace};
     use objc2_foundation::{NSDictionary, NSString};
@@ -86,7 +86,7 @@ fn program_icon_png(path: &Path) -> Option<Vec<u8>> {
 }
 
 #[cfg(windows)]
-fn program_icon_png(path: &Path) -> Option<Vec<u8>> {
+pub(crate) fn program_icon_png(path: &Path) -> Option<Vec<u8>> {
     use std::os::windows::ffi::OsStrExt;
     use windows_sys::Win32::System::Com::{
         CoInitializeEx, CoUninitialize, COINIT_APARTMENTTHREADED,
@@ -216,7 +216,7 @@ fn dib_bgra(
 }
 
 #[cfg(all(not(windows), not(target_os = "macos")))]
-fn program_icon_png(_path: &Path) -> Option<Vec<u8>> {
+pub(crate) fn program_icon_png(_path: &Path) -> Option<Vec<u8>> {
     None
 }
 

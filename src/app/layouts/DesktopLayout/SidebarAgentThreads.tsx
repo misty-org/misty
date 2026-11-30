@@ -19,7 +19,6 @@ import {
   useChatFolders,
   useMistyStore,
   useOthersThreads,
-  useThreadWork,
   type ChatStatus,
   type SharedThread,
 } from "@/features/agents";
@@ -65,11 +64,7 @@ const stateLabel = (status: ChatStatus | undefined) =>
         : "";
 
 const sharedStatus = (state: SharedThread["state"]): ChatStatus | undefined =>
-  state === "working" || state === "landing"
-    ? "working"
-    : state === "needs-you"
-      ? "needs-you"
-      : undefined;
+  state === "working" ? "working" : state === "needs-you" ? "needs-you" : undefined;
 
 function ThreadMark({ status, unread }: { status?: ChatStatus; unread?: boolean }) {
   const label = stateLabel(status);
@@ -269,7 +264,6 @@ function AgentThreadRows({
         }
       },
     });
-  const clashes = useThreadWork((state) => state.byConversation);
   const others = useOthersThreads(spaceId, agent.id, accountId);
   const projectChats = useChatFolders((state) => state.projectChats);
   useEffect(() => {
@@ -322,8 +316,7 @@ function AgentThreadRows({
     ...(showArchived ? archived.map((chat) => chat.id) : []),
   ];
   const picks = selected.filter((id) => shown.includes(id));
-  const statusOf = (chat: SidebarChat): ChatStatus | undefined =>
-    clashes[chat.id]?.state === "clashed" ? "needs-you" : statuses[chat.id];
+  const statusOf = (chat: SidebarChat): ChatStatus | undefined => statuses[chat.id];
   const pick = (id: string, event: MouseEvent) => {
     if (event.shiftKey) {
       const from = shown.indexOf(anchor.current ?? openThread ?? id);

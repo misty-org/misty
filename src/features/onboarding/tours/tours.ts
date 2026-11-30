@@ -63,14 +63,11 @@ export const tours: Record<TourId, { label: string; steps: readonly TourStep[] }
     label: "Agents tour",
     steps: [
       {
-        target: "agents-list",
+        target: "friends-agents",
         title: "Your agents",
-        body: "Each one is an AI you can chat with. New agent adds one on the engine you choose; you can have a few on the same engine.",
-      },
-      {
-        target: "settings-nav",
-        title: "Set up their engines",
-        body: "Engines, in the list on the left, installs and updates each engine and signs you in.",
+        body:
+          "Each one is an AI you can chat with, listed with your friends. " +
+          "New agent adds one on the engine you choose; you can have a few on the same engine.",
       },
     ],
   },

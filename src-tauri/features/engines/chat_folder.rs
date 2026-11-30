@@ -14,13 +14,13 @@ pub(crate) use retire::retire_agent_folders;
 
 pub(super) const PROJECT: &str = "project";
 pub(crate) const SCRATCH: &str = "scratch";
-const THREAD: &str = "thread";
+const REPO: &str = "repo";
 
 fn data_dir(db: &Store) -> Option<PathBuf> {
     db.path().parent()?.parent().map(Path::to_path_buf)
 }
 
-pub(crate) fn scratch_root(db: &Store) -> Option<PathBuf> {
+fn old_scratch_root(db: &Store) -> Option<PathBuf> {
     data_dir(db).map(|data| data.join("chats"))
 }
 
@@ -39,15 +39,15 @@ pub(super) fn folder_name(id: &str) -> Result<&str, String> {
 }
 
 pub(crate) fn scratch_for(db: &Store, conversation: &str) -> Result<PathBuf, String> {
-    let root = scratch_root(db).ok_or("Misty couldn't find its data folder.")?;
-    Ok(root.join(folder_name(conversation)?))
+    super::thread_turns::work_folder(db, conversation)
 }
 
 pub(crate) fn is_scratch(db: &Store, folder: &Path) -> bool {
     [
-        scratch_root(db),
+        old_scratch_root(db),
         runs_root(db),
-        super::thread_work::root(db),
+        super::thread_turns::root(db),
+        super::project_clones::worktree_root(db),
     ]
     .into_iter()
     .flatten()
@@ -79,6 +79,11 @@ pub(crate) fn for_run(
     named: &str,
 ) -> Result<PathBuf, String> {
     let named_path = Path::new(named);
+    if !conversation.is_empty()
+        && super::project_clones::chat_project(db, account, conversation).is_some()
+    {
+        return Err("This thread's Project has no worktree yet.".into());
+    }
     if !named.is_empty() && super::multirun::is_worktree(db, account, named_path) {
         return Ok(named_path.to_path_buf());
     }
@@ -116,9 +121,19 @@ pub(crate) fn for_run(
     Ok(scratch)
 }
 
+fn project_worktree(db: &Store, account: &str, conversation: &str) -> Option<PathBuf> {
+    let project = super::project_clones::chat_project(db, account, conversation)?;
+    let root = super::project_clones::worktree_root(db)?;
+    Some(
+        root.join(super::project_clones::safe_id(&project.project_id).ok()?)
+            .join(folder_name(conversation).ok()?),
+    )
+}
+
 pub(crate) fn current(db: &Store, account: &str, conversation: &str) -> Option<PathBuf> {
-    if let Some(thread) = super::thread_work::current(db, account, conversation) {
-        return Some(thread);
+    if super::project_clones::chat_project(db, account, conversation).is_some() {
+        return project_worktree(db, account, conversation)
+            .filter(|folder| file_access::fs::is_dir(folder));
     }
     if let Some(lane) = super::multirun::lane_folder(db, account, conversation) {
         return Some(lane);
@@ -145,11 +160,19 @@ pub(crate) fn end_run(db: &Store, run_id: &str) {
 }
 
 pub(crate) fn forget_chat(db: &Store, account: &str, conversation: &str) -> Result<(), String> {
+    folder_name(conversation)?;
     store::forget_chat(db, account, conversation)?;
-    super::thread_work::forget(db, account, conversation)?;
-    let scratch = scratch_for(db, conversation)?;
-    if file_access::fs::is_dir(&scratch) {
-        file_access::fs::remove_dir_all(&scratch).map_err(|error| error.to_string())?;
+    if super::project_clones::chat_project(db, account, conversation).is_some() {
+        let (db, account, conversation) = (db.clone(), account.to_owned(), conversation.to_owned());
+        tauri::async_runtime::spawn(async move {
+            super::project_clones::forget_thread(&db, &account, &conversation).await;
+        });
+    }
+    super::thread_turns::forget(db, conversation);
+    if let Some(old) = old_scratch_root(db).map(|root| root.join(conversation)) {
+        if file_access::fs::is_dir(&old) {
+            file_access::fs::remove_dir_all(&old).map_err(|error| error.to_string())?;
+        }
     }
     Ok(())
 }
@@ -202,6 +225,20 @@ pub(super) async fn adopt(
 pub struct ChatFolder {
     path: String,
     kind: String,
+    project: Option<super::project_clones::ChatProject>,
+}
+
+fn repo_folder(db: &Store, account: &str, conversation: &str) -> Option<ChatFolder> {
+    let project = super::project_clones::chat_project(db, account, conversation)?;
+    let path = project_worktree(db, account, conversation)
+        .filter(|folder| file_access::fs::is_dir(folder))
+        .map(|folder| folder.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    Some(ChatFolder {
+        path,
+        kind: REPO.into(),
+        project: Some(project),
+    })
 }
 
 #[tauri::command]
@@ -214,41 +251,77 @@ pub async fn chat_folder(
     person_window(&webview)?;
     let db = state.environment.store();
     blocking(move || {
-        if let Some(thread) = super::thread_work::current(&db, &account, &conversation) {
-            return Ok(ChatFolder {
-                path: thread.to_string_lossy().into_owned(),
-                kind: THREAD.into(),
-            });
+        if let Some(repo) = repo_folder(&db, &account, &conversation) {
+            return Ok(repo);
         }
         if let Some(lane) = super::multirun::lane_folder(&db, &account, &conversation) {
             return Ok(ChatFolder {
                 path: lane.to_string_lossy().into_owned(),
                 kind: PROJECT.into(),
+                project: None,
             });
         }
         if let Some((path, kind)) = store::chat_folder(&db, &account, &conversation) {
             if kind == PROJECT && usable_project(&db, &account, Path::new(&path)) {
-                return Ok(ChatFolder { path, kind });
+                return Ok(ChatFolder {
+                    path,
+                    kind,
+                    project: None,
+                });
             }
         }
-        Ok(waiting_folder(&db, &account, &conversation))
+        Ok(waiting_folder(&db, &conversation))
     })
     .await
 }
 
-fn waiting_folder(db: &Store, account: &str, conversation: &str) -> ChatFolder {
-    let saved_scratch =
-        store::chat_folder(db, account, conversation).is_some_and(|(_, kind)| kind == SCRATCH);
-    match scratch_for(db, conversation) {
-        Ok(scratch) if saved_scratch && file_access::fs::is_dir(&scratch) => ChatFolder {
-            path: scratch.to_string_lossy().into_owned(),
-            kind: SCRATCH.into(),
-        },
-        _ => ChatFolder {
-            path: String::new(),
-            kind: THREAD.into(),
-        },
+fn waiting_folder(db: &Store, conversation: &str) -> ChatFolder {
+    let path = scratch_for(db, conversation)
+        .ok()
+        .filter(|scratch| file_access::fs::is_dir(scratch))
+        .map(|scratch| scratch.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    ChatFolder {
+        path,
+        kind: SCRATCH.into(),
+        project: None,
     }
+}
+
+#[tauri::command]
+pub async fn chat_folder_project(
+    webview: tauri::Webview,
+    state: State<'_, MistyRuntime>,
+    account: String,
+    conversation: String,
+    space_id: String,
+    project_id: String,
+    repo: String,
+) -> Result<ChatFolder, String> {
+    person_window(&webview)?;
+    folder_name(&conversation)?;
+    super::project_clones::safe_id(&project_id)?;
+    super::project_clones::repo_name(&repo)?;
+    if space_id.trim().is_empty() || space_id.len() > 128 {
+        return Err("That Project isn't in a Space Misty knows.".into());
+    }
+    let db = state.environment.store();
+    blocking(move || {
+        store::drop_chat_folder(&db, &account, &conversation, PROJECT)?;
+        super::project_clones::set_chat_project(
+            &db,
+            &account,
+            &conversation,
+            &super::project_clones::ChatProject {
+                space_id,
+                project_id,
+                repo: repo.trim().to_owned(),
+            },
+        )?;
+        repo_folder(&db, &account, &conversation)
+            .ok_or_else(|| "Misty couldn't keep this chat's Project.".to_string())
+    })
+    .await
 }
 
 #[tauri::command]
@@ -269,8 +342,11 @@ pub async fn chat_folder_choose(
     if let Some(conversation) = conversation.filter(|id| !id.is_empty()) {
         folder_name(&conversation)?;
         let kept = text.clone();
-        blocking(move || store::set_chat_folder(&db, &account, &conversation, &kept, PROJECT))
-            .await?;
+        blocking(move || {
+            super::project_clones::drop_chat_project(&db, &account, &conversation)?;
+            store::set_chat_folder(&db, &account, &conversation, &kept, PROJECT)
+        })
+        .await?;
     }
     Ok(Some(text))
 }
@@ -291,6 +367,7 @@ pub async fn chat_folder_use(
             return Err("That folder isn't one of your projects on this computer.".to_string());
         }
         store::add_project(&db, &account, &path)?;
+        super::project_clones::drop_chat_project(&db, &account, &conversation)?;
         store::set_chat_folder(&db, &account, &conversation, &path, PROJECT)
     })
     .await
@@ -308,13 +385,8 @@ pub async fn chat_folder_scratch(
     let db = state.environment.store();
     blocking(move || {
         store::drop_chat_folder(&db, &account, &conversation, PROJECT)?;
-        if let Some(thread) = super::thread_work::current(&db, &account, &conversation) {
-            return Ok(ChatFolder {
-                path: thread.to_string_lossy().into_owned(),
-                kind: THREAD.into(),
-            });
-        }
-        Ok(waiting_folder(&db, &account, &conversation))
+        super::project_clones::drop_chat_project(&db, &account, &conversation)?;
+        Ok(waiting_folder(&db, &conversation))
     })
     .await
 }
@@ -401,15 +473,13 @@ fn folder_bytes(folder: &Path) -> u64 {
 }
 
 fn scratch_folders(db: &Store) -> Vec<(String, PathBuf)> {
-    let Some(root) = scratch_root(db) else {
-        return Vec::new();
-    };
-    let Ok(entries) = file_access::fs::read_dir(&root) else {
-        return Vec::new();
-    };
-    entries
+    [old_scratch_root(db), super::thread_turns::root(db)]
+        .into_iter()
         .flatten()
+        .filter_map(|root| file_access::fs::read_dir(&root).ok())
+        .flat_map(|entries| entries.flatten())
         .filter(|entry| file_access::fs::is_dir(entry.path()))
+        .filter(|entry| folder_name(&entry.file_name().to_string_lossy()).is_ok())
         .map(|entry| {
             (
                 entry.file_name().to_string_lossy().into_owned(),

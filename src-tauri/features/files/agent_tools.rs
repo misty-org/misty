@@ -1,7 +1,4 @@
-use std::{
-    io::Read,
-    time::{Duration, Instant},
-};
+use std::time::{Duration, Instant};
 
 use file_access::{
     disk::{fs_disk, walk, ItemKind},
@@ -12,7 +9,6 @@ use tauri::{AppHandle, Emitter};
 
 use super::{admit, admit_path};
 use crate::files::{
-    display_name,
     entry::{entry_for, is_package_name, FileEntry, FileKind},
     failed, gated,
 };
@@ -21,12 +17,19 @@ use crate::files::{
 mod archive;
 #[path = "agent_tools_changes.rs"]
 mod changes;
+#[path = "agent_tools_more.rs"]
+mod more;
 
 pub(crate) const INSTRUCTIONS: &str = "The files_* tools reach the files on this computer that \
-the person let Files open, by full path (start from their home folder). They never reach Misty's \
-data, keys or other secrets. Each change asks the person first unless they chose a no-asking mode. \
-Never delete: to clean up, propose a plan, then move what should go with files_trash: a Space's \
-files go to its .trash and other files to the system Trash, where the person looks them over. files_reveal shows an item in the person's Files.";
+the person let Files open, by full path (start from their home folder), or only the folders the \
+person lent you and your chat folder once they lend you any. They never reach Misty's data, keys or \
+other secrets, and never change AGENTS.md, CLAUDE.md, SKILL.md or CI workflows. Find with \
+files_glob, files_grep and files_search_content; read a part of a file with files_read. To change \
+a file that exists, call files_stat and pass its contentHash as files_write's expect: a stale write \
+is refused, so read again and decide. Nothing is overwritten: the bytes a change replaces go to the \
+Trash, and files_restore brings them back. Each change asks the person first unless they chose a \
+no-asking mode. Never delete: to clean up, propose a plan, then move what should go with \
+files_trash: files go to the system Trash, where the person looks them over. files_reveal shows an item in the person's Files.";
 
 pub(crate) const DELETE: &str = "files.delete";
 pub(crate) const REVEAL_EVENT: &str = "files://reveal";
@@ -34,8 +37,6 @@ pub(crate) const REVEAL_EVENT: &str = "files://reveal";
 const LIST_MOST: usize = 500;
 const SEARCH_MOST: usize = 200_000;
 const SEARCH_TIME: Duration = Duration::from_secs(10);
-const READ_DEFAULT: u64 = 100_000;
-const READ_MOST: u64 = 262_144;
 const PATHS_MOST: usize = 200;
 
 pub(crate) fn disk_on() -> bool {
@@ -63,8 +64,9 @@ pub(crate) struct Refused {
 
 pub(crate) async fn call(
     app: &AppHandle,
-    _agent_id: &str,
-    _chat_id: &str,
+    account: &str,
+    agent_id: &str,
+    chat_id: &str,
     name: &str,
     input: Value,
 ) -> Result<Value, Refused> {
@@ -84,25 +86,90 @@ Nothing was deleted."
                 .to_owned(),
         });
     }
-    let (app, name) = (app.clone(), name.to_owned());
-    tokio::task::spawn_blocking(move || run(&app, &name, &input))
-        .await
-        .map_err(|error| Refused {
-            code: "files_failed",
-            message: error.to_string(),
-        })?
-        .map_err(|message| Refused {
-            code: "files_failed",
-            message,
-        })
+    let caller = crate::files::agent_authorize::AgentCaller {
+        app: app.clone(),
+        account: account.to_owned(),
+        agent: agent_id.to_owned(),
+        chat: chat_id.to_owned(),
+        op: name.to_owned(),
+    };
+    let name = name.to_owned();
+    let cx = file_ops::OpContext::agent(chat_id, agent_id);
+    tokio::task::spawn_blocking(move || {
+        crate::files::agent_authorize::within(caller, || file_ops::call(&name, input, &cx))
+    })
+    .await
+    .map_err(|error| Refused {
+        code: "files_failed",
+        message: error.to_string(),
+    })?
+    .map_err(|message| Refused {
+        code: "files_failed",
+        message,
+    })
 }
 
+macro_rules! agent_op {
+    ($ty:ident, $name:expr, $kind:ident) => {
+        pub struct $ty;
+
+        impl file_ops::Op for $ty {
+            const NAME: &'static str = $name;
+            const KIND: file_ops::Kind = file_ops::Kind::$kind;
+            const CALLERS: file_ops::Callers = file_ops::Callers::AGENT;
+            type Input = Value;
+            type Output = Value;
+
+            fn call(input: Value, _: &file_ops::OpContext) -> Result<Value, String> {
+                run(crate::files::app()?, $name, &input)
+            }
+        }
+
+        file_ops::register_op!($ty);
+    };
+}
+
+agent_op!(AgentList, "files.list", Query);
+agent_op!(AgentSearch, "files.search", Query);
+agent_op!(AgentInfo, "files.info", Query);
+agent_op!(AgentStat, "files.stat", Query);
+agent_op!(AgentRead, "files.read", Query);
+agent_op!(AgentGlob, "files.glob", Query);
+agent_op!(AgentGrep, "files.grep", Query);
+agent_op!(AgentSearchContent, "files.search_content", Query);
+agent_op!(AgentWrite, "files.write", Action);
+agent_op!(AgentHistory, "files.history", Query);
+agent_op!(AgentRestore, "files.restore", Action);
+agent_op!(AgentReveal, "files.reveal", Action);
+agent_op!(AgentCreateFolder, "files.create_folder", Action);
+agent_op!(AgentRename, "files.rename", Action);
+agent_op!(AgentMove, "files.move", Action);
+agent_op!(AgentCopy, "files.copy", Action);
+agent_op!(AgentTrash, "files.trash", Action);
+agent_op!(AgentTag, "files.tag", Action);
+agent_op!(AgentTranscript, "files.transcript", Query);
+agent_op!(AgentVideoShots, "files.video.shots", Query);
+agent_op!(AgentZip, "files.zip", Action);
+agent_op!(AgentExtract, "files.extract", Action);
+agent_op!(AgentDelete, DELETE, Action);
+
 fn run(app: &AppHandle, name: &str, input: &Value) -> Result<Value, String> {
+    let named = input["path"].as_str().or_else(|| input["folder"].as_str());
+    if named.is_some_and(crate::sources_app::remote::is_remote) {
+        return crate::sources_app::remote::call(name, input);
+    }
     match name {
         "files.list" => list(input),
         "files.search" => search(input),
         "files.info" => info(input),
-        "files.read" => read(input),
+        "files.stat" => more::stat(input),
+        "files.read" => more::read(input),
+        "files.glob" => more::glob(input),
+        "files.grep" => more::grep(input),
+        "files.search_content" => crate::sources_app::agent_search_content(input),
+        "files.write" => more::write(app, input),
+        "files.history" => more::history(app, input),
+        "files.restore" => more::restore(app, input),
         "files.reveal" => reveal(app, input),
         "files.create_folder" => changes::create_folder(input),
         "files.rename" => changes::rename(input),
@@ -110,6 +177,14 @@ fn run(app: &AppHandle, name: &str, input: &Value) -> Result<Value, String> {
         "files.copy" => changes::transfer(input, true),
         "files.trash" => changes::trash(app, input),
         "files.tag" => changes::tag(input),
+        "files.transcript" => {
+            let path = admit(text(input, "path")?, file_access::Access::Read)?;
+            crate::sources_app::transcribe::for_local_path(&path)
+        }
+        "files.video.shots" => {
+            let path = admit(text(input, "path")?, file_access::Access::Read)?;
+            crate::files::footage::shots_for_agent(&path)
+        }
         "files.zip" => archive::zip(input),
         "files.extract" => archive::extract(input),
         DELETE => changes::delete(input),
@@ -298,38 +373,6 @@ fn info(input: &Value) -> Result<Value, String> {
         "permissions": mode_text(&meta),
         "items": items,
         "agentsMayChange": file_access::disk::owned_by_you(&path),
-    }))
-}
-
-fn read(input: &Value) -> Result<Value, String> {
-    let path = admit(text(input, "path")?, Access::Read)?;
-    let name = display_name(&path);
-    let meta = fs_disk::metadata(&path).map_err(|error| failed(&path, error))?;
-    if meta.is_dir() {
-        return Err(format!("{name} is a folder: list it with files.list."));
-    }
-    let most = input["maxBytes"]
-        .as_u64()
-        .unwrap_or(READ_DEFAULT)
-        .clamp(1, READ_MOST);
-    let file =
-        gated::open_read_for(&path, walk::WalkFor::Agent).map_err(|error| failed(&path, error))?;
-    let mut bytes = Vec::new();
-    file.take(most + 1)
-        .read_to_end(&mut bytes)
-        .map_err(|error| failed(&path, error))?;
-    let truncated = bytes.len() as u64 > most;
-    bytes.truncate(most as usize);
-    if bytes.iter().take(8192).any(|byte| *byte == 0) {
-        return Err(format!(
-            "{name} isn't a text file: files.read reads text only."
-        ));
-    }
-    Ok(json!({
-        "path": path.display().to_string(),
-        "text": String::from_utf8_lossy(&bytes),
-        "truncated": truncated,
-        "size": meta.len(),
     }))
 }
 

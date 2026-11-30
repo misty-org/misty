@@ -17,9 +17,8 @@ use file_access::{
 use serde::Serialize;
 
 use super::entry::{entry_in, hidden_name, Facts, FileEntry, FileKind};
-use super::{asked_path, blocking, failed, person_window};
 
-#[derive(Serialize)]
+#[derive(Serialize, ts_rs::TS)]
 #[serde(rename_all = "camelCase")]
 pub struct Listing {
     pub path: String,
@@ -153,23 +152,6 @@ pub(crate) fn list_folder(dir: &Path, hidden: bool) -> io::Result<Vec<FileEntry>
         .collect();
     sort_entries(&mut entries);
     Ok(entries)
-}
-
-#[tauri::command]
-pub async fn files_list(
-    app: tauri::AppHandle,
-    webview: tauri::Webview,
-    path: String,
-    hidden: bool,
-) -> Result<Listing, String> {
-    person_window(&webview)?;
-    let dir = asked_path(&path)?;
-    blocking(move || {
-        super::trash::attach(&app);
-        let entries = list_folder(&dir, hidden).map_err(|error| failed(&dir, io_text(&error)))?;
-        Ok(Listing { path, entries })
-    })
-    .await
 }
 
 #[cfg(test)]

@@ -197,7 +197,9 @@ pub async fn call(
                 arguments["app"].as_str().filter(|id| !id.is_empty()),
                 arguments["tool"].as_str().filter(|tool| !tool.is_empty()),
             ) else {
-                return tool_error("Give the app's id from apps_list and a tool's name from app_tools.".into());
+                return tool_error(
+                    "Give the app's id from apps_list and a tool's name from app_tools.".into(),
+                );
             };
             if let Err(message) = open(app, run_id, &call_id, app_id, space).await {
                 return tool_error(message);
@@ -210,7 +212,11 @@ pub async fn call(
             let input = match &arguments["input"] {
                 Value::Null => json!({}),
                 Value::Object(_) => arguments["input"].clone(),
-                _ => return tool_error("input should be an object matching the tool's input schema.".into()),
+                _ => {
+                    return tool_error(
+                        "input should be an object matching the tool's input schema.".into(),
+                    )
+                }
             };
             let problems = crate::apps::schema_check::problems(&schema, &input);
             if !problems.is_empty() {

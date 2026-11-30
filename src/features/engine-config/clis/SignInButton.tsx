@@ -28,20 +28,24 @@ export function SignInButton({
   label,
   disabled,
   size,
+  widthOf,
   onSignIn,
 }: {
   engine: string;
   label?: string;
   disabled?: boolean;
   size?: "sm" | "md";
+  widthOf?: readonly string[];
   onSignIn: (request: { provider?: string }) => void;
 }) {
+  const icon = widthOf ? undefined : LogIn;
   const choices = signInChoices(engine);
   if (!choices) {
     return (
       <Button
-        icon={LogIn}
+        icon={icon}
         size={size}
+        widthOf={widthOf}
         aria-label={label}
         disabled={disabled}
         onClick={() => onSignIn({})}
@@ -53,7 +57,7 @@ export function SignInButton({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button icon={LogIn} size={size} aria-label={label} disabled={disabled}>
+        <Button icon={icon} size={size} widthOf={widthOf} aria-label={label} disabled={disabled}>
           Sign in
         </Button>
       </DropdownMenuTrigger>

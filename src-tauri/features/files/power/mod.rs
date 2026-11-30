@@ -5,11 +5,10 @@ use std::{io::Read, path::Path};
 
 use file_access::disk::fs_disk;
 use sha2::{Digest, Sha256};
-use tauri::AppHandle;
 
 use super::transfer::TransferResult;
 use super::undo::{record, Change};
-use super::{asked_path, asked_paths, blocking, display_name, failed, gated, person_window};
+use super::{display_name, failed, gated};
 
 mod compare;
 mod duplicates;
@@ -17,7 +16,7 @@ mod rename;
 
 pub use compare::{CompareRow, CompareState};
 pub use duplicates::DuplicateGroup;
-pub use rename::{RenamePreview, RenameRule};
+pub use rename::{At, RenamePreview, RenameRule};
 
 pub(crate) fn sha256_of(
     path: &Path,
@@ -61,92 +60,56 @@ fn alias_path(path: &Path) -> Result<std::path::PathBuf, String> {
     }
 }
 
-#[tauri::command]
-pub async fn files_checksum(webview: tauri::Webview, path: String) -> Result<String, String> {
-    person_window(&webview)?;
-    let path = asked_path(&path)?;
-    blocking(move || {
-        if gated::is_dir(&path) {
-            return Err(failed(&path, "a folder has no checksum"));
-        }
-        sha256_of(&path, |_| true)?.ok_or_else(|| failed(&path, "the checksum was stopped"))
-    })
-    .await
-}
-
-#[tauri::command]
-pub async fn files_make_link(webview: tauri::Webview, path: String) -> Result<String, String> {
-    person_window(&webview)?;
-    let path = asked_path(&path)?;
-    let window = webview.label().to_owned();
-    blocking(move || {
-        gated::stat(&path).map_err(|error| failed(&path, error))?;
-        let link = alias_path(&path)?;
-        fs_disk::symlink(&path, &link).map_err(|error| failed(&link, error))?;
-        record(&window, "Make Alias", Change::Created(link.clone()));
-        super::search::note_added(&link);
-        Ok(link.display().to_string())
-    })
-    .await
-}
-
-#[tauri::command]
-pub async fn files_rename_preview(
-    webview: tauri::Webview,
-    paths: Vec<String>,
-    rule: RenameRule,
-) -> Result<Vec<RenamePreview>, String> {
-    person_window(&webview)?;
-    let paths = asked_paths(&paths)?;
-    blocking(move || {
-        Ok(rename::plan(&paths, &rule)
-            .into_iter()
-            .map(|plan| plan.preview)
-            .collect())
-    })
-    .await
-}
-
-#[tauri::command]
-pub async fn files_rename_many(
-    webview: tauri::Webview,
-    paths: Vec<String>,
-    rule: RenameRule,
-) -> Result<TransferResult, String> {
-    person_window(&webview)?;
-    let paths = asked_paths(&paths)?;
-    let window = webview.label().to_owned();
-    blocking(move || Ok(rename::rename_many(&window, &paths, &rule))).await
-}
-
-#[tauri::command]
-pub async fn files_duplicates(
-    app: AppHandle,
-    webview: tauri::Webview,
-    dir: String,
-    op_id: String,
+pub(crate) fn find_duplicates(
+    dir: &Path,
+    op: &mut super::progress::Op,
 ) -> Result<Vec<DuplicateGroup>, String> {
-    person_window(&webview)?;
-    let dir = asked_path(&dir)?;
-    super::runtime::run(&app, &webview, &op_id, "Finding duplicates", move |op| {
-        duplicates::find(&dir, op)
-    })
-    .await
+    duplicates::find(dir, op)
 }
 
-#[tauri::command]
-pub async fn files_compare(
-    app: AppHandle,
-    webview: tauri::Webview,
-    left: String,
-    right: String,
-    op_id: String,
+pub(crate) fn compare_folders(
+    left: &Path,
+    right: &Path,
+    op: &mut super::progress::Op,
 ) -> Result<Vec<CompareRow>, String> {
-    person_window(&webview)?;
-    let left = asked_path(&left)?;
-    let right = asked_path(&right)?;
-    super::runtime::run(&app, &webview, &op_id, "Comparing", move |op| {
-        compare::compare(&left, &right, op)
-    })
-    .await
+    compare::compare(left, right, op)
+}
+
+pub(crate) fn checksum(path: &Path) -> Result<String, String> {
+    if gated::is_dir(path) {
+        return Err(failed(path, "a folder has no checksum"));
+    }
+    if file_access::disk::fs_disk::symlink_metadata(path)
+        .is_ok_and(|meta| file_access::disk::placeholder(&meta))
+    {
+        return Err(failed(path, "it's only in the cloud, and its checksum would download it"));
+    }
+    sha256_of(path, |_| true)?.ok_or_else(|| failed(path, "the checksum was stopped"))
+}
+
+pub(crate) fn make_link(window: &str, path: &Path) -> Result<String, String> {
+    gated::stat(path).map_err(|error| failed(path, error))?;
+    let link = alias_path(path)?;
+    fs_disk::symlink(path, &link).map_err(|error| failed(&link, error))?;
+    record(window, "Make Alias", Change::Created(link.clone()));
+    super::search::note_added(&link);
+    Ok(link.display().to_string())
+}
+
+pub(crate) fn rename_preview(
+    paths: &[std::path::PathBuf],
+    rule: &RenameRule,
+) -> Vec<RenamePreview> {
+    rename::plan(paths, rule)
+        .into_iter()
+        .map(|plan| plan.preview)
+        .collect()
+}
+
+pub(crate) fn rename_many(
+    window: &str,
+    paths: &[std::path::PathBuf],
+    rule: &RenameRule,
+) -> TransferResult {
+    rename::rename_many(window, paths, rule)
 }

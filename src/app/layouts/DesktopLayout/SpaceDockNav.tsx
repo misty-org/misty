@@ -23,7 +23,6 @@ import {
   PopoverTrigger,
   Pressable,
   rowShape,
-  SectionHeading,
   Separator,
   SpaceDock,
   SpaceDockItem,
@@ -206,9 +205,7 @@ export function SpaceDockNav() {
             }}
           />
           <PickerList role="listbox" aria-label="Spaces">
-            {inDock.length ? <SectionHeading kind="label" title="In your dock" /> : null}
             {inDock.map(listRow)}
-            {more.length ? <SectionHeading kind="label" title="More Spaces" /> : null}
             {more.map(listRow)}
             {!inDock.length && !more.length ? (
               <Text as="p" size="meta" tone="muted" className="px-2 py-1.5">

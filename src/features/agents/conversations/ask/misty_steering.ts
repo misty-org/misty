@@ -14,6 +14,16 @@ export function resetSteering() {
   steeringRequest = undefined;
 }
 
+function runningReplyRun(state: ReturnType<MistyGet>, conversationId: string | undefined) {
+  const replies = state.conversations
+    .find((conversation) => conversation.id === conversationId)
+    ?.messages.filter((message) => message.role === "assistant");
+  const latest = replies?.[replies.length - 1];
+  return latest && (latest.state === "pending" || latest.state === "streaming")
+    ? latest.invocationId
+    : undefined;
+}
+
 export async function steerResponse(
   set: MistySet,
   get: MistyGet,
@@ -21,22 +31,23 @@ export async function steerResponse(
   conversationId = get().activeConversationId,
 ) {
   const state = get();
-  if (
-    !text.trim() ||
-    !state.working ||
-    !state.invocationId ||
-    conversationId !== (state.invocationConversationId ?? state.activeConversationId)
-  )
+  const foreground =
+    state.working &&
+    conversationId === (state.invocationConversationId ?? state.activeConversationId)
+      ? state.invocationId
+      : undefined;
+  const runId = foreground ?? runningReplyRun(state, conversationId);
+  if (!text.trim() || !runId)
     throw new Error("Open the active task conversation before sending a follow-up.");
   if (
     !steeringRequest ||
     steeringRequest.accountId !== state.accountId ||
-    steeringRequest.invocationId !== state.invocationId ||
+    steeringRequest.invocationId !== runId ||
     steeringRequest.text !== text
   )
     steeringRequest = {
       accountId: state.accountId,
-      invocationId: state.invocationId,
+      invocationId: runId,
       text,
     };
   const request = steeringRequest;

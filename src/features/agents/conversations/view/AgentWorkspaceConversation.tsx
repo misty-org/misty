@@ -23,9 +23,10 @@ import {
 } from "./AgentComposeNotices";
 import { AgentConversationComposer } from "./AgentConversationComposer";
 import { AgentConversationTranscript } from "./AgentConversationTranscript";
+import { AgentTypingLine } from "./AgentTypingLine";
 import { steerRunningTask, submitWorkspaceMessage, untilIdle } from "./conversation_send";
+import { createThreadFrom } from "./side_thread";
 import { useConversationTurnActions } from "./use_conversation_turn_actions";
-import { RewindFilesDialog } from "./RewindFilesDialog";
 import { useConversationVoice, type AgentVoiceControl } from "./use_conversation_voice";
 import { useDraftStatus } from "./use_draft_status";
 import { useFollowLatestMessage } from "./use_follow_latest_message";
@@ -51,7 +52,6 @@ import { syncChat } from "./engine/engine_session_import";
 import { localChats, markStoredChats } from "../state/local_chats";
 export type { AgentVoiceControl } from "./use_conversation_voice";
 import { conversationClass } from "./conversation_class";
-import { ThreadStatusRows } from "../../threads/ThreadStatusRows";
 
 export function AgentWorkspaceConversation({
   agent,
@@ -99,6 +99,7 @@ export function AgentWorkspaceConversation({
       useMistyStore.getState().setQuery(initialDraft);
   }, [initialDraft]);
   const [reply, setReply] = useState("");
+  const [replyMine, setReplyMine] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [loadingOlder, setLoadingOlder] = useState(false);
   const loadingOlderRef = useRef(false);
@@ -109,9 +110,16 @@ export function AgentWorkspaceConversation({
     (c) => c.agentId === agent?.id || (!c.agentId && agent?.system_managed),
   );
   const conversation = scoped.find((c) => c.id === (conversationId ?? state.activeConversationId));
-  const shownWorking =
+  const runningReply = conversation?.messages.findLast((message) => message.role === "assistant");
+  const backgroundRun =
+    runningReply && (runningReply.state === "pending" || runningReply.state === "streaming")
+      ? runningReply.invocationId
+      : undefined;
+  const foregroundHere =
     state.working &&
-    (!state.invocationConversationId || state.invocationConversationId === conversation?.id);
+    (state.invocationConversationId ?? state.activeConversationId) === conversation?.id;
+  const shownWorking = foregroundHere || Boolean(backgroundRun);
+  const runHere = foregroundHere ? state.invocationId : backgroundRun;
   const permission = usePermissionMode(conversation?.id);
   const outsideEngine = agent?.engine && agent.engine !== mistyEngine ? agent.engine : "";
   const { folder } = useChatFolder(conversation?.id);
@@ -176,7 +184,7 @@ export function AgentWorkspaceConversation({
   const companion = useCompanionState((s) => s.presentation);
   const voice = useConversationVoice({
     contextKey: `${accountId}:${agent?.id}:${conversation?.id ?? ""}`,
-    available: Boolean(agent?.enabled && accountId && !state.working),
+    available: Boolean(agent?.enabled && accountId && !shownWorking),
     onTranscript: (text) => {
       setDraft((previous) => (previous ? `${previous} ${text}` : text));
       textareaRef.current?.focus();
@@ -191,7 +199,7 @@ export function AgentWorkspaceConversation({
     if (accountId && !store.working && !store.conversations.length && !store.conversationsLoading)
       void store.loadConversations();
   }, [accountId]);
-  useFollowLatestMessage(scrollRef, conversation?.messages, state.working);
+  useFollowLatestMessage(scrollRef, conversation?.messages, shownWorking);
   useLayoutEffect(() => {
     const scroller = scrollRef.current;
     if (
@@ -205,7 +213,7 @@ export function AgentWorkspaceConversation({
     scroller.scrollTop = scroller.scrollHeight;
     lastAutoScrolledConversation.current = conversation.id;
   }, [conversation?.id, conversation?.messages.length]);
-  useChatShortcuts(scrollRef, textareaRef, state.working);
+  useChatShortcuts(scrollRef, textareaRef, shownWorking);
   const prepare = () =>
     useMistyStore.setState({
       selectedAgentId: agent?.id,
@@ -257,6 +265,17 @@ export function AgentWorkspaceConversation({
     }
     const onEngine = Boolean(outsideEngine);
     let after: (() => Promise<void>) | undefined;
+    const side = quote ? null : /^\/(?:btw|side)\s+([\s\S]+)$/.exec(typed.trim());
+    const sideFrom = conversation?.messages.findLast(
+      (message) => message.state !== "pending" && message.state !== "streaming",
+    );
+    if (side && conversation?.id && sideFrom) {
+      setDraft("");
+      await createThreadFrom(conversation.id, sideFrom.id, side[1]).catch((error: unknown) =>
+        reportError(error instanceof Error ? error.message : String(error)),
+      );
+      return;
+    }
     if (!quote && typed.trim().startsWith("/")) {
       let ran;
       try {
@@ -266,7 +285,7 @@ export function AgentWorkspaceConversation({
           conversationId: conversation?.id,
           folder,
           messages: conversation?.messages ?? [],
-          working: state.working,
+          working: shownWorking,
           newChat: onNewChat,
           openHistory: () => setHistoryOpen(true),
           stop: async () => {
@@ -300,15 +319,15 @@ export function AgentWorkspaceConversation({
       (!prompt.trim() && !attachments.attachments.length)
     )
       return;
-    if (state.working && onEngine && conversation?.id && !attachments.attachments.length) {
+    if (shownWorking && onEngine && conversation?.id && !attachments.attachments.length) {
       useEngineQueue.getState().add(conversation.id, prompt);
       setDraft("");
       setReply("");
       return;
     }
-    if (state.working) {
-      await steerRunningTask(accountId, state.invocationId, prompt, conversation?.id).catch(
-        (error: unknown) => reportError(error instanceof Error ? error.message : String(error)),
+    if (shownWorking) {
+      await steerRunningTask(accountId, runHere, prompt, conversation?.id).catch((error: unknown) =>
+        reportError(error instanceof Error ? error.message : String(error)),
       );
       return;
     }
@@ -332,18 +351,18 @@ export function AgentWorkspaceConversation({
       }
     }
   };
-  const { retryPrompt, resumeLedger, changeLedger, filesAsk, chooseFiles } =
-    useConversationTurnActions(
-      conversation,
-      (prompt, resume) => void send(prompt, "", undefined, resume),
-      reportError,
-    );
+  const { retryPrompt, resumeLedger, changeLedger } = useConversationTurnActions(
+    conversation,
+    (prompt, resume) => void send(prompt, "", undefined, resume),
+    reportError,
+  );
   const editPrompt = useStableCallback((text: string) => {
     setDraft(text);
     textareaRef.current?.focus();
   });
-  const replyTo = useStableCallback((quote: string) => {
+  const replyTo = useStableCallback((quote: string, mine: boolean) => {
     setReply(quote);
+    setReplyMine(mine);
     textareaRef.current?.focus();
   });
   return (
@@ -383,13 +402,13 @@ export function AgentWorkspaceConversation({
           onCreate={onCreate}
         />
       </div>
-      <RewindFilesDialog plan={filesAsk} onChoose={chooseFiles} />
       <ConversationNavigation
         conversationId={conversation?.id}
         messages={conversation?.messages}
         scrollRef={scrollRef}
       />
       <ComposerDock className="agent-compose-area">
+        <AgentTypingLine conversation={conversation} agent={agent} working={shownWorking} />
         <AgentComposeError
           error={state.error}
           reconnect={state.working && Boolean(state.invocationId)}
@@ -432,6 +451,7 @@ export function AgentWorkspaceConversation({
         <AgentReplyTarget
           agentName={agent?.name || "Misty"}
           reply={reply}
+          mine={replyMine}
           cancel={() => setReply("")}
         />
         <AgentConversationComposer
@@ -445,7 +465,7 @@ export function AgentWorkspaceConversation({
           voice={voice}
           collaboration={collaboration}
           permission={permission}
-          working={state.working}
+          working={shownWorking}
           send={() => void send()}
           reportError={reportError}
           onOpenHistory={() => setHistoryOpen(true)}
@@ -459,14 +479,9 @@ export function AgentWorkspaceConversation({
             <>
               <EngineQueueChips
                 conversationId={conversation?.id}
-                working={state.working}
+                working={shownWorking}
                 onEdit={editPrompt}
                 onSend={(text) => void send(text, "")}
-              />
-              <ThreadStatusRows
-                conversationId={conversation?.id}
-                working={state.working && state.invocationConversationId === conversation?.id}
-                onAsk={(prompt) => void send(prompt, "")}
               />
             </>
           }

@@ -298,6 +298,19 @@ mod imp {
             Ok(File::from(owned(fd)))
         }
 
+        pub(crate) fn open_write(&self, name: &OsStr) -> io::Result<File> {
+            let name = name_text(name)?;
+            // SAFETY: self.fd is an open directory and name is NUL-terminated.
+            let fd = checked(unsafe {
+                libc::openat(
+                    self.fd.as_raw_fd(),
+                    name.as_ptr(),
+                    libc::O_WRONLY | libc::O_NOFOLLOW | libc::O_CLOEXEC,
+                )
+            })?;
+            Ok(File::from(owned(fd)))
+        }
+
         pub(crate) fn mkdir(&self, name: &OsStr, mode: u32) -> io::Result<()> {
             let name = name_text(name)?;
             // SAFETY: self.fd is an open directory and name is NUL-terminated.
@@ -537,7 +550,10 @@ mod imp {
             ino: 0,
             dev: 0,
             uid: 0,
-            flags: 0,
+            flags: {
+                use std::os::windows::fs::MetadataExt;
+                meta.file_attributes()
+            },
             modified: meta.modified().ok(),
             created: meta.created().ok(),
         }
@@ -595,6 +611,13 @@ mod imp {
             fs::OpenOptions::new()
                 .write(true)
                 .create_new(true)
+                .open(self.path.join(name))
+        }
+
+        pub(crate) fn open_write(&self, name: &OsStr) -> io::Result<File> {
+            fs::OpenOptions::new()
+                .write(true)
+                .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT)
                 .open(self.path.join(name))
         }
 

@@ -1,11 +1,20 @@
 // Adapted from Kura (MIT, Copyright (c) 2026 Kura contributors). See NOTICE.
+import { platform } from "@/shared/platform/os";
 import {
   Clock,
+  ChartPie,
   Download,
+  Eject,
   FileText,
+  Film,
+  MapPinned,
+  Plus,
+  Gauge,
   HardDrive,
   House,
   Monitor,
+  MonitorDown,
+  Network,
   Star,
   Trash2,
   Usb,
@@ -13,72 +22,54 @@ import {
 } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuTrigger,
   ListRowSkeleton,
+  MenuItem,
+  MenuSeparator,
   Meter,
+  notify,
   NavList,
   NavRow,
   OverflowFadeText,
   SectionHeading,
-  TagDot,
   Text,
-  tagToneName,
   useCollectionDropPlaces,
 } from "@misty/ui";
 import { folderName, useProjectFolders } from "@/features/agents";
-import { disk, type Drive, type FinderTag, type FreeSpace, type Places } from "@/features/files";
-import { SpaceDriveSection } from "../drive";
+import {
+  disk,
+  type Drive,
+  type FinderTag,
+  type FreeSpace,
+  type Places,
+  type SourcePlaces,
+} from "@/features/files";
+import { SizesDialog } from "./dialogs/SizesDialog";
+import { SpeedDialog } from "./dialogs/SpeedDialog";
 import { formatBytes } from "./format";
 import { samePlace, type FilesPlace } from "./model";
-
-function PlaceRow({
-  place,
-  current,
-  here,
-  icon: Icon,
-  mark,
-  label,
-  end,
-  onGo,
-}: {
-  place: FilesPlace;
-  current: FilesPlace | null;
-  here?: boolean;
-  icon?: LucideIcon;
-  mark?: ReactNode;
-  label: string;
-  end?: string;
-  onGo(place: FilesPlace): void;
-}) {
-  return (
-    <NavRow
-      current={here ?? (current !== null && samePlace(place, current))}
-      onClick={() => onGo(place)}
-      data-collection-place={JSON.stringify(place)}
-    >
-      {Icon ? <Icon aria-hidden="true" /> : mark}
-      <OverflowFadeText full className="min-w-0 flex-1">
-        {label}
-      </OverflowFadeText>
-      {end ? (
-        <Text size="meta" tone="muted">
-          {end}
-        </Text>
-      ) : null}
-    </NavRow>
-  );
-}
+import { refreshPlaces } from "./use_files_places";
+import { addLocationAction, SourceSections } from "./SourceRows";
+import { AlbumRows } from "./AlbumRows";
+import { PlaceRow, TagRow } from "./SidebarRows";
+import { useAlbums } from "./use_albums";
+import { PeopleRows, usePeopleShown } from "./PeopleRows";
 
 function Section({
   id,
   title,
   folded,
   onFold,
+  action,
   children,
 }: {
   id: string;
   title: string;
   folded: readonly string[];
   onFold(section: string, fold: boolean): void;
+  action?: { label: string; icon?: LucideIcon; onSelect(): void };
   children: ReactNode;
 }) {
   const open = !folded.includes(id);
@@ -88,6 +79,7 @@ function Section({
         as="h3"
         strong
         title={title}
+        action={action}
         open={open}
         onOpenChange={(next) => onFold(id, !next)}
         controls={`files-${id}`}
@@ -115,38 +107,73 @@ function useRoomOn(path: string) {
 function DeviceRow({
   drive,
   current,
+  macos,
   onGo,
 }: {
-  drive: Drive;
+  drive: Drive & { network?: boolean };
   current: FilesPlace | null;
+  macos: boolean;
   onGo(place: FilesPlace): void;
 }) {
   const room = useRoomOn(drive.path);
-  const Icon = drive.removable ? Usb : HardDrive;
+  const Icon = drive.network ? Network : drive.removable ? Usb : HardDrive;
   const used = room ? Math.max(0, room.total - room.free) : 0;
   const here =
     current?.kind === "disk" &&
     (current.path === drive.path || current.path.startsWith(`${drive.path.replace(/\/$/, "")}/`));
+  const [open, setOpen] = useState<"speed" | "sizes" | null>(null);
+  const eject = () =>
+    void disk.eject(drive.path).then(
+      () => refreshPlaces(),
+      (cause: unknown) =>
+        notify({
+          message: cause instanceof Error ? cause.message : `${drive.name} couldn't be ejected.`,
+          tone: "error",
+        }),
+    );
   return (
-    <NavRow
-      tall
-      current={here}
-      onClick={() => onGo({ kind: "disk", path: drive.path })}
-      data-collection-place={JSON.stringify({ kind: "disk", path: drive.path })}
-    >
-      <Icon aria-hidden="true" />
-      <span className="flex min-w-0 flex-1 flex-col gap-1">
-        <OverflowFadeText full>{drive.name}</OverflowFadeText>
-        {room && room.total > 0 ? (
-          <>
-            <Text size="meta" tone="muted">
-              {`${formatBytes(used)} of ${formatBytes(room.total)} used`}
-            </Text>
-            <Meter label={`${drive.name} used`} share={used / room.total} />
-          </>
-        ) : null}
-      </span>
-    </NavRow>
+    <>
+      <ContextMenu>
+        <ContextMenuTrigger asChild>
+          <NavRow
+            tall
+            current={here}
+            onClick={() => onGo({ kind: "disk", path: drive.path })}
+            data-collection-place={JSON.stringify({ kind: "disk", path: drive.path })}
+          >
+            <Icon aria-hidden="true" />
+            <span className="flex min-w-0 flex-1 flex-col gap-1">
+              <OverflowFadeText full>{drive.name}</OverflowFadeText>
+              {room && room.total > 0 ? (
+                <>
+                  <Text size="meta" tone="muted">
+                    {`${formatBytes(used)} of ${formatBytes(room.total)} used`}
+                  </Text>
+                  <Meter label={`${drive.name} used`} share={used / room.total} />
+                </>
+              ) : null}
+            </span>
+          </NavRow>
+        </ContextMenuTrigger>
+        <ContextMenuContent>
+          <MenuItem icon={ChartPie} label="Show sizes" onSelect={() => setOpen("sizes")} />
+          <MenuItem icon={Gauge} label="Speed test" onSelect={() => setOpen("speed")} />
+          {(macos && (drive.removable || drive.network)) ||
+          (platform() === "windows" && drive.removable) ? (
+            <>
+              <MenuSeparator />
+              <MenuItem icon={Eject} label="Eject" onSelect={eject} />
+            </>
+          ) : null}
+        </ContextMenuContent>
+      </ContextMenu>
+      {open === "speed" ? (
+        <SpeedDialog path={drive.path} name={drive.name} onClose={() => setOpen(null)} />
+      ) : null}
+      {open === "sizes" ? (
+        <SizesDialog root={{ kind: "disk", path: drive.path }} onClose={() => setOpen(null)} />
+      ) : null}
+    </>
   );
 }
 
@@ -185,10 +212,14 @@ export function FilesSidebar({
   onFold,
   onGo,
   drop,
+  sourcePlaces,
+  onAddLocation,
 }: {
   current: FilesPlace | null;
   granted: boolean;
   places: Places | null;
+  sourcePlaces: SourcePlaces | null;
+  onAddLocation(): void;
   tags: FinderTag[];
   macos: boolean;
   folded: readonly string[];
@@ -217,17 +248,16 @@ export function FilesSidebar({
         [places.downloads, "Downloads", Download],
       ]
     : [];
-  const drivePlace = current?.kind === "space-drive" ? current : undefined;
+  const listed = new Set(places?.drives.map((drive) => drive.path) ?? []);
+  const shares = (sourcePlaces?.volumes ?? [])
+    .filter((volume) => volume.kind === "network" && !listed.has(volume.mount))
+    .map((volume) => ({ name: volume.name, path: volume.mount, removable: false, network: true }));
+  const drives = [...(places?.drives ?? []), ...shares];
+  const people = usePeopleShown();
   const sectionProps = { folded, onFold };
 
   return (
     <nav ref={navRef} aria-label="Places" className="grid content-start gap-3">
-      <SpaceDriveSection
-        current={drivePlace}
-        onGo={onGo}
-        open={!folded.includes("spaces")}
-        onOpenChange={(next) => onFold("spaces", !next)}
-      />
       {granted ? (
         <Section id="quick" title="Quick Access" {...sectionProps}>
           <NavList>
@@ -258,6 +288,27 @@ export function FilesSidebar({
               onGo={onGo}
             />
             <PlaceRow
+              place={{ kind: "screenshots" }}
+              current={current}
+              icon={MonitorDown}
+              label="Screenshots"
+              onGo={onGo}
+            />
+            <PlaceRow
+              place={{ kind: "videos" }}
+              current={current}
+              icon={Film}
+              label="Videos"
+              onGo={onGo}
+            />
+            <PlaceRow
+              place={{ kind: "map" }}
+              current={current}
+              icon={MapPinned}
+              label="Map"
+              onGo={onGo}
+            />
+            <PlaceRow
               place={{ kind: "trash" }}
               current={current}
               icon={Trash2}
@@ -275,26 +326,63 @@ export function FilesSidebar({
         <Section id="tags" title="Tags" {...sectionProps}>
           <NavList>
             {tags.map((tag) => (
-              <PlaceRow
-                key={tag.name}
-                place={{ kind: "tag", name: tag.name, color: tag.color }}
+              <TagRow key={tag.name} tag={tag} current={current} onGo={onGo} />
+            ))}
+          </NavList>
+        </Section>
+      ) : null}
+      {granted ? (
+        <Section
+          id="albums"
+          title="Albums"
+          action={{
+            label: "New album",
+            icon: Plus,
+            onSelect: () => useAlbums.getState().startNew(),
+          }}
+          {...sectionProps}
+        >
+          <AlbumRows current={current} onGo={onGo} />
+        </Section>
+      ) : null}
+      {granted && people.length ? (
+        <Section id="people" title="People" {...sectionProps}>
+          <PeopleRows current={current} onGo={onGo} />
+        </Section>
+      ) : null}
+      {granted && drives.length ? (
+        <Section id="devices" title="Devices" {...sectionProps}>
+          <NavList>
+            {drives.map((drive) => (
+              <DeviceRow
+                key={drive.path}
+                drive={drive}
                 current={current}
-                mark={<TagDot color={tag.color} label={tagToneName(tag.color)} />}
-                label={tag.name}
+                macos={macos}
                 onGo={onGo}
               />
             ))}
           </NavList>
         </Section>
       ) : null}
-      {granted && places?.drives.length ? (
-        <Section id="devices" title="Devices" {...sectionProps}>
-          <NavList>
-            {places.drives.map((drive) => (
-              <DeviceRow key={drive.path} drive={drive} current={current} onGo={onGo} />
-            ))}
-          </NavList>
-        </Section>
+      {granted ? (
+        <SourceSections
+          places={sourcePlaces}
+          current={current}
+          onGo={onGo}
+          onAdd={onAddLocation}
+          section={(id, title, rows, add) => (
+            <Section
+              key={id}
+              id={id}
+              title={title}
+              action={add ? addLocationAction(add) : undefined}
+              {...sectionProps}
+            >
+              {rows}
+            </Section>
+          )}
+        />
       ) : null}
     </nav>
   );

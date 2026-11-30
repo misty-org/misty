@@ -10,7 +10,7 @@ const blank: EngineTurn = {
   planDraft: "",
   compacting: false,
   background: 0,
-  subagents: [],
+  helpers: [],
   tools: {},
   ended: false,
 };
@@ -65,9 +65,44 @@ describe("engine turn", () => {
       { type: "tool.completed", toolCallId: "read", toolName: "Read" },
       { type: "tool.completed", toolCallId: "task", toolName: "Task" },
     ]);
-    expect(turn.subagents).toHaveLength(1);
-    expect(turn.subagents[0]).toMatchObject({ goal: "Find the bug", state: "completed" });
-    expect(turn.subagents[0].rows).toEqual([{ id: "read", name: "Read", state: "completed" }]);
+    expect(turn.helpers).toHaveLength(1);
+    expect(turn.helpers[0]).toMatchObject({ title: "Find the bug", state: "done" });
+    expect(turn.helpers[0].steps).toEqual([{ id: "read", name: "Read", state: "completed" }]);
+  });
+
+  it("keeps one helper per id from the engine's helper events", () => {
+    const turn = run([
+      {
+        type: "helper.started",
+        helperId: "h1",
+        kind: "task",
+        state: "working",
+        title: "Run tests",
+      },
+      { type: "tool.started", toolCallId: "bash", toolName: "Bash", parentToolCallId: "h1" },
+      { type: "helper.updated", helperId: "h1", kind: "task", state: "working" },
+      { type: "tool.completed", toolCallId: "h1", toolName: "Task" },
+      { type: "helper.ended", helperId: "h1", kind: "task", state: "done", summary: "All pass" },
+      { type: "helper.updated", helperId: "h1", kind: "task", state: "working" },
+    ]);
+    expect(turn.helpers).toEqual([
+      {
+        id: "h1",
+        kind: "task",
+        title: "Run tests",
+        state: "done",
+        summary: "All pass",
+        steps: [{ id: "bash", name: "Bash", state: "running" }],
+        told: true,
+      },
+    ]);
+  });
+
+  it("keeps the engine's explanation over its task list", () => {
+    const turn = run([
+      { type: "engine.todos", replace: true, items: [{ content: "a" }], explanation: "Why" },
+    ]);
+    expect(turn.todosNote).toBe("Why");
   });
 
   it("settles everything when the run ends", () => {

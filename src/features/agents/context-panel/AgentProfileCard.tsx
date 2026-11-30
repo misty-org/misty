@@ -4,6 +4,7 @@ import type { AgentProfile } from "@/shared/schemas";
 import { useSpacesDirectory } from "@/features/app-windows";
 import { AgentAvatar } from "../personal/AgentAvatar";
 import { mistyEngine, useEnginesList } from "../engines/engines_api";
+import { LentFolders } from "./LentFolders";
 
 const madeOn = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
 
@@ -49,6 +50,7 @@ export function AgentProfileCard(props: { agent: AgentProfile }) {
             <Text size="meta">{madeOn.format(made)}</Text>
           </div>
         )}
+        <LentFolders agentId={agent.id} />
         <Button
           onClick={() =>
             setParams((current) => {

@@ -2,7 +2,6 @@
 import { memo, useMemo } from "react";
 import { notify, Portal } from "@misty/ui";
 import { disk } from "@/features/files";
-import { useSpacesStore } from "../list/use_spaces_store";
 import { enclosing, pathSegments, searchLocations, typedPath } from "./browser_parts";
 import { canCreateIn, canPasteIn } from "./file_actions";
 import { canDropIn, draggedItems } from "./file_drag";
@@ -14,17 +13,7 @@ import { FilesSidebar } from "./FilesSidebar";
 import { FilesActionBar, FilesNavBar, MoreRows, type FilesMoreMenu } from "./FilesToolbar";
 import { messageOf } from "./format";
 import { isMac } from "./key_labels";
-import {
-  browsable,
-  inSpaceTrash,
-  isSpaceTrash,
-  isSpaceTrashFolder,
-  localPath,
-  mayEmptySpaceTrash,
-  parentOf,
-  placeFolder,
-  type FileItem,
-} from "./model";
+import { browsable, localPath, parentOf, placeFolder, type FileItem } from "./model";
 import { usePane } from "./pane_context";
 import { QuickLook } from "./QuickLook";
 import { sourceOf } from "./sources";
@@ -41,7 +30,6 @@ function useSelectedItems(shown: Map<string, FileItem>): FileItem[] {
 
 export const PaneToolbar = memo(function PaneToolbar({
   shown,
-  empty,
   onTransfers,
   tools,
 }: {
@@ -56,32 +44,23 @@ export const PaneToolbar = memo(function PaneToolbar({
   const canBack = useBrowser((state) => state.at > 0);
   const canForward = useBrowser((state) => state.at < state.history.length - 1);
   const query = useBrowser((state) => state.query);
+  const filters = useBrowser((state) => state.filters);
   const pathEdit = useBrowser((state) => state.pathEdit);
   const selectedItems = useSelectedItems(shown);
   const places = usePlacesStore((state) => state.places);
-  const spaces = useSpacesStore((state) => state.spaces);
   const undo = useUndo(granted);
   const state = store.getState();
 
   const go = state.go;
-  const segments = pathSegments(place, places, spaces, (next) => go(next));
+  const segments = pathSegments(place, places, (next) => go(next));
   const title = segments[segments.length - 1]?.label ?? "Files";
   const up = enclosing(place);
   const local = selectedItems.length > 0 && selectedItems.every((item) => localPath(item));
   const one = selectedItems.length === 1 ? selectedItems[0] : undefined;
   const renamable = one !== undefined && sourceOf(one).canRename;
   const trashable =
-    selectedItems.length > 0 &&
-    selectedItems.every((item) => sourceOf(item).canTrash && !isSpaceTrash(item));
+    selectedItems.length > 0 && selectedItems.every((item) => sourceOf(item).canTrash);
   const inSystemTrash = place.kind === "trash";
-  const mayPurgeIn = (spaceId: string) =>
-    mayEmptySpaceTrash(spaces.find((space) => space.id === spaceId)?.permissions);
-  const firstSource = selectedItems[0]?.source;
-  const binned = selectedItems.length > 0 && selectedItems.every(inSpaceTrash);
-  const mayPurgeBinned =
-    binned && firstSource?.kind === "drive" && mayPurgeIn(firstSource.entry.space_id);
-  const trashSpace = isSpaceTrashFolder(place) && place.kind === "space-drive" ? place.spaceId : "";
-  const mayEmpty = trashSpace !== "" && mayPurgeIn(trashSpace);
   const folderPath = typedPath(place);
   const hiddenToggle = browsable(place)
     ? { shown: choices.hidden, toggle: choices.toggleHidden }
@@ -116,11 +95,10 @@ export const PaneToolbar = memo(function PaneToolbar({
       : undefined,
     copySelectedPath: selectedItems.length ? () => actions.copyPath(selectedItems) : undefined,
     duplicates,
-    emptyTrash: mayEmpty && !empty ? () => actions.emptyTrash(trashSpace) : undefined,
   };
   const terminalAt = place.kind === "disk" || place.kind === "project" ? place.path : undefined;
   const suggest: SearchSuggest = {
-    locations: searchLocations(places, spaces, granted),
+    locations: searchLocations(places, granted),
     indexed: granted,
     onPlace: (next) => go(next, { root: true }),
     onEntry: (entry) =>
@@ -145,10 +123,13 @@ export const PaneToolbar = memo(function PaneToolbar({
         pathEdit={pathEdit}
         query={query}
         onQuery={state.setQuery}
+        filters={filters}
+        onFilters={state.setFilters}
         searchRef={searchRef}
         searchLabel={`Search ${title}`}
         suggest={suggest}
         onTransfers={onTransfers}
+        videos={place.kind === "videos"}
       />
       {!tools ? null : (
         <Portal container={tools}>
@@ -172,15 +153,13 @@ export const PaneToolbar = memo(function PaneToolbar({
                 : undefined
             }
             restore={
-              inSystemTrash || trashSpace
+              inSystemTrash
                 ? { run: selectedItems.length ? () => actions.putBack(selectedItems) : undefined }
                 : undefined
             }
             rename={one && renamable ? () => actions.rename(one) : undefined}
             trash={
-              !inSystemTrash && trashable && (!binned || mayPurgeBinned)
-                ? () => void actions.trash(selectedItems)
-                : undefined
+              !inSystemTrash && trashable ? () => void actions.trash(selectedItems) : undefined
             }
             view={columnsShown ? "columns" : choices.view === "columns" ? "list" : choices.view}
             onView={choices.setView}
@@ -212,11 +191,14 @@ export const PaneSidebar = memo(function PaneSidebar({ shown }: { shown: Map<str
   const place = useBrowser((state) => state.place);
   const places = usePlacesStore((state) => state.places);
   const tags = usePlacesStore((state) => state.tags);
+  const sourcePlaces = usePlacesStore((state) => state.sourcePlaces);
   return (
     <FilesSidebar
       current={place}
       granted={granted}
       places={places}
+      sourcePlaces={sourcePlaces}
+      onAddLocation={() => actions.addLocation()}
       tags={tags}
       macos={isMac}
       folded={choices.folded}

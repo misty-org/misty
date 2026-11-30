@@ -1,5 +1,8 @@
 export { FilesBrowser } from "./FilesBrowser";
 export { LazyFilesPage as FilesPage } from "./LazyFilesPage";
+export { FilesBackupsSection, FilesVersionsSection } from "./FilesKeepingSections";
+export { FilesFacesSection } from "./FilesFacesSection";
+export { OutsideAgentsSection } from "./OutsideAgentsSection";
 export { FilesSettingsSection } from "./FilesSettingsSection";
 export { FILES_ROUTE, openFilesPage, startFilesReveal } from "./files_reveal";
 export type { FileItem, FilesPlace } from "./model";

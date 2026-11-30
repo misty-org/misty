@@ -322,7 +322,6 @@ export function CallStageView() {
               menu={
                 <DeviceChoices
                   kind="videoinput"
-                  title="Camera"
                   value={controls.activeDevice("videoinput")}
                   onPick={(deviceId) => controls.pickDevice("videoinput", deviceId)}
                 />

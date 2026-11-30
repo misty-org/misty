@@ -109,7 +109,7 @@ pub async fn browser_webview_save_page(
         .url()
         .map_err(|error| error.to_string())?
         .to_string();
-    let (directory, _) = browser_download_directory(&app, false, &request.space_id)
+    let (directory, _) = browser_download_directory(&app, false)
         .ok_or_else(|| "There's nowhere to save the page.".to_owned())?;
     file_access::fs::create_dir_all(&directory).map_err(|error| error.to_string())?;
     #[cfg(target_os = "macos")]
@@ -135,7 +135,7 @@ pub async fn browser_webview_save_page(
     ));
     let path = reserve_download_path(&state, &directory, &name);
     let id = format!("download-{}", uuid::Uuid::new_v4());
-    download_started(&id, &url, &path, &request.space_id);
+    download_started(&id, &url, &path, "");
     let written = file_access::fs::write(&path, &contents).map_err(|error| error.to_string());
     if let Ok(mut reserved) = state.reserved_downloads.lock() {
         reserved.remove(&path);

@@ -16,7 +16,6 @@ import { useNativeSessionStore } from "@/features/account";
 import {
   CountMark,
   DropdownMenuContent,
-  DropdownMenuLabel,
   DropdownMenuSeparator,
   MenuItem,
   MenuSubmenu,
@@ -200,7 +199,6 @@ function AccountMenuItems(props: AccountMenuProps) {
       <ProfileCardGroup>
         <MenuItem icon={<LifeBuoy />} label="Help" onSelect={openHelp} />
         <MenuSubmenu icon={<Repeat2 />} label="Switch accounts" width="lg" disabled={transitioning}>
-          <DropdownMenuLabel>Switch accounts</DropdownMenuLabel>
           {accounts.map((saved) => (
             <MenuItem
               key={saved.id}

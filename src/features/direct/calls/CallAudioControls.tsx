@@ -52,7 +52,6 @@ export function MicrophoneMenu({
     <>
       <DeviceChoices
         kind="audioinput"
-        title="Microphone"
         value={audio.activeDevice("audioinput")}
         onPick={(deviceId) => audio.pickDevice("audioinput", deviceId)}
       />
@@ -80,7 +79,6 @@ export function SpeakerMenu({
     <>
       <DeviceChoices
         kind="audiooutput"
-        title="Speaker"
         value={audio.activeDevice("audiooutput")}
         onPick={(deviceId) => audio.pickDevice("audiooutput", deviceId)}
       />
@@ -94,13 +92,20 @@ export function SpeakerMenu({
   );
 }
 
-export function CallAudioControls({ onVoiceSettings }: { onVoiceSettings(): void }) {
+export function CallAudioControls({
+  onVoiceSettings,
+  quiet,
+}: {
+  onVoiceSettings(): void;
+  quiet?: boolean;
+}) {
   const audio = useCallAudio();
   return (
     <>
       <CallControl
         label={audio.micOn ? "Mute" : "Unmute"}
         off={!audio.micOn}
+        quiet={quiet}
         onClick={audio.toggleMic}
         menuLabel="Microphone settings"
         menu={<MicrophoneMenu audio={audio} onVoiceSettings={onVoiceSettings} />}
@@ -110,6 +115,7 @@ export function CallAudioControls({ onVoiceSettings }: { onVoiceSettings(): void
       <CallControl
         label={audio.deafened ? "Undeafen" : "Deafen"}
         off={audio.deafened}
+        quiet={quiet}
         onClick={audio.toggleDeafen}
         menuLabel="Sound settings"
         menu={<SpeakerMenu audio={audio} onVoiceSettings={onVoiceSettings} />}

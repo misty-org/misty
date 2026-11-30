@@ -1,32 +1,34 @@
 import { spacesApi } from "../../api/api";
-import type { SpaceMessage, SpaceNode } from "../../api/dto/entities";
+import type { SpaceMessage } from "../../api/dto/entities";
 import { Button, Surface } from "@misty/ui";
 import { Paperclip } from "lucide-react";
+import { requestOpenRoute } from "@/shared/lib/open_route";
+import { FileNameIcon } from "@/features/files";
+import { spaceArtifactsPath } from "../../artifacts/artifacts_route";
 
 interface MessageAttachmentsProps {
   message: SpaceMessage;
-  nodes: SpaceNode[];
   spaceId: string;
-  onOpenNode: (nodeId: string) => void;
 }
 
 export function MessageAttachments(props: MessageAttachmentsProps) {
   const { message } = props;
+  const artifacts = message.artifacts ?? [];
 
   return (
     <>
-      {message.file_node_ids.length > 0 ? (
+      {artifacts.length > 0 ? (
         <div className="mt-2 flex flex-wrap gap-1.5">
-          {message.file_node_ids.map((nodeId) => (
+          {artifacts.map((artifact) => (
             <Button
               variant="secondary"
               size="sm"
               type="button"
-              key={nodeId}
-              icon={Paperclip}
-              onClick={() => props.onOpenNode(nodeId)}
+              key={artifact.id}
+              icon={<FileNameIcon name={artifact.name} />}
+              onClick={() => requestOpenRoute(spaceArtifactsPath(props.spaceId, artifact.id))}
             >
-              {props.nodes.find((item) => item.id === nodeId)?.display_name ?? "Drive file"}
+              {artifact.name}
             </Button>
           ))}
         </div>

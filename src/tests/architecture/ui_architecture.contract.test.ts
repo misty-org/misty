@@ -50,6 +50,7 @@ describe("UI architecture contract", () => {
       "src/features/spaces/apps/SpaceAppPage.tsx",
       "src/features/spaces/chat/SpaceChat.tsx",
       "src/features/spaces/file-manager/FilesFrame.tsx",
+      "src/features/spaces/tasks/TasksPage.tsx",
     ];
     const failures = pages
       .filter((path) => !existsSync(path) || !readFileSync(path, "utf8").includes("<FramedPage"))

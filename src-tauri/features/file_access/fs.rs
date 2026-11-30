@@ -83,6 +83,7 @@ pub fn copy_tree(from: impl AsRef<Path>, to: impl AsRef<Path>) -> io::Result<()>
         folder,
         name,
         crate::disk::checked::Gate::App,
+        false,
         &mut |_, _| true,
     )
     .map(drop)

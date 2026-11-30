@@ -202,6 +202,10 @@ export interface EngineTodo {
   status?: "pending" | "active" | "complete" | "blocked" | "dropped";
 }
 
+export type EngineHelperKind = "agent" | "task";
+
+export type EngineHelperState = "working" | "waiting" | "done" | "failed" | "stopped";
+
 export interface EnginePlanReview {
   planId: string;
   revision: number;
@@ -223,7 +227,15 @@ export type EngineTurnEvent =
       questions: EngineQuestion[];
     }
   | { type: "engine.question_settled"; requestId: string }
-  | { type: "engine.todos"; items: EngineTodo[]; replace: boolean }
+  | { type: "engine.todos"; items: EngineTodo[]; replace: boolean; explanation?: string }
+  | {
+      type: "helper.started" | "helper.updated" | "helper.ended";
+      helperId: string;
+      kind: EngineHelperKind;
+      state: EngineHelperState;
+      title?: string;
+      summary?: string;
+    }
   | { type: "engine.plan_draft"; planId: string; text: string; replace: boolean }
   | { type: "engine.plan_review"; review: EnginePlanReview }
   | { type: "engine.plan_settled"; planId: string; revision: number; status: string }

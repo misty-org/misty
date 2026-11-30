@@ -169,7 +169,6 @@ pub(super) fn trash(app: &AppHandle, input: &Value) -> Result<Value, String> {
             Ok((path, landed)) => done.push(json!({
                 "path": shown(&path),
                 "to": match landed {
-                    Landed::SpaceTrash => "the Space's .trash",
                     Landed::SystemTrash => "the system Trash",
                 },
             })),

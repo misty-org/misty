@@ -9,12 +9,21 @@ const taskStates: Record<NonNullable<EngineTodo["status"]>, TurnTaskState> = {
   dropped: "skipped",
 };
 
-export function EngineTasks({ todos, live }: { todos: EngineTodo[]; live: boolean }) {
+export function EngineTasks({
+  todos,
+  note,
+  live,
+}: {
+  todos: EngineTodo[];
+  note?: string;
+  live: boolean;
+}) {
   const unfinished = todos.some((todo) => todo.status !== "complete" && todo.status !== "dropped");
   if (!todos.length || (!live && !unfinished)) return null;
   return (
     <TurnTasks
       label="Tasks"
+      head={note}
       tasks={todos.map((todo, index) => ({
         id: todo.id ?? `${index}:${todo.content}`,
         title: todo.content,

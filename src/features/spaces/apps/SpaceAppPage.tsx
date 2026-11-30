@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { leaveViewingPlace, setViewingPlace } from "../list/create_spaces_realtime_actions";
 import { useLocation, useNavigate } from "react-router-dom";
-import { driveEntryById } from "../drive";
-import { driveFileRef } from "../drive/drive_app_files";
+import { artifactsApi } from "../api/artifacts";
+import { ArtifactPickerDialog } from "../artifacts/ArtifactPickerDialog";
+import { artifactFileRef } from "./artifact_app_files";
 import { useAuth } from "@/features/account";
 import { useWorkspaceViewTitle } from "@/features/app-windows";
 import { EmptyState, FramedPage, notify, Skeleton } from "@misty/ui";
 import type { Space } from "../api/dto/entities";
-import { FilePickerDialog } from "./file-picker/FilePickerDialog";
 import { SpaceAppFrame } from "./SpaceAppFrame";
 import type { AppFileRef } from "./space_app_files";
 import { createSpaceAppHandlers, type Source } from "./space_app_handlers";
@@ -128,10 +128,9 @@ export function SpaceAppPage({
               pickFiles: async (options) => {
                 if (openedWith && handed.current !== openedWith) {
                   handed.current = openedWith;
-                  const file = await driveEntryById(space.id, openedWith).then(
-                    (entry) => (entry ? driveFileRef(entry) : undefined),
-                    () => undefined,
-                  );
+                  const file = await artifactsApi
+                    .get(space.id, openedWith)
+                    .then(artifactFileRef, () => undefined);
                   if (file) return [file];
                 }
                 return new Promise<AppFileRef[]>((resolve) => {
@@ -146,19 +145,22 @@ export function SpaceAppPage({
                   message:
                     how === "kept"
                       ? `Someone else saved this file meanwhile, so yours is kept as ${file.name}`
-                      : `Saved ${file.name} to Files`,
+                      : how === "version"
+                        ? `Saved a new version of ${file.name}`
+                        : `Saved ${file.name} to artifacts`,
                 }),
             },
           })
         }
       />
       {pick ? (
-        <FilePickerDialog
+        <ArtifactPickerDialog
           spaceId={space.id}
-          appName={name}
+          title={`Open in ${name}`}
+          action="Open"
           accept={pick.accept}
           multiple={pick.multiple}
-          onPick={finish}
+          onPick={(artifacts) => finish(artifacts.map(artifactFileRef))}
           onCancel={() => finish([])}
         />
       ) : null}

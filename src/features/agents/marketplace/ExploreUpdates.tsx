@@ -2,6 +2,7 @@ import { RefreshCw } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { updateCli, versionText, type CliVersionStatus } from "@/features/engine-config/clis";
 import { skillsHubApi, type SkillTargetId } from "@/features/engine-config/skills";
+import { useModelStore } from "@/features/models";
 import { useSpeechModels } from "@/features/voice";
 import {
   Button,
@@ -19,6 +20,9 @@ import { type CatalogEngine } from "./engine_catalog";
 import { AppItem, AppLogo } from "./ExploreApps";
 import { EngineTile } from "./ExploreEngines";
 import { pillProgress } from "./ExploreSpeechParts";
+import { HeldModels, ModelLogo } from "./ExploreModels";
+import { HeldTools, useHeldToolCount } from "./ExploreTools";
+import { modelKind } from "./explore_models";
 import type { ExploreCatalogApp } from "./explore_apps";
 import { failureText } from "./explore_index";
 import { installPlugin, installSkill, useReadyEngines } from "./explore_installs";
@@ -55,6 +59,7 @@ export function InstalledPage({ spaceId }: { spaceId: string }) {
   const nav = useExploreNav();
   const { apps, rows: appRows } = useAppUpdates(spaceId);
   const downloads = useDownloads(spaceId);
+  const heldTools = useHeldToolCount();
   const skills = useSkillUpdates();
   const plugins = usePluginUpdates();
   const readyEngines = useReadyEngines();
@@ -62,6 +67,8 @@ export function InstalledPage({ spaceId }: { spaceId: string }) {
   const speech = useSpeechUpdates();
   const speechError = useSpeechModels((state) => state.error);
   const speechProgress = useSpeechModels((state) => state.progress);
+  const models = useModelStore((state) => state.models);
+  const modelsError = useModelStore((state) => state.error);
   const [busy, setBusy] = useState<ReadonlySet<string>>(new Set());
 
   const run = async (key: string, work: () => Promise<unknown>, done: string, failed: string) => {
@@ -180,6 +187,7 @@ export function InstalledPage({ spaceId }: { spaceId: string }) {
     !apps.loaded ||
     skills.rows === null ||
     (speech === null && !speechError) ||
+    (models === null && !modelsError) ||
     (!engines.settled && !engines.rows.length);
   if (apps.error && skills.error)
     return (
@@ -237,7 +245,7 @@ export function InstalledPage({ spaceId }: { spaceId: string }) {
     );
   return (
     <>
-      {downloads.apps.length || downloads.speech.length ? (
+      {downloads.apps.length || downloads.speech.length || downloads.models.length ? (
         <StoreSection title="Downloading">
           <StoreCards label="Downloading">
             {downloads.apps.map((app) => (
@@ -277,6 +285,23 @@ export function InstalledPage({ spaceId }: { spaceId: string }) {
                   />
                 }
                 onOpen={() => nav.open({ kind: "hearing", id: entry.id })}
+              />
+            ))}
+            {downloads.models.map((model) => (
+              <StoreCard
+                key={`model:${model.id}`}
+                logo={<ModelLogo model={model} />}
+                title={model.name}
+                line={modelKind(model.group)}
+                action={
+                  <ProgressPill
+                    value={pillProgress(downloads.modelStateOf(model).coming, true)?.value}
+                    label={`Downloading ${model.name}`}
+                    size="sm"
+                    widthOf={["Get", "Update"]}
+                  />
+                }
+                onOpen={() => nav.open({ kind: "model", id: model.id })}
               />
             ))}
           </StoreCards>
@@ -384,8 +409,15 @@ export function InstalledPage({ spaceId }: { spaceId: string }) {
       <UsedTemplates />
       <HeldSkillsAndPlugins />
       <HeldEngines />
+      <HeldTools />
       <HeldSpeech />
-      {!count && !downloads.apps.length && !downloads.speech.length && !here.length ? (
+      <HeldModels />
+      {!count &&
+      !downloads.apps.length &&
+      !downloads.speech.length &&
+      !downloads.models.length &&
+      !heldTools &&
+      !here.length ? (
         <NothingYet />
       ) : null}
     </>

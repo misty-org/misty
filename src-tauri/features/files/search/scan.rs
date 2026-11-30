@@ -222,6 +222,9 @@ fn walk(
             failure = Some(error);
             return Ok(WalkFlow::Stop);
         }
+        if folder && file_access::disk::placeholder_flags(step.item.flags) {
+            return Ok(WalkFlow::SkipDir);
+        }
         Ok(WalkFlow::Continue)
     };
     let walked = walk_checked(start, Access::Read, WalkFor::Person, &mut visit);

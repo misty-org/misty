@@ -19,13 +19,12 @@ use std::{
 
 use file_access::disk::{place, walk, CheckedDir, CheckedFile as File, ItemKind};
 use file_access::Access;
-use tauri::AppHandle;
 use zip::{write::SimpleFileOptions, ZipArchive, ZipWriter};
 
 use super::listing::io_text;
 use super::progress::{Op, Stop};
 use super::undo::{record, Change};
-use super::{asked_path, asked_paths, display_name, failed, gated, person_window};
+use super::{display_name, failed, gated};
 
 const ENTRIES_MOST: usize = 200_000;
 const BYTES_MOST: u64 = 50 << 30;
@@ -580,22 +579,6 @@ pub(crate) fn extract(window: &str, archive: &Path, op: &mut Op) -> Result<PathB
     Ok(folder)
 }
 
-#[tauri::command]
-pub async fn files_extract(
-    app: AppHandle,
-    webview: tauri::Webview,
-    path: String,
-    op_id: String,
-) -> Result<String, String> {
-    person_window(&webview)?;
-    let archive = asked_path(&path)?;
-    super::runtime::run(&app, &webview, &op_id, "Extracting", move |op| {
-        let window = op.window().to_owned();
-        extract(&window, &archive, op).map(|folder| folder.display().to_string())
-    })
-    .await
-}
-
 fn zip_time(modified: Option<SystemTime>) -> Option<zip::DateTime> {
     use chrono::{Datelike, Timelike};
     let local = chrono::DateTime::<chrono::Local>::from(modified?);
@@ -857,23 +840,6 @@ pub(crate) fn compress(window: &str, sources: &[PathBuf], op: &mut Op) -> Result
         Err(error) if gated::is_cancel(&error) => Err(failed(first, "compressing was stopped")),
         Err(error) => Err(failed(first, io_text(&error))),
     }
-}
-
-#[tauri::command]
-pub async fn files_compress(
-    app: AppHandle,
-    webview: tauri::Webview,
-    paths: Vec<String>,
-    op_id: Option<String>,
-) -> Result<String, String> {
-    person_window(&webview)?;
-    let sources = asked_paths(&paths)?;
-    let op_id = op_id.unwrap_or_else(super::runtime::new_op_id);
-    super::runtime::run(&app, &webview, &op_id, "Compressing", move |op| {
-        let window = op.window().to_owned();
-        compress(&window, &sources, op).map(|target| target.display().to_string())
-    })
-    .await
 }
 
 #[cfg(test)]

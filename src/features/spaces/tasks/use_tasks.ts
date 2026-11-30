@@ -1,0 +1,176 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { SpaceEvent } from "../api/dto/core";
+import { refreshSpaceResource, setSpaceResource, useSpaceResource } from "../api/space_resource";
+import { spaceTaskEvent } from "../list/apply_realtime_event";
+import { tasksApi } from "./tasks_api";
+import {
+  taskIsOpen,
+  type SpaceProject,
+  type SpaceTask,
+  type TaskChange,
+  type TaskLabel,
+} from "./task_types";
+
+const projectsKey = (spaceId: string) => `tasks:projects:${spaceId}`;
+const openKey = (spaceId: string) => `tasks:open:${spaceId}`;
+const labelsKey = (spaceId: string) => `tasks:labels:${spaceId}`;
+
+type OpenTasks = { tasks: SpaceTask[] };
+
+const noProjects: SpaceProject[] = [];
+const noTasks: SpaceTask[] = [];
+const noLabels: TaskLabel[] = [];
+
+function placeTask(list: SpaceTask[], task: SpaceTask): SpaceTask[] {
+  const known = list.find((item) => item.id === task.id);
+  if (known && known.revision > task.revision) return list;
+  const rest = list.filter((item) => item.id !== task.id);
+  return taskIsOpen(task) && !task.archived_at ? [...rest, task] : rest;
+}
+
+type ClosedPages = Record<string, { tasks: SpaceTask[]; next?: string }>;
+
+function placeClosed(pages: ClosedPages, task: SpaceTask): ClosedPages {
+  let next = pages;
+  for (const key of [task.project_id, ""]) {
+    const page = next[key];
+    if (!page) continue;
+    const rest = page.tasks.filter((item) => item.id !== task.id);
+    const keep = !taskIsOpen(task) && !task.archived_at;
+    next = { ...next, [key]: { ...page, tasks: keep ? [task, ...rest] : rest } };
+  }
+  return next;
+}
+
+export function useTaskEvents(spaceId: string, onEvent: (event: SpaceEvent) => void) {
+  const handler = useRef(onEvent);
+  useEffect(() => {
+    handler.current = onEvent;
+  });
+  useEffect(() => {
+    const listen = (raw: Event) => {
+      const event = (raw as CustomEvent<SpaceEvent>).detail;
+      if (event?.space_id === spaceId) handler.current(event);
+    };
+    window.addEventListener(spaceTaskEvent, listen);
+    return () => window.removeEventListener(spaceTaskEvent, listen);
+  }, [spaceId]);
+}
+
+export function useTasksData(spaceId: string) {
+  const projects = useSpaceResource(projectsKey(spaceId), () =>
+    tasksApi.projects(spaceId).then((result) => result.projects),
+  );
+  const open = useSpaceResource<OpenTasks>(openKey(spaceId), () => tasksApi.openTasks(spaceId));
+  const labels = useSpaceResource(labelsKey(spaceId), () =>
+    tasksApi.labels(spaceId).then((result) => result.labels),
+  );
+  const [closed, setClosed] = useState<ClosedPages>({});
+
+  useTaskEvents(spaceId, (event) => {
+    const task = event.payload.task as SpaceTask | undefined;
+    if (event.type === "task.created" || event.type === "task.updated") {
+      if (!task) return;
+      setSpaceResource<OpenTasks>(openKey(spaceId), (previous) => ({
+        tasks: placeTask(previous?.tasks ?? [], task),
+      }));
+      setClosed((previous) => placeClosed(previous, task));
+      void refreshSpaceResource(projectsKey(spaceId), () =>
+        tasksApi.projects(spaceId).then((result) => result.projects),
+      );
+    } else if (event.type === "task.removed") {
+      const id = String(event.payload.task_id ?? event.entity_id ?? "");
+      setSpaceResource<OpenTasks>(openKey(spaceId), (previous) => ({
+        tasks: (previous?.tasks ?? []).filter((item) => item.id !== id),
+      }));
+      setClosed((previous) =>
+        Object.fromEntries(
+          Object.entries(previous).map(([key, page]) => [
+            key,
+            { ...page, tasks: page.tasks.filter((item) => item.id !== id) },
+          ]),
+        ),
+      );
+    } else if (event.type.startsWith("project.")) {
+      void projects.reload({ force: true });
+      if (event.type === "project.removed") void open.reload({ force: true });
+    } else if (event.type.startsWith("task_label.")) {
+      void labels.reload({ force: true });
+    }
+  });
+
+  const loadClosed = useCallback(
+    async (projectId: string, more = false) => {
+      const before = more ? closed[projectId]?.next : undefined;
+      if (more && !before) return;
+      const page = await tasksApi.closedTasks(spaceId, projectId, before);
+      setClosed((previous) => ({
+        ...previous,
+        [projectId]: {
+          tasks: more ? [...(previous[projectId]?.tasks ?? []), ...page.tasks] : page.tasks,
+          next: page.next,
+        },
+      }));
+    },
+    [closed, spaceId],
+  );
+
+  const patchLocal = useCallback(
+    (taskId: string, change: Partial<SpaceTask>) => {
+      setSpaceResource<OpenTasks>(openKey(spaceId), (previous) => {
+        const list = previous?.tasks ?? [];
+        const found = list.find((item) => item.id === taskId);
+        return { tasks: found ? placeTask(list, { ...found, ...change }) : list };
+      });
+    },
+    [spaceId],
+  );
+
+  const update = useCallback(
+    async (task: SpaceTask, change: TaskChange) => {
+      const optimistic: Partial<SpaceTask> = {};
+      if (change.status) optimistic.status = change.status;
+      if (change.priority) optimistic.priority = change.priority;
+      if (change.title) optimistic.title = change.title;
+      if (change.label_ids) optimistic.label_ids = change.label_ids;
+      if (change.assignee_user_id !== undefined)
+        optimistic.assignee_user_id = change.assignee_user_id;
+      if (change.assignee_agent_id !== undefined)
+        optimistic.assignee_agent_id = change.assignee_agent_id;
+      if (Object.keys(optimistic).length) patchLocal(task.id, optimistic);
+      try {
+        const saved = await tasksApi.updateTask(spaceId, task.id, change);
+        setSpaceResource<OpenTasks>(openKey(spaceId), (previous) => ({
+          tasks: placeTask(previous?.tasks ?? [], saved),
+        }));
+        setClosed((previous) => placeClosed(previous, saved));
+        return saved;
+      } catch (error) {
+        void open.reload({ force: true });
+        throw error;
+      }
+    },
+    [open, patchLocal, spaceId],
+  );
+
+  return {
+    projects: projects.data ?? noProjects,
+    projectsReady: projects.data !== undefined,
+    projectsError: projects.error,
+    tasks: open.data?.tasks ?? noTasks,
+    tasksReady: open.data !== undefined,
+    tasksError: open.error,
+    labels: labels.data ?? noLabels,
+    closed,
+    loadClosed,
+    update,
+    retry: () => {
+      void projects.reload({ force: true });
+      void open.reload({ force: true });
+      void labels.reload({ force: true });
+    },
+    reloadLabels: () => labels.reload({ force: true }),
+  };
+}
+
+export type TasksData = ReturnType<typeof useTasksData>;

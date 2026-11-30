@@ -82,7 +82,7 @@ fn only_a_no_asking_mode_passes_an_engines_skip_permissions_flag() {
     }
 }
 
-const FOLDER_SANDBOXED: &[&str] = &["claude", "gemini", "qwen"];
+const FOLDER_SANDBOXED: &[&str] = &["claude", "gemini", "qwen", "agy", "grok"];
 
 #[test]
 fn only_an_engine_with_a_folder_sandbox_lists_a_no_asking_mode() {

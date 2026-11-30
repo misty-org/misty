@@ -150,7 +150,7 @@ export function RichRowsSection() {
       <GalleryRow label="CommandItem description, end">
         <Command className="w-80">
           <CommandList>
-            <CommandGroup heading="Add to message">
+            <CommandGroup>
               <CommandItem
                 icon={Clapperboard}
                 label="Browse Media"
@@ -162,7 +162,7 @@ export function RichRowsSection() {
                 description="Choose with Misty's file picker"
               />
             </CommandGroup>
-            <CommandGroup heading="Agents">
+            <CommandGroup>
               {["writer", "reviewer"].map((id) => (
                 <CommandItem
                   key={id}

@@ -1,4 +1,4 @@
-import { openSettings } from "@/features/settings";
+import { openAgentsHub } from "../../hub/agents_hub_store";
 import { notify } from "@misty/ui";
 import { useCollaborationStore } from "../../plans/store";
 import { useMistyStore } from "../../conversations/state/use_misty_store";
@@ -50,7 +50,7 @@ export class CursorCompanionTasks {
       notify({
         id: "tutor-no-agent",
         message: new NoAgentError().message,
-        action: { label: "New agent", onSelect: () => openSettings("agents-list") },
+        action: { label: "New agent", onSelect: () => openAgentsHub("agents") },
       });
       throw new NoAgentError();
     }

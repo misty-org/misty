@@ -15,10 +15,44 @@ mod sys;
 pub mod walk;
 
 pub use crate::paths::normalize_asked;
-pub use checked::{CheckedDir, CheckedFile, DirItem, ItemKind};
+pub use checked::{Attributes, CheckedDir, CheckedFile, DirItem, ItemKind};
 pub use walk::{CopyOutcome, WalkFlow, WalkFor, WalkStep};
 
 static GRANTED: AtomicBool = AtomicBool::new(false);
+
+pub fn placeholder_flags(flags: u32) -> bool {
+    #[cfg(target_os = "macos")]
+    {
+        flags & 0x4000_0000 != 0
+    }
+    #[cfg(windows)]
+    {
+        flags & (0x0040_0000 | 0x0004_0000 | 0x0000_1000) != 0
+    }
+    #[cfg(not(any(target_os = "macos", windows)))]
+    {
+        let _ = flags;
+        false
+    }
+}
+
+pub fn placeholder(meta: &std::fs::Metadata) -> bool {
+    #[cfg(target_os = "macos")]
+    {
+        use std::os::macos::fs::MetadataExt;
+        placeholder_flags(meta.st_flags())
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::MetadataExt;
+        placeholder_flags(meta.file_attributes())
+    }
+    #[cfg(not(any(target_os = "macos", windows)))]
+    {
+        let _ = meta;
+        false
+    }
+}
 
 pub fn allow_disk() {
     GRANTED.store(true, Ordering::SeqCst);
@@ -136,15 +170,9 @@ impl ClosedPlaces {
     }
 
     fn is_misty_data(&self, real: &Path) -> bool {
-        if self.is_drive_mount(real) {
-            return false;
-        }
         let policy = POLICY
             .read()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
-        if policy.reach_covers(Reach::SpaceDrive, real) {
-            return false;
-        }
         [Reach::MistyHome, Reach::AppFolders, Reach::WebsiteData]
             .into_iter()
             .any(|reach| policy.reach_covers(reach, real))
@@ -152,16 +180,6 @@ impl ClosedPlaces {
                 .misty_root
                 .as_ref()
                 .is_some_and(|root| under(real, root))
-    }
-
-    fn is_drive_mount(&self, real: &Path) -> bool {
-        let Some(root) = &self.misty_root else {
-            return false;
-        };
-        real.strip_prefix(root)
-            .ok()
-            .and_then(|inside| inside.components().next())
-            .is_some_and(|first| first.as_os_str().to_string_lossy().starts_with("mnt"))
     }
 }
 
@@ -242,11 +260,7 @@ fn is_system_folder(real: &Path, temp: &Path) -> bool {
     false
 }
 
-fn closed(path: &Path, why: &'static str) -> io::Error {
-    #[cfg(debug_assertions)]
-    eprintln!("[file gate] closed: {} ({why})", path.display());
-    #[cfg(not(debug_assertions))]
-    let _ = path;
+fn closed(_path: &Path, why: &'static str) -> io::Error {
     io::Error::new(io::ErrorKind::PermissionDenied, why)
 }
 
@@ -570,15 +584,12 @@ mod tests {
     }
 
     #[test]
-    fn misty_data_is_closed_but_its_drive_mounts_are_not() {
+    fn misty_data_is_closed() {
         let root = super::super::paths::misty_root_dir().expect("misty root");
-        let _ = fs::create_dir_all(root.join("mnt").join("Family"));
         let _ = fs::create_dir_all(root.join("rel"));
         let real = |path: &Path| real_path::resolve(path).unwrap();
         assert!(is_misty_data(&real(&root.join("rel"))));
         assert!(is_misty_data(&real(&root.join("misty.conf"))));
-        assert!(!is_misty_data(&real(&root.join("mnt").join("Family"))));
-        assert!(!is_misty_data(&real(&root.join("mnt-dev"))));
     }
 
     #[test]

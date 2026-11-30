@@ -7,7 +7,6 @@ import {
   MenuCheckItem,
   MenuGroup,
   MenuItem,
-  MenuLabel,
   MenuRadioGroup,
   MenuRadioItem,
   MenuSeparator,
@@ -83,10 +82,9 @@ export function MenusSection() {
           <MenuTrigger label="New" icon={Plus} />
           <DropdownMenuContent width="md">
             <MenuGroup>
-              <MenuLabel>Create in this folder</MenuLabel>
-              <MenuItem icon={FolderPlus} label="Folder" shortcut="⇧⌘N" onSelect={() => {}} />
-              <MenuItem icon={FilePlus} label="File" onSelect={() => {}} />
-              <MenuItem icon={AppWindow} label="Page" onSelect={() => {}} />
+              <MenuItem icon={FolderPlus} label="New folder" shortcut="⇧⌘N" onSelect={() => {}} />
+              <MenuItem icon={FilePlus} label="New file" onSelect={() => {}} />
+              <MenuItem icon={AppWindow} label="New page" onSelect={() => {}} />
             </MenuGroup>
           </DropdownMenuContent>
         </DropdownMenu>

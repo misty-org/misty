@@ -105,11 +105,12 @@ fn read_env_value(path: &Path, key: &str) -> Option<String> {
     })
 }
 
-const WORKERS: [(&str, &str); 4] = [
+const WORKERS: [(&str, &str); 5] = [
     ("document-processing", "documents/worker"),
     ("page-reader", "browser/page_text/worker"),
     ("agent-shell", "agents/shell/worker"),
     ("speech", "voice/speech_recognition/helper"),
+    ("models", "models/runtime/helper"),
 ];
 
 fn place(built: &Path, placed: &Path) {
@@ -149,12 +150,21 @@ fn build_workers(manifest_dir: &Path) {
     for shared in [
         root.join("browser").join("page_text"),
         root.join("voice").join("speech_recognition"),
+        root.join("models").join("runtime"),
     ] {
         for input in ["src", "Cargo.toml"] {
             println!("cargo:rerun-if-changed={}", shared.join(input).display());
         }
     }
+    let intel_mac = target_os == "macos" && target.starts_with("x86_64");
     for (service, folder) in WORKERS {
+        if service == "models" && intel_mac {
+            let path = placed(service);
+            if !path.exists() {
+                std::fs::write(&path, b"").expect("write a helper program's placeholder");
+            }
+            continue;
+        }
         let directory = root.join(folder);
         for input in ["src", "Cargo.toml", "Cargo.lock"] {
             println!("cargo:rerun-if-changed={}", directory.join(input).display());

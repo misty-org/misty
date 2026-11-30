@@ -1,6 +1,6 @@
 // Adapted from Kura (MIT, Copyright (c) 2026 Kura contributors). See NOTICE.
 import { CircleSlash, Eraser, Pause, Play, RotateCcw, X } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   CollectionFilterMenu,
   CollectionHeading,
@@ -18,12 +18,23 @@ import {
 } from "@misty/ui";
 import { formatBytes, formatDate } from "./format";
 import { nameOf } from "./model";
-import { canStop, cancelTransfer, useTransfers, type Transfer } from "./transfers";
+import {
+  canPause,
+  canResume,
+  canStop,
+  cancelTransfer,
+  pauseTransfer,
+  resumeTransfer,
+  useTransfers,
+  watchTransfers,
+  type Transfer,
+} from "./transfers";
 
 const states = [
   { value: "all", label: "All" },
   { value: "queued", label: "Queued" },
   { value: "running", label: "Running" },
+  { value: "paused", label: "Paused" },
   { value: "done", label: "Done" },
   { value: "failed", label: "Failed" },
   { value: "cancelled", label: "Cancelled" },
@@ -32,13 +43,14 @@ const states = [
 const stateWords: Record<Transfer["state"], string> = {
   queued: "Queued",
   running: "Running",
+  paused: "Paused",
   done: "Done",
   failed: "Failed",
   cancelled: "Cancelled",
 };
 
 function TransferState({ transfer }: { transfer: Transfer }) {
-  if (transfer.state === "running") {
+  if (transfer.state === "running" || transfer.state === "paused") {
     const share =
       transfer.totalBytes > 0 ? Math.min(100, (transfer.doneBytes / transfer.totalBytes) * 100) : 0;
     return (
@@ -68,7 +80,19 @@ function TransferState({ transfer }: { transfer: Transfer }) {
 function transferMenu(transfer: Transfer) {
   if (canStop(transfer))
     return (
-      <MenuItem icon={CircleSlash} label="Cancel" onSelect={() => cancelTransfer(transfer.opId)} />
+      <>
+        {canPause(transfer) ? (
+          <MenuItem icon={Pause} label="Pause" onSelect={() => pauseTransfer(transfer.opId)} />
+        ) : null}
+        {canResume(transfer) ? (
+          <MenuItem icon={Play} label="Resume" onSelect={() => resumeTransfer(transfer.opId)} />
+        ) : null}
+        <MenuItem
+          icon={CircleSlash}
+          label="Cancel"
+          onSelect={() => cancelTransfer(transfer.opId)}
+        />
+      </>
     );
   if (transfer.retry && transfer.state !== "done")
     return <MenuItem icon={RotateCcw} label="Try again" onSelect={transfer.retry} />;
@@ -76,6 +100,7 @@ function transferMenu(transfer: Transfer) {
 }
 
 export function TransfersView({ onClose }: { onClose(): void }) {
+  useEffect(() => watchTransfers(), []);
   const byOpId = useTransfers((store) => store.byId);
   const order = useTransfers((store) => store.order);
   const list = useMemo(() => order.flatMap((id) => byOpId[id] ?? []), [order, byOpId]);
@@ -144,7 +169,9 @@ export function TransfersView({ onClose }: { onClose(): void }) {
     menuLabel: `Actions for ${transfer.label}`,
     onOpen: () => undefined,
   }));
-  const finished = list.some((each) => each.state !== "running" && each.state !== "queued");
+  const finished = list.some(
+    (each) => each.state !== "running" && each.state !== "queued" && each.state !== "paused",
+  );
   const waiting = list.some((each) => each.state === "running" || each.state === "queued");
 
   return (

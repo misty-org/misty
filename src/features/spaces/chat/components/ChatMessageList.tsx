@@ -15,6 +15,7 @@ import { ChatStarters } from "./ChatStarters";
 import { ChatMessagesLoading } from "./ChatMessagesLoading";
 import { MessageRow } from "./ChatMessageRow";
 import { AgentWorkLine } from "./AgentWorkLine";
+import { useAgentsInChannel } from "../hooks/use_agents_in_channel";
 
 const longDate = new Intl.DateTimeFormat(undefined, {
   weekday: "long",
@@ -35,13 +36,7 @@ export function ChatMessageList(props: SpaceChatMessagesProps) {
   const avatarFor = (message: SpaceMessage) =>
     message.origin?.author_avatar_url || avatars.get(message.sender_user_id) || "";
   const outlineFor = (message: SpaceMessage) => memberOutlineFor(outlines, message);
-  const latestByAgent = useMemo(() => {
-    const latest = new Map<string, string>();
-    for (const message of props.messages)
-      if (message.sender_kind === "agent" && message.sender_agent_id && message.sender_user_id)
-        latest.set(`${message.sender_user_id}:${message.sender_agent_id}`, message.id);
-    return new Set(latest.values());
-  }, [props.messages]);
+  const agentsHere = useAgentsInChannel(props.spaceId, props.messages);
   const atStart = !props.hasOlderMessages || !props.messages.length;
   const quiet =
     !props.messages.length && !props.loading && Boolean(props.welcome || props.directRecipient);
@@ -70,16 +65,9 @@ export function ChatMessageList(props: SpaceChatMessagesProps) {
         props={rowProps}
       />,
     );
-    if (latestByAgent.has(message.id) && message.sender_agent_id)
-      stream.push(
-        <AgentWorkLine
-          key={`work:${message.id}`}
-          spaceId={props.spaceId}
-          userId={message.sender_user_id}
-          agentId={message.sender_agent_id}
-        />,
-      );
   }
+  for (const entry of agentsHere.working)
+    stream.push(<AgentWorkLine key={`work:${entry.userId}:${entry.agentId}`} entry={entry} />);
   return (
     <div
       ref={props.scrollRef}

@@ -2,6 +2,9 @@
 use super::{command_for_binary, BuiltCommand, Engine, SendRequest};
 use serde_json::Value;
 
+#[path = "codex_fork.rs"]
+pub(crate) mod fork;
+
 pub struct CodexEngine;
 
 fn toml_string(value: &str) -> String {
@@ -381,6 +384,17 @@ impl Engine for CodexEngine {
             mode("plan", "Plan", Plans, "plan"),
         ];
         MODES
+    }
+
+    fn concepts(&self) -> super::concepts::Concepts {
+        use super::concepts::{Concepts, Support};
+        Concepts {
+            fork_at_turn: Support::Native,
+            helpers: Support::Native,
+            task_list: Support::Native,
+            plan: Support::Native,
+            rewind: Support::Covered,
+        }
     }
 
     fn plan_approval(&self) -> super::plan_review::PlanApproval {

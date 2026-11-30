@@ -24,8 +24,7 @@ export function AgentContextPanel(props: {
   conversationId: string;
   agent: AgentProfile;
 }) {
-  const { folder, kind, loaded, failed, retry } = useChatFolder(props.conversationId);
-  const scratch = kind === "scratch" || kind === "thread";
+  const { folder, loaded, failed, retry } = useChatFolder(props.conversationId);
   const chat = terminalChatKey(props.conversationId, useWorkspaceViewId());
   if (props.tab === "steps") return <StepsPanel conversationId={props.conversationId} />;
   return (
@@ -36,15 +35,7 @@ export function AgentContextPanel(props: {
             <FilesBreadcrumbs
               folder={folder}
               picker={
-                scratch ? (
-                  <Text size="control" tone="bright" className="px-1">
-                    {kind === "thread"
-                      ? (folder.split(/[\\/]/).filter(Boolean).pop() ?? folder)
-                      : "Scratch"}
-                  </Text>
-                ) : (
-                  <ChatFolderPicker conversationId={props.conversationId} />
-                )
+                <ChatFolderPicker conversationId={props.conversationId} agent={props.agent} />
               }
             />
           ) : null}

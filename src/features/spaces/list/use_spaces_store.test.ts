@@ -403,7 +403,7 @@ function messageFixture(patch: Partial<SpaceMessage> = {}): SpaceMessage {
     sender_name: "Owner",
     sender_kind: "person",
     content: [{ type: "text", text: "Before" }],
-    file_node_ids: [],
+    artifacts: [],
     created_at: "2026-07-15T00:00:00Z",
     ...patch,
   };

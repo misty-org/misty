@@ -54,6 +54,7 @@ const PROFILE: &str = r#"
 pub const MAX_SERVER_ARCHIVE_BYTES: u64 = 1 << 30;
 const MAX_SERVER_PROGRAM_BYTES: u64 = 3 << 29;
 const START_LIMIT: Duration = Duration::from_secs(180);
+const STOP_GRACE: Duration = Duration::from_secs(3);
 const DOWNLOAD_STALL: Duration = Duration::from_secs(60);
 const DOWNLOAD_RESUMES: u32 = 5;
 const PROGRESS_STEP: Duration = Duration::from_millis(250);
@@ -547,38 +548,62 @@ pub async fn stop(app_id: &str) {
     let slot = slot(app_id);
     let mut running = slot.lock().await;
     if let Some(mut server) = running.take() {
-        end_group(&server.child);
-        let _ = server.child.kill().await;
+        ask_group_to_end(server.child.id());
+        end(&mut server.child, tokio::time::Instant::now() + STOP_GRACE).await;
         forget_pid(app_id);
     }
     remember_url(app_id, None);
 }
 
-pub fn shutdown() {
+pub async fn shutdown() {
     let slots: Vec<(String, Slot)> = SERVERS
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner())
         .iter()
         .map(|(app_id, slot)| (app_id.clone(), slot.clone()))
         .collect();
+    let mut ending = Vec::new();
     for (app_id, slot) in slots {
         if let Ok(mut running) = slot.try_lock() {
-            if let Some(mut server) = running.take() {
-                end_group(&server.child);
-                let _ = server.child.start_kill();
-                forget_pid(&app_id);
+            if let Some(server) = running.take() {
+                ask_group_to_end(server.child.id());
+                ending.push((app_id, server));
             }
         }
     }
+    let deadline = tokio::time::Instant::now() + STOP_GRACE;
+    for (app_id, mut server) in ending {
+        end(&mut server.child, deadline).await;
+        forget_pid(&app_id);
+    }
 }
 
-fn end_group(child: &Child) {
+async fn end(child: &mut Child, deadline: tokio::time::Instant) {
+    let pid = child.id();
     #[cfg(unix)]
-    if let Some(pid) = child.id() {
+    let _ = tokio::time::timeout_at(deadline, child.wait()).await;
+    #[cfg(not(unix))]
+    let _ = deadline;
+    end_group(pid);
+    let _ = child.kill().await;
+}
+
+fn ask_group_to_end(pid: Option<u32>) {
+    #[cfg(unix)]
+    if let Some(pid) = pid {
+        unsafe { libc::kill(-(pid as i32), libc::SIGTERM) };
+    }
+    #[cfg(not(unix))]
+    let _ = pid;
+}
+
+fn end_group(pid: Option<u32>) {
+    #[cfg(unix)]
+    if let Some(pid) = pid {
         unsafe { libc::kill(-(pid as i32), libc::SIGKILL) };
     }
     #[cfg(not(unix))]
-    let _ = child;
+    let _ = pid;
 }
 
 fn pid_file(app_id: &str) -> Option<PathBuf> {
@@ -643,10 +668,11 @@ fn free_port() -> Result<u16, String> {
 
 async fn start(pinned: &Pinned, program: &Path) -> Result<Running, String> {
     let data = data_dir(&pinned.app_id)?;
+    end_leftover(&pinned.app_id, program);
     let temp = data.join("tmp");
+    let _ = fs::remove_dir_all(&temp);
     fs::create_dir_all(&temp)
         .map_err(|error| format!("Couldn't make the app's data folder: {error}"))?;
-    end_leftover(&pinned.app_id, program);
     let port = free_port()?;
     let parent = std::process::id().to_string();
     let args: Vec<String> = pinned
@@ -722,14 +748,14 @@ async fn start(pinned: &Pinned, program: &Path) -> Result<Running, String> {
     let ended = tokio::select! {
         ready = ready_rx => ready.is_err(),
         _ = tokio::time::sleep(START_LIMIT) => {
-            end_group(&child);
+            end_group(child.id());
             let _ = child.kill().await;
             forget_pid(&pinned.app_id);
             return Err("The app's server took too long to start.".into());
         }
     };
     if ended || !matches!(child.try_wait(), Ok(None)) {
-        end_group(&child);
+        end_group(child.id());
         let _ = child.kill().await;
         forget_pid(&pinned.app_id);
         let last = log

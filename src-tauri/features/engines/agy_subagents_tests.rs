@@ -90,13 +90,13 @@ fn a_sub_agents_steps_nest_under_its_call_as_its_transcript_grows() {
     record(brain, "parent", "earlier", 1);
     append(brain, "earlier", SPAWNED);
     let mut subagents = Subagents::in_brain(brain.to_path_buf(), "parent");
-    assert!(subagents.poll(true).is_empty(), "nothing started yet");
+    assert!(subagents.follow(true).is_empty(), "nothing started yet");
 
     subagents.update(&invoke("call_1"));
     record(brain, "parent", CHILD, 2);
     append(brain, CHILD, &format!("{SPAWNED}{}", &REFUSED[..40]));
     assert_eq!(
-        shape(&subagents.poll(true)),
+        shape(&subagents.follow(true)),
         [
             "scope call_1".to_string(),
             format!("call run_command {CHILD}:1:0"),
@@ -104,7 +104,7 @@ fn a_sub_agents_steps_nest_under_its_call_as_its_transcript_grows() {
         ]
     );
     append(brain, CHILD, &format!("{}\n", &REFUSED[40..]));
-    let events = subagents.poll(true);
+    let events = subagents.follow(true);
     assert_eq!(
         shape(&events),
         [
@@ -122,7 +122,7 @@ fn a_sub_agents_steps_nest_under_its_call_as_its_transcript_grows() {
         .as_str()
         .unwrap()
         .starts_with("permission check failed"));
-    assert!(subagents.poll(true).is_empty(), "nothing new");
+    assert!(subagents.follow(true).is_empty(), "nothing new");
 }
 
 #[test]
@@ -134,7 +134,7 @@ fn the_calls_arguments_are_decoded_and_the_output_loses_its_timestamps() {
     record(brain, "parent", CHILD, 2);
     let done = r#"{"step_index":2,"type":"GENERIC","status":"DONE","content":"Created At: x\nCompleted At: y\na.txt\n"}"#;
     append(brain, CHILD, &format!("{SPAWNED}{done}\n"));
-    let events = subagents.poll(true);
+    let events = subagents.follow(true);
     let EngineEvent::Message { args, .. } = &events[1] else {
         panic!("a call");
     };
@@ -154,9 +154,9 @@ fn sub_agents_of_one_call_share_its_row_and_wait_for_theirs() {
     record(brain, "parent", "b", 4);
     append(brain, "a", SPAWNED);
     append(brain, "b", SPAWNED);
-    assert!(subagents.poll(true).is_empty());
+    assert!(subagents.follow(true).is_empty());
     subagents.update(&invoke("call_9"));
-    let shown = shape(&subagents.poll(true));
+    let shown = shape(&subagents.follow(true));
     assert_eq!(
         shown,
         [
@@ -183,13 +183,13 @@ fn a_sub_agent_that_sent_its_message_has_reported_back() {
     let sent = r#"{"step_index":1,"source":"MODEL","type":"PLANNER_RESPONSE","status":"DONE","tool_calls":[{"name":"send_message","args":{"Message":"\"hi\"","Recipient":"\"d2630c75-df0b-4bf3-b9c0-92278a0fbdb4\""}}]}
 "#;
     append(brain, CHILD, sent);
-    subagents.poll(true);
+    subagents.follow(true);
     assert_eq!(subagents.quiet_after(), QUIET_WORKING, "still sending");
     let done = r#"{"step_index":2,"source":"MODEL","type":"GENERIC","status":"DONE","content":"Created At: 2026-11-14T01:14:09-08:00\nCompleted At: 2026-11-14T01:14:09-08:00\nMessage sent to \"d2630c75-df0b-4bf3-b9c0-92278a0fbdb4\"."}
 {"step_index":3,"source":"MODEL","type":"PLANNER_RESPONSE","status":"DONE","content":"hi"}
 "#;
     append(brain, CHILD, done);
-    let events = subagents.poll(true);
+    let events = subagents.follow(true);
     let EngineEvent::Message { result, .. } = &events[1] else {
         panic!("the message's result");
     };

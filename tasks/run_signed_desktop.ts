@@ -1,8 +1,8 @@
 import { execve } from "node:process";
 import { resolve, basename } from "node:path";
+import { fileURLToPath } from "node:url";
 import { signDevelopmentBinary } from "./dev_signing.ts";
 import { prepareDevelopmentBundle } from "./dev_app_bundle.ts";
-import { prepareDevelopmentExtension, registerDevelopmentExtension } from "./drive_extension.ts";
 
 try {
   const [executable, ...args] = process.argv.slice(2);
@@ -22,9 +22,10 @@ try {
     throw new Error("The Misty development runner only signs misty-desktop.");
   }
   const app = prepareDevelopmentBundle(binary);
-  const drive = prepareDevelopmentExtension(app.bundle, identity);
-  signDevelopmentBinary(app.bundle, identity, drive.entitlements);
-  registerDevelopmentExtension(drive.appex);
+  const entitlements = fileURLToPath(
+    new URL("../src-tauri/packaging/Entitlements.plist", import.meta.url),
+  );
+  signDevelopmentBinary(app.bundle, identity, entitlements);
   const environment = Object.fromEntries(
     Object.entries(process.env).filter(
       (entry): entry is [string, string] => entry[1] !== undefined,

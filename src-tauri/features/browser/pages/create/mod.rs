@@ -13,22 +13,10 @@ pub async fn browser_webview_create(
     state: State<'_, BrowserSessionState>,
     request: BrowserWebviewCreateRequest,
 ) -> Result<(), String> {
-    let create_started = std::time::Instant::now();
-    let trace_create = |step: &str| {
-        if cfg!(debug_assertions) {
-            eprintln!(
-                "[browser-create] {} +{}ms {step}",
-                request.id,
-                create_started.elapsed().as_millis()
-            );
-        }
-    };
-    trace_create("start");
     let owner = caller.window().label().to_owned();
     let profile =
         app_windows::profile_for_owner(&owner).ok_or("Only a profile's window can open pages.")?;
     let page_store = crate::browser::profiles::page_store(&profile).await?;
-    trace_create("lease acquired");
     let store_id = page_store.store.clone();
     let store_identifier = webkit_store_identifier(store_id.as_deref())?;
     external_url(&request.url)?;
@@ -130,7 +118,6 @@ pub async fn browser_webview_create(
     };
     #[cfg(not(windows))]
     let initial_position = position;
-    trace_create("creating the native webview");
     let created = {
         let _creating = super::creation_guard::Creating::enter();
         window.add_child(builder, initial_position, size)
@@ -166,6 +153,5 @@ pub async fn browser_webview_create(
     crate::browser::web_tabs::install(&app, &webview, &request.id, &request.scope_id)?;
     apply_shortcuts(&webview, &state)?;
     set_webview_bounds_if_changed(&app, &webview, position, size)?;
-    trace_create("created and presented");
     present_macos_webview(&webview)
 }

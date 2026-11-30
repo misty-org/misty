@@ -14,7 +14,7 @@ import {
   withoutThreadReply,
 } from "../chat/use_space_message_spans_store";
 import { coalescedReload } from "./coalesced_reload";
-import { forwardDriveRealtimeEvent } from "../drive/drive_realtime";
+import { dispatchArtifactEvent } from "../artifacts/artifact_events";
 import {
   applySpaceChatReadMarker,
   reloadSpaceConversations,
@@ -97,6 +97,8 @@ async function reloadSpacesSnapshot(get: () => SpacesStore) {
     throw new Error("The Space list could not be reloaded.");
 }
 
+export const spaceTaskEvent = "misty:space-task-event";
+
 async function applyRealtimeEvent(
   event: SpaceEvent,
   accountId: string,
@@ -107,9 +109,18 @@ async function applyRealtimeEvent(
 ) {
   if (accountId !== scope.currentAccountId()) return;
   const generation = scope.accountGeneration();
-  if (event.type.startsWith("drive.")) return forwardDriveRealtimeEvent(event);
+  if (event.type.startsWith("artifact.")) return dispatchArtifactEvent(event);
   if (event.type.startsWith("agent_thread.")) {
     window.dispatchEvent(new CustomEvent("misty:agent-thread-event", { detail: event }));
+    return;
+  }
+  if (
+    event.type.startsWith("project.") ||
+    event.type.startsWith("task.") ||
+    event.type.startsWith("task_comment.") ||
+    event.type.startsWith("task_label.")
+  ) {
+    window.dispatchEvent(new CustomEvent(spaceTaskEvent, { detail: event }));
     return;
   }
   if (agentEventTypes.has(event.type)) {

@@ -42,13 +42,12 @@ type Row =
 const busy: Record<MemberAgentStatus["state"], number> = {
   working: 3,
   "needs-you": 2,
-  landing: 1,
   resting: 0,
 };
 
 function agentLine(agent: MemberAgentStatus) {
   const file = agent.files?.[0]?.split("/").pop();
-  return file ? `Editing ${file}` : doingLabel(agent.doing, agent.state, agent.waiting);
+  return file ? `Editing ${file}` : doingLabel(agent.doing, agent.state);
 }
 
 function topHoisted(member: SpaceMember, roles: SpaceRoleDef[] | undefined) {

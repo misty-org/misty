@@ -654,6 +654,11 @@ pub(crate) fn resolve_launchable_cli_binary(name_or_path: &str) -> String {
 }
 
 pub fn find_program(name: &str) -> Option<PathBuf> {
+    if matches!(name, "gh" | "git") {
+        if let Some(path) = crate::registry::tools::tool_path(name) {
+            return Some(path);
+        }
+    }
     find_cli_binary(name, None)
 }
 

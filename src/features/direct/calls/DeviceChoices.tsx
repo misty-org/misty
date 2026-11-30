@@ -1,14 +1,18 @@
-import { MenuLabel, MenuRadioGroup, MenuRadioItem, MenuSeparator } from "@misty/ui";
+import { MenuRadioGroup, MenuRadioItem, MenuSeparator } from "@misty/ui";
 import { useCallDevices, type CallDeviceKind } from "./call_devices";
+
+const systemDefault: Record<CallDeviceKind, string> = {
+  audioinput: "System microphone",
+  audiooutput: "System speaker",
+  videoinput: "System camera",
+};
 
 export function DeviceChoices({
   kind,
-  title,
   value,
   onPick,
 }: {
   kind: CallDeviceKind;
-  title: string;
   value: string;
   onPick: (deviceId: string) => void;
 }) {
@@ -16,9 +20,8 @@ export function DeviceChoices({
   const picked = devices.some((device) => device.deviceId === value) ? value : "";
   return (
     <>
-      <MenuLabel>{title}</MenuLabel>
       <MenuRadioGroup value={picked} onValueChange={onPick}>
-        <MenuRadioItem value="" label="System default" />
+        <MenuRadioItem value="" label={systemDefault[kind]} />
         {devices.map((device) => (
           <MenuRadioItem key={device.deviceId} value={device.deviceId} label={device.label} />
         ))}
@@ -39,7 +42,7 @@ export function SpeakerChoices({
   return (
     <>
       <MenuSeparator />
-      <DeviceChoices kind="audiooutput" title="Speaker" value={value} onPick={onPick} />
+      <DeviceChoices kind="audiooutput" value={value} onPick={onPick} />
     </>
   );
 }

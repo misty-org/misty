@@ -43,7 +43,7 @@ export interface SpacesStore {
   sendMessage: (
     spaceId: string,
     text: string,
-    fileNodeIds?: string[],
+    artifactIds?: string[],
     attachmentIds?: string[],
     replyToMessageId?: string,
     optimisticMessage?: SpaceMessage,
@@ -52,7 +52,7 @@ export interface SpacesStore {
     spaceId: string,
     messageId: string,
     text: string,
-    fileNodeIds?: string[],
+    artifactIds?: string[],
     content?: SpaceMessage["content"],
   ) => Promise<void>;
   deleteMessage: (spaceId: string, messageId: string) => Promise<void>;

@@ -29,7 +29,7 @@ impl Profile {
 pub const DEV_FOLDER: &str = "dev";
 pub const RELEASE_FOLDER: &str = "rel";
 pub const SHARED_FOLDER: &str = "shared";
-pub const SHARED_ENTRIES: &[&str] = &["engines", "projects", "multirun", "drive", "models"];
+pub const SHARED_ENTRIES: &[&str] = &["engines", "projects", "multirun", "models"];
 const UNVERSIONED: &str = "unversioned";
 
 static PROFILE: OnceLock<Profile> = OnceLock::new();
@@ -147,16 +147,6 @@ pub fn normalize_asked(path: &Path) -> io::Result<PathBuf> {
 
 pub fn misty_data_root() -> Option<PathBuf> {
     resolve_desktop_home_dir()
-}
-
-pub fn misty_mount_dir() -> Option<PathBuf> {
-    misty_root_dir().map(|root| {
-        root.join(if cfg!(debug_assertions) {
-            "mnt-dev"
-        } else {
-            "mnt"
-        })
-    })
 }
 
 pub fn misty_root_dir() -> Option<PathBuf> {

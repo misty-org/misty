@@ -21,6 +21,19 @@ fn joined(phrases: &[voice_speech::Phrase]) -> String {
         .join(" ")
 }
 
+pub async fn phrases_of(
+    app: &AppHandle,
+    path: PathBuf,
+) -> Result<Vec<voice_speech::Phrase>, String> {
+    let app = app.clone();
+    tokio::task::spawn_blocking(move || {
+        let state = app.state::<SpeechState>();
+        recognize_path(&state, &path)
+    })
+    .await
+    .map_err(|_| voice_speech::reason("failed"))?
+}
+
 pub async fn transcribe_path(app: &AppHandle, path: PathBuf) -> Result<String, String> {
     let app = app.clone();
     tokio::task::spawn_blocking(move || {

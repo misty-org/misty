@@ -1,12 +1,14 @@
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::PathBuf;
-use std::time::{Duration, Instant};
+use std::sync::mpsc::{channel, Receiver};
+use std::time::Duration;
 
+use notify::{RecommendedWatcher, RecursiveMode, Watcher};
 use serde_json::{json, Map, Value};
 
+use crate::engines::events::{HelperEvent, HelperKind, HelperState};
 use crate::engines::{tool_call_message_with_id, tool_result_patch_with_id, EngineEvent};
 
-const POLL: Duration = Duration::from_millis(400);
 const QUIET_WORKING: Duration = Duration::from_secs(90);
 const QUIET_REPORTED: Duration = Duration::from_secs(5);
 
@@ -17,7 +19,59 @@ pub(crate) struct Subagents {
     rows: VecDeque<String>,
     spawns: HashMap<i64, String>,
     logs: Vec<ChildLog>,
-    polled: Option<Instant>,
+    watch: Option<Watch>,
+    dirty: bool,
+}
+
+struct Watch {
+    watcher: RecommendedWatcher,
+    changed: Receiver<()>,
+    held: HashSet<PathBuf>,
+    wanted: Vec<(PathBuf, RecursiveMode)>,
+}
+
+impl Watch {
+    fn start() -> Option<Self> {
+        let (sender, changed) = channel();
+        let watcher = notify::recommended_watcher(move |event: notify::Result<notify::Event>| {
+            if event.is_ok() {
+                let _ = sender.send(());
+            }
+        })
+        .ok()?;
+        Some(Self {
+            watcher,
+            changed,
+            held: HashSet::new(),
+            wanted: Vec::new(),
+        })
+    }
+
+    fn want(&mut self, path: PathBuf, mode: RecursiveMode) {
+        if !self.held.contains(&path) && !self.wanted.iter().any(|(held, _)| *held == path) {
+            self.wanted.push((path, mode));
+        }
+        self.settle();
+    }
+
+    fn settle(&mut self) {
+        let wanted = std::mem::take(&mut self.wanted);
+        for (path, mode) in wanted {
+            if self.watcher.watch(&path, mode).is_ok() {
+                self.held.insert(path);
+            } else {
+                self.wanted.push((path, mode));
+            }
+        }
+    }
+
+    fn changed(&mut self) -> bool {
+        let changed = self.changed.try_iter().count() > 0;
+        if changed && !self.wanted.is_empty() {
+            self.settle();
+        }
+        changed
+    }
 }
 
 struct ChildLog {
@@ -43,6 +97,11 @@ impl Subagents {
             .into_iter()
             .map(|(conversation, _)| conversation)
             .collect();
+        let mut watch = Watch::start();
+        if let Some(watch) = watch.as_mut() {
+            watch.want(brain.clone(), RecursiveMode::NonRecursive);
+            watch.want(brain.join(session_id), RecursiveMode::Recursive);
+        }
         Self {
             brain,
             folder,
@@ -50,8 +109,13 @@ impl Subagents {
             rows: VecDeque::new(),
             spawns: HashMap::new(),
             logs: Vec::new(),
-            polled: None,
+            watch,
+            dirty: false,
         }
+    }
+
+    pub(crate) fn is_row(&self, id: &str) -> bool {
+        self.rows.iter().any(|row| row == id) || self.spawns.values().any(|row| row == id)
     }
 
     pub(crate) fn update(&mut self, params: &Value) -> Option<Value> {
@@ -62,7 +126,7 @@ impl Subagents {
         let id = update["toolCallId"].as_str().filter(|id| !id.is_empty())?;
         if !self.rows.iter().any(|row| row == id) && !self.spawns.values().any(|row| row == id) {
             self.rows.push_back(id.to_string());
-            self.polled = None;
+            self.dirty = true;
         }
         let input = update.get("rawInput").and_then(Value::as_object)?;
         let mut named = input.clone();
@@ -80,17 +144,20 @@ impl Subagents {
         Some(params)
     }
 
-    pub(crate) fn poll(&mut self, now: bool) -> Vec<EngineEvent> {
-        if (self.rows.is_empty() && self.logs.is_empty())
-            || (!now && self.polled.is_some_and(|at| at.elapsed() < POLL))
-        {
+    pub(crate) fn follow(&mut self, now: bool) -> Vec<EngineEvent> {
+        let changed = self.watch.as_mut().is_some_and(Watch::changed);
+        if self.rows.is_empty() && self.logs.is_empty() {
             return Vec::new();
         }
-        self.polled = Some(Instant::now());
+        if !(now || changed || std::mem::take(&mut self.dirty)) {
+            return Vec::new();
+        }
         self.adopt();
         let mut out = Vec::new();
+        let mut reported = Vec::new();
         for log in &mut self.logs {
             let mut nested = Vec::new();
+            let before = log.reported;
             log.read(&mut nested);
             if !nested.is_empty() {
                 out.push(EngineEvent::Scope {
@@ -99,7 +166,15 @@ impl Subagents {
                 out.append(&mut nested);
                 out.push(EngineEvent::Scope { parent: None });
             }
+            if log.reported && !before {
+                reported.push(log.row.clone());
+            }
         }
+        out.extend(
+            reported
+                .into_iter()
+                .map(|row| HelperEvent::ended(row, HelperKind::Agent, HelperState::Done, None)),
+        );
         out
     }
 
@@ -139,6 +214,9 @@ impl Subagents {
                 .join("logs")
                 .join("transcript.jsonl");
             self.seen.insert(conversation.clone());
+            if let Some(watch) = self.watch.as_mut() {
+                watch.want(self.brain.join(&conversation), RecursiveMode::Recursive);
+            }
             self.logs.push(ChildLog {
                 row,
                 conversation,

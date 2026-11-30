@@ -1,7 +1,5 @@
 use super::*;
 
-const SIDE_QUESTION: std::time::Duration = std::time::Duration::from_secs(300);
-
 fn one_line(title: &str) -> String {
     title.split_whitespace().collect::<Vec<_>>().join(" ")
 }
@@ -73,28 +71,6 @@ async fn branch_with(
         title: Some(title),
         prompt: fork.then(|| args.to_string()),
     })
-}
-
-pub(super) async fn side_question(context: &Context) -> Result<Output, String> {
-    let question = context.args.trim();
-    if question.is_empty() {
-        return Err("Ask your question after /btw.".into());
-    }
-    let answer = control::ask(
-        &folder(context),
-        context.session.as_deref(),
-        json!({ "subtype": "side_question", "question": question }),
-        SIDE_QUESTION,
-    )
-    .await?;
-    let reply = field(&answer, "response");
-    if reply.trim().is_empty() {
-        return Err("Claude had no answer.".into());
-    }
-    Ok(Output::info(
-        "Side question",
-        vec![note(Some(question), reply)],
-    ))
 }
 
 pub(super) async fn feedback(context: &Context) -> Result<Output, String> {

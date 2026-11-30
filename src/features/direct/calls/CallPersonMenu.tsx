@@ -4,7 +4,6 @@ import {
   DropdownMenuContent,
   MenuCheckItem,
   MenuItem,
-  MenuLabel,
   MenuRadioGroup,
   MenuRadioItem,
   MenuSeparator,
@@ -13,10 +12,10 @@ import {
 import type { CallControls, CallPerson } from "./use_live_kit_call";
 
 const volumeLevels = [
-  { value: "1.5", label: "150%" },
-  { value: "1", label: "100%" },
-  { value: "0.5", label: "50%" },
-  { value: "0.25", label: "25%" },
+  { value: "1.5", label: "Volume 150%" },
+  { value: "1", label: "Volume 100%" },
+  { value: "0.5", label: "Volume 50%" },
+  { value: "0.25", label: "Volume 25%" },
 ];
 
 export function CallPersonMenu({
@@ -45,7 +44,6 @@ export function CallPersonMenu({
         {person.self ? null : (
           <>
             <MenuSeparator />
-            <MenuLabel>Volume for you</MenuLabel>
             <MenuRadioGroup
               value={silenced ? "" : String(person.volume)}
               onValueChange={(value) => controls.setVolume(person.id, Number(value))}

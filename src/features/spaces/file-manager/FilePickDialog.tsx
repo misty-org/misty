@@ -16,7 +16,7 @@ const FilePickBody = lazyTool(() => import("./FilePickBody"));
 
 /**
  * Misty's own file picker: the Files page itself in a dialog, everything it does included, picking
- * from this computer, the person's projects and every Space's drive. It hands back the picked items
+ * from this computer and the person's projects. It hands back the picked items
  * (`onPick`) or, with `folders`, the folder's path (`onPickFolder`); whatever they turn into is the
  * caller's, which may throw to say it failed.
  */

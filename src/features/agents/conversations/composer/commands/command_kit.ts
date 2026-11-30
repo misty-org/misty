@@ -3,6 +3,7 @@ import { openSettings, type SettingsSection } from "@/features/settings";
 import { openAgentsHub, type AgentsHubPage } from "../../../hub/agents_hub_store";
 import { useContextPanel, type ContextPanelTab } from "../../../context-panel/context_panel_store";
 import type { GlobalAiMessage } from "../../state/conversation_types";
+import type { EngineConcept } from "../../../engines/engine_concepts";
 
 export interface CommandScope {
   accountId: string;
@@ -31,6 +32,7 @@ export interface MistyCommand {
   description: string;
   hint?: string;
   on: "outside" | "all";
+  concept?: EngineConcept;
   wins?: "always" | "bare" | ((args: string, engine: string) => boolean);
   run(args: string, scope: CommandScope): Promise<Ran> | Ran;
 }

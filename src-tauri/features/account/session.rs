@@ -332,6 +332,7 @@ pub(super) fn activate(url: &url::Url, client: Arc<AccountClient>) -> Result<(),
     Ok(())
 }
 pub(super) fn set_account(url: &url::Url, account: Option<&str>) {
+    crate::server_api::account_changed(url, account);
     crate::browser::app_windows::set_scope(&crate::browser::profiles::account_scope(url, account));
 }
 fn has_active_account(url: &url::Url, account: Option<&str>) -> bool {

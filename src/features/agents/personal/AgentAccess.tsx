@@ -47,7 +47,10 @@ const lastAccess = (accountId: string) => shownAccess.get(accountId) ?? emptyAcc
 const fetching = new Map<
   string,
   Promise<
-    [PromiseSettledResult<DirectConnection[]>, PromiseSettledResult<AgentDeviceSnapshot | undefined>]
+    [
+      PromiseSettledResult<DirectConnection[]>,
+      PromiseSettledResult<AgentDeviceSnapshot | undefined>,
+    ]
   >
 >();
 

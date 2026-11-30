@@ -38,11 +38,19 @@ pub(super) fn note(run_id: &str, note: RunNote) {
             });
         }
         RunNote::Parked => {
+            if let Some(app) = APP.get() {
+                crate::engines::thread_turns::end(app, run_id);
+            }
+            crate::engines::agent_memory::after_turn(run_id);
             if let Some(run) = live().get_mut(run_id) {
                 run.parked = true;
             }
         }
         RunNote::Warm => {
+            if let Some(app) = APP.get() {
+                crate::engines::thread_turns::end(app, run_id);
+            }
+            crate::engines::agent_memory::after_turn(run_id);
             if let Some(run) = live().get_mut(run_id) {
                 run.parked = true;
                 run.warm = true;
@@ -64,23 +72,17 @@ pub(super) fn note(run_id: &str, note: RunNote) {
                         let db = app.state::<MistyRuntime>().environment.store();
                         crate::engines::chat_folder::end_run(&db, run_id);
                     }
-                } else if let Some(app) = APP.get() {
-                    crate::engines::thread_work::after_run(
-                        app,
-                        run.account.clone(),
-                        run.conversation.clone(),
-                    );
                 }
             }
+            if let Some(app) = APP.get() {
+                crate::engines::thread_turns::end(app, run_id);
+            }
+            crate::engines::agent_memory::after_turn(run_id);
             STOPPED
                 .lock()
                 .unwrap_or_else(|poisoned| poisoned.into_inner())
                 .remove(run_id);
             crate::engines::mcp::forget(run_id);
-            SPACE_DIRS
-                .lock()
-                .unwrap_or_else(|poisoned| poisoned.into_inner())
-                .remove(run_id);
             crate::agents::run_control::take_over::release(run_id);
         }
     }

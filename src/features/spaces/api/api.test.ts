@@ -230,7 +230,7 @@ describe("spaceRequest account isolation", () => {
       sender_name: "Misty",
       sender_kind: "person",
       content: [{ type: "text", text: "Nice work" }],
-      file_node_ids: [],
+      artifacts: [],
       reactions: [{ emoji: "👍", count: 1, reacted_by_me: true }],
       created_at: "2026-07-26T00:00:00Z",
     };

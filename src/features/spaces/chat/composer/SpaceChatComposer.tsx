@@ -1,5 +1,5 @@
 import { lazy, Suspense, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
-import { File, Image, Paperclip, Plus, Reply, Smile, X } from "lucide-react";
+import { File, Paperclip, Plus, Reply, Smile, X } from "lucide-react";
 import {
   type ActionBarItem,
   ComposerAttachment,
@@ -17,6 +17,7 @@ import {
   SuggestionItem,
   SuggestionList,
   Text,
+  spaceIcons,
 } from "@misty/ui";
 import type { MistyPickerSource } from "@/features/files";
 import { AgentMark } from "@/features/agents";
@@ -135,8 +136,8 @@ export function SpaceChatComposer(props: {
         onSelect={() => props.onOpenPicker("files")}
       />
       <MenuItem
-        icon={Image}
-        label="Add from Files"
+        icon={spaceIcons.artifacts}
+        label="Add from artifacts"
         disabled={noSlots}
         onSelect={() => props.onOpenPicker("space")}
       />
@@ -162,7 +163,7 @@ export function SpaceChatComposer(props: {
     ),
     menu: addRows,
   };
-  const hasAttachments = draft.pendingAttachments.length > 0;
+  const hasAttachments = draft.pendingAttachments.length > 0 || draft.selectedArtifacts.length > 0;
   let lastKind = "";
   const popup = listed ? (
     <SuggestionList
@@ -263,6 +264,14 @@ export function SpaceChatComposer(props: {
                     onRemove={() => draft.removeAttachment(attachment)}
                   />
                 ))}
+                {draft.selectedArtifacts.map((artifact) => (
+                  <ComposerAttachment
+                    key={artifact.id}
+                    icon={File}
+                    name={artifact.name}
+                    onRemove={() => draft.removeArtifact(artifact.id)}
+                  />
+                ))}
               </>
             ) : undefined
           }
@@ -314,12 +323,14 @@ export function SpaceChatComposer(props: {
           <SpaceChatPicker
             spaceId={props.spaceId}
             source={props.pickerSource}
-            pendingAttachmentCount={draft.pendingAttachments.length}
-            canBrowseDrive={props.canWrite}
+            pendingAttachmentCount={
+              draft.pendingAttachments.length + draft.selectedArtifacts.length
+            }
+            canAttachArtifacts={props.canWrite}
             canUploadAttachments={props.canWrite}
             onClose={props.onClosePicker}
             onChooseFiles={(paths) => void draft.uploadAttachments(paths)}
-            onChooseDriveFiles={(files) => void draft.attachDriveFiles(files)}
+            onChooseArtifacts={draft.attachArtifacts}
           />
         </Suspense>
       ) : null}

@@ -18,14 +18,14 @@ import { AgentProgress, runningOutput } from "../../progress/AgentProgress";
 import { continuationEvent } from "../../progress/continuation_event";
 import { splitUnfinished } from "../../progress/unfinished";
 import { useMessageProgress } from "../../progress/use_message_progress";
-import { AgentMessageActions, replyDetails } from "./AgentMessageActions";
+import { AgentMessageFrame, replyDetails } from "./AgentMessageActions";
 import { AgentNotebookCard } from "./AgentNotebookCard";
 import { AgentRunOutcome } from "./AgentRunOutcome";
 import { GrantCards } from "./grants/GrantCard";
-import { AgentSubagents } from "./AgentSubagents";
 import { EngineThinking } from "./engine/EngineThinking";
 import { EngineAsks, useEngineTurn } from "./engine/EngineTurnParts";
-import { EngineSubagents } from "./engine/EngineSubagents";
+import { EngineHelpers, mistyHelper } from "./engine/EngineHelpers";
+import { useSideThread } from "./side_thread";
 import { EngineTasks } from "./engine/EngineTodos";
 import { AgentTurnChanges } from "./AgentTurnChanges";
 import { turnPhrase } from "../../progress/turn_model";
@@ -34,6 +34,7 @@ import { CollapsibleText, EarlierReply } from "./AgentTranscriptParts";
 import { visibleConversationContent } from "./conversation_turns";
 import { currentFailureWords, splitFailure } from "./failure_summary";
 import { splitReplyQuote } from "./reply_quote";
+import { replyOpened } from "./agent_typing";
 
 type AgentMessageProps = {
   conversationId?: string;
@@ -46,7 +47,7 @@ type AgentMessageProps = {
   onResume?: (messageId: string, rows: LedgerRow[], only?: string[]) => void;
   onLedgerChange?: (messageId: string, rows: LedgerRow[]) => void;
   onEdit?: (text: string) => void;
-  onReply?: (quote: string) => void;
+  onReply?: (quote: string, mine: boolean) => void;
 };
 
 export const AgentMessage = memo(AgentMessageView, (previous, next) => {
@@ -88,6 +89,18 @@ function AgentMessageView(props: AgentMessageProps) {
     message.role === "assistant" ? message.invocationId : undefined,
     live,
   );
+  const sideThread = useSideThread((state) => state.open);
+  const engineHelpers = engineTurn?.helpers.length ? engineTurn.helpers : undefined;
+  const helpers = engineHelpers ?? (message.subagents ?? []).map(mistyHelper);
+  const openHelperId =
+    sideThread?.kind === "helper" && sideThread.messageId === message.id
+      ? sideThread.helperId
+      : undefined;
+  const shownProgress = helpers.length
+    ? progress?.filter(
+        (item) => item.type !== "tool" || !helpers.some((helper) => helper.id === item.id),
+      )
+    : progress;
   const thinking = engineTurn?.thinking.trim() ? engineTurn.thinking : (message.reasoning ?? "");
   const answering = engineTurn ? engineTurn.answering || engineTurn.ended || !live : true;
   const status = turnPhrase({
@@ -126,124 +139,137 @@ function AgentMessageView(props: AgentMessageProps) {
     const reply = splitReplyQuote(content);
     return <YouMessage {...props} content={content} reply={reply} />;
   }
+  if (live && !props.steps?.length && !replyOpened(message, engineTurn)) return null;
   const stamp = messageStamp(message.createdAt);
   return (
-    <ChannelMessage
-      className="agent-message-assistant"
-      data-state={message.state}
-      data-message-id={message.id}
-      avatar={<AgentAvatar agent={props.agent} />}
-      name={props.agent?.name || "Misty"}
-      time={stamp.time}
-      timeFull={live ? stamp.full : replyDetails(message, stamp.full)}
-      dateTime={message.createdAt}
-      tools={
-        live ? undefined : (
-          <AgentMessageActions
-            conversationId={props.conversationId}
-            message={message}
-            text={content}
-            working={props.working}
-            retryPrompt={props.retryPrompt}
-            onRetry={props.onRetry}
-            onReply={props.onReply}
-          />
-        )
-      }
-    >
-      <div className="min-w-0 max-w-209">
-        {props.steps?.map((step) => (
-          <EarlierReply key={step.id} message={step} />
-        ))}
-        {thinking ? <EngineThinking text={thinking} answering={answering} /> : null}
-        {progress?.length ? <AgentProgress items={progress} live={live} /> : null}
-        {engineTurn?.subagents.length ? (
-          <EngineSubagents subagents={engineTurn.subagents} />
-        ) : message.subagents?.length ? (
-          <AgentSubagents subagents={message.subagents} />
-        ) : null}
-        {engineTurn && message.invocationId ? (
-          <EngineAsks
-            runId={message.invocationId}
-            turn={engineTurn}
-            conversationId={props.conversationId}
-            onSend={(prompt) => props.onRetry(prompt)}
-          />
-        ) : null}
-        {message.appRequest ? (
-          <MistyAppRequestCard messageId={message.id} request={message.appRequest} />
-        ) : null}
-        {message.screenRequest ? (
-          <ScreenRequestCard messageId={message.id} request={message.screenRequest} />
-        ) : null}
-        {message.folderGrants?.length ? (
-          <GrantCards
-            conversationId={props.conversationId}
-            message={message}
-            working={props.working}
-            retryPrompt={props.retryPrompt}
-            onRetry={props.onRetry}
-          />
-        ) : null}
-        {message.notebook ? <AgentNotebookCard notebook={message.notebook} /> : null}
-        {content ? (
-          <Text bare as="div" tone="default" className="mt-3 first:mt-0">
-            <MistyMarkdown size="body" streaming={live}>
-              {content}
-            </MistyMarkdown>
-            <LinkPreviews text={content} enabled={!live} />
-          </Text>
-        ) : null}
-        <AgentMessageChecklist
-          conversationId={props.conversationId}
-          invocationId={message.invocationId}
-          running={live}
-          hold={message.appRequest?.state === "pending" ? "waiting_for_you" : undefined}
-        />
-        {engineTurn?.todos.length ? <EngineTasks todos={engineTurn.todos} live={live} /> : null}
-        {live ? (
-          <LiveStatus
-            phrase={status.phrase}
-            waiting={status.waiting}
-            startedAt={message.createdAt}
-            tokens={message.usage?.output}
-            output={runningOutput(progress)}
-          />
-        ) : null}
-        {ended ? (
-          <AgentRunOutcome
-            message={message}
-            remaining={remaining}
-            failure={failure}
-            retryPrompt={props.retryPrompt}
-            working={props.working}
-            onRetry={props.onRetry}
-            ledger={ledger}
-            conversationId={props.conversationId}
-            onResume={props.onResume && ((rows, only) => props.onResume?.(message.id, rows, only))}
-            onLedgerChange={
-              props.onLedgerChange && ((rows) => props.onLedgerChange?.(message.id, rows))
-            }
-          />
-        ) : null}
-        {live ? null : <AgentTurnChanges progress={progress} />}
-        {message.citations?.length ? (
-          <div className="mt-3 flex flex-wrap gap-1.5">
-            {message.citations.map((citation) => (
-              <Button key={citation.id} asChild size="sm" className="font-normal">
-                <Link to={citation.href}>{citation.title}</Link>
-              </Button>
+    <AgentMessageFrame
+      conversationId={props.conversationId}
+      engine={props.agent?.engine}
+      message={message}
+      text={content}
+      working={props.working}
+      retryPrompt={props.retryPrompt}
+      onRetry={props.onRetry}
+      onReply={props.onReply}
+      live={live}
+      render={(bar, active) => (
+        <ChannelMessage
+          className="agent-message-assistant"
+          data-state={message.state}
+          data-message-id={message.id}
+          avatar={<AgentAvatar agent={props.agent} />}
+          name={props.agent?.name || "Misty"}
+          time={stamp.time}
+          timeFull={live ? stamp.full : replyDetails(message, stamp.full)}
+          dateTime={message.createdAt}
+          tools={bar}
+          active={active}
+        >
+          <div className="min-w-0 max-w-209">
+            {props.steps?.map((step) => (
+              <EarlierReply key={step.id} message={step} />
             ))}
+            {thinking ? <EngineThinking text={thinking} answering={answering} /> : null}
+            {shownProgress?.length ? <AgentProgress items={shownProgress} live={live} /> : null}
+            <EngineHelpers
+              helpers={helpers}
+              openId={openHelperId}
+              onOpen={(helper) =>
+                useSideThread.getState().show({
+                  kind: "helper",
+                  conversationId: props.conversationId ?? "",
+                  messageId: message.id,
+                  runId: engineHelpers ? message.invocationId : undefined,
+                  helperId: helper.id,
+                })
+              }
+            />
+            {engineTurn && message.invocationId ? (
+              <EngineAsks
+                runId={message.invocationId}
+                turn={engineTurn}
+                conversationId={props.conversationId}
+                onSend={(prompt) => props.onRetry(prompt)}
+              />
+            ) : null}
+            {message.appRequest ? (
+              <MistyAppRequestCard messageId={message.id} request={message.appRequest} />
+            ) : null}
+            {message.screenRequest ? (
+              <ScreenRequestCard messageId={message.id} request={message.screenRequest} />
+            ) : null}
+            {message.folderGrants?.length ? (
+              <GrantCards
+                conversationId={props.conversationId}
+                message={message}
+                working={props.working}
+                retryPrompt={props.retryPrompt}
+                onRetry={props.onRetry}
+              />
+            ) : null}
+            {message.notebook ? <AgentNotebookCard notebook={message.notebook} /> : null}
+            {content && !live ? (
+              <Text bare as="div" tone="default" className="mt-3 first:mt-0">
+                <MistyMarkdown size="body">{content}</MistyMarkdown>
+                <LinkPreviews text={content} />
+              </Text>
+            ) : null}
+            <AgentMessageChecklist
+              conversationId={props.conversationId}
+              invocationId={message.invocationId}
+              running={live}
+              hold={message.appRequest?.state === "pending" ? "waiting_for_you" : undefined}
+            />
+            {engineTurn?.todos.length ? (
+              <EngineTasks todos={engineTurn.todos} note={engineTurn.todosNote} live={live} />
+            ) : null}
+            {live && !status.talking ? (
+              <LiveStatus
+                phrase={status.phrase}
+                waiting={status.waiting}
+                startedAt={message.createdAt}
+                tokens={message.usage?.output}
+                output={runningOutput(progress)}
+              />
+            ) : null}
+            {ended ? (
+              <AgentRunOutcome
+                message={message}
+                remaining={remaining}
+                failure={failure}
+                retryPrompt={props.retryPrompt}
+                working={props.working}
+                onRetry={props.onRetry}
+                ledger={ledger}
+                conversationId={props.conversationId}
+                onResume={
+                  props.onResume && ((rows, only) => props.onResume?.(message.id, rows, only))
+                }
+                onLedgerChange={
+                  props.onLedgerChange && ((rows) => props.onLedgerChange?.(message.id, rows))
+                }
+              />
+            ) : null}
+            {live ? null : <AgentTurnChanges progress={progress} />}
+            {message.citations?.length ? (
+              <div className="mt-3 flex flex-wrap gap-1.5">
+                {message.citations.map((citation) => (
+                  <Button key={citation.id} asChild size="sm" className="font-normal">
+                    <Link to={citation.href}>{citation.title}</Link>
+                  </Button>
+                ))}
+              </div>
+            ) : null}
+            {props.conversationId ? (
+              <AgentAnsweredQuestions
+                conversationId={props.conversationId}
+                invocationId={message.invocationId}
+              />
+            ) : null}
           </div>
-        ) : null}
-        {props.conversationId ? (
-          <AgentAnsweredQuestions
-            conversationId={props.conversationId}
-            invocationId={message.invocationId}
-          />
-        ) : null}
-      </div>
-    </ChannelMessage>
+        </ChannelMessage>
+      )}
+    />
   );
 }
 
@@ -254,59 +280,47 @@ function YouMessage(
   const you = useYou();
   const stamp = messageStamp(message.createdAt);
   return (
-    <ChannelMessage
-      className="agent-message-user"
-      data-message-id={message.id}
-      avatar={<YouFace you={you} />}
-      name={you.name}
-      time={stamp.time}
-      timeFull={stamp.full}
-      dateTime={message.createdAt}
-      tools={
-        <AgentMessageActions
-          conversationId={props.conversationId}
-          message={message}
-          text={props.content}
-          working={props.working}
-          resendable={props.content === message.content.trim() && !message.attachments?.length}
-          onRetry={props.onRetry}
-          onEdit={props.onEdit}
-        />
-      }
-    >
-      <Text bare as="div" size="body" tone="default" className="max-w-[72ch]">
-        <MistyMessageAttachments attachments={message.attachments} />
-        {reply.quote ? (
-          <blockquote className="m-0 mb-2 border-l-2 pl-2.5">
-            <Text
-              as="p"
-              size="meta"
-              tone="muted"
-              lines={3}
-              className="max-h-[3lh] leading-normal whitespace-pre-wrap"
-            >
-              {reply.quote}
-            </Text>
-          </blockquote>
-        ) : null}
-        <CollapsibleText text={reply.body} />
-      </Text>
-    </ChannelMessage>
-  );
-}
-
-export function AgentThinkingRow({ agent, since }: { agent?: AgentProfile; since?: string }) {
-  const stamp = messageStamp(since ?? new Date().toISOString());
-  return (
-    <ChannelMessage
-      className="agent-message-assistant"
-      avatar={<AgentAvatar agent={agent} />}
-      name={agent?.name || "Misty"}
-      time={stamp.time}
-      timeFull={stamp.full}
-      dateTime={since ?? ""}
-    >
-      <LiveStatus phrase="Thinking" startedAt={since} />
-    </ChannelMessage>
+    <AgentMessageFrame
+      conversationId={props.conversationId}
+      engine={props.agent?.engine}
+      message={message}
+      text={props.content}
+      working={props.working}
+      resendable={props.content === message.content.trim() && !message.attachments?.length}
+      onRetry={props.onRetry}
+      onEdit={props.onEdit}
+      onReply={props.onReply}
+      render={(bar, active) => (
+        <ChannelMessage
+          className="agent-message-user"
+          data-message-id={message.id}
+          avatar={<YouFace you={you} />}
+          name={you.name}
+          time={stamp.time}
+          timeFull={stamp.full}
+          dateTime={message.createdAt}
+          tools={bar}
+          active={active}
+        >
+          <Text bare as="div" size="body" tone="default" className="max-w-[72ch]">
+            <MistyMessageAttachments attachments={message.attachments} />
+            {reply.quote ? (
+              <blockquote className="m-0 mb-2 border-l-2 pl-2.5">
+                <Text
+                  as="p"
+                  size="meta"
+                  tone="muted"
+                  lines={3}
+                  className="max-h-[3lh] leading-normal whitespace-pre-wrap"
+                >
+                  {reply.quote}
+                </Text>
+              </blockquote>
+            ) : null}
+            <CollapsibleText text={reply.body} />
+          </Text>
+        </ChannelMessage>
+      )}
+    />
   );
 }

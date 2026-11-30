@@ -1,31 +1,36 @@
 import { notify } from "@misty/ui";
+import { pickPaths } from "@/shared/lib/file_pick";
 import { filesApi } from "@/features/agents";
 import {
   disk,
   needsConfirm,
+  type ExportFrom,
   type Failure,
   type FinderTag,
+  sourcesApi,
+  type Plan,
   type Resolution,
+  type SourceTransfer,
 } from "@/features/files";
-import { driveNative } from "../drive";
 import type { FilesDialogs } from "./dialogs/UseFilesDialogs";
-import { copyIntoDrive } from "./drive_copy";
+import type { TransferWhere } from "./transfers";
 import { countText, messageOf } from "./format";
 import { createIn } from "./list_folder";
 import {
   childOf,
-  inSpaceTrash,
-  isSpaceTrash,
   localPath,
   nameOf,
   parentOf,
   placeFolder,
   placeInside,
-  SPACE_TRASH,
   type FileItem,
   type FilesPlace,
 } from "./model";
-import { bySource, failuresOf, listDriveFolder, sourceOf, type FileSourceAdapter } from "./sources";
+import { bySource, sourceOf, type FileSourceAdapter } from "./sources";
+import { openRemote } from "./sources/remote_source";
+import { sourceUri } from "./SourceRows";
+import { lastPointer } from "./pointer_spot";
+import { refreshPlaces, usePlacesStore } from "./use_files_places";
 import { diskSource } from "./sources/disk_source";
 import type { BrowserStore } from "./store/browser_store";
 import type { Run } from "./use_operations";
@@ -35,7 +40,6 @@ export interface ActionDeps {
   granted: boolean;
   run: Run;
   ask(): FilesDialogs | null;
-  openDrive(item: FileItem): void;
   changed(): void;
   pick?(items: FileItem[]): void;
 }
@@ -67,7 +71,7 @@ export const canPasteIn = (place: FilesPlace, granted: boolean) =>
   Boolean(placeFolder(place)) && (granted || place.kind === "project");
 
 export const canCreateIn = (place: FilesPlace, granted: boolean) =>
-  canPasteIn(place, granted) || place.kind === "space-drive";
+  canPasteIn(place, granted) || (place.kind === "source" && place.writable);
 
 export function createFileActions(deps: ActionDeps) {
   const { store, granted } = deps;
@@ -125,6 +129,7 @@ export function createFileActions(deps: ActionDeps) {
           from: moving.length === 1 ? moving[0] : parentOf(moving[0]),
           to: dir,
           items: moving.length,
+          queuedNatively: true,
         },
       );
       failures(result.failed, op === "copy" ? "be copied" : "be moved");
@@ -136,29 +141,52 @@ export function createFileActions(deps: ActionDeps) {
     }
   };
 
-  const moveInDrive = async (spaceId: string, paths: string[], folder: string) => {
-    const done = async (replace: boolean) => {
-      const moved = await driveNative.move(spaceId, paths, folder, replace);
-      if (moved.length < paths.length)
-        notify({
-          message: `${countText(paths.length - moved.length)} couldn't be moved.`,
-          tone: "error",
-        });
-      deps.changed();
-    };
+  const carried = async (label: string, direction: SourceTransfer, where: TransferWhere) => {
     try {
-      await done(false);
-    } catch (cause) {
-      const name = existing(cause);
-      if (!name) return fail(cause, "Couldn't move it.");
-      void ask().confirm({
-        title: `Replace “${name}”?`,
-        what: "The one already in that folder moves to the Trash.",
-        confirmLabel: "Replace",
-        onConfirm: () => done(true),
+      const result = await deps.run(label, (opId) => sourcesApi.transfer(direction, opId), {
+        ...where,
+        queuedNatively: true,
       });
+      failures(result.failed, "be copied");
+      if (direction.direction === "download" && direction.dir === placeFolder(here()))
+        select(result.created);
+    } catch (cause) {
+      fail(cause, "Couldn't copy.");
+    } finally {
+      deps.changed();
     }
   };
+
+  const intoHere = async (items: FileItem[], dir: string) => {
+    const bySource = new Map<string, string[]>();
+    for (const item of items)
+      if (item.source.kind === "source")
+        bySource.set(item.source.source, [
+          ...(bySource.get(item.source.source) ?? []),
+          item.source.stat.path,
+        ]);
+    for (const [source, paths] of bySource)
+      await carried(
+        "Copying",
+        { direction: "download", source, paths, dir },
+        {
+          from: paths.length === 1 ? paths[0] : parentOf(paths[0]),
+          to: dir,
+          items: paths.length,
+        },
+      );
+  };
+
+  const fromHere = (source: string, folder: string, paths: string[]) =>
+    carried(
+      "Copying",
+      { direction: "upload", source, folder, paths },
+      {
+        from: paths.length === 1 ? paths[0] : parentOf(paths[0]),
+        to: folder,
+        items: paths.length,
+      },
+    );
 
   const actions = {
     transfer,
@@ -167,8 +195,8 @@ export function createFileActions(deps: ActionDeps) {
       const inside = placeInside(item, here());
       if (inside) return store.getState().go(inside);
       if (deps.pick) return deps.pick([item]);
+      if (item.found?.atMs !== undefined) return store.getState().setQuick(item);
       const source = item.source;
-      if (source.kind === "drive") return deps.openDrive(item);
       if (source.kind === "disk") {
         const path = source.entry.path;
         return opened(item, async (confirmed) => {
@@ -177,6 +205,11 @@ export function createFileActions(deps: ActionDeps) {
         });
       }
       if (source.kind === "project") store.getState().setQuick(item);
+      if (source.kind === "source")
+        return opened(item, async (confirmed) => {
+          const copy = await openRemote(item);
+          await disk.open([copy], confirmed);
+        });
     },
 
     openWith(item: FileItem, app: string) {
@@ -239,6 +272,27 @@ export function createFileActions(deps: ActionDeps) {
       }, "Couldn't duplicate.");
     },
 
+    exportArchive(item: FileItem) {
+      const from: ExportFrom | null =
+        item.source.kind === "disk"
+          ? { kind: "disk", path: item.source.entry.path }
+          : item.source.kind === "source"
+            ? { kind: "place", source: item.source.source, path: item.source.stat.path }
+            : null;
+      if (!from) return;
+      void guard(async () => {
+        const [to] = await pickPaths({ folders: true, title: "Choose where the archive goes" });
+        if (!to) return;
+        const result = await deps.run("Exporting", (opId) => disk.exportArchive(from, to, opId), {
+          from: item.name,
+          to,
+          items: 1,
+          queuedNatively: true,
+        });
+        failures(result.failed, "be exported");
+      }, "Couldn't export.");
+    },
+
     compress(items: FileItem[]) {
       const paths = pathsOf(items);
       if (!paths.length) return;
@@ -281,14 +335,53 @@ export function createFileActions(deps: ActionDeps) {
         () =>
           Promise.all(
             items.flatMap((item) => {
+              const rest = item.tags.filter((other) => other.name !== tag.name);
+              const next = on ? [...rest, tag] : rest;
+              if (item.source.kind === "source")
+                return [sourcesApi.setTags(item.source.source, [item.source.stat.path], next)];
               const path = localPath(item);
               if (!path) return [];
-              const rest = item.tags.filter((other) => other.name !== tag.name);
-              return [disk.setTags([path], on ? [...rest, tag] : rest)];
+              return [disk.setTags([path], next)];
             }),
           ),
         "Couldn't change the tags.",
       );
+    },
+
+    sendTo(items: FileItem[], computer: { device: string; name: string }) {
+      const paths = pathsOf(items);
+      if (!paths.length) return;
+      void carried(
+        `Sending to ${computer.name}`,
+        { direction: "send", device: computer.device, computer: computer.name, paths },
+        {
+          from: paths.length === 1 ? paths[0] : parentOf(paths[0]),
+          to: computer.name,
+          items: paths.length,
+        },
+      );
+    },
+
+    share(items: FileItem[]) {
+      const paths = pathsOf(items);
+      if (!paths.length) return;
+      const at = lastPointer();
+      void disk.share(paths, at.x, at.y).catch((cause) => fail(cause, "Couldn't share."));
+    },
+
+    newTag(items: FileItem[]) {
+      ask().name({
+        title: "New tag",
+        initial: "",
+        fieldLabel: "Tag",
+        confirmLabel: "Add",
+        onConfirm: async (name) => {
+          const tag = { name: name.trim(), color: 0 };
+          if (!tag.name) throw new Error("A tag needs a name.");
+          actions.tag(items, tag, true);
+          refreshPlaces();
+        },
+      });
     },
 
     star(items: FileItem[], on: boolean) {
@@ -326,8 +419,7 @@ export function createFileActions(deps: ActionDeps) {
     },
 
     copyPath(items: FileItem[]) {
-      const pathOf = (item: FileItem) =>
-        localPath(item) ?? (item.source.kind === "drive" ? item.source.entry.path : item.name);
+      const pathOf = (item: FileItem) => localPath(item) ?? item.name;
       void navigator.clipboard
         .writeText(items.map(pathOf).join("\n"))
         .catch((cause) => fail(cause, "Couldn't copy the path."));
@@ -339,10 +431,7 @@ export function createFileActions(deps: ActionDeps) {
         .catch((cause) => fail(cause, "Couldn't show it."));
     },
 
-    async trash(asked: FileItem[]) {
-      const binned = asked.filter(inSpaceTrash);
-      if (binned.length) actions.deleteFromTrash(binned);
-      const items = asked.filter((item) => !inSpaceTrash(item) && !isSpaceTrash(item));
+    async trash(items: FileItem[]) {
       if (!items.length) return;
       await guard(async () => {
         const failed: Failure[] = [];
@@ -403,68 +492,27 @@ export function createFileActions(deps: ActionDeps) {
       });
     },
 
-    emptyTrash(spaceId: string) {
-      void ask().confirm({
-        title: "Empty trash?",
-        what: "Everything in this Space's .trash is deleted for good, for everyone in it. You can't undo this.",
-        confirmLabel: "Empty",
-        onConfirm: async () => {
-          try {
-            const inside = await listDriveFolder(spaceId, `/${SPACE_TRASH}`);
-            const failed: Failure[] = [];
-            for (let at = 0; at < inside.length; at += 200)
-              failed.push(
-                ...failuresOf(
-                  await driveNative.purgeMany(
-                    spaceId,
-                    inside.slice(at, at + 200).map((entry) => entry.id),
-                  ),
-                ),
-              );
-            if (failed.length) throw new Error(failed[0].error);
-          } finally {
-            deps.changed();
-          }
-        },
-      });
-    },
-
     async drop(
       items: FileItem[],
-      target: { dir: string } | { spaceId: string; path: string },
+      target: { dir: string } | { source: string; path: string },
       copy: boolean,
     ) {
-      if (!("dir" in target)) {
-        const moving = items.flatMap((item) =>
-          item.source.kind === "drive" &&
-          item.source.entry.space_id === target.spaceId &&
-          parentOf(item.source.entry.path) !== target.path &&
-          item.source.entry.path !== target.path
-            ? [item.source.entry.path]
-            : [],
-        );
-        if (moving.length) await moveInDrive(target.spaceId, moving, target.path);
+      if ("source" in target) {
+        const paths = pathsOf(items);
+        if (paths.length) await fromHere(target.source, target.path, paths);
+        return;
       }
+      await intoHere(items, target.dir);
       const paths = pathsOf(items);
       if (!paths.length) return;
-      if ("dir" in target) return transfer(copy ? "copy" : "move", paths, target.dir);
-      await guard(
-        () =>
-          deps.run("Copying", () => copyIntoDrive(target.spaceId, target.path, items), {
-            from: paths.length === 1 ? paths[0] : parentOf(paths[0]),
-            to: target.path,
-            items: items.length,
-            stoppable: false,
-          }),
-        "Couldn't copy it into the Space.",
-      );
+      return transfer(copy ? "copy" : "move", paths, target.dir);
     },
 
     dropInto(folder: FilesPlace, dropped: FileItem[], copy: boolean) {
-      if (folder.kind === "disk" || folder.kind === "project")
+      if (folder.kind === "source" && folder.writable)
+        void actions.drop(dropped, { source: folder.source, path: folder.path }, copy);
+      else if (folder.kind === "disk" || folder.kind === "project")
         void actions.drop(dropped, { dir: folder.path }, copy);
-      else if (folder.kind === "space-drive")
-        void actions.drop(dropped, { spaceId: folder.spaceId, path: folder.path }, copy);
     },
 
     batchRename(items: FileItem[]) {
@@ -481,6 +529,54 @@ export function createFileActions(deps: ActionDeps) {
 
     duplicates(dir: string) {
       ask().duplicates(dir);
+    },
+
+    organize(dir: string) {
+      ask().arrange({ kind: "organize", dir });
+    },
+
+    flatten(dir: string) {
+      ask().arrange({ kind: "flatten", dir });
+    },
+
+    merge(items: FileItem[]) {
+      const [first, second] = pathsOf(items);
+      if (first && second) ask().arrange({ kind: "merge", folders: [first, second] });
+    },
+
+    sizes(path: string) {
+      ask().sizes({ kind: "disk", path });
+    },
+
+    attributes(item: FileItem) {
+      const path = localPath(item);
+      if (path) ask().attributes(path);
+    },
+
+    async applyPlan(plan: Plan, title: string, dir: string) {
+      const result = await deps.run(title, (opId) => disk.arrange(plan, title, dir, opId), {
+        to: dir,
+        items: plan.moves.length,
+        queuedNatively: true,
+      });
+      failures(result.failed, "be moved");
+      deps.changed();
+    },
+
+    addLocation() {
+      ask().addLocation();
+    },
+
+    lend(item: FileItem) {
+      if (!item.folder) return;
+      const path = localPath(item);
+      if (path) return ask().lend(path);
+      if (item.source.kind !== "source") return;
+      const at = item.source;
+      const source = usePlacesStore
+        .getState()
+        .sourcePlaces?.sources.find((each) => each.id === at.source);
+      if (source) ask().lend(`${sourceUri(source)}/${at.stat.path}`.replace(/\/+$/, ""));
     },
 
     goToFolder(home: string | undefined) {

@@ -1,7 +1,9 @@
 import {
   AppWindow,
+  Archive,
+  AudioLines,
+  ChartPie,
   ClipboardCopy,
-  CloudUpload,
   Copy,
   CopyPlus,
   Diff,
@@ -10,11 +12,21 @@ import {
   FileArchive,
   Files,
   FolderSearch,
+  FolderTree,
+  Handshake,
   Info,
   Link,
+  ListTree,
+  Merge,
   PackageOpen,
   Pencil,
+  ImageMinus,
+  Images,
+  Plus,
   Scissors,
+  Send,
+  Share,
+  SlidersHorizontal,
   SquareArrowOutUpRight,
   Star,
   StarOff,
@@ -22,7 +34,10 @@ import {
   Trash2,
   Undo2,
 } from "lucide-react";
-import { useState } from "react";
+import { platform } from "@/shared/platform/os";
+import { FINDER_COLORS } from "./finder_colors";
+import { useAlbums } from "./use_albums";
+import { useEffect, useState } from "react";
 import {
   MenuCheckItem,
   MenuItem,
@@ -32,26 +47,16 @@ import {
   TagDot,
   tagToneName,
 } from "@misty/ui";
-import type { FinderTag } from "@/features/files";
+import { sourcesApi, type FinderTag } from "@/features/files";
 import { desktopOs } from "@/shared/platform/desktop_os";
-import { driveNative, type DriveEntry } from "../drive";
-import { useSpacesStore } from "../list/use_spaces_store";
 import type { FileActions } from "./file_actions";
 import { useFilesChoices } from "./files_choices";
 import { isArchive } from "./format";
 import { isMac, keys } from "./key_labels";
-import {
-  directlyInSpaceTrash,
-  inSpaceTrash,
-  isSpaceTrash,
-  localPath,
-  mayEmptySpaceTrash,
-  type FileItem,
-} from "./model";
-import { DiskOpenWithItems, DriveOpenWithItems } from "./OpenWithItems";
+import { albumRef, localPath, type FileItem } from "./model";
+import { DiskOpenWithItems } from "./OpenWithItems";
 import { targetsOf, usePane } from "./pane_context";
 import { sourceOf } from "./sources";
-import { useDriveOpenWith, type DriveOpenApp } from "./use_drive_open_with";
 import { usePlacesStore } from "./use_files_places";
 
 export interface MenuContext {
@@ -60,17 +65,22 @@ export interface MenuContext {
   actions: FileActions;
   starred: ReadonlySet<string>;
   tags: FinderTag[];
+  computers: { device: string; name: string }[];
+  albums: { id: string; name: string }[];
+  inAlbum?: string;
   quickLook(item: FileItem): void;
   info(item: FileItem): void;
-  driveApps(entry: DriveEntry): DriveOpenApp[];
-  openDriveIn(entry: DriveEntry, appId: string): void;
-  canPurge(spaceId: string): boolean;
 }
 
+const NO_COMPUTERS: { device: string; name: string; online: boolean }[] = [];
+
+const SPEAKS = /\.(mp4|m4v|mov|mp3|m4a|aac|flac|ogg|oga|opus|wav|aif|aiff)$/i;
+
 function TagRows({ items, ctx }: { items: FileItem[]; ctx: MenuContext }) {
+  const choices = ctx.tags.length ? ctx.tags : FINDER_COLORS;
   return (
     <>
-      {ctx.tags.map((tag) => {
+      {choices.map((tag) => {
         const on = items.every((item) => item.tags.some((other) => other.name === tag.name));
         return (
           <MenuCheckItem
@@ -82,6 +92,8 @@ function TagRows({ items, ctx }: { items: FileItem[]; ctx: MenuContext }) {
           />
         );
       })}
+      <MenuSeparator />
+      <MenuItem icon={Plus} label="New tag" onSelect={() => ctx.actions.newTag(items)} />
     </>
   );
 }
@@ -109,20 +121,21 @@ function TrashRows({ items, ctx }: { items: FileItem[]; ctx: MenuContext }) {
 export function ItemMenu({ items, ctx }: { items: FileItem[]; ctx: MenuContext }) {
   if (!items.length) return null;
   const item = items[0];
+  const refs = items.flatMap((each) => (each.folder ? [] : (albumRef(each) ?? [])));
   const one = items.length === 1;
   const source = item.source;
   if (sourceOf(item).inTrash) return <TrashRows items={items} ctx={ctx} />;
   const { actions } = ctx;
   const onDisk = items.every((each) => each.source.kind === "disk") && ctx.granted;
+  const inPlaces = items.length > 0 && items.every((each) => each.source.kind === "source");
   const local = items.every((each) => localPath(each) !== undefined);
-  const drive = source.kind === "drive" ? source.entry : undefined;
   const path = localPath(item);
   const allStarred = onDisk && items.every((each) => ctx.starred.has(each.id));
   const folders = items.filter((each) => each.folder);
   const os = desktopOs();
   const reveal =
     os === "macos" ? "Reveal in Finder" : os === "windows" ? "Show in Explorer" : "Show in folder";
-  const opensOutside = !item.folder && (onDisk || drive);
+  const opensOutside = !item.folder && onDisk;
 
   return (
     <>
@@ -134,13 +147,7 @@ export function ItemMenu({ items, ctx }: { items: FileItem[]; ctx: MenuContext }
       />
       {one && opensOutside ? (
         <MenuSubmenu icon={AppWindow} label="Open with">
-          {drive ? (
-            <DriveOpenWithItems
-              entry={drive}
-              apps={ctx.driveApps(drive)}
-              onOpen={ctx.openDriveIn}
-            />
-          ) : path ? (
+          {path ? (
             <DiskOpenWithItems path={path} onOpen={(app) => actions.openWith(item, app)} />
           ) : null}
         </MenuSubmenu>
@@ -160,31 +167,6 @@ export function ItemMenu({ items, ctx }: { items: FileItem[]; ctx: MenuContext }
           shortcut={keys.info}
           onSelect={() => ctx.info(item)}
         />
-      ) : null}
-      {drive && one && !isSpaceTrash(item) ? (
-        <>
-          <MenuSeparator />
-          {drive.waits_large ? (
-            <MenuItem
-              icon={CloudUpload}
-              label="Sync this file"
-              onSelect={() =>
-                void driveNative.syncLarge(drive.space_id, drive.path).catch(() =>
-                  notify({
-                    message: `${drive.name} couldn't be synced. Try again.`,
-                    tone: "error",
-                  }),
-                )
-              }
-            />
-          ) : null}
-          <MenuItem
-            icon={Pencil}
-            label="Rename"
-            shortcut={keys.rename}
-            onSelect={() => actions.rename(item)}
-          />
-        </>
       ) : null}
       {local ? (
         <>
@@ -211,11 +193,7 @@ export function ItemMenu({ items, ctx }: { items: FileItem[]; ctx: MenuContext }
           />
           {onDisk ? (
             one && isArchive(item.name) ? (
-              <MenuItem
-                icon={PackageOpen}
-                label="Expand"
-                onSelect={() => actions.extract(item)}
-              />
+              <MenuItem icon={PackageOpen} label="Expand" onSelect={() => actions.extract(item)} />
             ) : (
               <MenuItem
                 icon={FileArchive}
@@ -226,6 +204,48 @@ export function ItemMenu({ items, ctx }: { items: FileItem[]; ctx: MenuContext }
           ) : null}
           {onDisk && one ? (
             <MenuItem icon={Link} label="Make alias" onSelect={() => actions.makeAlias(item)} />
+          ) : null}
+          {one && item.folder && (item.source.kind === "disk" || item.source.kind === "source") ? (
+            <MenuItem
+              icon={Archive}
+              label="Export as archive"
+              onSelect={() => actions.exportArchive(item)}
+            />
+          ) : null}
+          {onDisk && one && item.folder ? (
+            <MenuItem icon={Handshake} label="Lend to agent" onSelect={() => actions.lend(item)} />
+          ) : null}
+        </>
+      ) : null}
+      {one && item.folder && source.kind === "source" ? (
+        <>
+          <MenuSeparator />
+          <MenuItem icon={Handshake} label="Lend to agent" onSelect={() => actions.lend(item)} />
+        </>
+      ) : null}
+      {inPlaces ? (
+        <>
+          <MenuSeparator />
+          <MenuSubmenu icon={Tag} label="Tags">
+            <TagRows items={items} ctx={ctx} />
+          </MenuSubmenu>
+          {one && item.source.kind === "source" && SPEAKS.test(item.name) ? (
+            <MenuItem
+              icon={AudioLines}
+              label="Transcribe"
+              onSelect={() => {
+                if (item.source.kind !== "source") return;
+                void sourcesApi
+                  .transcribe(item.source.source, item.source.stat.path)
+                  .catch((cause: unknown) =>
+                    notify({
+                      message:
+                        cause instanceof Error ? cause.message : "It couldn't be transcribed.",
+                      tone: "error",
+                    }),
+                  );
+              }}
+            />
           ) : null}
         </>
       ) : null}
@@ -275,11 +295,59 @@ export function ItemMenu({ items, ctx }: { items: FileItem[]; ctx: MenuContext }
           onSelect={() => actions.reveal(item)}
         />
       ) : null}
+      {onDisk && (ctx.macos || platform() === "windows") ? (
+        <MenuItem icon={Share} label="Share" onSelect={() => actions.share(items)} />
+      ) : null}
+      {refs.length ? (
+        <MenuSubmenu icon={Images} label="Add to album">
+          {ctx.albums.map((album) => (
+            <MenuItem
+              key={album.id}
+              label={album.name}
+              onSelect={() => useAlbums.getState().add(album.id, refs)}
+            />
+          ))}
+          {ctx.albums.length ? <MenuSeparator /> : null}
+          <MenuItem
+            icon={Plus}
+            label="New album"
+            onSelect={() => useAlbums.getState().startNew(refs)}
+          />
+        </MenuSubmenu>
+      ) : null}
+      {ctx.inAlbum && refs.length ? (
+        <MenuItem
+          icon={ImageMinus}
+          label="Remove from album"
+          onSelect={() => useAlbums.getState().take(ctx.inAlbum as string, refs)}
+        />
+      ) : null}
+      {onDisk && ctx.computers.length ? (
+        <MenuSubmenu icon={Send} label="Send to">
+          {ctx.computers.map((computer) => (
+            <MenuItem
+              key={computer.device}
+              label={computer.name}
+              onSelect={() => actions.sendTo(items, computer)}
+            />
+          ))}
+        </MenuSubmenu>
+      ) : null}
+      {onDisk && one ? (
+        <MenuItem
+          icon={SlidersHorizontal}
+          label="Attributes"
+          onSelect={() => actions.attributes(item)}
+        />
+      ) : null}
       {onDisk && (folders.length === 2 || (one && item.folder)) ? (
         <>
           <MenuSeparator />
           {folders.length === 2 && items.length === 2 ? (
             <MenuItem icon={Diff} label="Compare" onSelect={() => actions.compare(items)} />
+          ) : null}
+          {folders.length === 2 && items.length === 2 ? (
+            <MenuItem icon={Merge} label="Merge" onSelect={() => actions.merge(items)} />
           ) : null}
           {one && path ? (
             <MenuItem
@@ -288,40 +356,24 @@ export function ItemMenu({ items, ctx }: { items: FileItem[]; ctx: MenuContext }
               onSelect={() => actions.duplicates(path)}
             />
           ) : null}
+          {one && path ? (
+            <MenuItem icon={ChartPie} label="Show sizes" onSelect={() => actions.sizes(path)} />
+          ) : null}
+          {one && path ? (
+            <MenuItem icon={FolderTree} label="Organize" onSelect={() => actions.organize(path)} />
+          ) : null}
+          {one && path ? (
+            <MenuItem icon={ListTree} label="Flatten" onSelect={() => actions.flatten(path)} />
+          ) : null}
         </>
       ) : null}
       <MenuSeparator />
-      {drive && one && isSpaceTrash(item) ? (
-        ctx.canPurge(drive.space_id) ? (
-          <MenuItem
-            icon={Trash2}
-            label="Empty trash"
-            danger
-            onSelect={() => actions.emptyTrash(drive.space_id)}
-          />
-        ) : null
-      ) : drive && items.every(inSpaceTrash) ? (
-        <>
-          {items.every(directlyInSpaceTrash) ? (
-            <MenuItem icon={Undo2} label="Put back" onSelect={() => actions.putBack(items)} />
-          ) : null}
-          {ctx.canPurge(drive.space_id) ? (
-            <MenuItem
-              icon={Eraser}
-              label="Delete immediately"
-              danger
-              onSelect={() => actions.deleteFromTrash(items)}
-            />
-          ) : null}
-        </>
-      ) : (
-        <MenuItem
-          icon={Trash2}
-          label="Move to Trash"
-          shortcut={keys.trash}
-          onSelect={() => void actions.trash(items)}
-        />
-      )}
+      <MenuItem
+        icon={Trash2}
+        label="Move to Trash"
+        shortcut={keys.trash}
+        onSelect={() => void actions.trash(items)}
+      />
       {onDisk ? (
         <MenuItem
           icon={Eraser}
@@ -340,10 +392,17 @@ export function ItemMenuFor({ item }: { item: FileItem }) {
   const [items] = useState(() => targetsOf(pane, item));
   const starred = usePlacesStore((store) => store.starred);
   const tags = usePlacesStore((store) => store.tags);
-  const spaces = useSpacesStore((store) => store.spaces);
+  const computers = usePlacesStore((store) => store.sourcePlaces?.computers ?? NO_COMPUTERS);
+  const albums = useAlbums((state) => state.albums);
+  const place = pane.store.getState().place;
+  useEffect(() => {
+    if (useAlbums.getState().albums === null) useAlbums.getState().load();
+  }, []);
   const { setInfo } = useFilesChoices();
-  const driveOpen = useDriveOpenWith();
   const ctx: MenuContext = {
+    computers: computers.filter((computer) => computer.online),
+    albums: albums ?? [],
+    inAlbum: place.kind === "album" ? place.id : undefined,
     granted: pane.granted,
     macos: isMac,
     actions: pane.actions,
@@ -354,10 +413,6 @@ export function ItemMenuFor({ item }: { item: FileItem }) {
       pane.store.getState().select([target.id]);
       setInfo(true);
     },
-    driveApps: driveOpen.appsFor,
-    openDriveIn: driveOpen.openIn,
-    canPurge: (spaceId) =>
-      mayEmptySpaceTrash(spaces.find((space) => space.id === spaceId)?.permissions),
   };
   return <ItemMenu items={items} ctx={ctx} />;
 }

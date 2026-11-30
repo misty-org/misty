@@ -5,7 +5,6 @@ use tauri::AppHandle;
 
 use super::db::{now_ms, with};
 use super::entry::{entry_for, FileEntry};
-use super::{asked_path, blocking, person_window};
 
 const RECENT_SHOWN: usize = 50;
 const RECENT_KEPT: i64 = 200;
@@ -75,94 +74,59 @@ fn note_recent(app: &AppHandle, path: &Path) -> Result<(), String> {
     })
 }
 
-#[tauri::command]
-pub async fn files_starred(
-    app: AppHandle,
-    webview: tauri::Webview,
-) -> Result<Vec<FileEntry>, String> {
-    person_window(&webview)?;
-    blocking(move || {
-        let paths = with(&app, |connection| {
-            paths_in(
-                connection,
-                "SELECT path FROM files_starred ORDER BY starred_at DESC",
-            )
-        })?;
-        let (found, _gone) = entries(paths, usize::MAX);
-        Ok(found)
-    })
-    .await
+pub(crate) fn starred() -> Result<Vec<FileEntry>, String> {
+    let app = super::app()?;
+    let paths = with(app, |connection| {
+        paths_in(
+            connection,
+            "SELECT path FROM files_starred ORDER BY starred_at DESC",
+        )
+    })?;
+    let (found, _gone) = entries(paths, usize::MAX);
+    Ok(found)
 }
 
-#[tauri::command]
-pub async fn files_star(
-    app: AppHandle,
-    webview: tauri::Webview,
-    paths: Vec<String>,
-    on: bool,
-) -> Result<(), String> {
-    person_window(&webview)?;
-    let paths: Vec<PathBuf> = paths
-        .iter()
-        .map(|path| asked_path(path))
-        .collect::<Result<_, _>>()?;
-    blocking(move || {
-        with(&app, |connection| {
-            let transaction = connection.transaction().map_err(db_error)?;
-            let at = now_ms();
-            for path in &paths {
-                let path = path.display().to_string();
-                if on {
-                    transaction
-                        .execute(
-                            "INSERT INTO files_starred (path, starred_at) VALUES (?1, ?2)
-                         ON CONFLICT(path) DO NOTHING",
-                            params![path, at],
-                        )
-                        .map_err(db_error)?;
-                } else {
-                    transaction
-                        .execute("DELETE FROM files_starred WHERE path = ?1", params![path])
-                        .map_err(db_error)?;
-                }
+pub(crate) fn star(paths: &[PathBuf], on: bool) -> Result<(), String> {
+    with(super::app()?, |connection| {
+        let transaction = connection.transaction().map_err(db_error)?;
+        let at = now_ms();
+        for path in paths {
+            let path = path.display().to_string();
+            if on {
+                transaction
+                    .execute(
+                        "INSERT INTO files_starred (path, starred_at) VALUES (?1, ?2)
+                     ON CONFLICT(path) DO NOTHING",
+                        params![path, at],
+                    )
+                    .map_err(db_error)?;
+            } else {
+                transaction
+                    .execute("DELETE FROM files_starred WHERE path = ?1", params![path])
+                    .map_err(db_error)?;
             }
-            transaction.commit().map_err(db_error)
-        })
+        }
+        transaction.commit().map_err(db_error)
     })
-    .await
 }
 
-#[tauri::command]
-pub async fn files_recent(
-    app: AppHandle,
-    webview: tauri::Webview,
-) -> Result<Vec<FileEntry>, String> {
-    person_window(&webview)?;
-    blocking(move || {
-        let paths = with(&app, |connection| {
-            paths_in(
-                connection,
-                "SELECT path FROM files_recent ORDER BY opened_at DESC",
-            )
-        })?;
-        let (found, gone) = entries(paths, RECENT_SHOWN);
-        with(&app, |connection| {
-            let transaction = connection.transaction().map_err(db_error)?;
-            forget(&transaction, "files_recent", &gone)?;
-            transaction.commit().map_err(db_error)
-        })?;
-        Ok(found)
-    })
-    .await
+pub(crate) fn recent() -> Result<Vec<FileEntry>, String> {
+    let app = super::app()?;
+    let paths = with(app, |connection| {
+        paths_in(
+            connection,
+            "SELECT path FROM files_recent ORDER BY opened_at DESC",
+        )
+    })?;
+    let (found, gone) = entries(paths, RECENT_SHOWN);
+    with(app, |connection| {
+        let transaction = connection.transaction().map_err(db_error)?;
+        forget(&transaction, "files_recent", &gone)?;
+        transaction.commit().map_err(db_error)
+    })?;
+    Ok(found)
 }
 
-#[tauri::command]
-pub async fn files_note_recent(
-    app: AppHandle,
-    webview: tauri::Webview,
-    path: String,
-) -> Result<(), String> {
-    person_window(&webview)?;
-    let path = asked_path(&path)?;
-    blocking(move || note_recent(&app, &path)).await
+pub(crate) fn note_recent_now(path: &Path) -> Result<(), String> {
+    note_recent(super::app()?, path)
 }

@@ -3,7 +3,6 @@ import { useAuth } from "@/features/account";
 import {
   DropdownMenu,
   DropdownMenuContent,
-  DropdownMenuLabel,
   DropdownMenuTrigger,
   MenuCheckItem,
   RoleDot,
@@ -46,7 +45,6 @@ export function MemberRolesMenu(props: {
     <DropdownMenu>
       <DropdownMenuTrigger asChild>{props.children}</DropdownMenuTrigger>
       <DropdownMenuContent side="left" align="start" className="w-56">
-        <DropdownMenuLabel>Roles</DropdownMenuLabel>
         {custom.map((role) => (
           <MenuCheckItem
             key={role.id}

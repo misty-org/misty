@@ -12,8 +12,9 @@ export function useSpaceChatTyping(options: {
   conversationId: string;
   currentUserId?: string;
   members: SpaceMember[];
+  agents?: string[];
 }) {
-  const { spaceId, conversationId, currentUserId, members } = options;
+  const { spaceId, conversationId, currentUserId, members, agents } = options;
   const sendTyping = useSpacesStore((state) => state.sendTyping);
   const scopeKey = spaceTypingScopeKey(spaceId, conversationId);
   const typingByUser = useSpacesStore(
@@ -69,12 +70,12 @@ export function useSpaceChatTyping(options: {
     [currentUserId, members, now, typingByUser],
   );
   const label = useMemo(() => {
-    const named = names.map((person) => person.name);
+    const named = [...(agents ?? []), ...names.map((person) => person.name)];
     if (named.length === 0) return "";
     if (named.length === 1) return `${named[0]} is typing…`;
     if (named.length === 2) return `${named[0]} and ${named[1]} are typing…`;
     return `${named[0]}, ${named[1]} and ${named.length - 2} others are typing…`;
-  }, [names]);
+  }, [agents, names]);
 
   return { label, names, onTextInput, stop };
 }

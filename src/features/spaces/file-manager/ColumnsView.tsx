@@ -1,6 +1,6 @@
 import { type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import { ColumnBrowser, type ColumnBrowserColumn, type ColumnBrowserRow } from "@misty/ui";
-import { carryFiles, draggedItems } from "./file_drag";
+import { carryFiles, draggedItems, dragOut } from "./file_drag";
 import { columnRow } from "./FileItems";
 import { foldersBetween, placeInside, placeKey, type FileItem, type FilesPlace } from "./model";
 import { arrange } from "./store/arrange";
@@ -43,16 +43,6 @@ function chain(root: FilesPlace, place: FilesPlace): FilesPlace[] {
       root: place.root,
       path,
     }));
-  if (place.kind === "space-drive") {
-    const parts = place.path.split("/").filter(Boolean);
-    return ["/", ...parts.map((_, index) => `/${parts.slice(0, index + 1).join("/")}`)].map(
-      (path) => ({
-        kind: "space-drive",
-        spaceId: place.spaceId,
-        path,
-      }),
-    );
-  }
   return [place];
 }
 
@@ -155,6 +145,7 @@ export function ColumnsView({
           if (row?.item.folder) onDwell(row.folder, row.item);
         },
         carries: (ids) => carryFiles(ids.flatMap((id) => byId.get(id)?.item ?? [])),
+        onLeave: (ids) => dragOut(ids, itemsById),
       }}
     />
   );

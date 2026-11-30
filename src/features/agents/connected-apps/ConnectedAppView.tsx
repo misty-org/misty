@@ -55,7 +55,9 @@ function viewCallOf(args: unknown): ViewCall | null {
 }
 
 export function hasConnectedAppView(step: { name: string; state: string; args?: unknown }) {
-  return step.state === "completed" && executeTool.test(step.name) && viewCallOf(step.args) !== null;
+  return (
+    step.state === "completed" && executeTool.test(step.name) && viewCallOf(step.args) !== null
+  );
 }
 
 function shapedOf(value: unknown): unknown {

@@ -37,13 +37,15 @@ pub(crate) use agent_servers::agent_servers;
 mod tools;
 
 use tools::*;
-pub(super) use tools::{result_content, tool_error};
 pub(crate) use tools::{is_misty_wire_name, names_misty_tool};
+pub(super) use tools::{result_content, tool_error};
 
 const CATALOG: &str = include_str!("../agents/runs/local_prompt/catalog.json");
 
-const SPACE_TOOLS: [&str; 9] = [
+const SPACE_TOOLS: [&str; 11] = [
     "space.",
+    "project.",
+    "task.",
     "file.",
     "files.",
     "thread.",
@@ -179,12 +181,16 @@ impl Caller {
         } else {
             INSTRUCTIONS
         };
-        let mut base = format!("{space} {APPS_INSTRUCTIONS} {APP_GATEWAY_INSTRUCTIONS} {RECALL_INSTRUCTIONS}");
+        let mut base =
+            format!("{space} {APPS_INSTRUCTIONS} {APP_GATEWAY_INSTRUCTIONS} {RECALL_INSTRUCTIONS}");
         if crate::files::agent_paths::tools::disk_on() {
             base = format!("{base} {}", crate::files::agent_paths::tools::INSTRUCTIONS);
         }
         if let Some(memory) = super::agent_memory::instructions(&self.run_id) {
             base = format!("{base} {memory}");
+        }
+        if let Some(artifacts) = crate::artifacts::tools::instructions(&self.run_id) {
+            base = format!("{base} {artifacts}");
         }
         if self.computer() {
             format!("{base} {}", crate::computer_use::tools::INSTRUCTIONS)
@@ -258,7 +264,6 @@ async fn call_tool(app: &AppHandle, caller: &Caller, params: &Value) -> Value {
         let memory_space =
             super::agent_memory::place_in(&caller.run_id, &body).map(|place| place.space);
         if let Some(space) = &memory_space {
-            super::agent_memory::index::listen(app);
             super::agent_memory::index::fresh(&store, space, &agent).await;
         }
         let found = tokio::task::spawn_blocking(move || {
@@ -295,7 +300,9 @@ async fn call_tool(app: &AppHandle, caller: &Caller, params: &Value) -> Value {
     if let Some(wire) = wire {
         super::bridge::note_mcp_call(wire, &format!("mcp__misty__{name}"), &params["arguments"]);
     }
-    if let Some(internal) = super::agent_memory::internal_name(&caller.run_id, name) {
+    if let Some(internal) = super::agent_memory::internal_name(&caller.run_id, name)
+        .or_else(|| crate::artifacts::tools::internal_name(&caller.run_id, name))
+    {
         let host = AppToolHost { app: app.clone() };
         let outcome = host
             .call(LocalToolCall {
@@ -416,9 +423,7 @@ async fn tools_for(app: &AppHandle, caller: &Caller) -> Vec<Value> {
     }
     tools.push(super::recall::tool());
     tools.extend(super::agent_memory::offered(&caller.run_id));
-    if super::agent_memory::place_of(&caller.run_id).is_some() {
-        super::agent_memory::index::listen(app);
-    }
+    tools.extend(crate::artifacts::tools::offered(&caller.run_id));
     tools.extend(super::app_gateway::tools());
     tools
 }

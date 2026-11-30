@@ -1,8 +1,7 @@
-import { BellOff, HardDrive, LogOut, Plus, Settings, UserPlus, UsersRound } from "lucide-react";
+import { BellOff, LogOut, Plus, Settings, UserPlus, UsersRound } from "lucide-react";
 import type { Space } from "../../api/dto/entities";
 import { switchSpaceWindow } from "@/features/app-windows";
-import { DropdownMenuSeparator, MenuCheckItem, MenuItem, notify } from "@misty/ui";
-import { driveNative } from "../../drive/drive_native";
+import { DropdownMenuSeparator, MenuCheckItem, MenuItem } from "@misty/ui";
 import { setMutedWithNotice, useMessageNotices } from "@/shared/lib/message_notices";
 import {
   canManageSpaceLifecycle,
@@ -103,17 +102,6 @@ export function SpaceSettingsItems(props: {
         <MenuItem icon={<UsersRound />} label="People" onSelect={later(() => onDialog("people"))} />
       ) : null}
       {canInvite || pages.length ? <DropdownMenuSeparator /> : null}
-      <MenuItem
-        icon={<HardDrive />}
-        label="Show in Finder"
-        onSelect={() =>
-          void driveNative
-            .reveal(space.id)
-            .catch(() =>
-              notify({ message: "The drive couldn't be shown. Try again.", tone: "error" }),
-            )
-        }
-      />
       <MenuCheckItem
         icon={<BellOff />}
         label="Mute notifications"

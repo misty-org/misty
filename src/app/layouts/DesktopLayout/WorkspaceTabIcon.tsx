@@ -106,6 +106,8 @@ export function WorkspaceTabIcon({ view }: { view?: WorkspaceView }) {
     const tool = spaceWorkspaceToolFromRoute(view.route);
     if (tool === "explore") return <Glyph icon={spaceIcons.explore} />;
     if (tool === "files") return <Glyph icon={spaceIcons.files} />;
+    if (tool === "tasks") return <Glyph icon={spaceIcons.projects} />;
+    if (tool === "artifacts") return <Glyph icon={spaceIcons.artifacts} />;
     return <Glyph icon={spaceIcons.channel} />;
   }
   return null;

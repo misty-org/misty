@@ -7,9 +7,8 @@ import { toolParts } from "../progress/progress_timeline";
 import { homeSpaceOf } from "../personal/agent_home_space";
 import { usePersonalAgentsStore } from "../personal/personal_agents_store";
 import { continuationOf } from "./continuation";
-import { useThreadWork, type ThreadOutput, type ThreadView } from "./thread_work";
 
-export type SharedThreadState = "working" | "needs-you" | "landing" | "resting";
+export type SharedThreadState = "working" | "needs-you" | "resting";
 
 export type SharedEntryKind = "ask" | "reply" | "step" | "output";
 
@@ -124,7 +123,7 @@ function stepLines(progress: AiProgressItem[] | undefined): string {
 const settled = (state: string | undefined) =>
   state === undefined || state === "completed" || state === "failed" || state === "canceled";
 
-export function entriesOf(chat: GlobalAiConversation, outputs: ThreadOutput[] | undefined) {
+export function entriesOf(chat: GlobalAiConversation) {
   const entries: EntryInput[] = [];
   for (const message of chat.messages) {
     if (message.role === "user") {
@@ -138,22 +137,13 @@ export function entriesOf(chat: GlobalAiConversation, outputs: ThreadOutput[] | 
     const body = message.content.trim();
     if (body) entries.push({ key: `${message.id}:reply`, kind: "reply", body: cut(body) });
   }
-  if (outputs?.length) {
-    const body = outputs.map((output) => output.path).join("\n");
-    entries.push({ key: "outputs", kind: "output", body: cut(body) });
-  }
   return entries;
 }
 
-function stateOf(view: ThreadView, working: boolean): SharedThreadState {
-  if (view.state === "landing") return "landing";
-  if (view.state === "clashed") return "needs-you";
-  return working ? "working" : "resting";
-}
+const stateOf = (working: boolean): SharedThreadState => (working ? "working" : "resting");
 
 const sent = new Map<string, string>();
 const heads = new Map<string, string>();
-const asked = new Set<string>();
 let timer: ReturnType<typeof setTimeout> | null = null;
 let running = false;
 let again = false;
@@ -174,14 +164,13 @@ function sharedAgentIds(account: string): Set<string> {
   );
 }
 
-async function publishChat(chat: GlobalAiConversation, view: ThreadView, working: boolean) {
-  const outputs = useThreadWork.getState().outputs[chat.id];
-  const state = stateOf(view, working);
+async function publishChat(chat: GlobalAiConversation, spaceId: string, working: boolean) {
+  const state = stateOf(working);
   const title = chat.title.trim().slice(0, 200);
   const head = `${title}\u0000${state}`;
   if (heads.get(chat.id) !== head) {
     const continued = continuationOf(chat.id);
-    await sharedThreadsApi.put(view.spaceId, chat.id, {
+    await sharedThreadsApi.put(spaceId, chat.id, {
       agent_id: chat.agentId ?? "",
       title,
       state,
@@ -189,12 +178,12 @@ async function publishChat(chat: GlobalAiConversation, view: ThreadView, working
     });
     heads.set(chat.id, head);
   }
-  const fresh = entriesOf(chat, outputs).filter(
+  const fresh = entriesOf(chat).filter(
     (entry) => sent.get(`${chat.id}\u0000${entry.key}`) !== entry.body,
   );
   for (let at = 0; at < fresh.length; at += MOST_PER_CALL) {
     const batch = fresh.slice(at, at + MOST_PER_CALL);
-    await sharedThreadsApi.putEntries(view.spaceId, chat.id, batch);
+    await sharedThreadsApi.putEntries(spaceId, chat.id, batch);
     for (const entry of batch) sent.set(`${chat.id}\u0000${entry.key}`, entry.body);
   }
 }
@@ -209,22 +198,13 @@ async function publish() {
   try {
     const { conversations, working, invocationConversationId, accountId } =
       useMistyStore.getState();
-    const work = useThreadWork.getState();
     const shared = sharedAgentIds(accountId);
     for (const chat of conversations) {
       if (!chat.agentId || !chat.messages.length || chat.place || !shared.has(chat.agentId))
         continue;
-      const view = work.byConversation[chat.id];
-      if (view === undefined) {
-        if (!asked.has(chat.id)) {
-          asked.add(chat.id);
-          void work.load(chat.id).catch(() => asked.delete(chat.id));
-        }
-        continue;
-      }
-      if (!view || !isSharedSpace(view.spaceId)) continue;
-      if (!(chat.id in work.outputs)) void work.loadOutputs(chat.id).catch(() => undefined);
-      await publishChat(chat, view, working && invocationConversationId === chat.id).catch(
+      const spaceId = chat.spaceId ?? "";
+      if (!spaceId || !isSharedSpace(spaceId)) continue;
+      await publishChat(chat, spaceId, working && invocationConversationId === chat.id).catch(
         () => undefined,
       );
     }
@@ -244,11 +224,9 @@ function soon() {
 
 function follow(): () => void {
   const stopChats = useMistyStore.subscribe(soon);
-  const stopThreads = useThreadWork.subscribe(soon);
   soon();
   return () => {
     stopChats();
-    stopThreads();
     if (timer) clearTimeout(timer);
     timer = null;
   };

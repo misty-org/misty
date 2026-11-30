@@ -82,7 +82,7 @@ export function signDevelopmentBinary(binary: string, identity: string, entitlem
       "--timestamp=none",
       binary,
     ],
-    { stdio: "inherit" },
+    { stdio: "pipe" },
   );
-  execFileSync("/usr/bin/codesign", ["--verify", "--strict", binary], { stdio: "inherit" });
+  execFileSync("/usr/bin/codesign", ["--verify", "--strict", binary], { stdio: "pipe" });
 }

@@ -1,0 +1,17 @@
+[package]
+name = "file_ops"
+version = "0.1.0"
+description = "Misty's file operations, each defined once and served to Files, agents and the person's other computers"
+edition = "2021"
+license = "AGPL-3.0-or-later"
+publish = false
+
+[lib]
+name = "file_ops"
+path = "src/lib.rs"
+
+[dependencies]
+# Each operation registers itself where it is defined, collected at link time (MIT/Apache-2.0).
+inventory = "0.3"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"

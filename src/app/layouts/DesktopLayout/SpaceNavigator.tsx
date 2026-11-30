@@ -62,6 +62,8 @@ import { usePlace, useSharedSpaces } from "./place_store";
 import { JoinWithLink } from "./JoinWithLink";
 import { SidebarAgentThreads } from "./SidebarAgentThreads";
 import { SpaceInvitations } from "./SpaceInvitations";
+import { SpaceTasksRow } from "./SpaceTasksRow";
+import { SpaceArtifactsRow } from "./SpaceArtifactsRow";
 import { SidebarRow as Row } from "./SidebarRow";
 import { useShortcutHandler } from "@/features/shortcuts";
 import { chatSectionClass, markSlotClass } from "./styles";
@@ -442,27 +444,33 @@ export function SpaceNavigator({ onOpen }: { onOpen(view: WorkspaceView): void }
         data-tour="sidebar-space"
         data-misty-window-drag-block="true"
       >
-        <Row
-          label="Search"
-          icon={<Search aria-hidden="true" />}
-          command="app.command_palette"
-          onOpen={() => useSearchDialog.getState().setOpen(true)}
-          data-tour="sidebar-search"
-        />
-        <SidebarPlaces onOpen={onOpen} />
-        <div className="mt-3">
-          {space ? (
-            <SpaceSelector space={space} place={place} />
-          ) : spacesPending ? (
-            <Skeleton className="h-4 w-32" />
-          ) : null}
+        {space ? (
+          <SpaceSelector space={space} place={place} />
+        ) : spacesPending ? (
+          <Skeleton className="h-4 w-32" />
+        ) : null}
+        <div className="mt-3 flex flex-col gap-1.5">
+          <Row
+            label="Search"
+            icon={<Search aria-hidden="true" />}
+            command="app.command_palette"
+            onOpen={() => useSearchDialog.getState().setOpen(true)}
+            data-tour="sidebar-search"
+          />
+          <SidebarPlaces onOpen={onOpen} />
         </div>
       </nav>
       <nav
-        className="mt-4 flex min-h-0 flex-1 flex-col gap-4 overflow-x-hidden overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        className="mt-1.5 flex min-h-0 flex-1 flex-col gap-4 overflow-x-hidden overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         aria-label="Space conversations"
         data-misty-window-drag-block="true"
       >
+        {space ? (
+          <div className="flex flex-col gap-1.5">
+            <SpaceTasksRow spaceId={space.id} route={route} onOpen={onOpen} />
+            <SpaceArtifactsRow spaceId={space.id} route={route} onOpen={onOpen} />
+          </div>
+        ) : null}
         {!space ? null : place === "personal" ? (
           <PersonalSections
             route={route}

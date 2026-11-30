@@ -1,28 +1,52 @@
-import type { MistyPickerSource, PickedDriveFile } from "@/features/files";
+import type { MistyPickerSource } from "@/features/files";
 import { FilePickDialog, type FileItem } from "../../file-manager";
 import { localPath } from "../../file-manager/model";
+import type { SpaceMessageArtifact } from "../../api/dto/entities";
+import { ArtifactPickerDialog } from "../../artifacts/ArtifactPickerDialog";
 import { MAX_CHAT_ATTACHMENTS } from "./chat_draft_constants";
 
 export function SpaceChatPicker({
   spaceId,
   source,
   pendingAttachmentCount,
-  canBrowseDrive,
+  canAttachArtifacts,
   canUploadAttachments,
   onClose,
   onChooseFiles,
-  onChooseDriveFiles,
+  onChooseArtifacts,
 }: {
   spaceId: string;
   source: MistyPickerSource;
   pendingAttachmentCount: number;
-  canBrowseDrive: boolean;
+  canAttachArtifacts: boolean;
   canUploadAttachments: boolean;
   onClose: () => void;
   onChooseFiles: (paths: string[]) => void;
-  onChooseDriveFiles: (files: PickedDriveFile[]) => void;
+  onChooseArtifacts: (artifacts: SpaceMessageArtifact[]) => void;
 }) {
   const room = Math.max(0, MAX_CHAT_ATTACHMENTS - pendingAttachmentCount);
+  if (source === "space" && canAttachArtifacts)
+    return (
+      <ArtifactPickerDialog
+        spaceId={spaceId}
+        title="Add to this chat"
+        multiple
+        most={room}
+        onPick={(artifacts) => {
+          onClose();
+          onChooseArtifacts(
+            artifacts.map(({ id, name, mime, size, current_version }) => ({
+              id,
+              name,
+              mime,
+              size,
+              current_version,
+            })),
+          );
+        }}
+        onCancel={onClose}
+      />
+    );
   const choose = (items: FileItem[]) => {
     if (items.length > room)
       throw new Error(
@@ -31,31 +55,17 @@ export function SpaceChatPicker({
           : "This message is full.",
       );
     const paths: string[] = [];
-    const drive: PickedDriveFile[] = [];
     for (const item of items) {
       const path = localPath(item);
-      if (path) paths.push(path);
-      else if (item.source.kind === "drive" && item.source.entry.space_id === spaceId)
-        drive.push(item.source.entry);
-      else throw new Error(`${item.name} isn't in this Space's Files or on this computer.`);
+      if (!path) throw new Error(`${item.name} isn't on this computer.`);
+      paths.push(path);
     }
-    if (drive.length && !canBrowseDrive)
-      throw new Error("Files from this Space can't be added here.");
     onClose();
-    if (!canUploadAttachments) return;
-    if (paths.length) onChooseFiles(paths);
-    if (drive.length) onChooseDriveFiles(drive);
+    if (canUploadAttachments && paths.length) onChooseFiles(paths);
   };
   return (
     <FilePickDialog
-      choice={{
-        title: "Add to this chat",
-        multiple: true,
-        start:
-          source === "space" && canBrowseDrive
-            ? { kind: "space-drive", spaceId, path: "/" }
-            : undefined,
-      }}
+      choice={{ title: "Add to this chat", multiple: true }}
       onPick={choose}
       onCancel={onClose}
     />

@@ -10,7 +10,6 @@ import {
   watchAllRunEvents,
 } from "@/features/agents";
 import { engineConfigHost } from "@/features/engine-config/host";
-import { drivePicker } from "@/features/files";
 import { dockLeaves, spacesDirectory, useWorkspaceStore } from "@/features/app-windows";
 import { shortcutScope } from "@/features/shortcuts";
 import type { ShortcutScope } from "@/shared/shortcuts/shortcut_types";
@@ -41,8 +40,8 @@ import {
   useSetupSteps,
 } from "@/features/onboarding";
 import {
+  artifactGateway,
   catalogLogoUrl,
-  driveGateway,
   FilesPage,
   handoffGateway,
   liveGateway,
@@ -66,9 +65,6 @@ const VoiceChannelPage = lazyPart(() =>
 );
 const SetupStepBody = lazyPart(() =>
   import("@/features/onboarding/setup/SetupSteps").then((module) => module.SetupStepBody),
-);
-const DrivePickerPanel = lazyPart(() =>
-  import("@/features/spaces/drive/DrivePickerPanel").then((module) => module.DrivePickerPanel),
 );
 
 accountResets.listen((previousAccountId) => {
@@ -108,7 +104,7 @@ voiceChannelPage.provide(VoiceChannelPage);
 spacesGateway.provide({
   ...handoffGateway,
   ...liveGateway,
-  ...driveGateway,
+  ...artifactGateway,
   spaceRequest,
   pageMisty,
 });
@@ -145,8 +141,6 @@ engineConfigHost.provide({
   Markdown: MistyMarkdown,
   watchRunEvents: watchAllRunEvents,
 });
-
-drivePicker.provide(DrivePickerPanel);
 
 noteAsk.provide((input) => openMisty(input));
 

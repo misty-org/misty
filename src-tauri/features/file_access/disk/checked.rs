@@ -277,6 +277,33 @@ impl CheckedDir {
         Ok(child)
     }
 
+    pub fn set_attributes(&self, name: &OsStr, change: &Attributes) -> io::Result<()> {
+        let real = self.admit_child(name, Access::Write)?;
+        let meta = std::fs::symlink_metadata(&real)?;
+        if meta.file_type().is_symlink() {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "An alias's own attributes can't be changed here.",
+            ));
+        }
+        if change.mode.is_some() || change.modified.is_some() {
+            #[allow(clippy::disallowed_methods)]
+            let handle = std::fs::File::open(&real)?;
+            #[cfg(unix)]
+            if let Some(mode) = change.mode {
+                use std::os::unix::fs::PermissionsExt;
+                handle.set_permissions(std::fs::Permissions::from_mode(mode & 0o7777))?;
+            }
+            if let Some(modified) = change.modified {
+                handle.set_modified(modified)?;
+            }
+        }
+        if let Some(hidden) = change.hidden {
+            set_hidden(&real, &meta, hidden)?;
+        }
+        Ok(())
+    }
+
     pub fn open_file(&self, name: &OsStr) -> io::Result<File> {
         let real = self.admit_child(name, Access::Read)?;
         let file = self
@@ -302,6 +329,26 @@ impl CheckedDir {
         self.dir
             .create_file(name, 0o666)
             .map_err(|error| opened(&real, error))
+    }
+
+    pub fn open_write(&self, name: &OsStr) -> io::Result<File> {
+        let real = self.admit_child(name, Access::Write)?;
+        let file = self
+            .dir
+            .open_write(name)
+            .map_err(|error| opened(&real, error))?;
+        if !file.metadata()?.is_file() {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "That isn't a file.",
+            ));
+        }
+        if let Some(seen) = sys::file_path(&file)? {
+            if seen != real {
+                self.gate.admit(&real, &seen, Access::Write)?;
+            }
+        }
+        Ok(file)
     }
 
     pub fn create_dir(&self, name: &OsStr) -> io::Result<()> {
@@ -362,4 +409,65 @@ impl CheckedDir {
         }
         self.dir.rmdir(name)
     }
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct Attributes {
+    pub mode: Option<u32>,
+    pub modified: Option<SystemTime>,
+    pub hidden: Option<bool>,
+}
+
+#[cfg(target_os = "macos")]
+fn set_hidden(path: &std::path::Path, meta: &std::fs::Metadata, hidden: bool) -> io::Result<()> {
+    use std::os::{macos::fs::MetadataExt, unix::ffi::OsStrExt};
+    let flags = meta.st_flags();
+    let next = if hidden {
+        flags | libc::UF_HIDDEN
+    } else {
+        flags & !libc::UF_HIDDEN
+    };
+    if next == flags {
+        return Ok(());
+    }
+    let text = std::ffi::CString::new(path.as_os_str().as_bytes())
+        .map_err(|_| io::Error::new(io::ErrorKind::InvalidInput, "The path holds a NUL byte."))?;
+    // SAFETY: text is NUL-terminated and outlives the call.
+    if unsafe { libc::chflags(text.as_ptr(), next) } != 0 {
+        return Err(io::Error::last_os_error());
+    }
+    Ok(())
+}
+
+#[cfg(windows)]
+fn set_hidden(path: &std::path::Path, meta: &std::fs::Metadata, hidden: bool) -> io::Result<()> {
+    use std::os::windows::{ffi::OsStrExt, fs::MetadataExt};
+    use windows_sys::Win32::Storage::FileSystem::{SetFileAttributesW, FILE_ATTRIBUTE_HIDDEN};
+    let attributes = meta.file_attributes();
+    let next = if hidden {
+        attributes | FILE_ATTRIBUTE_HIDDEN
+    } else {
+        attributes & !FILE_ATTRIBUTE_HIDDEN
+    };
+    if next == attributes {
+        return Ok(());
+    }
+    let wide: Vec<u16> = path
+        .as_os_str()
+        .encode_wide()
+        .chain(std::iter::once(0))
+        .collect();
+    // SAFETY: wide is NUL-terminated and outlives the call.
+    if unsafe { SetFileAttributesW(wide.as_ptr(), next) } == 0 {
+        return Err(io::Error::last_os_error());
+    }
+    Ok(())
+}
+
+#[cfg(not(any(target_os = "macos", windows)))]
+fn set_hidden(_path: &std::path::Path, _meta: &std::fs::Metadata, _hidden: bool) -> io::Result<()> {
+    Err(io::Error::new(
+        io::ErrorKind::Unsupported,
+        "Here a file is hidden by a name that starts with a dot.",
+    ))
 }

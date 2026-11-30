@@ -17,7 +17,7 @@ function message(id: string, sender: string, createdAt: string): SpaceMessage {
     sender_name: sender,
     sender_kind: "person",
     content: [{ type: "text", text: id }],
-    file_node_ids: [],
+    artifacts: [],
     created_at: createdAt,
   };
 }

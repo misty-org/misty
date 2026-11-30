@@ -26,6 +26,9 @@ const RECEIPT_LIMIT: Duration = Duration::from_secs(5);
 
 const LOCAL_TOOLS: &[&str] = &[
     "agent.configure",
+    "artifacts.list",
+    "artifacts.read",
+    "artifacts.save",
     "agent.delegate",
     "agent.list",
     "agent.wait",
@@ -66,15 +69,24 @@ const LOCAL_TOOLS: &[&str] = &[
     "files.create_folder",
     "files.delete",
     "files.extract",
+    "files.glob",
+    "files.grep",
+    "files.history",
     "files.info",
     "files.list",
     "files.move",
     "files.read",
     "files.rename",
+    "files.restore",
     "files.reveal",
     "files.search",
+    "files.search_content",
+    "files.stat",
     "files.tag",
+    "files.transcript",
+    "files.video.shots",
     "files.trash",
+    "files.write",
     "files.zip",
     "folder.list",
     "folder.read",
@@ -112,9 +124,17 @@ const LOCAL_TOOLS: &[&str] = &[
     "thread.post",
     "thread.read",
     "media.fetch",
+    "project.list",
+    "task.list",
+    "task.get",
+    "task.create",
+    "task.update",
+    "task.comment",
+    "task.link_pr",
 ];
 
 pub(super) const READ_ONLY: &[&str] = &[
+    "artifacts.list",
     "browser.snapshot",
     "browser.verify",
     "browser.highlight",
@@ -146,15 +166,25 @@ pub(super) const READ_ONLY: &[&str] = &[
     "space.member.resolve",
     "file.read",
     "file.search",
+    "files.glob",
+    "files.grep",
+    "files.history",
     "files.info",
     "files.list",
     "files.read",
     "files.reveal",
     "files.search",
+    "files.search_content",
+    "files.stat",
+    "files.transcript",
+    "files.video.shots",
     "message.search",
     "search.all",
     "thread.list",
     "thread.read",
+    "project.list",
+    "task.list",
+    "task.get",
 ];
 
 #[derive(Debug, Deserialize)]
@@ -562,7 +592,22 @@ impl LocalToolHost for AppToolHost {
             };
             let files = call.name.starts_with("files.");
             let memory = call.name.starts_with("memory.");
-            let answer = if memory {
+            let artifacts = call.name.starts_with("artifacts.");
+            let answer = if artifacts {
+                Some(
+                    match crate::artifacts::tools::call(
+                        &self.app,
+                        &facts,
+                        &call.name,
+                        admitted.input.clone(),
+                    )
+                    .await
+                    {
+                        Ok(result) => Answer::Done { result },
+                        Err((code, message)) => Answer::Failed { code, message },
+                    },
+                )
+            } else if memory {
                 Some(
                     match crate::engines::agent_memory::call(
                         &self.app,
@@ -580,6 +625,7 @@ impl LocalToolHost for AppToolHost {
                 Some(
                     match crate::files::agent_paths::tools::call(
                         &self.app,
+                        &facts.account,
                         &facts.agent_id,
                         &facts.conversation_id,
                         &call.name,

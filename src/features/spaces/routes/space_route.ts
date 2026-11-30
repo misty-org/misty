@@ -7,6 +7,8 @@ const validSections = new Set([
   "chat",
   "explore",
   "files",
+  "tasks",
+  "artifacts",
   "app",
   "voice",
   "members",

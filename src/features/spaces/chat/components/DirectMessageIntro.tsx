@@ -27,7 +27,6 @@ export function DirectMessageIntro({
   );
   return (
     <ChannelWelcome
-      align="center"
       mark={
         <ChatAvatar
           id={recipient.userId}

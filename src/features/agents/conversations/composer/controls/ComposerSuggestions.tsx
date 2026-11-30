@@ -12,6 +12,7 @@ import { SkeletonList, SuggestionItem, SuggestionList, Text } from "@misty/ui";
 import { mistyEngine } from "../../../engines/engines_api";
 import { commandIcon } from "../commands/command_icons";
 import { catalogFor, mistyCommandsFor } from "../commands/engine_commands";
+import { engineConceptsFor } from "../../../engines/engine_concepts";
 import { matchMentionEntries, mentionIndex, prefetchMentionIndex } from "./mention_files";
 import { matchPrompts, promptsFor } from "@/features/engine-config/prompts";
 import { applyTrigger, filterItems, mentionOf, triggerAt, type Trigger } from "./composer_triggers";
@@ -85,7 +86,7 @@ async function suggestionsFor(
   const catalog = outside ? await catalogFor(engine, folder) : { commands: [], skills: [] };
   if (trigger.kind === "command") {
     const engineNames = new Set(catalog.commands.map((item) => item.name.toLowerCase()));
-    const own = mistyCommandsFor(engine, engineNames);
+    const own = mistyCommandsFor(engine, engineNames, await engineConceptsFor(engine));
     const ownNames = new Set(own.map((item) => item.name));
     const ownCommands: Suggestion[] = own.map((item) => ({
       key: `misty:${item.name}`,

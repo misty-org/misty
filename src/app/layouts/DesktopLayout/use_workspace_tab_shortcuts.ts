@@ -61,10 +61,9 @@ export function useWorkspaceTabShortcuts(navigateToActiveLayoutTab: () => void) 
       [openSelectedTab],
     ),
   );
-  useShortcutHandler(
-    "workspace.new_tab",
-    useCallback(() => openNewTab(openSelectedTab), [openSelectedTab]),
-  );
+  const openChat = useCallback(() => openNewTab(openSelectedTab), [openSelectedTab]);
+  useShortcutHandler("workspace.new_tab", openChat);
+  useShortcutHandler("app.open_chat", openChat);
   useEffect(() => {
     const unregister = Array.from({ length: 9 }, (_, index) =>
       registerShortcutHandler(`workspace.tab_${index + 1}`, () => {

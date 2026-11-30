@@ -8,7 +8,7 @@ import { appAgents, onAppAgents } from "./app_agents";
 import type { HostHandlers } from "./host_channel";
 import { HostError, PROTOCOL_VERSIONS } from "./protocol";
 import type { ErrorCode } from "./protocol";
-import { createDriveFileCalls } from "../drive/drive_app_files";
+import { createArtifactFileCalls } from "./artifact_app_files";
 import type { FileHost } from "./space_app_files";
 import { createSpaceRooms, ROOM_TOPICS } from "./space_rooms";
 import { createAppCalls } from "./app_calls";
@@ -154,7 +154,10 @@ export function createSpaceAppHandlers(context: AppHostContext): HostHandlers {
   const spaceId = context.space.id;
   const { appId } = context;
   const appName = context.appName || appId;
-  const driveFiles = createDriveFileCalls(spaceId, appName, appId, context.files);
+  const appFiles = createArtifactFileCalls(spaceId, appId, {
+    ...context.files,
+    openRoute: requestOpenRoute,
+  });
   const identity = {
     user_id: context.me.user_id,
     name: context.me.name,
@@ -163,7 +166,6 @@ export function createSpaceAppHandlers(context: AppHostContext): HostHandlers {
   const instance = context.instance ?? "";
   const rooms = createSpaceRooms(spaceId, appId, {
     identity,
-    holds: driveFiles,
     agents: () => (instance ? appAgents(instance) : []),
   });
   const stopAgents = instance ? onAppAgents(instance, () => rooms.agentsChanged()) : () => {};
@@ -283,7 +285,7 @@ export function createSpaceAppHandlers(context: AppHostContext): HostHandlers {
         replace === true,
       );
     },
-    ...driveFiles.calls,
+    ...appFiles.calls,
     "members.list": async () =>
       (await members()).map((member) => ({
         user_id: member.user_id,
@@ -358,7 +360,7 @@ export function createSpaceAppHandlers(context: AppHostContext): HostHandlers {
           emit(context.route.get());
           return context.route.subscribe(emit);
         case "files.watch":
-          return driveFiles.watch(params, emit);
+          return appFiles.watch(params, emit);
         case "members.presence":
           return watchPresence(spaceId, context.me.user_id, emit);
         case "calls.channels":
@@ -376,7 +378,6 @@ export function createSpaceAppHandlers(context: AppHostContext): HostHandlers {
     },
     dispose() {
       stopAgents();
-      driveFiles.dispose();
     },
   };
 }

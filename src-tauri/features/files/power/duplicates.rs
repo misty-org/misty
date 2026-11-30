@@ -27,9 +27,10 @@ const EDGE: u64 = 64 * 1024;
 const HASHERS: usize = 3;
 const FILES_MOST: usize = 2_000_000;
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, ts_rs::TS)]
 #[serde(rename_all = "camelCase")]
 pub struct DuplicateGroup {
+    #[ts(type = "number")]
     pub size: u64,
     pub hash: String,
     pub paths: Vec<String>,
@@ -58,6 +59,9 @@ fn same_sizes(dir: &Path, stop: &Stop) -> io::Result<BTreeMap<u64, Vec<Found>>> 
                 count += 1;
                 if count > FILES_MOST {
                     return Ok(walk::WalkFlow::Stop);
+                }
+                if file_access::disk::placeholder_flags(step.item.flags) {
+                    return Ok(walk::WalkFlow::Continue);
                 }
                 let inode = (step.item.dev, step.item.ino);
                 if step.item.ino != 0 && !seen.insert(inode) {

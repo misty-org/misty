@@ -35,7 +35,7 @@ import {
 import type { FilesView } from "./FilesToolbar";
 import { fileColumns } from "./FileItems";
 import { keys } from "./key_labels";
-import { isSpaceTrashFolder, type FilesPlace } from "./model";
+import type { FilesPlace } from "./model";
 
 export interface MainListing {
   status: "loading" | "failed" | "ready";
@@ -50,14 +50,22 @@ function emptyCopy(place: FilesPlace, searching: boolean): { line: string } {
       return { line: "Files you open show up here." };
     case "starred":
       return { line: "Star a file or folder to find it here." };
+    case "screenshots":
+      return { line: "Screenshots and screen recordings show up here." };
+    case "videos":
+      return { line: "Videos on this computer show up here." };
     case "tag":
       return { line: `Nothing is tagged ${place.name}.` };
+    case "album":
+      return { line: "Add pictures and videos to this album from their menu." };
+    case "person":
+      return { line: "Pictures of this person show up here as Misty finds them." };
+    case "map":
+      return { line: "Pictures and videos that say where they were taken show up here." };
     case "trash":
       return { line: "The Trash is empty." };
     default:
-      return isSpaceTrashFolder(place)
-        ? { line: "What anyone deletes in this Space waits here for 30 days." }
-        : { line: "This folder is empty." };
+      return { line: "This folder is empty." };
   }
 }
 

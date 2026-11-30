@@ -273,7 +273,7 @@ function SearchBody({
           </Text>
         ) : null}
         {groups.map(([heading, list]) => (
-          <CommandPaletteGroup key={heading} heading={heading}>
+          <CommandPaletteGroup key={heading}>
             {list.map((hit) => (
               <CommandPaletteItem
                 key={hit.id}

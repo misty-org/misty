@@ -3,16 +3,21 @@ import { beforeEach, expect, it, vi } from "vitest";
 
 const invoke = vi.fn();
 const readSharedFile = vi.fn();
-const saveToDrive = vi.fn();
+const saveArtifact = vi.fn();
 vi.mock("@tauri-apps/api/core", () => ({ invoke: (...args: unknown[]) => invoke(...args) }));
 vi.mock("@/features/devices/api/native_devices", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   devicesNative: { readSharedFile: (...args: unknown[]) => readSharedFile(...args) },
 }));
-vi.mock("@/features/spaces/drive/drive_files", async (importOriginal) => ({
-  ...(await importOriginal<Record<string, unknown>>()),
-  saveToDrive: (...args: unknown[]) => saveToDrive(...args),
-}));
+vi.mock("@/features/spaces/artifacts/artifact_gateway", async (importOriginal) => {
+  const original = await importOriginal<{ artifactGateway: Record<string, unknown> }>();
+  return {
+    artifactGateway: {
+      ...original.artifactGateway,
+      saveArtifact: (...args: unknown[]) => saveArtifact(...args),
+    },
+  };
+});
 vi.mock("./use_agents_store", () => ({
   agentsPrepareScopedDocument: vi.fn(async () => ({
     displayName: "q3.txt",
@@ -68,15 +73,15 @@ it("keeps folder jobs inside the granted folder", async () => {
   ).toMatchObject({ name: "q3.txt", text: "Revenue grew" });
 });
 
-it("saves a shared file into the conversation's Space drive", async () => {
+it("saves a shared file as an artifact of the conversation's Space", async () => {
   const input = { scopeId: "scope_reports", relativePath: "Q3/report.pdf" };
   readSharedFile.mockResolvedValue(new Uint8Array([1, 2, 3]).buffer);
-  saveToDrive.mockResolvedValue({ id: "drv_1", path: "/report.pdf" });
+  saveArtifact.mockResolvedValue({ id: "art_1", name: "report.pdf" });
   expect(
     await runDeviceAgentOperation(job("folder.send", input, "scope_reports", "space_1"), signal),
-  ).toEqual({ name: "report.pdf", size: 3, path: "/report.pdf", fileId: "drv_1" });
+  ).toEqual({ name: "report.pdf", size: 3, artifactId: "art_1" });
   expect(readSharedFile).toHaveBeenCalledWith("scope_reports", input, {});
-  expect(saveToDrive).toHaveBeenCalledWith("space_1", "/", "report.pdf", expect.any(ArrayBuffer));
+  expect(saveArtifact).toHaveBeenCalledWith("space_1", "report.pdf", expect.any(ArrayBuffer));
 });
 
 it("needs a Space to send a file to", async () => {

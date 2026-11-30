@@ -25,6 +25,35 @@ struct TurnView {
     last_usage: Option<Value>,
     tool_names: HashMap<String, String>,
     subagents: Option<super::agy::Subagents>,
+    session: Option<String>,
+    helpers: HashMap<String, bool>,
+    waiting_helpers: Vec<String>,
+    child_sessions: HashMap<String, String>,
+}
+
+fn spawns_helper(name: &str) -> bool {
+    let name = name.to_ascii_lowercase().replace([' ', '-'], "_");
+    name.contains("spawn_subagent") || name.contains("invoke_subagent")
+}
+
+impl TurnView {
+    fn child_scope(&mut self, params: &Value) -> Option<String> {
+        let session = params.get("sessionId").and_then(Value::as_str)?;
+        if self.session.as_deref().is_none_or(|main| main == session) {
+            return None;
+        }
+        if let Some(helper) = self.child_sessions.get(session) {
+            return Some(helper.clone());
+        }
+        let helper = if self.waiting_helpers.is_empty() {
+            None
+        } else {
+            Some(self.waiting_helpers.remove(0))
+        }?;
+        self.child_sessions
+            .insert(session.to_string(), helper.clone());
+        Some(helper)
+    }
 }
 
 fn follow_subagents(
@@ -36,7 +65,7 @@ fn follow_subagents(
     let events = view
         .subagents
         .as_mut()
-        .map(|subagents| subagents.poll(now))
+        .map(|subagents| subagents.follow(now))
         .unwrap_or_default();
     let moved = !events.is_empty();
     for event in events {
@@ -226,6 +255,7 @@ async fn prompt(
         core.dispatch_event(state, EngineEvent::Effort(effort));
     }
     core.dispatch_event(state, EngineEvent::SessionId(session_id.to_string()));
+    view.session = Some(session_id.to_string());
     if core.engine_id == "agy" {
         view.subagents = Some(super::agy::Subagents::of(session_id));
     }
@@ -237,6 +267,14 @@ async fn prompt(
         &req.images,
         &req.workspace,
     )?;
+    if core.engine_id == "grok" {
+        super::grok_plan::sync_plan_mode(
+            acp,
+            session_id,
+            super::grok_plan::planning(req.permission.as_deref()),
+        )
+        .await?;
+    }
     let workspace = req.workspace.clone();
     let result = {
         let mut router = |line: &AcpLine| route(core, state, view, &gate, &workspace, line);
@@ -286,6 +324,9 @@ fn route(
             }
             if core.engine_id == "agy" {
                 super::agy::report_session_state(core, state, params);
+            } else if let Some(helper) = view.child_scope(params) {
+                handle_child_update(core, state, view, &helper, params);
+                return None;
             } else {
                 super::acp_session::report_session_state(core, state, params);
             }
@@ -301,6 +342,12 @@ fn route(
             if core.engine_id == "agy" && method == "elicitation/create" =>
         {
             super::agy::park_question(core, state, id, params)
+        }
+        AcpLine::AgentRequest { id, method, params }
+            if core.engine_id == "grok" && super::grok_plan::is_exit_request(method) =>
+        {
+            core.dispatch_event(state, super::grok_plan::plan_request(id, params));
+            None
         }
         AcpLine::AgentRequest { id, method, params } if method == ASK_METHOD => {
             park_question(core, state, id, params)
@@ -429,13 +476,48 @@ fn prompt_blocks(text: &str, images: &[String], workspace: &Path) -> Result<Vec<
     Ok(blocks)
 }
 
+fn handle_child_update(
+    core: &TurnCore,
+    state: &mut TurnState,
+    view: &mut TurnView,
+    helper: &str,
+    params: &Value,
+) {
+    let update = session_update_from_notification(params);
+    if !matches!(
+        update,
+        AcpUpdate::ToolStarted { .. } | AcpUpdate::ToolCompleted { .. }
+    ) {
+        return;
+    }
+    core.dispatch_event(
+        state,
+        EngineEvent::Scope {
+            parent: Some(helper.to_string()),
+        },
+    );
+    apply_update(core, state, view, update, false);
+    core.dispatch_event(state, EngineEvent::Scope { parent: None });
+}
+
 fn handle_session_update(
     core: &TurnCore,
     state: &mut TurnState,
     view: &mut TurnView,
     params: &Value,
 ) {
-    match session_update_from_notification(params) {
+    let update = session_update_from_notification(params);
+    apply_update(core, state, view, update, true);
+}
+
+fn apply_update(
+    core: &TurnCore,
+    state: &mut TurnState,
+    view: &mut TurnView,
+    update: AcpUpdate,
+    main: bool,
+) {
+    match update {
         AcpUpdate::AgentMessageChunk { text } => {
             core.dispatch_event(state, EngineEvent::Delta(text));
         }
@@ -447,10 +529,36 @@ fn handle_session_update(
             tool_name,
             input,
         } => {
-            let id = view.subagents.is_some().then_some(tool_id.as_str());
+            let spawn = main
+                && (spawns_helper(&tool_name)
+                    || view
+                        .subagents
+                        .as_ref()
+                        .is_some_and(|subagents| subagents.is_row(&tool_id)))
+                && !view.helpers.contains_key(&tool_id);
+            let id = (view.subagents.is_some() || spawn || !main).then_some(tool_id.as_str());
             let event = super::tool_call_message_with_id(tool_name.clone(), input.as_ref(), id);
-            view.tool_names.insert(tool_id, tool_name);
             core.dispatch_event(state, event);
+            if spawn {
+                let background = core.engine_id == "agy"
+                    || input
+                        .as_ref()
+                        .and_then(|input| input.get("run_in_background"))
+                        .and_then(Value::as_bool)
+                        != Some(false);
+                view.helpers.insert(tool_id.clone(), background);
+                view.waiting_helpers.push(tool_id.clone());
+                let title = input.as_ref().and_then(super::events::helper_title);
+                core.dispatch_event(
+                    state,
+                    super::events::HelperEvent::started(
+                        tool_id.clone(),
+                        super::events::HelperKind::Agent,
+                        title,
+                    ),
+                );
+            }
+            view.tool_names.insert(tool_id, tool_name);
         }
         AcpUpdate::ToolCompleted {
             tool_id,
@@ -466,11 +574,40 @@ fn handle_session_update(
                 (None, Some(error)) => json!({ "text": error, "isError": true }),
                 (None, None) => Value::Null,
             };
-            let id = view.subagents.is_some().then_some(tool_id.as_str());
+            let helper = main.then(|| view.helpers.get(&tool_id).copied()).flatten();
+            let id =
+                (view.subagents.is_some() || helper.is_some() || !main).then_some(tool_id.as_str());
             core.dispatch_event(
                 state,
                 super::tool_result_patch_with_id(name, Some(&result), id),
             );
+            if let Some(background) = helper {
+                use super::events::{HelperEvent, HelperKind, HelperState};
+                let failed = super::events::result_failed(&result);
+                let event = if failed {
+                    HelperEvent::ended(
+                        tool_id,
+                        HelperKind::Agent,
+                        HelperState::Failed,
+                        Some(super::events::result_text(&result)),
+                    )
+                } else if background {
+                    HelperEvent::updated(tool_id, HelperKind::Agent, HelperState::Working, None)
+                } else {
+                    HelperEvent::ended(
+                        tool_id,
+                        HelperKind::Agent,
+                        HelperState::Done,
+                        Some(super::events::result_text(&result)),
+                    )
+                };
+                core.dispatch_event(state, event);
+            }
+        }
+        AcpUpdate::Plan { items } => {
+            if main {
+                core.dispatch_event(state, super::acp_session::plan_event(items));
+            }
         }
         AcpUpdate::Ignore => {}
     }

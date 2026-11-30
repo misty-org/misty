@@ -72,7 +72,7 @@ pub struct SpeechState {
     output: Mutex<Option<String>>,
 }
 
-pub(super) fn require_person(webview: &Webview) -> Result<(), String> {
+pub(crate) fn require_person(webview: &Webview) -> Result<(), String> {
     crate::browser::app_windows::is_person_window(webview.label())
         .then_some(())
         .ok_or_else(|| "Only Misty's own windows can use speech.".into())

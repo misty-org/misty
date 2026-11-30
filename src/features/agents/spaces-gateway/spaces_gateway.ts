@@ -20,46 +20,38 @@ export type DocVisibility = "public" | "private";
 
 export type PersonPlace = { spaceId: string; place: "studio" | "lab"; itemId?: string };
 
-export interface SpaceDriveFile {
+export interface SpaceArtifactFile {
   id: string;
   space_id: string;
-  path: string;
   name: string;
-  kind: "file" | "folder";
+  mime: string;
   size: number;
-  mtime_ms: number;
-  modified_by_name: string;
-  version?: number;
+  current_version: number;
 }
 
-export type SpaceDriveBytes = ArrayBuffer | Uint8Array | Blob;
+export type SpaceArtifactBytes = ArrayBuffer | Uint8Array | Blob;
+
+export interface SpaceArtifactTags {
+  agent_id?: string;
+  thread_id?: string;
+  project_id?: string;
+  path?: string;
+}
 
 interface SpacesGateway {
-  saveToDrive(
+  saveArtifact(
     spaceId: string,
-    folder: string,
     name: string,
-    bytes: SpaceDriveBytes,
-  ): Promise<SpaceDriveFile>;
-  saveFileToDrive(
+    bytes: SpaceArtifactBytes,
+    tags?: SpaceArtifactTags,
+  ): Promise<SpaceArtifactFile>;
+  saveFileAsArtifact(
     spaceId: string,
-    folder: string,
     path: string,
     name?: string,
-  ): Promise<SpaceDriveFile>;
-  driveList(
-    spaceId: string,
-    folder: string,
-    options?: { cursor?: string; limit?: number },
-  ): Promise<{ entries: SpaceDriveFile[]; next_cursor?: string | null }>;
-  driveEntry(spaceId: string, path: string): Promise<SpaceDriveFile | null>;
-  driveRead(spaceId: string, path: string): Promise<ArrayBuffer>;
-  driveReplace(
-    spaceId: string,
-    file: Pick<SpaceDriveFile, "id" | "path" | "name" | "version">,
-    bytes: SpaceDriveBytes,
-  ): Promise<SpaceDriveFile>;
-  driveTrash(spaceId: string, path: string): Promise<void>;
+    tags?: SpaceArtifactTags,
+  ): Promise<SpaceArtifactFile>;
+  artifactFile(spaceId: string, id: string): Promise<File>;
   attachmentContent(spaceId: string, attachmentId: string): Promise<Blob>;
   sharedWindowSpace(): { id: string; name: string } | undefined;
   otherMembers(spaceId: string): Promise<{ userId: string; name: string }[]>;
@@ -75,7 +67,6 @@ interface SpacesGateway {
   readDoc(spaceId: string, docId: string): Promise<string>;
 
   me(): { userId: string; name: string } | undefined;
-  driveFile(spaceId: string, itemId: string): Promise<File>;
   createNotebookDoc(spaceId: string, title: string, markdown: string): Promise<{ id: string }>;
   deleteNotebookDoc(spaceId: string, docId: string): Promise<void>;
   createDoc(

@@ -45,6 +45,9 @@ fn mark(path: &Path) {
 #[cfg(not(target_os = "macos"))]
 pub fn mark_from_internet(_path: &Path) {}
 
+#[cfg(not(target_os = "macos"))]
+pub fn mark_from_agent(_path: &Path) {}
+
 #[cfg_attr(not(any(target_os = "macos", test)), allow(dead_code))]
 fn quarantine_value(time: i64, id: &uuid::Uuid) -> String {
     format!(

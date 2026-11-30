@@ -1,4 +1,4 @@
-import { ErrorState, ListRowSkeleton, PaneLoading } from "@misty/ui";
+import { CollectionSkeleton, ErrorState, ListRowSkeleton, PaneLoading } from "@misty/ui";
 import { ConversationLoadState } from "../chat/components/ConversationStates";
 
 export interface SpacePageShape {
@@ -29,6 +29,14 @@ function SpacePageSkeleton({ section }: SpacePageShape) {
     case "social":
     case "chat":
       return <ConversationLoadState error="" onRetry={() => undefined} />;
+    case "tasks":
+      return (
+        <div className="grid w-full gap-1 p-4">
+          <ListRowSkeleton label="Projects" rows={8} state />
+        </div>
+      );
+    case "artifacts":
+      return <CollectionSkeleton label="Loading artifacts" view="grid" />;
     case "files":
       return (
         <div className="mx-auto grid w-full max-w-xl gap-4 p-6">

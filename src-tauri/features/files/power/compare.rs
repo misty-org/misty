@@ -18,7 +18,7 @@ use super::super::gated;
 use super::super::progress::{Op, Stop};
 use super::failed;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, ts_rs::TS)]
 #[serde(rename_all = "kebab-case")]
 pub enum CompareState {
     Same,
@@ -27,15 +27,17 @@ pub enum CompareState {
     OnlyRight,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, ts_rs::TS)]
 #[serde(rename_all = "camelCase")]
 pub struct CompareRow {
     pub relative: String,
     pub state: CompareState,
     pub folder: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional, type = "number")]
     pub left_size: Option<u64>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional, type = "number")]
     pub right_size: Option<u64>,
 }
 
@@ -98,6 +100,15 @@ fn same_bytes(
     stop: &Stop,
     read: &mut dyn FnMut(u64),
 ) -> io::Result<bool> {
+    let away = |path: &Path| {
+        file_access::disk::fs_disk::symlink_metadata(path)
+            .is_ok_and(|meta| file_access::disk::placeholder(&meta))
+    };
+    if away(left) || away(right) {
+        return Err(io::Error::other(
+            "It's only in the cloud, so comparing its bytes would download it.",
+        ));
+    }
     let mut one = gated::open_read(left)?;
     let mut two = gated::open_read(right)?;
     let mut a = vec![0u8; 256 * 1024];

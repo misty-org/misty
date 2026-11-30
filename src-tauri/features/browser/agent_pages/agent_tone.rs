@@ -59,6 +59,7 @@ pub(crate) fn agent_rgb(agent_id: Option<&str>) -> (f64, f64, f64) {
     )
 }
 
+#[cfg(not(target_os = "macos"))]
 pub(crate) fn agent_css(agent_id: Option<&str>) -> String {
     let (red, green, blue) = agent_rgb(agent_id);
     format!(

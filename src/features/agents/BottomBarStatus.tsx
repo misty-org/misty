@@ -228,7 +228,7 @@ export function CostStatus({ conversationId }: FocusedChat) {
 }
 
 export function FolderStatus({ conversationId }: FocusedChat) {
-  const { folder, kind } = useChatFolder(conversationId);
+  const { folder, kind, project } = useChatFolder(conversationId);
   if (!folder) return null;
   return (
     <Tooltip content={folder}>
@@ -237,7 +237,11 @@ export function FolderStatus({ conversationId }: FocusedChat) {
         icon={FolderOpen}
         onClick={() => useContextPanel.getState().toggle("files")}
       >
-        {kind === "scratch" ? "Scratch" : (folder.split(/[\\/]/).filter(Boolean).pop() ?? folder)}
+        {kind === "scratch"
+          ? "Scratch"
+          : kind === "repo" && project
+            ? (project.repo.split("/").pop() ?? project.repo)
+            : (folder.split(/[\\/]/).filter(Boolean).pop() ?? folder)}
       </Button>
     </Tooltip>
   );

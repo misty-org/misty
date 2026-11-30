@@ -9,8 +9,7 @@ import { spaceCan, useMemberColors, useSpaceRoles } from "../roles/use_space_rol
 import { isPrivateChannel } from "./sidebar/conversation_groups";
 import { useChatSidebarPreferences } from "./sidebar/chat_sidebar_preferences";
 import { useSpaceEveryoneUnread } from "./space_conversations_resource";
-import { useAuth } from "@/features/account";
-import { useNativeSessionStore } from "@/features/account";
+import { useAuth, useNativeSessionStore } from "@/features/account";
 import { useSpaceChatDraft } from "./composer/use_space_chat_draft";
 import { useWorkspaceViewShown, useWorkspaceViewTitle } from "@/features/app-windows";
 import { SpaceSetupCards } from "../components/SpaceSetupCards";
@@ -29,6 +28,7 @@ import { useSpaceChatScope, useSpaceChatStore } from "./hooks/use_space_chat_dat
 import { useSpaceChatMessageActions } from "./hooks/use_space_chat_message_actions";
 import { useSpaceChatAccess } from "./hooks/use_space_chat_access";
 import { useSpaceChatTyping } from "./hooks/use_space_chat_typing";
+import { useAgentsInChannel } from "./hooks/use_agents_in_channel";
 import { useSpaceConversationChat } from "./hooks/use_space_conversation_chat";
 import { useSpaceChatAiAdapter } from "./hooks/use_space_chat_ai_adapter";
 import { useChatReadReceipts } from "./hooks/use_chat_read_receipts";
@@ -106,11 +106,13 @@ export function SpaceChat({
     store,
   });
   const access = useSpaceChatAccess(spaceId);
+  const agentsHere = useAgentsInChannel(spaceId, scope.messages);
   const typing = useSpaceChatTyping({
     spaceId,
     conversationId,
     currentUserId: user?.id,
     members: scope.members,
+    agents: agentsHere.typing.map((entry) => entry.name),
   });
   const space = useSpacesStore((state) => state.spaces.find((item) => item.id === spaceId));
   const roles = useSpaceRoles(spaceId);
@@ -269,7 +271,6 @@ export function SpaceChat({
     targetMessageId: targetMessageId || undefined,
     onReachTop: history === "more" ? loadOlder : undefined,
   });
-
   useEffect(() => {
     resetEditing();
     clearDeleteTarget();

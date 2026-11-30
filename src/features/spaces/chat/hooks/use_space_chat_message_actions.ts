@@ -43,7 +43,7 @@ export interface SpaceChatMessageActionsOptions {
     spaceId: string,
     messageId: string,
     text: string,
-    fileNodeIds: string[],
+    artifactIds: string[],
     content?: SpaceMessage["content"],
   ) => Promise<unknown>;
   storeDeleteMessage: (spaceId: string, messageId: string) => Promise<unknown>;
@@ -79,7 +79,7 @@ export function useSpaceChatMessageActions(options: SpaceChatMessageActionsOptio
       sender_name: options.currentUser?.name || "You",
       sender_kind: "person",
       content,
-      file_node_ids: [...draft.selectedFileIds],
+      artifacts: [...draft.selectedArtifacts],
       attachments: [...draft.pendingAttachments],
       reactions: [],
       reply_to_message_id: draft.replyToMessageId || undefined,
@@ -106,7 +106,7 @@ export function useSpaceChatMessageActions(options: SpaceChatMessageActionsOptio
           spaceId,
           conversationId,
           message.content,
-          message.file_node_ids,
+          (message.artifacts ?? []).map((artifact) => artifact.id),
           message.attachments?.map((item) => item.id) ?? [],
           message.reply_to_message_id ?? "",
           nonce,
@@ -119,7 +119,7 @@ export function useSpaceChatMessageActions(options: SpaceChatMessageActionsOptio
         const sent = await options.storeSendMessage(
           spaceId,
           value,
-          message.file_node_ids,
+          (message.artifacts ?? []).map((artifact) => artifact.id),
           message.attachments?.map((item) => item.id) ?? [],
           message.reply_to_message_id ?? "",
           optimistic,
@@ -182,7 +182,7 @@ export function useSpaceChatMessageActions(options: SpaceChatMessageActionsOptio
           conversationId,
           message.id,
           buildMessageSpans(value, members, options.agents, options.roles),
-          message.file_node_ids,
+          (message.artifacts ?? []).map((artifact) => artifact.id),
         );
         setGroupMessages((current) => mergeSavedSpaceMessage(current, saved));
       } else {
@@ -190,7 +190,7 @@ export function useSpaceChatMessageActions(options: SpaceChatMessageActionsOptio
           spaceId,
           message.id,
           value,
-          message.file_node_ids,
+          (message.artifacts ?? []).map((artifact) => artifact.id),
           buildMessageSpans(value, members, options.agents, options.roles),
         );
       }

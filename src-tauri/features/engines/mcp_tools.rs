@@ -244,6 +244,7 @@ pub(crate) fn is_misty_wire_name(name: &str) -> bool {
         .filter_map(|offered| offered["name"].as_str())
         .any(|offered| offered == name)
         || crate::engines::agent_memory::WIRE_NAMES.contains(&name)
+        || crate::artifacts::tools::WIRE_NAMES.contains(&name)
         || name == crate::engines::recall::RECALL
         || crate::engines::app_gateway::is_gateway(name)
 }

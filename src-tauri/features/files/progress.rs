@@ -176,6 +176,9 @@ fn cancel(op_id: String) {
 #[tauri::command]
 pub async fn files_cancel(webview: tauri::Webview, op_id: String) -> Result<(), String> {
     person_window(&webview)?;
+    if super::jobs::cancel_for_op(&op_id) {
+        return Ok(());
+    }
     blocking(move || {
         cancel(op_id);
         Ok(())

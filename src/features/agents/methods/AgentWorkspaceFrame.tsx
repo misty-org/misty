@@ -8,6 +8,7 @@ import { ChatSessionCard, useAgentChatSidePanel } from "../context-panel/ChatSid
 import { CHAT_MIN_WIDTH } from "../context-panel/context_panel_store";
 import { isUnread, markConversationRead } from "./conversation_reads";
 import { FramedPage, Separator, Surface } from "@misty/ui";
+import { useAgentSideColumn } from "../conversations/view/AgentSideThread";
 import { createPort } from "@/shared/lib/seams";
 
 export const filesPage = createPort<ComponentType>("the Files page");
@@ -86,6 +87,7 @@ export function AgentWorkspaceFrame({
   }, [page, conversationId]);
   useSessionGoalRunner(activeId ?? "");
   const railShown = useRailShown((state) => state.value);
+  const sideThread = useAgentSideColumn(conversationId, agent);
   return (
     <div
       className="agent-studio @container/agent-studio flex h-full min-h-0 min-w-0 flex-1 flex-row"
@@ -95,6 +97,7 @@ export function AgentWorkspaceFrame({
         autoSaveId="agent-chat"
         workMinWidth={CHAT_MIN_WIDTH}
         toolbar={page === "task" ? header : undefined}
+        end={page === "task" && !theirs ? sideThread : null}
       >
         <div className="flex min-h-0 min-w-0 flex-1">
           <div className="relative isolate min-h-0 min-w-0 flex-1 overflow-hidden">

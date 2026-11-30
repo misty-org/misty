@@ -2,13 +2,11 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, LazyLock, Mutex};
 
-use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use tauri::{AppHandle, Manager, Webview};
+use tauri::{AppHandle, Manager};
 
 use super::tool_policy::RunFacts;
-use super::turn_snapshots::{self as snapshots, FileChange, Record, Turn};
-use super::windows::account_of_window;
+use super::turn_snapshots::{self as snapshots, Record};
 use crate::app::runtime::MistyRuntime;
 
 fn now_ms() -> i64 {
@@ -45,6 +43,16 @@ fn snapshot_locked(root: &Path, folder: &Path) -> Result<git2::Oid, String> {
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
     snapshots::snapshot(root, folder)
+}
+
+pub(crate) fn snapshot_of(app: &AppHandle, folder: &Path) -> Result<(PathBuf, git2::Oid), String> {
+    let root = root(app).ok_or("Misty isn't ready yet.")?;
+    let id = snapshot_locked(&root, folder)?;
+    Ok((root, id))
+}
+
+pub(crate) fn snapshot_repository(root: &Path, folder: &Path) -> Result<git2::Repository, String> {
+    snapshots::repository(root, folder)
 }
 
 async fn folder_of(app: &AppHandle, account: &str, body: &Value) -> Option<PathBuf> {
@@ -139,161 +147,4 @@ pub(super) fn after_run(app: &AppHandle, run_id: &str, event: &Value) {
             .map(|id| id.to_string());
         let _ = snapshots::write_record(&root, &record);
     });
-}
-
-#[derive(Debug, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct FolderFiles {
-    pub folder: String,
-    pub files: Vec<FileChange>,
-}
-
-#[derive(Debug, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct RewindFiles {
-    pub folders: Vec<FolderFiles>,
-    pub incomplete: bool,
-}
-
-fn grouped(root: &Path, account: &str, run_ids: &[String]) -> Vec<(String, Vec<Turn>)> {
-    let mut groups: Vec<(String, Vec<Turn>)> = Vec::new();
-    for run_id in run_ids {
-        let Some(record) = snapshots::read_record(root, run_id) else {
-            continue;
-        };
-        if record.account != account {
-            continue;
-        }
-        match groups
-            .iter_mut()
-            .find(|(folder, _)| *folder == record.folder)
-        {
-            Some((_, turns)) => turns.push(record.turn()),
-            None => groups.push((record.folder.clone(), vec![record.turn()])),
-        }
-    }
-    groups
-}
-
-fn plans(
-    root: &Path,
-    account: &str,
-    run_ids: &[String],
-) -> Vec<(String, Result<snapshots::Plan, String>)> {
-    grouped(root, account, run_ids)
-        .into_iter()
-        .map(|(folder, turns)| {
-            let path = PathBuf::from(&folder);
-            let plan = (|| {
-                file_access::check(&path, file_access::Access::Write)
-                    .map_err(|error| error.to_string())?;
-                let now = snapshot_locked(root, &path)?;
-                let repository = snapshots::repository(root, &path)?;
-                snapshots::plan(&repository, &turns, now)
-            })();
-            (folder, plan)
-        })
-        .collect()
-}
-
-fn window_account(webview: &Webview) -> Result<String, String> {
-    if !crate::browser::app_windows::is_person_window(webview.label()) {
-        return Err("Only a profile's window can rewind a chat.".into());
-    }
-    account_of_window(webview.label()).ok_or_else(|| "This window has no account.".into())
-}
-
-#[tauri::command]
-pub async fn agent_turn_files(
-    app: AppHandle,
-    webview: Webview,
-    run_ids: Vec<String>,
-) -> Result<RewindFiles, String> {
-    let account = window_account(&webview)?;
-    let root = root(&app).ok_or("Misty isn't ready yet.")?;
-    tokio::task::spawn_blocking(move || {
-        let mut incomplete = false;
-        let mut folders = Vec::new();
-        for (folder, plan) in plans(&root, &account, &run_ids) {
-            match plan {
-                Ok(plan) => {
-                    incomplete |= plan.incomplete;
-                    if !plan.files.is_empty() {
-                        folders.push(FolderFiles {
-                            folder,
-                            files: plan.files,
-                        });
-                    }
-                }
-                Err(_) => incomplete = true,
-            }
-        }
-        RewindFiles {
-            folders,
-            incomplete,
-        }
-    })
-    .await
-    .map_err(|error| error.to_string())
-}
-
-#[derive(Debug, Deserialize)]
-pub struct ChosenFile {
-    pub folder: String,
-    pub path: String,
-}
-
-#[derive(Debug, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct RestoredFiles {
-    pub restored: usize,
-    pub failed: Vec<String>,
-}
-
-#[tauri::command]
-pub async fn agent_turn_restore(
-    app: AppHandle,
-    webview: Webview,
-    run_ids: Vec<String>,
-    files: Vec<ChosenFile>,
-) -> Result<RestoredFiles, String> {
-    let account = window_account(&webview)?;
-    let root = root(&app).ok_or("Misty isn't ready yet.")?;
-    tokio::task::spawn_blocking(move || {
-        let mut outcome = RestoredFiles {
-            restored: 0,
-            failed: Vec::new(),
-        };
-        for (folder, plan) in plans(&root, &account, &run_ids) {
-            let Ok(plan) = plan else { continue };
-            let Some(target) = plan.target else { continue };
-            let chosen: Vec<String> = plan
-                .files
-                .iter()
-                .filter(|file| {
-                    files
-                        .iter()
-                        .any(|pick| pick.folder == folder && pick.path == file.path)
-                })
-                .map(|file| file.path.clone())
-                .collect();
-            if chosen.is_empty() {
-                continue;
-            }
-            let path = PathBuf::from(&folder);
-            let lock = folder_lock(&path);
-            let _held = lock
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner);
-            let failed = snapshots::restore(&root, &path, target, &chosen)
-                .unwrap_or_else(|_| chosen.clone());
-            outcome.restored += chosen.len() - failed.len();
-            outcome
-                .failed
-                .extend(failed.into_iter().map(|file| format!("{folder}/{file}")));
-        }
-        outcome
-    })
-    .await
-    .map_err(|error| error.to_string())
 }

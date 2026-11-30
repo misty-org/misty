@@ -31,6 +31,7 @@ export interface FilesKeyCommands {
   view(which: "grid" | "list" | "columns"): void;
   goTo?(place: "home" | "desktop" | "documents" | "downloads" | "applications"): void;
   goToFolder?(): void;
+  tagKey?(index: number): void;
   clear(): void;
 }
 
@@ -53,6 +54,10 @@ export function handleFilesKey(
     event.preventDefault();
     command();
   };
+
+  const tagNumber =
+    event.ctrlKey && !event.altKey && !event.shiftKey && !event.metaKey && /^[1-7]$/.test(key);
+  if (tagNumber) return run(commands.tagKey && (() => commands.tagKey?.(Number(key) - 1)));
 
   if (primary) {
     if (event.altKey) {

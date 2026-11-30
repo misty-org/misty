@@ -2,7 +2,8 @@ use std::path::{Path, PathBuf};
 
 use serde::Serialize;
 
-use super::{asked_path, blocking, failed, person_window};
+use super::entry::FileEntry;
+use super::{blocking, person_window};
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -27,10 +28,12 @@ pub struct Places {
     pub drives: Vec<Drive>,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, ts_rs::TS)]
 #[serde(rename_all = "camelCase")]
 pub struct FreeSpace {
+    #[ts(type = "number")]
     pub free: u64,
+    #[ts(type = "number")]
     pub total: u64,
 }
 
@@ -154,14 +157,231 @@ pub(crate) fn free_space(path: &Path) -> std::io::Result<FreeSpace> {
         .ok_or_else(|| std::io::Error::from(std::io::ErrorKind::NotFound))
 }
 
+const COLLECTION_MOST: usize = 2000;
+
+fn is_video(name: &str) -> bool {
+    matches!(
+        name.rsplit_once('.')
+            .map(|(_, ext)| ext.to_lowercase())
+            .as_deref(),
+        Some("mp4" | "m4v" | "mov" | "mkv" | "webm" | "avi")
+    )
+}
+
+fn is_screenshot(name: &str) -> bool {
+    let lower = name.to_lowercase();
+    (lower.starts_with("screenshot")
+        || lower.starts_with("screen shot")
+        || lower.starts_with("screen recording"))
+        && matches!(
+            lower.rsplit_once('.').map(|(_, ext)| ext),
+            Some("png" | "jpg" | "jpeg" | "heic" | "mov" | "mp4")
+        )
+}
+
+fn gathered(folders: Vec<PathBuf>, keep: &dyn Fn(&str) -> bool) -> Vec<PathBuf> {
+    let mut found = Vec::new();
+    for folder in folders {
+        let _ = file_access::disk::walk::walk(
+            &folder,
+            file_access::Access::Read,
+            file_access::disk::walk::WalkFor::Person,
+            &mut |step| {
+                if step.depth > 3 || found.len() >= COLLECTION_MOST {
+                    return Ok(file_access::disk::WalkFlow::SkipDir);
+                }
+                let name = step.item.name.to_string_lossy();
+                if name.starts_with('.') {
+                    return Ok(if step.item.kind == file_access::disk::ItemKind::Dir {
+                        file_access::disk::WalkFlow::SkipDir
+                    } else {
+                        file_access::disk::WalkFlow::Continue
+                    });
+                }
+                if step.item.kind == file_access::disk::ItemKind::File && keep(&name) {
+                    found.push(folder.join(step.relative));
+                }
+                Ok(file_access::disk::WalkFlow::Continue)
+            },
+        );
+    }
+    found
+}
+
+pub(crate) fn collection(kind: &str) -> Result<Vec<FileEntry>, String> {
+    let paths: Vec<PathBuf> = if cfg!(target_os = "macos") {
+        let query = match kind {
+            "screenshots" => "kMDItemIsScreenCapture == 1",
+            "videos" => "kMDItemContentTypeTree == \"public.movie\"",
+            _ => return Err("Misty has no such list.".into()),
+        };
+        tauri::async_runtime::block_on(super::tags::spotlight(
+            query.to_owned(),
+            std::time::Duration::from_secs(5),
+        ))
+    } else {
+        let mut folders = Vec::new();
+        match kind {
+            "screenshots" => {
+                folders.extend(dirs::picture_dir().map(|dir| dir.join("Screenshots")));
+                folders.extend(dirs::video_dir().map(|dir| dir.join("Captures")));
+                folders.extend(dirs::desktop_dir());
+                gathered(folders, &is_screenshot)
+            }
+            "videos" => {
+                folders.extend(dirs::video_dir());
+                folders.extend(dirs::desktop_dir());
+                folders.extend(dirs::download_dir());
+                gathered(folders, &is_video)
+            }
+            _ => return Err("Misty has no such list.".into()),
+        }
+    };
+    let mut entries: Vec<FileEntry> = paths
+        .iter()
+        .filter(|path| file_access::disk::check_disk(path, file_access::Access::Read).is_ok())
+        .filter_map(|path| super::entry::entry_for(path).ok())
+        .take(COLLECTION_MOST)
+        .collect();
+    entries.sort_by(|a, b| b.modified_ms.cmp(&a.modified_ms));
+    Ok(entries)
+}
+
 #[tauri::command]
-pub async fn files_free_space(webview: tauri::Webview, path: String) -> Result<FreeSpace, String> {
+pub async fn files_eject(webview: tauri::Webview, path: String) -> Result<(), String> {
     person_window(&webview)?;
-    let path = asked_path(&path)?;
+    let path = super::asked_path(&path)?;
     blocking(move || {
-        file_access::disk::check_disk(&path, file_access::Access::Read)
-            .and_then(|()| free_space(&path))
-            .map_err(|error| failed(&path, super::listing::io_text(&error)))
+        #[cfg(windows)]
+        return eject_windows(&path);
+        #[cfg(not(any(windows, target_os = "macos")))]
+        return Err("Eject it from the system's own menu for now.".into());
+        #[cfg(target_os = "macos")]
+        eject_macos(&path)
     })
     .await
+}
+
+#[cfg(target_os = "macos")]
+fn eject_macos(path: &Path) -> Result<(), String> {
+    {
+        let shown = path.display().to_string();
+        let ejected = std::process::Command::new("/usr/sbin/diskutil")
+            .arg("eject")
+            .arg(&shown)
+            .output()
+            .map_err(|error| error.to_string())?;
+        if ejected.status.success() {
+            return Ok(());
+        }
+        let unmounted = std::process::Command::new("/usr/sbin/diskutil")
+            .arg("unmount")
+            .arg(&shown)
+            .output()
+            .map_err(|error| error.to_string())?;
+        if unmounted.status.success() {
+            return Ok(());
+        }
+        Err(format!(
+            "{} couldn't be ejected. Something may still be using it.",
+            super::display_name(path)
+        ))
+    }
+}
+
+#[cfg(windows)]
+fn eject_windows(path: &Path) -> Result<(), String> {
+    let text = path.display().to_string();
+    let letter = text
+        .chars()
+        .next()
+        .filter(|letter| letter.is_ascii_alphabetic() && text.get(1..2) == Some(":"))
+        .ok_or("Only a drive with a letter can be ejected.")?
+        .to_ascii_uppercase();
+    let root = std::env::var("SystemRoot")
+        .ok()
+        .filter(|root| !root.trim().is_empty())
+        .unwrap_or_else(|| "C:\\Windows".to_string());
+    let shell = std::path::PathBuf::from(root)
+        .join("System32")
+        .join("WindowsPowerShell")
+        .join("v1.0")
+        .join("powershell.exe");
+    let script = format!(
+        "$d=(New-Object -ComObject Shell.Application).Namespace(17).ParseName('{letter}:'); if ($d) {{ $d.InvokeVerb('Eject'); Start-Sleep -Milliseconds 1500; if (Test-Path '{letter}:\\') {{ exit 2 }} }} else {{ exit 1 }}"
+    );
+    let mut command = std::process::Command::new(shell);
+    command.args(["-NoProfile", "-NonInteractive", "-Command", &script]);
+    crate::engine_config::support::hide_console(&mut command);
+    let ran = command.output().map_err(|error| error.to_string())?;
+    if ran.status.success() {
+        Ok(())
+    } else {
+        Err(format!(
+            "{} couldn't be ejected. Something may still be using it.",
+            super::display_name(path)
+        ))
+    }
+}
+
+#[derive(Serialize, ts_rs::TS)]
+#[serde(rename_all = "camelCase")]
+pub struct Speed {
+    pub write_mbps: f64,
+    pub read_mbps: f64,
+}
+
+const SPEED_BYTES: u64 = 256 * 1024 * 1024;
+const SPEED_CHUNK: usize = 8 * 1024 * 1024;
+
+pub(crate) fn speed_test(path: &Path, op: &mut super::progress::Op) -> Result<Speed, String> {
+    use std::io::{Read, Write};
+    let stop = op.stop();
+    let dir = file_access::disk::CheckedDir::open(path, file_access::Access::Write)
+        .map_err(|error| super::failed(path, error))?;
+    let name = std::ffi::OsString::from(format!(".misty-speed-{}", uuid::Uuid::new_v4().simple()));
+    let chunk: Vec<u8> = (0..SPEED_CHUNK).map(|index| (index % 251) as u8).collect();
+    let measured = (|| -> std::io::Result<Speed> {
+        let started = std::time::Instant::now();
+        let mut file = dir.create_file(&name)?;
+        let mut written = 0u64;
+        while written < SPEED_BYTES {
+            if stop.stopped() {
+                return Err(std::io::Error::other("The speed test was stopped."));
+            }
+            file.write_all(&chunk)?;
+            written += chunk.len() as u64;
+        }
+        file.sync_all()?;
+        let wrote = started.elapsed().as_secs_f64().max(0.001);
+        drop(file);
+        let mut file = dir.open_file(&name)?;
+        #[cfg(target_os = "macos")]
+        {
+            use std::os::fd::AsRawFd;
+            // SAFETY: the file is open; F_NOCACHE takes an int flag.
+            unsafe { libc::fcntl(file.as_raw_fd(), libc::F_NOCACHE, 1) };
+        }
+        let started = std::time::Instant::now();
+        let mut buffer = vec![0u8; SPEED_CHUNK];
+        let mut read = 0u64;
+        loop {
+            if stop.stopped() {
+                return Err(std::io::Error::other("The speed test was stopped."));
+            }
+            let got = file.read(&mut buffer)?;
+            if got == 0 {
+                break;
+            }
+            read += got as u64;
+        }
+        let took = started.elapsed().as_secs_f64().max(0.001);
+        let megabytes = |bytes: u64| bytes as f64 / (1024.0 * 1024.0);
+        Ok(Speed {
+            write_mbps: megabytes(written) / wrote,
+            read_mbps: megabytes(read) / took,
+        })
+    })();
+    let _ = dir.remove_file(&name);
+    measured.map_err(|error| super::failed(path, error))
 }

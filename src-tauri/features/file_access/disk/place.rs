@@ -2,7 +2,7 @@
 use std::{
     ffi::{OsStr, OsString},
     fs::File,
-    io::{self, Read, Write},
+    io::{self, Read, Seek, SeekFrom, Write},
     path::PathBuf,
 };
 
@@ -210,6 +210,33 @@ fn finish(target: &File, meta: &std::fs::Metadata) -> io::Result<()> {
         target.set_modified(modified)?;
     }
     Ok(())
+}
+
+pub fn stream_file(
+    from_dir: &CheckedDir,
+    from: &OsStr,
+    to_dir: &CheckedDir,
+    to: &OsStr,
+    offset: u64,
+    progress: &mut dyn FnMut(u64) -> bool,
+) -> io::Result<u64> {
+    let mut source = from_dir.open_file(from)?;
+    let meta = source.metadata()?;
+    let (mut target, start) = if offset == 0 {
+        (to_dir.create_file(to)?, 0)
+    } else {
+        let target = to_dir.open_write(to)?;
+        let had = target.metadata()?.len();
+        let start = had.min(offset).min(meta.len());
+        target.set_len(start)?;
+        (target, start)
+    };
+    source.seek(SeekFrom::Start(start))?;
+    target.seek(SeekFrom::Start(start))?;
+    let copied = chunked(&mut source, &mut target, progress)?;
+    target.sync_data()?;
+    finish(&target, &meta)?;
+    Ok(start + copied)
 }
 
 pub(crate) fn copy_file(

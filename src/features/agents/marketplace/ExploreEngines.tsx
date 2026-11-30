@@ -46,7 +46,8 @@ import {
   type CatalogEngine,
 } from "./engine_catalog";
 import { useExploreNav, type BarAction } from "./explore_view";
-import { ActionButton } from "./ListingRows";
+import { ActionButton, actionLabels } from "./ListingRows";
+import { ToolsSection } from "./ExploreTools";
 import { sourceLabel } from "./PluginMaker";
 
 const isEngineId = (id: string): id is EngineId => OFFERED_ENGINES.some((engine) => engine === id);
@@ -147,6 +148,7 @@ function EngineAction({
     <SignInButton
       engine={engine.id}
       size={size}
+      widthOf={actionLabels}
       label={`Sign in to ${engine.name}`}
       disabled={state.updating}
       onSignIn={state.setSigningIn}
@@ -209,6 +211,7 @@ export function EnginesPage() {
           </StoreCards>
         </StoreSection>
       ) : null}
+      <ToolsSection />
     </>
   );
 }

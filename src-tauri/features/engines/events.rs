@@ -112,8 +112,139 @@ pub enum EngineEvent {
     BackgroundTasks {
         pending: usize,
     },
+    Todos(TodosPayload),
+    Helper(HelperEvent),
 }
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum HelperPhase {
+    Started,
+    Updated,
+    Ended,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum HelperKind {
+    Agent,
+    Task,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum HelperState {
+    Working,
+    Waiting,
+    Done,
+    Failed,
+    Stopped,
+}
+
 #[derive(Debug, Clone, Serialize)]
+pub struct HelperEvent {
+    pub phase: HelperPhase,
+    pub id: String,
+    pub kind: HelperKind,
+    pub state: HelperState,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub summary: Option<String>,
+}
+
+impl HelperEvent {
+    pub fn started(id: impl Into<String>, kind: HelperKind, title: Option<String>) -> EngineEvent {
+        EngineEvent::Helper(Self {
+            phase: HelperPhase::Started,
+            id: id.into(),
+            kind,
+            state: HelperState::Working,
+            title: helper_text(title, 200),
+            summary: None,
+        })
+    }
+
+    pub fn updated(
+        id: impl Into<String>,
+        kind: HelperKind,
+        state: HelperState,
+        title: Option<String>,
+    ) -> EngineEvent {
+        EngineEvent::Helper(Self {
+            phase: HelperPhase::Updated,
+            id: id.into(),
+            kind,
+            state,
+            title: helper_text(title, 200),
+            summary: None,
+        })
+    }
+
+    pub fn ended(
+        id: impl Into<String>,
+        kind: HelperKind,
+        state: HelperState,
+        summary: Option<String>,
+    ) -> EngineEvent {
+        EngineEvent::Helper(Self {
+            phase: HelperPhase::Ended,
+            id: id.into(),
+            kind,
+            state,
+            title: None,
+            summary: helper_text(summary, 4000),
+        })
+    }
+}
+
+fn helper_text(text: Option<String>, most: usize) -> Option<String> {
+    let text = text?;
+    let text = text.trim();
+    if text.is_empty() {
+        return None;
+    }
+    if text.chars().count() <= most {
+        return Some(text.to_string());
+    }
+    let mut cut: String = text.chars().take(most).collect();
+    cut.push('…');
+    Some(cut)
+}
+
+pub(crate) fn helper_title(args: &Value) -> Option<String> {
+    ["description", "title", "prompt", "subagent_type", "task"]
+        .iter()
+        .filter_map(|key| args.get(key).and_then(Value::as_str))
+        .map(|text| text.lines().next().unwrap_or("").trim())
+        .find(|text| !text.is_empty())
+        .map(str::to_string)
+}
+
+pub(crate) fn result_text(result: &Value) -> String {
+    match result {
+        Value::String(text) => text.clone(),
+        Value::Array(parts) => parts
+            .iter()
+            .map(result_text)
+            .filter(|part| !part.trim().is_empty())
+            .collect::<Vec<_>>()
+            .join("\n"),
+        Value::Object(map) => ["text", "content", "summary", "result", "output", "message"]
+            .iter()
+            .filter_map(|key| map.get(*key))
+            .map(result_text)
+            .find(|text| !text.trim().is_empty())
+            .unwrap_or_default(),
+        _ => String::new(),
+    }
+}
+
+pub(crate) fn result_failed(result: &Value) -> bool {
+    result.get("isError").and_then(Value::as_bool) == Some(true)
+        || result.get("is_error").and_then(Value::as_bool) == Some(true)
+}
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct TodoItem {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub id: Option<String>,
@@ -144,6 +275,30 @@ impl TodoItem {
 pub struct TodosPayload {
     pub items: Vec<TodoItem>,
     pub replace: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub explanation: Option<String>,
+}
+
+impl TodosPayload {
+    pub fn whole(items: Vec<TodoItem>, explanation: Option<String>) -> Self {
+        Self {
+            items,
+            replace: true,
+            explanation: explanation
+                .map(|text| text.trim().to_string())
+                .filter(|text| !text.is_empty()),
+        }
+    }
+}
+
+pub(crate) fn plan_status(raw: Option<&str>) -> &'static str {
+    match raw.unwrap_or("") {
+        "inProgress" | "in_progress" | "running" | "active" => "active",
+        "completed" | "complete" | "done" => "complete",
+        "failed" | "blocked" => "blocked",
+        "cancelled" | "canceled" | "skipped" => "dropped",
+        _ => "pending",
+    }
 }
 fn todo_status(raw: Option<&str>) -> &'static str {
     match raw.unwrap_or("") {
@@ -279,6 +434,7 @@ pub(crate) fn parse_todo_result(tool: &str, result: &Value) -> Option<TodosPaylo
             detail: None,
         }],
         replace: false,
+        explanation: None,
     })
 }
 
@@ -336,6 +492,7 @@ fn phases_payload(phases: &[Value]) -> Option<TodosPayload> {
     Some(TodosPayload {
         items,
         replace: true,
+        explanation: None,
     })
 }
 pub(crate) fn tool_result_patch(name: impl Into<String>, result: Option<&Value>) -> EngineEvent {
@@ -459,6 +616,7 @@ pub(crate) fn parse_todo_args(args: &Value) -> Option<TodosPayload> {
         return Some(TodosPayload {
             items,
             replace: true,
+            explanation: None,
         });
     }
 
@@ -485,6 +643,7 @@ pub(crate) fn parse_todo_args(args: &Value) -> Option<TodosPayload> {
                     detail,
                 }],
                 replace: false,
+                explanation: None,
             });
         }
     }
@@ -525,6 +684,7 @@ pub(crate) fn parse_todo_args(args: &Value) -> Option<TodosPayload> {
                     detail,
                 }],
                 replace: false,
+                explanation: None,
             });
         }
     }
@@ -534,6 +694,7 @@ pub(crate) fn parse_todo_args(args: &Value) -> Option<TodosPayload> {
         "init" => Some(TodosPayload {
             items: phase_items(args),
             replace: true,
+            explanation: None,
         }),
         "append" => {
             let items = match args.get("items").and_then(Value::as_array) {
@@ -547,6 +708,7 @@ pub(crate) fn parse_todo_args(args: &Value) -> Option<TodosPayload> {
             Some(TodosPayload {
                 items,
                 replace: false,
+                explanation: None,
             })
         }
         "start" | "done" | "block" | "unblock" | "drop" => {
@@ -582,11 +744,13 @@ pub(crate) fn parse_todo_args(args: &Value) -> Option<TodosPayload> {
                     detail,
                 }],
                 replace: false,
+                explanation: None,
             })
         }
         "rm" | "clear" => Some(TodosPayload {
             items: Vec::new(),
             replace: true,
+            explanation: None,
         }),
         _ => None,
     }

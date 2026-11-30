@@ -1,14 +1,5 @@
 import { memo, useState } from "react";
-import {
-  Copy,
-  MessagesSquare,
-  MoreHorizontal,
-  Pencil,
-  RefreshCw,
-  Reply,
-  SmilePlus,
-  Trash2,
-} from "lucide-react";
+import { Copy, MessagesSquare, Pencil, RefreshCw, Reply, SmilePlus, Trash2 } from "lucide-react";
 import {
   AddReactionButton,
   ChannelMessage,
@@ -17,22 +8,20 @@ import {
   ContextMenu,
   ContextMenuContent,
   ContextMenuTrigger,
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuTrigger,
   IconButton,
-  MenuItem,
-  MenuSeparator,
+  MessageToolRows,
+  MessageTools,
   ReactionChip,
   ThreadRepliesButton,
   useNotice,
+  type MessageTool,
 } from "@misty/ui";
 import { LinkPreviews } from "@/features/files";
 import type { SpaceMessage } from "../../api/dto/entities";
 import type { SpaceChatMessagesProps } from "./ChatMessages";
 import { MessageAttachments } from "./MessageAttachments";
 import { ChatAgentAvatar, ChatAvatar } from "./ChatAvatar";
-import { PinMenuItem } from "./PinMenuItem";
+import { usePinTool } from "./pin_tool";
 import { isAgentAuthoredMessage, spansToText } from "./message_text";
 import { useChatSidePanel } from "../chat_side_panel_store";
 import { SpacePostCard } from "../../handoffs/SpacePostCard";
@@ -126,6 +115,7 @@ function MessageRowView({
           ("role_id" in span && Boolean(props.myRoleIds?.includes(span.role_id)))),
     );
   const editingThis = props.editingMessageId === message.id;
+  const pin = usePinTool(props.spaceId, message, props.isOwner || Boolean(props.canManageMessages));
   const post = readSpacePost(message);
   const { onRetry } = props;
   const failed = message.local_delivery_state === "failed";
@@ -158,41 +148,42 @@ function MessageRowView({
       .catch(() => props.onError("Could not copy this message. Try selecting its text."));
   const openThread = () => useChatSidePanel.getState().openThread(message.id);
   const edit = () => requestAnimationFrame(() => props.onBeginEditing(message));
-  const menuRows = (
-    <>
-      {props.canWrite ? (
-        <MenuItem icon={SmilePlus} label="Add reaction" onSelect={() => setPickerOpen(true)} />
-      ) : null}
-      {canEdit ? <MenuItem icon={Pencil} label="Edit message" onSelect={edit} /> : null}
-      {props.canWrite ? (
-        <MenuItem icon={Reply} label="Reply" onSelect={() => props.onReply(message.id)} />
-      ) : null}
-      {sent ? (
-        <MenuItem
-          icon={MessagesSquare}
-          label={message.reply_count ? "Open thread" : "Create thread"}
-          onSelect={openThread}
-        />
-      ) : null}
-      <PinMenuItem
-        spaceId={props.spaceId}
-        message={message}
-        canManageMessages={props.isOwner || Boolean(props.canManageMessages)}
-      />
-      <MenuItem icon={Copy} label="Copy text" onSelect={copy} />
-      {canDelete ? (
-        <>
-          <MenuSeparator />
-          <MenuItem
-            icon={Trash2}
-            label="Delete message"
-            danger
-            onSelect={() => props.onDelete(message)}
-          />
-        </>
-      ) : null}
-    </>
-  );
+  const tools: MessageTool[] = [];
+  if (props.canWrite)
+    tools.push({
+      id: "react",
+      icon: SmilePlus,
+      label: "Add reaction",
+      onSelect: () => setPickerOpen(true),
+    });
+  if (props.canWrite)
+    tools.push({
+      id: "reply",
+      icon: Reply,
+      label: "Reply",
+      quick: !canEdit,
+      onSelect: () => props.onReply(message.id),
+    });
+  if (canEdit)
+    tools.push({ id: "edit", icon: Pencil, label: "Edit message", quick: true, onSelect: edit });
+  if (sent)
+    tools.push({
+      id: "thread",
+      icon: MessagesSquare,
+      label: message.reply_count ? "Open thread" : "Create thread",
+      quick: true,
+      onSelect: openThread,
+    });
+  if (pin) tools.push(pin);
+  tools.push({ id: "copy", icon: Copy, label: "Copy text", onSelect: copy });
+  if (canDelete)
+    tools.push({
+      id: "delete",
+      icon: Trash2,
+      label: "Delete message",
+      danger: true,
+      onSelect: () => props.onDelete(message),
+    });
   const picker = props.canWrite ? (
     <ChatEmojiPicker
       side="left"
@@ -206,7 +197,7 @@ function MessageRowView({
       </IconButton>
     </ChatEmojiPicker>
   ) : null;
-  const tools = editingThis ? undefined : failed ? (
+  const bar = editingThis ? undefined : failed ? (
     <>
       {onRetry ? (
         <IconButton label="Retry" onClick={() => onRetry(message)}>
@@ -220,31 +211,7 @@ function MessageRowView({
       ) : null}
     </>
   ) : sent ? (
-    <>
-      {picker}
-      {canEdit ? (
-        <IconButton label="Edit" onClick={edit}>
-          <Pencil />
-        </IconButton>
-      ) : props.canWrite ? (
-        <IconButton label="Reply" onClick={() => props.onReply(message.id)}>
-          <Reply />
-        </IconButton>
-      ) : null}
-      <IconButton label="Create thread" onClick={openThread}>
-        <MessagesSquare />
-      </IconButton>
-      <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>
-        <DropdownMenuTrigger asChild>
-          <IconButton label="More">
-            <MoreHorizontal />
-          </IconButton>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" aria-label="Message actions">
-          {menuRows}
-        </DropdownMenuContent>
-      </DropdownMenu>
-    </>
+    <MessageTools tools={tools} lead={picker} open={menuOpen} onOpenChange={setMenuOpen} />
   ) : undefined;
   const shownReactions = (message.reactions ?? []).filter((reaction) => reaction.count > 0);
   const row = (
@@ -273,7 +240,7 @@ function MessageRowView({
       editing={editingThis}
       pending={message.local_delivery_state === "sending"}
       active={menuOpen || contextOpen || pickerOpen}
-      tools={tools}
+      tools={bar}
       reply={
         message.reply_to_message_id ? (
           <ReplyLine
@@ -295,12 +262,7 @@ function MessageRowView({
         editingThis ? undefined : (
           <>
             <LinkPreviews text={messageTextForLinks(message.content)} />
-            <MessageAttachments
-              message={message}
-              nodes={props.nodes}
-              spaceId={props.spaceId}
-              onOpenNode={props.onOpenNode}
-            />
+            <MessageAttachments message={message} spaceId={props.spaceId} />
             {shownReactions.length ? (
               <ChannelReactions
                 add={
@@ -366,7 +328,9 @@ function MessageRowView({
   return (
     <ContextMenu onOpenChange={setContextOpen}>
       <ContextMenuTrigger asChild>{row}</ContextMenuTrigger>
-      <ContextMenuContent aria-label="Message actions">{menuRows}</ContextMenuContent>
+      <ContextMenuContent aria-label="Message actions">
+        <MessageToolRows tools={tools} />
+      </ContextMenuContent>
     </ContextMenu>
   );
 }

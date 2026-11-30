@@ -4,6 +4,7 @@ import {
   ArrowLeft,
   ArrowRight,
   ArrowUp,
+  ArrowUpDown,
   SquareTerminal,
   ClipboardCopy,
   ClipboardPaste,
@@ -24,9 +25,12 @@ import {
   Undo2,
   type LucideIcon,
 } from "lucide-react";
-import type { ReactNode, RefObject } from "react";
+import { useEffect, type ReactNode, type RefObject } from "react";
+import { useModelStore } from "@/features/models";
+import { usePlacesStore } from "./use_files_places";
 import {
   ActionBar,
+  CollectionFilterMenu,
   CollectionViewToggle,
   DropdownMenu,
   DropdownMenuContent,
@@ -35,10 +39,10 @@ import {
   IconButton,
   MenuCheckItem,
   MenuItem,
-  MenuLabel,
   MenuRadioGroup,
   MenuRadioItem,
   MenuSeparator,
+  MenuSubmenu,
   MenuTrigger,
   PathField,
   type ActionBarItem,
@@ -46,9 +50,18 @@ import {
   type PathFieldSegment,
 } from "@misty/ui";
 import { FilesSearch, type SearchSuggest } from "./FilesSearch";
+import {
+  dateOptions,
+  filtering,
+  kindOptions,
+  noFilters,
+  sizeOptions,
+  byOptions,
+  whereOptions,
+  type FilesFilters,
+} from "./search_filters";
 import { keys } from "./key_labels";
 import type { FilesSort, FilesView } from "./files_choices";
-import { ConflictsButton } from "./ConflictsButton";
 
 export type { FilesView } from "./files_choices";
 
@@ -67,13 +80,26 @@ export interface FilesNavBarProps {
   pathEdit: number;
   query: string;
   onQuery(query: string): void;
+  filters: FilesFilters;
+  onFilters(filters: FilesFilters): void;
   searchRef: RefObject<HTMLInputElement | null>;
   searchLabel: string;
   suggest?: SearchSuggest;
   onTransfers?: () => void;
+  videos?: boolean;
+}
+
+function useMeaningReady() {
+  const models = useModelStore((state) => state.models);
+  useEffect(() => {
+    if (useModelStore.getState().models === null) void useModelStore.getState().load();
+  }, []);
+  return Boolean(models?.some((model) => model.inUse));
 }
 
 export function FilesNavBar(props: FilesNavBarProps) {
+  const meaningReady = useMeaningReady();
+  const tagNames = usePlacesStore((store) => store.tags).map((tag) => tag.name);
   return (
     <FramedBar
       size="main"
@@ -121,6 +147,89 @@ export function FilesNavBar(props: FilesNavBarProps) {
         </>
       }
     >
+      <CollectionFilterMenu
+        label="Filter"
+        active={
+          filtering(props.filters) ||
+          Boolean(props.videos && props.filters.transcribed) ||
+          props.filters.where !== "here" ||
+          (meaningReady && props.filters.by === "meaning")
+        }
+        onReset={() => props.onFilters(noFilters)}
+        groups={[
+          {
+            label: "Kind",
+            value: props.filters.kind,
+            options: kindOptions,
+            onChange: (kind) =>
+              props.onFilters({ ...props.filters, kind: kind as FilesFilters["kind"] }),
+          },
+          {
+            label: "Size",
+            value: props.filters.size,
+            options: sizeOptions,
+            onChange: (size) =>
+              props.onFilters({ ...props.filters, size: size as FilesFilters["size"] }),
+          },
+          {
+            label: "Date modified",
+            value: props.filters.modified,
+            options: dateOptions,
+            onChange: (modified) =>
+              props.onFilters({ ...props.filters, modified: modified as FilesFilters["modified"] }),
+          },
+          {
+            label: "Search in",
+            value: props.filters.where,
+            options: whereOptions,
+            onChange: (where) =>
+              props.onFilters({ ...props.filters, where: where as FilesFilters["where"] }),
+          },
+          ...(tagNames.length
+            ? [
+                {
+                  label: "Tags",
+                  value: "",
+                  options: tagNames.map((name) => ({ value: name, label: name })),
+                  onChange: () => undefined,
+                  picked: props.filters.tags ?? [],
+                  onToggle: (name: string, on: boolean) => {
+                    const now = props.filters.tags ?? [];
+                    props.onFilters({
+                      ...props.filters,
+                      tags: on ? [...now, name] : now.filter((tag) => tag !== name),
+                    });
+                  },
+                },
+              ]
+            : []),
+          ...(props.videos
+            ? [
+                {
+                  label: "Show",
+                  value: props.filters.transcribed ? "transcribed" : "all",
+                  options: [
+                    { value: "all", label: "Every video" },
+                    { value: "transcribed", label: "Transcribed" },
+                  ],
+                  onChange: (shown: string) =>
+                    props.onFilters({ ...props.filters, transcribed: shown === "transcribed" }),
+                },
+              ]
+            : []),
+          ...(meaningReady
+            ? [
+                {
+                  label: "Search by",
+                  value: props.filters.by,
+                  options: byOptions,
+                  onChange: (by: string) =>
+                    props.onFilters({ ...props.filters, by: by as FilesFilters["by"] }),
+                },
+              ]
+            : []),
+        ]}
+      />
       <FilesSearch
         query={props.query}
         onQuery={props.onQuery}
@@ -128,7 +237,6 @@ export function FilesNavBar(props: FilesNavBarProps) {
         label={props.searchLabel}
         suggest={props.suggest}
       />
-      {props.onTransfers ? <ConflictsButton /> : null}
       {props.onTransfers ? (
         <IconButton label="Transfers" onClick={props.onTransfers}>
           <ArrowRightLeft />
@@ -159,14 +267,13 @@ export interface FilesActionBarProps {
 function NewRows({ create }: { create(kind: "folder" | "file"): void }) {
   return (
     <>
-      <MenuLabel>Create in this folder</MenuLabel>
       <MenuItem
         icon={FolderPlus}
-        label="Folder"
+        label="New folder"
         shortcut={keys.newFolder}
         onSelect={() => create("folder")}
       />
-      <MenuItem icon={FilePlus} label="File" onSelect={() => create("file")} />
+      <MenuItem icon={FilePlus} label="New file" onSelect={() => create("file")} />
     </>
   );
 }
@@ -311,40 +418,40 @@ export function MoreRows({ menu }: { menu: FilesMoreMenu }) {
     <>
       {sort ? (
         <>
-          <MenuLabel>Sort</MenuLabel>
-          <MenuRadioGroup
-            value={sort.value?.key ?? "default"}
-            onValueChange={(key) =>
-              sort.set(
-                key === "default"
-                  ? undefined
-                  : { key: key as FilesSort["key"], descending: sort.value?.descending ?? false },
-              )
-            }
-          >
-            <MenuRadioItem value="default" label="Folders first" />
-            {sortRows.map((row) => (
-              <MenuRadioItem key={row.key} value={row.key} label={row.label} />
-            ))}
-          </MenuRadioGroup>
-          {sort.value ? (
+          <MenuSubmenu icon={ArrowUpDown} label="Sort">
             <MenuRadioGroup
-              value={sort.value.descending ? "descending" : "ascending"}
-              onValueChange={(direction) =>
-                sort.value && sort.set({ ...sort.value, descending: direction === "descending" })
+              value={sort.value?.key ?? "default"}
+              onValueChange={(key) =>
+                sort.set(
+                  key === "default"
+                    ? undefined
+                    : { key: key as FilesSort["key"], descending: sort.value?.descending ?? false },
+                )
               }
             >
-              <MenuSeparator />
-              <MenuRadioItem value="ascending" label="Ascending" />
-              <MenuRadioItem value="descending" label="Descending" />
+              <MenuRadioItem value="default" label="Folders first" />
+              {sortRows.map((row) => (
+                <MenuRadioItem key={row.key} value={row.key} label={row.label} />
+              ))}
             </MenuRadioGroup>
-          ) : null}
+            {sort.value ? (
+              <MenuRadioGroup
+                value={sort.value.descending ? "descending" : "ascending"}
+                onValueChange={(direction) =>
+                  sort.value && sort.set({ ...sort.value, descending: direction === "descending" })
+                }
+              >
+                <MenuSeparator />
+                <MenuRadioItem value="ascending" label="Ascending" />
+                <MenuRadioItem value="descending" label="Descending" />
+              </MenuRadioGroup>
+            ) : null}
+          </MenuSubmenu>
           <MenuSeparator />
         </>
       ) : null}
       {menu.hidden ? (
         <>
-          <MenuLabel>View</MenuLabel>
           <MenuCheckItem
             icon={Eye}
             label="Show hidden files"
@@ -354,7 +461,6 @@ export function MoreRows({ menu }: { menu: FilesMoreMenu }) {
           <MenuSeparator />
         </>
       ) : null}
-      <MenuLabel>Location</MenuLabel>
       <MenuItem icon={RotateCw} label="Refresh" onSelect={menu.refresh} />
       {menu.copyFolderPath ? (
         <MenuItem icon={ClipboardCopy} label="Copy current path" onSelect={menu.copyFolderPath} />
@@ -368,7 +474,6 @@ export function MoreRows({ menu }: { menu: FilesMoreMenu }) {
       {menu.copySelectedPath ? (
         <>
           <MenuSeparator />
-          <MenuLabel>Selection</MenuLabel>
           <MenuItem
             icon={ClipboardCopy}
             label="Copy selected path"

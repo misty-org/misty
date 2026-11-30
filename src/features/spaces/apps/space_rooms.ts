@@ -13,7 +13,7 @@ import {
   type TransportConnection,
 } from "@misty/sdk";
 import { notify } from "@misty/ui";
-import { driveFileStore, liveTextName, type DriveHolds } from "./drive_file_store";
+import { artifactFileStore, liveTextName } from "./artifact_file_store";
 import { roomTransport } from "./room_transport";
 
 export const ROOM_CALLS = [...BRIDGE_CALLS, "room.frame", "room.read", "room.change"] as const;
@@ -66,7 +66,6 @@ interface FrameRelay {
 export interface SpaceRoomsOptions {
   identity: Identity;
   agents?: () => readonly { id: string; name: string }[];
-  holds: DriveHolds;
 }
 
 export function createSpaceRooms(spaceId: string, appId: string, options: SpaceRoomsOptions) {
@@ -107,7 +106,7 @@ export function createSpaceRooms(spaceId: string, appId: string, options: SpaceR
         }),
       ),
     files: fileRoomOpener({
-      store: driveFileStore(spaceId, options.holds),
+      store: artifactFileStore(spaceId),
       open: (opened) =>
         opening(fileKey(opened), {
           file: opened.file,

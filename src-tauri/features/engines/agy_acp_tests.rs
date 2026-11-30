@@ -111,7 +111,14 @@ fn modes_and_mcp_follow_the_run() {
     assert_eq!(mode_id(Some("manual")), "default");
     assert_eq!(mode_id(Some("auto")), "accept-edits");
     assert_eq!(mode_id(Some("plan")), "plan");
-    assert_eq!(mode_id(Some("bypass")), "default");
+    assert_eq!(
+        mode_id(Some("bypass")),
+        if cfg!(target_os = "macos") {
+            "auto"
+        } else {
+            "default"
+        }
+    );
     let agent = json!({"agentCapabilities": {"loadSession": true}});
     assert_eq!(
         mcp_capable(&agent)["agentCapabilities"]["mcpCapabilities"]["http"],

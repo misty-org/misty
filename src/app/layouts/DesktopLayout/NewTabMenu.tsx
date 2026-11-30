@@ -10,7 +10,7 @@ const filesRoute = "/agents?view=files";
 
 export function NewTabMenu(props: { onOpen(view: WorkspaceView): void }) {
   const space = useWindowSpace();
-  const chatKeys = useShortcutLabel("workspace.new_tab");
+  const chatKeys = useShortcutLabel("app.open_chat");
   const browserKeys = useShortcutLabel("app.open_browser");
   const filesKeys = useShortcutLabel("app.open_files");
   const appsKeys = useShortcutLabel("app.open_apps");

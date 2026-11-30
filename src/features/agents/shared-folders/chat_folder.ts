@@ -4,11 +4,18 @@ import { useUserStore } from "@/features/account/core";
 import { invoke } from "@/native/invoke";
 import { agentAccountId, useAgentAccountId } from "../personal/agent_account";
 
-export type ChatFolderKind = "project" | "scratch" | "thread";
+export type ChatFolderKind = "repo" | "project" | "scratch";
+
+export interface ChatFolderProject {
+  spaceId: string;
+  projectId: string;
+  repo: string;
+}
 
 export interface ChatFolder {
   path: string;
   kind: ChatFolderKind;
+  project: ChatFolderProject | null;
 }
 
 export interface ProjectFolder {
@@ -23,6 +30,7 @@ interface ChatFoldersState {
   byConversation: Record<string, ChatFolder>;
   failed: Record<string, boolean>;
   draft: string | null;
+  draftProject: ChatFolderProject | null;
   projects: ProjectFolder[] | null;
   projectChats: Record<string, string> | null;
   loadProjectChats(): Promise<Record<string, string>>;
@@ -31,6 +39,7 @@ interface ChatFoldersState {
   choose(conversationId: string | undefined): Promise<string | null>;
   addProject(): Promise<string | null>;
   use(conversationId: string | undefined, path: string): Promise<void>;
+  useProject(conversationId: string | undefined, project: ChatFolderProject): Promise<void>;
   scratch(conversationId: string | undefined): Promise<void>;
   forgetProject(path: string): Promise<void>;
   adoptDraft(conversationId: string): void;
@@ -63,6 +72,7 @@ export const useChatFolders = create<ChatFoldersState>((set, get) => {
     byConversation: {},
     failed: {},
     draft: null,
+    draftProject: null,
     projects: null,
     projectChats: null,
     loadProjectChats() {
@@ -85,7 +95,8 @@ export const useChatFolders = create<ChatFoldersState>((set, get) => {
         account: account(),
         conversation: conversationId,
       })
-        .then((folder) => {
+        .then((answer) => {
+          const folder = { ...answer, project: answer.project ?? null };
           keep(conversationId, folder);
           return folder;
         })
@@ -107,7 +118,7 @@ export const useChatFolders = create<ChatFoldersState>((set, get) => {
     async choose(conversationId) {
       if (isDraftChat(conversationId)) {
         const path = await get().addProject();
-        if (path) set({ draft: path });
+        if (path) set({ draft: path, draftProject: null });
         return path;
       }
       const id = conversationId!;
@@ -116,7 +127,7 @@ export const useChatFolders = create<ChatFoldersState>((set, get) => {
         conversation: id,
       });
       if (path) {
-        keep(id, { path, kind: "project" });
+        keep(id, { path, kind: "project", project: null });
         refreshProjects();
       }
       return path ?? null;
@@ -128,12 +139,12 @@ export const useChatFolders = create<ChatFoldersState>((set, get) => {
     },
     async use(conversationId, path) {
       if (isDraftChat(conversationId)) {
-        set({ draft: path });
+        set({ draft: path, draftProject: null });
         return;
       }
       const id = conversationId!;
       const before = get().byConversation[id];
-      keep(id, { path, kind: "project" });
+      keep(id, { path, kind: "project", project: null });
       try {
         await invoke<void>("chat_folder_use", { account: account(), conversation: id, path });
       } catch (reason) {
@@ -142,9 +153,29 @@ export const useChatFolders = create<ChatFoldersState>((set, get) => {
       }
       refreshProjects();
     },
+    async useProject(conversationId, project) {
+      if (isDraftChat(conversationId)) {
+        set({ draft: null, draftProject: project });
+        return;
+      }
+      const id = conversationId!;
+      const folder = await invoke<ChatFolder>("chat_folder_project", {
+        account: account(),
+        conversation: id,
+        spaceId: project.spaceId,
+        projectId: project.projectId,
+        repo: project.repo,
+      });
+      keep(id, { ...folder, project: folder.project ?? project });
+      const projectChats = get().projectChats;
+      if (projectChats?.[id]) {
+        const { [id]: _left, ...rest } = projectChats;
+        set({ projectChats: rest });
+      }
+    },
     async scratch(conversationId) {
       if (isDraftChat(conversationId)) {
-        set({ draft: null });
+        set({ draft: null, draftProject: null });
         return;
       }
       const id = conversationId!;
@@ -152,7 +183,7 @@ export const useChatFolders = create<ChatFoldersState>((set, get) => {
         account: account(),
         conversation: id,
       });
-      keep(id, folder);
+      keep(id, { ...folder, project: folder.project ?? null });
       const projectChats = get().projectChats;
       if (projectChats?.[id]) {
         const { [id]: _left, ...rest } = projectChats;
@@ -182,13 +213,26 @@ export const useChatFolders = create<ChatFoldersState>((set, get) => {
         parent,
         name,
       });
-      keep(conversationId, { path, kind: "project" });
+      keep(conversationId, { path, kind: "project", project: null });
       refreshProjects();
       return path;
     },
     adoptDraft(conversationId) {
-      const { draft } = get();
-      if (!draft || isDraftChat(conversationId)) return;
+      const { draft, draftProject } = get();
+      if (isDraftChat(conversationId)) return;
+      if (draftProject) {
+        set({ draftProject: null });
+        void get()
+          .useProject(conversationId, draftProject)
+          .catch(
+            () =>
+              void get()
+                .load(conversationId)
+                .catch(() => undefined),
+          );
+        return;
+      }
+      if (!draft) return;
       set({ draft: null });
       void get()
         .use(conversationId, draft)
@@ -210,6 +254,7 @@ useUserStore.subscribe(() => {
     byConversation: {},
     failed: {},
     draft: null,
+    draftProject: null,
     projects: null,
     projectChats: null,
   });
@@ -231,6 +276,7 @@ export function isProjectChat(conversationId: string): boolean {
 export function useChatFolder(conversationId: string | null | undefined): {
   folder: string;
   kind: ChatFolderKind;
+  project: ChatFolderProject | null;
   loaded: boolean;
   failed: boolean;
   retry(): void;
@@ -240,6 +286,7 @@ export function useChatFolder(conversationId: string | null | undefined): {
   const saved = useChatFolders((state) => (id ? state.byConversation[id] : undefined));
   const failed = useChatFolders((state) => (id ? state.failed[id] === true : false));
   const draftPath = useChatFolders((state) => state.draft);
+  const draftProject = useChatFolders((state) => state.draftProject);
   const retry = useCallback(() => {
     if (id)
       void useChatFolders
@@ -250,18 +297,22 @@ export function useChatFolder(conversationId: string | null | undefined): {
   useEffect(() => {
     if (id && !useChatFolders.getState().byConversation[id]) retry();
   }, [id, retry]);
+  if (draft && draftProject)
+    return { folder: "", kind: "repo", project: draftProject, loaded: true, failed: false, retry };
   if (draft)
     return {
       folder: draftPath ?? "",
       kind: draftPath ? "project" : "scratch",
+      project: null,
       loaded: true,
       failed: false,
       retry,
     };
-  if (!saved) return { folder: "", kind: "scratch", loaded: false, failed, retry };
+  if (!saved) return { folder: "", kind: "scratch", project: null, loaded: false, failed, retry };
   return {
     folder: saved.path,
     kind: saved.kind,
+    project: saved.project,
     loaded: true,
     failed: false,
     retry,

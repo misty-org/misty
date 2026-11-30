@@ -67,6 +67,7 @@ mod tests {
             "document-processing",
             "page-reader",
             "speech",
+            "models",
         ] {
             let found = program(service).unwrap();
             assert!(found.is_absolute(), "{}", found.display());

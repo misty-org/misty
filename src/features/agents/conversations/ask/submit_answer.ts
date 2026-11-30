@@ -19,6 +19,31 @@ import { echoPrompt } from "./prompt_echo";
 import { startInvocation } from "./start_invocation";
 import { finishNeverStarted, settlePreviousExecution, startTurnExecution } from "./turn_execution";
 
+function replyRunningIn(get: MistyGet, conversationId: string) {
+  const replies = get()
+    .conversations.find((conversation) => conversation.id === conversationId)
+    ?.messages.filter((message) => message.role === "assistant");
+  const latest = replies?.[replies.length - 1];
+  return latest?.state === "pending" || latest?.state === "streaming";
+}
+
+async function moveForegroundAside(set: MistySet, get: MistyGet, target: string | undefined) {
+  const state = get();
+  const running = state.invocationConversationId;
+  const runId = state.invocationId;
+  if ((target ?? state.activeConversationId) === (running ?? state.activeConversationId))
+    return "same";
+  if (!running || !runId) return "starting";
+  const { followReply, latestReply } = await import("../state/background_replies");
+  const reply = latestReply(get().conversations, running);
+  if (get().invocationId !== runId) return "moved";
+  replaceActiveGlobalInvocationStream();
+  set({ working: false, invocationId: undefined, invocationConversationId: undefined });
+  if (reply && (reply.state === "pending" || reply.state === "streaming"))
+    followReply(running, reply.id, runId);
+  return "moved";
+}
+
 export function createSubmitAnswer(set: MistySet, get: MistyGet): MistyState["submitAnswer"] {
   return async (prompt, attachments = [], selection, deviceContexts = [], origin, companion) => {
     const preparationStarted = performance.now();
@@ -33,7 +58,17 @@ export function createSubmitAnswer(set: MistySet, get: MistyGet): MistyState["su
     const normalized = prompt.trim();
     const shown = companion?.shown?.trim() || normalized;
     if (!normalized && !attachments.length) return;
-    if (get().working) {
+    const aside = get().working
+      ? await moveForegroundAside(set, get, origin?.conversationId)
+      : "moved";
+    if (aside === "starting") {
+      set({ error: "Another reply is still starting. Send this again in a moment." });
+      return;
+    }
+    if (
+      aside === "same" ||
+      replyRunningIn(get, origin?.conversationId ?? get().activeConversationId)
+    ) {
       if (attachments.length) {
         set({ error: "Keep attachments for the next task; follow-ups can contain text only." });
         return;

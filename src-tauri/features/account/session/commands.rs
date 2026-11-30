@@ -61,6 +61,7 @@ pub async fn auth_session_capture(
         return Err("Session account changed during sign-in".into());
     }
     client.persist(&url)?;
+    crate::server_api::account_changed(&url, Some(&saved.account_id));
     Ok(saved.account_id.clone())
 }
 

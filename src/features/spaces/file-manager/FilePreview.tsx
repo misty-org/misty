@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { ErrorState, PaneLoading } from "@misty/ui";
 import { EmbeddedUniversalPreview, previewKind, type PreviewText } from "@/features/files";
-import { mimeFromName } from "../drive";
+import { mimeFromName } from "./file_mime";
 import { thumbnailFor } from "./FileItems";
 import { messageOf } from "./format";
 import type { FileItem } from "./model";
@@ -66,6 +66,7 @@ export function FilePreview({ item, compact = false }: { item: FileItem; compact
       placeholder={placeholder}
       text={head.status === "ready" ? head.text : undefined}
       compact={compact}
+      startAt={item.found?.atMs ? item.found.atMs / 1000 : undefined}
     />
   );
 }

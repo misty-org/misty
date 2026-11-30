@@ -47,7 +47,9 @@ export async function runOperation<T>(
   });
   const retry = () => void runOperation(label, work, where, hooks).catch(() => undefined);
   try {
-    await waitTurn(opId);
+    if (where?.queuedNatively)
+      useTransfers.getState().update(opId, { state: "running", startedAt: Date.now() });
+    else await waitTurn(opId);
     const result = await work(opId);
     const outcome = outcomeOf(result);
     const failure = outcome?.failed[0];
@@ -69,7 +71,7 @@ export async function runOperation<T>(
     });
     throw cause;
   } finally {
-    endTurn(opId);
+    if (!where?.queuedNatively) endTurn(opId);
     hooks.ended(opId);
   }
 }

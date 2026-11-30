@@ -1,8 +1,8 @@
 use std::collections::BTreeSet;
-use std::path::{Component, Path, PathBuf};
+use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
-use git2::{IndexAddOption, ObjectType, Oid, Repository, Tree};
+use git2::{IndexAddOption, Oid, Repository};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
@@ -106,203 +106,6 @@ pub(super) fn snapshot(root: &Path, folder: &Path) -> Result<Oid, String> {
     index.write_tree().map_err(git_text)
 }
 
-fn tree<'r>(repository: &'r Repository, id: Oid) -> Result<Tree<'r>, String> {
-    repository.find_tree(id).map_err(git_text)
-}
-
-fn changed(repository: &Repository, from: Oid, to: Oid) -> Result<BTreeSet<String>, String> {
-    if from == to {
-        return Ok(BTreeSet::new());
-    }
-    let (from, to) = (tree(repository, from)?, tree(repository, to)?);
-    let diff = repository
-        .diff_tree_to_tree(Some(&from), Some(&to), None)
-        .map_err(git_text)?;
-    let mut paths = BTreeSet::new();
-    for delta in diff.deltas() {
-        for file in [delta.old_file(), delta.new_file()] {
-            if let Some(path) = file.path() {
-                paths.insert(path.to_string_lossy().into_owned());
-            }
-        }
-    }
-    Ok(paths)
-}
-
-fn entry(tree: &Tree, path: &str) -> Option<(Oid, i32)> {
-    let found = tree.get_path(Path::new(path)).ok()?;
-    (found.kind() == Some(ObjectType::Blob)).then(|| (found.id(), found.filemode()))
-}
-
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub(super) struct Turn {
-    pub(super) before: Option<Oid>,
-    pub(super) after: Option<Oid>,
-}
-
-#[derive(Clone, Debug, PartialEq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct FileChange {
-    pub path: String,
-    pub change: &'static str,
-    pub changed_by_you: bool,
-}
-
-#[derive(Clone, Debug, Default, PartialEq)]
-pub(super) struct Plan {
-    pub(super) target: Option<Oid>,
-    pub(super) files: Vec<FileChange>,
-    pub(super) incomplete: bool,
-}
-
-pub(super) fn plan(repository: &Repository, turns: &[Turn], now: Oid) -> Result<Plan, String> {
-    let Some(target) = turns.first().and_then(|turn| turn.before) else {
-        return Ok(Plan {
-            incomplete: !turns.is_empty(),
-            ..Plan::default()
-        });
-    };
-    #[derive(Clone, Copy, PartialEq)]
-    enum Moment {
-        Start(usize),
-        End(usize),
-        Now,
-    }
-    let mut moments: Vec<(Moment, Oid)> = Vec::new();
-    let mut incomplete = false;
-    for (index, turn) in turns.iter().enumerate() {
-        match turn.before {
-            Some(id) => moments.push((Moment::Start(index), id)),
-            None => incomplete = true,
-        }
-        match turn.after {
-            Some(id) => moments.push((Moment::End(index), id)),
-            None => incomplete = true,
-        }
-    }
-    moments.push((Moment::Now, now));
-    let (mut agent, mut person) = (BTreeSet::new(), BTreeSet::new());
-    for pair in moments.windows(2) {
-        let ((from, from_id), (to, to_id)) = (pair[0], pair[1]);
-        let paths = changed(repository, from_id, to_id)?;
-        match (from, to) {
-            (Moment::Start(a), Moment::End(b)) if a == b => agent.extend(paths),
-            (Moment::End(a), Moment::Start(b)) if b == a + 1 => person.extend(paths),
-            (Moment::End(a), Moment::Now) if a + 1 == turns.len() => person.extend(paths),
-            _ => {
-                agent.extend(paths.iter().cloned());
-                person.extend(paths);
-            }
-        }
-    }
-    let (target_tree, now_tree) = (tree(repository, target)?, tree(repository, now)?);
-    let files = agent
-        .into_iter()
-        .filter_map(|path| {
-            let (was, is) = (entry(&target_tree, &path), entry(&now_tree, &path));
-            if was == is {
-                return None;
-            }
-            Some(FileChange {
-                change: if was.is_some() { "restore" } else { "remove" },
-                changed_by_you: person.contains(&path),
-                path,
-            })
-        })
-        .collect();
-    Ok(Plan {
-        target: Some(target),
-        files,
-        incomplete,
-    })
-}
-
-fn inside(path: &str) -> Option<&Path> {
-    let path = Path::new(path);
-    let plain = !path.as_os_str().is_empty()
-        && path
-            .components()
-            .all(|part| matches!(part, Component::Normal(_)));
-    plain.then_some(path)
-}
-
-fn stays_inside(folder: &Path, path: &Path) -> bool {
-    let Ok(root) = file_access::fs::canonicalize(folder) else {
-        return false;
-    };
-    let mut parent = folder.join(path);
-    while parent.pop() {
-        if let Ok(real) = file_access::fs::canonicalize(&parent) {
-            return real.starts_with(&root);
-        }
-    }
-    false
-}
-
-fn remove(folder: &Path, path: &Path) -> Result<(), String> {
-    let full = folder.join(path);
-    match file_access::fs::symlink_metadata(&full) {
-        Ok(meta) if meta.is_dir() => return Err("A folder is there now.".into()),
-        Ok(_) => file_access::fs::remove_file(&full).map_err(|error| error.to_string())?,
-        Err(_) => return Ok(()),
-    }
-    let mut parent = full;
-    while parent.pop() && parent != folder && parent.starts_with(folder) {
-        if file_access::fs::remove_dir(&parent).is_err() {
-            break;
-        }
-    }
-    Ok(())
-}
-
-pub(super) fn restore(
-    root: &Path,
-    folder: &Path,
-    target: Oid,
-    paths: &[String],
-) -> Result<Vec<String>, String> {
-    let repository = open(root, folder)?;
-    let target_tree = tree(&repository, target)?;
-    let mut failed = Vec::new();
-    let writable =
-        |path: &Path| file_access::check(&folder.join(path), file_access::Access::Write).is_ok();
-    let mut writes = Vec::new();
-    for text in paths {
-        let Some(path) = inside(text).filter(|path| stays_inside(folder, path) && writable(path))
-        else {
-            failed.push(text.clone());
-            continue;
-        };
-        if entry(&target_tree, text).is_some() {
-            writes.push(path.to_path_buf());
-        } else if remove(folder, path).is_err() {
-            failed.push(text.clone());
-        }
-    }
-    if !writes.is_empty() {
-        let mut options = git2::build::CheckoutBuilder::new();
-        options
-            .force()
-            .update_index(false)
-            .disable_pathspec_match(true)
-            .recreate_missing(true);
-        for path in &writes {
-            options.path(path);
-        }
-        if repository
-            .checkout_tree(target_tree.as_object(), Some(&mut options))
-            .is_err()
-        {
-            failed.extend(
-                writes
-                    .iter()
-                    .map(|path| path.to_string_lossy().into_owned()),
-            );
-        }
-    }
-    Ok(failed)
-}
-
 pub(super) fn repository(root: &Path, folder: &Path) -> Result<Repository, String> {
     open(root, folder)
 }
@@ -316,16 +119,6 @@ pub(super) struct Record {
     pub(super) before: Option<String>,
     pub(super) after: Option<String>,
     pub(super) started_at: i64,
-}
-
-impl Record {
-    pub(super) fn turn(&self) -> Turn {
-        let id = |text: &Option<String>| text.as_deref().and_then(|text| Oid::from_str(text).ok());
-        Turn {
-            before: id(&self.before),
-            after: id(&self.after),
-        }
-    }
 }
 
 fn record_path(root: &Path, run_id: &str) -> PathBuf {
@@ -372,7 +165,3 @@ pub(super) fn prune(root: &Path, oldest: i64) {
         }
     }
 }
-
-#[cfg(test)]
-#[path = "turn_snapshots_tests.rs"]
-mod tests;

@@ -12,7 +12,7 @@ use file_access::{
 };
 
 use super::entry::{entry_for, FileEntry, FinderTag};
-use super::{asked_path, blocking, failed, person_window};
+use super::{blocking, failed, person_window};
 
 mod plist;
 
@@ -194,7 +194,7 @@ fn remove_attribute(_path: &Path) -> std::io::Result<()> {
     Ok(())
 }
 
-async fn spotlight(query: String, wait: std::time::Duration) -> Vec<PathBuf> {
+pub(crate) async fn spotlight(query: String, wait: std::time::Duration) -> Vec<PathBuf> {
     if !cfg!(target_os = "macos") {
         return Vec::new();
     }
@@ -275,46 +275,75 @@ pub async fn files_tags(webview: tauri::Webview) -> Result<Vec<FinderTag>, Strin
     blocking(move || Ok(tag_list(paths.iter().flat_map(|path| read_tags(path))))).await
 }
 
-#[tauri::command]
-pub async fn files_set_tags(
-    webview: tauri::Webview,
-    paths: Vec<String>,
-    tags: Vec<FinderTag>,
-) -> Result<(), String> {
-    person_window(&webview)?;
-    let paths = paths
+pub(crate) fn set_tags(paths: &[PathBuf], tags: &[FinderTag]) -> Result<(), String> {
+    let mut first_failure = None;
+    for path in paths {
+        if let Err(error) = write_tags(path, tags) {
+            first_failure.get_or_insert_with(|| failed(path, error));
+        }
+    }
+    first_failure.map_or(Ok(()), Err)
+}
+
+pub(crate) fn tagged(name: &str) -> Vec<FileEntry> {
+    if !cfg!(target_os = "macos") || name.trim().is_empty() {
+        return Vec::new();
+    }
+    let query = format!("kMDItemUserTags == {}", quoted(name));
+    let paths = tauri::async_runtime::block_on(spotlight(query, std::time::Duration::from_secs(5)));
+    paths
         .iter()
-        .map(|path| asked_path(path))
-        .collect::<Result<Vec<_>, _>>()?;
-    blocking(move || {
-        let mut first_failure = None;
-        for path in &paths {
-            if let Err(error) = write_tags(path, &tags) {
-                first_failure.get_or_insert_with(|| failed(path, error));
+        .filter(|path| file_access::disk::check_disk(path, Access::Read).is_ok())
+        .filter_map(|path| entry_for(path).ok())
+        .filter(|entry| entry.tags.iter().any(|tag| tag.name == name))
+        .collect()
+}
+
+
+fn change_everywhere(name: &str, to: Option<&FinderTag>) -> Result<(), String> {
+    let mut first_failure = None;
+    for entry in tagged(name) {
+        let path = PathBuf::from(&entry.path);
+        let mut tags = read_tags(&path);
+        match to {
+            Some(next) => {
+                for tag in tags.iter_mut().filter(|tag| tag.name == name) {
+                    *tag = next.clone();
+                }
+                let mut seen = std::collections::HashSet::new();
+                tags.retain(|tag| seen.insert(tag.name.clone()));
+            }
+            None => tags.retain(|tag| tag.name != name),
+        }
+        if let Err(error) = write_tags(&path, &tags) {
+            first_failure.get_or_insert_with(|| failed(&path, error));
+        }
+    }
+    if let Ok(sources) = sources::Sources::get() {
+        let next = to.map(|tag| sources::store::Tag {
+            name: tag.name.clone(),
+            color: tag.color as i64,
+        });
+        for source in sources.list().unwrap_or_default() {
+            if let Ok(store) = sources.store(&source.id) {
+                let _ = store.change_tag(name, next.as_ref());
             }
         }
-        first_failure.map_or(Ok(()), Err)
-    })
-    .await
+    }
+    first_failure.map_or(Ok(()), Err)
 }
 
 #[tauri::command]
-pub async fn files_tagged(webview: tauri::Webview, name: String) -> Result<Vec<FileEntry>, String> {
+pub async fn files_tag_change(
+    webview: tauri::Webview,
+    name: String,
+    to: Option<FinderTag>,
+) -> Result<(), String> {
     person_window(&webview)?;
-    if !cfg!(target_os = "macos") || name.trim().is_empty() {
-        return Ok(Vec::new());
+    if to.as_ref().is_some_and(|tag| tag.name.trim().is_empty()) {
+        return Err("A tag needs a name.".into());
     }
-    let query = format!("kMDItemUserTags == {}", quoted(&name));
-    let paths = spotlight(query, std::time::Duration::from_secs(5)).await;
-    blocking(move || {
-        Ok(paths
-            .iter()
-            .filter(|path| file_access::disk::check_disk(path, Access::Read).is_ok())
-            .filter_map(|path| entry_for(path).ok())
-            .filter(|entry| entry.tags.iter().any(|tag| tag.name == name))
-            .collect())
-    })
-    .await
+    blocking(move || change_everywhere(&name, to.as_ref())).await
 }
 
 #[cfg(test)]

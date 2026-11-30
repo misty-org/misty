@@ -15,7 +15,7 @@ use file_access::Access;
 use super::entry::{entry_for, FileEntry};
 use super::listing::io_text;
 use super::undo::{self, Change};
-use super::{asked_path, asked_paths, blocking, failed, gated, person_window};
+use super::{failed, gated};
 
 pub(crate) fn valid_name(name: &str) -> Result<&str, String> {
     if name.trim().is_empty() {
@@ -39,7 +39,12 @@ fn entry(path: &Path) -> Result<FileEntry, String> {
     entry_for(path).map_err(|error| failed(path, io_text(&error)))
 }
 
-fn create(window: &str, dir: &Path, name: &str, make_folder: bool) -> Result<FileEntry, String> {
+pub(crate) fn create(
+    window: &str,
+    dir: &Path,
+    name: &str,
+    make_folder: bool,
+) -> Result<FileEntry, String> {
     let name = valid_name(name)?;
     let folder = gated::dir(dir, Access::Write, walk::WalkFor::Person)
         .map_err(|error| failed(dir, io_text(&error)))?;
@@ -67,31 +72,7 @@ fn create(window: &str, dir: &Path, name: &str, make_folder: bool) -> Result<Fil
     entry(&path)
 }
 
-#[tauri::command]
-pub async fn files_create_folder(
-    webview: tauri::Webview,
-    dir: String,
-    name: String,
-) -> Result<FileEntry, String> {
-    person_window(&webview)?;
-    let dir = asked_path(&dir)?;
-    let window = webview.label().to_owned();
-    blocking(move || create(&window, &dir, &name, true)).await
-}
-
-#[tauri::command]
-pub async fn files_create_file(
-    webview: tauri::Webview,
-    dir: String,
-    name: String,
-) -> Result<FileEntry, String> {
-    person_window(&webview)?;
-    let dir = asked_path(&dir)?;
-    let window = webview.label().to_owned();
-    blocking(move || create(&window, &dir, &name, false)).await
-}
-
-fn rename(window: &str, path: &Path, name: &str) -> Result<FileEntry, String> {
+pub(crate) fn rename(window: &str, path: &Path, name: &str) -> Result<FileEntry, String> {
     let name = valid_name(name)?;
     let (folder, from) =
         gated::parent(path, Access::Write).map_err(|error| failed(path, io_text(&error)))?;
@@ -117,18 +98,6 @@ fn rename(window: &str, path: &Path, name: &str) -> Result<FileEntry, String> {
     );
     super::search::note_renamed(path, &target);
     entry(&target)
-}
-
-#[tauri::command]
-pub async fn files_rename(
-    webview: tauri::Webview,
-    path: String,
-    name: String,
-) -> Result<FileEntry, String> {
-    person_window(&webview)?;
-    let path = asked_path(&path)?;
-    let window = webview.label().to_owned();
-    blocking(move || rename(&window, &path, &name)).await
 }
 
 pub(crate) fn copy_name(name: &str, folder: bool, counter: u32) -> String {
@@ -169,7 +138,7 @@ pub(crate) fn copy_beside(
     Err(io::Error::other("There are too many copies already."))
 }
 
-fn duplicate(window: &str, paths: &[PathBuf]) -> Result<Vec<String>, String> {
+pub(crate) fn duplicate(window: &str, paths: &[PathBuf]) -> Result<Vec<String>, String> {
     let mut made = Vec::new();
     let mut problem = None;
     for source in paths {
@@ -194,17 +163,6 @@ fn duplicate(window: &str, paths: &[PathBuf]) -> Result<Vec<String>, String> {
         (true, Some(error)) => Err(error),
         _ => Ok(made.iter().map(|path| path.display().to_string()).collect()),
     }
-}
-
-#[tauri::command]
-pub async fn files_duplicate(
-    webview: tauri::Webview,
-    paths: Vec<String>,
-) -> Result<Vec<String>, String> {
-    person_window(&webview)?;
-    let paths = asked_paths(&paths)?;
-    let window = webview.label().to_owned();
-    blocking(move || duplicate(&window, &paths)).await
 }
 
 #[cfg(test)]

@@ -26,30 +26,33 @@ export function turnPhrase(props: {
   engine: EngineTurn | undefined;
   writing: boolean;
   waitingOnApp?: boolean;
-}): { phrase: string; waiting: boolean } {
+}): { phrase: string; waiting: boolean; talking: boolean } {
   const { engine } = props;
   if (props.waitingOnApp || engine?.asks.some((ask) => !ask.settled))
-    return { phrase: "Waiting for you", waiting: true };
+    return { phrase: "Waiting for you", waiting: true, talking: false };
   if (engine?.plan?.complete && engine.plan.status === "awaiting_review")
-    return { phrase: "Waiting for you to review the plan", waiting: true };
+    return { phrase: "Waiting for you to review the plan", waiting: true, talking: false };
   if (engine?.retry)
     return {
       phrase: `Retrying, attempt ${engine.retry.attempt}${engine.retry.max ? ` of ${engine.retry.max}` : ""}`,
       waiting: false,
+      talking: false,
     };
-  if (engine?.compacting) return { phrase: "Compacting the conversation", waiting: false };
+  if (engine?.compacting)
+    return { phrase: "Compacting the conversation", waiting: false, talking: false };
   const running = [...(props.progress ?? [])]
     .reverse()
     .find((item) => item.type === "tool" && item.state === "running");
   if (running?.type === "tool") {
     const { verb, subject } = toolParts(running.name, true, running.args);
     const target = stepTarget(running) || subject;
-    return { phrase: target ? `${verb} ${target}` : verb, waiting: false };
+    return { phrase: target ? `${verb} ${target}` : verb, waiting: false, talking: false };
   }
   if (engine?.background)
     return {
       phrase: `Waiting for ${engine.background} background ${engine.background === 1 ? "task" : "tasks"}`,
       waiting: false,
+      talking: false,
     };
-  return { phrase: props.writing ? "Writing" : "Thinking", waiting: false };
+  return { phrase: props.writing ? "Writing" : "Thinking", waiting: false, talking: true };
 }

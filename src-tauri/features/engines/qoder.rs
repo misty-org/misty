@@ -61,6 +61,9 @@ impl Engine for QoderEngine {
         true
     }
 
+    fn concepts(&self) -> super::concepts::Concepts {
+        super::concepts::Concepts::ACP
+    }
     fn supports_images(&self) -> bool {
         true
     }

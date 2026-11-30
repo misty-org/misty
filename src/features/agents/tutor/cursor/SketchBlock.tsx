@@ -131,8 +131,8 @@ export function SketchBlock({ source }: { source: string }) {
       const name = `${(sketch.header.title || "Sketch from Misty").replace(/[\\/:*?"<>|]/g, " ").trim()}.excalidraw`;
       await spacesGateway
         .get()
-        .saveToDrive(spaceId, "/", name, new Blob([file], { type: "application/json" }));
-      notify({ message: `Saved ${name} to Files` });
+        .saveArtifact(spaceId, name, new Blob([file], { type: "application/json" }));
+      notify({ message: `Saved ${name} to artifacts` });
     } catch {
       setNotice("Misty couldn't save this sketch. Try again.");
     } finally {

@@ -1,18 +1,19 @@
 import type { FileItem } from "../model";
 import { diskSource } from "./disk_source";
-import { driveSource } from "./drive_source";
 import { projectSource } from "./project_source";
+import { cloudSource, remoteSource } from "./remote_source";
 import type { FileSourceAdapter, SourceKind } from "./source_types";
 import { trashSource } from "./trash_source";
 
 const adapters: Record<SourceKind, FileSourceAdapter> = {
   disk: diskSource,
   project: projectSource,
-  drive: driveSource,
   trash: trashSource,
+  source: remoteSource,
 };
 
-export const sourceOf = (item: FileItem): FileSourceAdapter => adapters[item.source.kind];
+export const sourceOf = (item: FileItem): FileSourceAdapter =>
+  item.source.kind === "source" && item.source.writable ? cloudSource : adapters[item.source.kind];
 
 export function bySource(items: FileItem[]): [FileSourceAdapter, FileItem[]][] {
   const groups = new Map<FileSourceAdapter, FileItem[]>();
@@ -25,6 +26,6 @@ export function bySource(items: FileItem[]): [FileSourceAdapter, FileItem[]][] {
 
 export { diskFolder } from "./disk_source";
 export { projectFolder } from "./project_source";
-export { driveFolder, listDriveFolder } from "./drive_source";
 export { listTrash } from "./trash_source";
+export { createInSource } from "./remote_source";
 export { failuresOf, type FileSourceAdapter } from "./source_types";

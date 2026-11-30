@@ -54,8 +54,9 @@ pub fn run_event(app: &AppHandle, event: RunEvent) {
         crate::project::terminal::close_all();
         tauri::async_runtime::block_on(crate::engines::shutdown());
         crate::engine_config::shutdown();
-        crate::spaces_drive::shutdown();
-        crate::apps::app_server::shutdown();
+        crate::background::shutdown();
+        crate::server_api::shutdown();
+        tauri::async_runtime::block_on(crate::apps::app_server::shutdown());
     }
 }
 

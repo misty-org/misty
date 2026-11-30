@@ -26,7 +26,7 @@ function message(text: string, over: Partial<SpaceMessage> = {}): SpaceMessage {
     sender_name: "Ana",
     sender_kind: "person",
     content: [{ type: "text", text }],
-    file_node_ids: [],
+    artifacts: [],
     created_at: new Date(now - 60_000).toISOString(),
     ...over,
   };

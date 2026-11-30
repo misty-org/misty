@@ -11,7 +11,7 @@ use file_access::Access;
 use serde::Serialize;
 
 use super::listing::io_text;
-use super::{blocking, failed, gated, person_window};
+use super::{failed, gated};
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Change {
@@ -20,6 +20,10 @@ pub enum Change {
     Moved(Vec<(PathBuf, PathBuf)>),
     Copied(Vec<PathBuf>),
     Trashed(Vec<String>),
+    Attributes {
+        path: PathBuf,
+        before: super::arrange::Kept,
+    },
 }
 
 const MOST: usize = 50;
@@ -63,16 +67,18 @@ pub fn record(window: &str, label: &'static str, change: Change) {
         .record(label, change);
 }
 
-fn state_of(window: &str) -> UndoState {
+pub(crate) fn state_of(window: &str) -> UndoState {
     windows().get(window).map(Stacks::state).unwrap_or_default()
 }
 
-#[derive(Debug, Default, PartialEq, Serialize)]
+#[derive(Debug, Default, PartialEq, Serialize, ts_rs::TS)]
 #[serde(rename_all = "camelCase")]
 pub struct UndoState {
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
     pub undo: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
     pub redo: Option<String>,
 }
 
@@ -179,6 +185,10 @@ fn revert(change: Change) -> Reverted {
             }
         },
         Change::Moved(pairs) => revert_moves(pairs),
+        Change::Attributes { path, before } => match super::arrange::put_back(&path, &before) {
+            Ok(now) => Reverted::done(Change::Attributes { path, before: now }),
+            Err(error) => Reverted::failed(Change::Attributes { path, before }, error),
+        },
         Change::Trashed(ids) => {
             let (result, left) = super::trash::put_back_ids(&ids);
             Reverted {
@@ -209,7 +219,7 @@ fn trash_again(paths: Vec<PathBuf>, keep: impl Fn(Vec<PathBuf>) -> Change) -> Re
     }
 }
 
-fn step(window: &str, undoing: bool) -> Result<UndoState, String> {
+pub(crate) fn step(window: &str, undoing: bool) -> Result<UndoState, String> {
     let taken = {
         let mut windows = windows();
         let stacks = windows.entry(window.to_owned()).or_default();
@@ -246,41 +256,6 @@ fn step(window: &str, undoing: bool) -> Result<UndoState, String> {
         Some(error) if nothing_done => Err(error),
         _ => Ok(state_of(window)),
     }
-}
-
-#[tauri::command]
-pub async fn files_undo_state(webview: tauri::Webview) -> Result<UndoState, String> {
-    person_window(&webview)?;
-    let window = webview.label().to_owned();
-    blocking(move || Ok(state_of(&window))).await
-}
-
-#[tauri::command]
-pub async fn files_undo(
-    app: tauri::AppHandle,
-    webview: tauri::Webview,
-) -> Result<UndoState, String> {
-    person_window(&webview)?;
-    let window = webview.label().to_owned();
-    blocking(move || {
-        super::trash::attach(&app);
-        step(&window, true)
-    })
-    .await
-}
-
-#[tauri::command]
-pub async fn files_redo(
-    app: tauri::AppHandle,
-    webview: tauri::Webview,
-) -> Result<UndoState, String> {
-    person_window(&webview)?;
-    let window = webview.label().to_owned();
-    blocking(move || {
-        super::trash::attach(&app);
-        step(&window, false)
-    })
-    .await
 }
 
 #[cfg(test)]
