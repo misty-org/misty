@@ -46,39 +46,6 @@ fn children(pid: i32) -> Vec<i32> {
     buffer
 }
 
-#[cfg(target_os = "linux")]
-#[allow(clippy::disallowed_methods)]
-fn start_time(pid: i32) -> Option<(u64, u64)> {
-    let stat = std::fs::read_to_string(format!("/proc/{pid}/stat")).ok()?;
-    let rest = &stat[stat.rfind(')')? + 1..];
-    let ticks = rest.split_whitespace().nth(19)?.parse().ok()?;
-    Some((ticks, 0))
-}
-
-#[cfg(target_os = "linux")]
-#[allow(clippy::disallowed_methods)]
-fn children(pid: i32) -> Vec<i32> {
-    let mut found = Vec::new();
-    for task in std::fs::read_dir(format!("/proc/{pid}/task"))
-        .into_iter()
-        .flatten()
-        .flatten()
-    {
-        let Ok(list) = std::fs::read_to_string(task.path().join("children")) else {
-            continue;
-        };
-        found.extend(
-            list.split_whitespace()
-                .filter_map(|child| child.parse::<i32>().ok())
-                .filter(|child| *child > 1),
-        );
-        if found.len() >= 512 {
-            break;
-        }
-    }
-    found
-}
-
 fn record(root: i32, seen: &Seen) {
     let mut queue = vec![root];
     let mut visited = 0;

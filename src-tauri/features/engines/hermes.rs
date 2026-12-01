@@ -115,19 +115,8 @@ mod tests {
     #[test]
     fn runs_as_an_acp_server_without_bypass() {
         let req = SendRequest {
-            session_id: None,
-            workspace: std::env::temp_dir(),
-            prompt: "hi".into(),
-            prompt_contributions: Vec::new(),
-            images: Vec::new(),
-            model: None,
-            effort: None,
-            service_tier: None,
             permission: Some("bypass".into()),
-            additional_dirs: Vec::new(),
-            provider_id: None,
-            mcp_servers: None,
-            allowed_tools: None,
+            ..SendRequest::for_test(std::env::temp_dir(), "hi")
         };
         let built = HermesEngine.host_command(&req, "hermes").unwrap();
         let args: Vec<String> = built

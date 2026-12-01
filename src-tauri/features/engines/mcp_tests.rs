@@ -111,3 +111,14 @@ fn a_tool_result_keeps_its_text_its_pictures_and_whether_it_failed() {
     assert_eq!(shown.content.len(), 2);
     assert!(matches!(shown.content[1], ContentBlock::Image(_)));
 }
+
+#[test]
+fn most_tools_wait_behind_the_gateway_by_area() {
+    assert_eq!(area_of("files_read"), Some("computer"));
+    assert_eq!(area_of("file_read"), Some("space"));
+    assert_eq!(area_of("task_get"), Some("projects"));
+    assert_eq!(area_of("integration_execute"), Some("integrations"));
+    assert_eq!(area_of("browser_snapshot"), None);
+    assert_eq!(area_of("recall"), None);
+    assert!(is_misty_wire_name(MISTY_TOOLS) && is_misty_wire_name(MISTY_CALL));
+}

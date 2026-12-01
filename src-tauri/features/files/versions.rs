@@ -371,3 +371,7 @@ pub async fn files_version_copy(
 pub fn agent_versions(path: &Path) -> Value {
     serde_json::json!(list(path))
 }
+
+#[cfg(test)]
+#[path = "versions_tests.rs"]
+pub(crate) mod tests;

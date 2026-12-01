@@ -3,7 +3,7 @@ use std::path::Path;
 use super::super::downloads::{self, Checksum};
 use super::super::ProgressReporter;
 use super::Target;
-use crate::engines::support::paths::engine_install_dir;
+use crate::engine_support::paths::engine_install_dir;
 
 const RELEASES: &str = "https://releases.openai.com/codex";
 const GITHUB_LATEST: &str = "https://api.github.com/repos/openai/codex/releases/latest";
@@ -17,7 +17,6 @@ pub(in super::super) fn codex_target(target: Target) -> Option<String> {
     };
     let rest = match target.os {
         "macos" => "apple-darwin",
-        "linux" => "unknown-linux-musl",
         "windows" => "pc-windows-msvc",
         _ => return None,
     };

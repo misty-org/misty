@@ -101,7 +101,7 @@
         "readOnly": false
       },
       {
-        "description": "Search the Space's Lab notebooks and messages at once, ranked by relevance. Use it when you do not know where something is; then read the item with its own tool.",
+        "description": "Search the Space's notes and messages at once, ranked by relevance. Use it when you do not know where something is; then read the item with its own tool.",
         "locality": "server",
         "name": "search.all",
         "readOnly": true

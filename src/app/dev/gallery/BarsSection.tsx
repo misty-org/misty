@@ -161,9 +161,6 @@ export function BarsSection() {
             >
               <div className="grid gap-2 p-3">
                 <Text size="body">Three agents are working.</Text>
-                <Text size="meta" tone="muted">
-                  Studio only: everywhere else panes are flat.
-                </Text>
               </div>
             </FloatingPanel>
           ) : (

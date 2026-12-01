@@ -252,3 +252,7 @@ pub(crate) fn found_item(sources: &Sources, all: &[Source], hit: Hit) -> Option<
         "score": hit.score,
     }))
 }
+
+#[cfg(test)]
+#[path = "search_tests.rs"]
+mod tests;

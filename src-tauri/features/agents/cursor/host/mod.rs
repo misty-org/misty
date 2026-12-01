@@ -224,7 +224,7 @@ fn require_overlay(webview: &Webview) -> Result<(), String> {
     if overlay {
         Ok(())
     } else {
-        Err("Only Tutor's overlay can ask for this.".into())
+        Err("Only the cursor's overlay can ask for this.".into())
     }
 }
 

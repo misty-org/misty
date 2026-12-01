@@ -16,22 +16,16 @@ const OWN_SOURCES: &str = if cfg!(windows) {
     "'self' misty-app:"
 };
 
+#[cfg(test)]
 fn policy(frame_parent: &str, inline_scripts: bool, hosts: &[String]) -> String {
-    server_policy(frame_parent, inline_scripts, false, hosts, None)
+    scripts_policy(frame_parent, inline_scripts, false, hosts)
 }
 
-fn local_server(url: &str) -> bool {
-    url.strip_prefix("http://127.0.0.1:")
-        .and_then(|port| port.parse::<u16>().ok())
-        .is_some_and(|port| port > 0)
-}
-
-fn server_policy(
+fn scripts_policy(
     frame_parent: &str,
     inline_scripts: bool,
     eval_scripts: bool,
     hosts: &[String],
-    server: Option<&str>,
 ) -> String {
     let inline = match (inline_scripts, eval_scripts) {
         (true, true) => " 'unsafe-inline' 'unsafe-eval'",
@@ -39,14 +33,11 @@ fn server_policy(
         (false, true) => " 'unsafe-eval'",
         (false, false) => "",
     };
-    let mut network: String = hosts
+    let network: String = hosts
         .iter()
         .filter(|host| super::manifest::valid_host(host))
         .map(|host| format!(" https://{host} wss://{host}"))
         .collect();
-    if let Some(url) = server.filter(|url| local_server(url)) {
-        network.push_str(&format!(" {url}"));
-    }
     format!(
         "default-src 'none'; script-src {own} 'wasm-unsafe-eval'{inline}; style-src {own} 'unsafe-inline'; \
          img-src {own} data: blob:{network}; font-src {own} data:; media-src {own} blob: data:{network}; \
@@ -56,19 +47,8 @@ fn server_policy(
     )
 }
 
-const SHIM: &str = include_str!("shim.js");
-const SHIM_PATH: &str = "/__misty/shim.js";
-const SHIM_TAG: &str = r#"<script src="/__misty/shim.js"></script>"#;
 
-const SCREEN: &str = include_str!("screen.js");
-const SCREEN_PATH: &str = "/__misty/screen.js";
 const VIEW_PATH: &str = "/__misty/mcp-view";
-const SERVER_FILE: &str = "__misty/server.js";
-const SCREEN_TAG: &str = r#"<script src="/__misty/screen.js"></script>"#;
-
-pub(crate) fn with_shim(html: &[u8]) -> Vec<u8> {
-    with_tag(html, SHIM_TAG)
-}
 
 fn with_tag(html: &[u8], tag: &str) -> Vec<u8> {
     let lower = html.to_ascii_lowercase();
@@ -115,7 +95,7 @@ async fn serve_page(
     let mount = frames::mount_of(label).ok_or(StatusCode::FORBIDDEN)?;
     match requested(request.uri()).ok_or(StatusCode::FORBIDDEN)? {
         Target::Bytes(reference) => page_bytes(request, mount, &reference),
-        Target::Shim | Target::Screen | Target::View if frames::serves(label, None) => {
+        Target::View if frames::serves(label, None) => {
             serve(request, frame_parent).await
         }
         Target::App { id, version, .. } if frames::runs(mount, &id, &version) => {
@@ -174,8 +154,6 @@ fn status(code: StatusCode) -> Response<Cow<'static, [u8]>> {
 
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) enum Target {
-    Shim,
-    Screen,
     View,
     Bytes(String),
     App {
@@ -187,12 +165,6 @@ pub(crate) enum Target {
 
 pub(crate) fn requested(uri: &tauri::http::Uri) -> Option<Target> {
     let path = uri.path();
-    if path == SHIM_PATH {
-        return Some(Target::Shim);
-    }
-    if path == SCREEN_PATH {
-        return Some(Target::Screen);
-    }
     if path == VIEW_PATH {
         return Some(Target::View);
     }
@@ -260,50 +232,16 @@ async fn serve(
 ) -> Result<Response<Cow<'static, [u8]>>, StatusCode> {
     let target = requested(request.uri()).ok_or(StatusCode::FORBIDDEN)?;
     let (id, version, requested_file) = match target {
-        Target::Shim => {
-            return reply(
-                SHIM.as_bytes().to_vec(),
-                "text/javascript; charset=utf-8",
-                policy(frame_parent, false, &[]),
-            )
-        }
-        Target::Screen => {
-            return reply(
-                SCREEN.as_bytes().to_vec(),
-                "text/javascript; charset=utf-8",
-                policy(frame_parent, false, &[]),
-            )
-        }
         Target::View => return view_page(request),
         Target::Bytes(_) => return Err(StatusCode::FORBIDDEN),
         Target::App { id, version, file } => (id, version, file),
     };
-    let (mime, body, scripts, hosts, server, views) = tokio::task::spawn_blocking(move || {
+    let (mime, body, scripts, hosts, views) = tokio::task::spawn_blocking(move || {
         let dir = bundle::locate(&id, &version).map_err(|_| StatusCode::NOT_FOUND)?;
         let manifest = bundle::manifest_in(&dir, &id, &version)
             .ok()
             .flatten()
             .ok_or(StatusCode::NOT_FOUND)?;
-        let server = if manifest.server {
-            super::app_server::current_url(&id).filter(|url| local_server(url))
-        } else {
-            None
-        };
-        if manifest.server && requested_file == SERVER_FILE {
-            let script = format!(
-                "window.__MISTY_APP_SERVER__ = {};\n",
-                serde_json::to_string(&server.clone().unwrap_or_default())
-                    .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
-            );
-            return Ok::<_, StatusCode>((
-                "text/javascript; charset=utf-8",
-                script.into_bytes(),
-                (false, false),
-                Vec::new(),
-                server,
-                false,
-            ));
-        }
         let file = if requested_file.is_empty() {
             manifest.entry.clone()
         } else {
@@ -320,23 +258,12 @@ async fn serve(
         if super::added_files::refused(&id, &version, &file, &body) {
             return Err(StatusCode::NOT_FOUND);
         }
-        if manifest.shim && file == manifest.entry {
-            body = with_shim(&body);
-        }
         if file == manifest.entry {
-            let adapts = manifest.mcp == Some(super::manifest::McpKind::Adapter)
-                || manifest.collab == Some(super::manifest::CollabKind::Adapter);
-            if let (true, Some(adapter)) = (adapts, manifest.adapter.as_deref()) {
+            let integrated = manifest.mcp == Some(super::manifest::McpKind::Integration)
+                || manifest.collab == Some(super::manifest::CollabKind::Integration);
+            if let (true, Some(integration)) = (integrated, manifest.integration.as_deref()) {
                 let up = "../".repeat(manifest.entry.matches('/').count());
-                body = with_tag(&body, &format!(r#"<script src="{up}{adapter}"></script>"#));
-            }
-            body = with_tag(&body, SCREEN_TAG);
-            if manifest.server {
-                let up = "../".repeat(manifest.entry.matches('/').count());
-                body = with_tag(
-                    &body,
-                    &format!(r#"<script src="{up}{SERVER_FILE}"></script>"#),
-                );
+                body = with_tag(&body, &format!(r#"<script src="{up}{integration}"></script>"#));
             }
         }
         let hosts: Vec<String> = manifest
@@ -349,19 +276,12 @@ async fn serve(
             body,
             (manifest.inline_scripts, manifest.eval_scripts),
             hosts,
-            server,
             manifest.mcp == Some(super::manifest::McpKind::McpApps),
         ))
     })
     .await
     .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)??;
-    let policy = server_policy(
-        frame_parent,
-        scripts.0,
-        scripts.1,
-        &hosts,
-        server.as_deref(),
-    );
+    let policy = scripts_policy(frame_parent, scripts.0, scripts.1, &hosts);
     let policy = if views {
         policy.replace("frame-src 'none'", &format!("frame-src {OWN_SOURCES}"))
     } else {

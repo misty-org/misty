@@ -10,7 +10,7 @@ use tauri::Manager;
 
 pub fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     file_access::configure(app.handle());
-    #[cfg(any(target_os = "macos", windows, target_os = "linux"))]
+    #[cfg(any(target_os = "macos", windows))]
     crate::computer_use::init(app.handle());
     #[cfg(target_os = "macos")]
     crate::app::macos_window_effects::mac_pip_observer::install(app.handle());
@@ -52,7 +52,6 @@ pub fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     crate::sources_app::open(app.handle());
     crate::background::start(app.handle());
     crate::sources_app::start();
-    crate::agents::outside_agents::start(app.handle());
     crate::engines::chat_folder::retire_agent_folders(app.handle());
     crate::server_api::init(app.handle());
     {
@@ -77,13 +76,13 @@ pub fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     #[cfg(desktop)]
     app.manage(BrowserSessionState::default());
     app.manage(crate::agents::task_scopes::AgentWorkspaceState::default());
-    #[cfg(any(target_os = "macos", windows, target_os = "linux"))]
+    #[cfg(any(target_os = "macos", windows))]
     app.manage(std::sync::Arc::new(
         crate::agents::cursor::CursorCompanionState::default(),
     ));
-    #[cfg(any(target_os = "macos", windows, target_os = "linux"))]
+    #[cfg(any(target_os = "macos", windows))]
     app.manage(voice::DictationState::default());
-    #[cfg(any(target_os = "macos", windows, target_os = "linux"))]
+    #[cfg(any(target_os = "macos", windows))]
     app.manage(voice::CaptureState::default());
     app.manage(voice::ShareAudioState::default());
     voice_speech::use_helper(voice::speech::helper_command);

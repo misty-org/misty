@@ -55,7 +55,6 @@ import { addLocationAction, SourceSections } from "./SourceRows";
 import { AlbumRows } from "./AlbumRows";
 import { PlaceRow, TagRow } from "./SidebarRows";
 import { useAlbums } from "./use_albums";
-import { PeopleRows, usePeopleShown } from "./PeopleRows";
 
 function Section({
   id,
@@ -253,7 +252,6 @@ export function FilesSidebar({
     .filter((volume) => volume.kind === "network" && !listed.has(volume.mount))
     .map((volume) => ({ name: volume.name, path: volume.mount, removable: false, network: true }));
   const drives = [...(places?.drives ?? []), ...shares];
-  const people = usePeopleShown();
   const sectionProps = { folded, onFold };
 
   return (
@@ -343,11 +341,6 @@ export function FilesSidebar({
           {...sectionProps}
         >
           <AlbumRows current={current} onGo={onGo} />
-        </Section>
-      ) : null}
-      {granted && people.length ? (
-        <Section id="people" title="People" {...sectionProps}>
-          <PeopleRows current={current} onGo={onGo} />
         </Section>
       ) : null}
       {granted && drives.length ? (

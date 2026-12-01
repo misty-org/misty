@@ -1,0 +1,150 @@
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { useSidebarCollapsedStore } from "@/app/shell/sidebar_collapsed";
+import { useSidebarWidthStore } from "@/app/shell/sidebar_width";
+
+const native = vi.hoisted(() => ({
+  tauri: false,
+  tracking: vi.fn(),
+  suspended: vi.fn(),
+  modernStyle: vi.fn(async () => undefined),
+  lights: vi.fn(async () => undefined),
+}));
+
+vi.mock("@/shared/platform/tauri", () => ({ hasTauriInternals: () => native.tauri }));
+vi.mock("@tauri-apps/api/window", () => ({ getCurrentWindow: () => ({ label: "window-main" }) }));
+vi.mock("@/native/runtime", () => ({
+  enableModernWindowStyle: native.modernStyle,
+  setTrafficLightsVisible: native.lights,
+  trafficLightOffsetDefault: { x: 0, y: 0 },
+  trafficLightRestY: 10,
+}));
+vi.mock("@/features/app-windows", () => ({
+  setBrowserPointerTrackingEnabled: native.tracking,
+  setBrowserWebviewsSuspended: native.suspended,
+}));
+
+const { SidebarDrawer } = await import("./SidebarDrawer");
+
+const box = { left: 0, top: 0, right: 300, bottom: 800, width: 300, height: 800, x: 0, y: 0 };
+const realRect = Element.prototype.getBoundingClientRect;
+
+function show(side: "left" | "right" = "left") {
+  return render(
+    <SidebarDrawer side={side} gridColumn={1} footer={<span>Profile</span>}>
+      <span>Sidebar rows</span>
+    </SidebarDrawer>,
+  );
+}
+
+const drawer = (container: HTMLElement) =>
+  container.querySelector<HTMLElement>(".misty-sidebar-drawer")!;
+
+function pointer(x: number, y = 100) {
+  act(() => {
+    window.dispatchEvent(new MouseEvent("pointermove", { clientX: x, clientY: y }));
+  });
+}
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  native.tauri = false;
+  for (const fn of [native.tracking, native.suspended, native.modernStyle, native.lights])
+    fn.mockClear();
+  Element.prototype.getBoundingClientRect = () => box as DOMRect;
+  HTMLElement.prototype.setPointerCapture = () => undefined;
+  useSidebarCollapsedStore.setState({ collapsed: false });
+  useSidebarWidthStore.setState({ width: 320 });
+});
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+  Element.prototype.getBoundingClientRect = realRect;
+});
+
+describe("the sidebar drawer", () => {
+  it("shows the sidebar and its footer while open", () => {
+    const { container } = show();
+    expect(screen.getByText("Sidebar rows")).toBeTruthy();
+    expect(screen.getByText("Profile")).toBeTruthy();
+    expect(drawer(container).dataset.collapsed).toBeUndefined();
+    expect(screen.getByRole("separator", { name: "Resize sidebar" })).toBeTruthy();
+  });
+
+  it("slides out from the window's edge while hidden, and back once the pointer leaves", () => {
+    useSidebarCollapsedStore.setState({ collapsed: true });
+    const { container } = show();
+    expect(native.tracking).toHaveBeenCalledWith(true);
+    expect(screen.queryByRole("separator")).toBeNull();
+    pointer(3);
+    expect(drawer(container).dataset.revealed).toBe("true");
+    expect(native.suspended).toHaveBeenCalledWith(true, "sidebar-reveal");
+    pointer(150);
+    act(() => void vi.advanceTimersByTime(500));
+    expect(drawer(container).dataset.revealed).toBe("true");
+    pointer(600);
+    pointer(650);
+    act(() => void vi.advanceTimersByTime(200));
+    expect(drawer(container).dataset.revealed).toBeUndefined();
+  });
+
+  it("follows the pointer over native pages too", () => {
+    useSidebarCollapsedStore.setState({ collapsed: true });
+    const { container } = show("right");
+    act(() => {
+      window.dispatchEvent(new CustomEvent("misty:browser-pointer", { detail: { x: 296, y: 50 } }));
+      window.dispatchEvent(
+        new CustomEvent("misty:browser-pointer", { detail: { x: Number.NaN, y: 50 } }),
+      );
+    });
+    expect(drawer(container).dataset.revealed).toBe("true");
+  });
+
+  it("stops revealing once the sidebar is pinned open again", () => {
+    useSidebarCollapsedStore.setState({ collapsed: true });
+    const { container, unmount } = show();
+    pointer(3);
+    act(() => useSidebarCollapsedStore.setState({ collapsed: false }));
+    expect(drawer(container).dataset.revealed).toBeUndefined();
+    unmount();
+    expect(native.tracking).toHaveBeenLastCalledWith(false);
+  });
+
+  it("resizes when its edge is dragged, and puts the width back on a double click", () => {
+    show();
+    const handle = screen.getByRole("separator", { name: "Resize sidebar" });
+    fireEvent.pointerDown(handle, { button: 2 });
+    expect(native.suspended).not.toHaveBeenCalledWith(true, "sidebar-resize");
+    fireEvent.pointerDown(handle, { button: 0, pointerId: 1 });
+    expect(native.suspended).toHaveBeenCalledWith(true, "sidebar-resize");
+    fireEvent.pointerMove(handle, { clientX: 400 });
+    expect(useSidebarWidthStore.getState().width).toBeGreaterThan(320);
+    fireEvent.pointerUp(handle);
+    expect(native.suspended).toHaveBeenCalledWith(false, "sidebar-resize");
+    fireEvent.doubleClick(handle);
+    expect(useSidebarWidthStore.getState().width).toBe(320);
+  });
+
+  it("hides the sidebar when dragged far enough in", () => {
+    show();
+    const handle = screen.getByRole("separator", { name: "Resize sidebar" });
+    fireEvent.pointerDown(handle, { button: 0, pointerId: 1 });
+    fireEvent.pointerMove(handle, { clientX: 20 });
+    expect(useSidebarCollapsedStore.getState().collapsed).toBe(true);
+    expect(native.suspended).toHaveBeenCalledWith(true, "sidebar-toggle");
+    act(() => void vi.advanceTimersByTime(400));
+    expect(native.suspended).toHaveBeenCalledWith(false, "sidebar-toggle");
+  });
+
+  it("moves the Mac's window buttons with the sidebar in the desktop app", () => {
+    native.tauri = true;
+    const { unmount } = show();
+    expect(native.modernStyle).toHaveBeenCalled();
+    expect(native.lights).toHaveBeenCalledWith(true, expect.any(Number), 0);
+    act(() => useSidebarCollapsedStore.setState({ collapsed: true }));
+    expect(native.lights).toHaveBeenLastCalledWith(false, expect.any(Number), 300);
+    unmount();
+    expect(native.lights).toHaveBeenLastCalledWith(true);
+    expect(native.modernStyle).toHaveBeenCalledTimes(2);
+  });
+});

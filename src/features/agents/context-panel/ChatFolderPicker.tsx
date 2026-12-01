@@ -57,7 +57,7 @@ function FolderMenu(props: {
     else setCloning(project);
   };
   const value = props.projectId
-    ? (currentProject?.name ?? props.projectRepo?.split("/").pop() ?? "Project")
+    ? (currentProject?.name || props.projectRepo?.split("/").pop() || "Project")
     : props.current
       ? folderName(props.current)
       : props.scratch
@@ -177,6 +177,8 @@ export function ChatFolderPicker({
           spaceId: picked.spaceId,
           projectId: picked.id,
           repo: picked.repo,
+          key: picked.key,
+          name: picked.name,
         })
       }
       onPick={(path) =>

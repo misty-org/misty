@@ -22,7 +22,7 @@ use file_access::{
     Access,
 };
 use serde::Serialize;
-use tauri::{AppHandle, Emitter};
+use tauri::{AppHandle, Emitter, Runtime};
 
 use super::entry::FileEntry;
 use super::fs_events::{self, Event, Feeder};
@@ -132,7 +132,7 @@ fn wanted(events: Vec<Event>) -> Vec<Event> {
         .collect()
 }
 
-fn started(app: &AppHandle) -> Result<(), String> {
+fn started<R: Runtime>(app: &AppHandle<R>) -> Result<(), String> {
     if FEEDER.get().is_some() {
         return Ok(());
     }
@@ -148,7 +148,7 @@ fn started(app: &AppHandle) -> Result<(), String> {
         .map_err(|error| format!("Files couldn't follow folders: {error}"))
 }
 
-fn gather(events: fs_events::Subscription, app: &AppHandle) {
+fn gather<R: Runtime>(events: fs_events::Subscription, app: &AppHandle<R>) {
     while let Some(first) = events.recv() {
         let started = Instant::now();
         let mut batch = wanted(first.events);
@@ -255,7 +255,7 @@ fn rebase(entry: &FileEntry, from: &Path, to: &Path) -> FileEntry {
     entry
 }
 
-fn tell(app: &AppHandle, state: &State, key: &Key, delta: &Delta, reset: bool) {
+fn tell<R: Runtime>(app: &AppHandle<R>, state: &State, key: &Key, delta: &Delta, reset: bool) {
     let Some(folder) = state.folders.get(key) else {
         return;
     };
@@ -286,7 +286,7 @@ fn tell(app: &AppHandle, state: &State, key: &Key, delta: &Delta, reset: bool) {
     }
 }
 
-fn apply(app: &AppHandle, events: &[Event]) {
+fn apply<R: Runtime>(app: &AppHandle<R>, events: &[Event]) {
     let keys: Vec<Key> = state().folders.keys().cloned().collect();
     let reals: BTreeSet<PathBuf> = keys.iter().map(|(real, _)| real.clone()).collect();
     let plans = plan(reals.iter(), events);
@@ -297,7 +297,7 @@ fn apply(app: &AppHandle, events: &[Event]) {
     }
 }
 
-fn refresh(app: &AppHandle, key: &Key, work: &Work) {
+fn refresh<R: Runtime>(app: &AppHandle<R>, key: &Key, work: &Work) {
     let shown = {
         let mut state = state();
         let Some(folder) = state.folders.get_mut(key) else {
@@ -422,8 +422,8 @@ fn resend(real: &Path, names: BTreeSet<OsString>, stale: bool) {
     feeder.feed(events);
 }
 
-fn open(
-    app: &AppHandle,
+fn open<R: Runtime>(
+    app: &AppHandle<R>,
     asked: &Path,
     hidden: bool,
     webview: String,
@@ -661,3 +661,7 @@ mod tests {
         assert!(delta.is_empty());
     }
 }
+
+#[cfg(test)]
+#[path = "watch_tests.rs"]
+mod live_tests;

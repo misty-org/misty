@@ -15,7 +15,6 @@ describe("useDesktopBootstrap", () => {
   let root: Root;
 
   beforeEach(() => {
-    (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
     container = document.createElement("div");
     document.body.append(container);
     root = createRoot(container);
@@ -37,7 +36,6 @@ describe("useDesktopBootstrap", () => {
     await act(async () => root.unmount());
     container.remove();
     useSettingsStore.setState({ settings: null });
-    delete (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT;
   });
 
   it("keeps the settings snapshot stable when derived preferences contain arrays", async () => {

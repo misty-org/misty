@@ -2,8 +2,8 @@
 // See NOTICE.
 
 use super::{clean, de_count, de_opt_string, model_or_unknown, UsageEvent};
-use crate::engine_config::usage_stats::time::parse_iso_ms;
-use crate::engine_config::usage_stats::types::Tokens;
+use crate::usage_stats::time::parse_iso_ms;
+use crate::usage_stats::types::Tokens;
 use serde::Deserialize;
 
 #[derive(Deserialize)]
@@ -48,7 +48,7 @@ struct Usage {
 
 const SYNTHETIC_MODEL: &str = "<synthetic>";
 
-pub(crate) struct ClaudeParser;
+pub struct ClaudeParser;
 
 impl ClaudeParser {
     pub fn wants(&self, line: &[u8]) -> bool {

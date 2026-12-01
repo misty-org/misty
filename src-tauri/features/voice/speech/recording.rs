@@ -136,3 +136,7 @@ fn words_of(phrase: voice_speech::Phrase) -> Vec<voice_speech::Word> {
         })
         .collect()
 }
+
+#[cfg(test)]
+#[path = "recording_tests.rs"]
+mod tests;

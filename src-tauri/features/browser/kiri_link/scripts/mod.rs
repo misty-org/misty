@@ -1,8 +1,7 @@
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, LogicalPosition, Manager};
 
-pub(in crate::browser) const BROWSER_VIEWPORT_SCRIPT: &str =
-    concat!("\n", include_str!("viewport.js"));
+pub(in crate::browser) const BROWSER_VIEWPORT_SCRIPT: &str = misty_page_runtime::browser::VIEWPORT;
 
 pub(in crate::browser) fn browser_viewport_script(
     shortcut_token: &str,
@@ -10,10 +9,10 @@ pub(in crate::browser) fn browser_viewport_script(
     bindings: &[crate::browser::input::shortcuts::BrowserShortcutBinding],
 ) -> String {
     let bindings_json = serde_json::to_string(bindings).unwrap_or_else(|_| "[]".to_owned());
-    BROWSER_VIEWPORT_SCRIPT
+    format!("\n{BROWSER_VIEWPORT_SCRIPT}")
         .replace(
             "__MISTY_WINDOW_DRAG_PLACEHOLDER__",
-            include_str!("window_drag.js"),
+            misty_page_runtime::browser::WINDOW_DRAG,
         )
         .replace(
             "__KIRI_HOST_SENDER_PLACEHOLDER__",
@@ -22,7 +21,7 @@ pub(in crate::browser) fn browser_viewport_script(
         .replace(
             "__MISTY_BACKGROUND_PLACEHOLDER__",
             if cfg!(target_os = "macos") {
-                include_str!("background.js")
+                misty_page_runtime::browser::BACKGROUND
             } else {
                 ""
             },
@@ -30,7 +29,7 @@ pub(in crate::browser) fn browser_viewport_script(
         .replace(
             "__MISTY_CARET_PLACEHOLDER__",
             if cfg!(target_os = "macos") {
-                include_str!("caret.js")
+                misty_page_runtime::browser::CARET
             } else {
                 ""
             },
@@ -38,14 +37,14 @@ pub(in crate::browser) fn browser_viewport_script(
         .replace(
             "__MISTY_FULLSCREEN_PLACEHOLDER__",
             if cfg!(windows) {
-                include_str!("fullscreen.js")
+                misty_page_runtime::browser::FULLSCREEN
             } else {
                 ""
             },
         )
         .replace(
             "__MISTY_CONTEXT_MENU_PLACEHOLDER__",
-            include_str!("context_menu.js"),
+            misty_page_runtime::browser::CONTEXT_MENU,
         )
         .replace(
             "__MISTY_SHORTCUT_TOKEN_PLACEHOLDER__",
@@ -59,7 +58,7 @@ pub(in crate::browser) fn browser_viewport_script(
 }
 
 pub(in crate::browser) fn browser_status_script(shortcut_token: &str) -> String {
-    include_str!("status.js")
+    misty_page_runtime::browser::STATUS
         .replace(
             "__KIRI_HOST_SENDER_PLACEHOLDER__",
             kiri::channel::sender_script(),

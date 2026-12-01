@@ -10,10 +10,10 @@ use serde_json::{json, Value};
 use tokio::time::timeout;
 
 use super::acp_session::{
-    config_options_state, initialize_params, is_error_prefixed_text, non_empty,
-    session_state_update, session_update_from_notification, spawn_piped_acp, teardown, AcpProcess,
-    AcpSessionState, AcpUpdate, SpawnedAcp, PROMPT_TIMEOUT, RPC_HANDSHAKE_TIMEOUT,
-    SESSION_NEW_TIMEOUT, SESSION_RESUME_TIMEOUT,
+    config_options_state, extract_session_id, initialize_params, is_error_prefixed_text, non_empty,
+    session_state_update, session_update_from_notification, spawn_piped_acp, teardown,
+    usage_update, AcpProcess, AcpSessionState, AcpUpdate, SpawnedAcp, PROMPT_TIMEOUT,
+    RPC_HANDSHAKE_TIMEOUT, SESSION_NEW_TIMEOUT, SESSION_RESUME_TIMEOUT,
 };
 use super::{EngineEvent, SendRequest, TurnCore, TurnState, VirtualRunGuard};
 
@@ -44,6 +44,7 @@ fn attach_context_window(mut usage: Value) -> Value {
 
 const MODEL_PROBE_TIMEOUT: Duration = Duration::from_secs(15);
 const MODEL_PROBE_TOTAL: Duration = Duration::from_secs(20);
+const SESSION_ID_FIELDS: &[&str] = &["/sessionId", "/session_id", "/id"];
 
 fn misty_mode_id(mode: &str) -> String {
     match mode {
@@ -84,17 +85,6 @@ fn handshake_state(session_result: &Value, req: &SendRequest, bypass_set: bool) 
     }
     known.mode = known.mode.as_deref().map(misty_mode_id);
     known
-}
-
-fn extract_session_id(value: &Value) -> Option<String> {
-    value
-        .get("sessionId")
-        .or_else(|| value.get("session_id"))
-        .or_else(|| value.get("id"))
-        .and_then(Value::as_str)
-        .map(str::trim)
-        .filter(|value| !value.is_empty())
-        .map(str::to_string)
 }
 
 fn session_setting_error(setting: &str, value: &str, error: String) -> String {
@@ -329,7 +319,7 @@ async fn handshake(
             .await?
         }
     };
-    let session_id = extract_session_id(&session_result)
+    let session_id = extract_session_id(&session_result, SESSION_ID_FIELDS)
         .or_else(|| req.session_id.clone())
         .ok_or_else(|| "Qoder session handshake returned no sessionId".to_string())?;
     core.dispatch_event(state, EngineEvent::SessionId(session_id.clone()));
@@ -431,7 +421,7 @@ fn handle_session_update(
     view: &mut TurnView,
     params: &Value,
 ) {
-    if let Some(usage) = super::kimi_acp::usage(params) {
+    if let Some(usage) = usage_update(params) {
         view.last_usage = Some(usage.clone());
         core.dispatch_event(state, EngineEvent::Usage(usage));
     }
@@ -648,7 +638,8 @@ pub(crate) async fn fork_session(
     .await
     .map_err(|_| "Qoder took too long to fork the session".to_string())?
     .map_err(|error| parse_rpc_error_message(&error).trim().to_string())?;
-    extract_session_id(&result).ok_or_else(|| "Qoder's fork returned no sessionId".to_string())
+    extract_session_id(&result, SESSION_ID_FIELDS)
+        .ok_or_else(|| "Qoder's fork returned no sessionId".to_string())
 }
 
 const FORK_TOTAL: Duration = Duration::from_secs(120);

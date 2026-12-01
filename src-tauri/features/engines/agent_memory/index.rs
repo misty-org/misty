@@ -227,3 +227,7 @@ pub(crate) fn matching(
         .map_err(|error| error.to_string())?;
     Ok(rows.flatten().collect())
 }
+
+#[cfg(test)]
+#[path = "index_tests.rs"]
+mod tests;

@@ -65,21 +65,5 @@ uu_truncate = "0.12"
 uu_uniq = "0.12"
 uu_wc = "0.12"
 
-# This helper is a separate Cargo project and does not inherit the desktop profile. It's kept small:
-# a smaller binary starts and is checked faster.
 [dev-dependencies]
 tempfile = "3"
-
-[profile.dev]
-debug = 1
-incremental = false
-
-[profile.release]
-codegen-units = 1
-lto = "fat"
-opt-level = "s"
-strip = "symbols"
-panic = "abort"
-
-[profile.release.build-override]
-strip = false

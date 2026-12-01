@@ -67,7 +67,6 @@ pub(crate) async fn chat_command(folder: Option<&Path>) -> Result<Command, RpcEr
         None,
         None,
         None,
-        Vec::new(),
     )
     .map_err(RpcError::Failed)?;
     let mut command = launch.built.command;

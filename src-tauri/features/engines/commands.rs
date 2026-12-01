@@ -5,7 +5,7 @@ use crate::app::runtime::MistyRuntime;
 use super::support::EngineState;
 use super::{store, EngineInfo};
 
-pub(super) fn person_window(webview: &tauri::Webview) -> Result<(), String> {
+pub(super) fn person_window<R: tauri::Runtime>(webview: &tauri::Webview<R>) -> Result<(), String> {
     if crate::browser::app_windows::is_person_window(webview.label()) {
         Ok(())
     } else {
@@ -40,8 +40,8 @@ pub async fn engines_list(webview: tauri::Webview) -> Result<Vec<EngineInfo>, St
 }
 
 #[tauri::command]
-pub async fn engine_models(
-    webview: tauri::Webview,
+pub async fn engine_models<R: tauri::Runtime>(
+    webview: tauri::Webview<R>,
     engine: String,
 ) -> Result<Vec<super::EngineModel>, String> {
     person_window(&webview)?;
@@ -64,8 +64,8 @@ pub fn allow_linked_folders(db: &database::store::Store) {
 }
 
 #[tauri::command]
-pub async fn engine_catalog(
-    webview: tauri::Webview,
+pub async fn engine_catalog<R: tauri::Runtime>(
+    webview: tauri::Webview<R>,
     state: State<'_, MistyRuntime>,
     account: String,
     engine: String,
@@ -93,8 +93,8 @@ pub async fn engine_catalog(
 }
 
 #[tauri::command]
-pub async fn engine_answer_question(
-    webview: tauri::Webview,
+pub async fn engine_answer_question<R: tauri::Runtime>(
+    webview: tauri::Webview<R>,
     state: State<'_, EngineState>,
     run_id: String,
     request_id: String,
@@ -116,8 +116,8 @@ pub struct PlanDecided {
 }
 
 #[tauri::command]
-pub async fn engine_plan_respond(
-    webview: tauri::Webview,
+pub async fn engine_plan_respond<R: tauri::Runtime>(
+    webview: tauri::Webview<R>,
     state: State<'_, EngineState>,
     plan_id: String,
     revision: i64,
@@ -165,16 +165,16 @@ pub async fn engine_plan_respond(
 }
 
 #[tauri::command]
-pub async fn engine_settings_get(
-    webview: tauri::Webview,
+pub async fn engine_settings_get<R: tauri::Runtime>(
+    webview: tauri::Webview<R>,
 ) -> Result<super::support::settings::AppSettings, String> {
     person_window(&webview)?;
     blocking(super::support::settings::read_settings).await
 }
 
 #[tauri::command]
-pub async fn engine_settings_set(
-    webview: tauri::Webview,
+pub async fn engine_settings_set<R: tauri::Runtime>(
+    webview: tauri::Webview<R>,
     settings: super::support::settings::AppSettings,
 ) -> Result<(), String> {
     person_window(&webview)?;
@@ -183,8 +183,8 @@ pub async fn engine_settings_set(
 
 #[tauri::command]
 #[allow(clippy::too_many_arguments)]
-pub async fn engine_command_run(
-    webview: tauri::Webview,
+pub async fn engine_command_run<R: tauri::Runtime>(
+    webview: tauri::Webview<R>,
     state: State<'_, MistyRuntime>,
     account: String,
     conversation: String,
@@ -235,8 +235,8 @@ pub async fn engine_command_run(
 }
 
 #[tauri::command]
-pub async fn engine_chat_clear(
-    webview: tauri::Webview,
+pub async fn engine_chat_clear<R: tauri::Runtime>(
+    webview: tauri::Webview<R>,
     state: State<'_, MistyRuntime>,
     account: String,
     conversation: String,
@@ -247,8 +247,8 @@ pub async fn engine_chat_clear(
 }
 
 #[tauri::command]
-pub async fn engine_chat_resume(
-    webview: tauri::Webview,
+pub async fn engine_chat_resume<R: tauri::Runtime>(
+    webview: tauri::Webview<R>,
     state: State<'_, MistyRuntime>,
     account: String,
     conversation: String,
@@ -281,8 +281,8 @@ pub struct ThreadBranch {
 }
 
 #[tauri::command]
-pub async fn thread_branch(
-    webview: tauri::Webview,
+pub async fn thread_branch<R: tauri::Runtime>(
+    webview: tauri::Webview<R>,
     state: State<'_, MistyRuntime>,
     account: String,
     conversation: String,
@@ -325,3 +325,7 @@ pub async fn thread_branch(
     .await?;
     Ok(ThreadBranch { native: true })
 }
+
+#[cfg(test)]
+#[path = "commands_tests.rs"]
+mod tests;

@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 
 const part = (name) =>
   readFileSync(
-    new URL(`../src-tauri/features/browser/kiri_link/scripts/${name}`, import.meta.url),
+    new URL(`../harness/crates/page-runtime/js/browser/${name}`, import.meta.url),
     "utf8",
   );
 const source = `\n${part("viewport.js")}`.replace("__MISTY_WINDOW_DRAG_PLACEHOLDER__", () =>

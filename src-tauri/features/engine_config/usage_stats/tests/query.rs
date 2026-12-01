@@ -2,11 +2,11 @@
 // See NOTICE.
 
 use super::*;
-use crate::engine_config::usage_stats::pricing::parse_snapshot;
-use crate::engine_config::usage_stats::query::{run, validate};
-use crate::engine_config::usage_stats::store;
-use crate::engine_config::usage_stats::time::parse_iso_ms;
-use crate::engine_config::usage_stats::types::{QueryRequest, Tokens};
+use crate::usage_stats::pricing::parse_snapshot;
+use crate::usage_stats::query::{run, validate};
+use crate::usage_stats::store;
+use crate::usage_stats::time::parse_iso_ms;
+use crate::usage_stats::types::{QueryRequest, Tokens};
 
 fn request(from: &str, to: &str, bucket: Option<&str>, tz: i32) -> QueryRequest {
     QueryRequest {
@@ -54,7 +54,7 @@ fn seeded(scratch: &Scratch, events: &[UsageEvent]) -> rusqlite::Connection {
     conn
 }
 
-fn prices() -> crate::engine_config::usage_stats::pricing::PriceTable {
+fn prices() -> crate::usage_stats::pricing::PriceTable {
     parse_snapshot(
         r#"{"source":"litellm","snapshotDate":"2026-10-01","models":{
             "claude-opus-4-5":[0.000005,0.000025,5e-7,0.00000625]}}"#,

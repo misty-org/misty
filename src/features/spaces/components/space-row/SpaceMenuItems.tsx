@@ -95,7 +95,7 @@ export function SpaceSettingsItems(props: {
       {settings ? (
         <MenuItem
           icon={<Settings />}
-          label="Space settings"
+          label="Preferences"
           onSelect={later(() => onDialog(pages[0]!))}
         />
       ) : pages.includes("people") ? (

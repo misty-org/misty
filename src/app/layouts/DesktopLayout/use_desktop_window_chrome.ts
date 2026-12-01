@@ -51,8 +51,7 @@ export function useDesktopWindowChrome() {
       .close()
       .catch(() => undefined);
   }, []);
-  const shouldShowWindowsTitlebarControls =
-    desktopPlatform === "windows" || desktopPlatform === "linux";
+  const shouldShowWindowsTitlebarControls = desktopPlatform === "windows";
   const { showSnapLayoutsSoon, cancelSnapLayouts } = useWindowsSnapLayouts(desktopPlatform);
 
   return {

@@ -4,7 +4,7 @@ import { spaceChatConversationPath, spaceChatPath } from "../chat/chat_route";
 import { spansToText } from "../chat/components/message_text";
 
 export interface SpaceSearchHit {
-  kind: "notebook" | "message";
+  kind: "message" | "task";
   id: string;
   title: string;
   text: string;
@@ -28,8 +28,6 @@ export async function searchSpaceMessages(
   return found.messages ?? [];
 }
 
-const notebookPrefix = "Notebook: ";
-
 export async function searchSpaceText(
   spaceId: string,
   query: string,
@@ -37,33 +35,16 @@ export async function searchSpaceText(
 ): Promise<SpaceSearchHit[]> {
   const words = query.trim();
   if (!spaceId || !words) return [];
-  const notes = new URLSearchParams({
-    q: words,
-    space_id: spaceId,
-    kinds: "note",
-    limit: "20",
-  });
-  const [found, said] = await Promise.allSettled([
-    spaceRequest<{ results: { kind: string; id: string; title: string; excerpt: string }[] }>(
-      `/search?${notes}`,
-      { signal },
-    ),
+  const [said, tasks] = await Promise.allSettled([
     spaceRequest<{ messages: SpaceMessage[] }>(
       `${base(spaceId)}/messages/search?${new URLSearchParams({ q: words, limit: "20" })}`,
       { signal },
     ),
+    spaceRequest<{
+      hits: { task: { id: string; key: string; title: string }; excerpt: string; where: string }[];
+    }>(`${base(spaceId)}/tasks/search?${new URLSearchParams({ q: words })}`, { signal }),
   ]);
   const hits: SpaceSearchHit[] = [];
-  if (found.status === "fulfilled")
-    for (const result of found.value.results ?? [])
-      if (result.kind === "note")
-        hits.push({
-          kind: "notebook",
-          id: result.id,
-          title: result.title.replace(notebookPrefix, "").trim() || "Untitled notebook",
-          text: result.excerpt,
-          href: `${base(spaceId)}/lab?doc=${encodeURIComponent(result.id)}`,
-        });
   if (said.status === "fulfilled")
     for (const message of said.value.messages ?? [])
       hits.push({
@@ -75,6 +56,15 @@ export async function searchSpaceText(
           ? spaceChatConversationPath(spaceId, message.conversation_id)
           : spaceChatPath(spaceId),
         updatedAt: message.created_at,
+      });
+  if (tasks.status === "fulfilled")
+    for (const hit of tasks.value.hits ?? [])
+      hits.push({
+        kind: "task",
+        id: hit.task.id,
+        title: `${hit.task.key} ${hit.task.title}`,
+        text: hit.excerpt,
+        href: `${base(spaceId)}/tasks?${new URLSearchParams({ task: hit.task.id })}`,
       });
   signal?.throwIfAborted();
   return hits;

@@ -474,3 +474,7 @@ pub async fn execute(account: &str, store: &Store, call: ExecuteCall) -> Result<
     )
     .await
 }
+
+#[cfg(test)]
+#[path = "tools_tests.rs"]
+mod tests;

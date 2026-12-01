@@ -22,6 +22,7 @@ const lastAsked = new Map<string, number>();
 const inFlight = new Map<string, Promise<GitHubReach>>();
 
 async function catchUp(spaceId: string, project: SpaceProject): Promise<GitHubReach> {
+  if (!project.github_repo) return "ok";
   const pullRequests = await invoke<RepoPullRequest[] | null>("project_repo_pull_requests", {
     repo: project.github_repo,
   });

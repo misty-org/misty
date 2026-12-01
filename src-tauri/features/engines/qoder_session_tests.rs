@@ -49,3 +49,7 @@ fn bypass_started_session_skips_set_mode() {
         ["--acp", "--permission-mode", "bypass_permissions"]
     );
 }
+
+#[cfg(unix)]
+#[path = "qoder_session_turn_tests.rs"]
+mod turn_tests;

@@ -1,7 +1,7 @@
 // Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong).
 //! The screenshot and input driver behind the computer tools (tools.rs): display enumeration and
-//! capture (xcap), mouse and keyboard input (enigo; the RemoteDesktop portal on a Wayland
-//! session, portal.rs), and where each action lands for the virtual cursor (overlay.rs).
+//! capture (xcap), mouse and keyboard input (enigo), and where each action lands for the virtual
+//! cursor (overlay.rs).
 //!
 //! Fail-closed: every screenshot needs Screen Recording, every input action needs Accessibility,
 //! and a missing grant returns an error that tells the engine to send the person to System
@@ -123,7 +123,6 @@ pub(crate) fn frame_dims(display: &DisplayInfo) -> (u32, u32) {
     }
 }
 
-#[cfg_attr(target_os = "linux", allow(dead_code))]
 pub(crate) fn frame_to_logical(
     x: f64,
     y: f64,
@@ -185,15 +184,9 @@ fn new_enigo() -> Result<Enigo, String> {
 
 enum Input {
     Enigo(Enigo),
-    #[cfg(target_os = "linux")]
-    Portal,
 }
 
 fn new_input() -> Result<Input, String> {
-    #[cfg(target_os = "linux")]
-    if crate::agents::desktop_control::linux::wayland_session() {
-        return Ok(Input::Portal);
-    }
     Ok(Input::Enigo(new_enigo()?))
 }
 
@@ -203,65 +196,36 @@ impl Input {
             Input::Enigo(enigo) => enigo
                 .move_mouse(x, y, Coordinate::Abs)
                 .map_err(|e| e.to_string()),
-            #[cfg(target_os = "linux")]
-            Input::Portal => super::portal::move_to(f64::from(x), f64::from(y)),
         }
     }
 
     fn button(&mut self, button: Button, direction: Direction) -> Result<(), String> {
         match self {
             Input::Enigo(enigo) => enigo.button(button, direction).map_err(|e| e.to_string()),
-            #[cfg(target_os = "linux")]
-            Input::Portal => match direction {
-                Direction::Press => super::portal::button(button, true),
-                Direction::Release => super::portal::button(button, false),
-                Direction::Click => {
-                    super::portal::button(button, true)?;
-                    super::portal::button(button, false)
-                }
-            },
         }
     }
 
     fn scroll(&mut self, amount: i32, axis: Axis) -> Result<(), String> {
         match self {
             Input::Enigo(enigo) => enigo.scroll(amount, axis).map_err(|e| e.to_string()),
-            #[cfg(target_os = "linux")]
-            Input::Portal => match axis {
-                Axis::Vertical => super::portal::scroll(0, -amount),
-                Axis::Horizontal => super::portal::scroll(amount, 0),
-            },
         }
     }
 
     fn text(&mut self, text: &str) -> Result<(), String> {
         match self {
             Input::Enigo(enigo) => enigo.text(text).map_err(|e| e.to_string()),
-            #[cfg(target_os = "linux")]
-            Input::Portal => super::portal::text(text),
         }
     }
 
     fn key(&mut self, key: Key, direction: Direction) -> Result<(), String> {
         match self {
             Input::Enigo(enigo) => enigo.key(key, direction).map_err(|e| e.to_string()),
-            #[cfg(target_os = "linux")]
-            Input::Portal => match direction {
-                Direction::Press => super::portal::key(key, true),
-                Direction::Release => super::portal::key(key, false),
-                Direction::Click => {
-                    super::portal::key(key, true)?;
-                    super::portal::key(key, false)
-                }
-            },
         }
     }
 
     fn location(&self) -> Option<(i32, i32)> {
         match self {
             Input::Enigo(enigo) => enigo.location().ok(),
-            #[cfg(target_os = "linux")]
-            Input::Portal => None,
         }
     }
 }
@@ -273,29 +237,9 @@ pub(crate) fn notify_cursor(x: i32, y: i32) {
 fn logical_point(x: f64, y: f64, display_id: Option<u32>) -> Result<(i32, i32), String> {
     let (_, info) = pick_display(display_id)?;
     let (fw, fh) = frame_dims(&info);
-    #[cfg(not(target_os = "linux"))]
     let point = frame_to_logical(x, y, fw, fh, &info);
-    #[cfg(target_os = "linux")]
-    let point = linux_point(x, y, fw, fh, &info);
     notify_cursor(point.0, point.1);
     Ok(point)
-}
-
-#[cfg(target_os = "linux")]
-fn linux_point(x: f64, y: f64, frame_w: u32, frame_h: u32, display: &DisplayInfo) -> (i32, i32) {
-    let logical_x = f64::from(display.x) + x * f64::from(display.width) / f64::from(frame_w.max(1));
-    let logical_y =
-        f64::from(display.y) + y * f64::from(display.height) / f64::from(frame_h.max(1));
-    let scale = if crate::agents::desktop_control::linux::wayland_session() || display.scale <= 0.0
-    {
-        1.0
-    } else {
-        display.scale
-    };
-    (
-        (logical_x * scale).round() as i32,
-        (logical_y * scale).round() as i32,
-    )
 }
 
 pub(crate) fn action_move(x: f64, y: f64, display_id: Option<u32>) -> Result<String, String> {

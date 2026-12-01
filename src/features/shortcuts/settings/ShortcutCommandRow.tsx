@@ -13,7 +13,7 @@ export interface ShortcutConflict {
 export function ShortcutCommandRow(props: {
   definition: ShortcutCommandDefinition;
   binding: ShortcutBindingSet;
-  platform: "macos" | "windows" | "linux";
+  platform: "macos" | "windows";
   conflict: ShortcutConflict | null;
   disabled: boolean;
   onChange: (value: string | null) => void;

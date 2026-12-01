@@ -6,7 +6,7 @@
 //! resumable from an event id), elsewhere `notify`'s own watcher. It follows every folder open in a
 //! window (`watch`) and the home folder while the search index runs (`search`). A platform handler
 //! turns the raw events into `Event`s: it pairs the two halves of a rename into one `Renamed`
-//! (by file id on macOS, by inotify cookie on Linux, by order on Windows), holds a changing file
+//! (by file id on macOS, by order on Windows), holds a changing file
 //! until it settles, and the result goes out on one broadcast (`subscribe`) that Files' folders and
 //! the index each follow. When the system, the handler or a subscriber falls behind and events are
 //! lost, the places they covered are rescanned. When the set of followed places changes, the
@@ -25,7 +25,6 @@ use std::{
 
 mod bus;
 mod handler;
-mod linux;
 mod macos;
 #[cfg(any(not(target_os = "macos"), test))]
 mod notify_raw;
@@ -273,10 +272,8 @@ pub(crate) fn current_id() -> u64 {
 fn platform_handler() -> Box<dyn Handler> {
     if cfg!(target_os = "macos") {
         Box::new(macos::Mac::new(Disk))
-    } else if cfg!(windows) {
-        Box::new(windows::Windows::default())
     } else {
-        Box::new(linux::Linux::new(Disk))
+        Box::new(windows::Windows::default())
     }
 }
 

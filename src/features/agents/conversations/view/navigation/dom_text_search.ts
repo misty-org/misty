@@ -126,3 +126,22 @@ export function findTextMatches(
 export function highlightSupported(): boolean {
   return typeof CSS !== "undefined" && "highlights" in CSS && typeof Highlight !== "undefined";
 }
+
+const SCROLL_MARGIN = 24;
+
+export function scrollRangeIntoView(
+  scrollEl: HTMLElement | null,
+  range: Range | null | undefined,
+  options: { scrollPadding?: boolean } = {},
+): void {
+  if (!scrollEl || !range) return;
+  const rect = range.getBoundingClientRect();
+  const box = scrollEl.getBoundingClientRect();
+  const padding = options.scrollPadding
+    ? Number.parseFloat(getComputedStyle(scrollEl).scrollPaddingTop) || 0
+    : 0;
+  const top = box.top + padding + SCROLL_MARGIN;
+  if (rect.top < top) scrollEl.scrollTop += rect.top - top;
+  else if (rect.bottom > box.bottom - SCROLL_MARGIN)
+    scrollEl.scrollTop += rect.bottom - box.bottom + SCROLL_MARGIN;
+}

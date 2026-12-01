@@ -24,7 +24,6 @@ vi.mock("@/features/account", () => ({
 }));
 
 vi.mock("./list/SpaceAgentsBroadcast", () => ({ SpaceAgentsBroadcast: () => null }));
-vi.mock("./list/SpaceStudioPeople", () => ({ SpaceStudioPeople: () => null }));
 vi.mock("./list/use_spaces_store", () => ({
   useSpacesStore: Object.assign(
     (selector: (state: typeof mocks.spaces) => unknown) => selector(mocks.spaces),
@@ -37,7 +36,6 @@ describe("SpacesRealtimeBridge", () => {
   let root: Root;
 
   beforeEach(() => {
-    (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
     vi.useFakeTimers();
     mocks.auth.user = { id: "user-1" };
     mocks.auth.transitioning = false;

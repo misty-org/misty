@@ -26,7 +26,7 @@ pub mod copies;
 pub mod meaning;
 pub mod oauth;
 pub mod peers;
-pub mod people;
+pub mod captions;
 pub mod remote;
 pub mod search;
 pub mod transcribe;

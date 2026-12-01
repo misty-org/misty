@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { AiInvocationEvent } from "../runs/invocations/invocation_event_types";
 import { claimedFiles, claimIdleMs, nextRunWork, relativeToFolders, writesFile } from "./run_work";
-import { claimedByOthers, type TeammateAgent } from "./teammates";
 
 const started = (toolName: string, path?: string) =>
   ({ id: "e", type: "tool.started", toolCallId: "c", toolName, path }) as AiInvocationEvent;
@@ -39,21 +38,5 @@ describe("claims", () => {
     expect(relativeToFolders("../x.ts", ["/repo"])).toBeUndefined();
     expect(relativeToFolders("./src/x.ts", ["/repo"])).toBe("src/x.ts");
     expect(relativeToFolders("C:\\repo\\src\\x.ts", ["C:\\repo"])).toBe("src/x.ts");
-  });
-
-  it("warns about a teammate's working agent on the same file", () => {
-    const mate = (state: TeammateAgent["state"]): TeammateAgent => ({
-      key: "u:a",
-      userId: "u",
-      agentId: "a",
-      name: "Kai",
-      owner: "Alex",
-      state,
-      doing: "",
-      files: ["src/a.ts"],
-    });
-    expect(claimedByOthers(["src/a.ts"], [mate("working")])).toHaveLength(1);
-    expect(claimedByOthers(["src/a.ts"], [mate("resting")])).toHaveLength(0);
-    expect(claimedByOthers(["src/b.ts"], [mate("working")])).toHaveLength(0);
   });
 });

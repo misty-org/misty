@@ -1,7 +1,7 @@
 use base64::Engine;
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
-use tauri::{AppHandle, Webview};
+use tauri::{AppHandle, Runtime, Webview};
 
 use super::windows::account_of_window;
 
@@ -170,7 +170,7 @@ pub(super) fn prune(connection: &Connection, oldest: i64) -> rusqlite::Result<()
     Ok(())
 }
 
-fn person_account(webview: &Webview) -> Result<String, String> {
+fn person_account<R: Runtime>(webview: &Webview<R>) -> Result<String, String> {
     if !crate::browser::app_windows::is_person_window(webview.label()) {
         return Err("Only a profile's window can use a run's browser log.".into());
     }
@@ -178,9 +178,9 @@ fn person_account(webview: &Webview) -> Result<String, String> {
 }
 
 #[tauri::command]
-pub async fn agent_browser_log_record(
-    app: AppHandle,
-    webview: Webview,
+pub async fn agent_browser_log_record<R: Runtime>(
+    app: AppHandle<R>,
+    webview: Webview<R>,
     entry: LogEntryIn,
 ) -> Result<(), String> {
     let account = person_account(&webview)?;
@@ -220,9 +220,9 @@ pub async fn agent_browser_log_record(
 }
 
 #[tauri::command]
-pub async fn agent_browser_log(
-    app: AppHandle,
-    webview: Webview,
+pub async fn agent_browser_log<R: Runtime>(
+    app: AppHandle<R>,
+    webview: Webview<R>,
     run_id: String,
 ) -> Result<Vec<LogRow>, String> {
     let account = person_account(&webview)?;
@@ -240,9 +240,9 @@ pub async fn agent_browser_log(
 }
 
 #[tauri::command]
-pub async fn agent_browser_log_picture(
-    app: AppHandle,
-    webview: Webview,
+pub async fn agent_browser_log_picture<R: Runtime>(
+    app: AppHandle<R>,
+    webview: Webview<R>,
     run_id: String,
     picture: String,
 ) -> Result<String, String> {
@@ -290,3 +290,7 @@ pub async fn agent_browser_log_picture(
 #[cfg(test)]
 #[path = "browser_log_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "browser_log_command_tests.rs"]
+mod command_tests;

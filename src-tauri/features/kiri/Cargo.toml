@@ -21,9 +21,6 @@ tauri = [
     "dep:objc2-foundation",
     "dep:webview2-com",
     "dep:windows",
-    "dep:gtk",
-    "dep:javascriptcore-rs",
-    "dep:webkit2gtk",
 ]
 
 [dependencies]
@@ -32,7 +29,7 @@ ciborium = "0.2"
 psl = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-# Kiri's native code must use the same webview2-com / windows / webkit2gtk
+# Kiri's native code must use the same webview2-com / windows
 # versions as the wry that Tauri resolves to, so these move together with
 # Misty's Tauri (src-tauri/Cargo.toml). Bump them as one.
 tauri = { version = ">=2.12.7, <2.13", optional = true }
@@ -47,13 +44,6 @@ objc2-foundation = { version = "0.3.2", optional = true, default-features = fals
 [target.'cfg(windows)'.dependencies]
 webview2-com = { version = "0.39", optional = true }
 windows = { version = "0.62", optional = true }
-
-[target.'cfg(target_os = "linux")'.dependencies]
-gtk = { version = "0.18", optional = true }
-# Not used directly: pins the JavaScriptCore binding and feature that wry
-# selects for webkit2gtk, so both crates resolve to the same build.
-javascriptcore-rs = { version = "=1.1.2", optional = true, features = ["v2_28"] }
-webkit2gtk = { version = "=2.0", optional = true, features = ["v2_40"] }
 
 [build-dependencies]
 tauri-plugin = { version = "2", features = ["build"] }

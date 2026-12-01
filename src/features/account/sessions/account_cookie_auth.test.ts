@@ -19,7 +19,7 @@ vi.mock("@/api/deployment/api", () => ({
   resolveHostedApiBase: () => "https://misty.example/v1",
 }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke: mocks.invoke }));
-vi.mock("@/shared/platform/tauri", () => ({ hasTauriInternals: () => true }));
+vi.mock("@/shared/platform/tauri", () => import("@/tests/mocks/tauri_host"));
 
 describe("server JWT cookie account contract", () => {
   beforeEach(() => {

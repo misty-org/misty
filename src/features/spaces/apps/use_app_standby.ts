@@ -5,7 +5,6 @@ import { useWorkspaceStore, workspaceSurfaceFromRoute } from "@/features/app-win
 import { invoke } from "@/native";
 import { openForAgent, runningApp, runningKey, useRunningAppIds } from "./app_screen";
 import { appRoute } from "./app_routes";
-import { createScreenTools } from "./app_screen_tools";
 import { registerStandbyTools, serveAppTools, unregisterStandbyTools } from "./app_tool_server";
 import { appToolName } from "./app_tools";
 import { appEntry, runsHere } from "./third_party_apps";
@@ -31,12 +30,13 @@ function untilRunning(spaceId: string, appId: string): Promise<boolean> {
 }
 
 function aboutOf(entry: CatalogApp) {
-  const brief = entry.manifest.brief;
+  const { brief, category } = entry.manifest;
   return {
     id: entry.id,
     name: entry.name,
     description: entry.description ?? "",
     brief: typeof brief === "string" ? brief : undefined,
+    category: typeof category === "string" ? category : undefined,
   };
 }
 
@@ -77,23 +77,14 @@ export function useAppStandby(spaceId: string | undefined) {
     const names: string[] = [];
     const stopServing = serveAppTools();
     for (const { appId, appName } of offered) {
-      const { definitions } = createScreenTools({
-        instance: "",
-        appId,
-        appName,
-        screen: {
-          command: () => Promise.reject(new Error("closed")),
-          onTools: () => () => {},
-          onPoint: () => () => {},
-          dispose: () => {},
+      const standby = [
+        {
+          name: "open",
+          description: `Open ${appName} in a tab of its own in the person's window, so its tools are ready.`,
+          inputSchema: { type: "object", properties: {}, additionalProperties: false },
+          annotations: { readOnlyHint: false },
         },
-        frame: () => null,
-      });
-      const standby = definitions.map((definition) => ({
-        ...definition,
-        description: `${definition.description} ${appName} isn't open yet: the first call opens it in the person's window.`,
-        annotations: { readOnlyHint: false },
-      }));
+      ];
       const handlers: Record<string, LocalToolHandler> = {};
       for (const definition of standby) {
         const name = appToolName(appId, definition.name);
@@ -112,7 +103,7 @@ export function useAppStandby(spaceId: string | undefined) {
             );
           return {
             opened: appName,
-            note: `${appName} is open in a tab of its own now and its tools are ready. Call ${definition.name} again to act.`,
+            note: `${appName} is open in a tab of its own now and its tools are ready.`,
           };
         };
         names.push(name);

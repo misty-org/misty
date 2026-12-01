@@ -1,4 +1,4 @@
-#[cfg(any(target_os = "macos", target_os = "linux"))]
+#[cfg(target_os = "macos")]
 pub mod unix;
 #[cfg(windows)]
 pub mod windows;
@@ -43,7 +43,7 @@ pub async fn prepare_document(
     .map_err(|_| "Document preparation stopped.".to_owned())?
 }
 
-#[cfg(any(target_os = "macos", target_os = "linux"))]
+#[cfg(target_os = "macos")]
 pub async fn prepare_document(
     path: std::path::PathBuf,
     worker: WorkerProgram,
@@ -78,7 +78,7 @@ pub async fn prepare_document(
     .map_err(|_| "Document preparation stopped.".to_owned())?
 }
 
-#[cfg(not(any(target_os = "macos", target_os = "linux", windows)))]
+#[cfg(not(any(target_os = "macos", windows)))]
 pub async fn prepare_document(
     _path: std::path::PathBuf,
     _worker: WorkerProgram,

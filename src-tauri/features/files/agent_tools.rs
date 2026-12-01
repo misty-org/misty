@@ -148,7 +148,6 @@ agent_op!(AgentCopy, "files.copy", Action);
 agent_op!(AgentTrash, "files.trash", Action);
 agent_op!(AgentTag, "files.tag", Action);
 agent_op!(AgentTranscript, "files.transcript", Query);
-agent_op!(AgentVideoShots, "files.video.shots", Query);
 agent_op!(AgentZip, "files.zip", Action);
 agent_op!(AgentExtract, "files.extract", Action);
 agent_op!(AgentDelete, DELETE, Action);
@@ -180,10 +179,6 @@ fn run(app: &AppHandle, name: &str, input: &Value) -> Result<Value, String> {
         "files.transcript" => {
             let path = admit(text(input, "path")?, file_access::Access::Read)?;
             crate::sources_app::transcribe::for_local_path(&path)
-        }
-        "files.video.shots" => {
-            let path = admit(text(input, "path")?, file_access::Access::Read)?;
-            crate::files::footage::shots_for_agent(&path)
         }
         "files.zip" => archive::zip(input),
         "files.extract" => archive::extract(input),

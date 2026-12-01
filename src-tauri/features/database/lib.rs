@@ -1,7 +1,7 @@
 pub mod environment;
 pub mod misty_home;
 pub mod misty_profiles;
-#[cfg(any(target_os = "macos", windows, target_os = "linux"))]
+#[cfg(any(target_os = "macos", windows))]
 pub mod retired_coding_data;
 pub mod store;
 

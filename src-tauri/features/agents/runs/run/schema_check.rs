@@ -328,3 +328,7 @@ pub(super) fn escaped(name: &str) -> String {
 #[cfg(test)]
 #[path = "schema_check_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "schema_more_tests.rs"]
+mod more_tests;

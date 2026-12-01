@@ -1,6 +1,7 @@
 import { SpaceRequestError } from "@/features/spaces/api/api";
 import type { Space, SpaceMember, SpaceMessage } from "@/features/spaces/api/dto/entities";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { deferred } from "@/tests/deferred";
 import { buildMessageSpans, resetSpacesAccountState, useSpacesStore } from "./use_spaces_store";
 
 const apiMocks = vi.hoisted(() => ({
@@ -407,12 +408,4 @@ function messageFixture(patch: Partial<SpaceMessage> = {}): SpaceMessage {
     created_at: "2026-07-15T00:00:00Z",
     ...patch,
   };
-}
-
-function deferred<T>() {
-  let resolve!: (value: T) => void;
-  const promise = new Promise<T>((done) => {
-    resolve = done;
-  });
-  return { promise, resolve };
 }

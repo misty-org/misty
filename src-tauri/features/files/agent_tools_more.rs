@@ -497,6 +497,10 @@ fn staged_name() -> OsString {
 }
 
 pub(super) fn write(app: &AppHandle, input: &Value) -> Result<Value, String> {
+    write_attaching(input, || crate::files::trash::attach(app))
+}
+
+fn write_attaching(input: &Value, attach: impl FnOnce()) -> Result<Value, String> {
     let path = admit(text(input, "path")?, Access::Write)?;
     let bytes = decode(input)?;
     let offset = input["offset"].as_u64();
@@ -587,7 +591,7 @@ pub(super) fn write(app: &AppHandle, input: &Value) -> Result<Value, String> {
                 return Err(failed(&path, error));
             }
         } else {
-            crate::files::trash::attach(app);
+            attach();
             let (trashed, failures) = crate::files::trash::trash_paths(std::slice::from_ref(&path));
             if let Some(failure) = failures.into_iter().next() {
                 let _ = folder.remove_file(&part);
@@ -728,6 +732,10 @@ pub(super) fn restore(app: &AppHandle, input: &Value) -> Result<Value, String> {
     }
     Ok(json!({ "restored": result.created, "setAsideToTrash": set_aside.is_some() }))
 }
+
+#[cfg(test)]
+#[path = "agent_tools_more_tests.rs"]
+mod agent_tools_more_tests;
 
 #[cfg(test)]
 mod tests {

@@ -9,6 +9,7 @@ use super::super::{run, Context, Output};
 use super::chat::project_temp_dirs;
 use super::qwen::refuse_requests;
 use crate::engines::acp_session::{self as acp, SpawnedAcp};
+use crate::engines::test_support::use_real_home;
 use crate::engines::{Engine, SendRequest};
 
 mod qwen;
@@ -19,18 +20,6 @@ struct Scratch {
     folder: PathBuf,
     extra: PathBuf,
     db: database::store::Store,
-}
-
-fn use_real_home() {
-    // SAFETY: getpwuid returns the calling user's static record, read before anything else.
-    let home = unsafe {
-        let record = libc::getpwuid(libc::getuid());
-        assert!(!record.is_null(), "the user's account record");
-        std::ffi::CStr::from_ptr((*record).pw_dir)
-            .to_string_lossy()
-            .into_owned()
-    };
-    std::env::set_var("HOME", home);
 }
 
 fn scratch() -> Scratch {
@@ -101,19 +90,9 @@ async fn open_session(
     scratch: &Scratch,
 ) -> Result<(SpawnedAcp, String, Value), String> {
     let req = SendRequest {
-        session_id: None,
-        workspace: scratch.folder.clone(),
-        prompt: String::new(),
-        prompt_contributions: Vec::new(),
-        images: Vec::new(),
-        model: None,
-        effort: None,
-        service_tier: None,
         permission: Some("manual".into()),
         additional_dirs: vec![scratch.extra.to_string_lossy().into_owned()],
-        provider_id: None,
-        mcp_servers: None,
-        allowed_tools: None,
+        ..SendRequest::for_test(scratch.folder.clone(), "")
     };
     let mut built = engine.host_command(&req, engine.id())?;
     let args: Vec<String> = built

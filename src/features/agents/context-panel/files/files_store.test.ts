@@ -289,7 +289,7 @@ describe("single-child folder chains and remembered expansion", () => {
     expect(useFilesStore.getState().children["/chain/src/main"]).toEqual([entry("App.java")]);
   });
 
-  it("a folder name holding a backslash (macOS and Linux) keeps one Git-ignore state for click and row", async () => {
+  it("a folder name holding a backslash (macOS) keeps one Git-ignore state for click and row", async () => {
     useFilesStore.setState({
       children: {
         "/chain": [{ ...entry("x\\y", true), ignored: true }],

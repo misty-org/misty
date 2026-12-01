@@ -471,6 +471,10 @@ pub(crate) fn set_attributes(
 }
 
 #[cfg(test)]
+#[path = "arrange_tests.rs"]
+mod arrange_tests;
+
+#[cfg(test)]
 mod tests {
     use super::*;
 

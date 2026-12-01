@@ -14,7 +14,7 @@ use rusqlite::{params, Connection};
 use serde_json::Value;
 use sources::{content_index::Hit, meaning, SourceId, Sources};
 
-use super::people;
+use super::captions;
 use crate::models::{self, Group};
 
 const PASSAGE: usize = 900;
@@ -138,7 +138,7 @@ pub fn start(app: &tauri::AppHandle) {
 }
 
 fn note_reading(app: &tauri::AppHandle) {
-    let pictures = [Group::Picture, Group::Faces, Group::Captions]
+    let pictures = [Group::Picture, Group::Captions]
         .into_iter()
         .any(|group| models::in_use(app, group).is_some());
     meaning::set_reading(models::in_use(app, Group::Text).is_some(), pictures);
@@ -155,7 +155,6 @@ pub fn models_changed() {
 
 struct Loaded {
     key: String,
-    same: f32,
     client: models_runtime::ModelsClient,
 }
 
@@ -171,27 +170,19 @@ fn load(app: &tauri::AppHandle, group: Group, kept: &mut Option<Loaded>) -> Opti
     let client =
         models_runtime::ModelsClient::start(&chosen.dir, &chosen.entry.recipe, &chosen.entry.files)
             .ok()?;
-    let same = chosen
-        .entry
-        .recipe
-        .faces
-        .as_ref()
-        .map_or(0.363, |faces| faces.same);
-    *kept = Some(Loaded { key, same, client });
+    *kept = Some(Loaded { key, client });
     Some(())
 }
 
 fn work(app: &tauri::AppHandle, receiver: mpsc::Receiver<Work>) {
     let mut text: Option<Loaded> = None;
     let mut pictures: Option<Loaded> = None;
-    let mut faces: Option<Loaded> = None;
     let mut captions: Option<Loaded> = None;
     while let Ok(next) = receiver.recv() {
         match next {
             Work::Changed => {
                 text = None;
                 pictures = None;
-                faces = None;
                 captions = None;
             }
             Work::Text {
@@ -216,14 +207,13 @@ fn work(app: &tauri::AppHandle, receiver: mpsc::Receiver<Work>) {
             } => {
                 let seen = load(app, Group::Picture, &mut pictures).is_some();
                 let describe = load(app, Group::Captions, &mut captions).is_some();
-                let find = load(app, Group::Faces, &mut faces).is_some();
-                if !seen && !describe && !find {
+                if !seen && !describe {
                     continue;
                 }
                 let Some(db) = open(&source) else {
                     continue;
                 };
-                people::tables(&db);
+                captions::tables(&db);
                 let Some(staged) = stage(&name, &bytes) else {
                     continue;
                 };
@@ -233,27 +223,13 @@ fn work(app: &tauri::AppHandle, receiver: mpsc::Receiver<Work>) {
                 }
                 if let Some(loaded) = captions.as_mut() {
                     let key = loaded.key.clone();
-                    let _ = people::describe(
+                    let _ = captions::describe(
                         &db,
                         &mut loaded.client,
                         &key,
                         &source,
                         &path,
                         &name,
-                        content_id,
-                        &staged,
-                    );
-                }
-                if let Some(loaded) = faces.as_mut() {
-                    let key = loaded.key.clone();
-                    let same = loaded.same;
-                    let _ = people::find_faces(
-                        &db,
-                        &mut loaded.client,
-                        &key,
-                        same,
-                        &source,
-                        &path,
                         content_id,
                         &staged,
                     );

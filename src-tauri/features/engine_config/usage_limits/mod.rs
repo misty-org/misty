@@ -36,11 +36,11 @@ use serde_json::Value;
 use codex::{CodexAppServer, CodexFailure, CodexSource};
 use store::{GoodData, Store, CACHE_TTL_MS, REFRESH_MIN_INTERVAL_MS};
 
-pub(crate) const KIND_SESSION: &str = "session";
-pub(crate) const KIND_WEEKLY: &str = "weekly";
-pub(crate) const KIND_OTHER: &str = "other";
-pub(crate) const SESSION_WINDOW_SECONDS: i64 = 18_000;
-pub(crate) const WEEKLY_WINDOW_SECONDS: i64 = 604_800;
+pub const KIND_SESSION: &str = "session";
+pub const KIND_WEEKLY: &str = "weekly";
+pub const KIND_OTHER: &str = "other";
+pub const SESSION_WINDOW_SECONDS: i64 = 18_000;
+pub const WEEKLY_WINDOW_SECONDS: i64 = 604_800;
 const MAX_ECHOED_ID_CHARS: usize = 32;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -85,7 +85,7 @@ pub struct LimitsResponse {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum ProviderId {
+pub enum ProviderId {
     Claude,
     Codex,
 }
@@ -93,14 +93,14 @@ pub(crate) enum ProviderId {
 impl ProviderId {
     const ALL: [ProviderId; 2] = [ProviderId::Claude, ProviderId::Codex];
 
-    pub(crate) fn as_str(self) -> &'static str {
+    pub fn as_str(self) -> &'static str {
         match self {
             ProviderId::Claude => "claude",
             ProviderId::Codex => "codex",
         }
     }
 
-    pub(crate) fn parse(id: &str) -> Option<Self> {
+    pub fn parse(id: &str) -> Option<Self> {
         Self::ALL.into_iter().find(|p| p.as_str() == id)
     }
 
@@ -135,7 +135,7 @@ impl Status {
     }
 }
 
-pub(crate) struct Env<'a> {
+pub struct Env<'a> {
     pub codex: &'a dyn CodexSource,
     pub now: &'a (dyn Fn() -> i64 + Send + Sync),
 }
@@ -172,7 +172,7 @@ pub fn record_codex_rate_limits(params: &Value) {
     record_codex_into(&STORE, params, system_now_ms());
 }
 
-pub(crate) fn record_claude_into(store: &Store, event: &Value, now: i64) {
+pub fn record_claude_into(store: &Store, event: &Value, now: i64) {
     let Some(update) = claude::parse_event(event) else {
         return;
     };
@@ -186,7 +186,7 @@ pub(crate) fn record_claude_into(store: &Store, event: &Value, now: i64) {
     );
 }
 
-pub(crate) fn record_codex_into(store: &Store, params: &Value, now: i64) {
+pub fn record_codex_into(store: &Store, params: &Value, now: i64) {
     let Some(parsed) = codex::parse_update(params, now) else {
         return;
     };
@@ -356,7 +356,7 @@ impl<'a> View<'a> {
 
 /// Percent from a JSON number (or numeric string), clamped to 0..=100.
 // Mirrors TokenTracker (MIT): clampPercent.
-pub(crate) fn clamp_percent(value: &Value) -> Option<f64> {
+pub fn clamp_percent(value: &Value) -> Option<f64> {
     let raw = match value {
         Value::Number(n) => n.as_f64()?,
         Value::String(text) => text.trim().parse::<f64>().ok()?,
@@ -365,7 +365,7 @@ pub(crate) fn clamp_percent(value: &Value) -> Option<f64> {
     raw.is_finite().then(|| clamp_f64(raw))
 }
 
-pub(crate) fn clamp_f64(value: f64) -> f64 {
+pub fn clamp_f64(value: f64) -> f64 {
     if value.is_nan() {
         0.0
     } else {
@@ -376,7 +376,7 @@ pub(crate) fn clamp_f64(value: f64) -> f64 {
 /// `plus` → "Plus", `pro_lite` → "Pro Lite"; placeholders → `None`.
 // Mirrors TokenTracker (MIT): normalizePlanLabel drops "none"/"unknown"
 // (but "free" is kept: the limits page labels free plans).
-pub(crate) fn title_case(raw: &str) -> Option<String> {
+pub fn title_case(raw: &str) -> Option<String> {
     let words: Vec<String> = raw
         .split(|c: char| c == '_' || c == '-' || c.is_whitespace())
         .filter(|w| !w.is_empty())
@@ -394,14 +394,14 @@ pub(crate) fn title_case(raw: &str) -> Option<String> {
     Some(label)
 }
 
-pub(crate) fn timestamp_ms(value: &Value) -> Option<i64> {
+pub fn timestamp_ms(value: &Value) -> Option<i64> {
     match value {
         Value::Number(n) => {
             let raw = n.as_f64().filter(|v| v.is_finite() && *v > 0.0)?;
             let ms = if raw < 1e12 { raw * 1000.0 } else { raw };
             Some(ms as i64)
         }
-        Value::String(text) => crate::engine_config::usage_stats::time::parse_iso_ms(text),
+        Value::String(text) => crate::usage_stats::time::parse_iso_ms(text),
         _ => None,
     }
 }

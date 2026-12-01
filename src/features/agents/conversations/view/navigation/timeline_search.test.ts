@@ -5,7 +5,6 @@ import {
   findTimelineMatches,
   messageSearchText,
   paintSearchHighlights,
-  scrollMatchIntoView,
 } from "./timeline_search";
 
 const msg = (
@@ -130,57 +129,5 @@ describe("chat search highlights", () => {
     const active = paintSearchHighlights(root, "one", "m0", undefined, 5);
     expect(active?.toString()).toBe("one");
     root.remove();
-  });
-});
-
-describe("scrollMatchIntoView", () => {
-  function box(top: number, bottom: number): DOMRect {
-    return {
-      top,
-      bottom,
-      left: 0,
-      right: 100,
-      width: 100,
-      height: bottom - top,
-      x: 0,
-      y: top,
-      toJSON: () => ({}),
-    } as DOMRect;
-  }
-
-  function fakeRange(rect: DOMRect): Range {
-    const range = document.createRange();
-    range.getBoundingClientRect = () => rect;
-    return range;
-  }
-
-  it("scrolls a match below the view just into view with margin", () => {
-    const scrollEl = document.createElement("div");
-    scrollEl.getBoundingClientRect = () => box(100, 300);
-    scrollMatchIntoView(scrollEl, fakeRange(box(400, 420)));
-    expect(scrollEl.scrollTop).toBe(144);
-  });
-
-  it("scrolls a match above the view back with margin", () => {
-    const scrollEl = document.createElement("div");
-    scrollEl.getBoundingClientRect = () => box(100, 300);
-    scrollEl.scrollTop = 200;
-    scrollMatchIntoView(scrollEl, fakeRange(box(90, 110)));
-    expect(scrollEl.scrollTop).toBe(166);
-  });
-
-  it("leaves an already-visible match alone", () => {
-    const scrollEl = document.createElement("div");
-    scrollEl.getBoundingClientRect = () => box(100, 300);
-    scrollEl.scrollTop = 50;
-    scrollMatchIntoView(scrollEl, fakeRange(box(150, 170)));
-    expect(scrollEl.scrollTop).toBe(50);
-  });
-
-  it("is inert without a container or range", () => {
-    const scrollEl = document.createElement("div");
-    scrollEl.getBoundingClientRect = () => box(100, 300);
-    expect(() => scrollMatchIntoView(null, fakeRange(box(400, 420)))).not.toThrow();
-    expect(() => scrollMatchIntoView(scrollEl, null)).not.toThrow();
   });
 });

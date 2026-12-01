@@ -1,5 +1,13 @@
 import { useState } from "react";
 import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
   Button,
   Dialog,
   DialogBody,
@@ -11,6 +19,7 @@ import {
   DropdownMenuContent,
   FieldError,
   Input,
+  LetterTile,
   MenuRadioGroup,
   MenuRadioItem,
   MenuTrigger,
@@ -19,11 +28,15 @@ import {
   TagDots,
   TaskStatusMark,
   Text,
-  Textarea,
+  projectIcons,
   taskPriorityName,
   taskStatusName,
 } from "@misty/ui";
+import { CalendarDays, CalendarRange, FolderKanban, Tag } from "lucide-react";
 import { tasksApi } from "./tasks_api";
+import { TaskDatePicker } from "./TaskProperties";
+import { TaskTextEditor } from "./TaskTextEditor";
+import { plainDay } from "./task_dates";
 import { assigneeName, PersonOrAgentFace, type TaskPeople } from "./TaskFace";
 import {
   AssigneeMenuItems,
@@ -32,18 +45,20 @@ import {
   StatusMenuItems,
   assigneeChange,
 } from "./TaskMenus";
-import type { SpaceProject, SpaceTask, TaskLabel, TaskPriority, TaskStatus } from "./task_types";
+import type { ProjectSetup, SpaceProject, SpaceTask, TaskLabel, TaskPriority, TaskStatus } from "./task_types";
 
 export interface NewTaskStart {
   projectId: string;
   status: TaskStatus;
   parent?: SpaceTask;
+  columnId?: string;
 }
 
 export function NewTaskDialog({
   spaceId,
   start,
   projects,
+  setups,
   people,
   labels,
   onClose,
@@ -52,6 +67,7 @@ export function NewTaskDialog({
   spaceId: string;
   start: NewTaskStart;
   projects: SpaceProject[];
+  setups: ProjectSetup[];
   people: TaskPeople;
   labels: TaskLabel[];
   onClose(): void;
@@ -64,10 +80,18 @@ export function NewTaskDialog({
   const [priority, setPriority] = useState<TaskPriority>("none");
   const [assignee, setAssignee] = useState("");
   const [labelIds, setLabelIds] = useState<string[]>([]);
+  const [startOn, setStartOn] = useState("");
+  const [dueOn, setDueOn] = useState("");
   const [another, setAnother] = useState(false);
+  const [editorKey, setEditorKey] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [discarding, setDiscarding] = useState(false);
   const project = projects.find((item) => item.id === projectId);
+  const projectIcon = setups.find((setup) => setup.project_id === projectId)?.icon;
+  const ProjectGlyph = projectIcon ? projectIcons[projectIcon] : undefined;
+  const dirty = Boolean(title.trim() || description.trim());
+  const close = () => (dirty ? setDiscarding(true) : onClose());
   const assigneePreview = assigneeChange(assignee);
 
   const create = async () => {
@@ -80,15 +104,21 @@ export function NewTaskDialog({
         title: title.trim(),
         ...(description.trim() ? { description: description.trim() } : {}),
         status,
+        ...(start.columnId && status === start.status && projectId === start.projectId
+          ? { column_id: start.columnId }
+          : {}),
         priority,
         ...(assignee ? assigneePreview : {}),
         ...(labelIds.length ? { label_ids: labelIds } : {}),
+        ...(startOn ? { start_on: startOn } : {}),
+        ...(dueOn ? { due_on: dueOn } : {}),
         ...(start.parent ? { parent_task_id: start.parent.id } : {}),
       });
       onCreated(made);
       if (another) {
         setTitle("");
         setDescription("");
+        setEditorKey((key) => key + 1);
       } else onClose();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "The task couldn't be made. Try again.");
@@ -98,7 +128,8 @@ export function NewTaskDialog({
   };
 
   return (
-    <Dialog open onOpenChange={(open) => (open ? undefined : onClose())}>
+    <>
+    <Dialog open onOpenChange={(open) => (open ? undefined : close())}>
       <DialogContent size="lg">
         <DialogHeader>
           <DialogTitle>
@@ -106,22 +137,6 @@ export function NewTaskDialog({
           </DialogTitle>
         </DialogHeader>
         <DialogBody className="flex flex-col gap-4">
-          {start.parent ? null : (
-            <div>
-              <DropdownMenu>
-                <MenuTrigger label="Project" value={project?.name ?? "Pick a project"} size="sm" />
-                <DropdownMenuContent align="start">
-                  <MenuRadioGroup value={projectId} onValueChange={setProjectId}>
-                    {projects
-                      .filter((item) => !item.archived_at)
-                      .map((item) => (
-                        <MenuRadioItem key={item.id} value={item.id} label={item.name} />
-                      ))}
-                  </MenuRadioGroup>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </div>
-          )}
           <div className="flex flex-col gap-1">
             <Input
               autoFocus
@@ -138,18 +153,47 @@ export function NewTaskDialog({
                 }
               }}
             />
-            <Textarea
-              value={description}
-              rows={4}
-              placeholder="Add a description"
-              aria-label="Description"
-              onChange={(event) => setDescription(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) void create();
-              }}
+            <TaskTextEditor
+              key={editorKey}
+              spaceId={spaceId}
+              markdown=""
+              editable
+              size="task"
+              label="Description"
+              placeholder="Add a description for your task…"
+              onChange={setDescription}
+              onSubmit={() => void create()}
             />
           </div>
           <div className="flex min-w-0 gap-2 overflow-hidden">
+            {start.parent ? null : (
+              <DropdownMenu>
+                <MenuTrigger
+                  size="sm"
+                  variant="secondary"
+                  label="Project"
+                  icon={
+                    ProjectGlyph ? (
+                      <ProjectGlyph aria-hidden />
+                    ) : project ? (
+                      <LetterTile name={project.name} size="glyph" />
+                    ) : (
+                      <FolderKanban aria-hidden />
+                    )
+                  }
+                  value={project?.name ?? "Select project"}
+                />
+                <DropdownMenuContent align="start">
+                  <MenuRadioGroup value={projectId} onValueChange={setProjectId}>
+                    {projects
+                      .filter((item) => !item.archived_at)
+                      .map((item) => (
+                        <MenuRadioItem key={item.id} value={item.id} label={item.name} />
+                      ))}
+                  </MenuRadioGroup>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
             <DropdownMenu>
               <MenuTrigger
                 size="sm"
@@ -187,12 +231,38 @@ export function NewTaskDialog({
                     size="glyph"
                   />
                 }
-                value={assigneeName(assigneePreview, people) || "Assignee"}
+                value={assigneeName(assigneePreview, people) || "Assign"}
               />
               <DropdownMenuContent align="start">
                 <AssigneeMenuItems value={assignee} people={people} onPick={setAssignee} />
               </DropdownMenuContent>
             </DropdownMenu>
+          </div>
+          <div className="flex min-w-0 gap-2 overflow-hidden">
+            <TaskDatePicker
+              label="Start date"
+              placeholder="Set start date…"
+              value={startOn}
+              max={dueOn || undefined}
+              onChange={setStartOn}
+              trigger={
+                <Button variant="secondary" size="sm" icon={CalendarRange}>
+                  {startOn ? `Starts ${plainDay(startOn)}` : "Start date"}
+                </Button>
+              }
+            />
+            <TaskDatePicker
+              label="Due date"
+              placeholder="Set due date…"
+              value={dueOn}
+              min={startOn || undefined}
+              onChange={setDueOn}
+              trigger={
+                <Button variant="secondary" size="sm" icon={CalendarDays}>
+                  {dueOn ? `Due ${plainDay(dueOn)}` : "Due date"}
+                </Button>
+              }
+            />
             {labels.length ? (
               <DropdownMenu>
                 <MenuTrigger
@@ -207,7 +277,9 @@ export function NewTaskDialog({
                           .filter((label): label is TaskLabel => Boolean(label))
                           .map((label) => ({ name: label.name, color: label.tone }))}
                       />
-                    ) : undefined
+                    ) : (
+                      <Tag aria-hidden />
+                    )
                   }
                   value={labelIds.length ? `${labelIds.length} labels` : "Labels"}
                 />
@@ -226,15 +298,18 @@ export function NewTaskDialog({
             ) : null}
           </div>
           <FieldError id="new-task-error" message={error || undefined} />
-          <label className="flex items-center gap-2 self-start">
-            <Switch checked={another} onCheckedChange={setAnother} aria-label="Make another" />
-            <Text size="meta" tone="muted">
-              Make another
-            </Text>
-          </label>
         </DialogBody>
-        <DialogFooter>
-          <Button variant="quiet" onClick={onClose}>
+        <DialogFooter
+          start={
+            <label className="flex items-center gap-2">
+              <Switch checked={another} onCheckedChange={setAnother} aria-label="Create more" />
+              <Text size="meta" tone="muted">
+                Create more
+              </Text>
+            </label>
+          }
+        >
+          <Button variant="quiet" onClick={close}>
             Cancel
           </Button>
           <Button
@@ -247,5 +322,20 @@ export function NewTaskDialog({
         </DialogFooter>
       </DialogContent>
     </Dialog>
+    <AlertDialog open={discarding} onOpenChange={setDiscarding}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>Discard task?</AlertDialogTitle>
+          <AlertDialogDescription>Your unsaved task details will be lost.</AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>Cancel</AlertDialogCancel>
+          <AlertDialogAction variant="danger" onClick={onClose}>
+            Discard
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+    </>
   );
 }

@@ -5,23 +5,12 @@ use serde_json::Value;
 
 use super::live_turn;
 use crate::engines::modes::{self, ModeKind};
+use crate::engines::test_support::use_real_home;
 
 const PROMPT: &str = "make a beautiful chess website and one medium difficulty bot with a free \
 cloud based stockfish or similar";
 
 const LIMIT: Duration = Duration::from_secs(30 * 60);
-
-fn use_real_home() {
-    // SAFETY: getpwuid returns the calling user's static record, read before anything else.
-    let home = unsafe {
-        let record = libc::getpwuid(libc::getuid());
-        assert!(!record.is_null(), "the user's account record");
-        std::ffi::CStr::from_ptr((*record).pw_dir)
-            .to_string_lossy()
-            .into_owned()
-    };
-    std::env::set_var("HOME", home);
-}
 
 fn edits_mode(id: &str) -> String {
     let engine = crate::engines::engine_by_id(id).expect("known engine");

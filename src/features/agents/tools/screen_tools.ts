@@ -2,7 +2,7 @@ import { publishLocalRunEvent } from "../runs/local-run/local_run_events";
 import type { ScreenRequest } from "../runs/invocations/invocation_types";
 import { agentsDeviceSnapshot } from "../personal/use_agents_store";
 import { deviceWorkflowErrorCode } from "../runs/jobs/worker_device_jobs";
-import { addressWithoutHost } from "./browser_tools";
+import { addressWithoutHost } from "./address_check";
 import { deviceOffline, invalidRequest, notAllowed } from "./device_failures";
 import { agentSettings, browserSessionMs, buildDeviceJob, settleDeviceJob } from "./device_job";
 import type { LocalToolRequest } from "./host";

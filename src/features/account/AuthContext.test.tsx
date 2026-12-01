@@ -178,11 +178,6 @@ describe("AuthProvider account switching", () => {
   });
   afterAll(() => vi.unstubAllGlobals());
   beforeEach(() => {
-    (
-      globalThis as typeof globalThis & {
-        IS_REACT_ACT_ENVIRONMENT?: boolean;
-      }
-    ).IS_REACT_ACT_ENVIRONMENT = true;
     localStorage.clear();
     localStorage.setItem("misty_user", JSON.stringify(mocks.accountA));
     mocks.activeAccountId = mocks.accountA.id;

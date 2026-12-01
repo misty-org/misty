@@ -1,7 +1,7 @@
 import { usePersonalAgentsStore } from "./personal_agents_store";
 import { AgentAvatar } from "./AgentPicture";
 
-export { AgentAvatar, AgentCloudImage } from "./AgentPicture";
+export { AgentAvatar } from "./AgentPicture";
 
 export function AgentMark({ agentId }: { agentId?: string }) {
   const agent = usePersonalAgentsStore((state) =>

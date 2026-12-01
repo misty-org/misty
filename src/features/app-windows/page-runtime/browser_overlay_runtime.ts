@@ -2,12 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { browserNoticeRadius, type BrowserNoticeRect } from "./browser_blocking_overlay";
 import { checkBrowserOverlayTransparency } from "./browser_overlay_guard";
 import { notifyBrowserSettled } from "./browser_switch_handoff";
-import {
-  browserRuntimeResumeEvent,
-  browserWebviewSuspensions,
-  desiredVisibleRuntimeIds,
-  lastBounds,
-} from "./browser_runtime_sets";
+import { browserWebviewSuspensions } from "./browser_runtime_sets";
 
 let browserOverlayQueue = Promise.resolve();
 let browserPointerGestureActive = false;
@@ -98,24 +93,6 @@ export function setBrowserPointerTrackingEnabled(requested: boolean): void {
     );
 }
 
-function overlayParksChildViews(): boolean {
-  if (typeof navigator !== "undefined" && navigator.platform) {
-    if (/mac/i.test(navigator.platform)) return false;
-    if (/win/i.test(navigator.platform)) return false;
-    if (/linux/i.test(navigator.platform)) return true;
-  }
-  if (typeof navigator !== "undefined" && navigator.userAgent) {
-    if (/macintosh|mac os x/i.test(navigator.userAgent)) return false;
-    if (/windows/i.test(navigator.userAgent)) return false;
-    if (/linux/i.test(navigator.userAgent)) return true;
-  }
-  if (typeof process !== "undefined" && process.platform) {
-    if (process.platform === "darwin" || process.platform === "win32") return false;
-    if (process.platform === "linux") return true;
-  }
-  return false;
-}
-
 function scheduleBrowserOverlayResume(): void {
   if (typeof window === "undefined" || browserPointerGestureActive || !browserOverlayActive) return;
   const generation = ++browserOverlayResumeGeneration;
@@ -129,16 +106,6 @@ function scheduleBrowserOverlayResume(): void {
         return;
       }
       setBrowserOverlayActive(false);
-      void browserOverlayReady().then(() => {
-        if (
-          !browserOverlayActive &&
-          browserWebviewSuspensions.size === 0 &&
-          overlayParksChildViews()
-        ) {
-          desiredVisibleRuntimeIds.forEach((id) => lastBounds.delete(id));
-          window.dispatchEvent(new Event(browserRuntimeResumeEvent));
-        }
-      });
     });
   });
 }

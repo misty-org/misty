@@ -93,7 +93,7 @@ fn string_array_param(payload: &Value, key: &str) -> Option<Vec<String>> {
     })
 }
 
-pub(crate) async fn install_from_folder(
+pub async fn install_from_folder(
     folder: std::path::PathBuf,
     skill: Value,
     targets: Vec<String>,
@@ -103,7 +103,7 @@ pub(crate) async fn install_from_folder(
         .map_err(|error| HubError::from(error).message)
 }
 
-pub(crate) fn uninstall(id: &str) -> Result<(), String> {
+pub fn uninstall(id: &str) -> Result<(), String> {
     uninstall_skill(id)
         .map(drop)
         .map_err(|error| HubError::from(error).message)

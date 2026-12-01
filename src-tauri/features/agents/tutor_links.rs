@@ -288,3 +288,7 @@ mod tests {
         assert_eq!(percent_decode("100%"), "100%");
     }
 }
+
+#[cfg(test)]
+#[path = "tutor_links_tests.rs"]
+mod more_tests;

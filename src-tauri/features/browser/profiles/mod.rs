@@ -158,7 +158,7 @@ pub(crate) fn browser_lifecycle() -> &'static RwLock<()> {
     LIFECYCLE.get_or_init(|| RwLock::new(()))
 }
 
-#[cfg(any(target_os = "macos", windows, target_os = "linux"))]
+#[cfg(any(target_os = "macos", windows))]
 pub(crate) fn popup_lifecycle_lease() -> Option<RwLockReadGuard<'static, ()>> {
     browser_lifecycle().try_read().ok()
 }

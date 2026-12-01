@@ -11,7 +11,6 @@ export interface SpaceAgentDefinition {
   role: string;
   description: string;
   instructions: string;
-  soul: string;
   icon: string;
   avatar: Record<string, unknown>;
   voice_id: string;

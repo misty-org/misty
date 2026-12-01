@@ -22,7 +22,7 @@ pub const PAGE_EVENT: &str = "misty://app-page";
 const MAX_FRAME_BYTES: usize = 300_000;
 const MAX_MESSAGE_BYTES: usize = 64 << 20;
 const MAX_HELD_BYTES: usize = 1 << 30;
-const RELAY: &str = include_str!("relay.js");
+const RELAY: &str = misty_page_runtime::bridge::RELAY;
 
 struct Mount {
     app_id: String,
@@ -129,6 +129,16 @@ fn with_mount<T>(mount: &str, read: impl FnOnce(&mut Mount) -> T) -> Option<T> {
 
 pub fn app_of(mount: &str) -> Option<String> {
     with_mount(mount, |entry| entry.app_id.clone())
+}
+
+pub fn page_of(app_id: &str, space: Option<&str>) -> Option<String> {
+    let mounts = mounts().lock().ok()?;
+    let mut found: Vec<(&String, &Mount)> = mounts
+        .iter()
+        .filter(|(_, entry)| entry.app_id == app_id)
+        .collect();
+    found.sort_by_key(|(_, entry)| entry.space.as_deref() != space);
+    found.first().map(|(mount, _)| (*mount).clone())
 }
 
 pub fn document_left(app: &AppHandle, mount: &str) {

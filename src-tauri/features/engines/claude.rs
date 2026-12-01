@@ -1953,19 +1953,8 @@ mod tests {
     fn build_command_passes_effort_flag() {
         let engine = ClaudeEngine::new();
         let mut request = SendRequest {
-            session_id: None,
-            prompt: "hi".into(),
-            prompt_contributions: vec![],
-            images: vec![],
-            workspace: std::path::PathBuf::from("/tmp"),
-            model: None,
             effort: Some("xhigh".into()),
-            service_tier: None,
-            permission: None,
-            additional_dirs: vec![],
-            provider_id: None,
-            mcp_servers: None,
-            allowed_tools: None,
+            ..SendRequest::for_test("/tmp", "hi")
         };
         let built = engine.build_command(&request, "claude").unwrap();
         let args: Vec<String> = built
@@ -2001,19 +1990,9 @@ mod tests {
         let engine = ClaudeEngine::new();
         assert!(engine.supports_tool_constraints());
         let request = SendRequest {
-            session_id: None,
-            prompt: "hi".into(),
-            prompt_contributions: Vec::new(),
-            images: vec![],
-            workspace: std::path::PathBuf::from("/tmp"),
-            model: None,
-            effort: None,
-            service_tier: None,
             permission: Some("auto".into()),
-            additional_dirs: vec![],
-            provider_id: None,
-            mcp_servers: None,
             allowed_tools: Some(vec!["Read".into(), "Grep".into()]),
+            ..SendRequest::for_test("/tmp", "hi")
         };
         let built = engine.build_command(&request, "claude").unwrap();
         let args: Vec<String> = built

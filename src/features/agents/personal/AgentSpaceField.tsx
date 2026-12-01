@@ -9,16 +9,12 @@ import type { AgentProfile } from "@/shared/schemas";
 import {
   DropdownMenu,
   DropdownMenuContent,
-  Field,
   MenuItem,
   MenuTrigger,
   notify,
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-  Skeleton,
+  SettingsRow,
+  SkeletonControl,
+  Text,
 } from "@misty/ui";
 import { usePersonalAgentsStore } from "./personal_agents_store";
 import { copyAgent } from "./save_agent";
@@ -44,25 +40,17 @@ export function useAgentHomeSpace(agent: Pick<AgentProfile, "id" | "space_id"> |
   };
 }
 
-export function AgentSpaceField({ agent }: { agent: AgentProfile }) {
+export function AgentSpaceRow({ agent }: { agent: AgentProfile }) {
   const home = useAgentHomeSpace(agent);
   return (
-    <Field label="Space">
+    <SettingsRow label="Space">
       {home ? (
-        <Select value={home.space ? home.id : ""} disabled>
-          <SelectTrigger aria-label={`${agent.name}'s Space`} className="w-full">
-            <SelectValue placeholder="No Space" />
-          </SelectTrigger>
-          <SelectContent>
-            {home.space ? (
-              <SelectItem key={home.space.id} value={home.space.id} label={home.space.name} />
-            ) : null}
-          </SelectContent>
-        </Select>
+        <Text tone="muted">{home.space?.name ?? "No Space"}</Text>
       ) : (
-        <Skeleton className="h-8 w-full" />
+        <SkeletonControl kind="text" className="w-32" />
       )}
-    </Field>
+      <CopyAgentToSpace agent={agent} />
+    </SettingsRow>
   );
 }
 

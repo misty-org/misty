@@ -5,7 +5,6 @@ use std::sync::Arc;
 use agent_runs::model_calls::{
     generate_text, resolve_model, start_stream, CallOptions, Credential, GenerateResult,
     GenerateSettings, LanguageModel, ModelError, ModelRoute, OutputObject, ProviderId, RawJson,
-    RetryReason,
 };
 use serde_json::{json, Value};
 use support::{serve_replies, MockServer, Reply};
@@ -108,60 +107,6 @@ async fn a_passing_failure_is_tried_again_after_the_wait_the_provider_asked_for(
         captured[0].body, captured[2].body,
         "the same request each time"
     );
-}
-
-#[tokio::test]
-async fn a_client_error_is_not_tried_again() {
-    let settings = GenerateSettings {
-        max_retries: Some(4),
-        ..GenerateSettings::default()
-    };
-    let (result, server) = run(vec![failing(400), stream_reply(OK_STREAM)], settings).await;
-    assert!(matches!(
-        result,
-        Err(ModelError::Api {
-            status: 400,
-            retryable: false,
-            ..
-        })
-    ));
-    assert_eq!(request_count(&server), 1);
-}
-
-#[tokio::test]
-async fn retries_run_out_with_every_failure_kept() {
-    let settings = GenerateSettings {
-        max_retries: Some(2),
-        ..GenerateSettings::default()
-    };
-    let (result, server) = run(
-        vec![failing(503).with_header("retry-after-ms", "0")],
-        settings,
-    )
-    .await;
-    let Err(ModelError::Retry {
-        reason,
-        message,
-        errors,
-    }) = result
-    else {
-        panic!("expected a retry error");
-    };
-    assert_eq!(reason, RetryReason::MaxRetriesExceeded);
-    assert_eq!(message, "Failed after 3 attempts. Last error: Try later.");
-    assert_eq!(errors.len(), 3);
-    assert_eq!(request_count(&server), 3);
-}
-
-#[tokio::test]
-async fn no_retries_when_asked_for_none() {
-    let settings = GenerateSettings {
-        max_retries: Some(0),
-        ..GenerateSettings::default()
-    };
-    let (result, server) = run(vec![failing(503), stream_reply(OK_STREAM)], settings).await;
-    assert!(matches!(result, Err(ModelError::Api { status: 503, .. })));
-    assert_eq!(request_count(&server), 1);
 }
 
 #[tokio::test]

@@ -326,3 +326,59 @@ async fn a_multirun_goes_from_worktrees_to_one_kept_run_and_is_taken_down() {
     take_down(&home, &[stray]).await;
     assert!(elsewhere.join("a.txt").is_file());
 }
+
+#[tokio::test]
+async fn a_thread_gets_one_lane_of_its_own_and_keeps_it() {
+    if crate::engines::resolve::find_program("git").is_none() {
+        return;
+    }
+    let temp = tempfile::tempdir().unwrap();
+    let base_dir = temp.path().canonicalize().unwrap();
+    let db = database::store::Store::at(base_dir.join("data/misty.db"));
+    let (repo, misty) = (base_dir.join("repo"), base_dir.join("misty"));
+    let plain = base_dir.join("plain");
+    fs::create_dir_all(&plain).unwrap();
+    assert_eq!(
+        thread_lane(&db, &misty, "me", "", "agent", "c1", &plain, "Fix").await,
+        None
+    );
+    assert_eq!(
+        thread_lane(&db, &misty, "me", "", "agent", "", &plain, "Fix").await,
+        None
+    );
+    repository(&repo).await;
+    fs::write(repo.join("a.txt"), "one\n").unwrap();
+    ok(&repo, &["add", "-A"]).await;
+    ok(&repo, &["commit", "--quiet", "-m", "start"]).await;
+
+    let lane = thread_lane(&db, &misty, "me", " ", "agent", "c1", &repo, "Fix\nthe bug")
+        .await
+        .unwrap();
+    assert!(lane.starts_with(root(&misty)) && lane.ends_with("1"));
+    assert!(lane.join("a.txt").is_file());
+    assert_eq!(lane_folder(&db, "me", "c1"), Some(lane.clone()));
+    assert_eq!(lane_folder(&db, "you", "c1"), None);
+    let row = store::of_conversation(&db, "me", "c1").unwrap();
+    assert_eq!(row.space, "personal");
+    assert_eq!(row.task, "Thread");
+    assert!(row.branch.starts_with("misty/thread-"));
+    assert!(is_worktree(&db, "me", &lane));
+    let again = thread_lane(&db, &misty, "me", "", "agent", "c1", &repo, "Other")
+        .await
+        .unwrap();
+    assert_eq!(again, lane);
+
+    let home = lane.parent().unwrap().to_path_buf();
+    take_down(&home, &[row]).await;
+    assert_eq!(lane_folder(&db, "me", "c1"), None);
+    let fresh = thread_lane(&db, &misty, "me", "", "agent", "c1", &repo, "Next")
+        .await
+        .unwrap();
+    assert_ne!(fresh, lane);
+    assert_eq!(
+        store::of_conversation(&db, "me", "c1").unwrap().task,
+        "Next"
+    );
+    assert_eq!(not_ready("no_git"), "Git isn't installed on this computer.");
+    assert!(not_ready("other").contains("no commit yet"));
+}

@@ -57,7 +57,7 @@ async function note(reference: AiContextReference, spaceId: string): Promise<Res
       id: note.id,
       kind: "note",
       title,
-      href: `/spaces/${encodeURIComponent(spaceId)}/lab?doc=${encodeURIComponent(note.id)}`,
+      href: "",
       revision: note.revision as AiCitation["revision"],
       excerpt: excerpt(body),
     },

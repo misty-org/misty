@@ -13,8 +13,8 @@ pub async fn agents_device_snapshot(
 }
 
 #[tauri::command]
-pub async fn agents_list_scoped_files(
-    webview: tauri::Webview,
+pub async fn agents_list_scoped_files<R: tauri::Runtime>(
+    webview: tauri::Webview<R>,
     request: crate::agents::ListScopedFilesRequest,
     state: State<'_, MistyRuntime>,
 ) -> ApiResult<serde_json::Value> {
@@ -27,8 +27,8 @@ pub async fn agents_list_scoped_files(
 }
 
 #[tauri::command]
-pub async fn agents_prepare_scoped_document(
-    webview: tauri::Webview,
+pub async fn agents_prepare_scoped_document<R: tauri::Runtime>(
+    webview: tauri::Webview<R>,
     request: PrepareScopedAgentDocumentRequest,
     state: State<'_, MistyRuntime>,
 ) -> ApiResult<PreparedAgentDocument> {
@@ -75,6 +75,10 @@ pub async fn tutor_pick_sources(webview: tauri::Webview) -> ApiResult<Vec<Prepar
     Ok(prepared)
 }
 
+#[cfg(test)]
+#[path = "commands_tests.rs"]
+mod tests;
+
 pub(crate) use crate::agents::chats::commands::{
     __cmd__agent_chats_adopt, __cmd__agent_chats_delete, __cmd__agent_chats_get,
     __cmd__agent_chats_list, __cmd__agent_chats_messages_page, __cmd__agent_chats_messages_upsert,
@@ -112,7 +116,7 @@ pub(crate) use crate::agents::connected_apps::direct::views::{
     __tauri_command_name_apps_view_call, __tauri_command_name_apps_view_open,
     __tauri_command_name_apps_view_read, apps_view_call, apps_view_open, apps_view_read,
 };
-#[cfg(any(target_os = "macos", windows, target_os = "linux"))]
+#[cfg(any(target_os = "macos", windows))]
 pub(crate) use crate::agents::cursor::{
     __cmd__cursor_companion_ask_close, __cmd__cursor_companion_ask_dismiss,
     __cmd__cursor_companion_ask_open, __cmd__cursor_companion_ask_part,

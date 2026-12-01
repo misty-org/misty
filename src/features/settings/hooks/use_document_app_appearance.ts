@@ -44,14 +44,14 @@ export function useDocumentAppAppearance() {
     const root = document.documentElement;
     let sent = "";
     const send = () => {
-      const text = root.style.getPropertyValue("--misty-theme-text").trim();
+      const text = getComputedStyle(root).getPropertyValue("--misty-theme-text").trim();
       if (!/^#[0-9a-fA-F]{6}$/.test(text) || text === sent) return;
       sent = text;
       void invoke("browser_agent_tone_text", { text }).catch(() => undefined);
     };
     send();
     const watch = new MutationObserver(send);
-    watch.observe(root, { attributes: true, attributeFilter: ["style"] });
+    watch.observe(root, { attributes: true, attributeFilter: ["data-theme"] });
     return () => watch.disconnect();
   }, []);
 

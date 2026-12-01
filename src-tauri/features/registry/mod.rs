@@ -32,7 +32,7 @@ const MAX_ROOT_BYTES: usize = 1 << 20;
 const MAX_SHARD_BYTES: u64 = 6 << 20;
 const MAX_SIGNATURE_BYTES: usize = 4 << 10;
 const SCHEMA: u64 = 3;
-const LISTINGS: &[&str] = &["plugins", "skills", "templates", "mcps"];
+const LISTINGS: &[&str] = &["plugins", "skills", "mcps"];
 const SECTIONS: &[&str] = &["categories", "apps", "engines", "speech", "ignore"];
 const OPTIONAL_SECTIONS: &[&str] = &["models", "tools"];
 
@@ -769,6 +769,9 @@ pub async fn registry_source_file(
     }
     String::from_utf8(bytes.to_vec()).map_err(|_| "The file isn't text.".to_string())
 }
+
+#[cfg(test)]
+mod mod_tests;
 
 #[cfg(test)]
 mod tests {

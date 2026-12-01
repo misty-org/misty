@@ -14,6 +14,7 @@ import { createSpaceRooms, ROOM_TOPICS } from "./space_rooms";
 import { createAppCalls } from "./app_calls";
 import { appRoute } from "./app_routes";
 import { watchAgentControl } from "./app_screen";
+import { appEntry } from "./third_party_apps";
 import { useSpacesStore } from "../list/use_spaces_store";
 import { memberAgentsIn, useMemberAgents } from "../list/member_agents";
 import { useSpaceRolesStore } from "../roles/use_space_roles";
@@ -255,8 +256,10 @@ export function createSpaceAppHandlers(context: AppHostContext): HostHandlers {
           "unsupported",
           `This Misty speaks protocol ${PROTOCOL_VERSIONS.join(", ")}, not ${protocol}.`,
         );
+      const category = appEntry({ app_id: appId })?.manifest.category;
       return {
         app_id: appId,
+        ...(typeof category === "string" ? { category } : {}),
         space: {
           id: spaceId,
           name: context.space.name,

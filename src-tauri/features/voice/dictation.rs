@@ -1,6 +1,6 @@
-#[cfg(any(target_os = "macos", windows, target_os = "linux"))]
+#[cfg(any(target_os = "macos", windows))]
 pub(crate) mod pill;
-#[cfg(any(target_os = "macos", windows, target_os = "linux"))]
+#[cfg(any(target_os = "macos", windows))]
 pub(crate) mod session;
 
 use std::time::{Duration, Instant};

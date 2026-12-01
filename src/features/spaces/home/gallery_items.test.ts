@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { chatItem, editedLabel } from "./gallery_items";
+import { chatItem } from "./gallery_items";
 
 describe("Space gallery", () => {
   it("lists chats as one more kind, named after who they're with", () => {
@@ -21,11 +21,5 @@ describe("Space gallery", () => {
     );
     expect(chat).toMatchObject({ kind: "chat", title: "Ada", people: ["Ada"] });
     expect(chat.href).toBe("/spaces/s1/social/misty?conversation=c1");
-  });
-  it("says when something was edited", () => {
-    const now = Date.parse("2026-10-16T12:00:00Z");
-    expect(editedLabel("2026-10-16T11:59:40Z", now)).toBe("just now");
-    expect(editedLabel("2026-10-16T10:00:00Z", now)).toBe("2 hours ago");
-    expect(editedLabel("not a date", now)).toBe("");
   });
 });

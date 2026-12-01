@@ -1,6 +1,6 @@
 // Adapted from Kura (MIT, Copyright (c) 2026 Kura contributors). See NOTICE.
 import { useState, type ReactNode } from "react";
-import { BottomBar, FramedPage } from "@misty/ui";
+import { FramedPage } from "@misty/ui";
 import type { PaneSlots } from "./FilesPane";
 import { useFilesChoices } from "./files_choices";
 
@@ -54,15 +54,7 @@ export function FilesFrame({
             }
           : null
       }
-      footer={
-        picking ? (
-          <BottomBar
-            size="standard"
-            aria-label="Pick"
-            start={<div ref={setFooter} className="flex min-w-0 flex-1 items-center gap-2" />}
-          />
-        ) : undefined
-      }
+      footer={picking ? <div ref={setFooter} /> : undefined}
     >
       {children(slots)}
     </FramedPage>

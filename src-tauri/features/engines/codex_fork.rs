@@ -96,3 +96,7 @@ mod tests {
         assert!(turn_ids(&json!({})).is_empty());
     }
 }
+
+#[cfg(all(test, unix))]
+#[path = "codex_fork_tests.rs"]
+mod fake_tests;

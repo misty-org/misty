@@ -16,16 +16,6 @@ pub(super) async fn needed(engine: &str, route: Route) -> bool {
     cfg!(target_os = "macos") && needs_git(engine, route) && !mac_git_works().await
 }
 
-pub(super) fn linux_blocker(engine: &str, route: Route) -> Option<String> {
-    (cfg!(target_os = "linux")
-        && needs_git(engine, route)
-        && support::find_program("git").is_none())
-    .then(|| {
-        "Hermes Agent needs Git. Install it with your system's package manager, then try again."
-            .to_string()
-    })
-}
-
 async fn mac_git_works() -> bool {
     match support::find_program("git") {
         None => false,

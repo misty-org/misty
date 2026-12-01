@@ -26,7 +26,10 @@ pub(super) async fn dispatch_windows(
         return Err("browser_snapshot_stale: browser viewport resized before native input".into());
     }
     let target = cursor_target(input);
-    if let Some(script) = cursor_script(input, &observed["viewport"]) {
+    let drawn = (!crate::apps::frames::is_app_page(webview.label()))
+        .then(|| cursor_script(input, &observed["viewport"]))
+        .flatten();
+    if let Some(script) = drawn {
         let _ = webview.eval(script);
         tokio::time::sleep(std::time::Duration::from_millis(
             crate::browser::agent_pages::page_agent::CURSOR_GLIDE_MS,

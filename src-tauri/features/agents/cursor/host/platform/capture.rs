@@ -50,7 +50,7 @@ pub fn capture_display(monitor: &xcap::Monitor) -> Result<(Vec<u8>, u32, u32), S
     Ok((bytes, width, height))
 }
 
-#[cfg(any(windows, target_os = "linux"))]
+#[cfg(windows)]
 pub fn capture_display(monitor: &xcap::Monitor) -> Result<(Vec<u8>, u32, u32), String> {
     capture_legacy_display(monitor)
 }
@@ -75,7 +75,7 @@ fn window_crop(
     ))
 }
 
-#[cfg(any(windows, target_os = "linux"))]
+#[cfg(windows)]
 pub fn capture_window(
     monitor: &xcap::Monitor,
     display: &super::super::Display,

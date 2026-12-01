@@ -16,19 +16,8 @@ const SKIP_FLAGS: &[&str] = &[
 
 fn request(permission: &str) -> SendRequest {
     SendRequest {
-        session_id: None,
-        workspace: std::env::temp_dir(),
-        prompt: "hello".into(),
-        prompt_contributions: Vec::new(),
-        images: Vec::new(),
-        model: None,
-        effort: None,
-        service_tier: None,
         permission: Some(permission.into()),
-        additional_dirs: Vec::new(),
-        provider_id: None,
-        mcp_servers: None,
-        allowed_tools: None,
+        ..SendRequest::for_test(std::env::temp_dir(), "hello")
     }
 }
 
@@ -99,13 +88,7 @@ fn only_an_engine_with_a_folder_sandbox_lists_a_no_asking_mode() {
         assert_eq!(offers, lists && engine.folder_sandbox(), "{id}");
     }
     let claude = engine_by_id("claude").unwrap();
-    assert_eq!(
-        claude.folder_sandbox(),
-        cfg!(target_os = "macos")
-            || (cfg!(target_os = "linux")
-                && which::which("bwrap").is_ok()
-                && which::which("socat").is_ok())
-    );
+    assert_eq!(claude.folder_sandbox(), cfg!(target_os = "macos"));
     for id in ["gemini", "qwen"] {
         let engine = engine_by_id(id).unwrap();
         assert_eq!(engine.folder_sandbox(), cfg!(target_os = "macos"), "{id}");

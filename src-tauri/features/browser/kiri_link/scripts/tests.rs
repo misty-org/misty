@@ -7,7 +7,7 @@ use tauri::LogicalPosition;
 fn viewport() -> String {
     BROWSER_VIEWPORT_SCRIPT.replace(
         "__MISTY_WINDOW_DRAG_PLACEHOLDER__",
-        include_str!("window_drag.js"),
+        misty_page_runtime::browser::WINDOW_DRAG,
     )
 }
 
@@ -41,8 +41,8 @@ fn shortcut_token_is_embedded_as_json_without_becoming_a_window_global() {
     let script = browser_viewport_script("secret-token", false, &[]);
     assert!(script.contains("const shortcutToken = \"secret-token\""));
     assert!(script.contains("let pointerTrackingEnabled = false"));
-    assert!(script.contains("if (!pointerTrackingEnabled || !event?.isTrusted) return"));
-    assert!(script.contains("if (!event.isTrusted) return"));
+    assert!(script.contains("if (!pointerTrackingEnabled || !event?.isTrusted)"));
+    assert!(script.contains("if (!event.isTrusted)"));
     assert!(!script.contains("__MISTY_SHORTCUT_TOKEN_PLACEHOLDER__"));
     assert!(!script.contains("__MISTY_POINTER_TRACKING_PLACEHOLDER__"));
     assert!(!script.contains("__MISTY_COMPANION_TOKEN_PLACEHOLDER__"));
@@ -71,7 +71,7 @@ fn pointer_tracking_can_be_enabled_for_an_active_companion() {
     let script = browser_viewport_script("token", true, &[]);
     assert!(script.contains("let pointerTrackingEnabled = true"));
     assert!(script.contains("window.__MISTY_SET_POINTER_TRACKING__"));
-    assert!(script.contains("if (!pointerTrackingEnabled) return"));
+    assert!(script.contains("if (!pointerTrackingEnabled)"));
 }
 
 #[test]

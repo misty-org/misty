@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { appThemeChangedEvent, appThemeSnapshot, applyAppTheme } from "./app_theme";
+import { useAppThemeStore } from "./use_app_theme_store";
 
 describe("app theme", () => {
   afterEach(() => {
@@ -8,13 +9,19 @@ describe("app theme", () => {
     vi.unstubAllGlobals();
   });
 
-  it("exposes the Misty palette as a complete semantic theme", () => {
-    const snapshot = applyAppTheme("dark");
-    expect(snapshot.themeId).toBe("misty-dark");
-    expect(snapshot.mode).toBe("dark");
-    expect(snapshot.tokens.background).toBe("#131313");
-    expect(snapshot.tokens.border).toMatch(/^#[0-9A-F]{6}$/);
-    expect(document.documentElement.classList.contains("dark")).toBe(true);
+  it("starts dark and leaves every color to @misty/ui's theme", () => {
+    expect(appThemeSnapshot().mode).toBe("dark");
+    applyAppTheme("dark");
+    const root = document.documentElement;
+    expect(root.dataset.theme).toBe("dark");
+    expect(root.classList.contains("dark")).toBe(true);
+    expect(useAppThemeStore.getState().resolvedTheme).toBe("dark");
+
+    applyAppTheme("light");
+    expect(root.dataset.theme).toBe("light");
+    expect(root.style.colorScheme).toBe("light");
+    expect(useAppThemeStore.getState().resolvedTheme).toBe("light");
+    expect(root.style.getPropertyValue("--misty-theme-bg")).toBe("");
   });
 
   it("switches to the light palette and tells native chrome once", () => {

@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, LazyLock, Mutex};
 
 use serde_json::Value;
-use tauri::{AppHandle, Manager};
+use tauri::{AppHandle, Manager, Runtime};
 
 use super::tool_policy::RunFacts;
 use super::turn_snapshots::{self as snapshots, Record};
@@ -16,7 +16,7 @@ fn now_ms() -> i64 {
         .unwrap_or_default()
 }
 
-fn root(app: &AppHandle) -> Option<PathBuf> {
+fn root<R: Runtime>(app: &AppHandle<R>) -> Option<PathBuf> {
     Some(
         app.try_state::<MistyRuntime>()?
             .environment
@@ -45,7 +45,10 @@ fn snapshot_locked(root: &Path, folder: &Path) -> Result<git2::Oid, String> {
     snapshots::snapshot(root, folder)
 }
 
-pub(crate) fn snapshot_of(app: &AppHandle, folder: &Path) -> Result<(PathBuf, git2::Oid), String> {
+pub(crate) fn snapshot_of<R: Runtime>(
+    app: &AppHandle<R>,
+    folder: &Path,
+) -> Result<(PathBuf, git2::Oid), String> {
     let root = root(app).ok_or("Misty isn't ready yet.")?;
     let id = snapshot_locked(&root, folder)?;
     Ok((root, id))
@@ -55,7 +58,7 @@ pub(crate) fn snapshot_repository(root: &Path, folder: &Path) -> Result<git2::Re
     snapshots::repository(root, folder)
 }
 
-async fn folder_of(app: &AppHandle, account: &str, body: &Value) -> Option<PathBuf> {
+async fn folder_of<R: Runtime>(app: &AppHandle<R>, account: &str, body: &Value) -> Option<PathBuf> {
     let runtime = app.try_state::<MistyRuntime>()?;
     if crate::engines::runs::wants(body) {
         let named = PathBuf::from(body["engine"]["folder"].as_str().unwrap_or(""));
@@ -87,7 +90,7 @@ async fn folder_of(app: &AppHandle, account: &str, body: &Value) -> Option<PathB
     runtime.agents.folder_root(scope).await.ok()
 }
 
-pub(super) async fn before_run(app: &AppHandle, run_id: &str, body: &Value) {
+pub(super) async fn before_run<R: Runtime>(app: &AppHandle<R>, run_id: &str, body: &Value) {
     let facts = RunFacts::of_request(run_id, body);
     let conversation = body["conversation_id"].as_str().unwrap_or("").to_owned();
     if !facts.parent_run_id.is_empty() || facts.planning || conversation.is_empty() {
@@ -99,33 +102,35 @@ pub(super) async fn before_run(app: &AppHandle, run_id: &str, body: &Value) {
     };
     let run_id = run_id.to_owned();
     let _ = tokio::task::spawn_blocking(move || {
-        static PRUNED: std::sync::Once = std::sync::Once::new();
-        PRUNED.call_once(|| {
-            snapshots::prune(&root, now_ms() - snapshots::KEPT_DAYS * 24 * 60 * 60 * 1000)
-        });
-        if snapshots::read_record(&root, &run_id).is_some() {
-            return;
-        }
-        let before = snapshot_locked(&root, &folder)
-            .ok()
-            .map(|id| id.to_string());
-        let _ = snapshots::write_record(
-            &root,
-            &Record {
-                run_id,
-                account: facts.account,
-                conversation,
-                folder: folder.to_string_lossy().into_owned(),
-                before,
-                after: None,
-                started_at: now_ms(),
-            },
-        );
+        begin_record(&root, run_id, facts.account, conversation, &folder)
     })
     .await;
 }
 
-pub(super) fn after_run(app: &AppHandle, run_id: &str, event: &Value) {
+fn begin_record(root: &Path, run_id: String, account: String, conversation: String, folder: &Path) {
+    static PRUNED: std::sync::Once = std::sync::Once::new();
+    PRUNED.call_once(|| {
+        snapshots::prune(root, now_ms() - snapshots::KEPT_DAYS * 24 * 60 * 60 * 1000)
+    });
+    if snapshots::read_record(root, &run_id).is_some() {
+        return;
+    }
+    let before = snapshot_locked(root, folder).ok().map(|id| id.to_string());
+    let _ = snapshots::write_record(
+        root,
+        &Record {
+            run_id,
+            account,
+            conversation,
+            folder: folder.to_string_lossy().into_owned(),
+            before,
+            after: None,
+            started_at: now_ms(),
+        },
+    );
+}
+
+pub(super) fn after_run<R: Runtime>(app: &AppHandle<R>, run_id: &str, event: &Value) {
     let kind = event["type"].as_str().unwrap_or("");
     if !matches!(
         kind,
@@ -135,16 +140,22 @@ pub(super) fn after_run(app: &AppHandle, run_id: &str, event: &Value) {
     }
     let Some(root) = root(app) else { return };
     let run_id = run_id.to_owned();
-    tauri::async_runtime::spawn_blocking(move || {
-        let Some(mut record) = snapshots::read_record(&root, &run_id) else {
-            return;
-        };
-        if record.before.is_none() || record.after.is_some() {
-            return;
-        }
-        record.after = snapshot_locked(&root, Path::new(&record.folder))
-            .ok()
-            .map(|id| id.to_string());
-        let _ = snapshots::write_record(&root, &record);
-    });
+    tauri::async_runtime::spawn_blocking(move || finish_record(&root, &run_id));
 }
+
+fn finish_record(root: &Path, run_id: &str) {
+    let Some(mut record) = snapshots::read_record(root, run_id) else {
+        return;
+    };
+    if record.before.is_none() || record.after.is_some() {
+        return;
+    }
+    record.after = snapshot_locked(root, Path::new(&record.folder))
+        .ok()
+        .map(|id| id.to_string());
+    let _ = snapshots::write_record(root, &record);
+}
+
+#[cfg(test)]
+#[path = "turn_rewind_tests.rs"]
+mod tests;

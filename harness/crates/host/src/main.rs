@@ -26,7 +26,7 @@ fn main() {
     }
     #[cfg(not(target_os = "macos"))]
     {
-        eprintln!("harness-host runs on macOS for now; the WebKitGTK host comes next.");
+        eprintln!("harness-host runs on macOS for now.");
         std::process::exit(2);
     }
 }

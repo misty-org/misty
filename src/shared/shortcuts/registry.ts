@@ -83,6 +83,14 @@ const shellCommands: ShortcutCommandDefinition[] = [
     mac: null,
     windows: null,
   }),
+  command("tasks.new_project", "New project", {
+    description: "Make a project in this Space's Projects.",
+    category: "Spaces",
+    scope: "tool:space",
+    aliases: ["project", "create project", "repository"],
+    mac: null,
+    windows: null,
+  }),
   command("app.open_browser", "Open Browser", {
     description: "Open a new browser tab.",
     category: "Misty",
@@ -97,6 +105,14 @@ const shellCommands: ShortcutCommandDefinition[] = [
     aliases: ["launcher", "applications"],
     mac: "Cmd+Shift+A",
     windows: "Ctrl+Shift+A",
+    allowInEditable: true,
+  }),
+  command("app.switch_space", "All Spaces", {
+    description: "Open every shared Space to switch to another.",
+    category: "Misty",
+    aliases: ["switch space", "spaces", "change space"],
+    mac: "Cmd+J",
+    windows: "Ctrl+J",
     allowInEditable: true,
   }),
   command("app.open_friends", "Open Friends", {

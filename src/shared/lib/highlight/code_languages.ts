@@ -131,3 +131,5 @@ export function codeLanguage(language: string | undefined): string | undefined {
 }
 
 export const codeGrammar = (id: string): LanguageInput => grammars[id];
+
+export const codeLanguageIds: readonly string[] = Object.keys(grammars).sort();

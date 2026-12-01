@@ -76,22 +76,18 @@ it("preserves an unsent message until a new task is explicitly confirmed", () =>
   expect(composer().value).toBe("");
 });
 
-it("previews and saves a cloud avatar while preserving unrelated avatar metadata", async () => {
+it("saves an emoji avatar while preserving unrelated avatar metadata", async () => {
   fixture.agent.avatar = { emoji: "✏️", custom: "preserved" };
   renderAgentsPage();
   openAgentSettings();
   await waitFor(() => expect(screen.getByLabelText("Name")).toBeTruthy());
   fireEvent.click(screen.getByRole("button", { name: "Edit agent avatar" }));
-  fireEvent.click(screen.getByRole("button", { name: "Lavender, Wink" }));
-  expect(screen.getByRole("button", { name: "Lavender, Wink" }).getAttribute("aria-pressed")).toBe(
-    "true",
-  );
-  expect((screen.getByLabelText("Custom emoji") as HTMLInputElement).value).toBe("");
+  fireEvent.change(screen.getByLabelText("Custom emoji"), { target: { value: "🦊" } });
   fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
   await waitFor(() =>
     expect(fixture.save).toHaveBeenCalledWith(
       expect.objectContaining({
-        avatar: { emoji: "", custom: "preserved", cloudVariant: "lavender" },
+        avatar: { emoji: "🦊", custom: "preserved" },
       }),
       "communications",
     ),

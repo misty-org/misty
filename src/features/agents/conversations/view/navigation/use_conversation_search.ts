@@ -9,9 +9,9 @@ import {
   FOLD_OPEN_MS,
   paintSearchHighlights,
   revealFoldsAround,
-  scrollMatchIntoView,
   searchHighlightSupported,
 } from "./timeline_search";
+import { scrollRangeIntoView } from "./dom_text_search";
 import { takeChatFind, usePendingChatFind } from "./chat_find";
 
 function messageElement(root: HTMLElement, id: string): HTMLElement | null {
@@ -124,7 +124,7 @@ export function useConversationSearch(
           return;
         }
         lastScrolled.current = key;
-        if (target) scrollMatchIntoView(root, target);
+        if (target) scrollRangeIntoView(root, target, { scrollPadding: true });
         else messageElement(root, currentMessageId)?.scrollIntoView({ block: "nearest" });
       });
     };

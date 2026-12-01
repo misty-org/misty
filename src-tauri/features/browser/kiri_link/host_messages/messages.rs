@@ -167,3 +167,7 @@ pub(super) fn status_message(raw: &str) -> Option<StatusMessage> {
     }
     serde_json::from_str(raw).ok()
 }
+
+#[cfg(test)]
+#[path = "message_tests.rs"]
+mod message_tests;

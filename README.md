@@ -1,37 +1,41 @@
 <p align="center">
-  <img src="src/shared/assets/branding/misty-icon.png" alt="Misty" width="128" />
+  <img src="src/shared/assets/branding/misty-icon.png" alt="" width="128" />
 </p>
 
-<h1 align="center">Misty</h1>
+<h1 align="center">misty</h1>
 
-<p align="center"><strong>Build together with AI.</strong></p>
+<p align="center">
+  <a href="https://mistysys.com">Website</a> ·
+  <a href="https://mistysys.com/docs">Docs</a> ·
+  <a href="https://discord.gg/B5WgSw6uX">Discord</a> ·
+  <a href="https://github.com/misty-org/misty/releases">Download</a>
+</p>
 
-Misty is a collaborative workspace for building with agents. Pick an engine and build on your
-own, or invite others to build with you in a space you all share.
+Misty is a desktop app (Tauri, Rust and React) for working with coding agents and other people. Agents run
+on engines you install, such as Claude Code, Codex and Gemini CLI, under your own sign-in. Shared Spaces
+(chat, calls, projects, files) live on a [Misty server](https://github.com/misty-org/misty-server), hosted or
+your own. Every agent runs on your computer: Misty holds no model keys and sends no prompts to the server.
 
-[Website](https://mistysys.com) · [Discord](https://discord.gg/B5WgSw6uX) · [Roadmap](https://github.com/orgs/misty-org/projects/1) · [Contributing](CONTRIBUTING.md)
+## What's inside
 
-## Goals
+- **Agents on any engine.** Misty installs the engine and signs you in, with no terminal to type into.
+- **Spaces.** Chat, voice calls, projects with tasks, and the files your agents make, shared with whoever you
+  invite. Your Personal Space stays yours alone.
+- **A browser for you and your agents.** Agents browse in tabs of their own, and you watch or take over.
+- **Files.** Your drives, network shares and cloud storage in one place, searchable by what's inside them.
+- **Apps.** Open-source apps from Misty's reviewed registry, which your agents can drive alongside you.
 
-- **Anyone can use AI.** Misty takes care of the technical parts for you: installing an
-  engine and signing in to it, with no terminal to type into.
-- **Any engine you like.** Claude Code, Codex, Antigravity, OpenCode and more in one place, with
-  nothing tying you to one of them.
-- **Build alone or together.** Your notes, drawings, documents and code live in one space, and
-  anyone you invite can build in it with you.
+## Install
 
-## Features
+Download the latest build for macOS or Windows from
+[Releases](https://github.com/misty-org/misty/releases). Misty is in beta, so expect rough edges and tell us
+about them on [Discord](https://discord.gg/B5WgSw6uX).
 
-- **Any engine, one place:** chat with Claude Code, Codex, Antigravity, OpenCode and more, and pick
-  up your past chats with them
-- **Spaces:** shared places with a group chat, docs and drawings you edit together, tasks and
-  files
-- **Lab:** notebooks made from your sources, with summaries, mind maps, flashcards, quizzes
-  and audio overviews
-- **Studio:** a 3D room where you see your agents, and your teammates', at work
-- **A browser for agents:** agents work on web pages, and you can watch or take over
-- **Apps and plugins:** let your agents use the apps you sign in to and learn new skills
+To build it yourself or send a change, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
-## License
+## Learn more
 
-[AGPL-3.0-or-later](LICENSE)
+The [docs](https://mistysys.com/docs) cover agents, Spaces, running your own server, and building apps for
+Misty with the [SDK](https://github.com/misty-org/misty-sdk) and [design system](https://github.com/misty-org/misty-ui).
+
+Misty is open source under the [AGPL-3.0-or-later](LICENSE).

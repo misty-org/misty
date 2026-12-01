@@ -41,7 +41,7 @@ struct GhAuthor {
     login: String,
 }
 
-fn valid_repo(repo: &str) -> bool {
+pub(super) fn valid_repo(repo: &str) -> bool {
     let mut parts = repo.split('/');
     let (Some(owner), Some(name), None) = (parts.next(), parts.next(), parts.next()) else {
         return false;

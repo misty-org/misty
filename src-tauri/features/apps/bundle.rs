@@ -411,3 +411,7 @@ pub fn remove_other_versions(root: &Path, id: &str, keep: &str) -> Result<(), St
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+#[path = "bundle/wrap_tests.rs"]
+mod wrap_tests;

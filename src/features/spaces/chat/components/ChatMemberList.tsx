@@ -6,7 +6,7 @@ import {
   MemberRow,
   type MemberPresence,
 } from "@misty/ui";
-import { useMistyStore, usePersonalAgentsStore, useStudioAgents } from "@/features/agents";
+import { useMistyStore, usePersonalAgentsStore, useAgentsNow } from "@/features/agents";
 import { useNow } from "@/shared/hooks/use_now";
 import { avatarOutline } from "@/shared/lib/avatar_decoration";
 import type { Space, SpaceMember, SpaceRoleDef } from "../../api/dto/entities";
@@ -84,7 +84,7 @@ export function ChatMemberList(props: {
   const { conversations } = useSpaceConversations(inVoice ? spaceId : "");
   const heard = useMemberAgents((state) => state.bySpace[spaceId]);
   const roles = useSpaceRoles(spaceId);
-  const { agents } = useStudioAgents();
+  const { agents } = useAgentsNow();
   const profiles = usePersonalAgentsStore((state) => state.agents);
   const agentChats = useMistyStore((state) => state.conversations);
   const mine = useMemo(
@@ -104,7 +104,7 @@ export function ChatMemberList(props: {
       if (viewer.place === "app" && viewer.item_id) {
         const name = appEntry({ app_id: viewer.item_id })?.name ?? viewer.item_id;
         activity.set(viewer.user_id, `In ${name}`);
-      } else if (viewer.place === "lab") activity.set(viewer.user_id, "In the Lab");
+      }
     }
     const status = new Map<string, MemberAgentStatus>();
     const remember = (agent: MemberAgentStatus) => {

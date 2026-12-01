@@ -16,6 +16,7 @@ export interface CatalogApp extends AppWrap {
   name: string;
   description?: string;
   maker: string;
+  category?: string;
   upstream: string;
   license: string;
   version: string;

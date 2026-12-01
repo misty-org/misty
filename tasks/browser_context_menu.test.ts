@@ -4,7 +4,7 @@ import test from "node:test";
 import { JSDOM } from "jsdom";
 
 const contextMenuScript = readFileSync(
-  new URL("../src-tauri/features/browser/kiri_link/scripts/context_menu.js", import.meta.url),
+  new URL("../harness/crates/page-runtime/js/browser/context_menu.js", import.meta.url),
   "utf8",
 );
 

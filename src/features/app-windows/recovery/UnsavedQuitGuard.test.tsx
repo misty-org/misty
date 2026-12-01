@@ -13,7 +13,7 @@ vi.mock("@tauri-apps/api/event", () => ({
     return () => undefined;
   }),
 }));
-vi.mock("@/shared/platform/tauri", () => ({ hasTauriInternals: () => true }));
+vi.mock("@/shared/platform/tauri", () => import("@/tests/mocks/tauri_host"));
 vi.mock("@/features/app-windows/recovery/recovery_storage", () => ({
   flushWorkspaceRecovery: mocks.flush,
 }));

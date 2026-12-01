@@ -110,3 +110,7 @@ mod tests {
         assert_eq!(fallback(Some("gpt-6.1-sol"), &[]), None);
     }
 }
+
+#[cfg(test)]
+#[path = "usable_tests.rs"]
+mod settle_tests;

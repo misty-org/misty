@@ -294,3 +294,7 @@ pub(crate) fn restamped(topic: &Topic, file: &str, updated: &str, by: &str, body
     front.insert(at, format!("updated: {updated}"));
     format!("---\n{}\n---\n\n{}\n", front.join("\n"), body.trim())
 }
+
+#[cfg(test)]
+#[path = "topics_tests.rs"]
+mod tests;

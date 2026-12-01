@@ -379,3 +379,7 @@ pub fn browser_downloads_clear() -> Result<(), String> {
         .map_err(|error| error.to_string())?;
     Ok(())
 }
+
+#[cfg(test)]
+#[path = "library_tests.rs"]
+mod tests;

@@ -24,7 +24,7 @@ export function useSpeechSupport(): SpeechSupport | null {
     ask();
     window.addEventListener(SPEECH_CHANGED, ask);
     const unlisten = hasTauriInternals()
-      ? ["misty://apps-changed", "misty://app-server-install"].map((name) =>
+      ? ["misty://apps-changed", "misty://models-changed"].map((name) =>
           listenEvent(name, ask).catch(() => null),
         )
       : [];

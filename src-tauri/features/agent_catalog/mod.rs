@@ -413,3 +413,7 @@ mod tests {
         assert!(validate_agent_id("agency-agents:design/design-ui-designer").is_ok());
     }
 }
+
+#[cfg(test)]
+#[path = "catalog_tests.rs"]
+mod catalog_tests;

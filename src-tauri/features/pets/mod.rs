@@ -487,3 +487,7 @@ mod tests {
         assert!(list_from_root(Path::new("this-directory-does-not-exist")).is_empty());
     }
 }
+
+#[cfg(test)]
+#[path = "pets_tests.rs"]
+mod pet_tests;

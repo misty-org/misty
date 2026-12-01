@@ -1,16 +1,14 @@
 mod workspace;
 
-#[cfg(any(target_os = "macos", target_os = "linux"))]
+#[cfg(target_os = "macos")]
 pub(crate) mod exit_watcher;
-#[cfg(target_os = "linux")]
-mod linux;
 #[cfg(target_os = "macos")]
 mod macos;
-#[cfg(any(target_os = "macos", windows, target_os = "linux"))]
+#[cfg(any(target_os = "macos", windows))]
 mod output;
-#[cfg(any(target_os = "macos", target_os = "linux"))]
+#[cfg(target_os = "macos")]
 mod process_tree;
-#[cfg(any(target_os = "macos", windows, target_os = "linux"))]
+#[cfg(any(target_os = "macos", windows))]
 mod tools;
 #[cfg(windows)]
 mod windows;
@@ -115,17 +113,7 @@ async fn platform_run(
     windows::run(workspace, request, timeout, stop).await
 }
 
-#[cfg(target_os = "linux")]
-async fn platform_run(
-    workspace: &Path,
-    request: &ShellRequest,
-    timeout: Duration,
-    stop: Arc<AtomicBool>,
-) -> Result<ShellOutcome, String> {
-    linux::run(workspace, request, timeout, stop).await
-}
-
-#[cfg(not(any(target_os = "macos", windows, target_os = "linux")))]
+#[cfg(not(any(target_os = "macos", windows)))]
 async fn platform_run(
     _workspace: &Path,
     _request: &ShellRequest,

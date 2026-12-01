@@ -4,7 +4,6 @@ import type { EntryOf, ListingKind } from "@/native/registry";
 export const explorePages = [
   "all",
   "apps",
-  "templates",
   "skills",
   "plugins",
   "mcps",
@@ -16,8 +15,6 @@ export const explorePages = [
 export type ExplorePage = (typeof explorePages)[number];
 
 const aliases: Record<string, ExplorePage> = {
-  agents: "templates",
-  personas: "templates",
   mcp: "mcps",
   connections: "mcps",
   updates: "mine",
@@ -43,7 +40,8 @@ export type ExploreItem =
 export type ExploreView =
   | { at: "page"; page: ExplorePage }
   | { at: "search"; query: string; within: ExplorePage }
-  | { at: "list"; kind: ListingKind; category: string | null; query?: string };
+  | { at: "list"; kind: ListingKind; category: string | null; query?: string }
+  | { at: "apps"; category: string };
 
 export interface BarAction {
   label: string;

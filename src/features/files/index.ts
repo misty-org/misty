@@ -9,5 +9,3 @@ export * from "./api/albums";
 export * from "./api/disk";
 export * from "./api/sources";
 export type { MergePolicy, Move, OrganizeBy, Period, Plan } from "./api/ops";
-export * from "./api/outside_agents";
-export * from "./api/footage";

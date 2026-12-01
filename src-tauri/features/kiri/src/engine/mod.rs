@@ -1,19 +1,15 @@
 use tauri::Webview;
 
-#[cfg(target_os = "linux")]
-mod linux;
 #[cfg(target_os = "macos")]
 mod macos;
-#[cfg(not(any(target_os = "macos", windows, target_os = "linux")))]
+#[cfg(not(any(target_os = "macos", windows)))]
 mod unsupported;
 #[cfg(windows)]
 mod webview2;
 
-#[cfg(target_os = "linux")]
-use linux as platform;
 #[cfg(target_os = "macos")]
 use macos as platform;
-#[cfg(not(any(target_os = "macos", windows, target_os = "linux")))]
+#[cfg(not(any(target_os = "macos", windows)))]
 use unsupported as platform;
 #[cfg(windows)]
 use webview2 as platform;

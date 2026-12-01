@@ -58,8 +58,6 @@ function emptyCopy(place: FilesPlace, searching: boolean): { line: string } {
       return { line: `Nothing is tagged ${place.name}.` };
     case "album":
       return { line: "Add pictures and videos to this album from their menu." };
-    case "person":
-      return { line: "Pictures of this person show up here as Misty finds them." };
     case "map":
       return { line: "Pictures and videos that say where they were taken show up here." };
     case "trash":

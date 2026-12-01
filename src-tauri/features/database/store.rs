@@ -1003,6 +1003,33 @@ const MIGRATIONS: &[&str] = &[
          updated_at INTEGER NOT NULL,
          PRIMARY KEY (account, conversation_id)
      ) WITHOUT ROWID;",
+    "ALTER TABLE chat_projects ADD COLUMN project_key TEXT NOT NULL DEFAULT '';
+     ALTER TABLE chat_projects ADD COLUMN project_name TEXT NOT NULL DEFAULT '';
+     ALTER TABLE chat_projects ADD COLUMN task_key TEXT NOT NULL DEFAULT '';",
+    "CREATE TEMP TABLE studio_chats AS
+         SELECT account, id FROM agent_chats
+         WHERE kind = 'conversation'
+           AND COALESCE(json_extract(document, '$.place'), '') = 'studio';
+     DELETE FROM agent_chat_messages
+         WHERE EXISTS (SELECT 1 FROM studio_chats s
+                       WHERE s.account = agent_chat_messages.account
+                         AND s.id = agent_chat_messages.conversation);
+     DELETE FROM chat_recall
+         WHERE EXISTS (SELECT 1 FROM studio_chats s
+                       WHERE s.account = chat_recall.account AND s.id = chat_recall.conversation);
+     DELETE FROM chat_recall_seen
+         WHERE EXISTS (SELECT 1 FROM studio_chats s
+                       WHERE s.account = chat_recall_seen.account
+                         AND s.id = chat_recall_seen.conversation);
+     DELETE FROM engine_sessions
+         WHERE EXISTS (SELECT 1 FROM studio_chats s
+                       WHERE s.account = engine_sessions.account
+                         AND s.id = engine_sessions.conversation_id);
+     DELETE FROM agent_chats
+         WHERE kind = 'studio'
+            OR (kind = 'conversation'
+                AND COALESCE(json_extract(document, '$.place'), '') = 'studio');
+     DROP TABLE studio_chats;",
 ];
 
 #[derive(Debug, Clone)]

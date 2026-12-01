@@ -179,7 +179,7 @@ pub(super) fn trash(app: &AppHandle, input: &Value) -> Result<Value, String> {
     Ok(json!({
         "trashed": done,
         "failed": failures,
-        "note": "A Space's files went to its .trash and other files to the system Trash, where the person puts back or deletes them. Nothing was deleted.",
+        "note": "They went to the system Trash, where the person puts back or deletes them. Nothing was deleted.",
     }))
 }
 

@@ -21,7 +21,7 @@ interface Entry {
   error: string;
 }
 
-export interface AppServerProgress {
+export interface AppDownload {
   received: number;
   total: number;
 }
@@ -31,10 +31,9 @@ let entry: Entry = { apps: null, error: "" };
 let loading: Promise<void> | null = null;
 let again = false;
 let watching = false;
-let downloads: Record<string, AppServerProgress> = {};
-const installing = new Set<string>();
+let downloads: Record<string, AppDownload> = {};
 
-const setDownload = (appId: string, progress: AppServerProgress | null) => {
+const setDownload = (appId: string, progress: AppDownload | null) => {
   const next = { ...downloads };
   if (progress) next[appId] = progress;
   else delete next[appId];
@@ -87,18 +86,6 @@ function watch() {
   void listen("misty://apps-changed", () => void load()).catch(() => {
     watching = false;
   });
-  void listen<{ appId: string; received: number; total: number }>(
-    "misty://app-server-install",
-    ({ payload }) => {
-      const done = payload.received >= payload.total;
-      if (!done) setDownload(payload.appId, { received: payload.received, total: payload.total });
-      else
-        setDownload(
-          payload.appId,
-          installing.has(payload.appId) ? { received: payload.total, total: payload.total } : null,
-        );
-    },
-  ).catch(() => undefined);
 }
 
 const downloadSnapshot = () => downloads;
@@ -106,7 +93,6 @@ const downloadSnapshot = () => downloads;
 export const installedApps = {
   reload: () => void load(),
   async install(appId: string, version: string, permissions: string[], source?: AppBundleSource) {
-    installing.add(appId);
     if (!downloads[appId]) setDownload(appId, { received: 0, total: 0 });
     let saved: InstalledApp;
     try {
@@ -117,7 +103,6 @@ export const installedApps = {
         source: source ?? null,
       });
     } finally {
-      installing.delete(appId);
       setDownload(appId, null);
     }
     write({
@@ -132,7 +117,7 @@ export const installedApps = {
   },
 };
 
-export function useAppServerDownloads(): Record<string, AppServerProgress> {
+export function useAppDownloads(): Record<string, AppDownload> {
   useEffect(() => watch(), []);
   return useSyncExternalStore(subscribe, downloadSnapshot, downloadSnapshot);
 }

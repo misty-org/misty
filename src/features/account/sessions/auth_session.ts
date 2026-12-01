@@ -1,5 +1,4 @@
 import { deploymentStorageKey, readDeploymentStorageItem } from "@/api/deployment/api";
-import { clearSystemErrors } from "@/shared/platform/system_errors";
 import { useAppRouteMemoryStore } from "@/app/shell";
 import { accountResets } from "../account_seams";
 import { resetWorkspaceAccountState } from "@/features/app-windows";
@@ -18,7 +17,6 @@ function scopedAuthUserStorageKey(): string {
 export function resetAccountScopedState(previousAccountId?: string): void {
   notifyAccountScopeWillReset();
   useUserStore.getState().clear();
-  clearSystemErrors();
   accountResets.run(previousAccountId);
   resetWorkspaceAccountState();
   useAppRouteMemoryStore.getState().resetAppRoute();

@@ -299,3 +299,7 @@ fn status(code: StatusCode, origin: &str) -> Served {
         .body(Cow::Borrowed(&[][..]))
         .expect("static response")
 }
+
+#[cfg(test)]
+#[path = "logo_cache_tests.rs"]
+mod logo_cache_tests;

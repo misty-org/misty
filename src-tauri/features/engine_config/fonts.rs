@@ -154,11 +154,11 @@ pub async fn engine_fonts_pick(
     role: String,
     path: String,
 ) -> Result<String, String> {
-    crate::project::person_window(&webview)?;
+    crate::host::person_window(&webview)?;
     let role = normalize_role(&role)?;
-    let source = crate::files::asked_path(&path)?;
+    let source = file_access::disk::normalize_asked(std::path::Path::new(&path)).map_err(|error| error.to_string())?;
     blocking(move || {
-        let bytes = crate::files::info::read_picked(&source)
+        let bytes = (crate::host::host().read_picked)(&source)
             .map_err(|_| "font.err.read_failed".to_string())?;
         adopt_font_bytes(&source, &bytes, role).map(|target| target.to_string_lossy().into_owned())
     })

@@ -361,3 +361,7 @@ pub(crate) fn answer_frame(
 #[cfg(test)]
 #[path = "agy_acp_tests.rs"]
 mod tests;
+
+#[cfg(all(test, unix))]
+#[path = "agy_acp_attach_tests.rs"]
+mod attach_tests;

@@ -82,16 +82,16 @@ pub fn invoke_handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static 
             crate::account::commands::sign_out_misty,
             #[cfg(desktop)]
             crate::browser::commands::browser_webview_create,
-            #[cfg(any(target_os = "macos", windows, target_os = "linux"))]
+            #[cfg(any(target_os = "macos", windows))]
             crate::agents::commands::cursor_companion_configure,
             crate::app::tray::cursor_companion_tray,
             crate::app::tray::tray_agents,
             crate::app::tray::tray_update,
             crate::app::badge::app_set_badge,
             crate::voice::commands::speech_support,
-            crate::voice::voicebox::voicebox_state,
-            crate::voice::voicebox::voicebox_voices,
-            crate::voice::voicebox::voicebox_warm,
+            crate::voice::voice_model::voice_model_state,
+            crate::voice::voice_model::voice_model_voices,
+            crate::voice::voice_model::voice_model_warm,
             crate::voice::commands::speech_use,
             crate::voice::commands::speech_catalog,
             crate::voice::commands::speech_install,
@@ -119,51 +119,51 @@ pub fn invoke_handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static 
             crate::voice::commands::speech_on_call,
             crate::voice::commands::speech_copy_answer,
             crate::voice::commands::speech_sound_on,
-            #[cfg(any(target_os = "macos", windows, target_os = "linux"))]
+            #[cfg(any(target_os = "macos", windows))]
             crate::voice::commands::voice_dictation_configure,
-            #[cfg(any(target_os = "macos", windows, target_os = "linux"))]
+            #[cfg(any(target_os = "macos", windows))]
             crate::voice::commands::voice_dictation_stop,
-            #[cfg(any(target_os = "macos", windows, target_os = "linux"))]
+            #[cfg(any(target_os = "macos", windows))]
             crate::voice::commands::voice_dictation_insert,
-            #[cfg(any(target_os = "macos", windows, target_os = "linux"))]
+            #[cfg(any(target_os = "macos", windows))]
             crate::voice::commands::voice_dictation_pill_hide,
-            #[cfg(any(target_os = "macos", windows, target_os = "linux"))]
+            #[cfg(any(target_os = "macos", windows))]
             crate::voice::commands::voice_capture_start,
-            #[cfg(any(target_os = "macos", windows, target_os = "linux"))]
+            #[cfg(any(target_os = "macos", windows))]
             crate::voice::commands::voice_capture_mute,
-            #[cfg(any(target_os = "macos", windows, target_os = "linux"))]
+            #[cfg(any(target_os = "macos", windows))]
             crate::voice::commands::voice_capture_stop,
             crate::voice::commands::voice_share_audio_start,
             crate::voice::commands::voice_share_audio_stop,
-            #[cfg(any(target_os = "macos", windows, target_os = "linux"))]
+            #[cfg(any(target_os = "macos", windows))]
             crate::agents::commands::cursor_companion_interrupt,
-            #[cfg(any(target_os = "macos", windows, target_os = "linux"))]
+            #[cfg(any(target_os = "macos", windows))]
             crate::agents::commands::cursor_companion_present,
-            #[cfg(any(target_os = "macos", windows, target_os = "linux"))]
+            #[cfg(any(target_os = "macos", windows))]
             crate::agents::commands::cursor_companion_capture,
-            #[cfg(any(target_os = "macos", windows, target_os = "linux"))]
+            #[cfg(any(target_os = "macos", windows))]
             crate::agents::commands::cursor_companion_bind_task,
-            #[cfg(any(target_os = "macos", windows, target_os = "linux"))]
+            #[cfg(any(target_os = "macos", windows))]
             crate::agents::commands::cursor_companion_snapshot,
-            #[cfg(any(target_os = "macos", windows, target_os = "linux"))]
+            #[cfg(any(target_os = "macos", windows))]
             crate::agents::commands::cursor_companion_snap,
-            #[cfg(any(target_os = "macos", windows, target_os = "linux"))]
+            #[cfg(any(target_os = "macos", windows))]
             crate::agents::commands::cursor_companion_capture_region,
-            #[cfg(any(target_os = "macos", windows, target_os = "linux"))]
+            #[cfg(any(target_os = "macos", windows))]
             crate::agents::commands::cursor_companion_watch_clicks,
-            #[cfg(any(target_os = "macos", windows, target_os = "linux"))]
+            #[cfg(any(target_os = "macos", windows))]
             crate::agents::commands::cursor_companion_trail,
-            #[cfg(any(target_os = "macos", windows, target_os = "linux"))]
+            #[cfg(any(target_os = "macos", windows))]
             crate::agents::commands::cursor_companion_ask_close,
-            #[cfg(any(target_os = "macos", windows, target_os = "linux"))]
+            #[cfg(any(target_os = "macos", windows))]
             crate::agents::commands::cursor_companion_ask_open,
-            #[cfg(any(target_os = "macos", windows, target_os = "linux"))]
+            #[cfg(any(target_os = "macos", windows))]
             crate::agents::commands::cursor_companion_ask_dismiss,
-            #[cfg(any(target_os = "macos", windows, target_os = "linux"))]
+            #[cfg(any(target_os = "macos", windows))]
             crate::agents::commands::cursor_companion_ask_shot,
-            #[cfg(any(target_os = "macos", windows, target_os = "linux"))]
+            #[cfg(any(target_os = "macos", windows))]
             crate::agents::commands::cursor_companion_hit,
-            #[cfg(any(target_os = "macos", windows, target_os = "linux"))]
+            #[cfg(any(target_os = "macos", windows))]
             crate::agents::commands::cursor_companion_ask_part,
             crate::agents::commands::agent_run_warm_up,
             crate::agents::commands::agent_foreground_queue,

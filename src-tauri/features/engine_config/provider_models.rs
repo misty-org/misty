@@ -96,7 +96,7 @@ fn extract_model_ids(value: &Value) -> Vec<String> {
     models
 }
 
-pub(crate) async fn fetch_provider_models_inner(
+pub async fn fetch_provider_models_inner(
     base_url: String,
     api_key: String,
 ) -> Result<ProviderModelList, String> {
@@ -106,7 +106,7 @@ pub(crate) async fn fetch_provider_models_inner(
 
     let client = super::proxy::apply_to_client(
         reqwest::Client::builder()
-            .user_agent(concat!("Misty/", env!("CARGO_PKG_VERSION")))
+            .user_agent(format!("Misty/{}", crate::host::version()))
             .connect_timeout(Duration::from_secs(10))
             .timeout(Duration::from_secs(15)),
     )

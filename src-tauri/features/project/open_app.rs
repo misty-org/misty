@@ -241,11 +241,6 @@ async fn reveal(path: &Path) -> Result<(), String> {
             .map(|_| ())
             .map_err(|error| format!("Explorer could not be opened: {error}"))
     }
-    #[cfg(all(unix, not(target_os = "macos")))]
-    {
-        tauri_plugin_opener::reveal_item_in_dir(path)
-            .map_err(|error| format!("The file manager could not be opened: {error}"))
-    }
 }
 
 #[tauri::command]

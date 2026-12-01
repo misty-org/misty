@@ -135,6 +135,10 @@ export function spaceErrorMessage(code: string | undefined, fallback: string): s
     malware_detected: "This upload was rejected because it matched a malware signature.",
     space_node_limit_reached: "This Space has reached its 5,000-item limit.",
     version_conflict: "Someone else changed this item. Reload it before saving again.",
+    project_linked_elsewhere:
+      "Some of this project's tasks are linked to tasks in other projects. Remove those links first.",
+    project_has_files: "Some of this project's tasks have files on them. Remove the files first.",
+    project_key_taken: "That Space already has a project with this key. Change the key first.",
     offline_reference_only: "Spaces are unavailable while Misty reconnects.",
     agent_model_unavailable:
       "The engine's model is unavailable. Pick another default engine in Settings › Agents.",

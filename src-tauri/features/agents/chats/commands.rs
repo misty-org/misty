@@ -25,8 +25,8 @@ pub async fn agent_chats_adopt(
 }
 
 #[tauri::command]
-pub async fn agent_chats_list(
-    webview: tauri::Webview,
+pub async fn agent_chats_list<R: tauri::Runtime>(
+    webview: tauri::Webview<R>,
     state: State<'_, MistyRuntime>,
     account: String,
     kind: String,
@@ -36,8 +36,8 @@ pub async fn agent_chats_list(
 }
 
 #[tauri::command]
-pub async fn agent_chats_get(
-    webview: tauri::Webview,
+pub async fn agent_chats_get<R: tauri::Runtime>(
+    webview: tauri::Webview<R>,
     state: State<'_, MistyRuntime>,
     account: String,
     kind: String,
@@ -48,8 +48,8 @@ pub async fn agent_chats_get(
 }
 
 #[tauri::command]
-pub async fn agent_chats_messages_page(
-    webview: tauri::Webview,
+pub async fn agent_chats_messages_page<R: tauri::Runtime>(
+    webview: tauri::Webview<R>,
     state: State<'_, MistyRuntime>,
     account: String,
     conversation: String,
@@ -64,8 +64,8 @@ pub async fn agent_chats_messages_page(
 }
 
 #[tauri::command]
-pub async fn agent_chats_messages_upsert(
-    webview: tauri::Webview,
+pub async fn agent_chats_messages_upsert<R: tauri::Runtime>(
+    webview: tauri::Webview<R>,
     state: State<'_, MistyRuntime>,
     account: String,
     conversation: String,
@@ -80,8 +80,8 @@ pub async fn agent_chats_messages_upsert(
 }
 
 #[tauri::command]
-pub async fn agent_chats_swap(
-    webview: tauri::Webview,
+pub async fn agent_chats_swap<R: tauri::Runtime>(
+    webview: tauri::Webview<R>,
     state: State<'_, MistyRuntime>,
     account: String,
     kind: String,
@@ -97,8 +97,8 @@ pub async fn agent_chats_swap(
 }
 
 #[tauri::command]
-pub async fn agent_chats_put(
-    webview: tauri::Webview,
+pub async fn agent_chats_put<R: tauri::Runtime>(
+    webview: tauri::Webview<R>,
     state: State<'_, MistyRuntime>,
     account: String,
     kind: String,
@@ -110,8 +110,8 @@ pub async fn agent_chats_put(
 }
 
 #[tauri::command]
-pub async fn agent_chats_delete(
-    webview: tauri::Webview,
+pub async fn agent_chats_delete<R: tauri::Runtime>(
+    webview: tauri::Webview<R>,
     state: State<'_, MistyRuntime>,
     account: String,
     kind: String,
@@ -132,9 +132,13 @@ pub async fn agent_chats_delete(
     state.agent_chats.delete(account, kind, id).await
 }
 
-fn require_person_window(webview: &tauri::Webview) -> Result<(), String> {
+fn require_person_window<R: tauri::Runtime>(webview: &tauri::Webview<R>) -> Result<(), String> {
     if !crate::browser::app_windows::is_person_window(webview.label()) {
         return Err("Only a profile's window can read agent chats.".into());
     }
     Ok(())
 }
+
+#[cfg(test)]
+#[path = "commands_tests.rs"]
+mod tests;

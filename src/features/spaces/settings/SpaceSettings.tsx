@@ -23,7 +23,8 @@ export function SpaceSettings(props: {
     <WorkspaceOverlay
       open={Boolean(props.page && nav)}
       onClose={props.onClose}
-      ariaLabel={`${name} settings`}
+      size="compact"
+      ariaLabel={`${name} preferences`}
     >
       {nav ? <SpaceSettingsPageView nav={nav} /> : null}
     </WorkspaceOverlay>

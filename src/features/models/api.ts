@@ -2,7 +2,7 @@ import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { invoke } from "@/native/invoke";
 import { hasTauriInternals } from "@/shared/platform/tauri";
 
-export type ModelGroup = "text" | "picture" | "faces" | "captions";
+export type ModelGroup = "text" | "picture" | "captions" | "voice";
 
 export interface ModelView {
   id: string;

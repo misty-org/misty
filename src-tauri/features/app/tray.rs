@@ -203,14 +203,14 @@ fn build_menu(app: &AppHandle<Wry>, state: &TrayMenuState) -> Result<BuiltMenu, 
     let tutor_glyph = Some(Glyph::Symbol("cursorarrow.rays"));
     if let Some(tutor) = state.tutor {
         if tutor.ready {
-            add(&check(TUTOR, "Tutor", tutor.on)?, tutor_glyph)?;
+            add(&check(TUTOR, "Cursor", tutor.on)?, tutor_glyph)?;
             add(
-                &item(TUTOR_SETTINGS, "Tutor settings", true, None)?,
+                &item(TUTOR_SETTINGS, "Cursor settings", true, None)?,
                 Some(Glyph::Symbol("slider.horizontal.3")),
             )?;
         } else {
             add(
-                &item(TUTOR_SETTINGS, "Set up Tutor", true, None)?,
+                &item(TUTOR_SETTINGS, "Set up the cursor", true, None)?,
                 tutor_glyph,
             )?;
         }

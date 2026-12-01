@@ -19,7 +19,7 @@ mod query;
 mod scan;
 mod sources;
 mod store;
-pub(crate) mod time;
+pub mod time;
 mod types;
 
 #[cfg(test)]
@@ -51,7 +51,7 @@ static BACKGROUND_STARTED: AtomicBool = AtomicBool::new(false);
 static LAST_DEMAND_MS: AtomicI64 = AtomicI64::new(0);
 
 fn db_path() -> PathBuf {
-    crate::engine_config::support::app_home().join("usage-stats.db")
+    crate::support::app_home().join("usage-stats.db")
 }
 
 pub async fn query(req: QueryRequest) -> Result<QueryResponse, String> {
@@ -191,7 +191,7 @@ async fn run_scan(permit: ScanPermit, mode: ScanMode) -> Result<ScanSummary, Str
     .await
     .map_err(|e| format!("usage scan task: {e}"))??;
     if summary.events_added > 0 || mode == ScanMode::Full {
-        crate::engine_config::support::emit(
+        crate::support::emit(
             CHANGED_EVENT,
             ChangedPayload {
                 scanned_at: summary.scanned_at,
@@ -220,7 +220,7 @@ impl ProgressReporter {
         let due = self.last.is_none_or(|at| at.elapsed() >= PROGRESS_THROTTLE);
         if due || progress.finished {
             self.last = Some(Instant::now());
-            crate::engine_config::support::emit(SCAN_PROGRESS_EVENT, progress.clone());
+            crate::support::emit(SCAN_PROGRESS_EVENT, progress.clone());
         }
     }
 }

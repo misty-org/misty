@@ -5,7 +5,6 @@ import { mcpApi, useMcpInventory } from "@/features/engine-config/mcp";
 import { openExternalLink } from "@/shared/platform/open_external_link";
 import {
   registryInstalls,
-  registryShards,
   type ListingEntry,
   type McpEntry,
   type PluginEntry,
@@ -13,10 +12,6 @@ import {
 } from "@/native/registry";
 import { useEnginesList } from "../engines/engines_api";
 import { directAppsApi, listenDirectApps } from "../connected-apps/direct_api";
-import { agentAccountId } from "../personal/agent_account";
-import { personalAgentsApi } from "../personal/personal_agents_api";
-import { usePersonalAgentsStore } from "../personal/personal_agents_store";
-import { frontMatter } from "./explore_index";
 
 const skillTargets: Partial<Record<string, SkillTargetId>> = {
   claude: "claude",
@@ -93,39 +88,6 @@ export function installSkill(entry: ListingEntry, targets: SkillTargetId[]) {
     },
     targets,
   );
-}
-
-export const templateOrigin = (entry: ListingEntry) => `template:${entry.id}`;
-
-export function useTemplateAgents() {
-  const agents = usePersonalAgentsStore((state) => state.agents);
-  return (entry: ListingEntry) => agents.filter((agent) => agent.origin === templateOrigin(entry));
-}
-
-export async function makeAgentFromTemplate(entry: ListingEntry) {
-  if (!entry.source) throw new Error("This template names no repository.");
-  const markdown = entry.bundle
-    ? await registryInstalls.bundleText(entry.bundle)
-    : await registryShards.source(entry.source.repo, entry.source.commit, entry.source.path);
-  const { fields, body } = frontMatter(markdown);
-  const description = (fields.description || entry.description).slice(0, 2000);
-  const agent = await personalAgentsApi.save({
-    name: (fields.name && !/[-_]/.test(fields.name) ? fields.name : entry.name).slice(0, 80),
-    role: description.slice(0, 160),
-    description,
-    instructions: "",
-    soul: body.trim().slice(0, 100000),
-    icon: "",
-    avatar: {},
-    model_mode: "automatic",
-    model_id: "",
-    reasoning_effort: "",
-    enabled: true,
-    default_run_mode: "ask",
-    origin: templateOrigin(entry),
-  });
-  void usePersonalAgentsStore.getState().load(agentAccountId());
-  return agent;
 }
 
 const packageCommand = (entry: McpEntry): { command: string; args: string[] } | null => {

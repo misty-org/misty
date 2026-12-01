@@ -145,9 +145,6 @@ describe("DesktopLayout on Auth Routes", () => {
   let root: Root;
 
   beforeEach(() => {
-    (
-      globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean }
-    ).IS_REACT_ACT_ENVIRONMENT = true;
     container = document.createElement("div");
     document.body.appendChild(container);
     root = createRoot(container);
@@ -258,18 +255,6 @@ describe("DesktopLayout on Auth Routes", () => {
     expect((container.querySelector("[data-misty-route-shell]") as HTMLElement).style.gridRow).toBe(
       row,
     );
-  });
-
-  it("gives no room to a navigation rail: the tab strip carries its buttons", async () => {
-    await act(async () =>
-      root.render(
-        <MemoryRouter initialEntries={["/agents"]}>
-          <DesktopLayout getRouteId={() => "agents"} />
-        </MemoryRouter>,
-      ),
-    );
-    const frame = container.querySelector<HTMLElement>("[data-misty-desktop-frame]")!;
-    expect(frame.style.gridTemplateColumns).toBe("0px minmax(0, 1fr) 0px");
   });
 
   it("suppresses the sidebar navigator and renders Outlet directly on /signin", async () => {

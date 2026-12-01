@@ -9,6 +9,7 @@ use tauri::{AppHandle, Manager, Webview};
 
 use crate::app::runtime::MistyRuntime;
 use crate::apps::frames;
+use database::store::Store;
 
 const SCOPE: &str = "apps:device-permissions";
 
@@ -37,11 +38,13 @@ fn pending() -> &'static Mutex<HashMap<String, Pending>> {
     PENDING.get_or_init(Mutex::default)
 }
 
-fn read_all(app: &AppHandle) -> Map<String, Value> {
+fn store_of(app: &AppHandle) -> Store {
+    app.state::<MistyRuntime>().environment.store()
+}
+
+fn read_all(store: &Store) -> Map<String, Value> {
     let read = || -> Result<Option<String>, rusqlite::Error> {
-        app.state::<MistyRuntime>()
-            .environment
-            .store()
+        store
             .connect()?
             .query_row(
                 "SELECT document FROM settings_state WHERE scope = ?1",
@@ -58,11 +61,9 @@ fn read_all(app: &AppHandle) -> Map<String, Value> {
         .unwrap_or_default()
 }
 
-fn write_all(app: &AppHandle, document: &Map<String, Value>) -> Result<(), String> {
+fn write_all(store: &Store, document: &Map<String, Value>) -> Result<(), String> {
     let text = serde_json::to_string(document).map_err(|error| error.to_string())?;
-    app.state::<MistyRuntime>()
-        .environment
-        .store()
+    store
         .connect()
         .and_then(|connection| {
             connection.execute(
@@ -75,8 +76,8 @@ fn write_all(app: &AppHandle, document: &Map<String, Value>) -> Result<(), Strin
         .map_err(|error| error.to_string())
 }
 
-fn decided(app: &AppHandle, key: &str, kinds: &[&'static str]) -> Option<bool> {
-    let all = read_all(app);
+fn decided(store: &Store, key: &str, kinds: &[&'static str]) -> Option<bool> {
+    let all = read_all(store);
     let choices = all.get(key)?.as_object()?;
     let mut allowed = true;
     for kind in kinds {
@@ -89,8 +90,8 @@ fn decided(app: &AppHandle, key: &str, kinds: &[&'static str]) -> Option<bool> {
     allowed.then_some(true)
 }
 
-fn remember(app: &AppHandle, key: &str, kinds: &[&'static str], allow: bool) {
-    let mut all = read_all(app);
+fn remember(store: &Store, key: &str, kinds: &[&'static str], allow: bool) {
+    let mut all = read_all(store);
     let entry = all
         .entry(key.to_owned())
         .or_insert_with(|| Value::Object(Map::new()));
@@ -99,32 +100,40 @@ fn remember(app: &AppHandle, key: &str, kinds: &[&'static str], allow: bool) {
             choices.insert((*kind).to_owned(), Value::Bool(allow));
         }
     }
-    let _ = write_all(app, &all);
+    let _ = write_all(store, &all);
 }
 
 pub(super) fn ask(app: &AppHandle, mount: &str, kinds: Vec<&'static str>, answer: Answer) {
+    if let Some(body) = hold(&store_of(app), mount, kinds, answer) {
+        frames::emit_page(app, mount, "permission", Some(body));
+    }
+}
+
+fn hold(store: &Store, mount: &str, kinds: Vec<&'static str>, answer: Answer) -> Option<String> {
     let Some(key) = key_of(mount) else {
-        return answer(false);
+        answer(false);
+        return None;
     };
-    if let Some(known) = decided(app, &key, &kinds) {
-        return answer(known);
+    if let Some(known) = decided(store, &key, &kinds) {
+        answer(known);
+        return None;
     }
     let id = uuid::Uuid::new_v4().simple().to_string();
     let body = json!({ "id": id, "kinds": kinds }).to_string();
-    if let Ok(mut waiting) = pending().lock() {
-        waiting.insert(
-            id,
-            Pending {
-                mount: mount.to_owned(),
-                key,
-                kinds,
-                answer,
-            },
-        );
-    } else {
-        return answer(false);
-    }
-    frames::emit_page(app, mount, "permission", Some(body));
+    let Ok(mut waiting) = pending().lock() else {
+        answer(false);
+        return None;
+    };
+    waiting.insert(
+        id,
+        Pending {
+            mount: mount.to_owned(),
+            key,
+            kinds,
+            answer,
+        },
+    );
+    Some(body)
 }
 
 pub(super) fn forget_mount(mount: &str) {
@@ -158,13 +167,17 @@ pub fn space_app_page_permission_answer(
     if frames::owner_of(&mount).as_deref() != Some(caller.window().label()) {
         return Err("That app page isn't in this window.".into());
     }
+    settle(&store_of(&app), &mount, &id, allow)
+}
+
+fn settle(store: &Store, mount: &str, id: &str, allow: bool) -> Result<(), String> {
     let entry = pending()
         .lock()
         .map_err(|_| "App permissions are unavailable.")?
-        .remove(&id)
+        .remove(id)
         .filter(|entry| entry.mount == mount)
         .ok_or("That question was already answered.")?;
-    remember(&app, &entry.key, &entry.kinds, allow);
+    remember(store, &entry.key, &entry.kinds, allow);
     (entry.answer)(allow);
     Ok(())
 }
@@ -172,12 +185,16 @@ pub fn space_app_page_permission_answer(
 #[tauri::command]
 pub fn space_apps_forget_permissions(caller: Webview, app: AppHandle) -> Result<(), String> {
     crate::project::person_window(&caller)?;
-    write_all(&app, &Map::new())
+    write_all(&store_of(&app), &Map::new())
 }
 
 pub(super) fn install(app: &AppHandle, page: &Webview, mount: &str) -> Result<(), String> {
     platform::install(app, page, mount)
 }
+
+#[cfg(test)]
+#[path = "permissions_tests.rs"]
+mod tests;
 
 #[cfg(target_os = "macos")]
 mod platform {

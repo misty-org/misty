@@ -1899,3 +1899,7 @@ mod tests {
         assert_eq!(rows[0].result.as_ref().unwrap()["text"], "文件内容");
     }
 }
+
+#[cfg(test)]
+#[path = "extract_file_tests.rs"]
+mod file_tests;

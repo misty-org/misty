@@ -277,3 +277,7 @@ pub(crate) fn park_acp(
         warm,
     );
 }
+
+#[cfg(all(test, unix))]
+#[path = "warm_tests.rs"]
+mod tests;

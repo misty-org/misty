@@ -50,23 +50,3 @@ fn open_terminal(path: &Path) -> Result<(), String> {
         .map(|_| ())
         .map_err(|error| failed(path, error))
 }
-
-#[cfg(all(unix, not(target_os = "macos")))]
-fn open_terminal(path: &Path) -> Result<(), String> {
-    for terminal in [
-        "x-terminal-emulator",
-        "gnome-terminal",
-        "konsole",
-        "xfce4-terminal",
-        "xterm",
-    ] {
-        if std::process::Command::new(terminal)
-            .current_dir(path)
-            .spawn()
-            .is_ok()
-        {
-            return Ok(());
-        }
-    }
-    Err(failed(path, "No terminal app was found."))
-}

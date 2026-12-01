@@ -11,7 +11,6 @@ export { SpaceChatPanel } from "./chat/SpaceChatPanel";
 
 export { handoffGateway } from "./handoffs/handoff_gateway";
 export { artifactGateway } from "./artifacts/artifact_gateway";
-export { liveGateway } from "./handoffs/live_gateway";
 export { spaceRequest } from "./api/api";
 export { fetchProtectedBlob } from "./api/protected_download";
 export { provideDirectSpaceCheck } from "./api/attachment_paths";
@@ -32,7 +31,6 @@ export {
 } from "./list/member_agents";
 export { SpaceChat } from "./chat/SpaceChat";
 export { useChatBar } from "./chat/components/ChatBarButtons";
-export { pageMisty } from "./apps/page_misty_loader";
 export { appCallsHost, voiceChannelPage } from "./apps/app_calls";
 export { SpaceWorkspaceSurface } from "./overview/SpaceWorkspaceSurface";
 export { SpaceWindowBridge } from "./SpaceWindowBridge";
@@ -73,6 +71,7 @@ export {
 } from "./chat/sidebar/conversation_groups";
 export { conversationPath, spaceChatPath } from "./chat/chat_route";
 export { spaceTasksPath } from "./tasks/tasks_route";
+export { TaskNotifier } from "./tasks/TaskNotifier";
 export { spaceArtifactsPath } from "./artifacts/artifacts_route";
 export type { Space } from "./api/dto/entities";
 

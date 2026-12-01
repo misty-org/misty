@@ -88,9 +88,6 @@ fn ensure_window() -> Result<(), String> {
         .visible(false)
         .build()
         .map(|window| {
-            #[cfg(target_os = "linux")]
-            let _ = crate::agents::desktop_control::linux::overlay::prepare(&window);
-            #[cfg(not(target_os = "linux"))]
             let _ = window.set_ignore_cursor_events(true);
         })
         .map_err(|error| format!("Couldn't make the cursor window: {error}"));
@@ -103,28 +100,11 @@ fn ensure_window() -> Result<(), String> {
 }
 
 fn place(window: &tauri::WebviewWindow, x: f64, y: f64) {
-    #[cfg(target_os = "linux")]
-    {
-        let scale = if crate::agents::desktop_control::linux::wayland_session() {
-            1.0
-        } else {
-            crate::agents::desktop_control::linux::overlay::scale(window)
-        };
-        crate::agents::desktop_control::linux::overlay::move_to(window, x / scale, y / scale);
-    }
-    #[cfg(not(target_os = "linux"))]
-    {
-        let _ = window.set_position(tauri::LogicalPosition::new(x, y));
-    }
+    let _ = window.set_position(tauri::LogicalPosition::new(x, y));
 }
 
 fn present(window: &tauri::WebviewWindow) {
-    #[cfg(target_os = "linux")]
-    crate::agents::desktop_control::linux::overlay::show(window);
-    #[cfg(not(target_os = "linux"))]
-    {
-        let _ = window.show();
-    }
+    let _ = window.show();
 }
 
 pub(crate) fn show_at(x: f64, y: f64) {

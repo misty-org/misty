@@ -292,19 +292,9 @@ mod tests {
 
     fn command(engine: &GeminiEngine, permission: &str) -> std::process::Command {
         let req = SendRequest {
-            session_id: None,
-            workspace: std::env::temp_dir(),
-            prompt: "hi".into(),
-            prompt_contributions: Vec::new(),
-            images: Vec::new(),
             model: Some("gemini-2.5-pro".into()),
-            effort: None,
-            service_tier: None,
             permission: Some(permission.into()),
-            additional_dirs: Vec::new(),
-            provider_id: None,
-            mcp_servers: None,
-            allowed_tools: None,
+            ..SendRequest::for_test(std::env::temp_dir(), "hi")
         };
         let built = engine.host_command(&req, "gemini").unwrap();
         let mut command = std::process::Command::new("gemini");

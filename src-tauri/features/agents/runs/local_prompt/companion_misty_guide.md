@@ -3,8 +3,8 @@ Misty guide: how Misty's own interface is laid out and how to do common things i
 Misty is a workspace for the person's agents, organized into Spaces. It keeps one built-in browser: a web page opens as an ordinary window tab beside chats and Files, with an address field and history, but no bookmarks, passwords or extensions.
 
 The rail at the window's edge switches places:
-- At its top is what is the person's own: "Personal", their own private Space, then "Files", "Apps" (every app installed on this computer, opening in the Space the window shows), "Browser" and "Explore" (agent templates, apps, plugins, skills and connectors). A count on a picture says how many things wait there.
-- Under a short line are the Spaces they share with others, each as its picture, then "New Space".
+- At its top is what is the person's own: "Personal", their own private Space, then "Files", "Apps" (every app installed on this computer, opening in the Space the window shows), "Browser" and "Artifacts", then "More", which opens "Explore" (agent templates, apps, plugins, skills and connectors) and "Projects"; "Reorder pins" in its menu picks which of these the sidebar shows and in what order. A count on a picture says how many things wait there.
+- The Spaces they share with others are picked from a shared Space's name: its menu lists the Space's own actions, then the other Spaces they opened last, then "All Spaces" (⌘J), which opens every Space as pictures to pick from, with "New Space".
 
 The sidebar is the open Space:
 - At its top, the Space's name opens its menu ("Invite people", its people, shared folders, renaming, leaving), then "Search".

@@ -5,7 +5,6 @@ import {
   groupProgress,
   stepMeta,
   stepsOf,
-  toolGroupSummary,
   toolLabel,
   withAnswer,
   withToolEvent,
@@ -133,9 +132,6 @@ describe("progress timeline", () => {
     const groups = groupProgress(message.progress ?? []);
     expect(groups.map((group) => group.type)).toEqual(["tools"]);
     expect(groups.some((group) => group.type === "note" && group.text === answer)).toBe(false);
-    expect(toolGroupSummary(groups[0].type === "tools" ? groups[0].tools : [])).toBe(
-      "Searched web, wrapped up",
-    );
   });
 
   it("drops the note for a partial answer and keeps notes the answer does not repeat", () => {
@@ -201,12 +197,6 @@ describe("progress timeline", () => {
       { type: "tool", id: "c", name: "message.search", state: "running" },
     ]);
     expect(groups.map((group) => group.type)).toEqual(["tools", "note", "tools"]);
-    expect(toolGroupSummary(groups[0].type === "tools" ? groups[0].tools : [])).toBe(
-      "Listed tabs, read browser",
-    );
-    expect(toolGroupSummary(groups[2].type === "tools" ? groups[2].tools : [])).toBe(
-      "Searched messages",
-    );
   });
 
   it("folds a failed try into the step that followed it", () => {
@@ -248,7 +238,6 @@ describe("progress timeline", () => {
     expect(
       toolLabel("mcp__misty__app_deckcraft_execute", false, { command: "insert.picture" }),
     ).toBe("Ran insert picture in DeckCraft");
-    expect(toolLabel("mcp__misty__app_deckcraft_screen_click", true)).toBe("Clicking in DeckCraft");
     expect(toolLabel("mcp__misty__app_deckcraft_inspect_document", false)).toBe(
       "Inspected document in DeckCraft",
     );

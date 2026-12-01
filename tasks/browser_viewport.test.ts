@@ -5,14 +5,14 @@ import { JSDOM } from "jsdom";
 
 const part = (name) =>
   readFileSync(
-    new URL(`../src-tauri/features/browser/kiri_link/scripts/${name}`, import.meta.url),
+    new URL(`../harness/crates/page-runtime/js/browser/${name}`, import.meta.url),
     "utf8",
   );
 const viewport = `\n${part("viewport.js")}`.replace("__MISTY_WINDOW_DRAG_PLACEHOLDER__", () =>
   part("window_drag.js"),
 );
 const context = readFileSync(
-  new URL("../src-tauri/features/browser/kiri_link/scripts/context_menu.js", import.meta.url),
+  new URL("../harness/crates/page-runtime/js/browser/context_menu.js", import.meta.url),
   "utf8",
 );
 const sender = readFileSync(

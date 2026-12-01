@@ -385,3 +385,7 @@ pub async fn check(http: &reqwest::Client, url: &str) -> String {
     }
     code
 }
+
+#[cfg(test)]
+#[path = "catalog_tests.rs"]
+mod tests;

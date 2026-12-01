@@ -666,3 +666,7 @@ fn finish(run_id: &str, outcome: Result<(), String>, stopped: bool) {
 #[cfg(test)]
 #[path = "bridge_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "bridge_route_tests.rs"]
+mod route_tests;

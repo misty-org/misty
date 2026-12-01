@@ -18,7 +18,7 @@ pub mod agy;
 mod app_gateway;
 mod bridge;
 pub mod catalog;
-pub mod channels;
+pub use engine_config::engine_channels as channels;
 pub mod chat_folder;
 pub mod chat_media;
 pub mod claude;
@@ -71,6 +71,10 @@ pub mod store;
 pub mod support;
 pub mod thread_turns;
 pub mod turn;
+#[cfg(all(test, unix))]
+mod test_support;
+#[cfg(all(test, unix))]
+mod fake_acp;
 mod warm;
 pub(crate) mod warm_up;
 
@@ -164,6 +168,28 @@ pub struct SendRequest {
     pub mcp_servers: Option<Value>,
     pub allowed_tools: Option<Vec<String>>,
 }
+
+#[cfg(test)]
+impl SendRequest {
+    pub(crate) fn for_test(workspace: impl Into<PathBuf>, prompt: &str) -> Self {
+        Self {
+            session_id: None,
+            workspace: workspace.into(),
+            prompt: prompt.into(),
+            prompt_contributions: Vec::new(),
+            images: Vec::new(),
+            model: None,
+            effort: None,
+            service_tier: None,
+            permission: None,
+            additional_dirs: Vec::new(),
+            provider_id: None,
+            mcp_servers: None,
+            allowed_tools: None,
+        }
+    }
+}
+
 pub struct BuiltCommand {
     pub command: Command,
     pub stdin_payload: Option<String>,
@@ -647,7 +673,6 @@ fn prepare_launch(
     provider_id: Option<String>,
     mcp_servers: Option<Value>,
     allowed_tools: Option<Vec<String>>,
-    extra_args: Vec<String>,
 ) -> Result<Launch, String> {
     let engine_impl = engine_by_id(engine).ok_or_else(|| format!("unknown engine: {engine}"))?;
     crate::engines::support::config::ensure_engine_enabled(engine)?;
@@ -745,9 +770,6 @@ fn prepare_launch(
     } else {
         engine_impl.build_command(&req, &bin)?
     };
-    if !extra_args.is_empty() {
-        with_extra_args(&mut built, &bin, &extra_args);
-    }
     for (key, value) in &channel_env {
         built.command.env(key, value);
     }
@@ -798,29 +820,6 @@ fn prepare_launch(
     })
 }
 
-fn with_extra_args(built: &mut BuiltCommand, bin: &str, extra: &[String]) {
-    let std = built.command.as_std();
-    if std.get_program() == "unused-virtual-engine" {
-        return;
-    }
-    let lead = command_for_binary(bin).as_std().get_args().count();
-    let mut args: Vec<std::ffi::OsString> = std.get_args().map(ToOwned::to_owned).collect();
-    let at = lead.min(args.len());
-    args.splice(at..at, extra.iter().map(std::ffi::OsString::from));
-    let mut command = Command::new(std.get_program());
-    command.args(args);
-    for (key, value) in std.get_envs() {
-        match value {
-            Some(value) => command.env(key, value),
-            None => command.env_remove(key),
-        };
-    }
-    if let Some(dir) = std.get_current_dir() {
-        command.current_dir(dir);
-    }
-    built.command = command;
-}
-
 #[allow(clippy::too_many_arguments)]
 pub async fn send_message_inner(
     state: &crate::engines::support::EngineState,
@@ -862,7 +861,6 @@ pub async fn send_message_inner(
 
 #[derive(Debug, Clone, Default)]
 pub struct LaunchExtras {
-    pub args: Vec<String>,
     pub key: Vec<String>,
     pub warm: bool,
 }
@@ -977,7 +975,6 @@ async fn send_message_inner_with_sink(
         reader_abort,
         mcp_servers,
         allowed_tools,
-        extras.args,
         followup,
         extras.warm.then_some(extras.key),
     )
@@ -1071,7 +1068,6 @@ async fn send_reserved(
     reader_abort: Arc<std::sync::OnceLock<tokio::task::AbortHandle>>,
     mcp_servers: Option<Value>,
     allowed_tools: Option<Vec<String>>,
-    extra_args: Vec<String>,
     followup: Option<registry::FollowupPrefs>,
     warm: Option<Vec<String>>,
 ) -> Result<SendResult, String> {
@@ -1089,7 +1085,6 @@ async fn send_reserved(
         provider_id,
         mcp_servers,
         allowed_tools,
-        extra_args,
     )?;
     if launch.engine_impl.drives_own_transport() {
         if engine == "codex" && !codex_read_only::requested(&launch.req) {
@@ -1658,19 +1653,8 @@ mod permission_tests {
 
     fn req(permission: Option<&str>) -> SendRequest {
         SendRequest {
-            session_id: None,
-            workspace: PathBuf::from("/tmp"),
-            prompt: "hi".to_string(),
-            prompt_contributions: Vec::new(),
-            images: Vec::new(),
-            model: None,
-            effort: None,
-            service_tier: None,
             permission: permission.map(str::to_string),
-            additional_dirs: Vec::new(),
-            provider_id: None,
-            mcp_servers: None,
-            allowed_tools: None,
+            ..SendRequest::for_test("/tmp", "hi")
         }
     }
 

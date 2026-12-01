@@ -400,3 +400,7 @@ pub(super) fn apply(
     }
     sink.finish()
 }
+
+#[cfg(test)]
+#[path = "scan_tests.rs"]
+mod tests;

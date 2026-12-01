@@ -62,11 +62,8 @@ const engineAgent = (
   instructions: "",
   icon: "",
   avatar: {},
-  model_mode: "automatic",
-  model_id: "",
   reasoning_effort: "",
   enabled: true,
-  default_run_mode: "ask",
   engine: engine.id,
   system_managed: false,
   space_id: newAgentHomeSpace(account),
@@ -203,27 +200,6 @@ export async function listPersonalAgents(account: string): Promise<AgentProfile[
     (made) => placed.find((agent) => agent.id === made.id) ?? [],
   );
   return placed.sort(order);
-}
-
-export async function newAgentOn(
-  account: string,
-  engine: EngineInfo,
-  name = "",
-  id = `personal_${crypto.randomUUID()}`,
-) {
-  const now = new Date().toISOString();
-  const given = name.trim().slice(0, 80);
-  const agent: AgentProfile = {
-    ...engineAgent(
-      account,
-      engine,
-      now,
-      given || freshAgentName((await stored(account)).map((agent) => agent.name)),
-    ),
-    id,
-  };
-  await write(account, agent, null);
-  return agent;
 }
 
 class AgentConflict extends Error {

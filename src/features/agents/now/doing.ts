@@ -1,9 +1,6 @@
 import type { MistyActivityEntry } from "../conversations/state/activity";
 
 const toolWords: [prefix: string, words: string, code: string][] = [
-  ["studio.", "Moving in the studio", "working"],
-  ["studio_", "Moving in the studio", "working"],
-  ["mcp__misty__studio_", "Moving in the studio", "working"],
   ["artifacts_save", "Saving an artifact", "files"],
   ["mcp__misty__artifacts_save", "Saving an artifact", "files"],
   ["file.create", "Saving a file", "files"],

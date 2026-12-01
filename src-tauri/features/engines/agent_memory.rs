@@ -692,3 +692,7 @@ pub(crate) fn run_dirs(run_id: &str) -> Vec<String> {
     }
     vec![dir.to_string_lossy().into_owned()]
 }
+
+#[cfg(test)]
+#[path = "agent_memory_tests.rs"]
+mod tests;

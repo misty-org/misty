@@ -1,11 +1,6 @@
-import { expect, it, vi } from "vitest";
+import { expect, it } from "vitest";
 import type { GlobalAiConversation, GlobalAiMessage } from "../state/conversation_types";
-
-vi.mock("@/features/settings/deviceSettings", () => ({
-  useDevicePreferences: { getState: () => ({}) },
-}));
-
-const { openTurn } = await import("./conversation_turn");
+import { openTurn } from "./conversation_turn";
 
 const message = {
   id: "u1",

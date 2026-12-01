@@ -21,7 +21,6 @@ import { FileVersions } from "./FileVersions";
 import { usePersonalAgentsStore } from "@/features/agents";
 import { disk, type AgentChange, type FileInfo, type FolderSize } from "@/features/files";
 import { FilePreview } from "./FilePreview";
-import { FootageSection, isFootage } from "./FootageSection";
 import {
   captionRows,
   copyRows,
@@ -350,11 +349,6 @@ function ItemDetails({
         {!item.folder && !source.inTrash && disked ? (
           <div className="pt-3">
             <FileVersions of={{ kind: "disk", path: disked }} settled={settled} />
-          </div>
-        ) : null}
-        {!source.inTrash && disked && isFootage(item.name) ? (
-          <div className="pt-3">
-            <FootageSection path={disked} settled={settled} />
           </div>
         ) : null}
       </div>

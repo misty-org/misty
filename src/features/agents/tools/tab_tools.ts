@@ -1,5 +1,6 @@
 import { openWebTabs, pageLabel, wakeWebTab, webTabOfScope } from "@/features/browser";
 import { deviceOffline, invalidRequest, notAllowed } from "./device_failures";
+import { appPageOfScope } from "../tabs/app_page_scopes";
 import { noteTabAgent } from "./tab_agents";
 import { browserSessionMs, buildDeviceJob, settleDeviceJob } from "./device_job";
 import type { LocalToolRequest } from "./host";
@@ -28,6 +29,40 @@ export async function runTabList(_request: LocalToolRequest, entry: RunEntry) {
   };
 }
 
+async function handOver(
+  entry: RunEntry,
+  request: LocalToolRequest,
+  scopeId: string,
+  reason: string,
+  marks: Record<string, string>,
+) {
+  const target = sessionTarget(entry);
+  if (!target) throw notAllowed();
+  const name = await computerName();
+  const outcome = await settleDeviceJob(
+    buildDeviceJob({
+      entry,
+      context: target,
+      callId: request.callId,
+      node: "browser_session",
+      operation: "browser.session",
+      input: {
+        scopeId: target.opaqueRef,
+        reason,
+        conversationId: entry.conversationId,
+        useScope: scopeId,
+      },
+      config: { agentId: entry.agentId || "misty-unified" },
+      waitMs: browserSessionMs,
+    }),
+    request.signal,
+  );
+  if (!outcome.ok) throw deviceOffline(name, "couldn't hand over that page.");
+  const tabs = openedTabs(outcome.output.tabs, target.deviceId, 1);
+  if (!tabs) throw deviceOffline(name, "returned an invalid browser session.");
+  return joinRunTabs(entry.runId, tabs, marks);
+}
+
 export function runTabUse(request: LocalToolRequest, started: RunEntry) {
   requireDesktopRun(started);
   const scopeId = typeof request.input.scopeId === "string" ? request.input.scopeId : "";
@@ -37,8 +72,7 @@ export function runTabUse(request: LocalToolRequest, started: RunEntry) {
     throw invalidRequest("That tab isn't open. List the person's tabs with browser_tab_list.");
   return withRunLock(started.runId, async () => {
     const entry = await loadRunEntry(started.runId);
-    const target = entry && sessionTarget(entry);
-    if (!entry || !target) throw notAllowed();
+    if (!entry || !sessionTarget(entry)) throw notAllowed();
     if (entry.contexts.some((item) => item.opaqueRef === scopeId))
       return {
         status: "open",
@@ -47,29 +81,7 @@ export function runTabUse(request: LocalToolRequest, started: RunEntry) {
       };
     if (!tab.viewId && !(await wakeWebTab(tab.id, tab.spaceId)))
       throw invalidRequest("That tab couldn't open its page. Ask the person to open it again.");
-    const name = await computerName();
-    const outcome = await settleDeviceJob(
-      buildDeviceJob({
-        entry,
-        context: target,
-        callId: request.callId,
-        node: "browser_session",
-        operation: "browser.session",
-        input: {
-          scopeId: target.opaqueRef,
-          reason,
-          conversationId: entry.conversationId,
-          useScope: scopeId,
-        },
-        config: { agentId: entry.agentId || "misty-unified" },
-        waitMs: browserSessionMs,
-      }),
-      request.signal,
-    );
-    if (!outcome.ok) throw deviceOffline(name, "couldn't hand over that tab.");
-    const tabs = openedTabs(outcome.output.tabs, target.deviceId, 1);
-    if (!tabs) throw deviceOffline(name, "returned an invalid browser session.");
-    await joinRunTabs(entry.runId, tabs, { person_tab: "true" });
+    await handOver(entry, request, scopeId, reason, { person_tab: "true" });
     if (entry.agentId) noteTabAgent(scopeId, { agentId: entry.agentId, runId: entry.runId });
     return {
       status: "open",
@@ -80,5 +92,21 @@ export function runTabUse(request: LocalToolRequest, started: RunEntry) {
         "Browser tools act on it from your next step; pass its scopeId. They see what you do there " +
         "and can take it back at any time.",
     };
+  });
+}
+
+export async function joinAppPage(
+  request: LocalToolRequest,
+  started: RunEntry,
+  scopeId: string,
+): Promise<RunEntry | null> {
+  requireDesktopRun(started);
+  const page = appPageOfScope(scopeId);
+  if (!page) return null;
+  return withRunLock(started.runId, async () => {
+    const entry = await loadRunEntry(started.runId);
+    if (!entry || !sessionTarget(entry)) throw notAllowed();
+    if (entry.contexts.some((item) => item.opaqueRef === scopeId)) return entry;
+    return handOver(entry, request, scopeId, `Working in ${page.appName}`, { app_page: "true" });
   });
 }

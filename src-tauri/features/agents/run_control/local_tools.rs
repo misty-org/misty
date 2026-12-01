@@ -84,7 +84,6 @@ const LOCAL_TOOLS: &[&str] = &[
     "files.stat",
     "files.tag",
     "files.transcript",
-    "files.video.shots",
     "files.trash",
     "files.write",
     "files.zip",
@@ -131,6 +130,13 @@ const LOCAL_TOOLS: &[&str] = &[
     "task.update",
     "task.comment",
     "task.link_pr",
+    "project.get",
+    "label.list",
+    "task.relate",
+    "task.add_link",
+    "task.move",
+    "task.duplicate",
+    "task.time",
 ];
 
 pub(super) const READ_ONLY: &[&str] = &[
@@ -177,12 +183,13 @@ pub(super) const READ_ONLY: &[&str] = &[
     "files.search_content",
     "files.stat",
     "files.transcript",
-    "files.video.shots",
     "message.search",
     "search.all",
     "thread.list",
     "thread.read",
     "project.list",
+    "project.get",
+    "label.list",
     "task.list",
     "task.get",
 ];

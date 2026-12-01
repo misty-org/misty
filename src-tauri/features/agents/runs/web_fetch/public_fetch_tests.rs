@@ -298,21 +298,24 @@ async fn reads_a_page_and_follows_redirects() {
 }
 
 #[tokio::test]
-async fn checks_every_hop_not_just_the_first() {
+async fn every_hop_is_checked_and_a_redirect_goes_only_where_a_first_address_could() {
     provider();
     let (base, _) = site().await;
-    assert_eq!(
-        code(fetch(format!("{base}/inside")).await).await,
-        "private_address"
-    );
-    assert_eq!(
-        code(fetch(format!("{base}/inside-mapped")).await).await,
-        "private_address"
-    );
-    assert_eq!(
-        code(fetch(format!("{base}/loop")).await).await,
-        "too_many_redirects"
-    );
+    let cases = [
+        ("inside", "private_address"),
+        ("inside-mapped", "private_address"),
+        ("loop", "too_many_redirects"),
+        ("other-scheme", "invalid_url"),
+        ("credentials", "invalid_url"),
+        ("no-location", "fetch_failed"),
+    ];
+    for (path, expected) in cases {
+        assert_eq!(
+            code(fetch(format!("{base}/{path}")).await).await,
+            expected,
+            "{path}"
+        );
+    }
 }
 
 #[tokio::test]
@@ -367,24 +370,6 @@ async fn a_redirect_to_a_name_with_a_private_answer_is_refused() {
 
 fn allow_loopback_or_public(address: IpAddr) -> bool {
     allow_loopback(address) || is_public_ip(address)
-}
-
-#[tokio::test]
-async fn a_redirect_can_only_go_somewhere_a_first_address_could() {
-    provider();
-    let (base, _) = site().await;
-    assert_eq!(
-        code(fetch(format!("{base}/other-scheme")).await).await,
-        "invalid_url"
-    );
-    assert_eq!(
-        code(fetch(format!("{base}/credentials")).await).await,
-        "invalid_url"
-    );
-    assert_eq!(
-        code(fetch(format!("{base}/no-location")).await).await,
-        "fetch_failed"
-    );
 }
 
 #[tokio::test]

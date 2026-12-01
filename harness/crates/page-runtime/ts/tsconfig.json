@@ -1,0 +1,17 @@
+{
+  "compilerOptions": {
+    "target": "ES2023",
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "strict": false,
+    "noImplicitAny": false,
+    "moduleDetection": "force",
+    "noEmit": true,
+    "skipLibCheck": true,
+    "types": []
+  },
+  "include": [
+    "./**/*.ts",
+    "../../../../src-tauri/features/kiri/src/page/transport.ts",
+    "../../../../src-tauri/features/kiri/src/capabilities/webauthn/shim.ts"
+  ]
+}

@@ -1,21 +1,9 @@
 use super::*;
-use std::path::PathBuf;
 
 pub(super) fn req(permission: Option<&str>) -> SendRequest {
     SendRequest {
-        session_id: None,
-        workspace: PathBuf::from("/tmp/ws"),
-        prompt: "hi".to_string(),
-        prompt_contributions: Vec::new(),
-        images: Vec::new(),
-        model: None,
-        effort: None,
-        service_tier: None,
         permission: permission.map(str::to_string),
-        additional_dirs: Vec::new(),
-        provider_id: None,
-        mcp_servers: None,
-        allowed_tools: None,
+        ..SendRequest::for_test("/tmp/ws", "hi")
     }
 }
 

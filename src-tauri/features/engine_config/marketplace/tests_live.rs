@@ -10,7 +10,7 @@ async fn live_every_engine_lists_its_marketplace() {
         std::env::set_var("HOME", &home);
         std::env::set_var("USERPROFILE", &home);
     }
-    crate::engine_config::support::allow_engine_config_locations();
+    crate::support::allow_engine_config_locations();
     let mut broken = Vec::new();
     for engine in super::ENGINES {
         let gallery = super::GALLERY_ENGINES.contains(engine);
@@ -111,7 +111,7 @@ async fn live_install_and_remove_in_every_engine() {
         std::env::set_var("HOME", &home);
         std::env::set_var("USERPROFILE", &home);
     }
-    crate::engine_config::support::allow_engine_config_locations();
+    crate::support::allow_engine_config_locations();
     const CLAUDE_MD: &str = "claude-md-management@claude-plugins-official";
     const GALLERY_PICK: &str = "https://github.com/gemini-cli-extensions/web-accessibility";
     let throwaway: &[Throwaway] = &[

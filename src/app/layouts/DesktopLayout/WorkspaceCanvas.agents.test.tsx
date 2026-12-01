@@ -41,12 +41,3 @@ it("keeps the sidebar for a lone Agents view", () => {
   });
   expect(screen.getByRole("navigation", { name: "Sidebar" })).toBeTruthy();
 });
-
-it("preserves Windows caption controls even for a lone Agents view", () => {
-  render(
-    <MemoryRouter initialEntries={["/apps/agents"]}>
-      <WorkspaceCanvas windowsTitlebarControls />
-    </MemoryRouter>,
-  );
-  expect(screen.getByRole("navigation", { name: "Sidebar" })).toBeTruthy();
-});

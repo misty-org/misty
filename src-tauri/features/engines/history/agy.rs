@@ -846,3 +846,7 @@ mod tests {
         assert!(pick_assistant(&[proto(1, 1, json)]).is_none());
     }
 }
+
+#[cfg(test)]
+#[path = "agy_more_tests.rs"]
+mod more_tests;

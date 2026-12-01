@@ -14,7 +14,7 @@ vi.mock("@/native/sandbox", () => ({
   sandboxPermissionSet: mocks.set,
 }));
 vi.mock("@/shared/lib/confirm_action", () => ({ confirmAction: mocks.confirm }));
-vi.mock("@/shared/platform/tauri", () => ({ hasTauriInternals: () => true }));
+vi.mock("@/shared/platform/tauri", () => import("@/tests/mocks/tauri_host"));
 
 import { clearCachedResources } from "@/api/cache/cached_resource";
 import { SandboxPermissionsSection } from "./SandboxPermissionsSection";

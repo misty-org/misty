@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { useMistyStore, useStudioAgents, useTeammateAgents } from "@/features/agents";
+import { useMistyStore, useAgentsNow, useTeammateAgents } from "@/features/agents";
 import { useWindowSpace } from "../components/space-row/use_window_space";
 import { useSpaceItemCreator } from "../overview/use_space_item_creator";
 import { memberPicture } from "../members/member_pictures";
@@ -13,7 +13,7 @@ export function SpaceAgentsBroadcast() {
   const space = useWindowSpace();
   const spaceId = space?.id ?? "";
   const shared = Boolean(space?.is_shared);
-  const { agents } = useStudioAgents();
+  const { agents } = useAgentsNow();
   const person = useSpaceItemCreator(spaceId);
   const heard = useMemberAgents((state) => state.bySpace[spaceId]);
   const [faces, setFaces] = useState<Record<string, string | null>>({});

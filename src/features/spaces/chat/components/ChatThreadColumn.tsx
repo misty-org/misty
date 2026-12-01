@@ -34,6 +34,7 @@ import { Span } from "./ChatMessageParts";
 import { isAgentAuthoredMessage } from "./message_text";
 import { useChatSidePanel } from "../chat_side_panel_store";
 import { ChatEmojiPicker } from "../emoji/ChatEmojiPicker";
+import { useSpaceChatDraft } from "../composer/use_space_chat_draft";
 
 const MAX_REPLY_LENGTH = 3000;
 
@@ -85,6 +86,7 @@ export function ChatThreadHeader({ channelName }: { channelName: string }) {
 
 export function ChatThreadColumn({
   spaceId,
+  threadId,
   root,
   replies,
   loading,
@@ -102,6 +104,7 @@ export function ChatThreadColumn({
   onRetry,
 }: {
   spaceId: string;
+  threadId: string;
   root: SpaceMessage | undefined;
   replies: SpaceMessage[];
   loading: boolean;
@@ -118,7 +121,7 @@ export function ChatThreadColumn({
   onSend(text: string): Promise<void>;
   onRetry?: (message: SpaceMessage) => void;
 }) {
-  const [text, setText] = useState("");
+  const { text, setText } = useSpaceChatDraft(spaceId, `thread:${threadId}`);
   const [emojiOpen, setEmojiOpen] = useState(false);
   const listRef = useRef<HTMLDivElement>(null);
   const textarea = useRef<HTMLTextAreaElement>(null);

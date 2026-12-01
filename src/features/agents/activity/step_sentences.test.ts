@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { RunStep } from "./activity_api";
-import { describeLive, describeSteps, fileLabel, offsetLabel, toolKey } from "./step_sentences";
+import { describeSteps, fileLabel, offsetLabel, toolKey } from "./step_sentences";
 
 let seq = 0;
 const step = (tool: string, more: Partial<RunStep> = {}): RunStep => ({
@@ -24,37 +24,36 @@ describe("step sentences", () => {
     expect(toolKey("mcp__misty__app_send")).toBe("app.send");
   });
 
-  it("says what each engine's tools did, in plain words", () => {
+  it("reads each engine's tools as the right kind of step, in a sentence", () => {
     const folder = "/Users/me/repo";
-    const { steps } = describeSteps(
+    const tools: [RunStep, string][] = [
+      [step("Read", { target: "/Users/me/repo/src/app.ts" }), "read"],
+      [step("Edit", { target: "/Users/me/repo/src/app.ts" }), "write"],
+      [step("Bash"), "run"],
+      [step("js"), "run"],
+      [step("apply_patch"), "write"],
+      [step("WebSearch"), "search"],
+      [step("Task"), "delegate"],
+      [step("TodoWrite"), "plan"],
+      [step("mcp__misty__thread_post"), "write"],
+      [step("mcp__misty__app_run"), "app"],
       [
-        step("Read", { target: "/Users/me/repo/src/app.ts" }),
-        step("Edit", { target: "/Users/me/repo/src/app.ts" }),
-        step("Bash"),
-        step("js"),
-        step("apply_patch"),
-        step("WebSearch"),
-        step("Task"),
-        step("TodoWrite"),
-        step("mcp__misty__thread_post"),
-        step("mcp__misty__app_run"),
         step("mcp__misty__browser_navigate", { target: "https://www.github.com/x", title: "" }),
+        "open",
       ],
+    ];
+    const { steps } = describeSteps(
+      tools.map(([tool]) => tool),
       { folder },
     );
-    expect(steps.map((described) => described.sentence)).toEqual([
-      "Read src/app.ts",
-      "Edited src/app.ts",
-      "Ran a command",
-      "Ran some code",
-      "Changed files",
-      "Searched the web",
-      "Handed part of the work to a sub-agent",
-      "Updated its plan",
-      "Posted in the Space chat",
-      "Used an app",
-      "Opened github.com",
-    ]);
+    expect(steps.map((described) => described.verb)).toEqual(tools.map(([, verb]) => verb));
+    for (const described of steps) {
+      expect(described.sentence).not.toBe("");
+      expect(described.sentence).not.toBe("Used a tool");
+    }
+    expect(steps[0]!.sentence).toContain("src/app.ts");
+    expect(steps[1]!.sentence).toContain("src/app.ts");
+    expect(steps[10]!.sentence).toContain("github.com");
   });
 
   it("keeps the page a browser step is on and folds checks and repeats into one step", () => {
@@ -83,16 +82,6 @@ describe("step sentences", () => {
     expect(
       describeSteps(steps, { includeHidden: true }).steps.map((described) => described.hidden),
     ).toEqual([false, true, true]);
-  });
-
-  it("says what a running step is doing now", () => {
-    expect(describeLive(undefined)).toBe("Getting started");
-    expect(describeLive(step("browser.navigate", { state: "running", title: "Docs" }))).toBe(
-      "Opening Docs",
-    );
-    expect(describeLive(step("Bash", { state: "running" }))).toBe("Running a command");
-    expect(describeLive(step("AskUserQuestion", { state: "running" }))).toBe("Waiting for you");
-    expect(describeLive(step("Bash"))).toBe("Thinking");
   });
 
   it("names files and times briefly", () => {

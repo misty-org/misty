@@ -57,13 +57,16 @@ import {
 import { toggleSection, useCollapsedSections } from "./collapsed_sections";
 import { PersonalSections } from "./PersonalSections";
 import { SidebarPlaces } from "./SidebarPlaces";
-import { SpaceDockNav } from "./SpaceDockNav";
+import {
+  SpacePictureMark,
+  SpaceSwitchItems,
+  SpaceSwitcher,
+  useOtherSpacesMark,
+} from "./SpaceSwitcher";
 import { usePlace, useSharedSpaces } from "./place_store";
 import { JoinWithLink } from "./JoinWithLink";
 import { SidebarAgentThreads } from "./SidebarAgentThreads";
 import { SpaceInvitations } from "./SpaceInvitations";
-import { SpaceTasksRow } from "./SpaceTasksRow";
-import { SpaceArtifactsRow } from "./SpaceArtifactsRow";
 import { SidebarRow as Row } from "./SidebarRow";
 import { useShortcutHandler } from "@/features/shortcuts";
 import { chatSectionClass, markSlotClass } from "./styles";
@@ -308,6 +311,7 @@ export function SpaceNavigator({ onOpen }: { onOpen(view: WorkspaceView): void }
   const [chatsReadFor, setChatsReadFor] = useState<string | null>(null);
   const lessons = useLessonStore((state) => state.lessons);
   const route = useFocusedRoute();
+  const othersMark = useOtherSpacesMark();
   const tabbedAgents = useTabbedAgents();
   const statuses = useChatStatuses();
   useEffect(() => {
@@ -445,11 +449,16 @@ export function SpaceNavigator({ onOpen }: { onOpen(view: WorkspaceView): void }
         data-misty-window-drag-block="true"
       >
         {space ? (
-          <SpaceSelector space={space} place={place} />
+          <SpaceSelector
+            space={space}
+            place={place}
+            spaces={place === "spaces" ? <SpaceSwitchItems /> : undefined}
+            pictureMark={place === "spaces" ? <SpacePictureMark mark={othersMark} /> : undefined}
+          />
         ) : spacesPending ? (
           <Skeleton className="h-4 w-32" />
         ) : null}
-        <div className="mt-3 flex flex-col gap-1.5">
+        <div className="flex flex-col gap-1.5">
           <Row
             label="Search"
             icon={<Search aria-hidden="true" />}
@@ -465,12 +474,6 @@ export function SpaceNavigator({ onOpen }: { onOpen(view: WorkspaceView): void }
         aria-label="Space conversations"
         data-misty-window-drag-block="true"
       >
-        {space ? (
-          <div className="flex flex-col gap-1.5">
-            <SpaceTasksRow spaceId={space.id} route={route} onOpen={onOpen} />
-            <SpaceArtifactsRow spaceId={space.id} route={route} onOpen={onOpen} />
-          </div>
-        ) : null}
         {!space ? null : place === "personal" ? (
           <PersonalSections
             route={route}
@@ -487,7 +490,7 @@ export function SpaceNavigator({ onOpen }: { onOpen(view: WorkspaceView): void }
         )}
         {!space && spacesPending ? <RowSkeletons count={6} /> : null}
       </nav>
-      {place === "spaces" && sharedSpaces.length ? <SpaceDockNav /> : null}
+      <SpaceSwitcher />
     </>
   );
 }

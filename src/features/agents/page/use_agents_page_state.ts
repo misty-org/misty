@@ -115,17 +115,6 @@ export function useAgentsPageState() {
     else if (pageFromView(viewed.current)) setWorkspacePage("task");
     viewed.current = linkedView;
   }, [linkedView]);
-  useEffect(() => {
-    if (!isStudioView(linkedView)) return;
-    setParams(
-      (current) => {
-        const next = new URLSearchParams(current);
-        next.delete("view");
-        return next;
-      },
-      { replace: true },
-    );
-  }, [linkedView, setParams]);
   const profile =
     agents.find((a) => a.id === selected) ??
     agents.find((a) => a.id === workingAgentId) ??
@@ -228,4 +217,3 @@ function pageFromView(view: string): AgentWorkspacePage | undefined {
   return undefined;
 }
 
-export const isStudioView = (view: string | null) => view === "studio" || view === "office";

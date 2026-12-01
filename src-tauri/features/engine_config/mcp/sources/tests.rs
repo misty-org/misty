@@ -5,15 +5,15 @@
 
 use super::read::{read_json_source, read_toml_source};
 use super::write::write_enabled;
-use crate::engine_config::mcp::config::file_hash;
+use crate::mcp::config::file_hash;
 use std::path::{Path, PathBuf};
 
 use super::*;
 
-struct HomeGuard(#[allow(dead_code)] crate::engine_config::support::TestHome);
+struct HomeGuard(#[allow(dead_code)] crate::support::TestHome);
 impl HomeGuard {
     fn new(home: &Path) -> Self {
-        Self(crate::engine_config::support::TestHome::set(home))
+        Self(crate::support::TestHome::set(home))
     }
 }
 
@@ -57,67 +57,45 @@ fn every_declared_source_is_registered_and_consistent() {
 }
 
 #[test]
-fn kimi_json_entries_read_transport_state_and_redact_url() {
-    let scratch = Scratch::new("kimi");
-    let path = scratch.path().join("mcp.json");
-    std::fs::write(
-        &path,
-        r#"{"mcpServers":{"alpha":{"command":"npx","args":["-y","pkg"],"env":{"API_KEY":"secret"}},
-            "remote":{"url":"https://example.com/mcp?token=abc&x=1","headers":{"Authorization":"Bearer x"}},
-            "off":{"command":"uvx","enabled":false}}}"#,
-    )
-    .unwrap();
-    let entries = read_json_source(source("kimi_user"), &path).unwrap();
-    assert_eq!(entries.len(), 3);
-    let alpha = entries.iter().find(|entry| entry.name == "alpha").unwrap();
-    assert!(alpha.enabled);
-    assert_eq!(alpha.args_count, 2);
-    assert_eq!(alpha.env_keys, vec!["API_KEY"]);
-    assert!(!alpha.writable);
-    assert_eq!(
-        alpha.readonly_reason_code.as_deref(),
-        Some(REASON_UNVERIFIED_WRITE)
-    );
-    let remote = entries.iter().find(|entry| entry.name == "remote").unwrap();
-    assert_eq!(
-        remote.url.as_deref(),
-        Some("https://example.com/mcp?token=***&x=1")
-    );
-    assert_eq!(remote.header_keys, vec!["Authorization"]);
-    let off = entries.iter().find(|entry| entry.name == "off").unwrap();
-    assert!(!off.enabled);
-}
-
-#[test]
 fn json_entries_read_transport_state_and_redact_url() {
-    let scratch = Scratch::new("agy-user");
-    let path = scratch.path().join("mcp_config.json");
-    std::fs::write(
-        &path,
-        r#"{"mcpServers":{"alpha":{"command":"npx","args":["-y","pkg"],"env":{"API_KEY":"secret"}},
-            "remote":{"url":"https://example.com/mcp?token=abc&x=1","headers":{"Authorization":"Bearer x"}},
-            "off":{"command":"uvx","disabled":true}}}"#,
-    )
-    .unwrap();
-    let entries = read_json_source(source("agy_user"), &path).unwrap();
-    assert_eq!(entries.len(), 3);
-    let alpha = entries.iter().find(|entry| entry.name == "alpha").unwrap();
-    assert!(alpha.enabled);
-    assert_eq!(alpha.args_count, 2);
-    assert_eq!(alpha.env_keys, vec!["API_KEY"]);
-    assert!(!alpha.writable);
-    assert_eq!(
-        alpha.readonly_reason_code.as_deref(),
-        Some(REASON_UNVERIFIED_WRITE)
-    );
-    let remote = entries.iter().find(|entry| entry.name == "remote").unwrap();
-    assert_eq!(
-        remote.url.as_deref(),
-        Some("https://example.com/mcp?token=***&x=1")
-    );
-    assert_eq!(remote.header_keys, vec!["Authorization"]);
-    let off = entries.iter().find(|entry| entry.name == "off").unwrap();
-    assert!(!off.enabled);
+    let cases = [
+        ("kimi", "mcp.json", "kimi_user", r#""enabled":false"#),
+        ("agy-user", "mcp_config.json", "agy_user", r#""disabled":true"#),
+    ];
+    for (tag, file, id, off) in cases {
+        let scratch = Scratch::new(tag);
+        let path = scratch.path().join(file);
+        std::fs::write(
+            &path,
+            format!(
+                r#"{{"mcpServers":{{"alpha":{{"command":"npx","args":["-y","pkg"],"env":{{"API_KEY":"secret"}}}},
+            "remote":{{"url":"https://example.com/mcp?token=abc&x=1","headers":{{"Authorization":"Bearer x"}}}},
+            "off":{{"command":"uvx",{off}}}}}}}"#
+            ),
+        )
+        .unwrap();
+        let entries = read_json_source(source(id), &path).unwrap();
+        assert_eq!(entries.len(), 3, "{id}");
+        let alpha = entries.iter().find(|entry| entry.name == "alpha").unwrap();
+        assert!(alpha.enabled, "{id}");
+        assert_eq!(alpha.args_count, 2, "{id}");
+        assert_eq!(alpha.env_keys, vec!["API_KEY"], "{id}");
+        assert!(!alpha.writable, "{id}");
+        assert_eq!(
+            alpha.readonly_reason_code.as_deref(),
+            Some(REASON_UNVERIFIED_WRITE),
+            "{id}"
+        );
+        let remote = entries.iter().find(|entry| entry.name == "remote").unwrap();
+        assert_eq!(
+            remote.url.as_deref(),
+            Some("https://example.com/mcp?token=***&x=1"),
+            "{id}"
+        );
+        assert_eq!(remote.header_keys, vec!["Authorization"], "{id}");
+        let off = entries.iter().find(|entry| entry.name == "off").unwrap();
+        assert!(!off.enabled, "{id}");
+    }
 }
 
 #[test]
@@ -300,7 +278,7 @@ fn workspace_sources_are_exactly_the_files_inside_the_workspace() {
             .iter()
             .any(|path| path.starts_with(workspace));
         assert_eq!(
-            crate::engine_config::mcp::source_in_workspace(source.id),
+            crate::mcp::source_in_workspace(source.id),
             in_workspace,
             "{}",
             source.id
@@ -314,12 +292,12 @@ fn workspace_sources_are_exactly_the_files_inside_the_workspace() {
         (SOURCE_CODEX_USER, false),
     ] {
         assert_eq!(
-            crate::engine_config::mcp::source_in_workspace(source),
+            crate::mcp::source_in_workspace(source),
             expected,
             "{source}"
         );
     }
-    assert!(crate::engine_config::mcp::source_in_workspace(
+    assert!(crate::mcp::source_in_workspace(
         "someone_else"
     ));
 }

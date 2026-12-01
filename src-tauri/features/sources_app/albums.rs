@@ -124,7 +124,11 @@ fn views(db: &Connection) -> Result<Vec<AlbumView>, String> {
 #[tauri::command]
 pub async fn albums_list(webview: tauri::Webview) -> Result<Vec<AlbumView>, String> {
     crate::project::person_window(&webview)?;
-    crate::files::blocking(|| views(&open()?)).await
+    crate::files::blocking(list).await
+}
+
+pub(crate) fn list() -> Result<Vec<AlbumView>, String> {
+    views(&open()?)
 }
 
 fn clean_name(name: &str) -> Result<String, String> {
@@ -139,18 +143,19 @@ fn clean_name(name: &str) -> Result<String, String> {
 pub async fn albums_create(webview: tauri::Webview, name: String) -> Result<String, String> {
     crate::project::person_window(&webview)?;
     let name = clean_name(&name)?;
-    crate::files::blocking(move || {
-        let id = format!("alb_{}", uuid::Uuid::new_v4().simple());
-        open()?
-            .execute(
-                "INSERT INTO album (id, name, created_at) VALUES (?1, ?2, ?3)",
-                params![id, name, now_ms()],
-            )
-            .map_err(text)?;
-        super::changed();
-        Ok(id)
-    })
-    .await
+    crate::files::blocking(move || create(name)).await
+}
+
+pub(crate) fn create(name: String) -> Result<String, String> {
+    let id = format!("alb_{}", uuid::Uuid::new_v4().simple());
+    open()?
+        .execute(
+            "INSERT INTO album (id, name, created_at) VALUES (?1, ?2, ?3)",
+            params![id, name, now_ms()],
+        )
+        .map_err(text)?;
+    super::changed();
+    Ok(id)
 }
 
 #[tauri::command]
@@ -161,36 +166,38 @@ pub async fn albums_rename(
 ) -> Result<(), String> {
     crate::project::person_window(&webview)?;
     let name = clean_name(&name)?;
-    crate::files::blocking(move || {
-        open()?
-            .execute(
-                "UPDATE album SET name = ?2 WHERE id = ?1",
-                params![id, name],
-            )
-            .map_err(text)?;
-        super::changed();
-        Ok(())
-    })
-    .await
+    crate::files::blocking(move || rename(id, name)).await
+}
+
+pub(crate) fn rename(id: String, name: String) -> Result<(), String> {
+    open()?
+        .execute(
+            "UPDATE album SET name = ?2 WHERE id = ?1",
+            params![id, name],
+        )
+        .map_err(text)?;
+    super::changed();
+    Ok(())
 }
 
 #[tauri::command]
 pub async fn albums_delete(webview: tauri::Webview, id: String) -> Result<(), String> {
     crate::project::person_window(&webview)?;
-    crate::files::blocking(move || {
-        let mut db = open()?;
-        let deleting = db.transaction().map_err(text)?;
-        deleting
-            .execute("DELETE FROM item WHERE album = ?1", [&id])
-            .map_err(text)?;
-        deleting
-            .execute("DELETE FROM album WHERE id = ?1", [&id])
-            .map_err(text)?;
-        deleting.commit().map_err(text)?;
-        super::changed();
-        Ok(())
-    })
-    .await
+    crate::files::blocking(move || delete(id)).await
+}
+
+pub(crate) fn delete(id: String) -> Result<(), String> {
+    let mut db = open()?;
+    let deleting = db.transaction().map_err(text)?;
+    deleting
+        .execute("DELETE FROM item WHERE album = ?1", [&id])
+        .map_err(text)?;
+    deleting
+        .execute("DELETE FROM album WHERE id = ?1", [&id])
+        .map_err(text)?;
+    deleting.commit().map_err(text)?;
+    super::changed();
+    Ok(())
 }
 
 #[tauri::command]
@@ -200,30 +207,31 @@ pub async fn albums_add(
     items: Vec<ItemRef>,
 ) -> Result<(), String> {
     crate::project::person_window(&webview)?;
-    crate::files::blocking(move || {
-        let db = open()?;
-        let known: Option<String> = db
-            .query_row("SELECT id FROM album WHERE id = ?1", [&id], |row| {
-                row.get(0)
-            })
-            .optional()
-            .map_err(text)?;
-        if known.is_none() {
-            return Err("That album isn't there any more.".into());
-        }
-        for item in &items {
-            let (kind, source, path) = item.parts();
-            db.execute(
-                "INSERT OR IGNORE INTO item (album, kind, source, path, content_id, added_at)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
-                params![id, kind, source, path, content_id_of(item), now_ms()],
-            )
-            .map_err(text)?;
-        }
-        super::changed();
-        Ok(())
-    })
-    .await
+    crate::files::blocking(move || add(id, items)).await
+}
+
+pub(crate) fn add(id: String, items: Vec<ItemRef>) -> Result<(), String> {
+    let db = open()?;
+    let known: Option<String> = db
+        .query_row("SELECT id FROM album WHERE id = ?1", [&id], |row| {
+            row.get(0)
+        })
+        .optional()
+        .map_err(text)?;
+    if known.is_none() {
+        return Err("That album isn't there any more.".into());
+    }
+    for item in &items {
+        let (kind, source, path) = item.parts();
+        db.execute(
+            "INSERT OR IGNORE INTO item (album, kind, source, path, content_id, added_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+            params![id, kind, source, path, content_id_of(item), now_ms()],
+        )
+        .map_err(text)?;
+    }
+    super::changed();
+    Ok(())
 }
 
 #[tauri::command]
@@ -233,20 +241,21 @@ pub async fn albums_remove(
     items: Vec<ItemRef>,
 ) -> Result<(), String> {
     crate::project::person_window(&webview)?;
-    crate::files::blocking(move || {
-        let db = open()?;
-        for item in &items {
-            let (kind, source, path) = item.parts();
-            db.execute(
-                "DELETE FROM item WHERE album = ?1 AND kind = ?2 AND source = ?3 AND path = ?4",
-                params![id, kind, source, path],
-            )
-            .map_err(text)?;
-        }
-        super::changed();
-        Ok(())
-    })
-    .await
+    crate::files::blocking(move || remove(id, items)).await
+}
+
+pub(crate) fn remove(id: String, items: Vec<ItemRef>) -> Result<(), String> {
+    let db = open()?;
+    for item in &items {
+        let (kind, source, path) = item.parts();
+        db.execute(
+            "DELETE FROM item WHERE album = ?1 AND kind = ?2 AND source = ?3 AND path = ?4",
+            params![id, kind, source, path],
+        )
+        .map_err(text)?;
+    }
+    super::changed();
+    Ok(())
 }
 
 pub(crate) fn shown(item: &ItemRef) -> Option<Value> {
@@ -297,45 +306,46 @@ fn found_again(content_id: &str) -> Option<ItemRef> {
 #[tauri::command]
 pub async fn albums_items(webview: tauri::Webview, id: String) -> Result<Vec<Value>, String> {
     crate::project::person_window(&webview)?;
-    crate::files::blocking(move || {
-        let db = open()?;
-        let mut statement = db
-            .prepare(
-                "SELECT kind, source, path, content_id FROM item WHERE album = ?1
-                 ORDER BY added_at DESC",
-            )
-            .map_err(text)?;
-        let rows: Vec<(String, String, String, Option<String>)> = statement
-            .query_map([&id], |row| {
-                Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?))
-            })
-            .map_err(text)?
-            .flatten()
-            .collect();
-        let mut out = Vec::new();
-        for (kind, source, path, content_id) in rows {
-            let item = item_of(&kind, source, path);
-            if let Some(found) = shown(&item) {
-                out.push(found);
-                continue;
-            }
-            let Some(moved) = content_id.as_deref().and_then(found_again) else {
-                continue;
-            };
-            if let Some(found) = shown(&moved) {
-                let (old_kind, old_source, old_path) = item.parts();
-                let (kind, source, path) = moved.parts();
-                let _ = db.execute(
-                    "UPDATE OR IGNORE item SET kind = ?5, source = ?6, path = ?7
-                     WHERE album = ?1 AND kind = ?2 AND source = ?3 AND path = ?4",
-                    params![id, old_kind, old_source, old_path, kind, source, path],
-                );
-                out.push(found);
-            }
+    crate::files::blocking(move || items(id)).await
+}
+
+pub(crate) fn items(id: String) -> Result<Vec<Value>, String> {
+    let db = open()?;
+    let mut statement = db
+        .prepare(
+            "SELECT kind, source, path, content_id FROM item WHERE album = ?1
+             ORDER BY added_at DESC",
+        )
+        .map_err(text)?;
+    let rows: Vec<(String, String, String, Option<String>)> = statement
+        .query_map([&id], |row| {
+            Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?))
+        })
+        .map_err(text)?
+        .flatten()
+        .collect();
+    let mut out = Vec::new();
+    for (kind, source, path, content_id) in rows {
+        let item = item_of(&kind, source, path);
+        if let Some(found) = shown(&item) {
+            out.push(found);
+            continue;
         }
-        Ok(out)
-    })
-    .await
+        let Some(moved) = content_id.as_deref().and_then(found_again) else {
+            continue;
+        };
+        if let Some(found) = shown(&moved) {
+            let (old_kind, old_source, old_path) = item.parts();
+            let (kind, source, path) = moved.parts();
+            let _ = db.execute(
+                "UPDATE OR IGNORE item SET kind = ?5, source = ?6, path = ?7
+                 WHERE album = ?1 AND kind = ?2 AND source = ?3 AND path = ?4",
+                params![id, old_kind, old_source, old_path, kind, source, path],
+            );
+            out.push(found);
+        }
+    }
+    Ok(out)
 }
 
 #[derive(Serialize)]
@@ -350,36 +360,41 @@ pub struct Located {
 #[tauri::command]
 pub async fn photos_on_map(webview: tauri::Webview) -> Result<Vec<Located>, String> {
     crate::project::person_window(&webview)?;
-    crate::files::blocking(|| {
-        let sources = Sources::get().map_err(text)?;
-        let mut out = Vec::new();
-        for place in sources.list().map_err(text)? {
-            let Ok(store) = sources.store(&place.id) else {
-                continue;
+    crate::files::blocking(on_map).await
+}
+
+pub(crate) fn on_map() -> Result<Vec<Located>, String> {
+    let sources = Sources::get().map_err(text)?;
+    let mut out = Vec::new();
+    for place in sources.list().map_err(text)? {
+        let Ok(store) = sources.store(&place.id) else {
+            continue;
+        };
+        for (record, latitude, longitude, taken) in store.located(20_000).unwrap_or_default() {
+            let item = match place.local_root() {
+                Some(root) => ItemRef::Disk {
+                    path: sources::store::absolute(root, &record.path)
+                        .display()
+                        .to_string(),
+                },
+                None => ItemRef::Place {
+                    source: place.id.0.clone(),
+                    path: record.path.clone(),
+                },
             };
-            for (record, latitude, longitude, taken) in store.located(20_000).unwrap_or_default() {
-                let item = match place.local_root() {
-                    Some(root) => ItemRef::Disk {
-                        path: sources::store::absolute(root, &record.path)
-                            .display()
-                            .to_string(),
-                    },
-                    None => ItemRef::Place {
-                        source: place.id.0.clone(),
-                        path: record.path.clone(),
-                    },
-                };
-                if let Some(item) = shown(&item) {
-                    out.push(Located {
-                        item,
-                        latitude,
-                        longitude,
-                        taken,
-                    });
-                }
+            if let Some(item) = shown(&item) {
+                out.push(Located {
+                    item,
+                    latitude,
+                    longitude,
+                    taken,
+                });
             }
         }
-        Ok(out)
-    })
-    .await
+    }
+    Ok(out)
 }
+
+#[cfg(test)]
+#[path = "albums_tests.rs"]
+mod albums_tests;

@@ -64,7 +64,7 @@ export async function tutorConversation(): Promise<string> {
     new Date(),
   );
   const conversation = newLocalConversation(
-    agent ? `On screen, ${day}` : "Tutor",
+    agent ? `On screen, ${day}` : "Cursor",
     agent ? homeSpaceOf(state.accountId, agent) || undefined : undefined,
     agent?.id,
     "tutor",
@@ -73,36 +73,4 @@ export async function tutorConversation(): Promise<string> {
     conversations: [conversation, ...current.conversations.filter((c) => c.id !== conversation.id)],
   }));
   return conversation.id;
-}
-
-export interface TutorTurn {
-  id: string;
-  asked: string;
-  answered: string;
-  createdAt: string;
-  handoff?: { agentId: string; conversationId: string };
-}
-
-export function tutorTurns(conversation: GlobalAiConversation | undefined): TutorTurn[] {
-  if (!conversation) return [];
-  const now = Date.now();
-  const turns: TutorTurn[] = [];
-  for (const message of conversation.messages) {
-    if (!kept(message, now)) continue;
-    if (message.role === "user") {
-      if (message.content.trim())
-        turns.push({
-          id: message.id,
-          asked: message.content,
-          answered: "",
-          createdAt: message.createdAt,
-        });
-      continue;
-    }
-    const turn = turns[turns.length - 1];
-    if (!turn) continue;
-    turn.answered = message.content;
-    if (message.tutorHandoff) turn.handoff = message.tutorHandoff;
-  }
-  return turns.reverse();
 }

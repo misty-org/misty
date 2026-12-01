@@ -7,6 +7,7 @@ mod pricing;
 mod query;
 mod scan;
 mod sources;
+mod flow;
 
 use super::parsers::{FileParser, ParseCtx};
 use super::sources::SourceSpec;

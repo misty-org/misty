@@ -193,18 +193,7 @@ mod live_tests {
     use std::path::Path;
 
     use super::super::{run, Context, Output};
-
-    fn use_real_home() {
-        // SAFETY: getpwuid returns the calling user's static record, read before anything else.
-        let home = unsafe {
-            let record = libc::getpwuid(libc::getuid());
-            assert!(!record.is_null(), "the user's account record");
-            std::ffi::CStr::from_ptr((*record).pw_dir)
-                .to_string_lossy()
-                .into_owned()
-        };
-        std::env::set_var("HOME", home);
-    }
+    use crate::engines::test_support::use_real_home;
 
     fn write(path: &Path, text: &str) {
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
@@ -336,3 +325,7 @@ mod live_tests {
         assert!(fork.is_err());
     }
 }
+
+#[cfg(all(test, unix))]
+#[path = "qoder_tests.rs"]
+mod fake_tests;

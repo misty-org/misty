@@ -223,10 +223,23 @@ mod tests {
     fn no_build_profile_makes_panics_abort() {
         let manifest = include_str!("../../../Cargo.toml");
         assert!(manifest.contains("[profile.release]"));
+        let mut section = "";
         for line in manifest.lines().map(str::trim) {
+            if line.starts_with('[') {
+                section = line;
+                continue;
+            }
+            let app_profile = [
+                "[profile.dev",
+                "[profile.release",
+                "[profile.test",
+                "[profile.bench",
+            ]
+            .iter()
+            .any(|name| section.starts_with(name));
             assert!(
-                !(line.starts_with("panic") && line.contains('=')),
-                "Cargo.toml sets {line}, and a failed run has to stay inside its task"
+                !(app_profile && line.starts_with("panic") && line.contains('=')),
+                "Cargo.toml sets {line} in {section}, and a failed run has to stay inside its task"
             );
         }
         assert!(cfg!(panic = "unwind"));

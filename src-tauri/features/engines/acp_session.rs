@@ -279,6 +279,26 @@ pub(crate) fn non_empty(value: Option<&Value>) -> Option<String> {
         .map(str::to_string)
 }
 
+pub(crate) fn extract_session_id(value: &Value, pointers: &[&str]) -> Option<String> {
+    non_empty(pointers.iter().find_map(|pointer| value.pointer(pointer)))
+}
+
+pub(crate) fn usage_update(params: &Value) -> Option<Value> {
+    let update = &params["update"];
+    if update["sessionUpdate"] != "usage_update" {
+        return None;
+    }
+    let used = update["used"].as_u64()?;
+    let mut usage = json!({ "input_tokens": used });
+    if used > 0 {
+        usage["used"] = json!(used);
+    }
+    if let Some(size) = update["size"].as_u64() {
+        usage["model_context_window"] = json!(size);
+    }
+    Some(usage)
+}
+
 pub(crate) fn session_state_update(params: &Value) -> Option<AcpSessionState> {
     let update = params.get("update").unwrap_or(params);
     match update.get("sessionUpdate").and_then(Value::as_str)? {

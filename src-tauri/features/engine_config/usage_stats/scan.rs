@@ -16,14 +16,14 @@ const MAX_LINE_BYTES: usize = 64 * 1024 * 1024;
 const READ_BUFFER: usize = 256 * 1024;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum ScanMode {
+pub enum ScanMode {
     Incremental,
     Full,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
-pub(crate) struct ScanProgress {
+pub struct ScanProgress {
     pub done: i64,
     pub total: i64,
     pub engine: String,
@@ -36,7 +36,7 @@ struct FileOutcome {
     changed: i64,
 }
 
-pub(crate) fn run(
+pub fn run(
     conn: &mut Connection,
     specs: &[SourceSpec],
     mode: ScanMode,

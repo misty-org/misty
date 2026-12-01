@@ -429,3 +429,7 @@ mod tests {
         );
     }
 }
+
+#[cfg(test)]
+#[path = "tags_tests.rs"]
+mod tags_tests;

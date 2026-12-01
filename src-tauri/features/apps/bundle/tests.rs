@@ -144,13 +144,13 @@ fn wrap(strip_top: bool, copies: &[(&str, &str)]) -> Wrap {
 }
 
 #[test]
-fn an_adapter_is_added_under_misty_and_never_over_the_release() {
-    let root = temp_root("adapter");
+fn an_integration_is_added_under_misty_and_never_over_the_release() {
+    let root = temp_root("integration");
     let zip = vendor_zip(None, &[("index.html", b"<html>")]);
     let with = |path: &str| Wrap {
         add_files: vec![AddFile {
             path: path.into(),
-            content: "window.mistyAdapter = {};".into(),
+            content: "document.modelContext;".into(),
             source: None,
         }],
         ..wrap(false, &[])
@@ -161,15 +161,15 @@ fn an_adapter_is_added_under_misty_and_never_over_the_release() {
         "1.0.0",
         &zip,
         &sha256_hex(&zip),
-        &with("misty/adapter.js"),
+        &with("misty/integration.js"),
     )
     .unwrap();
     assert!(bundle_dir(&root, "demo", "1.0.0")
         .unwrap()
-        .join("misty/adapter.js")
+        .join("misty/integration.js")
         .exists());
     for bad in [
-        "adapter.js",
+        "integration.js",
         "misty/../index.html",
         "misty/a.html",
         "index.html",

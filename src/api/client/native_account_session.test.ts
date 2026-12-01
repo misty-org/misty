@@ -9,7 +9,7 @@ vi.mock("@tauri-apps/api/core", () => ({
     }
   },
 }));
-vi.mock("@/shared/platform/tauri", () => ({ hasTauriInternals: () => true }));
+vi.mock("@/shared/platform/tauri", () => import("@/tests/mocks/tauri_host"));
 vi.mock("@/api/deployment/api", () => ({
   resolveApiBase: async () => "https://misty.example/v1",
   resolveHostedApiBase: () => "https://misty.example/v1",

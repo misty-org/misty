@@ -70,9 +70,9 @@ export function AgentCompanionPanel() {
       <RowGroupStack>
         <DesktopSettingsSection title="Behavior">
           {desktop && (
-            <DesktopSettingsRow label="Tutor">
+            <DesktopSettingsRow label="Agent on the cursor">
               <Switch
-                aria-label="Tutor"
+                aria-label="Agent on the cursor"
                 checked={on === true}
                 disabled={on === undefined}
                 onCheckedChange={(next) =>

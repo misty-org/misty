@@ -32,8 +32,8 @@ export function SpaceSettingsFrame(props: {
   return (
     <DesktopSettingsFrame
       presentation="overlay"
-      ariaLabel={`${name} settings`}
-      navigationLabel="Space settings"
+      ariaLabel={`${name} preferences`}
+      navigationLabel="Preferences"
       groups={[]}
       activeId={page}
       onSelect={onPage}
@@ -55,7 +55,7 @@ export function SpaceSettingsFrame(props: {
       }
       navigationOverride={
         <nav
-          aria-label="Space settings"
+          aria-label="Preferences"
           className="misty-scrollbar min-h-0 flex-1 overflow-y-auto px-3"
         >
           <NavList>

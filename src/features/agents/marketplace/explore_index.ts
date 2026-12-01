@@ -13,7 +13,6 @@ import {
 export type ExploreSort = "popular" | "name" | "maker";
 
 export const kindNames: Record<ListingKind, { many: string; one: string; counted: string }> = {
-  templates: { many: "Templates", one: "template", counted: "templates" },
   skills: { many: "Skills", one: "skill", counted: "skills" },
   plugins: { many: "Plugins", one: "plugin", counted: "plugins" },
   mcps: { many: "MCP servers", one: "MCP server", counted: "MCP servers" },
@@ -118,15 +117,4 @@ export function useListingSearch(
     error,
     retry: () => setRound((value) => value + 1),
   };
-}
-
-export function frontMatter(markdown: string) {
-  const match = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?/.exec(markdown);
-  if (!match) return { fields: {} as Record<string, string>, body: markdown };
-  const fields: Record<string, string> = {};
-  for (const line of match[1].split(/\r?\n/)) {
-    const pair = /^([A-Za-z_][\w-]*):\s*(.*)$/.exec(line);
-    if (pair) fields[pair[1]] = pair[2].replace(/^["']|["']$/g, "").trim();
-  }
-  return { fields, body: markdown.slice(match[0].length) };
 }

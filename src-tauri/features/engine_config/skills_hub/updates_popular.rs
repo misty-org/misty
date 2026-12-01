@@ -155,6 +155,17 @@ pub(super) async fn check_updates(force: bool) -> SkillResult<Value> {
     Ok(json!({"updates": Value::Object(updates), "checkedAt": checked_at, "cached": false}))
 }
 
+fn skills_sh_base() -> String {
+    #[cfg(test)]
+    if let Some(base) = std::env::var("MISTY_TEST_SKILLS_SH")
+        .ok()
+        .filter(|base| !base.is_empty())
+    {
+        return base;
+    }
+    "https://skills.sh".to_string()
+}
+
 pub(super) async fn search_skills_sh(
     client: &reqwest::Client,
     query: &str,
@@ -175,7 +186,8 @@ pub(super) async fn search_skills_sh(
     };
     let offset = if offset.is_nan() { 0.0 } else { offset }.max(0.0) as i64;
     let url = format!(
-        "https://skills.sh/api/search?q={}&limit={limit}&offset={offset}",
+        "{}/api/search?q={}&limit={limit}&offset={offset}",
+        skills_sh_base(),
         encode_form_param(&q)
     );
     let data = fetch_json(client, &url).await?;

@@ -493,6 +493,10 @@ pub async fn engine_prompts_move(
 }
 
 #[cfg(test)]
+#[path = "prompts_tests.rs"]
+mod more_tests;
+
+#[cfg(test)]
 mod tests {
     #![allow(clippy::disallowed_methods, clippy::disallowed_types)]
     use super::*;

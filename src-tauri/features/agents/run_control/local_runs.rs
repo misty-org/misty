@@ -7,7 +7,7 @@ use agent_runs::local_run::LocalRunHost;
 use futures_util::future::BoxFuture;
 use serde::Serialize;
 use serde_json::{json, Value};
-use tauri::{AppHandle, Manager, Webview};
+use tauri::{AppHandle, Manager, Runtime, Webview};
 
 use super::windows::{account_of_window, emit_to_account, note_window};
 use database::store::Store;
@@ -145,7 +145,7 @@ impl LocalRunHost for AppRunHost {
     }
 }
 
-fn person_window(webview: &Webview) -> Result<(), String> {
+fn person_window<R: Runtime>(webview: &Webview<R>) -> Result<(), String> {
     if crate::browser::app_windows::is_person_window(webview.label()) {
         Ok(())
     } else {
@@ -153,7 +153,7 @@ fn person_window(webview: &Webview) -> Result<(), String> {
     }
 }
 
-pub(super) fn window_of_run(webview: &Webview, run_id: &str) -> Result<(), String> {
+pub(super) fn window_of_run<R: Runtime>(webview: &Webview<R>, run_id: &str) -> Result<(), String> {
     person_window(webview)?;
     match (account_of_run(run_id), account_of_window(webview.label())) {
         (Some(run), Some(window)) if run != window => {
@@ -281,9 +281,9 @@ pub async fn agent_run_cancel(
 }
 
 #[tauri::command]
-pub async fn agent_run_receipts(
-    app: AppHandle,
-    webview: Webview,
+pub async fn agent_run_receipts<R: Runtime>(
+    app: AppHandle<R>,
+    webview: Webview<R>,
     run_ids: Vec<String>,
 ) -> Result<Vec<Value>, String> {
     person_window(&webview)?;
@@ -315,9 +315,9 @@ pub async fn agent_run_contexts(
 }
 
 #[tauri::command]
-pub fn agent_run_publish(
-    app: AppHandle,
-    webview: Webview,
+pub fn agent_run_publish<R: Runtime>(
+    app: AppHandle<R>,
+    webview: Webview<R>,
     run_id: String,
     event: Value,
 ) -> Result<(), String> {
@@ -395,3 +395,7 @@ pub(crate) async fn cancel_run(app: &AppHandle, run_id: &str) -> Result<(), Stri
 #[cfg(test)]
 #[path = "local_runs_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "local_runs_command_tests.rs"]
+mod command_tests;

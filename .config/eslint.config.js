@@ -15,33 +15,6 @@ const FEATURE_INTERNALS = [
   "Import a feature through its public entrypoint, not its internals.",
 ];
 
-const forbidRawButtonRule = {
-  meta: {
-    type: "suggestion",
-    docs: {
-      description:
-        "Forbid raw <button> elements in favor of @misty/ui Button, IconButton, or CVA primitives",
-    },
-    schema: [],
-    messages: {
-      noRawButton:
-        "Do not use raw <button>. Use <Button>, <IconButton>, or a CVA primitive from '@misty/ui'.",
-    },
-  },
-  create(context) {
-    return {
-      JSXOpeningElement(node) {
-        if (node.name && node.name.type === "JSXIdentifier" && node.name.name === "button") {
-          context.report({
-            node,
-            messageId: "noRawButton",
-          });
-        }
-      },
-    };
-  },
-};
-
 const noNestedComponentRule = {
   meta: {
     type: "problem",
@@ -87,7 +60,6 @@ const noNestedComponentRule = {
 
 const sharedUiPlugin = {
   rules: {
-    "no-raw-button": forbidRawButtonRule,
     "no-nested-component": noNestedComponentRule,
   },
 };
@@ -141,15 +113,7 @@ export default tseslint.config(
 
       "no-empty": ["error", { allowEmptyCatch: true }],
 
-      "shared-ui/no-raw-button": "warn",
       "shared-ui/no-nested-component": "error",
-    },
-  },
-
-  {
-    files: ["**/*.test.{ts,tsx}", "src/tests/**/*.{ts,tsx}"],
-    rules: {
-      "shared-ui/no-raw-button": "off",
     },
   },
 

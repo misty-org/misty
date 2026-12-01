@@ -27,7 +27,7 @@ export function EngineSection() {
       />
     );
   return (
-    <Row label="Default engine" description="Runs Tutor and everything else Misty does for you.">
+    <Row label="Default engine" description="Runs the cursor and everything else Misty does for you.">
       <DropdownControl
         value={engine?.id ?? ""}
         options={choices.map((item) => ({ value: item.id, label: item.name }))}

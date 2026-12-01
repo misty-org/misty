@@ -46,23 +46,12 @@ function keepDraft(conversationId: string, text: string) {
   }, 400);
 }
 
-const restoredDrafts = new Set<string>();
+const newChatDrafts = new Map<string, string>();
 
-function takeSavedDraft(conversationId: string): string {
-  if (!conversationId || restoredDrafts.has(conversationId)) return "";
-  restoredDrafts.add(conversationId);
-  return pendingDrafts.get(conversationId) || savedDrafts.getState().value[conversationId] || "";
-}
-
-function followDraft(from: string, to: string) {
-  const { query, setQuery } = useMistyStore.getState();
-  if (!query) {
-    const saved = takeSavedDraft(to);
-    if (saved) setQuery(saved);
-  } else if (from && to && from !== to) {
-    keepDraft(from, "");
-    keepDraft(to, query);
-  }
+function readDraft(conversationId: string, agentId: string | undefined): string {
+  if (!conversationId) return newChatDrafts.get(agentId ?? "") ?? "";
+  if (pendingDrafts.has(conversationId)) return pendingDrafts.get(conversationId) ?? "";
+  return savedDrafts.getState().value[conversationId] ?? "";
 }
 
 export function useViewConversation(options: {
@@ -104,7 +93,7 @@ export function useViewConversation(options: {
         handoff: undefined,
         error: null,
       });
-    const draft = drafts.get(viewId) ?? takeSavedDraft(own);
+    const draft = drafts.get(viewId) ?? readDraft(own, agentId);
     if (useMistyStore.getState().query !== draft) store.setQuery(draft);
   }, [focused, viewId, own, agentId]);
 
@@ -113,7 +102,6 @@ export function useViewConversation(options: {
     if (gainedFocus.current) gainedFocus.current = false;
     else if (followed.current !== storeConversationId) {
       setOwn(storeConversationId);
-      followDraft(followed.current, storeConversationId);
       followed.current = storeConversationId;
     }
   }, [focused, storeConversationId]);
@@ -122,10 +110,31 @@ export function useViewConversation(options: {
     if (!focused || !viewId) return;
     drafts.set(viewId, useMistyStore.getState().query);
     return useMistyStore.subscribe((state, previous) => {
+      const agentMoved =
+        previous.selectedAgentId !== undefined && state.selectedAgentId !== previous.selectedAgentId;
+      if (state.activeConversationId !== previous.activeConversationId || agentMoved) {
+        if (
+          !previous.activeConversationId &&
+          state.activeConversationId &&
+          !previous.conversations.some((item) => item.id === state.activeConversationId)
+        )
+          newChatDrafts.delete(state.selectedAgentId ?? "");
+        if (state.query && state.query !== previous.query) {
+          drafts.set(viewId, state.query);
+          if (state.activeConversationId) keepDraft(state.activeConversationId, state.query);
+          else newChatDrafts.set(state.selectedAgentId ?? "", state.query);
+          return;
+        }
+        const draft = readDraft(state.activeConversationId, state.selectedAgentId);
+        drafts.set(viewId, draft);
+        if (state.query !== draft) state.setQuery(draft);
+        return;
+      }
       if (state.query === previous.query) return;
       drafts.set(viewId, state.query);
-      if (state.activeConversationId !== previous.activeConversationId) return;
-      keepDraft(state.activeConversationId, state.query);
+      if (state.activeConversationId) keepDraft(state.activeConversationId, state.query);
+      else if (state.query) newChatDrafts.set(state.selectedAgentId ?? "", state.query);
+      else newChatDrafts.delete(state.selectedAgentId ?? "");
     });
   }, [focused, viewId]);
   useEffect(() => () => void (viewId && drafts.delete(viewId)), [viewId]);

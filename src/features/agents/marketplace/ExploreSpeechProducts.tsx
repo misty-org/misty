@@ -95,7 +95,7 @@ function HearingSheet({ model, onClose }: { model: HearingModelView; onClose: ()
         <SettingsSection title="On this computer">
           <SettingsRow
             label={current ? "In use" : "Downloaded"}
-            description={`For dictation, voice chat, calls and Tutor, ${gigabytes(model.memory_mb)} of memory while hearing`}
+            description={`For dictation, voice chat, calls and the cursor, ${gigabytes(model.memory_mb)} of memory while hearing`}
           />
         </SettingsSection>
       ) : null}

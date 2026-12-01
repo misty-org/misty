@@ -296,22 +296,6 @@ pub(super) fn answer_frame(context: &Value, answers: Option<&Value>) -> Result<V
     ))
 }
 
-pub(super) fn usage(params: &Value) -> Option<Value> {
-    let update = &params["update"];
-    if update["sessionUpdate"] != "usage_update" {
-        return None;
-    }
-    let used = update["used"].as_u64()?;
-    let mut usage = json!({ "input_tokens": used });
-    if used > 0 {
-        usage["used"] = json!(used);
-    }
-    if let Some(size) = update["size"].as_u64() {
-        usage["model_context_window"] = json!(size);
-    }
-    Some(usage)
-}
-
 #[cfg(test)]
 #[path = "kimi_acp_tests.rs"]
 mod tests;

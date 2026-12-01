@@ -177,25 +177,6 @@ const verbs: Record<string, [running: string, done: string]> = {
   use: ["Using", "Used"],
 };
 
-const screenTools: Record<string, [running: string, done: string]> = {
-  read: ["Reading", "Read"],
-  look: ["Looking at", "Looked at"],
-  click: ["Clicking in", "Clicked in"],
-  hover: ["Pointing in", "Pointed in"],
-  drag: ["Dragging in", "Dragged in"],
-  type: ["Typing in", "Typed in"],
-  fill: ["Filling in fields in", "Filled in fields in"],
-  select: ["Choosing in", "Chose in"],
-  key: ["Pressing keys in", "Pressed keys in"],
-  scroll: ["Scrolling", "Scrolled"],
-  wait: ["Waiting on", "Waited on"],
-  dialog: ["Answering a dialog in", "Answered a dialog in"],
-  upload: ["Handing files to", "Handed files to"],
-  steps: ["Working in", "Worked in"],
-  console: ["Reading the console of", "Read the console of"],
-  history: ["Going back in", "Went back in"],
-};
-
 const serverPrefixes = /^(claude_ai_|plugin_[a-z0-9-]+_)/i;
 
 const plainWords = (text: string) => text.replace(/[_.-]+/g, " ").trim();
@@ -215,8 +196,6 @@ function appOfWire(rest: string): { name: string; tool: string } | null {
       best = { name: app.name, tool: rest.slice(wire.length), length: wire.length };
   }
   if (best) return { name: best.name, tool: best.tool };
-  const screen = /^(.+?)_(screen_[a-z]+)$/.exec(rest);
-  if (screen) return { name: plainWords(screen[1]), tool: screen[2] };
   const split = /^([^_]+)_(.+)$/.exec(rest);
   return split ? { name: plainWords(split[1]), tool: split[2] } : null;
 }
@@ -242,12 +221,7 @@ function inPlace(tool: string, place: string, running: boolean, args?: unknown) 
 function mcpParts(server: string, tool: string, running: boolean, args?: unknown) {
   if (server !== "misty") return inPlace(tool, serverName(server), running, args);
   const app = tool.startsWith("app_") ? appOfWire(tool.slice(4)) : null;
-  if (app) {
-    const screen = /^screen_([a-z]+)$/.exec(app.tool);
-    const known = screen ? screenTools[screen[1]] : undefined;
-    if (known) return { verb: running ? known[0] : known[1], subject: app.name };
-    return inPlace(app.tool, app.name, running, args);
-  }
+  if (app) return inPlace(app.tool, app.name, running, args);
   return null;
 }
 
@@ -385,22 +359,6 @@ function duration(ms: number): string {
   if (seconds < 60) return `${seconds}s`;
   const minutes = Math.floor(seconds / 60);
   return seconds % 60 ? `${minutes}m ${seconds % 60}s` : `${minutes}m`;
-}
-
-export function toolGroupSummary(tools: ProgressTool[]): string {
-  const running = [...tools].reverse().find((tool) => tool.state === "running");
-  if (running) {
-    const { verb } = toolParts(running.name, false);
-    return `${verb} ${stepTarget(running)}`.trim();
-  }
-  const labels = [...new Set(tools.map((tool) => toolLabel(tool.name, false, tool.args)))];
-  const shown = labels.slice(0, 3).map((label, index) => (index ? lowerFirst(label) : label));
-  const more = labels.length - shown.length;
-  return `${shown.join(", ")}${more ? `, and ${more} more` : ""}`;
-}
-
-function lowerFirst(text: string) {
-  return text.charAt(0).toLowerCase() + text.slice(1);
 }
 
 export type ToolKind =

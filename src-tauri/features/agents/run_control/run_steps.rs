@@ -1,7 +1,7 @@
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::Serialize;
 use serde_json::Value;
-use tauri::{AppHandle, Manager, Webview};
+use tauri::{AppHandle, Manager, Runtime, Webview};
 
 use super::windows::account_of_window;
 use database::store::Store;
@@ -344,13 +344,13 @@ pub(super) fn clear(connection: &Connection, account: &str) -> rusqlite::Result<
     Ok(runs)
 }
 
-fn store(app: &AppHandle) -> Store {
+fn store<R: Runtime>(app: &AppHandle<R>) -> Store {
     app.state::<crate::app::runtime::MistyRuntime>()
         .environment
         .store()
 }
 
-fn person_account(webview: &Webview) -> Result<String, String> {
+fn person_account<R: Runtime>(webview: &Webview<R>) -> Result<String, String> {
     if !crate::browser::app_windows::is_person_window(webview.label()) {
         return Err("Only a profile's window can read a run's steps.".into());
     }
@@ -358,9 +358,9 @@ fn person_account(webview: &Webview) -> Result<String, String> {
 }
 
 #[tauri::command]
-pub async fn agent_run_steps(
-    app: AppHandle,
-    webview: Webview,
+pub async fn agent_run_steps<R: Runtime>(
+    app: AppHandle<R>,
+    webview: Webview<R>,
     run_id: String,
 ) -> Result<Vec<StepRow>, String> {
     let account = person_account(&webview)?;
@@ -381,9 +381,9 @@ pub struct LatestStep {
 }
 
 #[tauri::command]
-pub async fn agent_run_latest_steps(
-    app: AppHandle,
-    webview: Webview,
+pub async fn agent_run_latest_steps<R: Runtime>(
+    app: AppHandle<R>,
+    webview: Webview<R>,
     run_ids: Vec<String>,
 ) -> Result<Vec<LatestStep>, String> {
     let account = person_account(&webview)?;
@@ -405,7 +405,10 @@ pub async fn agent_run_latest_steps(
 }
 
 #[tauri::command]
-pub async fn agent_run_steps_clear(app: AppHandle, webview: Webview) -> Result<(), String> {
+pub async fn agent_run_steps_clear<R: Runtime>(
+    app: AppHandle<R>,
+    webview: Webview<R>,
+) -> Result<(), String> {
     let account = person_account(&webview)?;
     let store = store(&app);
     let runs = tokio::task::spawn_blocking(move || {
@@ -423,3 +426,7 @@ pub async fn agent_run_steps_clear(app: AppHandle, webview: Webview) -> Result<(
 #[cfg(test)]
 #[path = "run_steps_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "run_steps_command_tests.rs"]
+mod command_tests;

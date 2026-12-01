@@ -7,7 +7,6 @@ fn platform() -> &'static str {
     match std::env::consts::OS {
         "macos" => "macos",
         "windows" => "windows",
-        "linux" => "linux",
         other => other,
     }
 }

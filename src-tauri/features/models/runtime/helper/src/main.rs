@@ -1,5 +1,5 @@
 //! `misty-models`: Misty's helper that runs open ONNX models on this computer (embeddings for text
-//! and pictures, faces and who they are alike, a picture's caption), each as its registry recipe
+//! and pictures, a picture's caption, a voice speaking text), each as its registry recipe
 //! says (`models_runtime::Recipe`), so it knows no model by name. It reads one request at a time
 //! from stdin, answers on what was stdout (stdout itself is turned to stderr, so nothing a library
 //! prints can break a frame), and ends when stdin closes. The app starts it confined to the model's
@@ -15,15 +15,18 @@ use models_runtime::protocol::{self, floats_to_bytes, vectors_to_bytes, Answer, 
 use models_runtime::{reason, Recipe};
 
 mod caption;
-mod faces;
 mod model;
 mod picture;
+mod speech;
 mod text;
 
+#[cfg(test)]
+mod tests;
+
 use caption::Captioner;
-use faces::FaceModels;
 use model::Files;
 use picture::PictureModel;
+use speech::Speaker;
 use text::TextModel;
 
 type Answered = (Result<Answer, String>, Vec<u8>);
@@ -32,8 +35,8 @@ struct Open {
     words: Option<TextModel>,
     pictures: Option<PictureModel>,
     label: Option<String>,
-    faces: Option<FaceModels>,
     captioner: Option<Captioner>,
+    speaker: Option<Speaker>,
 }
 
 fn failed(error: String) -> Answered {
@@ -57,15 +60,15 @@ fn open(recipe: &Recipe, dir: &Path, names: &BTreeMap<String, String>) -> Result
             .map(|picture| PictureModel::open(&files, picture))
             .transpose()?,
         label: recipe.label.clone(),
-        faces: recipe
-            .faces
-            .as_ref()
-            .map(|faces| FaceModels::open(&files, faces))
-            .transpose()?,
         captioner: recipe
             .caption
             .as_ref()
             .map(|caption| Captioner::open(&files, caption))
+            .transpose()?,
+        speaker: recipe
+            .speech
+            .as_ref()
+            .map(|speech| Speaker::open(&files, speech))
             .transpose()?,
     })
 }
@@ -128,8 +131,8 @@ fn answer(open_model: &mut Option<Open>, request: Request, payload: &[u8]) -> An
         words,
         pictures,
         label: template,
-        faces,
         captioner,
+        speaker,
     } = model;
     match request {
         Request::EmbedText { texts, query } => match words {
@@ -157,16 +160,26 @@ fn answer(open_model: &mut Option<Open>, request: Request, payload: &[u8]) -> An
             }
             _ => failed(reason("kind")),
         },
-        Request::Faces => match faces {
-            Some(faces) => match faces.faces(payload) {
-                Ok(faces) => (Ok(Answer::Faces { faces }), Vec::new()),
+        Request::Caption => match captioner {
+            Some(captioner) => match captioner.caption(payload) {
+                Ok(text) => (Ok(Answer::Caption { text }), Vec::new()),
                 Err(error) => failed(error),
             },
             None => failed(reason("kind")),
         },
-        Request::Caption => match captioner {
-            Some(captioner) => match captioner.caption(payload) {
-                Ok(text) => (Ok(Answer::Caption { text }), Vec::new()),
+        Request::Speak {
+            text,
+            voice,
+            language,
+            speed,
+        } => match speaker {
+            Some(speaker) => match speaker.speak(&text, &voice, language.as_deref(), speed) {
+                Ok(samples) => (
+                    Ok(Answer::Speech {
+                        rate: speaker.rate(),
+                    }),
+                    floats_to_bytes(&samples),
+                ),
                 Err(error) => failed(error),
             },
             None => failed(reason("kind")),

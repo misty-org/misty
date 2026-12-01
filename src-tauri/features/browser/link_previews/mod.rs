@@ -193,3 +193,7 @@ fn data_url(content_type: &str, bytes: &[u8]) -> String {
         base64::engine::general_purpose::STANDARD.encode(bytes)
     )
 }
+
+#[cfg(test)]
+#[path = "mod_tests.rs"]
+mod tests;

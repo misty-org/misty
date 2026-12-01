@@ -6,7 +6,6 @@ const friendsRoute = "/friends";
 
 export type AgentsHubPage =
   | "agents"
-  | "personas"
   | "clis"
   | "channels"
   | "environment"
@@ -25,7 +24,6 @@ export const agentsHubSections: Partial<Record<AgentsHubPage, SettingsSection>> 
 };
 
 export const agentsHubTabs: Partial<Record<AgentsHubPage, string>> = {
-  personas: "templates",
   plugins: "plugins",
   mcp: "mcps",
   skills: "skills",

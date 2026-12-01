@@ -128,3 +128,7 @@ impl AgentChatsService {
         .map_err(|error| error.to_string())?
     }
 }
+
+#[cfg(test)]
+#[path = "messages_tests.rs"]
+mod tests;

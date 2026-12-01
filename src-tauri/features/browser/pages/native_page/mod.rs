@@ -3,21 +3,17 @@ use std::time::Duration;
 use serde_json::Value;
 use tauri::Webview;
 
-#[cfg(target_os = "linux")]
-mod linux;
 #[cfg(target_os = "macos")]
 mod macos;
 #[cfg(windows)]
 mod windows;
 
-#[cfg(target_os = "linux")]
-use linux as platform;
 #[cfg(target_os = "macos")]
 use macos as platform;
 #[cfg(windows)]
 use windows as platform;
 
-#[cfg(not(any(target_os = "macos", windows, target_os = "linux")))]
+#[cfg(not(any(target_os = "macos", windows)))]
 const NOT_HERE: &str = "This system's browser can't do that.";
 
 pub(crate) fn held_events() -> &'static tokio::sync::broadcast::Sender<()> {
@@ -26,12 +22,12 @@ pub(crate) fn held_events() -> &'static tokio::sync::broadcast::Sender<()> {
     EVENTS.get_or_init(|| tokio::sync::broadcast::channel(16).0)
 }
 
-#[cfg(any(target_os = "macos", windows, target_os = "linux"))]
+#[cfg(any(target_os = "macos", windows))]
 pub(crate) fn dialog_held() {
     let _ = held_events().send(());
 }
 
-#[cfg(any(target_os = "macos", windows, target_os = "linux"))]
+#[cfg(any(target_os = "macos", windows))]
 async fn answer<T: Send + 'static>(
     receiver: tokio::sync::oneshot::Receiver<Result<T, String>>,
     seconds: u64,
@@ -43,7 +39,7 @@ async fn answer<T: Send + 'static>(
         .map_err(|_| format!("{what} was cancelled."))?
 }
 
-#[cfg(any(target_os = "macos", windows, target_os = "linux"))]
+#[cfg(any(target_os = "macos", windows))]
 pub(crate) fn reply<T: Send + 'static>() -> (
     impl FnOnce(Result<T, String>) + Send + 'static,
     tokio::sync::oneshot::Receiver<Result<T, String>>,
@@ -66,12 +62,12 @@ pub(crate) async fn capture(
     image_width: f64,
     lossless: bool,
 ) -> Result<Value, String> {
-    #[cfg(any(target_os = "macos", windows, target_os = "linux"))]
+    #[cfg(any(target_os = "macos", windows))]
     {
         let receiver = platform::capture(view, region, image_width, lossless)?;
         answer(receiver, 20, "The picture").await
     }
-    #[cfg(not(any(target_os = "macos", windows, target_os = "linux")))]
+    #[cfg(not(any(target_os = "macos", windows)))]
     {
         let _ = (view, region, image_width, lossless);
         Err(NOT_HERE.into())
@@ -79,12 +75,12 @@ pub(crate) async fn capture(
 }
 
 pub(crate) async fn cookies(view: &Webview, request: Value) -> Result<Value, String> {
-    #[cfg(any(target_os = "macos", windows, target_os = "linux"))]
+    #[cfg(any(target_os = "macos", windows))]
     {
         let receiver = platform::cookies(view, request)?;
         answer(receiver, 10, "Reading the cookies").await
     }
-    #[cfg(not(any(target_os = "macos", windows, target_os = "linux")))]
+    #[cfg(not(any(target_os = "macos", windows)))]
     {
         let _ = (view, request);
         Err(NOT_HERE.into())
@@ -92,12 +88,12 @@ pub(crate) async fn cookies(view: &Webview, request: Value) -> Result<Value, Str
 }
 
 pub(crate) async fn emulate(view: &Webview, request: Value) -> Result<Value, String> {
-    #[cfg(any(target_os = "macos", windows, target_os = "linux"))]
+    #[cfg(any(target_os = "macos", windows))]
     {
         let receiver = platform::emulate(view, request)?;
         answer(receiver, 10, "Changing the view").await
     }
-    #[cfg(not(any(target_os = "macos", windows, target_os = "linux")))]
+    #[cfg(not(any(target_os = "macos", windows)))]
     {
         let _ = (view, request);
         Err(NOT_HERE.into())
@@ -105,12 +101,12 @@ pub(crate) async fn emulate(view: &Webview, request: Value) -> Result<Value, Str
 }
 
 pub(crate) async fn pdf(view: &Webview) -> Result<Vec<u8>, String> {
-    #[cfg(any(target_os = "macos", windows, target_os = "linux"))]
+    #[cfg(any(target_os = "macos", windows))]
     {
         let receiver = platform::pdf(view)?;
         answer(receiver, 60, "The PDF").await
     }
-    #[cfg(not(any(target_os = "macos", windows, target_os = "linux")))]
+    #[cfg(not(any(target_os = "macos", windows)))]
     {
         let _ = view;
         Err(NOT_HERE.into())
@@ -118,30 +114,30 @@ pub(crate) async fn pdf(view: &Webview) -> Result<Vec<u8>, String> {
 }
 
 pub(crate) fn set_zoom(view: &Webview, zoom: f64) -> Result<(), String> {
-    #[cfg(any(target_os = "macos", windows, target_os = "linux"))]
+    #[cfg(any(target_os = "macos", windows))]
     {
         platform::set_zoom(view, zoom)
     }
-    #[cfg(not(any(target_os = "macos", windows, target_os = "linux")))]
+    #[cfg(not(any(target_os = "macos", windows)))]
     {
         let _ = (view, zoom);
         Err(NOT_HERE.into())
     }
 }
 
-pub(crate) const HOLDS_DIALOGS: bool = cfg!(any(target_os = "macos", windows, target_os = "linux"));
+pub(crate) const HOLDS_DIALOGS: bool = cfg!(any(target_os = "macos", windows));
 
 pub(crate) async fn hold_dialogs(view: &Webview, on: bool) {
-    #[cfg(any(target_os = "macos", windows, target_os = "linux"))]
+    #[cfg(any(target_os = "macos", windows))]
     if let Ok(receiver) = platform::hold_dialogs(view, on) {
         let _ = answer(receiver, 10, "Holding dialogs").await;
     }
-    #[cfg(not(any(target_os = "macos", windows, target_os = "linux")))]
+    #[cfg(not(any(target_os = "macos", windows)))]
     let _ = (view, on);
 }
 
 pub(crate) async fn held_dialog(view: &Webview) -> Option<Value> {
-    #[cfg(any(target_os = "macos", windows, target_os = "linux"))]
+    #[cfg(any(target_os = "macos", windows))]
     {
         let receiver = platform::held_dialog(view).ok()?;
         answer(receiver, 10, "Reading the dialog")
@@ -149,7 +145,7 @@ pub(crate) async fn held_dialog(view: &Webview) -> Option<Value> {
             .ok()
             .flatten()
     }
-    #[cfg(not(any(target_os = "macos", windows, target_os = "linux")))]
+    #[cfg(not(any(target_os = "macos", windows)))]
     {
         let _ = view;
         None
@@ -161,7 +157,7 @@ pub(crate) async fn answer_dialog(
     accept: bool,
     text: Option<String>,
 ) -> Option<Value> {
-    #[cfg(any(target_os = "macos", windows, target_os = "linux"))]
+    #[cfg(any(target_os = "macos", windows))]
     {
         let receiver = platform::answer_dialog(view, accept, text).ok()?;
         answer(receiver, 10, "Answering the dialog")
@@ -169,17 +165,17 @@ pub(crate) async fn answer_dialog(
             .ok()
             .flatten()
     }
-    #[cfg(not(any(target_os = "macos", windows, target_os = "linux")))]
+    #[cfg(not(any(target_os = "macos", windows)))]
     {
         let _ = (view, accept, text);
         None
     }
 }
 
-#[cfg(any(windows, target_os = "linux"))]
+#[cfg(windows)]
 pub(crate) const COOKIE_VALUE_LIMIT: usize = 4096;
 
-#[cfg(any(windows, target_os = "linux"))]
+#[cfg(windows)]
 pub(crate) fn clip(text: &str, most: usize) -> String {
     if text.len() <= most {
         return text.to_owned();
@@ -191,7 +187,7 @@ pub(crate) fn clip(text: &str, most: usize) -> String {
     text[..end].to_owned()
 }
 
-#[cfg(any(windows, target_os = "linux"))]
+#[cfg(windows)]
 pub(crate) fn cookie_applies(cookie: &Value, request: &Value, whole: bool) -> bool {
     if !whole {
         if let Some(name) = request["name"].as_str() {
@@ -216,7 +212,7 @@ pub(crate) fn cookie_applies(cookie: &Value, request: &Value, whole: bool) -> bo
     }
 }
 
-#[cfg(any(windows, target_os = "linux"))]
+#[cfg(windows)]
 pub(crate) fn cookie_action(request: &Value) -> Result<&str, String> {
     let action = request["action"].as_str().unwrap_or("list");
     if !matches!(action, "list" | "get" | "set" | "delete" | "clear") {
@@ -228,7 +224,7 @@ pub(crate) fn cookie_action(request: &Value) -> Result<&str, String> {
     Ok(action)
 }
 
-#[cfg(any(windows, target_os = "linux"))]
+#[cfg(windows)]
 pub(crate) fn same_site(request: &Value) -> Result<Option<&'static str>, String> {
     match request["sameSite"]
         .as_str()
@@ -243,18 +239,8 @@ pub(crate) fn same_site(request: &Value) -> Result<Option<&'static str>, String>
     }
 }
 
-#[cfg(target_os = "linux")]
-pub(crate) fn data_url(bytes: &[u8], lossless: bool) -> String {
-    use base64::Engine as _;
-    format!(
-        "data:image/{};base64,{}",
-        if lossless { "png" } else { "jpeg" },
-        base64::engine::general_purpose::STANDARD.encode(bytes)
-    )
-}
-
 #[cfg(test)]
-#[cfg(any(windows, target_os = "linux"))]
+#[cfg(windows)]
 mod tests {
     use serde_json::json;
 

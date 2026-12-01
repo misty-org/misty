@@ -1,4 +1,4 @@
-import type { VoiceboxVoice } from "../voicebox";
+import type { Voice } from "../voice_model";
 
 export const speechLanguages = [
   { value: "auto", label: "System language" },
@@ -26,6 +26,6 @@ function languageName(code: string) {
   }
 }
 
-export function voiceLabel(voice: VoiceboxVoice) {
+export function voiceLabel(voice: Voice) {
   return voice.language ? `${voice.name} (${languageName(voice.language)})` : voice.name;
 }

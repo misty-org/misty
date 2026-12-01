@@ -118,10 +118,11 @@ const type = (text: string) =>
   });
 const settle = () =>
   act(async () => {
-    await new Promise((resolve) => setTimeout(resolve, 250));
+    await vi.advanceTimersByTimeAsync(250);
   });
 
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
   Element.prototype.scrollIntoView ??= () => undefined;
   calls.routes.length = 0;
   calls.asked.length = 0;
@@ -138,6 +139,7 @@ afterEach(() => {
   act(() => useSearchDialog.getState().setOpen(false));
   act(() => root.unmount());
   host.remove();
+  vi.useRealTimers();
 });
 
 describe("⌘K search", () => {

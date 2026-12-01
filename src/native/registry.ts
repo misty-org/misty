@@ -10,7 +10,7 @@ export interface IgnoreTemplate {
   rules: string[];
 }
 
-export const listingKinds = ["templates", "skills", "plugins", "mcps"] as const;
+export const listingKinds = ["skills", "plugins", "mcps"] as const;
 export type ListingKind = (typeof listingKinds)[number];
 
 export interface RegistryCategory {

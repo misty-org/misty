@@ -37,7 +37,6 @@ pub(super) struct Raw {
     pub to: Option<PathBuf>,
     pub change: Change,
     pub inode: Option<u64>,
-    pub cookie: Option<usize>,
     pub id: u64,
 }
 
@@ -48,7 +47,6 @@ impl Raw {
             to: None,
             change,
             inode: None,
-            cookie: None,
             id,
         }
     }
@@ -244,10 +242,6 @@ impl<K: Eq + Hash> Pairs<K> {
 
     pub(super) fn leaving(&self, key: &K) -> bool {
         self.from.contains_key(key)
-    }
-
-    pub(super) fn forget_leaving(&mut self, path: &Path) {
-        self.from.retain(|_, side| side.path != path);
     }
 
     pub(super) fn forget_below(&mut self, root: &Path) {

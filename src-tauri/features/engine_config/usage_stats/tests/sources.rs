@@ -2,9 +2,9 @@
 // See NOTICE.
 
 use super::*;
-use crate::engine_config::usage_stats::sources::{default_specs, discover, status_of};
+use crate::usage_stats::sources::{default_specs, discover, status_of};
 
-fn status_for(engine: Engine) -> crate::engine_config::usage_stats::types::SourceStatus {
+fn status_for(engine: Engine) -> crate::usage_stats::types::SourceStatus {
     let spec = default_specs()
         .into_iter()
         .find(|s| s.engine == engine)
@@ -17,7 +17,7 @@ fn default_roots_follow_home_and_engine_env() {
     let scratch = Scratch::new("sources-home");
     let home = scratch.path("home");
     std::fs::create_dir_all(&home).unwrap();
-    let _guard = crate::engine_config::support::TestHome::set(&home);
+    let _guard = crate::support::TestHome::set(&home);
 
     let specs = default_specs();
     let ids: Vec<&str> = specs.iter().map(|s| s.engine.id()).collect();

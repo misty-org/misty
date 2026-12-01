@@ -17,6 +17,7 @@ import {
   editorSearchMatchInfo,
   type EditorSearchKeymapActions,
 } from "./editor_search";
+import { keymapActions } from "./editor_search.test_support";
 
 const mounted: Array<{ view: EditorView; parent: HTMLDivElement }> = [];
 
@@ -48,13 +49,7 @@ afterEach(() => {
 
 describe("editor search CodeMirror integration", () => {
   it("routes Mod-F to the React panel action instead of CodeMirror's panel", () => {
-    const actions: EditorSearchKeymapActions = {
-      openFind: vi.fn(() => true),
-      openReplace: vi.fn(() => true),
-      findNext: vi.fn(() => true),
-      findPrevious: vi.fn(() => true),
-      close: vi.fn(() => false),
-    };
+    const actions = keymapActions();
     const view = makeView("alpha beta", actions);
     press(view, "f", { ctrlKey: true });
     expect(actions.openFind).toHaveBeenCalledTimes(1);
@@ -62,13 +57,7 @@ describe("editor search CodeMirror integration", () => {
   });
 
   it("keeps search highlighting and navigation working with the hidden panel", () => {
-    const actions: EditorSearchKeymapActions = {
-      openFind: vi.fn(() => true),
-      openReplace: vi.fn(() => true),
-      findNext: vi.fn(() => true),
-      findPrevious: vi.fn(() => true),
-      close: vi.fn(() => false),
-    };
+    const actions = keymapActions();
     const view = makeView("one two one", actions);
     openSearchPanel(view);
     expect(searchPanelOpen(view.state)).toBe(true);
@@ -95,26 +84,13 @@ describe("editor search CodeMirror integration", () => {
 
   it("only consumes Escape through the panel action when the panel reports itself open", () => {
     const close = vi.fn(() => true);
-    const actions: EditorSearchKeymapActions = {
-      openFind: vi.fn(() => true),
-      openReplace: vi.fn(() => true),
-      findNext: vi.fn(() => true),
-      findPrevious: vi.fn(() => true),
-      close,
-    };
-    const view = makeView("alpha", actions);
+    const view = makeView("alpha", keymapActions({ close }));
     press(view, "Escape");
     expect(close).toHaveBeenCalledTimes(1);
   });
 
   it("routes F3 / Mod-G to the card instead of a search behind the hidden panel", () => {
-    const actions: EditorSearchKeymapActions = {
-      openFind: vi.fn(() => true),
-      openReplace: vi.fn(() => true),
-      findNext: vi.fn(() => true),
-      findPrevious: vi.fn(() => true),
-      close: vi.fn(() => false),
-    };
+    const actions = keymapActions();
     const view = makeView("alpha foo beta foo", actions);
     view.dispatch({ selection: { anchor: 6, head: 9 } });
 

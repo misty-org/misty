@@ -3,7 +3,7 @@ import { agentCallGreeting, agentCallTurn, type CallFrame, type CallTurn } from 
 import {
   hear,
   renderSpeech,
-  warmVoicebox,
+  warmVoiceModel,
   type HearingEvent,
   type HearingSession,
 } from "@/features/voice";
@@ -110,7 +110,7 @@ export class LocalAgentCall {
   current = () => this.view;
 
   async open(video: boolean) {
-    void warmVoicebox().catch(() => undefined);
+    void warmVoiceModel().catch(() => undefined);
     this.ready = (async () => {
       await this.voice.open();
       if (this.ended || !this.view.micOn || this.session) return;

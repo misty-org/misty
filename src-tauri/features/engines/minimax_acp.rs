@@ -36,14 +36,16 @@ use std::time::Duration;
 use serde_json::{json, Map, Value};
 
 use super::acp_session::{
-    initialize_params, jsonrpc_result_response, session_update_from_notification, spawn_piped_acp,
-    teardown, AcpLine, AcpProcess, JSONRPC_INVALID_PARAMS, JSONRPC_METHOD_NOT_FOUND,
-    PROMPT_TIMEOUT, RPC_HANDSHAKE_TIMEOUT, SESSION_NEW_TIMEOUT, SESSION_RESUME_TIMEOUT,
+    extract_session_id, initialize_params, jsonrpc_result_response,
+    session_update_from_notification, spawn_piped_acp, teardown, usage_update, AcpLine, AcpProcess,
+    JSONRPC_INVALID_PARAMS, JSONRPC_METHOD_NOT_FOUND, PROMPT_TIMEOUT, RPC_HANDSHAKE_TIMEOUT,
+    SESSION_NEW_TIMEOUT, SESSION_RESUME_TIMEOUT,
 };
 use super::{BuiltCommand, Engine, EngineEvent, SendRequest, TurnCore, TurnState, VirtualRunGuard};
 
 const MODEL_PROBE_TIMEOUT: Duration = Duration::from_secs(15);
 const MODEL_PROBE_TOTAL: Duration = Duration::from_secs(20);
+const SESSION_ID_FIELDS: &[&str] = &["/sessionId", "/session_id", "/_meta/sessionId"];
 
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct ProbeModel {
@@ -297,7 +299,7 @@ async fn attach_session(
             .await?
         }
     };
-    let session_id = extract_session_id(&session_result)
+    let session_id = extract_session_id(&session_result, SESSION_ID_FIELDS)
         .or_else(|| req.session_id.clone())
         .ok_or_else(|| "MiniMax session handshake returned no sessionId".to_string())?;
     Ok((session_id, session_result))
@@ -316,17 +318,6 @@ async fn existing_dirs(dirs: &[String]) -> Vec<String> {
         }
     }
     out
-}
-
-fn extract_session_id(value: &Value) -> Option<String> {
-    value
-        .get("sessionId")
-        .or_else(|| value.get("session_id"))
-        .or_else(|| value.get("_meta").and_then(|meta| meta.get("sessionId")))
-        .and_then(Value::as_str)
-        .map(str::trim)
-        .filter(|value| !value.is_empty())
-        .map(str::to_string)
 }
 
 async fn apply_session_config(
@@ -645,10 +636,6 @@ fn handle_session_update(
         }
         super::acp_session::AcpUpdate::Ignore => {}
     }
-}
-
-fn usage_update(params: &Value) -> Option<Value> {
-    super::kimi_acp::usage(params)
 }
 
 fn prompt_usage(result: &Value) -> Option<Value> {

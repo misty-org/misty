@@ -2,10 +2,10 @@
 // See NOTICE.
 
 use super::*;
-use crate::engine_config::usage_stats::scan::{self, ScanMode, ScanProgress};
-use crate::engine_config::usage_stats::sources;
-use crate::engine_config::usage_stats::store;
-use crate::engine_config::usage_stats::types::ScanSummary;
+use crate::usage_stats::scan::{self, ScanMode, ScanProgress};
+use crate::usage_stats::sources;
+use crate::usage_stats::store;
+use crate::usage_stats::types::ScanSummary;
 
 fn run(
     conn: &mut rusqlite::Connection,
@@ -369,7 +369,7 @@ fn readers_keep_old_numbers_while_a_rebuild_is_open() {
     store::reset_cursors(&writer).unwrap();
     let reader = scratch.db();
     let from =
-        crate::engine_config::usage_stats::time::parse_iso_ms("2026-10-26T00:00:00Z").unwrap();
+        crate::usage_stats::time::parse_iso_ms("2026-10-26T00:00:00Z").unwrap();
     let rows = store::aggregate(&reader, from, from + 86_400_000, false, 0).unwrap();
     assert_eq!(
         rows.len(),

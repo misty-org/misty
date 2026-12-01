@@ -315,59 +315,6 @@ mod channel_tests {
         std::fs::remove_dir_all(directory).unwrap();
     }
 
-    #[test]
-    #[ignore = "requires CCGUI_TEST_GROK_BIN pointing to an installed Grok CLI"]
-    fn installed_grok_uses_channel_without_rewriting_native_config() {
-        let binary = std::env::var("CCGUI_TEST_GROK_BIN").expect("set CCGUI_TEST_GROK_BIN");
-        let directory =
-            std::env::temp_dir().join(format!("ccgui-grok-probe-{}", uuid::Uuid::new_v4()));
-        std::fs::create_dir_all(&directory).unwrap();
-        let original = "# native comment\n[models]\ndefault = \"native-model\"\n[features]\nremote_fetch = false\n";
-        std::fs::write(directory.join("config.toml"), original).unwrap();
-        std::fs::write(directory.join("auth.json"), "{}").unwrap();
-        let mut built = built();
-        built.command = tokio::process::Command::new(binary);
-        let provider = serde_json::json!({"model":"probe-model", "apiKey":"fake-probe-key", "baseUrl":"http://127.0.0.1:1"});
-        for (key, value) in
-            crate::engines::support::provider_files::channel_env("grok", &provider).unwrap()
-        {
-            built.command.env(key, value);
-        }
-        stage_channel(
-            &mut built,
-            &provider,
-            None,
-            &directory,
-            &directory.join("staging"),
-        )
-        .unwrap();
-        built
-            .command
-            .args(["models"])
-            .current_dir(&directory)
-            .env("GROK_DISABLE_AUTOUPDATER", "1")
-            .env_remove("GROK_CONFIG")
-            .env_remove("GROK_CONFIG_PATH");
-        let output = built.command.as_std_mut().output().unwrap();
-        super::super::cleanup_staged_files(&built.cleanup_files);
-        assert!(
-            output.status.success(),
-            "{}",
-            String::from_utf8_lossy(&output.stderr)
-        );
-        assert!(String::from_utf8_lossy(&output.stdout).contains("Default model: probe-model"));
-        assert_eq!(
-            std::fs::read_to_string(directory.join("config.toml")).unwrap(),
-            original
-        );
-        assert_eq!(
-            std::fs::read_to_string(directory.join("auth.json")).unwrap(),
-            "{}"
-        );
-        assert!(directory.join("sessions").is_dir());
-        std::fs::remove_dir_all(directory).unwrap();
-    }
-
     #[cfg(unix)]
     #[test]
     fn staging_never_follows_symlinks_outside_the_native_home() {
@@ -513,24 +460,15 @@ impl Engine for GrokEngine {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::path::PathBuf;
 
     #[test]
     fn host_command_passes_effort_flag() {
         let req = SendRequest {
             session_id: Some("s1".into()),
-            prompt: "hi".into(),
-            prompt_contributions: vec![],
-            images: vec![],
-            workspace: PathBuf::from("/tmp"),
             model: Some("grok-3".into()),
             effort: Some("high".into()),
-            service_tier: None,
             permission: Some("bypass".into()),
-            additional_dirs: vec![],
-            provider_id: None,
-            mcp_servers: None,
-            allowed_tools: None,
+            ..SendRequest::for_test("/tmp", "hi")
         };
         let built = GrokEngine.host_command(&req, "grok").unwrap();
         let args: Vec<String> = built

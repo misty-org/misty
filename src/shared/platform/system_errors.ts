@@ -11,37 +11,9 @@ interface SystemErrorInput {
   scope: string;
 }
 
-interface SystemErrorDiagnostic {
-  id: string;
-  createdAt: string;
-  title: string;
-  body: string;
-}
-
-const maxDiagnostics = 50;
-let diagnostics: SystemErrorDiagnostic[] = [];
-
 export function reportSystemError(input: SystemErrorInput): string {
   const body = systemErrorMessage(input.body?.trim() || input.error);
-  const id = `system-error:${safeId(input.scope)}:${stableHash(`${input.title}\n${body}`)}`;
-  diagnostics = [
-    {
-      id,
-      createdAt: new Date().toISOString(),
-      title: input.title,
-      body,
-    },
-    ...diagnostics.filter((item) => item.id !== id),
-  ].slice(0, maxDiagnostics);
-  return id;
-}
-
-export function readSystemErrors(): readonly SystemErrorDiagnostic[] {
-  return diagnostics;
-}
-
-export function clearSystemErrors(): void {
-  diagnostics = [];
+  return `system-error:${safeId(input.scope)}:${stableHash(`${input.title}\n${body}`)}`;
 }
 
 export function SystemErrorNotice({

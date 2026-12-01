@@ -1,5 +1,3 @@
-#[cfg(target_os = "linux")]
-pub(crate) mod linux;
 #[cfg(windows)]
 pub(crate) mod windows;
 
@@ -230,18 +228,7 @@ pub(crate) fn install(webview: &tauri::Webview) -> Result<(), String> {
     {
         cdp_frames::install(webview)
     }
-    #[cfg(target_os = "linux")]
-    {
-        let (send, receive) = std::sync::mpsc::channel();
-        let label = webview.label().to_owned();
-        webview
-            .with_webview(move |platform| {
-                let _ = send.send(linux::install(&platform.inner(), label));
-            })
-            .map_err(|error| error.to_string())?;
-        return receive.try_recv().unwrap_or(Ok(()));
-    }
-    #[cfg(not(any(target_os = "macos", windows, target_os = "linux")))]
+    #[cfg(not(any(target_os = "macos", windows)))]
     {
         let _ = webview;
         Ok(())
@@ -267,21 +254,7 @@ pub(crate) async fn list(webview: &tauri::Webview) -> Vec<Frame> {
     {
         cdp_frames::list(webview).await
     }
-    #[cfg(target_os = "linux")]
-    {
-        let (send, receive) = tokio::sync::oneshot::channel();
-        let label = webview.label().to_owned();
-        if webview
-            .with_webview(move |_| {
-                let _ = send.send(linux::list(&label));
-            })
-            .is_err()
-        {
-            return Vec::new();
-        }
-        receive.await.unwrap_or_default()
-    }
-    #[cfg(not(any(target_os = "macos", windows, target_os = "linux")))]
+    #[cfg(not(any(target_os = "macos", windows)))]
     {
         let _ = webview;
         Vec::new()

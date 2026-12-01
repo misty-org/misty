@@ -271,7 +271,7 @@ export function StructureSection() {
               />
             }
           >
-            <ListRow label="Lab" state={{ kind: "working" }} />
+            <ListRow label="Scout" state={{ kind: "working" }} />
             <ListRow label="Reviewer" state={{ kind: "waiting" }} />
           </FloatingPanel>
         </GalleryStage>

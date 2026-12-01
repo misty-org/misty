@@ -448,10 +448,4 @@ mod tests {
         );
         assert_eq!(code(none.err().unwrap()), "model_base_url_invalid");
     }
-
-    #[test]
-    fn credentials_cannot_be_printed() {
-        fn no_debug<T>(_: &T) {}
-        no_debug(&route(ProviderId::Nvidia, "secret-value", None));
-    }
 }

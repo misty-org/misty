@@ -17,7 +17,7 @@ use windows_sys::Win32::System::JobObjects::{
     JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
 };
 
-pub(crate) struct KillOnCloseJob(HANDLE);
+pub struct KillOnCloseJob(HANDLE);
 
 unsafe impl Send for KillOnCloseJob {}
 unsafe impl Sync for KillOnCloseJob {}
@@ -30,7 +30,7 @@ impl Drop for KillOnCloseJob {
     }
 }
 
-pub(crate) fn assign_kill_on_close(child: &tokio::process::Child) -> Option<Arc<KillOnCloseJob>> {
+pub fn assign_kill_on_close(child: &tokio::process::Child) -> Option<Arc<KillOnCloseJob>> {
     let process = child.raw_handle()? as HANDLE;
     unsafe {
         let job = CreateJobObjectW(std::ptr::null(), std::ptr::null());

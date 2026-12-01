@@ -33,7 +33,7 @@ const PROVIDER_PREFERENCE: [&str; 12] = [
 ];
 
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub(crate) struct ModelPrice {
+pub struct ModelPrice {
     pub input: f64,
     pub output: f64,
     pub cache_read: Option<f64>,
@@ -49,7 +49,7 @@ impl ModelPrice {
     }
 }
 
-pub(crate) struct PriceTable {
+pub struct PriceTable {
     source: String,
     snapshot_date: String,
     updated_at: Option<i64>,
@@ -66,7 +66,7 @@ struct Snapshot {
     models: HashMap<String, [Option<f64>; 4]>,
 }
 
-pub(crate) fn parse_snapshot(
+pub fn parse_snapshot(
     text: &str,
     source: &str,
     updated_at: Option<i64>,
@@ -230,7 +230,7 @@ fn candidates(raw: &str) -> Vec<String> {
     out
 }
 
-pub(crate) fn compact_litellm(raw: &serde_json::Value) -> BTreeMap<String, [Option<f64>; 4]> {
+pub fn compact_litellm(raw: &serde_json::Value) -> BTreeMap<String, [Option<f64>; 4]> {
     let cost = |entry: &serde_json::Value, field: &str| {
         entry
             .get(field)
@@ -288,7 +288,7 @@ fn empty_table() -> PriceTable {
 }
 
 fn cache_path() -> PathBuf {
-    crate::engine_config::support::app_home().join("model-prices.json")
+    crate::support::app_home().join("model-prices.json")
 }
 
 fn load_cached(path: &Path) -> Option<PriceTable> {
@@ -308,7 +308,7 @@ fn load_cached(path: &Path) -> Option<PriceTable> {
     }
 }
 
-pub(crate) fn load_preferred(cache: &Path) -> PriceTable {
+pub fn load_preferred(cache: &Path) -> PriceTable {
     let bundled = bundled();
     match load_cached(cache) {
         Some(online) if online.snapshot_date >= bundled.snapshot_date => online,
@@ -319,7 +319,7 @@ pub(crate) fn load_preferred(cache: &Path) -> PriceTable {
 static TABLE: LazyLock<RwLock<Arc<PriceTable>>> =
     LazyLock::new(|| RwLock::new(Arc::new(load_preferred(&cache_path()))));
 
-pub(crate) fn current() -> Arc<PriceTable> {
+pub fn current() -> Arc<PriceTable> {
     match TABLE.read() {
         Ok(guard) => Arc::clone(&guard),
         Err(poisoned) => Arc::clone(&poisoned.into_inner()),
@@ -333,7 +333,7 @@ fn replace_current(table: PriceTable) {
     *guard = Arc::new(table);
 }
 
-pub(crate) async fn update() -> Result<PriceInfo, String> {
+pub async fn update() -> Result<PriceInfo, String> {
     let body = download().await?;
     let path = cache_path();
     tokio::task::spawn_blocking(move || {
@@ -350,7 +350,7 @@ pub(crate) async fn update() -> Result<PriceInfo, String> {
     .map_err(|e| format!("price update task: {e}"))?
 }
 
-pub(crate) fn build_cache_text(
+pub fn build_cache_text(
     raw: &serde_json::Value,
     snapshot_date: &str,
 ) -> Result<String, String> {
@@ -371,14 +371,14 @@ pub(crate) fn build_cache_text(
 
 fn write_atomically(path: &Path, bytes: &[u8]) -> Result<(), String> {
     let text = std::str::from_utf8(bytes).map_err(|e| format!("encode price table: {e}"))?;
-    crate::engine_config::support::atomic_write(path, text)
+    crate::support::atomic_write(path, text)
         .map_err(|e| format!("save price table: {e}"))
 }
 
 async fn download() -> Result<Vec<u8>, String> {
-    let client = crate::engine_config::proxy::apply_to_client(
+    let client = crate::proxy::apply_to_client(
         reqwest::Client::builder()
-            .user_agent(concat!("Misty/", env!("CARGO_PKG_VERSION")))
+            .user_agent(format!("Misty/{}", crate::host::version()))
             .connect_timeout(std::time::Duration::from_secs(10))
             .timeout(std::time::Duration::from_secs(90)),
     )

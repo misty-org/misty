@@ -12,7 +12,7 @@ use crate::app::runtime::MistyRuntime;
 use super::bridge;
 use super::run_prompt::{
     save_files, save_images, with_agent, with_attached_files, with_browser_hint, with_history,
-    with_teammates,
+    with_project, with_teammates,
 };
 use super::{store, support};
 
@@ -298,14 +298,6 @@ async fn launch(app: &AppHandle, run_id: String, body: Value, warming: bool) -> 
     let engine_impl = super::engine_by_id(&engine).ok_or("That engine has no adapter.")?;
     let permission = engine_modes::launch_for(engine_impl.as_ref(), &body)?;
     let allowed_tools = engine_modes::engine_tools(engine_impl.as_ref(), &facts)?;
-    let args = engine_modes::engine_args(&body)?;
-    let agent_servers: Vec<String> = body["engine"]["mcp_servers"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .filter_map(Value::as_str)
-        .map(str::to_string)
-        .collect();
     let pick = |name: &str| {
         body["engine"][name]
             .as_str()
@@ -332,6 +324,16 @@ async fn launch(app: &AppHandle, run_id: String, body: Value, warming: bool) -> 
         Some(_) => prompt,
         None => with_history(prompt, &body["history_turns"]),
     };
+    let project = if conversation.is_empty() {
+        None
+    } else {
+        super::project_clones::chat_project(&db, &facts.account, &conversation)
+    };
+    let branch = project
+        .as_ref()
+        .filter(|_| super::project_clones::has_own_git(&folder))
+        .map(|_| format!("misty/{conversation}"));
+    let prompt = with_project(prompt, project.as_ref(), branch.as_deref(), session.is_some());
     let prompt = with_agent(prompt, &body["agent"], session.is_some());
     super::agent_memory::before_turn(app, &run_id, &body, &engine).await;
     let prompt = super::agent_memory::with_memory(prompt, &body, &engine, session.is_some()).await;
@@ -356,37 +358,12 @@ async fn launch(app: &AppHandle, run_id: String, body: Value, warming: bool) -> 
                 .await;
         }
     }
-    let mut mcp_servers = super::mcp::servers_for(app, &run_id).await;
-    if !agent_servers.is_empty() {
-        let (engine, folder) = (engine.clone(), folder_text.clone());
-        let found = tokio::task::spawn_blocking(move || {
-            super::mcp::agent_servers(&engine, &folder, &agent_servers)
-        })
-        .await
-        .unwrap_or_default();
-        if !found.is_empty() {
-            let merged = mcp_servers.get_or_insert_with(|| Value::Object(Default::default()));
-            if let Some(merged) = merged.as_object_mut() {
-                for (name, server) in found {
-                    merged.entry(name).or_insert(server);
-                }
-            }
-        }
-    }
-    let mut key = args.clone();
-    key.extend(
-        body["engine"]["mcp_servers"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .filter_map(Value::as_str)
-            .map(|name| format!("mcp:{name}")),
-    );
-    for flag in ["browser", "computer_use"] {
-        if body[flag].as_bool() == Some(true) {
-            key.push(flag.to_string());
-        }
-    }
+    let mcp_servers = super::mcp::servers_for(app, &run_id).await;
+    let key: Vec<String> = ["browser", "computer_use"]
+        .into_iter()
+        .filter(|flag| body[*flag].as_bool() == Some(true))
+        .map(str::to_string)
+        .collect();
     let sent = super::send_message_inner(
         state,
         engine,
@@ -408,7 +385,6 @@ async fn launch(app: &AppHandle, run_id: String, body: Value, warming: bool) -> 
         mcp_servers,
         allowed_tools,
         super::LaunchExtras {
-            args,
             key,
             warm: !companion_turn || tutor_voice,
         },

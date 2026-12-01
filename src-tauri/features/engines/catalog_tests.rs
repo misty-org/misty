@@ -151,28 +151,25 @@ fn collects_plugin_skills_dirs_at_any_nesting() {
 }
 
 #[test]
-fn parses_multiline_block_scalar_description() {
-    let content = "---\nname: lint-fix\ndescription: >\n  Fixes lint errors in codebase.\n  Do not use for general review.\n---\nbody\n";
-    let (name, description, hint) = parse_command_frontmatter(content);
-    assert_eq!(name.as_deref(), Some("lint-fix"));
-    assert_eq!(
-        description.as_deref(),
-        Some("Fixes lint errors in codebase. Do not use for general review.")
-    );
-    assert_eq!(hint, None);
-}
-
-#[test]
-fn parses_literal_block_scalar_description() {
-    let content =
-        "---\nname: multi-step\ndescription: |\n  Step 1: analyze\n  Step 2: execute\n---\nbody\n";
-    let (name, description, hint) = parse_command_frontmatter(content);
-    assert_eq!(name.as_deref(), Some("multi-step"));
-    assert_eq!(
-        description.as_deref(),
-        Some("Step 1: analyze\nStep 2: execute")
-    );
-    assert_eq!(hint, None);
+fn parses_folded_and_literal_block_scalar_descriptions() {
+    let cases = [
+        (
+            "---\nname: lint-fix\ndescription: >\n  Fixes lint errors in codebase.\n  Do not use for general review.\n---\nbody\n",
+            "lint-fix",
+            "Fixes lint errors in codebase. Do not use for general review.",
+        ),
+        (
+            "---\nname: multi-step\ndescription: |\n  Step 1: analyze\n  Step 2: execute\n---\nbody\n",
+            "multi-step",
+            "Step 1: analyze\nStep 2: execute",
+        ),
+    ];
+    for (content, expected_name, expected_description) in cases {
+        let (name, description, hint) = parse_command_frontmatter(content);
+        assert_eq!(name.as_deref(), Some(expected_name));
+        assert_eq!(description.as_deref(), Some(expected_description));
+        assert_eq!(hint, None);
+    }
 }
 
 #[test]

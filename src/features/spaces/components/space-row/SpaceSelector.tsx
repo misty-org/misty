@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useState, type ReactNode } from "react";
 import type { Space } from "../../api/dto/entities";
 import { DropdownMenu, DropdownMenuContent, MenuTrigger } from "@misty/ui";
 import { spaceNavigationName } from "../../routes/default_space";
@@ -10,9 +10,13 @@ import { canChangeSpacePicture, useSpacePictureEditor } from "../UseSpacePicture
 export function SpaceSelector({
   space,
   place = "spaces",
+  spaces,
+  pictureMark,
 }: {
   space: Space;
   place?: "personal" | "spaces";
+  spaces?: ReactNode;
+  pictureMark?: ReactNode;
 }) {
   const [dialog, setDialog] = useState<SpaceDialog>(null);
   const close = useCallback(() => setDialog(null), []);
@@ -25,7 +29,12 @@ export function SpaceSelector({
           heading
           label={name}
           value={name}
-          mark={<SpaceAvatar space={space} className="size-full" />}
+          mark={
+            <span className="relative size-full">
+              <SpaceAvatar space={space} className="size-full" />
+              {pictureMark}
+            </span>
+          }
           markEdit={
             canChangeSpacePicture(space)
               ? { onEdit: picture.open, label: "Change picture", shape: "tile" }
@@ -38,6 +47,7 @@ export function SpaceSelector({
           className="w-60 max-w-[calc(100vw-var(--spacing)*4)]"
         >
           <SpaceSettingsItems space={space} onDialog={setDialog} />
+          {spaces}
         </DropdownMenuContent>
       </DropdownMenu>
       <SpaceDialogs space={space} open={dialog} onOpen={setDialog} onClose={close} />

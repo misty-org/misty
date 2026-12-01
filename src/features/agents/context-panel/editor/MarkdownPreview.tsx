@@ -16,8 +16,8 @@ import {
   clearMarkdownSearchHighlights,
   findMarkdownMatches,
   paintMarkdownSearchHighlights,
-  scrollRangeIntoView,
 } from "./markdown_search";
+import { scrollRangeIntoView } from "../../conversations/view/navigation/dom_text_search";
 
 const IMAGE_RE = /\.(?:apng|avif|bmp|gif|ico|jpe?g|png|svg|webp)(?:[?#].*)?$/i;
 

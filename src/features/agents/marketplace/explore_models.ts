@@ -1,6 +1,5 @@
 import { useEffect } from "react";
 import {
-  askToFindFaces,
   useModelStore,
   type ModelGroup,
   type ModelProgress,
@@ -15,11 +14,12 @@ export const modelGroups: { group: ModelGroup; title: string; kind: string }[] =
   { group: "text", title: "Search by meaning", kind: "Text model" },
   { group: "picture", title: "Pictures", kind: "Picture model" },
   { group: "captions", title: "Descriptions", kind: "Description model" },
-  { group: "faces", title: "Faces", kind: "Face model" },
 ];
 
 export const modelKind = (group: ModelGroup) =>
-  modelGroups.find((one) => one.group === group)?.kind ?? "Model";
+  group === "voice"
+    ? "Voice model"
+    : (modelGroups.find((one) => one.group === group)?.kind ?? "Model");
 
 export function useExploreModels() {
   const models = useModelStore((state) => state.models);
@@ -45,9 +45,7 @@ async function choose(group: ModelGroup, id: string | null, failed: string) {
 }
 
 export const turnOnModel = (model: ModelView) =>
-  model.group === "faces"
-    ? askToFindFaces(model.id)
-    : choose(model.group, model.id, `${model.name} couldn't be turned on.`);
+  choose(model.group, model.id, `${model.name} couldn't be turned on.`);
 
 export const stopUsingModel = (model: ModelView) =>
   choose(model.group, null, `${model.name} couldn't be turned off.`);

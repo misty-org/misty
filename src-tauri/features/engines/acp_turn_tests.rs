@@ -230,37 +230,6 @@ async fn kimi_form_parks_all_questions_with_reply_context() {
     assert_eq!(entry.questions.lock().unwrap().len(), 1);
 }
 
-#[test]
-fn session_id_comes_from_the_handshake_shape_grok_returns() {
-    assert_eq!(
-        extract_session_id(&json!({ "sessionId": "s-new", "models": {} })),
-        Some("s-new".to_string())
-    );
-    assert_eq!(
-        extract_session_id(&json!({ "_meta": { "sessionId": "s-loaded" } })),
-        Some("s-loaded".to_string())
-    );
-    assert_eq!(extract_session_id(&json!({ "session_id": " " })), None);
-}
-
-#[test]
-fn usage_preserves_context_occupancy_and_window() {
-    assert_eq!(
-        usage_update(
-            &json!({"update": {"sessionUpdate": "usage_update", "used": 29000, "size": 262144}})
-        ),
-        Some(json!({"input_tokens": 29000, "used": 29000, "model_context_window": 262144}))
-    );
-    assert!(usage_update(&json!({"update": {"sessionUpdate": "agent_message_chunk"}})).is_none());
-    let empty =
-        usage_update(&json!({"update": {"sessionUpdate": "usage_update", "used": 0, "size": 1}}))
-            .unwrap();
-    assert_eq!(
-        crate::engines::bridge::context_usage(&empty),
-        (None, Some(1))
-    );
-}
-
 #[tokio::test]
 async fn settle_parked_expires_plan_reviews_under_every_run_key() {
     let dir = std::env::temp_dir().join(format!(
@@ -367,3 +336,7 @@ async fn settle_parked_keeps_the_question_contract_and_no_ops_when_empty() {
         [Some("test-run".to_string()), None, None],
     );
 }
+
+#[cfg(unix)]
+#[path = "acp_turn_run_tests.rs"]
+mod run_tests;

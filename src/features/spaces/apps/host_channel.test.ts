@@ -4,7 +4,9 @@ import type { Authorize, HostHandlers } from "./host_channel";
 import { HostError, INIT_MESSAGE, PROTOCOL_VERSION } from "./protocol";
 import type { Frame } from "./protocol";
 
-const settle = () => new Promise((resolve) => setTimeout(resolve, 25));
+const settle = async () => {
+  for (let tick = 0; tick < 4; tick++) await new Promise((resolve) => setImmediate(resolve));
+};
 
 function setup(
   overrides: Partial<HostHandlers> = {},

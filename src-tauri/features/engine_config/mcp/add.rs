@@ -2,7 +2,7 @@ use serde::Deserialize;
 use std::time::Duration;
 
 use super::{person_window, McpError, MISTY_SERVER_NAME};
-use crate::engine_config::marketplace::run_ok;
+use crate::marketplace::run_ok;
 
 const ADD_LIMIT: Duration = Duration::from_secs(60);
 
@@ -61,7 +61,16 @@ pub async fn engine_mcp_add(
     add_server(request).await
 }
 
-pub(crate) async fn add_server(request: McpAddRequest) -> Result<(), McpError> {
+pub async fn add_server(request: McpAddRequest) -> Result<(), McpError> {
+    let (engine, args) = add_command(&request)?;
+    let refs: Vec<&str> = args.iter().map(String::as_str).collect();
+    run_ok(engine, &refs, ADD_LIMIT)
+        .await
+        .map(|_| ())
+        .map_err(|message| McpError::new("engine", message))
+}
+
+fn add_command(request: &McpAddRequest) -> Result<(&'static str, Vec<String>), McpError> {
     let engine = ENGINES
         .iter()
         .copied()
@@ -168,12 +177,7 @@ pub(crate) async fn add_server(request: McpAddRequest) -> Result<(), McpError> {
             args.extend([name.into(), "--url".into(), url.clone()]);
         }
     }
-
-    let refs: Vec<&str> = args.iter().map(String::as_str).collect();
-    run_ok(engine, &refs, ADD_LIMIT)
-        .await
-        .map(|_| ())
-        .map_err(|message| McpError::new("engine", message))
+    Ok((engine, args))
 }
 
 #[tauri::command]
@@ -186,7 +190,18 @@ pub async fn engine_mcp_remove(
     remove_server(&engine, &name).await
 }
 
-pub(crate) async fn remove_server(engine: &str, name: &str) -> Result<(), McpError> {
+pub async fn remove_server(engine: &str, name: &str) -> Result<(), McpError> {
+    let (engine, args) = remove_command(engine, name)?;
+    run_ok(engine, &args, ADD_LIMIT)
+        .await
+        .map(|_| ())
+        .map_err(|message| McpError::new("engine", message))
+}
+
+fn remove_command<'a>(
+    engine: &str,
+    name: &'a str,
+) -> Result<(&'static str, Vec<&'a str>), McpError> {
     let engine = ENGINES
         .iter()
         .copied()
@@ -203,8 +218,9 @@ pub(crate) async fn remove_server(engine: &str, name: &str) -> Result<(), McpErr
         "claude" => vec!["mcp", "remove", "--scope", "user", name],
         _ => vec!["mcp", "remove", name],
     };
-    run_ok(engine, &args, ADD_LIMIT)
-        .await
-        .map(|_| ())
-        .map_err(|message| McpError::new("engine", message))
+    Ok((engine, args))
 }
+
+#[cfg(test)]
+#[path = "add_tests.rs"]
+mod tests;

@@ -38,6 +38,18 @@
   color: var(--color-cream);
   caret-color: var(--color-cream-bright);
 }
+.misty-tiptap-prosemirror[data-size="task"] {
+  min-height: calc(var(--spacing) * 7);
+  font-size: var(--text-body);
+  line-height: 1.6;
+}
+
+.misty-tiptap-prosemirror[data-size="comment"] {
+  min-height: calc(var(--spacing) * 5);
+  font-size: var(--text-body);
+  line-height: 1.55;
+}
+
 .misty-tiptap-prosemirror > * {
   position: relative;
   margin: 0 0 0.8em;
@@ -211,4 +223,33 @@
     padding: calc(var(--spacing) * 7.5) calc(var(--spacing) * 6.5) calc(var(--spacing) * 30)
       calc(var(--spacing) * 10.5);
   }
+}
+
+.misty-tiptap-prosemirror .misty-task-key {
+  padding: 0 calc(var(--spacing) * 0.75);
+  border-radius: var(--radius-sm, 4px);
+  background: var(--color-row-hover);
+  color: var(--color-cream-bright);
+  cursor: pointer;
+}
+
+.misty-tiptap-prosemirror .misty-task-key:hover {
+  background: var(--color-control-hover);
+}
+
+.misty-tiptap-prosemirror .misty-mermaid {
+  display: flex;
+  justify-content: center;
+  margin: 0 0 0.8em;
+  overflow-x: auto;
+}
+
+.misty-tiptap-prosemirror .misty-mermaid[data-failed] {
+  justify-content: flex-start;
+  color: var(--color-cream-muted);
+  font-size: var(--text-meta);
+}
+
+.misty-tiptap-prosemirror img.ProseMirror-selectednode {
+  outline: var(--hairline) solid var(--color-cream-muted);
 }

@@ -28,11 +28,6 @@ use tokio::sync::OnceCell;
 
 use crate::agents::run_control::local_tools::AppToolHost;
 
-#[path = "mcp_agent_servers.rs"]
-mod agent_servers;
-
-pub(crate) use agent_servers::agent_servers;
-
 #[path = "mcp_tools.rs"]
 mod tools;
 
@@ -105,6 +100,10 @@ earlier chat with this person. Use it before saying you don't remember.";
 const APPS_INSTRUCTIONS: &str = "The integration_* tools reach the apps the user connected in \
 Misty (such as Notion, Linear or Gmail), signed in as them: find a tool with integration_search, \
 then run it with integration_execute. Prefer them to the app's web page.";
+const GATEWAY_INSTRUCTIONS: &str = "Most of Misty's tools wait behind two: misty_tools lists one \
+area's tools (computer, space, projects, integrations) and misty_call calls one of them by name. Every \
+files_, space_, file_, thread_, message_, project_, task_ and integration_ tool named here is called that \
+way.";
 const APP_GATEWAY_INSTRUCTIONS: &str = "Apps installed in Misty (a drawing app, a music app, an \
 editor) are reached in three steps: apps_list finds the app for the job, app_tools lists that app's own \
 tools, and app_call calls one. An app's tools act only on that app, in its own tab where the person can \
@@ -182,7 +181,7 @@ impl Caller {
             INSTRUCTIONS
         };
         let mut base =
-            format!("{space} {APPS_INSTRUCTIONS} {APP_GATEWAY_INSTRUCTIONS} {RECALL_INSTRUCTIONS}");
+            format!("{space} {GATEWAY_INSTRUCTIONS} {APPS_INSTRUCTIONS} {APP_GATEWAY_INSTRUCTIONS} {RECALL_INSTRUCTIONS}");
         if crate::files::agent_paths::tools::disk_on() {
             base = format!("{base} {}", crate::files::agent_paths::tools::INSTRUCTIONS);
         }
@@ -200,7 +199,7 @@ impl Caller {
     }
 
     fn computer(&self) -> bool {
-        cfg!(any(target_os = "macos", windows, target_os = "linux")) && self.computer
+        cfg!(any(target_os = "macos", windows)) && self.computer
     }
 }
 
@@ -234,7 +233,7 @@ fn caller_of(headers: &HeaderMap) -> Option<Caller> {
 
 async fn call_tool(app: &AppHandle, caller: &Caller, params: &Value) -> Value {
     let name = params["name"].as_str().unwrap_or("");
-    #[cfg(any(target_os = "macos", windows, target_os = "linux"))]
+    #[cfg(any(target_os = "macos", windows))]
     if caller.computer() && name.starts_with("computer_") {
         let arguments = params["arguments"].clone();
         return crate::computer_use::tools::call(app, &caller.run_id, name, arguments).await;
@@ -284,6 +283,42 @@ async fn call_tool(app: &AppHandle, caller: &Caller, params: &Value) -> Value {
             Ok(text) => json!({ "content": [{ "type": "text", "text": text }] }),
             Err(message) => tool_error(message),
         };
+    }
+    if name == MISTY_TOOLS {
+        let area = params["arguments"]["area"].as_str().unwrap_or("");
+        let listed: Vec<Value> = space_tools()
+            .iter()
+            .filter(|tool| {
+                let wire = tool["name"].as_str().unwrap_or("");
+                area_of(wire) == Some(area) && caller.offers(tool) && files_offered(app, wire)
+            })
+            .cloned()
+            .collect();
+        if listed.is_empty() {
+            return tool_error(format!(
+                "There is no area called {area}. The areas are computer, space, projects and integrations."
+            ));
+        }
+        let listed = json!({ "area": area, "tools": listed });
+        return json!({
+            "content": [{ "type": "text", "text": listed.to_string() }],
+            "structuredContent": listed,
+        });
+    }
+    if name == MISTY_CALL {
+        let inner = params["arguments"]["tool"].as_str().unwrap_or("");
+        if area_of(inner).is_none() {
+            return tool_error(format!(
+                "misty_call reaches the tools misty_tools lists, and {inner} isn't one of them."
+            ));
+        }
+        let input = match &params["arguments"]["input"] {
+            Value::Null => json!({}),
+            input @ Value::Object(_) => input.clone(),
+            _ => return tool_error("input should be an object matching the tool's input schema.".into()),
+        };
+        let inner = json!({ "name": inner, "arguments": input, "_meta": params["_meta"] });
+        return Box::pin(call_tool(app, caller, &inner)).await;
     }
     if name == OPEN_IN_CODE {
         return json!({
@@ -413,11 +448,13 @@ async fn tools_for(app: &AppHandle, caller: &Caller) -> Vec<Value> {
     let mut tools: Vec<Value> = space_tools()
         .iter()
         .filter(|tool| {
-            caller.offers(tool) && files_offered(app, tool["name"].as_str().unwrap_or(""))
+            let wire = tool["name"].as_str().unwrap_or("");
+            area_of(wire).is_none() && caller.offers(tool) && files_offered(app, wire)
         })
         .cloned()
         .collect();
-    #[cfg(any(target_os = "macos", windows, target_os = "linux"))]
+    tools.extend(gateway_tools());
+    #[cfg(any(target_os = "macos", windows))]
     if caller.computer() {
         tools.extend(crate::computer_use::tools::offered());
     }
@@ -653,10 +690,14 @@ pub(crate) fn drop_token(token: &str) {
 
 pub(crate) fn forget(run_id: &str) {
     tokens().retain(|_, run| run != run_id);
-    #[cfg(any(target_os = "macos", windows, target_os = "linux"))]
+    #[cfg(any(target_os = "macos", windows))]
     crate::computer_use::release(run_id);
 }
 
 #[cfg(test)]
 #[path = "mcp_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "mcp_auth_tests.rs"]
+mod auth_tests;

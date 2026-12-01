@@ -1,6 +1,6 @@
 {
   "identifier": "tutor-ask",
-  "description": "Tutor's text box beside the pointer: it only closes itself, handing on what was typed",
+  "description": "The cursor's text box beside the pointer: it only closes itself, handing on what was typed",
   "platforms": [
     "macOS",
     "windows"

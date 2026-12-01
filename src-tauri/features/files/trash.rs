@@ -184,10 +184,28 @@ fn protected(path: &Path) -> Option<&'static str> {
     None
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", test))]
 mod system {
     use std::path::{Path, PathBuf};
 
+    #[cfg(test)]
+    pub(super) fn test_trash() -> PathBuf {
+        std::env::temp_dir().join(format!("misty-test-trash-{}", std::process::id()))
+    }
+
+    #[cfg(test)]
+    pub(super) fn trash(path: &Path) -> Result<String, String> {
+        use file_access::{disk::place, Access};
+        let text = |error: std::io::Error| super::io_text(&error);
+        let folder = test_trash();
+        file_access::fs::create_dir_all(&folder).map_err(text)?;
+        let held = file_access::disk::CheckedDir::open(&folder, Access::Write).map_err(text)?;
+        let (from, name) = super::gated::parent(path, Access::Write).map_err(text)?;
+        let landed = place::rename_keep_both(&from, &name, &held, &name).map_err(text)?;
+        Ok(folder.join(landed).display().to_string())
+    }
+
+    #[cfg(not(test))]
     pub(super) fn trash(path: &Path) -> Result<String, String> {
         use objc2::rc::autoreleasepool;
         use objc2_foundation::{NSFileManager, NSString, NSURL};
@@ -235,7 +253,7 @@ mod system {
     }
 }
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(all(not(target_os = "macos"), not(test)))]
 mod system {
     use std::path::Path;
 
@@ -438,6 +456,10 @@ pub(crate) fn delete_trashed_now(ids: &[String]) -> Vec<Failure> {
     forget(&emptied);
     failures
 }
+
+#[cfg(test)]
+#[path = "trash_tests.rs"]
+mod trash_tests;
 
 #[cfg(test)]
 mod tests {

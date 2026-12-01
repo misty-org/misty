@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import type { StudioState } from "./use_studio_agents";
+import type { AgentNowState } from "./use_agents_now";
 
 export interface TeammateAgent {
   key: string;
@@ -8,20 +8,9 @@ export interface TeammateAgent {
   name: string;
   owner: string;
   ownerPicture?: string;
-  state: StudioState;
+  state: AgentNowState;
   doing: string;
   files: string[];
-}
-
-export function claimedByOthers(
-  files: readonly string[],
-  teammates: readonly TeammateAgent[],
-): { file: string; by: TeammateAgent }[] {
-  return files.flatMap((file) =>
-    teammates
-      .filter((mate) => mate.state !== "resting" && mate.files.includes(file))
-      .map((by) => ({ file, by })),
-  );
 }
 
 export function fileName(path: string): string {

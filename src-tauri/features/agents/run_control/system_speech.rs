@@ -48,7 +48,7 @@ fn speak_all(
 }
 
 fn unavailable() -> String {
-    "Voicebox isn't on this computer. Get it in Explore to hear Misty.".into()
+    "No voice is set up on this computer. Get one in Explore › Speech to hear Misty.".into()
 }
 
 fn at_rate(samples: &[f32], from: u32, to: u32) -> Vec<f32> {

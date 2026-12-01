@@ -64,7 +64,7 @@ pub(in crate::browser) async fn click_browser(
     let encoded_target = serde_json::to_string(&target).map_err(|error| error.to_string())?;
     let script = format!(
         "({})({encoded_target})",
-        include_str!("../../kiri_link/scripts/inspection_click.js")
+        misty_page_runtime::browser::INSPECTION_CLICK
     );
     let result = eval_json(
         app.get_webview(&webview_label(id)?)

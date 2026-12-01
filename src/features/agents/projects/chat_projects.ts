@@ -7,6 +7,7 @@ export interface ChatProject {
   id: string;
   spaceId: string;
   name: string;
+  key: string;
   repo: string;
   clone: string | null;
 }
@@ -14,6 +15,7 @@ export interface ChatProject {
 interface SpaceProjectRow {
   id: string;
   name: string;
+  key?: string;
   github_repo?: string;
   archived_at?: string | null;
 }
@@ -32,13 +34,14 @@ async function readProjects(spaceId: string): Promise<ChatProject[]> {
   const { projects } = await gateway.spaceRequest<{ projects: SpaceProjectRow[] }>(
     `/spaces/${encodeURIComponent(spaceId)}/projects`,
   );
-  const linked = projects.filter((project) => project.github_repo && !project.archived_at);
+  const open = projects.filter((project) => !project.archived_at);
   return Promise.all(
-    linked.map(async (project) => ({
+    open.map(async (project) => ({
       id: project.id,
       spaceId,
       name: project.name,
-      repo: project.github_repo!,
+      key: project.key ?? "",
+      repo: project.github_repo ?? "",
       clone: await projectNative.cloneOf(spaceId, project.id).catch(() => null),
     })),
   );

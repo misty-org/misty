@@ -1,14 +1,10 @@
-import type * as Actual1 from "@/shared/platform/tauri";
 import { beforeEach, expect, it, vi } from "vitest";
 
 vi.mock("@tauri-apps/api/core", async () => {
   const { fakeInvoke } = await import("./run-state/fake_misty_db.test_support");
   return { invoke: fakeInvoke };
 });
-vi.mock("@/shared/platform/tauri", async (actual) => ({
-  ...(await actual<typeof Actual1>()),
-  hasTauriInternals: () => true,
-}));
+vi.mock("@/shared/platform/tauri", () => import("@/tests/mocks/tauri_host"));
 const run = vi.hoisted(() => ({
   created: [] as Record<string, unknown>[],
   follow: vi.fn(),

@@ -151,8 +151,3 @@ it("preserves an occupied split when an explicit open targets it", () => {
   );
   expect(store().layout.focusedPaneId).not.toBe(paneId);
 });
-
-it("opens the retired Scheduled link in the Agents tab", () => {
-  const agents = go("/agents");
-  expect(go("/scheduled")).toMatchObject({ id: agents.id, surfaceId: "agents" });
-});

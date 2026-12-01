@@ -2,6 +2,7 @@ import { EventEmitter } from "events";
 import { RoomEvent, type Room } from "livekit-client";
 import { expect, it, vi } from "vitest";
 import { CallSignals } from "./call_signals";
+import { settleCrypto } from "./crypto_settle.test_helper";
 
 class FakeRoom extends EventEmitter {
   peers: FakeRoom[] = [];
@@ -37,7 +38,7 @@ function pair(key: Uint8Array<ArrayBuffer>, mayModerate?: (identity: string) => 
   return { anaSignals, benSignals, anaEvents, benEvents };
 }
 
-const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
+const settle = () => settleCrypto();
 
 it("takes a mute or a lowered hand only from someone who may moderate", async () => {
   const key = newKey();

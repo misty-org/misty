@@ -51,8 +51,8 @@ fn error(_: browser_data::Error) -> String {
     "Could not save or recover the local workspace. Existing data has been preserved.".into()
 }
 
-fn recovery_directory(
-    app: &tauri::AppHandle,
+fn recovery_directory<R: tauri::Runtime>(
+    app: &tauri::AppHandle<R>,
     deployment: &str,
     account: &str,
 ) -> Result<std::path::PathBuf, String> {
@@ -257,3 +257,7 @@ pub async fn browser_recovery_write(
     .await
     .map_err(|_| "Workspace recovery was interrupted")?
 }
+
+#[cfg(test)]
+#[path = "workspace_recovery_tests.rs"]
+mod tests;

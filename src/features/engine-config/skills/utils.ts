@@ -24,10 +24,6 @@ export function sortSkills(skills: SkillRow[]): SkillRow[] {
   });
 }
 
-export function copiedTargets(skill: SkillRow, targets: SkillTargetInfo[]): SkillTargetInfo[] {
-  return targets.filter((target) => (skill.targetStates?.[target.id] ?? "off") !== "off");
-}
-
 export function relevantTargets(skill: SkillRow, targets: SkillTargetInfo[]): SkillTargetInfo[] {
   return targets.filter((target) => {
     if (target.available !== false) return true;

@@ -462,3 +462,7 @@ pub(super) fn test_callback_answer(ok: bool, done_page: Option<&str>) -> String 
 pub(super) fn test_callback_code(line: &str, state: &str) -> Option<Result<String, String>> {
     callback_code(line, state)
 }
+
+#[cfg(test)]
+#[path = "oauth_tests.rs"]
+mod tests;

@@ -33,6 +33,9 @@ mod remove;
 mod repo;
 #[cfg(test)]
 #[allow(clippy::disallowed_methods)]
+mod commands_tests;
+#[cfg(test)]
+#[allow(clippy::disallowed_methods)]
 mod tests;
 mod types;
 
@@ -77,9 +80,9 @@ fn creations() -> std::sync::MutexGuard<'static, Creations> {
 }
 
 #[tauri::command]
-pub async fn project_worktree_list(
-    app: tauri::AppHandle,
-    webview: tauri::Webview,
+pub async fn project_worktree_list<R: tauri::Runtime>(
+    app: tauri::AppHandle<R>,
+    webview: tauri::Webview<R>,
     account: String,
     folder: String,
 ) -> Result<WorktreeListing, String> {
@@ -114,9 +117,9 @@ pub async fn project_worktree_list(
 }
 
 #[tauri::command]
-pub async fn project_worktree_create(
-    app: tauri::AppHandle,
-    webview: tauri::Webview,
+pub async fn project_worktree_create<R: tauri::Runtime>(
+    app: tauri::AppHandle<R>,
+    webview: tauri::Webview<R>,
     account: String,
     folder: String,
     creation_id: String,
@@ -173,8 +176,8 @@ pub async fn project_worktree_create(
     }
 }
 
-async fn link_worktree(
-    app: &tauri::AppHandle,
+async fn link_worktree<R: tauri::Runtime>(
+    app: &tauri::AppHandle<R>,
     account: &str,
     space: &str,
     target: &Path,
@@ -191,8 +194,8 @@ async fn link_worktree(
 }
 
 #[tauri::command]
-pub async fn project_worktree_create_cancel(
-    webview: tauri::Webview,
+pub async fn project_worktree_create_cancel<R: tauri::Runtime>(
+    webview: tauri::Webview<R>,
     creation_id: String,
 ) -> Result<bool, String> {
     person_window(&webview)?;
@@ -211,9 +214,9 @@ pub async fn project_worktree_create_cancel(
 
 #[allow(clippy::too_many_arguments)]
 #[tauri::command]
-pub async fn project_worktree_remove(
-    app: tauri::AppHandle,
-    webview: tauri::Webview,
+pub async fn project_worktree_remove<R: tauri::Runtime>(
+    app: tauri::AppHandle<R>,
+    webview: tauri::Webview<R>,
     account: String,
     folder: String,
     space: String,
@@ -262,9 +265,9 @@ pub async fn project_worktree_remove(
 }
 
 #[tauri::command]
-pub async fn project_worktree_branch_merged(
-    app: tauri::AppHandle,
-    webview: tauri::Webview,
+pub async fn project_worktree_branch_merged<R: tauri::Runtime>(
+    app: tauri::AppHandle<R>,
+    webview: tauri::Webview<R>,
     account: String,
     folder: String,
     branch: String,
@@ -277,9 +280,9 @@ pub async fn project_worktree_branch_merged(
 }
 
 #[tauri::command]
-pub async fn project_worktree_resolve_pr(
-    app: tauri::AppHandle,
-    webview: tauri::Webview,
+pub async fn project_worktree_resolve_pr<R: tauri::Runtime>(
+    app: tauri::AppHandle<R>,
+    webview: tauri::Webview<R>,
     account: String,
     folder: String,
     input: String,

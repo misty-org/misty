@@ -11,7 +11,7 @@ mod macos;
 #[cfg(test)]
 mod tests;
 
-const SCRIPT: &str = include_str!("page_media.js");
+const SCRIPT: &str = misty_page_runtime::browser::PAGE_MEDIA;
 const MOST_TEXT: usize = 200;
 const MOST_ARTWORK: usize = 2048;
 const MOST_SECONDS: f64 = 1.0e7;

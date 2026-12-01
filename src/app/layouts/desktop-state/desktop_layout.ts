@@ -12,7 +12,7 @@ export type WindowRect = {
   height: number;
 };
 
-export type DesktopPlatform = "macos" | "windows" | "linux" | "browser" | "unknown";
+export type DesktopPlatform = "macos" | "windows" | "browser" | "unknown";
 
 export type AppNoticeSource = "app" | "settings";
 

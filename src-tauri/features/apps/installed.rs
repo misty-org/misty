@@ -4,7 +4,6 @@ use rusqlite::{params, OptionalExtension};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, Webview};
 
-use super::app_server;
 use super::bundle;
 use super::commands::install_bundle;
 use super::manifest::{valid_id, valid_version, Permission};
@@ -169,9 +168,6 @@ pub async fn apps_install(
     let mut approved = permissions;
     approved.sort();
     approved.dedup();
-    if app_server::runs_here(&app_id) {
-        app_server::install(&app, &app_id).await?;
-    }
     let installed = InstalledApp {
         installed_at: find(&app, &app_id)?.map_or_else(now, |known| known.installed_at),
         app_id,
@@ -197,7 +193,6 @@ pub async fn apps_remove(webview: Webview, app: AppHandle, app_id: String) -> Re
         return Err("That isn't an app id.".into());
     }
     forget(&app, &app_id)?;
-    let server = app_server::remove(&app_id).await;
     let removed = {
         let app_id = app_id.clone();
         tauri::async_runtime::spawn_blocking(move || {
@@ -207,5 +202,5 @@ pub async fn apps_remove(webview: Webview, app: AppHandle, app_id: String) -> Re
         .map_err(|error| error.to_string())?
     };
     changed(&app);
-    removed.and(server)
+    removed
 }

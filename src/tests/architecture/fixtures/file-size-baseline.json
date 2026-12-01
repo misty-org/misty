@@ -1,8 +1,4 @@
 {
-  "src-tauri/features/engine_config/channels.rs": 1342,
-  "src-tauri/features/engine_config/mcp/config.rs": 1441,
-  "src-tauri/features/engine_config/metrics.rs": 1713,
-  "src-tauri/features/engine_config/skills_hub/tests.rs": 1083,
   "src-tauri/features/engines/claude.rs": 2139,
   "src-tauri/features/engines/codex_app.rs": 3663,
   "src-tauri/features/engines/history/discovery.rs": 2518,

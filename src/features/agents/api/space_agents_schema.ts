@@ -14,7 +14,6 @@ export const spaceAgentSchema = z.object({
   role: text(),
   description: text(),
   instructions: text(),
-  soul: text(),
   icon: text(),
   avatar: z.pipe(
     z.nullish(z.record(z.string(), z.json())),

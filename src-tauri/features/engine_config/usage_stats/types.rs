@@ -73,7 +73,7 @@ pub struct PriceInfo {
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub(crate) struct Tokens {
+pub struct Tokens {
     pub input: i64,
     pub output: i64,
     pub cache_read: i64,
@@ -92,7 +92,7 @@ impl Tokens {
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub(crate) struct UsageEvent {
+pub struct UsageEvent {
     pub key: String,
     pub ts_ms: i64,
     pub engine: &'static str,
@@ -103,7 +103,7 @@ pub(crate) struct UsageEvent {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub(crate) enum Engine {
+pub enum Engine {
     Claude,
     Codex,
 }

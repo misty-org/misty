@@ -14,7 +14,7 @@ import {
   SearchablePicker,
 } from "@misty/ui";
 import { useAgentAccountId, usePersonalAgentsStore } from "@/features/agents";
-import { disk, outsideAgentsApi, type OutsideAgent } from "@/features/files";
+import { disk } from "@/features/files";
 import { messageOf } from "../format";
 import { nameOf } from "../model";
 
@@ -34,21 +34,13 @@ export function LendToAgentDialog({ path, onClose }: { path: string; onClose(): 
     if (accountId && !usePersonalAgentsStore.getState().agents.length)
       void usePersonalAgentsStore.getState().load(accountId);
   }, [accountId]);
-  const [outside, setOutside] = useState<OutsideAgent[]>([]);
-  useEffect(() => {
-    void outsideAgentsApi.list().then(
-      ([listed]) => setOutside(listed),
-      () => setOutside([]),
-    );
-  }, []);
   const options = useMemo(
     () => [
       ...agents
         .filter((agent) => agent.enabled)
         .map((agent) => ({ value: agent.id, label: agent.name })),
-      ...outside.map((agent) => ({ value: agent.agentId, label: agent.name })),
     ],
-    [agents, outside],
+    [agents],
   );
   const [agentId, setAgentId] = useState<string | null>(null);
   const [access, setAccess] = useState<Access>("read");

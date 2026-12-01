@@ -654,3 +654,7 @@ mod tests {
         assert_eq!(back.steps.len(), 1);
     }
 }
+
+#[cfg(test)]
+#[path = "transfer_tests.rs"]
+mod job_tests;

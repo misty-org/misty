@@ -10,8 +10,9 @@ import {
   type CompanionTint,
 } from "@misty/ui";
 import type { AgentProfile } from "@/shared/schemas";
-import { agentCloudVariants } from "../../personal/agent_cloud_avatars";
-import { AgentAvatar, AgentCloudImage } from "../../personal/AgentPicture";
+import mistyCloud from "@/shared/assets/misty-cloud-expression-cycle.webp";
+import mistyCloudPoster from "@/shared/assets/agents/cloud-sky-poster.webp";
+import { AgentAvatar } from "../../personal/AgentPicture";
 import { normalizeCompanionSize } from "./companion_size";
 import type { PresentedHandoff, Presentation } from "./protocol";
 
@@ -45,9 +46,8 @@ const centeredClass = cn(
   "group-data-[sprite]/companion:top-[calc(var(--spacing)*6*var(--companion-scale,1))]",
 );
 const besideSpriteClass = "group-data-[sprite]/companion:left-5";
-const mistyCloud = agentCloudVariants[0];
 if (typeof Image !== "undefined")
-  for (const source of [mistyCloud.src, mistyCloud.poster]) new Image().src = source;
+  for (const source of [mistyCloud, mistyCloudPoster]) new Image().src = source;
 
 export function CursorOverlayMarkup({
   presentation,
@@ -126,7 +126,17 @@ export function CursorOverlayMarkup({
               {presentation.agent ? (
                 <AgentAvatar agent={presentation.agent as AgentProfile} size="sm" />
               ) : (
-                <AgentCloudImage variant={mistyCloud} fill />
+                <picture className="block size-full shrink-0">
+                  <source media="(prefers-reduced-motion: reduce)" srcSet={mistyCloudPoster} />
+                  <img
+                    src={mistyCloud}
+                    width={512}
+                    height={512}
+                    alt=""
+                    draggable={false}
+                    className="block size-full object-contain"
+                  />
+                </picture>
               )}
             </div>
           </Pressable>

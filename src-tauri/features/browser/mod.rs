@@ -35,7 +35,7 @@ pub(crate) use input::click_focus::install as install_click_focus;
 #[cfg(target_os = "macos")]
 pub(crate) use pages::corner_scrollbars::install as install_corner_scrollbars;
 
-#[cfg(any(target_os = "macos", windows, target_os = "linux"))]
+#[cfg(any(target_os = "macos", windows))]
 use menus::popups::open_popup_in_place;
 
 #[cfg(windows)]
@@ -133,13 +133,18 @@ fn watch_page_focus(webview: &Webview, id: &str) {
 }
 
 pub(crate) fn browser_owner_label(app: &AppHandle, id: &str) -> String {
-    app.get_webview(&format!("misty-browser-{id}"))
+    webview_label(id)
+        .ok()
+        .and_then(|label| app.get_webview(&label))
         .map(|view| view.window().label().to_owned())
         .or_else(|| crate::browser::app_windows::primary_label(app))
         .unwrap_or_default()
 }
 
 fn webview_label(id: &str) -> Result<String, String> {
+    if let Some(mount) = app_page_mount(id) {
+        return crate::apps::frames::label_of(mount);
+    }
     let valid = !id.is_empty()
         && id.len() <= 96
         && id

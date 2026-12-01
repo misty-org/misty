@@ -57,13 +57,17 @@ fn restore_drops_geometry_without_monitor_information() {
 }
 
 #[test]
-fn restore_clamps_an_oversized_window_to_the_work_area() {
-    let Placement::Restore(rect) =
-        resolve(Some(&state(3000, 2000, 0, 0)), &[monitor(0, 0, 1920, 1040)]).placement
-    else {
-        panic!("expected restore");
-    };
-    assert_eq!((rect.width, rect.height), (1920, 1040));
+fn restore_fits_the_size_between_the_minimum_and_the_work_area() {
+    let cases = [
+        (state(3000, 2000, 0, 0), monitor(0, 0, 1920, 1040), (1920, 1040)),
+        (state(320, 200, 10, 10), monitor(0, 0, 1920, 1080), (640, 420)),
+    ];
+    for (saved, display, size) in cases {
+        let Placement::Restore(rect) = resolve(Some(&saved), &[display]).placement else {
+            panic!("expected restore");
+        };
+        assert_eq!((rect.width, rect.height), size, "{saved:?}");
+    }
 }
 
 #[test]
@@ -86,16 +90,6 @@ fn default_size_shrinks_to_the_work_area_and_centers() {
             height: 820
         })
     );
-}
-
-#[test]
-fn restore_raises_an_undersized_window_to_the_minimum() {
-    let Placement::Restore(rect) =
-        resolve(Some(&state(320, 200, 10, 10)), &[monitor(0, 0, 1920, 1080)]).placement
-    else {
-        panic!("expected restore");
-    };
-    assert_eq!((rect.width, rect.height), (640, 420));
 }
 
 #[test]

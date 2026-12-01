@@ -3,8 +3,7 @@
   "description": "The desktop pet's own window: it reads its package and state, and moves and resizes itself",
   "platforms": [
     "macOS",
-    "windows",
-    "linux"
+    "windows"
   ],
   "webviews": [
     "misty-pet"

@@ -35,6 +35,7 @@ artifacts/
 !src/features/account/sessions/
 !src/features/agents/code/sessions/
 !src/features/agents/artifacts/
+!src-tauri/features/artifacts/
 
 # Images and large binary artifacts
 *.png
@@ -159,3 +160,5 @@ src-tauri/permissions/
 
 # Local HTML mockups: never pushed.
 mockups/
+
+coverage/

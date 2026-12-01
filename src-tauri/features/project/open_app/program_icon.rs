@@ -225,23 +225,18 @@ mod tests {
     use super::*;
 
     #[test]
-    fn alpha_icons_keep_their_alpha_and_swap_channels() {
-        let bgra = [10, 20, 30, 255, 1, 2, 3, 0];
-        let mask = [255, 255, 255, 0, 255, 255, 255, 0];
-        assert_eq!(
-            bgra_to_rgba(&bgra, Some(&mask)),
-            vec![30, 20, 10, 255, 3, 2, 1, 0]
-        );
-    }
-
-    #[test]
-    fn alphaless_icons_take_transparency_from_the_mask() {
-        let bgra = [10, 20, 30, 0, 1, 2, 3, 0];
-        let mask = [0, 0, 0, 0, 255, 255, 255, 0];
-        assert_eq!(
-            bgra_to_rgba(&bgra, Some(&mask)),
-            vec![30, 20, 10, 255, 3, 2, 1, 0]
-        );
+    fn channels_swap_and_alpha_comes_from_the_icon_or_else_its_mask() {
+        let cases = [
+            ([10, 20, 30, 255, 1, 2, 3, 0], [255, 255, 255, 0, 255, 255, 255, 0]),
+            ([10, 20, 30, 0, 1, 2, 3, 0], [0, 0, 0, 0, 255, 255, 255, 0]),
+        ];
+        for (bgra, mask) in cases {
+            assert_eq!(
+                bgra_to_rgba(&bgra, Some(&mask)),
+                vec![30, 20, 10, 255, 3, 2, 1, 0],
+                "{bgra:?}"
+            );
+        }
     }
 
     #[test]

@@ -346,3 +346,7 @@ fn status_sections(answer: &Value, session: Option<&str>) -> Vec<Section> {
 
 #[cfg(all(test, unix))]
 mod live_tests;
+
+#[cfg(all(test, unix))]
+#[path = "fake_tests.rs"]
+mod fake_tests;

@@ -332,26 +332,6 @@ describe("desktop dock store", () => {
     ).toBe("/spaces/one/files?collection=deleted");
   });
 
-  it("does not reuse a Space tool tab as the Space Home tab", () => {
-    const filesRequest = workspaceSurfaceFromRoute("/spaces/one/files");
-    const homeRequest = workspaceSurfaceFromRoute("/spaces/one/home");
-    if (!filesRequest || !homeRequest) throw new Error("Expected Space workspace surfaces");
-    const files = useWorkspaceStore.getState().openSurface(filesRequest);
-
-    const home = useWorkspaceStore.getState().addSurface(homeRequest);
-    const tabs = allLayoutViews(useWorkspaceStore.getState().layout);
-
-    expect(home.id).not.toBe(files.id);
-    expect(tabs.find((tab) => tab.id === files.id)).toMatchObject({
-      groupKey: "space:one:files",
-      route: "/spaces/one/files",
-    });
-    expect(tabs.find((tab) => tab.id === home.id)).toMatchObject({
-      groupKey: "space:one:space",
-      route: "/spaces/one/home",
-    });
-  });
-
   it("builds arbitrary nested splits and persists their ratios", () => {
     openPage(useWorkspaceStore.getState(), { url: "https://example.com" });
     const firstPane = dockLeaves(useWorkspaceStore.getState().layout.root)[0];

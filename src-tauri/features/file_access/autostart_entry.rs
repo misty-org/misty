@@ -9,11 +9,6 @@ pub fn launch_entry_path() -> Option<PathBuf> {
     })
 }
 
-#[cfg(target_os = "linux")]
-pub fn launch_entry_path() -> Option<PathBuf> {
-    dirs::config_dir().map(|config| config.join("autostart").join("misty.desktop"))
-}
-
 #[cfg(target_os = "windows")]
 pub fn launch_entry_path() -> Option<PathBuf> {
     None

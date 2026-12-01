@@ -82,11 +82,6 @@ fn system_name() -> Option<String> {
         .or_else(host_name)
 }
 
-#[cfg(all(unix, not(target_os = "macos")))]
-fn system_name() -> Option<String> {
-    host_name()
-}
-
 #[cfg(windows)]
 fn system_name() -> Option<String> {
     std::env::var("COMPUTERNAME").ok()

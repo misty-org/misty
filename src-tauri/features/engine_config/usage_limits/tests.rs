@@ -262,7 +262,7 @@ async fn persists_last_good_and_serves_it_after_restart() {
     let home = std::env::temp_dir().join(format!("misty-usage-limits-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&home);
     std::fs::create_dir_all(&home).unwrap();
-    let _guard = crate::engine_config::support::TestHome::set(&home);
+    let _guard = crate::support::TestHome::set(&home);
     let first = Store::new(true);
     record_claude_into(
         &first,

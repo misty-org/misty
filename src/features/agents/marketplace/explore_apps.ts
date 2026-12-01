@@ -5,6 +5,7 @@ export interface ExploreCatalogApp {
   name: string;
   description?: string;
   maker: string;
+  category?: string;
   upstream: string;
   license: string;
   version: string;

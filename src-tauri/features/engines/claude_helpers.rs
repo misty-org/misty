@@ -233,3 +233,7 @@ fn plan_title(plan: &str) -> String {
         .map(|line| line.chars().take(80).collect())
         .unwrap_or_else(|| "Claude Code plan".to_string())
 }
+
+#[cfg(test)]
+#[path = "claude_helpers_tests.rs"]
+mod tests;

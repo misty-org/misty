@@ -333,16 +333,16 @@ pub(super) fn engine_support(id: &str) -> &'static str {
 }
 
 fn kimi_home() -> PathBuf {
-    crate::engine_config::support::engine_home(Some("KIMI_CODE_HOME"), ".kimi-code")
+    crate::support::engine_home(Some("KIMI_CODE_HOME"), ".kimi-code")
 }
 fn grok_home() -> PathBuf {
-    crate::engine_config::support::engine_home(Some("GROK_HOME"), ".grok")
+    crate::support::engine_home(Some("GROK_HOME"), ".grok")
 }
 fn antigravity_home() -> PathBuf {
-    crate::engine_config::support::engine_home(Some("ANTIGRAVITY_HOME"), ".gemini/antigravity-cli")
+    crate::support::engine_home(Some("ANTIGRAVITY_HOME"), ".gemini/antigravity-cli")
 }
 fn qoder_home(cn: bool) -> PathBuf {
-    crate::engine_config::support::engine_home(None, if cn { ".qoder-cn" } else { ".qoder" })
+    crate::support::engine_home(None, if cn { ".qoder-cn" } else { ".qoder" })
 }
 
 fn candidate_paths(id: &str, workspace: Option<&str>) -> Vec<PathBuf> {
@@ -360,7 +360,7 @@ fn candidate_paths(id: &str, workspace: Option<&str>) -> Vec<PathBuf> {
             .map(|path| vec![path.join(".grok").join("config.toml")])
             .unwrap_or_default(),
         "agy_user" => {
-            let mut paths = vec![crate::engine_config::support::engine_home(None, ".gemini")
+            let mut paths = vec![crate::support::engine_home(None, ".gemini")
                 .join("config")
                 .join("mcp_config.json")];
             paths.push(antigravity_home().join("config").join("mcp_config.json"));

@@ -843,6 +843,10 @@ pub(crate) fn compress(window: &str, sources: &[PathBuf], op: &mut Op) -> Result
 }
 
 #[cfg(test)]
+#[path = "archive_tests.rs"]
+mod archive_tests;
+
+#[cfg(test)]
 mod tests {
     use super::*;
 

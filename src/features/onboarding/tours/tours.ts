@@ -48,9 +48,9 @@ export const tours: Record<TourId, { label: string; steps: readonly TourStep[] }
         body: "Find anything you've made, and any chat.",
       },
       {
-        target: "sidebar-explore",
-        title: "Explore",
-        body: "Find agents and apps to add, and see the tools they can use.",
+        target: "sidebar-more",
+        title: "More",
+        body: "Explore, to find agents and apps to add, and Projects. Right-click it to choose what the sidebar shows.",
       },
       {
         target: "account",

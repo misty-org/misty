@@ -143,10 +143,10 @@ export function UnreadStatus({ onOpenChat }: { onOpenChat: OpenChat }) {
 }
 
 const tutorWords = {
-  idle: "Tutor on",
-  listening: "Tutor listening",
-  processing: "Tutor thinking",
-  responding: "Tutor speaking",
+  idle: "Cursor on",
+  listening: "Cursor listening",
+  processing: "Cursor thinking",
+  responding: "Cursor speaking",
 } as const;
 
 export function TutorStatus() {
@@ -154,9 +154,9 @@ export function TutorStatus() {
   const phase = useCompanionState((state) => state.presentation.phase);
   if (!on) return null;
   return (
-    <Tooltip content="Turn Tutor off">
+    <Tooltip content="Turn the cursor off">
       <Button variant="quiet" icon={MousePointer2} onClick={() => void setCompanionOn(false)}>
-        {tutorWords[phase as keyof typeof tutorWords] ?? "Tutor on"}
+        {tutorWords[phase as keyof typeof tutorWords] ?? "Cursor on"}
       </Button>
     </Tooltip>
   );
@@ -239,8 +239,8 @@ export function FolderStatus({ conversationId }: FocusedChat) {
       >
         {kind === "scratch"
           ? "Scratch"
-          : kind === "repo" && project
-            ? (project.repo.split("/").pop() ?? project.repo)
+          : kind === "repo" && project && (project.name || project.repo)
+            ? project.name || project.repo.split("/").pop() || project.repo
             : (folder.split(/[\\/]/).filter(Boolean).pop() ?? folder)}
       </Button>
     </Tooltip>

@@ -12,6 +12,12 @@ pub(super) struct TabHost<'a> {
     pub request: &'a BrowserAgentExecuteRequest,
 }
 
+impl TabHost<'_> {
+    fn app_mount(&self) -> Option<&str> {
+        crate::apps::frames::mount_of(self.view.label())
+    }
+}
+
 fn cursor_script(prepared: &Value) -> Option<String> {
     let (x, y) = (
         prepared["point"]["x"].as_f64()?,
@@ -19,7 +25,7 @@ fn cursor_script(prepared: &Value) -> Option<String> {
     );
     Some(format!(
         "{}\nwindow[Symbol.for('misty.browser.agent.cursor')]?.move({:.4}*innerWidth,{:.4}*innerHeight,{{hold:true}});",
-        include_str!("../../kiri_link/scripts/agent_cursor.js"),
+        misty_page_runtime::browser::AGENT_CURSOR,
         x,
         y
     ))
@@ -71,7 +77,7 @@ impl PageHost for TabHost<'_> {
     }
 
     async fn native(&self, input: Value, prepared: &Value) -> Result<Option<Value>, String> {
-        if !cfg!(any(target_os = "macos", windows, target_os = "linux")) {
+        if !cfg!(any(target_os = "macos", windows)) {
             return Ok(None);
         }
         let (id, _) = resolve_agent_webview(self.app, self.state, self.request)?;
@@ -193,6 +199,9 @@ impl PageHost for TabHost<'_> {
 
     fn go(&self, to: misty_page_runtime::Go<'_>) -> Result<(), String> {
         match to {
+            misty_page_runtime::Go::Address(_) if self.app_mount().is_some() => {
+                Err("An app stays on its own pages.".into())
+            }
             misty_page_runtime::Go::Address(address) => {
                 let target = url::Url::parse(address).map_err(|error| error.to_string())?;
                 self.view
@@ -215,6 +224,9 @@ impl PageHost for TabHost<'_> {
     }
 
     async fn before_read(&self) -> Option<String> {
+        if self.app_mount().is_some() {
+            return None;
+        }
         decline_consent(self.view).await
     }
 
@@ -223,6 +235,16 @@ impl PageHost for TabHost<'_> {
     }
 
     async fn point(&self, prepared: &Value) {
+        if let Some(mount) = self.app_mount() {
+            crate::browser::pages::app_pages::pointer::point(
+                self.view,
+                mount,
+                &self.request.agent_id,
+                prepared,
+            )
+            .await;
+            return;
+        }
         if let Some(cursor) = cursor_script(prepared) {
             if self.view.eval(cursor).is_ok() {
                 tokio::time::sleep(Duration::from_millis(CURSOR_GLIDE_MS)).await;
@@ -231,6 +253,9 @@ impl PageHost for TabHost<'_> {
     }
 
     fn open_address(&self, href: &str) -> bool {
+        if self.app_mount().is_some() {
+            return false;
+        }
         let script = format!(
             "location.assign({})",
             serde_json::to_string(href).unwrap_or_default()
@@ -239,11 +264,11 @@ impl PageHost for TabHost<'_> {
     }
 
     async fn frames_show(&self, condition: &Value) -> bool {
-        #[cfg(any(target_os = "macos", windows, target_os = "linux"))]
+        #[cfg(any(target_os = "macos", windows))]
         {
             frames::shows(self.view, condition).await
         }
-        #[cfg(not(any(target_os = "macos", windows, target_os = "linux")))]
+        #[cfg(not(any(target_os = "macos", windows)))]
         {
             let _ = condition;
             false

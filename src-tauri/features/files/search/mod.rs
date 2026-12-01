@@ -655,6 +655,55 @@ mod tests {
         assert!(!batch.grant);
     }
 
+    fn hit(path: &Path) -> query::Hit {
+        query::Hit {
+            path: path.to_string_lossy().into_owned(),
+            name: path.file_name().unwrap().to_string_lossy().into_owned(),
+            is_dir: false,
+            hidden: false,
+            size: 0,
+            modified_ms: 0,
+        }
+    }
+
+    #[test]
+    fn found_names_are_shown_only_while_they_still_exist_and_are_still_wanted() {
+        let dir = tempfile::Builder::new()
+            .prefix("misty-search-gate-")
+            .tempdir()
+            .unwrap();
+        let root = std::fs::canonicalize(dir.path()).unwrap();
+        std::fs::create_dir_all(root.join("b")).unwrap();
+        std::fs::write(root.join("a.txt"), b"x").unwrap();
+        std::fs::write(root.join("b/c.txt"), b"x").unwrap();
+        let hits = vec![
+            hit(&root.join("a.txt")),
+            hit(&root.join("gone.txt")),
+            hit(&root.join("missing/d.txt")),
+            hit(&root.join("b/c.txt")),
+        ];
+        let shown = gate(hits.clone(), 10, &|| true).unwrap();
+        let names: Vec<&str> = shown.iter().map(|entry| entry.name.as_str()).collect();
+        assert_eq!(names, vec!["a.txt", "c.txt"]);
+        assert_eq!(gate(hits.clone(), 1, &|| true).unwrap().len(), 1);
+        assert_eq!(gate(hits, 10, &|| false).unwrap_err(), SUPERSEDED);
+        assert!(gate(Vec::new(), 10, &|| false).unwrap().is_empty());
+    }
+
+    #[test]
+    fn a_burst_of_grants_and_creations_is_not_empty() {
+        let mut batch = Batch::default();
+        assert!(batch.is_empty());
+        batch.add(Message::Grant);
+        assert!(batch.grant);
+        batch.add(Message::Events(Burst {
+            events: vec![Event::new(PathBuf::from("/home/x"), Kind::Created, 3)],
+            through: 3,
+        }));
+        assert!(!batch.is_empty());
+        assert_eq!(batch.last, 3);
+    }
+
     #[test]
     fn a_newer_search_from_the_same_window_replaces_the_older() {
         let first = next_turn("files-test-window");

@@ -1,0 +1,115 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const device = vi.hoisted(() => ({
+  stored: null as unknown,
+  read: vi.fn(),
+  update: vi.fn(),
+  announced: [] as string[],
+  listeners: new Map<string, () => void>(),
+}));
+
+vi.mock("@/features/agents", () => ({
+  readDeviceState: (scope: string) => device.read(scope),
+  updateDeviceState: (
+    scope: string,
+    fallback: () => unknown,
+    next: (current: unknown) => unknown,
+  ) => device.update(scope, fallback, next),
+}));
+
+vi.mock("@/shared/lib/device_setting", () => ({
+  announceDeviceSetting: (scope: string) => device.announced.push(scope),
+  onDeviceSettingChange: (scope: string, listener: () => void) =>
+    device.listeners.set(scope, listener),
+}));
+
+const { bottomBarDefaults, bottomBarItemIds, useBottomBar } = await import("./bottom_bar_store");
+
+const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+describe("the bottom bar's layout", () => {
+  beforeEach(() => {
+    device.read.mockReset();
+    device.update.mockReset();
+    device.announced.length = 0;
+    useBottomBar.setState({ ...bottomBarDefaults });
+  });
+
+  it("starts with the default items", () => {
+    expect(useBottomBar.getState().start).toEqual(["agents", "server"]);
+    expect(useBottomBar.getState().end).toEqual(["branch", "zoom", "shortcuts", "info"]);
+  });
+
+  it("keeps the defaults when nothing is stored", async () => {
+    device.read.mockResolvedValue(null);
+    await useBottomBar.getState().load();
+    expect(useBottomBar.getState().start).toEqual(bottomBarDefaults.start);
+  });
+
+  it("drops unknown and repeated items and keeps an item on one side only", async () => {
+    device.read.mockResolvedValue({
+      start: ["server", "nope", "server", "zoom"],
+      end: ["zoom", "info"],
+      known: [...bottomBarItemIds],
+    });
+    await useBottomBar.getState().load();
+    const { start, end } = useBottomBar.getState();
+    expect(start).toEqual(["server", "zoom"]);
+    expect(end).toEqual(["info"]);
+  });
+
+  it("places a default item the person has never seen where it belongs", async () => {
+    device.read.mockResolvedValue({
+      start: ["server"],
+      end: ["info"],
+      known: bottomBarItemIds.filter((id) => id !== "agents" && id !== "branch"),
+    });
+    await useBottomBar.getState().load();
+    const { start, end } = useBottomBar.getState();
+    expect(start).toEqual(["agents", "server"]);
+    expect(end).toEqual(["branch", "info"]);
+  });
+
+  it("keeps the bar it has when reading fails", async () => {
+    device.read.mockRejectedValue(new Error("db closed"));
+    await useBottomBar.getState().load();
+    expect(useBottomBar.getState().end).toEqual(bottomBarDefaults.end);
+  });
+
+  it("saves a new arrangement and tells the other windows", async () => {
+    device.update.mockResolvedValue(undefined);
+    useBottomBar.getState().set({ start: ["search"], end: ["theme"] });
+    expect(useBottomBar.getState().start).toEqual(["search"]);
+    expect(useBottomBar.getState().end).toEqual(["theme"]);
+    const [scope, fallback, next] = device.update.mock.calls[0]!;
+    expect(scope).toBe("bottom-bar");
+    expect(fallback()).toEqual(bottomBarDefaults);
+    expect(next(undefined)).toMatchObject({ start: ["search"], end: ["theme"] });
+    await flush();
+    expect(device.announced).toEqual(["bottom-bar"]);
+  });
+
+  it("reloads what was saved when saving fails", async () => {
+    device.update.mockRejectedValue(new Error("busy"));
+    device.read.mockResolvedValue({ start: ["help"], end: [], known: [...bottomBarItemIds] });
+    useBottomBar.getState().set({ start: ["search"], end: [] });
+    await flush();
+    await flush();
+    expect(useBottomBar.getState().start).toEqual(["help"]);
+  });
+
+  it("puts the defaults back on reset", () => {
+    device.update.mockResolvedValue(undefined);
+    useBottomBar.getState().set({ start: [], end: [] });
+    useBottomBar.getState().reset();
+    expect(useBottomBar.getState().start).toEqual(bottomBarDefaults.start);
+    expect(useBottomBar.getState().end).toEqual(bottomBarDefaults.end);
+  });
+
+  it("reloads when another window changes the bar", async () => {
+    device.read.mockResolvedValue({ start: ["tutor"], end: [], known: [...bottomBarItemIds] });
+    device.listeners.get("bottom-bar")!();
+    await flush();
+    expect(useBottomBar.getState().start).toEqual(["tutor"]);
+  });
+});

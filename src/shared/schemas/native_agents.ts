@@ -10,7 +10,6 @@ export const agentDefinitionKeys = [
   "role",
   "description",
   "instructions",
-  "soul",
   "icon",
   "avatar",
   "voice",
@@ -20,17 +19,4 @@ export const agentDefinitionKeys = [
   "origin",
 ] as const satisfies readonly (keyof AgentProfileInput)[];
 
-export const agentPersonalKeys = [
-  "enabled",
-  "default_run_mode",
-  "tools",
-  "mcp_servers",
-  "runtime_cwd",
-  "runtime_args",
-  "model_mode",
-  "model_id",
-] as const satisfies readonly (keyof AgentProfileInput)[];
-
 export type AgentDefinition = Pick<AgentProfileInput, (typeof agentDefinitionKeys)[number]>;
-
-export type AgentPersonal = Pick<AgentProfileInput, (typeof agentPersonalKeys)[number]>;

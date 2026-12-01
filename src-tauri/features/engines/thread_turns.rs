@@ -542,3 +542,7 @@ pub async fn thread_forward(
 ) -> Result<TurnMoved, String> {
     step(&app, &webview, &conversation_id, to_turn, true).await
 }
+
+#[cfg(test)]
+#[path = "thread_turns_tests.rs"]
+mod tests;

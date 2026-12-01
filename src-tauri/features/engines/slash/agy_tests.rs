@@ -91,14 +91,7 @@ fn local_commands_run_in_print_mode_and_grill_me_is_listed() {
 #[tokio::test]
 #[ignore = "runs the installed Antigravity CLI"]
 async fn agy_local_commands_live() {
-    // SAFETY: getpwuid returns the calling user's static record, read before anything else.
-    let home = unsafe {
-        let record = libc::getpwuid(libc::getuid());
-        std::ffi::CStr::from_ptr((*record).pw_dir)
-            .to_string_lossy()
-            .into_owned()
-    };
-    std::env::set_var("HOME", &home);
+    crate::engines::test_support::use_real_home();
     let dir = tempfile::tempdir().unwrap();
     for name in COMMANDS
         .iter()

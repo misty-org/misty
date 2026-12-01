@@ -251,7 +251,7 @@ async fn run_step_checked<H: PageHost>(
         "hover" => {
             let input =
                 json!({"kind": "move", "x": prepared["point"]["x"], "y": prepared["point"]["y"]});
-            let moved = cfg!(any(target_os = "macos", target_os = "linux"))
+            let moved = cfg!(target_os = "macos")
                 && native(input, prepared.clone()).await?.is_some();
             let mut result = perform(step).await?;
             if moved {

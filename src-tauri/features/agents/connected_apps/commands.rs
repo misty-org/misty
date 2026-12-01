@@ -1,5 +1,5 @@
 use serde_json::{json, Value};
-use tauri::Manager;
+use tauri::{Manager, Runtime};
 
 use super::{
     apps::{self, on_store},
@@ -13,8 +13,12 @@ use database::store::Store;
 const THIS_COMPUTER: &str = "this_computer";
 
 fn person(webview: &tauri::Webview) -> Result<String, Failure> {
-    if crate::browser::app_windows::is_person_window(webview.label()) {
-        Ok(super::window_account(webview.label()))
+    person_of(webview.label())
+}
+
+fn person_of(label: &str) -> Result<String, Failure> {
+    if crate::browser::app_windows::is_person_window(label) {
+        Ok(super::window_account(label))
     } else {
         Err(rejected(
             "not_allowed",
@@ -39,11 +43,11 @@ async fn account_for(
     )
 }
 
-fn device_store(app: &tauri::AppHandle) -> Store {
+fn device_store<R: Runtime>(app: &tauri::AppHandle<R>) -> Store {
     app.state::<MistyRuntime>().environment.store()
 }
 
-fn store(app: &tauri::AppHandle, account: &str) -> AccountStore {
+fn store<R: Runtime>(app: &tauri::AppHandle<R>, account: &str) -> AccountStore {
     AccountStore::new(device_store(app), account)
 }
 
@@ -59,7 +63,11 @@ pub async fn apps_request_get(
     run_id: Option<String>,
 ) -> Result<Value, Failure> {
     let account = account_for(&app, &webview, run_id.as_deref()).await?;
-    let request = apps::current_request(&store(&app, &account), &id)
+    request_of(&store(&app, &account), &id).await
+}
+
+async fn request_of(store: &AccountStore, id: &str) -> Result<Value, Failure> {
+    let request = apps::current_request(store, id)
         .await
         .map_err(|message| rejected("apps_storage", message))?
         .ok_or_else(missing_request)?;
@@ -74,11 +82,13 @@ pub async fn apps_request_decide(
     decision: String,
 ) -> Result<Value, Failure> {
     let account = person(&webview)?;
-    let request = on_store(&store(&app, &account), move |store| {
-        requests::decide(store, &id, &decision)
-    })
-    .await
-    .map_err(|message| rejected("request_stale", message))?;
+    decide_on(&store(&app, &account), id, decision).await
+}
+
+async fn decide_on(store: &AccountStore, id: String, decision: String) -> Result<Value, Failure> {
+    let request = on_store(store, move |store| requests::decide(store, &id, &decision))
+        .await
+        .map_err(|message| rejected("request_stale", message))?;
     Ok(json!({ "request": request.view() }))
 }
 
@@ -88,7 +98,11 @@ pub async fn apps_grants_list(
     webview: tauri::Webview,
 ) -> Result<Value, Failure> {
     let account = person(&webview)?;
-    let grants = on_store(&store(&app, &account), grants::grants)
+    grants_of(&store(&app, &account)).await
+}
+
+async fn grants_of(store: &AccountStore) -> Result<Value, Failure> {
+    let grants = on_store(store, grants::grants)
         .await
         .map_err(|message| rejected("apps_storage", message))?;
     let moment = |at: i64| {
@@ -130,11 +144,13 @@ pub async fn apps_grants_revoke(
     id: Option<String>,
 ) -> Result<(), Failure> {
     let account = person(&webview)?;
-    on_store(&store(&app, &account), move |store| {
-        grants::revoke_grants(store, id.as_deref())
-    })
-    .await
-    .map_err(|message| rejected("apps_storage", message))
+    revoke_on(&store(&app, &account), id).await
+}
+
+async fn revoke_on(store: &AccountStore, id: Option<String>) -> Result<(), Failure> {
+    on_store(store, move |store| grants::revoke_grants(store, id.as_deref()))
+        .await
+        .map_err(|message| rejected("apps_storage", message))
 }
 
 #[tauri::command]
@@ -208,12 +224,7 @@ pub async fn apps_tool_execute(
         settings.app_actions_ask,
         settings.site_blocks.is_some(),
     );
-    if !super::direct::tools::is_direct(&tool_slug) {
-        return Err(rejected(
-            "invalid_request",
-            format!("Unknown app tool {tool_slug}. Use integration_search to find exact slugs."),
-        ));
-    }
+    known_tool(&tool_slug)?;
     let account = facts.account.clone();
     super::direct::tools::execute(
         &account,
@@ -227,6 +238,17 @@ pub async fn apps_tool_execute(
         },
     )
     .await
+}
+
+fn known_tool(tool_slug: &str) -> Result<(), Failure> {
+    if super::direct::tools::is_direct(tool_slug) {
+        Ok(())
+    } else {
+        Err(rejected(
+            "invalid_request",
+            format!("Unknown app tool {tool_slug}. Use integration_search to find exact slugs."),
+        ))
+    }
 }
 
 fn mode_of(auto: bool, actions_ask: bool, settings_read: bool) -> &'static str {
@@ -245,21 +267,23 @@ pub async fn apps_request_show(
     id: String,
 ) -> Result<(), Failure> {
     let account = account_for(&app, &webview, Some(&run_id)).await?;
-    let owned = run_id.clone();
-    let request = on_store(&store(&app, &account), move |store| {
-        requests::get(store, &id)
-    })
-    .await
-    .map_err(|message| rejected("apps_storage", message))?
-    .filter(|request| request.run_id == owned)
-    .ok_or_else(missing_request)?;
-    let event = json!({
+    let event = request_event(&store(&app, &account), &run_id, id).await?;
+    crate::agents::run_control::local_runs::publish_native(&app, &run_id, &event);
+    Ok(())
+}
+
+async fn request_event(store: &AccountStore, run_id: &str, id: String) -> Result<Value, Failure> {
+    let owned = run_id.to_owned();
+    let request = on_store(store, move |store| requests::get(store, &id))
+        .await
+        .map_err(|message| rejected("apps_storage", message))?
+        .filter(|request| request.run_id == owned)
+        .ok_or_else(missing_request)?;
+    Ok(json!({
         "id": format!("app-request-{}-{}", request.id, request.state),
         "type": "app.request",
         "appRequest": request.view(),
-    });
-    crate::agents::run_control::local_runs::publish_native(&app, &run_id, &event);
-    Ok(())
+    }))
 }
 
 #[cfg(test)]
@@ -274,3 +298,7 @@ mod tests {
         assert_eq!(mode_of(true, false, false), "ask");
     }
 }
+
+#[cfg(test)]
+#[path = "commands_tests.rs"]
+mod seam_tests;

@@ -285,3 +285,7 @@ fn bare_rpc_error(error: &str) -> String {
         .unwrap_or(error)
         .to_string()
 }
+
+#[cfg(all(test, unix))]
+#[path = "qwen_tests.rs"]
+mod fake_tests;

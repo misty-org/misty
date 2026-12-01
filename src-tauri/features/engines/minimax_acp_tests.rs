@@ -1,19 +1,6 @@
 // Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong), src-tauri/src/engine/minimax_acp.rs.
 use super::*;
 
-#[test]
-fn session_id_survives_both_handshake_shapes() {
-    assert_eq!(
-        extract_session_id(&json!({ "sessionId": "mvs_a", "modes": {} })),
-        Some("mvs_a".to_string())
-    );
-    assert_eq!(
-        extract_session_id(&json!({ "_meta": { "sessionId": "mvs_b" } })),
-        Some("mvs_b".to_string())
-    );
-    assert_eq!(extract_session_id(&json!({ "session_id": " " })), None);
-}
-
 fn modes_result(modes: Value) -> Value {
     json!({ "sessionId": "mvs_a", "modes": { "availableModes": modes } })
 }
@@ -228,3 +215,7 @@ fn a_session_left_in_plan_mode_goes_back_to_default() {
     assert_eq!(permission_config_value("manual"), "default");
     assert_eq!(permission_config_value("auto"), "auto");
 }
+
+#[cfg(unix)]
+#[path = "minimax_acp_run_tests.rs"]
+mod run_tests;

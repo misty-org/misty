@@ -1,8 +1,7 @@
 //! The frames between the app and `misty-models`, framed as the speech helper's are: a JSON header
 //! and a byte payload, each after its little-endian u32 length. A picture travels as the payload of
-//! its request, and vectors come back as the payload of their reply, as little-endian f32s. Faces
-//! come back in the reply's header, each with its place as fractions of the upright picture's
-//! width and height and its unit-length vector.
+//! its request, and vectors and spoken samples come back as the payload of their reply, as
+//! little-endian f32s.
 
 use std::collections::BTreeMap;
 use std::io::{self, Read, Write};
@@ -29,18 +28,13 @@ pub enum Request {
         labels: Vec<String>,
         top: usize,
     },
-    Faces,
     Caption,
-}
-
-#[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
-pub struct Face {
-    pub x: f32,
-    pub y: f32,
-    pub w: f32,
-    pub h: f32,
-    pub score: f32,
-    pub vector: Vec<f32>,
+    Speak {
+        text: String,
+        voice: String,
+        language: Option<String>,
+        speed: f32,
+    },
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
@@ -50,8 +44,8 @@ pub enum Answer {
     Vectors { count: usize, width: usize },
     Vector { width: usize },
     Labels { labels: Vec<(String, f32)> },
-    Faces { faces: Vec<Face> },
     Caption { text: String },
+    Speech { rate: u32 },
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
@@ -177,32 +171,18 @@ mod tests {
     }
 
     #[test]
-    fn faces_and_captions_come_back_as_they_were_sent() {
-        let faces = Reply {
-            answer: Ok(Answer::Faces {
-                faces: vec![Face {
-                    x: 0.25,
-                    y: 0.5,
-                    w: 0.125,
-                    h: 0.25,
-                    score: 0.75,
-                    vector: vec![0.5, -0.5],
-                }],
-            }),
-        };
+    fn captions_come_back_as_they_were_sent() {
         let caption = Reply {
             answer: Ok(Answer::Caption {
                 text: "A dog on a beach".into(),
             }),
         };
         let mut wire = Vec::new();
-        write_frame(&mut wire, &Request::Faces, &[1]).unwrap();
-        write_frame(&mut wire, &faces, &[]).unwrap();
+        write_frame(&mut wire, &Request::Caption, &[1]).unwrap();
         write_frame(&mut wire, &caption, &[]).unwrap();
         let mut reading = wire.as_slice();
         let (request, picture) = read_frame::<Request>(&mut reading).unwrap().unwrap();
-        assert_eq!((request, picture), (Request::Faces, vec![1]));
-        assert_eq!(read_frame::<Reply>(&mut reading).unwrap().unwrap().0, faces);
+        assert_eq!((request, picture), (Request::Caption, vec![1]));
         assert_eq!(read_frame::<Reply>(&mut reading).unwrap().unwrap().0, caption);
     }
 

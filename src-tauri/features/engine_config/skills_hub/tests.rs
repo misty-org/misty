@@ -25,7 +25,7 @@ static TEMP_COUNTER: AtomicUsize = AtomicUsize::new(0);
 
 impl EnvGuard {
     fn new(vars: &[(&'static str, &Path)]) -> Self {
-        let lock = crate::engine_config::support::HOME_ENV_LOCK.lock();
+        let lock = crate::support::HOME_ENV_LOCK.lock();
         let mut saved = Vec::new();
         for (key, value) in vars {
             saved.push((*key, std::env::var_os(key)));
@@ -1013,3 +1013,5 @@ async fn remote_skill_content_live_reads_the_repo_file() {
         other => panic!("unexpected error: {other:?}"),
     }
 }
+mod more;
+mod popular;

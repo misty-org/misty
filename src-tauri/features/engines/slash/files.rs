@@ -411,3 +411,7 @@ pub fn agents_info(engine: &str, dirs: &[(&str, PathBuf)]) -> Output {
         format!("No custom agents in {looked}."),
     )
 }
+
+#[cfg(test)]
+#[path = "files_tests.rs"]
+mod tests;

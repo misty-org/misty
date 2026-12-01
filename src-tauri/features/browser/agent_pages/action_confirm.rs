@@ -4,7 +4,7 @@ use std::{
     sync::{Mutex, OnceLock},
     time::Duration,
 };
-use tauri::{AppHandle, Webview};
+use tauri::{AppHandle, Runtime, Webview};
 use tokio::sync::oneshot;
 
 use crate::agents::run_control::windows::emit_to_account;
@@ -98,13 +98,13 @@ struct Question<'a> {
     task_id: &'a str,
 }
 
-struct Open<'a> {
+struct Open<'a, R: Runtime> {
     id: &'a str,
-    app: &'a AppHandle,
+    app: &'a AppHandle<R>,
     account: &'a str,
 }
 
-impl Drop for Open<'_> {
+impl<R: Runtime> Drop for Open<'_, R> {
     fn drop(&mut self) {
         if let Ok(mut map) = pending().lock() {
             map.remove(self.id);
@@ -165,7 +165,11 @@ pub(in crate::browser) async fn ask(
     .await
 }
 
-async fn wait_for_answer(app: &AppHandle, account: &str, question: Question<'_>) -> Answer {
+async fn wait_for_answer<R: Runtime>(
+    app: &AppHandle<R>,
+    account: &str,
+    question: Question<'_>,
+) -> Answer {
     let id = question.id.to_owned();
     let (send, receive) = oneshot::channel();
     if let Ok(mut map) = pending().lock() {
@@ -184,8 +188,8 @@ async fn wait_for_answer(app: &AppHandle, account: &str, question: Question<'_>)
     }
 }
 
-pub(in crate::browser) async fn ask_account(
-    app: &AppHandle,
+pub(in crate::browser) async fn ask_account<R: Runtime>(
+    app: &AppHandle<R>,
     account: &str,
     request: &BrowserAgentExecuteRequest,
     url: &url::Url,
@@ -221,7 +225,7 @@ pub(crate) struct ToolAsk<'a> {
     pub(crate) task_id: &'a str,
 }
 
-pub(crate) async fn ask_tool(app: &AppHandle, ask: ToolAsk<'_>) -> Answer {
+pub(crate) async fn ask_tool<R: Runtime>(app: &AppHandle<R>, ask: ToolAsk<'_>) -> Answer {
     let id = uuid::Uuid::new_v4().to_string();
     wait_for_answer(
         app,
@@ -246,7 +250,11 @@ fn declined_adoption() -> &'static Mutex<std::collections::HashSet<String>> {
     DECLINED.get_or_init(Default::default)
 }
 
-pub(crate) async fn ask_to_adopt(app: &AppHandle, window: &str, account: &str) -> bool {
+pub(crate) async fn ask_to_adopt<R: Runtime>(
+    app: &AppHandle<R>,
+    window: &str,
+    account: &str,
+) -> bool {
     if declined_adoption()
         .lock()
         .is_ok_and(|declined| declined.contains(account))
@@ -287,10 +295,14 @@ pub fn agent_action_confirm(webview: Webview, id: String, allow: bool) -> Result
     if !crate::browser::app_windows::is_person_window(webview.label()) {
         return Err("Only Misty's main window can answer this.".into());
     }
+    answer(&id, allow)
+}
+
+fn answer(id: &str, allow: bool) -> Result<(), String> {
     let sender = pending()
         .lock()
         .map_err(|_| "The question is no longer open.".to_owned())?
-        .remove(&id);
+        .remove(id);
     match sender {
         Some(sender) => {
             let _ = sender.send(allow);
@@ -303,6 +315,10 @@ pub fn agent_action_confirm(webview: Webview, id: String, allow: bool) -> Result
 pub(in crate::browser) fn label(kind: &str) -> &'static str {
     misty_page_runtime::consequence_label(kind)
 }
+
+#[cfg(test)]
+#[path = "action_confirm_tests.rs"]
+mod waiting_tests;
 
 #[cfg(test)]
 mod tests {

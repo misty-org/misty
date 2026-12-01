@@ -92,7 +92,6 @@ export function AllPage({ spaceId }: { spaceId: string }) {
         limit={APP_TILES}
         onSeeAll={() => nav.go({ at: "page", page: "apps" })}
       />
-      <TopShelf kind="templates" title="Agent templates" />
       <TopShelf kind="skills" title="Popular skills" />
       <TopShelf kind="plugins" title="Plugins" />
       <TopShelf kind="mcps" title="MCP servers" />

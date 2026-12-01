@@ -427,3 +427,7 @@ pub(super) fn hermes_reload(name: &str) -> Output {
          `hermes gateway restart` rescans them at once, for every chat on the gateway."
     })
 }
+
+#[cfg(test)]
+#[path = "hermes_tests.rs"]
+mod hermes_tests;

@@ -2,20 +2,10 @@ use crate::apps::{bundle, frames, manifest};
 use crate::browser::*;
 use sha2::{Digest, Sha256};
 
-mod agent;
 mod downloads;
 mod navigation;
 mod permissions;
-pub use agent::{
-    __cmd__space_app_page_agent, __cmd__space_app_page_emulate, __cmd__space_app_page_input,
-    __cmd__space_app_page_navigate, __cmd__space_app_page_pdf, __cmd__space_app_page_picture,
-    __cmd__space_app_page_steps, __tauri_command_name_space_app_page_agent,
-    __tauri_command_name_space_app_page_emulate, __tauri_command_name_space_app_page_input,
-    __tauri_command_name_space_app_page_navigate, __tauri_command_name_space_app_page_pdf,
-    __tauri_command_name_space_app_page_picture, __tauri_command_name_space_app_page_steps,
-    space_app_page_agent, space_app_page_emulate, space_app_page_input, space_app_page_navigate,
-    space_app_page_pdf, space_app_page_picture, space_app_page_steps,
-};
+pub(crate) mod pointer;
 use navigation::{refuse_outside, stays_in_app};
 pub use permissions::{
     __cmd__space_app_page_permission_answer, __cmd__space_apps_forget_permissions,
@@ -156,7 +146,17 @@ fn park(page: &Webview) -> Result<(), String> {
     refresh_browser_cursor_ownership(page)
 }
 
+fn forget_session(app: &AppHandle, mount: &str) {
+    if let Some(state) = app.try_state::<BrowserSessionState>() {
+        if let Ok(mut sessions) = state.sessions.lock() {
+            sessions.remove(&app_page_id(mount));
+        }
+    }
+}
+
 fn close(page: &Webview, mount: &str) -> Result<(), String> {
+    forget_session(page.app_handle(), mount);
+    pointer::forget(mount);
     permissions::forget_mount(mount);
     frames::forget(mount);
     kiri::channel::forget_host_channel(page.label());
@@ -187,14 +187,14 @@ pub(crate) fn close_app_pages(app: &AppHandle) -> Result<(), String> {
     Ok(())
 }
 
-async fn installed_here(app_id: &str, version: &str) -> Result<String, String> {
+async fn installed_here(app_id: &str, version: &str) -> Result<manifest::AppManifest, String> {
     let (id, release) = (app_id.to_owned(), version.to_owned());
     let installed =
         tauri::async_runtime::spawn_blocking(move || bundle::installed_manifest(&id, &release))
             .await
             .map_err(|error| error.to_string())??;
     match installed {
-        Some(manifest) => Ok(manifest.entry),
+        Some(manifest) => Ok(manifest),
         None => Err("This app isn't on this computer yet.".into()),
     }
 }
@@ -218,16 +218,8 @@ pub async fn space_app_page_open(
     }
     frames::remember_app(&app);
     let owner = caller.window().label().to_owned();
-    let entry = installed_here(&app_id, &version).await?;
-    let (id, release) = (app_id.clone(), version.clone());
-    let serves = tauri::async_runtime::spawn_blocking(move || {
-        crate::apps::app_server::declared(&id, &release)
-    })
-    .await
-    .unwrap_or(false);
-    if serves {
-        crate::apps::app_server::url(&app, &app_id).await?;
-    }
+    let installed = installed_here(&app_id, &version).await?;
+    let entry = installed.entry;
     if let Some(existing) = owned(&caller, &mount)? {
         if frames::runs(&mount, &app_id, &version)
             && frames::owner_of(&mount).as_deref() == Some(owner.as_str())
@@ -305,7 +297,9 @@ pub async fn space_app_page_open(
         &token,
         &shortcuts,
         kiri::channel::sender_script(),
+        installed.shim,
     ))
+    .initialization_script(misty_page_runtime::WEBMCP)
     .initialization_script(misty_page_runtime::DIALOGS)
     .initialization_script(misty_page_runtime::CONSOLE)
     .initialization_script(misty_page_runtime::NETWORK);
@@ -338,6 +332,7 @@ pub async fn space_app_page_open(
     configure_browser_frame_rate(&page)?;
     apply_macos_webview_theme(&page)?;
     place(&app, &page, &bounds)?;
+    register_session(&state, &app_page_id(&mount), &app_page_scope(&mount))?;
     Ok(AppPageOpened { channel: true })
 }
 
@@ -374,47 +369,11 @@ pub fn space_app_page_lower(caller: Webview, request: AppPageLowerRequest) -> Re
 }
 
 #[tauri::command]
-pub async fn space_app_page_snapshot(
-    caller: Webview,
-    request: AppPageRequest,
-) -> Result<serde_json::Value, String> {
-    let page = owned(&caller, &request.mount)?.ok_or("The app has closed.")?;
-    #[cfg(target_os = "macos")]
-    {
-        let scale = page
-            .window()
-            .scale_factor()
-            .map_err(|error| error.to_string())?;
-        let size = page
-            .size()
-            .map_err(|error| error.to_string())?
-            .to_logical::<f64>(scale);
-        crate::browser::pages::macos::capture_webview_region_sized(
-            page,
-            0.0,
-            0.0,
-            size.width.floor(),
-            size.height.floor(),
-            1280.0,
-        )
-        .await
-    }
-    #[cfg(windows)]
-    {
-        crate::browser::pages::windows::capture::capture(page).await
-    }
-    #[cfg(not(any(target_os = "macos", windows)))]
-    {
-        let _ = page;
-        Err("Misty can't picture an app here.".into())
-    }
-}
-
-#[tauri::command]
 pub fn space_app_page_close(caller: Webview, request: AppPageRequest) -> Result<(), String> {
     match owned(&caller, &request.mount)? {
         Some(page) => close(&page, &request.mount),
         None => {
+            forget_session(caller.app_handle(), &request.mount);
             permissions::forget_mount(&request.mount);
             frames::forget(&request.mount);
             Ok(())

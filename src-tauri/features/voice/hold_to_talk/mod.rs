@@ -12,10 +12,6 @@ use macos as platform;
 mod windows;
 #[cfg(windows)]
 use windows as platform;
-#[cfg(target_os = "linux")]
-mod linux;
-#[cfg(target_os = "linux")]
-use linux as platform;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum Key {
@@ -249,7 +245,7 @@ pub fn subscribe(chord: Chord) -> Subscription {
     state.subscribers.push((id, tx));
     if !state.started {
         state.started = true;
-        #[cfg(any(target_os = "macos", windows, target_os = "linux"))]
+        #[cfg(any(target_os = "macos", windows))]
         std::thread::Builder::new()
             .name("misty-global-hotkey".into())
             .spawn(|| platform::run(dispatch))
@@ -271,7 +267,7 @@ pub(crate) enum Input {
 }
 
 #[cfg_attr(
-    not(any(target_os = "macos", windows, target_os = "linux")),
+    not(any(target_os = "macos", windows)),
     allow(dead_code)
 )]
 fn dispatch(input: Input) {
@@ -349,9 +345,9 @@ mod typing {
 }
 
 pub fn held_modifiers() -> Modifiers {
-    #[cfg(any(target_os = "macos", windows, target_os = "linux"))]
+    #[cfg(any(target_os = "macos", windows))]
     return platform::current_modifiers();
-    #[cfg(not(any(target_os = "macos", windows, target_os = "linux")))]
+    #[cfg(not(any(target_os = "macos", windows)))]
     Modifiers::default()
 }
 

@@ -14,14 +14,7 @@ pub(super) fn extra_dirs(req: &SendRequest) -> Vec<String> {
 }
 
 pub(super) fn folder_sandbox_runs() -> bool {
-    if cfg!(target_os = "macos") {
-        return true;
-    }
-    if !cfg!(target_os = "linux") {
-        return false;
-    }
-    static FOUND: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *FOUND.get_or_init(|| which::which("bwrap").is_ok() && which::which("socat").is_ok())
+    cfg!(target_os = "macos")
 }
 
 pub(super) fn folder_sandbox_settings(extra_dirs: &[String]) -> Value {

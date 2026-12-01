@@ -159,7 +159,7 @@ impl Pending {
 static BATCHES: LazyLock<Mutex<HashMap<String, Pending>>> =
     LazyLock::new(|| Mutex::new(HashMap::new()));
 
-fn flush(app: &tauri::AppHandle, window: &str) {
+fn flush<R: tauri::Runtime>(app: &tauri::AppHandle<R>, window: &str) {
     let payload = lock(&BATCHES).get_mut(window).and_then(Pending::take);
     let Some(payload) = payload else { return };
     if let Ok(raw) = serde_json::value::RawValue::from_string(payload) {
@@ -167,7 +167,7 @@ fn flush(app: &tauri::AppHandle, window: &str) {
     }
 }
 
-fn send(app: &tauri::AppHandle, window: &str, id: &str, data: String) {
+fn send<R: tauri::Runtime>(app: &tauri::AppHandle<R>, window: &str, id: &str, data: String) {
     if data.is_empty() {
         return;
     }
@@ -190,8 +190,8 @@ fn send(app: &tauri::AppHandle, window: &str, id: &str, data: String) {
     }
 }
 
-fn pump(
-    app: tauri::AppHandle,
+fn pump<R: tauri::Runtime>(
+    app: tauri::AppHandle<R>,
     id: String,
     session: Arc<Session>,
     mut reader: Box<dyn Read + Send>,
@@ -230,7 +230,10 @@ fn pump(
     });
 }
 
-fn owned(webview: &tauri::Webview, id: &str) -> Result<Option<Arc<Session>>, String> {
+fn owned<R: tauri::Runtime>(
+    webview: &tauri::Webview<R>,
+    id: &str,
+) -> Result<Option<Arc<Session>>, String> {
     let Some(session) = open().get(id).cloned() else {
         return Ok(None);
     };
@@ -241,9 +244,9 @@ fn owned(webview: &tauri::Webview, id: &str) -> Result<Option<Arc<Session>>, Str
 }
 
 #[tauri::command]
-pub async fn project_terminal_open(
-    app: tauri::AppHandle,
-    webview: tauri::Webview,
+pub async fn project_terminal_open<R: tauri::Runtime>(
+    app: tauri::AppHandle<R>,
+    webview: tauri::Webview<R>,
     account: String,
     id: String,
     folder: String,
@@ -318,8 +321,8 @@ pub async fn project_terminal_open(
 }
 
 #[tauri::command]
-pub async fn project_terminal_write(
-    webview: tauri::Webview,
+pub async fn project_terminal_write<R: tauri::Runtime>(
+    webview: tauri::Webview<R>,
     id: String,
     data: String,
 ) -> Result<(), String> {
@@ -337,8 +340,8 @@ pub async fn project_terminal_write(
 }
 
 #[tauri::command]
-pub fn project_terminal_resize(
-    webview: tauri::Webview,
+pub fn project_terminal_resize<R: tauri::Runtime>(
+    webview: tauri::Webview<R>,
     id: String,
     cols: u16,
     rows: u16,
@@ -354,7 +357,10 @@ pub fn project_terminal_resize(
 }
 
 #[tauri::command]
-pub fn project_terminal_close(webview: tauri::Webview, id: String) -> Result<(), String> {
+pub fn project_terminal_close<R: tauri::Runtime>(
+    webview: tauri::Webview<R>,
+    id: String,
+) -> Result<(), String> {
     person_window(&webview)?;
     if owned(&webview, &id)?.is_none() {
         return Ok(());
@@ -373,7 +379,9 @@ pub struct HostInfo {
 }
 
 #[tauri::command]
-pub fn project_terminal_host_info(webview: tauri::Webview) -> Result<HostInfo, String> {
+pub fn project_terminal_host_info<R: tauri::Runtime>(
+    webview: tauri::Webview<R>,
+) -> Result<HostInfo, String> {
     person_window(&webview)?;
     Ok(HostInfo {
         platform: std::env::consts::OS,
@@ -449,3 +457,7 @@ mod tests {
         assert_eq!(utf8_locale(""), "en_US.UTF-8");
     }
 }
+
+#[cfg(test)]
+#[path = "terminal_tests.rs"]
+mod session_tests;

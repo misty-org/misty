@@ -1,9 +1,10 @@
-//! The open text and picture models Misty runs on this computer for search (`models` in the signed
-//! registry): multilingual-e5-small finds notes and documents by what they mean, SigLIP finds photos
-//! by words and names what they show. None comes with Misty: the person gets one in Explore, which
+//! The open models Misty runs on this computer (`models` in the signed registry): text and picture
+//! models for search (multilingual-e5-small finds notes and documents by what they mean, SigLIP finds
+//! photos by words and names what they show), a captions model, and the voice model everything Misty
+//! says aloud is spoken in. None comes with Misty: the person gets one in Explore, which
 //! downloads its pinned files from their makers' releases (or the registry's mirror) and checks each
 //! against its checksum, and turns it on for its kind. The choice is the device's (`settings_state`,
-//! `search:text-model` and `search:picture-model`). They run in the `misty-models` helper
+//! `search:text-model`, `search:picture-model`, `search:captions-model` and `speech:voice-model`). They run in the `misty-models` helper
 //! (`models_runtime`), confined, and never act or chat.
 use std::collections::{BTreeMap, HashMap};
 use std::path::PathBuf;
@@ -29,8 +30,8 @@ const COMPLETE: &str = ".complete";
 pub enum Group {
     Text,
     Picture,
-    Faces,
     Captions,
+    Voice,
 }
 
 impl Group {
@@ -38,24 +39,24 @@ impl Group {
         match self {
             Group::Text => "search:text-model",
             Group::Picture => "search:picture-model",
-            Group::Faces => "search:faces-model",
             Group::Captions => "search:captions-model",
+            Group::Voice => "speech:voice-model",
         }
     }
 
     const ALL: [(Group, &'static str); 4] = [
         (Group::Text, "text"),
         (Group::Picture, "picture"),
-        (Group::Faces, "faces"),
         (Group::Captions, "captions"),
+        (Group::Voice, "voice"),
     ];
 
     fn fits(self, recipe: &models_runtime::Recipe) -> bool {
         match self {
             Group::Text => recipe.text.is_some(),
             Group::Picture => recipe.picture.is_some(),
-            Group::Faces => recipe.faces.is_some(),
             Group::Captions => recipe.caption.is_some(),
+            Group::Voice => recipe.speech.is_some(),
         }
     }
 }
@@ -204,14 +205,8 @@ fn write_choice(
 pub fn in_use_any(app: &AppHandle) -> bool {
     Group::ALL
         .iter()
+        .filter(|(group, _)| *group != Group::Voice)
         .any(|(group, _)| in_use(app, *group).is_some())
-}
-
-pub fn turn_off(app: &AppHandle, group: Group) -> Result<(), String> {
-    write_choice(&store(app), group, None)?;
-    let _ = app.emit(CHANGED_EVENT, ());
-    crate::sources_app::meaning::models_changed();
-    Ok(())
 }
 
 pub struct InUse {
@@ -309,7 +304,7 @@ pub async fn models_install(app: AppHandle, webview: Webview, id: String) -> Res
     }
     if result.is_ok() {
         if let Some(group) = entry.group {
-            if group != Group::Faces && read_choice(&store(&app), group).is_none() {
+            if read_choice(&store(&app), group).is_none() {
                 let _ = write_choice(&store(&app), group, Some(&id));
             }
         }
@@ -336,10 +331,20 @@ async fn install(app: &AppHandle, owner: &str, entry: &Entry) -> Result<(), Stri
     file_access::fs::create_dir_all(&dir).map_err(|error| error.to_string())?;
     let total: u64 = entry.package.iter().map(|file| file.size).sum();
     let mut done = 0u64;
+    let mut fetched: HashMap<String, PathBuf> = HashMap::new();
     for file in &entry.package {
         let name = file
             .name()
             .ok_or_else(|| "That model's address isn't one Misty can use.".to_string())?;
+        let checksum = file.sha256.to_ascii_lowercase();
+        if let Some(same) = fetched.get(&checksum) {
+            let target = dir.join(name);
+            if file_access::fs::hard_link(same, &target).is_err() {
+                file_access::fs::copy(same, &target).map_err(|error| error.to_string())?;
+            }
+            done += file.size;
+            continue;
+        }
         let partial = dir.join(format!("{name}.partial"));
         let before = done;
         let progress = |received: u64, _: u64| {
@@ -364,6 +369,7 @@ async fn install(app: &AppHandle, owner: &str, entry: &Entry) -> Result<(), Stri
             );
         }
         file_access::fs::rename(&partial, dir.join(name)).map_err(|error| error.to_string())?;
+        fetched.insert(checksum, dir.join(name));
         done += file.size;
     }
     file_access::fs::write(dir.join(COMPLETE), entry.key().as_bytes())
@@ -409,3 +415,7 @@ pub fn models_use(
     crate::sources_app::meaning::models_changed();
     Ok(())
 }
+
+#[cfg(test)]
+#[path = "mod_tests.rs"]
+mod mod_tests;

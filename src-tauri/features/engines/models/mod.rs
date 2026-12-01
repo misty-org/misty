@@ -393,3 +393,7 @@ pub(super) fn with_default_first(
 #[cfg(test)]
 #[path = "tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "probe_tests.rs"]
+mod probe_tests;

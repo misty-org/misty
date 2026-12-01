@@ -1,7 +1,7 @@
 use super::super::downloads::{self, Checksum};
 use super::super::ProgressReporter;
 use super::Target;
-use crate::engines::support::paths::engine_install_dir;
+use crate::engine_support::paths::engine_install_dir;
 
 const RELEASE_SERVER: &str =
     "https://antigravity-cli-auto-updater-974169037036.us-central1.run.app";
@@ -14,8 +14,6 @@ pub(in super::super) fn agy_platform(target: Target) -> Option<String> {
     };
     match target.os {
         "macos" => Some(format!("darwin_{arch}")),
-        "linux" if target.musl => Some(format!("linux_{arch}_musl")),
-        "linux" => Some(format!("linux_{arch}")),
         "windows" => Some(format!("windows_{arch}")),
         _ => None,
     }

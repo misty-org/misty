@@ -219,3 +219,7 @@ pub(crate) fn call(name: &str, input: &Value) -> Result<Value, String> {
         }
     })
 }
+
+#[cfg(test)]
+#[path = "remote_tests.rs"]
+mod tests;

@@ -100,19 +100,10 @@ mod channel_tests {
     fn kimi_uses_interactive_transport() {
         assert!(KimiEngine.drives_own_transport());
         let req = SendRequest {
-            session_id: None,
-            workspace: std::env::temp_dir(),
-            prompt: "ask".into(),
-            prompt_contributions: vec![],
-            images: vec![],
             model: Some("native-model".into()),
             effort: Some("medium".into()),
-            service_tier: None,
             permission: Some("auto".into()),
-            additional_dirs: vec![],
-            provider_id: None,
-            mcp_servers: None,
-            allowed_tools: None,
+            ..SendRequest::for_test(std::env::temp_dir(), "ask")
         };
         let built = KimiEngine.host_command(&req, "kimi").unwrap();
         let args: Vec<_> = built.command.as_std().get_args().collect();
@@ -124,18 +115,10 @@ mod channel_tests {
     fn independent_channel_sets_an_ephemeral_model() {
         let mut req = SendRequest {
             session_id: Some("existing-session".into()),
-            workspace: std::env::temp_dir(),
-            prompt: "routing probe".into(),
-            prompt_contributions: vec![],
-            images: vec![],
             model: Some("selected-model".into()),
-            effort: None,
-            service_tier: None,
             permission: Some("auto".into()),
-            additional_dirs: vec![],
             provider_id: Some("plugin_model-switcher_probe".into()),
-            mcp_servers: None,
-            allowed_tools: None,
+            ..SendRequest::for_test(std::env::temp_dir(), "routing probe")
         };
         let mut env = HashMap::from([
             ("KIMI_BASE_URL".into(), "https://selected.invalid/v1".into()),

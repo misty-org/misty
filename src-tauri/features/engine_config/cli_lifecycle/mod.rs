@@ -26,20 +26,20 @@ use tokio::task::JoinHandle;
 use tokio::time::timeout;
 
 use super::support;
-use crate::engines::support::paths::own_copy_env;
+use crate::engine_support::paths::own_copy_env;
 
 mod developer_tools;
 mod downloads;
 mod hermes_launchers;
 #[cfg(windows)]
-pub(crate) mod job;
+pub mod job;
 mod maker_builds;
 mod node_runtime;
 mod plan;
 mod routes;
 pub mod sign_in;
 mod uninstall;
-pub(crate) mod upkeep;
+pub mod upkeep;
 mod user_path;
 
 pub use plan::CliUpdatePlan;
@@ -88,14 +88,14 @@ fn cli_binary_name(engine: &str) -> &str {
     }
 }
 
-pub(crate) fn engine_bin(engine: &str) -> String {
-    let settings = crate::engines::support::settings::read_settings().unwrap_or_default();
+pub fn engine_bin(engine: &str) -> String {
+    let settings = crate::engine_support::settings::read_settings().unwrap_or_default();
     let overridden = settings
         .bin_override(engine)
         .is_some_and(|path| !path.trim().is_empty())
         || (engine == "codex" && settings.codex_home.is_some());
     if overridden {
-        return crate::engines::engine_bin(&settings, engine);
+        return (crate::host::host().engine_bin)(&settings, engine);
     }
     let name = cli_binary_name(engine);
     support::find_program(name)
@@ -103,7 +103,7 @@ pub(crate) fn engine_bin(engine: &str) -> String {
         .unwrap_or_else(|| name.to_string())
 }
 
-pub(crate) fn command_for_binary(bin: &str) -> Command {
+pub fn command_for_binary(bin: &str) -> Command {
     #[cfg(windows)]
     let mut command = {
         let wrapper = std::path::Path::new(bin)
@@ -185,12 +185,12 @@ fn route_for(engine: &str, bin: &str, installed: bool) -> Option<Route> {
     routes::route(engine, bin, installed)
 }
 
-pub(crate) struct CliProbe {
-    pub(crate) installed: bool,
-    pub(crate) version: Option<String>,
+pub struct CliProbe {
+    pub installed: bool,
+    pub version: Option<String>,
 }
 
-pub(crate) async fn probe_local_version(bin: &str) -> CliProbe {
+pub async fn probe_local_version(bin: &str) -> CliProbe {
     let mut command = command_for_binary(bin);
     command.arg("--version");
     let output = match run_capture(&mut command, CLI_VERSION_TIMEOUT).await {
@@ -383,21 +383,21 @@ impl ProgressReporter {
     fn flush(&self) {}
 }
 
-pub(crate) struct ProcOutput {
-    pub(crate) status: Option<std::process::ExitStatus>,
-    pub(crate) stdout: String,
-    pub(crate) stderr: String,
-    pub(crate) timed_out: bool,
+pub struct ProcOutput {
+    pub status: Option<std::process::ExitStatus>,
+    pub stdout: String,
+    pub stderr: String,
+    pub timed_out: bool,
 }
 
-pub(crate) async fn run_capture(
+pub async fn run_capture(
     command: &mut Command,
     limit: Duration,
 ) -> Result<ProcOutput, String> {
     run_capture_capped(command, limit, CAPTURE_CAP_BYTES).await
 }
 
-pub(crate) async fn run_capture_capped(
+pub async fn run_capture_capped(
     command: &mut Command,
     limit: Duration,
     cap: usize,
@@ -655,9 +655,7 @@ fn sign_in_from_selection(
 }
 
 fn agy_sign_in() -> (Option<bool>, Option<String>) {
-    let token = crate::engines::agy::agy_home().join("antigravity-oauth-token");
-    let signed_in = (cfg!(target_os = "linux") && is_file_outside_gate(&token))
-        || crate::engines::support::settings::signed_in_here("agy");
+    let signed_in = crate::engine_support::settings::signed_in_here("agy");
     (Some(signed_in), None)
 }
 
@@ -744,3 +742,7 @@ mod build_tests;
 #[cfg(test)]
 #[path = "user_path_tests.rs"]
 mod user_path_tests;
+
+#[cfg(test)]
+#[path = "process_tests.rs"]
+mod process_tests;

@@ -276,6 +276,11 @@ async fn bind_node(secret: [u8; 32], relay: Option<&str>, mdns: bool) -> SourceR
     Ok(node)
 }
 
+#[doc(hidden)]
+pub fn start_with(node: Arc<Node>) -> bool {
+    NETWORK.set(node).is_ok()
+}
+
 pub fn address() -> Option<(String, Vec<String>)> {
     Some(NETWORK.get()?.address())
 }

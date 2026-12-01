@@ -46,7 +46,7 @@ pub(super) fn read_json(path: &std::path::Path) -> Option<Value> {
 }
 
 pub(super) fn claude_catalog_details(items: &mut [MarketItem]) {
-    let plugins = crate::engine_config::support::claude_home().join("plugins");
+    let plugins = crate::support::claude_home().join("plugins");
     let Some(Value::Object(known)) = read_json(&plugins.join("known_marketplaces.json")) else {
         return;
     };
@@ -128,7 +128,7 @@ async fn gallery() -> Result<std::sync::Arc<Value>, String> {
         }
     }
     let failed = || "Gemini's extension gallery couldn't be reached.".to_string();
-    let response = crate::engine_config::support::http_client()?
+    let response = crate::support::http_client()?
         .get(GALLERY_URL)
         .send()
         .await
@@ -151,12 +151,12 @@ async fn gallery() -> Result<std::sync::Arc<Value>, String> {
 fn extension_folder(engine: &str) -> (std::path::PathBuf, &'static [&'static str]) {
     match engine {
         "gemini" => (
-            crate::engine_config::support::engine_home(Some("GEMINI_CLI_HOME"), ".gemini")
+            crate::support::engine_home(Some("GEMINI_CLI_HOME"), ".gemini")
                 .join("extensions"),
             &["gemini-extension.json"],
         ),
         _ => (
-            crate::engine_config::support::engine_home(None, ".qwen").join("extensions"),
+            crate::support::engine_home(None, ".qwen").join("extensions"),
             &["qwen-extension.json", "gemini-extension.json"],
         ),
     }
@@ -214,3 +214,7 @@ pub(super) async fn list_gallery(
     };
     Ok((gallery_items(engine, &gallery, &installed), vec![source]))
 }
+
+#[cfg(test)]
+#[path = "listings_tests.rs"]
+mod tests;

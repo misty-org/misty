@@ -9,11 +9,10 @@ import {
   watchAgentControl,
   type ScreenChannel,
 } from "./app_screen";
-import { createScreenTools } from "./app_screen_tools";
 import { offerAppTools } from "./app_tools";
 import { createHostChannel } from "./host_channel";
 import type { Authorize, FrameTarget, HostChannel, HostHandlers } from "./host_channel";
-import type { PageAgentLink } from "./app_page_agent";
+import { watchAppPage, type AppPageView } from "./app_page_view";
 import { HostError } from "./protocol";
 
 export interface AppManifest {
@@ -24,7 +23,8 @@ export interface AppManifest {
   entry: string;
   opens: string[];
   permissions: string[];
-  mcp?: "frame" | "binary" | "adapter" | "mcp-apps";
+  category?: string;
+  mcp?: "frame" | "binary" | "integration" | "mcp-apps";
   webview: boolean;
   own_origin?: boolean;
   inline_scripts?: boolean;
@@ -32,8 +32,8 @@ export interface AppManifest {
   license?: string;
   platforms?: ("macos" | "windows" | "linux")[];
   network?: { host: string; paid?: boolean }[];
-  collab?: "room";
-  adapter?: string;
+  collab?: "room" | "integration";
+  integration?: string;
 }
 
 export interface BundleSource {
@@ -48,9 +48,7 @@ export interface BundleSource {
   };
 }
 
-export interface AppPageView extends PageAgentLink {
-  snapshot(): Promise<{ dataUrl: string; width: number; height: number }>;
-}
+export type { AppPageView } from "./app_page_view";
 
 export interface SavedDownload {
   name: string;
@@ -136,6 +134,7 @@ export function useRunningApp(options: {
     let tools: ReturnType<typeof offerAppTools> | undefined;
     let screen: ScreenChannel | undefined;
     let unnote: (() => void) | undefined;
+    let unpage: (() => void) | undefined;
     let live: HostHandlers | undefined;
     const leave = () => {
       live = undefined;
@@ -148,6 +147,8 @@ export function useRunningApp(options: {
       screen = undefined;
       unnote?.();
       unnote = undefined;
+      unpage?.();
+      unpage = undefined;
       if (session) useAppControl.getState().leave(session);
     };
     setApp({ status: "setup" });
@@ -207,22 +208,15 @@ export function useRunningApp(options: {
             frame: () => (element.isConnected ? element : null),
           };
           unnote = noteRunningApp(handle);
-          const screenTools = createScreenTools({
-            instance: opened,
-            appId,
-            appName: running.name,
-            screen,
-            frame: () => (element.isConnected ? element : null),
-            snapshot: page ? () => page.snapshot() : undefined,
-            page,
-          });
+          unpage = page
+            ? watchAppPage({ page, instance: opened, appId, appName: running.name })
+            : undefined;
           const framed = running.mcp === "frame" || running.mcp === "mcp-apps";
           tools = offerAppTools({
             appId,
             session: opened,
             mcp: framed,
             page: screen,
-            extra: screenTools,
           });
           const offered = tools;
           const base = handlersRef.current({ ...running, permissions: granted });

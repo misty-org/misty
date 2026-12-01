@@ -79,7 +79,24 @@ pub(crate) async fn hear(source: &Source, path: &str, name: &str) -> Result<Vec<
     if temporary {
         let _ = file_access::fs::remove_file(&file);
     }
-    let phrases: Vec<Phrase> = heard?
+    let heard = heard?
+        .into_iter()
+        .map(|phrase| Phrase {
+            start: phrase.start,
+            end: phrase.end,
+            text: phrase.text,
+        })
+        .collect();
+    keep(source, path, name, heard)
+}
+
+pub(crate) fn keep(
+    source: &Source,
+    path: &str,
+    name: &str,
+    heard: Vec<Phrase>,
+) -> Result<Vec<Phrase>, String> {
+    let phrases: Vec<Phrase> = heard
         .into_iter()
         .map(|phrase| Phrase {
             start: phrase.start,
@@ -224,3 +241,7 @@ pub async fn sources_transcript(
     crate::project::person_window(&webview)?;
     crate::files::blocking(move || kept(&SourceId(id), &path)).await
 }
+
+#[cfg(test)]
+#[path = "transcribe_tests.rs"]
+mod transcribe_tests;

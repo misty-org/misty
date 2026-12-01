@@ -6,7 +6,7 @@ use tauri::{Manager, Webview};
 
 use crate::project::person_window;
 
-const PICKER: &str = include_str!("page_picker.js");
+const PICKER: &str = misty_page_runtime::browser::PAGE_PICKER;
 const PICK_POLLS: u32 = 480;
 const LARGEST_REPORT: usize = 64 * 1024;
 
@@ -150,6 +150,10 @@ pub async fn browser_page_cancel_pick(
         .eval("window.__MISTY_PREVIEW__?.cancel();")
         .map_err(|error| error.to_string())
 }
+
+#[cfg(test)]
+#[path = "page_pick_tests.rs"]
+mod spoofing_tests;
 
 #[cfg(test)]
 mod tests {

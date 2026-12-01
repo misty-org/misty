@@ -181,12 +181,6 @@ pub(crate) fn decide(
         }
     }
     let grants = file_grants::live_for(&caller.app, &caller.agent)?;
-    if grants.is_empty() && crate::agents::outside_agents::is_outside(&caller.agent) {
-        return Err(
-            "Nothing is lent to you yet. The person lends a folder from Files with Lend to agent. Nothing was done."
-                .into(),
-        );
-    }
     if grants.is_empty() {
         return Ok(Decision { grant: None });
     }
@@ -381,6 +375,10 @@ pub async fn files_agent_change_undo(
     let path = super::asked_path(&path)?;
     super::blocking(move || undo_change(&app, &path, &replaced)).await
 }
+
+#[cfg(all(test, unix))]
+#[path = "agent_authorize_tests.rs"]
+mod path_tests;
 
 #[cfg(test)]
 mod tests {

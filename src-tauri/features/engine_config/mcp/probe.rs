@@ -16,7 +16,7 @@ const CLIENT_NAME: &str = "misty";
 const PROTOCOL_VERSION: &str = "2025-06-18";
 
 #[derive(Debug, Clone, Default)]
-pub(crate) struct ProbeTarget {
+pub struct ProbeTarget {
     pub command: Option<String>,
     pub args: Vec<String>,
     pub env: Vec<(String, String)>,
@@ -28,7 +28,7 @@ pub(crate) struct ProbeTarget {
 }
 
 impl ProbeTarget {
-    pub(crate) fn kind(&self) -> &'static str {
+    pub fn kind(&self) -> &'static str {
         match self.transport.as_deref().map(str::trim) {
             Some("stdio") | Some("local") => "stdio",
             Some("http") | Some("streamable-http") | Some("sse") | Some("remote") => "http",
@@ -207,7 +207,7 @@ async fn probe_stdio_within(target: &ProbeTarget, timeout: Duration) -> McpProbe
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
         .kill_on_drop(true);
-    cmd.envs(crate::engine_config::support::child_env());
+    cmd.envs(crate::support::child_env());
     if let Some(cwd) = target.cwd.as_deref() {
         cmd.current_dir(cwd);
     }
@@ -217,7 +217,7 @@ async fn probe_stdio_within(target: &ProbeTarget, timeout: Duration) -> McpProbe
     #[cfg(unix)]
     cmd.process_group(0);
     #[cfg(windows)]
-    crate::engine_config::support::hide_console_tokio(&mut cmd);
+    crate::support::hide_console_tokio(&mut cmd);
     let mut child = match cmd.spawn() {
         Ok(child) => child,
         Err(error) => return McpProbeResult::failed(format!("Couldn't start it: {error}")),
@@ -242,11 +242,11 @@ async fn probe_stdio_within(target: &ProbeTarget, timeout: Duration) -> McpProbe
     }
 }
 
-pub(crate) fn launch_command(program: &str) -> tokio::process::Command {
+pub fn launch_command(program: &str) -> tokio::process::Command {
     #[cfg(windows)]
     {
-        if let Some(path) = crate::engine_config::support::find_program(program) {
-            return crate::engines::resolve::command_for(&path);
+        if let Some(path) = crate::support::find_program(program) {
+            return (crate::host::host().command_for)(&path);
         }
     }
     tokio::process::Command::new(program)
@@ -254,7 +254,7 @@ pub(crate) fn launch_command(program: &str) -> tokio::process::Command {
 
 async fn finish_process(pid: u32, child: &mut tokio::process::Child) {
     if pid != 0 {
-        crate::engine_config::support::kill_process_group(pid);
+        crate::support::kill_process_group(pid);
     }
     let _ = child.start_kill();
     let _ = child.wait().await;
@@ -407,7 +407,7 @@ async fn probe_http(target: &ProbeTarget) -> McpProbeResult {
     let _ = rustls::crypto::ring::default_provider().install_default();
     let mut builder = reqwest::Client::builder().timeout(HTTP_TIMEOUT);
     if !is_loopback_url(&url) {
-        builder = crate::engine_config::proxy::apply_to_client(builder);
+        builder = crate::proxy::apply_to_client(builder);
     } else {
         builder = builder.no_proxy();
     }
@@ -569,7 +569,7 @@ fn initialize_request() -> Value {
         "params": {
             "protocolVersion": PROTOCOL_VERSION,
             "capabilities": {},
-            "clientInfo": { "name": CLIENT_NAME, "version": env!("CARGO_PKG_VERSION") },
+            "clientInfo": { "name": CLIENT_NAME, "version": crate::host::version() },
         },
     })
 }
@@ -627,7 +627,7 @@ fn error_message(error: &reqwest::Error) -> String {
     detail
 }
 
-pub(crate) fn expand_env(value: &str) -> String {
+pub fn expand_env(value: &str) -> String {
     if !value.contains("${") {
         return value.to_string();
     }

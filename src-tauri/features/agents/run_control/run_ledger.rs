@@ -1,7 +1,7 @@
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::Serialize;
 use serde_json::Value;
-use tauri::{AppHandle, Manager, Webview};
+use tauri::{AppHandle, Manager, Runtime, Webview};
 
 use super::tool_policy::RunFacts;
 use super::windows::account_of_window;
@@ -18,7 +18,7 @@ fn now_ms() -> i64 {
         .unwrap_or_default()
 }
 
-fn store(app: &AppHandle) -> Store {
+fn store<R: Runtime>(app: &AppHandle<R>) -> Store {
     app.state::<crate::app::runtime::MistyRuntime>()
         .environment
         .store()
@@ -38,7 +38,7 @@ fn settle_cut_off(rows: &mut [LedgerRow], session_started: i64, going: impl Fn(&
     }
 }
 
-fn store_if_ready(app: &AppHandle) -> Option<Store> {
+fn store_if_ready<R: Runtime>(app: &AppHandle<R>) -> Option<Store> {
     Some(
         app.try_state::<crate::app::runtime::MistyRuntime>()?
             .environment
@@ -204,7 +204,7 @@ fn in_order(job: impl FnOnce() + Send + 'static) {
         .send(Box::new(job));
 }
 
-pub(super) fn note_start(app: &AppHandle, run_id: &str, body: &Value) {
+pub(super) fn note_start<R: Runtime>(app: &AppHandle<R>, run_id: &str, body: &Value) {
     session_started();
     let Some(store) = store_if_ready(app) else {
         return;
@@ -300,9 +300,9 @@ pub(super) fn rows(
 }
 
 #[tauri::command]
-pub async fn agent_run_timeline(
-    app: AppHandle,
-    webview: Webview,
+pub async fn agent_run_timeline<R: Runtime>(
+    app: AppHandle<R>,
+    webview: Webview<R>,
     conversation_ids: Vec<String>,
     limit: Option<usize>,
 ) -> Result<Vec<LedgerRow>, String> {
@@ -331,3 +331,7 @@ pub async fn agent_run_timeline(
 #[cfg(test)]
 #[path = "run_ledger_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "run_ledger_command_tests.rs"]
+mod command_tests;

@@ -1,4 +1,4 @@
-export type ShortcutPlatform = "macos" | "windows" | "linux";
+export type ShortcutPlatform = "macos" | "windows";
 
 export type ShortcutScope = "global" | "workspace" | "tool:space";
 
@@ -10,7 +10,6 @@ export interface ShortcutBindingPair {
 interface ShortcutPlatformDefaults {
   macos: ShortcutBindingPair;
   windows: ShortcutBindingPair;
-  linux: ShortcutBindingPair;
 }
 
 export interface ShortcutCommandDefinition {

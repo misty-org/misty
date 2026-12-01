@@ -1,9 +1,9 @@
 // Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong).
 // See NOTICE.
 
-pub(crate) const DAY_MS: i64 = 86_400_000;
+pub const DAY_MS: i64 = 86_400_000;
 
-pub(crate) fn days_from_civil(year: i64, month: u32, day: u32) -> i64 {
+pub fn days_from_civil(year: i64, month: u32, day: u32) -> i64 {
     let y = if month <= 2 { year - 1 } else { year };
     let era = if y >= 0 { y } else { y - 399 } / 400;
     let yoe = y - era * 400;
@@ -13,7 +13,7 @@ pub(crate) fn days_from_civil(year: i64, month: u32, day: u32) -> i64 {
     era * 146_097 + doe - 719_468
 }
 
-pub(crate) fn civil_from_days(days: i64) -> (i64, u32, u32) {
+pub fn civil_from_days(days: i64) -> (i64, u32, u32) {
     let z = days + 719_468;
     let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
     let doe = z - era * 146_097;
@@ -26,12 +26,12 @@ pub(crate) fn civil_from_days(days: i64) -> (i64, u32, u32) {
     (if m <= 2 { y + 1 } else { y }, m, d)
 }
 
-pub(crate) fn format_day(days: i64) -> String {
+pub fn format_day(days: i64) -> String {
     let (y, m, d) = civil_from_days(days);
     format!("{y:04}-{m:02}-{d:02}")
 }
 
-pub(crate) fn parse_day(text: &str) -> Result<i64, String> {
+pub fn parse_day(text: &str) -> Result<i64, String> {
     let bytes = text.as_bytes();
     let shape_ok = bytes.len() == 10
         && bytes[4] == b'-'
@@ -69,7 +69,7 @@ fn digits(bytes: &[u8], start: usize, len: usize) -> Option<i64> {
     })
 }
 
-pub(crate) fn parse_iso_ms(text: &str) -> Option<i64> {
+pub fn parse_iso_ms(text: &str) -> Option<i64> {
     let b = text.trim().as_bytes();
     if b.len() < 19 || b[4] != b'-' || b[7] != b'-' || b[13] != b':' || b[16] != b':' {
         return None;
@@ -129,17 +129,17 @@ pub(crate) fn parse_iso_ms(text: &str) -> Option<i64> {
     Some(secs * 1000 + millis)
 }
 
-pub(crate) fn now_ms() -> i64 {
+pub fn now_ms() -> i64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_millis() as i64)
         .unwrap_or(0)
 }
 
-pub(crate) fn utc_today() -> String {
+pub fn utc_today() -> String {
     format_day(now_ms().div_euclid(DAY_MS))
 }
 
-pub(crate) fn local_day(ts_ms: i64, tz_offset_minutes: i32) -> i64 {
+pub fn local_day(ts_ms: i64, tz_offset_minutes: i32) -> i64 {
     (ts_ms + i64::from(tz_offset_minutes) * 60_000).div_euclid(DAY_MS)
 }

@@ -1,19 +1,18 @@
 import { platform as osPlatform } from "@/shared/platform/os";
 import { hasTauriInternals } from "./tauri";
 
-type DesktopOs = "macos" | "windows" | "linux";
+type DesktopOs = "macos" | "windows";
 
 export function desktopOs(): DesktopOs {
   if (hasTauriInternals()) {
     try {
       const value = osPlatform();
-      if (value === "macos" || value === "windows" || value === "linux") return value;
+      if (value === "macos" || value === "windows") return value;
     } catch {}
   }
   const hint = typeof navigator === "undefined" ? "" : navigator.platform || navigator.userAgent;
   if (/mac/i.test(hint)) return "macos";
-  if (/win/i.test(hint)) return "windows";
-  return "linux";
+  return "windows";
 }
 
 export function microphoneSettingsHint(): string {

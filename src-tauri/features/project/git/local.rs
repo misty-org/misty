@@ -199,3 +199,7 @@ fn folder_owners_blocking(folders: Vec<(String, std::path::PathBuf)>) -> Vec<Fol
         })
         .collect()
 }
+
+#[cfg(test)]
+#[path = "local_tests.rs"]
+mod local_tests;

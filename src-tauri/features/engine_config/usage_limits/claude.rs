@@ -33,12 +33,12 @@ const WINDOWS: [(&str, &str, i64, Option<&str>); 5] = [
 
 const STATUSES: [&str; 3] = ["allowed", "allowed_warning", "rejected"];
 
-pub(crate) struct ClaudeUpdate {
+pub struct ClaudeUpdate {
     pub windows: Vec<LimitWindow>,
     pub using_overage: bool,
 }
 
-pub(crate) fn parse_event(event: &Value) -> Option<ClaudeUpdate> {
+pub fn parse_event(event: &Value) -> Option<ClaudeUpdate> {
     let info = match event.get("rate_limit_info") {
         Some(info) => info,
         None if event.get("type").and_then(Value::as_str) == Some("rate_limit_event") => {

@@ -66,7 +66,7 @@ static STOPPED_EARLY: LazyLock<Mutex<HashSet<String>>> = LazyLock::new(Mutex::de
 const STOPPED_EARLY_KEPT: usize = 64;
 
 pub struct Op {
-    app: AppHandle,
+    app: Option<AppHandle>,
     window: String,
     id: String,
     label: &'static str,
@@ -92,7 +92,7 @@ impl Op {
         running.insert(id.to_owned(), stop.clone());
         drop(running);
         let op = Self {
-            app: app.clone(),
+            app: Some(app.clone()),
             window: window.to_owned(),
             id: id.to_owned(),
             label,
@@ -129,8 +129,25 @@ impl Op {
         }
     }
 
+    #[cfg(test)]
+    pub(crate) fn detached(window: &str, id: &str) -> Self {
+        Self {
+            app: None,
+            window: window.to_owned(),
+            id: id.to_owned(),
+            label: "",
+            stop: Arc::new(Stop::default()),
+            total: 0,
+            done: 0,
+            last: Instant::now(),
+        }
+    }
+
     fn emit(&self, item: Option<String>) {
-        let _ = self.app.emit_to(
+        let Some(app) = &self.app else {
+            return;
+        };
+        let _ = app.emit_to(
             EventTarget::labeled(self.window.clone()),
             EVENT,
             Payload {

@@ -170,3 +170,7 @@ pub(super) fn desktop_app(context: &Context) -> Result<Output, String> {
         "Opening this folder in the Codex desktop app.",
     ))
 }
+
+#[cfg(all(test, unix))]
+#[path = "handoff_tests.rs"]
+mod fake;

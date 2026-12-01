@@ -1,4 +1,4 @@
-import { appThemeChangedEvent, appThemeSnapshot } from "@/features/settings";
+import { appThemeChangedEvent, themeSurfaceColor } from "@/features/settings";
 import { revealMainWindow, setWindowSurface } from "@/native";
 import { appZoomChangedEvent, getAppliedAppRenderScale } from "@/shared/hooks/use_app_zoom";
 import { hasTauriInternals } from "@/shared/platform/tauri";
@@ -10,12 +10,12 @@ export function NativeWindowSetup() {
   useEffect(() => {
     if (hasTauriInternals() && platform() === "macos")
       document.documentElement.style.setProperty("--misty-modal-inset-top", "2.75rem");
-    if (!hasTauriInternals() || !["macos", "windows", "linux"].includes(platform())) return;
+    if (!hasTauriInternals() || !["macos", "windows"].includes(platform())) return;
     let disposed = false;
     let lastSurface = "";
     const syncSurface = async () => {
-      const color = appThemeSnapshot().tokens.surface;
-      if (disposed || color === lastSurface) return;
+      const color = themeSurfaceColor();
+      if (disposed || !color || color === lastSurface) return;
       await setWindowSurface(color);
       lastSurface = color;
     };

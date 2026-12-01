@@ -9,7 +9,7 @@ use super::core::*;
 use super::fsutil::*;
 
 pub(super) fn http_client() -> SkillResult<reqwest::Client> {
-    crate::engine_config::support::http_client()
+    crate::support::http_client()
         .map_err(|e| SkillError::other(format!("Failed to build HTTP client: {e}")))
 }
 

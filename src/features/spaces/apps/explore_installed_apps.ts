@@ -2,13 +2,13 @@ import { useNavigate } from "react-router-dom";
 import { permissionLines } from "./app_permissions";
 import { appRoute } from "./app_routes";
 import { catalogSource, registryApps, useRegistryApps } from "./third_party_apps";
-import { useAppServerDownloads, useInstalledApps } from "./use_installed_apps";
+import { useAppDownloads, useInstalledApps } from "./use_installed_apps";
 
 export function useExploreInstalledApps(spaceId: string) {
   const navigate = useNavigate();
   const { apps, error, reload, install, remove } = useInstalledApps();
   const listed = useRegistryApps();
-  const downloads = useAppServerDownloads();
+  const downloads = useAppDownloads();
   const here = new Map((apps ?? []).map((app) => [app.app_id, app] as const));
   return {
     listed,

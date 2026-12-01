@@ -8,7 +8,7 @@ use serde_json::json;
 use tauri::{AppHandle, Emitter, Manager, State, Webview};
 use voice_speech::Speech;
 
-use super::super::voicebox::Speaker;
+use super::super::voice_model::{self, Speaker};
 use super::*;
 
 fn play_and_wait(
@@ -47,7 +47,7 @@ pub async fn speech_say(
 ) -> Result<(), String> {
     require_person(&webview)?;
     let text: String = text.chars().take(20_000).collect();
-    if text.trim().is_empty() || !super::super::voicebox::usable() {
+    if text.trim().is_empty() || !voice_model::usable(&app) {
         return Ok(());
     }
     stop_speaking(&state);
@@ -301,17 +301,10 @@ pub async fn speech_render(
 pub fn dialogue_voices(app: &AppHandle, first: Option<&str>) -> Result<Vec<Speaker>, String> {
     let state = app.state::<SpeechState>();
     let opened = speaker(app, &state, first)?;
-    let second = if opened.voice() == Some(SECOND_VOICE) {
-        FIRST_VOICE
-    } else {
-        SECOND_VOICE
-    };
-    let other = speaker(app, &state, Some(second))?;
+    let second = voice_model::other_voice(app, opened.voice());
+    let other = speaker(app, &state, second.as_deref())?;
     Ok(vec![opened, other])
 }
-
-const FIRST_VOICE: &str = "qwen-ryan";
-const SECOND_VOICE: &str = "qwen-serena";
 
 #[tauri::command]
 pub async fn speech_preview(

@@ -5,9 +5,9 @@ use super::{
     candidate_paths, first_existing, grok_home, source_spec, Fields, Source, Toggle,
     REASON_JSONC_READONLY,
 };
-use crate::engine_config::mcp::config::{file_hash, object_keys, read_text, redact_url};
-use crate::engine_config::mcp::probe::ProbeTarget;
-use crate::engine_config::mcp::{parse_json, McpConfigEntry, McpError};
+use crate::mcp::config::{file_hash, object_keys, read_text, redact_url};
+use crate::mcp::probe::ProbeTarget;
+use crate::mcp::{parse_json, McpConfigEntry, McpError};
 use serde_json::{Map, Value};
 use std::path::Path;
 use toml_edit::DocumentMut;
@@ -159,7 +159,7 @@ pub(super) fn build_entry(
         name: name.to_string(),
         source: source.id.to_string(),
         scope: source.scope.to_string(),
-        workspace_file: crate::engine_config::mcp::source_in_workspace(source.id),
+        workspace_file: crate::mcp::source_in_workspace(source.id),
         path: path.to_string_lossy().into_owned(),
         format: source.format.to_string(),
         enabled: entry_enabled(source, spec_object),
@@ -311,7 +311,7 @@ pub(super) fn read_toml_source(
             name: name.to_string(),
             source: source.id.to_string(),
             scope: source.scope.to_string(),
-            workspace_file: crate::engine_config::mcp::source_in_workspace(source.id),
+            workspace_file: crate::mcp::source_in_workspace(source.id),
             path: path.to_string_lossy().into_owned(),
             format: "toml".to_string(),
             enabled,
@@ -346,7 +346,7 @@ pub(super) fn string_array(document: &DocumentMut, key: &str) -> Result<Vec<Stri
     }
 }
 
-pub(crate) fn probe_target_from_json(object: &Map<String, Value>, fields: Fields) -> ProbeTarget {
+pub fn probe_target_from_json(object: &Map<String, Value>, fields: Fields) -> ProbeTarget {
     let (command, args) = command_and_args_raw(object, fields);
     ProbeTarget {
         command,
@@ -361,7 +361,7 @@ pub(crate) fn probe_target_from_json(object: &Map<String, Value>, fields: Fields
     }
 }
 
-pub(crate) fn probe_target_from_toml(
+pub fn probe_target_from_toml(
     table: &dyn toml_edit::TableLike,
     fields: Fields,
 ) -> ProbeTarget {
@@ -453,7 +453,7 @@ fn command_and_args_raw(
     }
 }
 
-pub(crate) fn probe_target_for_source(
+pub fn probe_target_for_source(
     source: &Source,
     name: &str,
     workspace: Option<&str>,

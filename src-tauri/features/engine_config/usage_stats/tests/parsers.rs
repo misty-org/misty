@@ -2,9 +2,9 @@
 // See NOTICE.
 
 use super::*;
-use crate::engine_config::usage_stats::store;
-use crate::engine_config::usage_stats::time::parse_iso_ms;
-use crate::engine_config::usage_stats::types::Tokens;
+use crate::usage_stats::store;
+use crate::usage_stats::time::parse_iso_ms;
+use crate::usage_stats::types::Tokens;
 
 fn store_all(scratch: &Scratch, events: &[UsageEvent]) -> rusqlite::Connection {
     let conn = scratch.db();

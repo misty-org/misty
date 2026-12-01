@@ -31,10 +31,5 @@ objc2-foundation = { version = "0.3.2", default-features = false, features = ["s
 [target.'cfg(target_os = "windows")'.dependencies]
 wasapi = "0.24"
 
-# PulseAudio's client library (MIT or Apache-2.0 bindings; libpulse itself is LGPL-2.1), which
-# PipeWire also answers through pipewire-pulse.
-[target.'cfg(target_os = "linux")'.dependencies]
-libpulse-binding = "2.30"
-
 [dev-dependencies]
 serde_json = "1"

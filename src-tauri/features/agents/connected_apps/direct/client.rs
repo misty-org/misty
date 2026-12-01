@@ -183,3 +183,7 @@ pub async fn read_resource(
     let mut session = Session::open(http, url, token).await?;
     session.call("resources/read", json!({ "uri": uri })).await
 }
+
+#[cfg(test)]
+#[path = "client_tests.rs"]
+mod tests;

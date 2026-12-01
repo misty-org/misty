@@ -1,7 +1,7 @@
 use std::sync::LazyLock;
 
 use serde_json::json;
-use tauri::{AppHandle, Emitter, State, Webview};
+use tauri::{AppHandle, Emitter, Runtime, State, Webview};
 
 use super::*;
 use crate::models::install::{download_to, unpack};
@@ -39,8 +39,8 @@ pub async fn speech_install(
 static VAD_INSTALL: LazyLock<tokio::sync::Mutex<()>> =
     LazyLock::new(|| tokio::sync::Mutex::new(()));
 
-async fn install_all(
-    app: &AppHandle,
+async fn install_all<R: Runtime>(
+    app: &AppHandle<R>,
     owner: &str,
     id: &str,
     package: &Package,
@@ -80,8 +80,8 @@ async fn install_all(
     Ok(())
 }
 
-async fn install_package(
-    app: &AppHandle,
+async fn install_package<R: Runtime>(
+    app: &AppHandle<R>,
     owner: &str,
     id: &str,
     package: &Package,
@@ -150,3 +150,7 @@ async fn install_package(
         .map_err(|error| error.to_string())?;
     Ok(())
 }
+
+#[cfg(test)]
+#[path = "install_tests.rs"]
+mod tests;

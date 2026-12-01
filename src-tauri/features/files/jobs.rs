@@ -19,8 +19,6 @@ pub fn register(kinds: &mut Kinds) {
     kinds.add::<crate::sources_app::transfer::SourceTransferJob>();
     kinds.add::<crate::sources_app::transcribe::TranscribeJob>();
     kinds.add::<crate::sources_app::archives::ExportJob>();
-    kinds.add::<crate::files::footage::ShotsJob>();
-    kinds.add::<crate::files::footage::ProxyJob>();
 }
 
 static BY_OP: LazyLock<Mutex<HashMap<String, JobId>>> = LazyLock::new(Mutex::default);

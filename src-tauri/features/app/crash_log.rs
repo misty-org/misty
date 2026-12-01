@@ -74,3 +74,7 @@ pub fn app_reveal_crash_log(webview: tauri::Webview, app: tauri::AppHandle) -> R
         .reveal_item_in_dir(path)
         .map_err(|error| error.to_string())
 }
+
+#[cfg(test)]
+#[path = "crash_log_tests.rs"]
+mod tests;

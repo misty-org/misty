@@ -56,16 +56,14 @@ export {
   type Machine,
 } from "./speech_models";
 export {
-  useVoicebox,
-  useVoiceboxProgress,
-  useVoiceboxVoices,
-  voiceboxState,
-  voiceboxVoices,
-  warmVoicebox,
-  VOICEBOX_APP_ID,
-  type VoiceboxState,
-  type VoiceboxVoice,
-} from "./voicebox";
+  modelVoices,
+  useVoiceModel,
+  useVoices,
+  voiceModelState,
+  warmVoiceModel,
+  type Voice,
+  type VoiceModelState,
+} from "./voice_model";
 export { vocativeRouting } from "./vocative_route";
 export { matchVocative, type Vocative } from "./vocative";
 export { noteAsk } from "./capture/open_note";

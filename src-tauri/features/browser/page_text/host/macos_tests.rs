@@ -1,6 +1,6 @@
 #![allow(clippy::disallowed_methods, clippy::disallowed_types)]
 
-use std::{net::TcpListener, path::Path, time::Instant};
+use std::{net::TcpListener, path::Path};
 
 use agent_runs::{InProcessPageReader, PageReader};
 use serde::Deserialize;
@@ -205,27 +205,4 @@ mod confinement {
         assert!(!environment.iter().any(|name| name == "MISTY_TEST_SECRET"));
         std::env::remove_var("MISTY_TEST_SECRET");
     }
-}
-
-#[tokio::test]
-#[ignore]
-async fn how_long_a_read_takes() {
-    let lines: String = (0..2000)
-        .map(|index| format!("<p>Plan {index} costs $10 a month.</p>"))
-        .collect();
-    let page = format!("<html><body>{lines}</body></html>");
-    let mut times = Vec::new();
-    for _ in 0..30 {
-        let started = Instant::now();
-        ConfinedPageReader
-            .read(&page, "text/html", "plans", 15_000)
-            .await
-            .unwrap();
-        times.push(started.elapsed());
-    }
-    times.sort();
-    eprintln!(
-        "first-sorted {:?} median {:?} last {:?}",
-        times[0], times[15], times[29]
-    );
 }

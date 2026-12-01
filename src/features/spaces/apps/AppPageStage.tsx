@@ -172,33 +172,12 @@ export function AppPageStage({
   useEffect(() => {
     const link = createAppPageLink(mount);
     const page: AppPageView = {
-      snapshot: () =>
-        invoke<{ dataUrl: string; width: number; height: number }>("space_app_page_snapshot", {
-          request: { mount },
-        }),
-      agent: (operation, args = {}) =>
-        invoke<Record<string, unknown>>("space_app_page_agent", {
-          request: { mount, operation, args },
-        }),
-      input: (action, viewport, editable) =>
-        invoke("space_app_page_input", { request: { mount, action, viewport, editable } }),
-      picture: (input) =>
-        invoke<Record<string, unknown>>("space_app_page_picture", { request: { mount, input } }),
-      emulate: (input) =>
-        invoke<Record<string, unknown>>("space_app_page_emulate", { request: { mount, input } }),
-      pdf: (runId, path) =>
-        invoke<Record<string, unknown>>("space_app_page_pdf", { request: { mount, runId, path } }),
-      history: (direction) =>
-        invoke<Record<string, unknown>>("space_app_page_navigate", {
-          request: { mount, history: direction },
-        }),
-      steps: (input) =>
-        invoke<Record<string, unknown>>("space_app_page_steps", { request: { mount, input } }),
+      mount,
       onPoint: (listener) => {
-        const stop = listen<{ mount: string; x: number; y: number }>(
+        const stop = listen<{ mount: string; agent: string; x: number; y: number }>(
           "misty://app-page-point",
           (event) => {
-            if (event.payload.mount === mount) listener([event.payload.x, event.payload.y]);
+            if (event.payload.mount === mount) listener(event.payload);
           },
         );
         return () => void stop.then((off) => off());

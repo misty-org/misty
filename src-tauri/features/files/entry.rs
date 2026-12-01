@@ -102,11 +102,6 @@ fn hidden_by_system(meta: &std::fs::Metadata) -> bool {
     meta.st_flags() & UF_HIDDEN != 0
 }
 
-#[cfg(all(unix, not(target_os = "macos")))]
-fn hidden_by_system(_meta: &std::fs::Metadata) -> bool {
-    false
-}
-
 #[cfg(target_os = "macos")]
 pub(crate) fn hidden_item(_folder: &Path, item: &DirItem) -> bool {
     item.flags & UF_HIDDEN != 0
@@ -120,11 +115,6 @@ pub(crate) fn hidden_item(folder: &Path, item: &DirItem) -> bool {
 #[cfg(windows)]
 pub(crate) fn hidden_at(real: &Path) -> bool {
     fs_disk::symlink_metadata(real).is_ok_and(|meta| hidden_by_system(&meta))
-}
-
-#[cfg(all(unix, not(target_os = "macos")))]
-pub(crate) fn hidden_at(_real: &Path) -> bool {
-    false
 }
 
 #[derive(Clone, Copy, Debug)]

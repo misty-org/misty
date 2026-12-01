@@ -38,7 +38,7 @@ const SCREEN_DEADLINE: Duration = Duration::from_secs(20);
 
 #[path = "sign_in_plans.rs"]
 mod plans;
-pub(crate) use plans::remembered_sign_in;
+pub use plans::remembered_sign_in;
 pub use plans::Asks;
 use plans::{
     google_sign_in_choice, needs_version, pasted_code, remembers_sign_in, shown_command,
@@ -63,7 +63,7 @@ struct Session {
 impl Session {
     fn record(&self) {
         if let Some((engine, signed_in)) = &self.remember {
-            let _ = crate::engines::support::settings::set_signed_in_here(engine, *signed_in);
+            let _ = crate::engine_support::settings::set_signed_in_here(engine, *signed_in);
         }
     }
 }

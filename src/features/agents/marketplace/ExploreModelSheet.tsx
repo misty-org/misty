@@ -23,7 +23,6 @@ const purpose = {
   text: "For searching your files by what they mean",
   picture: "For finding photos by words and naming what they show",
   captions: "For describing your pictures in a sentence, so search finds them",
-  faces: "For finding the people in your pictures, once you turn it on",
 } as const;
 
 function languagesFact(languages: readonly string[]) {

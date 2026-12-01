@@ -81,11 +81,22 @@ async fn facts_of_request(app: &AppHandle, run_id: &str) -> RunFacts {
 }
 
 async fn family(app: &AppHandle, facts: &RunFacts) -> Vec<String> {
+    family_with(facts, |run| async move {
+        facts_of_run(app, &run).await.parent_run_id
+    })
+    .await
+}
+
+async fn family_with<F, Parent>(facts: &RunFacts, mut parent_of: F) -> Vec<String>
+where
+    F: FnMut(String) -> Parent,
+    Parent: std::future::Future<Output = String>,
+{
     let mut runs = vec![facts.run_id.clone()];
     let mut parent = facts.parent_run_id.clone();
     while !parent.is_empty() && runs.len() < MAX_FAMILY && !runs.contains(&parent) {
         runs.push(parent.clone());
-        parent = facts_of_run(app, &parent).await.parent_run_id;
+        parent = parent_of(parent.clone()).await;
     }
     runs
 }
@@ -108,6 +119,21 @@ fn refusal_of(answer: confirm::Answer, title: &str) -> Option<LocalToolOutcome> 
 pub(crate) enum Admission {
     Run(Value),
     Done(LocalToolOutcome),
+}
+
+enum Judged {
+    Run(Value),
+    Refused(LocalToolOutcome),
+    Ask(&'static str, String, Value),
+}
+
+fn judge(store: &Store, facts: &RunFacts, runs: &[String], name: &str, input: Value) -> Judged {
+    let taint = run_taint::load(store, runs);
+    match decide(facts, &taint, name, &input) {
+        Decision::Run => Judged::Run(input),
+        Decision::Refuse { code, message } => Judged::Refused(rejected(code, message)),
+        Decision::Ask { kind, why } => Judged::Ask(kind, why, input),
+    }
 }
 
 async fn ask(
@@ -169,12 +195,11 @@ pub(crate) async fn admit(
         return Admission::Done(rejected("taken_over", message.to_owned()));
     }
     let runs = family(app, facts).await;
-    let taint = run_taint::load(store, &runs);
     let input = prepared_input(&call.name, &call.input);
-    match decide(facts, &taint, &call.name, &input) {
-        Decision::Run => Admission::Run(input),
-        Decision::Refuse { code, message } => Admission::Done(rejected(code, message)),
-        Decision::Ask { kind, why } => {
+    match judge(store, facts, &runs, &call.name, input) {
+        Judged::Run(input) => Admission::Run(input),
+        Judged::Refused(outcome) => Admission::Done(outcome),
+        Judged::Ask(kind, why, input) => {
             match ask(app, store, facts, &runs, call, kind, &why).await {
                 Some(refused) => Admission::Done(refused),
                 None => {
@@ -215,17 +240,14 @@ pub(crate) async fn program_opens(
         input: serde_json::json!({ "url": url }),
     };
     let runs = family(app, &active.facts).await;
-    let taint = run_taint::load(store, &runs);
     let auto = RunFacts {
         auto: true,
         ..active.facts.clone()
     };
-    let outcome = match decide(&auto, &taint, &call.name, &call.input) {
-        Decision::Run => None,
-        Decision::Refuse { code, message } => Some(rejected(code, message)),
-        Decision::Ask { kind, why } => {
-            ask(app, store, &active.facts, &runs, &call, kind, &why).await
-        }
+    let outcome = match judge(store, &auto, &runs, &call.name, call.input.clone()) {
+        Judged::Run(_) => None,
+        Judged::Refused(outcome) => Some(outcome),
+        Judged::Ask(kind, why, _) => ask(app, store, &active.facts, &runs, &call, kind, &why).await,
     };
     match outcome {
         None => Ok(()),
@@ -473,3 +495,11 @@ mod tests {
         assert!(grants_of(&rows, "").is_empty());
     }
 }
+
+#[cfg(test)]
+#[path = "tool_gate_tests.rs"]
+mod more_tests;
+
+#[cfg(test)]
+#[path = "tool_gate_judge_tests.rs"]
+mod judge_tests;

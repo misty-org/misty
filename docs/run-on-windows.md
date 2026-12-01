@@ -7,8 +7,8 @@ has calls on, and the steps for testing calls between two computers. Commands ar
 
 Know these before testing, so a gap isn't mistaken for a bug:
 
-- **Engines' no-asking modes.** They're offered only where the engine's folder sandbox runs (macOS, and Linux
-  with bwrap), so Windows shows only the asking modes.
+- **Engines' no-asking modes.** They're offered only where the engine's folder sandbox runs (macOS), so
+  Windows shows only the asking modes.
 - **Space apps' own tools** (an app's program, `apps/program.rs`) don't run, since Misty can't confine them on
   Windows yet. Pictures of an app's window aren't taken either.
 - **Screen share in a call** goes through WebView2 and hasn't been tried on Windows.
@@ -102,8 +102,8 @@ commit, under "Source folders whose names match the rules above."
 ## 4. A server with calls on
 
 Both computers have to use the same server, with calls on. The local dev stack (`misty server up`) has no
-LiveKit, so it can't carry calls. Use a server set up as in misty-docs'
-[Set up a server](https://github.com/misty-org/misty-docs/blob/main/content/self-hosting/set-up-a-server.md), on a
+LiveKit, so it can't carry calls. Use a server set up as in the docs'
+[Set up a server](https://mistysys.com/docs/self-hosting/set-up-a-server), on a
 computer that stays on: a VPS, or your Mac.
 
 1. Follow that guide, with `MISTY_ENVIRONMENT=production` and `MISTY_CALLS=1` in `misty.env`, in the server's

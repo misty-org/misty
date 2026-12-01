@@ -94,11 +94,8 @@ function NewAgentDialog({
         icon: "",
         avatar: {},
         voice,
-        model_mode: "automatic",
-        model_id: "",
         reasoning_effort: "",
         enabled: true,
-        default_run_mode: "ask",
         engine: picked.id,
       });
       onMade(agent);

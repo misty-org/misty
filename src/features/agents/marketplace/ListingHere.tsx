@@ -6,7 +6,6 @@ import { registryInstalls } from "@/native/registry";
 
 import {
   Button,
-  CatalogNames,
   Field,
   Input,
   Mark,
@@ -27,7 +26,6 @@ import {
   useReadyEngines,
   useInstallRecords,
   useSkillsHere,
-  useTemplateAgents,
 } from "./explore_installs";
 
 import { failureText } from "./explore_index";
@@ -35,7 +33,6 @@ import type { ListingItem } from "./explore_view";
 
 export function ListingHere({ item }: { item: ListingItem }) {
   if (item.kind === "skills") return <SkillHere entry={item.entry} />;
-  if (item.kind === "templates") return <TemplateHere entry={item.entry} />;
   if (item.kind === "plugins") return <PluginHere entry={item.entry} />;
   return <McpHere entry={item.entry} />;
 }
@@ -152,16 +149,6 @@ function PluginHere({ entry }: { entry: PluginEntry }) {
       />
       {dialog}
     </>
-  );
-}
-
-function TemplateHere({ entry }: { entry: ListingEntry }) {
-  const made = useTemplateAgents()(entry);
-  if (!made.length) return null;
-  return (
-    <StoreSheetSection title="Agents made from it">
-      <CatalogNames names={made.map((agent) => agent.name)} />
-    </StoreSheetSection>
   );
 }
 

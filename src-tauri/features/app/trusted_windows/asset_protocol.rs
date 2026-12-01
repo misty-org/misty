@@ -197,3 +197,7 @@ mod tests {
         );
     }
 }
+
+#[cfg(test)]
+#[path = "asset_protocol_tests.rs"]
+mod more_tests;

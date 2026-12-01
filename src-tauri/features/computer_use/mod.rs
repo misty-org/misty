@@ -8,15 +8,12 @@
 //! action, Auto and Bypass go on, and Plan only looks. What stays here:
 //! - the OS permission status and the System Settings links (macOS is the only platform that
 //!   gates this; elsewhere the driver works as it is),
-//! - Escape to stop, watched while an engine acts (on X11; Wayland lets no app watch the keyboard,
-//!   so there the compositor's own sharing indicator stops it),
+//! - Escape to stop, watched while an engine acts,
 //! - the virtual cursor (overlay.rs).
 
 mod ax;
 pub(crate) mod driver;
 pub(crate) mod overlay;
-#[cfg(target_os = "linux")]
-mod portal;
 pub(crate) mod tools;
 
 use std::collections::HashSet;
@@ -116,13 +113,7 @@ fn escape_down() -> bool {
         // SAFETY: a plain query of the key's state.
         (unsafe { GetAsyncKeyState(i32::from(VK_ESCAPE)) } as u16 & 0x8000) != 0
     }
-    #[cfg(target_os = "linux")]
-    {
-        const ESCAPE: u32 = 0xff1b;
-        !crate::agents::desktop_control::linux::wayland_session()
-            && crate::agents::desktop_control::linux::x11::key_down(ESCAPE)
-    }
-    #[cfg(not(any(target_os = "macos", windows, target_os = "linux")))]
+    #[cfg(not(any(target_os = "macos", windows)))]
     {
         false
     }
@@ -152,7 +143,7 @@ fn watch_escape(app: &AppHandle) {
     });
 }
 
-fn stop_run(app: &AppHandle, run_id: &str) {
+fn stop_run<R: tauri::Runtime>(app: &AppHandle<R>, run_id: &str) {
     stopped_runs().insert(run_id.to_string());
     let ended = remove_active(run_id);
     overlay::hide();
@@ -180,16 +171,18 @@ pub(crate) fn release(run_id: &str) {
     }
     if active().is_empty() {
         overlay::hide();
-        #[cfg(target_os = "linux")]
-        portal::end();
     }
 }
 
 #[tauri::command]
 pub fn computer_use_stop(app: AppHandle) {
+    stop_all(&app);
+}
+
+fn stop_all<R: tauri::Runtime>(app: &AppHandle<R>) {
     let runs: Vec<String> = active().iter().cloned().collect();
     for run in runs {
-        stop_run(&app, &run);
+        stop_run(app, &run);
     }
 }
 
@@ -215,3 +208,7 @@ pub(crate) fn acting<T>(app: &AppHandle, run_id: &str, work: impl FnOnce() -> T)
 pub fn init(app: &AppHandle) {
     overlay::init(app);
 }
+
+#[cfg(test)]
+#[path = "mod_tests.rs"]
+mod tests;

@@ -37,7 +37,6 @@ function View() {
 let root: Root;
 let container: HTMLDivElement;
 beforeEach(() => {
-  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers();
   vi.clearAllMocks();
   mocks.generation = 1;

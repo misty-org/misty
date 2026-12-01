@@ -4,7 +4,7 @@ import { runInNewContext } from "node:vm";
 import test from "node:test";
 
 const script = readFileSync(
-  new URL("../src-tauri/features/browser/kiri_link/scripts/background.js", import.meta.url),
+  new URL("../harness/crates/page-runtime/js/browser/background.js", import.meta.url),
   "utf8",
 );
 test("native background reporting coalesces changes and sends only changed colors", () => {

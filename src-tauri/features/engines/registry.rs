@@ -524,3 +524,7 @@ pub(crate) fn next_virtual_pid() -> u32 {
 #[cfg(test)]
 #[path = "registry_tests.rs"]
 mod registry_tests;
+
+#[cfg(test)]
+#[path = "registry_more_tests.rs"]
+mod registry_more_tests;

@@ -10,17 +10,13 @@ const mocks = vi.hoisted(() => ({
   zoom: vi.fn(),
   platform: vi.fn(),
   background: vi.fn(),
-  theme: "#131313",
+  theme: "#0f0f11",
 }));
 vi.mock("@/features/settings", () => ({
   settingsBoolean: () => true,
   useSettingsStore: (select: (state: { settings: null }) => unknown) => select({ settings: null }),
   appThemeChangedEvent: "misty://app-theme-changed",
-  appThemeSnapshot: () => ({
-    tokens: {
-      surface: mocks.theme,
-    },
-  }),
+  themeSurfaceColor: () => mocks.theme,
 }));
 vi.mock("@/native", () => ({
   revealMainWindow: mocks.reveal,
@@ -34,9 +30,7 @@ vi.mock("@/shared/hooks/use_app_zoom", async (importOriginal) => {
     getAppliedAppRenderScale: () => actual.appZoomRenderScale(1.4),
   };
 });
-vi.mock("@/shared/platform/tauri", () => ({
-  hasTauriInternals: () => true,
-}));
+vi.mock("@/shared/platform/tauri", () => import("@/tests/mocks/tauri_host"));
 vi.mock("@tauri-apps/api/webview", () => ({
   getCurrentWebview: () => ({
     setZoom: mocks.zoom,
@@ -54,7 +48,7 @@ beforeEach(() => {
   mocks.platform.mockReturnValue("macos");
   mocks.zoom.mockResolvedValue(undefined);
   mocks.background.mockResolvedValue(undefined);
-  mocks.theme = "#131313";
+  mocks.theme = "#0f0f11";
   mocks.reveal.mockResolvedValue(undefined);
   Object.defineProperty(document, "fonts", {
     configurable: true,
@@ -85,7 +79,7 @@ describe("main window readiness", () => {
     await act(async () => {
       await vi.runAllTimersAsync();
     });
-    expect(mocks.background).toHaveBeenLastCalledWith("#131313");
+    expect(mocks.background).toHaveBeenLastCalledWith("#0f0f11");
     mocks.theme = "#fafafa";
     await act(async () => {
       window.dispatchEvent(new Event("misty://app-theme-changed"));

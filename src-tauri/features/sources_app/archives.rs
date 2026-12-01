@@ -692,3 +692,7 @@ pub(crate) fn follow_daily(app: tauri::AppHandle) {
         }
     });
 }
+
+#[cfg(test)]
+#[path = "archives_tests.rs"]
+mod archives_tests;

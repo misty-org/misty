@@ -765,3 +765,7 @@ pub(crate) fn push_session_id(value: &Value, key: &str, out: &mut Vec<EngineEven
 #[cfg(test)]
 #[path = "events_tests.rs"]
 mod tool_args_tests;
+
+#[cfg(test)]
+#[path = "events_todo_tests.rs"]
+mod todo_tests;

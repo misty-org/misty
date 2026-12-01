@@ -8,7 +8,7 @@ use std::{
 use serde_json::json;
 #[cfg(target_os = "macos")]
 use tauri::Emitter;
-use tauri::{AppHandle, Manager, Webview};
+use tauri::{AppHandle, Manager, Runtime, Webview};
 
 const SAME_NOTICE: Duration = Duration::from_secs(60);
 const TITLE_CHARS: usize = 120;
@@ -40,7 +40,7 @@ fn clip(text: &str, limit: usize) -> String {
     clipped
 }
 
-fn misty_in_front(app: &AppHandle) -> bool {
+fn misty_in_front<R: Runtime>(app: &AppHandle<R>) -> bool {
     app.windows()
         .values()
         .any(|window| window.is_focused().unwrap_or(false))
@@ -92,18 +92,15 @@ fn show(app: &AppHandle, _label: String, title: String, body: String, _route: St
     let _ = app.notification().builder().title(title).body(body).show();
 }
 
-#[tauri::command]
-pub fn agent_run_notify(
-    app: AppHandle,
-    webview: Webview,
-    run_id: String,
-    kind: String,
-    title: String,
-    body: String,
-    route: String,
+fn run_notice_due<R: Runtime>(
+    app: &AppHandle<R>,
+    webview: &Webview<R>,
+    run_id: &str,
+    kind: &str,
+    route: &str,
 ) -> Result<bool, String> {
-    super::local_runs::window_of_run(&webview, &run_id)?;
-    if !matches!(kind.as_str(), "finished" | "failed" | "needs-you") {
+    super::local_runs::window_of_run(webview, run_id)?;
+    if !matches!(kind, "finished" | "failed" | "needs-you") {
         return Err("That isn't something a notice says.".into());
     }
     if !route.starts_with("/agents?") {
@@ -115,7 +112,41 @@ pub fn agent_run_notify(
         &key,
         Instant::now(),
     );
-    if !first || misty_in_front(&app) {
+    Ok(first && !misty_in_front(app))
+}
+
+fn message_notice_due<R: Runtime>(
+    app: &AppHandle<R>,
+    webview: &Webview<R>,
+    message_id: &str,
+    route: &str,
+) -> Result<bool, String> {
+    if !crate::browser::app_windows::is_person_window(webview.label()) {
+        return Err("Only the main workspace can send notices".into());
+    }
+    if !(route.starts_with("/spaces/") || route.starts_with("/dms/")) {
+        return Err("A notice opens a chat.".into());
+    }
+    let key = format!("{message_id}:message");
+    let first = first_ask(
+        &mut sent().lock().unwrap_or_else(PoisonError::into_inner),
+        &key,
+        Instant::now(),
+    );
+    Ok(first && !misty_in_front(app))
+}
+
+#[tauri::command]
+pub fn agent_run_notify(
+    app: AppHandle,
+    webview: Webview,
+    run_id: String,
+    kind: String,
+    title: String,
+    body: String,
+    route: String,
+) -> Result<bool, String> {
+    if !run_notice_due(&app, &webview, &run_id, &kind, &route)? {
         return Ok(false);
     }
     show(
@@ -137,19 +168,7 @@ pub fn chat_message_notify(
     body: String,
     route: String,
 ) -> Result<bool, String> {
-    if !crate::browser::app_windows::is_person_window(webview.label()) {
-        return Err("Only the main workspace can send notices".into());
-    }
-    if !(route.starts_with("/spaces/") || route.starts_with("/dms/")) {
-        return Err("A notice opens a chat.".into());
-    }
-    let key = format!("{message_id}:message");
-    let first = first_ask(
-        &mut sent().lock().unwrap_or_else(PoisonError::into_inner),
-        &key,
-        Instant::now(),
-    );
-    if !first || misty_in_front(&app) {
+    if !message_notice_due(&app, &webview, &message_id, &route)? {
         return Ok(false);
     }
     show(
@@ -186,3 +205,7 @@ mod tests {
         assert_eq!(clip("abcdef", 4), "abc…");
     }
 }
+
+#[cfg(test)]
+#[path = "run_notices_tests.rs"]
+mod due_tests;

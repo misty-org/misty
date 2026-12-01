@@ -338,3 +338,36 @@ fn session_state_follows_only_what_changed() {
     let chunk = json!({"update": {"sessionUpdate": "agent_message_chunk", "content": {"type": "text", "text": "hi"}}});
     assert!(session_state_update(&chunk).is_none());
 }
+
+#[test]
+fn session_id_is_read_from_the_first_field_present() {
+    let fields = ["/sessionId", "/session_id", "/id", "/_meta/sessionId"];
+    assert_eq!(
+        extract_session_id(&json!({ "sessionId": "s-new", "models": {} }), &fields),
+        Some("s-new".to_string())
+    );
+    assert_eq!(
+        extract_session_id(&json!({ "_meta": { "sessionId": "s-loaded" } }), &fields),
+        Some("s-loaded".to_string())
+    );
+    assert_eq!(extract_session_id(&json!({ "id": "s-id" }), &fields[..2]), None);
+    assert_eq!(extract_session_id(&json!({ "session_id": " " }), &fields), None);
+}
+
+#[test]
+fn usage_preserves_context_occupancy_and_window() {
+    assert_eq!(
+        usage_update(
+            &json!({"update": {"sessionUpdate": "usage_update", "used": 29000, "size": 262144}})
+        ),
+        Some(json!({"input_tokens": 29000, "used": 29000, "model_context_window": 262144}))
+    );
+    assert!(usage_update(&json!({"update": {"sessionUpdate": "agent_message_chunk"}})).is_none());
+    let empty =
+        usage_update(&json!({"update": {"sessionUpdate": "usage_update", "used": 0, "size": 1}}))
+            .unwrap();
+    assert_eq!(
+        crate::engines::bridge::context_usage(&empty),
+        (None, Some(1))
+    );
+}

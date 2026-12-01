@@ -313,3 +313,7 @@ pub async fn apps_view_read(
     let owner = person(&webview)?;
     read(&owner, &connection, &uri).await
 }
+
+#[cfg(test)]
+#[path = "views_tests.rs"]
+mod tests;

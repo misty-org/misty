@@ -163,3 +163,7 @@ mod tests {
         assert!(!shortcut_token_matches(&state, "tab-b", "secret-a"));
     }
 }
+
+#[cfg(test)]
+#[path = "shortcuts_tests.rs"]
+mod more_tests;

@@ -1,7 +1,7 @@
 use std::path::Path;
 
 use super::{hermes_launchers, maker_builds, node_runtime, npm_package, support, ProgressReporter};
-use crate::engines::support::paths::{engine_install_dir, InstallRoot};
+use crate::engine_support::paths::{engine_install_dir, InstallRoot};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Route {
@@ -119,7 +119,7 @@ fn npm_global_args(package: &str) -> Vec<String> {
 
 pub(super) fn computer_npm() -> Option<String> {
     let found = support::find_program("npm")?;
-    let runtime = crate::engines::support::paths::node_runtime_dir();
+    let runtime = crate::engine_support::paths::node_runtime_dir();
     (!found.starts_with(&runtime)).then(|| found.to_string_lossy().into_owned())
 }
 
@@ -356,7 +356,7 @@ async fn run_program(
         command.env(key, value);
     }
     if misty_node {
-        let mut dirs = vec![crate::engines::support::paths::node_runtime_bin_dir()];
+        let mut dirs = vec![crate::engine_support::paths::node_runtime_bin_dir()];
         dirs.extend(std::env::split_paths(&support::search_path()));
         if let Ok(path) = std::env::join_paths(dirs) {
             command.env("PATH", path);

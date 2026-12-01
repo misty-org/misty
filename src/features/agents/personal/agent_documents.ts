@@ -13,12 +13,33 @@ export interface StoredAgent {
 export const agentOrder = (a: AgentProfile, b: AgentProfile) =>
   Number(b.system_managed) - Number(a.system_managed) || a.created_at.localeCompare(b.created_at);
 
+const retiredKeys = [
+  "soul",
+  "tools",
+  "mcp_servers",
+  "runtime_cwd",
+  "runtime_args",
+  "model_mode",
+  "model_id",
+  "default_run_mode",
+];
+
+function current(value: Record<string, unknown>): AgentProfile {
+  const soul = typeof value.soul === "string" ? value.soul.trim() : "";
+  const instructions = typeof value.instructions === "string" ? value.instructions : "";
+  const agent = Object.fromEntries(
+    Object.entries(value).filter(([key]) => !retiredKeys.includes(key)),
+  ) as AgentProfile;
+  if (soul) agent.instructions = instructions.trim() ? `${soul}\n\n${instructions}` : soul;
+  return agent;
+}
+
 function parsed(raw: string): AgentProfile | null {
   try {
     const value = JSON.parse(raw) as Partial<AgentProfile> | null;
     if (!value || typeof value.id !== "string" || typeof value.name !== "string") return null;
     if (keptBeside.some((prefix) => value.id!.startsWith(prefix))) return null;
-    return value as AgentProfile;
+    return current(value as Record<string, unknown>);
   } catch {
     return null;
   }
@@ -61,7 +82,6 @@ const otherKinds = [
   "tutor_deck",
   "tutor_guide",
   "tutor_job",
-  "studio",
 ] as const;
 
 export async function moveAgentChats(account: string, from: string, to: string) {

@@ -330,8 +330,8 @@ pub(crate) fn read_picked(path: &Path) -> Result<Vec<u8>, String> {
 }
 
 #[tauri::command]
-pub async fn files_read_bytes(
-    webview: tauri::Webview,
+pub async fn files_read_bytes<R: tauri::Runtime>(
+    webview: tauri::Webview<R>,
     path: String,
 ) -> Result<tauri::ipc::Response, String> {
     person_window(&webview)?;
@@ -394,3 +394,7 @@ mod tests {
         assert_eq!(kind_label(&file("Projects", FileKind::Folder)), "Folder");
     }
 }
+
+#[cfg(test)]
+#[path = "info_tests.rs"]
+mod more_tests;

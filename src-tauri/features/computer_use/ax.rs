@@ -484,16 +484,3 @@ mod imp {
 }
 
 pub use imp::{app_state, press, set_value};
-
-#[cfg(all(test, target_os = "macos"))]
-mod tests {
-    use super::*;
-
-    #[test]
-    #[ignore]
-    fn ax_tree_smoke() {
-        let text = app_state().expect("app_state");
-        assert!(text.contains("state_id: s"));
-        println!("{text}");
-    }
-}

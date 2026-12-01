@@ -96,3 +96,7 @@ fn system_tar() -> PathBuf {
     }
     PathBuf::from("tar")
 }
+
+#[cfg(test)]
+#[path = "install_tests.rs"]
+mod install_tests;

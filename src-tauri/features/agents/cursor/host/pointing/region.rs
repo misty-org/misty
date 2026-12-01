@@ -35,7 +35,7 @@ pub fn capture_region(
     })
 }
 
-#[cfg(any(windows, target_os = "linux"))]
+#[cfg(windows)]
 pub fn capture_region(
     monitor: &xcap::Monitor,
     region: (f64, f64, f64, f64),

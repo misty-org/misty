@@ -469,3 +469,7 @@ async fn body_of(response: reqwest::Response) -> Result<Vec<u8>, ServerError> {
 pub(crate) fn segment(text: &str) -> String {
     percent_encoding::utf8_percent_encode(text, percent_encoding::NON_ALPHANUMERIC).to_string()
 }
+
+#[cfg(test)]
+#[path = "http_tests.rs"]
+mod tests;

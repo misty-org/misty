@@ -70,7 +70,7 @@ export function useTitlebarPointerHandlers(
         handleMacTitlebarPointerDown(event);
         return;
       }
-      if (desktopPlatform === "windows" || desktopPlatform === "linux") {
+      if (desktopPlatform === "windows") {
         handleWindowsTitlebarPointerDown(event);
         return;
       }

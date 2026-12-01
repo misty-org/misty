@@ -217,9 +217,9 @@ pub(super) fn reach_worktrees(repo: &Path) {
     }
 }
 
-pub(super) async fn linked_repository(
-    app: &tauri::AppHandle,
-    webview: &tauri::Webview,
+pub(super) async fn linked_repository<R: tauri::Runtime>(
+    app: &tauri::AppHandle<R>,
+    webview: &tauri::Webview<R>,
     account: &str,
     folder: &str,
 ) -> Result<PathBuf, String> {

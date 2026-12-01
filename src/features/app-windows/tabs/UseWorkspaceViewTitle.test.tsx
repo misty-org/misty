@@ -10,9 +10,6 @@ describe("useWorkspaceViewTitle", () => {
   let root: Root;
 
   beforeEach(() => {
-    (
-      globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean }
-    ).IS_REACT_ACT_ENVIRONMENT = true;
     useWorkspaceStore.getState().reset();
     container = document.createElement("div");
     document.body.append(container);

@@ -6,10 +6,40 @@ import { createAppMcpClient, McpRemoteError, McpUnreachable } from "./app_mcp_cl
 import type { McpTool } from "./app_mcp_client";
 import { registerAppTools, serveAppTools, unregisterAppTools } from "./app_tool_server";
 import type { HostChannel } from "./host_channel";
-import { agentFiles } from "./app_screen_tools";
-import type { ToolDefinition } from "./app_screen_tools";
 import { ScreenRefused, useAppControl } from "./app_screen";
 import type { ScreenChannel } from "./app_screen";
+
+export interface ToolDefinition {
+  name: string;
+  title?: string;
+  description: string;
+  inputSchema: Record<string, unknown>;
+  annotations?: { readOnlyHint?: boolean };
+}
+
+async function agentFiles(runId: string, paths: unknown) {
+  if (!Array.isArray(paths) || !paths.length || !paths.every((path) => typeof path === "string"))
+    throw new LocalToolRejected(
+      "invalid_request",
+      "Name files in your working folder, as a list of paths.",
+    );
+  let found: { name: string; data: string }[];
+  try {
+    found = await invoke<{ name: string; data: string }[]>("space_app_agent_files", {
+      runId,
+      paths,
+    });
+  } catch (error) {
+    throw new LocalToolRejected("invalid_request", String(error));
+  }
+  return found.map(
+    (file) =>
+      new File(
+        [Uint8Array.from(atob(file.data), (character) => character.charCodeAt(0))],
+        file.name,
+      ),
+  );
+}
 
 export const appToolName = (appId: string, tool: string) =>
   `app.${appId}.${tool.replace(/[^A-Za-z0-9_-]/g, "_")}`;
@@ -75,12 +105,8 @@ export function offerAppTools(options: {
   session: string;
   mcp: boolean;
   page?: ScreenChannel;
-  extra?: {
-    definitions: ToolDefinition[];
-    handlers(name: (tool: string) => string): Record<string, LocalToolHandler>;
-  };
 }) {
-  const { appId, session, extra } = options;
+  const { appId, session } = options;
   let channel: HostChannel | undefined;
   let live = true;
   let offering: Promise<void> = Promise.resolve();
@@ -113,9 +139,7 @@ export function offerAppTools(options: {
   const offer = async () => {
     const tools = options.mcp ? (await client.listTools()).filter(forAgents) : [];
     if (!live) return;
-    const handlers: Record<string, LocalToolHandler> = {
-      ...(extra?.handlers((tool) => appToolName(appId, tool)) ?? {}),
-    };
+    const handlers: Record<string, LocalToolHandler> = {};
     for (const tool of tools) {
       handlers[appToolName(appId, tool.name)] = async ({ input, signal, runId }) => {
         const agent = await callerOf(runId);
@@ -184,9 +208,7 @@ export function offerAppTools(options: {
       ...adapted.map((tool) => ({ ...tool, inputSchema: tool.inputSchema ?? { type: "object" } })),
     );
     registerAppTools(session, handlers);
-    const own = new Set(tools.map((tool) => tool.name));
-    const screen = (extra?.definitions ?? []).filter((tool) => !own.has(tool.name));
-    await invoke<number>("space_app_mcp_register", { session, tools: [...tools, ...screen] });
+    await invoke<number>("space_app_mcp_register", { session, tools });
   };
 
   function reoffer() {

@@ -4,8 +4,7 @@
   "description": "What a person's own Misty window can do",
   "platforms": [
     "macOS",
-    "windows",
-    "linux"
+    "windows"
   ],
   "webviews": [
     "window-*"

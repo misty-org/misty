@@ -33,14 +33,14 @@ use sources::{engine_of_source, engine_support};
 
 pub const MISTY_SERVER_NAME: &str = "misty";
 
-pub(crate) fn source_in_workspace(source: &str) -> bool {
+pub fn source_in_workspace(source: &str) -> bool {
     if source == sources::SOURCE_CLAUDE_LOCAL {
         return false;
     }
     sources::source_spec(source).is_none_or(|spec| spec.scope == "project")
 }
 
-pub(crate) fn probe_target(
+pub fn probe_target(
     entry_id: &str,
     workspace: Option<&str>,
 ) -> Result<probe::ProbeTarget, McpError> {
@@ -66,28 +66,28 @@ pub struct McpError {
 }
 
 impl McpError {
-    pub(crate) fn new(code: &'static str, message: impl Into<String>) -> Self {
+    pub fn new(code: &'static str, message: impl Into<String>) -> Self {
         Self {
             code,
             message: message.into(),
         }
     }
-    pub(crate) fn internal(message: impl Into<String>) -> Self {
+    pub fn internal(message: impl Into<String>) -> Self {
         Self::new("internal", message)
     }
-    pub(crate) fn invalid(message: impl Into<String>) -> Self {
+    pub fn invalid(message: impl Into<String>) -> Self {
         Self::new("invalid_input", message)
     }
-    pub(crate) fn not_found(message: impl Into<String>) -> Self {
+    pub fn not_found(message: impl Into<String>) -> Self {
         Self::new("not_found", message)
     }
-    pub(crate) fn format(message: impl Into<String>) -> Self {
+    pub fn format(message: impl Into<String>) -> Self {
         Self::new("format", message)
     }
-    pub(crate) fn conflict(message: impl Into<String>) -> Self {
+    pub fn conflict(message: impl Into<String>) -> Self {
         Self::new("conflict", message)
     }
-    pub(crate) fn from_io(error: std::io::Error, path: &std::path::Path) -> Self {
+    pub fn from_io(error: std::io::Error, path: &std::path::Path) -> Self {
         let code = match error.kind() {
             std::io::ErrorKind::NotFound => "not_found",
             std::io::ErrorKind::PermissionDenied => "permission",
@@ -100,103 +100,103 @@ impl McpError {
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct McpConfigEntry {
-    pub(crate) id: String,
-    pub(crate) engine: String,
-    pub(crate) name: String,
-    pub(crate) source: String,
-    pub(crate) scope: String,
-    pub(crate) workspace_file: bool,
-    pub(crate) path: String,
-    pub(crate) format: String,
-    pub(crate) enabled: bool,
-    pub(crate) transport: Option<String>,
-    pub(crate) command: Option<String>,
-    pub(crate) args_count: usize,
-    pub(crate) url: Option<String>,
-    pub(crate) env_keys: Vec<String>,
-    pub(crate) header_keys: Vec<String>,
-    pub(crate) writable: bool,
-    pub(crate) readonly_reason: Option<String>,
+    pub id: String,
+    pub engine: String,
+    pub name: String,
+    pub source: String,
+    pub scope: String,
+    pub workspace_file: bool,
+    pub path: String,
+    pub format: String,
+    pub enabled: bool,
+    pub transport: Option<String>,
+    pub command: Option<String>,
+    pub args_count: usize,
+    pub url: Option<String>,
+    pub env_keys: Vec<String>,
+    pub header_keys: Vec<String>,
+    pub writable: bool,
+    pub readonly_reason: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub(crate) readonly_reason_code: Option<String>,
-    pub(crate) version: String,
+    pub readonly_reason_code: Option<String>,
+    pub version: String,
 }
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct McpSourceError {
-    pub(crate) source: String,
-    pub(crate) path: String,
-    pub(crate) message: String,
+    pub source: String,
+    pub path: String,
+    pub message: String,
 }
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct McpSourceInfo {
-    pub(crate) source: String,
-    pub(crate) path: String,
-    pub(crate) exists: bool,
+    pub source: String,
+    pub path: String,
+    pub exists: bool,
 }
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct McpConfigSection {
-    pub(crate) entries: Vec<McpConfigEntry>,
-    pub(crate) errors: Vec<McpSourceError>,
+    pub entries: Vec<McpConfigEntry>,
+    pub errors: Vec<McpSourceError>,
 }
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct McpRuntimeEntry {
-    pub(crate) name: String,
-    pub(crate) status: Option<String>,
-    pub(crate) builtin: bool,
-    pub(crate) tool_names: Vec<String>,
-    pub(crate) resources_count: usize,
-    pub(crate) templates_count: usize,
+    pub name: String,
+    pub status: Option<String>,
+    pub builtin: bool,
+    pub tool_names: Vec<String>,
+    pub resources_count: usize,
+    pub templates_count: usize,
 }
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct McpRuntimeSection {
-    pub(crate) status: String,
-    pub(crate) reason: Option<String>,
-    pub(crate) workspace: Option<String>,
-    pub(crate) session_id: Option<String>,
-    pub(crate) collected_at: Option<i64>,
-    pub(crate) entries: Vec<McpRuntimeEntry>,
+    pub status: String,
+    pub reason: Option<String>,
+    pub workspace: Option<String>,
+    pub session_id: Option<String>,
+    pub collected_at: Option<i64>,
+    pub entries: Vec<McpRuntimeEntry>,
 }
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct McpEngineInventory {
-    pub(crate) id: String,
-    pub(crate) available: bool,
-    pub(crate) support: String,
-    pub(crate) sources: Vec<McpSourceInfo>,
-    pub(crate) config: McpConfigSection,
-    pub(crate) runtime: McpRuntimeSection,
+    pub id: String,
+    pub available: bool,
+    pub support: String,
+    pub sources: Vec<McpSourceInfo>,
+    pub config: McpConfigSection,
+    pub runtime: McpRuntimeSection,
 }
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct McpInventory {
-    pub(crate) engines: Vec<McpEngineInventory>,
-    pub(crate) collected_at: i64,
+    pub engines: Vec<McpEngineInventory>,
+    pub collected_at: i64,
 }
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct McpSetEnabledRequest {
-    pub(crate) entry_id: String,
-    pub(crate) enabled: bool,
-    pub(crate) version: String,
+    pub entry_id: String,
+    pub enabled: bool,
+    pub version: String,
     #[serde(default)]
-    pub(crate) workspace: Option<String>,
+    pub workspace: Option<String>,
 }
 
 fn person_window(webview: &tauri::Webview) -> Result<(), McpError> {
-    if crate::browser::app_windows::is_person_window(webview.label()) {
+    if (crate::host::host().is_person_window)(webview.label()) {
         Ok(())
     } else {
         Err(McpError::new(
@@ -264,7 +264,7 @@ fn inventory(workspace: Option<&str>) -> McpInventory {
         }
     };
 
-    let engines = crate::engines::support::config::ENGINES
+    let engines = crate::engine_support::config::ENGINES
         .iter()
         .map(|engine| {
             let id = *engine;
@@ -280,7 +280,7 @@ fn inventory(workspace: Option<&str>) -> McpInventory {
                     entries: Vec::new(),
                 }
             };
-            by_engine(id, crate::engines::installed(id), runtime)
+            by_engine(id, (crate::host::host().installed)(id), runtime)
         })
         .collect();
 
@@ -314,9 +314,9 @@ pub async fn engine_mcp_set_enabled(
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct McpRevealRequest {
-    pub(crate) path: String,
+    pub path: String,
     #[serde(default)]
-    pub(crate) workspace: Option<String>,
+    pub workspace: Option<String>,
 }
 
 #[tauri::command]
@@ -332,7 +332,7 @@ pub async fn engine_mcp_reveal(
         let wanted = request.path.trim();
         let mut entries = read_config_entries(workspace);
         sources::append_entries(&mut entries, workspace);
-        let listed = crate::engines::support::config::ENGINES
+        let listed = crate::engine_support::config::ENGINES
             .iter()
             .any(|engine| {
                 config::engine_source_infos(engine, workspace)
@@ -369,19 +369,19 @@ pub async fn engine_mcp_reveal(
     opened.map_err(|_| McpError::internal("The file manager couldn't be opened."))
 }
 
-pub(crate) fn now_ms() -> i64 {
-    crate::engine_config::support::now_ms()
+pub fn now_ms() -> i64 {
+    crate::support::now_ms()
 }
 
 fn validate_workspace(workspace: Option<&str>) -> Result<Option<String>, McpError> {
     let Some(raw) = workspace.map(str::trim).filter(|value| !value.is_empty()) else {
         return Ok(None);
     };
-    let resolved = crate::engine_config::support::ensure_allowed(raw).map_err(McpError::invalid)?;
+    let resolved = crate::support::ensure_allowed(raw).map_err(McpError::invalid)?;
     Ok(Some(resolved.to_string_lossy().into_owned()))
 }
 
-pub(crate) fn parse_json(text: &str, path: &str) -> Result<Value, McpError> {
+pub fn parse_json(text: &str, path: &str) -> Result<Value, McpError> {
     serde_json::from_str::<Value>(text)
         .map_err(|error| McpError::format(format!("{path}: invalid JSON: {error}")))
 }

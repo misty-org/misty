@@ -16,7 +16,7 @@
         "titleBarStyle": "Overlay",
         "hiddenTitle": true,
         "transparent": false,
-        "backgroundColor": "#131313",
+        "backgroundColor": "#0f0f11",
         "shadow": true,
         "resizable": true,
         "maximizable": true,

@@ -62,7 +62,6 @@ const codeTools = ["js", "javascript", "node", "python", "code_interpreter", "re
 
 const housekeeping = new Set([
   "ask_misty",
-  "open_in_code",
   "misty_wait",
   "agent.wait",
   "agent.list",
@@ -285,43 +284,6 @@ function describeStep(step: RunStep, options: { folder?: string; page?: string }
     default:
       return "Used a tool";
   }
-}
-
-export function describeLive(
-  step: RunStep | undefined,
-  options: { folder?: string; page?: string } = {},
-): string {
-  if (!step) return "Getting started";
-  if (step.state !== "running") return "Thinking";
-  if (verbOf(step.tool) === "ask") return "Waiting for you";
-  const past = describeStep(step, options);
-  const present: [RegExp, string][] = [
-    [/^Opened /, "Opening "],
-    [/^Read /, "Reading "],
-    [/^Clicked on /, "Clicking on "],
-    [/^Typed into /, "Typing into "],
-    [/^Filled in /, "Filling in "],
-    [/^Attached /, "Attaching "],
-    [/^Edited /, "Editing "],
-    [/^Wrote /, "Writing "],
-    [/^Created /, "Creating "],
-    [/^Deleted /, "Deleting "],
-    [/^Ran a command/, "Running a command"],
-    [/^Ran some code/, "Running some code"],
-    [/^Searched /, "Searching "],
-    [/^Looked /, "Looking "],
-    [/^Worked /, "Working "],
-    [/^Used /, "Using "],
-    [/^Posted /, "Posting "],
-    [/^Handed /, "Handing "],
-    [/^Updated /, "Updating "],
-    [/^Checked /, "Checking "],
-    [/^Remembered /, "Remembering "],
-  ];
-  for (const [pattern, replacement] of present) {
-    if (pattern.test(past)) return past.replace(pattern, replacement);
-  }
-  return past;
 }
 
 function foldsInto(previous: DescribedStep | undefined, next: DescribedStep): boolean {

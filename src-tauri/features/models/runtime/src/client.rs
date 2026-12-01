@@ -11,7 +11,7 @@ use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
 use std::sync::OnceLock;
 
 use crate::protocol::{self, bytes_to_floats, bytes_to_vectors, Answer, Reply, Request};
-use crate::{reason, Face, Recipe};
+use crate::{reason, Recipe};
 
 pub type Locate = fn() -> Result<PathBuf, String>;
 
@@ -236,10 +236,23 @@ impl ModelsClient {
         }
     }
 
-    pub fn faces(&mut self, path: &Path) -> Result<Vec<Face>, String> {
-        let picture = read_picture(path)?;
-        match self.call(Request::Faces, &picture)? {
-            (Answer::Faces { faces }, _) => Ok(faces),
+    pub fn speak(
+        &mut self,
+        text: &str,
+        voice: &str,
+        language: Option<&str>,
+        speed: f32,
+    ) -> Result<(Vec<f32>, u32), String> {
+        let request = Request::Speak {
+            text: text.to_string(),
+            voice: voice.to_string(),
+            language: language.map(str::to_string),
+            speed,
+        };
+        match self.call(request, &[])? {
+            (Answer::Speech { rate }, bytes) if bytes.len() % 4 == 0 => {
+                Ok((bytes_to_floats(&bytes), rate))
+            }
             _ => Err(reason("failed")),
         }
     }

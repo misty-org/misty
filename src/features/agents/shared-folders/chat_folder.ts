@@ -10,6 +10,9 @@ export interface ChatFolderProject {
   spaceId: string;
   projectId: string;
   repo: string;
+  key?: string;
+  name?: string;
+  task?: string;
 }
 
 export interface ChatFolder {
@@ -44,7 +47,6 @@ interface ChatFoldersState {
   forgetProject(path: string): Promise<void>;
   adoptDraft(conversationId: string): void;
   pickProjectParent(): Promise<string | null>;
-  openInCode(conversationId: string, parent: string, name: string): Promise<string>;
 }
 
 const account = () => agentAccountId();
@@ -165,6 +167,9 @@ export const useChatFolders = create<ChatFoldersState>((set, get) => {
         spaceId: project.spaceId,
         projectId: project.projectId,
         repo: project.repo,
+        projectKey: project.key ?? null,
+        projectName: project.name ?? null,
+        task: project.task ?? null,
       });
       keep(id, { ...folder, project: folder.project ?? project });
       const projectChats = get().projectChats;
@@ -205,17 +210,6 @@ export const useChatFolders = create<ChatFoldersState>((set, get) => {
     async pickProjectParent() {
       const path = await invoke<string | null>("project_parent_pick", { account: account() });
       return path ?? null;
-    },
-    async openInCode(conversationId, parent, name) {
-      const path = await invoke<string>("chat_open_in_code", {
-        account: account(),
-        conversation: conversationId,
-        parent,
-        name,
-      });
-      keep(conversationId, { path, kind: "project", project: null });
-      refreshProjects();
-      return path;
     },
     adoptDraft(conversationId) {
       const { draft, draftProject } = get();

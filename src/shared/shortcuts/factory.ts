@@ -9,8 +9,6 @@ interface CommandOptions {
   macAlternate?: string | null;
   windows?: string | null;
   windowsAlternate?: string | null;
-  linux?: string | null;
-  linuxAlternate?: string | null;
   allowInEditable?: boolean;
   repeatable?: boolean;
   nativeMenu?: boolean;
@@ -23,13 +21,10 @@ export function command(
   options: CommandOptions,
 ): ShortcutCommandDefinition {
   const windows = options.windows === undefined ? (options.mac ?? null) : options.windows;
-  const linux = options.linux === undefined ? windows : options.linux;
   const windowsAlternate =
     options.windowsAlternate === undefined
       ? (options.macAlternate ?? null)
       : options.windowsAlternate;
-  const linuxAlternate =
-    options.linuxAlternate === undefined ? windowsAlternate : options.linuxAlternate;
   return {
     id,
     label,
@@ -40,7 +35,6 @@ export function command(
     defaults: {
       macos: { primary: options.mac ?? null, alternate: options.macAlternate ?? null },
       windows: { primary: windows, alternate: windowsAlternate },
-      linux: { primary: linux, alternate: linuxAlternate },
     },
     allowInEditable: options.allowInEditable ?? false,
     repeatable: options.repeatable ?? false,

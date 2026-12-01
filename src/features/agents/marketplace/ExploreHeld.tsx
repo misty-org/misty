@@ -10,7 +10,6 @@ import {
   useConfirmDelete,
 } from "@misty/ui";
 import { registryInstalls } from "@/native/registry";
-import { usePersonalAgentsStore } from "../personal/personal_agents_store";
 import { useRegistryEngineIds, useRegistryEngines } from "./engine_catalog";
 import { EngineCard } from "./ExploreEngines";
 import { HearingCard } from "./ExploreSpeech";
@@ -31,32 +30,12 @@ export function SkillLogo({ skill }: { skill: SkillRow }) {
 }
 
 export function NothingYet() {
-  const agents = usePersonalAgentsStore((store) => store.agents);
   const skills = useSkillsHere();
   const records = useInstallRecords();
-  const used = agents.some((agent) => agent.origin?.startsWith("template:"));
-  if (used || skills.rows?.length || records.data?.some((one) => one.kind === "plugins"))
+  if (skills.rows?.length || records.data?.some((one) => one.kind === "plugins"))
     return null;
   return (
     <EmptyState inline title="Nothing here yet" line="What you get in Explore shows up here." />
-  );
-}
-
-export function UsedTemplates() {
-  const agents = usePersonalAgentsStore((store) => store.agents);
-  const ids = agents.flatMap((agent) =>
-    agent.origin?.startsWith("template:") ? [agent.origin.slice("template:".length)] : [],
-  );
-  const templates = useFoundEntries("templates", ids);
-  if (!templates.length) return null;
-  return (
-    <StoreSection title="Templates you've used">
-      <StoreList label="Templates you've used">
-        {templates.map((entry) => (
-          <ListingItem key={entry.id} kind="templates" entry={entry} />
-        ))}
-      </StoreList>
-    </StoreSection>
   );
 }
 

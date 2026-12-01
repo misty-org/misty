@@ -5,6 +5,12 @@
 // Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong).
 // See NOTICE.
 
+#![cfg_attr(test, allow(clippy::disallowed_methods, clippy::disallowed_types))]
+
+pub mod engine_channels;
+pub mod engine_support;
+pub mod host;
+pub mod known_names;
 pub mod support;
 
 pub mod cc_switch;
@@ -33,4 +39,10 @@ pub fn setup(app: &tauri::AppHandle) {
 
 pub fn shutdown() {
     metrics::shutdown();
+}
+
+#[cfg(test)]
+#[ctor::ctor]
+fn isolate_tests() {
+    file_access::paths::isolate_for_tests();
 }

@@ -1,7 +1,6 @@
 import "@/tests/ports/spaces";
 import type * as Actual1 from "../personal/agent_account";
 import type * as Actual2 from "@/features/agents/conversations/state/local_chats";
-import "../personal/agent_cloud_avatars.test_fixtures";
 import type * as AgentsRuntimeModule from "../agents_runtime";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, vi } from "vitest";
@@ -20,8 +19,6 @@ const fixture = vi.hoisted(() => ({
     role: "Coordinate launches",
     instructions: "",
     avatar: {} as Record<string, string>,
-    model_mode: "automatic",
-    model_id: "",
     enabled: true,
     space_id: "",
   },

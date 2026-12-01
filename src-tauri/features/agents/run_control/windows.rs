@@ -4,7 +4,7 @@ use std::{
 };
 
 use serde::Serialize;
-use tauri::{AppHandle, Emitter};
+use tauri::{AppHandle, Emitter, Runtime};
 
 fn windows() -> &'static Mutex<HashMap<String, String>> {
     static WINDOWS: OnceLock<Mutex<HashMap<String, String>>> = OnceLock::new();
@@ -33,8 +33,8 @@ fn labels_for(all: &HashMap<String, String>, account: &str) -> Vec<String> {
         .collect()
 }
 
-pub(crate) fn emit_to_account<S: Serialize + Clone>(
-    app: &AppHandle,
+pub(crate) fn emit_to_account<R: Runtime, S: Serialize + Clone>(
+    app: &AppHandle<R>,
     account: &str,
     event: &str,
     payload: S,
@@ -49,7 +49,10 @@ pub(crate) fn emit_to_account<S: Serialize + Clone>(
 }
 
 #[tauri::command]
-pub fn agent_window_account(webview: tauri::Webview, account: String) -> Result<(), String> {
+pub fn agent_window_account<R: Runtime>(
+    webview: tauri::Webview<R>,
+    account: String,
+) -> Result<(), String> {
     if !crate::browser::app_windows::is_person_window(webview.label()) {
         return Err("Only a profile's window has an account.".into());
     }

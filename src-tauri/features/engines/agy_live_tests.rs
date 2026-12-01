@@ -9,6 +9,7 @@ use serde_json::{json, Value};
 
 use crate::engines::registry::ChildEntry;
 use crate::engines::support::event_sink::{Emit, EventSink};
+use crate::engines::test_support::real_home;
 use crate::engines::{Engine, ProcessRegistry, SendRequest, TurnCore};
 
 const MODEL: &str = "gemini-3.8-flash-low";
@@ -35,17 +36,6 @@ impl Collected {
             }
         }
         out
-    }
-}
-
-fn real_home() -> String {
-    // SAFETY: getpwuid returns the calling user's static record, read before anything else.
-    unsafe {
-        let record = libc::getpwuid(libc::getuid());
-        assert!(!record.is_null(), "the user's account record");
-        std::ffi::CStr::from_ptr((*record).pw_dir)
-            .to_string_lossy()
-            .into_owned()
     }
 }
 
@@ -94,18 +84,9 @@ fn start(
     };
     let req = SendRequest {
         session_id: session,
-        workspace: folder.to_path_buf(),
-        prompt: prompt.to_string(),
-        prompt_contributions: Vec::new(),
-        images: Vec::new(),
         model: Some(MODEL.to_string()),
-        effort: None,
-        service_tier: None,
         permission: Some(level.to_string()),
-        additional_dirs: Vec::new(),
-        provider_id: None,
-        mcp_servers: None,
-        allowed_tools: None,
+        ..SendRequest::for_test(folder.to_path_buf(), prompt)
     };
     let mut built = super::super::super::AgyEngine
         .host_command(&req, &bin)

@@ -3,7 +3,7 @@ import { executeBrowserJob } from "../runs/jobs/browser_job_run";
 import { agentTab, agentTabsForTask, closeAgentTab, keepAgentTab } from "../tabs/agent_tabs";
 import { removeHostedChildTab } from "../runs/hosted-sessions/hosted_sessions_state";
 import type { ClaimedWorkflowNodeJob } from "../runs/jobs/worker_browser_jobs";
-import { addressWithoutHost } from "../tools/browser_tools";
+import { addressWithoutHost } from "../tools/address_check";
 import { pageTarget } from "./page_target";
 import { unwrapSearchRedirect } from "./search_redirect";
 

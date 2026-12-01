@@ -38,19 +38,11 @@ fn a_request_names_an_app_a_version_and_a_file() {
         requested(&uri("misty-app://docs.localhost/1.0.0/")),
         app("docs", "1.0.0", "")
     );
-    assert_eq!(
-        requested(&uri("http://misty-app.docs.localhost/__misty/shim.js")),
-        Some(Target::Shim)
-    );
     assert_eq!(requested(&uri("misty-app://docs/")), None);
     assert_eq!(requested(&uri("misty-app://localhost/docs")), None);
     assert_eq!(
-        requested(&uri("misty-app://photocraft/__misty/shim.js")),
-        Some(Target::Shim)
-    );
-    assert_eq!(
         requested(&uri("misty-app://localhost/__misty/screen.js")),
-        Some(Target::Screen)
+        None
     );
     assert_eq!(
         requested(&uri("misty-app://docs/__misty/bytes/ab12")),
@@ -63,16 +55,16 @@ fn a_request_names_an_app_a_version_and_a_file() {
 }
 
 #[test]
-fn the_shim_goes_first_in_the_head_and_the_page_is_otherwise_unchanged() {
+fn a_tag_goes_first_in_the_head_and_the_page_is_otherwise_unchanged() {
+    let tag = r#"<script src="integration.js"></script>"#;
     let page =
         b"<!DOCTYPE html><HTML><head data-x=\"1\"><title>t</title></head><body>b</body></HTML>";
-    let out = String::from_utf8(with_shim(page)).unwrap();
-    assert!(out
-        .contains("<head data-x=\"1\"><script src=\"/__misty/shim.js\"></script><title>t</title>"));
-    assert_eq!(out.replace(SHIM_TAG, "").as_bytes(), page);
-    assert!(String::from_utf8(with_shim(b"<p>x</p>"))
+    let out = String::from_utf8(with_tag(page, tag)).unwrap();
+    assert!(out.contains("<head data-x=\"1\"><script src=\"integration.js\"></script><title>t</title>"));
+    assert_eq!(out.replace(tag, "").as_bytes(), page);
+    assert!(String::from_utf8(with_tag(b"<p>x</p>", tag))
         .unwrap()
-        .starts_with(SHIM_TAG));
+        .starts_with(tag));
 }
 
 #[test]
@@ -126,7 +118,7 @@ async fn an_installed_app_is_served_with_its_entry_and_policy() {
         .unwrap();
     assert_eq!(
         page.body().as_ref(),
-        format!("{SCREEN_TAG}<html>hi</html>").as_bytes()
+        b"<html>hi</html>"
     );
     assert_eq!(
         page.headers()[header::CONTENT_TYPE],
@@ -170,7 +162,7 @@ async fn an_installed_app_is_served_with_its_entry_and_policy() {
         .await
         .unwrap();
     let html = String::from_utf8(own_page.body().to_vec()).unwrap();
-    assert!(html.starts_with(&format!("<html><head>{SCREEN_TAG}{SHIM_TAG}</head>")));
+    assert!(html.starts_with("<html><head></head>"));
     assert!(own_page.headers()[header::CONTENT_SECURITY_POLICY]
         .to_str()
         .unwrap()
@@ -182,21 +174,15 @@ async fn an_installed_app_is_served_with_its_entry_and_policy() {
         .to_str()
         .unwrap()
         .contains("'unsafe-inline'; style-src"));
-    assert!(String::from_utf8(page.body().to_vec())
+    assert!(!String::from_utf8(page.body().to_vec())
         .unwrap()
         .contains("/__misty/screen.js"));
-    let screen = serve(&get("/__misty/screen.js"), "tauri://localhost")
-        .await
-        .unwrap();
-    assert!(String::from_utf8(screen.body().to_vec())
-        .unwrap()
-        .contains("misty:screen"));
-    let shim = serve(&get_own("/__misty/shim.js"), "tauri://localhost")
-        .await
-        .unwrap();
-    assert!(String::from_utf8(shim.body().to_vec())
-        .unwrap()
-        .contains("files.pick"));
+    assert_eq!(
+        serve(&get_own("/__misty/shim.js"), "tauri://localhost")
+            .await
+            .unwrap_err(),
+        StatusCode::NOT_FOUND
+    );
     assert_eq!(
         serve(&get("/nothing/1.0.0/"), "x").await.unwrap_err(),
         StatusCode::NOT_FOUND

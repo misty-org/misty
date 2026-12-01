@@ -14,6 +14,9 @@ mod types;
 #[cfg(test)]
 mod tests;
 
+#[cfg(test)]
+mod approval_tests;
+
 use crate::agents::run_control::windows::account_of_window;
 
 pub(crate) const SIGNED_OUT: &str = "local";

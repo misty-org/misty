@@ -17,7 +17,7 @@ use std::collections::{BTreeMap, HashMap};
 use super::support;
 
 pub const LOCAL_PROVIDER_ID: &str = "__local_settings_json__";
-pub(crate) const LEGACY_LOCAL_CONFIG_TOML_ID: &str = "__local_config_toml__";
+pub const LEGACY_LOCAL_CONFIG_TOML_ID: &str = "__local_config_toml__";
 pub const DISABLED_PROVIDER_ID: &str = "__disabled__";
 
 pub const ENGINES: [&str; 11] = [
@@ -27,7 +27,7 @@ pub const ENGINES: [&str; 11] = [
 
 const STORE_KEY: &str = "channels";
 
-pub(crate) fn checked_engine(engine: &str) -> Result<String, String> {
+pub fn checked_engine(engine: &str) -> Result<String, String> {
     let trimmed = engine.trim();
     if ENGINES.contains(&trimmed) {
         Ok(trimmed.to_string())
@@ -103,7 +103,7 @@ impl CliConfig {
 
 static CONFIG_LOCK: parking_lot::Mutex<()> = parking_lot::Mutex::new(());
 
-pub(crate) fn lock() -> parking_lot::MutexGuard<'static, ()> {
+pub fn lock() -> parking_lot::MutexGuard<'static, ()> {
     CONFIG_LOCK.lock()
 }
 
@@ -214,7 +214,7 @@ fn merge_secrets(provider: &mut Value, secrets: &Secrets) {
     }
 }
 
-#[cfg(not(test))]
+#[cfg(not(any(test, feature = "test-support")))]
 mod secret_store {
     pub fn load(account: &str) -> Result<Option<String>, String> {
         super::support::load_secret(account)
@@ -227,8 +227,8 @@ mod secret_store {
     }
 }
 
-#[cfg(test)]
-pub(crate) mod secret_store {
+#[cfg(any(test, feature = "test-support"))]
+pub mod secret_store {
     use std::collections::HashMap;
     static SECRETS: parking_lot::Mutex<Option<HashMap<String, String>>> =
         parking_lot::Mutex::new(None);
@@ -295,7 +295,7 @@ fn is_official_provider(id: &str) -> bool {
     id.is_empty() || id == LOCAL_PROVIDER_ID || id == LEGACY_LOCAL_CONFIG_TOML_ID
 }
 
-pub(crate) fn find_provider<'a>(
+pub fn find_provider<'a>(
     section: &'a ProviderSection,
     id: &str,
 ) -> Result<Option<(&'a str, &'a Value)>, String> {
@@ -316,7 +316,7 @@ pub(crate) fn find_provider<'a>(
     Ok(first.map(|(k, v)| (k.as_str(), v)))
 }
 
-pub(crate) fn resolve_provider(
+pub fn resolve_provider(
     engine: &str,
     provider_id: Option<&str>,
 ) -> Result<Option<Value>, String> {
@@ -344,7 +344,7 @@ pub(crate) fn resolve_provider(
     Ok(None)
 }
 
-#[cfg(test)]
+#[cfg(any(test, feature = "test-support"))]
 pub fn resolve_provider_env(
     engine: &str,
     provider_id: Option<&str>,
@@ -689,7 +689,7 @@ pub fn channels_view() -> Result<Vec<EngineChannels>, String> {
         .collect()
 }
 
-pub(crate) fn mutate_section_unlocked(
+pub fn mutate_section_unlocked(
     engine: &str,
     mutate: impl FnOnce(&mut ProviderSection) -> Result<(), String>,
 ) -> Result<(), String> {
@@ -709,7 +709,7 @@ fn mutate_section(
     mutate_section_unlocked(engine, mutate)
 }
 
-pub(crate) fn upsert_provider_unlocked(
+pub fn upsert_provider_unlocked(
     engine: &str,
     id: &str,
     mut json: Value,
@@ -741,7 +741,7 @@ pub fn upsert_provider(engine: &str, id: &str, json: Value) -> Result<(), String
     upsert_provider_unlocked(engine, id, json)
 }
 
-pub(crate) fn delete_provider_unlocked(engine: &str, id: &str) -> Result<(), String> {
+pub fn delete_provider_unlocked(engine: &str, id: &str) -> Result<(), String> {
     mutate_section_unlocked(engine, |section| {
         section.remove(id);
         if section.current.as_deref() == Some(id) {
@@ -846,7 +846,7 @@ pub async fn engine_channels_reorder(engine: String, ids: Vec<String>) -> Result
     blocking(move || reorder_providers(&checked_engine(&engine)?, ids)).await
 }
 
-pub(crate) fn probe_config(
+pub fn probe_config(
     engine: &str,
     id: &str,
 ) -> Result<super::provider_files::SafeProviderProbeConfig, String> {

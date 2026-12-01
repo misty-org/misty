@@ -56,19 +56,10 @@ mod tests {
 
     fn request() -> SendRequest {
         SendRequest {
-            session_id: None,
-            workspace: std::env::temp_dir(),
-            prompt: "run the tests".into(),
-            prompt_contributions: Vec::new(),
-            images: vec![],
             model: Some("minimax/MiniMax-M2.7".into()),
             effort: Some("medium".into()),
-            service_tier: None,
             permission: Some("auto".into()),
-            additional_dirs: vec![],
-            provider_id: None,
-            mcp_servers: None,
-            allowed_tools: None,
+            ..SendRequest::for_test(std::env::temp_dir(), "run the tests")
         }
     }
 

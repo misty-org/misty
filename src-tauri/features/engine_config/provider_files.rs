@@ -17,11 +17,11 @@ use toml_edit::{DocumentMut, Item};
 
 use super::support;
 
-pub(crate) struct Target {
-    pub(crate) path: PathBuf,
+pub struct Target {
+    pub path: PathBuf,
 }
 
-pub(crate) fn targets(engine: &str) -> Vec<Target> {
+pub fn targets(engine: &str) -> Vec<Target> {
     let home = support::engine_home;
     let target = |path: PathBuf| Target { path };
     match engine {
@@ -171,7 +171,7 @@ fn write_official(engine: &str, target: &Target, content: &str) -> Result<(), St
     support::atomic_write(&target.path, content)
 }
 
-pub(crate) fn is_blocked_env_key(key: &str) -> bool {
+pub fn is_blocked_env_key(key: &str) -> bool {
     let upper = key.to_ascii_uppercase();
     if upper.starts_with("DYLD_")
         || upper.starts_with("LD_")
@@ -213,7 +213,7 @@ pub(crate) fn is_blocked_env_key(key: &str) -> bool {
     )
 }
 
-pub(crate) fn env_mapping(engine: &str) -> [(&'static str, &'static str); 3] {
+pub fn env_mapping(engine: &str) -> [(&'static str, &'static str); 3] {
     match engine {
         "claude" => [
             ("baseUrl", "ANTHROPIC_BASE_URL"),
@@ -249,7 +249,7 @@ pub(crate) fn env_mapping(engine: &str) -> [(&'static str, &'static str); 3] {
     }
 }
 
-pub(crate) fn non_empty_str(value: Option<&Value>) -> Option<String> {
+pub fn non_empty_str(value: Option<&Value>) -> Option<String> {
     value
         .and_then(Value::as_str)
         .map(str::trim)
@@ -269,7 +269,7 @@ fn channel_env_maps(
     .filter_map(Value::as_object)
 }
 
-pub(crate) fn channel_field(engine: &str, provider: &Value, field: &str) -> Option<String> {
+pub fn channel_field(engine: &str, provider: &Value, field: &str) -> Option<String> {
     if let Some(v) = non_empty_str(provider.get(field)) {
         return Some(v);
     }
@@ -280,7 +280,7 @@ pub(crate) fn channel_field(engine: &str, provider: &Value, field: &str) -> Opti
     channel_env_maps(provider).find_map(|map| non_empty_str(map.get(var)))
 }
 
-pub(crate) fn channel_env(
+pub fn channel_env(
     engine: &str,
     provider: &Value,
 ) -> Result<HashMap<String, String>, String> {
@@ -347,20 +347,20 @@ pub(crate) fn channel_env(
     Ok(out)
 }
 
-pub(crate) fn codex_api_key(provider: &Value) -> Option<String> {
+pub fn codex_api_key(provider: &Value) -> Option<String> {
     non_empty_str(provider.pointer("/settingsConfig/auth/OPENAI_API_KEY"))
         .or_else(|| channel_field("codex", provider, "apiKey"))
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct SafeProviderProbeConfig {
+pub struct SafeProviderProbeConfig {
     pub name: String,
     pub base_url: Option<String>,
     pub api_key: Option<String>,
     pub configured_model: Option<String>,
 }
 
-pub(crate) fn safe_provider_probe_config(
+pub fn safe_provider_probe_config(
     engine: &str,
     provider: &Value,
 ) -> SafeProviderProbeConfig {

@@ -1,14 +1,14 @@
-import { FlaskConical, MessageCircle, type LucideIcon } from "lucide-react";
+import { ListTodo, MessageCircle, type LucideIcon } from "lucide-react";
 import type { SpaceSearchHit } from "@/features/spaces";
 
 export const icon = (Icon: LucideIcon) => <Icon aria-hidden />;
 
 export const spaceIcons: Record<SpaceSearchHit["kind"], LucideIcon> = {
-  notebook: FlaskConical,
   message: MessageCircle,
+  task: ListTodo,
 };
 
 export const spaceGroups: Record<SpaceSearchHit["kind"], string> = {
-  notebook: "Notebooks",
   message: "Messages",
+  task: "Tasks",
 };

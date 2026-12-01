@@ -3,7 +3,6 @@ import { useAuth } from "@/features/account";
 import { useEffect, useRef } from "react";
 import { useSpacesStore } from "./list/use_spaces_store";
 import { SpaceAgentsBroadcast } from "./list/SpaceAgentsBroadcast";
-import { SpaceStudioPeople } from "./list/SpaceStudioPeople";
 import { registerSpaceClaimsTool } from "./list/space_claims_tool";
 
 let pendingRealtimeDisconnectTimer: number | null = null;
@@ -70,12 +69,7 @@ export function SpacesRealtimeBridge() {
     return () => window.clearTimeout(timeout);
   }, [accountId, clearError, error, loading, snapshotReady, transitioning, user]);
 
-  return accountId && !transitioning ? (
-    <>
-      <SpaceAgentsBroadcast />
-      <SpaceStudioPeople />
-    </>
-  ) : null;
+  return accountId && !transitioning ? <SpaceAgentsBroadcast /> : null;
 }
 
 function isAccountSwitchError(message: string): boolean {

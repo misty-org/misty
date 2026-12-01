@@ -11,17 +11,11 @@ fn fixed(before: Option<&str>, after: &str) -> Option<String> {
 }
 
 #[test]
-fn the_entry_the_installer_put_first_comes_back_out() {
-    let before = r"C:\tools;%USERPROFILE%\bin";
-    let after = format!("{BIN};{before}");
-    assert_eq!(fixed(Some(before), &after).as_deref(), Some(before));
-}
-
-#[test]
-fn a_trailing_semicolon_and_empty_entries_stay_as_they_were() {
-    let before = r"C:\tools;;D:\x;";
-    let after = format!("{BIN};{before}");
-    assert_eq!(fixed(Some(before), &after).as_deref(), Some(before));
+fn the_entry_the_installer_put_first_comes_back_out_leaving_the_rest_as_it_was() {
+    for before in [r"C:\tools;%USERPROFILE%\bin", r"C:\tools;;D:\x;"] {
+        let after = format!("{BIN};{before}");
+        assert_eq!(fixed(Some(before), &after).as_deref(), Some(before));
+    }
 }
 
 #[test]

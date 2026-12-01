@@ -1,5 +1,4 @@
 import {
-  Armchair,
   GraduationCap,
   MessagesSquare,
   Galaxy,
@@ -34,7 +33,6 @@ import type { SearchHit, SearchKind } from "./search_types";
 
 const pages: { label: string; icon: LucideIcon; route(base: string): string; space?: boolean }[] = [
   { label: "Space", icon: Galaxy, route: (base) => base, space: true },
-  { label: "Studio", icon: Armchair, route: () => "/agents?view=studio" },
   { label: "Chat", icon: MessagesSquare, route: (base) => `${base}/chat`, space: true },
   { label: "Files", icon: spaceIcons.files, route: () => "/agents?view=files" },
 ];

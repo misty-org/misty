@@ -30,7 +30,7 @@ import {
   type HearingModelView,
   type InstallProgress,
 } from "../speech_models";
-import { useVoicebox, useVoiceboxProgress, useVoiceboxVoices, VOICEBOX_APP_ID } from "../voicebox";
+import { useVoiceModel, useVoices } from "../voice_model";
 import { requestOpenExplore } from "@/shared/lib/open_explore";
 import { voiceSettings } from "../voice_settings";
 import { speechLanguages, voiceLabel, voiceSample } from "./speech_choices";
@@ -213,7 +213,7 @@ export function SpeechSection(props: SettingsContentProps) {
       </SettingsRow>
       <SettingsRow
         label="Second language"
-        description="Tutor also listens for this one and answers in whichever you speak."
+        description="The cursor also listens for this one and answers in whichever you speak."
       >
         <DropdownControl
           value={voice.secondLanguage}
@@ -260,11 +260,10 @@ export function SpeechSection(props: SettingsContentProps) {
 
 function VoiceRow({ props }: { props: SettingsContentProps }) {
   const { voice } = useVoiceView(props);
-  const voicebox = useVoicebox();
-  const progress = useVoiceboxProgress();
-  const ready = Boolean(voicebox?.installed);
-  const { voices, error, retry } = useVoiceboxVoices(ready);
-  if (!voicebox) {
+  const voiceModel = useVoiceModel();
+  const ready = Boolean(voiceModel?.installed);
+  const { voices, error, retry } = useVoices(ready);
+  if (!voiceModel) {
     return (
       <DesktopSettingsRowSkeleton
         label="Voice"
@@ -272,18 +271,11 @@ function VoiceRow({ props }: { props: SettingsContentProps }) {
       />
     );
   }
-  if (!voicebox.runsHere) return null;
+  if (!voiceModel.runsHere) return null;
   if (!ready) {
     return (
-      <SettingsRow
-        label="Voice"
-        description={
-          progress?.total
-            ? `Downloading Voicebox, ${Math.round((progress.received / progress.total) * 100)}%.`
-            : "Misty and its agents speak through Voicebox."
-        }
-      >
-        <Button onClick={() => requestOpenExplore("apps", VOICEBOX_APP_ID)}>Get Voicebox</Button>
+      <SettingsRow label="Voice" description="Misty and its agents speak with a voice model from Explore.">
+        <Button onClick={() => requestOpenExplore("speech")}>Get a voice</Button>
       </SettingsRow>
     );
   }

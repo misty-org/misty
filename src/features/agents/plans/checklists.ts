@@ -32,11 +32,3 @@ export function nestChildren(items: ChecklistItem[], children: AgentChecklist[])
   });
   return nested;
 }
-
-export function checklistSummary(items: ChecklistItem[], activeLabel?: string) {
-  const finished = items.filter((item) => item.status === "done" || item.status === "skipped");
-  const active = items.find((item) => item.status === "in_progress");
-  const head = `${finished.length} of ${items.length} done`;
-  if (active) return `${activeLabel ? `${activeLabel}: ` : ""}${active.title}, ${head}`;
-  return head;
-}

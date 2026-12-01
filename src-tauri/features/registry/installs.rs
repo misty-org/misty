@@ -23,7 +23,7 @@ fn person_window(webview: &tauri::Webview) -> Result<(), String> {
     }
 }
 
-fn store(app: &AppHandle) -> database::store::Store {
+fn store<R: tauri::Runtime>(app: &AppHandle<R>) -> database::store::Store {
     app.state::<MistyRuntime>().environment.store()
 }
 
@@ -67,8 +67,8 @@ fn now() -> i64 {
         .unwrap_or(0)
 }
 
-fn record(
-    app: &AppHandle,
+fn record<R: tauri::Runtime>(
+    app: &AppHandle<R>,
     kind: &str,
     id: &str,
     digest: &str,
@@ -89,7 +89,7 @@ fn record(
         .map_err(|error| error.to_string())
 }
 
-fn records(app: &AppHandle) -> Result<Vec<InstallRecord>, String> {
+fn records<R: tauri::Runtime>(app: &AppHandle<R>) -> Result<Vec<InstallRecord>, String> {
     let connection = store(app).connect().map_err(|error| error.to_string())?;
     let mut statement = connection
         .prepare("SELECT kind, id, digest, placed, installed_at FROM registry_installs")
@@ -129,7 +129,7 @@ fn records(app: &AppHandle) -> Result<Vec<InstallRecord>, String> {
     Ok(rows)
 }
 
-fn forget(app: &AppHandle, kind: &str, id: &str) -> Result<(), String> {
+fn forget<R: tauri::Runtime>(app: &AppHandle<R>, kind: &str, id: &str) -> Result<(), String> {
     store(app)
         .connect()
         .and_then(|connection| {
@@ -640,6 +640,14 @@ fn write_mcp_keys(server: &str, values: &[(String, String)]) -> Result<String, S
     }
     Ok(file.to_string_lossy().into_owned())
 }
+
+#[cfg(test)]
+#[path = "installs_tests.rs"]
+mod installs_tests;
+
+#[cfg(test)]
+#[path = "installs_flow_tests.rs"]
+mod installs_flow_tests;
 
 #[cfg(test)]
 mod tests {

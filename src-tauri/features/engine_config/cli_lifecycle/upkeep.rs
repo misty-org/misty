@@ -7,13 +7,13 @@ use super::{
     engine_bin, hermes_launchers, parse_version, probe_local_version, route_for, routes,
     ProgressReporter,
 };
-use crate::engines::support::paths::{app_home, InstallRoot};
+use crate::engine_support::paths::{app_home, InstallRoot};
 
 const MINIMUMS: &[(&str, &str)] = &[];
 
 const LOCK_STALE: Duration = Duration::from_secs(15 * 60);
 
-pub(crate) async fn ensure_minimum(engine: &str) -> Result<(), String> {
+pub async fn ensure_minimum(engine: &str) -> Result<(), String> {
     if engine == "hermes" {
         repair_moved_hermes().await?;
     }

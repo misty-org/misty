@@ -247,6 +247,7 @@ pub(crate) fn is_misty_wire_name(name: &str) -> bool {
         || crate::artifacts::tools::WIRE_NAMES.contains(&name)
         || name == crate::engines::recall::RECALL
         || crate::engines::app_gateway::is_gateway(name)
+        || is_gateway(name)
 }
 
 pub(crate) fn names_misty_tool(tool: &str) -> bool {
@@ -290,4 +291,75 @@ pub(super) fn misty_call(name: &str, arguments: Value) -> Option<(String, Value)
         }
         Some((known.to_string(), input))
     })
+}
+
+pub(super) const MISTY_TOOLS: &str = "misty_tools";
+pub(super) const MISTY_CALL: &str = "misty_call";
+
+const AREAS: [(&str, &[&str], &str); 4] = [
+    (
+        "computer",
+        &["files_"],
+        "files on this computer and the places Files reaches: list, find, read, write, move, versions",
+    ),
+    (
+        "space",
+        &["space_", "file_", "media_", "item_", "search_", "message_", "thread_"],
+        "the Space: its people, its Files, threads, messages and search",
+    ),
+    ("projects", &["project_", "task_"], "the Space's projects and their tasks"),
+    (
+        "integrations",
+        &["integration_"],
+        "the apps the person connected, such as Notion, Linear or Gmail",
+    ),
+];
+
+pub(super) fn area_of(wire: &str) -> Option<&'static str> {
+    AREAS
+        .iter()
+        .find(|(_, prefixes, _)| prefixes.iter().any(|prefix| wire.starts_with(prefix)))
+        .map(|(area, _, _)| *area)
+}
+
+pub(super) fn is_gateway(name: &str) -> bool {
+    name == MISTY_TOOLS || name == MISTY_CALL
+}
+
+pub(super) fn gateway_tools() -> Vec<Value> {
+    let areas: Vec<&str> = AREAS.iter().map(|(area, _, _)| *area).collect();
+    let about: Vec<String> = AREAS
+        .iter()
+        .map(|(area, _, what)| format!("{area} ({what})"))
+        .collect();
+    vec![
+        json!({
+            "name": MISTY_TOOLS,
+            "description": format!(
+                "List one area of Misty's tools, each with its input schema: {}. Call one with misty_call.",
+                about.join(", ")
+            ),
+            "inputSchema": {
+                "type": "object",
+                "properties": { "area": { "type": "string", "enum": areas } },
+                "required": ["area"],
+                "additionalProperties": false
+            },
+            "annotations": { "readOnlyHint": true }
+        }),
+        json!({
+            "name": MISTY_CALL,
+            "description": "Call one of Misty's tools listed by misty_tools, with input matching its input schema.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "tool": { "type": "string", "description": "The tool's name from misty_tools." },
+                    "input": { "type": "object", "description": "The tool's input, matching its input schema." }
+                },
+                "required": ["tool"],
+                "additionalProperties": false
+            },
+            "annotations": { "readOnlyHint": false }
+        }),
+    ]
 }

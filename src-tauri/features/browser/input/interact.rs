@@ -76,7 +76,7 @@ pub(in crate::browser) async fn interact_browser(
         .map_err(|error| error.to_string())?;
     let script = format!(
         "({})({encoded_target}, {encoded_action}, {encoded_origin}, {encoded_document})",
-        include_str!("../kiri_link/scripts/inspection_interact.js")
+        misty_page_runtime::browser::INSPECTION_INTERACT
     );
     let result = eval_json(webview.clone(), script).await?;
     if result.get("ok").and_then(Value::as_bool) != Some(true) {

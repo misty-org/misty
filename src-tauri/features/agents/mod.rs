@@ -2,7 +2,6 @@ use file_access::{self, fs};
 pub mod chats;
 pub mod commands;
 pub mod file_grants;
-pub mod outside_agents;
 pub mod shared_folders;
 pub mod task_scopes;
 pub mod web_fetch;

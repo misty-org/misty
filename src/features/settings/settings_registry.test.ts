@@ -16,27 +16,6 @@ const areas = settingsGroups.flatMap((group) => group.areas);
 const blockIds = new Set(settingsRegistry.map((entry) => entry.id));
 
 describe("settings registry", () => {
-  it("keeps a short list of one-word pages, each with its own icon", () => {
-    expect(areas.length).toBeLessThanOrEqual(28);
-    expect(new Set(areas).size).toBe(areas.length);
-    expect(Object.keys(settingsAreas).sort()).toEqual([...areas].sort());
-    const labels = areas.map((area) => settingsAreas[area].label);
-    expect(new Set(labels).size).toBe(labels.length);
-    expect(new Set(areas.map((area) => settingsAreas[area].icon)).size).toBe(areas.length);
-    for (const label of labels) expect(label).toMatch(/^[A-Z][a-z]+$/);
-  });
-
-  it("names groups by feature and never echoes a group in its pages", () => {
-    expect(settingsGroups.map((group) => group.label)).toEqual(["Account", "App", "AI"]);
-    for (const group of settingsGroups)
-      for (const area of group.areas)
-        expect(settingsAreas[area].label.toLowerCase()).not.toContain(group.label.toLowerCase());
-    for (const entry of settingsRegistry) {
-      expect(entry.title ?? "").not.toContain("&");
-      expect(entry.title ?? "").not.toMatch(/\band\b/);
-    }
-  });
-
   it("gives every page blocks, adjacent and with unique ids", () => {
     expect(blockIds.size).toBe(settingsRegistry.length);
     for (const area of areas) expect(settingsAreaEntry(area)).toBeDefined();

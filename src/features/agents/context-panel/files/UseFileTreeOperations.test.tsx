@@ -2,6 +2,7 @@
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { deferred } from "@/tests/deferred";
 import type { VisibleNode } from "./visible_nodes";
 
 const mocks = vi.hoisted(() => ({
@@ -61,15 +62,8 @@ async function flush() {
   for (let i = 0; i < 20; i += 1) await Promise.resolve();
 }
 
-function deferred<T>() {
-  let resolve!: (value: T) => void;
-  const promise = new Promise<T>((done) => (resolve = done));
-  return { promise, resolve };
-}
-
 describe("the file tree's clipboard", () => {
   beforeEach(() => {
-    (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
     vi.clearAllMocks();
     mocks.clipboardSnapshot.mockResolvedValue({ paths: [], changeCount: null });
     mocks.clipboardSetFiles.mockResolvedValue(null);

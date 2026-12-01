@@ -36,9 +36,7 @@ vi.mock("@/features/agents/runs/local-execution/local_execution_state", async (i
   ...(await importOriginal<typeof LocalExecutionState>()),
   finishLocalExecution: () => finishExecutionMock(),
 }));
-vi.mock("@/shared/platform/tauri", () => ({
-  hasTauriInternals: () => true,
-}));
+vi.mock("@/shared/platform/tauri", () => import("@/tests/mocks/tauri_host"));
 vi.mock("@/features/agents/island/action_questions", async (importOriginal) => ({
   ...(await importOriginal<typeof ActionQuestions>()),
   listenForActionQuestions: () => undefined,
@@ -51,7 +49,6 @@ const agent = {
   role: "Help me write",
   enabled: true,
   avatar: {},
-  model_mode: "automatic",
 } as AgentProfile;
 const renderWorkspace = (profile = agent) =>
   render(

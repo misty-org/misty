@@ -2,7 +2,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use super::{hermes_launchers, node_runtime, npm_package, routes, support, ProcOutput};
-use crate::engines::support::paths::InstallRoot;
+use crate::engine_support::paths::InstallRoot;
 
 const UNINSTALL_TIMEOUT: Duration = Duration::from_secs(180);
 

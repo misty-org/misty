@@ -17,13 +17,11 @@ import {
   connectRemote,
   installPlugin,
   installSkill,
-  makeAgentFromTemplate,
   runsHere,
   useMcpHere,
   useReadyEngines,
   useInstallRecords,
   useSkillsHere,
-  useTemplateAgents,
 } from "./explore_installs";
 import { failureText } from "./explore_index";
 import { useExploreNav, type BarAction, type ListingItem } from "./explore_view";
@@ -53,7 +51,6 @@ export function useListingAction(item: ListingItem): {
   const nav = useExploreNav();
   const engines = useReadyEngines();
   const skills = useSkillsHere();
-  const agentsFrom = useTemplateAgents();
   const mcp = useMcpHere();
   const records = useInstallRecords();
   const [busy, setBusy] = useState(false);
@@ -99,22 +96,6 @@ export function useListingAction(item: ListingItem): {
           },
         );
       }),
-    };
-  }
-  if (item.kind === "templates") {
-    return {
-      has: agentsFrom(entry).length > 0,
-      action: {
-        label: "Use",
-        variant: "secondary",
-        disabled: busy,
-        onClick: () =>
-          void run(
-            () => makeAgentFromTemplate(entry),
-            `${entry.name} couldn't be made into an agent.`,
-            () => notify({ message: `${entry.name} is one of your agents.` }),
-          ),
-      },
     };
   }
   if (item.kind === "mcps") {

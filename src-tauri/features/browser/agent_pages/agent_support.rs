@@ -12,8 +12,8 @@ pub(in crate::browser) fn apply_agent_input_lock(
     }
     let script = format!(
         "({})({locked}, window, 0, {})",
-        include_str!("../kiri_link/scripts/agent_input_guard.js"),
-        cfg!(any(target_os = "macos", windows, target_os = "linux"))
+        misty_page_runtime::browser::AGENT_INPUT_GUARD,
+        cfg!(any(target_os = "macos", windows))
     );
     webview.eval(&script).map_err(|e| e.to_string())
 }
@@ -108,7 +108,7 @@ pub(in crate::browser) async fn upload_browser(
     resolve_agent_webview(app, state, request)?;
     let script = format!(
         "({})({},{},{})",
-        include_str!("../kiri_link/scripts/inspection_upload.js"),
+        misty_page_runtime::browser::INSPECTION_UPLOAD,
         serde_json::to_string(&target).unwrap(),
         serde_json::to_string(&input).map_err(|e| e.to_string())?,
         serde_json::to_string(&origin).unwrap()

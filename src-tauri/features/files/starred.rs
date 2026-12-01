@@ -130,3 +130,60 @@ pub(crate) fn recent() -> Result<Vec<FileEntry>, String> {
 pub(crate) fn note_recent_now(path: &Path) -> Result<(), String> {
     note_recent(super::app()?, path)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn listed_paths_that_are_gone_are_forgotten() {
+        let dir = tempfile::Builder::new()
+            .prefix("misty-starred-")
+            .tempdir()
+            .unwrap();
+        let root = std::fs::canonicalize(dir.path()).unwrap();
+        std::fs::write(root.join("here.txt"), b"x").unwrap();
+        std::fs::write(root.join("also.txt"), b"x").unwrap();
+        let here = root.join("here.txt").display().to_string();
+        let also = root.join("also.txt").display().to_string();
+        let gone = root.join("gone.txt").display().to_string();
+
+        let connection = rusqlite::Connection::open_in_memory().unwrap();
+        connection
+            .execute_batch("CREATE TABLE files_recent (path TEXT PRIMARY KEY, opened_at INTEGER);")
+            .unwrap();
+        for (at, path) in [&here, &gone, &also].into_iter().enumerate() {
+            connection
+                .execute(
+                    "INSERT INTO files_recent (path, opened_at) VALUES (?1, ?2)",
+                    params![path, at as i64],
+                )
+                .unwrap();
+        }
+        let paths = paths_in(
+            &connection,
+            "SELECT path FROM files_recent ORDER BY opened_at",
+        )
+        .unwrap();
+        assert_eq!(paths, vec![here.clone(), gone.clone(), also.clone()]);
+
+        let (found, missing) = entries(paths.clone(), usize::MAX);
+        assert_eq!(found.len(), 2);
+        assert_eq!(missing, vec![gone.clone()]);
+        let (first, _) = entries(paths, 1);
+        assert_eq!(first[0].name, "here.txt");
+
+        forget(&connection, "files_recent", &missing).unwrap();
+        assert_eq!(
+            paths_in(
+                &connection,
+                "SELECT path FROM files_recent ORDER BY opened_at"
+            )
+            .unwrap(),
+            vec![here, also]
+        );
+        assert!(paths_in(&connection, "SELECT path FROM nowhere").is_err());
+        assert!(forget(&connection, "nowhere", &[gone]).is_err());
+        assert!(db_error(rusqlite::Error::InvalidQuery).starts_with("Misty's data"));
+    }
+}

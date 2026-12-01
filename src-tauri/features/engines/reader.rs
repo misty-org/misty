@@ -1576,6 +1576,10 @@ mod terminal_event_tests {
 mod plan_dispatch_tests;
 
 #[cfg(test)]
+#[path = "reader_dispatch_more_tests.rs"]
+mod dispatch_more_tests;
+
+#[cfg(test)]
 mod plain_error_tests {
     use super::plain_error_text;
 

@@ -12,9 +12,11 @@ export function journalImage(resolve: (reference: string) => Promise<JournalImag
         const update = (next: typeof node) => {
           if (next.type.name !== "image") return false;
           image.alt = typeof next.attrs.alt === "string" ? next.attrs.alt : "";
-          image.title = typeof next.attrs.title === "string" ? next.attrs.title : "";
+          const title = typeof next.attrs.title === "string" ? next.attrs.title : "";
+          const sized = /^w=(\d{2,5})$/.exec(title);
+          image.title = sized ? "" : title;
           for (const dimension of ["width", "height"]) {
-            const value = Number(next.attrs[dimension]);
+            const value = Number(dimension === "width" && sized ? sized[1] : next.attrs[dimension]);
             if (Number.isFinite(value) && value > 0 && value <= 16384)
               image.setAttribute(dimension, String(value));
             else image.removeAttribute(dimension);

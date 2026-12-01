@@ -8,7 +8,6 @@ import {
   LayoutGrid,
   ScrollText,
   UserRound,
-  Users,
   type LucideIcon,
 } from "lucide-react";
 import { arch, platform } from "@/shared/platform/os";
@@ -34,7 +33,7 @@ import {
 import type { ListingKind } from "@/native/registry";
 import { AllPage, KindPage, SearchPage } from "./ExploreKinds";
 import { ExploreSheet } from "./ExploreProducts";
-import { AppsPage } from "./ExploreApps";
+import { AppCategoryBar, AppCategoryPage, AppsPage } from "./ExploreApps";
 import { EnginesPage } from "./ExploreEngines";
 import { SpeechPage } from "./ExploreSpeech";
 import { ModelsPage } from "./ExploreModels";
@@ -57,7 +56,6 @@ export type { ExplorePage as MarketTab } from "./explore_view";
 const rail: { value: Page; label: string; icon: LucideIcon }[] = [
   { value: "all", label: "All", icon: Compass },
   { value: "apps", label: "Apps", icon: LayoutGrid },
-  { value: "templates", label: "Templates", icon: Users },
   { value: "skills", label: "Skills", icon: ScrollText },
   { value: "plugins", label: "Plugins", icon: Blocks },
   { value: "mcps", label: "MCP", icon: Cable },
@@ -98,7 +96,7 @@ const facets: Partial<
   },
 };
 
-const listingPages = new Set<string>(["templates", "skills", "plugins", "mcps"]);
+const listingPages = new Set<string>(["skills", "plugins", "mcps"]);
 const searchPages = new Set<string>(["all", "apps", ...listingPages]);
 
 const listingOf = (page: Page): ListingKind | null =>
@@ -236,7 +234,9 @@ export function ExplorePage({ spaceId }: ExplorePageProps) {
     </nav>
   );
 
-  const header = (view.at === "list" || searchPages.has(page)) && (
+  const header = view.at === "apps" ? (
+    <AppCategoryBar spaceId={spaceId} category={view.category} onBack={nav.back} />
+  ) : (view.at === "list" || searchPages.has(page)) && (
     <ExploreBar
       view={view}
       page={page}
@@ -267,6 +267,8 @@ export function ExplorePage({ spaceId }: ExplorePageProps) {
         layout={layout}
       />
     );
+  else if (view.at === "apps")
+    body = <AppCategoryPage key={viewKey} spaceId={spaceId} category={view.category} />;
   else if (view.at === "search")
     body = (
       <SearchPage
@@ -279,7 +281,7 @@ export function ExplorePage({ spaceId }: ExplorePageProps) {
   else if (view.page === "all") body = <AllPage spaceId={spaceId} />;
   else if (view.page === "apps") body = <AppsPage spaceId={spaceId} />;
   else if (view.page === "engines") body = <EnginesPage />;
-  else if (view.page === "speech") body = <SpeechPage spaceId={spaceId} />;
+  else if (view.page === "speech") body = <SpeechPage />;
   else if (view.page === "models") body = <ModelsPage />;
   else if (view.page === "mine") body = <InstalledPage spaceId={spaceId} />;
   else body = <KindPage kind={view.page} sort={sort} category={category} facet={facet} />;
@@ -423,7 +425,7 @@ function ExploreBar({
   }
   const placeholder =
     page === "all"
-      ? "Search apps, templates, skills and plugins"
+      ? "Search apps, skills and plugins"
       : page === "apps"
         ? "Search apps"
         : kind && listing

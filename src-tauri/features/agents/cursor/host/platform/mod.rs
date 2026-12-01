@@ -7,10 +7,6 @@ use capture::companion_capture_size;
 pub use capture::{capture_display, capture_window};
 mod foreground;
 pub use foreground::*;
-#[cfg(target_os = "linux")]
-mod linux;
-#[cfg(target_os = "linux")]
-pub use linux::{cursor, foreground_window, position_overlay, x11_window_id};
 
 #[cfg(target_os = "macos")]
 fn overlay_frame(display: &super::Display, main_height: f64) -> objc2_foundation::NSRect {
@@ -85,10 +81,6 @@ pub fn cursor_shown() -> bool {
     }
     info.flags & CURSOR_SHOWING != 0
 }
-#[cfg(target_os = "linux")]
-pub fn cursor_shown() -> bool {
-    true
-}
 
 #[cfg(target_os = "macos")]
 pub fn button_held() -> bool {
@@ -104,10 +96,6 @@ pub fn button_held() -> bool {
     use windows_sys::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON};
     // SAFETY: a plain query; the top bit is set while the key is down.
     ((unsafe { GetAsyncKeyState(VK_LBUTTON as i32) } as u16) & 0x8000) != 0
-}
-#[cfg(target_os = "linux")]
-pub fn button_held() -> bool {
-    false
 }
 
 #[cfg(target_os = "macos")]
@@ -134,10 +122,6 @@ pub fn take_pointer(window: &tauri::Window, over: bool) -> Result<(), String> {
     }
     Ok(())
 }
-#[cfg(target_os = "linux")]
-pub fn take_pointer(_window: &tauri::Window, _over: bool) -> Result<(), String> {
-    Err("Misty can't take the pointer here.".into())
-}
 
 pub fn shortcut(tx: Sender<Shortcut>) {
     use crate::voice::hold_to_talk::{subscribe, Chord, HotkeyEvent};
@@ -160,9 +144,6 @@ mod access;
 pub use access::{microphone_access, screen_access};
 
 pub fn configure_overlay(window: &tauri::WebviewWindow) -> Result<(), String> {
-    #[cfg(target_os = "linux")]
-    crate::agents::desktop_control::linux::overlay::prepare(window)?;
-    #[cfg(not(target_os = "linux"))]
     window
         .set_ignore_cursor_events(true)
         .map_err(|e| e.to_string())?;
@@ -198,9 +179,6 @@ pub fn configure_overlay(window: &tauri::WebviewWindow) -> Result<(), String> {
 }
 
 pub fn show_overlay(window: &tauri::WebviewWindow) {
-    #[cfg(target_os = "linux")]
-    crate::agents::desktop_control::linux::overlay::show(window);
-    #[cfg(not(target_os = "linux"))]
     let _ = window.show();
     #[cfg(windows)]
     if let Ok(hwnd) = window.hwnd() {

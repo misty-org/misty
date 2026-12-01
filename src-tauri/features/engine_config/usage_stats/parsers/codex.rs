@@ -2,8 +2,8 @@
 // See NOTICE.
 
 use super::{clean, count_of, model_or_unknown, ParseCtx, UsageEvent};
-use crate::engine_config::usage_stats::time::parse_iso_ms;
-use crate::engine_config::usage_stats::types::Tokens;
+use crate::usage_stats::time::parse_iso_ms;
+use crate::usage_stats::types::Tokens;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -31,7 +31,7 @@ struct State {
     last_total: Option<[i64; 4]>,
 }
 
-pub(crate) struct CodexParser {
+pub struct CodexParser {
     state: State,
     file_session: Option<String>,
 }
@@ -241,7 +241,7 @@ fn tokens_from_raw([input, cached, output, reasoning]: [i64; 4]) -> Tokens {
     }
 }
 
-pub(crate) fn normalize(usage: &Value) -> Tokens {
+pub fn normalize(usage: &Value) -> Tokens {
     tokens_from_raw(raw_fields(usage))
 }
 

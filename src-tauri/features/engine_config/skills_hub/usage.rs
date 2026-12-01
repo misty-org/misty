@@ -15,7 +15,7 @@ use super::target_sync::*;
 use super::updates_popular::*;
 
 pub(super) fn claude_projects_dir() -> PathBuf {
-    crate::engine_config::support::engine_home(Some("CLAUDE_CONFIG_DIR"), ".claude")
+    crate::support::engine_home(Some("CLAUDE_CONFIG_DIR"), ".claude")
         .join("projects")
 }
 

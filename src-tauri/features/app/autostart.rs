@@ -65,17 +65,12 @@ fn platform_supported() -> bool {
     true
 }
 
-#[cfg(target_os = "linux")]
-fn platform_supported() -> bool {
-    true
-}
-
 #[cfg(target_os = "windows")]
 fn platform_supported() -> bool {
     true
 }
 
-#[cfg(not(any(target_os = "macos", target_os = "linux", target_os = "windows")))]
+#[cfg(not(any(target_os = "macos", target_os = "windows")))]
 fn platform_supported() -> bool {
     false
 }
@@ -84,7 +79,7 @@ fn current_target() -> PathBuf {
     env::current_exe().unwrap_or_else(|_| PathBuf::from("misty"))
 }
 
-#[cfg(not(any(target_os = "macos", target_os = "linux", target_os = "windows")))]
+#[cfg(not(any(target_os = "macos", target_os = "windows")))]
 pub(crate) fn launch_entry_path() -> Option<PathBuf> {
     None
 }
@@ -100,17 +95,6 @@ fn is_enabled(target: &Path) -> bool {
     contents.contains(&escape_xml(&target.display().to_string()))
 }
 
-#[cfg(target_os = "linux")]
-fn is_enabled(target: &Path) -> bool {
-    let Some(path) = launch_entry_path() else {
-        return false;
-    };
-    let Ok(contents) = fs::read_to_string(path) else {
-        return false;
-    };
-    contents.contains(&format!("Exec={}", target.display()))
-}
-
 #[cfg(target_os = "windows")]
 fn is_enabled(target: &Path) -> bool {
     registry::read_string(RUN_KEY, RUN_VALUE)
@@ -119,7 +103,7 @@ fn is_enabled(target: &Path) -> bool {
         .is_some_and(|command| command.eq_ignore_ascii_case(&run_command(target)))
 }
 
-#[cfg(not(any(target_os = "macos", target_os = "linux", target_os = "windows")))]
+#[cfg(not(any(target_os = "macos", target_os = "windows")))]
 fn is_enabled(_target: &Path) -> bool {
     false
 }
@@ -136,30 +120,18 @@ fn enable(target: &Path) -> Result<(), String> {
         .map_err(|error| format!("Could not write launch agent: {error}"))
 }
 
-#[cfg(target_os = "linux")]
-fn enable(target: &Path) -> Result<(), String> {
-    let path =
-        launch_entry_path().ok_or_else(|| "Could not locate autostart directory.".to_owned())?;
-    if let Some(parent) = path.parent() {
-        fs::create_dir_all(parent)
-            .map_err(|error| format!("Could not create {}: {error}", parent.display()))?;
-    }
-    fs::write(path, linux_desktop_entry(target))
-        .map_err(|error| format!("Could not write autostart entry: {error}"))
-}
-
 #[cfg(target_os = "windows")]
 fn enable(target: &Path) -> Result<(), String> {
     registry::write_string(RUN_KEY, RUN_VALUE, &run_command(target))
         .map_err(|_| "Could not enable launch on login.".to_owned())
 }
 
-#[cfg(not(any(target_os = "macos", target_os = "linux", target_os = "windows")))]
+#[cfg(not(any(target_os = "macos", target_os = "windows")))]
 fn enable(_target: &Path) -> Result<(), String> {
     Err("Launch on login is not supported on this platform yet.".to_owned())
 }
 
-#[cfg(any(target_os = "macos", target_os = "linux"))]
+#[cfg(target_os = "macos")]
 fn disable() -> Result<(), String> {
     let Some(path) = launch_entry_path() else {
         return Ok(());
@@ -177,7 +149,7 @@ fn disable() -> Result<(), String> {
         .map_err(|_| "Could not disable launch on login.".to_owned())
 }
 
-#[cfg(not(any(target_os = "macos", target_os = "linux", target_os = "windows")))]
+#[cfg(not(any(target_os = "macos", target_os = "windows")))]
 fn disable() -> Result<(), String> {
     Ok(())
 }
@@ -204,14 +176,6 @@ fn macos_launch_agent_plist(target: &Path) -> String {
     )
 }
 
-#[cfg(target_os = "linux")]
-fn linux_desktop_entry(target: &Path) -> String {
-    format!(
-        "[Desktop Entry]\nType=Application\nName=Misty\nExec={}\nX-GNOME-Autostart-enabled=true\n",
-        target.display()
-    )
-}
-
 #[cfg(target_os = "macos")]
 fn escape_xml(value: &str) -> String {
     value
@@ -234,13 +198,5 @@ mod tests {
         ));
         assert!(plist.contains("Misty &amp; Test.app"));
         assert!(plist.contains("<key>RunAtLoad</key>"));
-    }
-
-    #[cfg(target_os = "linux")]
-    #[test]
-    fn linux_desktop_entry_contains_exec_path() {
-        let entry = linux_desktop_entry(Path::new("/opt/misty/misty"));
-        assert!(entry.contains("Exec=/opt/misty/misty"));
-        assert!(entry.contains("X-GNOME-Autostart-enabled=true"));
     }
 }

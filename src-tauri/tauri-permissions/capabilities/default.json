@@ -4,8 +4,7 @@
   "description": "Misty desktop window permissions",
   "platforms": [
     "macOS",
-    "windows",
-    "linux"
+    "windows"
   ],
   "webviews": [
     "window-*"

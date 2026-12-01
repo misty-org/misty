@@ -28,7 +28,6 @@ const KINDS: &[&str] = &[
     "tutor_guide",
     "tutor_job",
     "tutor_index",
-    "studio",
 ];
 const MAX_DOCUMENT_BYTES: usize = 16 * 1024 * 1024;
 const CHAT_MESSAGE_PAGE_SIZE: usize = 50;

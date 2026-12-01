@@ -2,7 +2,7 @@ use std::path::{Path, PathBuf};
 
 use super::downloads::{self, Checksum};
 use super::ProgressReporter;
-use crate::engines::support::paths::{node_runtime_bin_dir, node_runtime_dir};
+use crate::engine_support::paths::{node_runtime_bin_dir, node_runtime_dir};
 
 pub(super) const NODE_VERSION: &str = "24.22.3";
 const NODE_DIST: &str = "https://nodejs.org/dist";
@@ -16,7 +16,6 @@ pub(super) struct NodeArchive {
 pub(super) fn node_archive(os: &str, arch: &str) -> Option<NodeArchive> {
     let os = match os {
         "macos" => "darwin",
-        "linux" => "linux",
         "windows" => "win",
         _ => return None,
     };

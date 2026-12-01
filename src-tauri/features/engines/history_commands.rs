@@ -38,8 +38,8 @@ pub async fn engine_history_rescan(
 }
 
 #[tauri::command]
-pub async fn engine_history_search(
-    webview: tauri::Webview,
+pub async fn engine_history_search<R: tauri::Runtime>(
+    webview: tauri::Webview<R>,
     state: State<'_, EngineState>,
     query: String,
     limit: Option<u32>,
@@ -50,8 +50,8 @@ pub async fn engine_history_search(
 }
 
 #[tauri::command]
-pub async fn engine_history_rename(
-    webview: tauri::Webview,
+pub async fn engine_history_rename<R: tauri::Runtime>(
+    webview: tauri::Webview<R>,
     state: State<'_, EngineState>,
     engine: String,
     session_id: String,
@@ -64,8 +64,8 @@ pub async fn engine_history_rename(
 }
 
 #[tauri::command]
-pub async fn engine_history_messages(
-    webview: tauri::Webview,
+pub async fn engine_history_messages<R: tauri::Runtime>(
+    webview: tauri::Webview<R>,
     state: State<'_, EngineState>,
     engine: String,
     session_id: String,
@@ -82,8 +82,8 @@ pub struct ChatSession {
 }
 
 #[tauri::command]
-pub async fn engine_chat_session(
-    webview: tauri::Webview,
+pub async fn engine_chat_session<R: tauri::Runtime>(
+    webview: tauri::Webview<R>,
     runtime: State<'_, MistyRuntime>,
     account: String,
     conversation: String,
@@ -97,3 +97,7 @@ pub async fn engine_chat_session(
     .await
     .map_err(|error| error.to_string())
 }
+
+#[cfg(test)]
+#[path = "history_commands_tests.rs"]
+mod tests;

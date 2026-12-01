@@ -3,8 +3,8 @@
 use super::*;
 
 #[tauri::command]
-pub async fn sources_copies(
-    webview: tauri::Webview,
+pub async fn sources_copies<R: tauri::Runtime>(
+    webview: tauri::Webview<R>,
     id: Option<String>,
 ) -> Result<sources::copies::Redundancy, String> {
     crate::project::person_window(&webview)?;
@@ -25,8 +25,8 @@ pub struct SizePart {
 }
 
 #[tauri::command]
-pub async fn sources_size_tree(
-    webview: tauri::Webview,
+pub async fn sources_size_tree<R: tauri::Runtime>(
+    webview: tauri::Webview<R>,
     id: String,
     path: String,
 ) -> Result<Vec<SizePart>, String> {
@@ -56,8 +56,8 @@ pub async fn sources_size_tree(
 }
 
 #[tauri::command]
-pub async fn sources_copies_of(
-    webview: tauri::Webview,
+pub async fn sources_copies_of<R: tauri::Runtime>(
+    webview: tauri::Webview<R>,
     id: Option<String>,
     path: String,
 ) -> Result<Vec<sources::copies::Copy>, String> {
@@ -98,8 +98,8 @@ pub async fn sources_copies_of(
 }
 
 #[tauri::command]
-pub async fn sources_duplicates(
-    webview: tauri::Webview,
+pub async fn sources_duplicates<R: tauri::Runtime>(
+    webview: tauri::Webview<R>,
 ) -> Result<Vec<sources::copies::DuplicateSet>, String> {
     crate::project::person_window(&webview)?;
     crate::files::blocking(move || sources::copies::duplicates(300).map_err(text)).await
@@ -134,8 +134,8 @@ pub(crate) async fn whole_hash(source: &Source, path: &str) -> Result<blake3::Ha
 }
 
 #[tauri::command]
-pub async fn sources_trash_duplicates(
-    webview: tauri::Webview,
+pub async fn sources_trash_duplicates<R: tauri::Runtime>(
+    webview: tauri::Webview<R>,
     keep: CopyAt,
     remove: Vec<CopyAt>,
 ) -> Result<Vec<Failure>, String> {
@@ -187,8 +187,8 @@ pub async fn sources_trash_duplicates(
 }
 
 #[tauri::command]
-pub async fn sources_open_copy(
-    webview: tauri::Webview,
+pub async fn sources_open_copy<R: tauri::Runtime>(
+    webview: tauri::Webview<R>,
     id: String,
     path: String,
 ) -> Result<String, String> {
@@ -226,3 +226,7 @@ pub async fn sources_open_copy(
     file_access::fs::write(&target, &out).map_err(text)?;
     Ok(target.display().to_string())
 }
+
+#[cfg(test)]
+#[path = "copies_tests.rs"]
+mod tests;

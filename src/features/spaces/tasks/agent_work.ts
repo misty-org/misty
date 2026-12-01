@@ -2,7 +2,11 @@ import { startTaskThread } from "@/features/agents";
 import type { SpaceProject, SpaceTask } from "./task_types";
 
 export function taskInstruction(task: SpaceTask, project: SpaceProject | undefined) {
-  const where = project ? ` in ${project.name} (${project.github_repo})` : "";
+  const where = project
+    ? project.github_repo
+      ? ` in ${project.name} (${project.github_repo})`
+      : ` in ${project.name}`
+    : "";
   const description = task.description.trim() ? `\n\n${task.description.trim()}` : "";
   return (
     `You've been given ${task.key}: ${task.title}${where}.${description}\n\n` +
@@ -18,5 +22,8 @@ export function startAgentOnTask(task: SpaceTask, project: SpaceProject | undefi
     agentId: task.assignee_agent_id,
     title: `${task.key} ${task.title}`,
     instruction: taskInstruction(task, project),
+    ...(project
+      ? { project: { spaceId: project.space_id, projectId: project.id, task: task.key } }
+      : {}),
   });
 }

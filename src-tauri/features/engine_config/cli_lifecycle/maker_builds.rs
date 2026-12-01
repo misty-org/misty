@@ -2,7 +2,7 @@ use std::path::{Path, PathBuf};
 
 use super::downloads::{self, Checksum};
 use super::ProgressReporter;
-use crate::engines::support::paths::{engine_install_dir, InstallRoot};
+use crate::engine_support::paths::{engine_install_dir, InstallRoot};
 
 #[path = "antigravity_build.rs"]
 pub(super) mod antigravity;
@@ -15,7 +15,6 @@ const CLAUDE_RELEASES: &str = "https://downloads.claude.ai/claude-code-releases"
 pub(super) struct Target<'a> {
     pub(super) os: &'a str,
     pub(super) arch: &'a str,
-    pub(super) musl: bool,
 }
 
 impl Target<'static> {
@@ -23,17 +22,8 @@ impl Target<'static> {
         Target {
             os: std::env::consts::OS,
             arch: std::env::consts::ARCH,
-            musl: is_musl(),
         }
     }
-}
-
-#[allow(clippy::disallowed_methods)]
-fn is_musl() -> bool {
-    cfg!(target_os = "linux")
-        && (Path::new("/lib/libc.musl-x86_64.so.1").exists()
-            || Path::new("/lib/libc.musl-aarch64.so.1").exists()
-            || Path::new("/etc/alpine-release").exists())
 }
 
 pub(super) fn claude_platform(target: Target) -> Option<String> {
@@ -44,8 +34,6 @@ pub(super) fn claude_platform(target: Target) -> Option<String> {
     };
     match target.os {
         "macos" => Some(format!("darwin-{arch}")),
-        "linux" if target.musl => Some(format!("linux-{arch}-musl")),
-        "linux" => Some(format!("linux-{arch}")),
         "windows" => Some(format!("win32-{arch}")),
         _ => None,
     }

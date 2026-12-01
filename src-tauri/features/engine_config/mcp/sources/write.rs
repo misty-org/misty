@@ -3,12 +3,12 @@
 
 use super::read::{read_json_source, read_toml_source, string_array};
 use super::{candidate_paths, first_existing, source_spec, Source, SOURCES};
-use crate::engine_config::mcp::config::{file_hash, read_text};
-use crate::engine_config::mcp::{McpConfigEntry, McpError, WRITE_LOCK};
+use crate::mcp::config::{file_hash, read_text};
+use crate::mcp::{McpConfigEntry, McpError, WRITE_LOCK};
 use std::path::Path;
 use toml_edit::{value as toml_value, Array, DocumentMut};
 
-pub(crate) fn write_enabled(
+pub fn write_enabled(
     source_id: &str,
     name: &str,
     enabled: bool,
@@ -105,6 +105,6 @@ fn set_grok_user_enabled(
         }
         document.insert("disabled_mcp_servers", toml_value(array));
     }
-    crate::engine_config::support::atomic_write(path, &document.to_string())
+    crate::support::atomic_write(path, &document.to_string())
         .map_err(McpError::internal)
 }

@@ -35,7 +35,6 @@ import {
   HeldSpeech,
   NothingYet,
   SkillLogo,
-  UsedTemplates,
 } from "./ExploreHeld";
 import {
   appProgress,
@@ -406,7 +405,6 @@ export function InstalledPage({ spaceId }: { spaceId: string }) {
           </StoreTiles>
         </StoreSection>
       ) : null}
-      <UsedTemplates />
       <HeldSkillsAndPlugins />
       <HeldEngines />
       <HeldTools />

@@ -32,7 +32,7 @@ pub async fn engine_market_details(
         return Ok(PluginContents::default());
     }
     tokio::task::spawn_blocking(move || {
-        let home = crate::engine_config::support::claude_home().join("plugins");
+        let home = crate::support::claude_home().join("plugins");
         claude_folder(&home, &id).map_or_else(PluginContents::default, |folder| contents(&folder))
     })
     .await

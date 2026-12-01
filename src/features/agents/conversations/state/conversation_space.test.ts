@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { chatSpaceId, conversationInSpace, placeUnplacedChats } from "./conversation_space";
+import { conversationInSpace, placeUnplacedChats } from "./conversation_space";
 
 const personal = { key: "personal", spaceId: null, personal: true };
 const team = { key: "team", spaceId: "team", personal: false };
@@ -35,11 +35,4 @@ it("gives chats saved without a Space the personal Space's id, and leaves the re
   expect(next[2]).toEqual({ spaceId: "home", personalSpace: true });
   const settled = [placed];
   expect(placeUnplacedChats(settled, "home")).toBe(settled);
-});
-
-it("names the one Space a chat works in, with older and personal chats in the personal Space", () => {
-  expect(chatSpaceId({ spaceId: "team" }, "home")).toBe("team");
-  expect(chatSpaceId({ spaceId: "home", personalSpace: true }, "home")).toBe("home");
-  expect(chatSpaceId({}, "home")).toBe("home");
-  expect(chatSpaceId({}, null)).toBe("");
 });

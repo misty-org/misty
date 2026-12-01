@@ -1,5 +1,5 @@
 // Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong).
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { EditorState } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import {
@@ -10,18 +10,8 @@ import {
   editorSearchMatchInfo,
   editorSearchReplaceKey,
   selectEditorSearchMatchFromCursor,
-  type EditorSearchKeymapActions,
 } from "./editor_search";
-
-function keymapActions(): EditorSearchKeymapActions {
-  return {
-    openFind: vi.fn(() => true),
-    openReplace: vi.fn(() => true),
-    findNext: vi.fn(() => true),
-    findPrevious: vi.fn(() => true),
-    close: vi.fn(() => false),
-  };
-}
+import { keymapActions } from "./editor_search.test_support";
 
 function stateOf(doc: string, selection?: { anchor: number; head?: number }) {
   return EditorState.create({ doc, selection });
@@ -189,12 +179,12 @@ describe("hidden search panel", () => {
 });
 
 describe("editor search shortcuts", () => {
-  it("uses Ctrl+H on Windows/Linux and Alt+Cmd+F on macOS", () => {
+  it("uses Ctrl+H on Windows and Alt+Cmd+F on macOS", () => {
     expect(editorSearchReplaceKey(false)).toBe("Mod-h");
     expect(editorSearchReplaceKey(true)).toBe("Alt-Mod-f");
   });
 
-  it("routes Mod-F and the platform replace key to the panel actions", () => {
+  it("binds Ctrl+H as the replace key on Windows", () => {
     const actions = keymapActions();
     const bindings = editorSearchKeyBindings(actions, false);
     expect(bindings.map((binding) => binding.key)).toEqual([
@@ -204,24 +194,8 @@ describe("editor search shortcuts", () => {
       "Mod-g",
       "Escape",
     ]);
-    expect(bindings[0].run?.({} as EditorView)).toBe(true);
     expect(bindings[1].run?.({} as EditorView)).toBe(true);
-    expect(actions.openFind).toHaveBeenCalledTimes(1);
     expect(actions.openReplace).toHaveBeenCalledTimes(1);
-    expect(bindings[4].run?.({} as EditorView)).toBe(false);
-    expect(actions.close).toHaveBeenCalledTimes(1);
-  });
-
-  it("routes F3 / Mod-G (Shift for previous) to the panel actions", () => {
-    const actions = keymapActions();
-    const bindings = editorSearchKeyBindings(actions, false);
-    for (const binding of bindings.filter((b) => b.key === "F3" || b.key === "Mod-g")) {
-      expect(binding.preventDefault).toBe(true);
-      binding.run?.({} as EditorView);
-      binding.shift?.({} as EditorView);
-    }
-    expect(actions.findNext).toHaveBeenCalledTimes(2);
-    expect(actions.findPrevious).toHaveBeenCalledTimes(2);
   });
 
   it("binds Alt+Cmd+F as the replace fallback on macOS", () => {

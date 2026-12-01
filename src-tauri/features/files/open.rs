@@ -100,10 +100,6 @@ fn apps_for(path: &Path) -> Vec<AppChoice> {
             })
             .collect()
     }
-    #[cfg(all(unix, not(target_os = "macos")))]
-    {
-        desktop_entries::apps(path)
-    }
 }
 
 fn readable(path: &Path) -> Result<(), String> {
@@ -251,11 +247,6 @@ fn open_with(path: &Path, app: &str) -> Result<(), String> {
     shell_handlers::open(path, app).map_err(|error| failed(path, error))
 }
 
-#[cfg(all(unix, not(target_os = "macos")))]
-fn open_with(path: &Path, app: &str) -> Result<(), String> {
-    desktop_entries::open(path, app).map_err(|error| failed(path, error))
-}
-
 #[cfg(windows)]
 mod shell_handlers {
     use std::path::Path;
@@ -350,163 +341,6 @@ mod shell_handlers {
             .map_err(|error| error.message())?;
         // SAFETY: a live handler and data object.
         unsafe { handler.Invoke(&data) }.map_err(|error| error.message())
-    }
-}
-
-#[cfg(all(unix, not(target_os = "macos")))]
-mod desktop_entries {
-    use std::{
-        path::{Path, PathBuf},
-        process::{Command, Stdio},
-    };
-
-    use file_access::disk::fs_disk;
-
-    use super::AppChoice;
-
-    fn output(command: &mut Command) -> Option<String> {
-        let out = command
-            .stdin(Stdio::null())
-            .stderr(Stdio::null())
-            .output()
-            .ok()?;
-        out.status
-            .success()
-            .then(|| String::from_utf8_lossy(&out.stdout).into_owned())
-    }
-
-    fn mime_of(path: &Path) -> Option<String> {
-        let mime = output(
-            Command::new("xdg-mime")
-                .args(["query", "filetype"])
-                .arg(path),
-        )?;
-        let mime = mime.trim().to_owned();
-        (!mime.is_empty()).then_some(mime)
-    }
-
-    fn folders() -> Vec<PathBuf> {
-        let mut folders = Vec::new();
-        match std::env::var_os("XDG_DATA_HOME") {
-            Some(home) if !home.is_empty() => folders.push(PathBuf::from(home)),
-            _ => folders.extend(dirs::home_dir().map(|home| home.join(".local").join("share"))),
-        }
-        let shared = std::env::var("XDG_DATA_DIRS")
-            .ok()
-            .filter(|dirs| !dirs.is_empty())
-            .unwrap_or_else(|| "/usr/local/share:/usr/share".into());
-        folders.extend(
-            shared
-                .split(':')
-                .filter(|dir| !dir.is_empty())
-                .map(PathBuf::from),
-        );
-        folders
-            .into_iter()
-            .map(|folder| folder.join("applications"))
-            .collect()
-    }
-
-    fn find(id: &str) -> Option<PathBuf> {
-        if id.contains('/') || !id.ends_with(".desktop") {
-            return None;
-        }
-        folders()
-            .into_iter()
-            .map(|folder| folder.join(id))
-            .find(|file| fs_disk::is_file(file))
-    }
-
-    fn name_of(file: &Path) -> Option<String> {
-        let text = fs_disk::read_to_string(file).ok()?;
-        let (mut inside, mut name) = (false, None);
-        for line in text.lines().map(str::trim) {
-            if line.starts_with('[') {
-                inside = line == "[Desktop Entry]";
-                continue;
-            }
-            if !inside {
-                continue;
-            }
-            if line == "NoDisplay=true" || line == "Hidden=true" {
-                return None;
-            }
-            if let Some(value) = line.strip_prefix("Name=") {
-                name.get_or_insert_with(|| value.trim().to_owned());
-            }
-        }
-        name
-    }
-
-    fn registered(mime: &str) -> Vec<String> {
-        let Some(text) = output(Command::new("gio").args(["mime", mime])) else {
-            return Vec::new();
-        };
-        let mut ids: Vec<String> = Vec::new();
-        for line in text.lines() {
-            let id = line.trim();
-            if line.starts_with(char::is_whitespace)
-                && id.ends_with(".desktop")
-                && !ids.iter().any(|seen| seen == id)
-            {
-                ids.push(id.to_owned());
-            }
-        }
-        ids
-    }
-
-    pub(super) fn apps(path: &Path) -> Vec<AppChoice> {
-        let Some(mime) = mime_of(path) else {
-            return Vec::new();
-        };
-        let default = output(Command::new("xdg-mime").args(["query", "default", &mime]))
-            .map(|id| id.trim().to_owned())
-            .filter(|id| !id.is_empty());
-        let mut ids = registered(&mime);
-        if let Some(default) = &default {
-            ids.retain(|id| id != default);
-            ids.insert(0, default.clone());
-        }
-        ids.iter()
-            .take(64)
-            .filter_map(|id| {
-                let file = find(id)?;
-                Some(AppChoice {
-                    name: name_of(&file)?,
-                    path: file.display().to_string(),
-                    is_default: default.as_deref() == Some(id.as_str()),
-                })
-            })
-            .collect()
-    }
-
-    pub(super) fn open(path: &Path, app: &str) -> Result<(), String> {
-        let entry = Path::new(app);
-        let launched = Command::new("gio")
-            .arg("launch")
-            .arg(entry)
-            .arg(path)
-            .stdin(Stdio::null())
-            .status();
-        match launched {
-            Ok(status) if status.success() => Ok(()),
-            _ => {
-                let id = entry
-                    .file_name()
-                    .map(|name| name.to_string_lossy().into_owned())
-                    .unwrap_or_default();
-                let status = Command::new("gtk-launch")
-                    .arg(&id)
-                    .arg(path)
-                    .stdin(Stdio::null())
-                    .status()
-                    .map_err(|_| "No app launcher (gio or gtk-launch) is installed.".to_string())?;
-                status
-                    .success()
-                    .then_some(())
-                    .ok_or_else(|| "That app couldn't open it.".to_string())
-            }
-        }
     }
 }
 

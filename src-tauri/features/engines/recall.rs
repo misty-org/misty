@@ -10,6 +10,8 @@ use serde_json::{json, Value};
 use database::store::Store;
 
 mod notes;
+#[cfg(test)]
+mod tests;
 use notes::*;
 
 pub(super) const RECALL: &str = "recall";

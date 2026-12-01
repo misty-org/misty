@@ -27,7 +27,7 @@ pub(super) async fn visual_browser(
         .get_webview(&webview_label(id)?)
         .ok_or("browser_context_closed")?;
     view.show().map_err(|e| e.to_string())?;
-    #[cfg(any(target_os = "macos", windows, target_os = "linux"))]
+    #[cfg(any(target_os = "macos", windows))]
     {
         let picture = crate::browser::agent_pages::page_agent::picture(app, state, request).await?;
         if picture["dataUrl"].is_string() {
@@ -54,9 +54,7 @@ pub(super) async fn visual_browser(
     .await?;
     #[cfg(windows)]
     let capture = crate::browser::pages::windows::capture::capture(view).await?;
-    #[cfg(target_os = "linux")]
-    let capture = crate::browser::pages::linux::capture(view).await?;
-    #[cfg(not(any(target_os = "macos", windows, target_os = "linux")))]
+    #[cfg(not(any(target_os = "macos", windows)))]
     let capture: Value =
         return Err("Visual browser inspection isn't available on this system.".into());
     observed["image"] = capture;
@@ -95,7 +93,7 @@ pub(super) async fn type_browser(
         .ok_or("Draft text is missing or too long.")?;
     let script = format!(
         "({})({}, {})",
-        include_str!("../../kiri_link/scripts/inspection_type.js"),
+        misty_page_runtime::browser::INSPECTION_TYPE,
         serde_json::to_string(&target).unwrap(),
         serde_json::to_string(text).unwrap()
     );

@@ -99,11 +99,25 @@ mod tests {
     use super::*;
 
     #[test]
-    fn word_classes_stay_ascii() {
-        assert!(js_regex(r"\bcafe\b", false).is_match("a cafe."));
-        assert!(js_regex(r"\bcaf\b", false).is_match("café"));
-        assert!(!js_regex(r"\d", false).is_match("٣"));
-        assert!(!js_regex(r"^\w+$", false).is_match("é"));
+    fn classes_dots_and_brackets_read_as_in_javascript() {
+        let cases = [
+            (r"\bcafe\b", "a cafe.", true),
+            (r"\bcaf\b", "café", true),
+            (r"\d", "٣", false),
+            (r"^\w+$", "é", false),
+            (r"^.$", "\u{2028}", false),
+            (r"^.$", "a", true),
+            (r"^[\[]$", "[", true),
+            (r"^[\s)\]>]+$", " )]>", true),
+            (r"^documentId\\*$", r"documentId\\", true),
+        ];
+        for (pattern, text, matches) in cases {
+            assert_eq!(
+                js_regex(pattern, false).is_match(text),
+                matches,
+                "{pattern} on {text:?}"
+            );
+        }
     }
 
     #[test]
@@ -128,14 +142,5 @@ mod tests {
         assert!(!class.is_match("d"));
         assert!(js_regex(r"^[^a-z]+$", true).is_match("1"));
         assert!(!js_regex(r"^[^a-z]+$", true).is_match("A"));
-    }
-
-    #[test]
-    fn dots_and_brackets_read_as_in_javascript() {
-        assert!(!js_regex(r"^.$", false).is_match("\u{2028}"));
-        assert!(js_regex(r"^.$", false).is_match("a"));
-        assert!(js_regex(r"^[\[]$", false).is_match("["));
-        assert!(js_regex(r"^[\s)\]>]+$", false).is_match(" )]>"));
-        assert!(js_regex(r"^documentId\\*$", false).is_match(r"documentId\\"));
     }
 }

@@ -1,4 +1,3 @@
-import "./agent_cloud_avatars.test_fixtures";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { NoticeViewport, resetNotices } from "@misty/ui";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -6,13 +5,12 @@ const save = vi.hoisted(() => vi.fn());
 vi.mock("@/features/agents/personal/personal_agents_api", () => ({ personalAgentsApi: { save } }));
 vi.mock("@/features/voice", () => ({
   previewVoice: async () => {},
-  useVoicebox: () => ({ runsHere: true, installed: true }),
-  useVoiceboxVoices: () => ({
+  useVoiceModel: () => ({ runsHere: true, installed: true }),
+  useVoices: () => ({
     voices: [{ key: "qwen-ryan", name: "Ryan", gender: "male", language: "en" }],
     error: null,
     retry: () => {},
   }),
-  VOICEBOX_APP_ID: "voicebox",
 }));
 import { AgentSetup } from "./AgentSetup";
 const access = {
@@ -42,7 +40,7 @@ const start = (onSaved = vi.fn(async () => {})) => {
     </>,
   );
   fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Research partner" } });
-  fireEvent.change(screen.getByLabelText("Purpose"), { target: { value: "Compare sources" } });
+  fireEvent.change(screen.getByLabelText("Instructions"), { target: { value: "Compare sources" } });
   fireEvent.click(screen.getByRole("button", { name: "Ryan" }));
   fireEvent.click(screen.getByRole("button", { name: "Continue" }));
   return onSaved;
@@ -66,9 +64,8 @@ it("preserves identity across steps and saves an account-wide profile without in
   expect(save).toHaveBeenCalledOnce();
   expect(save.mock.calls[0][0]).toMatchObject({
     name: "Research partner",
-    description: "Compare sources",
+    instructions: "Compare sources",
     voice: "qwen-ryan",
-    model_mode: "automatic",
     enabled: true,
   });
   expect(save.mock.calls[0][0]).not.toHaveProperty("app_ids");

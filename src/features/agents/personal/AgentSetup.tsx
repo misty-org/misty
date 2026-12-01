@@ -5,21 +5,14 @@ import {
   Button,
   ChoiceGroup,
   ChoiceList,
-  ChoiceTile,
   Field,
   Input,
-  Popover,
-  PopoverBody,
-  PopoverContent,
-  PopoverHeader,
-  PopoverTrigger,
   Text,
   Textarea,
   useNotice,
 } from "@misty/ui";
 import { useEffect, useRef, useState } from "react";
-import { AgentAvatar, AgentCloudImage } from "./AgentAvatar";
-import { agentCloudVariants } from "./agent_cloud_avatars";
+import { AgentAvatar } from "./AgentAvatar";
 import { AgentAccess, type AgentAccessState } from "./AgentAccess";
 import { hasTauriInternals } from "@/shared/platform/tauri";
 import { AgentVoicePicker } from "./AgentVoicePicker";
@@ -32,15 +25,12 @@ export function AgentSetup(props: {
 }) {
   const [step, setStep] = useState(0);
   const [draft, setDraft] = useState<AgentProfileInput>({
-    default_run_mode: "ask",
     name: "",
     role: "",
     description: "",
     instructions: "",
     icon: "",
-    avatar: { cloudVariant: "lavender" },
-    model_mode: "automatic",
-    model_id: "",
+    avatar: {},
     reasoning_effort: "",
     enabled: true,
   });
@@ -60,10 +50,8 @@ export function AgentSetup(props: {
   const dirty = Boolean(
     draft.name ||
     draft.voice ||
-    draft.description ||
     draft.instructions ||
-    step ||
-    draft.avatar.cloudVariant !== "lavender",
+    step,
   );
   useEffect(() => {
     onStatusChange({ dirty, busy });
@@ -130,35 +118,6 @@ export function AgentSetup(props: {
       <fieldset disabled={busy} className="grid min-w-0 gap-4">
         {step === 0 && (
           <>
-            <Popover>
-              <PopoverTrigger asChild>
-                <Button type="button" className="justify-self-center">
-                  Change avatar
-                </Button>
-              </PopoverTrigger>
-              <PopoverContent>
-                <PopoverHeader title="Avatar" />
-                <PopoverBody role="group" aria-label="Avatar">
-                  <div className="grid grid-cols-3 gap-2">
-                    {agentCloudVariants.map((variant) => (
-                      <ChoiceTile
-                        key={variant.id}
-                        label={variant.name}
-                        caption={variant.name}
-                        selected={draft.avatar.cloudVariant === variant.id}
-                        onSelect={() =>
-                          setDraft({ ...draft, avatar: { cloudVariant: variant.id } })
-                        }
-                      >
-                        <span className="size-12">
-                          <AgentCloudImage variant={variant} />
-                        </span>
-                      </ChoiceTile>
-                    ))}
-                  </div>
-                </PopoverBody>
-              </PopoverContent>
-            </Popover>
             <Field label="Name">
               <Input
                 required
@@ -176,28 +135,14 @@ export function AgentSetup(props: {
                 onChange={(voice) => setDraft({ ...draft, voice })}
               />
             </Field>
-            <Field label="Purpose">
+            <Field label="Instructions">
               <Textarea
-                maxLength={2000}
-                value={draft.description}
-                placeholder="What would you like help with?"
-                onChange={(e) => setDraft({ ...draft, description: e.target.value })}
+                maxLength={100000}
+                value={draft.instructions}
+                placeholder="How this agent works, and what it should know about you"
+                onChange={(e) => setDraft({ ...draft, instructions: e.target.value })}
               />
             </Field>
-            <details className="py-1">
-              <Text as="summary" bare size="control" tone="muted" className="cursor-pointer">
-                Instructions
-              </Text>
-              <div className="grid gap-4 pt-4">
-                <Field label="Instructions">
-                  <Textarea
-                    maxLength={16000}
-                    value={draft.instructions}
-                    onChange={(e) => setDraft({ ...draft, instructions: e.target.value })}
-                  />
-                </Field>
-              </div>
-            </details>
           </>
         )}
         {step === 1 && <AgentAccess access={props.access} onConnections={props.onConnections} />}
@@ -232,7 +177,7 @@ export function AgentSetup(props: {
       </fieldset>
       <div className="flex items-center justify-between gap-3">
         {step > 0 ? (
-          <BackButton size="lg" disabled={busy} onClick={() => setStep(step - 1)} />
+          <BackButton disabled={busy} onClick={() => setStep(step - 1)} />
         ) : (
           <span />
         )}

@@ -4,6 +4,8 @@
   "license": "AGPL-3.0-or-later",
   "type": "module",
   "scripts": {
+    "build:page": "node scripts/build_page.ts",
+    "typecheck:page": "tsc -p crates/page-runtime/ts",
     "test": "vitest run",
     "test:webkit": "cargo build --locked -p misty_harness_host && for scenario in tests/webkit/*.json; do echo \"== native $scenario\" && ./target/debug/harness-host --scenario \"$scenario\" || exit 1; echo \"== script $scenario\" && MISTY_HARNESS_SCRIPT_INPUT=1 ./target/debug/harness-host --scenario \"$scenario\" || exit 1; done"
   },

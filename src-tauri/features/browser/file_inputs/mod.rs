@@ -1,15 +1,13 @@
-#[cfg(target_os = "linux")]
-mod linux;
 #[cfg(windows)]
 mod windows;
 
-#[cfg(any(target_os = "linux", windows))]
+#[cfg(windows)]
 use tauri::Manager;
 use tauri::Webview;
 
 use crate::files::pick::Pick;
 
-#[cfg(any(target_os = "linux", windows))]
+#[cfg(windows)]
 pub(crate) fn person_of(page: &Webview) -> Option<Webview> {
     let window = page.window().label().to_owned();
     page.app_handle().webviews().into_values().find(|webview| {
@@ -18,7 +16,7 @@ pub(crate) fn person_of(page: &Webview) -> Option<Webview> {
     })
 }
 
-#[cfg_attr(not(any(target_os = "linux", windows)), allow(dead_code))]
+#[cfg_attr(not(windows), allow(dead_code))]
 pub(crate) fn pick_for(multiple: bool, folders: bool, accept: Vec<String>) -> Pick {
     let mut pick = Pick::file("Open");
     pick.multiple = multiple;
@@ -39,11 +37,9 @@ pub(crate) fn pick_for(multiple: bool, folders: bool, accept: Vec<String>) -> Pi
 }
 
 pub(crate) fn install(page: &Webview) -> Result<(), String> {
-    #[cfg(target_os = "linux")]
-    return linux::install(page);
     #[cfg(windows)]
     return windows::install(page);
-    #[cfg(not(any(target_os = "linux", windows)))]
+    #[cfg(not(windows))]
     {
         let _ = page;
         Ok(())

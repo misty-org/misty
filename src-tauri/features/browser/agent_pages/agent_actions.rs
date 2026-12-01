@@ -41,8 +41,8 @@ pub(in crate::browser) async fn inspect_browser(
     let nonce = serde_json::to_string(&document_id).map_err(|error| error.to_string())?;
     let script = format!(
         "({})({nonce}, {MAX_SNAPSHOT_CHARS}, {MAX_INTERACTIVE_ELEMENTS}, ({}))",
-        include_str!("../kiri_link/scripts/inspection_snapshot.js"),
-        include_str!("../kiri_link/scripts/semantic_snapshot.js")
+        misty_page_runtime::browser::INSPECTION_SNAPSHOT,
+        misty_page_runtime::browser::SEMANTIC_SNAPSHOT
     );
     if request
         .input
@@ -164,7 +164,7 @@ pub(in crate::browser) async fn eval_json(
 ) -> Result<Value, String> {
     let script = format!(
         "{}\n{}",
-        include_str!("../kiri_link/scripts/agent_cursor.js"),
+        misty_page_runtime::browser::AGENT_CURSOR,
         script
     );
     let (sender, receiver) = tokio::sync::oneshot::channel();

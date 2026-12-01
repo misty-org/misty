@@ -12,8 +12,6 @@ vi.mock("./api", () => ({ mcpApi: api }));
 import { McpProbeConfirmHost } from "./McpProbeConfirmHost";
 import { confirmWorkspaceProbe, forgetProbeConfirm } from "./probe_confirm";
 
-(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-
 const ENTRY: McpConfigEntry = {
   id: "claude_project:evil",
   engine: "claude",

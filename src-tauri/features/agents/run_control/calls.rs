@@ -88,7 +88,10 @@ pub struct OverviewLine {
     text: String,
 }
 
-fn overview_path(app: &tauri::AppHandle, id: &str) -> Result<std::path::PathBuf, String> {
+fn overview_path<R: tauri::Runtime>(
+    app: &tauri::AppHandle<R>,
+    id: &str,
+) -> Result<std::path::PathBuf, String> {
     use tauri::Manager;
     if id.is_empty() || id.len() > 100 || !id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
     {
@@ -134,9 +137,9 @@ pub async fn tutor_overview_make(
 }
 
 #[tauri::command]
-pub async fn tutor_overview_audio(
-    app: tauri::AppHandle,
-    webview: tauri::Webview,
+pub async fn tutor_overview_audio<R: tauri::Runtime>(
+    app: tauri::AppHandle<R>,
+    webview: tauri::Webview<R>,
     id: String,
 ) -> Result<tauri::ipc::Response, String> {
     if !crate::browser::app_windows::is_person_window(webview.label()) {
@@ -149,9 +152,9 @@ pub async fn tutor_overview_audio(
 }
 
 #[tauri::command]
-pub async fn tutor_overview_delete(
-    app: tauri::AppHandle,
-    webview: tauri::Webview,
+pub async fn tutor_overview_delete<R: tauri::Runtime>(
+    app: tauri::AppHandle<R>,
+    webview: tauri::Webview<R>,
     id: String,
 ) -> Result<(), String> {
     if !crate::browser::app_windows::is_person_window(webview.label()) {
@@ -164,3 +167,7 @@ pub async fn tutor_overview_delete(
 #[cfg(test)]
 #[path = "calls_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "calls_overview_tests.rs"]
+mod overview_tests;

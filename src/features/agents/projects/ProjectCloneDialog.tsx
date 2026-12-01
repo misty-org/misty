@@ -19,7 +19,7 @@ import { toolsApi, type GitStatus } from "@/features/tools";
 import { platform } from "@/shared/platform/os";
 import { projectNative } from "./project_native";
 
-type Need = "git" | "gh" | "sign-in" | "access" | "place";
+type Need = "git" | "gh" | "sign-in" | "access" | "place" | "folder";
 
 type Step =
   | { kind: "checking" }
@@ -43,8 +43,10 @@ const getLabels = {
   git: ["Get Git"],
 } as const;
 
-function lineOf(need: Need, repo: string, canGetGit: boolean): string {
+function lineOf(need: Need, repo: string, canGetGit: boolean, name: string): string {
   switch (need) {
+    case "folder":
+      return `${name} has no GitHub repository. Choose the folder on this computer its chats work in.`;
     case "git":
       return canGetGit
         ? `Git isn't on this computer yet. Get it to clone ${repo}.`
@@ -77,8 +79,12 @@ export function ProjectCloneDialog({
   const [settingClone, setSettingClone] = useState(false);
 
   const check = useCallback(() => {
-    setStep({ kind: "checking" });
     setError("");
+    if (!project.repo) {
+      setStep({ kind: "ready", need: "folder", gitTool: false, systemGit: false });
+      return;
+    }
+    setStep({ kind: "checking" });
     void Promise.all([toolsApi.gitStatus(project.repo), toolsApi.list().catch(() => [])]).then(
       ([reach, tools]) =>
         setStep({
@@ -195,7 +201,9 @@ export function ProjectCloneDialog({
     >
       <DialogContent size="sm" hideClose={step.kind === "cloning"}>
         <DialogHeader>
-          <DialogTitle>Clone {project.name}</DialogTitle>
+          <DialogTitle>
+            {project.repo ? `Clone ${project.name}` : `Choose ${project.name}'s folder`}
+          </DialogTitle>
         </DialogHeader>
         <DialogBody className="grid gap-3">
           {step.kind === "checking" ? (
@@ -213,7 +221,7 @@ export function ProjectCloneDialog({
           ) : (
             <>
               <Text size="body" tone="muted" wrap>
-                {lineOf(step.need, project.repo, step.systemGit || step.gitTool)}
+                {lineOf(step.need, project.repo, step.systemGit || step.gitTool, project.name)}
               </Text>
               {signIn?.code ? (
                 <Text size="body" wrap>
@@ -228,7 +236,7 @@ export function ProjectCloneDialog({
           <Button variant="quiet" disabled={busy} onClick={onClose}>
             Cancel
           </Button>
-          {step.kind === "ready" ? (
+          {step.kind === "ready" && step.need !== "folder" ? (
             <Button variant="secondary" disabled={busy} onClick={() => void pickOwnClone()}>
               Use a clone I have
             </Button>
@@ -255,6 +263,10 @@ export function ProjectCloneDialog({
           ) : step.need === "sign-in" ? (
             <Button variant="primary" disabled={busy} onClick={startSignIn}>
               Sign in to GitHub
+            </Button>
+          ) : step.need === "folder" ? (
+            <Button variant="primary" disabled={busy} onClick={() => void pickOwnClone()}>
+              Choose folder
             </Button>
           ) : step.need === "place" ? (
             <Button variant="primary" disabled={busy} onClick={() => void choosePlace()}>

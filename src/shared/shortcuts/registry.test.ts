@@ -64,17 +64,15 @@ describe("shortcut platform defaults", () => {
     expect(shortcutCommandsById.get("workspace.next_virtual_window")).toBeUndefined();
   });
 
-  it("never assigns Command/Windows-key defaults on Windows or Linux", () => {
+  it("never assigns Command/Windows-key defaults on Windows", () => {
     for (const definition of shortcutCommandRegistry) {
-      for (const platform of ["windows", "linux"] as const) {
-        expect(definition.defaults[platform].primary ?? "").not.toContain("Cmd");
-        expect(definition.defaults[platform].alternate ?? "").not.toContain("Cmd");
-      }
+      expect(definition.defaults.windows.primary ?? "").not.toContain("Cmd");
+      expect(definition.defaults.windows.alternate ?? "").not.toContain("Cmd");
     }
   });
 
   it("has no ambiguous defaults in an overlapping context", () => {
-    for (const platform of ["macos", "windows", "linux"] as const) {
+    for (const platform of ["macos", "windows"] as const) {
       const assigned = shortcutCommandRegistry.flatMap((definition) =>
         [definition.defaults[platform].primary, definition.defaults[platform].alternate]
           .map(normalizeShortcut)

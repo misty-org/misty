@@ -7,8 +7,8 @@
 //!   measures the whole screen, and keeping that would lose the size to return to.
 //! - A saved place that no screen shows enough of is dropped (a second screen unplugged, a
 //!   resolution changed), and the window opens at its default size, centered.
-//! - macOS keeps points, which are one grid across screens of different scale; Windows and
-//!   Linux keep physical pixels, which already are.
+//! - macOS keeps points, which are one grid across screens of different scale; Windows keeps
+//!   physical pixels, which already are.
 //! - Moving and resizing only mark the window; it is measured and saved half a second after
 //!   the last change, and at once when it closes or Misty quits.
 
@@ -21,6 +21,9 @@ use tauri::{LogicalPosition, LogicalSize, PhysicalPosition, PhysicalSize, Runtim
 mod placement;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+#[path = "window_geometry/tracker_tests.rs"]
+mod tracker_tests;
 
 pub use placement::SavedGeometry;
 use placement::*;

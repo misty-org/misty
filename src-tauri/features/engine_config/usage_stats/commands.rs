@@ -11,7 +11,7 @@ use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 use super::{PriceInfo, QueryRequest, QueryResponse, ScanSummary, SourceStatus};
-use crate::engine_config::usage_limits::{self, LimitsResponse};
+use crate::usage_limits::{self, LimitsResponse};
 
 const PRICE_UPDATE_COOLDOWN: Duration = Duration::from_secs(10 * 60);
 const RESCAN_COOLDOWN: Duration = Duration::from_secs(60);

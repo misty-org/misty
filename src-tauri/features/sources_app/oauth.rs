@@ -191,8 +191,8 @@ pub struct SignInRequest {
 }
 
 #[tauri::command]
-pub async fn sources_cloud_sign_in(
-    webview: tauri::Webview,
+pub async fn sources_cloud_sign_in<R: tauri::Runtime>(
+    webview: tauri::Webview<R>,
     request: SignInRequest,
 ) -> Result<String, String> {
     crate::project::person_window(&webview)?;
@@ -290,7 +290,9 @@ fn vendor_of(service: &str) -> Option<Vendor> {
 }
 
 #[tauri::command]
-pub async fn sources_cloud_offered(webview: tauri::Webview) -> Result<Vec<String>, String> {
+pub async fn sources_cloud_offered<R: tauri::Runtime>(
+    webview: tauri::Webview<R>,
+) -> Result<Vec<String>, String> {
     crate::project::person_window(&webview)?;
     Ok(["gdrive", "onedrive", "dropbox"]
         .into_iter()
@@ -298,3 +300,7 @@ pub async fn sources_cloud_offered(webview: tauri::Webview) -> Result<Vec<String
         .map(str::to_owned)
         .collect())
 }
+
+#[cfg(test)]
+#[path = "oauth_tests.rs"]
+mod tests;

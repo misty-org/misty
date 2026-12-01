@@ -28,18 +28,20 @@ pub fn app_set_badge(webview: Webview, app: AppHandle<Wry>, count: u32) -> Resul
         return Err("Only Misty's own windows can change the app's icon.".into());
     }
     let open = app.webviews();
-    let total = {
-        let mut counts = counts();
-        counts.retain(|known, _| open.contains_key(known));
-        if count == 0 {
-            counts.remove(&label);
-        } else {
-            counts.insert(label, count.min(MOST));
-        }
-        counts.values().copied().max().unwrap_or(0)
-    };
+    let total = total_after(|known| open.contains_key(known), label, count);
     show(&app, total);
     Ok(())
+}
+
+fn total_after(open: impl Fn(&str) -> bool, label: String, count: u32) -> u32 {
+    let mut counts = counts();
+    counts.retain(|known, _| open(known));
+    if count == 0 {
+        counts.remove(&label);
+    } else {
+        counts.insert(label, count.min(MOST));
+    }
+    counts.values().copied().max().unwrap_or(0)
 }
 
 fn show(app: &AppHandle<Wry>, total: u32) {
@@ -48,10 +50,6 @@ fn show(app: &AppHandle<Wry>, total: u32) {
     #[cfg(target_os = "macos")]
     if let Some(window) = app.webview_windows().into_values().next() {
         let _ = window.set_badge_label(text.clone());
-    }
-    #[cfg(target_os = "linux")]
-    for window in app.webview_windows().into_values() {
-        let _ = window.set_badge_count((total > 0).then_some(i64::from(total)));
     }
     #[cfg(windows)]
     {
@@ -198,5 +196,19 @@ mod tests {
             assert!(ink > 0 && fill > 0, "{text} drew nothing");
             assert!(pixels[..(32 * 13 * 4)].iter().all(|byte| *byte == 0));
         }
+    }
+
+    #[test]
+    fn the_icon_shows_the_largest_count_of_the_windows_still_open() {
+        let (a, b) = ("badge-test-a", "badge-test-b");
+        let open = |label: &str| label.starts_with("badge-test-");
+        assert!(total_after(open, a.into(), 3) >= 3);
+        assert!(total_after(open, b.into(), 250_000) >= MOST);
+        assert_eq!(counts()[b], MOST);
+        total_after(open, b.into(), 0);
+        assert!(!counts().contains_key(b));
+        let none = |label: &str| label != a && !label.starts_with("badge-test-");
+        total_after(none, b.into(), 0);
+        assert!(!counts().contains_key(a));
     }
 }

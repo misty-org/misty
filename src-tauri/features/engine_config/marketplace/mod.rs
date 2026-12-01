@@ -6,7 +6,9 @@ mod parse_more;
 mod tests;
 #[cfg(test)]
 mod tests_live;
-
+#[cfg(test)]
+#[path = "mod_tests.rs"]
+mod mod_tests;
 use serde::Serialize;
 use serde_json::Value;
 use std::path::Path;
@@ -54,7 +56,7 @@ pub enum InstallOutcome {
 }
 
 fn person_window(webview: &tauri::Webview) -> Result<(), String> {
-    if crate::browser::app_windows::is_person_window(webview.label()) {
+    if (crate::host::host().is_person_window)(webview.label()) {
         Ok(())
     } else {
         Err("Only a profile's window can do this.".into())
@@ -71,7 +73,7 @@ fn checked_engine(engine: &str) -> Result<&'static str, String> {
 
 fn engine_command(engine: &str) -> tokio::process::Command {
     let mut command = command_for_binary(&engine_bin(engine));
-    let codex_home = crate::engines::codex_home();
+    let codex_home = (crate::host::host().codex_home)();
     if engine == "codex" && file_access::fs::exists(&codex_home) {
         command.env("CODEX_HOME", codex_home);
     }
@@ -94,7 +96,7 @@ async fn run(engine: &str, args: &[&str], limit: Duration) -> Result<ProcOutput,
     Ok(output)
 }
 
-pub(crate) async fn run_ok(engine: &str, args: &[&str], limit: Duration) -> Result<String, String> {
+pub async fn run_ok(engine: &str, args: &[&str], limit: Duration) -> Result<String, String> {
     let output = run(engine, args, limit).await?;
     if output.status.is_some_and(|status| status.success()) {
         Ok(output.stdout)
@@ -199,7 +201,7 @@ async fn list_engine(engine: &'static str) -> Result<(Vec<MarketItem>, Vec<Marke
             codex_items(
                 &plugins,
                 &read_manifest,
-                &crate::engine_config::support::codex_home()
+                &crate::support::codex_home()
                     .join("plugins")
                     .join("cache"),
             ),
@@ -246,7 +248,7 @@ pub async fn engine_market_install(
     install(checked_engine(&engine)?, &id, accept).await
 }
 
-pub(crate) async fn install(
+pub async fn install(
     engine: &'static str,
     id: &str,
     accept: Option<String>,
@@ -316,7 +318,7 @@ pub async fn engine_market_remove(
     remove(checked_engine(&engine)?, &id).await
 }
 
-pub(crate) async fn remove(engine: &'static str, id: &str) -> Result<(), String> {
+pub async fn remove(engine: &'static str, id: &str) -> Result<(), String> {
     let id = id.to_string();
     let valid = if GALLERY_ENGINES.contains(&engine) {
         valid_name(&id)
@@ -347,7 +349,7 @@ pub async fn engine_market_add_source(
     add_source(checked_engine(&engine)?, &source).await
 }
 
-pub(crate) async fn add_source(engine: &'static str, source: &str) -> Result<(), String> {
+pub async fn add_source(engine: &'static str, source: &str) -> Result<(), String> {
     let source = source.trim().to_string();
     if !valid_source(&source) {
         return Err("Use a GitHub owner/repo, an https:// address or a folder.".into());

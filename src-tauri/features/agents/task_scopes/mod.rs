@@ -43,8 +43,8 @@ fn acknowledge(queue: &mut VecDeque<Value>, queue_id: &str) {
     }
 }
 #[tauri::command]
-pub fn agent_foreground_queue(
-    webview: Webview,
+pub fn agent_foreground_queue<R: tauri::Runtime>(
+    webview: Webview<R>,
     state: State<'_, AgentWorkspaceState>,
     task: Option<Value>,
     acknowledge_id: Option<String>,
@@ -149,8 +149,8 @@ fn acquire_lease(
     })
 }
 #[tauri::command]
-pub fn agent_workspace_release(
-    webview: Webview,
+pub fn agent_workspace_release<R: tauri::Runtime>(
+    webview: Webview<R>,
     state: State<'_, AgentWorkspaceState>,
     task_id: String,
 ) -> Result<(), String> {
@@ -212,3 +212,6 @@ pub use authority::{authorize_scope, authorize_window_task, task_window};
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+#[path = "commands_tests.rs"]
+mod commands_tests;

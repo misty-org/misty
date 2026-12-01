@@ -5,6 +5,7 @@ import { spaceTaskEvent } from "../list/apply_realtime_event";
 import { tasksApi } from "./tasks_api";
 import {
   taskIsOpen,
+  type ProjectSetup,
   type SpaceProject,
   type SpaceTask,
   type TaskChange,
@@ -14,12 +15,14 @@ import {
 const projectsKey = (spaceId: string) => `tasks:projects:${spaceId}`;
 const openKey = (spaceId: string) => `tasks:open:${spaceId}`;
 const labelsKey = (spaceId: string) => `tasks:labels:${spaceId}`;
+const setupsKey = (spaceId: string) => `tasks:setups:${spaceId}`;
 
 type OpenTasks = { tasks: SpaceTask[] };
 
 const noProjects: SpaceProject[] = [];
 const noTasks: SpaceTask[] = [];
 const noLabels: TaskLabel[] = [];
+const noSetups: ProjectSetup[] = [];
 
 function placeTask(list: SpaceTask[], task: SpaceTask): SpaceTask[] {
   const known = list.find((item) => item.id === task.id);
@@ -38,6 +41,17 @@ function placeClosed(pages: ClosedPages, task: SpaceTask): ClosedPages {
     const rest = page.tasks.filter((item) => item.id !== task.id);
     const keep = !taskIsOpen(task) && !task.archived_at;
     next = { ...next, [key]: { ...page, tasks: keep ? [task, ...rest] : rest } };
+  }
+  return next;
+}
+
+function placeArchived(pages: Record<string, SpaceTask[]>, task: SpaceTask) {
+  let next = pages;
+  for (const key of [task.project_id, ""]) {
+    const page = next[key];
+    if (!page) continue;
+    const rest = page.filter((item) => item.id !== task.id);
+    next = { ...next, [key]: task.archived_at ? [task, ...rest] : rest };
   }
   return next;
 }
@@ -65,7 +79,11 @@ export function useTasksData(spaceId: string) {
   const labels = useSpaceResource(labelsKey(spaceId), () =>
     tasksApi.labels(spaceId).then((result) => result.labels),
   );
+  const setups = useSpaceResource(setupsKey(spaceId), () =>
+    tasksApi.setups(spaceId).then((result) => result.setups),
+  );
   const [closed, setClosed] = useState<ClosedPages>({});
+  const [archived, setArchived] = useState<Record<string, SpaceTask[]>>({});
 
   useTaskEvents(spaceId, (event) => {
     const task = event.payload.task as SpaceTask | undefined;
@@ -75,6 +93,7 @@ export function useTasksData(spaceId: string) {
         tasks: placeTask(previous?.tasks ?? [], task),
       }));
       setClosed((previous) => placeClosed(previous, task));
+      setArchived((previous) => placeArchived(previous, task));
       void refreshSpaceResource(projectsKey(spaceId), () =>
         tasksApi.projects(spaceId).then((result) => result.projects),
       );
@@ -93,6 +112,7 @@ export function useTasksData(spaceId: string) {
       );
     } else if (event.type.startsWith("project.")) {
       void projects.reload({ force: true });
+      void setups.reload({ force: true });
       if (event.type === "project.removed") void open.reload({ force: true });
     } else if (event.type.startsWith("task_label.")) {
       void labels.reload({ force: true });
@@ -115,6 +135,14 @@ export function useTasksData(spaceId: string) {
     [closed, spaceId],
   );
 
+  const loadArchived = useCallback(
+    async (projectId: string) => {
+      const page = await tasksApi.archivedTasks(spaceId, projectId);
+      setArchived((previous) => ({ ...previous, [projectId]: page.tasks }));
+    },
+    [spaceId],
+  );
+
   const patchLocal = useCallback(
     (taskId: string, change: Partial<SpaceTask>) => {
       setSpaceResource<OpenTasks>(openKey(spaceId), (previous) => {
@@ -133,6 +161,8 @@ export function useTasksData(spaceId: string) {
       if (change.priority) optimistic.priority = change.priority;
       if (change.title) optimistic.title = change.title;
       if (change.label_ids) optimistic.label_ids = change.label_ids;
+      if (change.due_on !== undefined) optimistic.due_on = change.due_on || undefined;
+      if (change.start_on !== undefined) optimistic.start_on = change.start_on || undefined;
       if (change.assignee_user_id !== undefined)
         optimistic.assignee_user_id = change.assignee_user_id;
       if (change.assignee_agent_id !== undefined)
@@ -144,6 +174,7 @@ export function useTasksData(spaceId: string) {
           tasks: placeTask(previous?.tasks ?? [], saved),
         }));
         setClosed((previous) => placeClosed(previous, saved));
+        setArchived((previous) => placeArchived(previous, saved));
         return saved;
       } catch (error) {
         void open.reload({ force: true });
@@ -161,8 +192,12 @@ export function useTasksData(spaceId: string) {
     tasksReady: open.data !== undefined,
     tasksError: open.error,
     labels: labels.data ?? noLabels,
+    setups: setups.data ?? noSetups,
+    reloadSetups: () => setups.reload({ force: true }),
     closed,
     loadClosed,
+    archived,
+    loadArchived,
     update,
     retry: () => {
       void projects.reload({ force: true });

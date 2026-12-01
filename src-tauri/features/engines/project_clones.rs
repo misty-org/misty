@@ -20,6 +20,9 @@ pub(crate) struct ChatProject {
     pub space_id: String,
     pub project_id: String,
     pub repo: String,
+    pub key: String,
+    pub name: String,
+    pub task: String,
 }
 
 fn text(error: impl std::fmt::Display) -> String {
@@ -75,11 +78,38 @@ fn worktree_of(db: &Store, project: &str, conversation: &str) -> Result<PathBuf,
         .join(super::chat_folder::folder_name(conversation)?))
 }
 
+pub(crate) fn has_own_git(folder: &Path) -> bool {
+    file_access::fs::exists(folder.join(".git"))
+}
+
+fn label(project: &ChatProject) -> String {
+    if !project.name.trim().is_empty() {
+        project.name.trim().to_owned()
+    } else if !project.repo.is_empty() {
+        project.repo.clone()
+    } else {
+        "this Project".to_owned()
+    }
+}
+
+pub(crate) fn thread_folder(db: &Store, account: &str, conversation: &str) -> Option<PathBuf> {
+    let project = chat_project(db, account, conversation)?;
+    let worktree = worktree_of(db, &project.project_id, conversation).ok()?;
+    if file_access::fs::is_dir(&worktree) {
+        return Some(worktree);
+    }
+    if !project.repo.is_empty() {
+        return None;
+    }
+    clone_path(db, account, &project.space_id, &project.project_id)
+        .filter(|folder| file_access::fs::is_dir(folder) && !has_own_git(folder))
+}
+
 pub(crate) fn chat_project(db: &Store, account: &str, conversation: &str) -> Option<ChatProject> {
     db.connect()
         .ok()?
         .query_row(
-            "SELECT space_id, project_id, repo FROM chat_projects
+            "SELECT space_id, project_id, repo, project_key, project_name, task_key FROM chat_projects
              WHERE account = ?1 AND conversation_id = ?2",
             [account, conversation],
             |row| {
@@ -87,6 +117,9 @@ pub(crate) fn chat_project(db: &Store, account: &str, conversation: &str) -> Opt
                     space_id: row.get(0)?,
                     project_id: row.get(1)?,
                     repo: row.get(2)?,
+                    key: row.get(3)?,
+                    name: row.get(4)?,
+                    task: row.get(5)?,
                 })
             },
         )
@@ -102,16 +135,20 @@ pub(crate) fn set_chat_project(
     db.connect()
         .map_err(text)?
         .execute(
-            "INSERT INTO chat_projects (account, conversation_id, space_id, project_id, repo, updated_at)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+            "INSERT INTO chat_projects (account, conversation_id, space_id, project_id, repo,
+                 project_key, project_name, task_key, updated_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)
              ON CONFLICT (account, conversation_id) DO UPDATE SET space_id = ?3, project_id = ?4,
-                 repo = ?5, updated_at = ?6",
+                 repo = ?5, project_key = ?6, project_name = ?7, task_key = ?8, updated_at = ?9",
             rusqlite::params![
                 account,
                 conversation,
                 project.space_id,
                 project.project_id,
                 project.repo,
+                project.key,
+                project.name,
+                project.task,
                 now()
             ],
         )
@@ -275,7 +312,17 @@ pub(crate) async fn thread_worktree(
     };
     let clone = clone
         .filter(|clone| file_access::fs::is_dir(clone))
-        .ok_or_else(|| format!("Choose where to keep the clone of {} first.", project.repo))?;
+        .ok_or_else(|| {
+            if project.repo.is_empty() {
+                format!("Choose {}'s folder on this computer first.", label(&project))
+            } else {
+                format!("Choose where to keep the clone of {} first.", project.repo)
+            }
+        })?;
+    if project.repo.is_empty() && !has_own_git(&clone) {
+        file_access::allow_linked_folder(&clone);
+        return Ok(Some(clone));
+    }
     let path = worktree_of(db, &project.project_id, conversation)?;
     if file_access::fs::is_dir(&path) {
         file_access::allow_linked_folder(&path);
@@ -299,7 +346,7 @@ pub(crate) async fn thread_worktree(
             GIT_TIME,
         )
         .await
-        .map_err(|_| format!("The clone of {} has no commit to start from.", project.repo))?
+        .map_err(|_| format!("{} has no commit to start from.", label(&project)))?
         .trim()
         .to_owned(),
     };
@@ -339,6 +386,10 @@ pub(crate) async fn forget_thread(db: &Store, account: &str, conversation: &str)
     let Ok(path) = worktree_of(db, &project.project_id, conversation) else {
         return;
     };
+    if !file_access::fs::is_dir(&path) {
+        let _ = drop_chat_project(db, account, conversation);
+        return;
+    }
     if let Some(clone) = clone_path(db, account, &project.space_id, &project.project_id) {
         if let Some(target) = path.to_str() {
             let _ = git(&clone, &["worktree", "remove", target], GIT_TIME).await;
@@ -397,15 +448,25 @@ pub async fn project_clone_set(
     let account = window_account(&webview)?;
     safe_id(&project_id)?;
     let repo = project_repo(&space_id, &project_id).await?;
-    repo_name(&repo)?;
+    if !repo.is_empty() {
+        repo_name(&repo)?;
+    }
     let folder = PathBuf::from(path.trim());
     if !folder.is_absolute() {
-        return Err("Pick the clone's folder.".into());
+        return Err("Pick a folder on this computer.".into());
     }
     let protected = [state.environment.misty_dir()];
     crate::agents::shared_folders::check_root(&folder, &protected, dirs::home_dir().as_deref())?;
     file_access::allow_linked_folder(&folder);
-    let checked = clone_of(&folder, &repo).await;
+    let checked = if repo.is_empty() {
+        if file_access::fs::is_dir(&folder) {
+            Ok(())
+        } else {
+            Err("That folder isn't on this computer.".to_string())
+        }
+    } else {
+        clone_of(&folder, &repo).await
+    };
     let real = file_access::fs::canonicalize(&folder).map_err(text);
     let real = match (checked, real) {
         (Ok(()), Ok(real)) => real,
@@ -515,3 +576,7 @@ mod tests {
         }
     }
 }
+
+#[cfg(all(test, unix))]
+#[path = "project_clones_tests.rs"]
+mod more_tests;

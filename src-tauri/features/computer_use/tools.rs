@@ -461,3 +461,7 @@ mod tests {
         assert!(run_sequence_step(&SequenceAction::Wait { ms: 1 }, None).is_ok());
     }
 }
+
+#[cfg(test)]
+#[path = "tools_tests.rs"]
+mod more_tests;

@@ -380,3 +380,7 @@ mod tests {
         );
     }
 }
+
+#[cfg(test)]
+#[path = "speech_models_tests.rs"]
+mod model_tests;

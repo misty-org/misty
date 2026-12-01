@@ -1,4 +1,4 @@
-import { albumsApi, disk, peopleApi, sourcesApi } from "@/features/files";
+import { albumsApi, disk, sourcesApi } from "@/features/files";
 import { diskItem, shownItem, sourceItem, type FileItem, type FilesPlace } from "./model";
 import { createInSource, diskFolder, listTrash, projectFolder } from "./sources";
 
@@ -29,8 +29,6 @@ export async function listPlace(place: FilesPlace, hidden: boolean): Promise<Fil
       return listTrash();
     case "album":
       return (await albumsApi.items(place.id)).map(shownItem);
-    case "person":
-      return (await peopleApi.photos(place.id)).map(shownItem);
     case "map":
       return (await albumsApi.located()).map((found) => shownItem(found.item));
     case "source":

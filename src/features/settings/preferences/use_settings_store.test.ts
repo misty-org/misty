@@ -14,7 +14,7 @@ const native = vi.hoisted(() => ({
   shortcuts: vi.fn(async (overrides: unknown[]) => ({ overrides })),
   writer: vi.fn(async () => {}),
 }));
-vi.mock("@/shared/platform/tauri", () => ({ hasTauriInternals: () => true }));
+vi.mock("@/shared/platform/tauri", () => import("@/tests/mocks/tauri_host"));
 vi.mock("@/native", () => ({
   settingsSave: native.save,
   settingsApplyLaunchOnLogin: native.login,

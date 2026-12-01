@@ -14,7 +14,7 @@ use consent::decline_consent;
 mod execute;
 mod judge;
 pub(crate) use judge::{judge_point, page_controls, scope_site};
-#[cfg(any(target_os = "macos", windows, target_os = "linux"))]
+#[cfg(any(target_os = "macos", windows))]
 mod frames;
 pub(in crate::browser) use execute::execute;
 mod navigation;
@@ -30,7 +30,7 @@ pub(in crate::browser) use site_blocks::blocked as site_blocked;
 pub(crate) use site_blocks::SiteBlocks;
 
 const RUNTIME: &str = misty_page_runtime::RUNTIME;
-#[cfg(any(target_os = "macos", windows, target_os = "linux"))]
+#[cfg(any(target_os = "macos", windows))]
 const WORLD: &str = "misty-agent-page";
 const SNAPSHOT_CHARS: u64 = 24_000;
 
@@ -72,11 +72,11 @@ async fn call(
 }
 
 fn frame_of(view: &Webview, reference: Option<&str>) -> Option<(u64, String)> {
-    #[cfg(any(target_os = "macos", windows, target_os = "linux"))]
+    #[cfg(any(target_os = "macos", windows))]
     {
         reference.and_then(|reference| frames::frame_of(view.label(), reference))
     }
-    #[cfg(not(any(target_os = "macos", windows, target_os = "linux")))]
+    #[cfg(not(any(target_os = "macos", windows)))]
     {
         let _ = (view, reference);
         None
@@ -93,7 +93,7 @@ async fn call_at(
     let semantic = if semantic {
         format!(
             "args.readSemantic = ({});",
-            include_str!("../../kiri_link/scripts/semantic_snapshot.js")
+            misty_page_runtime::browser::SEMANTIC_SNAPSHOT
         )
     } else {
         String::new()
@@ -102,7 +102,7 @@ async fn call_at(
         "const args = {}; {semantic}",
         serde_json::to_string(&args).map_err(|error| error.to_string())?
     );
-    #[cfg(any(target_os = "macos", windows, target_os = "linux"))]
+    #[cfg(any(target_os = "macos", windows))]
     {
         let evaluate = |body: String| async move {
             match frame {
@@ -132,7 +132,7 @@ async fn call_at(
         serde_json::from_str(&raw)
             .map_err(|error| format!("The page returned invalid data: {error}"))
     }
-    #[cfg(not(any(target_os = "macos", windows, target_os = "linux")))]
+    #[cfg(not(any(target_os = "macos", windows)))]
     {
         let _ = frame;
         if operation == "settle" {
@@ -151,7 +151,7 @@ async fn call_at(
 }
 
 async fn with_frame_trees(view: &Webview, snapshot: &mut Value) {
-    #[cfg(any(target_os = "macos", windows, target_os = "linux"))]
+    #[cfg(any(target_os = "macos", windows))]
     {
         let reads = frames::trees(view).await;
         if let (false, Some(tree)) = (reads.is_empty(), snapshot["tree"].as_str()) {
@@ -159,7 +159,7 @@ async fn with_frame_trees(view: &Webview, snapshot: &mut Value) {
             snapshot["skills"] = frames::merge_skills(&snapshot["skills"], &reads);
         }
     }
-    #[cfg(not(any(target_os = "macos", windows, target_os = "linux")))]
+    #[cfg(not(any(target_os = "macos", windows)))]
     let _ = (view, snapshot);
 }
 

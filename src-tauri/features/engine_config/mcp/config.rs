@@ -36,11 +36,11 @@ pub(super) fn claude_user_config_path() -> PathBuf {
             return candidate;
         }
     }
-    crate::engine_config::support::home_dir().join(".claude.json")
+    crate::support::home_dir().join(".claude.json")
 }
 
 pub(super) fn codex_user_config_path() -> PathBuf {
-    crate::engine_config::support::codex_home().join("config.toml")
+    crate::support::codex_home().join("config.toml")
 }
 
 fn claude_project_config_path(workspace: &Path) -> PathBuf {
@@ -755,7 +755,7 @@ fn set_codex_enabled_in(
         )));
     };
     server.insert("enabled", toml_value(enabled));
-    crate::engine_config::support::atomic_write(path, &document.to_string())
+    crate::support::atomic_write(path, &document.to_string())
         .map_err(McpError::internal)
 }
 
@@ -835,7 +835,7 @@ fn set_claude_disabled_in(
     let mut text = serde_json::to_string_pretty(&root)
         .map_err(|error| McpError::internal(error.to_string()))?;
     text.push('\n');
-    crate::engine_config::support::atomic_write(path, &text).map_err(McpError::internal)
+    crate::support::atomic_write(path, &text).map_err(McpError::internal)
 }
 
 fn workspace_key(projects: &Map<String, Value>, workspace: &str) -> Option<String> {
@@ -952,7 +952,7 @@ fn set_claude_project_enabled(
     let mut text = serde_json::to_string_pretty(&settings)
         .map_err(|error| McpError::internal(error.to_string()))?;
     text.push('\n');
-    crate::engine_config::support::atomic_write(settings_path, &text).map_err(McpError::internal)
+    crate::support::atomic_write(settings_path, &text).map_err(McpError::internal)
 }
 
 #[cfg(test)]
@@ -1090,7 +1090,7 @@ mod tests {
 
     #[test]
     fn claude_project_toggle_writes_personal_settings_only() {
-        let _guard = crate::engine_config::support::HOME_ENV_LOCK.lock();
+        let _guard = crate::support::HOME_ENV_LOCK.lock();
         let dir = TempDir::new("claude-project-toggle");
         let mcp = dir.path().join(".mcp.json");
         let settings = dir.path().join(".claude").join("settings.local.json");
@@ -1186,7 +1186,7 @@ mod tests {
 
     #[test]
     fn claude_user_toggle_writes_the_project_disable_list() {
-        let _guard = crate::engine_config::support::HOME_ENV_LOCK.lock();
+        let _guard = crate::support::HOME_ENV_LOCK.lock();
         let dir = TempDir::new("claude-toggle");
         let path = dir.path().join(".claude.json");
         let workspace = dir.path().join("ws");
@@ -1264,7 +1264,7 @@ mod tests {
 
     #[test]
     fn claude_user_toggle_needs_a_workspace_and_a_known_server() {
-        let _guard = crate::engine_config::support::HOME_ENV_LOCK.lock();
+        let _guard = crate::support::HOME_ENV_LOCK.lock();
         let dir = TempDir::new("claude-toggle-guard");
         let path = dir.path().join(".claude.json");
         let workspace = dir.path().join("ws");
@@ -1308,9 +1308,7 @@ mod tests {
     }
 
     #[test]
-    fn write_enabled_rejects_readonly_and_unknown_sources() {
-        let error = write_enabled("kimi_user:alpha", true, "", None).unwrap_err();
-        assert_eq!(error.code, "readonly");
+    fn write_enabled_rejects_unknown_sources() {
         let error = write_enabled("bogus:alpha", true, "", None).unwrap_err();
         assert_eq!(error.code, "invalid_input");
         let error = write_enabled("codex_project:alpha", true, "", None).unwrap_err();

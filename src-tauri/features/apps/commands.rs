@@ -25,34 +25,6 @@ pub async fn space_app_bundle_manifest(
 }
 
 #[tauri::command]
-pub async fn space_app_snapshot(
-    webview: Webview,
-    x: f64,
-    y: f64,
-    width: f64,
-    height: f64,
-) -> Result<serde_json::Value, String> {
-    person_window(&webview)?;
-    #[cfg(target_os = "macos")]
-    {
-        crate::browser::pages::macos::capture_webview_region_sized(
-            webview,
-            x.max(0.0),
-            y.max(0.0),
-            width,
-            height,
-            1280.0,
-        )
-        .await
-    }
-    #[cfg(not(target_os = "macos"))]
-    {
-        let _ = (webview, x, y, width, height);
-        Err("Misty can't picture an app's window on this computer yet.".into())
-    }
-}
-
-#[tauri::command]
 pub async fn space_app_bundle_install(
     webview: Webview,
     app_id: String,
@@ -223,6 +195,8 @@ pub struct AppAbout {
     description: String,
     #[serde(default)]
     brief: Option<String>,
+    #[serde(default)]
+    category: Option<String>,
 }
 
 #[tauri::command]
@@ -237,6 +211,9 @@ pub fn space_apps_describe(webview: Webview, apps: Vec<AppAbout>) -> Result<(), 
                         name: app.name,
                         description: app.description,
                         brief: app.brief.filter(|brief| !brief.trim().is_empty()),
+                        category: app
+                            .category
+                            .and_then(|category| serde_json::from_value(serde_json::Value::String(category)).ok()),
                     },
                 )
             })

@@ -124,11 +124,7 @@ impl Trash {
         #[cfg(not(windows))]
         {
             let home = paths::misty_data_root().unwrap_or_default();
-            if cfg!(target_os = "macos") {
-                Self::Folder(home.join(".Trash"))
-            } else {
-                Self::Folder(home.join(".misty").join(".retired"))
-            }
+            Self::Folder(home.join(".Trash"))
         }
     }
 }

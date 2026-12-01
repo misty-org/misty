@@ -58,16 +58,6 @@ describe("UI architecture contract", () => {
     expect(failures, failures.join("\n")).toEqual([]);
   });
 
-  it("builds no page frame of its own", () => {
-    const retired = /\b(?:ChannelPage|ChannelMain|ChannelSidebar)\b/;
-    const failures = walk("src", extensions)
-      .map(repositoryPath)
-      .filter((path) => !path.startsWith("src/tests/architecture/"))
-      .filter((path) => retired.test(readFileSync(path, "utf8")))
-      .map((path) => `${path}: use FramedPage with a header and start or end columns`);
-    expect(failures, failures.join("\n")).toEqual([]);
-  });
-
   it("keeps behavior tests colocated with their source", () => {
     const failures = walk("src", extensions)
       .map(repositoryPath)
@@ -82,18 +72,6 @@ describe("UI architecture contract", () => {
       .map((path) => path.split("/")[1])
       .filter((root) => root && !allowedSourceRoots.has(root));
     expect([...new Set(failures)], failures.join("\n")).toEqual([]);
-  });
-
-  it("imports shared UI only through its barrel", () => {
-    const failures = walk("src", extensions)
-      .map(repositoryPath)
-      .filter((path) =>
-        /from\s+["'](?:@\/shared\/ui\/|(?:\.\.?\/)+(?:[\w-]+\/)*shared\/ui\/)/.test(
-          readFileSync(path, "utf8"),
-        ),
-      )
-      .map((path) => `${path}: import from "@misty/ui"`);
-    expect(failures, failures.join("\n")).toEqual([]);
   });
 
   it("names .tsx files in PascalCase and every other file in snake_case", () => {

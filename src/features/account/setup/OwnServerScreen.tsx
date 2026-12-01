@@ -6,7 +6,7 @@ import { useState, type FormEvent } from "react";
 import { parseServerAddress } from "./server_address";
 import { useServerSwitch } from "./use_server_switch";
 
-const selfHostingDocsUrl = "https://docs.mistysys.com/self-hosting";
+const selfHostingDocsUrl = "https://mistysys.com/docs/self-hosting";
 
 export function OwnServerScreen(props: {
   onConnected: () => void;

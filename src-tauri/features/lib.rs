@@ -7,16 +7,15 @@ mod app;
 pub mod apps;
 pub mod artifacts;
 pub mod background;
-pub mod bots;
 #[cfg(desktop)]
 pub mod browser;
-#[cfg(any(target_os = "macos", windows, target_os = "linux"))]
+#[cfg(any(target_os = "macos", windows))]
 pub mod computer_use;
 pub mod devices;
-pub mod engine_config;
+pub use engine_config;
 pub mod engines;
 pub mod files;
-pub mod known_names;
+pub use engine_config::known_names;
 #[cfg(desktop)]
 pub mod pets;
 pub mod project;
@@ -28,6 +27,7 @@ mod voice;
 
 pub fn run() {
     let context = tauri::generate_context!();
+    app::engine_config_host::install();
     file_access::conf::apply_client_defaults();
     let profile = file_access::paths::choose_profile(env!("CARGO_PKG_VERSION"));
     match database::misty_profiles::open_profile() {

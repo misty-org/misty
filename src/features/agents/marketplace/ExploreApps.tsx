@@ -2,6 +2,7 @@ import { RefreshCw } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import {
   AppLogoImage,
+  BackButton,
   Button,
   Dialog,
   DialogBody,
@@ -13,6 +14,7 @@ import {
   ErrorState,
   FeatureCard,
   FeatureRow,
+  FramedBar,
   notify,
   SettingsRow,
   SettingsSection,
@@ -28,7 +30,7 @@ import {
   useConfirmDelete,
 } from "@misty/ui";
 import { exploreApps, type ExploreCatalogApp, type ExploreInstalledApps } from "./explore_apps";
-import { failureText, wordsMatch } from "./explore_index";
+import { failureText, useCategories, wordsMatch } from "./explore_index";
 import { useExploreNav, type BarAction } from "./explore_view";
 import { ActionButton, SeeAll } from "./ListingRows";
 
@@ -259,15 +261,76 @@ export function AppsSection({
   );
 }
 
+const CATEGORY_TILES = 8;
+
+export function useAppCategories(listed: readonly ExploreCatalogApp[]) {
+  const categories = useCategories();
+  const known = new Set(categories.map((one) => one.id));
+  const filed = (app: ExploreCatalogApp) =>
+    app.category && known.has(app.category) ? app.category : "general";
+  return categories
+    .map((one) => ({ ...one, apps: listed.filter((app) => filed(app) === one.id) }))
+    .filter((one) => one.apps.length);
+}
+
+function AppsFailed({ apps }: { apps: ExploreInstalledApps }) {
+  return (
+    <ErrorState
+      inline
+      title="Apps couldn't load"
+      line={apps.error}
+      action={{ label: "Try again", icon: RefreshCw, variant: "secondary", onClick: apps.reload }}
+    />
+  );
+}
+
 export function AppsPage({ spaceId }: { spaceId: string }) {
+  const nav = useExploreNav();
   const apps = exploreApps().useExploreInstalledApps(spaceId);
-  if (apps.loaded && !apps.listed.length)
+  const groups = useAppCategories(apps.listed);
+  if (apps.error) return <AppsFailed apps={apps} />;
+  if (!apps.loaded) return <StoreSkeleton label="Apps" look="tiles" items={4} />;
+  if (!apps.listed.length)
     return <EmptyState inline title="No apps yet" line="Misty's registry lists none." />;
   return (
     <>
       <FeaturedApps spaceId={spaceId} />
-      <AppsSection spaceId={spaceId} />
+      {groups.map((group) => (
+        <StoreSection
+          key={group.id}
+          title={group.name}
+          action={
+            group.apps.length > CATEGORY_TILES ? (
+              <SeeAll onClick={() => nav.go({ at: "apps", category: group.id })} />
+            ) : undefined
+          }
+        >
+          <StoreTiles label={group.name}>
+            {group.apps.slice(0, CATEGORY_TILES).map((app) => (
+              <AppItem key={app.id} apps={apps} app={app} />
+            ))}
+          </StoreTiles>
+        </StoreSection>
+      ))}
     </>
+  );
+}
+
+export function AppCategoryPage({ spaceId, category }: { spaceId: string; category: string }) {
+  const apps = exploreApps().useExploreInstalledApps(spaceId);
+  const group = useAppCategories(apps.listed).find((one) => one.id === category);
+  if (apps.error) return <AppsFailed apps={apps} />;
+  if (!apps.loaded) return <StoreSkeleton label="Apps" look="tiles" items={8} />;
+  if (!group)
+    return (
+      <EmptyState inline title="No apps here yet" line="Misty's registry lists none in this category." />
+    );
+  return (
+    <StoreTiles label={group.name}>
+      {group.apps.map((app) => (
+        <AppItem key={app.id} apps={apps} app={app} />
+      ))}
+    </StoreTiles>
   );
 }
 
@@ -371,5 +434,37 @@ function AppSheetBody({
       {dialog}
       {confirmDialog}
     </StoreSheet>
+  );
+}
+
+export function AppCategoryBar({
+  spaceId,
+  category,
+  onBack,
+}: {
+  spaceId: string;
+  category: string;
+  onBack: () => void;
+}) {
+  const apps = exploreApps().useExploreInstalledApps(spaceId);
+  const categories = useCategories();
+  const group = useAppCategories(apps.listed).find((one) => one.id === category);
+  const name = categories.find((one) => one.id === category)?.name ?? category;
+  return (
+    <FramedBar
+      start={
+        <>
+          <BackButton onClick={onBack} />
+          <Text size="control" tone="bright" weight="semibold">
+            {name}
+          </Text>
+          {group ? (
+            <Text size="meta" tone="muted">
+              {group.apps.length === 1 ? "1 app" : `${group.apps.length.toLocaleString()} apps`}
+            </Text>
+          ) : null}
+        </>
+      }
+    />
   );
 }

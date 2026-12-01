@@ -471,10 +471,10 @@ pub async fn engine_cc_switch_import_file(
     engine: String,
     path: String,
 ) -> Result<CcSwitchImportResult, String> {
-    crate::project::person_window(&webview)?;
-    let source = crate::files::asked_path(&path)?;
+    crate::host::person_window(&webview)?;
+    let source = file_access::disk::normalize_asked(std::path::Path::new(&path)).map_err(|error| error.to_string())?;
     tauri::async_runtime::spawn_blocking(move || {
-        let bytes = crate::files::info::read_picked(&source)?;
+        let bytes = (crate::host::host().read_picked)(&source)?;
         import_bytes(&source, &bytes, &engine)
     })
     .await

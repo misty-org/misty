@@ -4,7 +4,7 @@ use std::sync::mpsc::Sender;
 use std::sync::{Arc, Mutex};
 
 use serde::Serialize;
-use tauri::{State, Webview};
+use tauri::{Manager, State, Webview};
 use voice_speech::{Hearing, Recognizer};
 
 use super::speech_models;
@@ -126,6 +126,7 @@ pub async fn speech_support(
         .map_err(|_| voice_speech::reason("failed"))?
         .hearing
         .clone();
+    let app = webview.app_handle().clone();
     tokio::task::spawn_blocking(move || {
         let recognition = speech_models::vad_spec().is_some()
             && hearing
@@ -133,7 +134,7 @@ pub async fn speech_support(
                 .is_some_and(|id| speech_models::hearing_spec(id).is_some());
         SpeechSupport {
             recognition,
-            speaking: super::voicebox::usable(),
+            speaking: super::voice_model::usable(&app),
         }
     })
     .await
@@ -187,7 +188,7 @@ fn speaker(
     app: &tauri::AppHandle,
     state: &SpeechState,
     id: Option<&str>,
-) -> Result<super::voicebox::Speaker, String> {
+) -> Result<super::voice_model::Speaker, String> {
     let (chosen_voice, language) = state
         .chosen
         .lock()
@@ -197,7 +198,7 @@ fn speaker(
         .filter(|id| !id.is_empty())
         .map(str::to_owned)
         .or(chosen_voice);
-    super::voicebox::Speaker::new(app, voice, language)
+    super::voice_model::Speaker::new(app, voice, language)
 }
 
 fn rate(state: &SpeechState, asked: Option<f32>) -> f32 {

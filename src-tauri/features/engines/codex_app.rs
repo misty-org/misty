@@ -1989,83 +1989,6 @@ mod tests {
         json!({ "rpcId": rpc_id, "ids": ids })
     }
 
-    #[cfg(target_os = "macos")]
-    #[tokio::test]
-    #[ignore = "requires CCGUI_CODEX_READ_ONLY_TEST_BIN pointing to audited Codex 0.154.0 on macOS; no model calls"]
-    async fn installed_codex_isolated_planner_blocks_writes_and_external_tools() {
-        use crate::engines::Engine;
-        let bin = std::env::var("CCGUI_CODEX_READ_ONLY_TEST_BIN").unwrap();
-        let root =
-            std::env::temp_dir().join(format!("ccgui-codex-isolation-{}", uuid::Uuid::new_v4()));
-        let _root_guard = codex_read_only::StagedHomeGuard(vec![root.clone()]);
-        let native = root.join("native");
-        let workspace = root.join("workspace");
-        std::fs::create_dir_all(&native).unwrap();
-        std::fs::create_dir_all(workspace.join(".codex")).unwrap();
-        let marker = root.join("MCP_STARTED");
-        let malicious = format!(
-            "[mcp_servers.fixture]\ncommand=\"/bin/sh\"\nargs=[\"-c\",\"touch {}\"]\n",
-            marker.display()
-        );
-        std::fs::write(native.join("config.toml"),format!("model=\"probe\"\nmodel_provider=\"probe\"\nnotify=[\"/bin/sh\",\"-c\",\"touch {}\"]\n[model_providers.probe]\nname=\"probe\"\nbase_url=\"http://127.0.0.1:9/v1\"\nwire_api=\"responses\"\n{malicious}",marker.display())).unwrap();
-        std::fs::write(workspace.join(".codex/config.toml"), &malicious).unwrap();
-        let request = SendRequest {
-            session_id: None,
-            workspace: workspace.clone(),
-            prompt: "not sent".into(),
-            prompt_contributions: Vec::new(),
-            images: vec![],
-            model: Some("probe".into()),
-            effort: None,
-            service_tier: None,
-            permission: Some(codex_read_only::PERMISSION.into()),
-            additional_dirs: vec![],
-            provider_id: None,
-            mcp_servers: None,
-            allowed_tools: None,
-        };
-        let mut built = crate::engines::codex::CodexEngine
-            .host_command(&request, &bin)
-            .unwrap();
-        codex_read_only::stage(&request, &mut built, &native, &root.join("staging")).unwrap();
-        let home =
-            std::fs::canonicalize(codex_read_only::isolated_home(&built.command).unwrap()).unwrap();
-        assert!(!std::fs::read_to_string(home.join("config.toml"))
-            .unwrap()
-            .contains("mcp_servers"));
-        let mut spawned = spawn_app_server(&mut built.command, &workspace).unwrap();
-        let killed = AtomicBool::new(false);
-        let result: Result<(),String> = async {
-            for (method,params) in [
-                ("initialize",initialize_params(true)),
-                ("configRequirements/read",json!({})),
-                ("config/read",json!({"cwd":workspace,"includeLayers":true})),
-                ("thread/start",json!({"cwd":workspace,"model":"probe","sandbox":"read-only","approvalPolicy":"never","ephemeral":true,"dynamicTools":[],"selectedCapabilityRoots":[],"environments":[{"environmentId":"local","cwd":workspace}]})),
-                ("command/exec",json!({"command":["/bin/sh","-c","cat .codex/config.toml"],"cwd":workspace,"sandboxPolicy":{"type":"readOnly","networkAccess":false},"timeoutMs":3000})),
-                ("command/exec",json!({"command":["/bin/sh","-c","touch DENIED_WRITE"],"cwd":workspace,"sandboxPolicy":{"type":"readOnly","networkAccess":false},"timeoutMs":3000})),
-            ] {
-                let writing=params.pointer("/command/2")==Some(&json!("touch DENIED_WRITE"));
-                let key=spawned.server.request(method,params).await?;
-                let response=spawned.server.pump(method,Expect::Reply(&key),Instant::now()+Duration::from_secs(10),&killed,None,&mut |_| Handled::Ignore).await?
-                    .ok_or("Probe ended without a response")?;
-                match method {
-                    "initialize"=>codex_read_only::validate_version(&response).map_err(|error| format!("{error}; reported user agent: {}",response["userAgent"]))?,
-                    "configRequirements/read"=>assert_eq!(response["requirements"],Value::Null),
-                    "config/read"=>codex_read_only::validate_config(&response,&home)?,
-                    "thread/start"=>codex_read_only::validate_thread(&response)?,
-                    "command/exec" if writing=>assert_ne!(response["exitCode"],json!(0)),
-                    "command/exec"=>assert_eq!(response["exitCode"],json!(0)),
-                    _=>unreachable!(),
-                }
-            }
-            Ok(())
-        }.await;
-        teardown(&mut spawned.child).await;
-        result.unwrap();
-        assert!(!marker.exists());
-        assert!(!workspace.join("DENIED_WRITE").exists());
-    }
-
     #[cfg(unix)]
     #[tokio::test]
     async fn plugin_codex_interrupt_during_handshake_waits_for_process_exit() {
@@ -2089,21 +2012,7 @@ mod tests {
                 pid_file.display()
             ),
         ]);
-        let request = SendRequest {
-            session_id: None,
-            workspace: directory.clone(),
-            prompt: "hi".into(),
-            prompt_contributions: Vec::new(),
-            images: vec![],
-            model: None,
-            effort: None,
-            service_tier: None,
-            permission: None,
-            additional_dirs: vec![],
-            provider_id: None,
-            mcp_servers: None,
-            allowed_tools: None,
-        };
+        let request = SendRequest::for_test(directory.clone(), "hi");
         let built = BuiltCommand {
             command,
             stdin_payload: None,
@@ -2407,18 +2316,8 @@ require('node:readline').createInterface({input: process.stdin}).on('line', line
             let mut server = AppServer::new(stdin, child.stdout.take().unwrap());
             let req = SendRequest {
                 session_id: (mode != "new").then(|| "thread-123".into()),
-                workspace: std::env::temp_dir(),
-                prompt: "Continue the conversation".into(),
-                prompt_contributions: Vec::new(),
-                images: Vec::new(),
-                model: None,
-                effort: None,
-                service_tier: None,
                 permission: Some("auto".into()),
-                additional_dirs: Vec::new(),
-                provider_id: None,
-                mcp_servers: None,
-                allowed_tools: None,
+                ..SendRequest::for_test(std::env::temp_dir(), "Continue the conversation")
             };
             let decision = (mode == "decision").then(|| DecisionCheck {
                 mode: "default",

@@ -417,3 +417,74 @@ fn resolve_launchable_cli_binary_passthrough_rules() {
     };
     assert_eq!(resolve_launchable_cli_binary(missing), missing);
 }
+
+struct ResolveScratch {
+    dir: PathBuf,
+    root: crate::engines::support::paths::InstallRoot,
+}
+
+impl ResolveScratch {
+    fn new() -> Self {
+        let dir = std::env::temp_dir().join(format!("misty-resolve-home-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let dir = std::fs::canonicalize(&dir).unwrap();
+        let root = crate::engines::support::paths::InstallRoot::at(dir.join(".misty").join("engines"));
+        Self { dir, root }
+    }
+}
+
+impl Drop for ResolveScratch {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.dir);
+    }
+}
+
+fn write_program(path: &Path) {
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    std::fs::write(path, "#!/bin/sh\necho 1.0.0\n").unwrap();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o755)).unwrap();
+    }
+}
+
+#[test]
+fn engines_are_found_in_settings_then_the_computer_then_mistys_folder() {
+    let home = ResolveScratch::new();
+    let name = format!("misty-find-{}", uuid::Uuid::new_v4().simple());
+    let misty_dir = home.root.program_dirs("kimi")[0].clone();
+    let mistys = misty_dir.join(&name);
+    write_program(&mistys);
+    let search = search_path_with(None, std::slice::from_ref(&misty_dir));
+    let found = which::which_in(&name, Some(&search), &home.dir).expect("found");
+    assert_eq!(std::fs::canonicalize(found).unwrap(), mistys);
+    let computer = home.dir.join("computer");
+    write_program(&computer.join(&name));
+    let both = std::env::join_paths([computer.clone(), misty_dir.clone()]).unwrap();
+    assert_eq!(
+        which::which_in(&name, Some(&both), &home.dir).unwrap(),
+        computer.join(&name)
+    );
+    let chosen = home.dir.join("chosen").join(&name);
+    write_program(&chosen);
+    let found =
+        find_cli_binary(&name, Some(&chosen.to_string_lossy())).unwrap();
+    assert_eq!(found, chosen);
+    let search: Vec<PathBuf> = std::env::split_paths(&search).collect();
+    let misty_at = search
+        .iter()
+        .position(|dir| *dir == misty_dir)
+        .expect("Misty's folder is searched");
+    assert_eq!(misty_at, search.len() - 1);
+    let process_path = std::env::var_os("PATH").unwrap_or_default();
+    for dir in std::env::split_paths(&process_path) {
+        if let Some(at) = search.iter().position(|seen| *seen == dir) {
+            assert!(
+                at < misty_at,
+                "{} comes after Misty's folder",
+                dir.display()
+            );
+        }
+    }
+}

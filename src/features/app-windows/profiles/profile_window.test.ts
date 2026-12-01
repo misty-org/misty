@@ -11,7 +11,7 @@ vi.mock("@tauri-apps/api/event", () => ({
     return () => undefined;
   }),
 }));
-vi.mock("@/shared/platform/tauri", () => ({ hasTauriInternals: () => true }));
+vi.mock("@/shared/platform/tauri", () => import("@/tests/mocks/tauri_host"));
 
 type Opening = { windowId?: string; profile?: unknown; space?: string | null };
 const openedAs = (opening?: Opening) => {

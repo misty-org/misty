@@ -59,7 +59,7 @@ pub fn record_from_run(
             tool_names.sort();
             tool_names.dedup();
             McpRuntimeEntry {
-                builtin: name == crate::engine_config::mcp::MISTY_SERVER_NAME,
+                builtin: name == crate::mcp::MISTY_SERVER_NAME,
                 name,
                 status,
                 tool_names,
@@ -99,7 +99,7 @@ pub fn mark_run_ended(run_id: &str) {
     }
 }
 
-pub(crate) fn claude_section(workspace: Option<&str>) -> McpRuntimeSection {
+pub fn claude_section(workspace: Option<&str>) -> McpRuntimeSection {
     let Some(workspace) = workspace else {
         return McpRuntimeSection {
             status: "no_session".to_string(),

@@ -13,7 +13,7 @@ use serde::{de::DeserializeOwned, Serialize};
 use tauri::Emitter;
 
 pub fn home_dir() -> PathBuf {
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-support"))]
     {
         if let Some(home) = std::env::var_os("MISTY_TEST_ENGINE_HOME").filter(|v| !v.is_empty()) {
             return PathBuf::from(home);
@@ -23,16 +23,16 @@ pub fn home_dir() -> PathBuf {
         .unwrap_or_else(|| std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")))
 }
 
-#[cfg(test)]
+#[cfg(any(test, feature = "test-support"))]
 pub static HOME_ENV_LOCK: parking_lot::Mutex<()> = parking_lot::Mutex::new(());
 
-#[cfg(test)]
+#[cfg(any(test, feature = "test-support"))]
 pub struct TestHome {
     _lock: parking_lot::MutexGuard<'static, ()>,
     saved: Vec<(&'static str, Option<std::ffi::OsString>)>,
 }
 
-#[cfg(test)]
+#[cfg(any(test, feature = "test-support"))]
 impl TestHome {
     const KEYS: [&'static str; 4] = [
         "MISTY_TEST_ENGINE_HOME",
@@ -55,7 +55,7 @@ impl TestHome {
     }
 }
 
-#[cfg(test)]
+#[cfg(any(test, feature = "test-support"))]
 impl Drop for TestHome {
     fn drop(&mut self) {
         for (key, value) in &self.saved {
@@ -95,7 +95,7 @@ pub fn claude_home() -> PathBuf {
 }
 
 pub fn app_home() -> PathBuf {
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-support"))]
     {
         if let Some(home) = std::env::var_os("MISTY_TEST_ENGINE_HOME").filter(|v| !v.is_empty()) {
             return PathBuf::from(home).join(".misty").join("engine-config");
@@ -234,7 +234,7 @@ fn write_staged(tmp: &Path, target: &Path, content: &str) -> Result<(), String> 
 }
 
 pub fn store() -> database::store::Store {
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-support"))]
     {
         if let Some(home) = std::env::var_os("MISTY_TEST_ENGINE_HOME").filter(|v| !v.is_empty()) {
             return database::store::Store::at(PathBuf::from(home).join(".misty").join("misty.db"));
@@ -298,17 +298,17 @@ pub fn now_ms() -> i64 {
 pub const CHANNEL_KEY_SERVICE: &str = "com.misty.engine-channels";
 
 pub fn load_secret(account: &str) -> Result<Option<String>, String> {
-    crate::account::credential_store::load(CHANNEL_KEY_SERVICE, account)
+    misty_credential_store::load(CHANNEL_KEY_SERVICE, account)
         .map_err(|_| "The key couldn't be read from the keychain.".to_string())
 }
 
 pub fn store_secret(account: &str, value: &str) -> Result<(), String> {
-    crate::account::credential_store::store(CHANNEL_KEY_SERVICE, account, value)
+    misty_credential_store::store(CHANNEL_KEY_SERVICE, account, value)
         .map_err(|_| "The key couldn't be saved to the keychain.".to_string())
 }
 
 pub fn delete_secret(account: &str) -> Result<(), String> {
-    crate::account::credential_store::delete(CHANNEL_KEY_SERVICE, account)
+    misty_credential_store::delete(CHANNEL_KEY_SERVICE, account)
         .map_err(|_| "The key couldn't be removed from the keychain.".to_string())
 }
 
@@ -375,11 +375,11 @@ pub fn kill_process_group(pid: u32) {
 }
 
 pub fn find_program(name: &str) -> Option<PathBuf> {
-    crate::engines::resolve::find_program(name)
+    (crate::host::host().find_program)(name)
 }
 
 pub fn search_path() -> std::ffi::OsString {
-    crate::engines::resolve::search_path()
+    (crate::host::host().search_path)()
 }
 
 pub fn child_env() -> HashMap<String, String> {
@@ -395,7 +395,7 @@ pub fn http_client() -> Result<reqwest::Client, String> {
     let _ = rustls::crypto::ring::default_provider().install_default();
     super::proxy::apply_to_client(
         reqwest::Client::builder()
-            .user_agent(concat!("Misty/", env!("CARGO_PKG_VERSION")))
+            .user_agent(format!("Misty/{}", crate::host::version()))
             .timeout(std::time::Duration::from_secs(30)),
     )
     .build()

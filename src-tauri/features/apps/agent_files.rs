@@ -133,3 +133,7 @@ pub(crate) fn save(run_id: &str, asked: &str, bytes: &[u8]) -> Result<String, St
         .to_string_lossy()
         .into_owned())
 }
+
+#[cfg(test)]
+#[path = "agent_files/tests.rs"]
+mod tests;

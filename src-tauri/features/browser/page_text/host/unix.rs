@@ -28,8 +28,6 @@ const PROFILE: &str = r#"
 
 #[cfg(target_os = "macos")]
 type Keep = ();
-#[cfg(target_os = "linux")]
-type Keep = sandbox::linux::Confinement;
 
 struct Staged {
     _folder: tempfile::TempDir,
@@ -83,28 +81,8 @@ fn command(worker: &Staged) -> Result<(Command, Keep), String> {
     Ok((command, ()))
 }
 
-#[cfg(target_os = "linux")]
-fn command(worker: &Staged) -> Result<(Command, Keep), String> {
-    use sandbox::linux::{Access, Confinement, Policy};
-    let confinement = Confinement::new(&Policy {
-        program: worker.executable.clone(),
-        required: vec![(worker.folder_path.clone(), Access::Read)],
-        optional: Vec::new(),
-        forks: false,
-        limits: LIMITS.to_vec(),
-    })?;
-    let mut command = Command::new(&worker.executable);
-    plain(&mut command, worker);
-    unsafe {
-        command.pre_exec(confinement.hook());
-    }
-    Ok((command, confinement))
-}
-
 #[cfg(target_os = "macos")]
 type Resource = libc::c_int;
-#[cfg(target_os = "linux")]
-type Resource = libc::__rlimit_resource_t;
 
 const LIMITS: [(Resource, libc::rlim_t); 4] = [
     (libc::RLIMIT_CPU, super::TIME_LIMIT_SECONDS),

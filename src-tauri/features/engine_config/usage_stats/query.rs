@@ -12,14 +12,14 @@ const MAX_RANGE_DAYS: i64 = 3700;
 const MAX_TZ_OFFSET_MINUTES: i32 = 18 * 60;
 
 #[derive(Debug, Clone, PartialEq)]
-pub(crate) struct ValidQuery {
+pub struct ValidQuery {
     pub from_ms: i64,
     pub to_ms: i64,
     pub hourly: bool,
     pub tz_offset_minutes: i32,
 }
 
-pub(crate) fn validate(req: &QueryRequest) -> Result<ValidQuery, String> {
+pub fn validate(req: &QueryRequest) -> Result<ValidQuery, String> {
     if req.tz_offset_minutes.abs() > MAX_TZ_OFFSET_MINUTES {
         return Err(format!(
             "tzOffsetMinutes {} is out of range",
@@ -48,7 +48,7 @@ pub(crate) fn validate(req: &QueryRequest) -> Result<ValidQuery, String> {
     })
 }
 
-pub(crate) fn run(
+pub fn run(
     conn: &Connection,
     query: &ValidQuery,
     prices: &PriceTable,

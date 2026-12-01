@@ -93,7 +93,7 @@ fn download_client() -> Result<reqwest::Client, String> {
     let _ = rustls::crypto::ring::default_provider().install_default();
     super::super::proxy::apply_to_client(
         reqwest::Client::builder()
-            .user_agent(concat!("Misty/", env!("CARGO_PKG_VERSION")))
+            .user_agent(format!("Misty/{}", crate::host::version()))
             .connect_timeout(CONNECT_TIMEOUT)
             .timeout(DOWNLOAD_TIMEOUT),
     )

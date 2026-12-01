@@ -1,15 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { SpaceMessage } from "../api/dto/entities";
 import {
-  activeClaims,
-  claimBody,
-  claimLifetimeMs,
   handoffBody,
   handoffIsFor,
   incomingHandoffs,
-  overlappingClaim,
   pendingHandoffs,
-  postedAgo,
   readSpacePost,
 } from "./space_posts";
 
@@ -33,12 +28,12 @@ function message(text: string, over: Partial<SpaceMessage> = {}): SpaceMessage {
 }
 
 describe("readSpacePost", () => {
-  it("reads what handoffBody and claimBody write", () => {
+  it("reads what handoffBody writes, and a claim", () => {
     expect(readSpacePost(message(handoffBody("  Check the login page\nand report  ")))).toEqual({
       kind: "handoff",
       text: "Check the login page\nand report",
     });
-    expect(readSpacePost(message(claimBody("the  login\npage")))).toEqual({
+    expect(readSpacePost(message("Working on: the  login\npage"))).toEqual({
       kind: "claim",
       text: "the login page",
     });
@@ -96,43 +91,5 @@ describe("handoffs", () => {
     const done = message("Handoff: three");
     const all = incomingHandoffs([older, message("hello"), newer, done, newer], "ben", true);
     expect(pendingHandoffs(all, [done.id]).map((handoff) => handoff.text)).toEqual(["two", "one"]);
-  });
-});
-
-describe("claims", () => {
-  it("lists claims from the last day, newest first", () => {
-    const stale = message("Working on: old thing", {
-      created_at: new Date(now - claimLifetimeMs - 1).toISOString(),
-    });
-    const early = message("Working on: login page", {
-      created_at: new Date(now - 3_600_000).toISOString(),
-    });
-    const late = message("Working on: billing", { sender_user_id: "ben", sender_name: "Ben" });
-    const failed = message("Working on: x", { local_delivery_state: "failed" });
-    const claims = activeClaims([stale, early, message("hi"), late, failed], now);
-    expect(claims.map((claim) => [claim.name, claim.text])).toEqual([
-      ["Ben", "billing"],
-      ["Ana", "login page"],
-    ]);
-  });
-
-  it("warns when another member's claim shares a word", () => {
-    const claims = activeClaims(
-      [
-        message("Working on: the Login page"),
-        message("Working on: docs", { sender_user_id: "me" }),
-      ],
-      now,
-    );
-    expect(overlappingClaim("fixing login redirect", claims, "me")?.text).toBe("the Login page");
-    expect(overlappingClaim("the docs", claims, "me")).toBeUndefined();
-    expect(overlappingClaim("the settings page", claims, "me")).toBeUndefined();
-    expect(overlappingClaim("", claims, "me")).toBeUndefined();
-  });
-
-  it("says how long ago", () => {
-    expect(postedAgo(new Date(now - 20_000).toISOString(), now)).toBe("Just now");
-    expect(postedAgo(new Date(now - 5 * 60_000).toISOString(), now)).toBe("5 min ago");
-    expect(postedAgo(new Date(now - 3 * 3_600_000).toISOString(), now)).toBe("3 h ago");
   });
 });

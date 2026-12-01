@@ -48,7 +48,6 @@ pub mod watch;
 pub(crate) mod video_frames;
 
 pub mod archive;
-pub mod footage;
 pub mod arrange;
 pub mod db;
 pub mod power;

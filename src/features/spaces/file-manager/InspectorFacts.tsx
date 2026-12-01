@@ -1,7 +1,7 @@
 // Adapted from Kura (MIT, Copyright (c) 2026 Kura contributors). See NOTICE.
 import { useEffect, useState } from "react";
 import { InlineLink, type PropertyListItem } from "@misty/ui";
-import { disk, peopleApi, sourcesApi, type Media, type SourceCopy } from "@/features/files";
+import { captionsApi, disk, sourcesApi, type Media, type SourceCopy } from "@/features/files";
 import { countText, formatDate, isPictured } from "./format";
 import { openExternalLink } from "@/shared/platform/open_external_link";
 import { type FileItem } from "./model";
@@ -124,9 +124,9 @@ export function useCaption(item: FileItem, settled: boolean) {
     let live = true;
     const asked =
       source.kind === "disk"
-        ? peopleApi.caption(source.entry.path)
+        ? captionsApi.caption(source.entry.path)
         : source.kind === "source"
-          ? peopleApi.caption(source.stat.path, source.source)
+          ? captionsApi.caption(source.stat.path, source.source)
           : null;
     void asked?.then(
       (found) => live && setCaption(found),

@@ -2,7 +2,7 @@ use crate::browser::*;
 use std::sync::Mutex;
 use std::time::Duration;
 
-const FIND_SCRIPT: &str = include_str!("../../kiri_link/scripts/find.js");
+const FIND_SCRIPT: &str = misty_page_runtime::browser::FIND;
 const MAX_FIND_QUERY: usize = 1_000;
 
 #[derive(Debug, Deserialize)]

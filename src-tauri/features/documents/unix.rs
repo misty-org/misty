@@ -35,8 +35,6 @@ const PROFILE: &str = r#"
 
 #[cfg(target_os = "macos")]
 type Keep = ();
-#[cfg(target_os = "linux")]
-type Keep = sandbox::linux::Confinement;
 
 fn plain_environment(command: &mut Command, work: &Path) {
     command
@@ -77,32 +75,6 @@ fn sandboxed_command(executable: &Path, work: &Path) -> Result<(Command, Keep), 
         });
     }
     Ok((command, ()))
-}
-
-#[cfg(target_os = "linux")]
-fn sandboxed_command(executable: &Path, work: &Path) -> Result<(Command, Keep), String> {
-    use sandbox::linux::{Access, Confinement, Policy};
-    use std::os::unix::process::CommandExt;
-    let failed = |_| "Could not confine document processor.".to_owned();
-    let work = fs::canonicalize(work).map_err(failed)?;
-    let confinement = Confinement::new(&Policy {
-        program: executable.to_path_buf(),
-        required: vec![(work.clone(), Access::Private)],
-        optional: Vec::new(),
-        forks: false,
-        limits: vec![
-            (libc::RLIMIT_CPU, 300),
-            (libc::RLIMIT_FSIZE, 268_435_456),
-            (libc::RLIMIT_NOFILE, 128),
-            (libc::RLIMIT_CORE, 0),
-        ],
-    })?;
-    let mut command = Command::new(executable);
-    plain_environment(&mut command, &work);
-    unsafe {
-        command.pre_exec(confinement.hook());
-    }
-    Ok((command, confinement))
 }
 
 struct Child(std::process::Child, bool);

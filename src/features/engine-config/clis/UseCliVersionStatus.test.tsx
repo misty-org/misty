@@ -4,6 +4,7 @@
 import { act, useEffect } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { deferred } from "@/tests/deferred";
 
 const mocks = vi.hoisted(() => ({
   status: vi.fn(),
@@ -24,11 +25,6 @@ import {
   type CliVersionStatusView,
 } from "./use_cli_version_status";
 
-declare global {
-  var IS_REACT_ACT_ENVIRONMENT: boolean;
-}
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-
 function versionStatus(engine: string, over: Partial<CliVersionStatus> = {}): CliVersionStatus {
   return {
     engine,
@@ -40,14 +36,6 @@ function versionStatus(engine: string, over: Partial<CliVersionStatus> = {}): Cl
     removeKind: null,
     ...over,
   };
-}
-
-function deferred<T>() {
-  let resolve!: (value: T) => void;
-  const promise = new Promise<T>((done) => {
-    resolve = done;
-  });
-  return { promise, resolve };
 }
 
 function Probe({

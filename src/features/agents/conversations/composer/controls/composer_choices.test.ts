@@ -1,4 +1,3 @@
-import type * as Actual from "@/shared/platform/tauri";
 import { beforeEach, expect, it, vi } from "vitest";
 
 vi.mock("@tauri-apps/api/core", async () => {
@@ -6,10 +5,7 @@ vi.mock("@tauri-apps/api/core", async () => {
     await import("@/features/agents/tools/run-state/fake_misty_db.test_support");
   return { invoke: fakeInvoke };
 });
-vi.mock("@/shared/platform/tauri", async (actual) => ({
-  ...(await actual<typeof Actual>()),
-  hasTauriInternals: () => true,
-}));
+vi.mock("@/shared/platform/tauri", () => import("@/tests/mocks/tauri_host"));
 
 import { rows, settings } from "@/features/agents/tools/run-state/fake_misty_db.test_support";
 import { settleDeviceSettings } from "@/tests/fake_device_settings";

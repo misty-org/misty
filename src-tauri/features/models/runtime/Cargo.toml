@@ -17,3 +17,7 @@ client = []
 [dependencies]
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+
+[[test]]
+name = "fake_helper"
+harness = false

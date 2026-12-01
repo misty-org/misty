@@ -34,22 +34,7 @@ export const albumsApi = {
   located: () => invoke<LocatedItem[]>("photos_on_map"),
 };
 
-export interface FacePerson {
-  id: string;
-  name: string;
-  hidden: boolean;
-  count: number;
-  cover: ShownItem | null;
-  coverBox: number[];
-}
-
-export const peopleApi = {
-  list: () => invoke<FacePerson[]>("people_list"),
-  rename: (id: string, name: string) => invoke<void>("people_rename", { id, name }),
-  hide: (id: string, hidden: boolean) => invoke<void>("people_hide", { id, hidden }),
-  merge: (into: string, from: string[]) => invoke<void>("people_merge", { into, from }),
-  photos: (id: string) => invoke<ShownItem[]>("people_photos", { id }),
-  deleteFaceData: () => invoke<void>("faces_delete_all"),
+export const captionsApi = {
   caption: (path: string, source?: string) =>
     invoke<string | null>("picture_caption", { path, source: source ?? null }),
 };

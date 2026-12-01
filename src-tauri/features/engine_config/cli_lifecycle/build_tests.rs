@@ -8,15 +8,15 @@ use super::downloads::{Checksum, Hasher};
 use super::hermes_launchers;
 use super::maker_builds::{self, antigravity, codex, Target};
 use super::routes::{self, Route};
-use crate::engines::support::paths::{own_copy_env_in, InstallRoot};
+use crate::engine_support::paths::{own_copy_env_in, InstallRoot};
 
 const FIXTURE: &[u8] = b"Misty checks every download.\n";
 const FIXTURE_SHA256: &str = "aa131f23e45aaf3ea47b871577874cce99fc1e1e30d9c86f2e6f364491fd75c9";
 const FIXTURE_SHA512: &str =
     "0WFRsFrPm0HlGLXvC+fHLBWwQAtqCgcmfjq5Zc4hSv1JQ3LaOHNsalNrvz/FaLZIFL9Yv5tjItE/W3zbaVqD+w==";
 
-fn target(os: &'static str, arch: &'static str, musl: bool) -> Target<'static> {
-    Target { os, arch, musl }
+fn target(os: &'static str, arch: &'static str) -> Target<'static> {
+    Target { os, arch }
 }
 
 struct Scratch {
@@ -42,20 +42,16 @@ impl Drop for Scratch {
 
 #[test]
 fn codex_comes_from_its_release_as_its_scripts_fetch_it() {
-    let codex_target = |os, arch, musl| codex::codex_target(target(os, arch, musl));
+    let codex_target = |os, arch| codex::codex_target(target(os, arch));
     assert_eq!(
-        codex_target("macos", "aarch64", false).as_deref(),
+        codex_target("macos", "aarch64").as_deref(),
         Some("aarch64-apple-darwin")
     );
     assert_eq!(
-        codex_target("linux", "x86_64", false).as_deref(),
-        Some("x86_64-unknown-linux-musl")
-    );
-    assert_eq!(
-        codex_target("windows", "x86_64", false).as_deref(),
+        codex_target("windows", "x86_64").as_deref(),
         Some("x86_64-pc-windows-msvc")
     );
-    assert_eq!(codex_target("linux", "riscv64", false), None);
+    assert_eq!(codex_target("macos", "riscv64"), None);
 
     let asset = codex::package_name("aarch64-apple-darwin");
     assert_eq!(asset, "codex-package-aarch64-apple-darwin.tar.gz");
@@ -86,17 +82,10 @@ fn codex_comes_from_its_release_as_its_scripts_fetch_it() {
 
 #[test]
 fn antigravity_comes_from_its_manifest_checked_against_its_sha512() {
-    let platform = |os, arch, musl| antigravity::agy_platform(target(os, arch, musl));
+    let platform = |os, arch| antigravity::agy_platform(target(os, arch));
+    assert_eq!(platform("macos", "aarch64").as_deref(), Some("darwin_arm64"));
     assert_eq!(
-        platform("macos", "aarch64", false).as_deref(),
-        Some("darwin_arm64")
-    );
-    assert_eq!(
-        platform("linux", "x86_64", true).as_deref(),
-        Some("linux_amd64_musl")
-    );
-    assert_eq!(
-        platform("windows", "x86_64", false).as_deref(),
+        platform("windows", "x86_64").as_deref(),
         Some("windows_amd64")
     );
 
@@ -131,10 +120,10 @@ fn antigravity_comes_from_its_manifest_checked_against_its_sha512() {
 
 #[test]
 fn codex_and_antigravity_install_as_builds_on_every_system() {
-    for os in ["macos", "linux", "windows"] {
+    for os in ["macos", "windows"] {
         for engine in ["codex", "agy"] {
             assert!(
-                maker_builds::available(engine, target(os, "x86_64", false)),
+                maker_builds::available(engine, target(os, "x86_64")),
                 "{engine} on {os}"
             );
         }
@@ -226,7 +215,7 @@ fn remove_takes_the_windows_launchers_of_mistys_checkout_and_no_others() {
 }
 
 #[test]
-fn hermes_script_gets_a_home_inside_mistys_folder_on_macos_and_linux() {
+fn hermes_script_gets_a_home_inside_mistys_folder_on_macos() {
     let into = std::path::Path::new("/home/me/.misty/shared/engines/hermes/hermes-agent");
     assert_eq!(
         routes::installer_home("hermes", into, false),

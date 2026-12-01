@@ -3,7 +3,6 @@
 import { describe, expect, it } from "vitest";
 import type { SkillRow, SkillTargetInfo, SkillUsageResult } from "./types";
 import {
-  copiedTargets,
   daysSince,
   formatTokens,
   nextTargets,
@@ -70,15 +69,6 @@ describe("skills utils", () => {
     expect(formatTokens(12_300)).toBe("12.3k");
     expect(formatTokens(2_500_000)).toBe("2.5M");
     expect(formatTokens(null)).toBe("0");
-  });
-
-  it("shows only engines holding a copy in the row strip", () => {
-    const targets = [target("claude", true), target("grok", true), target("hermes", false)];
-    const row = skill({
-      targetStates: { claude: "synced", grok: "off", hermes: "orphan" },
-    });
-    expect(copiedTargets(row, targets).map((item) => item.id)).toEqual(["claude", "hermes"]);
-    expect(copiedTargets(skill({ targetStates: {} }), targets)).toEqual([]);
   });
 
   it("offers installed engines plus any engine holding a copy in the detail list", () => {

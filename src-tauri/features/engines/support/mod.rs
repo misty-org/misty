@@ -3,15 +3,9 @@
 //! Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong); each file names its
 //! source.
 
-pub mod config;
-pub mod db;
-pub mod event_sink;
-pub mod files;
-pub mod mcp;
-pub mod open_app;
-pub mod paths;
-pub mod provider_files;
-pub mod settings;
+pub use engine_config::engine_support::{
+    config, db, event_sink, files, mcp, open_app, paths, provider_files, settings,
+};
 
 use std::sync::{Arc, OnceLock};
 

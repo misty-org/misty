@@ -68,7 +68,7 @@ fn normalized_proxy_url(value: Option<&str>) -> Option<String> {
     Some(trimmed.to_string())
 }
 
-pub(crate) fn validate_proxy_settings(settings: &ProxySettings) -> Result<(), String> {
+pub fn validate_proxy_settings(settings: &ProxySettings) -> Result<(), String> {
     if !settings.enabled {
         return Ok(());
     }

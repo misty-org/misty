@@ -3,13 +3,9 @@ import { shortcutMatchesEvent } from "@misty/ui";
 import type { ShortcutBindingPair, ShortcutPlatform, ShortcutScope } from "./registry";
 
 export {
-  formatShortcut,
   formatShortcutLabel,
   isEditableShortcutTarget,
-  isReservedShortcut,
   normalizeShortcut,
-  parseShortcut,
-  shortcutFromEvent,
   shortcutMatchesEvent,
   type ShortcutSlot,
 } from "@misty/ui";

@@ -1,7 +1,6 @@
 # The browser harness
 
-A browser harness for agents that runs on the system webview: WKWebView on macOS, WebKitGTK on
-Linux. No Chromium to bundle, no DevTools protocol (CDP) and no Playwright. Pages are read and
+A browser harness for agents that runs on the system webview: WKWebView on macOS. No Chromium to bundle, no DevTools protocol (CDP) and no Playwright. Pages are read and
 driven from a script world of the harness's own, which shares the page's DOM but not its
 JavaScript, so a page can neither see the harness nor forge what it reads. Clicks and keys arrive
 as native, trusted input.
@@ -51,8 +50,8 @@ a change to the runtime reaches the app on its next build.
    both hosts. Still in Misty: consent, site blocks, frame splicing and native input itself.
 3. The standalone host serves the harness's tools over MCP, so engines and benchmarks run on it
    without the Misty app.
-4. The WebKitGTK host. Windows is open: WebView2 has no native isolated worlds, and Misty reaches
-   them there through WebView2's in-process DevTools calls today.
+4. Windows is open: WebView2 has no native isolated worlds, and Misty reaches them there through
+   WebView2's in-process DevTools calls today.
 
 ## License
 

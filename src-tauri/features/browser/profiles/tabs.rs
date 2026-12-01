@@ -118,44 +118,55 @@ pub async fn profile_tabs_sync(
     let store = local_store()?;
     tokio::task::spawn_blocking(move || {
         let store = store.lock().map_err(|_| "Local storage is unavailable.")?;
-        let records = store
-            .list(&profile, TABS)
-            .map_err(|_| "Local storage is unavailable.")?;
-        let mut owners = read_owners(&store, &profile);
-        let ids: Vec<String> = records.iter().map(|record| record.id.clone()).collect();
-        for id in &local {
-            if ids.contains(id) && !owners.get(id).is_some_and(|owner| open.contains(owner)) {
-                owners.insert(id.clone(), window.clone());
-            }
-        }
-        let leaving = leaving_from(&profile);
-        let mine: BTreeSet<String> = assign(&mut owners, &ids, &window, claims_new, &open)
-            .into_iter()
-            .filter(|id| !leaving.contains(id))
-            .collect();
-        write_owners(&store, &profile, &owners);
-        let tombstones: BTreeSet<String> = store
-            .deleted_ids(&profile, TABS)
-            .map_err(|_| "Local storage is unavailable.")?
-            .into_iter()
-            .collect();
-        Ok(TabsForWindow {
-            tabs: records
-                .into_iter()
-                .filter(|record| record.kind == Kind::OpenTab && mine.contains(&record.id))
-                .map(|record| TabRecord {
-                    id: record.id,
-                    fields: record.fields,
-                })
-                .collect(),
-            removed: local
-                .into_iter()
-                .filter(|id| tombstones.contains(id))
-                .collect(),
-        })
+        sync_with(&store, &profile, &window, local, &open, claims_new)
     })
     .await
     .map_err(|_| "Local storage is unavailable.".to_owned())?
+}
+
+fn sync_with(
+    store: &LocalStore,
+    profile: &str,
+    window: &str,
+    local: Vec<String>,
+    open: &BTreeSet<String>,
+    claims_new: bool,
+) -> Result<TabsForWindow, String> {
+    let records = store
+        .list(profile, TABS)
+        .map_err(|_| "Local storage is unavailable.")?;
+    let mut owners = read_owners(store, profile);
+    let ids: Vec<String> = records.iter().map(|record| record.id.clone()).collect();
+    for id in &local {
+        if ids.contains(id) && !owners.get(id).is_some_and(|owner| open.contains(owner)) {
+            owners.insert(id.clone(), window.to_owned());
+        }
+    }
+    let leaving = leaving_from(profile);
+    let mine: BTreeSet<String> = assign(&mut owners, &ids, window, claims_new, open)
+        .into_iter()
+        .filter(|id| !leaving.contains(id))
+        .collect();
+    write_owners(store, profile, &owners);
+    let tombstones: BTreeSet<String> = store
+        .deleted_ids(profile, TABS)
+        .map_err(|_| "Local storage is unavailable.")?
+        .into_iter()
+        .collect();
+    Ok(TabsForWindow {
+        tabs: records
+            .into_iter()
+            .filter(|record| record.kind == Kind::OpenTab && mine.contains(&record.id))
+            .map(|record| TabRecord {
+                id: record.id,
+                fields: record.fields,
+            })
+            .collect(),
+        removed: local
+            .into_iter()
+            .filter(|id| tombstones.contains(id))
+            .collect(),
+    })
 }
 
 #[tauri::command]
@@ -169,6 +180,16 @@ pub async fn profile_tabs_publish(
         return Err("Too many tabs at once.".into());
     }
     let store = local_store()?;
+    publish_into(store, profile, window, present, changed).await
+}
+
+async fn publish_into(
+    store: Arc<Mutex<LocalStore>>,
+    profile: String,
+    window: String,
+    present: Vec<String>,
+    changed: Vec<TabRecord>,
+) -> Result<(), String> {
     let (left, writes) = {
         let store = store.lock().map_err(|_| "Local storage is unavailable.")?;
         let mut owners = read_owners(&store, &profile);
@@ -309,3 +330,7 @@ mod tests {
         assert_eq!(leaving_from("leaving-test"), windows(&[]));
     }
 }
+
+#[cfg(test)]
+#[path = "tabs_tests.rs"]
+mod store_tests;

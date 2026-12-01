@@ -116,8 +116,8 @@ pub async fn chat_media_save(
 }
 
 #[tauri::command]
-pub async fn chat_media_load(
-    webview: tauri::Webview,
+pub async fn chat_media_load<R: tauri::Runtime>(
+    webview: tauri::Webview<R>,
     state: State<'_, MistyRuntime>,
     account: String,
     conversation: String,
@@ -185,3 +185,7 @@ mod tests {
         assert_eq!(free_path(root.path(), "b.mp4"), root.path().join("b.mp4"));
     }
 }
+
+#[cfg(test)]
+#[path = "chat_media_tests.rs"]
+mod load_tests;

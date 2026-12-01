@@ -285,3 +285,6 @@ async fn generate_direct_catalog() {
         list.len()
     );
 }
+
+#[path = "generate_tests.rs"]
+mod tests;

@@ -220,3 +220,7 @@ mod tests {
         assert!(may_be_icon(""));
     }
 }
+
+#[cfg(test)]
+#[path = "site_icons_tests.rs"]
+mod more_tests;

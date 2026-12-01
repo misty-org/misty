@@ -20,9 +20,6 @@ const last = () => seen[seen.length - 1]!;
 const settle = () => act(async () => void (await Promise.resolve()));
 
 beforeEach(() => {
-  (
-    globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean }
-  ).IS_REACT_ACT_ENVIRONMENT = true;
   seen = [];
   container = document.createElement("div");
   document.body.append(container);

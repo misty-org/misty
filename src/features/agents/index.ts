@@ -91,9 +91,8 @@ export { openMisty } from "./conversations/ask/handoff";
 export { draftRequestForAgent } from "./conversations/ask/draft_request";
 export { conversationInSpace } from "./conversations/state/conversation_space";
 export { useAgentAccountId } from "./personal/agent_account";
-export { useStudioAgents } from "./now/use_studio_agents";
+export { useAgentsNow } from "./now/use_agents_now";
 export { useTeammateAgents } from "./now/teammates";
-export { useStudioOpen, useTeamMembers, type TeamMember } from "./now/team_members";
 export { shortAgo, useChatStatuses, type ChatStatus } from "./page/use_chat_statuses";
 export { EnginesStep } from "./engines/EnginesStep";
 export {
@@ -108,6 +107,7 @@ export type { MistyActivityEntry } from "./conversations/state/activity";
 export type { GlobalAiConversation } from "./conversations/state/conversation_types";
 export { watchAllRunEvents } from "./runs/local-run/local_run_events";
 export { useTabAgents } from "./tools/tab_agents";
+export { appPageScope, registerAppPage } from "./tabs/app_page_scopes";
 export { useWebTabWorkers } from "./tools/WebTabWorkers";
 export { currentSpaceKey, folderName, useEnginesList } from "./engines/engines_api";
 export {

@@ -66,7 +66,12 @@ async fn ticket(server: &Server) -> Option<String> {
     answer["ticket"].as_str().map(str::to_owned)
 }
 
-async fn connect_once(server: &Server, link: &Arc<NativeLink>) -> bool {
+async fn connect_once(
+    server: &Server,
+    link: &Arc<NativeLink>,
+    up: &(dyn Fn() + Sync),
+    heard: &(dyn Fn(&Value) + Sync),
+) -> bool {
     let Some(ticket) = ticket(server).await else {
         return false;
     };
@@ -79,13 +84,13 @@ async fn connect_once(server: &Server, link: &Arc<NativeLink>) -> bool {
     let (mut write, mut read) = socket.split();
     let (send, mut outgoing) = mpsc::unbounded_channel::<String>();
     link.set(Some(send));
-    crate::sources_app::link_up();
+    up();
     loop {
         tokio::select! {
             incoming = read.next() => match incoming {
                 Some(Ok(Message::Text(text))) => {
                     if let Ok(message) = serde_json::from_str::<Value>(text.as_str()) {
-                        crate::sources_app::heard(&message);
+                        heard(&message);
                     }
                 }
                 Some(Ok(Message::Close(_))) | Some(Err(_)) | None => break,
@@ -122,7 +127,9 @@ pub(super) fn start(base: url::Url, account: String) {
     let task = tauri::async_runtime::spawn(async move {
         let mut wait = FIRST_WAIT;
         loop {
-            if connect_once(&server, &link).await {
+            let up = crate::sources_app::link_up;
+            let heard = crate::sources_app::heard;
+            if connect_once(&server, &link, &up, &heard).await {
                 wait = FIRST_WAIT;
             }
             tokio::time::sleep(wait).await;
@@ -141,3 +148,7 @@ pub(super) fn stop() {
         task.abort();
     }
 }
+
+#[cfg(test)]
+#[path = "link_tests.rs"]
+mod link_tests;

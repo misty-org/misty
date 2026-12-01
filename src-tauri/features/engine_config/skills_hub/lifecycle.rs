@@ -87,7 +87,7 @@ pub(super) async fn install_skill_from(
         ));
     }
 
-    let bundle: Option<crate::registry::files::RegistryFile> = skill_input
+    let bundle: Option<crate::host::BundleFile> = skill_input
         .get("bundle")
         .cloned()
         .and_then(|value| serde_json::from_value(value).ok());
@@ -107,7 +107,7 @@ pub(super) async fn install_skill_from(
             )
         }
         (None, Some(bundle)) => {
-            let folder = crate::registry::bundles::unpacked(bundle)
+            let folder = (crate::host::host().unpack_bundle)(bundle.clone())
                 .await
                 .map_err(SkillError::other)?;
             if !file_access::fs::is_file(folder.join("SKILL.md")) {

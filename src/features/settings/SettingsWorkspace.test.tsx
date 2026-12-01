@@ -80,21 +80,6 @@ vi.mock("./preferences/use_settings_store", async (importOriginal) => {
 vi.mock("@/features/account/native-session", () => ({
   InstallerCard: () => <div data-testid="installer-card" />,
 }));
-vi.mock("@/api/assistant/api", () => ({
-  assistantApi: {
-    frontierModels: async () => ({
-      models: [
-        {
-          id: "model",
-          name: "Available model",
-          provider_name: "Provider",
-          capabilities: ["reasoning"],
-          reasoning_levels: ["high", "xhigh"],
-        },
-      ],
-    }),
-  },
-}));
 initializeHostAgentsRuntime();
 describe("SettingsWorkspace", () => {
   let container: HTMLDivElement;
@@ -113,7 +98,6 @@ describe("SettingsWorkspace", () => {
     await preloadSettingsSections();
   });
   beforeEach(() => {
-    (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
     container = document.createElement("div");
     document.body.append(container);
     root = createRoot(container);

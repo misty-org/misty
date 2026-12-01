@@ -41,8 +41,7 @@ desktop-cc-gui (https://github.com/zhukunpenglinyutong/desktop-cc-gui)
   The notes shown after an update follow its upgrade announcement (src/features/updater).
   The safety scan on what an engine wrote into Misty's memory, since removed, followed its memory
   scan.
-  Also adapted: bot bundles and the bot prompt (src-tauri/features/bots, src/features/agents/bots),
-  the persona catalog and the composer's `#` menu (src-tauri/features/agent_catalog,
+  Also adapted: the persona catalog and the composer's `#` menu (src-tauri/features/agent_catalog,
   src/features/agents/personas), computer use for outside engines and its virtual cursor
   (src-tauri/features/computer_use, src/features/computer-use, src/app/computer-cursor.html) and
   desktop pets (src-tauri/features/pets, src/features/pets).
@@ -474,18 +473,9 @@ Search models, downloaded only when the person gets them in Explore
   Copyright Google LLC, under the Apache License, Version 2.0, both in the ONNX conversions published
   by Xenova (https://huggingface.co/Xenova). Neither is shipped with Misty.
 
-Face and caption models, downloaded only when the person gets them in Explore
-  YuNet (face_detection_yunet_2023mar) and SFace (face_recognition_sface_2021dec) from OpenCV Zoo
-  (https://github.com/opencv/opencv_zoo), YuNet under the MIT license, Copyright Shiqi Yu, and SFace under
-  the Apache License, Version 2.0, Copyright Zhong Yaoyao; and vit-gpt2-image-captioning
-  (https://huggingface.co/nlpconnect/vit-gpt2-image-captioning), under the Apache License, Version 2.0,
-  in the ONNX conversion published by Xenova. None is shipped with Misty.
-
-FFmpeg (https://ffmpeg.org)
-  Files' footage tools run FFmpeg as a separate program, downloaded only when the person gets it, from
-  the Shaka Project's static builds (https://github.com/shaka-project/static-ffmpeg-binaries), under the
-  GNU General Public License, version 3. Misty doesn't link it or ship it; its source is at
-  https://github.com/FFmpeg/FFmpeg.
+Caption model, downloaded only when the person gets it in Explore
+  vit-gpt2-image-captioning (https://huggingface.co/nlpconnect/vit-gpt2-image-captioning), under the
+  Apache License, Version 2.0, in the ONNX conversion published by Xenova. It isn't shipped with Misty.
 
 tokenizers (https://github.com/huggingface/tokenizers) and image (https://github.com/image-rs/image)
   The models helper reads text into tokens with Hugging Face's tokenizers, used as a library under

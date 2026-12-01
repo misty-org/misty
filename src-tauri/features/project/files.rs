@@ -10,6 +10,8 @@ pub(crate) mod clipboard;
 mod copy;
 pub mod search;
 #[cfg(test)]
+mod commands_tests;
+#[cfg(test)]
 mod tests;
 
 use serde::Serialize;
@@ -121,9 +123,9 @@ pub(crate) fn list_dir_blocking(
 }
 
 #[tauri::command]
-pub async fn project_list_dir(
-    app: tauri::AppHandle,
-    webview: tauri::Webview,
+pub async fn project_list_dir<R: tauri::Runtime>(
+    app: tauri::AppHandle<R>,
+    webview: tauri::Webview<R>,
     account: String,
     path: String,
     git_ignore_root: Option<String>,
@@ -212,9 +214,9 @@ fn read_file_blocking(file: &Path) -> Result<FileContent, String> {
 }
 
 #[tauri::command]
-pub async fn project_read_file(
-    app: tauri::AppHandle,
-    webview: tauri::Webview,
+pub async fn project_read_file<R: tauri::Runtime>(
+    app: tauri::AppHandle<R>,
+    webview: tauri::Webview<R>,
     account: String,
     path: String,
 ) -> Result<FileContent, String> {
@@ -242,9 +244,9 @@ fn read_bytes_blocking(file: &Path) -> Result<Vec<u8>, String> {
 }
 
 #[tauri::command]
-pub async fn project_read_bytes(
-    app: tauri::AppHandle,
-    webview: tauri::Webview,
+pub async fn project_read_bytes<R: tauri::Runtime>(
+    app: tauri::AppHandle<R>,
+    webview: tauri::Webview<R>,
     account: String,
     path: String,
 ) -> Result<tauri::ipc::Response, String> {
@@ -256,9 +258,9 @@ pub async fn project_read_bytes(
 }
 
 #[tauri::command]
-pub async fn project_write_file(
-    app: tauri::AppHandle,
-    webview: tauri::Webview,
+pub async fn project_write_file<R: tauri::Runtime>(
+    app: tauri::AppHandle<R>,
+    webview: tauri::Webview<R>,
     account: String,
     path: String,
     content: String,
@@ -273,9 +275,9 @@ pub async fn project_write_file(
 }
 
 #[tauri::command]
-pub async fn project_create_dir(
-    app: tauri::AppHandle,
-    webview: tauri::Webview,
+pub async fn project_create_dir<R: tauri::Runtime>(
+    app: tauri::AppHandle<R>,
+    webview: tauri::Webview<R>,
     account: String,
     path: String,
 ) -> Result<(), String> {
@@ -289,9 +291,9 @@ pub async fn project_create_dir(
 }
 
 #[tauri::command]
-pub async fn project_create_file(
-    app: tauri::AppHandle,
-    webview: tauri::Webview,
+pub async fn project_create_file<R: tauri::Runtime>(
+    app: tauri::AppHandle<R>,
+    webview: tauri::Webview<R>,
     account: String,
     path: String,
 ) -> Result<(), String> {
@@ -309,9 +311,9 @@ pub async fn project_create_file(
 }
 
 #[tauri::command]
-pub async fn project_rename(
-    app: tauri::AppHandle,
-    webview: tauri::Webview,
+pub async fn project_rename<R: tauri::Runtime>(
+    app: tauri::AppHandle<R>,
+    webview: tauri::Webview<R>,
     account: String,
     from: String,
     to: String,
@@ -346,9 +348,9 @@ pub(crate) fn move_to_trash(path: &Path) -> Result<(), trash::Error> {
 }
 
 #[tauri::command]
-pub async fn project_trash(
-    app: tauri::AppHandle,
-    webview: tauri::Webview,
+pub async fn project_trash<R: tauri::Runtime>(
+    app: tauri::AppHandle<R>,
+    webview: tauri::Webview<R>,
     account: String,
     path: String,
 ) -> Result<(), String> {
@@ -370,9 +372,9 @@ pub async fn project_trash(
 }
 
 #[tauri::command]
-pub async fn project_duplicate(
-    app: tauri::AppHandle,
-    webview: tauri::Webview,
+pub async fn project_duplicate<R: tauri::Runtime>(
+    app: tauri::AppHandle<R>,
+    webview: tauri::Webview<R>,
     account: String,
     path: String,
 ) -> Result<FileOpResult, String> {
@@ -382,9 +384,9 @@ pub async fn project_duplicate(
 }
 
 #[tauri::command]
-pub async fn project_paste(
-    app: tauri::AppHandle,
-    webview: tauri::Webview,
+pub async fn project_paste<R: tauri::Runtime>(
+    app: tauri::AppHandle<R>,
+    webview: tauri::Webview<R>,
     account: String,
     source: String,
     target_dir: String,

@@ -73,6 +73,12 @@ fn tool_of<'a>(internal: &'a str, app_id: &str) -> Option<&'a str> {
         .strip_prefix('.')
 }
 
+pub fn app_is_paid(app_id: &str) -> bool {
+    registry()
+        .values()
+        .any(|entry| entry.paid && entry.app_id == app_id)
+}
+
 pub fn is_paid(internal: &str) -> bool {
     registry()
         .values()
@@ -362,6 +368,7 @@ pub struct About {
     pub name: String,
     pub description: String,
     pub brief: Option<String>,
+    pub category: Option<super::manifest::Category>,
 }
 
 static ABOUT: LazyLock<Mutex<HashMap<String, About>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
@@ -401,7 +408,8 @@ pub fn listing(space: Option<&str>, search: Option<&str>) -> Vec<Value> {
     let mut rows: Vec<(bool, bool, String, Value)> = known
         .into_iter()
         .filter(|(id, info)| {
-            let haystack = format!("{} {} {}", id, info.name, info.description).to_lowercase();
+            let category = info.category.map(|category| json!(category)).unwrap_or(Value::Null);
+            let haystack = format!("{} {} {} {}", id, info.name, info.description, category.as_str().unwrap_or("")).to_lowercase();
             words.iter().all(|word| haystack.contains(word))
         })
         .map(|(id, info)| {
@@ -409,13 +417,16 @@ pub fn listing(space: Option<&str>, search: Option<&str>) -> Vec<Value> {
             let in_space = registry
                 .values()
                 .any(|entry| entry.app_id == id && reaches(entry, space));
-            let row = json!({
+            let mut row = json!({
                 "id": id,
                 "name": info.name,
                 "description": info.description,
                 "open": open,
                 "in_space": in_space,
             });
+            if let Some(category) = info.category {
+                row["category"] = json!(category);
+            }
             (!open, !in_space, info.name.to_lowercase(), row)
         })
         .collect();
@@ -425,6 +436,10 @@ pub fn listing(space: Option<&str>, search: Option<&str>) -> Vec<Value> {
 
 pub fn brief(app_id: &str) -> Option<String> {
     about().get(app_id).and_then(|info| info.brief.clone())
+}
+
+pub fn category(app_id: &str) -> Option<super::manifest::Category> {
+    about().get(app_id).and_then(|info| info.category)
 }
 
 pub fn knows(app_id: &str) -> bool {

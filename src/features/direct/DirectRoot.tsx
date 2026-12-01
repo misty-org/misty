@@ -6,6 +6,7 @@ import { useProfileUpdates } from "./direct_data";
 import { useDirectAccount } from "./direct_account";
 import { IncomingCallHost } from "./calls/IncomingCallHost";
 import { MessageNotifier } from "./MessageNotifier";
+import { TaskNotifier } from "@/features/spaces";
 
 export function DirectRoot({ accountId }: { accountId: string | undefined }) {
   useEffect(() => {
@@ -39,6 +40,7 @@ export function DirectRoot({ accountId }: { accountId: string | undefined }) {
     <>
       <IncomingCallHost />
       <MessageNotifier accountId={accountId} />
+      <TaskNotifier accountId={accountId} />
     </>
   ) : null;
 }

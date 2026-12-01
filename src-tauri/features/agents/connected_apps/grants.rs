@@ -131,3 +131,7 @@ pub fn revoke_grants(store: &Store, id: Option<&str>) -> Result<(), String> {
     .map(|_| ())
     .map_err(storage)
 }
+
+#[cfg(test)]
+#[path = "grants_tests.rs"]
+mod tests;

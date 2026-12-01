@@ -8,8 +8,8 @@ use serde::{Deserialize, Serialize};
 
 use super::{clamp_f64, Credits, LimitWindow, ProviderId};
 
-pub(crate) const CACHE_TTL_MS: i64 = 60_000;
-pub(crate) const REFRESH_MIN_INTERVAL_MS: i64 = 20_000;
+pub const CACHE_TTL_MS: i64 = 60_000;
+pub const REFRESH_MIN_INTERVAL_MS: i64 = 20_000;
 const SNAPSHOT_KEY: &str = "usage_limits.snapshot";
 const SNAPSHOT_VERSION: u32 = 1;
 const MAX_PERSISTED_WINDOWS: usize = 16;
@@ -17,7 +17,7 @@ const MAX_PERSISTED_TEXT: usize = 64;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub(crate) struct GoodData {
+pub struct GoodData {
     pub plan: Option<String>,
     pub windows: Vec<LimitWindow>,
     #[serde(default)]
@@ -28,11 +28,11 @@ pub(crate) struct GoodData {
 }
 
 #[derive(Debug, Default)]
-pub(crate) struct LookupState {
+pub struct LookupState {
     pub last_result: Option<(super::ProviderLimits, i64)>,
 }
 
-pub(crate) struct Slot {
+pub struct Slot {
     pub state: tokio::sync::Mutex<LookupState>,
     pub generation: AtomicU64,
 }
@@ -45,22 +45,22 @@ impl Slot {
         }
     }
 
-    pub(crate) fn generation(&self) -> u64 {
+    pub fn generation(&self) -> u64 {
         self.generation.load(Ordering::Acquire)
     }
 
-    pub(crate) fn bump(&self) {
+    pub fn bump(&self) {
         self.generation.fetch_add(1, Ordering::AcqRel);
     }
 }
 
-pub(crate) struct Store {
+pub struct Store {
     codex: Slot,
     snapshot: parking_lot::Mutex<Snapshot>,
 }
 
 impl Store {
-    pub(crate) fn new(persist: bool) -> Self {
+    pub fn new(persist: bool) -> Self {
         Self {
             codex: Slot::new(),
             snapshot: parking_lot::Mutex::new(Snapshot {
@@ -71,19 +71,19 @@ impl Store {
         }
     }
 
-    pub(crate) fn slot(&self) -> &Slot {
+    pub fn slot(&self) -> &Slot {
         &self.codex
     }
 
-    pub(crate) fn last_good(&self, provider: ProviderId) -> Option<GoodData> {
+    pub fn last_good(&self, provider: ProviderId) -> Option<GoodData> {
         self.snapshot.lock().get(provider.as_str())
     }
 
-    pub(crate) fn replace(&self, provider: ProviderId, good: &GoodData) {
+    pub fn replace(&self, provider: ProviderId, good: &GoodData) {
         self.snapshot.lock().put(provider.as_str(), good.clone());
     }
 
-    pub(crate) fn merge(
+    pub fn merge(
         &self,
         provider: ProviderId,
         windows: Vec<LimitWindow>,
@@ -145,7 +145,7 @@ impl Snapshot {
             version: SNAPSHOT_VERSION,
             providers: self.entries.clone(),
         };
-        if let Err(error) = crate::engine_config::support::save_value(SNAPSHOT_KEY, &row) {
+        if let Err(error) = crate::support::save_value(SNAPSHOT_KEY, &row) {
             eprintln!("[usage-limits] failed to keep the limits: {error}");
         }
     }
@@ -155,7 +155,7 @@ impl Snapshot {
             return;
         }
         self.loaded = true;
-        let Ok(Some(row)) = crate::engine_config::support::load_value::<SnapshotRow>(SNAPSHOT_KEY)
+        let Ok(Some(row)) = crate::support::load_value::<SnapshotRow>(SNAPSHOT_KEY)
         else {
             return;
         };

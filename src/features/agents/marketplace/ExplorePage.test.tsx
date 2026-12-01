@@ -34,7 +34,7 @@ function answer(command: string, args?: Record<string, unknown>): unknown {
     }
     case "registry_search": {
       const words = String(args?.query).toLowerCase().split(/\s+/).filter(Boolean);
-      const kinds = args?.kind ? [String(args.kind)] : ["skills", "templates", "plugins", "mcps"];
+      const kinds = args?.kind ? [String(args.kind)] : ["skills", "plugins", "mcps"];
       return Object.fromEntries(
         kinds.map((kind) => {
           const items = top(kind).items.filter(
@@ -77,10 +77,7 @@ function answer(command: string, args?: Record<string, unknown>): unknown {
 vi.mock("@/shared/platform/native_invoke", () => ({
   invoke: vi.fn(async (command: string, args?: Record<string, unknown>) => answer(command, args)),
 }));
-vi.mock("@/shared/platform/tauri", async (importOriginal) => ({
-  ...(await importOriginal<Record<string, unknown>>()),
-  hasTauriInternals: () => true,
-}));
+vi.mock("@/shared/platform/tauri", () => import("@/tests/mocks/tauri_host"));
 vi.mock("@tauri-apps/api/webview", () => ({
   getCurrentWebview: () => ({ listen: async () => () => undefined }),
 }));
@@ -156,7 +153,7 @@ const firstWithBundle = (kind: string) => shown(kind).find((item) => item.bundle
 
 describe("Explore, from the registry's index", () => {
   it("lists every kind's categories as shelves from its top shard", async () => {
-    for (const kind of ["skills", "templates", "plugins", "mcps"]) {
+    for (const kind of ["skills", "plugins", "mcps"]) {
       show(kind);
       const shelf = await screen.findAllByRole("region");
       expect(shelf.length).toBeGreaterThan(0);
@@ -185,22 +182,6 @@ describe("Explore, from the registry's index", () => {
     expect(sent.skill.registry.id).toBe(skill!.id);
     expect(sent.skill.bundle.sha256).toMatch(/^[0-9a-f]{64}$/);
     expect(sent.targets.sort()).toEqual(["claude", "codex", "grok"]);
-  });
-
-  it("makes an agent from a template's bundled Markdown", async () => {
-    const template = firstWithBundle("templates");
-    expect(template).toBeTruthy();
-    show("templates");
-    const row = (await screen.findAllByText(template!.name))[0].closest("li") as HTMLElement;
-    fireEvent.click(within(row).getByRole("button", { name: "Use" }));
-    await waitFor(() => expect(calls.some((call) => call.command === "agent_save")).toBe(true));
-    const saved = calls.find((call) => call.command === "agent_save")?.args as {
-      soul: string;
-      origin: string;
-    };
-    expect(saved.soul).toBe("You check things.");
-    expect(saved.origin).toBe(`template:${template!.id}`);
-    expect(calls.some((call) => call.command === "registry_bundle_text")).toBe(true);
   });
 
   it("installs a plugin natively in Claude Code and Codex and as skills elsewhere", async () => {

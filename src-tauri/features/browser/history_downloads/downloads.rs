@@ -291,3 +291,7 @@ pub fn browser_tab_download_open(
         .open_path(path, None::<&str>)
         .map_err(|error| error.to_string())
 }
+
+#[cfg(test)]
+#[path = "downloads_tests.rs"]
+mod tests;

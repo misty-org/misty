@@ -234,3 +234,7 @@ mod tests {
         assert!(save_pasted_image(String::new(), "png".to_string()).is_err());
     }
 }
+
+#[cfg(test)]
+#[path = "images_load_tests.rs"]
+mod load_tests;

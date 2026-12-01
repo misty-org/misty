@@ -30,7 +30,9 @@ fn account_of(app: &AppHandle, request: &BrowserAgentExecuteRequest, page_id: &s
 }
 
 fn gated(page_id: &str, url: &Url) -> bool {
-    !is_agent_page(page_id) && matches!(url.scheme(), "http" | "https")
+    !is_agent_page(page_id)
+        && app_page_mount(page_id).is_none()
+        && matches!(url.scheme(), "http" | "https")
 }
 
 pub(in crate::browser) async fn gate_person_tab(
@@ -86,6 +88,10 @@ pub(in crate::browser) async fn gate_person_tab(
         Answer::Unanswered => Err(format!("browser_account_unconfirmed: Stopped before using the person's account on {origin}: nobody answered in Misty within 3 minutes. Nothing was done there. Tell the person it's waiting for them.")),
     }
 }
+
+#[cfg(test)]
+#[path = "account_sites_tests.rs"]
+mod allowance_tests;
 
 #[cfg(test)]
 mod tests {

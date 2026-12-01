@@ -8,14 +8,14 @@ use std::{
 use base64::Engine;
 use rusqlite::params;
 use serde_json::Value;
-use tauri::{AppHandle, Manager, Webview};
+use tauri::{AppHandle, Manager, Runtime, Webview};
 
 use super::windows::account_of_window;
 
 const EVERY: Duration = Duration::from_millis(1200);
 const MAX_BYTES: usize = 400_000;
 
-pub(super) fn folder(app: &AppHandle) -> Option<PathBuf> {
+pub(super) fn folder<R: Runtime>(app: &AppHandle<R>) -> Option<PathBuf> {
     Some(
         app.try_state::<crate::app::runtime::MistyRuntime>()?
             .environment
@@ -25,7 +25,7 @@ pub(super) fn folder(app: &AppHandle) -> Option<PathBuf> {
     )
 }
 
-pub(super) fn store_of(app: &AppHandle) -> Option<database::store::Store> {
+pub(super) fn store_of<R: Runtime>(app: &AppHandle<R>) -> Option<database::store::Store> {
     Some(
         app.try_state::<crate::app::runtime::MistyRuntime>()?
             .environment
@@ -69,16 +69,44 @@ fn due(run_id: &str) -> bool {
     true
 }
 
-pub(super) fn after_step(app: &AppHandle, run_id: &str, event: &Value) {
+fn wanted(run_id: &str, event: &Value) -> Option<String> {
     let kind = event["type"].as_str().unwrap_or("");
     if kind != "tool.completed" && kind != "tool.failed" {
-        return;
+        return None;
     }
     if !is_browser_tool(event["toolName"].as_str().unwrap_or("")) || !due(run_id) {
-        return;
+        return None;
     }
+    Some(event["toolCallId"].as_str().unwrap_or("").to_owned())
+}
+
+fn keep_picture(
+    store: &database::store::Store,
+    base: &std::path::Path,
+    run_id: &str,
+    call: &str,
+    bytes: &[u8],
+) -> Option<()> {
+    let connection = store.connect().ok()?;
+    let root: String = connection
+        .query_row(
+            "SELECT run_id FROM agent_run_steps WHERE call_id = ?1",
+            params![format!("{run_id}:{call}")],
+            |row| row.get(0),
+        )
+        .ok()?;
+    let directory = base.join(safe(&root));
+    file_access::fs::create_dir_all(&directory).ok()?;
+    let name = format!("{}.jpg", uuid::Uuid::new_v4().simple());
+    file_access::fs::write(directory.join(&name), bytes).ok()?;
+    super::run_steps::record_picture(&connection, run_id, call, &name).ok()
+}
+
+pub(super) fn after_step(app: &AppHandle, run_id: &str, event: &Value) {
+    let Some(call) = wanted(run_id, event) else {
+        return;
+    };
     let (app, run_id) = (app.clone(), run_id.to_owned());
-    let call = event["toolCallId"].as_str().unwrap_or("").to_owned();
     tauri::async_runtime::spawn(async move {
         let Some(bytes) = crate::browser::agent_pages::run_picture::picture_of_run(
             &app,
@@ -94,36 +122,28 @@ pub(super) fn after_step(app: &AppHandle, run_id: &str, event: &Value) {
         let (Some(store), Some(base)) = (store_of(&app), folder(&app)) else {
             return;
         };
-        let _ = tauri::async_runtime::spawn_blocking(move || -> Option<()> {
-            let connection = store.connect().ok()?;
-            let root: String = connection
-                .query_row(
-                    "SELECT run_id FROM agent_run_steps WHERE call_id = ?1",
-                    params![format!("{run_id}:{call}")],
-                    |row| row.get(0),
-                )
-                .ok()?;
-            let directory = base.join(safe(&root));
-            file_access::fs::create_dir_all(&directory).ok()?;
-            let name = format!("{}.jpg", uuid::Uuid::new_v4().simple());
-            file_access::fs::write(directory.join(&name), &bytes).ok()?;
-            super::run_steps::record_picture(&connection, &run_id, &call, &name).ok()
+        let _ = tauri::async_runtime::spawn_blocking(move || {
+            keep_picture(&store, &base, &run_id, &call, &bytes)
         })
         .await;
     });
 }
 
-pub(super) fn forget_run(app: &AppHandle, run_id: &str) {
+pub(super) fn forget_run<R: Runtime>(app: &AppHandle<R>, run_id: &str) {
     if let Some(base) = folder(app) {
         let _ = file_access::fs::remove_dir_all(base.join(safe(run_id)));
     }
 }
 
-pub(super) fn prune(app: &AppHandle) {
+pub(super) fn prune<R: Runtime>(app: &AppHandle<R>) {
     let (Some(base), Some(store)) = (folder(app), store_of(app)) else {
         return;
     };
-    let Ok(entries) = file_access::fs::read_dir(&base) else {
+    prune_in(&base, &store);
+}
+
+fn prune_in(base: &std::path::Path, store: &database::store::Store) {
+    let Ok(entries) = file_access::fs::read_dir(base) else {
         return;
     };
     let Ok(connection) = store.connect() else {
@@ -151,9 +171,9 @@ pub(super) fn prune(app: &AppHandle) {
 }
 
 #[tauri::command]
-pub async fn agent_run_step_picture(
-    app: AppHandle,
-    webview: Webview,
+pub async fn agent_run_step_picture<R: Runtime>(
+    app: AppHandle<R>,
+    webview: Webview<R>,
     run_id: String,
     picture: String,
 ) -> Result<String, String> {
@@ -195,3 +215,7 @@ pub async fn agent_run_step_picture(
     .await
     .map_err(|error| error.to_string())?
 }
+
+#[cfg(test)]
+#[path = "step_pictures_tests.rs"]
+pub(super) mod tests;

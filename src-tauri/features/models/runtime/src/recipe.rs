@@ -1,9 +1,11 @@
 //! How to run one model, as its registry entry says, so a new model needs a registry entry and no
 //! new Misty: which of its files embeds text and which pictures, how text is marked, cut and
-//! padded, which output to read and how to pool it, how a picture is sized and scaled, which files
-//! find and recognize faces and how sure they must be, and which encoder and decoder caption a
-//! picture. What a recipe leaves out comes from the model's own configs (`config`,
-//! `tokenizer_config`, `preprocessor`), then from the common defaults below.
+//! padded, which output to read and how to pool it, how a picture is sized and scaled, and which
+//! encoder and decoder caption a picture, and how a voice model speaks: its talker, code predictor and
+//! codec decoder, how it samples, and the voices it has. What a recipe leaves out comes from the model's
+//! own configs (`config`, `tokenizer_config`, `preprocessor`), then from the common defaults below.
+
+use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
@@ -58,23 +60,6 @@ pub struct PictureRecipe {
 
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
 #[serde(deny_unknown_fields)]
-pub struct FacesRecipe {
-    #[serde(default = "detector_role")]
-    pub detector: String,
-    #[serde(default = "model_role")]
-    pub recognizer: String,
-    #[serde(default = "detector_input")]
-    pub input: u32,
-    #[serde(default = "face_score")]
-    pub score: f32,
-    #[serde(default = "face_overlap")]
-    pub nms: f32,
-    #[serde(default = "same_face")]
-    pub same: f32,
-}
-
-#[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
-#[serde(deny_unknown_fields)]
 pub struct CaptionRecipe {
     #[serde(default = "encoder_role")]
     pub encoder: String,
@@ -92,6 +77,75 @@ pub struct CaptionRecipe {
     pub std: Option<[f32; 3]>,
 }
 
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct Voice {
+    pub key: String,
+    pub speaker: String,
+    pub name: String,
+    #[serde(default)]
+    pub gender: String,
+    #[serde(default)]
+    pub language: String,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct SpeechRecipe {
+    #[serde(default = "prefill_role")]
+    pub prefill: String,
+    #[serde(default = "decode_role")]
+    pub decode: String,
+    #[serde(default = "predictor_role")]
+    pub predictor: String,
+    #[serde(default = "codec_role")]
+    pub codec: String,
+    #[serde(default = "speech_rate")]
+    pub rate: u32,
+    #[serde(default = "most_frames")]
+    pub max_frames: usize,
+    #[serde(default = "temperature")]
+    pub temperature: f32,
+    #[serde(default = "top_k")]
+    pub top_k: usize,
+    #[serde(default = "repetition_penalty")]
+    pub repetition_penalty: f32,
+    pub voices: Vec<Voice>,
+    #[serde(default)]
+    pub languages: BTreeMap<String, String>,
+}
+
+impl SpeechRecipe {
+    pub fn voice(&self, key: &str) -> Option<&Voice> {
+        self.voices.iter().find(|voice| voice.key == key)
+    }
+
+    pub fn language(&self, code: Option<&str>) -> Option<&str> {
+        let code = code?.split(['-', '_']).next()?.to_ascii_lowercase();
+        self.languages.get(&code).map(String::as_str)
+    }
+
+    fn problem(&self) -> bool {
+        let mut keys: Vec<&str> = self.voices.iter().map(|voice| voice.key.as_str()).collect();
+        keys.sort_unstable();
+        keys.dedup();
+        [&self.prefill, &self.decode, &self.predictor, &self.codec]
+            .iter()
+            .any(|role| role.is_empty())
+            || !(8_000..=48_000).contains(&self.rate)
+            || !(1..=4096).contains(&self.max_frames)
+            || !(self.temperature > 0.0 && self.temperature <= 2.0)
+            || !(1..=1024).contains(&self.top_k)
+            || !(1.0..=2.0).contains(&self.repetition_penalty)
+            || self.voices.is_empty()
+            || keys.len() != self.voices.len()
+            || self
+                .voices
+                .iter()
+                .any(|voice| voice.key.is_empty() || voice.speaker.is_empty() || voice.name.is_empty())
+    }
+}
+
 #[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct Recipe {
@@ -102,9 +156,9 @@ pub struct Recipe {
     #[serde(default)]
     pub label: Option<String>,
     #[serde(default)]
-    pub faces: Option<FacesRecipe>,
-    #[serde(default)]
     pub caption: Option<CaptionRecipe>,
+    #[serde(default)]
+    pub speech: Option<SpeechRecipe>,
 }
 
 fn model_role() -> String {
@@ -131,26 +185,6 @@ fn pooled() -> Pooling {
     Pooling::Pooled
 }
 
-fn detector_role() -> String {
-    "detector".into()
-}
-
-fn detector_input() -> u32 {
-    640
-}
-
-fn face_score() -> f32 {
-    0.9
-}
-
-fn face_overlap() -> f32 {
-    0.3
-}
-
-fn same_face() -> f32 {
-    0.363
-}
-
 fn encoder_role() -> String {
     "encoder".into()
 }
@@ -163,18 +197,61 @@ fn caption_tokens() -> usize {
     20
 }
 
-fn fraction(value: f32) -> bool {
-    value.is_finite() && (0.0..=1.0).contains(&value)
+fn prefill_role() -> String {
+    "prefill".into()
+}
+
+fn decode_role() -> String {
+    "decode".into()
+}
+
+fn predictor_role() -> String {
+    "predictor".into()
+}
+
+fn codec_role() -> String {
+    "codec".into()
+}
+
+fn speech_rate() -> u32 {
+    24_000
+}
+
+fn most_frames() -> usize {
+    2048
+}
+
+fn temperature() -> f32 {
+    0.9
+}
+
+fn top_k() -> usize {
+    50
+}
+
+fn repetition_penalty() -> f32 {
+    1.05
 }
 
 impl Recipe {
     pub fn problem(&self) -> Option<&'static str> {
         if self.text.is_none()
             && self.picture.is_none()
-            && self.faces.is_none()
             && self.caption.is_none()
+            && self.speech.is_none()
         {
             return Some("kind");
+        }
+        if self.speech.is_some()
+            && (self.text.is_some()
+                || self.picture.is_some()
+                || self.caption.is_some()
+                || self.label.is_some())
+        {
+            return Some("kind");
+        }
+        if self.speech.as_ref().is_some_and(SpeechRecipe::problem) {
+            return Some("model");
         }
         if self.label.is_some() && (self.text.is_none() || self.picture.is_none()) {
             return Some("kind");
@@ -192,19 +269,6 @@ impl Recipe {
         if let Some(picture) = &self.picture {
             if picture.size.is_some_and(|size| !(16..=1024).contains(&size))
                 || picture.std.is_some_and(|std| std.iter().any(|value| *value <= 0.0))
-            {
-                return Some("model");
-            }
-        }
-        if let Some(faces) = &self.faces {
-            if faces.detector.is_empty()
-                || faces.recognizer.is_empty()
-                || !(32..=2048).contains(&faces.input)
-                || faces.input % 32 != 0
-                || !fraction(faces.score)
-                || !fraction(faces.nms)
-                || !faces.same.is_finite()
-                || !(-1.0..=1.0).contains(&faces.same)
             {
                 return Some("model");
             }
@@ -255,18 +319,29 @@ mod tests {
     }
 
     #[test]
-    fn faces_or_a_caption_alone_make_a_recipe() {
-        let faces: Recipe = serde_json::from_str(r#"{"faces": {}}"#).unwrap();
-        let found = faces.faces.as_ref().unwrap();
-        assert_eq!(found.detector, "detector");
-        assert_eq!(found.recognizer, "model");
-        assert_eq!(found.input, 640);
-        assert_eq!(faces.problem(), None);
+    fn a_caption_alone_makes_a_recipe() {
         let caption: Recipe =
             serde_json::from_str(r#"{"caption": {"start_token": 50256, "end_token": 50256}}"#)
                 .unwrap();
         assert_eq!(caption.caption.as_ref().unwrap().max_tokens, 20);
         assert_eq!(caption.problem(), None);
         assert_eq!(Recipe::default().problem(), Some("kind"));
+    }
+
+    #[test]
+    fn a_voice_model_names_its_voices_and_languages() {
+        let recipe: Recipe = serde_json::from_str(
+            r#"{"speech": {"voices": [{"key": "qwen-ryan", "speaker": "ryan", "name": "Ryan"}],
+                "languages": {"en": "english"}}}"#,
+        )
+        .unwrap();
+        assert_eq!(recipe.problem(), None);
+        let speech = recipe.speech.unwrap();
+        assert_eq!((speech.rate, speech.top_k), (24_000, 50));
+        assert_eq!(speech.voice("qwen-ryan").unwrap().speaker, "ryan");
+        assert_eq!(speech.language(Some("en-GB")), Some("english"));
+        assert_eq!(speech.language(Some("sw")), None);
+        let silent: Recipe = serde_json::from_str(r#"{"speech": {"voices": []}}"#).unwrap();
+        assert_eq!(silent.problem(), Some("model"));
     }
 }

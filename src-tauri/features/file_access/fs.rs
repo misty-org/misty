@@ -125,7 +125,6 @@ pub fn symlink(target: impl AsRef<Path>, link: impl AsRef<Path>) -> io::Result<(
     std::os::unix::fs::symlink(target, link)
 }
 
-#[cfg(windows)]
 pub fn hard_link(original: impl AsRef<Path>, link: impl AsRef<Path>) -> io::Result<()> {
     check(original.as_ref(), Access::Read)?;
     check_link(link.as_ref(), Access::Write)?;

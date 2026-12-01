@@ -292,7 +292,7 @@
   },
   {
     "id": "agents.companion.on",
-    "label": "Tutor",
+    "label": "Cursor",
     "page": "agents-companion",
     "section": "companion",
     "key": "on",
@@ -350,7 +350,7 @@
   },
   {
     "id": "agents.companion.captions",
-    "label": "Captions while Tutor talks",
+    "label": "Captions while the cursor talks",
     "page": "agents-companion",
     "section": "companion",
     "key": "captions",
@@ -361,7 +361,7 @@
   },
   {
     "id": "agents.companion.tint",
-    "label": "Tutor color",
+    "label": "Cursor color",
     "page": "agents-companion",
     "section": "companion",
     "key": "tint",
@@ -383,7 +383,7 @@
   },
   {
     "id": "agents.companion.hintSince",
-    "label": "Tutor shortcut hint first shown",
+    "label": "Cursor shortcut hint first shown",
     "page": "agents-companion",
     "section": "companion",
     "key": "hintSince",
@@ -394,7 +394,7 @@
   },
   {
     "id": "agents.companion.style",
-    "label": "How Tutor answers",
+    "label": "How the cursor answers",
     "page": "agents-companion",
     "section": "companion",
     "key": "style",
@@ -405,7 +405,7 @@
   },
   {
     "id": "agents.companion.toured",
-    "label": "Tutor tour taken",
+    "label": "Cursor tour taken",
     "page": "agents-companion",
     "section": "companion",
     "key": "toured",
@@ -498,7 +498,7 @@
     "owner": "device",
     "type": "string",
     "platforms": ["desktop"],
-    "keywords": ["voice", "speech", "read aloud", "Tutor"],
+    "keywords": ["voice", "speech", "read aloud", "cursor"],
     "maxLength": 120
   },
   {

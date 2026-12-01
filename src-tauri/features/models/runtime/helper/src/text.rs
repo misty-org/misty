@@ -262,3 +262,7 @@ pub(crate) fn pooled(dims: &[i64], data: &[f32], rows: usize) -> Result<Vec<Vec<
         .map(|vector| model::normalized(vector.to_vec()))
         .collect())
 }
+
+#[cfg(test)]
+#[path = "tests/text_padding.rs"]
+mod padding;

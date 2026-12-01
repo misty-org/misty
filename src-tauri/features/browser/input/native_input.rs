@@ -6,10 +6,6 @@ use tauri::{AppHandle, Manager, Webview};
 mod windows_dispatch;
 #[cfg(windows)]
 use windows_dispatch::dispatch_windows;
-#[cfg(target_os = "linux")]
-mod linux_dispatch;
-#[cfg(target_os = "linux")]
-use linux_dispatch::dispatch_linux;
 
 pub(in crate::browser) fn validate(input: &Value) -> Result<(), String> {
     misty_page_runtime::validate_native_input(input)
@@ -32,7 +28,7 @@ pub(in crate::browser) fn cursor_script(input: &Value, viewport: &Value) -> Opti
     let (width, height) = (viewport["width"].as_f64()?, viewport["height"].as_f64()?);
     Some(format!(
         "{}\nwindow[Symbol.for('misty.browser.agent.cursor')]?.move({:.1},{:.1},{{hold:true}});",
-        include_str!("../kiri_link/scripts/agent_cursor.js"),
+        misty_page_runtime::browser::AGENT_CURSOR,
         x * width,
         y * height
     ))
@@ -49,9 +45,7 @@ pub(in crate::browser) fn set_locked(webview: &Webview, locked: bool) -> Result<
         .map_err(|error| error.to_string());
     #[cfg(windows)]
     return windows::set_locked(webview, locked);
-    #[cfg(target_os = "linux")]
-    return linux::set_locked(webview, locked);
-    #[cfg(not(any(target_os = "macos", windows, target_os = "linux")))]
+    #[cfg(not(any(target_os = "macos", windows)))]
     {
         let _ = (webview, locked);
         Ok(())
@@ -69,9 +63,7 @@ pub(in crate::browser) async fn dispatch(
 ) -> Result<Value, String> {
     #[cfg(windows)]
     return dispatch_windows(app, webview, request, input, origin, observed, generation).await;
-    #[cfg(target_os = "linux")]
-    return dispatch_linux(app, webview, request, input, origin, observed, generation).await;
-    #[cfg(not(any(target_os = "macos", windows, target_os = "linux")))]
+    #[cfg(not(any(target_os = "macos", windows)))]
     {
         let _ = (app, webview, request, input, origin, observed, generation);
         return Err("Native browser input is not available on this platform.".into());
@@ -93,7 +85,10 @@ pub(in crate::browser) async fn dispatch(
         let encoded = json!({"action": input, "viewport": observed["viewport"], "editable": observed["editable"]});
         let url_view = webview.clone();
         let target = cursor_target(input);
-        if let Some(script) = cursor_script(input, &observed["viewport"]) {
+        let drawn = (!crate::apps::frames::is_app_page(webview.label()))
+            .then(|| cursor_script(input, &observed["viewport"]))
+            .flatten();
+        if let Some(script) = drawn {
             let _ = webview.eval(script);
             tokio::time::sleep(std::time::Duration::from_millis(
                 crate::browser::agent_pages::page_agent::CURSOR_GLIDE_MS,
@@ -145,14 +140,12 @@ pub(in crate::browser) async fn dispatch(
     }
 }
 
-#[cfg(target_os = "linux")]
-pub(crate) mod linux;
 #[cfg(test)]
 mod tests;
 #[cfg(windows)]
 pub(crate) mod windows;
 
-#[cfg(any(windows, target_os = "linux"))]
+#[cfg(windows)]
 fn authorize_native_input(
     app: &AppHandle,
     view: &Webview,

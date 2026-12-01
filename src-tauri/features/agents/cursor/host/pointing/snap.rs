@@ -7,11 +7,6 @@ pub fn snap_point(x: f64, y: f64, label: &str) -> Result<Option<serde_json::Valu
     Ok(value.get("element").cloned())
 }
 
-#[cfg(target_os = "linux")]
-pub fn snap_point(_x: f64, _y: f64, _label: &str) -> Result<Option<serde_json::Value>, String> {
-    Ok(None)
-}
-
 #[cfg(windows)]
 pub fn snap_point(x: f64, y: f64, label: &str) -> Result<Option<serde_json::Value>, String> {
     use crate::app::windows::automation::{is_target_role, Automation, Element};

@@ -333,3 +333,7 @@ fn local_time(seconds: i64) -> Option<String> {
 
 #[cfg(all(test, unix))]
 mod live_tests;
+
+#[cfg(all(test, unix))]
+#[path = "fake_tests.rs"]
+mod fake_tests;

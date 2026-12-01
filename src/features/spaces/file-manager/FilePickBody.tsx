@@ -1,4 +1,4 @@
-import { Button, EmptyState, PaneLoading, Spinner, Text } from "@misty/ui";
+import { Button, DialogFooter, EmptyState, PaneLoading, Spinner, Text } from "@misty/ui";
 import { useAppStore } from "@/app/shell";
 import type { FilePickChoice } from "./FilePickDialog";
 import { FilesBrowser } from "./FilesBrowser";
@@ -42,14 +42,21 @@ function PickFooter({
     ? Boolean(target)
     : Boolean(folder) || (files.length > 0 && reachable);
   return (
-    <>
-      {busy ? <Spinner label="Opening files" /> : null}
-      {failure ? (
-        <Text size="meta" tone="danger" role="alert">
-          {failure}
-        </Text>
-      ) : null}
-      <span className="flex-1" />
+    <DialogFooter
+      aria-label="Pick"
+      start={
+        busy || failure ? (
+          <>
+            {busy ? <Spinner label="Opening files" /> : null}
+            {failure ? (
+              <Text size="meta" tone="danger" role="alert">
+                {failure}
+              </Text>
+            ) : null}
+          </>
+        ) : null
+      }
+    >
       <Button variant="quiet" disabled={busy} onClick={onCancel}>
         Cancel
       </Button>
@@ -65,7 +72,7 @@ function PickFooter({
       >
         {choice.folders ? "Choose" : "Open"}
       </Button>
-    </>
+    </DialogFooter>
   );
 }
 

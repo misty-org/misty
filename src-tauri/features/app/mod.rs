@@ -5,6 +5,7 @@ pub mod autostart;
 pub mod badge;
 pub mod commands;
 pub(crate) mod crash_log;
+pub(crate) mod engine_config_host;
 pub mod dropped_files;
 pub(crate) mod error;
 pub(crate) mod first_draw;
@@ -33,4 +34,5 @@ pub(crate) mod workers;
 #[ctor::ctor]
 fn isolate_tests() {
     file_access::paths::isolate_for_tests();
+    engine_config_host::install();
 }

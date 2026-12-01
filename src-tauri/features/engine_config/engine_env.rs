@@ -138,7 +138,7 @@ fn remove(engine: &str, name: &str) -> Result<Vec<EnvVarView>, String> {
 }
 
 fn person_window(webview: &tauri::Webview) -> Result<(), String> {
-    if crate::browser::app_windows::is_person_window(webview.label()) {
+    if (crate::host::host().is_person_window)(webview.label()) {
         Ok(())
     } else {
         Err("Only a profile's window can do this.".into())

@@ -15,7 +15,7 @@ import {
   hear,
   matchVocative,
   renderSpeech,
-  warmVoicebox,
+  warmVoiceModel,
   type HearingSession,
 } from "@/features/voice";
 import type { AgentProfile } from "@/shared/schemas";
@@ -120,7 +120,7 @@ export class CallAgents {
 
   bring(profile: AgentProfile) {
     if (this.disposed || this.own.has(profile.id)) return;
-    void warmVoicebox().catch(() => undefined);
+    void warmVoiceModel().catch(() => undefined);
     const id = profile.id;
     const voice = new AgentVoice(this.room, id, () => this.played(id));
     const ready = voice.open();

@@ -21,7 +21,7 @@ vi.mock("@tauri-apps/api/event", () => ({
     return native.stop;
   }),
 }));
-vi.mock("@/shared/platform/tauri", () => ({ hasTauriInternals: () => true }));
+vi.mock("@/shared/platform/tauri", () => import("@/tests/mocks/tauri_host"));
 vi.mock("@tauri-apps/api/webview", () => ({
   getCurrentWebview: () => ({ setFocus: native.focus }),
 }));

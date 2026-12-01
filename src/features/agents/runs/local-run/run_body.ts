@@ -4,7 +4,6 @@ import { defaultEngineId } from "../../engines/engine_run";
 import { engineModesFor, resolveEngineMode } from "../../engines/engine_modes";
 import { DEFAULT_PERMISSION_MODE } from "../../plans/permission_mode";
 import { personaInstructions } from "../../personas/catalog_api";
-import { assembleAgentPrompt } from "../../bots/bot_prompt";
 import { takeComputerUseAttachment } from "@/features/computer-use/computer_use_attachment";
 import { multirunFolderOf } from "../../multirun/multirun_folders";
 import { continuationNote } from "../../threads/continuation";
@@ -145,7 +144,7 @@ export async function buildRunBody(
         ? {
             name: agent?.name ?? "",
             role: agent?.role ?? "",
-            instructions: [agent ? assembleAgentPrompt({ agent }).text : "", personas, continued]
+            instructions: [agent?.instructions.trim() ?? "", personas, continued]
               .filter(Boolean)
               .join("\n\n"),
           }
@@ -154,7 +153,6 @@ export async function buildRunBody(
       memorySpace && engineId && onEngine
         ? { space_id: memorySpace, by: useUserStore.getState().me?.username?.trim() || "" }
         : undefined,
-    allowed_tools: agent?.tools?.length ? agent.tools : undefined,
     computer_use: input.computerUse || takeComputerUseAttachment(conversationId) || undefined,
     browser: takeBrowserAttachment(conversationId) || undefined,
     engine:
@@ -178,8 +176,6 @@ export async function buildRunBody(
                   title: chat.title || input.prompt.slice(0, 48),
                 }
               : undefined,
-            args: agent?.runtime_args?.length ? agent.runtime_args : undefined,
-            mcp_servers: agent?.mcp_servers?.length ? agent.mcp_servers : undefined,
             teammates: teammateClaimsNote() || undefined,
           }
         : undefined,

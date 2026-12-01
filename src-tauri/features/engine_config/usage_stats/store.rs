@@ -51,7 +51,7 @@ DROP TABLE IF EXISTS codex_lineage;
 ";
 
 #[derive(Debug, Clone, PartialEq)]
-pub(crate) struct Cursor {
+pub struct Cursor {
     pub path: String,
     pub engine: String,
     pub size: i64,
@@ -63,7 +63,7 @@ pub(crate) struct Cursor {
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub(crate) struct AggRow {
+pub struct AggRow {
     pub bucket: String,
     pub engine: String,
     pub model: String,
@@ -77,7 +77,7 @@ pub(crate) struct AggRow {
     pub reasoning: i64,
 }
 
-pub(crate) fn open(path: &Path) -> Result<Connection, String> {
+pub fn open(path: &Path) -> Result<Connection, String> {
     if let Some(parent) = path.parent() {
         file_access::fs::create_dir_all(parent)
             .map_err(|e| format!("create {}: {e}", parent.display()))?;
@@ -125,19 +125,19 @@ fn migrate(conn: &Connection) -> rusqlite::Result<()> {
     set_meta(conn, "schema_version", SCHEMA_VERSION)
 }
 
-pub(crate) fn reset_cursors(conn: &Connection) -> rusqlite::Result<()> {
+pub fn reset_cursors(conn: &Connection) -> rusqlite::Result<()> {
     conn.execute_batch(
         "DELETE FROM files; DELETE FROM codex_lineage;
          DELETE FROM meta WHERE key <> 'schema_version';",
     )
 }
 
-pub(crate) fn get_meta(conn: &Connection, key: &str) -> rusqlite::Result<Option<String>> {
+pub fn get_meta(conn: &Connection, key: &str) -> rusqlite::Result<Option<String>> {
     conn.query_row("SELECT value FROM meta WHERE key = ?1", [key], |r| r.get(0))
         .optional()
 }
 
-pub(crate) fn set_meta(conn: &Connection, key: &str, value: &str) -> rusqlite::Result<()> {
+pub fn set_meta(conn: &Connection, key: &str, value: &str) -> rusqlite::Result<()> {
     conn.execute(
         "INSERT INTO meta(key, value) VALUES (?1, ?2)
          ON CONFLICT(key) DO UPDATE SET value = excluded.value",
@@ -146,11 +146,11 @@ pub(crate) fn set_meta(conn: &Connection, key: &str, value: &str) -> rusqlite::R
     .map(|_| ())
 }
 
-pub(crate) fn get_meta_i64(conn: &Connection, key: &str) -> rusqlite::Result<Option<i64>> {
+pub fn get_meta_i64(conn: &Connection, key: &str) -> rusqlite::Result<Option<i64>> {
     Ok(get_meta(conn, key)?.and_then(|v| v.parse().ok()))
 }
 
-pub(crate) fn cursors_for(
+pub fn cursors_for(
     conn: &Connection,
     engine: &str,
 ) -> rusqlite::Result<HashMap<String, Cursor>> {
@@ -173,7 +173,7 @@ pub(crate) fn cursors_for(
     rows.map(|row| row.map(|c| (c.path.clone(), c))).collect()
 }
 
-pub(crate) fn save_cursor(conn: &Connection, cursor: &Cursor) -> rusqlite::Result<()> {
+pub fn save_cursor(conn: &Connection, cursor: &Cursor) -> rusqlite::Result<()> {
     conn.execute(
         "INSERT INTO files(path, engine, size, mtime_ms, offset, head_len, head_hash, state)
          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
@@ -194,7 +194,7 @@ pub(crate) fn save_cursor(conn: &Connection, cursor: &Cursor) -> rusqlite::Resul
     .map(|_| ())
 }
 
-pub(crate) fn prune_cursors(
+pub fn prune_cursors(
     conn: &Connection,
     engine: &str,
     keep: &[String],
@@ -208,7 +208,7 @@ pub(crate) fn prune_cursors(
     Ok(removed)
 }
 
-pub(crate) fn upsert_event(conn: &Connection, event: &UsageEvent) -> rusqlite::Result<bool> {
+pub fn upsert_event(conn: &Connection, event: &UsageEvent) -> rusqlite::Result<bool> {
     let mut stmt = conn.prepare_cached(
         "INSERT INTO events(key, ts_ms, engine, model, project, session_id,
                             input, output, cache_read, cache_write, reasoning)
@@ -247,13 +247,13 @@ pub(crate) fn upsert_event(conn: &Connection, event: &UsageEvent) -> rusqlite::R
     Ok(changed > 0)
 }
 
-pub(crate) fn load_lineage(conn: &Connection) -> rusqlite::Result<HashMap<String, String>> {
+pub fn load_lineage(conn: &Connection) -> rusqlite::Result<HashMap<String, String>> {
     let mut stmt = conn.prepare("SELECT session_id, root_id FROM codex_lineage")?;
     let rows = stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?;
     rows.collect()
 }
 
-pub(crate) fn save_lineage(conn: &Connection, pairs: &[(String, String)]) -> rusqlite::Result<()> {
+pub fn save_lineage(conn: &Connection, pairs: &[(String, String)]) -> rusqlite::Result<()> {
     let mut stmt = conn.prepare_cached(
         "INSERT INTO codex_lineage(session_id, root_id) VALUES (?1, ?2)
          ON CONFLICT(session_id) DO UPDATE SET root_id = excluded.root_id",
@@ -264,7 +264,7 @@ pub(crate) fn save_lineage(conn: &Connection, pairs: &[(String, String)]) -> rus
     Ok(())
 }
 
-pub(crate) fn aggregate(
+pub fn aggregate(
     conn: &Connection,
     from_ms: i64,
     to_ms: i64,
@@ -301,12 +301,12 @@ pub(crate) fn aggregate(
     rows.collect()
 }
 
-pub(crate) fn first_event_ms(conn: &Connection) -> rusqlite::Result<Option<i64>> {
+pub fn first_event_ms(conn: &Connection) -> rusqlite::Result<Option<i64>> {
     conn.query_row("SELECT MIN(ts_ms) FROM events", [], |r| r.get(0))
 }
 
 #[cfg(test)]
-pub(crate) fn event_count(conn: &Connection) -> i64 {
+pub fn event_count(conn: &Connection) -> i64 {
     conn.query_row("SELECT COUNT(*) FROM events", [], |r| r.get(0))
         .unwrap_or(-1)
 }

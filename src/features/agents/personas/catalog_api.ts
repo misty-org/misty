@@ -162,15 +162,11 @@ export async function makeAgentFromPersona(id: string): Promise<AgentProfile> {
     name: persona.name.slice(0, 80),
     role: persona.description.slice(0, 160),
     description: persona.description.slice(0, 2000),
-    instructions: "",
-    soul: persona.prompt.slice(0, 100000),
+    instructions: persona.prompt.slice(0, 100000),
     icon: "",
     avatar: { kind: "persona", persona: id, division },
-    model_mode: "automatic",
-    model_id: "",
     reasoning_effort: "",
     enabled: true,
-    default_run_mode: "ask",
     origin: persona.id,
   });
 }

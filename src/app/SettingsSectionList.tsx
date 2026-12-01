@@ -43,8 +43,6 @@ import {
 } from "@/features/settings";
 import {
   FilesBackupsSection,
-  FilesFacesSection,
-  OutsideAgentsSection,
   FilesSettingsSection,
   FilesVersionsSection,
 } from "@/features/spaces/file-manager";
@@ -119,7 +117,6 @@ export const settingsSections = {
   drive: DriveRows,
   "files-versions": FilesVersionsSection,
   "files-backups": FilesBackupsSection,
-  "files-faces": FilesFacesSection,
   general: StartupRows,
   notifications: NotificationsSection,
   search: SearchSettings,
@@ -140,7 +137,6 @@ export const settingsSections = {
   performance: PerformanceSection,
   diagnostics: DiagnosticsRows,
   "agents-defaults": AgentDefaultsSection,
-  "agents-outside": OutsideAgentsSection,
   "agents-screens": ScreenLocationSection,
   "agent-activity": AgentActivitySettings,
   "agents-permissions": AgentPermissionsSection,

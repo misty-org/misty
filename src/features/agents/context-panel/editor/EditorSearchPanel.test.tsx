@@ -7,8 +7,6 @@ import { EditorView } from "@codemirror/view";
 import { openSearchPanel } from "@codemirror/search";
 import { EditorSearchPanel, type EditorSearchDirection } from "./EditorSearchPanel";
 
-(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-
 if (typeof Range.prototype.getClientRects !== "function") {
   Object.defineProperty(Range.prototype, "getClientRects", { value: () => [] });
 }

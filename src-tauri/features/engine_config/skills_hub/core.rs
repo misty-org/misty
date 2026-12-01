@@ -98,7 +98,7 @@ pub(super) fn skills_root() -> PathBuf {
             return PathBuf::from(override_dir);
         }
     }
-    crate::engine_config::support::app_home().join("skills-hub")
+    crate::support::app_home().join("skills-hub")
 }
 
 pub(super) fn registry_path() -> PathBuf {
@@ -136,12 +136,12 @@ pub(super) fn is_dir(path: &Path) -> bool {
 }
 
 fn antigravity_homes() -> Vec<PathBuf> {
-    let mut homes = vec![crate::engine_config::support::engine_home(
+    let mut homes = vec![crate::support::engine_home(
         Some("ANTIGRAVITY_HOME"),
         ".gemini/antigravity-cli",
     )];
     for home in [".gemini/antigravity", ".gemini/antigravity-ide"] {
-        homes.push(crate::engine_config::support::engine_home(None, home));
+        homes.push(crate::support::engine_home(None, home));
     }
     homes
 }
@@ -242,35 +242,35 @@ pub(super) fn target_by_id(id: &str) -> Option<&'static Target> {
 
 pub(super) fn target_home_dirs(target: &Target) -> Vec<PathBuf> {
     match target.kind {
-        TargetKind::Claude => vec![crate::engine_config::support::engine_home(
+        TargetKind::Claude => vec![crate::support::engine_home(
             Some("CLAUDE_CONFIG_DIR"),
             ".claude",
         )],
-        TargetKind::Codex => vec![crate::engine_config::support::codex_home()],
-        TargetKind::Kimi => vec![crate::engine_config::support::engine_home(
+        TargetKind::Codex => vec![crate::support::codex_home()],
+        TargetKind::Kimi => vec![crate::support::engine_home(
             Some("KIMI_CODE_HOME"),
             ".kimi-code",
         )],
-        TargetKind::Grok => vec![crate::engine_config::support::engine_home(
+        TargetKind::Grok => vec![crate::support::engine_home(
             Some("GROK_HOME"),
             ".grok",
         )],
         TargetKind::Agy => antigravity_homes(),
-        TargetKind::Gemini => vec![crate::engine_config::support::engine_home(
+        TargetKind::Gemini => vec![crate::support::engine_home(
             Some("GEMINI_DIR"),
             ".gemini",
         )],
-        TargetKind::Qoder => vec![crate::engine_config::support::engine_home(None, ".qoder")],
-        TargetKind::QoderCn => vec![crate::engine_config::support::engine_home(
+        TargetKind::Qoder => vec![crate::support::engine_home(None, ".qoder")],
+        TargetKind::QoderCn => vec![crate::support::engine_home(
             None,
             ".qoder-cn",
         )],
-        TargetKind::Qwen => vec![crate::engine_config::support::engine_home(None, ".qwen")],
-        TargetKind::Hermes => vec![crate::engine_config::support::engine_home(
+        TargetKind::Qwen => vec![crate::support::engine_home(None, ".qwen")],
+        TargetKind::Hermes => vec![crate::support::engine_home(
             Some("HERMES_HOME"),
             ".hermes",
         )],
-        TargetKind::Agents => vec![crate::engine_config::support::engine_home(None, ".agents")],
+        TargetKind::Agents => vec![crate::support::engine_home(None, ".agents")],
     }
 }
 
@@ -343,9 +343,9 @@ pub(super) fn readonly_sources() -> Vec<ReadonlySource> {
             });
         }
     };
-    let codex_home = crate::engine_config::support::codex_home();
+    let codex_home = crate::support::codex_home();
     push_system(codex_home.join("skills").join(".system"));
-    for (dir, _) in crate::engines::catalog::codex_plugin_skills_dirs(&codex_home) {
+    for (dir, _) in (crate::host::host().codex_plugin_skills_dirs)(&codex_home) {
         out.push(ReadonlySource {
             kind: ReadonlyKind::Plugin,
             dir,

@@ -1,17 +1,6 @@
 use super::*;
 use crate::engines::slash::run as run_command;
-
-fn use_real_home() {
-    // SAFETY: getpwuid returns the calling user's static record, read before anything else.
-    let home = unsafe {
-        let record = libc::getpwuid(libc::getuid());
-        assert!(!record.is_null(), "the user's account record");
-        std::ffi::CStr::from_ptr((*record).pw_dir)
-            .to_string_lossy()
-            .into_owned()
-    };
-    std::env::set_var("HOME", home);
-}
+use crate::engines::test_support::use_real_home;
 
 fn context(
     folder: &Path,

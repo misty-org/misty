@@ -135,9 +135,9 @@ pub(super) fn remembers_sign_in(engine: &str) -> bool {
     matches!(engine, "agy" | "hermes" | "kimi" | "minimax")
 }
 
-pub(crate) fn remembered_sign_in(engine: &str) -> Option<(Option<bool>, Option<String>)> {
+pub fn remembered_sign_in(engine: &str) -> Option<(Option<bool>, Option<String>)> {
     remembers_sign_in(engine).then(|| {
-        let here = crate::engines::support::settings::signed_in_here(engine);
+        let here = crate::engine_support::settings::signed_in_here(engine);
         (Some(here), None)
     })
 }

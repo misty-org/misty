@@ -827,8 +827,8 @@ pub fn typescript() -> String {
 }
 
 #[tauri::command]
-pub async fn files_op(
-    webview: tauri::Webview,
+pub async fn files_op<R: tauri::Runtime>(
+    webview: tauri::Webview<R>,
     name: String,
     input: serde_json::Value,
     op_id: Option<String>,
@@ -860,3 +860,7 @@ mod tests {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "registered_ops_tests.rs"]
+mod call_tests;

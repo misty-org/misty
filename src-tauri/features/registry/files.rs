@@ -77,3 +77,7 @@ pub async fn blob(file: &RegistryFile, max: u64) -> Result<Vec<u8>, String> {
     }
     Ok(bytes)
 }
+
+#[cfg(test)]
+#[path = "files_tests.rs"]
+mod files_tests;

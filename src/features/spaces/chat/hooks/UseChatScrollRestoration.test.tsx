@@ -46,7 +46,6 @@ describe("useChatScrollRestoration", () => {
   let root: Root;
 
   beforeEach(() => {
-    (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
     window.sessionStorage.clear();
     TestingClearChatScrollPositions();
     container = document.createElement("div");
@@ -57,7 +56,6 @@ describe("useChatScrollRestoration", () => {
   afterEach(async () => {
     await act(async () => root.unmount());
     container.remove();
-    delete (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT;
   });
 
   const scroller = () => container.querySelector<HTMLElement>("[data-testid=scroller]")!;

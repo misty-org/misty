@@ -1,6 +1,6 @@
 import { beforeEach, expect, it, vi } from "vitest";
 
-vi.mock("@/shared/platform/tauri", () => ({ hasTauriInternals: () => true }));
+vi.mock("@/shared/platform/tauri", () => import("@/tests/mocks/tauri_host"));
 const adoptFolderChanges = vi.hoisted(() => vi.fn(async () => undefined));
 vi.mock("./use_agents_store", () => ({
   adoptFolderChanges,

@@ -3,7 +3,6 @@ import { MistyContextBridgeHost } from "@/features/agents";
 import { BrowserContextMenuBridge } from "@/features/agents";
 import { BrowserRuntimeBridge } from "@/features/browser";
 import { ReceivedFilesBridge } from "@/features/files";
-import { FacesConsentDialog } from "@/features/models";
 import { DeferUntilIdle } from "./DeferUntilIdle";
 import { SettingsOverlay } from "./SettingsOverlays";
 
@@ -21,7 +20,6 @@ export function DesktopShellOverlays(props: {
         <MistyContextBridgeHost />
         <AgentJobWorker />
         <ReceivedFilesBridge />
-        <FacesConsentDialog />
       </DeferUntilIdle>
     </>
   );

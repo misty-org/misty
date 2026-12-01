@@ -70,12 +70,3 @@ pub fn screen_access() -> Result<(), String> {
 pub fn screen_access() -> Result<(), String> {
     Ok(())
 }
-
-#[cfg(target_os = "linux")]
-pub fn microphone_access() -> Result<(), String> {
-    Ok(())
-}
-#[cfg(target_os = "linux")]
-pub fn screen_access() -> Result<(), String> {
-    Ok(())
-}

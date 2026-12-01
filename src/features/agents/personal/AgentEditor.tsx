@@ -1,13 +1,20 @@
 import { personalAgentsApi } from "./personal_agents_api";
-import { AgentEngineField } from "../engines/AgentEngineField";
+import { AgentEngineRows } from "../engines/AgentEngineRows";
 import type { AgentProfile, AgentProfileInput } from "@/shared/schemas";
-import { Button, useNotice, Field, Input, Text, Textarea } from "@misty/ui";
-import { Trash2 } from "lucide-react";
+import {
+  Button,
+  Field,
+  Input,
+  RowGroupStack,
+  SettingsSection,
+  Textarea,
+  useConfirmDelete,
+  useNotice,
+} from "@misty/ui";
 import { useEffect, useState } from "react";
-import { AgentAvatarPicker } from "./AgentAvatarPicker";
-import { AgentBotFields, ExportBotButton } from "../bots/AgentBotFields";
-import { AgentSpaceField, CopyAgentToSpace, useAgentHomeSpace } from "./AgentSpaceField";
-import { AgentVoicePicker } from "./AgentVoicePicker";
+import { AgentFacePicker } from "./AgentFacePicker";
+import { AgentSpaceRow, useAgentHomeSpace } from "./AgentSpaceField";
+import { AgentVoiceRow } from "./AgentVoicePicker";
 
 const emptyProfile: AgentProfileInput = {
   name: "",
@@ -15,13 +22,27 @@ const emptyProfile: AgentProfileInput = {
   description: "",
   instructions: "",
   icon: "",
-  avatar: { cloudVariant: "lavender" },
-  model_mode: "automatic",
-  model_id: "",
+  avatar: {},
   reasoning_effort: "",
   enabled: true,
-  default_run_mode: "ask",
 };
+
+function draftOf(profile: AgentProfileInput): AgentProfileInput {
+  return {
+    name: profile.name,
+    role: profile.role,
+    description: profile.description,
+    instructions: profile.instructions,
+    icon: profile.icon,
+    avatar: profile.avatar,
+    voice: profile.voice,
+    reasoning_effort: profile.reasoning_effort,
+    enabled: profile.enabled,
+    engine: profile.engine,
+    engine_model: profile.engine_model,
+    origin: profile.origin,
+  };
+}
 
 export function AgentEditor({
   profile,
@@ -34,95 +55,55 @@ export function AgentEditor({
   onRemoved(): Promise<void>;
   onStatusChange(status: { dirty: boolean; busy: boolean }): void;
 }) {
-  const [draft, setDraft] = useState<AgentProfileInput>(profile ?? emptyProfile);
-  const [baselineDraft, setBaselineDraft] = useState(draft);
+  const [baseline, setBaseline] = useState(() => draftOf(profile ?? emptyProfile));
+  const [draft, setDraft] = useState(baseline);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [confirmDelete, setConfirmDelete] = useState(false);
+  const { confirm, dialog } = useConfirmDelete();
   const home = useAgentHomeSpace(profile);
   const readOnly = profile?.can_edit === false;
+  const managed = Boolean(profile?.system_managed);
   const sharedSpace = home?.space && !home.personal ? home.space.name : "";
-  const dirty = JSON.stringify(draft) !== JSON.stringify(baselineDraft);
+  const dirty = JSON.stringify(draft) !== JSON.stringify(baseline);
+  const showSave = !profile || dirty;
+  const canDelete = Boolean(profile && !managed && !readOnly);
   useEffect(() => {
-    onStatusChange({
-      dirty,
-      busy,
-    });
-    return () =>
-      onStatusChange({
-        dirty: false,
-        busy: false,
-      });
+    onStatusChange({ dirty, busy });
+    return () => onStatusChange({ dirty: false, busy: false });
   }, [dirty, busy, onStatusChange]);
+  useNotice(Boolean(error), { message: error, tone: "error", onDismiss: () => setError("") });
   const update = <K extends keyof AgentProfileInput>(key: K, value: AgentProfileInput[K]) =>
-    setDraft({
-      ...draft,
-      [key]: value,
-    });
+    setDraft((current) => ({ ...current, [key]: value }));
   async function save() {
     setBusy(true);
     setError("");
     try {
-      const {
-        name,
-        role,
-        description,
-        instructions,
-        icon,
-        avatar,
-        voice,
-        model_mode,
-        model_id,
-        reasoning_effort,
-        enabled,
-        default_run_mode,
-        engine,
-        engine_model,
-        soul,
-        tools,
-        mcp_servers,
-        runtime_cwd,
-        runtime_args,
-        origin,
-      } = draft;
       const saved = await personalAgentsApi.save(
-        {
-          name,
-          role,
-          description,
-          instructions,
-          icon,
-          avatar,
-          voice,
-          model_mode,
-          model_id,
-          reasoning_effort,
-          enabled,
-          default_run_mode,
-          engine,
-          engine_model,
-          soul,
-          tools,
-          mcp_servers,
-          runtime_cwd,
-          runtime_args,
-          origin,
-          version: profile?.version,
-        },
+        { ...draft, version: profile?.version },
         profile?.id,
       );
       await onSaved(saved.id);
-      setBaselineDraft(draft);
+      setBaseline(draft);
     } catch (reason) {
       setError(String(reason));
     } finally {
       setBusy(false);
     }
   }
-  useNotice(Boolean(error), { message: error, tone: "error", onDismiss: () => setError("") });
+  const remove = () =>
+    void confirm({
+      title: `Delete ${profile?.name}?`,
+      what: sharedSpace
+        ? `It leaves ${sharedSpace} for everyone there and its work stops. Its chats are kept.`
+        : "Its work stops. Its chats are kept.",
+      onConfirm: async () => {
+        await personalAgentsApi.remove(profile!.id);
+        await onRemoved();
+      },
+    });
   return (
     <form
-      className="grid gap-5 p-1"
+      className="grid gap-6 p-1"
       onSubmit={(event) => {
         event.preventDefault();
         void save();
@@ -130,11 +111,11 @@ export function AgentEditor({
     >
       <fieldset disabled={readOnly} className="contents">
         <span data-tour="agent-avatar" className="contents">
-          <AgentAvatarPicker
+          <AgentFacePicker
             profile={profile}
             name={draft.name}
             avatar={draft.avatar}
-            busy={busy || readOnly}
+            disabled={busy || readOnly}
             onChange={(avatar) => update("avatar", avatar)}
           />
         </span>
@@ -143,116 +124,70 @@ export function AgentEditor({
             required
             maxLength={80}
             value={draft.name}
-            readOnly={profile?.system_managed || readOnly}
-            onChange={(e) => update("name", e.target.value)}
+            readOnly={managed || readOnly}
+            onChange={(event) => update("name", event.target.value)}
           />
         </Field>
-        {profile?.system_managed ? null : (
-          <Field label="Voice">
-            <AgentVoicePicker
-              name={draft.name}
-              voice={draft.voice}
-              disabled={busy || readOnly}
-              onChange={(voice) => update("voice", voice)}
-            />
-          </Field>
-        )}
-        <span data-tour="agent-role" className="contents">
-          <Field label="Role">
-            <Input
-              maxLength={160}
-              placeholder="Reviews pull requests"
-              value={draft.role}
-              readOnly={readOnly}
-              onChange={(e) => update("role", e.target.value)}
-            />
-          </Field>
-        </span>
-        <Field label="Description">
-          <Textarea
-            className="min-h-20 resize-y"
-            maxLength={2000}
-            placeholder="What this agent helps you with"
-            value={draft.description}
-            readOnly={readOnly}
-            onChange={(e) => update("description", e.target.value)}
-          />
-        </Field>
-        <span data-tour="agent-engine" className="contents">
-          <AgentEngineField
-            engine={draft.engine ?? ""}
-            model={draft.engine_model ?? ""}
-            locked={profile?.system_managed || readOnly}
-            onEngine={(engine) => update("engine", engine)}
-            onModel={(model) => update("engine_model", model)}
-          />
-        </span>
-      </fieldset>
-      {profile ? <AgentSpaceField agent={profile} /> : null}
-      {profile ? <CopyAgentToSpace agent={profile} /> : null}
-      <details className="py-1" data-tour="agent-instructions">
-        <Text as="summary" bare size="control" tone="muted" className="cursor-pointer">
-          Soul and instructions
-        </Text>
-        <div className="grid gap-4 pt-4">
+        <span data-tour="agent-instructions" className="contents">
           <Field label="Instructions">
             <Textarea
               className="min-h-32 resize-y"
-              maxLength={16000}
-              placeholder="What should this agent know about how you work?"
+              rows={10}
+              maxLength={100000}
+              placeholder="How this agent works, and what it should know about you"
               value={draft.instructions}
-              disabled={readOnly}
-              onChange={(e) => update("instructions", e.target.value)}
+              readOnly={readOnly}
+              onChange={(event) => update("instructions", event.target.value)}
             />
           </Field>
-          <AgentBotFields draft={draft} onChange={update} soulLocked={readOnly} />
+        </span>
+        <RowGroupStack>
+          <span data-tour="agent-engine" className="contents">
+            <SettingsSection title="Engine">
+              <AgentEngineRows
+                engine={draft.engine ?? ""}
+                model={draft.engine_model ?? ""}
+                locked={managed || readOnly}
+                onEngine={(engine) =>
+                  setDraft((current) => ({ ...current, engine, engine_model: "" }))
+                }
+                onModel={(model) => update("engine_model", model)}
+              />
+            </SettingsSection>
+          </span>
+          {managed ? null : (
+            <SettingsSection title="Voice">
+              <AgentVoiceRow
+                name={draft.name}
+                voice={draft.voice}
+                disabled={busy || readOnly}
+                onChange={(voice) => update("voice", voice)}
+              />
+            </SettingsSection>
+          )}
+          {profile ? (
+            <SettingsSection title="Space">
+              <AgentSpaceRow agent={profile} />
+            </SettingsSection>
+          ) : null}
+        </RowGroupStack>
+      </fieldset>
+      {showSave || canDelete ? (
+        <div className="flex items-center gap-3">
+          {showSave ? (
+            <Button variant="primary" disabled={!draft.name.trim() || busy} type="submit">
+              {profile ? "Save changes" : "Create agent"}
+            </Button>
+          ) : null}
+          <div className="flex-1" />
+          {canDelete ? (
+            <Button type="button" variant="danger" disabled={busy} onClick={remove}>
+              Delete agent
+            </Button>
+          ) : null}
         </div>
-      </details>
-      <div className="flex flex-wrap gap-3 empty:hidden">
-        {(!profile || dirty) && (
-          <Button disabled={!draft.name.trim() || busy} type="submit">
-            {profile ? "Save changes" : "Create agent"}
-          </Button>
-        )}
-        {profile && !dirty ? <ExportBotButton agent={profile} /> : null}
-        {profile && !profile.system_managed && !readOnly && (
-          <Button
-            type="button"
-            className="ml-auto"
-            disabled={busy}
-            onClick={() => setConfirmDelete(true)}
-          >
-            <Trash2 className="mr-1 inline" />
-            Delete agent
-          </Button>
-        )}
-      </div>
-      {confirmDelete && (
-        <div role="alert" className="space-y-3 text-control">
-          <p>
-            {sharedSpace
-              ? `Delete ${profile?.name}? It leaves ${sharedSpace} for everyone there, and active work will stop. Existing conversation history is retained.`
-              : `Delete ${profile?.name}? Active work will stop. Existing conversation history is retained.`}
-          </p>
-          <Button type="button" onClick={() => setConfirmDelete(false)}>
-            Keep agent
-          </Button>{" "}
-          <Button
-            type="button"
-            disabled={busy}
-            onClick={() => {
-              setBusy(true);
-              void personalAgentsApi
-                .remove(profile!.id)
-                .then(onRemoved)
-                .catch((reason) => setError(String(reason)))
-                .finally(() => setBusy(false));
-            }}
-          >
-            Delete agent
-          </Button>
-        </div>
-      )}
+      ) : null}
+      {dialog}
     </form>
   );
 }

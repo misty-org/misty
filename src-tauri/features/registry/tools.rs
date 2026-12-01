@@ -49,10 +49,6 @@ pub fn platform() -> Option<&'static str> {
         Some("macos-aarch64")
     } else if cfg!(all(target_os = "macos", target_arch = "x86_64")) {
         Some("macos-x86_64")
-    } else if cfg!(all(target_os = "linux", target_arch = "x86_64")) {
-        Some("linux-x86_64")
-    } else if cfg!(all(target_os = "linux", target_arch = "aarch64")) {
-        Some("linux-aarch64")
     } else if cfg!(all(windows, target_arch = "x86_64")) {
         Some("windows-x86_64")
     } else if cfg!(all(windows, target_arch = "aarch64")) {
@@ -306,6 +302,10 @@ pub fn remove(id: &str) -> Result<(), String> {
     }
     Ok(())
 }
+
+#[cfg(test)]
+#[path = "tools_tests.rs"]
+mod tools_tests;
 
 #[cfg(test)]
 mod tests {

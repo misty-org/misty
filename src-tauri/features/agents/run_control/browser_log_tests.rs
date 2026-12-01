@@ -80,3 +80,76 @@ fn another_accounts_run_is_neither_logged_nor_read() {
     clear(&connection, "me").unwrap();
     assert!(rows(&connection, "me", "r1").unwrap().is_empty());
 }
+
+#[test]
+fn a_failure_is_kept_as_failed_and_anything_else_as_completed() {
+    let connection = database();
+    start(&connection, "r9", "me", "");
+    let mut failed = click("r9", "c1");
+    failed.state = "failed".into();
+    failed.error = "  Element went away  ".into();
+    failed.duration_ms = -5;
+    super::record(&connection, "me", &failed, 10).unwrap();
+    let mut odd = click("r9", "c2");
+    odd.state = "weird".into();
+    super::record(&connection, "me", &odd, 11).unwrap();
+    let logged = rows(&connection, "me", "r9").unwrap();
+    assert_eq!(logged[0].state, "failed");
+    assert_eq!(logged[0].error, "Element went away");
+    assert_eq!(logged[0].duration_ms, 0);
+    assert_eq!(logged[0].call_id, "r9:c1");
+    assert_eq!(logged[1].state, "completed");
+    assert_eq!(logged[1].picture, "");
+}
+
+#[test]
+fn long_text_is_clipped() {
+    assert_eq!(super::clip(&"x".repeat(1000)).len(), super::MAX_TEXT);
+    assert_eq!(super::clip("  a  "), "a");
+}
+
+#[test]
+fn a_picture_is_attached_to_its_row() {
+    let connection = database();
+    start(&connection, "r8", "me", "");
+    let (root, seq) = super::record(&connection, "me", &click("r8", "c"), 1)
+        .unwrap()
+        .unwrap();
+    super::set_picture(&connection, &root, seq, "data:image/jpeg;base64,AA==").unwrap();
+    assert_eq!(
+        rows(&connection, "me", "r8").unwrap()[0].picture,
+        "data:image/jpeg;base64,AA=="
+    );
+}
+
+#[test]
+fn old_rows_are_pruned_and_one_account_is_cleared_alone() {
+    let connection = database();
+    start(&connection, "old", "me", "");
+    start(&connection, "new", "you", "");
+    super::record(&connection, "me", &click("old", "c"), 5).unwrap();
+    super::record(&connection, "you", &click("new", "c"), 50).unwrap();
+    super::prune(&connection, 10).unwrap();
+    assert!(rows(&connection, "me", "old").unwrap().is_empty());
+    assert_eq!(rows(&connection, "you", "new").unwrap().len(), 1);
+    clear(&connection, "me").unwrap();
+    assert_eq!(rows(&connection, "you", "new").unwrap().len(), 1);
+    clear(&connection, "you").unwrap();
+    assert!(rows(&connection, "you", "new").unwrap().is_empty());
+}
+
+#[test]
+fn a_run_logs_at_most_its_limit() {
+    let connection = database();
+    start(&connection, "busy", "me", "");
+    connection
+        .execute(
+            "INSERT INTO agent_browser_log (run_id, seq, account, call_id, at, scope_id, operation, target, url, title, verdict, state, error, note, duration_ms, nested)
+             VALUES ('busy', ?1, 'me', 'busy:c', 1, '', '', '', '', '', '', 'completed', '', '', 0, 0)",
+            [super::MAX_ENTRIES],
+        )
+        .unwrap();
+    assert!(super::record(&connection, "me", &click("busy", "c"), 2)
+        .unwrap()
+        .is_none());
+}

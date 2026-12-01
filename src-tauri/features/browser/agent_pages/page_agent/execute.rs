@@ -13,10 +13,12 @@ pub(in crate::browser) async fn execute(
         view: &view,
         request,
     };
+    let own_page = crate::browser::is_agent_page(id)
+        || (request.operation == "browser.emulate" && crate::browser::app_page_mount(id).is_some());
     if matches!(
         request.operation.as_str(),
         "browser.storage" | "browser.emulate"
-    ) && !crate::browser::is_agent_page(id)
+    ) && !own_page
     {
         return Ok(rejected(
             "browser_own_tab_only",
@@ -69,7 +71,7 @@ pub(in crate::browser) async fn execute(
                 args["scopeRef"] = json!(scope);
             }
             let scoped = !input["scopeRef"].is_null();
-            let declined = if scoped {
+            let declined = if scoped || crate::apps::frames::is_app_page(view.label()) {
                 None
             } else {
                 decline_consent(&view).await
@@ -188,7 +190,7 @@ pub(in crate::browser) async fn execute(
             if result["ok"] != true {
                 return Err(page_error(&result, "The page could not be read."));
             }
-            #[cfg(any(target_os = "macos", windows, target_os = "linux"))]
+            #[cfg(any(target_os = "macos", windows))]
             {
                 let reads = frames::markdown(&view).await;
                 if let (false, Some(markdown)) = (reads.is_empty(), result["markdown"].as_str()) {

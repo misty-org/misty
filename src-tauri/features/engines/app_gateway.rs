@@ -22,7 +22,7 @@ pub fn tools() -> Vec<Value> {
     vec![
         json!({
             "name": APPS_LIST,
-            "description": "List the apps installed on this computer that agents can use, apps open now or in this Space first, each with what it is for. Find the app for the job here, then list its tools with app_tools.",
+            "description": "List the apps installed on this computer that agents can use, apps open now or in this Space first, each with what it is for and the category of document it works on (text, canvas, scene, image, timeline, pages, table, or tools for an app with no shared document). Find the app for the job here, then list its tools with app_tools.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -42,7 +42,8 @@ pub fn tools() -> Vec<Value> {
                                 "name": { "type": "string" },
                                 "description": { "type": "string" },
                                 "open": { "type": "boolean" },
-                                "in_space": { "type": "boolean" }
+                                "in_space": { "type": "boolean" },
+                                "category": { "type": "string" }
                             },
                             "required": ["id", "name", "description", "open", "in_space"]
                         }
@@ -54,7 +55,7 @@ pub fn tools() -> Vec<Value> {
         }),
         json!({
             "name": APP_TOOLS,
-            "description": "List one app's own tools, with their input schemas and a short brief on the app. Only these tools act on that app; call one with app_call. If the app isn't open, Misty opens it in its own tab first.",
+            "description": "List one app's own tools, with their input schemas and a short brief on the app; call one with app_call. Apps of one category name their document tools alike, the category then a verb (canvas_read, canvas_add, canvas_change, canvas_remove, canvas_undo), so what is learned on one canvas app carries to the next; read the document with the category's _read tool first. Its page's scopeId comes with them, for reading and acting on the app's page itself with the browser tools when its tools don't cover a step. If the app isn't open, Misty opens it in its own tab first.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -67,8 +68,16 @@ pub fn tools() -> Vec<Value> {
                 "type": "object",
                 "properties": {
                     "app": { "type": "string" },
+                    "category": { "type": "string" },
                     "brief": { "type": "string" },
-                    "tools": { "type": "array", "items": { "type": "object" } }
+                    "tools": { "type": "array", "items": { "type": "object" } },
+                    "page": {
+                        "type": "object",
+                        "properties": {
+                            "scopeId": { "type": "string" },
+                            "use": { "type": "string" }
+                        }
+                    }
                 },
                 "required": ["app", "tools"]
             },
@@ -187,6 +196,15 @@ pub async fn call(
                     let mut listed = json!({ "app": app_id, "tools": tools });
                     if let Some(brief) = crate::apps::mcp::brief(app_id) {
                         listed["brief"] = json!(brief);
+                    }
+                    if let Some(category) = crate::apps::mcp::category(app_id) {
+                        listed["category"] = json!(category);
+                    }
+                    if let Some(mount) = crate::apps::frames::page_of(app_id, space) {
+                        listed["page"] = json!({
+                            "scopeId": crate::browser::app_page_scope(&mount),
+                            "use": "Read and act on the app's own page with the browser tools, passing this scopeId, when its tools don't cover a step.",
+                        });
                     }
                     structured(listed)
                 }

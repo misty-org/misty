@@ -7,7 +7,7 @@ const native = vi.hoisted(() => ({
   unlisten: vi.fn(),
 }));
 vi.mock("@/native", () => ({ enableModernWindowStyle: vi.fn().mockResolvedValue(undefined) }));
-vi.mock("@/shared/platform/tauri", () => ({ hasTauriInternals: () => true }));
+vi.mock("@/shared/platform/tauri", () => import("@/tests/mocks/tauri_host"));
 vi.mock("@/shared/platform/os", () => ({ platform: () => "macos" }));
 vi.mock("@tauri-apps/api/window", () => ({ getCurrentWindow: () => native }));
 

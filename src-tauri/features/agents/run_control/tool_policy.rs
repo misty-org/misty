@@ -129,9 +129,14 @@ const PLAN_REFUSES: &[&str] = &[
     "media.fetch",
     "screen.open",
     "shell.run",
+    "task.add_link",
     "task.comment",
     "task.create",
+    "task.duplicate",
     "task.link_pr",
+    "task.move",
+    "task.relate",
+    "task.time",
     "task.update",
 ];
 
@@ -340,6 +345,14 @@ pub(crate) fn decide(facts: &RunFacts, taint: &Taint, name: &str, input: &Value)
             return Decision::Run;
         }
         return ask("The agent asks once to work in this app for this chat.");
+    }
+    if name.starts_with("browser.") && ASK_MODE_STOPS.contains(&name) {
+        let scope = text(input, "scopeId");
+        if crate::browser::app_of_page_scope(scope)
+            .is_some_and(|app| crate::apps::mcp::app_is_paid(&app))
+        {
+            return ask("This app can spend money or credits with a paid service.");
+        }
     }
     if MEMORY_READS.contains(&name) {
         return Decision::Run;

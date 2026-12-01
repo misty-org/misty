@@ -289,3 +289,7 @@ mod tests {
         ));
     }
 }
+
+#[cfg(all(test, unix))]
+#[path = "gate_route_tests.rs"]
+mod route_tests;

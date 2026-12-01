@@ -227,3 +227,6 @@ fn document_mime(extension: &str) -> &'static str {
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod conversions;

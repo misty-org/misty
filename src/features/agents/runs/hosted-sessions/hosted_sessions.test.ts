@@ -24,7 +24,7 @@ vi.mock("@/features/account/core", () => ({
 vi.mock("@/features/agents/runs/invocations/api", () => ({
   aiSurfaceApi: { settings: async () => ({ settings: { keep_awake_for_agents: true } }) },
 }));
-vi.mock("@/shared/platform/tauri", () => ({ hasTauriInternals: () => true }));
+vi.mock("@/shared/platform/tauri", () => import("@/tests/mocks/tauri_host"));
 vi.mock("@/features/app-windows/addresses/browser_home", () => ({
   browserHomeUrl: () => "misty://home",
   browserNewTabUrl: () => "misty://home",

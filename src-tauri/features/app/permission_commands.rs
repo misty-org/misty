@@ -102,3 +102,7 @@ pub async fn sandbox_pick_save_file(
     file_access::allow_picked_file(&path, file_access::Access::Write);
     Ok(Some(path.to_string_lossy().into_owned()))
 }
+
+#[cfg(test)]
+#[path = "permission_commands_tests.rs"]
+mod tests;

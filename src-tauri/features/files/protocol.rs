@@ -765,3 +765,7 @@ mod tests {
         assert!(is_media("video/mp4") && !is_media("application/pdf"));
     }
 }
+
+#[cfg(test)]
+#[path = "protocol_tests.rs"]
+mod serve_tests;

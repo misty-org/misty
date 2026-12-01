@@ -5,9 +5,9 @@ use page_text::{
     readable::ReadableError,
 };
 
-#[cfg(any(target_os = "macos", target_os = "linux"))]
+#[cfg(target_os = "macos")]
 mod unix;
-#[cfg(any(target_os = "macos", target_os = "linux"))]
+#[cfg(target_os = "macos")]
 use unix as worker;
 #[cfg(windows)]
 mod windows;
@@ -16,7 +16,7 @@ use windows as worker;
 
 const TIME_LIMIT_SECONDS: u64 = 20;
 
-#[cfg(not(any(target_os = "macos", windows, target_os = "linux")))]
+#[cfg(not(any(target_os = "macos", windows)))]
 mod worker {
     pub(super) async fn run(_input: Vec<u8>) -> Result<Vec<u8>, String> {
         Err("The page reader isn't built for this system.".to_owned())

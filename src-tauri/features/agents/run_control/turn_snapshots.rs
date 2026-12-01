@@ -165,3 +165,7 @@ pub(super) fn prune(root: &Path, oldest: i64) {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "turn_snapshots_tests.rs"]
+mod tests;

@@ -156,3 +156,6 @@ mod tests;
 
 #[cfg(all(test, unix))]
 mod live_tests;
+
+#[cfg(test)]
+mod local_tests;

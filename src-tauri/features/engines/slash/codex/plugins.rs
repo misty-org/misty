@@ -333,3 +333,7 @@ async fn plugin_uninstall(
         .map_err(text)?;
     Ok(Output::done(format!("Removed {id}.")))
 }
+
+#[cfg(all(test, unix))]
+#[path = "plugins_tests.rs"]
+mod fake;

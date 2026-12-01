@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ListingEntry, McpEntry, PluginEntry } from "@/native/registry";
 import { facetMatches } from "./ExploreKinds";
-import { frontMatter, rankText, sorted, wordsMatch } from "./explore_index";
+import { rankText, sorted, wordsMatch } from "./explore_index";
 
 const entry = (id: string, name: string, maker: string, rank?: number): ListingEntry => ({
   id,
@@ -13,19 +13,6 @@ const entry = (id: string, name: string, maker: string, rank?: number): ListingE
 });
 
 describe("explore index helpers", () => {
-  it("reads a template's front matter and keeps its body as instructions", () => {
-    const { fields, body } = frontMatter(
-      '---\nname: a11y-architect\ndescription: "Accessibility Architect"\ntools: Read, Grep\n---\n\nYou are an accessibility architect.\n',
-    );
-    expect(fields).toEqual({
-      name: "a11y-architect",
-      description: "Accessibility Architect",
-      tools: "Read, Grep",
-    });
-    expect(body.trim()).toBe("You are an accessibility architect.");
-    expect(frontMatter("No front matter").body).toBe("No front matter");
-  });
-
   it("orders by rank, then name, maker or name alone", () => {
     const items = [
       entry("b", "Beta", "zed", 5),

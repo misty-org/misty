@@ -22,7 +22,8 @@ pub enum McpKind {
     Frame,
     #[serde(alias = "program")]
     Binary,
-    Adapter,
+    #[serde(alias = "adapter")]
+    Integration,
     #[serde(rename = "mcp-apps")]
     McpApps,
 }
@@ -41,8 +42,6 @@ impl Platform {
             Some(Self::Macos)
         } else if cfg!(target_os = "windows") {
             Some(Self::Windows)
-        } else if cfg!(target_os = "linux") {
-            Some(Self::Linux)
         } else {
             None
         }
@@ -61,7 +60,24 @@ pub struct NetworkHost {
 #[serde(rename_all = "lowercase")]
 pub enum CollabKind {
     Room,
-    Adapter,
+    #[serde(alias = "adapter")]
+    Integration,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Category {
+    Tools,
+    Text,
+    Canvas,
+    Scene,
+    Image,
+    Timeline,
+    Pages,
+    Table,
+    Notebook,
+    Records,
+    Map,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -75,6 +91,8 @@ pub struct AppManifest {
     #[serde(default)]
     pub opens: Vec<String>,
     pub permissions: Vec<Permission>,
+    #[serde(default)]
+    pub category: Option<Category>,
     #[serde(default)]
     pub mcp: Option<McpKind>,
     #[serde(default)]
@@ -96,10 +114,8 @@ pub struct AppManifest {
     pub network: Vec<NetworkHost>,
     #[serde(default)]
     pub collab: Option<CollabKind>,
-    #[serde(default)]
-    pub adapter: Option<String>,
-    #[serde(default)]
-    pub server: bool,
+    #[serde(default, alias = "adapter")]
+    pub integration: Option<String>,
     #[serde(default)]
     pub brief: Option<String>,
     #[serde(default)]
@@ -221,15 +237,15 @@ impl AppManifest {
         {
             return Err("The app's license isn't one Misty can read.".into());
         }
-        match (self.mcp, &self.adapter) {
-            (Some(McpKind::Adapter), Some(path))
+        match (self.mcp, &self.integration) {
+            (Some(McpKind::Integration), Some(path))
                 if safe_relative(path)
                     && path.ends_with(".js")
                     && path.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'/' | b'.' | b'_' | b'-')) => {}
-            (Some(McpKind::Adapter), _) => {
-                return Err("An app whose tools come from an adapter names its script, a .js file in the bundle.".into())
+            (Some(McpKind::Integration), _) => {
+                return Err("An app whose tools come from an integration names its script, a .js file in the bundle.".into())
             }
-            (_, Some(_)) => return Err("Only an app with `mcp: adapter` names an adapter.".into()),
+            (_, Some(_)) => return Err("Only an app with `mcp: integration` names an integration.".into()),
             _ => {}
         }
         Ok(())
@@ -280,16 +296,20 @@ mod tests {
     }
 
     #[test]
-    fn hosts_platforms_and_adapters_are_checked() {
+    fn hosts_platforms_and_integrations_are_checked() {
         let manifest = AppManifest::parse(
-            json(r#","license":"MIT","platforms":["macos","linux"],"network":[{"host":"api.example.com","paid":true},{"host":"*.cdn.example.org"}],"collab":"room","mcp":"adapter","adapter":"misty/adapter.js""#)
+            json(r#","license":"MIT","platforms":["macos","linux"],"network":[{"host":"api.example.com","paid":true},{"host":"*.cdn.example.org"}],"collab":"room","category":"canvas","mcp":"integration","integration":"misty/integration.js""#)
                 .as_bytes(),
         )
         .unwrap();
         assert_eq!(manifest.platforms, vec![Platform::Macos, Platform::Linux]);
         assert!(manifest.network[0].paid && !manifest.network[1].paid);
         assert_eq!(manifest.collab, Some(CollabKind::Room));
-        assert_eq!(manifest.mcp, Some(McpKind::Adapter));
+        assert_eq!(manifest.mcp, Some(McpKind::Integration));
+        assert_eq!(manifest.category, Some(Category::Canvas));
+        let older = AppManifest::parse(json(r#","mcp":"adapter","adapter":"misty/adapter.js""#).as_bytes()).unwrap();
+        assert_eq!(older.mcp, Some(McpKind::Integration));
+        assert_eq!(older.integration.as_deref(), Some("misty/adapter.js"));
         assert_eq!(
             AppManifest::parse(json(r#","mcp":"mcp-apps""#).as_bytes())
                 .unwrap()
@@ -306,10 +326,11 @@ mod tests {
             json(r#","network":[{"host":"https://api.example.com"}]"#),
             json(r#","network":[{"host":"localhost"}]"#),
             json(r#","network":[{"host":"10.0.0.1"}]"#),
-            json(r#","mcp":"adapter""#),
-            json(r#","mcp":"adapter","adapter":"../x.js""#),
-            json(r#","mcp":"adapter","adapter":"a\"onload=x.js""#),
-            json(r#","adapter":"a.js""#),
+            json(r#","mcp":"integration""#),
+            json(r#","mcp":"integration","integration":"../x.js""#),
+            json(r#","mcp":"integration","integration":"a\"onload=x.js""#),
+            json(r#","integration":"a.js""#),
+            json(r#","category":"spreadsheet""#),
             json(r#","platforms":["amiga"]"#),
         ] {
             assert!(AppManifest::parse(bad.as_bytes()).is_err(), "{bad}");

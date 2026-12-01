@@ -208,18 +208,3 @@ fn kimi_modes_and_thinking_match_the_installed_handshake() {
     assert_eq!(supported_effort("high", &session), "on");
     assert_eq!(supported_effort("none", &session), "off");
 }
-
-#[test]
-fn usage_preserves_context_occupancy_and_window() {
-    assert_eq!(
-        usage(&json!({"update": {"sessionUpdate": "usage_update", "used": 29000, "size": 262144}})),
-        Some(json!({"input_tokens": 29000, "used": 29000, "model_context_window": 262144}))
-    );
-    assert!(usage(&json!({"update": {"sessionUpdate": "agent_message_chunk"}})).is_none());
-    let empty =
-        usage(&json!({"update": {"sessionUpdate": "usage_update", "used": 0, "size": 1}})).unwrap();
-    assert_eq!(
-        crate::engines::bridge::context_usage(&empty),
-        (None, Some(1))
-    );
-}

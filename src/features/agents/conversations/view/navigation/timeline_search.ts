@@ -129,16 +129,3 @@ export function revealFoldsAround(range: Range | null): boolean {
 }
 
 export const FOLD_OPEN_MS = 240;
-
-const SCROLL_MARGIN = 24;
-
-export function scrollMatchIntoView(scrollEl: HTMLElement | null, range: Range | null): void {
-  if (!scrollEl || !range) return;
-  const rect = range.getBoundingClientRect();
-  const box = scrollEl.getBoundingClientRect();
-  const top =
-    box.top + (Number.parseFloat(getComputedStyle(scrollEl).scrollPaddingTop) || 0) + SCROLL_MARGIN;
-  if (rect.top < top) scrollEl.scrollTop += rect.top - top;
-  else if (rect.bottom > box.bottom - SCROLL_MARGIN)
-    scrollEl.scrollTop += rect.bottom - box.bottom + SCROLL_MARGIN;
-}

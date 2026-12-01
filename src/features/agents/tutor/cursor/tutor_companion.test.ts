@@ -4,7 +4,7 @@ import type {
   GlobalAiMessage,
 } from "../../conversations/state/conversation_types";
 import { taskTag } from "./companion_conversation";
-import { keptTutorTurns, tutorConversationOf, tutorTurns } from "./tutor_conversation";
+import { keptTutorTurns, tutorConversationOf } from "./tutor_conversation";
 import { handoffStateOf } from "./tutor_handoff_state";
 
 const day = 24 * 60 * 60 * 1000;
@@ -48,25 +48,6 @@ describe("Tutor's conversation", () => {
       ]),
     );
     expect(kept.messages.map((m) => m.id)).toEqual(["3"]);
-  });
-
-  it("lists turns newest first, with where handed-off work went", () => {
-    const turns = tutorTurns(
-      conversation("t", [
-        message("1", "user", "what's this button?", 5000),
-        message("2", "assistant", "It saves the file.", 4900),
-        message("3", "user", "fix the export bug", 1000),
-        message("4", "assistant", "Ada has it.", 900, {
-          tutorHandoff: { agentId: "ada", conversationId: "thread" },
-        }),
-      ]),
-    );
-    expect(turns.map((turn) => turn.asked)).toEqual(["fix the export bug", "what's this button?"]);
-    expect(turns[0]).toMatchObject({
-      answered: "Ada has it.",
-      handoff: { agentId: "ada", conversationId: "thread" },
-    });
-    expect(turns[1]?.handoff).toBeUndefined();
   });
 });
 

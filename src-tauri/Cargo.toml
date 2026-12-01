@@ -7,6 +7,40 @@ edition = "2021"
 license = "AGPL-3.0-or-later"
 default-run = "misty-desktop"
 
+# One workspace for Misty's crates and its helper programs: one Cargo.lock and one target/, so a
+# dependency they share resolves to one version and compiles once. `cargo build` here still builds
+# only the app; the helpers are built by build.rs.
+[workspace]
+resolver = "2"
+members = [
+    "features/agents/runs",
+    "features/agents/shell/worker",
+    "features/browser/page_text",
+    "features/browser/page_text/worker",
+    "features/credential_store/keystore_plugin",
+    "features/credential_store/store",
+    "features/database",
+    "features/documents",
+    "features/documents/worker",
+    "features/engine_config",
+    "features/file_access",
+    "features/file_ops",
+    "features/jobs",
+    "features/kiri",
+    "features/misty_node",
+    "features/models/runtime",
+    "features/models/runtime/helper",
+    "features/permissions",
+    "features/sandbox",
+    "features/settings",
+    "features/sources",
+    "features/sync/browser_data",
+    "features/voice/capture",
+    "features/voice/speech_recognition",
+    "features/voice/speech_recognition/helper",
+]
+exclude = ["vendor"]
+
 [lib]
 name = "misty_native"
 path = "features/lib.rs"
@@ -42,7 +76,7 @@ chrono = { version = "0.4", default-features = false, features = ["clock"] }
 dirs = "6.0.0"
 hex = "0.4"
 httpdate = "1"
-misty-credential-store = { path = "vendor/misty-credential-store" }
+misty-credential-store = { path = "features/credential_store/store" }
 browser_data = { path = "features/sync/browser_data" }
 agent-runs = { path = "features/agents/runs" }
 page_text = { path = "features/browser/page_text" }
@@ -50,6 +84,7 @@ page_text = { path = "features/browser/page_text" }
 misty_page_runtime = { path = "../harness/crates/page-runtime" }
 kiri = { path = "features/kiri" }
 file_access = { path = "features/file_access" }
+engine_config = { path = "features/engine_config" }
 database = { path = "features/database" }
 settings = { path = "features/settings" }
 permissions = { path = "features/permissions" }
@@ -92,7 +127,7 @@ ed25519-dalek = "2"
 futures-util = { version = "0.3", features = ["sink"] }
 tokio-tungstenite = { version = "0.30", default-features = false, features = ["connect", "rustls-tls-native-roots"] }
 zstd = { version = "0.13", default-features = false }
-tauri-plugin-keystore = { path = "vendor/tauri-plugin-keystore" }
+tauri-plugin-keystore = { path = "features/credential_store/keystore_plugin" }
 tauri-plugin-deep-link = "2"
 percent-encoding = "2"
 # desktop-cc-gui's engine layer (features/engines) and engine settings (features/engine_config):
@@ -114,26 +149,23 @@ tantivy = { version = "0.26.2", default-features = false, features = ["mmap", "l
 notify = { version = "6", default-features = false, features = ["macos_fsevent"] }
 walkdir = "2.5"
 
-[target.'cfg(any(target_os = "macos", windows, target_os = "linux"))'.dependencies]
-# Confined helpers: Seatbelt on macOS, an AppContainer and Job object on Windows, Landlock,
-# seccomp and namespaces on Linux.
+[target.'cfg(any(target_os = "macos", windows))'.dependencies]
+# Confined helpers: Seatbelt on macOS, an AppContainer and Job object on Windows.
 sandbox = { path = "features/sandbox" }
 # Microphone, system and per-process capture for dictation, live transcription and recording.
 voice_capture = { path = "features/voice/capture" }
 voice_speech = { path = "features/voice/speech_recognition" }
 models_runtime = { path = "features/models/runtime" }
-# Screen capture for computer use and captures (X11 and PipeWire on Linux).
+# Screen capture for computer use and captures.
 xcap = "0.9"
-# Computer use: mouse and keyboard input for an outside engine's screen control (MIT; X11 on Linux).
+# Computer use: mouse and keyboard input for an outside engine's screen control (MIT).
 enigo = "0.6"
 tauri-plugin-single-instance = { version = "2.4.3", features = ["deep-link"] }
 tauri-plugin-updater = "2.10.1"
-
-[target.'cfg(any(target_os = "macos", windows))'.dependencies]
 drag = "2.1.1"
 
 [target.'cfg(not(target_os = "macos"))'.dependencies]
-# Run notices on Windows and Linux; macOS uses mac-notification-sys.
+# Run notices on Windows; macOS uses mac-notification-sys.
 tauri-plugin-notification = "2.3.3"
 image = { version = "0.25.10", default-features = false, features = ["bmp", "gif", "jpeg", "tga", "webp"] }
 
@@ -168,23 +200,6 @@ objc2-application-services = "0.3.2"
 # Files' one stream of file events, resumable from an event id (features/files/fs_events.rs).
 objc2-core-services = { version = "0.3.2", default-features = false, features = ["std", "FSEvents", "dispatch2"] }
 
-[target.'cfg(target_os = "linux")'.dependencies]
-# Agent page captures on WebKitGTK (features/browser/pages/linux.rs). The same versions kiri and
-# Tauri's wry resolve to; they move with Tauri.
-gtk = "0.18"
-webkit2gtk = { version = "=2.0", features = ["v2_40"] }
-# Cookies of agent tabs on WebKitGTK: the libsoup bindings webkit2gtk uses (MIT).
-soup = { package = "soup3", version = "0.5" }
-# Dictation's keys, pointer, front window and paste on X11 (MIT or Apache-2.0; enigo already
-# builds it with these extensions).
-x11rb = { version = "0.13", features = ["xtest"] }
-# Script worlds and frame messages for agent pages on WebKitGTK (MIT; the version webkit2gtk uses).
-javascriptcore-rs = "=1.1"
-# Computer use on Wayland: the RemoteDesktop and ScreenCast portals, which the person approves (MIT).
-ashpd = { version = "0.13", default-features = false, features = ["tokio", "remote_desktop", "screencast"] }
-# Loads gtk-layer-shell when the compositor has it, for overlays above every window (ISC).
-libloading = "0.8"
-
 [target.'cfg(windows)'.dependencies]
 # The engine layer reads the live User/Machine PATH from the registry (MIT).
 winreg = "0.55"
@@ -204,7 +219,7 @@ custom-protocol = ["tauri/custom-protocol"]
 # incremental builds so an edit recompiles only what changed. The incremental
 # cache costs disk space under target/; Release builds are unaffected.
 [profile.dev]
-debug = 1
+debug = "line-tables-only"
 incremental = true
 
 [profile.dev.package."*"]
@@ -241,6 +256,57 @@ opt-level = 3
 [profile.dev.package.moxcms]
 opt-level = 3
 [profile.dev.package.pxfm]
+opt-level = 3
+
+# browser_data's tests push megabyte records through AES-GCM and serde, which unoptimized took
+# most of the suite's time.
+[profile.dev.package.aes-gcm]
+opt-level = 2
+[profile.dev.package.aes]
+opt-level = 2
+[profile.dev.package.ghash]
+opt-level = 2
+[profile.dev.package.polyval]
+opt-level = 2
+[profile.dev.package.ctr]
+opt-level = 2
+[profile.dev.package.cipher]
+opt-level = 2
+[profile.dev.package.sha2]
+opt-level = 2
+[profile.dev.package.base64]
+opt-level = 2
+[profile.dev.package.serde_json]
+opt-level = 2
+
+# build.rs packs the persona catalog with zstd at level 19 on every run; unoptimized, the C library
+# takes seconds over it.
+[profile.dev.package.zstd-sys]
+opt-level = 3
+
+# The helper programs, built by build.rs into a target folder of their own, one Cargo run per
+# profile. Each keeps what it had as a project of its own: small binaries that start and are
+# checked fast; the document worker and the page reader unwind (the worker catches pdf-extract's
+# panics), the others abort; the speech and models helpers run their models at opt-level 3.
+[profile.helper]
+inherits = "dev"
+incremental = false
+
+[profile.helper-abort]
+inherits = "helper"
+panic = "abort"
+
+[profile.helper-release]
+inherits = "release"
+codegen-units = 1
+lto = "fat"
+
+[profile.helper-release-abort]
+inherits = "helper-release"
+panic = "abort"
+
+[profile.helper-release-fast]
+inherits = "helper-release-abort"
 opt-level = 3
 
 # Optimize the shipped host independently of its optional app packages.
@@ -330,6 +396,7 @@ ctor = "0.8"
 tauri = { version = "2", features = ["test"] }
 tokio = { version = "1", features = ["test-util"] }
 file_access = { path = "features/file_access", features = ["test-fixtures"] }
+engine_config = { path = "features/engine_config", features = ["test-support"] }
 # Build fixtures/reference decoders without shipping these codecs in the macOS host.
 image = { version = "0.25.10", default-features = false, features = ["bmp", "gif", "jpeg", "tga", "webp"] }
 
@@ -337,5 +404,3 @@ image = { version = "0.25.10", default-features = false, features = ["bmp", "gif
 # Preserve the clipboard API while using AppKit instead of a bundled TIFF decoder on macOS.
 arboard = { path = "vendor/arboard" }
 
-# Backport the upstream VariantStrIter soundness fix to Tauri's GTK3-compatible GLib.
-glib = { path = "vendor/glib" }

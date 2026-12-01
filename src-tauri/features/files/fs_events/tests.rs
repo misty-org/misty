@@ -7,7 +7,6 @@ use std::{
 use notify::event::{CreateKind, EventKind, Flag, ModifyKind, RenameMode};
 
 use super::handler::{Change, Half, Handler, Probe, Raw};
-use super::linux::Linux;
 use super::macos::Mac;
 use super::windows::Windows;
 use super::*;
@@ -51,13 +50,6 @@ fn renamed_at(path: &str, inode: u64, id: u64) -> Raw {
     Raw {
         inode: Some(inode),
         ..raw(path, Change::Renamed(Half::Unknown), id)
-    }
-}
-
-fn half(path: &str, half: Half, cookie: usize, id: u64) -> Raw {
-    Raw {
-        cookie: Some(cookie),
-        ..raw(path, Change::Renamed(half), id)
     }
 }
 
@@ -273,77 +265,6 @@ fn coalesced_flags_are_read_against_the_disk_on_macos() {
 }
 
 #[test]
-fn inotify_halves_pair_by_cookie_once() {
-    let mut linux = Linux::new(Fake::default());
-    let now = Instant::now();
-    let out = take(
-        &mut linux,
-        vec![
-            half("/x/a", Half::From, 77, 0),
-            half("/x/b", Half::To, 77, 0),
-            Raw {
-                to: Some(PathBuf::from("/x/b")),
-                cookie: Some(77),
-                ..raw("/x/a", Change::Renamed(Half::Unknown), 0)
-            },
-        ],
-        now,
-    );
-    assert_eq!(out, vec![renamed("/x/a", "/x/b", 0)]);
-    assert!(tick(&mut linux, now + Duration::from_secs(1)).is_empty());
-}
-
-#[test]
-fn inotify_halves_with_other_cookies_stay_apart() {
-    let mut linux = Linux::new(Fake::default());
-    let now = Instant::now();
-    let out = take(
-        &mut linux,
-        vec![half("/x/a", Half::From, 1, 0), half("/x/b", Half::To, 2, 0)],
-        now,
-    );
-    assert!(out.is_empty());
-    assert!(tick(&mut linux, now + Duration::from_millis(199)).is_empty());
-    let mut late = tick(&mut linux, now + linux::RENAME_WINDOW);
-    late.sort_by_key(|event| event.path.clone());
-    assert_eq!(
-        late,
-        vec![
-            event("/x/a", Kind::Removed, 0),
-            event("/x/b", Kind::Created, 0)
-        ]
-    );
-}
-
-#[test]
-fn a_new_file_where_one_moved_away_is_a_creation_on_linux() {
-    let mut linux = Linux::new(Fake::default());
-    let now = Instant::now();
-    let out = take(
-        &mut linux,
-        vec![
-            half("/x/a", Half::From, 5, 0),
-            raw("/x/a", Change::Created, 0),
-        ],
-        now,
-    );
-    assert_eq!(out, vec![event("/x/a", Kind::Created, 0)]);
-    assert!(tick(&mut linux, now + Duration::from_secs(1)).is_empty());
-}
-
-#[test]
-fn linux_settles_changes_for_a_tenth_of_a_second() {
-    let mut linux = Linux::new(Fake::default());
-    let now = Instant::now();
-    assert!(take(&mut linux, vec![raw("/x/a", Change::Modified, 0)], now).is_empty());
-    assert!(tick(&mut linux, now + Duration::from_millis(99)).is_empty());
-    assert_eq!(
-        tick(&mut linux, now + linux::SETTLE),
-        vec![event("/x/a", Kind::Modified, 0)]
-    );
-}
-
-#[test]
 fn windows_pairs_a_rename_and_a_move_by_name() {
     let mut windows = Windows::default();
     let now = Instant::now();
@@ -417,25 +338,22 @@ fn notify_overflow_with_no_path_rescans_every_root() {
 }
 
 #[test]
-fn notify_events_keep_their_rename_cookie() {
+fn notify_events_keep_their_rename_halves() {
     let from = notify::Event::new(EventKind::Modify(ModifyKind::Name(RenameMode::From)))
-        .add_path(PathBuf::from("/x/a"))
-        .set_tracker(9);
+        .add_path(PathBuf::from("/x/a"));
     let both = notify::Event::new(EventKind::Modify(ModifyKind::Name(RenameMode::Both)))
         .add_path(PathBuf::from("/x/a"))
-        .add_path(PathBuf::from("/x/b"))
-        .set_tracker(9);
+        .add_path(PathBuf::from("/x/b"));
     let created =
         notify::Event::new(EventKind::Create(CreateKind::File)).add_path(PathBuf::from("/x/c"));
     assert_eq!(
         notify_raw::raws(from, &[]),
-        vec![half("/x/a", Half::From, 9, 0)]
+        vec![raw("/x/a", Change::Renamed(Half::From), 0)]
     );
     assert_eq!(
         notify_raw::raws(both, &[]),
         vec![Raw {
             to: Some(PathBuf::from("/x/b")),
-            cookie: Some(9),
             ..raw("/x/a", Change::Renamed(Half::Unknown), 0)
         }]
     );

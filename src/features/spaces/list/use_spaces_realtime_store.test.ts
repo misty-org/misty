@@ -1,5 +1,6 @@
 import type { Space, SpaceMessage } from "@/features/spaces/api/dto/entities";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { deferred } from "@/tests/deferred";
 import { resetSpacesAccountState, useSpacesStore } from "./use_spaces_store";
 
 const apiMocks = vi.hoisted(() => ({
@@ -264,14 +265,6 @@ describe("Spaces realtime account lifecycle", () => {
     expect(useSpacesStore.getState().messagesBySpace.space).toEqual([confirmed]);
   });
 });
-
-function deferred<T>() {
-  let resolve!: (value: T) => void;
-  const promise = new Promise<T>((done) => {
-    resolve = done;
-  });
-  return { promise, resolve };
-}
 
 function spaceFixture(patch: Partial<Space> = {}): Space {
   return {

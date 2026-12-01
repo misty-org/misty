@@ -34,7 +34,7 @@ pub(crate) use super::speech_words::{
     __cmd__speech_recognize_audio_words, __tauri_command_name_speech_recognize_audio_words,
     speech_recognize_audio_words,
 };
-#[cfg(any(target_os = "macos", windows, target_os = "linux"))]
+#[cfg(any(target_os = "macos", windows))]
 pub(crate) use super::{
     __cmd__voice_capture_mute, __cmd__voice_capture_start, __cmd__voice_capture_stop,
     __cmd__voice_dictation_configure, __cmd__voice_dictation_insert,

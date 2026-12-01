@@ -1,6 +1,6 @@
 use super::*;
 
-pub fn relay_script(token: &str, shortcuts: &str, sender: &str) -> String {
+pub fn relay_script(token: &str, shortcuts: &str, sender: &str, file_buttons: bool) -> String {
     RELAY
         .replace(
             "__MISTY_APP_TOKEN__",
@@ -17,6 +17,7 @@ pub fn relay_script(token: &str, shortcuts: &str, sender: &str) -> String {
         )
         .replace("__MISTY_APP_LIMIT__", &MAX_FRAME_BYTES.to_string())
         .replace("__KIRI_HOST_SENDER__", sender)
+        .replace("__MISTY_APP_FILE_BUTTONS__", if file_buttons { "true" } else { "false" })
 }
 
 fn owned_page(webview: &Webview, mount: &str) -> Result<Webview, String> {

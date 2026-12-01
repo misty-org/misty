@@ -5,7 +5,7 @@ import { JSDOM } from "jsdom";
 
 const read = (name: string) =>
   readFileSync(
-    new URL(`../src-tauri/features/browser/kiri_link/scripts/${name}.js`, import.meta.url),
+    new URL(`../harness/crates/page-runtime/js/browser/${name}.js`, import.meta.url),
     "utf8",
   );
 

@@ -181,11 +181,18 @@ async fn succeeds(program: &Path, arguments: &[&str], limit: Duration) -> bool {
 #[tauri::command]
 pub async fn git_status(webview: Webview, repo: String) -> Result<GitStatus, String> {
     require_person(&webview)?;
+    git_status_with(tools::git_program(), tools::gh_program(), &repo).await
+}
+
+async fn git_status_with(
+    git_path: Option<std::path::PathBuf>,
+    gh_path: Option<std::path::PathBuf>,
+    repo: &str,
+) -> Result<GitStatus, String> {
     let repo = repo.trim().trim_end_matches(".git").to_string();
     if !valid_repo(&repo) {
         return Err("That isn't a GitHub repository's owner/name.".into());
     }
-    let git_path = tools::git_program();
     let git = match &git_path {
         Some(program) => succeeds(program, &["--version"], CHECK_TIMEOUT).await,
         None => false,
@@ -202,7 +209,6 @@ pub async fn git_status(webview: Webview, repo: String) -> Result<GitStatus, Str
         }
         _ => false,
     };
-    let gh_path = tools::gh_program();
     let gh = match &gh_path {
         Some(program) => succeeds(program, &["--version"], CHECK_TIMEOUT).await,
         None => false,
@@ -301,6 +307,18 @@ pub async fn gh_sign_in(app: AppHandle, webview: Webview) -> Result<(), String> 
 
 async fn sign_in(app: &AppHandle, emit: &impl Fn(serde_json::Value)) -> Result<(), String> {
     let program = tools::gh_program().ok_or_else(|| "Get the GitHub CLI first.".to_string())?;
+    sign_in_with(&program, emit, |url| {
+        use tauri_plugin_opener::OpenerExt;
+        let _ = app.opener().open_url(url, None::<&str>);
+    })
+    .await
+}
+
+async fn sign_in_with(
+    program: &Path,
+    emit: &impl Fn(serde_json::Value),
+    open: impl Fn(String),
+) -> Result<(), String> {
     let mut command = quiet_command(&program);
     command.args([
         "auth",
@@ -347,8 +365,7 @@ async fn sign_in(app: &AppHandle, emit: &impl Fn(serde_json::Value)) -> Result<(
             if let Some(url) = device_url(&line).filter(|_| !opened) {
                 opened = true;
                 emit(json!({ "phase": "browser", "url": url, "code": code }));
-                use tauri_plugin_opener::OpenerExt;
-                let _ = app.opener().open_url(url, None::<&str>);
+                open(url);
             }
             if !line.trim().is_empty() {
                 last = line.trim().to_string();
@@ -368,7 +385,7 @@ async fn sign_in(app: &AppHandle, emit: &impl Fn(serde_json::Value)) -> Result<(
         });
     }
     if !succeeds(
-        &program,
+        program,
         &["auth", "setup-git", "--hostname", "github.com"],
         CHECK_TIMEOUT,
     )
@@ -378,6 +395,10 @@ async fn sign_in(app: &AppHandle, emit: &impl Fn(serde_json::Value)) -> Result<(
     }
     Ok(())
 }
+
+#[cfg(test)]
+#[path = "tool_commands_tests.rs"]
+mod tool_commands_tests;
 
 #[cfg(test)]
 mod tests {

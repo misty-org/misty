@@ -62,9 +62,7 @@ vi.mock("@tauri-apps/api/window", () => ({
     },
   }),
 }));
-vi.mock("@/shared/platform/tauri", () => ({
-  hasTauriInternals: () => true,
-}));
+vi.mock("@/shared/platform/tauri", () => import("@/tests/mocks/tauri_host"));
 vi.mock("@misty/ui", async (original) => ({
   ...(await original<typeof MistyUi>()),
   notify: vi.fn(),

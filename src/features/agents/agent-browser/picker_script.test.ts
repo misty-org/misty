@@ -14,7 +14,7 @@ const page = window as unknown as { __MISTY_PREVIEW__: Picker; __MISTY_PREVIEW_P
 
 beforeAll(() => {
   const source = readFileSync(
-    resolve(process.cwd(), "src-tauri/features/browser/page_picker.js"),
+    resolve(process.cwd(), "harness/crates/page-runtime/js/browser/page_picker.js"),
     "utf8",
   );
   new Function(source)();

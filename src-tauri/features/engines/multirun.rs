@@ -1,3 +1,5 @@
+#[cfg(test)]
+mod command_tests;
 mod store;
 #[cfg(test)]
 mod tests;
@@ -252,13 +254,13 @@ pub async fn multirun_start(
 }
 
 #[tauri::command]
-pub async fn multirun_list(
-    webview: tauri::Webview,
+pub async fn multirun_list<R: tauri::Runtime>(
+    webview: tauri::Webview<R>,
     state: State<'_, MistyRuntime>,
     account: String,
     space: String,
 ) -> Result<Vec<Multirun>, String> {
-    person_window(&webview)?;
+    super::commands::person_window(&webview)?;
     let (db, space) = (
         state.environment.store(),
         super::commands::space_key(&space)?,
@@ -269,14 +271,14 @@ pub async fn multirun_list(
 }
 
 #[tauri::command]
-pub async fn multirun_changes(
-    webview: tauri::Webview,
+pub async fn multirun_changes<R: tauri::Runtime>(
+    webview: tauri::Webview<R>,
     state: State<'_, MistyRuntime>,
     account: String,
     multirun: String,
     lane: i64,
 ) -> Result<Vec<FileChange>, String> {
-    person_window(&webview)?;
+    super::commands::person_window(&webview)?;
     let row = lane_of(&state, &account, &multirun, lane).await?;
     let worktree = PathBuf::from(&row.path);
     if !file_access::fs::is_dir(&worktree) || !is_commit(&row.base) {
@@ -409,13 +411,13 @@ pub(crate) async fn thread_lane(
 }
 
 #[tauri::command]
-pub async fn thread_lane_of(
-    webview: tauri::Webview,
+pub async fn thread_lane_of<R: tauri::Runtime>(
+    webview: tauri::Webview<R>,
     state: State<'_, MistyRuntime>,
     account: String,
     conversation: String,
 ) -> Result<Option<ThreadLane>, String> {
-    person_window(&webview)?;
+    super::commands::person_window(&webview)?;
     let db = state.environment.store();
     blocking(move || {
         Ok(
@@ -432,13 +434,13 @@ pub async fn thread_lane_of(
 }
 
 #[tauri::command]
-pub async fn multirun_discard(
-    webview: tauri::Webview,
+pub async fn multirun_discard<R: tauri::Runtime>(
+    webview: tauri::Webview<R>,
     state: State<'_, MistyRuntime>,
     account: String,
     multirun: String,
 ) -> Result<(), String> {
-    person_window(&webview)?;
+    super::commands::person_window(&webview)?;
     if !is_id(&multirun) {
         return Err("That isn't a multi-run on this computer.".into());
     }

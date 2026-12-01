@@ -52,22 +52,17 @@ export const utilityTours = {
       {
         target: "agent-avatar",
         title: "Give it a face",
-        body: "Pick a picture so you can spot this agent at a glance.",
+        body: "Pick an emoji so you can spot this agent at a glance.",
       },
       {
-        target: "agent-role",
-        title: "What it does",
-        body: "A few words about its job, so you can tell your agents apart.",
+        target: "agent-instructions",
+        title: "How it works",
+        body: "Tell it how to work and what to know about you, so it doesn't have to ask each time.",
       },
       {
         target: "agent-engine",
         title: "Which AI it runs on",
         body: "Choose the engine and the model behind it.",
-      },
-      {
-        target: "agent-instructions",
-        title: "How you like to work",
-        body: "Tell it about you and your work, so it doesn't have to ask each time.",
       },
     ],
   },

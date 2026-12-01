@@ -22,18 +22,3 @@ image = { version = "0.25.10", default-features = false, features = ["bmp", "gif
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
-
-[profile.dev]
-debug = 1
-incremental = false
-panic = "abort"
-
-[profile.release]
-codegen-units = 1
-lto = "fat"
-opt-level = 3
-strip = "symbols"
-panic = "abort"
-
-[profile.release.build-override]
-strip = false

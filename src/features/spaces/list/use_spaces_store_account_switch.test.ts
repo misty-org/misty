@@ -1,5 +1,6 @@
 import type { Space, SpaceMember, SpacesSnapshot } from "@/features/spaces/api/dto/entities";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { deferred } from "@/tests/deferred";
 import { resetSpacesAccountState, useSpacesStore } from "./use_spaces_store";
 
 const apiMocks = vi.hoisted(() => ({
@@ -14,16 +15,6 @@ vi.mock("@/features/spaces/api/api", () => ({
     members: apiMocks.members,
   },
 }));
-
-function deferred<T>() {
-  let resolve!: (value: T) => void;
-  let reject!: (reason?: unknown) => void;
-  const promise = new Promise<T>((res, rej) => {
-    resolve = res;
-    reject = rej;
-  });
-  return { promise, resolve, reject };
-}
 
 const spaceA: Space = {
   id: "space-a",

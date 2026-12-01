@@ -10,15 +10,17 @@ use serde_json::{json, Map, Value};
 use tokio::process::Command;
 
 use super::acp_session::{
-    initialize_params, jsonrpc_id_key, jsonrpc_result_response, session_update_from_notification,
-    spawn_piped_acp, teardown, AcpLine, AcpProcess, AcpUpdate, KILL_POLL, PROMPT_TIMEOUT,
-    RPC_HANDSHAKE_TIMEOUT, SESSION_NEW_TIMEOUT, SESSION_RESUME_TIMEOUT,
+    extract_session_id, initialize_params, jsonrpc_id_key, jsonrpc_result_response,
+    session_update_from_notification, spawn_piped_acp, teardown, usage_update, AcpLine, AcpProcess,
+    AcpUpdate, KILL_POLL, PROMPT_TIMEOUT, RPC_HANDSHAKE_TIMEOUT, SESSION_NEW_TIMEOUT,
+    SESSION_RESUME_TIMEOUT,
 };
 use super::{BuiltCommand, EngineEvent, SendRequest, TurnCore, TurnState, VirtualRunGuard};
 
 const ASK_METHOD: &str = "_x.ai/ask_user_question";
 const ACCEPTED_OUTCOME: &str = "accepted";
 const DISMISS_OUTCOME: &str = "cancelled";
+const SESSION_ID_FIELDS: &[&str] = &["/sessionId", "/session_id", "/id", "/_meta/sessionId"];
 
 #[derive(Default)]
 struct TurnView {
@@ -388,22 +390,6 @@ async fn follow_on(
     }
 }
 
-fn usage_update(params: &Value) -> Option<Value> {
-    let update = &params["update"];
-    if update["sessionUpdate"] != "usage_update" {
-        return None;
-    }
-    let used = update["used"].as_u64()?;
-    let mut usage = json!({ "input_tokens": used });
-    if used > 0 {
-        usage["used"] = json!(used);
-    }
-    if let Some(size) = update["size"].as_u64() {
-        usage["model_context_window"] = json!(size);
-    }
-    Some(usage)
-}
-
 async fn attach_session(
     acp: &mut AcpProcess,
     req: &SendRequest,
@@ -446,21 +432,9 @@ async fn attach_session(
             .await?
         }
     };
-    extract_session_id(&session_result)
+    extract_session_id(&session_result, SESSION_ID_FIELDS)
         .or_else(|| req.session_id.clone())
         .ok_or_else(|| "the ACP session handshake returned no sessionId".to_string())
-}
-
-fn extract_session_id(value: &Value) -> Option<String> {
-    value
-        .get("sessionId")
-        .or_else(|| value.get("session_id"))
-        .or_else(|| value.get("id"))
-        .or_else(|| value.get("_meta").and_then(|meta| meta.get("sessionId")))
-        .and_then(Value::as_str)
-        .map(str::trim)
-        .filter(|value| !value.is_empty())
-        .map(str::to_string)
 }
 
 fn prompt_blocks(text: &str, images: &[String], workspace: &Path) -> Result<Vec<Value>, String> {

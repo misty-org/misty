@@ -1,50 +1,12 @@
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use super::super::{run, Context, Output};
+use crate::engines::test_support::{scratch, Scratch};
 
 mod tasks;
 
-struct Scratch {
-    _dir: tempfile::TempDir,
-    folder: PathBuf,
-    db: database::store::Store,
-}
-
-fn use_real_home() {
-    // SAFETY: getpwuid returns the calling user's static record, read before anything else.
-    let home = unsafe {
-        let record = libc::getpwuid(libc::getuid());
-        assert!(!record.is_null(), "the user's account record");
-        std::ffi::CStr::from_ptr((*record).pw_dir)
-            .to_string_lossy()
-            .into_owned()
-    };
-    std::env::set_var("HOME", home);
-}
-
-fn scratch() -> Scratch {
-    use_real_home();
-    let dir = tempfile::tempdir().expect("a scratch folder");
-    std::fs::create_dir_all(dir.path().join("project")).unwrap();
-    let folder = dir.path().join("project").canonicalize().unwrap();
-    let db = database::store::Store::at(dir.path().join("misty.db"));
-    Scratch {
-        _dir: dir,
-        folder,
-        db,
-    }
-}
-
 fn context(scratch: &Scratch, session: Option<&str>, args: &str) -> Context {
-    Context {
-        engine: "claude".into(),
-        account: "live-test".into(),
-        conversation: "live-test".into(),
-        folder: Some(scratch.folder.clone()),
-        session: session.map(str::to_string),
-        args: args.into(),
-        db: scratch.db.clone(),
-    }
+    scratch.context("claude", session, args)
 }
 
 fn local_session(folder: &Path) -> String {

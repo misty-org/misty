@@ -122,12 +122,7 @@ pub(crate) fn for_run(
 }
 
 fn project_worktree(db: &Store, account: &str, conversation: &str) -> Option<PathBuf> {
-    let project = super::project_clones::chat_project(db, account, conversation)?;
-    let root = super::project_clones::worktree_root(db)?;
-    Some(
-        root.join(super::project_clones::safe_id(&project.project_id).ok()?)
-            .join(folder_name(conversation).ok()?),
-    )
+    super::project_clones::thread_folder(db, account, conversation)
 }
 
 pub(crate) fn current(db: &Store, account: &str, conversation: &str) -> Option<PathBuf> {
@@ -297,14 +292,30 @@ pub async fn chat_folder_project(
     space_id: String,
     project_id: String,
     repo: String,
+    project_key: Option<String>,
+    project_name: Option<String>,
+    task: Option<String>,
 ) -> Result<ChatFolder, String> {
     person_window(&webview)?;
     folder_name(&conversation)?;
     super::project_clones::safe_id(&project_id)?;
-    super::project_clones::repo_name(&repo)?;
+    if !repo.trim().is_empty() {
+        super::project_clones::repo_name(&repo)?;
+    }
     if space_id.trim().is_empty() || space_id.len() > 128 {
         return Err("That Project isn't in a Space Misty knows.".into());
     }
+    let short = |value: Option<String>, most: usize| {
+        let value = value.unwrap_or_default().trim().to_owned();
+        if value.chars().count() > most || value.chars().any(char::is_control) {
+            Err("That Project's details can't be kept.".to_string())
+        } else {
+            Ok(value)
+        }
+    };
+    let key = short(project_key, 16)?;
+    let name = short(project_name, 80)?;
+    let task = short(task, 32)?;
     let db = state.environment.store();
     blocking(move || {
         store::drop_chat_folder(&db, &account, &conversation, PROJECT)?;
@@ -316,6 +327,9 @@ pub async fn chat_folder_project(
                 space_id,
                 project_id,
                 repo: repo.trim().to_owned(),
+                key,
+                name,
+                task,
             },
         )?;
         repo_folder(&db, &account, &conversation)

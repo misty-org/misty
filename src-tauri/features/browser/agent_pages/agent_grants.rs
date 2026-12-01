@@ -35,6 +35,9 @@ pub(in crate::browser) fn ring_agent(app: &AppHandle, id: &str) -> Option<String
 }
 
 pub(in crate::browser) fn sync_agent_ring(app: &AppHandle, id: &str, active: bool) {
+    if app_page_mount(id).is_some() {
+        return;
+    }
     let Some(webview) = webview_label(id)
         .ok()
         .and_then(|label| app.get_webview(&label))
@@ -60,8 +63,8 @@ pub(in crate::browser) fn sync_agent_ring(app: &AppHandle, id: &str, active: boo
 #[cfg(not(target_os = "macos"))]
 pub(in crate::browser) fn draw_agent_ring(webview: &Webview, active: bool, agent: Option<&str>) {
     let _ = webview.eval(format!(
-        "{}({active}, \"{}\")",
-        include_str!("../kiri_link/scripts/agent_ring.js").trim_end(),
+        "({})({active}, \"{}\")",
+        misty_page_runtime::browser::AGENT_RING,
         super::agent_tone::agent_css(agent)
     ));
 }
@@ -237,3 +240,7 @@ pub(in crate::browser) fn validate_browser_grant(
         .map(|grant| grant.agent_id.clone())
         .ok_or_else(|| "Browser agent access is not active for this operation.".to_owned())
 }
+
+#[cfg(test)]
+#[path = "agent_grants_tests.rs"]
+mod tests;

@@ -322,3 +322,7 @@ mod tests;
 #[cfg(all(test, unix))]
 #[path = "live_tests.rs"]
 mod live;
+
+#[cfg(all(test, unix))]
+#[path = "fake_tests.rs"]
+mod fake;

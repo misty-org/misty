@@ -44,11 +44,9 @@ import {
   catalogLogoUrl,
   FilesPage,
   handoffGateway,
-  liveGateway,
   MemberFace,
   appCallsHost,
   voiceChannelPage,
-  pageMisty,
   resetSpacesAccountState,
   spaceRequest,
   startFilesReveal,
@@ -103,10 +101,8 @@ voiceChannelPage.provide(VoiceChannelPage);
 
 spacesGateway.provide({
   ...handoffGateway,
-  ...liveGateway,
   ...artifactGateway,
   spaceRequest,
-  pageMisty,
 });
 
 vocativeRouting.provide({ findVocative, routeToAgent });

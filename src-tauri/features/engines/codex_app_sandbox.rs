@@ -29,7 +29,6 @@ pub(super) fn writable_roots(req: &SendRequest) -> Option<Value> {
 mod tests {
     use super::super::approval_for;
     use super::*;
-    use std::path::PathBuf;
 
     #[test]
     fn sandbox_for_keeps_every_mode_inside_the_folder() {
@@ -47,19 +46,8 @@ mod tests {
     #[test]
     fn writable_roots_add_the_runs_extra_folders_once() {
         let mut req = SendRequest {
-            session_id: None,
-            workspace: PathBuf::from("/work/space"),
-            prompt: "hi".into(),
-            prompt_contributions: Vec::new(),
-            images: Vec::new(),
-            model: None,
-            effort: None,
-            service_tier: None,
             permission: Some("bypass".into()),
-            additional_dirs: Vec::new(),
-            provider_id: None,
-            mcp_servers: None,
-            allowed_tools: None,
+            ..SendRequest::for_test("/work/space", "hi")
         };
         assert_eq!(writable_roots(&req), None);
         req.additional_dirs = vec![

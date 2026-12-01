@@ -15,6 +15,7 @@ import { NoteCodeBlock } from "./note_code_block";
 export function noteSchemaExtensions(options: {
   image?: AnyExtension;
   collaborative?: boolean;
+  linkProtocols?: string[];
 }): AnyExtension[] {
   return [
     StarterKit.configure({
@@ -23,6 +24,7 @@ export function noteSchemaExtensions(options: {
       link: {
         openOnClick: false,
         enableClickSelection: true,
+        ...(options.linkProtocols ? { protocols: options.linkProtocols } : {}),
       },
     }),
     TaskList,

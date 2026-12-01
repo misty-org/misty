@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({ invoke: vi.fn(), fetch: vi.fn() }));
 vi.mock("@/shared/platform/native_invoke", () => ({ invoke: mocks.invoke }));
 vi.mock("@/api/client/native_account_fetch", () => ({ nativeAccountFetch: mocks.fetch }));
-vi.mock("@/shared/platform/tauri", () => ({ hasTauriInternals: () => true }));
+vi.mock("@/shared/platform/tauri", () => import("@/tests/mocks/tauri_host"));
 
 import { probeServer } from "./probe";
 import { mistyCloudServer } from "./server_choice";

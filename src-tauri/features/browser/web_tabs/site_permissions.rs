@@ -26,11 +26,17 @@ fn pending() -> &'static Mutex<HashMap<String, Pending>> {
     PENDING.get_or_init(Mutex::default)
 }
 
+fn store_of(app: &AppHandle) -> database::store::Store {
+    app.state::<MistyRuntime>().environment.store()
+}
+
 fn read_all(app: &AppHandle) -> Map<String, Value> {
+    read_document(&store_of(app))
+}
+
+fn read_document(store: &database::store::Store) -> Map<String, Value> {
     let read = || -> Result<Option<String>, rusqlite::Error> {
-        app.state::<MistyRuntime>()
-            .environment
-            .store()
+        store
             .connect()?
             .query_row(
                 "SELECT document FROM settings_state WHERE scope = ?1",
@@ -48,10 +54,15 @@ fn read_all(app: &AppHandle) -> Map<String, Value> {
 }
 
 fn write_all(app: &AppHandle, document: &Map<String, Value>) -> Result<(), String> {
+    write_document(&store_of(app), document)
+}
+
+fn write_document(
+    store: &database::store::Store,
+    document: &Map<String, Value>,
+) -> Result<(), String> {
     let text = serde_json::to_string(document).map_err(|error| error.to_string())?;
-    app.state::<MistyRuntime>()
-        .environment
-        .store()
+    store
         .connect()
         .and_then(|connection| {
             connection.execute(
@@ -66,7 +77,11 @@ fn write_all(app: &AppHandle, document: &Map<String, Value>) -> Result<(), Strin
 
 #[cfg(target_os = "macos")]
 fn decided(app: &AppHandle, origin: &str, kinds: &[&'static str]) -> Option<bool> {
-    let all = read_all(app);
+    decision(&read_all(app), origin, kinds)
+}
+
+#[cfg(any(target_os = "macos", test))]
+fn decision(all: &Map<String, Value>, origin: &str, kinds: &[&str]) -> Option<bool> {
     let choices = all.get(origin)?.as_object()?;
     let mut allowed = true;
     for kind in kinds {
@@ -86,6 +101,11 @@ fn set_choice(
     allow: Option<bool>,
 ) -> Result<(), String> {
     let mut all = read_all(app);
+    apply_choice(&mut all, origin, kinds, allow);
+    write_all(app, &all)
+}
+
+fn apply_choice(all: &mut Map<String, Value>, origin: &str, kinds: &[&str], allow: Option<bool>) {
     let entry = all
         .entry(origin.to_owned())
         .or_insert_with(|| Value::Object(Map::new()));
@@ -104,7 +124,6 @@ fn set_choice(
     {
         all.remove(origin);
     }
-    write_all(app, &all)
 }
 
 fn web_origin(origin: &str) -> Result<String, String> {
@@ -223,3 +242,7 @@ pub fn browser_site_permission_set(
         .ok_or("Unknown permission.")?;
     set_choice(&app, &origin, &[*kind], request.allow)
 }
+
+#[cfg(test)]
+#[path = "site_permissions_tests.rs"]
+mod tests;

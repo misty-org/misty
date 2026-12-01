@@ -37,6 +37,11 @@ impl ThumbnailCache {
         })
     }
 
+    #[cfg(test)]
+    pub(crate) fn at(dir: PathBuf, store: Store) -> Self {
+        Self { dir, store }
+    }
+
     fn limit(&self) -> u64 {
         match LIMIT.load(Ordering::Relaxed) {
             0 => {
@@ -231,5 +236,34 @@ mod tests {
         assert!(dir.join("new").exists());
         assert_eq!(trim(&dir, 100), 0);
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_limit_below_the_least_is_refused_and_a_saved_one_is_read_back() {
+        let dir = tempfile::Builder::new()
+            .prefix("misty-thumbnail-limit-")
+            .tempdir()
+            .unwrap();
+        let store = Store::at(dir.path().join("misty.db"));
+        assert_eq!(read_limit(&store), DEFAULT_LIMIT);
+        let cache = ThumbnailCache::at(dir.path().join("thumbnails"), store.clone());
+        assert_eq!(
+            cache.set_limit(MB).err().as_deref(),
+            Some("The thumbnail cache has to be at least 16 MB.")
+        );
+        std::fs::create_dir_all(&cache.dir).unwrap();
+        std::fs::write(cache.dir.join("a"), vec![0u8; 1000]).unwrap();
+        let status = cache.set_limit(DEFAULT_LIMIT * 2).unwrap();
+        assert_eq!(status.limit, DEFAULT_LIMIT * 2);
+        assert_eq!(status.used, 1000);
+        assert_eq!(read_limit(&store), DEFAULT_LIMIT * 2);
+        write_limit(&store, MB).unwrap();
+        assert_eq!(read_limit(&store), DEFAULT_LIMIT);
+        let status = cache.status();
+        assert_eq!(status.used, 1000);
+        cache.touched(&cache.dir.join("a"));
+        cache.added(10);
+        assert_eq!(held(&cache.dir).1, 1000);
+        assert_eq!(held(&dir.path().join("missing")).1, 0);
     }
 }

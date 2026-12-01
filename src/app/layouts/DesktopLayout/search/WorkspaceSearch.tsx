@@ -38,7 +38,6 @@ const IDLE_QUERY = readQuery("", []);
 function pageKind(path = ""): SearchKind | undefined {
   if (path.startsWith("/agents")) return "chats";
   if (path.startsWith("/settings")) return "settings";
-  if (/^\/spaces\/[^/]+\/lab/.test(path)) return "learn";
   if (path.startsWith("/spaces/")) return "space";
   return undefined;
 }

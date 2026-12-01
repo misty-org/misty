@@ -20,7 +20,7 @@ use tauri::Manager;
 
 use crate::app::runtime::MistyRuntime;
 
-pub(crate) fn person_window(webview: &tauri::Webview) -> Result<(), String> {
+pub(crate) fn person_window<R: tauri::Runtime>(webview: &tauri::Webview<R>) -> Result<(), String> {
     if crate::browser::app_windows::is_person_window(webview.label()) {
         Ok(())
     } else {
@@ -28,8 +28,8 @@ pub(crate) fn person_window(webview: &tauri::Webview) -> Result<(), String> {
     }
 }
 
-pub(crate) async fn linked_path(
-    app: &tauri::AppHandle,
+pub(crate) async fn linked_path<R: tauri::Runtime>(
+    app: &tauri::AppHandle<R>,
     account: &str,
     path: &str,
 ) -> Result<PathBuf, String> {

@@ -64,14 +64,14 @@ it("never offers to delete or leave the person's own Space", () => {
   open(<SpaceSettingsItems space={own} onDialog={vi.fn()} />);
   expect(screen.queryByRole("menuitem", { name: /Delete/ })).toBeNull();
   expect(screen.queryByRole("menuitem", { name: /Leave/ })).toBeNull();
-  expect(screen.getByRole("menuitem", { name: "Space settings" })).toBeTruthy();
+  expect(screen.getByRole("menuitem", { name: "Preferences" })).toBeTruthy();
 });
 
-it("keeps Delete out of the menu: its owner finds it in Space settings", () => {
+it("keeps Delete out of the menu: its owner finds it in Preferences", () => {
   spaces.splice(0, spaces.length, own, team);
   open(<SpaceSettingsItems space={team} onDialog={vi.fn()} />);
   expect(screen.queryByRole("menuitem", { name: /Delete/ })).toBeNull();
-  expect(screen.getByRole("menuitem", { name: "Space settings" })).toBeTruthy();
+  expect(screen.getByRole("menuitem", { name: "Preferences" })).toBeTruthy();
   expect(screen.getByRole("menuitem", { name: "Invite people" })).toBeTruthy();
 });
 
@@ -80,7 +80,7 @@ it("offers People and Leave to a member who manages nothing", () => {
   open(
     <SpaceSettingsItems space={{ ...theirs, permissions: ["messages.read"] }} onDialog={vi.fn()} />,
   );
-  expect(screen.queryByRole("menuitem", { name: "Space settings" })).toBeNull();
+  expect(screen.queryByRole("menuitem", { name: "Preferences" })).toBeNull();
   expect(screen.getByRole("menuitem", { name: "People" })).toBeTruthy();
   expect(screen.getByRole("menuitem", { name: "Leave Space" })).toBeTruthy();
 });

@@ -8,8 +8,6 @@ import {
 const HIGHLIGHT_ALL = "misty-md-search";
 const HIGHLIGHT_CURRENT = "misty-md-search-current";
 
-const SCROLL_MARGIN = 24;
-
 export function clearMarkdownSearchHighlights(): void {
   if (!highlightSupported()) return;
   CSS.highlights.delete(HIGHLIGHT_ALL);
@@ -43,16 +41,5 @@ export function paintMarkdownSearchHighlights(ranges: Range[], currentIndex: num
     const highlight = new Highlight(...current);
     highlight.priority = 1;
     CSS.highlights.set(HIGHLIGHT_CURRENT, highlight);
-  }
-}
-
-export function scrollRangeIntoView(scrollEl: HTMLElement | null, range: Range | undefined): void {
-  if (!scrollEl || !range) return;
-  const rect = range.getBoundingClientRect();
-  const box = scrollEl.getBoundingClientRect();
-  if (rect.top < box.top + SCROLL_MARGIN) {
-    scrollEl.scrollTop += rect.top - box.top - SCROLL_MARGIN;
-  } else if (rect.bottom > box.bottom - SCROLL_MARGIN) {
-    scrollEl.scrollTop += rect.bottom - box.bottom + SCROLL_MARGIN;
   }
 }

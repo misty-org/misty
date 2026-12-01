@@ -50,12 +50,6 @@ fn listed_mount(mount: &Path) -> bool {
     {
         mount.parent().is_none()
     }
-    #[cfg(all(unix, not(target_os = "macos")))]
-    {
-        let user = std::env::var("USER").unwrap_or_default();
-        mount.starts_with("/media")
-            || (!user.is_empty() && mount.starts_with(Path::new("/run/media").join(user)))
-    }
 }
 
 fn drive_name(mount: &Path, label: &str) -> String {
@@ -385,3 +379,7 @@ pub(crate) fn speed_test(path: &Path, op: &mut super::progress::Op) -> Result<Sp
     let _ = dir.remove_file(&name);
     measured.map_err(|error| super::failed(path, error))
 }
+
+#[cfg(test)]
+#[path = "places_tests.rs"]
+mod places_tests;

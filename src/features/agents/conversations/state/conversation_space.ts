@@ -20,11 +20,3 @@ export function placeUnplacedChats<
     chat.spaceId ? chat : { ...chat, spaceId: personalId, personalSpace: true },
   );
 }
-
-export function chatSpaceId(
-  conversation: Pick<GlobalAiConversation, "spaceId" | "personalSpace">,
-  personalId: string | null = personalSpaceId(),
-): string {
-  if (conversation.personalSpace || !conversation.spaceId) return personalId ?? "";
-  return conversation.spaceId;
-}

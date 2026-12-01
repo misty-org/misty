@@ -1,109 +1,136 @@
-import { Plus } from "lucide-react";
-import { useState } from "react";
-import { Button, SectionHeading, TaskRow, TaskStatusMark, taskStatusName } from "@misty/ui";
-import { taskFacts } from "./TaskFacts";
+import { Archive, Plus } from "lucide-react";
+import { Button, SectionHeading, TaskRow, TaskStatusMark, Text } from "@misty/ui";
+import { taskFacts, type TaskChipContext } from "./TaskFacts";
 import type { TaskPeople } from "./TaskFace";
-import type { SpaceTask, TaskLabel, TaskStatus } from "./task_types";
+import type { TaskShown } from "./task_display";
+import type { ProjectField, SpaceTask, TaskLabel, TaskStatus } from "./task_types";
 
-const shown: TaskStatus[] = ["in_progress", "in_review", "todo"];
+export const plainPress = { metaKey: false, ctrlKey: false, shiftKey: false };
+
+export interface TaskListGroup {
+  key: string;
+  status: TaskStatus;
+  title: string;
+  tasks: SpaceTask[];
+  onAdd?(): void;
+  onArchiveDone?(): void;
+  more?: { onMore(): void };
+  onOpenGroup?(): void;
+  plain?: boolean;
+}
 
 export function TaskList({
-  tasks,
-  closed,
-  closedMore,
-  backlog,
+  groups,
+  all,
   people,
   labels,
   selectedId,
-  onOpen,
-  onCreate,
-  onLoadClosed,
+  pickedIds,
+  focusedId,
+  folded,
+  expanded,
+  hidden,
+  hiddenFields,
+  fieldsOf,
+  chips,
+  onFold,
+  onExpand,
+  onPress,
   menu,
 }: {
-  tasks: SpaceTask[];
-  closed: SpaceTask[] | undefined;
-  closedMore: boolean;
-  backlog: SpaceTask[];
+  groups: TaskListGroup[];
+  all: SpaceTask[];
   people: TaskPeople;
   labels: TaskLabel[];
   selectedId: string | null;
-  onOpen(task: SpaceTask): void;
-  onCreate(status: TaskStatus): void;
-  onLoadClosed(more: boolean): void;
+  pickedIds: string[];
+  focusedId: string | null;
+  folded: string[];
+  expanded: string[];
+  hidden: TaskShown[];
+  hiddenFields: string[];
+  fieldsOf(task: SpaceTask): ProjectField[];
+  chips: TaskChipContext;
+  onFold(key: string, open: boolean): void;
+  onExpand(taskId: string, open: boolean): void;
+  onPress(task: SpaceTask, event: { metaKey: boolean; ctrlKey: boolean; shiftKey: boolean }): void;
   menu(task: SpaceTask): React.ReactNode;
 }) {
-  const [folded, setFolded] = useState<Record<string, boolean>>({ backlog: true, closed: true });
-  const row = (task: SpaceTask) => (
-    <TaskRow
-      key={task.id}
-      {...taskFacts(task, people, labels)}
-      status={task.status}
-      selected={task.id === selectedId}
-      onOpen={() => onOpen(task)}
-      menu={() => menu(task)}
-      data-task-id={task.id}
-    />
-  );
-  const group = (
-    key: string,
-    status: TaskStatus,
-    title: string,
-    items: SpaceTask[],
-    foldable: boolean,
-  ) => {
-    const open = !foldable || !folded[key];
+  const childrenOf = (parentId: string) => all.filter((task) => task.parent_task_id === parentId);
+  const row = (task: SpaceTask, depth: number, path: string, byStatus = false): React.ReactNode => {
+    const kids = task.subtask_count ? childrenOf(task.id) : [];
+    const open = expanded.includes(task.id);
     return (
-      <section key={key} className="flex flex-col">
-        <SectionHeading
-          title={title}
-          mark={<TaskStatusMark status={status} bare />}
-          count={items.length}
-          as="h3"
-          action={{ label: "New task", icon: Plus, onSelect: () => onCreate(status) }}
-          {...(foldable
-            ? {
-                open,
-                onOpenChange: (next: boolean) =>
-                  setFolded((previous) => ({ ...previous, [key]: !next })),
-              }
-            : {})}
+      <div key={`${path}${task.id}`} className="flex flex-col">
+        <TaskRow
+          {...taskFacts(task, people, labels, {
+            hidden,
+            hiddenFields,
+            fields: fieldsOf(task),
+            chips,
+            checked: pickedIds.includes(task.id),
+            subtasksOf: (parent) => childrenOf(parent.id),
+            onOpenTask: (taskId) => {
+              const child = all.find((item) => item.id === taskId);
+              if (child) onPress(child, plainPress);
+            },
+          })}
+          status={task.status}
+          hideStatus={byStatus && depth === 0}
+          depth={depth}
+          fold={kids.length && depth < 6 ? { open, onToggle: () => onExpand(task.id, !open) } : undefined}
+          selected={task.id === selectedId || task.id === focusedId}
+          onOpen={(event) => onPress(task, event ?? plainPress)}
+          menu={() => menu(task)}
+          data-task-id={depth ? undefined : task.id}
         />
-        {open ? items.map(row) : null}
-      </section>
+        {open ? kids.map((kid) => row(kid, depth + 1, `${path}${task.id}/`)) : null}
+      </div>
     );
   };
   return (
     <div className="flex flex-col gap-2 px-2 pt-2 pb-10">
-      {shown.map((status) =>
-        group(
-          status,
-          status,
-          taskStatusName(status),
-          tasks.filter((task) => task.status === status),
-          false,
-        ),
-      )}
-      {group("backlog", "backlog", "Backlog", backlog, true)}
-      <section className="flex flex-col">
-        <SectionHeading
-          title="Done"
-          mark={<TaskStatusMark status="done" bare />}
-          as="h3"
-          open={!folded.closed}
-          onOpenChange={(next) => {
-            setFolded((previous) => ({ ...previous, closed: !next }));
-            if (next && !closed) onLoadClosed(false);
-          }}
-        />
-        {!folded.closed && closed ? closed.map(row) : null}
-        {!folded.closed && closedMore ? (
-          <div className="px-2 py-1">
-            <Button variant="quiet" size="sm" onClick={() => onLoadClosed(true)}>
-              Show more
-            </Button>
-          </div>
-        ) : null}
-      </section>
+      {groups.map((group) => {
+        const open = !folded.includes(group.key);
+        return (
+          <section key={group.key} className="flex flex-col" data-task-group={group.key}>
+            <SectionHeading
+              title={group.title}
+              mark={group.plain ? undefined : <TaskStatusMark status={group.status} bare />}
+              count={group.tasks.length}
+              as="h3"
+              open={open}
+              onOpenChange={(next) => {
+                onFold(group.key, next);
+                if (next) group.onOpenGroup?.();
+              }}
+              action={
+                group.onArchiveDone
+                  ? { label: "Archive all completed", icon: Archive, onSelect: group.onArchiveDone }
+                  : group.onAdd
+                    ? { label: "New task", icon: Plus, onSelect: group.onAdd }
+                    : undefined
+              }
+            />
+            {open
+              ? group.tasks.length
+                ? group.tasks.map((task) => row(task, 0, "", !group.plain))
+                : (
+                    <Text size="meta" tone="muted" className="px-2 py-1.5">
+                      No tasks
+                    </Text>
+                  )
+              : null}
+            {open && group.more ? (
+              <div className="px-2 py-1">
+                <Button variant="quiet" size="sm" onClick={group.more.onMore}>
+                  Show more
+                </Button>
+              </div>
+            ) : null}
+          </section>
+        );
+      })}
     </div>
   );
 }

@@ -94,9 +94,6 @@ describe("AppFrameLayout", () => {
   }, 5_000);
 
   beforeEach(() => {
-    (
-      globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean }
-    ).IS_REACT_ACT_ENVIRONMENT = true;
     container = document.createElement("div");
     document.body.appendChild(container);
     root = createRoot(container);
@@ -143,7 +140,7 @@ describe("AppFrameLayout", () => {
     expect(container.querySelector('[data-testid="desktop-layout"]')).toBeNull();
   });
 
-  it.each(["/agents", "/new", "/spaces/one/files", "/agents?view=studio", "/spaces/one/home"])(
+  it.each(["/agents", "/new", "/spaces/one/files", "/spaces/one/home"])(
     "sends signed-out people from %s to sign in, to come back after",
     async (path) => {
       mocks.user = null;

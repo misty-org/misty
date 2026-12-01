@@ -15,21 +15,21 @@ use super::{
 const READ_TIMEOUT: Duration = Duration::from_secs(20);
 const MAIN_LIMIT_ID: &str = "codex";
 
-pub(crate) type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
+pub type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
 
 #[derive(Debug, Clone, PartialEq)]
-pub(crate) enum CodexFailure {
+pub enum CodexFailure {
     NotInstalled,
     SignedOut,
     Offline,
     Error(String),
 }
 
-pub(crate) trait CodexSource: Send + Sync {
+pub trait CodexSource: Send + Sync {
     fn read_rate_limits(&self) -> BoxFuture<'_, Result<Value, CodexFailure>>;
 }
 
-pub(crate) struct CodexAppServer;
+pub struct CodexAppServer;
 
 impl CodexSource for CodexAppServer {
     fn read_rate_limits(&self) -> BoxFuture<'_, Result<Value, CodexFailure>> {
@@ -56,27 +56,26 @@ fn command_for(program: &std::path::Path) -> tokio::process::Command {
 }
 
 async fn read_through_app_server() -> Result<Value, CodexFailure> {
-    use crate::engines::codex_rpc::{RpcError, Session};
+    use crate::host::AppServerError;
     let program =
-        crate::engine_config::support::find_program("codex").ok_or(CodexFailure::NotInstalled)?;
+        crate::support::find_program("codex").ok_or(CodexFailure::NotInstalled)?;
     let mut command = command_for(&program);
     command
         .arg("app-server")
-        .envs(crate::engine_config::support::child_env());
-    let failure = |error: RpcError| match error {
-        RpcError::NotInstalled => CodexFailure::NotInstalled,
-        RpcError::Refused { message, .. } => classify_error(&json!({ "message": message })),
-        RpcError::Failed(reason) => CodexFailure::Error(reason),
-    };
-    let mut session = Session::start(command, false, READ_TIMEOUT)
+        .envs(crate::support::child_env());
+    let call = crate::host::host().codex_app_server_call;
+    call(command, "account/rateLimits/read", READ_TIMEOUT)
         .await
-        .map_err(failure)?;
-    let read = session.call("account/rateLimits/read", Value::Null).await;
-    session.stop().await;
-    read.map_err(failure)
+        .map_err(|error| match error {
+            AppServerError::NotInstalled => CodexFailure::NotInstalled,
+            AppServerError::Refused { message } => {
+                classify_error(&json!({ "message": message }))
+            }
+            AppServerError::Failed(reason) => CodexFailure::Error(reason),
+        })
 }
 
-pub(crate) fn classify_error(error: &Value) -> CodexFailure {
+pub fn classify_error(error: &Value) -> CodexFailure {
     let message = error
         .get("message")
         .and_then(Value::as_str)
@@ -113,13 +112,13 @@ pub(crate) fn classify_error(error: &Value) -> CodexFailure {
     })
 }
 
-pub(crate) struct CodexLimits {
+pub struct CodexLimits {
     pub plan: Option<String>,
     pub windows: Vec<LimitWindow>,
     pub credits: Option<Credits>,
 }
 
-pub(crate) fn parse_read(result: &Value, now_ms: i64) -> Option<CodexLimits> {
+pub fn parse_read(result: &Value, now_ms: i64) -> Option<CodexLimits> {
     let main = result.get("rateLimits").filter(|v| v.is_object())?;
     let mut limits = parse_snapshot(main, None, now_ms);
     let main_id = field(main, &["limitId", "limit_id"])
@@ -143,7 +142,7 @@ pub(crate) fn parse_read(result: &Value, now_ms: i64) -> Option<CodexLimits> {
     Some(limits)
 }
 
-pub(crate) fn parse_update(params: &Value, now_ms: i64) -> Option<CodexLimits> {
+pub fn parse_update(params: &Value, now_ms: i64) -> Option<CodexLimits> {
     let snapshot = params
         .get("rateLimits")
         .or_else(|| params.get("rate_limits"))
@@ -221,7 +220,7 @@ fn field<'a>(value: &'a Value, names: &[&str]) -> Option<&'a Value> {
         .filter(|v| !v.is_null())
 }
 
-pub(crate) fn plan_label(plan_type: &str) -> Option<String> {
+pub fn plan_label(plan_type: &str) -> Option<String> {
     title_case(plan_type)
 }
 
@@ -263,7 +262,7 @@ fn reset_ms(value: &Value, now_ms: i64) -> Option<i64> {
     Some(now_ms.saturating_add((after.min(31_536_000.0) * 1000.0) as i64))
 }
 
-pub(crate) fn kind_rank(kind: &str) -> u8 {
+pub fn kind_rank(kind: &str) -> u8 {
     match kind {
         KIND_SESSION => 0,
         KIND_WEEKLY => 1,

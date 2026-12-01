@@ -15,8 +15,12 @@ const ICON_LIMIT: usize = 512 << 10;
 const MISS_RETRY: std::time::Duration = std::time::Duration::from_secs(24 * 60 * 60);
 
 fn person(webview: &tauri::Webview) -> Result<String, Failure> {
-    if crate::browser::app_windows::is_person_window(webview.label()) {
-        Ok(super::super::window_account(webview.label()))
+    person_of(webview.label())
+}
+
+fn person_of(label: &str) -> Result<String, Failure> {
+    if crate::browser::app_windows::is_person_window(label) {
+        Ok(super::super::window_account(label))
     } else {
         Err(rejected(
             "not_allowed",
@@ -47,6 +51,10 @@ pub async fn direct_apps_catalog(
     offset: usize,
 ) -> Result<CatalogPage, Failure> {
     person(&webview)?;
+    catalog_for(&search, offset).await
+}
+
+async fn catalog_for(search: &str, offset: usize) -> Result<CatalogPage, Failure> {
     let search = search.trim();
     if search.len() > 100 {
         return Err(rejected("invalid_request", "That search is too long."));
@@ -66,11 +74,16 @@ pub async fn direct_apps_icon(app: tauri::AppHandle, url: String) -> Result<Stri
     if !url.starts_with("https://") || url.len() > 2048 {
         return Err(unusable());
     }
-    let folder = app
-        .path()
-        .app_cache_dir()
-        .map_err(|_| unusable())?
-        .join("app-logos");
+    let cache = app.path().app_cache_dir().map_err(|_| unusable())?;
+    icon_in(&cache, url).await
+}
+
+async fn icon_in(cache: &std::path::Path, url: String) -> Result<String, Failure> {
+    let unusable = || rejected("invalid_request", "That logo can't be shown.");
+    if !url.starts_with("https://") || url.len() > 2048 {
+        return Err(unusable());
+    }
+    let folder = cache.join("app-logos");
     let name = format!("{:x}", sha2::Sha256::digest(url.as_bytes()));
     let file = folder.join(&name);
     if let Ok(saved) = file_access::fs_async::read_to_string(&file).await {
@@ -120,10 +133,8 @@ pub async fn direct_apps_check(
 ) -> Result<HashMap<String, String>, Failure> {
     person(&webview)?;
     let http = http()?;
-    let checks = urls
+    let checks = checkable(urls)
         .into_iter()
-        .filter(|url| url.starts_with("https://"))
-        .take(MAX_CHECKS)
         .map(|url| {
             let http = http.clone();
             async move {
@@ -146,6 +157,13 @@ pub async fn direct_apps_list(
     Ok(list.iter().map(store::Connection::view).collect())
 }
 
+fn checkable(urls: Vec<String>) -> Vec<String> {
+    urls.into_iter()
+        .filter(|url| url.starts_with("https://"))
+        .take(MAX_CHECKS)
+        .collect()
+}
+
 #[derive(Serialize)]
 pub struct Started {
     url: String,
@@ -159,6 +177,19 @@ fn plain_page(address: &str) -> Option<String> {
         .then(|| page.into())
 }
 
+fn connect_request(
+    url: &str,
+    name: &str,
+    done_page: Option<&str>,
+) -> Result<(String, Option<String>), Failure> {
+    let done_page = done_page.and_then(plain_page);
+    let name = name.trim().chars().take(60).collect::<String>();
+    if !url.starts_with("https://") || name.is_empty() {
+        return Err(rejected("invalid_request", "That app can't be connected."));
+    }
+    Ok((name, done_page))
+}
+
 #[tauri::command]
 pub async fn direct_apps_connect(
     app: tauri::AppHandle,
@@ -168,11 +199,7 @@ pub async fn direct_apps_connect(
     done_page: Option<String>,
 ) -> Result<Started, Failure> {
     let account = person(&webview)?;
-    let done_page = done_page.as_deref().and_then(plain_page);
-    let name = name.trim().chars().take(60).collect::<String>();
-    if !url.starts_with("https://") || name.is_empty() {
-        return Err(rejected("invalid_request", "That app can't be connected."));
-    }
+    let (name, done_page) = connect_request(&url, &name, done_page.as_deref())?;
     let http = http()?;
     let found = match oauth::discover(&http, &url).await {
         oauth::Access::Keyless(found) => found,
@@ -258,3 +285,7 @@ pub async fn direct_apps_disconnect(webview: tauri::Webview, id: String) -> Resu
 pub(super) fn test_plain_page(address: &str) -> Option<String> {
     plain_page(address)
 }
+
+#[cfg(test)]
+#[path = "commands_tests.rs"]
+mod seam_tests;

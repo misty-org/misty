@@ -28,7 +28,6 @@ describe("useSpaceConversationChat realtime messages", () => {
   let root: Root;
 
   beforeEach(() => {
-    (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
     apiMocks.conversations.mockReset().mockResolvedValue({ conversations: [] });
     apiMocks.conversationMessages.mockReset().mockResolvedValue({ messages: [] });
     container = document.createElement("div");

@@ -44,11 +44,8 @@ const input = {
   instructions: "",
   icon: "",
   avatar: {},
-  model_mode: "automatic" as const,
-  model_id: "",
   reasoning_effort: "",
   enabled: true,
-  default_run_mode: "ask" as const,
 };
 
 const window = (key: string, spaceId: string | null) =>

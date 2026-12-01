@@ -307,3 +307,7 @@ pub(crate) fn any_pending(store: &database::store::Store) -> bool {
     };
     read().unwrap_or(true)
 }
+
+#[cfg(test)]
+#[path = "requests_tests.rs"]
+mod tests;

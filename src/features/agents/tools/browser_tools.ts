@@ -1,5 +1,4 @@
 import { localAttachmentFile } from "../conversations/composer/local_attachments";
-import { invoke } from "@/native/invoke";
 import {
   argumentsInvalid,
   browserToolFailure,
@@ -9,6 +8,8 @@ import {
   observationFailed,
 } from "./device_failures";
 import { browserToolConfig, buildDeviceJob, settleDeviceJob } from "./device_job";
+import { appPageOfScope } from "../tabs/app_page_scopes";
+import { addressWithoutHost } from "./address_check";
 import { extractionReply } from "./extract_links";
 import { LocalToolRejected, type LocalToolRequest } from "./host";
 import {
@@ -19,47 +20,10 @@ import {
   scopeTaskId,
   type RunEntry,
 } from "./run_contexts";
+import { joinAppPage } from "./tab_tools";
 
 const screenAct = "browser.act";
 const schemaLimit = 16 << 10;
-
-const localSuffixes = [
-  ".local",
-  ".lan",
-  ".home",
-  ".internal",
-  ".intranet",
-  ".corp",
-  ".home.arpa",
-  ".localhost",
-  ".test",
-];
-
-function hostToCheck(raw: string): string | null {
-  let host: string;
-  try {
-    host = new URL(raw.trim()).hostname.toLowerCase().replace(/\.$/, "");
-  } catch {
-    return null;
-  }
-  const address = /^\d{1,3}(\.\d{1,3}){3}$/.test(host) || host.startsWith("[");
-  if (!host || address || !host.includes(".")) return null;
-  return localSuffixes.some((suffix) => host.endsWith(suffix)) ? null : host;
-}
-
-export async function addressWithoutHost(raw: string) {
-  const host = hostToCheck(raw);
-  if (!host) return;
-  const missing = await invoke<boolean>("agent_host_missing", { host }).catch(() => false);
-  if (missing) {
-    throw invalidRequest(
-      `${host} does not exist, so the address is wrong and nothing was opened. Find the site's ` +
-        `real address by searching for its name, then open that. If the site itself is gone (renamed, ` +
-        `merged into another, shut down), do not retry other spellings of the same address: search ` +
-        `for where its coverage lives now, open that, and say so in your answer.`,
-    );
-  }
-}
 
 function checkExtractRequest(input: Record<string, unknown>) {
   const instruction = input.instruction;
@@ -116,11 +80,15 @@ export async function runBrowserTool(request: LocalToolRequest, started: RunEntr
   const scopeId = typeof request.input.scopeId === "string" ? request.input.scopeId : "";
   if (scopeId.length < 8) throw argumentsInvalid();
   let entry = started;
+  const appPage = appPageOfScope(scopeId);
   if (!browserScopeAllowed(entry, scopeId)) {
-    const adopted = await adoptChatTab(entry, scopeId);
+    const adopted = appPage
+      ? await joinAppPage(request, entry, scopeId)
+      : await adoptChatTab(entry, scopeId);
     if (!adopted || !browserScopeAllowed(adopted, scopeId)) throw notAllowed();
     entry = adopted;
   }
+  if (appPage) await appPage.beforeCall(request.runId);
   const context = contextFor(entry, scopeId, name);
   if (!context) throw new LocalToolRejected("invalid_scope", deviceFailureMessage("invalid_scope"));
   const surface = browserToolSurface(entry, scopeId);

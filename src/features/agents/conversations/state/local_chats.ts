@@ -19,8 +19,7 @@ type Kind =
   | "tutor_deck"
   | "tutor_guide"
   | "tutor_job"
-  | "tutor_index"
-  | "studio";
+  | "tutor_index";
 
 async function list<T>(account: string, kind: Kind): Promise<T[]> {
   if (!hasTauriInternals() || !account) return [];

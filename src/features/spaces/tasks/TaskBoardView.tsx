@@ -1,71 +1,108 @@
-import { Plus } from "lucide-react";
-import { Button, TaskBoard, TaskBoardColumn, TaskCard, taskStatusName } from "@misty/ui";
-import { taskFacts } from "./TaskFacts";
+import { Archive, Plus } from "lucide-react";
+import { Button, TaskBoard, TaskBoardColumn, TaskCard } from "@misty/ui";
+import { taskFacts, type TaskChipContext } from "./TaskFacts";
 import type { TaskPeople } from "./TaskFace";
-import type { SpaceTask, TaskLabel, TaskStatus } from "./task_types";
+import { plainPress } from "./TaskList";
+import type { TaskShown } from "./task_display";
+import type { ProjectField, SpaceTask, TaskLabel, TaskStatus } from "./task_types";
 
-const columns: TaskStatus[] = ["todo", "in_progress", "in_review", "done"];
+export interface BoardColumn {
+  id: string;
+  title: string;
+  kind: TaskStatus;
+  tasks: SpaceTask[];
+  count: number;
+}
 
 export function TaskBoardView({
   label,
-  tasks,
-  done,
-  doneCount,
+  columns,
+  all,
+  sortedBy,
+  onOpenTask,
   people,
   labels,
   selectedId,
-  onOpen,
+  pickedIds,
+  hidden,
+  hiddenFields,
+  fieldsOf,
+  chips,
+  movable,
+  onPress,
   onCreate,
   onMove,
+  onArchiveDone,
   menu,
 }: {
   label: string;
-  tasks: SpaceTask[];
-  done: SpaceTask[];
-  doneCount: number;
+  columns: BoardColumn[];
+  all: SpaceTask[];
+  sortedBy?: string;
+  onOpenTask(taskId: string): void;
   people: TaskPeople;
   labels: TaskLabel[];
   selectedId: string | null;
-  onOpen(task: SpaceTask): void;
-  onCreate(status: TaskStatus): void;
-  onMove(taskId: string, status: TaskStatus, beforeId: string | null): void;
+  pickedIds: string[];
+  hidden: TaskShown[];
+  hiddenFields: string[];
+  fieldsOf(task: SpaceTask): ProjectField[];
+  chips: TaskChipContext;
+  movable: boolean;
+  onPress(task: SpaceTask, event: { metaKey: boolean; ctrlKey: boolean; shiftKey: boolean }): void;
+  onCreate(column: BoardColumn): void;
+  onMove(taskId: string, columnId: string, beforeId: string | null): void;
+  onArchiveDone?(tasks: SpaceTask[]): void;
   menu(task: SpaceTask): React.ReactNode;
 }) {
-  const cardsFor = (status: TaskStatus) =>
-    status === "done" ? done : tasks.filter((task) => task.status === status);
   return (
     <TaskBoard
       label={label}
-      className="h-full px-4 pt-2 pb-4"
-      onMove={(cardId, column, before) => onMove(cardId, column as TaskStatus, before)}
+      className="min-h-0 flex-1 px-4 py-4"
+      onMove={movable ? (cardId, column, before) => onMove(cardId, column, before) : undefined}
+      sortedBy={sortedBy}
     >
-      {columns.map((status) => {
-        const cards = cardsFor(status);
+      {columns.map((column) => {
+        const cards = column.tasks;
+        const final = column.kind === "done";
         return (
           <TaskBoardColumn
-            key={status}
-            id={status}
-            status={status}
-            title={taskStatusName(status)}
-            count={status === "done" ? doneCount : cards.length}
-            onAdd={status === "done" ? undefined : () => onCreate(status)}
-            addLabel="New task"
+            key={column.id}
+            id={column.id}
+            status={column.kind}
+            title={column.title}
+            count={column.count}
+            onAdd={final ? undefined : () => onCreate(column)}
+            action={
+              final && onArchiveDone && cards.length
+                ? { label: "Archive all completed", icon: Archive, onSelect: () => onArchiveDone(cards) }
+                : undefined
+            }
+            addLabel="Add task"
             footer={
-              status === "todo" ? (
-                <Button variant="quiet" size="sm" icon={Plus} onClick={() => onCreate("todo")}>
-                  New task
+              final ? undefined : (
+                <Button variant="quiet" size="sm" icon={Plus} onClick={() => onCreate(column)}>
+                  Add task
                 </Button>
-              ) : undefined
+              )
             }
           >
             {cards.map((task) => (
               <TaskCard
                 key={task.id}
                 id={task.id}
-                {...taskFacts(task, people, labels)}
+                {...taskFacts(task, people, labels, {
+                  hidden,
+                  hiddenFields,
+                  fields: fieldsOf(task),
+                  chips,
+                  checked: pickedIds.includes(task.id),
+                  subtasksOf: (parent) => all.filter((item) => item.parent_task_id === parent.id),
+                  onOpenTask,
+                })}
                 status={task.status}
                 selected={task.id === selectedId}
-                onOpen={() => onOpen(task)}
+                onOpen={(event) => onPress(task, event ?? plainPress)}
                 menu={() => menu(task)}
               />
             ))}

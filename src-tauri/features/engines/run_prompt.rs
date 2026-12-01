@@ -38,6 +38,51 @@ pub(super) fn with_history(prompt: String, history: &Value) -> String {
     )
 }
 
+pub(super) fn with_project(
+    prompt: String,
+    project: Option<&super::project_clones::ChatProject>,
+    branch: Option<&str>,
+    resumed: bool,
+) -> String {
+    let Some(project) = project.filter(|_| !resumed) else {
+        return prompt;
+    };
+    let name = project.name.trim();
+    let named = match (name.is_empty(), project.key.is_empty()) {
+        (false, false) => format!("{name} ({})", project.key),
+        (false, true) => name.to_owned(),
+        (true, false) => project.key.clone(),
+        (true, true) => "a Project".to_owned(),
+    };
+    let mut lines = vec![format!("This thread works in {named}, a Project of this Space.")];
+    lines.push(match (project.repo.is_empty(), branch) {
+        (false, Some(branch)) => format!(
+            "Its code is the GitHub repository {}, and this folder is your own git worktree of it on the branch {branch}.",
+            project.repo
+        ),
+        (false, None) => format!("Its code is the GitHub repository {}.", project.repo),
+        (true, Some(branch)) => format!(
+            "It has no GitHub repository. This folder is your own git worktree of the Project's folder on this computer, on the branch {branch}."
+        ),
+        (true, None) => {
+            "It has no GitHub repository. This folder is the Project's folder on this computer.".to_owned()
+        }
+    });
+    if !project.key.is_empty() {
+        lines.push(format!(
+            "Its tasks are read and changed with the task tools, naming the project {}.",
+            project.key
+        ));
+    }
+    if !project.task.is_empty() {
+        lines.push(format!(
+            "This thread is for the task {task}: read it in full with task_get {task}, through misty_call, and keep it current as you work.",
+            task = project.task
+        ));
+    }
+    format!("{prompt}\n\n# Your project\n{}", lines.join(" "))
+}
+
 pub(super) fn with_agent(prompt: String, agent: &Value, resumed: bool) -> String {
     let name = agent["name"].as_str().unwrap_or("").trim();
     if name.is_empty() {

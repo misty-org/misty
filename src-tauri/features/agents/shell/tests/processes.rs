@@ -22,7 +22,7 @@ async fn commands_have_no_network_and_a_clean_environment() {
             !matches!(
                 *name,
                 "PWD" | "SHLVL" | "_" | "OLDPWD" | "__CF_USER_TEXT_ENCODING"
-            )
+            ) && !name.starts_with("__LLVM_PROFILE")
         })
         .collect();
     assert_eq!(names.len(), 5, "only what Misty set: {names:?}");

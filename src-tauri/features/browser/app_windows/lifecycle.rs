@@ -170,11 +170,7 @@ pub fn window_event(window: &Window, event: &tauri::WindowEvent) {
         _ => {}
     }
     match event {
-        tauri::WindowEvent::Focused(true) => {
-            if let Ok(mut state) = lock_registry() {
-                state.last_focused = Some(label.into());
-            }
-        }
+        tauri::WindowEvent::Focused(true) => note_focused(label),
         tauri::WindowEvent::Destroyed => {
             window_geometry::forget(label);
             crate::app::macos_window_effects::mac_rounded_corners::forget_window(label);
@@ -186,30 +182,40 @@ pub fn window_event(window: &Window, event: &tauri::WindowEvent) {
             if QUITTING.load(Ordering::SeqCst) {
                 return;
             }
-            let was_host = host_window().as_deref() == Some(label);
-            let closed = forget_current(label);
-            if was_host {
-                if let Some(next) = host_window() {
-                    let _ = window.app_handle().emit_to(next.as_str(), HOST_EVENT, ());
-                }
-            }
-            if let Ok(mut state) = lock_registry() {
-                if state.last_focused.as_deref() == Some(label) {
-                    state.last_focused = None;
-                }
-                if let Some(closed) = closed {
-                    state
-                        .orphans
-                        .entry(parsed.profile.clone())
-                        .or_default()
-                        .push(closed.window_id);
-                }
-                save(&state);
-            }
-            emit_to_profile(window.app_handle(), &parsed.profile, ORPHANS_EVENT, ());
+            note_closed(window.app_handle(), label, &parsed.profile);
         }
         _ => {}
     }
+}
+
+fn note_focused(label: &str) {
+    if let Ok(mut state) = lock_registry() {
+        state.last_focused = Some(label.into());
+    }
+}
+
+fn note_closed<R: Runtime>(app: &AppHandle<R>, label: &str, profile: &str) {
+    let was_host = host_window().as_deref() == Some(label);
+    let closed = forget_current(label);
+    if was_host {
+        if let Some(next) = host_window() {
+            let _ = app.emit_to(next.as_str(), HOST_EVENT, ());
+        }
+    }
+    if let Ok(mut state) = lock_registry() {
+        if state.last_focused.as_deref() == Some(label) {
+            state.last_focused = None;
+        }
+        if let Some(closed) = closed {
+            state
+                .orphans
+                .entry(profile.to_owned())
+                .or_default()
+                .push(closed.window_id);
+        }
+        save(&state);
+    }
+    emit_to_profile(app, profile, ORPHANS_EVENT, ());
 }
 
 pub fn quitting() {
@@ -219,3 +225,7 @@ pub fn quitting() {
         save(&state);
     }
 }
+
+#[cfg(test)]
+#[path = "lifecycle/window_tests.rs"]
+mod window_tests;

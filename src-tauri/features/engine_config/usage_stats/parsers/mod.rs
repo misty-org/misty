@@ -1,15 +1,15 @@
 // Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong).
 // See NOTICE.
 
-pub(crate) mod claude;
-pub(crate) mod codex;
+pub mod claude;
+pub mod codex;
 
 use super::types::{Engine, UsageEvent};
 use serde::{Deserialize, Deserializer};
 use std::collections::HashMap;
 
 #[derive(Debug, Default)]
-pub(crate) struct ParseCtx {
+pub struct ParseCtx {
     pub codex_roots: HashMap<String, String>,
     pub new_lineage: Vec<(String, String)>,
 }
@@ -33,7 +33,7 @@ impl ParseCtx {
     }
 }
 
-pub(crate) enum FileParser {
+pub enum FileParser {
     Claude(claude::ClaudeParser),
     Codex(codex::CodexParser),
 }
@@ -68,7 +68,7 @@ impl FileParser {
     }
 }
 
-pub(crate) fn contains(haystack: &[u8], needle: &[u8]) -> bool {
+pub fn contains(haystack: &[u8], needle: &[u8]) -> bool {
     if needle.is_empty() || haystack.len() < needle.len() {
         return needle.is_empty();
     }
@@ -78,34 +78,34 @@ pub(crate) fn contains(haystack: &[u8], needle: &[u8]) -> bool {
         .any(|window| window[0] == first && window == needle)
 }
 
-pub(crate) fn clean(value: Option<&str>) -> Option<String> {
+pub fn clean(value: Option<&str>) -> Option<String> {
     value
         .map(str::trim)
         .filter(|s| !s.is_empty())
         .map(str::to_string)
 }
 
-pub(crate) fn de_count<'de, D: Deserializer<'de>>(deserializer: D) -> Result<i64, D::Error> {
+pub fn de_count<'de, D: Deserializer<'de>>(deserializer: D) -> Result<i64, D::Error> {
     let value = serde_json::Value::deserialize(deserializer)?;
     Ok(count_of(&value))
 }
 
 const MAX_TOKENS_PER_EVENT: f64 = 1e10;
 
-pub(crate) fn count_of(value: &serde_json::Value) -> i64 {
+pub fn count_of(value: &serde_json::Value) -> i64 {
     match value.as_f64() {
         Some(n) if n.is_finite() && n > 0.0 && n <= MAX_TOKENS_PER_EVENT => n.floor() as i64,
         _ => 0,
     }
 }
 
-pub(crate) fn de_opt_string<'de, D: Deserializer<'de>>(
+pub fn de_opt_string<'de, D: Deserializer<'de>>(
     deserializer: D,
 ) -> Result<Option<String>, D::Error> {
     let value = serde_json::Value::deserialize(deserializer)?;
     Ok(clean(value.as_str()))
 }
 
-pub(crate) fn model_or_unknown(model: Option<String>) -> String {
+pub fn model_or_unknown(model: Option<String>) -> String {
     model.unwrap_or_else(|| "unknown".to_string())
 }

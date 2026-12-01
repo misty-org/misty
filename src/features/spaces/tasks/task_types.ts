@@ -57,6 +57,10 @@ export interface SpaceTask {
   assignee_user_id?: string;
   assignee_agent_id?: string;
   agent_thread_id?: string;
+  column_id?: string;
+  recurrence?: TaskRecurrence;
+  fields: Record<string, string>;
+  start_on?: string;
   due_on?: string;
   parent_task_id?: string;
   created_by_user_id?: string;
@@ -119,11 +123,131 @@ export interface TaskActivity {
   created_at: string;
 }
 
+export interface TaskSummary {
+  id: string;
+  key: string;
+  title: string;
+  status: TaskStatus;
+  priority: TaskPriority;
+  assignee_user_id?: string;
+  assignee_agent_id?: string;
+}
+
+export type TaskRelationKind = "blocks" | "blocked_by" | "related";
+
+export interface TaskRelation {
+  id: string;
+  kind: "blocks" | "related";
+  direction: "out" | "in";
+  task: TaskSummary;
+  created_at: string;
+}
+
+export function relationKind(relation: TaskRelation): TaskRelationKind {
+  if (relation.kind === "related") return "related";
+  return relation.direction === "out" ? "blocks" : "blocked_by";
+}
+
+export interface TaskLink {
+  id: string;
+  url: string;
+  title: string;
+  created_by_user_id?: string;
+  created_by_agent_id?: string;
+  created_at: string;
+}
+
+export interface TaskAttachment {
+  id: string;
+  name: string;
+  mime_type: string;
+  byte_size: number;
+  uploader_user_id: string;
+  created_at: string;
+}
+
 export interface TaskDetail {
   task: SpaceTask;
   subtasks: SpaceTask[];
   comments: TaskComment[];
   activity: TaskActivity[];
+  relations: TaskRelation[];
+  links: TaskLink[];
+  attachments: TaskAttachment[];
+  ancestors: TaskSummary[];
+  time_entries: TaskTimeEntry[];
+}
+
+export interface TaskTimeEntry {
+  id: string;
+  user_id?: string;
+  started_at: string;
+  ended_at?: string;
+  note: string;
+}
+
+export interface TaskRecurrence {
+  frequency: "daily" | "weekly" | "monthly" | "yearly";
+  interval: number;
+  weekdays?: number[];
+  time_zone?: string;
+}
+
+export type ColumnKind = "todo" | "in_progress" | "in_review" | "done";
+
+export interface ProjectColumn {
+  id: string;
+  name: string;
+  kind: ColumnKind;
+  position: number;
+}
+
+export type FieldKind = "text" | "number" | "date" | "select" | "multiselect" | "checkbox";
+
+export interface ProjectField {
+  id: string;
+  name: string;
+  kind: FieldKind;
+  options: string[];
+  hidden_options: string[];
+  required: boolean;
+  default_value: string;
+  position: number;
+}
+
+export interface ProjectRule {
+  event: "pr_opened" | "pr_merged";
+  column_id: string;
+}
+
+export type ProjectAccess = "everyone" | "picked";
+
+export interface ProjectSetup {
+  project_id: string;
+  icon: string;
+  include_subtasks: boolean;
+  issue_sync?: boolean;
+  issue_sync_since?: string;
+  access?: ProjectAccess;
+  members?: string[];
+  columns: ProjectColumn[];
+  fields: ProjectField[];
+  rules: ProjectRule[];
+}
+
+export const defaultColumns: ProjectColumn[] = [
+  { id: "", name: "Todo", kind: "todo", position: 0 },
+  { id: "", name: "In progress", kind: "in_progress", position: 1 },
+  { id: "", name: "In review", kind: "in_review", position: 2 },
+  { id: "", name: "Done", kind: "done", position: 3 },
+];
+
+export function taskColumn(task: SpaceTask, setup: ProjectSetup | undefined): ProjectColumn | undefined {
+  const columns = setup?.columns ?? defaultColumns;
+  return (
+    (task.column_id ? columns.find((column) => column.id === task.column_id) : undefined) ??
+    columns.find((column) => column.kind === task.status)
+  );
 }
 
 export interface TaskChange {
@@ -135,6 +259,10 @@ export interface TaskChange {
   assignee_user_id?: string;
   assignee_agent_id?: string;
   agent_thread_id?: string;
+  column_id?: string;
+  recurrence?: TaskRecurrence | null;
+  fields?: Record<string, string>;
+  start_on?: string;
   due_on?: string;
   parent_task_id?: string;
   label_ids?: string[];
@@ -146,4 +274,16 @@ export interface TaskChange {
 
 export function taskIsOpen(task: SpaceTask): boolean {
   return task.status !== "done" && task.status !== "canceled";
+}
+
+export interface TaskFeedItem {
+  id: string;
+  kind: string;
+  task: TaskSummary;
+  actor_user_id?: string;
+  actor_agent_id?: string;
+  actor_github?: string;
+  data?: Record<string, unknown>;
+  body?: string;
+  created_at: string;
 }

@@ -49,8 +49,8 @@ pub(crate) fn requested(uri: &tauri::http::Uri) -> Option<(String, String)> {
     Some((account, path.as_ref().to_str()?.to_owned()))
 }
 
-async fn serve(
-    app: &tauri::AppHandle,
+async fn serve<R: tauri::Runtime>(
+    app: &tauri::AppHandle<R>,
     request: &Request<Vec<u8>>,
     origin: &str,
 ) -> Result<Response<Cow<'static, [u8]>>, StatusCode> {
@@ -119,3 +119,7 @@ mod tests {
         assert!(requested(&uri("misty-file://localhost/relative.png?account=a")).is_none());
     }
 }
+
+#[cfg(test)]
+#[path = "file_protocol_tests.rs"]
+mod serve_tests;

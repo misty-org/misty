@@ -11,8 +11,6 @@ import { EditorSkeleton } from "../PanelSkeletons";
 import { errorText } from "../project_api";
 import { imageFileUrl, type FileContent } from "../files/files_api";
 import { fileName, useFilesStore } from "../files/files_store";
-import { editorCommands } from "./editor_commands";
-import { useEditorAddons, type EditorAddon, type EditorAppearance } from "./editor_addons";
 import { useEditorWordWrap } from "./editor_settings";
 import { BinaryFileView, ImageFileView } from "./EditorFallbackViews";
 import {
@@ -44,27 +42,11 @@ import { FileEditorHeader } from "./FileEditorHeader";
 import { HtmlPreview } from "./HtmlPreview";
 import { MarkdownPreview } from "./MarkdownPreview";
 
-export interface EditorPaneActions {
-  close(path: string): void;
-  quickOpen(): void;
-}
-
-export default function EditorPane({
-  path,
-  appearance = "panel",
-  actions,
-}: {
-  path: string;
-  appearance?: EditorAppearance;
-  actions?: EditorPaneActions;
-}) {
+export default function EditorPane({ path }: { path: string }) {
   const entry = useFilesStore((state) => state.fileStates[path]);
-  const root = useFilesStore((state) => state.root);
   const reloadFile = useFilesStore((state) => state.reloadFile);
   const wordWrap = useEditorWordWrap((state) => state.value);
   const setWordWrap = useEditorWordWrap((state) => state.set);
-  const diskText = entry?.content?.kind === "text" ? (entry.content.text ?? "") : "";
-  const addon = useEditorAddons({ path, root, appearance, diskText });
   if (entry?.error) {
     return (
       <Text
@@ -84,12 +66,9 @@ export default function EditorPane({
   if (!entry?.content) return <EditorSkeleton path={path} />;
   return (
     <FileEditor
-      key={`${path}:${entry.loadNonce}:${addon.document?.key ?? ""}`}
+      key={`${path}:${entry.loadNonce}`}
       path={path}
       content={entry.content}
-      appearance={appearance}
-      addon={addon}
-      actions={actions}
       wordWrap={wordWrap}
       onToggleWordWrap={() => setWordWrap((wrap) => !wrap)}
     />
@@ -99,17 +78,11 @@ export default function EditorPane({
 function FileEditor({
   path,
   content,
-  appearance,
-  addon,
-  actions,
   wordWrap,
   onToggleWordWrap,
 }: {
   path: string;
   content: FileContent;
-  appearance: EditorAppearance;
-  addon: EditorAddon;
-  actions?: EditorPaneActions;
   wordWrap: boolean;
   onToggleWordWrap(): void;
 }) {
@@ -123,7 +96,7 @@ function FileEditor({
   const isHtml = isHtmlFile(name);
   const canPreview = canPreviewFile(name);
 
-  const startText = addon.document?.text ?? content.text ?? "";
+  const startText = content.text ?? "";
   const [draft, setDraft] = useState(startText);
   const [savedText, setSavedText] = useState(startText);
   const [saving, setSaving] = useState(false);
@@ -229,8 +202,7 @@ function FileEditor({
     close: () => closeEditorSearch(),
   });
 
-  const savesItself = Boolean(addon.savesItself);
-  const dirty = !readOnly && !savesItself && draft !== savedText;
+  const dirty = !readOnly && draft !== savedText;
   const save = useCallback(async () => {
     setSaving(true);
     setSaveError(null);
@@ -246,12 +218,10 @@ function FileEditor({
   const saveRef = useRef(save);
   const dirtyRef = useRef(dirty);
   const savingRef = useRef(saving);
-  const actionsRef = useRef(actions);
   useEffect(() => {
     saveRef.current = save;
     dirtyRef.current = dirty;
     savingRef.current = saving;
-    actionsRef.current = actions;
   });
 
   const searchExtensions = useMemo(
@@ -272,37 +242,16 @@ function FileEditor({
       ]),
     [],
   );
-  const commands = useMemo(
-    () =>
-      editorCommands.of({
-        save: () => {
-          if (dirtyRef.current && !savingRef.current) void saveRef.current();
-        },
-        close: () => actionsRef.current?.close(path),
-        quickOpen: () => actionsRef.current?.quickOpen(),
-      }),
-    [path],
-  );
   const extensions = useMemo(
     () => [
-      ...(appearance === "panel" ? [PANEL_THEME] : []),
+      PANEL_THEME,
       LINE_SELECTION,
       saveKeymap,
-      commands,
       ...languageExtension,
       ...searchExtensions,
       ...(wordWrap ? [EditorView.lineWrapping] : []),
-      ...addon.extensions,
     ],
-    [
-      appearance,
-      languageExtension,
-      wordWrap,
-      searchExtensions,
-      saveKeymap,
-      commands,
-      addon.extensions,
-    ],
+    [languageExtension, wordWrap, searchExtensions, saveKeymap],
   );
 
   useEffect(() => {
@@ -391,7 +340,6 @@ function FileEditor({
         onToggleSearch={() => setPreviewSearchOpen((open) => !open)}
         wordWrap={wordWrap}
         onToggleWordWrap={onToggleWordWrap}
-        appearance={appearance}
       />
       {saveError ? (
         <Text
@@ -435,7 +383,7 @@ function FileEditor({
               className="min-h-0 flex-1 overflow-hidden"
               height="100%"
               value={draft}
-              theme={appearance === "page" ? "none" : "dark"}
+              theme="dark"
               onCreateEditor={(view) => {
                 editorRef.current = view;
                 setEditorView(view);

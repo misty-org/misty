@@ -1,4 +1,6 @@
 pub(crate) mod device;
+#[cfg(test)]
+pub(crate) mod fake_server;
 mod http;
 mod link;
 

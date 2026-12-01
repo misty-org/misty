@@ -22,7 +22,6 @@ pub(super) fn raws(event: notify::Event, roots: &[Root]) -> Vec<Raw> {
             .map(|path| Raw::new(path, Change::Overflow, 0))
             .collect();
     }
-    let cookie = event.tracker();
     let change = match event.kind {
         EventKind::Access(_) | EventKind::Other => return Vec::new(),
         EventKind::Create(_) => Change::Created,
@@ -34,7 +33,6 @@ pub(super) fn raws(event: notify::Event, roots: &[Root]) -> Vec<Raw> {
             return match (paths.next(), paths.next()) {
                 (Some(from), Some(to)) => vec![Raw {
                     to: Some(to),
-                    cookie,
                     ..Raw::new(from, Change::Renamed(Half::Unknown), 0)
                 }],
                 _ => Vec::new(),
@@ -46,9 +44,6 @@ pub(super) fn raws(event: notify::Event, roots: &[Root]) -> Vec<Raw> {
     event
         .paths
         .into_iter()
-        .map(|path| Raw {
-            cookie,
-            ..Raw::new(path, change, 0)
-        })
+        .map(|path| Raw::new(path, change, 0))
         .collect()
 }

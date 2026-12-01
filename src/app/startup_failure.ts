@@ -5,7 +5,7 @@ export function showStartupFailure(reload = () => window.location.reload()) {
   panel.setAttribute("role", "alert");
   panel.style.cssText = [
     "min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center",
-    "gap:14px;padding:32px;box-sizing:border-box;background:#131313;color:#eee",
+    "gap:14px;padding:32px;box-sizing:border-box;background:#0f0f11;color:#eee",
     "font:14px/1.5 system-ui;text-align:center",
   ].join(";");
   const title = document.createElement("h1");

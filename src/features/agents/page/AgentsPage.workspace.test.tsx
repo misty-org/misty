@@ -29,6 +29,9 @@ it("opens straight into the agent's New task conversation without a directory", 
   expect(screen.queryByRole("region", { name: "Task" })).toBeNull();
   expect(screen.queryByRole("button", { name: "Show task panel" })).toBeNull();
   expect(screen.queryByRole("button", { name: "Spaces" })).toBeNull();
+  expect(screen.queryByRole("tablist")).toBeNull();
+  expect(screen.queryByLabelText("Search all")).toBeNull();
+  expect(screen.queryByText("Browse all agents")).toBeNull();
 });
 
 it("opens an agent's settings from a link, not from the chat", async () => {
@@ -101,8 +104,15 @@ it("opens Files from links, with no title bar", () => {
   expect(composer()).toBeTruthy();
 });
 
-it("opens the chat from an old studio link", () => {
-  renderAgentsPage("/agents?view=studio");
-  expect(currentLocation()).toBe("/agents");
+it("opens the chat for old automation links and leaves the link as it was", () => {
+  renderAgentsPage("/agents?view=automations&automation=flow-1");
+  expect(currentLocation()).toBe("/agents?view=automations&automation=flow-1");
   expect(document.querySelector(".agent-studio")?.getAttribute("data-page")).toBe("task");
+  expect(screen.queryByLabelText("Automations workspace")).toBeNull();
+});
+
+it("opens the chat for an old activity link, with no connections sheet", () => {
+  renderAgentsPage("/agents?view=activity");
+  expect(document.querySelector(".agent-studio")?.getAttribute("data-page")).toBe("task");
+  expect(screen.queryByLabelText("Tool connections sheet")).toBeNull();
 });

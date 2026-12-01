@@ -181,3 +181,7 @@ fn injection_end(text: &str, start: usize) -> Option<usize> {
     }
     None
 }
+
+#[cfg(test)]
+#[path = "gemini_commands_tests.rs"]
+mod tests;

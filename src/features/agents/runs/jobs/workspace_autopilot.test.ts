@@ -9,7 +9,7 @@ const mocks = vi.hoisted(() => ({
   watch: [] as Array<() => void>,
 }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke: mocks.invoke }));
-vi.mock("@/shared/platform/tauri", () => ({ hasTauriInternals: () => true }));
+vi.mock("@/shared/platform/tauri", () => import("@/tests/mocks/tauri_host"));
 vi.mock("@/features/agents/conversations/context/screen_context", () => ({
   screenStatus: async () => ({ supported: true, allowed: true }),
 }));

@@ -328,3 +328,7 @@ pub fn clear_old_agent_folders(store: &Store) -> Result<(), String> {
         .map(|_| ())
         .map_err(text)
 }
+
+#[cfg(test)]
+#[path = "store_tests.rs"]
+mod tests;

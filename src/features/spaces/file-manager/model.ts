@@ -16,7 +16,6 @@ export type FilesPlace =
   | { kind: "screenshots" }
   | { kind: "videos" }
   | { kind: "album"; id: string; name: string }
-  | { kind: "person"; id: string; name: string }
   | { kind: "map" }
   | { kind: "tag"; name: string; color: number }
   | { kind: "trash" }
@@ -116,8 +115,6 @@ export function placeKey(place: FilesPlace): string {
       return `tag:${place.name}`;
     case "album":
       return `album:${place.id}`;
-    case "person":
-      return `person:${place.id}`;
     case "source":
       return `source:${place.source}:${place.photos ? "photos" : place.path}`;
     default:

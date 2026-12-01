@@ -332,6 +332,7 @@ export function SpaceChat({
         content: (
           <ChatThreadColumn
             spaceId={spaceId}
+            threadId={threadRootId}
             root={scope.messages.find((message) => message.id === threadRootId) ?? threadSnapshot}
             replies={threadState.replies}
             loading={threadState.loading}

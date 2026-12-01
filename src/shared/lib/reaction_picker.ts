@@ -1,7 +1,10 @@
-import type { ComponentType, ReactElement } from "react";
+import type { ComponentType, ReactElement, ReactNode } from "react";
 
 export type ReactionPicker = ComponentType<{
   children?: ReactElement;
+  anchor?: ReactNode;
+  open?: boolean;
+  onOpenChange?(open: boolean): void;
   onSelect(emoji: string): void;
 }>;
 

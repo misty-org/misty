@@ -131,8 +131,8 @@ export const bottomBarItems: Record<BottomBarItemId, BarItem> = {
     Item: Browsing,
   },
   tutor: {
-    label: "Tutor",
-    description: "While Tutor is on: listening, thinking or speaking.",
+    label: "Cursor",
+    description: "While the agent on the cursor is on: listening, thinking or speaking.",
     icon: MousePointer2,
     side: "start",
     Item: TutorStatus,

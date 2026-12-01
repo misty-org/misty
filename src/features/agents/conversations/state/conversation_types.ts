@@ -127,7 +127,7 @@ export interface GlobalAiConversation {
   markedUnread?: boolean;
   pinnedAt?: string;
   archivedAt?: string;
-  place?: "studio" | "tutor";
+  place?: "tutor";
   keptOnDeviceId?: string;
   historyNotes?: unknown;
   modelId?: string;

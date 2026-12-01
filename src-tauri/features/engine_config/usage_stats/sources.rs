@@ -7,19 +7,19 @@ use std::path::{Path, PathBuf};
 const MAX_DEPTH: usize = 8;
 
 #[derive(Debug, Clone)]
-pub(crate) struct SourceSpec {
+pub struct SourceSpec {
     pub engine: Engine,
     pub roots: Vec<PathBuf>,
 }
 
 #[derive(Debug, Clone)]
-pub(crate) struct FoundFile {
+pub struct FoundFile {
     pub path: PathBuf,
     pub root: PathBuf,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) enum RootState {
+pub enum RootState {
     Ok,
     Missing,
     Denied(String),
@@ -27,7 +27,7 @@ pub(crate) enum RootState {
 }
 
 #[derive(Debug, Clone)]
-pub(crate) struct Discovery {
+pub struct Discovery {
     pub files: Vec<FoundFile>,
     pub roots: Vec<(PathBuf, RootState)>,
 }
@@ -40,7 +40,7 @@ impl Discovery {
     }
 }
 
-pub(crate) fn default_specs() -> Vec<SourceSpec> {
+pub fn default_specs() -> Vec<SourceSpec> {
     Engine::ALL
         .into_iter()
         .map(|engine| SourceSpec {
@@ -54,12 +54,12 @@ fn default_roots(engine: Engine) -> Vec<PathBuf> {
     match engine {
         Engine::Claude => {
             vec![
-                crate::engine_config::support::engine_home(Some("CLAUDE_CONFIG_DIR"), ".claude")
+                crate::support::engine_home(Some("CLAUDE_CONFIG_DIR"), ".claude")
                     .join("projects"),
             ]
         }
         Engine::Codex => {
-            let homes = vec![crate::engine_config::support::codex_home()];
+            let homes = vec![crate::support::codex_home()];
             homes
                 .into_iter()
                 .flat_map(|home| [home.join("sessions"), home.join("archived_sessions")])
@@ -68,7 +68,7 @@ fn default_roots(engine: Engine) -> Vec<PathBuf> {
     }
 }
 
-pub(crate) fn discover(spec: &SourceSpec) -> Discovery {
+pub fn discover(spec: &SourceSpec) -> Discovery {
     let mut files = Vec::new();
     let mut roots = Vec::new();
     for root in &spec.roots {
@@ -135,7 +135,7 @@ fn root_error(error: std::io::Error) -> RootState {
     }
 }
 
-pub(crate) fn status_of(
+pub fn status_of(
     spec: &SourceSpec,
     discovery: &Discovery,
     last_scan_at: Option<i64>,

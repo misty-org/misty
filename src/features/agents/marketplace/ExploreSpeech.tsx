@@ -1,24 +1,8 @@
 import { openSettings } from "@/features/settings";
-import {
-  personLanguages,
-  rankHearing,
-  useVoicebox,
-  useVoiceboxProgress,
-  VOICEBOX_APP_ID,
-  type HearingModelView,
-  type VoiceboxState,
-} from "@/features/voice";
-import {
-  AppLogoImage,
-  Button,
-  StoreCard,
-  StoreCards,
-  StoreSection,
-  StoreSkeleton,
-  Text,
-} from "@misty/ui";
-import { AppLogo, megabytes, useAppAction } from "./ExploreApps";
-import { exploreApps, type ExploreCatalogApp, type ExploreInstalledApps } from "./explore_apps";
+import { personLanguages, rankHearing, type HearingModelView } from "@/features/voice";
+import { Button, StoreCard, StoreCards, StoreSection, StoreSkeleton, Text } from "@misty/ui";
+import { inUseFirst, useExploreModels } from "./explore_models";
+import { ModelCard } from "./ExploreModels";
 import { useExploreNav } from "./explore_view";
 import { ActionButton } from "./ListingRows";
 import { MakerTile, pluginMaker } from "./PluginMaker";
@@ -64,77 +48,23 @@ export function HearingCard({ model, current }: { model: HearingModelView; curre
   );
 }
 
-function VoiceboxCard({
-  apps,
-  app,
-  voicebox,
-}: {
-  apps: ExploreInstalledApps;
-  app: ExploreCatalogApp;
-  voicebox: VoiceboxState | null;
-}) {
-  const nav = useExploreNav();
-  const serving = useVoiceboxProgress();
-  const { action, dialog } = useAppAction(apps, app);
-  const installed = voicebox?.installed ?? apps.versionOf(app.id) !== undefined;
-  const shown = serving
-    ? {
-        label: "Get",
-        variant: "get" as const,
-        progress: { value: serving.total ? serving.received / serving.total : 0 },
-        onClick: () => undefined,
-      }
-    : action?.label === "Open"
-      ? null
-      : action;
-  const line =
-    voicebox && !voicebox.runsHere
-      ? "Doesn't run on this computer"
-      : installed
-        ? `In use, ${megabytes(app.size)}`
-        : `${app.description ?? "Speaks for Misty"}, ${megabytes(app.size)}`;
-  return (
-    <>
-      <StoreCard
-        logo={<AppLogo app={app} size="item" />}
-        title={app.name}
-        state={installed && voicebox?.runsHere !== false ? "on" : undefined}
-        line={line}
-        action={
-          voicebox?.runsHere === false ? null : <ActionButton action={shown} label={app.name} />
-        }
-        onOpen={() => nav.open({ kind: "apps", id: app.id })}
-      />
-      {dialog}
-    </>
-  );
-}
-
-function Voices({ spaceId }: { spaceId: string }) {
-  const apps = exploreApps().useExploreInstalledApps(spaceId);
-  const voicebox = useVoicebox();
-  const app = apps.listed.find((one) => one.id === VOICEBOX_APP_ID);
-  if (!apps.loaded && !apps.error) return <StoreSkeleton label="Voices" look="cards" items={1} />;
-  if (!app && !voicebox?.installed) return null;
+function Voices() {
+  const { models } = useExploreModels();
+  if (!models) return <StoreSkeleton label="Voices" look="cards" items={1} />;
+  const listed = inUseFirst(models.filter((model) => model.group === "voice"));
+  if (!listed.length) return null;
   return (
     <StoreSection title="Voices">
       <StoreCards label="Voices">
-        {app ? (
-          <VoiceboxCard apps={apps} app={app} voicebox={voicebox} />
-        ) : (
-          <StoreCard
-            logo={<AppLogoImage name="Voicebox" size="item" />}
-            title="Voicebox"
-            state="on"
-            line="In use"
-          />
-        )}
+        {listed.map((model) => (
+          <ModelCard key={model.id} model={model} />
+        ))}
       </StoreCards>
     </StoreSection>
   );
 }
 
-export function SpeechPage({ spaceId }: { spaceId: string }) {
+export function SpeechPage() {
   const { catalog, error, settings } = useSpeech();
   if (!catalog)
     return error ? (
@@ -169,7 +99,7 @@ export function SpeechPage({ spaceId }: { spaceId: string }) {
           ))}
         </StoreCards>
       </StoreSection>
-      <Voices spaceId={spaceId} />
+      <Voices />
       <Text as="p" size="meta" tone="muted" wrap className="m-0">
         Speech runs on this computer. Nothing you say leaves it.
       </Text>

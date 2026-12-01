@@ -151,8 +151,6 @@ import {
 import { clearTerminalSessionState, receiveTerminalOutput } from "./sessions";
 import { TERMINAL_GONE } from "./terminal_api";
 
-(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-
 const ID = "tab-1";
 const CWD = "/tmp/project";
 
@@ -191,8 +189,9 @@ describe("TerminalView wiring", () => {
 
   async function started() {
     await act(async () => {
-      await vi.waitFor(() => expect(apiMocks.open).toHaveBeenCalled(), { timeout: 2000 });
+      await vi.advanceTimersByTimeAsync(350);
     });
+    expect(apiMocks.open).toHaveBeenCalled();
   }
 
   async function unmount() {
@@ -205,6 +204,7 @@ describe("TerminalView wiring", () => {
   }
 
   beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "requestAnimationFrame"] });
     xtermMocks.instances.length = 0;
     xtermMocks.fits.length = 0;
     resizeMocks.callbacks.length = 0;
@@ -223,6 +223,7 @@ describe("TerminalView wiring", () => {
 
   afterEach(async () => {
     if (root) await unmount();
+    vi.useRealTimers();
     vi.unstubAllGlobals();
   });
 
@@ -276,7 +277,7 @@ describe("TerminalView wiring", () => {
     expect(apiMocks.resize).not.toHaveBeenCalled();
 
     await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 170));
+      await vi.advanceTimersByTimeAsync(170);
     });
     expect(apiMocks.resize).toHaveBeenCalledExactlyOnceWith(ID, term.cols, term.rows);
   });
@@ -315,7 +316,7 @@ describe("TerminalView wiring", () => {
     await act(async () => {
       fontMocks.pending.splice(0).forEach((entry) => entry.resolve());
       await Promise.resolve();
-      await new Promise((resolve) => setTimeout(resolve, 170));
+      await vi.advanceTimersByTimeAsync(170);
     });
     expect(apiMocks.resize).not.toHaveBeenCalled();
     await act(async () => {
@@ -323,7 +324,7 @@ describe("TerminalView wiring", () => {
       await Promise.resolve();
     });
     await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 170));
+      await vi.advanceTimersByTimeAsync(170);
     });
     expect(apiMocks.resize).toHaveBeenLastCalledWith(ID, 96, 18);
   });
@@ -335,7 +336,7 @@ describe("TerminalView wiring", () => {
     });
     await unmount();
     await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 170));
+      await vi.advanceTimersByTimeAsync(170);
     });
     expect(apiMocks.resize).not.toHaveBeenCalled();
   });

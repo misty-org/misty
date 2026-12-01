@@ -82,7 +82,7 @@ pub(super) async fn rebuild(app: &AppHandle) -> Result<(), String> {
             if let Some(handle) = super::screens::native_handle(&window) {
                 overlays.push(handle);
             }
-            #[cfg(any(target_os = "macos", target_os = "linux"))]
+            #[cfg(target_os = "macos")]
             platform::position_overlay(&window, d)?;
             #[cfg(windows)]
             {

@@ -152,7 +152,7 @@ pub async fn cursor_companion_ask_shot(
 ) -> Result<(), String> {
     require_overlay(&webview)?;
     if !host_state(&app).asking.load(Ordering::SeqCst) {
-        return Err("Tutor's text box isn't open.".into());
+        return Err("The cursor's text box isn't open.".into());
     }
     if ![x, y, width, height].iter().all(|value| value.is_finite()) || width < 8.0 || height < 8.0 {
         return Err("Drag out a larger part of the screen.".into());
@@ -199,7 +199,7 @@ pub fn cursor_companion_ask_close(
     images: Option<Vec<String>>,
 ) -> Result<(), String> {
     if webview.label() != ASK_LABEL {
-        return Err("Only Tutor's text box can send to it.".into());
+        return Err("Only the cursor's text box can send to it.".into());
     }
     close(&app);
     let images: Vec<String> = images

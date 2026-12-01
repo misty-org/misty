@@ -22,6 +22,33 @@ pub(crate) fn has_feed(service: &str) -> bool {
     matches!(service, "gdrive" | "onedrive" | "dropbox")
 }
 
+struct Hosts {
+    dropbox_api: String,
+    dropbox_notify: String,
+    google: String,
+    graph: String,
+}
+
+impl Hosts {
+    fn real() -> Self {
+        Self {
+            dropbox_api: "https://api.dropboxapi.com".into(),
+            dropbox_notify: "https://notify.dropboxapi.com".into(),
+            google: "https://www.googleapis.com".into(),
+            graph: "https://graph.microsoft.com".into(),
+        }
+    }
+}
+
+struct Feed<'a> {
+    http: &'a reqwest::Client,
+    hosts: &'a Hosts,
+    every: Duration,
+    token: &'a (dyn Fn() -> Result<String, String> + Sync),
+    present: &'a (dyn Fn() -> bool + Sync),
+    changed: &'a (dyn Fn() + Sync),
+}
+
 fn token(id: &SourceId) -> Result<String, String> {
     super::secrets_of(id)?
         .get("access_token")
@@ -57,7 +84,8 @@ async fn json_call(
     Ok(body)
 }
 
-async fn dropbox(http: &reqwest::Client, id: &SourceId, root: &str) -> Result<(), String> {
+async fn dropbox(feed: &Feed<'_>, root: &str) -> Result<(), String> {
+    let http = feed.http;
     let path = if root.trim_matches('/').is_empty() {
         String::new()
     } else {
@@ -66,9 +94,12 @@ async fn dropbox(http: &reqwest::Client, id: &SourceId, root: &str) -> Result<()
     loop {
         let latest = json_call(
             http,
-            http.post("https://api.dropboxapi.com/2/files/list_folder/get_latest_cursor")
-                .bearer_auth(token(id)?)
-                .json(&json!({ "path": path, "recursive": true })),
+            http.post(format!(
+                "{}/2/files/list_folder/get_latest_cursor",
+                feed.hosts.dropbox_api
+            ))
+            .bearer_auth((feed.token)()?)
+            .json(&json!({ "path": path, "recursive": true })),
         )
         .await?;
         let cursor = latest["cursor"]
@@ -76,31 +107,38 @@ async fn dropbox(http: &reqwest::Client, id: &SourceId, root: &str) -> Result<()
             .ok_or("Dropbox sent no cursor.")?
             .to_owned();
         loop {
-            if present(id).is_none() {
+            if !(feed.present)() {
                 return Ok(());
             }
             let answer = json_call(
                 http,
-                http.post("https://notify.dropboxapi.com/2/files/list_folder/longpoll")
-                    .json(&json!({ "cursor": cursor, "timeout": 480 })),
+                http.post(format!(
+                    "{}/2/files/list_folder/longpoll",
+                    feed.hosts.dropbox_notify
+                ))
+                .json(&json!({ "cursor": cursor, "timeout": 480 })),
             )
             .await?;
             if let Some(backoff) = answer["backoff"].as_u64() {
                 tokio::time::sleep(Duration::from_secs(backoff)).await;
             }
             if answer["changes"].as_bool() == Some(true) {
-                changed(id);
+                (feed.changed)();
                 break;
             }
         }
     }
 }
 
-async fn gdrive(http: &reqwest::Client, id: &SourceId) -> Result<(), String> {
+async fn gdrive(feed: &Feed<'_>) -> Result<(), String> {
+    let http = feed.http;
     let start = json_call(
         http,
-        http.get("https://www.googleapis.com/drive/v3/changes/startPageToken")
-            .bearer_auth(token(id)?),
+        http.get(format!(
+            "{}/drive/v3/changes/startPageToken",
+            feed.hosts.google
+        ))
+        .bearer_auth((feed.token)()?),
     )
     .await?;
     let mut page = start["startPageToken"]
@@ -108,16 +146,16 @@ async fn gdrive(http: &reqwest::Client, id: &SourceId) -> Result<(), String> {
         .ok_or("Google Drive sent no page token.")?
         .to_owned();
     loop {
-        tokio::time::sleep(ASK_EVERY).await;
-        if present(id).is_none() {
+        tokio::time::sleep(feed.every).await;
+        if !(feed.present)() {
             return Ok(());
         }
         let mut any = false;
         loop {
             let answer = json_call(
                 http,
-                http.get("https://www.googleapis.com/drive/v3/changes")
-                    .bearer_auth(token(id)?)
+                http.get(format!("{}/drive/v3/changes", feed.hosts.google))
+                    .bearer_auth((feed.token)()?)
                     .query(&[
                         ("pageToken", page.as_str()),
                         ("fields", "newStartPageToken,nextPageToken,changes(fileId)"),
@@ -138,16 +176,20 @@ async fn gdrive(http: &reqwest::Client, id: &SourceId) -> Result<(), String> {
             break;
         }
         if any {
-            changed(id);
+            (feed.changed)();
         }
     }
 }
 
-async fn onedrive(http: &reqwest::Client, id: &SourceId) -> Result<(), String> {
+async fn onedrive(feed: &Feed<'_>) -> Result<(), String> {
+    let http = feed.http;
     let start = json_call(
         http,
-        http.get("https://graph.microsoft.com/v1.0/me/drive/root/delta?token=latest")
-            .bearer_auth(token(id)?),
+        http.get(format!(
+            "{}/v1.0/me/drive/root/delta?token=latest",
+            feed.hosts.graph
+        ))
+        .bearer_auth((feed.token)()?),
     )
     .await?;
     let mut link = start["@odata.deltaLink"]
@@ -155,14 +197,14 @@ async fn onedrive(http: &reqwest::Client, id: &SourceId) -> Result<(), String> {
         .ok_or("OneDrive sent no delta link.")?
         .to_owned();
     loop {
-        tokio::time::sleep(ASK_EVERY).await;
-        if present(id).is_none() {
+        tokio::time::sleep(feed.every).await;
+        if !(feed.present)() {
             return Ok(());
         }
         let mut any = false;
         let mut next = link.clone();
         loop {
-            let answer = json_call(http, http.get(&next).bearer_auth(token(id)?)).await?;
+            let answer = json_call(http, http.get(&next).bearer_auth((feed.token)()?)).await?;
             any |= answer["value"]
                 .as_array()
                 .is_some_and(|value| !value.is_empty());
@@ -176,7 +218,7 @@ async fn onedrive(http: &reqwest::Client, id: &SourceId) -> Result<(), String> {
             break;
         }
         if any {
-            changed(id);
+            (feed.changed)();
         }
     }
 }
@@ -198,6 +240,7 @@ pub(crate) fn follow(id: &SourceId) {
         let Ok(http) = crate::engine_config::support::http_client() else {
             return;
         };
+        let hosts = Hosts::real();
         loop {
             let Some(service) = present(&id) else { break };
             let root = Sources::get()
@@ -208,10 +251,18 @@ pub(crate) fn follow(id: &SourceId) {
                     _ => None,
                 })
                 .unwrap_or_default();
+            let feed = Feed {
+                http: &http,
+                hosts: &hosts,
+                every: ASK_EVERY,
+                token: &|| token(&id),
+                present: &|| present(&id).is_some(),
+                changed: &|| changed(&id),
+            };
             let followed = match service.as_str() {
-                "dropbox" => dropbox(&http, &id, &root).await,
-                "gdrive" => gdrive(&http, &id).await,
-                "onedrive" => onedrive(&http, &id).await,
+                "dropbox" => dropbox(&feed, &root).await,
+                "gdrive" => gdrive(&feed).await,
+                "onedrive" => onedrive(&feed).await,
                 _ => break,
             };
             match followed {
@@ -225,3 +276,7 @@ pub(crate) fn follow(id: &SourceId) {
             .remove(&id.0);
     });
 }
+
+#[cfg(test)]
+#[path = "changes_tests.rs"]
+mod changes_tests;
