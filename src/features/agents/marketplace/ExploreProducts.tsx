@@ -16,7 +16,9 @@ import { EngineSheet } from "./ExploreEngines";
 import { SpeechSheet } from "./ExploreSpeechProducts";
 import { ModelSheet } from "./ExploreModelSheet";
 import { ToolSheet } from "./ExploreTools";
-import { useReadyEngines } from "./explore_installs";
+import { InstalledSkillSheet } from "./InstalledSkillSheet";
+import { useReadyEngines, useSkillsHere } from "./explore_installs";
+import { HowToUse, SkillInstructions } from "./HowToUse";
 import { kindNames, rankText, useCategories } from "./explore_index";
 import type { ExploreItem, ListingItem } from "./explore_view";
 import { ListingHere } from "./ListingHere";
@@ -36,6 +38,7 @@ export function ExploreSheet({
   if (item.kind === "hearing") return <SpeechSheet id={item.id} onClose={onClose} />;
   if (item.kind === "model") return <ModelSheet id={item.id} onClose={onClose} />;
   if (item.kind === "tool") return <ToolSheet id={item.id} onClose={onClose} />;
+  if (item.kind === "skill-here") return <InstalledSkillSheet ids={item.ids} onClose={onClose} />;
   return <ListingSheet item={item as ListingItem} onClose={onClose} />;
 }
 
@@ -72,6 +75,7 @@ function ListingSheet({ item, onClose }: { item: ListingItem; onClose: () => voi
   const { entry, kind } = item;
   const { action } = useListingAction(item);
   const engines = useReadyEngines();
+  const skillHere = useSkillsHere().of(entry);
   const category = categories.find((one) => one.id === entry.category)?.name ?? entry.category;
   const server = kind === "mcps" ? (entry as McpEntry) : null;
   const plugin = kind === "plugins" ? (entry as PluginEntry) : null;
@@ -110,6 +114,7 @@ function ListingSheet({ item, onClose }: { item: ListingItem; onClose: () => voi
       <Text as="p" size="body" wrap className="m-0">
         {entry.description || `A ${kindNames[kind].one} by ${entry.maker}.`}
       </Text>
+      {kind === "skills" || kind === "plugins" ? <HowToUse kind={kind} name={entry.name} /> : null}
       {inside.length ? (
         <StoreSheetSection title="What's inside">
           <CatalogNames names={inside} />
@@ -126,6 +131,9 @@ function ListingSheet({ item, onClose }: { item: ListingItem; onClose: () => voi
       ) : null}
       {server ? <McpConnects entry={server} /> : null}
       <ListingHere item={item} />
+      {kind === "skills" && skillHere ? (
+        <SkillInstructions directory={skillHere.directory} />
+      ) : null}
       <StoreSheetSection title="Information">
         <StoreInfo
           items={[

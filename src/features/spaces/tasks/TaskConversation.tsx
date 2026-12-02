@@ -16,7 +16,7 @@ import {
   type TaskPriority,
   type TaskStatus,
 } from "@misty/ui";
-import { tasksApi } from "./tasks_api";
+import { tasksAPI } from "./tasks_api";
 import { PersonOrAgentFace, type TaskPeople } from "./TaskFace";
 import { TaskTextEditor, type TaskEditorHandle, type UploadedTaskFile } from "./TaskTextEditor";
 import { plainDay } from "./task_dates";
@@ -55,7 +55,9 @@ export function said(entry: TaskActivity, people: TaskPeople, labels: TaskLabel[
     case "column":
       return `moved it to ${String(data.to ?? "another column")}`;
     case "field":
-      return data.to ? `set ${String(data.name)} to ${String(data.to)}` : `cleared ${String(data.name)}`;
+      return data.to
+        ? `set ${String(data.name)} to ${String(data.to)}`
+        : `cleared ${String(data.name)}`;
     case "recurrence":
       return data.on ? "set it to repeat" : "stopped it repeating";
     case "time": {
@@ -82,7 +84,9 @@ export function said(entry: TaskActivity, people: TaskPeople, labels: TaskLabel[
       const user = typeof data.user_id === "string" ? data.user_id : "";
       const agent = typeof data.agent_id === "string" ? data.agent_id : "";
       if (user && user === entry.actor_user_id) return "took it on";
-      return user || agent ? `gave it to ${who(people, user, agent)}` : "took it off whoever had it";
+      return user || agent
+        ? `gave it to ${who(people, user, agent)}`
+        : "took it off whoever had it";
     }
     case "labels": {
       const names = (Array.isArray(data.to) ? data.to : [])
@@ -92,10 +96,14 @@ export function said(entry: TaskActivity, people: TaskPeople, labels: TaskLabel[
     }
     case "due":
       if (!to) return "took its due date off";
-      return from ? `moved the due date from ${plainDay(from)} to ${plainDay(to)}` : `set it due ${plainDay(to)}`;
+      return from
+        ? `moved the due date from ${plainDay(from)} to ${plainDay(to)}`
+        : `set it due ${plainDay(to)}`;
     case "start":
       if (!to) return "took its start date off";
-      return from ? `moved the start from ${plainDay(from)} to ${plainDay(to)}` : `set it to start ${plainDay(to)}`;
+      return from
+        ? `moved the start from ${plainDay(from)} to ${plainDay(to)}`
+        : `set it to start ${plainDay(to)}`;
     case "parent":
       return to ? "made it a subtask" : "made it a task of its own";
     case "relation": {
@@ -104,7 +112,8 @@ export function said(entry: TaskActivity, people: TaskPeople, labels: TaskLabel[
       return data.added ? `linked ${task} ${relationWords[kind] ?? "to it"}` : `unlinked ${task}`;
     }
     case "link": {
-      const title = typeof data.title === "string" && data.title ? data.title : String(data.url ?? "a link");
+      const title =
+        typeof data.title === "string" && data.title ? data.title : String(data.url ?? "a link");
       return data.added ? `added the link ${title}` : `removed the link ${title}`;
     }
     case "attachment": {
@@ -242,7 +251,7 @@ export function TaskConversation({
     if (!body || sending) return;
     setSending(true);
     try {
-      await tasksApi.comment(spaceId, task.id, body);
+      await tasksAPI.comment(spaceId, task.id, body);
       draft.current = "";
       setHasDraft(false);
       composer.current?.clear();
@@ -257,7 +266,7 @@ export function TaskConversation({
     }
   };
   const edit = (comment: TaskComment, body: string) =>
-    tasksApi.editComment(spaceId, comment.id, body).then(
+    tasksAPI.editComment(spaceId, comment.id, body).then(
       () => {
         setEditing(null);
         onPosted();
@@ -273,7 +282,7 @@ export function TaskConversation({
       title: "Delete comment?",
       what: "This comment goes for good.",
       onConfirm: async () => {
-        await tasksApi.deleteComment(spaceId, comment.id);
+        await tasksAPI.deleteComment(spaceId, comment.id);
         onPosted();
       },
     });
@@ -367,7 +376,13 @@ export function TaskConversation({
           ) : null,
         )}
       </div>
-      <Surface tone="card" edge="hairline" radius="xl" className="mt-2 flex flex-col gap-2 p-3" data-task-field="comment">
+      <Surface
+        tone="card"
+        edge="hairline"
+        radius="xl"
+        className="mt-2 flex flex-col gap-2 p-3"
+        data-task-field="comment"
+      >
         <TaskTextEditor
           ref={composer}
           spaceId={spaceId}

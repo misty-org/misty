@@ -6,7 +6,7 @@ const invoke = vi.hoisted(() => vi.fn());
 
 vi.mock("@/shared/platform/native_invoke", () => ({ invoke }));
 
-import { SkillsHubError, skillsHubApi } from "./api";
+import { SkillsHubError, skillsHubAPI } from "./api";
 import type { DiscoveredSkill } from "./types";
 
 const discovered: DiscoveredSkill = {
@@ -27,7 +27,7 @@ describe("skills hub invoke args", () => {
   });
 
   it("splits the action from the payload for engine_skills_mutate", async () => {
-    await skillsHubApi.setTargets("local:beta", ["claude"]);
+    await skillsHubAPI.setTargets("local:beta", ["claude"]);
     expect(invoke).toHaveBeenCalledWith("engine_skills_mutate", {
       action: "set_targets",
       payload: { id: "local:beta", targets: ["claude"] },
@@ -35,7 +35,7 @@ describe("skills hub invoke args", () => {
   });
 
   it("keeps install's skill bag and force inside the payload", async () => {
-    await skillsHubApi.install(discovered, ["claude", "codex"], true);
+    await skillsHubAPI.install(discovered, ["claude", "codex"], true);
     expect(invoke).toHaveBeenCalledWith("engine_skills_mutate", {
       action: "install",
       payload: {
@@ -54,7 +54,7 @@ describe("skills hub invoke args", () => {
   });
 
   it("sends queries as mode + params, not as a mutation", async () => {
-    await skillsHubApi.installed();
+    await skillsHubAPI.installed();
     expect(invoke).toHaveBeenCalledWith("engine_skills_query", {
       mode: "installed",
       params: {},
@@ -63,7 +63,7 @@ describe("skills hub invoke args", () => {
 
   it("normalizes backend { code, message } errors for callers that branch on code", async () => {
     invoke.mockRejectedValueOnce({ code: "conflict", message: "already managed" });
-    const error = await skillsHubApi.uninstall("x").catch((caught: unknown) => caught);
+    const error = await skillsHubAPI.uninstall("x").catch((caught: unknown) => caught);
     expect(error).toBeInstanceOf(SkillsHubError);
     expect((error as SkillsHubError).code).toBe("conflict");
   });

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { companionReply, resolveFocus } from "../cursor/companion_reply";
-import type { DisplayCapture } from "../cursor/protocol";
+import { companionReply, resolveFocus } from "@/features/agents/tutor/cursor/companion_reply";
+import type { DisplayCapture } from "@/features/agents/tutor/cursor/protocol";
 import { applyLessonReply, lessonProgress, lessonTurnPayload, routeTarget } from "./lesson_router";
 import type { Lesson } from "./lesson_types";
 

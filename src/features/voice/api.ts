@@ -8,7 +8,7 @@ export const voiceCleanup = createPort<
   (body: CleanupBody, signal?: AbortSignal) => Promise<{ text: string }>
 >("dictation cleanup on the default engine");
 
-export const voiceApi = {
+export const voiceAPI = {
   cleanup: (body: CleanupBody, signal?: AbortSignal) =>
     voiceCleanup.maybe()?.(body, signal) ?? Promise.resolve({ text: body.text }),
 };

@@ -155,8 +155,7 @@ impl Snapshot {
             return;
         }
         self.loaded = true;
-        let Ok(Some(row)) = crate::support::load_value::<SnapshotRow>(SNAPSHOT_KEY)
-        else {
+        let Ok(Some(row)) = crate::support::load_value::<SnapshotRow>(SNAPSHOT_KEY) else {
             return;
         };
         if row.version != SNAPSHOT_VERSION {

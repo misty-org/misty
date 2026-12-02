@@ -32,7 +32,7 @@ fn an_overview_lives_under_misty_s_own_folder_by_a_plain_id() {
 async fn an_overview_is_played_and_deleted_only_from_a_profile_window() {
     let fixture = Fixture::new();
     let app = fixture.handle();
-    let main = fixture.window("main", "");
+    let main = fixture.window("settings", "");
     assert_eq!(
         tutor_overview_audio(app.clone(), main.clone(), "o1".into())
             .await

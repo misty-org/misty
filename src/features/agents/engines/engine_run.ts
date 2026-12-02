@@ -1,9 +1,9 @@
-import { agentAccountId } from "../personal/agent_account";
-import { desktopDeviceGrants } from "../personal/device_grants";
-import { aiSurfaceApi, subscribeToAiInvocation } from "../runs/invocations/api";
-import { warmLocalRun } from "../runs/local-run/start_run";
-import type { AiInvocationRequest } from "../runs/invocations/invocation_types";
-import { followAddress } from "../runs/local-run/local_run_parts";
+import { agentAccountId } from "@/features/agents/personal/agent_account";
+import { desktopDeviceGrants } from "@/features/agents/personal/device_grants";
+import { aiSurfaceAPI, subscribeToAiInvocation } from "@/features/agents/runs/invocations/api";
+import { warmLocalRun } from "@/features/agents/runs/local-run/start_run";
+import type { AiInvocationRequest } from "@/features/agents/runs/invocations/invocation_types";
+import { followAddress } from "@/features/agents/runs/local-run/local_run_parts";
 import { defaultEngineAgent, resolveDefaultEngine } from "./default_engine";
 import { listEngines, mistyEngine } from "./engines_api";
 
@@ -44,7 +44,7 @@ export async function defaultEngineId(): Promise<string> {
 }
 
 export async function runOnEngine(input: EngineRunInput): Promise<EngineRunResult> {
-  const created = await aiSurfaceApi.createInvocation(await engineRequest(input));
+  const created = await aiSurfaceAPI.createInvocation(await engineRequest(input));
   input.onStarted?.(created.invocationId);
   return followEngineRun(created.invocationId, input);
 }
@@ -116,11 +116,11 @@ export function followEngineRun(
       onError: (error) => end({ text, error: error.message }),
     });
     input.signal?.addEventListener("abort", () => {
-      void aiSurfaceApi.cancelInvocation(runId).catch(() => undefined);
+      void aiSurfaceAPI.cancelInvocation(runId).catch(() => undefined);
       end({ text, error: "Stopped." });
     });
   });
 }
 
 export const stopEngineRun = (runId: string) =>
-  aiSurfaceApi.cancelInvocation(runId).catch(() => undefined);
+  aiSurfaceAPI.cancelInvocation(runId).catch(() => undefined);

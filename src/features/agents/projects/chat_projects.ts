@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { create } from "zustand";
-import { spacesGateway } from "../spaces-gateway/spaces_gateway";
+import { spacesGateway } from "@/features/agents/spaces-gateway/spaces_gateway";
 import { projectNative } from "./project_native";
 
 export interface ChatProject {

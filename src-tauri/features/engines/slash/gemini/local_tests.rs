@@ -127,9 +127,20 @@ async fn custom_commands_list_by_scope_and_say_when_a_folder_is_untrusted() {
     gemini.trust(&[(real.as_path(), "TRUST_FOLDER")]);
     let (title, sections) = info(run(gemini.context(""), "commands").await.unwrap());
     assert_eq!(title, "Gemini CLI custom commands");
-    assert!(sections[0].heading.as_deref().unwrap().starts_with("User · "));
-    assert_eq!(rows(&sections[0]), [("/git:commit".to_string(), "Commit".to_string())]);
-    assert!(sections[1].heading.as_deref().unwrap().starts_with("Project · "));
+    assert!(sections[0]
+        .heading
+        .as_deref()
+        .unwrap()
+        .starts_with("User · "));
+    assert_eq!(
+        rows(&sections[0]),
+        [("/git:commit".to_string(), "Commit".to_string())]
+    );
+    assert!(sections[1]
+        .heading
+        .as_deref()
+        .unwrap()
+        .starts_with("Project · "));
     assert_eq!(rows(&sections[1])[0].0, "/ship");
 
     gemini.trust(&[(real.as_path(), "DO_NOT_TRUST")]);
@@ -166,8 +177,9 @@ async fn links_follow_how_the_person_signed_in() {
         r#"{ "security": { "auth": { "selectedType": "oauth-personal" } },
              "advanced": { "bugCommand": { "urlTemplate": "https://bugs.test/new?t={title}&i={info}" } } }"#,
     );
-    assert!(opened(run(gemini.context(""), "privacy").await.unwrap())
-        .contains("gemini-code-assist"));
+    assert!(
+        opened(run(gemini.context(""), "privacy").await.unwrap()).contains("gemini-code-assist")
+    );
     assert_eq!(
         opened(run(gemini.context(""), "upgrade").await.unwrap()),
         "url:https://goo.gle/set-up-gemini-code-assist"
@@ -201,14 +213,21 @@ async fn folder_trust_reads_the_closest_rule() {
 
     let parent = std::fs::canonicalize(gemini.dir.path()).unwrap();
     let work = parent.join("work");
-    gemini.trust(&[(parent.as_path(), "TRUST_FOLDER"), (work.as_path(), "DO_NOT_TRUST")]);
+    gemini.trust(&[
+        (parent.as_path(), "TRUST_FOLDER"),
+        (work.as_path(), "DO_NOT_TRUST"),
+    ]);
     let (_, sections) = info(run(gemini.context("trust"), "permissions").await.unwrap());
     assert_eq!(sections[0].rows[0].value, "Not trusted");
     assert_eq!(sections[1].rows.len(), 2);
 
     std::fs::create_dir_all(gemini.work().join("sub")).unwrap();
     gemini.trust(&[(work.join("sub/file").as_path(), "TRUST_PARENT")]);
-    let (_, sections) = info(run(gemini.context("trust sub"), "permissions").await.unwrap());
+    let (_, sections) = info(
+        run(gemini.context("trust sub"), "permissions")
+            .await
+            .unwrap(),
+    );
     assert_eq!(sections[0].rows[0].value, "Trusted");
 
     assert!(run(gemini.context("trust missing-dir"), "permissions")
@@ -240,14 +259,21 @@ async fn hooks_and_policies_are_read_from_each_settings_layer() {
     let (_, sections) = info(run(gemini.context(""), "hooks").await.unwrap());
     assert_eq!(
         rows(&sections[0]),
-        [("BeforeTool · run_shell_command".to_string(), "./guard.sh".to_string())]
+        [(
+            "BeforeTool · run_shell_command".to_string(),
+            "./guard.sh".to_string()
+        )]
     );
     let notes = sections.last().unwrap().text.as_deref().unwrap();
     assert!(notes.contains("Turned off: guard"));
     assert!(notes.contains("Hooks are turned off"));
 
     let (_, sections) = info(run(gemini.context(""), "policies").await.unwrap());
-    assert!(sections[0].text.as_deref().unwrap().starts_with("No policy files"));
+    assert!(sections[0]
+        .text
+        .as_deref()
+        .unwrap()
+        .starts_with("No policy files"));
     gemini.write(
         &gemini.gemini().join("policies/mine.toml"),
         r#"
@@ -290,8 +316,15 @@ async fn hooks_and_policies_are_read_from_each_settings_layer() {
 async fn restore_needs_checkpointing_and_can_turn_it_on() {
     let gemini = Gemini::new();
     let (_, sections) = info(run(gemini.context("list"), "restore").await.unwrap());
-    assert_eq!(rows(&sections[0]), [("Checkpointing".to_string(), "Off".to_string())]);
-    assert!(sections[0].text.as_deref().unwrap().contains("/restore enable"));
+    assert_eq!(
+        rows(&sections[0]),
+        [("Checkpointing".to_string(), "Off".to_string())]
+    );
+    assert!(sections[0]
+        .text
+        .as_deref()
+        .unwrap()
+        .contains("/restore enable"));
 
     match run(gemini.context("enable"), "restore").await.unwrap() {
         Output::Done { notice } => assert!(notice.unwrap().starts_with("Checkpointing is on")),
@@ -304,7 +337,9 @@ async fn restore_needs_checkpointing_and_can_turn_it_on() {
         other => panic!("{other:?}"),
     }
     match run(gemini.context("ENABLE"), "restore").await.unwrap() {
-        Output::Done { notice } => assert_eq!(notice.unwrap(), "Gemini CLI's checkpointing is already on"),
+        Output::Done { notice } => {
+            assert_eq!(notice.unwrap(), "Gemini CLI's checkpointing is already on")
+        }
         other => panic!("{other:?}"),
     }
 
@@ -313,9 +348,17 @@ async fn restore_needs_checkpointing_and_can_turn_it_on() {
         r#"{ "general": { "checkpointing": { "enabled": false } } }"#,
     );
     let (_, sections) = info(run(gemini.context(""), "restore").await.unwrap());
-    assert!(sections[0].text.as_deref().unwrap().contains("the system settings"));
+    assert!(sections[0]
+        .text
+        .as_deref()
+        .unwrap()
+        .contains("the system settings"));
     let (_, sections) = info(run(gemini.context("enable"), "restore").await.unwrap());
-    assert!(sections[0].text.as_deref().unwrap().contains("Misty left them alone"));
+    assert!(sections[0]
+        .text
+        .as_deref()
+        .unwrap()
+        .contains("Misty left them alone"));
 
     std::fs::remove_file(gemini.dir.path().join("system.json")).unwrap();
     gemini.write(&gemini.gemini().join("settings.json"), "[1]");
@@ -327,7 +370,10 @@ async fn chat_checkpoints_are_listed_and_deleted_by_tag() {
     let gemini = Gemini::new();
     let work = gemini.work();
     let tmp = gemini.gemini().join("tmp");
-    gemini.write(&tmp.join("my-project/.project_root"), &work.to_string_lossy());
+    gemini.write(
+        &tmp.join("my-project/.project_root"),
+        &work.to_string_lossy(),
+    );
     gemini.write(&tmp.join("my-project/checkpoint-first.json"), "{}");
     gemini.write(&tmp.join("my-project/checkpoint-with%20space.json"), "{}");
     gemini.write(&tmp.join("my-project/logs.json"), "{}");
@@ -338,13 +384,20 @@ async fn chat_checkpoints_are_listed_and_deleted_by_tag() {
     assert_eq!(tags, ["first", "with space"]);
     assert!(rows(&sections[0])[0].1.starts_with("saved "));
 
-    match run(gemini.context("delete with space"), "chat").await.unwrap() {
-        Output::Done { notice } => assert!(notice.unwrap().contains("'with space' has been deleted")),
+    match run(gemini.context("delete with space"), "chat")
+        .await
+        .unwrap()
+    {
+        Output::Done { notice } => {
+            assert!(notice.unwrap().contains("'with space' has been deleted"))
+        }
         other => panic!("{other:?}"),
     }
     assert!(!tmp.join("my-project/checkpoint-with%20space.json").exists());
     assert_eq!(
-        run(gemini.context("delete gone"), "chat").await.unwrap_err(),
+        run(gemini.context("delete gone"), "chat")
+            .await
+            .unwrap_err(),
         "No checkpoint found with tag 'gone'."
     );
     assert!(run(gemini.context("delete"), "chat").await.is_err());
@@ -356,5 +409,9 @@ async fn chat_checkpoints_are_listed_and_deleted_by_tag() {
 
     std::fs::remove_dir_all(&tmp).unwrap();
     let (_, sections) = info(run(gemini.context(""), "chat").await.unwrap());
-    assert!(sections[0].text.as_deref().unwrap().starts_with("No saved checkpoints"));
+    assert!(sections[0]
+        .text
+        .as_deref()
+        .unwrap()
+        .starts_with("No saved checkpoints"));
 }

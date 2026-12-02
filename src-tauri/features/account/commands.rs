@@ -1,9 +1,9 @@
-use crate::app::error::{ApiError, ApiResult};
+use crate::app::error::{APIError, APIResult};
 
 #[tauri::command]
-pub async fn server_host_resolves_public(webview: tauri::Webview, host: String) -> ApiResult<bool> {
+pub async fn server_host_resolves_public(webview: tauri::Webview, host: String) -> APIResult<bool> {
     if !crate::browser::app_windows::is_person_window(webview.label()) {
-        return Err(ApiError::Unavailable(
+        return Err(APIError::Unavailable(
             "Only the trusted Misty shell can check a server's address.".into(),
         ));
     }

@@ -1,9 +1,9 @@
 import { invoke } from "@tauri-apps/api/core";
-import { recordBrowserLog } from "../../browser-log/record_browser_log";
-import { extractOnEngine } from "../../engines/misty_calls";
-import { pictureAgentTab } from "../../tabs/agent_tab_pictures";
-import { agentTab, noteAgentTabJob, wakeAgentTab } from "../../tabs/agent_tabs";
-import { touchHostedSession } from "../hosted-sessions/hosted_sessions_state";
+import { recordBrowserLog } from "@/features/agents/browser-log/record_browser_log";
+import { extractOnEngine } from "@/features/agents/engines/misty_calls";
+import { pictureAgentTab } from "@/features/agents/tabs/agent_tab_pictures";
+import { agentTab, noteAgentTabJob, wakeAgentTab } from "@/features/agents/tabs/agent_tabs";
+import { touchHostedSession } from "@/features/agents/runs/hosted-sessions/hosted_sessions_state";
 import { isBrowserSnapshotStale } from "./worker_device_jobs";
 import {
   browserAgentExecutionRequest,

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { TypingLine } from "@misty/ui";
 import type { AgentProfile } from "@/shared/schemas";
-import type { GlobalAiConversation } from "../state/conversation_types";
+import type { GlobalAiConversation } from "@/features/agents/conversations/state/conversation_types";
 import { useEngineTurn } from "./engine/EngineTurnParts";
 import { latestLiveReply, replyTalking } from "./agent_typing";
 

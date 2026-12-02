@@ -17,7 +17,7 @@ function createTestPage(html = "<div><main>Hello world</main></div>") {
   const token = "secret-token-123";
 
   const testScript = contextMenuScript.replace(
-    "if (!event.isTrusted) return;",
+    /if \(!event\.isTrusted\)\s*return;/,
     "/* isTrusted simulated in test */",
   );
 

@@ -40,7 +40,14 @@ fn only_plain_relative_paths_are_kept() {
 fn json_files_are_written_whole_and_read_back_or_defaulted() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("deep/state.json");
-    write_json(&path, &Progress { current: 2, last: 3 }).unwrap();
+    write_json(
+        &path,
+        &Progress {
+            current: 2,
+            last: 3,
+        },
+    )
+    .unwrap();
     let read: Progress = read_json(&path);
     assert_eq!((read.current, read.last), (2, 3));
     let leftovers: Vec<_> = std::fs::read_dir(dir.path().join("deep"))
@@ -81,11 +88,19 @@ fn a_turns_changes_keep_each_files_before_and_after() {
     let repository = turn_rewind::snapshot_repository(&root, &folder).unwrap();
     let before = tree(
         &repository,
-        &[("kept.txt", "same"), ("edited.txt", "old"), ("gone.txt", "bye")],
+        &[
+            ("kept.txt", "same"),
+            ("edited.txt", "old"),
+            ("gone.txt", "bye"),
+        ],
     );
     let after = tree(
         &repository,
-        &[("kept.txt", "same"), ("edited.txt", "new"), ("src/new.txt", "hi")],
+        &[
+            ("kept.txt", "same"),
+            ("edited.txt", "new"),
+            ("src/new.txt", "hi"),
+        ],
     );
     let turn_dir = dir.path().join("turn");
     let mut record = TurnRecord {
@@ -110,7 +125,8 @@ fn a_turns_changes_keep_each_files_before_and_after() {
             ("src/new.txt".into(), false, true),
         ]
     );
-    let read = |side: &str, path: &str| std::fs::read_to_string(turn_dir.join(side).join(path)).ok();
+    let read =
+        |side: &str, path: &str| std::fs::read_to_string(turn_dir.join(side).join(path)).ok();
     assert_eq!(read(BEFORE, "edited.txt").as_deref(), Some("old"));
     assert_eq!(read(AFTER, "edited.txt").as_deref(), Some("new"));
     assert_eq!(read(BEFORE, "gone.txt").as_deref(), Some("bye"));
@@ -175,14 +191,26 @@ fn rewinding_and_forwarding_put_the_files_back() {
     };
 
     put_files(&turn_dir, &record, false).unwrap();
-    assert_eq!(std::fs::read_to_string(folder.join("edited.txt")).unwrap(), "old");
-    assert_eq!(std::fs::read_to_string(folder.join("gone/deep.txt")).unwrap(), "bye");
+    assert_eq!(
+        std::fs::read_to_string(folder.join("edited.txt")).unwrap(),
+        "old"
+    );
+    assert_eq!(
+        std::fs::read_to_string(folder.join("gone/deep.txt")).unwrap(),
+        "bye"
+    );
     assert!(!folder.join("src/new.txt").exists());
 
     put_files(&turn_dir, &record, true).unwrap();
-    assert_eq!(std::fs::read_to_string(folder.join("edited.txt")).unwrap(), "new");
+    assert_eq!(
+        std::fs::read_to_string(folder.join("edited.txt")).unwrap(),
+        "new"
+    );
     assert!(!folder.join("gone/deep.txt").exists());
-    assert_eq!(std::fs::read_to_string(folder.join("src/new.txt")).unwrap(), "hi");
+    assert_eq!(
+        std::fs::read_to_string(folder.join("src/new.txt")).unwrap(),
+        "hi"
+    );
 
     let nothing = TurnRecord {
         folder: "/nowhere/at/all".into(),
@@ -194,7 +222,14 @@ fn rewinding_and_forwarding_put_the_files_back() {
 #[test]
 fn the_turn_list_shows_each_turns_files_and_artifacts() {
     let dir = tempfile::tempdir().unwrap();
-    write_json(&dir.path().join(STATE), &Progress { current: 1, last: 2 }).unwrap();
+    write_json(
+        &dir.path().join(STATE),
+        &Progress {
+            current: 1,
+            last: 2,
+        },
+    )
+    .unwrap();
     turn(
         dir.path(),
         1,

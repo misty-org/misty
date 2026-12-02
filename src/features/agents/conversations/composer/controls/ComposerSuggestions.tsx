@@ -9,14 +9,20 @@ import {
 } from "lucide-react";
 import { useEffect, useRef, useState, type KeyboardEvent, type RefObject } from "react";
 import { SkeletonList, SuggestionItem, SuggestionList, Text } from "@misty/ui";
-import { mistyEngine } from "../../../engines/engines_api";
-import { commandIcon } from "../commands/command_icons";
-import { catalogFor, mistyCommandsFor } from "../commands/engine_commands";
-import { engineConceptsFor } from "../../../engines/engine_concepts";
+import { mistyEngine } from "@/features/agents/engines/engines_api";
+import { commandIcon } from "@/features/agents/conversations/composer/commands/command_icons";
+import {
+  catalogFor,
+  mistyCommandsFor,
+} from "@/features/agents/conversations/composer/commands/engine_commands";
+import { engineConceptsFor } from "@/features/agents/engines/engine_concepts";
 import { matchMentionEntries, mentionIndex, prefetchMentionIndex } from "./mention_files";
 import { matchPrompts, promptsFor } from "@/features/engine-config/prompts";
 import { applyTrigger, filterItems, mentionOf, triggerAt, type Trigger } from "./composer_triggers";
-import { PersonaMakeAgent, personaSuggestions } from "../../../personas/PersonaSuggestions";
+import {
+  PersonaMakeAgent,
+  personaSuggestions,
+} from "@/features/agents/personas/PersonaSuggestions";
 
 interface Suggestion {
   key: string;

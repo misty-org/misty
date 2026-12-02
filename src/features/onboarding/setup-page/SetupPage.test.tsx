@@ -8,7 +8,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("@tauri-apps/plugin-opener", () => ({ openUrl: vi.fn(() => Promise.resolve()) }));
-vi.mock("../../account/components/WelcomeNav", () => ({ WelcomeNav: () => null }));
+vi.mock("@/features/account/components/WelcomeNav", () => ({ WelcomeNav: () => null }));
 vi.mock("@/shared/platform/native_invoke", () => ({
   invoke: vi.fn(async (command: string, args?: { engine?: string }) => {
     const engine = args?.engine ?? "";
@@ -66,7 +66,7 @@ vi.mock("@/shared/platform/native_invoke", () => ({
           installing: [],
         };
       case "engines_list":
-        return ["claude", "codex", "agy"].map((id) => ({
+        return ["claude", "codex", "gemini", "agy"].map((id) => ({
           id,
           name: id,
           installed: mocks.installed.has(id),
@@ -173,6 +173,7 @@ it("doesn't count a ready engine that can't run Misty's own work", async () => {
   mocks.installed.add("agy");
   mocks.signedIn.set("agy", true);
   renderSetup();
+  fireEvent.click(await screen.findByRole("button", { name: "More engines" }));
   expect(await screen.findByText("Can't run Misty's own work")).toBeTruthy();
   expect(screen.getByRole("button", { name: "Continue" }).hasAttribute("disabled")).toBe(true);
 });

@@ -1,4 +1,4 @@
-import { accountFetchBanner } from "../sessions/use_account_store";
+import { accountFetchBanner } from "@/features/account/sessions/use_account_store";
 import { useEffect, useState } from "react";
 
 export function useAccountBannerUrl(

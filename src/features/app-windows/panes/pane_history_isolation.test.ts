@@ -1,7 +1,7 @@
 import { beforeEach, expect, it } from "vitest";
 import { activeLayoutView } from "./layout_tabs";
-import { workspaceSurfaceFromRoute } from "../tabs/route_surface";
-import { useWorkspaceStore } from "../tabs/use_workspace_store";
+import { workspaceSurfaceFromRoute } from "@/features/app-windows/tabs/route_surface";
+import { useWorkspaceStore } from "@/features/app-windows/tabs/use_workspace_store";
 
 const store = () => useWorkspaceStore.getState();
 const open = (route: string) => store().openDestination(workspaceSurfaceFromRoute(route)!);

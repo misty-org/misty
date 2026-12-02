@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { voiceEngine } from "../voice_engine";
+import { voiceEngine } from "@/features/voice/voice_engine";
 import { writeNotesOnEngine } from "./engine_notes";
 
 const run = vi.fn();

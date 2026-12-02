@@ -5,12 +5,12 @@ import { useNavigate } from "react-router-dom";
 import { resolveSetting, useDevicePreferences } from "@/features/settings";
 import { useDoNotDisturb } from "@/shared/lib/do_not_disturb";
 import { hasTauriInternals } from "@/shared/platform/tauri";
-import { runtimeAiApi } from "../../agents_runtime";
-import { localDocuments } from "../../conversations/state/local_chats";
-import { useMistyStore } from "../../conversations/state/use_misty_store";
-import { useAgentAccountId } from "../../personal/agent_account";
-import { usePersonalAgentsStore } from "../../personal/personal_agents_store";
-import { watchAllRunEvents } from "../local-run/local_run_events";
+import { runtimeAiAPI } from "@/features/agents/agents_runtime";
+import { localDocuments } from "@/features/agents/conversations/state/local_chats";
+import { useMistyStore } from "@/features/agents/conversations/state/use_misty_store";
+import { useAgentAccountId } from "@/features/agents/personal/agent_account";
+import { usePersonalAgentsStore } from "@/features/agents/personal/personal_agents_store";
+import { watchAllRunEvents } from "@/features/agents/runs/local-run/local_run_events";
 import { RunNoticeTracker, noticeRoute, noticeTitle, type RunNotice } from "./run_notices";
 
 const RUN_NOTICES_SETTING = "agents.run_notifications";
@@ -77,7 +77,7 @@ export function RunNotifier() {
     const tracker = new RunNoticeTracker();
     const refresh = () =>
       void Promise.resolve()
-        .then(() => runtimeAiApi.activity(""))
+        .then(() => runtimeAiAPI.activity(""))
         .then((result) => {
           if (!live) return;
           const notices = tracker.update(result.entries);

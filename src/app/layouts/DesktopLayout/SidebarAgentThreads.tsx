@@ -152,7 +152,7 @@ export function SidebarAgentThreads({
         const expanded = isHere || tabbed.includes(agent.id);
         const onThread = isHere && Boolean(here.conversation || here.thread);
         return (
-          <div key={agent.id} className="flex flex-col gap-1.5">
+          <div key={agent.id} className="flex flex-col gap-0.5">
             <AgentRowMenu onClose={onClose ? () => onClose(agent) : undefined}>
               <div className="group/row relative">
                 <NavRow
@@ -433,7 +433,7 @@ function AgentThreadRows({
         }}
       >
         {shownGroups.map((group) => (
-          <div key={group.key} className="flex flex-col gap-1.5">
+          <div key={group.key} className="flex flex-col gap-0.5">
             {group.name ? <NavGroupHeading name={group.name} className="pl-10" /> : null}
             {group.chats.map(threadRow)}
           </div>
@@ -464,7 +464,7 @@ function AgentThreadRows({
           </div>
         ) : null}
         {archived.length ? (
-          <div key="archived" className="flex flex-col gap-1.5">
+          <div key="archived" className="flex flex-col gap-0.5">
             <NavGroupHeading
               name={`${archived.length} archived`}
               collapsible={{ open: showArchived, onToggle: () => setShowArchived((open) => !open) }}

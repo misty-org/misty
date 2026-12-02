@@ -1,5 +1,5 @@
 import type { AgentProfile, AgentProfileInput } from "@/shared/schemas";
-import { personalAgentsApi } from "./personal_agents_api";
+import { personalAgentsAPI } from "./personal_agents_api";
 import { usePersonalAgentsStore } from "./personal_agents_store";
 import { copyAgentToSpace } from "./space_agent_sync";
 
@@ -17,7 +17,7 @@ export async function saveAgent(
   id?: string,
   options?: { spaceId?: string },
 ): Promise<AgentProfile> {
-  return remember(await personalAgentsApi.save(input, id, options));
+  return remember(await personalAgentsAPI.save(input, id, options));
 }
 
 export async function copyAgent(agent: AgentProfile, spaceId: string): Promise<AgentProfile> {
@@ -25,7 +25,7 @@ export async function copyAgent(agent: AgentProfile, spaceId: string): Promise<A
 }
 
 export async function removeAgent(id: string): Promise<void> {
-  await personalAgentsApi.remove(id);
+  await personalAgentsAPI.remove(id);
   usePersonalAgentsStore.setState((state) => ({
     agents: state.agents.filter((agent) => agent.id !== id),
   }));

@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 
-use crate::server_api::{Server, ServerError};
+use crate::server_api::{segment, Server, ServerError};
 
 const PAGE: usize = 200;
 const MOST_PAGES: usize = 50;
@@ -65,10 +65,6 @@ pub(crate) struct Tags<'a> {
     pub thread_id: &'a str,
     pub project_id: &'a str,
     pub path: &'a str,
-}
-
-fn segment(text: &str) -> String {
-    percent_encoding::utf8_percent_encode(text, percent_encoding::NON_ALPHANUMERIC).to_string()
 }
 
 fn space_path(space: &str, rest: &str) -> String {
@@ -333,7 +329,11 @@ pub(crate) async fn download(
 ) -> Result<u64, ServerError> {
     let query = version.map_or(String::new(), |version| format!("?version={version}"));
     server
-        .download(&artifact_path(space, id, &format!("/content{query}")), to, most)
+        .download(
+            &artifact_path(space, id, &format!("/content{query}")),
+            to,
+            most,
+        )
         .await
 }
 

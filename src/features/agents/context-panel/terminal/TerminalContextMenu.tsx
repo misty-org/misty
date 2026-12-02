@@ -12,7 +12,7 @@ import {
 } from "@misty/ui";
 import { isMacPlatform, isPathUnder, probePath } from "./links";
 import { openTerminalPath, resolveTerminalPath } from "./open_target";
-import { filesApi } from "../files/files_api";
+import { filesAPI } from "@/features/agents/context-panel/files/files_api";
 
 const revealLabel = () =>
   isMacPlatform()
@@ -111,7 +111,7 @@ export function TerminalContextMenu({
               disabled={!target}
               onSelect={() =>
                 target &&
-                void filesApi
+                void filesAPI
                   .reveal(target.path)
                   .catch(() => notify({ message: "Couldn't show it.", tone: "error" }))
               }

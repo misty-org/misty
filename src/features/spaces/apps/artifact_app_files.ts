@@ -1,11 +1,14 @@
 import { HostError, type ErrorCode } from "./protocol";
 import { acceptsFile, type AppFileRef, type FileHost } from "./space_app_files";
 import { appRoute } from "./app_routes";
-import { SpaceRequestError } from "../api/api";
-import { artifactsApi } from "../api/artifacts";
-import { announceArtifact, onArtifactChange } from "../artifacts/artifact_events";
-import type { Artifact } from "../artifacts/artifact_types";
-import { loadSpaceArtifacts, spaceArtifactsNow } from "../artifacts/use_space_artifacts";
+import { SpaceRequestError } from "@/features/spaces/api/api";
+import { artifactsAPI } from "@/features/spaces/api/artifacts";
+import { announceArtifact, onArtifactChange } from "@/features/spaces/artifacts/artifact_events";
+import type { Artifact } from "@/features/spaces/artifacts/artifact_types";
+import {
+  loadSpaceArtifacts,
+  spaceArtifactsNow,
+} from "@/features/spaces/artifacts/use_space_artifacts";
 
 type Call = (params: Record<string, unknown>) => Promise<unknown>;
 
@@ -82,7 +85,7 @@ export function createArtifactFileCalls(
     if (typeof fileId !== "string" || !fileId)
       throw new HostError("invalid", "The file is missing.");
     try {
-      return await artifactsApi.get(spaceId, fileId);
+      return await artifactsAPI.get(spaceId, fileId);
     } catch (cause) {
       const error = artifactHostError(cause);
       if (error.code === "not_found")
@@ -104,7 +107,7 @@ export function createArtifactFileCalls(
     const name = nameOf(params.name);
     const bytes = await bytesOf(params.data);
     const mime = typeof params.mime === "string" && params.mime ? params.mime : undefined;
-    const made = await guard(() => artifactsApi.create(spaceId, name, bytes, { mime }));
+    const made = await guard(() => artifactsAPI.create(spaceId, name, bytes, { mime }));
     announceArtifact(made);
     return made;
   };
@@ -135,7 +138,7 @@ export function createArtifactFileCalls(
       const bytes = await bytesOf(params.data);
       let saved: Artifact;
       try {
-        saved = await artifactsApi.saveVersion(spaceId, base.id, bytes);
+        saved = await artifactsAPI.saveVersion(spaceId, base.id, bytes);
       } catch (cause) {
         if (artifactHostError(cause).code !== "not_found") throw artifactHostError(cause);
         opened.delete(name);
@@ -163,7 +166,7 @@ export function createArtifactFileCalls(
         typeof version === "number" && Number.isSafeInteger(version) && version > 0
           ? version
           : undefined;
-      const blob = await guard(() => artifactsApi.content(spaceId, artifact.id, wanted));
+      const blob = await guard(() => artifactsAPI.content(spaceId, artifact.id, wanted));
       remember(artifact);
       return { file: artifactFileRef(artifact), data: await blob.arrayBuffer() };
     },

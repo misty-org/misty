@@ -2,8 +2,8 @@ import { notify } from "@misty/ui";
 import { useAccountPresence } from "@/shared/lib/account_presence";
 import { avatarTone } from "@/shared/lib/avatar_palette";
 import { requestOpenRoute } from "@/shared/lib/open_route";
-import { SpaceRequestError, spacesApi } from "../api/api";
-import type { MessageSpan } from "../api/dto/common";
+import { SpaceRequestError, spacesAPI } from "@/features/spaces/api/api";
+import type { MessageSpan } from "@/features/spaces/api/dto/common";
 import { appAgents, onAppAgents } from "./app_agents";
 import type { HostHandlers } from "./host_channel";
 import { HostError, PROTOCOL_VERSIONS } from "./protocol";
@@ -15,9 +15,9 @@ import { createAppCalls } from "./app_calls";
 import { appRoute } from "./app_routes";
 import { watchAgentControl } from "./app_screen";
 import { appEntry } from "./third_party_apps";
-import { useSpacesStore } from "../list/use_spaces_store";
-import { memberAgentsIn, useMemberAgents } from "../list/member_agents";
-import { useSpaceRolesStore } from "../roles/use_space_roles";
+import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
+import { memberAgentsIn, useMemberAgents } from "@/features/spaces/list/member_agents";
+import { useSpaceRolesStore } from "@/features/spaces/roles/use_space_roles";
 
 export interface Source<T> {
   get(): T;
@@ -172,7 +172,7 @@ export function createSpaceAppHandlers(context: AppHostContext): HostHandlers {
   const stopAgents = instance ? onAppAgents(instance, () => rooms.agentsChanged()) : () => {};
   const appCalls = createAppCalls(spaceId);
 
-  const members = async () => (await spacesApi.members(spaceId)).members;
+  const members = async () => (await spacesAPI.members(spaceId)).members;
 
   const roles = async () => {
     const known = useSpaceRolesStore.getState().bySpace[spaceId];
@@ -188,11 +188,11 @@ export function createSpaceAppHandlers(context: AppHostContext): HostHandlers {
         throw new HostError("invalid", "A direct message needs someone else.");
       if (!(await members()).some((member) => member.user_id === wanted.dm))
         throw new HostError("invalid", "That person isn't in this Space.");
-      const dm = await spacesApi.openDirectMessage(wanted.dm);
+      const dm = await spacesAPI.openDirectMessage(wanted.dm);
       return { kind: "dm", spaceId: dm.id };
     }
     const channel = text(wanted.channel, "The channel").replace(/^#/, "");
-    const { conversations } = await spacesApi.conversations(spaceId);
+    const { conversations } = await spacesAPI.conversations(spaceId);
     const chats = conversations.filter((conversation) => !conversation.voice);
     const found =
       chats.find((conversation) => conversation.id === channel) ??
@@ -317,8 +317,8 @@ export function createSpaceAppHandlers(context: AppHostContext): HostHandlers {
       const content = await spansOf(spans, card);
       const { message } =
         place.kind === "channel"
-          ? await spacesApi.sendConversationMessage(place.spaceId, place.channelId, content)
-          : await spacesApi.sendMessage(place.spaceId, content);
+          ? await spacesAPI.sendConversationMessage(place.spaceId, place.channelId, content)
+          : await spacesAPI.sendMessage(place.spaceId, content);
       return { message_id: message.id };
     },
     "chat.open": async (target) => {
@@ -338,8 +338,8 @@ export function createSpaceAppHandlers(context: AppHostContext): HostHandlers {
       }
       if (!(await members()).some((member) => member.user_id === person))
         throw new HostError("invalid", "That person isn't in this Space.");
-      const dm = await spacesApi.openDirectMessage(person);
-      await spacesApi.sendMessage(dm.id, [
+      const dm = await spacesAPI.openDirectMessage(person);
+      await spacesAPI.sendMessage(dm.id, [
         { type: "text", text: `${said}\n` },
         { type: "link", label: appName, url: appLink(spaceId, appId, route) },
       ]);

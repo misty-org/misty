@@ -1,4 +1,4 @@
-import { useAgentBrowser } from "../agent-browser/agent_browser_store";
+import { useAgentBrowser } from "@/features/agents/agent-browser/agent_browser_store";
 
 export function useAgentScreen(conversationId: string | undefined): string | undefined {
   return useAgentBrowser((state) => {

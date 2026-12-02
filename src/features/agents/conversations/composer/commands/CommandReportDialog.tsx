@@ -7,7 +7,7 @@ import {
   PropertyList,
   Text,
 } from "@misty/ui";
-import { MistyMarkdown } from "../../../runs/markdown/MistyMarkdown";
+import { MistyMarkdown } from "@/features/agents/runs/markdown/MistyMarkdown";
 import { useCommandReport } from "./command_output";
 
 export function CommandReportDialog() {

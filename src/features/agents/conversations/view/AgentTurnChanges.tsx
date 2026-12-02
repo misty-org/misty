@@ -1,9 +1,12 @@
 import { useMemo } from "react";
 import { Button, TurnChanges } from "@misty/ui";
-import type { AiProgressItem } from "../../runs/invocations/invocation_types";
-import { openChatFilePath, useReplyFolder } from "../../runs/markdown/fileLinks/open_chat_file";
-import { useContextPanel } from "../../context-panel/context_panel_store";
-import { turnChanges } from "../../progress/turn_model";
+import type { AiProgressItem } from "@/features/agents/runs/invocations/invocation_types";
+import {
+  openChatFilePath,
+  useReplyFolder,
+} from "@/features/agents/runs/markdown/fileLinks/open_chat_file";
+import { useContextPanel } from "@/features/agents/context-panel/context_panel_store";
+import { turnChanges } from "@/features/agents/progress/turn_model";
 
 export function AgentTurnChanges({ progress }: { progress: AiProgressItem[] | undefined }) {
   const folder = useReplyFolder();

@@ -1,6 +1,6 @@
 import { beforeEach, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({ setPermissionMode: vi.fn() }));
-vi.mock("./api", () => ({ collaborationApi: { setPermissionMode: mocks.setPermissionMode } }));
+vi.mock("./api", () => ({ collaborationAPI: { setPermissionMode: mocks.setPermissionMode } }));
 import { effectivePermissionMode, setPermissionMode } from "./permission_mode";
 import { useCollaborationStore } from "./store";
 import type { ConversationCollaboration } from "./plan_types";

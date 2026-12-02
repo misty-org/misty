@@ -1,5 +1,5 @@
-import { directApi } from "../api";
-import { useDirectAccount } from "../direct_account";
+import { directAPI } from "@/features/direct/api";
+import { useDirectAccount } from "@/features/direct/direct_account";
 
 const dbName = "misty-call-keys";
 const storeName = "keys";
@@ -82,7 +82,7 @@ export function deviceCallKey(): Promise<DeviceKey> {
   return device.then(async (key) => {
     const account = useDirectAccount.getState().userId;
     if (!published || publishedFor !== account) {
-      await directApi.putCallKey(key.keyId, key.publicKey);
+      await directAPI.putCallKey(key.keyId, key.publicKey);
       published = true;
       publishedFor = account;
     }
@@ -154,7 +154,7 @@ export async function openCallKeyWith(
 export async function sealForDm(dmId: string) {
   const own = await deviceCallKey();
   const callKey = newCallKey();
-  const keys = await directApi.dmCallKeys(dmId);
+  const keys = await directAPI.dmCallKeys(dmId);
   const sealedKeys: Record<string, string> = {};
   for (const key of keys) {
     if (key.key_id === own.keyId) continue;

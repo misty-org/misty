@@ -1,5 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { create } from "zustand";
+import type * as WebTabsModule from "./web_tabs";
+import type * as WebTabStoreModule from "./web_tab_store";
+import type * as WebPermissionsModule from "./web_permissions";
 
 type Handler = (event: { payload: unknown }) => void;
 
@@ -36,9 +39,9 @@ vi.mock("./page_prewarm", () => ({
 const workspaceStore = create<{ routes: string[] }>(() => ({ routes: [] }));
 workspace.store = workspaceStore;
 
-let tabs: typeof import("./web_tabs");
-let store: typeof import("./web_tab_store");
-let permissions: typeof import("./web_permissions");
+let tabs: typeof WebTabsModule;
+let store: typeof WebTabStoreModule;
+let permissions: typeof WebPermissionsModule;
 
 const fire = (name: string, payload: unknown) => listeners.get(`misty://${name}`)!({ payload });
 const calls = (command: string) =>

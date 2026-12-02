@@ -37,8 +37,11 @@ pub struct Host {
     pub codex_home: fn() -> PathBuf,
     pub codex_plugin_skills_dirs: fn(&Path) -> Vec<(PathBuf, &'static str)>,
     pub unpack_bundle: fn(BundleFile) -> Pending<Result<PathBuf, String>>,
-    pub codex_app_server_call:
-        fn(tokio::process::Command, &'static str, Duration) -> Pending<Result<Value, AppServerError>>,
+    pub codex_app_server_call: fn(
+        tokio::process::Command,
+        &'static str,
+        Duration,
+    ) -> Pending<Result<Value, AppServerError>>,
 }
 
 static HOST: OnceLock<Host> = OnceLock::new();
@@ -95,6 +98,28 @@ mod tests {
             .join(default_dir)
     }
 
+    fn plugin_skills_dirs(codex_home: &Path) -> Vec<(PathBuf, &'static str)> {
+        let mut out = Vec::new();
+        let mut stack = vec![(codex_home.join("plugins").join("cache"), 0usize)];
+        while let Some((dir, depth)) = stack.pop() {
+            let Ok(entries) = std::fs::read_dir(&dir) else {
+                continue;
+            };
+            for path in entries.flatten().map(|entry| entry.path()) {
+                if !path.is_dir() {
+                    continue;
+                }
+                if path.file_name().is_some_and(|name| name == "skills") {
+                    out.push((path, "plugin"));
+                } else if depth < 8 {
+                    stack.push((path, depth + 1));
+                }
+            }
+        }
+        out.sort();
+        out
+    }
+
     pub(super) static BARE: Host = Host {
         version: "0.0.0-test",
         is_person_window,
@@ -105,7 +130,7 @@ mod tests {
         engine_bin: |_, engine| engine.to_string(),
         installed: |_| false,
         codex_home: || home("CODEX_HOME", ".codex"),
-        codex_plugin_skills_dirs: |_| Vec::new(),
+        codex_plugin_skills_dirs: plugin_skills_dirs,
         unpack_bundle: |_| Box::pin(async { Err("No registry in tests.".to_string()) }),
         codex_app_server_call: |_, _, _| Box::pin(async { Err(AppServerError::NotInstalled) }),
     };

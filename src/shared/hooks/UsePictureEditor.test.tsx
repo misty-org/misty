@@ -1,5 +1,6 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type * as UiModule from "@misty/ui";
 
 const ui = vi.hoisted(() => ({
   notify: vi.fn(),
@@ -15,7 +16,7 @@ const ui = vi.hoisted(() => ({
 }));
 
 vi.mock("@misty/ui", async (original) => ({
-  ...(await original<typeof import("@misty/ui")>()),
+  ...(await original<typeof UiModule>()),
   notify: ui.notify,
   PictureEditorDialog: (props: NonNullable<typeof ui.dialog>) => {
     ui.dialog = props;

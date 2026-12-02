@@ -280,10 +280,7 @@ pub fn channel_field(engine: &str, provider: &Value, field: &str) -> Option<Stri
     channel_env_maps(provider).find_map(|map| non_empty_str(map.get(var)))
 }
 
-pub fn channel_env(
-    engine: &str,
-    provider: &Value,
-) -> Result<HashMap<String, String>, String> {
+pub fn channel_env(engine: &str, provider: &Value) -> Result<HashMap<String, String>, String> {
     let mut out: HashMap<String, String> = HashMap::new();
     let mut seen = HashSet::new();
     for map in channel_env_maps(provider) {
@@ -360,10 +357,7 @@ pub struct SafeProviderProbeConfig {
     pub configured_model: Option<String>,
 }
 
-pub fn safe_provider_probe_config(
-    engine: &str,
-    provider: &Value,
-) -> SafeProviderProbeConfig {
+pub fn safe_provider_probe_config(engine: &str, provider: &Value) -> SafeProviderProbeConfig {
     let name = non_empty_str(provider.get("name")).unwrap_or_else(|| "Provider".to_string());
     let configured_model = channel_field(engine, provider, "model").or_else(|| {
         if engine != "codex" {

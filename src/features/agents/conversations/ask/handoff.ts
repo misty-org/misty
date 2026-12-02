@@ -1,16 +1,22 @@
-import { defaultAgentOf, usePersonalAgentsStore } from "../../personal/personal_agents_store";
-import { useMistyStore } from "../state/use_misty_store";
+import {
+  defaultAgentOf,
+  usePersonalAgentsStore,
+} from "@/features/agents/personal/personal_agents_store";
+import { useMistyStore } from "@/features/agents/conversations/state/use_misty_store";
 import { workspaceSurfaceFromRoute } from "@/features/app-windows";
 import { useWorkspaceStore } from "@/features/app-windows";
-import { readMistyDraftAttachments, useMistyDraftAttachments } from "../composer/draft_attachments";
+import {
+  readMistyDraftAttachments,
+  useMistyDraftAttachments,
+} from "@/features/agents/conversations/composer/draft_attachments";
 import type {
   AiCaptureAttachment,
   AiArtifactKind,
   AiInvocationDeviceContext,
   AiSelectionSnapshot,
   AiSurfaceId,
-} from "../../runs/invocations/invocation_types";
-import type { GlobalAiContextRef } from "../state/conversation_types";
+} from "@/features/agents/runs/invocations/invocation_types";
+import type { GlobalAiContextRef } from "@/features/agents/conversations/state/conversation_types";
 
 export interface MistyHandoff {
   agentId?: string;

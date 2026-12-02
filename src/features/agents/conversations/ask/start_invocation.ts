@@ -1,38 +1,44 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { hasTauriInternals } from "@/shared/platform/tauri";
-import { chatDeviceGrants } from "../../personal/device_grants";
-import { useCollaborationStore } from "../../plans/agent_collaboration";
-import { admitLocalTurn } from "../../local_run";
-import { lessonTurnPayload } from "../../tutor/lessons/lesson_router";
-import { useLessonStore } from "../../tutor/lessons/lesson_store";
+import { chatDeviceGrants } from "@/features/agents/personal/device_grants";
+import { useCollaborationStore } from "@/features/agents/plans/agent_collaboration";
+import { admitLocalTurn } from "@/features/agents/local_run";
+import { lessonTurnPayload } from "@/features/agents/tutor/lessons/lesson_router";
+import { useLessonStore } from "@/features/agents/tutor/lessons/lesson_store";
 import {
-  runtimeAiApi as aiSurfaceApi,
+  runtimeAiAPI as aiSurfaceAPI,
   subscribeAgentsInvocation as subscribeToAiInvocation,
-} from "../../agents_runtime";
-import { useLocalExecution } from "../../runs/local-execution/local_execution_state";
-import type { AiInvocationDeviceContext, AiSelectionSnapshot } from "../../runs/invocations";
+} from "@/features/agents/agents_runtime";
+import { useLocalExecution } from "@/features/agents/runs/local-execution/local_execution_state";
+import type {
+  AiInvocationDeviceContext,
+  AiSelectionSnapshot,
+} from "@/features/agents/runs/invocations";
 import type {
   AiCaptureAttachment,
   AiContextReference,
   AiInvocationRequest,
-} from "../../runs/invocations/invocation_types";
+} from "@/features/agents/runs/invocations/invocation_types";
 import { planDeepThinking } from "./conversation_turn";
-import { globalMistyError, globalMistyId } from "../state/global_misty_actions";
-import { historyTurns } from "../state/local_chats";
-import { rewoundConversation } from "../view/thread_rewind";
-import type { MistyState } from "../state/misty_state";
+import {
+  globalMistyError,
+  globalMistyId,
+} from "@/features/agents/conversations/state/global_misty_actions";
+import { historyTurns } from "@/features/agents/conversations/state/local_chats";
+import { rewoundConversation } from "@/features/agents/conversations/view/thread_rewind";
+import type { MistyState } from "@/features/agents/conversations/state/misty_state";
 import {
   patchConversationMessage,
   replaceActiveGlobalInvocationStream,
-} from "../state/misty_store_updates";
-import type { MistyGet, MistySet } from "../state/misty_store_updates";
+} from "@/features/agents/conversations/state/misty_store_updates";
+import type { MistyGet, MistySet } from "@/features/agents/conversations/state/misty_store_updates";
 import { submissionEpoch } from "./misty_submission_epoch";
 import { finishNeverStarted } from "./turn_execution";
-import { answerNotStarted } from "../view/failure_summary";
+import { answerNotStarted } from "@/features/agents/conversations/view/failure_summary";
 import { turnStreamHandlers } from "./turn_stream";
-import type { GlobalAiMessage } from "../state/conversation_types";
-import { thisComputerDeviceId } from "../../personal/use_agents_store";
-import { HomeSpaceGone } from "../../runs/local-run/run_space";
+import type { GlobalAiMessage } from "@/features/agents/conversations/state/conversation_types";
+import { thisComputerDeviceId } from "@/features/agents/personal/use_agents_store";
+import { HomeSpaceGone } from "@/features/agents/runs/local-run/run_space";
 
 type SubmitArgs = Parameters<MistyState["submitAnswer"]>;
 
@@ -109,7 +115,7 @@ export async function startInvocation(set: MistySet, get: MistyGet, turn: Prepar
       mode: collaborationMode,
       permissionMode,
     }).catch(() => undefined);
-    const created = await aiSurfaceApi.createInvocation({
+    const created = await aiSurfaceAPI.createInvocation({
       agentId: get().conversations.find((c) => c.id === conversationId)?.agentId || requestAgentId,
       taskId: executionTaskId,
       executionMode: executionMode ?? "user",
@@ -165,7 +171,7 @@ export async function startInvocation(set: MistySet, get: MistyGet, turn: Prepar
         (useLocalExecution.getState().execution?.taskId !== executionTaskId ||
           useLocalExecution.getState().execution?.state !== "running"))
     ) {
-      await aiSurfaceApi.cancelInvocation(created.invocationId).catch(() => {});
+      await aiSurfaceAPI.cancelInvocation(created.invocationId).catch(() => {});
       return;
     }
     if (executionTaskId) {

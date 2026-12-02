@@ -1,6 +1,6 @@
-import { pushPaneView } from "../panes/pane_history";
-import { layoutTabs, activateTab, mapLayoutViews } from "../panes/layout_tabs";
-import { mapDockLeafForView } from "../panes/dock_tree";
+import { pushPaneView } from "@/features/app-windows/panes/pane_history";
+import { layoutTabs, activateTab, mapLayoutViews } from "@/features/app-windows/panes/layout_tabs";
+import { mapDockLeafForView } from "@/features/app-windows/panes/dock_tree";
 import type { StoreApi } from "zustand";
 import type { WorkspaceStore } from "./use_workspace_store";
 

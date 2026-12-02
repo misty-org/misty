@@ -1,4 +1,8 @@
-import type { ChannelOverwrite, SpaceConversation, SpacePermission } from "../api/dto/entities";
+import type {
+  ChannelOverwrite,
+  SpaceConversation,
+  SpacePermission,
+} from "@/features/spaces/api/dto/entities";
 
 const read: SpacePermission = "messages.read";
 

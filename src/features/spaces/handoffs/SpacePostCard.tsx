@@ -1,7 +1,7 @@
 import { Check, Forward, Hammer } from "lucide-react";
 import { useUserStore } from "@/features/account/core";
 import { Surface, Text } from "@misty/ui";
-import type { SpaceMessage } from "../api/dto/entities";
+import type { SpaceMessage } from "@/features/spaces/api/dto/entities";
 import { useHandledHandoffs } from "./handled_handoffs";
 import { HandoffActions } from "./HandoffActions";
 import { handoffIsFor, type SpacePost } from "./space_posts";

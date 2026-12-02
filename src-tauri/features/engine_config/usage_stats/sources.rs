@@ -53,10 +53,7 @@ pub fn default_specs() -> Vec<SourceSpec> {
 fn default_roots(engine: Engine) -> Vec<PathBuf> {
     match engine {
         Engine::Claude => {
-            vec![
-                crate::support::engine_home(Some("CLAUDE_CONFIG_DIR"), ".claude")
-                    .join("projects"),
-            ]
+            vec![crate::support::engine_home(Some("CLAUDE_CONFIG_DIR"), ".claude").join("projects")]
         }
         Engine::Codex => {
             let homes = vec![crate::support::codex_home()];

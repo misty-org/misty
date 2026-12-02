@@ -1,6 +1,6 @@
 import { WorkspaceOverlay } from "@misty/ui";
-import type { Space } from "../api/dto/entities";
-import { spaceNavigationName } from "../routes/default_space";
+import type { Space } from "@/features/spaces/api/dto/entities";
+import { spaceNavigationName } from "@/features/spaces/routes/default_space";
 import { OverviewPage } from "./OverviewPage";
 import { PeoplePage } from "./PeoplePage";
 import { RolesPage } from "./RolesPage";

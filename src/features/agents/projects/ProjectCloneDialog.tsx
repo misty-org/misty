@@ -12,10 +12,10 @@ import {
   ProgressPill,
   Text,
 } from "@misty/ui";
-import { errorText } from "../context-panel/project_api";
-import { useChatFolders } from "../shared-folders/chat_folder";
+import { errorText } from "@/features/agents/context-panel/project_api";
+import { useChatFolders } from "@/features/agents/shared-folders/chat_folder";
 import { useChatProjects, type ChatProject } from "./chat_projects";
-import { toolsApi, type GitStatus } from "@/features/tools";
+import { toolsAPI, type GitStatus } from "@/features/tools";
 import { platform } from "@/shared/platform/os";
 import { projectNative } from "./project_native";
 
@@ -85,7 +85,7 @@ export function ProjectCloneDialog({
       return;
     }
     setStep({ kind: "checking" });
-    void Promise.all([toolsApi.gitStatus(project.repo), toolsApi.list().catch(() => [])]).then(
+    void Promise.all([toolsAPI.gitStatus(project.repo), toolsAPI.list().catch(() => [])]).then(
       ([reach, tools]) =>
         setStep({
           kind: "ready",
@@ -100,7 +100,7 @@ export function ProjectCloneDialog({
   useEffect(check, [check]);
 
   useEffect(() => {
-    const stop = toolsApi.onInstall((event) => {
+    const stop = toolsAPI.onInstall((event) => {
       if (event.phase === undefined && event.total > 0)
         setInstalling((current) =>
           current?.id === event.id
@@ -112,7 +112,7 @@ export function ProjectCloneDialog({
   }, []);
 
   useEffect(() => {
-    const stop = toolsApi.onGhSignIn((event) => {
+    const stop = toolsAPI.onGhSignIn((event) => {
       if (event.phase === "code" || event.phase === "browser")
         setSignIn({ code: event.code ?? null });
     });
@@ -122,7 +122,7 @@ export function ProjectCloneDialog({
   const install = (id: string) => {
     setError("");
     setInstalling({ id, value: 0 });
-    void toolsApi
+    void toolsAPI
       .install(id)
       .then(check, (reason: unknown) => setError(errorText(reason)))
       .finally(() => setInstalling(null));
@@ -140,7 +140,7 @@ export function ProjectCloneDialog({
   const startSignIn = () => {
     setError("");
     setSignIn({ code: null });
-    void toolsApi
+    void toolsAPI
       .ghSignIn()
       .then(check, (reason: unknown) => setError(errorText(reason)))
       .finally(() => setSignIn(null));

@@ -36,11 +36,21 @@ async fn two_computers_share_only_what_is_shared_and_only_with_each_other() {
         volume: None,
     };
     let shared = sources
-        .add(SourceKind::Folder, "Shared", local(shared_folder.path()), false)
+        .add(
+            SourceKind::Folder,
+            "Shared",
+            local(shared_folder.path()),
+            false,
+        )
         .unwrap();
     sources.set_shared(&shared.id, true).unwrap();
     let private = sources
-        .add(SourceKind::Folder, "Private", local(private_folder.path()), false)
+        .add(
+            SourceKind::Folder,
+            "Private",
+            local(private_folder.path()),
+            false,
+        )
         .unwrap();
 
     let a = Node::bind([1; 32], None, false).await.unwrap();
@@ -54,12 +64,21 @@ async fn two_computers_share_only_what_is_shared_and_only_with_each_other() {
     assert_eq!(listed.len(), 1);
     assert_eq!(listed[0].id, shared.id.0);
 
-    let bytes = b.read("a", &shared.id.0, "hello.txt", 0, 100).await.unwrap();
+    let bytes = b
+        .read("a", &shared.id.0, "hello.txt", 0, 100)
+        .await
+        .unwrap();
     assert_eq!(bytes, b"hello from a");
     let part = b.read("a", &shared.id.0, "hello.txt", 6, 4).await.unwrap();
     assert_eq!(part, b"from");
 
-    assert!(b.read("a", &private.id.0, "secret.txt", 0, 100).await.is_err());
-    assert!(b.read("a", &shared.id.0, "../secret.txt", 0, 100).await.is_err());
+    assert!(b
+        .read("a", &private.id.0, "secret.txt", 0, 100)
+        .await
+        .is_err());
+    assert!(b
+        .read("a", &shared.id.0, "../secret.txt", 0, 100)
+        .await
+        .is_err());
     assert!(stranger.shared_sources("a").await.is_err());
 }

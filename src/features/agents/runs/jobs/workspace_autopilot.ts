@@ -1,14 +1,14 @@
 import { invoke } from "@tauri-apps/api/core";
-export { visibleAutopilotAvailable } from "../../page/beta_modes";
+export { visibleAutopilotAvailable } from "@/features/agents/page/beta_modes";
 import { useWorkspaceStore } from "@/features/app-windows";
 import { currentWindows } from "@/features/app-windows";
 import { layoutTabs } from "@/features/app-windows";
 import { dockLeaves } from "@/features/app-windows";
 import { useUserStore } from "@/features/account/core";
-import { agentAccountId } from "../../personal/agent_account";
-import { isApiSessionTransitioning } from "@/api/client/session";
+import { agentAccountId } from "@/features/agents/personal/agent_account";
+import { isAPISessionTransitioning } from "@/api/client/session";
 import { desktopOs } from "@/shared/platform/desktop_os";
-import { useCompanionState } from "../../tutor/cursor/companion_state";
+import { useCompanionState } from "@/features/agents/tutor/cursor/companion_state";
 
 export function autopilotStopShortcut(): string {
   return desktopOs() === "macos" ? "Cmd+Shift+Escape" : "Ctrl+Alt+Escape";
@@ -21,7 +21,7 @@ export function workspaceAutopilotContext(
 ) {
   const spaceId = "";
   const state = useWorkspaceStore.getState();
-  if (!accountId || isApiSessionTransitioning() || agentAccountId() !== accountId)
+  if (!accountId || isAPISessionTransitioning() || agentAccountId() !== accountId)
     throw new Error("The account changed. Start a new task in the current workspace.");
   return {
     accountId,

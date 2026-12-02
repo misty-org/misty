@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
-import { browserLibrary } from "../library/native";
+import { browserLibrary } from "@/features/browser/library/native";
 import { ClearWebsiteDataDialog } from "./ClearWebsiteDataDialog";
 
 afterEach(() => vi.restoreAllMocks());

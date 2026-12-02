@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { ChannelOverwrite, SpaceConversation } from "../api/dto/entities";
+import type { ChannelOverwrite, SpaceConversation } from "@/features/spaces/api/dto/entities";
 import { allowedRoleIds, withPrivacy } from "./channel_privacy";
 
 describe("a channel's privacy", () => {
@@ -16,9 +16,7 @@ describe("a channel's privacy", () => {
   });
 
   it("makes a channel private to the chosen roles, keeping their other overwrites", () => {
-    const current: ChannelOverwrite[] = [
-      { role_id: "crew", allow: ["messages.write"], deny: [] },
-    ];
+    const current: ChannelOverwrite[] = [{ role_id: "crew", allow: ["messages.write"], deny: [] }];
     expect(withPrivacy(current, "everyone", true, ["mods", "everyone"])).toEqual([
       { role_id: "crew", allow: ["messages.write"], deny: [] },
       { role_id: "everyone", allow: [], deny: ["messages.read"] },

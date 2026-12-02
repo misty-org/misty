@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { TooltipProvider } from "@misty/ui";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import type { SpaceConversation } from "../api/dto/entities";
+import type { SpaceConversation } from "@/features/spaces/api/dto/entities";
 import { ChatPanelPicker } from "./ChatPanelPicker";
 
 beforeAll(() => {
@@ -28,7 +28,12 @@ function picker(selected: string) {
   const onSelect = vi.fn();
   render(
     <TooltipProvider>
-      <ChatPanelPicker conversations={conversations} currentUserId="me" selected={selected} onSelect={onSelect} />
+      <ChatPanelPicker
+        conversations={conversations}
+        currentUserId="me"
+        selected={selected}
+        onSelect={onSelect}
+      />
     </TooltipProvider>,
   );
   return onSelect;

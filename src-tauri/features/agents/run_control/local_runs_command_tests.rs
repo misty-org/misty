@@ -26,7 +26,7 @@ fn heard(fixture: &Fixture) -> Arc<Mutex<Vec<Value>>> {
 fn a_run_belongs_to_the_account_that_started_it() {
     let fixture = Fixture::new();
     owned_by("owned-run", "me");
-    let main = fixture.window("main", "");
+    let main = fixture.window("settings", "");
     assert_eq!(
         window_of_run(&main, "owned-run").unwrap_err(),
         "Only a profile's window can run agents."
@@ -113,7 +113,7 @@ async fn receipts_are_read_only_for_this_windows_account() {
     assert_eq!(
         agent_run_receipts(
             fixture.handle(),
-            fixture.window("main", ""),
+            fixture.window("settings", ""),
             vec!["receipt-run".into()],
         )
         .await
@@ -138,7 +138,7 @@ async fn receipts_are_read_only_for_this_windows_account() {
 fn a_profile_window_names_its_account_once_asked() {
     let fixture = Fixture::new();
     assert_eq!(
-        super::super::windows::agent_window_account(fixture.window("main", ""), "me".into())
+        super::super::windows::agent_window_account(fixture.window("settings", ""), "me".into())
             .unwrap_err(),
         "Only a profile's window has an account."
     );

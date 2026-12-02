@@ -14,8 +14,8 @@ import {
   Textarea,
 } from "@misty/ui";
 import type { AgentProfile } from "@/shared/schemas";
-import { folderName, mistyEngine, useEnginesList } from "../engines/engines_api";
-import { useChatFolder } from "../shared-folders/chat_folder";
+import { folderName, mistyEngine, useEnginesList } from "@/features/agents/engines/engines_api";
+import { useChatFolder } from "@/features/agents/shared-folders/chat_folder";
 import { draftPickUp, pickUpMarkdown, pickUpTitle, sendPickUp } from "./pick_up";
 
 export function PickUpDialog(props: {

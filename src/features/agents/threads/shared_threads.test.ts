@@ -7,9 +7,9 @@ vi.mock("@/api/client", async (original) => ({
 
 import { apiRequest } from "@/api/client";
 import { spacesDirectory } from "@/features/app-windows";
-import type { GlobalAiConversation } from "../conversations/state/conversation_types";
-import { useMistyStore } from "../conversations/state/use_misty_store";
-import { usePersonalAgentsStore } from "../personal/personal_agents_store";
+import type { GlobalAiConversation } from "@/features/agents/conversations/state/conversation_types";
+import { useMistyStore } from "@/features/agents/conversations/state/use_misty_store";
+import { usePersonalAgentsStore } from "@/features/agents/personal/personal_agents_store";
 import { entriesOf, splitStep, startSharedThreadsSync } from "./shared_threads";
 
 const request = vi.mocked(apiRequest);

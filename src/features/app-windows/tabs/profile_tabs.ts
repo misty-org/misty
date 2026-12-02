@@ -1,7 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
-import { registerRecoveryFlush } from "../recovery/recovery_storage";
+import { registerRecoveryFlush } from "@/features/app-windows/recovery/recovery_storage";
 import { isUntouched } from "./adopt_window_tabs";
-import { activateTab, emptyTab, layoutTabs } from "../panes/layout_tabs";
+import { activateTab, emptyTab, layoutTabs } from "@/features/app-windows/panes/layout_tabs";
 import type { WorkspaceLayout, WorkspaceTab } from "./workspace_views";
 import {
   encodedFields,
@@ -14,8 +14,8 @@ import {
 } from "./profile_tab_record";
 import { useWorkspaceStore, type WorkspaceStore } from "./use_workspace_store";
 import { emptyAsideWorkspace, type AsideWorkspace, type WorkspaceSide } from "./workspace_sides";
-import { normalizeWorkspaceLayout } from "../profiles/windows";
-import { knownWorkspaceTab } from "../recovery/known_workspace_views";
+import { normalizeWorkspaceLayout } from "@/features/app-windows/profiles/windows";
+import { knownWorkspaceTab } from "@/features/app-windows/recovery/known_workspace_views";
 
 const publishDelayMs = 1_000;
 

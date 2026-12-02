@@ -16,7 +16,9 @@ vi.mock("@/features/agents/agents_runtime", () => ({
     return m.stop;
   },
 }));
-vi.mock("../../runs/local-run/local_run_parts", () => ({ followAddress: (id: string) => `follow:${id}` }));
+vi.mock("@/features/agents/runs/local-run/local_run_parts", () => ({
+  followAddress: (id: string) => `follow:${id}`,
+}));
 vi.mock("./misty_store_updates", () => ({
   applyGlobalInvocationEvent: m.apply,
   flushStreamedText: m.flush,
@@ -42,7 +44,9 @@ beforeEach(() => {
   m.handlers = undefined;
   m.sync = false;
   for (const fn of [m.stop, m.apply, m.flush, m.settle]) fn.mockReset();
-  (useMistyStore as unknown as { setState(s: object): void }).setState({ conversations: [chat("so far")] });
+  (useMistyStore as unknown as { setState(s: object): void }).setState({
+    conversations: [chat("so far")],
+  });
 });
 
 describe("background replies", () => {
@@ -71,7 +75,10 @@ describe("background replies", () => {
   it("settles a failed run with its error and a canceled one with what was said", () => {
     followReply("c1", "m1", "run-b");
     m.handlers!.onEvent({ type: "invocation.failed", error: "Out of credits" });
-    expect(m.settle.mock.calls[0]![4]).toMatchObject({ state: "failed", content: "Out of credits" });
+    expect(m.settle.mock.calls[0]![4]).toMatchObject({
+      state: "failed",
+      content: "Out of credits",
+    });
     followReply("c1", "m1", "run-c");
     m.handlers!.onEvent({ type: "invocation.canceled" });
     expect(m.settle.mock.calls[1]![4]).toMatchObject({ state: "canceled", content: "so far" });
@@ -81,7 +88,9 @@ describe("background replies", () => {
     followReply("c1", "m1", "run-d");
     m.handlers!.onError(new Error("stream lost"));
     expect(m.settle.mock.calls[0]![4]).toMatchObject({ state: "failed", content: "so far" });
-    (useMistyStore as unknown as { setState(s: object): void }).setState({ conversations: [chat("")] });
+    (useMistyStore as unknown as { setState(s: object): void }).setState({
+      conversations: [chat("")],
+    });
     followReply("c1", "m1", "run-e");
     m.handlers!.onError(new Error("stream lost"));
     expect(m.settle.mock.calls[1]![4]).toMatchObject({ content: "stream lost" });

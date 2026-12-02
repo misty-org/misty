@@ -14,11 +14,11 @@ import {
   PaneLoading,
   PropertyList,
 } from "@misty/ui";
-import { ApiRequestError } from "@/api/client/errors";
-import { useAuth } from "../sessions/auth_state";
+import { APIRequestError } from "@/api/client/errors";
+import { useAuth } from "@/features/account/sessions/auth_state";
 import { closeDeviceApproval, useDeviceApprovalStore } from "./device_approval_store";
 import { deviceCodePlaceholder, formatDeviceCode, isDeviceCode } from "./device_code";
-import { deviceSignInApi, refreshSessions, type DeviceSignInRequest } from "./device_sign_in_api";
+import { deviceSignInAPI, refreshSessions, type DeviceSignInRequest } from "./device_sign_in_api";
 
 type Step =
   | { kind: "entry" }
@@ -26,7 +26,7 @@ type Step =
   | { kind: "confirm"; code: string; device: DeviceSignInRequest };
 
 function lookupFailure(error: unknown): string {
-  if (error instanceof ApiRequestError && error.status >= 400 && error.status < 500)
+  if (error instanceof APIRequestError && error.status >= 400 && error.status < 500)
     return "That code is wrong or has expired.";
   return "The code couldn't be checked. Try again.";
 }
@@ -58,7 +58,7 @@ function DeviceApproval() {
   useEffect(() => {
     if (!lookupCode) return;
     let current = true;
-    deviceSignInApi
+    deviceSignInAPI
       .lookup(lookupCode)
       .then((device) => {
         if (current) setStep({ kind: "confirm", code: lookupCode, device });
@@ -75,7 +75,7 @@ function DeviceApproval() {
 
   const cancel = () => {
     if (approving) return;
-    if (step.kind === "confirm") void deviceSignInApi.refuse(step.code).catch(() => undefined);
+    if (step.kind === "confirm") void deviceSignInAPI.refuse(step.code).catch(() => undefined);
     closeDeviceApproval();
   };
 
@@ -90,7 +90,7 @@ function DeviceApproval() {
     if (step.kind !== "confirm" || approving) return;
     setApproving(true);
     try {
-      await deviceSignInApi.approve(step.code);
+      await deviceSignInAPI.approve(step.code);
       closeDeviceApproval();
       notify({ message: `${step.device.name || "The device"} is signed in` });
       if (user?.id) void refreshSessions(user.id).catch(() => undefined);

@@ -23,26 +23,28 @@ vi.mock("@tauri-apps/api/core", () => ({
     return next;
   }),
 }));
-vi.mock("../../browser-log/record_browser_log", () => ({
-  recordBrowserLog: (job: unknown, result: Record<string, unknown>) => host.logged.push([job, result]),
+vi.mock("@/features/agents/browser-log/record_browser_log", () => ({
+  recordBrowserLog: (job: unknown, result: Record<string, unknown>) =>
+    host.logged.push([job, result]),
 }));
-vi.mock("../../engines/misty_calls", () => ({
+vi.mock("@/features/agents/engines/misty_calls", () => ({
   extractOnEngine: vi.fn(async (input: Record<string, unknown>) => {
     host.extracted.push(input);
     return { data: { price: 9 } };
   }),
 }));
-vi.mock("../../tabs/agent_tab_pictures", () => ({
+vi.mock("@/features/agents/tabs/agent_tab_pictures", () => ({
   pictureAgentTab: async (scope: string) => {
     host.pictured.push(scope);
   },
 }));
-vi.mock("../../tabs/agent_tabs", () => ({
+vi.mock("@/features/agents/tabs/agent_tabs", () => ({
   agentTab: () => host.tab,
   wakeAgentTab: async () => host.awake,
-  noteAgentTabJob: (scope: string, run: string, busy: boolean) => host.notes.push([scope, run, busy]),
+  noteAgentTabJob: (scope: string, run: string, busy: boolean) =>
+    host.notes.push([scope, run, busy]),
 }));
-vi.mock("../hosted-sessions/hosted_sessions_state", () => ({
+vi.mock("@/features/agents/runs/hosted-sessions/hosted_sessions_state", () => ({
   touchHostedSession: () => {
     host.touched++;
   },
@@ -61,7 +63,10 @@ vi.mock("./worker_browser_jobs", () => ({
   registerRunBoundBrowserContext: async () => {
     if (host.registerFails) throw host.registerFails;
   },
-  browserDeviceRequest: async (job: { operation: string; input?: unknown }) => ({ op: job.operation, input: job.input }),
+  browserDeviceRequest: async (job: { operation: string; input?: unknown }) => ({
+    op: job.operation,
+    input: job.input,
+  }),
   browserAgentExecutionRequest: () => ({ input: { __mistyTaskId: "task-1" } }),
 }));
 
@@ -79,7 +84,8 @@ const job = (patch: Record<string, unknown> = {}) =>
     ...patch,
   }) as never;
 
-const executions = () => host.invoked.filter(([command]) => command === "browser_agent_execute_bounded");
+const executions = () =>
+  host.invoked.filter(([command]) => command === "browser_agent_execute_bounded");
 
 beforeEach(() => {
   host.invoked = [];
@@ -130,7 +136,9 @@ describe("executeBrowserJob", () => {
   it("refuses to run in an agent tab that closed", async () => {
     host.tab = { url: "https://a.test" };
     host.awake = false;
-    await expect(executeBrowserJob(job(), new AbortController().signal, null)).rejects.toMatchObject({
+    await expect(
+      executeBrowserJob(job(), new AbortController().signal, null),
+    ).rejects.toMatchObject({
       name: "DeviceOperationNotAttempted",
       message: "agent_tab_closed",
     });
@@ -140,7 +148,9 @@ describe("executeBrowserJob", () => {
   it("says the step was never tried when its browser context can't be set up", async () => {
     host.registerFails = new Error("no context");
     host.runtimeId = null;
-    await expect(executeBrowserJob(job(), new AbortController().signal, null)).rejects.toMatchObject({
+    await expect(
+      executeBrowserJob(job(), new AbortController().signal, null),
+    ).rejects.toMatchObject({
       name: "DeviceOperationNotAttempted",
     });
     expect(host.invoked.some(([command]) => command === "browser_agent_grant_revoke")).toBe(false);
@@ -148,7 +158,9 @@ describe("executeBrowserJob", () => {
 
   it("treats a stale snapshot as a step never tried", async () => {
     host.outputs = [new Error("browser_snapshot_stale: page moved")];
-    await expect(executeBrowserJob(job(), new AbortController().signal, null)).rejects.toMatchObject({
+    await expect(
+      executeBrowserJob(job(), new AbortController().signal, null),
+    ).rejects.toMatchObject({
       name: "DeviceOperationNotAttempted",
     });
   });
@@ -159,10 +171,18 @@ describe("executeBrowserJob", () => {
     window.addEventListener("misty:autopilot-error", listen);
     host.outputs = [new Error("boom"), new Error("bang")];
     await expect(
-      executeBrowserJob(job({ operation: "browser.workspace.visual" }), new AbortController().signal, null),
+      executeBrowserJob(
+        job({ operation: "browser.workspace.visual" }),
+        new AbortController().signal,
+        null,
+      ),
     ).rejects.toMatchObject({ name: "DeviceOperationNotAttempted" });
     await expect(
-      executeBrowserJob(job({ operation: "browser.workspace.act" }), new AbortController().signal, null),
+      executeBrowserJob(
+        job({ operation: "browser.workspace.act" }),
+        new AbortController().signal,
+        null,
+      ),
     ).rejects.toThrow("bang");
     window.removeEventListener("misty:autopilot-error", listen);
     expect(heard).toEqual([
@@ -177,43 +197,66 @@ describe("executeBrowserJob", () => {
     const running = executeBrowserJob(job(), controller.signal, null);
     controller.abort();
     await expect(running).rejects.toMatchObject({ name: "DeviceOperationNotAttempted" });
-    expect(host.invoked.some(([command]) => command === "browser_agent_execution_cancel")).toBe(true);
+    expect(host.invoked.some(([command]) => command === "browser_agent_execution_cancel")).toBe(
+      true,
+    );
   });
 
   it("reads the page structurally with the default engine when asked to extract", async () => {
     host.outputs = [{ url: "https://shop.test", title: "Shop", markdown: "Price 9" }];
     const output = await executeBrowserJob(
-      job({ operation: "browser.extract", input: { instruction: "Find the price", schema: { type: "object" } } }),
+      job({
+        operation: "browser.extract",
+        input: { instruction: "Find the price", schema: { type: "object" } },
+      }),
       new AbortController().signal,
       null,
     );
     expect(output.data).toEqual({ price: 9 });
-    expect(host.extracted[0]).toMatchObject({ instruction: "Find the price", url: "https://shop.test", title: "Shop" });
+    expect(host.extracted[0]).toMatchObject({
+      instruction: "Find the price",
+      url: "https://shop.test",
+      title: "Shop",
+    });
     host.outputs = [{ url: 4 }];
-    const plain = await executeBrowserJob(job({ operation: "browser.extract" }), new AbortController().signal, null);
+    const plain = await executeBrowserJob(
+      job({ operation: "browser.extract" }),
+      new AbortController().signal,
+      null,
+    );
     expect(plain).toEqual({ url: 4 });
   });
 
   it("looks again, then reopens the page, when a snapshot comes back blank", async () => {
     vi.useFakeTimers();
     host.tab = { url: "https://site.test" };
-    host.outputs = [{ page: { url: "about:blank" } }, { url: "" }, {}, { page: { url: "https://site.test" } }];
-    const running = executeBrowserJob(job({ operation: "browser.snapshot" }), new AbortController().signal, null);
+    host.outputs = [
+      { page: { url: "about:blank" } },
+      { url: "" },
+      {},
+      { page: { url: "https://site.test" } },
+    ];
+    const running = executeBrowserJob(
+      job({ operation: "browser.snapshot" }),
+      new AbortController().signal,
+      null,
+    );
     await vi.advanceTimersByTimeAsync(1_500);
     expect(await running).toEqual({ page: { url: "https://site.test" } });
-    expect(executions().map(([, args]) => (args.request as { operation: { op: string } }).operation.op)).toEqual([
-      "browser.snapshot",
-      "browser.snapshot",
-      "browser.navigate",
-      "browser.snapshot",
-    ]);
+    expect(
+      executions().map(([, args]) => (args.request as { operation: { op: string } }).operation.op),
+    ).toEqual(["browser.snapshot", "browser.snapshot", "browser.navigate", "browser.snapshot"]);
   });
 
   it("keeps a snapshot that came back on the second look", async () => {
     vi.useFakeTimers();
     host.tab = { url: "https://site.test" };
     host.outputs = [{ url: "about:blank" }, { url: "https://site.test" }];
-    const running = executeBrowserJob(job({ operation: "browser.find" }), new AbortController().signal, null);
+    const running = executeBrowserJob(
+      job({ operation: "browser.find" }),
+      new AbortController().signal,
+      null,
+    );
     await vi.advanceTimersByTimeAsync(1_500);
     expect(await running).toEqual({ url: "https://site.test" });
     expect(executions()).toHaveLength(2);
@@ -222,7 +265,11 @@ describe("executeBrowserJob", () => {
   it("keeps a page that loaded the first time", async () => {
     host.tab = { url: "https://site.test" };
     host.outputs = [{ url: "https://site.test" }];
-    await executeBrowserJob(job({ operation: "browser.snapshot" }), new AbortController().signal, null);
+    await executeBrowserJob(
+      job({ operation: "browser.snapshot" }),
+      new AbortController().signal,
+      null,
+    );
     expect(executions()).toHaveLength(1);
   });
 });

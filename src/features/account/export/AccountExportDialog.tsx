@@ -12,7 +12,7 @@ import {
   Text,
   useNotice,
 } from "@misty/ui";
-import GoogleSignInButton from "../components/GoogleSignInButton";
+import GoogleSignInButton from "@/features/account/components/GoogleSignInButton";
 import {
   accountExportError,
   requestAccountExport,

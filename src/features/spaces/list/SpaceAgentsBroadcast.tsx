@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { useMistyStore, useAgentsNow, useTeammateAgents } from "@/features/agents";
-import { useWindowSpace } from "../components/space-row/use_window_space";
-import { useSpaceItemCreator } from "../overview/use_space_item_creator";
-import { memberPicture } from "../members/member_pictures";
+import { useWindowSpace } from "@/features/spaces/components/space-row/use_window_space";
+import { useSpaceItemCreator } from "@/features/spaces/overview/use_space_item_creator";
+import { memberPicture } from "@/features/spaces/members/member_pictures";
 import { useSpacesStore } from "./use_spaces_store";
 import { sendAgentStatuses } from "./create_spaces_realtime_actions";
 import { doingLabel, memberAgentsIn, useMemberAgents } from "./member_agents";

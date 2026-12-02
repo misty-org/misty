@@ -1,6 +1,9 @@
 import { apiRequest } from "@/api/client";
 import { spacePath } from "@/features/agents/local_run";
-import type { AiCitation, AiContextReference } from "../invocations/invocation_types";
+import type {
+  AiCitation,
+  AiContextReference,
+} from "@/features/agents/runs/invocations/invocation_types";
 
 const maxReferences = 64;
 const maxChunk = 8_000;

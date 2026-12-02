@@ -7,7 +7,7 @@ vi.mock("./api", async (original) => ({
 }));
 
 import { SpaceRequestError, spaceRequest } from "./api";
-import { artifactsApi, mimeOfName } from "./artifacts";
+import { artifactsAPI, mimeOfName } from "./artifacts";
 
 const server = vi.mocked(spaceRequest);
 const upload = vi.fn(
@@ -60,7 +60,7 @@ describe("saving artifacts", () => {
       return { id: call.body.id, name: call.body.name };
     });
 
-    await artifactsApi.create("team", "report.pdf", new TextEncoder().encode("hello"), {
+    await artifactsAPI.create("team", "report.pdf", new TextEncoder().encode("hello"), {
       agent_id: "scout",
       thread_id: "t1",
     });
@@ -92,7 +92,7 @@ describe("saving artifacts", () => {
     answer((call) =>
       call.path.endsWith("/uploads") ? { upload_id: "up-known", present: true } : {},
     );
-    await artifactsApi.saveVersion("team", "art_1", new Blob(["same bytes"]));
+    await artifactsAPI.saveVersion("team", "art_1", new Blob(["same bytes"]));
     expect(upload).not.toHaveBeenCalled();
     expect(calls().map((call) => call.path)).toEqual([
       "/spaces/team/artifacts/uploads",
@@ -122,7 +122,7 @@ describe("saving artifacts", () => {
         new Response(null, { status: 200, headers: { ETag: `"tag-${url.slice(-1)}"` } }),
     );
 
-    await artifactsApi.saveVersion("team", "art_1", new Blob(["0123456789"]));
+    await artifactsAPI.saveVersion("team", "art_1", new Blob(["0123456789"]));
 
     const sizes = await Promise.all(
       upload.mock.calls.map(([, init]) => (init.body as Blob).text()),
@@ -139,7 +139,7 @@ describe("saving artifacts", () => {
   });
 
   it("refuses an empty file before asking the server", async () => {
-    await expect(artifactsApi.saveVersion("team", "art_1", new Blob([]))).rejects.toThrow(
+    await expect(artifactsAPI.saveVersion("team", "art_1", new Blob([]))).rejects.toThrow(
       "An empty file can't be saved.",
     );
     expect(server).not.toHaveBeenCalled();
@@ -152,7 +152,7 @@ describe("saving artifacts", () => {
         : {},
     );
     upload.mockResolvedValueOnce(new Response(null, { status: 500 }));
-    await expect(artifactsApi.saveVersion("team", "art_1", new Blob(["x"]))).rejects.toThrow(
+    await expect(artifactsAPI.saveVersion("team", "art_1", new Blob(["x"]))).rejects.toThrow(
       "The upload didn't go through. Try again.",
     );
     expect(calls().some((call) => call.path.endsWith("/versions"))).toBe(false);
@@ -162,21 +162,21 @@ describe("saving artifacts", () => {
     server.mockRejectedValue(
       new SpaceRequestError("Request failed", 413, undefined, '{"error":"storage_limit"}'),
     );
-    await expect(artifactsApi.saveVersion("team", "art_1", new Blob(["x"]))).rejects.toThrow(
+    await expect(artifactsAPI.saveVersion("team", "art_1", new Blob(["x"]))).rejects.toThrow(
       "This Space is out of storage. Delete some artifacts or versions to make room.",
     );
   });
 
   it("says why the current version can't be deleted", async () => {
     server.mockRejectedValue(new SpaceRequestError("Conflict", 409, "current_version"));
-    await expect(artifactsApi.removeVersion("team", "art_1", 3)).rejects.toThrow(
+    await expect(artifactsAPI.removeVersion("team", "art_1", 3)).rejects.toThrow(
       "The current version can't be deleted. Restore another version first.",
     );
   });
 
   it("passes other failures through unchanged", async () => {
     server.mockRejectedValue(new SpaceRequestError("Not found", 404, "not_found"));
-    await expect(artifactsApi.get("team", "art_1")).rejects.toThrow("Not found");
+    await expect(artifactsAPI.get("team", "art_1")).rejects.toThrow("Not found");
   });
 });
 
@@ -186,7 +186,7 @@ describe("reading artifacts", () => {
       .mockResolvedValueOnce({ artifacts: [{ id: "a" }, { id: "b" }], next_cursor: "c2" })
       .mockResolvedValueOnce({ artifacts: [{ id: "c" }] });
 
-    const found = await artifactsApi.list("team", { agent_id: "scout", thread_id: "" });
+    const found = await artifactsAPI.list("team", { agent_id: "scout", thread_id: "" });
 
     expect(found.map((artifact) => artifact.id)).toEqual(["a", "b", "c"]);
     const [first, second] = server.mock.calls.map(([path]) => new URL(path, "https://misty.test"));
@@ -197,10 +197,10 @@ describe("reading artifacts", () => {
   });
 
   it("points at a version's content, or the current one", () => {
-    expect(artifactsApi.contentPath("team", "art 1")).toBe(
+    expect(artifactsAPI.contentPath("team", "art 1")).toBe(
       "/spaces/team/artifacts/art%201/content",
     );
-    expect(artifactsApi.contentPath("team", "art_1", 2)).toBe(
+    expect(artifactsAPI.contentPath("team", "art_1", 2)).toBe(
       "/spaces/team/artifacts/art_1/content?version=2",
     );
   });

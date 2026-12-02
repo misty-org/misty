@@ -1,4 +1,4 @@
-import { localAppsApi } from "./local_api";
+import { localAppsAPI } from "./local_api";
 
 export interface AppRequest {
   id: string;
@@ -16,7 +16,7 @@ export interface AppRequest {
 
 export type AppRequestDecision = "continue" | "remember" | "deny";
 
-export const appsApi = {
-  request: (id: string) => localAppsApi.request(id),
-  decide: (id: string, decision: AppRequestDecision) => localAppsApi.decide(id, decision),
+export const appsAPI = {
+  request: (id: string) => localAppsAPI.request(id),
+  decide: (id: string, decision: AppRequestDecision) => localAppsAPI.decide(id, decision),
 };

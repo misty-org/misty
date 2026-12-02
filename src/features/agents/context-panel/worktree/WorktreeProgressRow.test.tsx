@@ -4,8 +4,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 const native = vi.hoisted(() => ({ invoke: vi.fn(() => Promise.resolve()) }));
 vi.mock("@/shared/platform/native_invoke", () => native);
-vi.mock("../../personal/agent_account", () => ({ agentAccountId: () => "me" }));
-vi.mock("../../shared-folders/chat_folder", () => ({
+vi.mock("@/features/agents/personal/agent_account", () => ({ agentAccountId: () => "me" }));
+vi.mock("@/features/agents/shared-folders/chat_folder", () => ({
   useChatFolders: { getState: () => ({ loadProjects: vi.fn(), use: vi.fn() }) },
 }));
 

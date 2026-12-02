@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { followLessons } from "../lessons/lesson_sync";
+import { followLessons } from "@/features/agents/tutor/lessons/lesson_sync";
 import { companionAvailable, useCompanionOn } from "./companion_on";
 import { startCursorCompanion } from "./cursor_companion_runtime";
 

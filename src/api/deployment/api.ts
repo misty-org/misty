@@ -1,4 +1,4 @@
-import { currentApiBase, loadServerChoice } from "./server_choice";
+import { currentAPIBase, loadServerChoice } from "./server_choice";
 
 const hostedScope = "hosted";
 
@@ -18,11 +18,11 @@ export function readDeploymentStorageItem(key: string): string | null {
   }
 }
 
-export async function resolveApiBase(): Promise<string> {
+export async function resolveAPIBase(): Promise<string> {
   await loadServerChoice();
-  return currentApiBase();
+  return currentAPIBase();
 }
 
-export function resolveHostedApiBase(): string {
-  return currentApiBase();
+export function resolveHostedAPIBase(): string {
+  return currentAPIBase();
 }

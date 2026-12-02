@@ -4,28 +4,30 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 const ui = vi.hoisted(() => ({ notify: vi.fn() }));
 vi.mock("@misty/ui", async (original) => ({ ...(await original<object>()), notify: ui.notify }));
-const realtime = vi.hoisted(() => ({ handler: undefined as undefined | ((message: Record<string, unknown>) => void) }));
+const realtime = vi.hoisted(() => ({
+  handler: undefined as undefined | ((message: Record<string, unknown>) => void),
+}));
 vi.mock("@/features/spaces", () => ({
   onRealtimeMessage: (_kind: string, handler: (message: Record<string, unknown>) => void) => {
     realtime.handler = handler;
     return () => undefined;
   },
 }));
-vi.mock("../direct_account", () => ({ useDirectUserId: () => "me" }));
+vi.mock("@/features/direct/direct_account", () => ({ useDirectUserId: () => "me" }));
 const dms = vi.hoisted(() => ({
   list: [
     { id: "dm_1", kind: "direct", members: [{ user_id: "ana", username: "Ana" }] },
     { id: "grp", kind: "group", members: [{ user_id: "ben", username: "Ben" }] },
   ],
 }));
-vi.mock("../direct_data", () => ({
+vi.mock("@/features/direct/direct_data", () => ({
   dmPath: (id: string) => `/dms/${id}`,
   peekDm: (id: string) => dms.list.find((dm) => dm.id === id),
   useDms: () => ({ data: dms.list }),
   useFriends: () => ({ data: { friends: [{ user_id: "cy", username: "Cy" }] } }),
 }));
 const status = vi.hoisted(() => ({ dnd: false }));
-vi.mock("../status_store", () => ({ isDoNotDisturb: () => status.dnd }));
+vi.mock("@/features/direct/status_store", () => ({ isDoNotDisturb: () => status.dnd }));
 const keys = vi.hoisted(() => ({
   deviceCallKey: vi.fn(() => Promise.resolve()),
   openRingKey: vi.fn(() => Promise.resolve(new Uint8Array(32))),
@@ -59,10 +61,11 @@ const api = vi.hoisted(() => ({
   ringDm: vi.fn(() => Promise.resolve()),
   callConfig: vi.fn(() => Promise.resolve({ enabled: true, max_people: 6 })),
 }));
-vi.mock("../api", () => ({ directApi: api }));
+vi.mock("@/features/direct/api", () => ({ directAPI: api }));
 vi.mock("./call_room", () => ({ checkCallRoom: vi.fn() }));
 
 import { useAgentCall } from "./agent_call_store";
+import type { LocalAgentCall } from "./local_agent_call";
 import { useCallStore } from "./call_store";
 import { IncomingCallHost } from "./IncomingCallHost";
 import { useMissedCalls } from "./missed_calls";
@@ -85,18 +88,20 @@ function host() {
 const send = (message: Record<string, unknown>) => act(() => realtime.handler?.(message));
 
 const calling = (dmId = "dm_1", extra: object = {}) =>
-  act(() => useCallStore.setState({
-    active: {
-      place: { kind: "dm", dmId },
-      room: `dm:${dmId}`,
-      video: false,
-      key: new Uint8Array(32),
-      state: "connecting",
-      caller: true,
-      answered: false,
-      ...extra,
-    },
-  }));
+  act(() =>
+    useCallStore.setState({
+      active: {
+        place: { kind: "dm", dmId },
+        room: `dm:${dmId}`,
+        video: false,
+        key: new Uint8Array(32),
+        state: "connecting",
+        caller: true,
+        answered: false,
+        ...extra,
+      },
+    }),
+  );
 
 beforeEach(() => {
   status.dnd = false;
@@ -114,7 +119,9 @@ afterEach(() => {
 
 it("loads the call settings, publishes this computer's call key and watches the speaker", async () => {
   const { unmount } = host();
-  await waitFor(() => expect(useCallStore.getState().config).toEqual({ enabled: true, max_people: 6 }));
+  await waitFor(() =>
+    expect(useCallStore.getState().config).toEqual({ enabled: true, max_people: 6 }),
+  );
   expect(keys.deviceCallKey).toHaveBeenCalled();
   unmount();
   expect(devices.unwatch).toHaveBeenCalled();
@@ -122,7 +129,13 @@ it("loads the call settings, publishes this computer's call key and watches the 
 
 it("rings for an incoming call, names the caller and declines it", () => {
   host();
-  send({ state: "ringing", dm_id: "dm_1", from: "ana", video: true, sealed_keys: { me: "k", bad: 3 } });
+  send({
+    state: "ringing",
+    dm_id: "dm_1",
+    from: "ana",
+    video: true,
+    sealed_keys: { me: "k", bad: 3 },
+  });
   expect(useCallStore.getState().incoming).toEqual({
     dmId: "dm_1",
     from: "ana",
@@ -236,7 +249,7 @@ it("stops ringing and marks the call missed when nobody picks up", () => {
 });
 
 it("shows an agent call while no people call is on", () => {
-  useAgentCall.setState({ call: {} });
+  useAgentCall.setState({ call: {} as unknown as LocalAgentCall });
   host();
   expect(screen.getByText("agent call")).toBeTruthy();
 });

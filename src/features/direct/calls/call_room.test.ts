@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 
 const api = vi.hoisted(() => ({ callToken: vi.fn() }));
-vi.mock("../api", () => ({ directApi: api }));
+vi.mock("@/features/direct/api", () => ({ directAPI: api }));
 
 import { checkCallRoom } from "./call_room";
 

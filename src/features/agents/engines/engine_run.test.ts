@@ -16,8 +16,8 @@ const host = vi.hoisted(() => ({
   listCalls: 0,
 }));
 
-vi.mock("../runs/invocations/api", () => ({
-  aiSurfaceApi: {
+vi.mock("@/features/agents/runs/invocations/api", () => ({
+  aiSurfaceAPI: {
     createInvocation: vi.fn(async (request: Record<string, unknown>) => {
       host.created.push(request);
       return { invocationId: "run-1" };
@@ -33,14 +33,16 @@ vi.mock("../runs/invocations/api", () => ({
     };
   }),
 }));
-vi.mock("../runs/local-run/start_run", () => ({
+vi.mock("@/features/agents/runs/local-run/start_run", () => ({
   warmLocalRun: vi.fn(async (request: Record<string, unknown>) => {
     host.warmed.push(request);
   }),
 }));
-vi.mock("../runs/local-run/local_run_parts", () => ({ followAddress: (id: string) => `follow:${id}` }));
-vi.mock("../personal/agent_account", () => ({ agentAccountId: () => "acct" }));
-vi.mock("../personal/device_grants", () => ({
+vi.mock("@/features/agents/runs/local-run/local_run_parts", () => ({
+  followAddress: (id: string) => `follow:${id}`,
+}));
+vi.mock("@/features/agents/personal/agent_account", () => ({ agentAccountId: () => "acct" }));
+vi.mock("@/features/agents/personal/device_grants", () => ({
   desktopDeviceGrants: vi.fn(async () => {
     throw new Error("no grants");
   }),
@@ -135,7 +137,12 @@ describe("runOnEngine", () => {
 
   it("asks for the default engine when the agent runs on Misty", async () => {
     const { runOnEngine } = await load();
-    void runOnEngine({ prompt: "x", key: "k", agent: { id: "m", engine: "misty" }, session: "s:1" });
+    void runOnEngine({
+      prompt: "x",
+      key: "k",
+      agent: { id: "m", engine: "misty" },
+      session: "s:1",
+    });
     await vi.waitFor(() => expect(host.created).toHaveLength(1));
     expect(host.created[0]).toMatchObject({ engineId: "claude", conversationId: "misty_s_1" });
   });
@@ -187,7 +194,11 @@ describe("warmEngine and stopEngineRun", () => {
   it("warms a local run with an empty prompt", async () => {
     const { warmEngine } = await load();
     await warmEngine({ key: "warm", session: "tutor:1" });
-    expect(host.warmed[0]).toMatchObject({ prompt: "", engineId: "claude", conversationId: "misty_tutor_1" });
+    expect(host.warmed[0]).toMatchObject({
+      prompt: "",
+      engineId: "claude",
+      conversationId: "misty_tutor_1",
+    });
   });
 
   it("cancels a run by its id", async () => {

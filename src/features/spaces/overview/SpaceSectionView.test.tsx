@@ -3,7 +3,11 @@ import { MemoryRouter } from "react-router-dom";
 import { afterEach, expect, it, vi } from "vitest";
 import { SpaceSectionView, preloadSpaceSection } from "./SpaceSectionView";
 const state = vi.hoisted(() => ({
-  spaces: [{ id: "family", name: "Family", role: "member" }] as { id: string; name: string; role: string }[],
+  spaces: [{ id: "family", name: "Family", role: "member" }] as {
+    id: string;
+    name: string;
+    role: string;
+  }[],
   snapshotReady: true,
   loading: false,
   error: null as string | null,
@@ -14,19 +18,18 @@ const auth = vi.hoisted(() => ({ transitioning: false }));
 vi.mock("@/features/account", () => ({
   useAuth: () => ({ user: { id: "one" }, accounts: [], transitioning: auth.transitioning }),
 }));
-vi.mock("../list/use_spaces_store", () => ({
-  useSpacesStore: Object.assign(
-    (selector: (value: typeof state) => unknown) => selector(state),
-    { getState: () => state },
-  ),
+vi.mock("@/features/spaces/list/use_spaces_store", () => ({
+  useSpacesStore: Object.assign((selector: (value: typeof state) => unknown) => selector(state), {
+    getState: () => state,
+  }),
 }));
-vi.mock("../tasks/TasksPage", () => ({
+vi.mock("@/features/spaces/tasks/TasksPage", () => ({
   TasksPage: ({ spaceId }: { spaceId: string }) => <div>Projects in {spaceId}</div>,
 }));
-vi.mock("../artifacts/ArtifactsPage", () => ({
+vi.mock("@/features/spaces/artifacts/ArtifactsPage", () => ({
   ArtifactsPage: ({ spaceId }: { spaceId: string }) => <div>Artifacts in {spaceId}</div>,
 }));
-vi.mock("../apps/SpaceAppPage", () => ({
+vi.mock("@/features/spaces/apps/SpaceAppPage", () => ({
   SpaceAppPage: ({ appId }: { appId: string }) => <div>App {appId} in family</div>,
 }));
 vi.mock("@/features/agents", () => ({
@@ -34,16 +37,17 @@ vi.mock("@/features/agents", () => ({
     ExplorePage: ({ spaceId }: { spaceId: string }) => <div>Explore in {spaceId}</div>,
   }),
 }));
-vi.mock("../apps/app_calls", () => ({
+vi.mock("@/features/spaces/apps/app_calls", () => ({
   voiceChannelPage: {
-    get: () =>
+    get:
+      () =>
       ({ channelId }: { channelId: string }) => <div>Voice {channelId} in family</div>,
   },
 }));
-vi.mock("../file-manager/FilesPage", () => ({
+vi.mock("@/features/spaces/file-manager/FilesPage", () => ({
   FilesPage: () => <div>Files in family</div>,
 }));
-vi.mock("../chat/SpaceChatEntry", () => ({
+vi.mock("@/features/spaces/chat/SpaceChatEntry", () => ({
   SpaceChatEntry: ({ spaceId }: { spaceId: string }) => <div>Chat in {spaceId}</div>,
 }));
 afterEach(() => {

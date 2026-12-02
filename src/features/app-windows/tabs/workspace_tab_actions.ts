@@ -5,14 +5,14 @@ import {
   layoutTabs,
   activateTab,
   singleViewTab,
-} from "../panes/layout_tabs";
+} from "@/features/app-windows/panes/layout_tabs";
 import {
   collapseEmptyDockLeaves,
   dockLeaves,
   dockTreeViews,
   findDockLeaf,
   mapDockLeaf,
-} from "../panes/dock_tree";
+} from "@/features/app-windows/panes/dock_tree";
 import type { WorkspaceGroupKey, WorkspaceLayout } from "./workspace_views";
 import {
   canCloseWorkspaceView,

@@ -23,11 +23,20 @@ import {
   useConfirmDelete,
 } from "@misty/ui";
 import { useAuth } from "@/features/account";
-import { spacesApi } from "../api/api";
-import type { RoleInput, SpaceMember, SpacePermission, SpaceRoleDef } from "../api/dto/entities";
-import { useSpacesStore } from "../list/use_spaces_store";
-import { permissionGroups } from "../roles/role_permissions";
-import { spaceCan, useSpaceRoles, useSpaceRolesStore } from "../roles/use_space_roles";
+import { spacesAPI } from "@/features/spaces/api/api";
+import type {
+  RoleInput,
+  SpaceMember,
+  SpacePermission,
+  SpaceRoleDef,
+} from "@/features/spaces/api/dto/entities";
+import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
+import { permissionGroups } from "@/features/spaces/roles/role_permissions";
+import {
+  spaceCan,
+  useSpaceRoles,
+  useSpaceRolesStore,
+} from "@/features/spaces/roles/use_space_roles";
 import { avatarOutline } from "@/shared/lib/avatar_decoration";
 import { PersonFace } from "./PersonFace";
 import { SpaceSettingsFrame, type SpaceSettingsNav } from "./SpaceSettingsFrame";
@@ -92,11 +101,11 @@ export function RolesPage({ nav }: { nav: SpaceSettingsNav }) {
       space.id,
       (roles ?? []).map((item) => (item.id === role.id ? { ...item, ...input } : item)),
     );
-    void run(() => spacesApi.updateRole(space.id, role.id, input), "The role wasn't saved.");
+    void run(() => spacesAPI.updateRole(space.id, role.id, input), "The role wasn't saved.");
   };
   const create = () =>
     void run(async () => {
-      const made = await spacesApi.createRole(space.id, { name: "New role", permissions: [] });
+      const made = await spacesAPI.createRole(space.id, { name: "New role", permissions: [] });
       setOpenId(made.id);
     }, "The role wasn't made. Try again.");
   const move = (role: SpaceRoleDef, by: -1 | 1) => {
@@ -105,14 +114,14 @@ export function RolesPage({ nav }: { nav: SpaceSettingsNav }) {
     const to = from + by;
     if (to < 0 || to >= order.length) return;
     [order[from], order[to]] = [order[to]!, order[from]!];
-    void run(() => spacesApi.reorderRoles(space.id, order), "The roles weren't reordered.");
+    void run(() => spacesAPI.reorderRoles(space.id, order), "The roles weren't reordered.");
   };
   const remove = (role: SpaceRoleDef) =>
     void confirm({
       title: `Delete ${role.name}?`,
       what: "Everyone who has it loses it.",
       onConfirm: async () => {
-        await spacesApi.deleteRole(space.id, role.id);
+        await spacesAPI.deleteRole(space.id, role.id);
         setOpenId(null);
         await useSpaceRolesStore
           .getState()
@@ -125,7 +134,7 @@ export function RolesPage({ nav }: { nav: SpaceSettingsNav }) {
     const current = member?.role_ids ?? [];
     const next = has ? [...new Set([...current, role.id])] : current.filter((id) => id !== role.id);
     void run(async () => {
-      await spacesApi.setMemberRoles(space.id, userId, next);
+      await spacesAPI.setMemberRoles(space.id, userId, next);
       await useSpacesStore.getState().loadMembers(space.id);
     }, "That person's roles weren't changed.");
   };

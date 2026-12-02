@@ -427,6 +427,17 @@ fn put(path: &Path, attributes: &Attributes) -> io::Result<()> {
     folder.set_attributes(&name, attributes)
 }
 
+pub(crate) fn set_modified(path: &Path, ms: i64) -> io::Result<()> {
+    put(
+        path,
+        &Attributes {
+            mode: None,
+            modified: Some(UNIX_EPOCH + Duration::from_millis(ms.max(0) as u64)),
+            hidden: None,
+        },
+    )
+}
+
 fn as_attributes(kept: &Kept) -> Attributes {
     Attributes {
         mode: kept.mode,

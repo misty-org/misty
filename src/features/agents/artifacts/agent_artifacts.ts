@@ -1,7 +1,7 @@
 import { spacesSnapshot } from "@/features/app-windows";
-import { homeSpaceOf } from "../personal/agent_home_space";
-import { usePersonalAgentsStore } from "../personal/personal_agents_store";
-import { spacesGateway } from "../spaces-gateway/spaces_gateway";
+import { homeSpaceOf } from "@/features/agents/personal/agent_home_space";
+import { usePersonalAgentsStore } from "@/features/agents/personal/personal_agents_store";
+import { spacesGateway } from "@/features/agents/spaces-gateway/spaces_gateway";
 
 interface AgentArtifactInput {
   agentId: string;

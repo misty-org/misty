@@ -1,5 +1,5 @@
 import { beforeEach, expect, it } from "vitest";
-import { dockLeaves } from "../panes/dock_tree";
+import { dockLeaves } from "@/features/app-windows/panes/dock_tree";
 import { workspaceSurfaceFromRoute } from "./route_surface";
 import { useWorkspaceStore } from "./use_workspace_store";
 

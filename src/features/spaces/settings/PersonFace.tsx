@@ -1,7 +1,7 @@
 import { PresenceFace } from "@misty/ui";
 import { useAccountPresence } from "@/shared/lib/account_presence";
-import { ChatAvatar } from "../chat/components/ChatAvatar";
-import { useMemberPicture } from "../members/member_pictures";
+import { ChatAvatar } from "@/features/spaces/chat/components/ChatAvatar";
+import { useMemberPicture } from "@/features/spaces/members/member_pictures";
 
 export function PersonFace(props: {
   id: string;

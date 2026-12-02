@@ -1,9 +1,9 @@
 import { cleanup, fireEvent, render } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, expect, it, vi } from "vitest";
-import { spacesApi } from "@/features/spaces/api/api";
-import type { SpacesStore } from "../list/spaces_store_types";
-import { useSpacesStore } from "../list/use_spaces_store";
+import { spacesAPI } from "@/features/spaces/api/api";
+import type { SpacesStore } from "@/features/spaces/list/spaces_store_types";
+import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
 import { SpaceChat } from "./SpaceChat";
 import type { SpaceChatThreadProps } from "./components/SpaceChatThread";
 
@@ -39,7 +39,7 @@ afterEach(() => {
 it("shows existing Everyone messages when opening Misty without a conversation selection", () => {
   const noop = vi.fn(async () => {});
   const conversations = vi
-    .spyOn(spacesApi, "conversations")
+    .spyOn(spacesAPI, "conversations")
     .mockResolvedValue({ conversations: [] } as never);
   useSpacesStore.setState({
     spaces: [

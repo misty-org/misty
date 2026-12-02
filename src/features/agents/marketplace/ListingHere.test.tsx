@@ -37,7 +37,7 @@ vi.mock("./explore_installs", () => ({
   addPackage: here.add,
 }));
 vi.mock("@/features/engine-config/skills", () => ({
-  skillsHubApi: { setTargets: here.setTargets, uninstall: here.uninstall },
+  skillsHubAPI: { setTargets: here.setTargets, uninstall: here.uninstall },
 }));
 vi.mock("@/native/registry", () => ({ registryInstalls: { removePlugin: here.removePlugin } }));
 

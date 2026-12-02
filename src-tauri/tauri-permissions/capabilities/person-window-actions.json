@@ -30,6 +30,7 @@
     "action-voice",
     "action-workspace",
     "action-agent-extras",
-    "action-pets"
+    "action-pets",
+    "action-models"
   ]
 }

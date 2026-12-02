@@ -1,4 +1,4 @@
-import type { GlobalAiMessage } from "../../conversations/state/conversation_types";
+import type { GlobalAiMessage } from "@/features/agents/conversations/state/conversation_types";
 import type { HandoffState } from "./protocol";
 
 export function handoffStateOf(reply: GlobalAiMessage | undefined): HandoffState {

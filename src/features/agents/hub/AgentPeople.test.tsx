@@ -1,6 +1,15 @@
-import { cleanup, fireEvent, render, renderHook, screen, waitFor, within } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  renderHook,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TooltipProvider } from "@misty/ui";
+import type { GlobalAiConversation } from "@/features/agents/conversations/state/conversation_types";
 
 const mocks = vi.hoisted(() => ({
   engines: null as null | Array<{ id: string; name: string; installed: boolean }>,
@@ -8,23 +17,23 @@ const mocks = vi.hoisted(() => ({
   save: vi.fn(),
   update: vi.fn(),
   remove: vi.fn(async () => undefined),
-  deleteConversation: vi.fn(async () => undefined),
+  deleteConversation: vi.fn<(id: string) => Promise<void>>(async () => undefined),
   openRoute: vi.fn(),
   openHub: vi.fn(),
 }));
 
-vi.mock("../engines/engines_api", () => ({
+vi.mock("@/features/agents/engines/engines_api", () => ({
   mistyEngine: "misty",
   useEnginesList: () => ({ data: mocks.engines ?? undefined, loading: mocks.engines === null }),
 }));
-vi.mock("../engines/engine_readiness", () => ({
+vi.mock("@/features/agents/engines/engine_readiness", () => ({
   useEngineReadiness: (engine: string) => ({ view: {}, state: mocks.readiness[engine] ?? "ready" }),
   blocksAgent: (state: string) => state === "install" || state === "get" || state === "sign-in",
 }));
-vi.mock("../engines/EngineNextStep", () => ({
+vi.mock("@/features/agents/engines/EngineNextStep", () => ({
   EngineNextStep: ({ engine }: { engine: string }) => <span>{`Set up ${engine}`}</span>,
 }));
-vi.mock("../conversations/state/use_misty_store", async () => {
+vi.mock("@/features/agents/conversations/state/use_misty_store", async () => {
   const { create } = await import("zustand");
   return {
     useMistyStore: create(() => ({
@@ -33,14 +42,19 @@ vi.mock("../conversations/state/use_misty_store", async () => {
     })),
   };
 });
-vi.mock("../personal/personal_agents_api", () => ({ personalAgentsApi: { remove: mocks.remove } }));
-vi.mock("../personal/AgentAvatar", () => ({ AgentAvatar: () => null }));
-vi.mock("../personal/personal_agents_store", async () => {
+vi.mock("@/features/agents/personal/personal_agents_api", () => ({
+  personalAgentsAPI: { remove: mocks.remove },
+}));
+vi.mock("@/features/agents/personal/AgentAvatar", () => ({ AgentAvatar: () => null }));
+vi.mock("@/features/agents/personal/personal_agents_store", async () => {
   const { create } = await import("zustand");
   return { usePersonalAgentsStore: create(() => ({ agents: [] as unknown[], selected: {} })) };
 });
-vi.mock("../personal/save_agent", () => ({ saveAgent: mocks.save, updateAgent: mocks.update }));
-vi.mock("../personal/AgentVoicePicker", () => ({
+vi.mock("@/features/agents/personal/save_agent", () => ({
+  saveAgent: mocks.save,
+  updateAgent: mocks.update,
+}));
+vi.mock("@/features/agents/personal/AgentVoicePicker", () => ({
   AgentVoicePicker: ({ onChange }: { onChange: (voice: string) => void }) => (
     <button type="button" onClick={() => onChange("qwen-ryan")}>
       Ryan
@@ -50,8 +64,18 @@ vi.mock("../personal/AgentVoicePicker", () => ({
 vi.mock("./agents_hub_store", () => ({ openAgentsHub: mocks.openHub }));
 vi.mock("@/shared/lib/open_route", () => ({ requestOpenRoute: mocks.openRoute }));
 
-const { useMistyStore } = await import("../conversations/state/use_misty_store");
-const { usePersonalAgentsStore } = await import("../personal/personal_agents_store");
+const conversation = (id: string, agentId: string): GlobalAiConversation => ({
+  id,
+  agentId,
+  title: id,
+  createdAt: "2026-11-30T00:00:00Z",
+  updatedAt: "2026-11-30T00:00:00Z",
+  messages: [],
+  remote: false,
+});
+
+const { useMistyStore } = await import("@/features/agents/conversations/state/use_misty_store");
+const { usePersonalAgentsStore } = await import("@/features/agents/personal/personal_agents_store");
 const { AgentPersonRows, NewAgentButton, useListedAgents } = await import("./AgentPeople");
 
 const agent = (over: Record<string, unknown>) =>
@@ -109,7 +133,9 @@ describe("agent people", () => {
 
   it("says when an agent's engine isn't ready and offers the next step", () => {
     mocks.readiness = { claude: "sign-in", codex: "install" };
-    ui(<AgentPersonRows agents={[agent({}), agent({ id: "a2", name: "Coder", engine: "codex" })]} />);
+    ui(
+      <AgentPersonRows agents={[agent({}), agent({ id: "a2", name: "Coder", engine: "codex" })]} />,
+    );
     expect(screen.getByText("Claude Code isn't signed in")).toBeTruthy();
     expect(screen.getByText("Codex isn't installed")).toBeTruthy();
     expect(screen.getByText("Set up claude")).toBeTruthy();
@@ -123,7 +149,11 @@ describe("agent people", () => {
     const field = within(dialog).getByRole("textbox");
     fireEvent.change(field, { target: { value: "Ranger" } });
     fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
-    await waitFor(() => expect(mocks.update).toHaveBeenCalledWith(expect.objectContaining({ id: "a1" }), { name: "Ranger" }));
+    await waitFor(() =>
+      expect(mocks.update).toHaveBeenCalledWith(expect.objectContaining({ id: "a1" }), {
+        name: "Ranger",
+      }),
+    );
   });
 
   it("changes an agent's voice and says when that fails", async () => {
@@ -141,9 +171,9 @@ describe("agent people", () => {
   it("deletes an agent with its chats after asking", async () => {
     useMistyStore.setState({
       conversations: [
-        { id: "c1", agentId: "a1" },
-        { id: "c2", agentId: "a1" },
-        { id: "c3", agentId: "other" },
+        conversation("c1", "a1"),
+        conversation("c2", "a1"),
+        conversation("c3", "other"),
       ],
     });
     usePersonalAgentsStore.setState({ agents: [agent({})], selected: { global: "a1" } });
@@ -168,7 +198,9 @@ describe("agent people", () => {
     ui(<NewAgentButton />);
     fireEvent.click(screen.getByRole("button", { name: "New agent" }));
     const dialog = await screen.findByRole("dialog", { name: "New agent" });
-    expect(within(dialog).getByRole("combobox", { name: "Engine" }).textContent).toContain("Claude Code");
+    expect(within(dialog).getByRole("combobox", { name: "Engine" }).textContent).toContain(
+      "Claude Code",
+    );
     fireEvent.click(within(dialog).getByRole("button", { name: "Ryan" }));
     fireEvent.click(within(dialog).getByRole("button", { name: "Create agent" }));
     await waitFor(() => expect(mocks.save).toHaveBeenCalled());
@@ -197,7 +229,9 @@ describe("agent people", () => {
     ui(<NewAgentButton />);
     fireEvent.click(screen.getByRole("button", { name: "New agent" }));
     const dialog = await screen.findByRole("dialog", { name: "New agent" });
-    expect((within(dialog).getByRole("button", { name: "Create agent" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(
+      (within(dialog).getByRole("button", { name: "Create agent" }) as HTMLButtonElement).disabled,
+    ).toBe(true);
     fireEvent.click(within(dialog).getByRole("button", { name: "Install an engine" }));
     expect(mocks.openHub).toHaveBeenCalledWith("clis");
   });

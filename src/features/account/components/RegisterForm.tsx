@@ -1,13 +1,13 @@
 import { Text } from "@misty/ui";
 import type { FormEvent } from "react";
 import { useEffect, useState } from "react";
-import { useAuth } from "../AuthContext";
-import { ConfirmEmailSent } from "../sessions/confirm_email_sent";
+import { useAuth } from "@/features/account/AuthContext";
+import { ConfirmEmailSent } from "@/features/account/sessions/confirm_email_sent";
 import {
   accountRegister,
   accountSignIn,
   accountWaitForConfirmation,
-} from "../sessions/use_account_store";
+} from "@/features/account/sessions/use_account_store";
 import AuthField from "./AuthField";
 import AuthMessage from "./AuthMessage";
 import AuthSubmitButton from "./AuthSubmitButton";

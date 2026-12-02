@@ -1,5 +1,5 @@
 import { invoke } from "@/native/invoke";
-import { agentAccountId } from "../../personal/agent_account";
+import { agentAccountId } from "@/features/agents/personal/agent_account";
 
 export const TERMINAL_OUTPUT_EVENT = "misty://terminal-output";
 export const TERMINAL_CLOSED_EVENT = "misty://terminal-closed";
@@ -15,7 +15,7 @@ interface TerminalHostInfo {
   shellPath: string;
 }
 
-export const terminalApi = {
+export const terminalAPI = {
   open: (id: string, folder: string, cols: number, rows: number) =>
     invoke<void>("project_terminal_open", { account: agentAccountId(), id, folder, cols, rows }),
   write: (id: string, data: string) => invoke<void>("project_terminal_write", { id, data }),

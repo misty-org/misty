@@ -1,7 +1,7 @@
 import type { ComponentProps, ReactNode } from "react";
 import { Button } from "@misty/ui";
-import { AgentPlanCard } from "../../plans/AgentPlanCard";
-import type { AgentPlan, AgentPlanVersion } from "../../plans/plan_types";
+import { AgentPlanCard } from "@/features/agents/plans/AgentPlanCard";
+import type { AgentPlan, AgentPlanVersion } from "@/features/agents/plans/plan_types";
 import { AgentConversationView } from "./AgentConversationView";
 
 export function AgentConversationTranscript({

@@ -7,7 +7,7 @@ import {
   setBrowserExpanded,
   updateBrowserTab,
   useAgentBrowser,
-} from "../agent-browser/agent_browser_store";
+} from "@/features/agents/agent-browser/agent_browser_store";
 import { agentTab, agentTabsForTask, rememberAgentTab, wakeAgentTab } from "./agent_tabs";
 
 export function toggleChatBrowser(conversationId: string) {

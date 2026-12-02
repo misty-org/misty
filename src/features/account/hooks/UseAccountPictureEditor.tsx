@@ -1,7 +1,7 @@
 import { usePictureEditor } from "@/shared/hooks/UsePictureEditor";
 import { avatarOutline } from "@/shared/lib/avatar_decoration";
-import { accountApi } from "../api/api";
-import { useUserStore } from "../sessions/use_user_store";
+import { accountAPI } from "@/features/account/api/api";
+import { useUserStore } from "@/features/account/sessions/use_user_store";
 import { seedAccountAvatar, useAccountAvatarUrl } from "./use_account_avatar_url";
 
 export function useAccountPictureEditor() {
@@ -13,12 +13,12 @@ export function useAccountPictureEditor() {
     src: src || null,
     outline: avatarOutline(me?.avatar_decoration) ?? null,
     uploadPicture: async (png, url) => {
-      const { avatar_version } = await accountApi.uploadAvatar(png);
+      const { avatar_version } = await accountAPI.uploadAvatar(png);
       seedAccountAvatar(id, avatar_version, url);
       useUserStore.getState().patchMe({ avatar_version });
     },
     saveOutline: async (outline) => {
-      await accountApi.setAvatarDecoration(outline ? { outline } : {});
+      await accountAPI.setAvatarDecoration(outline ? { outline } : {});
     },
     showOutline: (outline) =>
       useUserStore.getState().patchMe({ avatar_decoration: outline ? { outline } : {} }),

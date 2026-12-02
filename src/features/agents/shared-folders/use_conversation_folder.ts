@@ -1,8 +1,8 @@
 import { create } from "zustand";
 import { useUserStore } from "@/features/account/core";
 import { createDeviceSetting } from "@/shared/lib/device_setting";
-import { agentAccountId } from "../personal/agent_account";
-import { stopFolderChanges } from "../personal/use_agents_store";
+import { agentAccountId } from "@/features/agents/personal/agent_account";
+import { stopFolderChanges } from "@/features/agents/personal/use_agents_store";
 import { notify } from "@misty/ui";
 
 interface AccountFolders {

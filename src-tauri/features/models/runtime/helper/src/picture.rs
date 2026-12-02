@@ -108,7 +108,8 @@ impl Scaling {
         for (place, pixel) in picture.pixels().enumerate() {
             for channel in 0..3 {
                 let value = f32::from(pixel.0[channel]) * self.scale;
-                pixels[channel * area + place] = (value - self.mean[channel]) / self.spread[channel];
+                pixels[channel * area + place] =
+                    (value - self.mean[channel]) / self.spread[channel];
             }
         }
         Ok(pixels)

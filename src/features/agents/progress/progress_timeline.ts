@@ -1,6 +1,9 @@
-import type { AiInvocationEvent, AiProgressItem } from "../runs/invocations/invocation_types";
+import type {
+  AiInvocationEvent,
+  AiProgressItem,
+} from "@/features/agents/runs/invocations/invocation_types";
 import { useRegistry } from "@/native/registry";
-import { companionReply } from "../tutor/cursor/companion_reply";
+import { companionReply } from "@/features/agents/tutor/cursor/companion_reply";
 
 export type ProgressTool = Extract<AiProgressItem, { type: "tool" }>;
 type ProgressGroup =

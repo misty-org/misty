@@ -7,12 +7,12 @@ import { EditorView, keymap } from "@codemirror/view";
 import CodeMirror from "@uiw/react-codemirror";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Button, Text } from "@misty/ui";
-import { EditorSkeleton } from "../PanelSkeletons";
-import { errorText } from "../project_api";
-import { imageFileUrl, type FileContent } from "../files/files_api";
-import { fileName, useFilesStore } from "../files/files_store";
+import { EditorSkeleton } from "@/features/agents/context-panel/PanelSkeletons";
+import { errorText } from "@/features/agents/context-panel/project_api";
+import type { FileContent } from "@/features/agents/context-panel/files/files_api";
+import { fileName, useFilesStore } from "@/features/agents/context-panel/files/files_store";
 import { useEditorWordWrap } from "./editor_settings";
-import { BinaryFileView, ImageFileView } from "./EditorFallbackViews";
+import { FilePreviewPane } from "./FilePreviewPane";
 import {
   EditorSearchPanel,
   type EditorSearchDirection,
@@ -314,12 +314,9 @@ function FileEditor({
     [],
   );
 
-  if (content.kind === "image") {
-    return (
-      <ImageFileView name={name} src={imageFileUrl(path, content.mtimeMs)} size={content.size} />
-    );
+  if (content.kind !== "text") {
+    return <FilePreviewPane path={path} name={name} modifiedMs={content.mtimeMs} />;
   }
-  if (content.kind === "binary") return <BinaryFileView name={name} />;
 
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-clip">

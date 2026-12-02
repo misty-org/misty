@@ -16,7 +16,10 @@ use super::{failed, gated};
 #[derive(Clone, Debug, PartialEq)]
 pub enum Change {
     Created(PathBuf),
-    Renamed { from: PathBuf, to: PathBuf },
+    Renamed {
+        from: PathBuf,
+        to: PathBuf,
+    },
     Moved(Vec<(PathBuf, PathBuf)>),
     Copied(Vec<PathBuf>),
     Trashed(Vec<String>),

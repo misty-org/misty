@@ -1,7 +1,7 @@
 // Layout adapted from OpenChamber (MIT, Copyright (c) 2025 Bohdan Triapitsyn).
 import { useId, useState } from "react";
 import { Text, ToolRow } from "@misty/ui";
-import { Fold } from "../../../progress/WorkGroup";
+import { Fold } from "@/features/agents/progress/WorkGroup";
 
 function summaryOf(text: string) {
   return text

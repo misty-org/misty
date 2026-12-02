@@ -7,7 +7,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock("@/shared/platform/native_invoke", () => ({ invoke: mocks.invoke }));
 vi.mock("./apps_run", () => ({ appRunRequest: mocks.request }));
 
-import type { AppRequest } from "../connected-apps/api";
+import type { AppRequest } from "@/features/agents/connected-apps/api";
 import { appsTools } from "./apps_tools";
 import { LocalToolRejected, LocalToolUncertain } from "./host";
 

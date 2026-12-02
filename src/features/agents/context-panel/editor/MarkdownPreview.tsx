@@ -9,15 +9,15 @@ import {
 } from "react";
 import { openExternalLink } from "@/shared/platform/open_external_link";
 import { FindBar, Text } from "@misty/ui";
-import { MistyMarkdown } from "../../runs/markdown/MistyMarkdown";
-import { imageFileUrl } from "../files/files_api";
-import { useFilesStore } from "../files/files_store";
+import { MistyMarkdown } from "@/features/agents/runs/markdown/MistyMarkdown";
+import { imageFileUrl } from "@/features/agents/context-panel/files/files_api";
+import { useFilesStore } from "@/features/agents/context-panel/files/files_store";
 import {
   clearMarkdownSearchHighlights,
   findMarkdownMatches,
   paintMarkdownSearchHighlights,
 } from "./markdown_search";
-import { scrollRangeIntoView } from "../../conversations/view/navigation/dom_text_search";
+import { scrollRangeIntoView } from "@/features/agents/conversations/view/navigation/dom_text_search";
 
 const IMAGE_RE = /\.(?:apng|avif|bmp|gif|ico|jpe?g|png|svg|webp)(?:[?#].*)?$/i;
 

@@ -4,7 +4,7 @@ import {
   disk,
   fileEvents,
   onFilesEvent,
-  sourcesApi,
+  sourcesAPI,
   type ContentHit,
   type IndexStatus,
   type SearchNarrow,
@@ -102,7 +102,7 @@ export function useIndexSearch(
           : scope && !everywhere
             ? disk.search(needle, scope, SEARCH_LIMIT, narrow)
             : Promise.resolve([]);
-      const said = sourcesApi
+      const said = sourcesAPI
         .search(
           needle,
           everywhere
@@ -114,7 +114,7 @@ export function useIndexSearch(
         )
         .catch(() => [] as ContentHit[]);
       const meant = meaning
-        ? sourcesApi
+        ? sourcesAPI
             .meaning(needle, inPlace ? inPlace.source : null, SEARCH_LIMIT)
             .catch(() => [] as ContentHit[])
         : Promise.resolve([] as ContentHit[]);

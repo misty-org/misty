@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 use zip::ZipArchive;
 
-use crate::{ApiError, ApiResult};
+use crate::{APIError, APIResult};
 
 mod office;
 mod tables;
@@ -39,21 +39,21 @@ pub struct PreparedDocumentSection {
     pub text: String,
 }
 
-pub fn prepare_document_sync(path_value: &str) -> ApiResult<PreparedAgentDocument> {
+pub fn prepare_document_sync(path_value: &str) -> APIResult<PreparedAgentDocument> {
     let path = PathBuf::from(path_value);
     let metadata = fs::metadata(&path).map_err(|error| {
-        ApiError::Message(format!(
+        APIError::Message(format!(
             "Could not inspect document {}: {error}",
             path.display()
         ))
     })?;
     if !metadata.is_file() {
-        return Err(ApiError::Message(
+        return Err(APIError::Message(
             "Document intelligence requires a file.".to_owned(),
         ));
     }
     if metadata.len() > MAX_AGENT_DOCUMENT_BYTES {
-        return Err(ApiError::Message(format!(
+        return Err(APIError::Message(format!(
             "Document exceeds the {} MiB agent limit.",
             MAX_AGENT_DOCUMENT_BYTES / (1024 * 1024)
         )));
@@ -76,7 +76,7 @@ pub fn prepare_document_sync(path_value: &str) -> ApiResult<PreparedAgentDocumen
         "xlsx" | "ods" => prepare_spreadsheet_sections(&path)?,
         "csv" => prepare_csv_sections(&path)?,
         "png" | "jpg" | "jpeg" | "webp" | "gif" | "bmp" | "tif" | "tiff" => {
-            return Err(ApiError::Message(
+            return Err(APIError::Message(
                 "unsupported_content: image files do not contain supported native text".to_owned(),
             ))
         }
@@ -93,10 +93,10 @@ pub fn prepare_document_sync(path_value: &str) -> ApiResult<PreparedAgentDocumen
     })
 }
 
-fn prepare_pdf(path: &Path) -> ApiResult<(Vec<PreparedDocumentSection>, bool)> {
+fn prepare_pdf(path: &Path) -> APIResult<(Vec<PreparedDocumentSection>, bool)> {
     let pages = std::panic::catch_unwind(|| pdf_extract::extract_text_by_pages(path))
-        .map_err(|_| ApiError::Message("PDF page extraction failed safely.".to_owned()))?
-        .map_err(|error| ApiError::Message(format!("Could not extract PDF pages: {error}")))?;
+        .map_err(|_| APIError::Message("PDF page extraction failed safely.".to_owned()))?
+        .map_err(|error| APIError::Message(format!("Could not extract PDF pages: {error}")))?;
     let truncated = pages.len() > MAX_AGENT_DOCUMENT_PAGES;
     let mut sections = Vec::with_capacity(pages.len().min(MAX_AGENT_DOCUMENT_PAGES));
     for (index, page_text) in pages.into_iter().take(MAX_AGENT_DOCUMENT_PAGES).enumerate() {
@@ -111,16 +111,16 @@ fn prepare_pdf(path: &Path) -> ApiResult<(Vec<PreparedDocumentSection>, bool)> {
         .iter()
         .all(|section| section.text.trim().is_empty())
     {
-        return Err(ApiError::Message(
+        return Err(APIError::Message(
             "unsupported_content: PDF contains no embedded text".to_owned(),
         ));
     }
     Ok((sections, truncated))
 }
 
-fn prepare_text_sections(path: &Path) -> ApiResult<(Vec<PreparedDocumentSection>, bool)> {
+fn prepare_text_sections(path: &Path) -> APIResult<(Vec<PreparedDocumentSection>, bool)> {
     let bytes = fs::read(path)
-        .map_err(|error| ApiError::Message(format!("Could not read document: {error}")))?;
+        .map_err(|error| APIError::Message(format!("Could not read document: {error}")))?;
     let text = String::from_utf8_lossy(&bytes);
     let lines: Vec<&str> = text.lines().collect();
     let mut sections = Vec::new();

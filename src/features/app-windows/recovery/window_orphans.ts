@@ -1,10 +1,10 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import type { NativeRecoveryStorage } from "./recovery_storage";
-import { adoptWindowTabs } from "../tabs/adopt_window_tabs";
-import { currentWindowId } from "../profiles/profile_window";
-import { useWorkspaceStore } from "../tabs/use_workspace_store";
-import { parseWorkspaceRecord } from "../tabs/workspace_record";
+import { adoptWindowTabs } from "@/features/app-windows/tabs/adopt_window_tabs";
+import { currentWindowId } from "@/features/app-windows/profiles/profile_window";
+import { useWorkspaceStore } from "@/features/app-windows/tabs/use_workspace_store";
+import { parseWorkspaceRecord } from "@/features/app-windows/tabs/workspace_record";
 import { readRecoveryRecord, windowRecoveryKey } from "./workspace_recovery_writer";
 
 export function startWindowOrphans(

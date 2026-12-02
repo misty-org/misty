@@ -1,6 +1,6 @@
 import type { RefObject } from "react";
 import { useShortcutHandler } from "@/features/shortcuts";
-import { useMistyStore } from "../../state/use_misty_store";
+import { useMistyStore } from "@/features/agents/conversations/state/use_misty_store";
 
 export function useChatShortcuts(
   scrollRef: RefObject<HTMLElement | null>,

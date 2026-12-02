@@ -1,4 +1,4 @@
-import { spaceRequest } from "../api/api";
+import { spaceRequest } from "@/features/spaces/api/api";
 import type {
   SpaceProject,
   SpaceTask,
@@ -19,7 +19,7 @@ const task = (spaceId: string, taskId: string) =>
   `${space(spaceId)}/tasks/${encodeURIComponent(taskId)}`;
 const json = (method: string, body: unknown) => ({ method, body: JSON.stringify(body) });
 
-export const tasksApi = {
+export const tasksAPI = {
   projects: (spaceId: string) =>
     spaceRequest<{ projects: SpaceProject[] }>(`${space(spaceId)}/projects`),
   createProject: (spaceId: string, input: { github_repo?: string; name?: string; key?: string }) =>
@@ -104,9 +104,12 @@ export const tasksApi = {
       json("POST", { task_id: otherId, kind }),
     ),
   removeRelation: (spaceId: string, taskId: string, relationId: string) =>
-    spaceRequest<SpaceTask>(`${task(spaceId, taskId)}/relations/${encodeURIComponent(relationId)}`, {
-      method: "DELETE",
-    }),
+    spaceRequest<SpaceTask>(
+      `${task(spaceId, taskId)}/relations/${encodeURIComponent(relationId)}`,
+      {
+        method: "DELETE",
+      },
+    ),
   addLink: (spaceId: string, taskId: string, url: string, title: string) =>
     spaceRequest<SpaceTask>(`${task(spaceId, taskId)}/links`, json("POST", { url, title })),
   removeLink: (spaceId: string, taskId: string, linkId: string) =>
@@ -129,7 +132,10 @@ export const tasksApi = {
       json("POST", { project_id: projectId, ...(status ? { status } : {}) }),
     ),
   duplicate: (spaceId: string, taskId: string, title?: string) =>
-    spaceRequest<SpaceTask>(`${task(spaceId, taskId)}/duplicate`, json("POST", title ? { title } : {})),
+    spaceRequest<SpaceTask>(
+      `${task(spaceId, taskId)}/duplicate`,
+      json("POST", title ? { title } : {}),
+    ),
   setups: (spaceId: string) =>
     spaceRequest<{ setups: ProjectSetup[] }>(`${space(spaceId)}/project-setups`),
   updateSetup: (

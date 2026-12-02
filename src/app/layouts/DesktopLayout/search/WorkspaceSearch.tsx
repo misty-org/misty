@@ -23,8 +23,8 @@ import {
   Skeleton,
   Text,
 } from "@misty/ui";
-import { markSlotClass } from "../styles";
-import { openNewChat, openWorkspaceRoute } from "../space_navigation";
+import { markSlotClass } from "@/app/layouts/DesktopLayout/styles";
+import { openNewChat, openWorkspaceRoute } from "@/app/layouts/DesktopLayout/space_navigation";
 import { markParts, type Part } from "./search_rank";
 import { readQuery } from "./search_query";
 import { useSearchDialog, useSearchUses } from "./search_store";

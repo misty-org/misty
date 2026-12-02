@@ -30,7 +30,7 @@ import {
   OverflowFadeText,
   Text,
 } from "@misty/ui";
-import { sourcesApi, type Source, type SourcePlaces } from "@/features/files";
+import { sourcesAPI, type Source, type SourcePlaces } from "@/features/files";
 import { CopiesDialog } from "./dialogs/CopiesDialog";
 import { KeepCopyDialog } from "./dialogs/KeepCopyDialog";
 import { SizesDialog } from "./dialogs/SizesDialog";
@@ -112,7 +112,7 @@ function SourceRow({
             label="Search what's inside"
             checked={source.contents}
             onCheckedChange={(on) =>
-              act(sourcesApi.set(source.id, { contents: on }), "That couldn't be changed.")
+              act(sourcesAPI.set(source.id, { contents: on }), "That couldn't be changed.")
             }
           />
           {local ? (
@@ -121,7 +121,7 @@ function SourceRow({
               label="Keep versions"
               checked={Boolean(source.versions)}
               onCheckedChange={(on) =>
-                act(sourcesApi.set(source.id, { versions: on }), "That couldn't be changed.")
+                act(sourcesAPI.set(source.id, { versions: on }), "That couldn't be changed.")
               }
             />
           ) : null}
@@ -131,7 +131,7 @@ function SourceRow({
               label="Show on my other computers"
               checked={source.shared}
               onCheckedChange={(on) =>
-                act(sourcesApi.set(source.id, { shared: on }), "That couldn't be changed.")
+                act(sourcesAPI.set(source.id, { shared: on }), "That couldn't be changed.")
               }
             />
           ) : null}
@@ -141,14 +141,14 @@ function SourceRow({
               label="Let my other computers change this"
               checked={Boolean(source.peerWrites)}
               onCheckedChange={(on) =>
-                act(sourcesApi.set(source.id, { peerWrites: on }), "That couldn't be changed.")
+                act(sourcesAPI.set(source.id, { peerWrites: on }), "That couldn't be changed.")
               }
             />
           ) : null}
           <MenuItem
             icon={RefreshCw}
             label="Look again"
-            onSelect={() => act(sourcesApi.rescan(source.id), "It couldn't be looked at again.")}
+            onSelect={() => act(sourcesAPI.rescan(source.id), "It couldn't be looked at again.")}
           />
           <MenuSeparator />
           <MenuItem
@@ -177,7 +177,7 @@ function SourceRow({
           <MenuItem
             icon={X}
             label="Remove from Files"
-            onSelect={() => act(sourcesApi.remove(source.id), "It couldn't be removed.")}
+            onSelect={() => act(sourcesAPI.remove(source.id), "It couldn't be removed.")}
           />
         </ContextMenuContent>
       </ContextMenu>

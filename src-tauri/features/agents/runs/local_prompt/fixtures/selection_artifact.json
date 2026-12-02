@@ -183,6 +183,90 @@
         "locality": "device",
         "name": "file.upload",
         "readOnly": false
+      },
+      {
+        "description": "List the projects in your home Space's Tasks: each one's key, name, GitHub repository when it has one, and how many tasks are open and done.",
+        "locality": "device",
+        "name": "project.list",
+        "readOnly": true
+      },
+      {
+        "description": "List tasks in your home Space, open ones by default. Filter by project key, status (or open, closed) and assignee (\"me\", \"nobody\", a user id or \"agent:\" and an agent id).",
+        "locality": "device",
+        "name": "task.list",
+        "readOnly": true
+      },
+      {
+        "description": "Read one task in full: its description, details, subtasks, comments, pull requests and recent history. It carries the task's column, the project's fields, the tasks it blocks, is blocked by or relates to, its links, files and the time logged on it.",
+        "locality": "device",
+        "name": "task.get",
+        "readOnly": true
+      },
+      {
+        "description": "Make a task in a project of your home Space. Only the project and title are needed; it starts in todo. Use when the user asks for a task, or to file follow-up work you found.",
+        "locality": "server",
+        "name": "task.create",
+        "readOnly": false
+      },
+      {
+        "description": "Change a task: its title, description, status or column, priority, assignee, start and due dates, labels, the project's own fields, whether it repeats, or its parent. Take a task you start working on with assignee \"me\" and status in_progress. Tasks are never deleted: set status canceled instead.",
+        "locality": "server",
+        "name": "task.update",
+        "readOnly": false
+      },
+      {
+        "description": "Comment on a task as this agent: what you found, what you did, or a question for the people on it.",
+        "locality": "server",
+        "name": "task.comment",
+        "readOnly": false
+      },
+      {
+        "description": "Link a GitHub pull request to a task, such as the one you just opened for it. Only a task whose project has a GitHub repository can have one. A task in backlog or todo moves to in progress. Name the task's key in the pull request (\"Fixes WEB-31\") so merging it closes the task.",
+        "locality": "server",
+        "name": "task.link_pr",
+        "readOnly": false
+      },
+      {
+        "description": "Show one project of your home Space: its columns (each standing for a state), its own fields with their types and options, and its automations.",
+        "locality": "device",
+        "name": "project.get",
+        "readOnly": true
+      },
+      {
+        "description": "List the labels of your home Space's tasks.",
+        "locality": "device",
+        "name": "label.list",
+        "readOnly": true
+      },
+      {
+        "description": "Link two tasks: one blocks the other, is blocked by it, or they're related. With remove true, unlink them.",
+        "locality": "server",
+        "name": "task.relate",
+        "readOnly": false
+      },
+      {
+        "description": "Add a link to a task's Links, such as a design, a document or an issue elsewhere.",
+        "locality": "server",
+        "name": "task.add_link",
+        "readOnly": false
+      },
+      {
+        "description": "Move a task, with its subtasks, to another project of your home Space. It gets that project's key and a new number.",
+        "locality": "server",
+        "name": "task.move",
+        "readOnly": false
+      },
+      {
+        "description": "Copy a task, with its description, labels, dates, fields and who has it, as a new task in the same project.",
+        "locality": "server",
+        "name": "task.duplicate",
+        "readOnly": false
+      },
+      {
+        "description": "Track time on a task: start or stop your timer, or log minutes you already spent with a note.",
+        "locality": "server",
+        "name": "task.time",
+        "readOnly": false
       }
     ]
   },

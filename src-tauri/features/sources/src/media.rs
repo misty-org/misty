@@ -186,8 +186,8 @@ fn picture<R: Read + Seek>(name: &str, reader: &mut R) -> Media {
             (one, other) => one.or(other),
         };
         media.lens = ascii(get(exif::Tag::LensModel));
-        media.iso = get(exif::Tag::PhotographicSensitivity)
-            .and_then(|field| field.value.get_uint(0));
+        media.iso =
+            get(exif::Tag::PhotographicSensitivity).and_then(|field| field.value.get_uint(0));
         media.aperture = get(exif::Tag::FNumber).and_then(|field| rational(&field.value));
         media.focal_length = get(exif::Tag::FocalLength).and_then(|field| rational(&field.value));
         media.exposure = get(exif::Tag::ExposureTime).and_then(|field| match &field.value {
@@ -195,7 +195,10 @@ fn picture<R: Read + Seek>(name: &str, reader: &mut R) -> Media {
                 if value.num == 0 || value.denom == 0 {
                     "0 s".to_owned()
                 } else if value.num < value.denom {
-                    format!("1/{} s", (value.denom as f64 / value.num as f64).round() as u64)
+                    format!(
+                        "1/{} s",
+                        (value.denom as f64 / value.num as f64).round() as u64
+                    )
                 } else {
                     format!("{} s", value.num as f64 / value.denom as f64)
                 }

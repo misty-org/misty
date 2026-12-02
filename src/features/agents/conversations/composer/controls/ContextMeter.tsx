@@ -12,9 +12,15 @@ import {
   Text,
   Tooltip,
 } from "@misty/ui";
-import { rememberContextWindow, resolveContextMax } from "../../view/meta/context_window_memory";
-import { formatTokens } from "../../view/meta/format";
-import { USAGE_PART_LABELS, usageBreakdown } from "../../view/meta/usage_breakdown";
+import {
+  rememberContextWindow,
+  resolveContextMax,
+} from "@/features/agents/conversations/view/meta/context_window_memory";
+import { formatTokens } from "@/features/agents/conversations/view/meta/format";
+import {
+  USAGE_PART_LABELS,
+  usageBreakdown,
+} from "@/features/agents/conversations/view/meta/usage_breakdown";
 import type { ContextUsage } from "./context_usage";
 
 const SHADES = ["var(--color-cream)", "var(--color-cream-muted)", "#8a8a8a", "#5f5f5f", "#474747"];

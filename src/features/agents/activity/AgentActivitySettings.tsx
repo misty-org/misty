@@ -4,8 +4,11 @@ import { invoke } from "@/native/invoke";
 import { confirmAction } from "@/shared/lib/confirm_action";
 import { hasTauriInternals } from "@/shared/platform/tauri";
 import { Button, useNotice } from "@misty/ui";
-import { useProjectsHome, useProjectsHomePath } from "../shared-folders/projects_home";
-import { activityApi } from "./activity_api";
+import {
+  useProjectsHome,
+  useProjectsHomePath,
+} from "@/features/agents/shared-folders/projects_home";
+import { activityAPI } from "./activity_api";
 import { forgetStepPictures } from "./use_run_steps";
 
 export function AgentActivitySettings() {
@@ -19,7 +22,7 @@ export function AgentActivitySettings() {
     if (!sure) return;
     setState("clearing");
     try {
-      await activityApi.clear();
+      await activityAPI.clear();
       forgetStepPictures();
       setState("cleared");
     } catch {

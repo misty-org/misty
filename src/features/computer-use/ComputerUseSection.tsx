@@ -3,7 +3,7 @@ import { Check } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { DesktopSettingsRow } from "@/features/settings";
 import { Button, PaneLoading, useNotice, Text } from "@misty/ui";
-import { computerUseApi, type ComputerUsePermissions } from "./computer_use_attachment";
+import { computerUseAPI, type ComputerUsePermissions } from "./computer_use_attachment";
 
 function Grant(props: {
   label: string;
@@ -39,7 +39,7 @@ export function ComputerUseSection() {
   const [error, setError] = useState("");
   const [checkError, setCheckError] = useState<string | null>(null);
   const load = useCallback(() => {
-    computerUseApi.permissions().then(
+    computerUseAPI.permissions().then(
       (permissions) => {
         setStatus(permissions);
         setCheckError(null);
@@ -57,7 +57,7 @@ export function ComputerUseSection() {
     return () => window.removeEventListener("focus", load);
   }, [load]);
   const open = (kind: "accessibility" | "screenRecording") =>
-    computerUseApi.openSettings(kind).catch(() => setError("System Settings couldn't open."));
+    computerUseAPI.openSettings(kind).catch(() => setError("System Settings couldn't open."));
   useNotice(Boolean(error), { message: error, tone: "error", onDismiss: () => setError("") });
   if (status && !status.osPermissionsRequired) {
     return (
@@ -86,7 +86,7 @@ export function ComputerUseSection() {
       />
       <DesktopSettingsRow label="Stop screen control">
         <Button
-          onClick={() => void computerUseApi.stop().catch(() => setError("Couldn't stop it."))}
+          onClick={() => void computerUseAPI.stop().catch(() => setError("Couldn't stop it."))}
         >
           Stop
         </Button>

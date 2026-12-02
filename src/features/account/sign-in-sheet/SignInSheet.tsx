@@ -1,7 +1,7 @@
 import { mistyCloudServer, useServerChoice } from "@/api/deployment/server_choice";
 import { isAuthPath, isSignedOutPath, routes } from "@/app/shell/routes";
-import { setupFlow, type SetupStep } from "../setup/setup_flow";
-import { useSetupStore } from "../setup/use_setup_store";
+import { setupFlow, type SetupStep } from "@/features/account/setup/setup_flow";
+import { useSetupStore } from "@/features/account/setup/use_setup_store";
 import { setBrowserWebviewsSuspended } from "@/features/app-windows";
 import {
   BackButton,
@@ -16,15 +16,18 @@ import {
 } from "@misty/ui";
 import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import RegisterForm from "../components/RegisterForm";
-import SignInForm from "../components/SignInForm";
-import { ChoosePasswordScreen } from "../setup/ChoosePasswordScreen";
-import { CloudScreen } from "../setup/CloudScreen";
-import { OwnServerScreen } from "../setup/OwnServerScreen";
-import { serverHost } from "../setup/server_address";
-import { ServerChoiceScreen, type ServerChoiceTarget } from "../setup/ServerChoiceScreen";
-import { useSetupLinkStore } from "../setup/setup_link_store";
-import { useServerSwitch } from "../setup/use_server_switch";
+import RegisterForm from "@/features/account/components/RegisterForm";
+import SignInForm from "@/features/account/components/SignInForm";
+import { ChoosePasswordScreen } from "@/features/account/setup/ChoosePasswordScreen";
+import { CloudScreen } from "@/features/account/setup/CloudScreen";
+import { OwnServerScreen } from "@/features/account/setup/OwnServerScreen";
+import { serverHost } from "@/features/account/setup/server_address";
+import {
+  ServerChoiceScreen,
+  type ServerChoiceTarget,
+} from "@/features/account/setup/ServerChoiceScreen";
+import { useSetupLinkStore } from "@/features/account/setup/setup_link_store";
+import { useServerSwitch } from "@/features/account/setup/use_server_switch";
 import { useTabSidePrompt } from "./use_tab_side_prompt";
 import { isSetupReason, setupReasonTitle, useSignInSheetStore } from "./sign_in_sheet_store";
 

@@ -1,6 +1,6 @@
-import { watchAllRunEvents } from "../runs/local-run/local_run_events";
-import { finishWithProposal } from "../runs/local-run/local_run_parts";
-import { agentAccountId } from "../personal/agent_account";
+import { watchAllRunEvents } from "@/features/agents/runs/local-run/local_run_events";
+import { finishWithProposal } from "@/features/agents/runs/local-run/local_run_parts";
+import { agentAccountId } from "@/features/agents/personal/agent_account";
 import { agentTools } from "./agent_tools";
 import { appsTools } from "./apps_tools";
 import { cancelSubAgentsOf, delegationTools } from "./delegation_tools";

@@ -1,8 +1,8 @@
 import { create } from "zustand";
 import { notify } from "@misty/ui";
-import { spacesApi } from "../../api/api";
-import type { SpaceMessage } from "../../api/dto/entities";
-import { useSpacesStore } from "../../list/use_spaces_store";
+import { spacesAPI } from "@/features/spaces/api/api";
+import type { SpaceMessage } from "@/features/spaces/api/dto/entities";
+import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
 
 export type PinnedList =
   { status: "loading" } | { status: "failed" } | { status: "done"; messages: SpaceMessage[] };
@@ -30,7 +30,7 @@ export const usePinnedStore = create<PinnedState>((set, get) => ({
     if (!current || current.status === "failed")
       set((state) => ({ byChat: { ...state.byChat, [key]: { status: "loading" } } }));
     try {
-      const messages = await spacesApi.pinnedMessages(spaceId, conversationId);
+      const messages = await spacesAPI.pinnedMessages(spaceId, conversationId);
       set((state) => ({ byChat: { ...state.byChat, [key]: { status: "done", messages } } }));
     } catch {
       if (get().byChat[key]?.status !== "done")
@@ -54,8 +54,8 @@ export const usePinnedStore = create<PinnedState>((set, get) => ({
       }));
     }
     try {
-      if (pinned) await spacesApi.pinMessage(spaceId, conversationId, message.id);
-      else await spacesApi.unpinMessage(spaceId, conversationId, message.id);
+      if (pinned) await spacesAPI.pinMessage(spaceId, conversationId, message.id);
+      else await spacesAPI.unpinMessage(spaceId, conversationId, message.id);
     } catch {
       if (previous) set((state) => ({ byChat: { ...state.byChat, [key]: previous } }));
       notify({

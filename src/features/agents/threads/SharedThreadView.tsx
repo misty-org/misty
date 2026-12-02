@@ -19,14 +19,14 @@ import {
 } from "@misty/ui";
 import { personTone } from "@/shared/lib/person_tone";
 import { personInitials } from "@/shared/lib/person_initials";
-import { MistyMarkdown } from "../runs/markdown/MistyMarkdown";
-import { Fold } from "../progress/WorkGroup";
+import { MistyMarkdown } from "@/features/agents/runs/markdown/MistyMarkdown";
+import { Fold } from "@/features/agents/progress/WorkGroup";
 import { continueThread } from "./continuation";
 import { memberFace } from "./member_face";
 import { reactionPicker } from "@/shared/lib/reaction_picker";
 import {
   AGENT_THREAD_EVENT,
-  sharedThreadsApi,
+  sharedThreadsAPI,
   splitStep,
   type SharedEntry,
   type SharedThread,
@@ -106,7 +106,7 @@ export function SharedThreadView(props: {
 
   const load = useCallback(() => {
     setFailed(false);
-    void sharedThreadsApi.entries(spaceId, thread.id).then(
+    void sharedThreadsAPI.entries(spaceId, thread.id).then(
       (next) => setEntries(next),
       () => setFailed(true),
     );
@@ -126,7 +126,7 @@ export function SharedThreadView(props: {
   }, [load, thread.id]);
 
   const react = (entry: SharedEntry, emoji: string, on: boolean) =>
-    void sharedThreadsApi
+    void sharedThreadsAPI
       .react(spaceId, thread.id, entry.key, emoji, on)
       .catch(() =>
         notify({ message: "That reaction didn't go through. Try again.", tone: "error" }),

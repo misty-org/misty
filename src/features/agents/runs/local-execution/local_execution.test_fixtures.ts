@@ -22,8 +22,12 @@ const mocks = vi.hoisted(() => ({
   },
   deviceSnapshot: vi.fn(),
 }));
-vi.mock("../../page/beta_modes", () => ({ visibleAutopilotAvailable: () => mocks.autopilot }));
-vi.mock("../jobs/workspace_autopilot", () => ({ startWorkspaceAutopilot: mocks.startAutopilot }));
+vi.mock("@/features/agents/page/beta_modes", () => ({
+  visibleAutopilotAvailable: () => mocks.autopilot,
+}));
+vi.mock("@/features/agents/runs/jobs/workspace_autopilot", () => ({
+  startWorkspaceAutopilot: mocks.startAutopilot,
+}));
 vi.mock("@tauri-apps/api/core", () => ({ invoke: mocks.invoke }));
 vi.mock("@tauri-apps/api/window", () => ({
   getCurrentWindow: () => ({ label: "space-personal", setFocus: mocks.focus }),
@@ -33,19 +37,23 @@ vi.mock("@/features/account/core", () => ({
   useUserStore: { getState: () => ({ me: { id: mocks.account } }) },
 }));
 vi.mock("@/api/client/session", () => ({
-  readApiSessionGeneration: () => mocks.sessionGeneration,
-  isApiSessionTransitioning: () => mocks.transitioning,
+  readAPISessionGeneration: () => mocks.sessionGeneration,
+  isAPISessionTransitioning: () => mocks.transitioning,
 }));
 vi.mock("@/api/client", () => ({
   apiRequest: mocks.request,
-  resolveRequiredApiBase: async () => "https://api.example.test",
+  resolveRequiredAPIBase: async () => "https://api.example.test",
 }));
-vi.mock("../../engines/misty_calls", () => ({
+vi.mock("@/features/agents/engines/misty_calls", () => ({
   followUpOnEngine: (body: unknown) => mocks.deviceCall("follow-up", body),
 }));
-vi.mock("../../artifacts/task_artifacts", () => ({ trackTaskArtifacts: async () => {} }));
-vi.mock("../../personal/use_agents_store", () => ({ agentsDeviceSnapshot: mocks.deviceSnapshot }));
-vi.mock("../../personal/use_agent_device_store", () => ({
+vi.mock("@/features/agents/artifacts/task_artifacts", () => ({
+  trackTaskArtifacts: async () => {},
+}));
+vi.mock("@/features/agents/personal/use_agents_store", () => ({
+  agentsDeviceSnapshot: mocks.deviceSnapshot,
+}));
+vi.mock("@/features/agents/personal/use_agent_device_store", () => ({
   ensureAgentDevice: async () => ({ id: "server-device" }),
 }));
 vi.mock("@/features/agents/conversations/state/use_misty_store", () => ({
@@ -58,6 +66,6 @@ vi.mock("@/features/agents/conversations/state/misty_store_updates", () => ({
   replaceActiveGlobalInvocationStream: mocks.stream,
 }));
 vi.mock("@/features/agents/runs/invocations/api", () => ({
-  aiSurfaceApi: { cancelInvocation: mocks.cancel },
+  aiSurfaceAPI: { cancelInvocation: mocks.cancel },
 }));
 export { mocks };

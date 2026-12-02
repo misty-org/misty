@@ -2,7 +2,10 @@
 import { useEffect, useState } from "react";
 import { Check, FolderLock, RotateCcw, X } from "lucide-react";
 import { Button, QuestionPanel, Surface, Text } from "@misty/ui";
-import type { FolderGrant, GlobalAiMessage } from "../../state/conversation_types";
+import type {
+  FolderGrant,
+  GlobalAiMessage,
+} from "@/features/agents/conversations/state/conversation_types";
 import { folderGrantScope, patchFolderGrant, requestFolderGrant } from "./folder_grants";
 
 export function GrantCards(props: {

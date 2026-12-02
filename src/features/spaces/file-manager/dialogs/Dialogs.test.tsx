@@ -3,12 +3,12 @@ import { TooltipProvider } from "@misty/ui";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { FileEntry } from "@/features/files";
-import { answer, refuse, resetNative, sent } from "../tests/native";
+import { answer, refuse, resetNative, sent } from "@/features/spaces/file-manager/tests/native";
 
 vi.mock("@/shared/platform/native_invoke", async () => ({
-  invoke: (await import("../tests/native")).invoke,
+  invoke: (await import("@/features/spaces/file-manager/tests/native")).invoke,
 }));
-vi.mock("@/features/agents", () => import("../tests/agents"));
+vi.mock("@/features/agents", () => import("@/features/spaces/file-manager/tests/agents"));
 
 import { ArrangeDialog } from "./ArrangeDialog";
 import { AttributesDialog } from "./AttributesDialog";

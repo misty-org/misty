@@ -1,4 +1,4 @@
-import { allLayoutViews } from "../panes/layout_tabs";
+import { allLayoutViews } from "@/features/app-windows/panes/layout_tabs";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
   canFitDockSplit,
@@ -7,14 +7,14 @@ import {
   dockTreeViews,
   findDockLeaf,
   insertDockSplit,
-} from "../panes/dock_tree";
+} from "@/features/app-windows/panes/dock_tree";
 import type { WorkspaceView } from "./workspace_views";
 import { workspaceSurfaceFromRoute } from "./route_surface";
 import { useWorkspaceStore } from "./use_workspace_store";
 import { parseWorkspaceRecord } from "./workspace_record";
 import { partialWorkspaceStore } from "./workspace_store_persistence";
 import { openPage } from "@/tests/workspace_page";
-import { browserWorkspaceStoreVersion } from "../recovery/workspace_recovery_storage";
+import { browserWorkspaceStoreVersion } from "@/features/app-windows/recovery/workspace_recovery_storage";
 
 const record = (state: unknown) => JSON.stringify({ version: browserWorkspaceStoreVersion, state });
 

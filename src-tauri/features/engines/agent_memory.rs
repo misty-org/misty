@@ -225,9 +225,7 @@ pub(crate) fn offered(run_id: &str) -> Vec<Value> {
 }
 
 fn memory_path(place: &Place, name: &str) -> String {
-    let segment = |text: &str| {
-        percent_encoding::utf8_percent_encode(text, percent_encoding::NON_ALPHANUMERIC).to_string()
-    };
+    let segment = crate::server_api::segment;
     let base = format!(
         "/spaces/{}/agents/{}/memory",
         segment(&place.space),

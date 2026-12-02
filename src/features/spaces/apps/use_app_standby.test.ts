@@ -103,7 +103,7 @@ describe("useAppStandby", () => {
     renderHook(() => useAppStandby("s1"));
     await waitFor(() => expect(standby.size).toBe(2));
     const open = standby.get("app.sketch.open")!;
-    const answer = open({} as never, {} as never);
+    const answer = open({} as never);
     expect(openSurface).toHaveBeenCalledWith({ route: "/spaces/s1/app/sketch", background: true });
     expect(takeOpenForAgent(runningKey("s1", "sketch"))).toBe(true);
     const stop = noteRunningApp(handle("sketch"));
@@ -119,7 +119,7 @@ describe("useAppStandby", () => {
     await waitFor(() => expect(standby.size).toBe(2));
     const open = standby.get("app.notes.open")!;
     const stop = noteRunningApp(handle("notes"));
-    await expect(open({} as never, {} as never)).resolves.toMatchObject({ opened: "Notes" });
+    await expect(open({} as never)).resolves.toMatchObject({ opened: "Notes" });
     expect(openSurface).not.toHaveBeenCalled();
     stop();
   });
@@ -128,7 +128,7 @@ describe("useAppStandby", () => {
     renderHook(() => useAppStandby("s1"));
     await waitFor(() => expect(standby.size).toBe(2));
     vi.useFakeTimers();
-    const answer = standby.get("app.notes.open")!({} as never, {} as never);
+    const answer = standby.get("app.notes.open")!({} as never);
     const refused = expect(answer).rejects.toMatchObject({
       message: "Notes didn't start. Ask the person to open it.",
     });

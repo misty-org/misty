@@ -3,7 +3,7 @@ import {
   findTextMatches,
   highlightSupported,
   type TextSearchOptions,
-} from "../../conversations/view/navigation/dom_text_search";
+} from "@/features/agents/conversations/view/navigation/dom_text_search";
 
 const HIGHLIGHT_ALL = "misty-md-search";
 const HIGHLIGHT_CURRENT = "misty-md-search-current";

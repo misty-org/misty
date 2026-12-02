@@ -1,6 +1,6 @@
 import { create } from "zustand";
-import { readRunFollow } from "../../../runs/invocations/invocation_subscription";
-import { watchAllRunEvents } from "../../../runs/local-run/local_run_events";
+import { readRunFollow } from "@/features/agents/runs/invocations/invocation_subscription";
+import { watchAllRunEvents } from "@/features/agents/runs/local-run/local_run_events";
 import type {
   AiInvocationEvent,
   EngineHelperKind,
@@ -8,7 +8,7 @@ import type {
   EnginePlanReview,
   EngineQuestion,
   EngineTodo,
-} from "../../../runs/invocations/invocation_types";
+} from "@/features/agents/runs/invocations/invocation_types";
 
 export interface EngineAsk {
   requestId: string;

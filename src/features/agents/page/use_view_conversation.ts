@@ -6,8 +6,11 @@ import {
   useWorkspaceViewId,
 } from "@/features/app-windows";
 import { createDeviceSetting } from "@/shared/lib/device_setting";
-import { useMistyStore } from "../conversations/state/use_misty_store";
-import { terminalChatKey, useTerminalStore } from "../context-panel/terminal/terminal_store";
+import { useMistyStore } from "@/features/agents/conversations/state/use_misty_store";
+import {
+  terminalChatKey,
+  useTerminalStore,
+} from "@/features/agents/context-panel/terminal/terminal_store";
 
 const drafts = new Map<string, string>();
 
@@ -111,7 +114,8 @@ export function useViewConversation(options: {
     drafts.set(viewId, useMistyStore.getState().query);
     return useMistyStore.subscribe((state, previous) => {
       const agentMoved =
-        previous.selectedAgentId !== undefined && state.selectedAgentId !== previous.selectedAgentId;
+        previous.selectedAgentId !== undefined &&
+        state.selectedAgentId !== previous.selectedAgentId;
       if (state.activeConversationId !== previous.activeConversationId || agentMoved) {
         if (
           !previous.activeConversationId &&

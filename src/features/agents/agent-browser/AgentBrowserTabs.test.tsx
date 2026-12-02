@@ -2,8 +2,8 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const m = vi.hoisted(() => ({ addPersonTab: vi.fn(), closeAgentTab: vi.fn() }));
-vi.mock("../tabs/agent_person_tabs", () => ({ addPersonTab: m.addPersonTab }));
-vi.mock("../tabs/agent_tabs", () => ({ closeAgentTab: m.closeAgentTab }));
+vi.mock("@/features/agents/tabs/agent_person_tabs", () => ({ addPersonTab: m.addPersonTab }));
+vi.mock("@/features/agents/tabs/agent_tabs", () => ({ closeAgentTab: m.closeAgentTab }));
 vi.mock("@/features/browser", () => ({
   SiteIcon: (props: { url: string; onFailed(): void }) => (
     <img alt={`icon ${props.url}`} onError={props.onFailed} />
@@ -30,7 +30,13 @@ function seed(shownScope = "s1") {
     },
     tabs: {
       s1: { scopeId: "s1", viewId: "v1", title: "Docs", url: "https://docs.example.com" },
-      s2: { scopeId: "s2", viewId: "v1", title: "", url: "https://www.github.com/x", loading: true },
+      s2: {
+        scopeId: "s2",
+        viewId: "v1",
+        title: "",
+        url: "https://www.github.com/x",
+        loading: true,
+      },
       s3: { scopeId: "s3", viewId: "v1", title: "", url: "" },
     },
   });
@@ -94,9 +100,15 @@ describe("AgentBrowserTabs", () => {
     render(<Tabs />);
     fireEvent.click(screen.getByRole("button", { name: "Close Docs" }));
     expect(m.closeAgentTab).toHaveBeenCalledWith("s1");
-    fireEvent(screen.getAllByRole("tab")[1]!, new MouseEvent("auxclick", { bubbles: true, button: 1 }));
+    fireEvent(
+      screen.getAllByRole("tab")[1]!,
+      new MouseEvent("auxclick", { bubbles: true, button: 1 }),
+    );
     expect(m.closeAgentTab).toHaveBeenCalledWith("s2");
-    fireEvent(screen.getAllByRole("tab")[2]!, new MouseEvent("auxclick", { bubbles: true, button: 2 }));
+    fireEvent(
+      screen.getAllByRole("tab")[2]!,
+      new MouseEvent("auxclick", { bubbles: true, button: 2 }),
+    );
     expect(m.closeAgentTab).toHaveBeenCalledTimes(2);
   });
 
@@ -104,7 +116,11 @@ describe("AgentBrowserTabs", () => {
     m.addPersonTab.mockReturnValueOnce("s9").mockReturnValueOnce(undefined);
     render(<Tabs />);
     fireEvent.click(screen.getByRole("button", { name: "New tab for the agent" }));
-    expect(m.addPersonTab).toHaveBeenCalledWith("c1", { id: "v1", label: "Research", taskId: "task" });
+    expect(m.addPersonTab).toHaveBeenCalledWith("c1", {
+      id: "v1",
+      label: "Research",
+      taskId: "task",
+    });
     expect(shown()).toBe("s9");
     fireEvent.click(screen.getByRole("button", { name: "New tab for the agent" }));
     expect(shown()).toBe("s9");

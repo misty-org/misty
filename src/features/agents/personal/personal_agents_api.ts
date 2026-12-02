@@ -1,8 +1,8 @@
-import { readApiCache, writeApiCache } from "@/api/cache/api_cache";
+import { readAPICache, writeAPICache } from "@/api/cache/api_cache";
 import { invoke } from "@/native/invoke";
 import { spaceForNewItems } from "@/features/app-windows";
 import type { AgentProfile, AgentProfileInput } from "@/shared/schemas";
-import { listEngines, mistyEngine, type EngineInfo } from "../engines/engines_api";
+import { listEngines, mistyEngine, type EngineInfo } from "@/features/agents/engines/engines_api";
 import { ENGINE_NAMES, type EngineId } from "@/features/engine-config/channels";
 import { agentAccountId } from "./agent_account";
 import { freshAgentName } from "./agent_names";
@@ -211,7 +211,7 @@ class AgentConflict extends Error {
 const savedAgentsKey = (account: string) => `agents/personal:${account}`;
 
 async function savedAgents(account: string): Promise<AgentProfile[] | undefined> {
-  const hit = await readApiCache("device", savedAgentsKey(account));
+  const hit = await readAPICache("device", savedAgentsKey(account));
   if (!hit) return undefined;
   try {
     const agents = JSON.parse(hit.body) as unknown;
@@ -231,7 +231,7 @@ function gone(): Error {
   return new Error("This agent is gone.");
 }
 
-export const personalAgentsApi = {
+export const personalAgentsAPI = {
   list: async (onCached?: (value: { agents: AgentProfile[] }) => void) => {
     const account = agentAccountId();
     let answered = false;
@@ -244,7 +244,7 @@ export const personalAgentsApi = {
       const local = await listPersonalAgents(account);
       const synced = await syncSpaceAgents(account).catch(() => null);
       const agents = synced ?? local;
-      if (account) void writeApiCache("device", savedAgentsKey(account), JSON.stringify(agents));
+      if (account) void writeAPICache("device", savedAgentsKey(account), JSON.stringify(agents));
       return { agents };
     } finally {
       answered = true;

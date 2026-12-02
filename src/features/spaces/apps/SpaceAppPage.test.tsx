@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppFileRef } from "./space_app_files";
@@ -26,19 +26,24 @@ vi.mock("react-router-dom", async (original) => ({
   ...(await original<object>()),
   useNavigate: () => navigateTo,
 }));
-vi.mock("../list/create_spaces_realtime_actions", () => ({
+vi.mock("@/features/spaces/list/create_spaces_realtime_actions", () => ({
   setViewingPlace: (...args: unknown[]) => viewing(...args),
   leaveViewingPlace: (...args: unknown[]) => leaving(...args),
 }));
-vi.mock("../api/artifacts", () => ({ artifactsApi: { get: (...args: unknown[]) => getArtifact(...args) } }));
-vi.mock("../artifacts/ArtifactPickerDialog", () => ({
+vi.mock("@/features/spaces/api/artifacts", () => ({
+  artifactsAPI: { get: (...args: unknown[]) => getArtifact(...args) },
+}));
+vi.mock("@/features/spaces/artifacts/ArtifactPickerDialog", () => ({
   ArtifactPickerDialog: (props: Record<string, unknown>) => {
     state.picker = props;
     return <div>Picker {String(props.title)}</div>;
   },
 }));
 vi.mock("./artifact_app_files", () => ({
-  artifactFileRef: (artifact: { id: string; name: string }) => ({ id: artifact.id, name: artifact.name }),
+  artifactFileRef: (artifact: { id: string; name: string }) => ({
+    id: artifact.id,
+    name: artifact.name,
+  }),
 }));
 vi.mock("@/features/account", () => ({ useAuth: () => ({ user: state.user }) }));
 vi.mock("@/features/app-windows", () => ({ useWorkspaceViewTitle: vi.fn() }));
@@ -61,7 +66,7 @@ vi.mock("./third_party_apps", () => ({
   runsHere: () => state.runs,
 }));
 vi.mock("./use_installed_apps", () => ({ useInstalledApps: () => ({ apps: state.apps }) }));
-vi.mock("../roles/use_space_roles", () => ({
+vi.mock("@/features/spaces/roles/use_space_roles", () => ({
   spaceCan: (space: { role: string }) => space.role === "owner",
 }));
 
@@ -154,8 +159,12 @@ describe("SpaceAppPage", () => {
     expect(options.space.name).toBe("Harbor");
     expect(options.space.isMod).toBe(true);
     expect(options.route.get()).toEqual({ path: "/", params: {} });
-    options.navigate({ path: "/next" }, true);
-    expect(navigateTo).toHaveBeenCalledWith("/next", { replace: true });
+    const seen: unknown[] = [];
+    options.route.subscribe((route: unknown) => seen.push(route));
+    options.navigate({ path: "/table", params: { id: "t1" } }, true);
+    expect(options.route.get()).toEqual({ path: "/table", params: { id: "t1" } });
+    expect(seen).toEqual([{ path: "/table", params: { id: "t1" } }]);
+    expect(navigateTo).not.toHaveBeenCalled();
   });
 
   it("lets the app pick artifacts through Misty's picker", async () => {

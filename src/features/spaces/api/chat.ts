@@ -6,7 +6,7 @@ import type { SpaceRequest } from "./space_request_types";
 export const spaceMessagePageSize = 50;
 export const spaceMessageSendTimeoutMs = 30_000;
 
-export function createSpaceChatApi(request: SpaceRequest) {
+export function createSpaceChatAPI(request: SpaceRequest) {
   return {
     messages: (
       spaceId: string,

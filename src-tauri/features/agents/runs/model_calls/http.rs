@@ -68,7 +68,7 @@ pub(crate) async fn failure(
         .ok()
         .and_then(|value| error_message(&value))
         .unwrap_or(reason);
-    ModelError::Api {
+    ModelError::API {
         status: status.as_u16(),
         message: scrub(&message, secret),
         retryable: retryable_status(status.as_u16()),

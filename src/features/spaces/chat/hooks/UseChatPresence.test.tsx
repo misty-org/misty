@@ -1,9 +1,9 @@
-import type * as SpacesApiModule from "@/features/spaces/api/api";
+import type * as SpacesAPIModule from "@/features/spaces/api/api";
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SpaceMessage } from "@/features/spaces/api/dto/entities";
-import { clearMemberAgents, useMemberAgents } from "../../list/member_agents";
-import { spaceReadEvent, spacesResyncEvent } from "../../list/spaces_resync";
+import { clearMemberAgents, useMemberAgents } from "@/features/spaces/list/member_agents";
+import { spaceReadEvent, spacesResyncEvent } from "@/features/spaces/list/spaces_resync";
 import { useAgentsInChannel } from "./use_agents_in_channel";
 import { useChatReadReceipts } from "./use_chat_read_receipts";
 import { useThreadsUnread } from "./use_threads_unread";
@@ -16,8 +16,8 @@ const api = vi.hoisted(() => ({
 }));
 
 vi.mock("@/features/spaces/api/api", async (importOriginal) => ({
-  ...(await importOriginal<typeof SpacesApiModule>()),
-  spacesApi: api,
+  ...(await importOriginal<typeof SpacesAPIModule>()),
+  spacesAPI: api,
 }));
 
 let focused = true;
@@ -80,7 +80,13 @@ describe("read receipts", () => {
     const messages = [message(1), message(2), message(3, { local_delivery_state: "sending" })];
     const { rerender } = renderHook(
       (list: SpaceMessage[]) =>
-        useChatReadReceipts({ spaceId: "s", conversationId: "c", enabled: true, messages: list, markSpaceRead }),
+        useChatReadReceipts({
+          spaceId: "s",
+          conversationId: "c",
+          enabled: true,
+          messages: list,
+          markSpaceRead,
+        }),
       { initialProps: messages },
     );
     await waitFor(() => expect(api.markConversationRead).toHaveBeenCalledWith("s", "c", 2));
@@ -90,10 +96,19 @@ describe("read receipts", () => {
   });
 
   it("marks the Space chat through the store and tries again after a failure", async () => {
-    const markSpaceRead = vi.fn().mockRejectedValueOnce(new Error("x")).mockResolvedValue(undefined);
+    const markSpaceRead = vi
+      .fn()
+      .mockRejectedValueOnce(new Error("x"))
+      .mockResolvedValue(undefined);
     const { rerender } = renderHook(
       (list: SpaceMessage[]) =>
-        useChatReadReceipts({ spaceId: "s", conversationId: "", enabled: true, messages: list, markSpaceRead }),
+        useChatReadReceipts({
+          spaceId: "s",
+          conversationId: "",
+          enabled: true,
+          messages: list,
+          markSpaceRead,
+        }),
       { initialProps: [message(4)] },
     );
     await waitFor(() => expect(markSpaceRead).toHaveBeenCalledWith("s", 4));
@@ -105,14 +120,32 @@ describe("read receipts", () => {
   it("marks nothing while disabled, unseen or empty", () => {
     const markSpaceRead = vi.fn(async () => undefined);
     renderHook(() =>
-      useChatReadReceipts({ spaceId: "s", conversationId: "", enabled: false, messages: [message(1)], markSpaceRead }),
+      useChatReadReceipts({
+        spaceId: "s",
+        conversationId: "",
+        enabled: false,
+        messages: [message(1)],
+        markSpaceRead,
+      }),
     );
     renderHook(() =>
-      useChatReadReceipts({ spaceId: "s", conversationId: "", enabled: true, messages: [], markSpaceRead }),
+      useChatReadReceipts({
+        spaceId: "s",
+        conversationId: "",
+        enabled: true,
+        messages: [],
+        markSpaceRead,
+      }),
     );
     focused = false;
     renderHook(() =>
-      useChatReadReceipts({ spaceId: "s", conversationId: "x", enabled: true, messages: [message(1)], markSpaceRead }),
+      useChatReadReceipts({
+        spaceId: "s",
+        conversationId: "x",
+        enabled: true,
+        messages: [message(1)],
+        markSpaceRead,
+      }),
     );
     expect(markSpaceRead).not.toHaveBeenCalled();
     expect(api.markConversationRead).not.toHaveBeenCalled();
@@ -138,15 +171,33 @@ describe("unread threads", () => {
     await waitFor(() => expect(result.current).toBe(2));
     expect(api.threads).toHaveBeenCalledTimes(1);
 
-    raise("misty:space-message-event", { spaceId: "other", event: { type: "message.created", payload: { thread_root_id: "r" } } });
-    raise("misty:space-message-event", { spaceId: "s", event: { type: "message.created", payload: {} } });
+    raise("misty:space-message-event", {
+      spaceId: "other",
+      event: { type: "message.created", payload: { thread_root_id: "r" } },
+    });
+    raise("misty:space-message-event", {
+      spaceId: "s",
+      event: { type: "message.created", payload: {} },
+    });
     raise(spaceReadEvent, { spaceId: "s", event: { type: "read.updated", payload: {} } });
-    raise("misty:space-message-event", { spaceId: "s", event: { type: "message.updated", payload: {} } });
+    raise("misty:space-message-event", {
+      spaceId: "s",
+      event: { type: "message.updated", payload: {} },
+    });
     expect(api.threads).toHaveBeenCalledTimes(1);
 
-    raise("misty:space-message-event", { spaceId: "s", event: { type: "message.created", payload: { thread_root_id: "r" } } });
-    raise(spaceReadEvent, { spaceId: "s", event: { type: "read.updated", payload: { thread_root_id: "r" } } });
-    raise("misty:space-message-event", { spaceId: "s", event: { type: "message.deleted", payload: {} } });
+    raise("misty:space-message-event", {
+      spaceId: "s",
+      event: { type: "message.created", payload: { thread_root_id: "r" } },
+    });
+    raise(spaceReadEvent, {
+      spaceId: "s",
+      event: { type: "read.updated", payload: { thread_root_id: "r" } },
+    });
+    raise("misty:space-message-event", {
+      spaceId: "s",
+      event: { type: "message.deleted", payload: {} },
+    });
     act(() => {
       window.dispatchEvent(new Event(spacesResyncEvent));
     });

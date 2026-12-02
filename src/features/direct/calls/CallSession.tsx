@@ -4,7 +4,7 @@ import type { Track } from "livekit-client";
 import { useNotice } from "@misty/ui";
 import { useUserStore } from "@/features/account";
 import { useSpacesStore } from "@/features/spaces";
-import { useDms } from "../direct_data";
+import { useDms } from "@/features/direct/direct_data";
 import { dmOf, type ActiveCall } from "./call_store";
 import { callPath, useCallSession } from "./call_session_store";
 import { useCallAgent } from "./UseCallAgent";

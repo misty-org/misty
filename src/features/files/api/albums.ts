@@ -23,7 +23,7 @@ export interface LocatedItem {
   taken: number | null;
 }
 
-export const albumsApi = {
+export const albumsAPI = {
   list: () => invoke<Album[]>("albums_list"),
   create: (name: string) => invoke<string>("albums_create", { name }),
   rename: (id: string, name: string) => invoke<void>("albums_rename", { id, name }),
@@ -34,7 +34,7 @@ export const albumsApi = {
   located: () => invoke<LocatedItem[]>("photos_on_map"),
 };
 
-export const captionsApi = {
+export const captionsAPI = {
   caption: (path: string, source?: string) =>
     invoke<string | null>("picture_caption", { path, source: source ?? null }),
 };

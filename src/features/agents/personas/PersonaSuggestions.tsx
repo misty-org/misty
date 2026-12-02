@@ -2,7 +2,7 @@
 import { Check } from "lucide-react";
 import { useState, type PointerEvent } from "react";
 import { Button } from "@misty/ui";
-import { filterItems } from "../conversations/composer/controls/composer_triggers";
+import { filterItems } from "@/features/agents/conversations/composer/controls/composer_triggers";
 import { enabledPersonas, makeAgentFromPersona, personaToken } from "./catalog_api";
 
 export async function personaSuggestions(query: string) {

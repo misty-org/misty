@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import { create } from "zustand";
 import { onRealtimeMessage, onRealtimeOpen, sendRealtimeMessage } from "@/features/spaces";
 import { useDoNotDisturb } from "@/shared/lib/do_not_disturb";
-import { directApi, type AccountStatus, type ChosenStatus, type PresenceStatus } from "./api";
+import { directAPI, type AccountStatus, type ChosenStatus, type PresenceStatus } from "./api";
 
 export const statusWords: Record<PresenceStatus, string> = {
   online: "Online",
@@ -72,7 +72,7 @@ export const useStatusStore = create<StatusState>((set, get) => ({
   mine: { chosen: "online" },
   idle: false,
   async load() {
-    const [statuses, mine] = await Promise.all([directApi.statuses(), directApi.myStatus()]);
+    const [statuses, mine] = await Promise.all([directAPI.statuses(), directAPI.myStatus()]);
     set({
       byUser: Object.fromEntries(statuses.map((status) => [status.user_id, status])),
     });
@@ -109,7 +109,7 @@ export const useStatusStore = create<StatusState>((set, get) => ({
     set({ mine: next });
     mirrorDoNotDisturb(next);
     try {
-      const saved = await directApi.setMyStatus(next, fields);
+      const saved = await directAPI.setMyStatus(next, fields);
       get().receiveMine(saved);
     } catch (error) {
       set({ mine: previous });

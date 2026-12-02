@@ -3,8 +3,8 @@ import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 
 import { useAuth } from "@/features/account";
-import { spacesApi } from "../api/api";
-import type { SpaceInvitationPreview } from "../api/dto/entities";
+import { spacesAPI } from "@/features/spaces/api/api";
+import type { SpaceInvitationPreview } from "@/features/spaces/api/dto/entities";
 import {
   Button,
   ErrorState,
@@ -15,7 +15,7 @@ import {
   Text,
   useNotice,
 } from "@misty/ui";
-import { useSpacesStore } from "../list/use_spaces_store";
+import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
 
 export function SpaceInvitationRedemption() {
   const { token = "" } = useParams();
@@ -35,7 +35,7 @@ export function SpaceInvitationRedemption() {
     let active = true;
     setLoading(true);
     setReadFailed(false);
-    void spacesApi
+    void spacesAPI
       .invitationPreview(token)
       .then((result) => {
         if (active) setPreview(result);
@@ -56,7 +56,7 @@ export function SpaceInvitationRedemption() {
     setJoining(true);
     setError("");
     try {
-      const space = await spacesApi.redeemInvitation(token);
+      const space = await spacesAPI.redeemInvitation(token);
       await loadSpaces();
       navigate(`/spaces/${encodeURIComponent(space.id)}`, { replace: true });
     } catch {

@@ -13,7 +13,11 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("@/features/settings", () => ({
-  DesktopSettingsRow: (props: { label: string; description?: React.ReactNode; children: React.ReactNode }) => (
+  DesktopSettingsRow: (props: {
+    label: string;
+    description?: React.ReactNode;
+    children: React.ReactNode;
+  }) => (
     <section aria-label={props.label}>
       <p>{props.description}</p>
       {props.children}
@@ -23,11 +27,11 @@ vi.mock("@/features/settings", () => ({
 vi.mock("@/native/invoke", () => ({ invoke: mocks.invoke }));
 vi.mock("@/shared/lib/confirm_action", () => ({ confirmAction: mocks.confirm }));
 vi.mock("@/shared/platform/tauri", () => ({ hasTauriInternals: () => mocks.native }));
-vi.mock("../shared-folders/projects_home", () => ({
+vi.mock("@/features/agents/shared-folders/projects_home", () => ({
   useProjectsHomePath: () => mocks.path,
   useProjectsHome: { getState: () => ({ choose: mocks.choose }) },
 }));
-vi.mock("./activity_api", () => ({ activityApi: { clear: mocks.clear } }));
+vi.mock("./activity_api", () => ({ activityAPI: { clear: mocks.clear } }));
 vi.mock("./use_run_steps", () => ({ forgetStepPictures: mocks.forget }));
 
 import { AgentActivitySettings } from "./AgentActivitySettings";
@@ -47,9 +51,11 @@ beforeEach(() => {
   mocks.confirm.mockReset().mockResolvedValue(true);
   mocks.clear.mockReset().mockResolvedValue(undefined);
   mocks.choose.mockReset().mockResolvedValue("/Users/ana/Projects");
-  mocks.invoke.mockReset().mockImplementation(async (command: string) =>
-    command === "chat_scratch_usage" ? { bytes: 2_500_000, folders: 3, leftBehind: 2 } : 2,
-  );
+  mocks.invoke
+    .mockReset()
+    .mockImplementation(async (command: string) =>
+      command === "chat_scratch_usage" ? { bytes: 2_500_000, folders: 3, leftBehind: 2 } : 2,
+    );
 });
 afterEach(cleanup);
 
@@ -86,14 +92,18 @@ describe("agent activity settings", () => {
 
   it("shows how much the scratch folders hold and clears the ones left by deleted chats", async () => {
     ui();
-    expect(await screen.findByText("2.5 MB in 3 folders, 2 of them left by deleted chats.")).toBeTruthy();
+    expect(
+      await screen.findByText("2.5 MB in 3 folders, 2 of them left by deleted chats."),
+    ).toBeTruthy();
     mocks.invoke.mockImplementation(async (command: string) =>
       command === "chat_scratch_usage" ? { bytes: 1_000, folders: 1, leftBehind: 0 } : 2,
     );
     fireEvent.click(screen.getByRole("button", { name: "Clear" }));
     expect(await screen.findByText("1 KB in 1 folder.")).toBeTruthy();
     expect(mocks.invoke).toHaveBeenCalledWith("chat_scratch_clear");
-    expect((screen.getByRole("button", { name: "Clear" }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole("button", { name: "Clear" }) as HTMLButtonElement).disabled).toBe(
+      true,
+    );
   });
 
   it("says when the scratch folders' size can't be read", async () => {
@@ -109,7 +119,9 @@ describe("agent activity settings", () => {
     cleanup();
     mocks.invoke.mockResolvedValueOnce({ bytes: 12, folders: 1, leftBehind: 1 });
     ui();
-    expect(await screen.findByText("12 B in 1 folder, 1 of them left by deleted chats.")).toBeTruthy();
+    expect(
+      await screen.findByText("12 B in 1 folder, 1 of them left by deleted chats."),
+    ).toBeTruthy();
   });
 
   it("is only for the desktop app", () => {

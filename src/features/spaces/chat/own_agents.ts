@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef } from "react";
 import { useAgentAccountId, usePersonalAgentsStore } from "@/features/agents";
-import { spacesApi } from "../api/api";
-import type { SpaceMessage } from "../api/dto/entities";
+import { spacesAPI } from "@/features/spaces/api/api";
+import type { SpaceMessage } from "@/features/spaces/api/dto/entities";
 import type { MentionableAgent } from "./use_space_message_spans_store";
 
 export function useOwnMentionableAgents(
@@ -45,7 +45,7 @@ export function useBringMentionedAgents(
     for (const agent of agents) {
       const key = `${spaceId}:${groupConversationId}:${agent.agent_id}`;
       if (!mentioned.has(agent.agent_id) || brought.current.has(key)) continue;
-      await spacesApi.addConversationAgent(
+      await spacesAPI.addConversationAgent(
         spaceId,
         groupConversationId,
         agent.agent_id,

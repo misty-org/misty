@@ -28,7 +28,7 @@ fn only_the_runs_own_profile_window_asks_for_its_notice() {
     assert_eq!(
         run_notice_due(
             &app,
-            &fixture.window("main", ""),
+            &fixture.window("settings", ""),
             "r",
             "finished",
             "/agents?c=1"
@@ -43,7 +43,7 @@ fn a_message_notice_opens_a_chat_once() {
     let fixture = Fixture::new();
     let app = fixture.handle();
     assert_eq!(
-        message_notice_due(&app, &fixture.window("main", ""), "m1", "/spaces/s").unwrap_err(),
+        message_notice_due(&app, &fixture.window("settings", ""), "m1", "/spaces/s").unwrap_err(),
         "Only the main workspace can send notices"
     );
     let window = fixture.window("window-7602", "me");

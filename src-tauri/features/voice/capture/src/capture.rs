@@ -73,16 +73,10 @@ pub fn capabilities() -> Capabilities {
     platform::capabilities()
 }
 
-#[cfg_attr(
-    not(any(target_os = "macos", target_os = "windows")),
-    allow(dead_code)
-)]
+#[cfg_attr(not(any(target_os = "macos", target_os = "windows")), allow(dead_code))]
 pub(crate) struct FrameCounter(u64);
 
-#[cfg_attr(
-    not(any(target_os = "macos", target_os = "windows")),
-    allow(dead_code)
-)]
+#[cfg_attr(not(any(target_os = "macos", target_os = "windows")), allow(dead_code))]
 impl FrameCounter {
     pub fn new() -> Self {
         Self(0)

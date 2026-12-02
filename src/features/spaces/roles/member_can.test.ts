@@ -1,6 +1,6 @@
 import { afterEach, expect, it } from "vitest";
-import type { Space, SpaceMember, SpaceRoleDef } from "../api/dto/entities";
-import { useSpacesStore } from "../list/use_spaces_store";
+import type { Space, SpaceMember, SpaceRoleDef } from "@/features/spaces/api/dto/entities";
+import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
 import { memberCan, useSpaceRolesStore } from "./use_space_roles";
 
 const member = (user_id: string, role_ids: string[] = []) =>

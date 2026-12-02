@@ -1,5 +1,5 @@
 import { copyAnswer, hear, openReading, outputMuted, say, stopSaying } from "@/features/voice";
-import { runOnEngine, stopEngineRun, warmEngine } from "../../engines/engine_run";
+import { runOnEngine, stopEngineRun, warmEngine } from "@/features/agents/engines/engine_run";
 import {
   replyTags,
   shownElements,
@@ -13,7 +13,7 @@ import type { DisplayCapture } from "./protocol";
 import { deferred, toRecognizerRate, type SavedVoiceTurn } from "./companion_voice_socket";
 import { voiceRules } from "./companion_voice_rules";
 import { cursorAgent } from "./cursor_agent";
-import { agentVoice } from "../../personal/agent_voice";
+import { agentVoice } from "@/features/agents/personal/agent_voice";
 import { handedNote, type HandedFiles } from "./tutor_handed";
 import {
   actOnTags,

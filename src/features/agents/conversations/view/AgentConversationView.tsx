@@ -1,8 +1,8 @@
 import { Fragment, memo, useEffect, useMemo } from "react";
 import { ChannelDivider, Text } from "@misty/ui";
-import type { GlobalAiConversation } from "../state/conversation_types";
-import type { LedgerRow } from "../../checkpoints/ledger";
-import { LessonObjectives } from "../../tutor/lessons/LessonObjectives";
+import type { GlobalAiConversation } from "@/features/agents/conversations/state/conversation_types";
+import type { LedgerRow } from "@/features/agents/checkpoints/ledger";
+import { LessonObjectives } from "@/features/agents/tutor/lessons/LessonObjectives";
 import { AgentMessage } from "./AgentMessage";
 import { AgentWelcome } from "./AgentWelcome";
 import type { AgentProfile } from "@/shared/schemas";

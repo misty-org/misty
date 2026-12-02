@@ -27,7 +27,7 @@ const api = vi.hoisted(() => ({
 }));
 
 vi.mock("@/features/spaces/api/api", () => ({
-  resolveSpacesApiBase: vi.fn(async () => "https://spaces.test"),
+  resolveSpacesAPIBase: vi.fn(async () => "https://spaces.test"),
   spaceRequest: vi.fn(),
   SpaceRequestError: class SpaceRequestError extends Error {
     constructor(
@@ -37,7 +37,7 @@ vi.mock("@/features/spaces/api/api", () => ({
       super(message);
     }
   },
-  spacesApi: api,
+  spacesAPI: api,
 }));
 
 const opened = vi.hoisted(() => vi.fn(async () => undefined));
@@ -46,7 +46,7 @@ vi.mock("@/shared/platform/open_external_link", () => ({ openExternalLink: opene
 const session = vi.hoisted(() => vi.fn());
 vi.mock("@/api/client/session", async (load) => ({
   ...(await load<object>()),
-  notifyApiSessionInvalid: session,
+  notifyAPISessionInvalid: session,
 }));
 
 function space(id: string, patch: Partial<Space> = {}): Space {
@@ -166,7 +166,9 @@ describe("changing Spaces", () => {
   it("sends a typed message and adds what the server saved", async () => {
     const saved = message(3);
     api.sendMessage.mockResolvedValue({ message: saved });
-    const result = await useSpacesStore.getState().sendMessage("s1", " Hello ", ["a1"], ["f1"], "m1");
+    const result = await useSpacesStore
+      .getState()
+      .sendMessage("s1", " Hello ", ["a1"], ["f1"], "m1");
     expect(result).toBe(saved);
     expect(api.sendMessage).toHaveBeenCalledWith(
       "s1",
@@ -369,11 +371,13 @@ describe("loading Spaces", () => {
   });
 
   it("shows the saved messages first, then the newest page", async () => {
-    api.messages.mockImplementation(async (_id: string, _after: number, saved: (s: unknown) => void) => {
-      saved({ messages: [message(2), message(1)] });
-      expect(useSpacesStore.getState().messagesBySpace.s1.map((m) => m.seq)).toEqual([1, 2]);
-      return { messages: [message(3), message(2), message(1)] };
-    });
+    api.messages.mockImplementation(
+      async (_id: string, _after: number, saved: (s: unknown) => void) => {
+        saved({ messages: [message(2), message(1)] });
+        expect(useSpacesStore.getState().messagesBySpace.s1.map((m) => m.seq)).toEqual([1, 2]);
+        return { messages: [message(3), message(2), message(1)] };
+      },
+    );
     await useSpacesStore.getState().loadMessages("s1");
     expect(useSpacesStore.getState().messagesBySpace.s1.map((m) => m.seq)).toEqual([1, 2, 3]);
     expect(useSpacesStore.getState().messageLoadingBySpace.s1).toBe(false);

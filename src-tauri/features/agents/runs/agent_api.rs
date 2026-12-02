@@ -11,7 +11,7 @@ use super::{
 pub type ToolHook = Arc<dyn Fn(&str) + Send + Sync>;
 
 #[derive(Clone, Copy, Debug, Error, PartialEq, Eq)]
-pub enum RuntimeApiError {
+pub enum RuntimeAPIError {
     #[error("invalid_run_id")]
     InvalidRunId,
     #[error("Misty could not confirm the workflow start.")]
@@ -26,7 +26,7 @@ pub enum RuntimeApiError {
     InvalidModels,
 }
 
-impl RuntimeApiError {
+impl RuntimeAPIError {
     pub fn code(self) -> &'static str {
         match self {
             Self::InvalidRunId => "invalid_run_id",

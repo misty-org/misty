@@ -1,7 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
-import { agentTab } from "../tabs/agent_tabs";
-import type { ClaimedWorkflowNodeJob } from "../runs/jobs/worker_browser_jobs";
-import { browserLogApi, type BrowserLogEntryIn } from "./browser_log_api";
+import { agentTab } from "@/features/agents/tabs/agent_tabs";
+import type { ClaimedWorkflowNodeJob } from "@/features/agents/runs/jobs/worker_browser_jobs";
+import { browserLogAPI, type BrowserLogEntryIn } from "./browser_log_api";
 
 type Job = ClaimedWorkflowNodeJob["job"];
 
@@ -152,7 +152,7 @@ export function recordBrowserLog(
     const picture = await pictureOf(job.scopeId);
     for (const [index, row] of rows.entries()) {
       const last = index === rows.length - 1;
-      await browserLogApi
+      await browserLogAPI
         .record(last && picture ? { ...row, picture } : row)
         .catch(() => undefined);
     }

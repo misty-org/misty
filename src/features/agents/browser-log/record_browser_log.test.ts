@@ -11,14 +11,17 @@ vi.mock("@/shared/platform/tauri", async (original) => ({
 }));
 vi.mock("@tauri-apps/api/core", () => ({
   invoke: vi.fn(async (command: string, args: Record<string, unknown> = {}) => {
-    if (command === "agent_browser_log_record") native.recorded.push(args.entry as Record<string, unknown>);
+    if (command === "agent_browser_log_record")
+      native.recorded.push(args.entry as Record<string, unknown>);
     if (command === "browser_webview_picture") return { dataUrl: native.picture };
     return undefined;
   }),
 }));
-vi.mock("../tabs/agent_tabs", () => ({
+vi.mock("@/features/agents/tabs/agent_tabs", () => ({
   agentTab: (scopeId: string) =>
-    scopeId === "tab-1" ? { viewId: "view-1", url: "https://shop.example/cart", title: "Cart" } : undefined,
+    scopeId === "tab-1"
+      ? { viewId: "view-1", url: "https://shop.example/cart", title: "Cart" }
+      : undefined,
 }));
 
 import { BROWSER_LOG_EVENT, entriesOf, recordBrowserLog } from "./record_browser_log";
@@ -53,7 +56,11 @@ describe("the browser log of an agent's tab", () => {
   });
 
   it("records a failed step with the tab's page and why", () => {
-    const [row] = entriesOf(job("browser.find", { query: "Checkout" }), { error: { message: "Timed out" } }, 50);
+    const [row] = entriesOf(
+      job("browser.find", { query: "Checkout" }),
+      { error: { message: "Timed out" } },
+      50,
+    );
     expect(row).toMatchObject({
       target: "Checkout",
       url: "https://shop.example/cart",
@@ -86,13 +93,20 @@ describe("the browser log of an agent's tab", () => {
       note: "opened a new tab",
       durationMs: 500,
     });
-    expect(rows[1]).toMatchObject({ operation: "browser.type", verdict: "unchanged", state: "failed", note: "Reached the cart" });
+    expect(rows[1]).toMatchObject({
+      operation: "browser.type",
+      verdict: "unchanged",
+      state: "failed",
+      note: "Reached the cart",
+    });
   });
 
   it("names what each kind of step acted on", () => {
     const target = (operation: string, input: Record<string, unknown>) =>
       entriesOf(job(operation, input), { output: {} }, 0)[0]!.target;
-    expect(target("browser.storage", { store: "local", action: "get", name: "token" })).toBe("local get token");
+    expect(target("browser.storage", { store: "local", action: "get", name: "token" })).toBe(
+      "local get token",
+    );
     expect(target("browser.storage", {})).toBe("cookies list");
     expect(target("browser.skill", { skill: "github", action: "open_pr" })).toBe("github.open_pr");
     expect(target("browser.wait_for", { textGone: "Loading" })).toBe("Loading");
@@ -102,7 +116,11 @@ describe("the browser log of an agent's tab", () => {
   });
 
   it("marks a step the page reported as failing", () => {
-    const [row] = entriesOf(job("browser.navigate", { url: "u" }), { output: { ok: false, error: "DNS" } }, 0);
+    const [row] = entriesOf(
+      job("browser.navigate", { url: "u" }),
+      { output: { ok: false, error: "DNS" } },
+      0,
+    );
     expect(row).toMatchObject({ state: "failed", error: "DNS", verdict: "" });
   });
 

@@ -1,7 +1,7 @@
 import "@/tests/ports/spaces";
-import type * as Actual1 from "../personal/agent_account";
+import type * as Actual1 from "@/features/agents/personal/agent_account";
 import type * as Actual2 from "@/features/agents/conversations/state/local_chats";
-import type * as AgentsRuntimeModule from "../agents_runtime";
+import type * as AgentsRuntimeModule from "@/features/agents/agents_runtime";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, vi } from "vitest";
 import { MemoryRouter, useLocation, useNavigate, type NavigateFunction } from "react-router-dom";
@@ -24,7 +24,7 @@ const fixture = vi.hoisted(() => ({
   },
 }));
 vi.mock("@/features/account", () => ({ useAuth: () => ({ user: { id: "owner" } }) }));
-vi.mock("../personal/agent_account", async (original) => ({
+vi.mock("@/features/agents/personal/agent_account", async (original) => ({
   ...(await original<typeof Actual1>()),
   useAgentAccountId: () => "owner",
 }));
@@ -41,12 +41,12 @@ vi.mock("@/features/agents/conversations/state/local_chats", async (original) =>
     },
   };
 });
-vi.mock("../agents_runtime", async (original) => ({
+vi.mock("@/features/agents/agents_runtime", async (original) => ({
   ...(await original<typeof AgentsRuntimeModule>()),
   useAgentsAuth: () => ({ user: { id: "owner" } }),
-  runtimeAiApi: { activity: async () => ({ entries: [] }) },
+  runtimeAiAPI: { activity: async () => ({ entries: [] }) },
 }));
-vi.mock("../personal/personal_agents_store", () => ({
+vi.mock("@/features/agents/personal/personal_agents_store", () => ({
   defaultAgentOf: (agents: { system_managed?: boolean; engine?: string }[]) =>
     agents.find((agent) => agent.engine) ?? agents.find((agent) => agent.system_managed),
   usePersonalAgentsStore: Object.assign(personalAgentsState, { getState: personalAgentsState }),
@@ -64,7 +64,7 @@ function personalAgentsState() {
   };
 }
 vi.mock("@/features/agents/personal/personal_agents_api", () => ({
-  personalAgentsApi: {
+  personalAgentsAPI: {
     save: fixture.save,
     apps: async () => ({ app_ids: [] }),
     memories: async () => ({ memories: [] }),

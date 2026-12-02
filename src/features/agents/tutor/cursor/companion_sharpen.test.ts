@@ -3,7 +3,9 @@ import { refinePoint, snapPoint } from "./companion_sharpen";
 
 const mocks = vi.hoisted(() => ({ invoke: vi.fn(), refineOnEngine: vi.fn() }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke: mocks.invoke }));
-vi.mock("../../engines/misty_calls", () => ({ refinePointOnEngine: mocks.refineOnEngine }));
+vi.mock("@/features/agents/engines/misty_calls", () => ({
+  refinePointOnEngine: mocks.refineOnEngine,
+}));
 afterEach(() => {
   mocks.invoke.mockReset();
   mocks.refineOnEngine.mockReset();

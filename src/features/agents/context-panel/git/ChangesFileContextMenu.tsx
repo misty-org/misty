@@ -17,10 +17,10 @@ import {
   ContextMenuSeparator,
   ContextMenuTrigger,
 } from "@misty/ui";
-import { useContextPanel } from "../context_panel_store";
-import { filesApi } from "../files/files_api";
-import { useFilesStore } from "../files/files_store";
-import { sendPathToComposer } from "../files/send_to_composer";
+import { useContextPanel } from "@/features/agents/context-panel/context_panel_store";
+import { filesAPI } from "@/features/agents/context-panel/files/files_api";
+import { useFilesStore } from "@/features/agents/context-panel/files/files_store";
+import { sendPathToComposer } from "@/features/agents/context-panel/files/send_to_composer";
 import type { GitFileEntry } from "./git_api";
 
 const HTML_RE = /\.(?:html?|xhtml)$/i;
@@ -67,7 +67,7 @@ export function ChangesFileMenu(props: {
             icon={Globe}
             label="Open in browser"
             disabled={deleted}
-            onSelect={() => props.run("open-in-browser", () => filesApi.openInBrowser(path))}
+            onSelect={() => props.run("open-in-browser", () => filesAPI.openInBrowser(path))}
           />
         ) : null}
         <ContextMenuSeparator />
@@ -99,7 +99,7 @@ export function ChangesFileMenu(props: {
           icon={FolderOpen}
           label={revealLabel()}
           disabled={deleted}
-          onSelect={() => props.run("reveal", () => filesApi.reveal(path))}
+          onSelect={() => props.run("reveal", () => filesAPI.reveal(path))}
         />
       </ContextMenuContent>
     </ContextMenu>

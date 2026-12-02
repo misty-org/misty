@@ -1,9 +1,9 @@
 import { AppWindow } from "lucide-react";
-import type { ScreenRequest } from "../../runs/invocations/invocation_types";
+import type { ScreenRequest } from "@/features/agents/runs/invocations/invocation_types";
 import { Button } from "@misty/ui";
-import { StatusRow, StatusTable, type StatusState } from "../../progress/StatusTable";
+import { StatusRow, StatusTable, type StatusState } from "@/features/agents/progress/StatusTable";
 import { declineScreenRequest, openScreenAndContinue } from "./screen_requests";
-import { useMistyStore } from "../state/use_misty_store";
+import { useMistyStore } from "@/features/agents/conversations/state/use_misty_store";
 
 function status(request: ScreenRequest) {
   const look = request.kind === "look";

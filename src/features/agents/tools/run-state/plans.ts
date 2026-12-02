@@ -3,7 +3,7 @@ import type {
   AgentPlanPayload,
   ChecklistItem,
   PlanStepStatus,
-} from "../../plans/plan_types";
+} from "@/features/agents/plans/plan_types";
 import { nowText, type ConversationState } from "./conversation_state";
 import { RunStateError } from "./documents";
 

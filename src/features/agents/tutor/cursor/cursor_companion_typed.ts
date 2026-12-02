@@ -1,5 +1,5 @@
-import { useMistyStore } from "../../conversations/state/use_misty_store";
-import { lessonConversation } from "../lessons/lesson_entry";
+import { useMistyStore } from "@/features/agents/conversations/state/use_misty_store";
+import { lessonConversation } from "@/features/agents/tutor/lessons/lesson_entry";
 import {
   GUIDE_SETTLE_MS,
   nextStepPrompt,

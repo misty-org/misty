@@ -10,7 +10,7 @@ vi.mock("@/features/agents", () => import("./tests/agents"));
 import { enclosing, keyCommands, pathSegments, searchLocations, typedPath } from "./browser_parts";
 import type { FileActions } from "./file_actions";
 import { diskItem, sourceItem, type FileItem, type FilesPlace } from "./model";
-import type { PaneApi } from "./pane_context";
+import type { PaneAPI } from "./pane_context";
 import { createBrowserStore } from "./store/browser_store";
 import { usePlacesStore } from "./use_files_places";
 
@@ -53,7 +53,13 @@ describe("path segments", () => {
 
   it("lists a place's folders under its name", () => {
     const go = vi.fn();
-    const place = { kind: "source", source: "s", name: "Cloud", path: "a/b", writable: true } as const;
+    const place = {
+      kind: "source",
+      source: "s",
+      name: "Cloud",
+      path: "a/b",
+      writable: true,
+    } as const;
     const segments = pathSegments(place, null, go);
     expect(segments.map((segment) => segment.label)).toEqual(["Cloud", "a", "b"]);
     segments[0].onSelect?.();
@@ -62,7 +68,9 @@ describe("path segments", () => {
   });
 
   it("names tags and lists", () => {
-    expect(pathSegments({ kind: "tag", name: "Red", color: 6 }, null, vi.fn())[0].label).toBe("Red");
+    expect(pathSegments({ kind: "tag", name: "Red", color: 6 }, null, vi.fn())[0].label).toBe(
+      "Red",
+    );
     expect(pathSegments({ kind: "trash" }, null, vi.fn())[0].label).toBe("Trash");
     expect(pathSegments({ kind: "map" }, null, vi.fn())[0].label).toBe("Files");
   });
@@ -105,12 +113,11 @@ function pane(items: FileItem[], place: FilesPlace = { kind: "disk", path: "/a" 
   const actions = new Proxy(
     {},
     {
-      get: (target: Record<string, unknown>, name: string) =>
-        (target[name] ??= vi.fn()),
+      get: (target: Record<string, unknown>, name: string) => (target[name] ??= vi.fn()),
     },
   ) as unknown as FileActions & Record<string, ReturnType<typeof vi.fn>>;
   const shown = new Map(items.map((item) => [item.id, item]));
-  const api: PaneApi = {
+  const api: PaneAPI = {
     store,
     granted,
     actions,
@@ -152,7 +159,7 @@ describe("keyCommands", () => {
     expect(actions.open).toHaveBeenCalledWith(x);
     expect(actions.rename).toHaveBeenCalledWith(x);
     expect(actions.duplicate).toHaveBeenCalledWith([x]);
-    expect(actions.clip.mock.calls).toEqual([
+    expect(vi.mocked(actions.clip).mock.calls).toEqual([
       [[x], false],
       [[x], true],
     ]);
@@ -227,7 +234,11 @@ describe("keyCommands", () => {
 
   it("offers less without the grant or a local pick", async () => {
     answer("op:files.undo", {});
-    const remote = sourceItem("s", { path: "r", name: "r", folder: false, size: 1, modified: 1 }, false);
+    const remote = sourceItem(
+      "s",
+      { path: "r", name: "r", folder: false, size: 1, modified: 1 },
+      false,
+    );
     const { api, store, extras, actions } = pane([remote], { kind: "recent" }, false);
     store.getState().select(["s:r"]);
     const commands = keyCommands(api, extras);

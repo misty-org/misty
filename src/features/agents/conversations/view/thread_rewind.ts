@@ -1,7 +1,10 @@
 import { create } from "zustand";
 import { invoke } from "@/native/invoke";
-import type { GlobalAiConversation, GlobalAiMessage } from "../state/conversation_types";
-import { useMistyStore } from "../state/use_misty_store";
+import type {
+  GlobalAiConversation,
+  GlobalAiMessage,
+} from "@/features/agents/conversations/state/conversation_types";
+import { useMistyStore } from "@/features/agents/conversations/state/use_misty_store";
 
 export interface ThreadTurn {
   n: number;

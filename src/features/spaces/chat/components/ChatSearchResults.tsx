@@ -11,8 +11,8 @@ import {
   SkeletonList,
   Text,
 } from "@misty/ui";
-import type { SpaceMessage } from "../../api/dto/entities";
-import { searchSpaceMessages } from "../../search/space_search";
+import type { SpaceMessage } from "@/features/spaces/api/dto/entities";
+import { searchSpaceMessages } from "@/features/spaces/search/space_search";
 import { spansToText } from "./message_text";
 import { ChatAgentAvatar, ChatAvatar } from "./ChatAvatar";
 import { memberOutlineFor, useMemberAvatarUrls, useMemberOutlines } from "./ChatDisplay";

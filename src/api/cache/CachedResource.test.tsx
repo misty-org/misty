@@ -2,7 +2,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-import { writeApiCache } from "./api_cache";
+import { writeAPICache } from "./api_cache";
 import { setCachedResource, useCachedResource, type CachedResource } from "./cached_resource";
 
 let container: HTMLDivElement;
@@ -53,7 +53,7 @@ it("paints what this session already has, and refreshes behind it", async () => 
 
 it("paints the saved copy from the cache on a new launch", async () => {
   const id = freshKey();
-  await writeApiCache("device", `resource:${id}`, JSON.stringify("saved"));
+  await writeAPICache("device", `resource:${id}`, JSON.stringify("saved"));
   act(() =>
     root.render(<Reader id={id} persist="device" load={() => new Promise<string>(() => {})} />),
   );

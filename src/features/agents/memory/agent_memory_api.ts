@@ -29,7 +29,7 @@ const scope = ({ accountId, agentId, engine, conversationId, spaceId }: AgentMem
   spaceId: spaceId || null,
 });
 
-export const agentMemoryApi = {
+export const agentMemoryAPI = {
   list: (memory: AgentMemoryScope) => invoke<AgentMemoryNotes>("agent_memory_list", scope(memory)),
   delete: (memory: AgentMemoryScope, noteId: string) =>
     invoke<void>("agent_memory_delete", { ...scope(memory), noteId }),

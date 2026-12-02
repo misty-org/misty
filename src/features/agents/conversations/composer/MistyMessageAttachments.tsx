@@ -1,7 +1,7 @@
 import { readAgentsImage } from "@/features/agents/agents_runtime";
 import { ImageIcon } from "lucide-react";
 import { useEffect, useState } from "react";
-import type { MistyImageAttachment } from "../state/conversation_types";
+import type { MistyImageAttachment } from "@/features/agents/conversations/state/conversation_types";
 import { PlaceholderIcon, Surface } from "@misty/ui";
 
 export function MistyMessageAttachments({

@@ -350,8 +350,14 @@ fn session_id_is_read_from_the_first_field_present() {
         extract_session_id(&json!({ "_meta": { "sessionId": "s-loaded" } }), &fields),
         Some("s-loaded".to_string())
     );
-    assert_eq!(extract_session_id(&json!({ "id": "s-id" }), &fields[..2]), None);
-    assert_eq!(extract_session_id(&json!({ "session_id": " " }), &fields), None);
+    assert_eq!(
+        extract_session_id(&json!({ "id": "s-id" }), &fields[..2]),
+        None
+    );
+    assert_eq!(
+        extract_session_id(&json!({ "session_id": " " }), &fields),
+        None
+    );
 }
 
 #[test]

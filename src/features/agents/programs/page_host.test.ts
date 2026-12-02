@@ -7,22 +7,24 @@ const executeBrowserJob = vi.fn();
 const closeAgentTab = vi.fn(async (id: string) => void tabs.delete(id));
 const keepAgentTab = vi.fn();
 const removeHostedChildTab = vi.fn(() => true);
-const addressWithoutHost = vi.fn(async () => undefined);
+const addressWithoutHost = vi.fn<(url: string) => Promise<void>>(async () => undefined);
 
-vi.mock("../tabs/browser_tab_capabilities", () => ({ browserTabAgentFileCapabilities: ["read"] }));
-vi.mock("../runs/jobs/browser_job_run", () => ({
+vi.mock("@/features/agents/tabs/browser_tab_capabilities", () => ({
+  browserTabAgentFileCapabilities: ["read"],
+}));
+vi.mock("@/features/agents/runs/jobs/browser_job_run", () => ({
   executeBrowserJob: (...args: unknown[]) => executeBrowserJob(...args),
 }));
-vi.mock("../tabs/agent_tabs", () => ({
+vi.mock("@/features/agents/tabs/agent_tabs", () => ({
   agentTab: (id: string) => tabs.get(id),
   agentTabsForTask: (taskId: string) => [...tabs.values()].filter((tab) => tab.taskId === taskId),
   closeAgentTab: (id: string) => closeAgentTab(id),
   keepAgentTab: (id: string) => keepAgentTab(id),
 }));
-vi.mock("../runs/hosted-sessions/hosted_sessions_state", () => ({
+vi.mock("@/features/agents/runs/hosted-sessions/hosted_sessions_state", () => ({
   removeHostedChildTab: (...args: unknown[]) => removeHostedChildTab(...(args as [])),
 }));
-vi.mock("../tools/address_check", () => ({
+vi.mock("@/features/agents/tools/address_check", () => ({
   addressWithoutHost: (url: string) => addressWithoutHost(url),
 }));
 
@@ -49,7 +51,12 @@ function makeState(overrides: Partial<State> = {}): State {
 
 beforeEach(() => {
   tabs.clear();
-  tabs.set("tab-1", { scopeId: "tab-1", taskId: "task-1", url: "https://shop.test/", title: "Shop" });
+  tabs.set("tab-1", {
+    scopeId: "tab-1",
+    taskId: "task-1",
+    url: "https://shop.test/",
+    title: "Shop",
+  });
   tabs.set("other", { scopeId: "other", taskId: "task-2", url: "https://x.test/", title: "X" });
   executeBrowserJob.mockReset();
   removeHostedChildTab.mockReturnValue(true);
@@ -76,7 +83,9 @@ describe("page host", () => {
       { id: "tab-1", url: "https://shop.test/", title: "Shop", addedByPerson: true },
     ]);
     await expect(call("tab", { which: "shop.test" })).resolves.toMatchObject({ id: "tab-1" });
-    await expect(call("tab", { which: "x.test" })).rejects.toThrow('No tab of yours is or shows "x.test"');
+    await expect(call("tab", { which: "x.test" })).rejects.toThrow(
+      'No tab of yours is or shows "x.test"',
+    );
   });
 
   it("refuses to act on a tab that belongs to another run", async () => {
@@ -96,7 +105,12 @@ describe("page host", () => {
     });
     const state = makeState();
     const result = await pageHost(state)("read", { tab: "tab-1", maxChars: 50 });
-    expect(result).toEqual({ url: "https://shop.test/cart", title: "Cart", tree: "- button [ref=e1]", truncated: false });
+    expect(result).toEqual({
+      url: "https://shop.test/cart",
+      title: "Cart",
+      tree: "- button [ref=e1]",
+      truncated: false,
+    });
     expect(state.documents.get("tab-1")).toBe("doc-9");
     expect(tabs.get("tab-1")).toMatchObject({ url: "https://shop.test/cart", title: "Cart" });
     const [job, , lease] = executeBrowserJob.mock.calls[0]!;
@@ -132,7 +146,9 @@ describe("page host", () => {
         "browser.navigate",
         "browser.extract",
       ]);
-      expect(executeBrowserJob.mock.calls[3]![0].input).toMatchObject({ url: "https://shop.test/" });
+      expect(executeBrowserJob.mock.calls[3]![0].input).toMatchObject({
+        url: "https://shop.test/",
+      });
     } finally {
       vi.useRealTimers();
     }
@@ -168,7 +184,9 @@ describe("page host", () => {
       url: "https://b.test/",
       snapshot: { title: "B", tree: "- note: page is slow\n- main", loaded: false },
     });
-    await expect(pageHost(makeState())("goto", { tab: "tab-1", url: "https://b.test/" })).resolves.toEqual({
+    await expect(
+      pageHost(makeState())("goto", { tab: "tab-1", url: "https://b.test/" }),
+    ).resolves.toEqual({
       url: "https://b.test/",
       title: "B",
       note: "- note: page is slow",
@@ -178,7 +196,10 @@ describe("page host", () => {
   it("acts on a target found by its words, with the remembered document", async () => {
     executeBrowserJob.mockImplementation(async (job: { operation: string }) => {
       if (job.operation === "browser.find") return { matches: ["- button Add [ref=e7]"] };
-      return { steps: [{ ok: true, note: "clicked" }], page: { url: "https://shop.test/cart", title: "Cart" } };
+      return {
+        steps: [{ ok: true, note: "clicked" }],
+        page: { url: "https://shop.test/cart", title: "Cart" },
+      };
     });
     const state = makeState();
     state.documents.set("tab-1", "doc-1");
@@ -188,8 +209,15 @@ describe("page host", () => {
       target: "Add to cart",
       submit: true,
     });
-    expect(result).toEqual({ ok: true, url: "https://shop.test/cart", title: "Cart", note: "clicked" });
-    const steps = executeBrowserJob.mock.calls.find(([job]) => job.operation === "browser.steps")![0];
+    expect(result).toEqual({
+      ok: true,
+      url: "https://shop.test/cart",
+      title: "Cart",
+      note: "clicked",
+    });
+    const steps = executeBrowserJob.mock.calls.find(
+      ([job]) => job.operation === "browser.steps",
+    )![0];
     expect(steps.input).toMatchObject({
       documentId: "doc-1",
       steps: [{ action: "click", submit: true, ref: "e7" }],
@@ -200,14 +228,18 @@ describe("page host", () => {
     let attempts = 0;
     executeBrowserJob.mockImplementation(async (job: { operation: string }) => {
       if (job.operation === "browser.find") return { matches: ["[ref=e2]"] };
-      if (job.operation === "browser.snapshot") return { url: "https://shop.test/", documentId: "doc-new" };
+      if (job.operation === "browser.snapshot")
+        return { url: "https://shop.test/", documentId: "doc-new" };
       attempts++;
-      if (attempts === 1) return { steps: [{ ok: false, error: "The page changed since it was read" }] };
+      if (attempts === 1)
+        return { steps: [{ ok: false, error: "The page changed since it was read" }] };
       return { steps: [{ ok: true }], page: { url: "https://shop.test/", title: "Shop" } };
     });
     const state = makeState();
     state.documents.set("tab-1", "doc-old");
-    await expect(pageHost(state)("act", { tab: "tab-1", action: "click", target: { text: "Go" } })).resolves.toMatchObject({ ok: true });
+    await expect(
+      pageHost(state)("act", { tab: "tab-1", action: "click", target: { text: "Go" } }),
+    ).resolves.toMatchObject({ ok: true });
     expect(attempts).toBe(2);
     expect(state.documents.get("tab-1")).toBe("doc-new");
   });
@@ -216,7 +248,9 @@ describe("page host", () => {
     executeBrowserJob.mockResolvedValue({ steps: [{ ok: false, error: "stale ref" }] });
     const state = makeState();
     state.documents.set("tab-1", "doc");
-    await expect(pageHost(state)("act", { tab: "tab-1", action: "click", target: "e3" })).rejects.toThrow("stale ref");
+    await expect(
+      pageHost(state)("act", { tab: "tab-1", action: "click", target: "e3" }),
+    ).rejects.toThrow("stale ref");
   });
 
   it("waits, keeps, notes and closes tabs", async () => {
@@ -244,7 +278,9 @@ describe("page host", () => {
     await expect(pageHost(full)("note", { row: 1 })).rejects.toThrow("at most 500 notes");
     const busy = makeState({ calls: 80 });
     await expect(pageHost(busy)("read", { tab: "tab-1" })).rejects.toThrow("at most 80 page calls");
-    await expect(pageHost(makeState({ calls: 80 }))("open", { url: "https://a.test" })).rejects.toThrow("at most 80");
+    await expect(
+      pageHost(makeState({ calls: 80 }))("open", { url: "https://a.test" }),
+    ).rejects.toThrow("at most 80");
     await expect(pageHost(makeState())("fly", {})).rejects.toThrow("Unknown page call fly.");
   });
 

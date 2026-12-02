@@ -19,9 +19,9 @@ import {
   Switch,
   Textarea,
 } from "@misty/ui";
-import { sourcesApi, type CloudRequest, type Computer, type SftpServerKey } from "@/features/files";
+import { sourcesAPI, type CloudRequest, type Computer, type SftpServerKey } from "@/features/files";
 import { openSystemExternalLink } from "@/shared/platform/open_external_link";
-import { messageOf } from "../format";
+import { messageOf } from "@/features/spaces/file-manager/format";
 import { SftpTrustDialog } from "./SftpTrustDialog";
 
 type Kind = "folder" | "cloud" | "computer";
@@ -115,7 +115,7 @@ function FolderForm({ onDone, picker }: { onDone(): void; picker: ReactNode }) {
     if (!path.trim()) return setError("Write the folder's full path.");
     setBusy(true);
     try {
-      await sourcesApi.addFolder(path.trim(), contents);
+      await sourcesAPI.addFolder(path.trim(), contents);
       onDone();
     } catch (cause) {
       setError(messageOf(cause, "The folder couldn't be added."));
@@ -158,7 +158,7 @@ function FolderForm({ onDone, picker }: { onDone(): void; picker: ReactNode }) {
 function CloudForm({ onDone, picker }: { onDone(): void; picker: ReactNode }) {
   const [offered, setOffered] = useState<string[]>([]);
   useEffect(() => {
-    void sourcesApi.cloudOffered().then(setOffered, () => undefined);
+    void sourcesAPI.cloudOffered().then(setOffered, () => undefined);
   }, []);
   const choices = useMemo(
     () => services.filter((service) => !service.signIn || offered.includes(service.value)),
@@ -177,7 +177,7 @@ function CloudForm({ onDone, picker }: { onDone(): void; picker: ReactNode }) {
   );
 
   const finish = async (request: CloudRequest) => {
-    await sourcesApi.addCloud(request);
+    await sourcesAPI.addCloud(request);
     onDone();
   };
 
@@ -185,7 +185,7 @@ function CloudForm({ onDone, picker }: { onDone(): void; picker: ReactNode }) {
     setAsking(null);
     setBusy(true);
     try {
-      await sourcesApi.sftpTrust(server.host, server.port, server.key);
+      await sourcesAPI.sftpTrust(server.host, server.port, server.key);
       await finish(request);
     } catch (cause) {
       setError(messageOf(cause, "The storage couldn't be added."));
@@ -200,7 +200,7 @@ function CloudForm({ onDone, picker }: { onDone(): void; picker: ReactNode }) {
     setError(null);
     try {
       if (spec.signIn) {
-        const url = await sourcesApi.cloudSignIn({ service, name: label, root, contents });
+        const url = await sourcesAPI.cloudSignIn({ service, name: label, root, contents });
         await openSystemExternalLink(url);
         notify({ message: `Finish signing in to ${spec.label} in your browser.` });
         onDone();
@@ -219,7 +219,7 @@ function CloudForm({ onDone, picker }: { onDone(): void; picker: ReactNode }) {
       }
       const request = { service, name: label, root, options, secrets, contents };
       if (service === "sftp") {
-        const server = await sourcesApi.sftpServerKey(options.endpoint ?? "");
+        const server = await sourcesAPI.sftpServerKey(options.endpoint ?? "");
         if (server.standing === "changed") {
           setError(
             "This server's key isn't the one this computer knows for it, so Misty won't connect.",
@@ -312,14 +312,14 @@ function ComputerList({ onDone, picker }: { onDone(): void; picker: ReactNode })
   const [computers, setComputers] = useState<Computer[] | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
   useEffect(() => {
-    void sourcesApi
+    void sourcesAPI
       .computers()
       .then(setComputers, (cause) =>
         setFailed(messageOf(cause, "Your other computers couldn't be reached.")),
       );
   }, []);
   const add = (computer: Computer, source: { id: string; name: string }) =>
-    void sourcesApi
+    void sourcesAPI
       .addComputerSource(computer.device, source.id, `${source.name} on ${computer.name}`)
       .then(onDone, (cause) =>
         notify({ message: messageOf(cause, "That couldn't be added."), tone: "error" }),

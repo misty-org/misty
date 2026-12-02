@@ -13,7 +13,7 @@ import {
 import { Portal, Surface, type CollectionItem } from "@misty/ui";
 import { disk } from "@/features/files";
 import { mimeFromName } from "./file_mime";
-import { acceptsFile } from "../apps/space_app_files";
+import { acceptsFile } from "@/features/spaces/apps/space_app_files";
 import { keyCommands } from "./browser_parts";
 import { ColumnsArea } from "./FilesColumnsArea";
 import type { FilesDialogs } from "./dialogs/UseFilesDialogs";
@@ -49,7 +49,7 @@ import {
   type FileItem,
   type FilesPlace,
 } from "./model";
-import { PaneContext, usePane, type PaneApi } from "./pane_context";
+import { PaneContext, usePane, type PaneAPI } from "./pane_context";
 import { useArranged } from "./store/arrange";
 import { BrowserStoreContext, createBrowserStore, useBrowser } from "./store/browser_store";
 import { refreshUnwatched, useListing } from "./store/listing_cache";
@@ -405,7 +405,7 @@ export function FilesPane({
   const shown = useRef(new Map<string, FileItem>());
   const order = useRef({ ids: [] as string[], perRow: 1 });
   const searchRef = useRef<HTMLInputElement>(null);
-  const [pane] = useState((): PaneApi => {
+  const [pane] = useState((): PaneAPI => {
     const changed = () => {
       refreshUnwatched();
       refreshUndo();

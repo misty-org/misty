@@ -21,7 +21,7 @@ export function isLocalPage(url: string | undefined): boolean {
   );
 }
 
-export const pickApi = {
+export const pickAPI = {
   watch: (id: string) => invoke<void>("browser_page_watch", { id }),
   async pick(id: string): Promise<PagePick | null> {
     const picked = await invoke<{ element: unknown; image?: string | null } | null>(

@@ -14,15 +14,15 @@ vi.mock("@/native", async (importOriginal) => ({
   appSnapshot: vi.fn().mockRejectedValue(new Error("not running in Tauri")),
 }));
 
-import { spaceErrorMessage, spaceRequest, spacesApi } from "@/features/spaces/api/api";
-import { configureApiSession } from "@/api/client/session";
+import { spaceErrorMessage, spaceRequest, spacesAPI } from "@/features/spaces/api/api";
+import { configureAPISession } from "@/api/client/session";
 import { isSpaceReferenceOnly, setSpaceReferenceOnly } from "@/features/spaces/api/connectivity";
 import { fileNameFromPath, maxWebviewUploadBytes } from "@/features/spaces/api/library_upload";
 
 beforeEach(() => {
   accountSession.transitioning = false;
   accountSession.generation = 0;
-  configureApiSession({
+  configureAPISession({
     isTransitioning: () => accountSession.transitioning,
     readGeneration: () => accountSession.generation,
     readToken: async () => "signed-in-token",
@@ -140,13 +140,13 @@ describe("spaceRequest account isolation", () => {
           headers: { "Content-Type": "application/json" },
         }),
       );
-    const request: Parameters<typeof spacesApi.create>[0] = {
+    const request: Parameters<typeof spacesAPI.create>[0] = {
       name: "Research group",
     };
 
-    await expect(spacesApi.create(request)).rejects.toMatchObject({ status: 503 });
-    await expect(spacesApi.create(request)).resolves.toEqual(created);
-    await expect(spacesApi.create(request)).resolves.toEqual(created);
+    await expect(spacesAPI.create(request)).rejects.toMatchObject({ status: 503 });
+    await expect(spacesAPI.create(request)).resolves.toEqual(created);
+    await expect(spacesAPI.create(request)).resolves.toEqual(created);
 
     const calls = fetchMock.mock.calls;
     const firstInit = calls[0]?.[1] as RequestInit;
@@ -197,7 +197,7 @@ describe("spaceRequest account isolation", () => {
       headers: new Headers(),
       blob: () => new Promise<Blob>((resolve) => (releaseBlob = resolve)),
     } as Response);
-    const request = spacesApi.attachmentContent("space-a", "attachment-a");
+    const request = spacesAPI.attachmentContent("space-a", "attachment-a");
     await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledOnce());
 
     accountSession.generation += 1;
@@ -216,7 +216,7 @@ describe("spaceRequest account isolation", () => {
     } as unknown as Response);
 
     await expect(
-      spacesApi.uploadLibraryPath("space-a", "/tmp/too-large.mov", "attachment"),
+      spacesAPI.uploadLibraryPath("space-a", "/tmp/too-large.mov", "attachment"),
     ).rejects.toThrow("limited to 10 MB");
     expect(readBody).not.toHaveBeenCalled();
   });
@@ -243,10 +243,10 @@ describe("spaceRequest account isolation", () => {
       ),
     );
 
-    await expect(spacesApi.addMessageReaction("space-a", "message-a", "👍")).resolves.toEqual(
+    await expect(spacesAPI.addMessageReaction("space-a", "message-a", "👍")).resolves.toEqual(
       saved,
     );
-    await spacesApi.removeConversationMessageReaction(
+    await spacesAPI.removeConversationMessageReaction(
       "space-a",
       "conversation-a",
       "message-a",

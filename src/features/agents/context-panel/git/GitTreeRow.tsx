@@ -14,7 +14,7 @@ import {
   Tooltip,
   type TextTone,
 } from "@misty/ui";
-import { getFileTreeIconSvg } from "../files/file_icons";
+import { getFileTreeIconSvg } from "@/features/agents/context-panel/files/file_icons";
 import type { GitTreeDirNode } from "./git_tree";
 import type { GitFileEntry } from "./git_api";
 import { remCss } from "@misty/ui";

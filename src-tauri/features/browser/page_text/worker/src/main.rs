@@ -7,7 +7,9 @@ mod probe;
 
 fn run() -> Result<(), std::io::Error> {
     let mut input = Vec::new();
-    std::io::stdin().take(MAX_INPUT_BYTES as u64 + 1).read_to_end(&mut input)?;
+    std::io::stdin()
+        .take(MAX_INPUT_BYTES as u64 + 1)
+        .read_to_end(&mut input)?;
     if input.len() > MAX_INPUT_BYTES {
         return Err(std::io::Error::other("input exceeds the worker's limit"));
     }

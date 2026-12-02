@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import type { MistyImageAttachment } from "../state/conversation_types";
+import type { MistyImageAttachment } from "@/features/agents/conversations/state/conversation_types";
 
 const empty: MistyImageAttachment[] = [];
 export const useMistyDraftAttachments = create<{

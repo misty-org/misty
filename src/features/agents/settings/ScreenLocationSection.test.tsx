@@ -9,14 +9,16 @@ const mocks = vi.hoisted(() => ({
   setKeepAwake: vi.fn(),
 }));
 
-vi.mock("../runs/invocations/api", () => ({
-  aiSurfaceApi: {
+vi.mock("@/features/agents/runs/invocations/api", () => ({
+  aiSurfaceAPI: {
     settings: mocks.settings,
     updateScreenLocation: mocks.updateScreenLocation,
     updateKeepAwake: mocks.updateKeepAwake,
   },
 }));
-vi.mock("../runs/jobs/keep_awake", () => ({ setKeepAwakeForAgents: mocks.setKeepAwake }));
+vi.mock("@/features/agents/runs/jobs/keep_awake", () => ({
+  setKeepAwakeForAgents: mocks.setKeepAwake,
+}));
 vi.mock("@/features/settings", () => ({
   DesktopSettingsRow: (props: { label: string; children: React.ReactNode }) => (
     <section aria-label={props.label}>{props.children}</section>
@@ -54,7 +56,9 @@ describe("ScreenLocationSection", () => {
     await waitFor(() => expect(ask.getAttribute("aria-checked")).toBe("true"));
     fireEvent.click(screen.getByRole("radio", { name: "New tab" }));
     await waitFor(() =>
-      expect(screen.getByRole("radio", { name: "New tab" }).getAttribute("aria-checked")).toBe("true"),
+      expect(screen.getByRole("radio", { name: "New tab" }).getAttribute("aria-checked")).toBe(
+        "true",
+      ),
     );
     expect(mocks.updateScreenLocation).toHaveBeenCalledWith("window");
   });
@@ -73,11 +77,17 @@ describe("ScreenLocationSection", () => {
     mocks.updateScreenLocation.mockRejectedValue(new Error("offline"));
     mocks.updateKeepAwake.mockRejectedValue(new Error("offline"));
     ui();
-    await waitFor(() => expect((screen.getByRole("switch") as HTMLButtonElement).disabled).toBe(false));
+    await waitFor(() =>
+      expect((screen.getByRole("switch") as HTMLButtonElement).disabled).toBe(false),
+    );
     fireEvent.click(screen.getByRole("radio", { name: "New tab" }));
-    expect(await screen.findByText("The screen preference could not be saved. Try again.")).toBeTruthy();
+    expect(
+      await screen.findByText("The screen preference could not be saved. Try again."),
+    ).toBeTruthy();
     fireEvent.click(screen.getByRole("switch"));
-    expect(await screen.findByText("The keep-awake preference could not be saved. Try again.")).toBeTruthy();
+    expect(
+      await screen.findByText("The keep-awake preference could not be saved. Try again."),
+    ).toBeTruthy();
   });
 
   it("says when the settings couldn't load and keeps the controls off", async () => {

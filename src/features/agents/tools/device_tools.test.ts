@@ -10,7 +10,7 @@ import {
   start,
   tab,
 } from "./device_tools.test_fixtures";
-import { DeviceOperationNotAttempted } from "../runs/jobs/worker_browser_jobs";
+import { DeviceOperationNotAttempted } from "@/features/agents/runs/jobs/worker_browser_jobs";
 import { deviceTools } from "./device_tools";
 import { LocalToolRejected, LocalToolUncertain } from "./host";
 

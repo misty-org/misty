@@ -30,8 +30,19 @@ pub fn snap(fit: &Fit, size: (f64, f64)) -> (f64, f64, f64) {
     if fit.scale >= 1.0 {
         return (size.0, size.1, 1.0);
     }
-    let around = |value: f64| [value.floor(), value.round(), value.ceil(), value.floor() - 1.0];
-    let mut best = (fit.width.floor().max(1.0), fit.height.floor().max(1.0), fit.scale);
+    let around = |value: f64| {
+        [
+            value.floor(),
+            value.round(),
+            value.ceil(),
+            value.floor() - 1.0,
+        ]
+    };
+    let mut best = (
+        fit.width.floor().max(1.0),
+        fit.height.floor().max(1.0),
+        fit.scale,
+    );
     for width in around(fit.width) {
         for height in around(fit.height) {
             if width < 1.0 || height < 1.0 {
@@ -65,8 +76,14 @@ pub async fn emulate(host: &impl PageHost, input: &Value) -> Result<Value, Strin
     }
     if sized {
         let seen = host.call(None, "viewInfo", json!({}), false).await?;
-        let width = input["width"].as_f64().or(seen["width"].as_f64()).unwrap_or(0.0);
-        let height = input["height"].as_f64().or(seen["height"].as_f64()).unwrap_or(0.0);
+        let width = input["width"]
+            .as_f64()
+            .or(seen["width"].as_f64())
+            .unwrap_or(0.0);
+        let height = input["height"]
+            .as_f64()
+            .or(seen["height"].as_f64())
+            .unwrap_or(0.0);
         if !SIDE.contains(&width) || !SIDE.contains(&height) {
             return Ok(rejected(
                 "browser_emulate_invalid",
@@ -88,10 +105,17 @@ pub async fn emulate(host: &impl PageHost, input: &Value) -> Result<Value, Strin
         Value::Null
     };
     host.sleep(100).await;
-    let seen = host.call(None, "viewInfo", json!({}), false).await.unwrap_or(Value::Null);
+    let seen = host
+        .call(None, "viewInfo", json!({}), false)
+        .await
+        .unwrap_or(Value::Null);
     let mut answer = json!({"ok": true});
     for field in ["width", "height", "colorScheme", "media"] {
-        answer[field] = if seen[field].is_null() { set[field].clone() } else { seen[field].clone() };
+        answer[field] = if seen[field].is_null() {
+            set[field].clone()
+        } else {
+            seen[field].clone()
+        };
     }
     Ok(answer)
 }
@@ -106,15 +130,31 @@ mod tests {
         assert!((phone.scale - 762.0 / 844.0).abs() < 1e-9);
         assert!((phone.height - 762.0).abs() < 1e-9 && (phone.y - 38.0).abs() < 1e-9);
         assert!((phone.x - (1280.0 - phone.width) / 2.0).abs() < 1e-9);
-        for room in [[0.0, 0.0, 1280.0, 800.0], [0.0, 38.0, 1180.0, 731.0], [0.0, 0.0, 600.0, 500.0]] {
-            for size in [(390.0, 844.0), (1920.0, 1080.0), (768.0, 1024.0), (1366.0, 768.0)] {
+        for room in [
+            [0.0, 0.0, 1280.0, 800.0],
+            [0.0, 38.0, 1180.0, 731.0],
+            [0.0, 0.0, 600.0, 500.0],
+        ] {
+            for size in [
+                (390.0, 844.0),
+                (1920.0, 1080.0),
+                (768.0, 1024.0),
+                (1366.0, 768.0),
+            ] {
                 let (width, height, zoom) = super::snap(&fit(room, size), size);
                 assert_eq!((width.fract(), height.fract()), (0.0, 0.0));
-                assert_eq!(((width / zoom).floor(), (height / zoom).floor()), size, "{room:?} {size:?}");
+                assert_eq!(
+                    ((width / zoom).floor(), (height / zoom).floor()),
+                    size,
+                    "{room:?} {size:?}"
+                );
             }
         }
         let small = fit([10.0, 0.0, 1280.0, 800.0], (400.0, 300.0));
-        assert_eq!((small.scale, small.width, small.height), (1.0, 400.0, 300.0));
+        assert_eq!(
+            (small.scale, small.width, small.height),
+            (1.0, 400.0, 300.0)
+        );
         assert_eq!((small.x, small.y), (450.0, 250.0));
     }
 }

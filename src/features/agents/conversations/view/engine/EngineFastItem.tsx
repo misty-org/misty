@@ -2,7 +2,7 @@ import { Zap } from "lucide-react";
 import { useEffect, useState } from "react";
 import { invoke } from "@/native/invoke";
 import { MenuCheckItem, MenuSeparator } from "@misty/ui";
-import type { EngineModel } from "../../../engines/engines_api";
+import type { EngineModel } from "@/features/agents/engines/engines_api";
 
 interface EngineSettings {
   codexServiceTier?: string | null;

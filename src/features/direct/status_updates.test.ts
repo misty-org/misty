@@ -22,13 +22,13 @@ const realtime = vi.hoisted(() => {
 });
 vi.mock("@/features/spaces", () => realtime);
 vi.mock("./api", () => ({
-  directApi: { statuses: vi.fn(), myStatus: vi.fn(), setMyStatus: vi.fn() },
+  directAPI: { statuses: vi.fn(), myStatus: vi.fn(), setMyStatus: vi.fn() },
 }));
 
-import { directApi } from "./api";
+import { directAPI } from "./api";
 import { useCustomStatus, usePresence, useStatusStore, useStatusUpdates } from "./status_store";
 
-const api = vi.mocked(directApi);
+const api = vi.mocked(directAPI);
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });

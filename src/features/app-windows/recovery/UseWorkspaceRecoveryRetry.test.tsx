@@ -9,9 +9,9 @@ const mocks = vi.hoisted(() => ({
   generation: 1,
 }));
 vi.mock("@/api/client/session", () => ({
-  readApiAuthToken: mocks.credentials,
-  readApiSessionGeneration: () => mocks.generation,
-  isApiSessionTransitioning: () => false,
+  readAPIAuthToken: mocks.credentials,
+  readAPISessionGeneration: () => mocks.generation,
+  isAPISessionTransitioning: () => false,
 }));
 vi.mock("./workspace_recovery_platform", () => ({ nativeWorkspaceRecoveryEnabled: () => true }));
 vi.mock("./native_workspace_recovery", () => ({

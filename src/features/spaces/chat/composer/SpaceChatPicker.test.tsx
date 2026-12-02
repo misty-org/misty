@@ -11,14 +11,14 @@ const dialogs = vi.hoisted(() => ({
   },
 }));
 
-vi.mock("../../file-manager", () => ({
+vi.mock("@/features/spaces/file-manager", () => ({
   FilePickDialog: (props: NonNullable<typeof dialogs.files>) => {
     dialogs.files = props;
     return <div>Files</div>;
   },
 }));
 
-vi.mock("../../artifacts/ArtifactPickerDialog", () => ({
+vi.mock("@/features/spaces/artifacts/ArtifactPickerDialog", () => ({
   ArtifactPickerDialog: (props: NonNullable<typeof dialogs.artifacts>) => {
     dialogs.artifacts = props;
     return <div>Artifacts</div>;
@@ -58,10 +58,13 @@ afterEach(cleanup);
 describe("picking what goes with a chat message", () => {
   it("uploads the files picked on this computer and closes", () => {
     const props = open();
-    dialogs.files!.onPick([disk("a.png", "/home/a.png"), {
-      name: "b.txt",
-      source: { kind: "project", path: "/repo/b.txt" },
-    }]);
+    dialogs.files!.onPick([
+      disk("a.png", "/home/a.png"),
+      {
+        name: "b.txt",
+        source: { kind: "project", path: "/repo/b.txt" },
+      },
+    ]);
     expect(props.onClose).toHaveBeenCalled();
     expect(props.onChooseFiles).toHaveBeenCalledWith(["/home/a.png", "/repo/b.txt"]);
   });

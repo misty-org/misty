@@ -19,7 +19,7 @@ import {
   PET_BASE_SCALE,
   PET_SCALE_OPTIONS,
 } from "./pet_scale";
-import { petScaleEvent, petStateEvent, petsApi, type NativePetState } from "./pets_api";
+import { petScaleEvent, petStateEvent, petsAPI, type NativePetState } from "./pets_api";
 import { cn, OverflowFadeText, screenMarkClass, Surface } from "@misty/ui";
 import "@/styles/styles.css";
 
@@ -67,10 +67,10 @@ function usePetOverlayState() {
     const unlistenScale = listen<number>(petScaleEvent, (event) => applyScale(event.payload));
     void (async () => {
       try {
-        const [settings, current] = await Promise.all([petsApi.settings(), petsApi.overlayState()]);
+        const [settings, current] = await Promise.all([petsAPI.settings(), petsAPI.overlayState()]);
         const petId = settings.petId.trim();
         if (!petId) return;
-        const packageData = await petsApi.getPackage(petId);
+        const packageData = await petsAPI.getPackage(petId);
         if (cancelled) return;
         setPet(packageData);
         setState({ ...DEFAULT_STATE, ...current });
@@ -92,7 +92,7 @@ function usePetOverlayState() {
     const next = PET_SCALE_OPTIONS[(currentIndex + 1) % PET_SCALE_OPTIONS.length];
     applyScale(next);
     try {
-      applyScale(await petsApi.setScale(next));
+      applyScale(await petsAPI.setScale(next));
     } catch {
       applyScale(current);
     }
@@ -267,7 +267,7 @@ export function PetOverlayApp() {
       const window = getCurrentWindow();
       const position = await window.outerPosition();
       const dpi = await window.scaleFactor();
-      await petsApi.savePosition({
+      await petsAPI.savePosition({
         x: position.x / dpi + ((PET_BUBBLE_WIDTH - PET_CELL_WIDTH) / 2) * renderScale,
         y: position.y / dpi + PET_BUBBLE_HEIGHT,
       });

@@ -11,8 +11,8 @@ import {
   Input,
   Text,
 } from "@misty/ui";
-import { toolsApi, type GitStatus } from "@/features/tools";
-import { tasksApi } from "./tasks_api";
+import { toolsAPI, type GitStatus } from "@/features/tools";
+import { tasksAPI } from "./tasks_api";
 import type { SpaceProject } from "./task_types";
 
 const repoPattern = /^(?:https:\/\/github\.com\/)?([\w.-]+\/[\w.-]+?)(?:\.git)?\/?$/;
@@ -60,8 +60,9 @@ export function NewProjectDialog({
   const ready = noRepo ? Boolean(name.trim()) : Boolean(match);
 
   useEffect(() => {
-    const stop = toolsApi.onGhSignIn((event) => {
-      if (event.phase === "code" || event.phase === "browser") setSignIn({ code: event.code ?? null });
+    const stop = toolsAPI.onGhSignIn((event) => {
+      if (event.phase === "code" || event.phase === "browser")
+        setSignIn({ code: event.code ?? null });
     });
     return () => void stop.then((unlisten) => unlisten());
   }, []);
@@ -74,13 +75,13 @@ export function NewProjectDialog({
     setWhy(null);
     try {
       if (githubRepo) {
-        const problem = unreached(await toolsApi.gitStatus(githubRepo));
+        const problem = unreached(await toolsAPI.gitStatus(githubRepo));
         if (problem) {
           setWhy(problem);
           return;
         }
       }
-      const made = await tasksApi.createProject(spaceId, {
+      const made = await tasksAPI.createProject(spaceId, {
         ...(githubRepo ? { github_repo: githubRepo } : {}),
         ...(name.trim() ? { name: name.trim() } : {}),
       });
@@ -96,7 +97,7 @@ export function NewProjectDialog({
   const startSignIn = () => {
     setError("");
     setSignIn({ code: null });
-    void toolsApi
+    void toolsAPI
       .ghSignIn()
       .then(
         () => create(),

@@ -1,4 +1,7 @@
-import type { DockWidgetDescriptor, WorkspaceSurfaceId } from "../tabs/workspace_views";
+import type {
+  DockWidgetDescriptor,
+  WorkspaceSurfaceId,
+} from "@/features/app-windows/tabs/workspace_views";
 
 const identityState = {
   create: () => ({}),

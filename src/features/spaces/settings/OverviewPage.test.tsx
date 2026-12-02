@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Space } from "../api/dto/entities";
+import type { Space } from "@/features/spaces/api/dto/entities";
 
 const api = vi.hoisted(() => ({
   removeSpacePicture: vi.fn(),
@@ -19,9 +19,9 @@ const editor = vi.hoisted(() => ({
   open: vi.fn(),
 }));
 
-vi.mock("../api/api", async (original) => ({
+vi.mock("@/features/spaces/api/api", async (original) => ({
   ...(await original<object>()),
-  spacesApi: api,
+  spacesAPI: api,
 }));
 vi.mock("@misty/ui", async (original) => ({
   ...(await original<object>()),
@@ -35,7 +35,7 @@ vi.mock("@/shared/hooks/UsePictureEditor", () => ({
 }));
 
 import { TooltipProvider } from "@misty/ui";
-import { useSpacesStore } from "../list/use_spaces_store";
+import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
 import { OverviewPage } from "./OverviewPage";
 
 const team: Space = {
@@ -51,7 +51,13 @@ const team: Space = {
   created_at: "",
   updated_at: "",
 };
-const personal: Space = { ...team, id: "home", name: "Personal", is_default: true, avatar_version: 0 };
+const personal: Space = {
+  ...team,
+  id: "home",
+  name: "Personal",
+  is_default: true,
+  avatar_version: 0,
+};
 
 const renameSpace = vi.fn();
 const deleteSpace = vi.fn();
@@ -164,7 +170,9 @@ describe("a Space's overview", () => {
       outline: "#ff0000",
     });
     editor.options!.showOutline(null);
-    expect(useSpacesStore.getState().spaces.find((s) => s.id === "s1")?.avatar_decoration).toEqual({});
+    expect(useSpacesStore.getState().spaces.find((s) => s.id === "s1")?.avatar_decoration).toEqual(
+      {},
+    );
     await editor.options!.saveOutline("#00ff00");
     expect(api.setSpaceAvatarDecoration).toHaveBeenCalledWith("s1", { outline: "#00ff00" });
     await editor.options!.saveOutline(null);

@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { reconcileGroupIdentities } from "./group_identity";
-import { createDockLeaf, dockLeaves } from "../panes/dock_tree";
-import type { WorkspaceLayout, WorkspaceView } from "../tabs/workspace_views";
+import { createDockLeaf, dockLeaves } from "@/features/app-windows/panes/dock_tree";
+import type { WorkspaceLayout, WorkspaceView } from "@/features/app-windows/tabs/workspace_views";
 const tab = (id: string) =>
   ({
     id,

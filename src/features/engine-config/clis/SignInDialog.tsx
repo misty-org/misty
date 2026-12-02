@@ -28,8 +28,8 @@ import {
   Text,
   DialogFooter,
 } from "@misty/ui";
-import { engineName } from "../channels/engines";
-import { listenSignIn, signInApi, type SignInRequest, type SignInStarted } from "./sign_in_api";
+import { engineName } from "@/features/engine-config/channels/engines";
+import { listenSignIn, signInAPI, type SignInRequest, type SignInStarted } from "./sign_in_api";
 import { uiPx } from "@misty/ui";
 
 const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error));
@@ -118,7 +118,7 @@ function SignInTerminal({ request, onClose }: { request: SignInRequest; onClose:
   const start = async (id: string, cols: number, rows: number) => {
     idRef.current = id;
     try {
-      const result = await signInApi.start(requestRef.current, id, cols, rows);
+      const result = await signInAPI.start(requestRef.current, id, cols, rows);
       setStarted(result);
       return result;
     } catch (reason) {
@@ -145,7 +145,7 @@ function SignInTerminal({ request, onClose }: { request: SignInRequest; onClose:
 
   const finish = async () => {
     const id = idRef.current;
-    if (id) await signInApi.close(id, true).catch(() => undefined);
+    if (id) await signInAPI.close(id, true).catch(() => undefined);
     onClose();
   };
 
@@ -176,7 +176,7 @@ function SignInTerminal({ request, onClose }: { request: SignInRequest; onClose:
               onSubmit={async (code) => {
                 const id = idRef.current;
                 if (!id) throw new Error("That sign-in has ended. Close this and try again.");
-                await signInApi.code(id, code);
+                await signInAPI.code(id, code);
                 setCodeSent(true);
               }}
             />
@@ -340,7 +340,7 @@ export function CliTerminal({
           stopListening();
           return;
         }
-        live.onData((data) => void signInApi.write(id, data).catch(() => undefined));
+        live.onData((data) => void signInAPI.write(id, data).catch(() => undefined));
         observer = new ResizeObserver(() => {
           try {
             fit.fit();
@@ -349,14 +349,14 @@ export function CliTerminal({
           }
           clearTimeout(resizeTimer);
           resizeTimer = window.setTimeout(
-            () => void signInApi.resize(id, live.cols, live.rows).catch(() => undefined),
+            () => void signInAPI.resize(id, live.cols, live.rows).catch(() => undefined),
             150,
           );
         });
         observer.observe(host);
         const started = await startRef.current(id, live.cols, live.rows);
         if (disposed) {
-          void signInApi.close(id).catch(() => undefined);
+          void signInAPI.close(id).catch(() => undefined);
           return;
         }
         setCommand(started.command);
@@ -376,7 +376,7 @@ export function CliTerminal({
       observer?.disconnect();
       stopListening?.();
       term?.dispose();
-      void signInApi.close(id).catch(() => undefined);
+      void signInAPI.close(id).catch(() => undefined);
     };
   }, []);
 

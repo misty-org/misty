@@ -6,14 +6,14 @@ import {
   detectShortcutPlatform,
   formatShortcutLabel,
   isEditableShortcutTarget,
-} from "../../shared/shortcuts/bindings";
+} from "@/shared/shortcuts/bindings";
 import {
   defaultBindingsFor,
   shortcutCommandsById,
   shortcutCommandRegistry,
   type ShortcutCommandDefinition,
   type ShortcutScope,
-} from "../../shared/shortcuts/registry";
+} from "@/shared/shortcuts/registry";
 
 interface ShortcutInvocation {
   command: ShortcutCommandDefinition;

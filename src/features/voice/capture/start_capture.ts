@@ -1,6 +1,6 @@
 import { useSettingsStore } from "@/features/settings";
-import { voiceSettings } from "../voice_settings";
-import { recognizeAudio } from "../speech";
+import { voiceSettings } from "@/features/voice/voice_settings";
+import { recognizeAudio } from "@/features/voice/speech";
 import { useCaptureStore } from "./use_capture_store";
 
 function settings() {

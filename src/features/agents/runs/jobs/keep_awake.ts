@@ -1,6 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { hasTauriInternals } from "@/shared/platform/tauri";
-import { aiSurfaceApi } from "../invocations/api";
+import { aiSurfaceAPI } from "@/features/agents/runs/invocations/api";
 
 const reasons = new Set<string>();
 let enabled: boolean | undefined;
@@ -9,7 +9,7 @@ let held = false;
 let applying: Promise<void> = Promise.resolve();
 
 function loadSetting(): Promise<void> {
-  loading ??= aiSurfaceApi
+  loading ??= aiSurfaceAPI
     .settings()
     .then((result) => {
       enabled ??= result.settings.keep_awake_for_agents ?? true;

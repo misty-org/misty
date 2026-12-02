@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 
 type Options = Record<string, (...args: never[]) => unknown>;
 
@@ -41,15 +41,17 @@ const host = vi.hoisted(() => {
       handoffFor: vi.fn((_id: string) => undefined as unknown),
       lesson: vi.fn(async () => "lesson-id"),
       reassign: vi.fn(async () => "reassigned"),
-      handOff: vi.fn(async () => "handed"),
+      handOff: vi.fn<(request: unknown) => Promise<string>>(async () => "handed"),
       showHandoff: vi.fn(),
       openHandoff: vi.fn(),
     },
   };
 });
 
-vi.mock("../../conversations/state/use_misty_store", () => ({ useMistyStore: host.store }));
-vi.mock("../../conversations/state/global_misty_conversation_scope", () => ({
+vi.mock("@/features/agents/conversations/state/use_misty_store", () => ({
+  useMistyStore: host.store,
+}));
+vi.mock("@/features/agents/conversations/state/global_misty_conversation_scope", () => ({
   conversationForGlobalPrompt: vi.fn(async () => "global-conv"),
 }));
 vi.mock("./companion_conversation", () => ({
@@ -71,8 +73,12 @@ vi.mock("@tauri-apps/plugin-opener", () => ({
     host.opened.push(url);
   }),
 }));
-vi.mock("@/features/settings", () => ({ openSettings: (page: string) => host.settings.push(page) }));
-vi.mock("@misty/ui", () => ({ notify: (notice: Record<string, unknown>) => host.notices.push(notice) }));
+vi.mock("@/features/settings", () => ({
+  openSettings: (page: string) => host.settings.push(page),
+}));
+vi.mock("@misty/ui", () => ({
+  notify: (notice: Record<string, unknown>) => host.notices.push(notice),
+}));
 vi.mock("@/features/voice", () => ({
   onCall: vi.fn(async () => host.onCall),
   soundOn: vi.fn(async () => {
@@ -90,7 +96,10 @@ vi.mock("@/features/voice", () => ({
   }),
 }));
 vi.mock("./companion_conversation_history", () => ({
-  mergeVoiceTurn: (chat: { messages: unknown[] }, turn: unknown) => ({ ...chat, messages: [...chat.messages, turn] }),
+  mergeVoiceTurn: (chat: { messages: unknown[] }, turn: unknown) => ({
+    ...chat,
+    messages: [...chat.messages, turn],
+  }),
   voiceContext: (chat: { id: string } | undefined) => (chat ? `history of ${chat.id}` : ""),
 }));
 vi.mock("./companion_trail", () => ({
@@ -110,7 +119,9 @@ vi.mock("./cursor_companion_tasks", () => ({
     }
   },
   taskReply: (_s: unknown, id: string) => {
-    for (const chat of (host.misty.current.conversations ?? []) as { messages: Record<string, unknown>[] }[]) {
+    for (const chat of (host.misty.current.conversations ?? []) as {
+      messages: Record<string, unknown>[];
+    }[]) {
       const found = chat.messages.find((m) => m.role === "assistant" && m.invocationId === id);
       if (found) return found;
     }
@@ -140,6 +151,8 @@ function fakeSession(patch: Record<string, unknown> = {}) {
     state: Record<string, unknown>;
     conversationVoice?: unknown;
     conversationScope?: { conversationId: string; tutor?: boolean };
+    pointer: { present: Mock };
+    sketch: { show: Mock; readOut: Mock; release: Mock; follow: Mock };
   } = {
     accountId: "acct",
     disposed: false,
@@ -251,19 +264,39 @@ describe("CursorCompanionVoice.start", () => {
   it("saves each heard and answered turn into the conversation", async () => {
     const { s, changes } = fakeSession();
     host.misty.current.conversations = [{ id: "tutor-conv", place: "tutor", messages: [] }];
-    host.tasks.handoffFor.mockReturnValueOnce(undefined).mockReturnValueOnce({ agentId: "ada", conversationId: "t" });
+    host.tasks.handoffFor
+      .mockReturnValueOnce(undefined)
+      .mockReturnValueOnce({ agentId: "ada", conversationId: "t" });
     const voice = new CursorCompanionVoice(s as never);
     const { options } = await started(voice);
     (options.onTranscript as (id: string, text: string) => void)("t1", "hello");
-    (options.onDone as (turn: unknown) => void)({ id: "t1", prompt: "hello", reply: "Hi.", interrupted: false });
-    const chat = (host.misty.current.conversations as { messages: unknown[]; kept?: boolean }[])[0]!;
+    (options.onDone as (turn: unknown) => void)({
+      id: "t1",
+      prompt: "hello",
+      reply: "Hi.",
+      interrupted: false,
+    });
+    const chat = (
+      host.misty.current.conversations as { messages: unknown[]; kept?: boolean }[]
+    )[0]!;
     expect(chat.kept).toBe(true);
     expect(chat.messages).toEqual([
       { id: "t1", prompt: "hello", reply: "", interrupted: false },
-      { id: "t1", prompt: "hello", reply: "Hi.", interrupted: false, handoff: { agentId: "ada", conversationId: "t" } },
+      {
+        id: "t1",
+        prompt: "hello",
+        reply: "Hi.",
+        interrupted: false,
+        handoff: { agentId: "ada", conversationId: "t" },
+      },
     ]);
     expect(changes.at(-1)).toEqual({ phase: "idle" });
-    (options.onDone as (turn: unknown) => void)({ id: "t2", prompt: "", reply: "", interrupted: false });
+    (options.onDone as (turn: unknown) => void)({
+      id: "t2",
+      prompt: "",
+      reply: "",
+      interrupted: false,
+    });
     expect(chat.messages).toHaveLength(2);
   });
 
@@ -280,7 +313,11 @@ describe("CursorCompanionVoice.start", () => {
 
   it("gives the agents, the running task and the history as context", async () => {
     const { s } = fakeSession({
-      delegatedTask: { id: "inv", conversationId: "t", handoff: { agentId: "ada", instruction: "Write it", key: "k" } },
+      delegatedTask: {
+        id: "inv",
+        conversationId: "t",
+        handoff: { agentId: "ada", instruction: "Write it", key: "k" },
+      },
     });
     host.misty.current = { ...host.misty.current, working: true, invocationId: "inv" };
     const voice = new CursorCompanionVoice(s as never);
@@ -384,23 +421,34 @@ describe("CursorCompanionVoice.tool", () => {
       ...host.misty.current,
       working: true,
       invocationId: "inv",
-      conversations: [{ id: "t", messages: [{ role: "assistant", invocationId: "inv", content: "going" }] }],
+      conversations: [
+        { id: "t", messages: [{ role: "assistant", invocationId: "inv", content: "going" }] },
+      ],
       steerResponse: vi.fn(async () => undefined),
       cancelResponse: vi.fn(async () => undefined),
     };
-    expect(JSON.parse((await voice.tool({ name: "get_task_status" } as never, "c")) as string)).toEqual({
+    expect(
+      JSON.parse((await voice.tool({ name: "get_task_status" } as never, "c")) as string),
+    ).toEqual({
       invocation_id: "inv",
       state: "running",
       reply: "going",
     });
-    expect(await voice.tool({ name: "steer_task", instruction: "faster", invocationId: "" } as never, "c")).toBe("inv");
+    expect(
+      await voice.tool(
+        { name: "steer_task", instruction: "faster", invocationId: "" } as never,
+        "c",
+      ),
+    ).toBe("inv");
     expect(host.misty.current.steerResponse).toHaveBeenCalledWith("faster", "t");
     await voice.tool({ name: "cancel_task", invocationId: "inv" } as never, "c");
     expect(host.misty.current.cancelResponse).toHaveBeenCalled();
-    await expect(voice.tool({ name: "steer_task", invocationId: "x" } as never, "c")).rejects.toThrow(
-      "No matching active task.",
+    await expect(
+      voice.tool({ name: "steer_task", invocationId: "x" } as never, "c"),
+    ).rejects.toThrow("No matching active task.");
+    await expect(voice.tool({ name: "other" } as never, "c")).rejects.toThrow(
+      "Unknown companion tool.",
     );
-    await expect(voice.tool({ name: "other" } as never, "c")).rejects.toThrow("Unknown companion tool.");
   });
 
   it("drives the person's screen and reads the agent's steps aloud as they come", async () => {
@@ -415,7 +463,9 @@ describe("CursorCompanionVoice.tool", () => {
     });
     const reply = (content: string, state = "running") =>
       host.store.setState({
-        conversations: [{ id: "t", messages: [{ role: "assistant", invocationId: "drive-1", content, state }] }],
+        conversations: [
+          { id: "t", messages: [{ role: "assistant", invocationId: "drive-1", content, state }] },
+        ],
       });
     reply("Opening settings. Now");
     expect(host.readings[0]!.added).toEqual(["Opening settings."]);
@@ -464,11 +514,23 @@ describe("CursorCompanionVoice.settleDelegatedTask", () => {
     const { s, changes } = fakeSession({
       delegatedTask: { id: "inv", conversationId: "t", handoff },
     });
-    s.state.handoff = { task: "inv", conversationId: "t", agent: { id: "ada", name: "Ada" }, state: "working" };
+    s.state.handoff = {
+      task: "inv",
+      conversationId: "t",
+      agent: { id: "ada", name: "Ada" },
+      state: "working",
+    };
     host.misty.current = {
       ...host.misty.current,
       invocationId: "inv",
-      conversations: [{ id: "t", messages: [{ role: "assistant", invocationId: "inv", content: "Done.", state: "completed" }] }],
+      conversations: [
+        {
+          id: "t",
+          messages: [
+            { role: "assistant", invocationId: "inv", content: "Done.", state: "completed" },
+          ],
+        },
+      ],
     };
     const voice = new CursorCompanionVoice(s as never);
     voice.settleDelegatedTask();
@@ -488,7 +550,9 @@ describe("CursorCompanionVoice.settleDelegatedTask", () => {
     host.misty.current = {
       ...host.misty.current,
       invocationId: "inv",
-      conversations: [{ id: "t", messages: [{ role: "assistant", invocationId: "inv", state: "failed" }] }],
+      conversations: [
+        { id: "t", messages: [{ role: "assistant", invocationId: "inv", state: "failed" }] },
+      ],
     };
     const voice = new CursorCompanionVoice(s as never);
     voice.settleDelegatedTask();
@@ -505,7 +569,12 @@ describe("CursorCompanionVoice.settleDelegatedTask", () => {
         {
           id: "t",
           messages: [
-            { role: "assistant", invocationId: "inv", state: "completed", screenRequest: { state: "pending" } },
+            {
+              role: "assistant",
+              invocationId: "inv",
+              state: "completed",
+              screenRequest: { state: "pending" },
+            },
           ],
         },
       ],
@@ -516,7 +585,12 @@ describe("CursorCompanionVoice.settleDelegatedTask", () => {
     expect(voice.ownsContinuation("t")).toBe(true);
     voice.settleDelegatedTask();
     expect(s.delegatedTask).toMatchObject({ id: "inv", awaitingContinuation: true });
-    host.misty.current = { ...host.misty.current, working: true, invocationId: "inv-2", invocationConversationId: "t" };
+    host.misty.current = {
+      ...host.misty.current,
+      working: true,
+      invocationId: "inv-2",
+      invocationConversationId: "t",
+    };
     voice.settleDelegatedTask();
     expect(s.delegatedTask).toEqual({ id: "inv-2", conversationId: "t", handoff });
     expect(voice.ownsContinuation("t")).toBe(false);

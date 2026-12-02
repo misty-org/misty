@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-import { skillsHubApi, type SkillTargetId } from "@/features/engine-config/skills";
+import { skillsHubAPI, type SkillTargetId } from "@/features/engine-config/skills";
 
 import { registryInstalls } from "@/native/registry";
 
@@ -55,7 +55,7 @@ function SkillHere({ entry }: { entry: ListingEntry }) {
   if (!row) return null;
   const setTargets = async (targets: SkillTargetId[]) => {
     try {
-      await skillsHubApi.setTargets(row.id, targets);
+      await skillsHubAPI.setTargets(row.id, targets);
       await skills.reload();
     } catch (reason) {
       notify({ message: failureText(reason, `${entry.name} couldn't be changed.`), tone: "error" });
@@ -95,7 +95,7 @@ function SkillHere({ entry }: { entry: ListingEntry }) {
             what: `${entry.name} leaves every engine on this computer. You can get it again here.`,
             confirmLabel: "Remove",
             onConfirm: async () => {
-              await skillsHubApi.uninstall(row.id);
+              await skillsHubAPI.uninstall(row.id);
               await skills.reload();
             },
           })

@@ -1,5 +1,0 @@
-"$schema" = "schemas/schema.json"
-
-[default]
-description = "Lets a page reach Kiri's single entry point. Each capability then applies its own gate."
-permissions = ["allow-call"]

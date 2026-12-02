@@ -60,7 +60,12 @@ fn every_declared_source_is_registered_and_consistent() {
 fn json_entries_read_transport_state_and_redact_url() {
     let cases = [
         ("kimi", "mcp.json", "kimi_user", r#""enabled":false"#),
-        ("agy-user", "mcp_config.json", "agy_user", r#""disabled":true"#),
+        (
+            "agy-user",
+            "mcp_config.json",
+            "agy_user",
+            r#""disabled":true"#,
+        ),
     ];
     for (tag, file, id, off) in cases {
         let scratch = Scratch::new(tag);
@@ -297,7 +302,5 @@ fn workspace_sources_are_exactly_the_files_inside_the_workspace() {
             "{source}"
         );
     }
-    assert!(crate::mcp::source_in_workspace(
-        "someone_else"
-    ));
+    assert!(crate::mcp::source_in_workspace("someone_else"));
 }

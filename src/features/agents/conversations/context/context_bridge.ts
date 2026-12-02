@@ -7,13 +7,13 @@ import {
   type MistyContextSnapshot,
   type MistyContextTarget,
 } from "./context";
-import { agentAccountId } from "../../personal/agent_account";
-import { useAiSurfaceStore } from "../../runs/invocations/store";
-import type { AiInvocationEvent } from "../../runs/invocations/invocation_types";
-import { consumeInvocationEvent } from "../../runs/invocations/store_runtime";
+import { agentAccountId } from "@/features/agents/personal/agent_account";
+import { useAiSurfaceStore } from "@/features/agents/runs/invocations/store";
+import type { AiInvocationEvent } from "@/features/agents/runs/invocations/invocation_types";
+import { consumeInvocationEvent } from "@/features/agents/runs/invocations/store_runtime";
 import { isProfileWindowLabel } from "@/features/app-windows";
-import { assertMistyAvailable } from "../state/availability";
-import { useMistyStore } from "../state/use_misty_store";
+import { assertMistyAvailable } from "@/features/agents/conversations/state/availability";
+import { useMistyStore } from "@/features/agents/conversations/state/use_misty_store";
 
 type Request = {
   id: string;

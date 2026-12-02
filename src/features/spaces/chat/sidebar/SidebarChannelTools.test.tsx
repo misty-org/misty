@@ -1,7 +1,11 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Space, SpaceChannelCategory, SpaceConversation } from "../../api/dto/entities";
-import { forgetSpaceResources } from "../../api/space_resource";
+import type {
+  Space,
+  SpaceChannelCategory,
+  SpaceConversation,
+} from "@/features/spaces/api/dto/entities";
+import { forgetSpaceResources } from "@/features/spaces/api/space_resource";
 
 const api = vi.hoisted(() => ({
   conversations: vi.fn(),
@@ -12,21 +16,21 @@ const api = vi.hoisted(() => ({
 }));
 const ui = vi.hoisted(() => ({ notify: vi.fn() }));
 
-vi.mock("../../api/api", async (original) => ({
+vi.mock("@/features/spaces/api/api", async (original) => ({
   ...(await original<object>()),
-  spacesApi: api,
+  spacesAPI: api,
 }));
 vi.mock("@misty/ui", async (original) => ({ ...(await original<object>()), notify: ui.notify }));
 vi.mock("@/features/account", () => ({ useAuth: () => ({ user: { id: "me" } }) }));
-vi.mock("../../components/space-row/SpaceDialogs", () => ({
+vi.mock("@/features/spaces/components/space-row/SpaceDialogs", () => ({
   SpaceDialogs: (props: { open: string | null }) =>
     props.open ? <div role="dialog" aria-label={`Space dialog ${props.open}`} /> : null,
 }));
 
 import { Button } from "@misty/ui";
 import { useMessageNotices } from "@/shared/lib/message_notices";
-import { useSpacesStore } from "../../list/use_spaces_store";
-import { useSpaceRolesStore } from "../../roles/use_space_roles";
+import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
+import { useSpaceRolesStore } from "@/features/spaces/roles/use_space_roles";
 import { useSpaceConversations } from "./use_space_conversations";
 import { ChannelRowMenu } from "./SidebarChannelTools";
 
@@ -49,7 +53,13 @@ let spaceId = "";
 
 function Listing() {
   const { conversations } = useSpaceConversations(spaceId);
-  return <ul aria-label="Channels">{conversations.map((item) => <li key={item.id}>{item.title}</li>)}</ul>;
+  return (
+    <ul aria-label="Channels">
+      {conversations.map((item) => (
+        <li key={item.id}>{item.title}</li>
+      ))}
+    </ul>
+  );
 }
 
 function show(conversation: SpaceConversation | undefined, space: Partial<Space> = {}) {

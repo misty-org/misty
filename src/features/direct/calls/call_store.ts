@@ -1,11 +1,11 @@
 import { create } from "zustand";
 import { callEncryptionSupported } from "./call_support";
 import { notify } from "@misty/ui";
-import { directApi, type CallConfig } from "../api";
+import { directAPI, type CallConfig } from "@/features/direct/api";
 import { newCallKey, openRingKey, sealForDm } from "./call_keys";
 import { checkCallRoom } from "./call_room";
 import { useMissedCalls } from "./missed_calls";
-import { peekDm } from "../direct_data";
+import { peekDm } from "@/features/direct/direct_data";
 
 export type CallPlace =
   | { kind: "dm"; dmId: string }
@@ -86,13 +86,13 @@ const missRing = (ring: IncomingRing) =>
 const isGroupDm = (dmId: string) => peekDm(dmId)?.kind === "group";
 
 const tellAnswered = (dmId: string, video: boolean) =>
-  void directApi.ringDm(dmId, "answered", video).catch(() => undefined);
+  void directAPI.ringDm(dmId, "answered", video).catch(() => undefined);
 
 function busyForWaiting() {
   const { active, incoming } = useCallStore.getState();
   if (!active || !incoming || dmOf(active) === incoming.dmId) return;
   useCallStore.setState({ incoming: null });
-  void directApi.ringDm(incoming.dmId, "busy", incoming.video).catch(() => undefined);
+  void directAPI.ringDm(incoming.dmId, "busy", incoming.video).catch(() => undefined);
   missRing(incoming);
 }
 
@@ -112,7 +112,7 @@ export const useCallStore = create<CallState>((set, get) => ({
   loadConfig() {
     if (configRequested) return;
     configRequested = true;
-    void directApi
+    void directAPI
       .callConfig()
       .then((config) => set({ config }))
       .catch(() => {
@@ -188,13 +188,13 @@ export const useCallStore = create<CallState>((set, get) => ({
     const incoming = get().incoming;
     set({ incoming: null });
     if (incoming)
-      void directApi.ringDm(incoming.dmId, "declined", incoming.video).catch(() => undefined);
+      void directAPI.ringDm(incoming.dmId, "declined", incoming.video).catch(() => undefined);
   },
   ring(ring) {
     const active = get().active;
     if (ring && dmOf(active) === ring.dmId) return;
     if (ring && active) {
-      void directApi.ringDm(ring.dmId, "busy", ring.video).catch(() => undefined);
+      void directAPI.ringDm(ring.dmId, "busy", ring.video).catch(() => undefined);
       missRing(ring);
       return;
     }
@@ -232,7 +232,7 @@ export const useCallStore = create<CallState>((set, get) => ({
     set({ active: null, speaking: [], mic: null, audio: null });
     const dmId = dmOf(active);
     if (dmId && active.caller && !active.answered)
-      void directApi.ringDm(dmId, "ended", false).catch(() => undefined);
+      void directAPI.ringDm(dmId, "ended", false).catch(() => undefined);
   },
 }));
 
@@ -269,11 +269,11 @@ async function startCall(dmId: string, video: boolean): Promise<void> {
     const { callKey, sealedKeys, senderKeyId } = await sealForDm(dmId);
     if (get().active) return;
     if (get().incoming?.dmId === dmId) return get().accept();
-    await directApi.ringDm(dmId, "ringing", video, sealedKeys, senderKeyId);
+    await directAPI.ringDm(dmId, "ringing", video, sealedKeys, senderKeyId);
     const now = get().active;
     if (now) {
       if (!(dmOf(now) === dmId && now.caller && !now.answered))
-        void directApi.ringDm(dmId, "ended", false).catch(() => undefined);
+        void directAPI.ringDm(dmId, "ended", false).catch(() => undefined);
       return;
     }
     const incoming = get().incoming;

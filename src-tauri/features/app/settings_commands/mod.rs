@@ -1,7 +1,7 @@
 use tauri::State;
 
 use crate::app::autostart::LaunchOnLoginSnapshot;
-use crate::app::error::{ApiError, ApiResult};
+use crate::app::error::{APIError, APIResult};
 use crate::app::runtime::MistyRuntime;
 use settings::{SaveSettingsRequest, SettingsSnapshot};
 
@@ -12,7 +12,7 @@ pub(crate) use shortcuts::{
 };
 
 #[tauri::command]
-pub async fn settings_snapshot(state: State<'_, MistyRuntime>) -> ApiResult<SettingsSnapshot> {
+pub async fn settings_snapshot(state: State<'_, MistyRuntime>) -> APIResult<SettingsSnapshot> {
     Ok(state.settings.snapshot().await?)
 }
 
@@ -20,20 +20,20 @@ pub async fn settings_snapshot(state: State<'_, MistyRuntime>) -> ApiResult<Sett
 pub async fn settings_save(
     request: SaveSettingsRequest,
     state: State<'_, MistyRuntime>,
-) -> ApiResult<SettingsSnapshot> {
+) -> APIResult<SettingsSnapshot> {
     let saved = state.settings.save(request).await;
     crate::agents::models::invalidate();
     Ok(saved?)
 }
 
 #[tauri::command]
-pub fn settings_launch_on_login_snapshot() -> ApiResult<LaunchOnLoginSnapshot> {
+pub fn settings_launch_on_login_snapshot() -> APIResult<LaunchOnLoginSnapshot> {
     Ok(crate::app::autostart::snapshot())
 }
 
 #[tauri::command]
-pub fn settings_apply_launch_on_login(enabled: bool) -> ApiResult<LaunchOnLoginSnapshot> {
-    crate::app::autostart::apply(enabled).map_err(ApiError::Message)
+pub fn settings_apply_launch_on_login(enabled: bool) -> APIResult<LaunchOnLoginSnapshot> {
+    crate::app::autostart::apply(enabled).map_err(APIError::Message)
 }
 
 #[tauri::command]
@@ -41,9 +41,9 @@ pub async fn settings_session_state(
     webview: tauri::Webview,
     scope: String,
     state: State<'_, MistyRuntime>,
-) -> ApiResult<settings::profile_store::ProfileStateSnapshot> {
+) -> APIResult<settings::profile_store::ProfileStateSnapshot> {
     if !crate::browser::app_windows::is_person_window(webview.label()) {
-        return Err(ApiError::Unavailable(
+        return Err(APIError::Unavailable(
             "Only the trusted Misty shell can read settings.".into(),
         ));
     }
@@ -57,9 +57,9 @@ pub async fn settings_session_commit(
     revision: i64,
     document: serde_json::Value,
     state: State<'_, MistyRuntime>,
-) -> ApiResult<settings::profile_store::ProfileStateSnapshot> {
+) -> APIResult<settings::profile_store::ProfileStateSnapshot> {
     if !crate::browser::app_windows::is_person_window(webview.label()) {
-        return Err(ApiError::Unavailable(
+        return Err(APIError::Unavailable(
             "Only the trusted Misty shell can save settings.".into(),
         ));
     }

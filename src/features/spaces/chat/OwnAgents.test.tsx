@@ -1,4 +1,4 @@
-import type * as SpacesApiModule from "@/features/spaces/api/api";
+import type * as SpacesAPIModule from "@/features/spaces/api/api";
 import { act, cleanup, renderHook } from "@testing-library/react";
 import { usePersonalAgentsStore } from "@/features/agents";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -16,11 +16,11 @@ vi.mock("@/features/agents", async () => {
 const api = vi.hoisted(() => ({ addConversationAgent: vi.fn(async () => undefined) }));
 
 vi.mock("@/features/spaces/api/api", async (importOriginal) => ({
-  ...(await importOriginal<typeof SpacesApiModule>()),
-  spacesApi: api,
+  ...(await importOriginal<typeof SpacesAPIModule>()),
+  spacesAPI: api,
 }));
 
-const personalAgents = usePersonalAgentsStore as unknown as typeof usePersonalAgentsStore & {
+const personalAgents = usePersonalAgentsStore as unknown as {
   setState: (state: object) => void;
   getState: () => { load: ReturnType<typeof vi.fn> };
 };
@@ -36,9 +36,11 @@ afterEach(cleanup);
 
 describe("the person's own agents to mention", () => {
   it("loads them once when none are known and lists the enabled ones in this Space", () => {
+    const initialProps: { user?: string; space?: string } = { user: "me", space: "s" };
     const { result, rerender } = renderHook(
-      (props: { user?: string; space?: string }) => useOwnMentionableAgents(props.user, props.space),
-      { initialProps: { user: "me", space: "s" } },
+      (props: { user?: string; space?: string }) =>
+        useOwnMentionableAgents(props.user, props.space),
+      { initialProps },
     );
     expect(load).toHaveBeenCalledWith("acct");
     act(() => {

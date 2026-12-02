@@ -1,4 +1,12 @@
-import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  renderHook,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TooltipProvider } from "@misty/ui";
 
@@ -27,14 +35,14 @@ vi.mock("@/features/account/core", async () => {
   stores.user = store;
   return { useUserStore: store };
 });
-vi.mock("../list/use_spaces_store", async () => {
+vi.mock("@/features/spaces/list/use_spaces_store", async () => {
   const { create } = await import("zustand");
   const store = create(() => ({ referenceOnly: false, messagesBySpace: {} as object }));
   stores.spaces = store;
   return { useSpacesStore: store };
 });
-vi.mock("../api/api", () => ({
-  spacesApi: { directMessages: vi.fn(), members: vi.fn(), messages: vi.fn() },
+vi.mock("@/features/spaces/api/api", () => ({
+  spacesAPI: { directMessages: vi.fn(), members: vi.fn(), messages: vi.fn() },
 }));
 vi.mock("@/features/agents", async () => {
   const { create } = await import("zustand");
@@ -52,14 +60,14 @@ vi.mock("@/features/agents", async () => {
 });
 
 import { draftRequestForAgent } from "@/features/agents";
-import { spacesApi } from "../api/api";
-import type { SpaceMessage } from "../api/dto/entities";
+import { spacesAPI } from "@/features/spaces/api/api";
+import type { SpaceMessage } from "@/features/spaces/api/dto/entities";
 import { markHandoffHandled, useHandledHandoffs } from "./handled_handoffs";
 import { SpacePostCard } from "./SpacePostCard";
 import { handoffBody, readSpacePost } from "./space_posts";
 import { useIncomingHandoffs } from "./use_incoming_handoffs";
 
-const api = vi.mocked(spacesApi);
+const api = vi.mocked(spacesAPI);
 let next = 0;
 
 function message(text: string, more: Partial<SpaceMessage> = {}): SpaceMessage {
@@ -112,7 +120,10 @@ describe("handled handoffs", () => {
   });
 
   it("moves what an older version kept in this browser", async () => {
-    localStorage.setItem(`misty.handoffs.handled.me.${spaceId}`, JSON.stringify(["old1", 3, "old2"]));
+    localStorage.setItem(
+      `misty.handoffs.handled.me.${spaceId}`,
+      JSON.stringify(["old1", 3, "old2"]),
+    );
     const { result } = renderHook(() => useHandledHandoffs("me", spaceId));
     await waitFor(() => expect(result.current).toEqual(["old1", "old2"]));
     expect(localStorage.getItem(`misty.handoffs.handled.me.${spaceId}`)).toBeNull();
@@ -150,7 +161,10 @@ describe("useIncomingHandoffs", () => {
     expect(api.messages).toHaveBeenCalledTimes(1);
     expect(api.messages).toHaveBeenCalledWith("dm1");
     expect(result.current.me).toBe("me");
-    expect(result.current.handoffs!.map((handoff) => handoff.text)).toEqual(["For you @Me", "From a DM"]);
+    expect(result.current.handoffs!.map((handoff) => handoff.text)).toEqual([
+      "For you @Me",
+      "From a DM",
+    ]);
 
     act(() => markHandoffHandled("me", spaceId, direct.id));
     await waitFor(() => expect(result.current.handoffs).toHaveLength(1));
@@ -283,7 +297,9 @@ describe("SpacePostCard", () => {
     cleanup();
     stores.agents.setState({ agents: [] });
     card(handoffBody("Nobody"));
-    expect(screen.getByRole("button", { name: "Give to my agent" }).hasAttribute("disabled")).toBe(true);
+    expect(screen.getByRole("button", { name: "Give to my agent" }).hasAttribute("disabled")).toBe(
+      true,
+    );
   });
 
   it("dismisses a handoff", async () => {

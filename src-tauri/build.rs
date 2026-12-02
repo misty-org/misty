@@ -130,7 +130,10 @@ fn client_env_folder() -> Option<PathBuf> {
     let mut section = "";
     let root = text.lines().find_map(|raw| {
         let line = raw.split('#').next().unwrap_or_default().trim();
-        if let Some(name) = line.strip_prefix('[').and_then(|rest| rest.strip_suffix(']')) {
+        if let Some(name) = line
+            .strip_prefix('[')
+            .and_then(|rest| rest.strip_suffix(']'))
+        {
             section = name.trim();
             return None;
         }
@@ -310,7 +313,9 @@ fn build_workers(manifest_dir: &Path) {
             flags.push_str("-Ctarget-feature=+crt-static");
             command.env("CARGO_ENCODED_RUSTFLAGS", flags);
         }
-        let status = command.status().expect("could not build the helper programs");
+        let status = command
+            .status()
+            .expect("could not build the helper programs");
         assert!(status.success(), "could not build the {profile} helpers");
         for worker in workers {
             let built = helpers_target

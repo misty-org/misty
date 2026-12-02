@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import type { FramedPageColumn } from "@misty/ui";
-import type { Space, SpaceMember } from "../api/dto/entities";
-import type { SpaceConversation } from "../api/dto/conversation_types";
+import type { Space, SpaceMember } from "@/features/spaces/api/dto/entities";
+import type { SpaceConversation } from "@/features/spaces/api/dto/conversation_types";
 import { ChatMemberList } from "./components/ChatMemberList";
 import { ChatPinnedHeader, ChatPinnedList } from "./components/ChatPinnedList";
 import { ChatThreadsHeader, ChatThreadsList } from "./components/ChatThreadsList";

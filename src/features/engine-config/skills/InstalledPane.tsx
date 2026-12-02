@@ -2,7 +2,7 @@
 // See NOTICE.
 
 import type { Dispatch, SetStateAction } from "react";
-import { skillsHubApi } from "./api";
+import { skillsHubAPI } from "./api";
 import { t } from "./strings";
 import type { Feedback } from "./Components";
 import type { BusyTarget, ConfirmState, UpdateMap } from "./InstalledPane.parts";
@@ -52,7 +52,7 @@ export function createInstalledPaneActions(deps: PaneActionDeps) {
 
   const handleRefresh = () => {
     return store.refresh().then(async () => {
-      const payload = await skillsHubApi.updates(false);
+      const payload = await skillsHubAPI.updates(false);
       setUpdates(payload.updates ?? {});
     });
   };
@@ -61,7 +61,7 @@ export function createInstalledPaneActions(deps: PaneActionDeps) {
     if (!skill.repoOwner || !skill.repoName) return;
     try {
       await store.runMutation(skill.id, () =>
-        skillsHubApi.install(
+        skillsHubAPI.install(
           {
             key: skill.key,
             name: skill.name,

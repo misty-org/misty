@@ -238,7 +238,12 @@ pub async fn call(
         .await?
         .into_iter()
         .find(|tool| tool.name == name)
-        .ok_or_else(|| rejected("not_found", format!("{name} isn't one of this app's tools.")))?;
+        .ok_or_else(|| {
+            rejected(
+                "not_found",
+                format!("{name} isn't one of this app's tools."),
+            )
+        })?;
     if !tool.for_app {
         return Err(rejected(
             "not_allowed",

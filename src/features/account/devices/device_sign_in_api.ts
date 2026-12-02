@@ -22,7 +22,7 @@ const sessions = () =>
     (result) => result.sessions ?? [],
   );
 
-export const deviceSignInApi = {
+export const deviceSignInAPI = {
   sessions,
   signOutSession: (sessionId: string) =>
     apiRequest(`/me/sessions/${encodeURIComponent(sessionId)}`, { method: "DELETE" }),

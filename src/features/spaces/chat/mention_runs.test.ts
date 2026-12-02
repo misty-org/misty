@@ -1,6 +1,6 @@
 import { expect, it, vi } from "vitest";
 
-vi.mock("@/features/spaces/api/api", () => ({ spacesApi: {} }));
+vi.mock("@/features/spaces/api/api", () => ({ spacesAPI: {} }));
 vi.mock("@/features/agents/personal/device_grants", () => ({
   desktopDeviceGrants: async () => [],
 }));
@@ -8,7 +8,7 @@ vi.mock("@/features/agents/personal/personal_agents_api", () => ({
   listPersonalAgents: async () => [],
 }));
 vi.mock("@/features/agents/runs/invocations/api", () => ({
-  aiSurfaceApi: {},
+  aiSurfaceAPI: {},
   subscribeToAiInvocation: vi.fn(),
 }));
 

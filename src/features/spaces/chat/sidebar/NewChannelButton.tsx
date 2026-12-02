@@ -1,9 +1,9 @@
 import { Plus } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { IconButton, RowTools } from "@misty/ui";
-import { useSpacesStore } from "../../list/use_spaces_store";
-import type { SpaceConversation } from "../../api/dto/entities";
-import { spaceCan } from "../../roles/use_space_roles";
+import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
+import type { SpaceConversation } from "@/features/spaces/api/dto/entities";
+import { spaceCan } from "@/features/spaces/roles/use_space_roles";
 import { CreateEditConversationDialog } from "./CreateEditConversationDialog";
 import { useSpaceConversations } from "./use_space_conversations";
 

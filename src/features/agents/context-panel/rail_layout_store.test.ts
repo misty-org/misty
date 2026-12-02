@@ -22,7 +22,7 @@ describe("rail layout", () => {
     m.read.mockResolvedValue({ order: ["files", "bogus", "session", "files"], hidden: ["memory", "nope"] });
     await useRailLayout.getState().load();
     const { order, hidden } = useRailLayout.getState();
-    expect(order.slice(0, 4)).toEqual(["new-task", "goal", "memory", "files"]);
+    expect(order.slice(0, 5)).toEqual(["new-task", "goal", "memory", "pinned", "files"]);
     expect(order).toHaveLength(railItemIds.length);
     expect(new Set(order)).toEqual(new Set(railItemIds));
     expect(hidden).toEqual(["memory"]);

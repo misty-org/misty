@@ -1,9 +1,9 @@
 import { useEffect, useMemo } from "react";
 import { useUserStore } from "@/features/account/core";
-import { spacesApi } from "../api/api";
-import type { SpaceMessage } from "../api/dto/entities";
-import { useSpaceResource } from "../api/space_resource";
-import { useSpacesStore } from "../list/use_spaces_store";
+import { spacesAPI } from "@/features/spaces/api/api";
+import type { SpaceMessage } from "@/features/spaces/api/dto/entities";
+import { useSpaceResource } from "@/features/spaces/api/space_resource";
+import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
 import { useHandledHandoffs } from "./handled_handoffs";
 import { incomingHandoffs, pendingHandoffs, type IncomingHandoff } from "./space_posts";
 
@@ -12,8 +12,8 @@ const readDms = new Set<string>();
 
 async function directMessages(spaceId: string, me: string): Promise<SpaceMessage[]> {
   const [{ dms }, { members }] = await Promise.all([
-    spacesApi.directMessages(),
-    spacesApi.members(spaceId),
+    spacesAPI.directMessages(),
+    spacesAPI.members(spaceId),
   ]);
   const inSpace = new Set(members.map((member) => member.user_id));
   const loaded = await Promise.allSettled(
@@ -25,7 +25,7 @@ async function directMessages(spaceId: string, me: string): Promise<SpaceMessage
       )
       .map((dm) => {
         readDms.add(dm.id);
-        return spacesApi.messages(dm.id);
+        return spacesAPI.messages(dm.id);
       }),
   );
   return loaded.flatMap((result) => (result.status === "fulfilled" ? result.value.messages : []));

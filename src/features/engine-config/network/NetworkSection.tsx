@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useCachedResource } from "@/api/cache/cached_resource";
 import { DesktopSettingsNotice, DesktopSettingsRow } from "@/features/settings";
 import { Button, ErrorState, Input, Skeleton, Switch } from "@misty/ui";
-import { proxyApi, type ProxySettings } from "./api";
+import { proxyAPI, type ProxySettings } from "./api";
 
 const DEFAULT_PROXY_URL = "http://127.0.0.1:7890";
 
@@ -14,7 +14,7 @@ const errorText = (error: unknown) => (error instanceof Error ? error.message : 
 const PROXY_KEY = "engine-config/proxy";
 
 export function NetworkSection() {
-  const proxy = useCachedResource<ProxySettings>(PROXY_KEY, proxyApi.get, { persist: false });
+  const proxy = useCachedResource<ProxySettings>(PROXY_KEY, proxyAPI.get, { persist: false });
   const settings = proxy.data ?? null;
   const setProxy = proxy.set;
   const [enabledDraft, setEnabledDraft] = useState(() => settings?.enabled ?? false);
@@ -54,7 +54,7 @@ export function NetworkSection() {
       setError(null);
       setNotice(null);
       try {
-        const saved = await proxyApi.set(enabled, url);
+        const saved = await proxyAPI.set(enabled, url);
         synced.current = saved;
         setProxy(saved);
         setNotice(done);

@@ -1,4 +1,4 @@
-import type * as SpacesApiModule from "@/features/spaces/api/api";
+import type * as SpacesAPIModule from "@/features/spaces/api/api";
 import type { SpaceEvent, SpaceMessage } from "@/features/spaces/api/dto/entities";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -10,8 +10,8 @@ const apiMocks = vi.hoisted(() => ({
 }));
 
 vi.mock("@/features/spaces/api/api", async (importOriginal) => ({
-  ...(await importOriginal<typeof SpacesApiModule>()),
-  spacesApi: apiMocks,
+  ...(await importOriginal<typeof SpacesAPIModule>()),
+  spacesAPI: apiMocks,
 }));
 
 import { useSpaceConversationChat } from "./use_space_conversation_chat";

@@ -9,17 +9,20 @@ import type {
   AiInvocationRequest,
   AiProgressItem,
 } from "./invocation_types";
-import type { MistyActivityEntry } from "../../conversations/state/activity";
+import type { MistyActivityEntry } from "@/features/agents/conversations/state/activity";
 
 export * from "./ai_settings_types";
 export { subscribeToAiInvocation } from "./invocation_subscription";
 import type { ScreenLocation } from "./ai_settings_types";
 import { changeAgentSettings, readAgentSettings } from "./local_ai_settings";
-import { completeLocalArtifact, decideLocalArtifact } from "../local-run/artifacts";
-import { localRunProgress, localRunState } from "../local-run/run_state";
-import { startLocalRun } from "../local-run/start_run";
+import {
+  completeLocalArtifact,
+  decideLocalArtifact,
+} from "@/features/agents/runs/local-run/artifacts";
+import { localRunProgress, localRunState } from "@/features/agents/runs/local-run/run_state";
+import { startLocalRun } from "@/features/agents/runs/local-run/start_run";
 
-export const aiSurfaceApi = {
+export const aiSurfaceAPI = {
   settings: async () => ({ settings: await readAgentSettings() }),
   updateScreenLocation: (location: ScreenLocation) =>
     changeAgentSettings({ screen_location: location }),

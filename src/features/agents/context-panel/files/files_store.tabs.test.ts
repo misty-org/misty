@@ -12,7 +12,7 @@ const db = await vi.hoisted(async () =>
   (await import("@/tests/fake_device_settings")).fakeDeviceSettings(),
 );
 vi.mock("@/shared/platform/native_invoke", () => ({ invoke: db.invoke }));
-vi.mock("./files_api", () => ({ filesApi: mocks }));
+vi.mock("./files_api", () => ({ filesAPI: mocks }));
 vi.mock("./file_index", () => ({ useFileIndex: { getState: () => ({ invalidate: () => {} }) } }));
 vi.mock("./tree_preferences", async () => {
   const { create } = await import("zustand");

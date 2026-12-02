@@ -47,7 +47,7 @@ import {
   TagDot,
   tagToneName,
 } from "@misty/ui";
-import { sourcesApi, type FinderTag } from "@/features/files";
+import { sourcesAPI, type FinderTag } from "@/features/files";
 import { desktopOs } from "@/shared/platform/desktop_os";
 import type { FileActions } from "./file_actions";
 import { useFilesChoices } from "./files_choices";
@@ -235,7 +235,7 @@ export function ItemMenu({ items, ctx }: { items: FileItem[]; ctx: MenuContext }
               label="Transcribe"
               onSelect={() => {
                 if (item.source.kind !== "source") return;
-                void sourcesApi
+                void sourcesAPI
                   .transcribe(item.source.source, item.source.stat.path)
                   .catch((cause: unknown) =>
                     notify({

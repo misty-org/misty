@@ -1,8 +1,8 @@
 import { useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { ExternalLink, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
-import { useMistyStore } from "../state/use_misty_store";
-import { globalMistyError } from "../state/global_misty_actions";
+import { useMistyStore } from "@/features/agents/conversations/state/use_misty_store";
+import { globalMistyError } from "@/features/agents/conversations/state/global_misty_actions";
 import {
   AlertDialog,
   AlertDialogCancel,

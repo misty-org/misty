@@ -22,9 +22,27 @@ async fn a_rescan_reads_both_engines_logs_and_the_query_sums_them() {
     write_lines(
         &home.path(".claude/projects/-work-alpha/session.jsonl"),
         &[
-            claude_line("msg_1", "req_1", "2026-10-26T08:00:00Z", "claude-opus-4-5", [10, 100, 5, 2]),
-            claude_line("msg_1", "req_1", "2026-10-26T08:00:00Z", "claude-opus-4-5", [10, 100, 5, 2]),
-            claude_line("msg_2", "req_2", "2026-10-26T09:00:00Z", "claude-opus-4-5", [20, 200, 0, 0]),
+            claude_line(
+                "msg_1",
+                "req_1",
+                "2026-10-26T08:00:00Z",
+                "claude-opus-4-5",
+                [10, 100, 5, 2],
+            ),
+            claude_line(
+                "msg_1",
+                "req_1",
+                "2026-10-26T08:00:00Z",
+                "claude-opus-4-5",
+                [10, 100, 5, 2],
+            ),
+            claude_line(
+                "msg_2",
+                "req_2",
+                "2026-10-26T09:00:00Z",
+                "claude-opus-4-5",
+                [20, 200, 0, 0],
+            ),
         ],
     );
     write_lines(
@@ -54,7 +72,12 @@ async fn a_rescan_reads_both_engines_logs_and_the_query_sums_them() {
     assert!((scanned_at - summary.scanned_at).abs() < 5_000);
     let row = &day.rows[0];
     assert_eq!(
-        (row.engine.as_str(), row.model.as_str(), row.requests, row.output),
+        (
+            row.engine.as_str(),
+            row.model.as_str(),
+            row.requests,
+            row.output
+        ),
         ("claude", "claude-opus-4-5", 2, 300)
     );
     assert_eq!(row.input, 30);

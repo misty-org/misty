@@ -1,6 +1,6 @@
 import { fireEvent, screen, within } from "@testing-library/react";
 import { vi } from "vitest";
-import type { SpaceMessage } from "../../api/dto/entities";
+import type { SpaceMessage } from "@/features/spaces/api/dto/entities";
 
 export function message(id: string, extra: Partial<SpaceMessage> = {}): SpaceMessage {
   return {

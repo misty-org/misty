@@ -1,7 +1,7 @@
 // Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong).
 import { create } from "zustand";
 import { invoke } from "@/native/invoke";
-import { agentAccountId } from "../../personal/agent_account";
+import { agentAccountId } from "@/features/agents/personal/agent_account";
 
 export interface OpenAppTarget {
   id: string;
@@ -46,7 +46,7 @@ interface CustomResult {
 
 const account = () => agentAccountId();
 
-const openAppApi = {
+const openAppAPI = {
   openIn: (path: string, target: string) =>
     invoke<void>("project_open_in", { account: account(), path, target }),
   icon: (target: string) => invoke<ProgramIcon>("project_program_icon", { target }),
@@ -77,25 +77,25 @@ export const useOpenApps = create<{
     const [icons, custom] = await Promise.all([
       Promise.all(
         OPEN_APP_TARGETS.map(async (target) => {
-          const icon = await openAppApi
+          const icon = await openAppAPI
             .icon(target.id)
             .catch((): ProgramIcon => ({ installed: target.id === "finder" }));
           return [target.id, icon] as const;
         }),
       ),
-      openAppApi.custom({ kind: "list" }).catch((): CustomResult => ({ programs: [] })),
+      openAppAPI.custom({ kind: "list" }).catch((): CustomResult => ({ programs: [] })),
     ]);
     set({ icons: Object.fromEntries(icons), programs: custom.programs, loaded: true });
     void loadCustomIcons(custom.programs);
   },
   async add() {
-    const result = await openAppApi.custom({ kind: "add" });
+    const result = await openAppAPI.custom({ kind: "add" });
     set({ programs: result.programs });
     void loadCustomIcons(result.programs);
     return result.added ?? null;
   },
   async remove(id) {
-    const result = await openAppApi.custom({ kind: "remove", id });
+    const result = await openAppAPI.custom({ kind: "remove", id });
     set({ programs: result.programs });
   },
 }));
@@ -104,7 +104,7 @@ async function loadCustomIcons(programs: CustomProgram[]) {
   const missing = programs.filter((p) => !useOpenApps.getState().icons[customTargetId(p)]);
   for (const program of missing) {
     const id = customTargetId(program);
-    const icon = await openAppApi.icon(id).catch((): ProgramIcon => ({ installed: true }));
+    const icon = await openAppAPI.icon(id).catch((): ProgramIcon => ({ installed: true }));
     useOpenApps.setState((state) => ({ icons: { ...state.icons, [id]: icon } }));
   }
 }
@@ -135,8 +135,8 @@ export function chosenTarget(
 
 export async function openInTarget(path: string, target: OpenAppTarget): Promise<void> {
   if (target.id.startsWith("custom:")) {
-    await openAppApi.openCustom(target.id.slice("custom:".length), path);
+    await openAppAPI.openCustom(target.id.slice("custom:".length), path);
     return;
   }
-  await openAppApi.openIn(path, target.id);
+  await openAppAPI.openIn(path, target.id);
 }

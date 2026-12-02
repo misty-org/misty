@@ -1,4 +1,5 @@
 import { beforeEach, expect, it, vi } from "vitest";
+import type * as RunContextsModule from "./run_contexts";
 
 const run = vi.hoisted(() => ({
   created: [] as Record<string, unknown>[],
@@ -23,7 +24,7 @@ vi.mock("@tauri-apps/api/core", async () => {
 });
 vi.mock("@/shared/platform/tauri", () => import("@/tests/mocks/tauri_host"));
 vi.mock("@/features/agents/runs/invocations/api", () => ({
-  aiSurfaceApi: {
+  aiSurfaceAPI: {
     createInvocation: async (input: Record<string, unknown>) => {
       run.created.push(input);
       return { invocationId: `child-${run.created.length}` };
@@ -46,7 +47,7 @@ vi.mock("./device_job", () => ({
   deviceJobMs: 1000,
 }));
 vi.mock("./run_contexts", async (load) => ({
-  ...(await load<typeof import("./run_contexts")>()),
+  ...(await load<typeof RunContextsModule>()),
   openedTabs: run.tabs,
 }));
 
@@ -119,9 +120,9 @@ it("runs without tabs when this run has no browser to open them in", async () =>
 });
 
 it("refuses an unknown run and a call with no id", async () => {
-  await expect(call("agent.delegate", { tasks: [{ goal: "a" }] }, { runId: "ghost" })).rejects.toThrow(
-    "no record of what this run may use",
-  );
+  await expect(
+    call("agent.delegate", { tasks: [{ goal: "a" }] }, { runId: "ghost" }),
+  ).rejects.toThrow("no record of what this run may use");
   await expect(
     call("agent.delegate", { tasks: [{ goal: "a" }], browser: false }, { callId: "  " }),
   ).rejects.toThrow("The tool arguments are invalid.");
@@ -146,7 +147,10 @@ it("waits for a child to finish, then reports its answer or its error", async ()
   const first = new AbortController();
   const pending = call(
     "agent.delegate",
-    { tasks: [{ goal: "Find", output_schema: { type: "object" } }, { goal: "Other" }], browser: false },
+    {
+      tasks: [{ goal: "Find", output_schema: { type: "object" } }, { goal: "Other" }],
+      browser: false,
+    },
     { signal: first.signal },
   );
   await vi.waitFor(() => expect(run.followers.has("child-1")).toBe(true));
@@ -161,7 +165,11 @@ it("waits for a child to finish, then reports its answer or its error", async ()
     still_running: number;
     next?: string;
   };
-  expect(result.subagents[0]).toMatchObject({ state: "failed", answer: "not json", error: "Blocked" });
+  expect(result.subagents[0]).toMatchObject({
+    state: "failed",
+    answer: "not json",
+    error: "Blocked",
+  });
   expect(result.still_running).toBe(1);
   expect(result.next).toContain("agent_wait");
   first.abort();
@@ -171,7 +179,15 @@ it("waits for a child to finish, then reports its answer or its error", async ()
 it("stops a run's unfinished sub-agents, and nothing for a run it doesn't know", async () => {
   await saveChildren("me", "parent", [
     { callId: "c", taskIndex: 0, goal: "a", runId: "r1", state: "running", answer: "", error: "" },
-    { callId: "c", taskIndex: 1, goal: "b", runId: "r2", state: "completed", answer: "", error: "" },
+    {
+      callId: "c",
+      taskIndex: 1,
+      goal: "b",
+      runId: "r2",
+      state: "completed",
+      answer: "",
+      error: "",
+    },
   ]);
   await cancelSubAgentsOf("parent");
   expect(run.canceled).toEqual(["r1"]);

@@ -7,10 +7,10 @@
 // goes through the file gate.
 
 pub(crate) mod clipboard;
-mod copy;
-pub mod search;
 #[cfg(test)]
 mod commands_tests;
+mod copy;
+pub mod search;
 #[cfg(test)]
 mod tests;
 

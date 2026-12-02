@@ -1,14 +1,18 @@
 import { useEffect, useLayoutEffect, useRef, type ComponentType, type ReactNode } from "react";
-import type { MistyActivityEntry } from "../conversations/state/activity";
+import { useMistyStore } from "@/features/agents/conversations/state/use_misty_store";
+import type { GlobalAiMessage } from "@/features/agents/conversations/state/conversation_types";
 import type { AgentProfile } from "@/shared/schemas";
-import { useSessionGoalRunner } from "../goals/session_goals";
-import { ContextRail } from "../context-panel/ContextRail";
-import { useRailShown } from "../context-panel/rail_layout_store";
-import { ChatSessionCard, useAgentChatSidePanel } from "../context-panel/ChatSidePanels";
-import { CHAT_MIN_WIDTH } from "../context-panel/context_panel_store";
+import { useSessionGoalRunner } from "@/features/agents/goals/session_goals";
+import { ContextRail } from "@/features/agents/context-panel/ContextRail";
+import { useRailShown } from "@/features/agents/context-panel/rail_layout_store";
+import {
+  ChatSessionCard,
+  useAgentChatSidePanel,
+} from "@/features/agents/context-panel/ChatSidePanels";
+import { CHAT_MIN_WIDTH } from "@/features/agents/context-panel/context_panel_store";
 import { isUnread, markConversationRead } from "./conversation_reads";
 import { FramedPage, Separator, Surface } from "@misty/ui";
-import { useAgentSideColumn } from "../conversations/view/AgentSideThread";
+import { useAgentSideColumn } from "@/features/agents/conversations/view/AgentSideThread";
 import { createPort } from "@/shared/lib/seams";
 
 export const filesPage = createPort<ComponentType>("the Files page");
@@ -18,7 +22,22 @@ function FilesPageSlot() {
   return Page ? <Page /> : null;
 }
 
-const isRunInProgress = (state?: string) => state === "running" || state === "queued";
+const isReplyInProgress = (state?: string) => state === "pending" || state === "streaming";
+
+function latestReply(
+  conversations: { id: string; messages: GlobalAiMessage[] }[],
+  conversationId: string | undefined,
+): string {
+  if (!conversationId) return "";
+  const chat = conversations.find((item) => item.id === conversationId);
+  const messages = chat?.messages ?? [];
+  for (let index = messages.length - 1; index >= 0; index -= 1) {
+    const message = messages[index];
+    if (message.role !== "assistant" || !message.invocationId) continue;
+    return isReplyInProgress(message.state) ? "" : message.createdAt;
+  }
+  return "";
+}
 
 export type AgentWorkspacePage = "task" | "files";
 type RecentConversation = {
@@ -34,7 +53,6 @@ export function AgentWorkspaceFrame({
   accountId,
   page,
   conversations,
-  activity,
   conversationId,
   disabled,
   header,
@@ -46,7 +64,6 @@ export function AgentWorkspaceFrame({
   accountId: string;
   page: AgentWorkspacePage;
   conversations: RecentConversation[];
-  activity: MistyActivityEntry[];
   conversationId: string;
   disabled: boolean;
   header?: ReactNode;
@@ -62,15 +79,9 @@ export function AgentWorkspaceFrame({
     active: page === "task",
   });
   const activeId = page === "task" ? conversationId : undefined;
-  let latest: MistyActivityEntry | undefined;
-  for (const entry of activity) {
-    if (entry.parent_run_id || entry.conversation_id !== activeId) continue;
-    if (!latest || entry.updated_at > latest.updated_at) latest = entry;
-  }
+  const latestAt = useMistyStore((state) => latestReply(state.conversations, activeId));
   const lastReadAt = conversations.find((item) => item.id === activeId)?.lastReadAt;
-  const readable = Boolean(
-    latest && isUnread(latest.updated_at, lastReadAt) && !isRunInProgress(latest.state),
-  );
+  const readable = Boolean(latestAt && isUnread(latestAt, lastReadAt));
   useEffect(() => {
     if (!activeId || !readable) return;
     const read = () => {

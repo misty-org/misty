@@ -2,7 +2,7 @@
 // See NOTICE.
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { cliApi, listenCliUpdateProgress, type CliUpdatePlan } from "./api";
+import { cliAPI, listenCliUpdateProgress, type CliUpdatePlan } from "./api";
 import { refreshCliStatus, useCliVersionStatus } from "./use_cli_version_status";
 
 export type CliUpdateFlowStatus = "idle" | "planning" | "ready" | "running" | "done" | "error";
@@ -93,7 +93,7 @@ export function useCliUpdateFlow(
   const begin = useCallback(async () => {
     setState({ ...IDLE, status: "planning" });
     try {
-      const plan = await cliApi.updatePlan(engine);
+      const plan = await cliAPI.updatePlan(engine);
       setState({ ...IDLE, status: "ready", plan });
     } catch (e) {
       const message = errorText(e);

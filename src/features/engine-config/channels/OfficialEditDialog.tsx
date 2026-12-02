@@ -14,7 +14,7 @@ import {
   Textarea,
   DialogFooter,
 } from "@misty/ui";
-import { channelsApi, type OfficialConfigFile } from "./api";
+import { channelsAPI, type OfficialConfigFile } from "./api";
 import { engineName } from "./engines";
 import type { CliConfigState } from "./use_cli_config";
 
@@ -51,7 +51,7 @@ export function OfficialEditDialog({ cli }: { cli: CliConfigState }) {
   useEffect(() => {
     if (!officialEditing) return;
     let cancelled = false;
-    channelsApi
+    channelsAPI
       .officialRead(engine)
       .then((read) => {
         if (cancelled) return;

@@ -1,14 +1,14 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { SpaceMessage, SpaceThread } from "../../api/dto/entities";
+import type { SpaceMessage, SpaceThread } from "@/features/spaces/api/dto/entities";
 
 const api = vi.hoisted(() => ({ threads: vi.fn(), personAvatar: vi.fn() }));
 
-vi.mock("../../api/api", async (original) => ({
+vi.mock("@/features/spaces/api/api", async (original) => ({
   ...(await original<object>()),
-  spacesApi: api,
+  spacesAPI: api,
 }));
-vi.mock("../emoji/ChatEmojiPicker", () => ({
+vi.mock("@/features/spaces/chat/emoji/ChatEmojiPicker", () => ({
   ChatEmojiPicker: (props: { children: unknown; onSelect(emoji: string): void }) => (
     <>
       {props.children as never}
@@ -20,8 +20,8 @@ vi.mock("../emoji/ChatEmojiPicker", () => ({
   isJumbo: () => false,
 }));
 
-import { spaceReadEvent, spacesResyncEvent } from "../../list/spaces_resync";
-import { useChatSidePanel } from "../chat_side_panel_store";
+import { spaceReadEvent, spacesResyncEvent } from "@/features/spaces/list/spaces_resync";
+import { useChatSidePanel } from "@/features/spaces/chat/chat_side_panel_store";
 import { ChatThreadColumn, ChatThreadHeader } from "./ChatThreadColumn";
 import { ChatThreadsHeader, ChatThreadsList } from "./ChatThreadsList";
 
@@ -52,7 +52,11 @@ function column(overrides: Partial<Parameters<typeof ChatThreadColumn>[0]> = {})
     root: message("root"),
     replies: [
       message("r1", { created_at: "2026-11-30T10:01:00Z" }),
-      message("r2", { created_at: "2026-11-30T10:02:00Z", sender_user_id: "bo", sender_name: "Bo" }),
+      message("r2", {
+        created_at: "2026-11-30T10:02:00Z",
+        sender_user_id: "bo",
+        sender_name: "Bo",
+      }),
     ],
     loading: false,
     loadingOlder: false,
@@ -181,7 +185,12 @@ describe("a thread beside the chat", () => {
   it("shows an agent's reply under the agent's name", () => {
     column({
       replies: [
-        message("r9", { sender_kind: "agent", sender_agent_id: "a1", sender_name: "Scout", content: [{ type: "text", text: "hi @Ana" }] }),
+        message("r9", {
+          sender_kind: "agent",
+          sender_agent_id: "a1",
+          sender_name: "Scout",
+          content: [{ type: "text", text: "hi @Ana" }],
+        }),
       ],
     });
     expect(screen.getByText("Scout")).toBeTruthy();
@@ -265,13 +274,17 @@ describe("the list of a chat's threads", () => {
     window.dispatchEvent(new CustomEvent(spacesResyncEvent));
     await waitFor(() => expect(api.threads).toHaveBeenCalledTimes(3));
     window.dispatchEvent(
-      new CustomEvent(spaceReadEvent, { detail: { spaceId: "other", event: { payload: { thread_root_id: "t" } } } }),
+      new CustomEvent(spaceReadEvent, {
+        detail: { spaceId: "other", event: { payload: { thread_root_id: "t" } } },
+      }),
     );
     window.dispatchEvent(
       new CustomEvent(spaceReadEvent, { detail: { spaceId: "sp", event: { payload: {} } } }),
     );
     window.dispatchEvent(
-      new CustomEvent(spaceReadEvent, { detail: { spaceId: "sp", event: { payload: { thread_root_id: "t" } } } }),
+      new CustomEvent(spaceReadEvent, {
+        detail: { spaceId: "sp", event: { payload: { thread_root_id: "t" } } },
+      }),
     );
     await waitFor(() => expect(api.threads).toHaveBeenCalledTimes(4));
   });

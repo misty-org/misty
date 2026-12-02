@@ -39,10 +39,17 @@ fn check(schema: &Value, value: &Value, at: &str, problems: &mut Vec<String>) {
     let actual = type_of(value);
     if let Some(wanted) = schema.get("type") {
         if !fits(wanted, actual) {
-            problems.push(format!("{place} should be {}, not {actual}.", match wanted {
-                Value::Array(kinds) => kinds.iter().filter_map(Value::as_str).collect::<Vec<_>>().join(" or "),
-                kind => kind.as_str().unwrap_or("something else").to_owned(),
-            }));
+            problems.push(format!(
+                "{place} should be {}, not {actual}.",
+                match wanted {
+                    Value::Array(kinds) => kinds
+                        .iter()
+                        .filter_map(Value::as_str)
+                        .collect::<Vec<_>>()
+                        .join(" or "),
+                    kind => kind.as_str().unwrap_or("something else").to_owned(),
+                }
+            ));
             return;
         }
     }
@@ -54,27 +61,51 @@ fn check(schema: &Value, value: &Value, at: &str, problems: &mut Vec<String>) {
     }
     if let Value::String(text) = value {
         let length = text.chars().count() as u64;
-        if schema.get("minLength").and_then(Value::as_u64).is_some_and(|min| length < min) {
+        if schema
+            .get("minLength")
+            .and_then(Value::as_u64)
+            .is_some_and(|min| length < min)
+        {
             problems.push(format!("{place} is too short."));
         }
-        if schema.get("maxLength").and_then(Value::as_u64).is_some_and(|max| length > max) {
+        if schema
+            .get("maxLength")
+            .and_then(Value::as_u64)
+            .is_some_and(|max| length > max)
+        {
             problems.push(format!("{place} is too long."));
         }
     }
     if let Some(number) = value.as_f64() {
-        if let Some(min) = schema.get("minimum").and_then(Value::as_f64).filter(|min| number < *min) {
+        if let Some(min) = schema
+            .get("minimum")
+            .and_then(Value::as_f64)
+            .filter(|min| number < *min)
+        {
             problems.push(format!("{place} should be at least {min}."));
         }
-        if let Some(max) = schema.get("maximum").and_then(Value::as_f64).filter(|max| number > *max) {
+        if let Some(max) = schema
+            .get("maximum")
+            .and_then(Value::as_f64)
+            .filter(|max| number > *max)
+        {
             problems.push(format!("{place} should be at most {max}."));
         }
     }
     if let Value::Array(items) = value {
         let count = items.len() as u64;
-        if schema.get("minItems").and_then(Value::as_u64).is_some_and(|min| count < min) {
+        if schema
+            .get("minItems")
+            .and_then(Value::as_u64)
+            .is_some_and(|min| count < min)
+        {
             problems.push(format!("{place} needs more items."));
         }
-        if schema.get("maxItems").and_then(Value::as_u64).is_some_and(|max| count > max) {
+        if schema
+            .get("maxItems")
+            .and_then(Value::as_u64)
+            .is_some_and(|max| count > max)
+        {
             problems.push(format!("{place} has too many items."));
         }
         if let Some(item) = schema.get("items").filter(|item| item.is_object()) {
@@ -99,9 +130,11 @@ fn check(schema: &Value, value: &Value, at: &str, problems: &mut Vec<String>) {
         for (name, field) in fields {
             match properties.and_then(|properties| properties.get(name)) {
                 Some(own) => check(own, field, &named(at, name), problems),
-                None if schema.get("additionalProperties") == Some(&Value::Bool(false)) => {
-                    problems.push(format!("{} isn't something this tool takes.", named(at, name)))
-                }
+                None if schema.get("additionalProperties") == Some(&Value::Bool(false)) => problems
+                    .push(format!(
+                        "{} isn't something this tool takes.",
+                        named(at, name)
+                    )),
                 None => {}
             }
         }
@@ -138,10 +171,22 @@ mod tests {
             "required": ["track", "step"],
             "additionalProperties": false
         });
-        let found = problems(&schema, &json!({ "track": "Hat", "step": 20, "loud": true }));
-        assert!(found.iter().any(|text| text.starts_with("track should be one of")));
-        assert!(found.iter().any(|text| text == "step should be at most 16."));
-        assert!(found.iter().any(|text| text == "loud isn't something this tool takes."));
-        assert_eq!(problems(&schema, &json!({ "track": "Kick" })), vec!["step is missing.".to_owned()]);
+        let found = problems(
+            &schema,
+            &json!({ "track": "Hat", "step": 20, "loud": true }),
+        );
+        assert!(found
+            .iter()
+            .any(|text| text.starts_with("track should be one of")));
+        assert!(found
+            .iter()
+            .any(|text| text == "step should be at most 16."));
+        assert!(found
+            .iter()
+            .any(|text| text == "loud isn't something this tool takes."));
+        assert_eq!(
+            problems(&schema, &json!({ "track": "Kick" })),
+            vec!["step is missing.".to_owned()]
+        );
     }
 }

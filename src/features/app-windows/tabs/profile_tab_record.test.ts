@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createDockLeaf, dockTreeViews } from "../panes/dock_tree";
+import { createDockLeaf, dockTreeViews } from "@/features/app-windows/panes/dock_tree";
 import type { WorkspaceTab, WorkspaceView } from "./workspace_views";
 import {
   encodedFields,

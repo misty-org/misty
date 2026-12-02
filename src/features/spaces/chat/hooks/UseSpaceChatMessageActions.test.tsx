@@ -1,4 +1,4 @@
-import type * as SpacesApiModule from "@/features/spaces/api/api";
+import type * as SpacesAPIModule from "@/features/spaces/api/api";
 import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import type { SpaceMessage } from "@/features/spaces/api/dto/entities";
@@ -8,8 +8,8 @@ import {
 } from "./use_space_chat_message_actions";
 const api = vi.hoisted(() => ({ sendConversationMessage: vi.fn() }));
 vi.mock("@/features/spaces/api/api", async (importOriginal) => ({
-  ...(await importOriginal<typeof SpacesApiModule>()),
-  spacesApi: api,
+  ...(await importOriginal<typeof SpacesAPIModule>()),
+  spacesAPI: api,
 }));
 afterEach(cleanup);
 it("retries the original nonce and payload without touching the current draft", async () => {

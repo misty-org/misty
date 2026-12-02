@@ -1,6 +1,6 @@
-import type { SpaceConversation } from "../api/dto/conversation_types";
-import type { ItemVisibility, VisibilityItemKind } from "../api/visibility";
-import { conversationPath } from "../chat/chat_route";
+import type { SpaceConversation } from "@/features/spaces/api/dto/conversation_types";
+import type { ItemVisibility, VisibilityItemKind } from "@/features/spaces/api/visibility";
+import { conversationPath } from "@/features/spaces/chat/chat_route";
 
 export type GalleryKind = "chat";
 

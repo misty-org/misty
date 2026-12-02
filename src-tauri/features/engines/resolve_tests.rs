@@ -428,7 +428,8 @@ impl ResolveScratch {
         let dir = std::env::temp_dir().join(format!("misty-resolve-home-{}", uuid::Uuid::new_v4()));
         std::fs::create_dir_all(&dir).unwrap();
         let dir = std::fs::canonicalize(&dir).unwrap();
-        let root = crate::engines::support::paths::InstallRoot::at(dir.join(".misty").join("engines"));
+        let root =
+            crate::engines::support::paths::InstallRoot::at(dir.join(".misty").join("engines"));
         Self { dir, root }
     }
 }
@@ -468,8 +469,7 @@ fn engines_are_found_in_settings_then_the_computer_then_mistys_folder() {
     );
     let chosen = home.dir.join("chosen").join(&name);
     write_program(&chosen);
-    let found =
-        find_cli_binary(&name, Some(&chosen.to_string_lossy())).unwrap();
+    let found = find_cli_binary(&name, Some(&chosen.to_string_lossy())).unwrap();
     assert_eq!(found, chosen);
     let search: Vec<PathBuf> = std::env::split_paths(&search).collect();
     let misty_at = search

@@ -1,5 +1,5 @@
-import { personalAgentsApi } from "./personal_agents_api";
-import { AgentEngineRows } from "../engines/AgentEngineRows";
+import { personalAgentsAPI } from "./personal_agents_api";
+import { AgentEngineRows } from "@/features/agents/engines/AgentEngineRows";
 import type { AgentProfile, AgentProfileInput } from "@/shared/schemas";
 import {
   Button,
@@ -78,7 +78,7 @@ export function AgentEditor({
     setBusy(true);
     setError("");
     try {
-      const saved = await personalAgentsApi.save(
+      const saved = await personalAgentsAPI.save(
         { ...draft, version: profile?.version },
         profile?.id,
       );
@@ -97,7 +97,7 @@ export function AgentEditor({
         ? `It leaves ${sharedSpace} for everyone there and its work stops. Its chats are kept.`
         : "Its work stops. Its chats are kept.",
       onConfirm: async () => {
-        await personalAgentsApi.remove(profile!.id);
+        await personalAgentsAPI.remove(profile!.id);
         await onRemoved();
       },
     });

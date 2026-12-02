@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { SpaceEvent, SpaceMember, SpaceMessage } from "../api/dto/entities";
-import { resetRealtimeCursors } from "../api/realtime_cursor";
+import type { SpaceEvent, SpaceMember, SpaceMessage } from "@/features/spaces/api/dto/entities";
+import { resetRealtimeCursors } from "@/features/spaces/api/realtime_cursor";
 import { applyRealtimeEventSafely, spaceTaskEvent } from "./apply_realtime_event";
 import { resetCoalescedReloads } from "./coalesced_reload";
 import { noteSpacesSnapshotLoaded } from "./spaces_snapshot_freshness";
@@ -12,10 +12,10 @@ const conversations = vi.hoisted(() => ({
   reloadSpaceConversations: vi.fn(async () => undefined),
   reloadSpaceConversationsForMessage: vi.fn(async () => undefined),
 }));
-vi.mock("../chat/space_conversations_resource", () => conversations);
+vi.mock("@/features/spaces/chat/space_conversations_resource", () => conversations);
 
 const roles = vi.hoisted(() => ({ load: vi.fn(async () => undefined) }));
-vi.mock("../roles/use_space_roles", () => ({
+vi.mock("@/features/spaces/roles/use_space_roles", () => ({
   useSpaceRolesStore: { getState: () => roles },
 }));
 

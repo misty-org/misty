@@ -5,13 +5,13 @@ use base64::{engine::general_purpose::STANDARD_NO_PAD, Engine as _};
 use rand::Rng;
 
 use crate::account::credential_store;
-use crate::app::error::{ApiError, ApiResult};
+use crate::app::error::{APIError, APIResult};
 
 const DEVICE_KEY_SERVICE: &str = "com.misty.connected-devices.endpoint";
 static DEVICE_KEY_CACHE: LazyLock<Mutex<HashMap<String, [u8; 32]>>> =
     LazyLock::new(|| Mutex::new(HashMap::new()));
 
-pub fn load_or_create(account_id: &str, local_device_id: &str) -> ApiResult<[u8; 32]> {
+pub fn load_or_create(account_id: &str, local_device_id: &str) -> APIResult<[u8; 32]> {
     validate_identity_scope(account_id, local_device_id)?;
     let scope = format!("{account_id}:{local_device_id}");
     if let Some(bytes) = DEVICE_KEY_CACHE
@@ -22,22 +22,22 @@ pub fn load_or_create(account_id: &str, local_device_id: &str) -> ApiResult<[u8;
         return Ok(bytes);
     }
     let bytes = match credential_store::load(DEVICE_KEY_SERVICE, &scope).map_err(|error| {
-        ApiError::Message(format!("Could not read this device's identity: {error}"))
+        APIError::Message(format!("Could not read this device's identity: {error}"))
     })? {
         Some(encoded) => {
             let decoded = STANDARD_NO_PAD
                 .decode(encoded)
-                .map_err(|_| ApiError::Message("This device's identity is damaged.".to_owned()))?;
+                .map_err(|_| APIError::Message("This device's identity is damaged.".to_owned()))?;
             decoded
                 .try_into()
-                .map_err(|_| ApiError::Message("This device's identity is damaged.".to_owned()))?
+                .map_err(|_| APIError::Message("This device's identity is damaged.".to_owned()))?
         }
         None => {
             let mut bytes = [0u8; 32];
             rand::rng().fill_bytes(&mut bytes);
             credential_store::store(DEVICE_KEY_SERVICE, &scope, &STANDARD_NO_PAD.encode(bytes))
                 .map_err(|error| {
-                    ApiError::Message(format!("Could not secure this device's identity: {error}"))
+                    APIError::Message(format!("Could not secure this device's identity: {error}"))
                 })?;
             bytes
         }
@@ -48,7 +48,7 @@ pub fn load_or_create(account_id: &str, local_device_id: &str) -> ApiResult<[u8;
     Ok(bytes)
 }
 
-fn validate_identity_scope(account_id: &str, device_id: &str) -> ApiResult<()> {
+fn validate_identity_scope(account_id: &str, device_id: &str) -> APIResult<()> {
     let valid_account = (1..=128).contains(&account_id.len())
         && account_id
             .chars()
@@ -61,7 +61,7 @@ fn validate_identity_scope(account_id: &str, device_id: &str) -> ApiResult<()> {
     if valid_account && valid_device {
         Ok(())
     } else {
-        Err(ApiError::Message(
+        Err(APIError::Message(
             "This device's identity scope is invalid.".to_owned(),
         ))
     }

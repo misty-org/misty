@@ -1,4 +1,4 @@
-import { localCollaborationApi } from "./local_api";
+import { localCollaborationAPI } from "./local_api";
 import type {
   AgentPlan,
   AgentPlanPayload,
@@ -9,21 +9,21 @@ import type {
   PermissionMode,
 } from "./plan_types";
 
-export const collaborationApi = {
+export const collaborationAPI = {
   get: (conversationId: string): Promise<ConversationCollaboration> =>
-    localCollaborationApi.get(conversationId),
+    localCollaborationAPI.get(conversationId),
   setMode: (conversationId: string, mode: ConversationMode) =>
-    localCollaborationApi.setMode(conversationId, mode),
+    localCollaborationAPI.setMode(conversationId, mode),
   setPermissionMode: (conversationId: string, permissionMode: PermissionMode | "") =>
-    localCollaborationApi.setPermissionMode(conversationId, permissionMode),
+    localCollaborationAPI.setPermissionMode(conversationId, permissionMode),
   answer: (
     questionSetId: string,
     answers: AgentQuestionAnswer[],
     conversationId: string,
   ): Promise<{ questionSet: AgentQuestionSet; continuation?: { prompt: string } }> =>
-    localCollaborationApi.answer(questionSetId, answers, conversationId),
-  approvePlan: (plan: AgentPlan) => localCollaborationApi.approvePlan(plan),
+    localCollaborationAPI.answer(questionSetId, answers, conversationId),
+  approvePlan: (plan: AgentPlan) => localCollaborationAPI.approvePlan(plan),
   revisePlan: (plan: AgentPlan, payload: AgentPlanPayload) =>
-    localCollaborationApi.revisePlan(plan, payload),
-  rejectPlan: (plan: AgentPlan) => localCollaborationApi.rejectPlan(plan),
+    localCollaborationAPI.revisePlan(plan, payload),
+  rejectPlan: (plan: AgentPlan) => localCollaborationAPI.rejectPlan(plan),
 };

@@ -132,6 +132,11 @@ export function followRegistry(): Promise<void> {
   return followed;
 }
 
+export async function refreshRegistry(): Promise<void> {
+  await invoke<string>("registry_refresh");
+  await load();
+}
+
 export interface InstallPlaced {
   engine: string;
   how: "plugin" | "skills";

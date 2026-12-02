@@ -6,7 +6,7 @@ vi.mock("./screen_requests", () => ({
   declineScreenRequest: mocks.decline,
 }));
 import { ScreenRequestCard } from "./ScreenRequestCard";
-import { useMistyStore } from "../state/use_misty_store";
+import { useMistyStore } from "@/features/agents/conversations/state/use_misty_store";
 
 afterEach(() => {
   cleanup();

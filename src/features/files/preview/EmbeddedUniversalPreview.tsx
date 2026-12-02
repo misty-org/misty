@@ -1,5 +1,5 @@
 import { lazy, Suspense, type ComponentProps } from "react";
-import { fetchPreviewBytes } from "../api/api";
+import { fetchPreviewBytes } from "@/features/files/api/api";
 import { SystemErrorNotice } from "@/shared/platform/system_errors";
 import type { EmbeddedUniversalPreviewView as PreviewView } from "./EmbeddedUniversalPreviewView";
 import { extractDocumentText } from "./preview_document";

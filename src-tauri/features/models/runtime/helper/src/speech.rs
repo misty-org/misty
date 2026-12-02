@@ -513,8 +513,12 @@ impl Speaker {
             None => vec![shape.no_think, shape.think_start, shape.think_end],
         };
         prefix.extend([speaker, shape.pad, shape.start]);
-        let (pad_id, start_id, end_id, codec_start) =
-            (shape.text_pad, shape.text_start, shape.text_end, shape.start);
+        let (pad_id, start_id, end_id, codec_start) = (
+            shape.text_pad,
+            shape.text_start,
+            shape.text_end,
+            shape.start,
+        );
         let pad = self.project(pad_id)?;
         let opening = self.project(start_id)?;
         let closing = self.project(end_id)?;
@@ -585,8 +589,16 @@ impl Speaker {
     fn fill_frame(&mut self, hidden: &[f32], first: usize) -> Result<Vec<usize>, String> {
         let shape = &self.shape;
         let (width, vocabulary) = (shape.hidden, shape.predictor_vocabulary);
-        let dims = [shape.predictor_layers, 1, shape.predictor_heads, 0, shape.predictor_head];
-        let last = hidden.get(hidden.len().saturating_sub(width)..).ok_or_else(broken)?;
+        let dims = [
+            shape.predictor_layers,
+            1,
+            shape.predictor_heads,
+            0,
+            shape.predictor_head,
+        ];
+        let last = hidden
+            .get(hidden.len().saturating_sub(width)..)
+            .ok_or_else(broken)?;
         let mut input = last.to_vec();
         input.extend_from_slice(self.code(first)?);
         let mut keys: DynValue = Tensor::from_array((dims, Vec::<f32>::new()))
@@ -626,11 +638,9 @@ impl Speaker {
             keys = outputs.remove("present_keys").ok_or_else(broken)?;
             values = outputs.remove("present_values").ok_or_else(broken)?;
             drop(outputs);
-            let code = self.random.pick(
-                &scores,
-                self.recipe.temperature,
-                self.recipe.top_k,
-            );
+            let code = self
+                .random
+                .pick(&scores, self.recipe.temperature, self.recipe.top_k);
             frame.push(code);
             if group + 1 < shape.groups {
                 input = self.predictor_codes[group - 1]
@@ -647,7 +657,9 @@ impl Speaker {
         for (group, code) in frame.iter().enumerate().skip(1) {
             add(
                 &mut input,
-                self.predictor_codes[group - 1].row(*code).ok_or_else(broken)?,
+                self.predictor_codes[group - 1]
+                    .row(*code)
+                    .ok_or_else(broken)?,
             );
         }
         add(&mut input, text);
@@ -677,13 +689,21 @@ impl Speaker {
             .pick(&scores, self.recipe.temperature, self.recipe.top_k)
     }
 
-    fn frames(&mut self, text: &str, voice: &str, language: Option<&str>) -> Result<Vec<Vec<usize>>, String> {
+    fn frames(
+        &mut self,
+        text: &str,
+        voice: &str,
+        language: Option<&str>,
+    ) -> Result<Vec<Vec<usize>>, String> {
         let speaker_name = self
             .recipe
             .voice(voice)
             .map(|voice| voice.speaker.to_ascii_lowercase())
             .ok_or_else(|| reason("voice"))?;
-        let speaker = *self.speakers.get(&speaker_name).ok_or_else(|| reason("voice"))?;
+        let speaker = *self
+            .speakers
+            .get(&speaker_name)
+            .ok_or_else(|| reason("voice"))?;
         let language = self.language(&speaker_name, language);
         let ids = self.prompt(text)?;
         if ids.len() < 9 {
@@ -691,10 +711,7 @@ impl Speaker {
         }
         let (rows, count, trailing, pad) = self.rows(&ids, speaker, language)?;
         let (mut logits, mut hidden, mut keys, mut values) = self.run_prefill(rows, count)?;
-        let most = self
-            .recipe
-            .max_frames
-            .min(24 + 4 * text.chars().count());
+        let most = self.recipe.max_frames.min(24 + 4 * text.chars().count());
         let width = self.shape.hidden;
         let mut frames = Vec::new();
         let mut said = HashSet::new();
@@ -715,7 +732,9 @@ impl Speaker {
             let inputs: Vec<(Cow<'_, str>, SessionInputValue<'_>)> = vec![
                 (
                     "inputs_embeds".into(),
-                    Tensor::from_array(([1, 1, width], input)).map_err(ran)?.into(),
+                    Tensor::from_array(([1, 1, width], input))
+                        .map_err(ran)?
+                        .into(),
                 ),
                 (
                     "attention_mask".into(),
@@ -790,7 +809,11 @@ impl Speaker {
 }
 
 fn stretch(samples: &[f32], speed: f32, rate: u32) -> Vec<f32> {
-    let speed = if speed.is_finite() { speed.clamp(0.5, 2.0) } else { 1.0 };
+    let speed = if speed.is_finite() {
+        speed.clamp(0.5, 2.0)
+    } else {
+        1.0
+    };
     if (speed - 1.0).abs() < 0.02 || samples.len() < 4 {
         return samples.to_vec();
     }
@@ -857,7 +880,9 @@ mod tests {
 
     #[test]
     fn faster_speech_is_shorter_and_slower_longer() {
-        let samples: Vec<f32> = (0..24_000).map(|index| (index as f32 * 0.05).sin()).collect();
+        let samples: Vec<f32> = (0..24_000)
+            .map(|index| (index as f32 * 0.05).sin())
+            .collect();
         let quick = stretch(&samples, 1.5, 24_000);
         let slow = stretch(&samples, 0.75, 24_000);
         assert!((quick.len() as f32 - 16_000.0).abs() < 2_000.0);

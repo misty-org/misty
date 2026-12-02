@@ -150,8 +150,15 @@ pub async fn project_repo_issues(repo: String) -> Result<Option<Vec<RepoIssue>>,
                     .comments
                     .into_iter()
                     .map(|comment| RepoIssueComment {
-                        id: if comment.id.is_empty() { comment.url.clone() } else { comment.id },
-                        author_login: comment.author.map(|author| author.login).unwrap_or_default(),
+                        id: if comment.id.is_empty() {
+                            comment.url.clone()
+                        } else {
+                            comment.id
+                        },
+                        author_login: comment
+                            .author
+                            .map(|author| author.login)
+                            .unwrap_or_default(),
                         body: comment.body,
                         created_at: comment.created_at,
                         url: comment.url,
@@ -180,7 +187,10 @@ pub async fn project_issue_create(
         return Err("An issue needs a title.".into());
     }
     let body = clipped(&body)?;
-    let Some(url) = gh_run(&["issue", "create", "--repo", &repo, "--title", title, "--body", body]).await
+    let Some(url) = gh_run(&[
+        "issue", "create", "--repo", &repo, "--title", title, "--body", body,
+    ])
+    .await
     else {
         return Ok(None);
     };
@@ -213,28 +223,56 @@ pub async fn project_issue_update(
     }
     let added = add_labels.unwrap_or_default().join(",");
     if !added.is_empty() {
-        gh_run(&["issue", "edit", &issue, "--repo", &repo, "--add-label", &added]).await;
+        gh_run(&[
+            "issue",
+            "edit",
+            &issue,
+            "--repo",
+            &repo,
+            "--add-label",
+            &added,
+        ])
+        .await;
     }
     let removed = remove_labels.unwrap_or_default().join(",");
     if !removed.is_empty() {
-        gh_run(&["issue", "edit", &issue, "--repo", &repo, "--remove-label", &removed]).await;
+        gh_run(&[
+            "issue",
+            "edit",
+            &issue,
+            "--repo",
+            &repo,
+            "--remove-label",
+            &removed,
+        ])
+        .await;
     }
     if let Some(open) = open {
         let verb = if open { "reopen" } else { "close" };
-        ok &= gh_run(&["issue", verb, &issue, "--repo", &repo]).await.is_some();
+        ok &= gh_run(&["issue", verb, &issue, "--repo", &repo])
+            .await
+            .is_some();
     }
     Ok(ok)
 }
 
 #[tauri::command]
-pub async fn project_issue_comment(repo: String, number: u64, body: String) -> Result<bool, String> {
+pub async fn project_issue_comment(
+    repo: String,
+    number: u64,
+    body: String,
+) -> Result<bool, String> {
     checked(&repo)?;
     let body = clipped(&body)?;
     if body.trim().is_empty() {
         return Err("A comment needs words.".into());
     }
     let issue = number.to_string();
-    Ok(gh_run(&["issue", "comment", &issue, "--repo", &repo, "--body", body]).await.is_some())
+    Ok(
+        gh_run(&["issue", "comment", &issue, "--repo", &repo, "--body", body])
+            .await
+            .is_some(),
+    )
 }
 
 #[cfg(test)]
@@ -243,8 +281,14 @@ mod tests {
 
     #[test]
     fn reads_the_number_off_an_issue_address() {
-        assert_eq!(number_from_url("https://github.com/acme/web/issues/42"), Some(42));
-        assert_eq!(number_from_url("https://github.com/acme/web/issues/42/"), Some(42));
+        assert_eq!(
+            number_from_url("https://github.com/acme/web/issues/42"),
+            Some(42)
+        );
+        assert_eq!(
+            number_from_url("https://github.com/acme/web/issues/42/"),
+            Some(42)
+        );
         assert_eq!(number_from_url("not a url"), None);
     }
 }

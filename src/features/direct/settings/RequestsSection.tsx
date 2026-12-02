@@ -1,7 +1,7 @@
 import { notify } from "@misty/ui";
 import { DesktopSettingsRow as Row } from "@/features/settings";
 import { DropdownControl } from "@/features/settings/SettingsControls";
-import { directApi, type FriendPrivacy } from "../api";
+import { directAPI, type FriendPrivacy } from "@/features/direct/api";
 import { useSpaceResource } from "@/features/spaces";
 
 const choices = [
@@ -10,9 +10,9 @@ const choices = [
 ];
 
 export function RequestsSection() {
-  const privacy = useSpaceResource<FriendPrivacy>("/me/privacy", directApi.privacy);
+  const privacy = useSpaceResource<FriendPrivacy>("/me/privacy", directAPI.privacy);
   const choose = (value: string) =>
-    directApi
+    directAPI
       .setPrivacy({ friend_requests: value as FriendPrivacy["friend_requests"] })
       .then((saved) => privacy.set(saved))
       .catch(() => notify({ message: "That couldn't be changed. Try again.", tone: "error" }));

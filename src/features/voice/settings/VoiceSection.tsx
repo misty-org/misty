@@ -19,7 +19,7 @@ import {
 } from "@misty/ui";
 import { useEffect } from "react";
 import { MicrophoneRow } from "./DevicesSection";
-import { previewVoice } from "../speech";
+import { previewVoice } from "@/features/voice/speech";
 import {
   chooseHearing,
   chooseMistyVoice,
@@ -29,10 +29,10 @@ import {
   useSpeechModels,
   type HearingModelView,
   type InstallProgress,
-} from "../speech_models";
-import { useVoiceModel, useVoices } from "../voice_model";
+} from "@/features/voice/speech_models";
+import { useVoiceModel, useVoices } from "@/features/voice/voice_model";
 import { requestOpenExplore } from "@/shared/lib/open_explore";
-import { voiceSettings } from "../voice_settings";
+import { voiceSettings } from "@/features/voice/voice_settings";
 import { speechLanguages, voiceLabel, voiceSample } from "./speech_choices";
 import { DesktopSettingsRow as SettingsRow, DesktopSettingsRowSkeleton } from "@/features/settings";
 import {
@@ -40,8 +40,8 @@ import {
   DropdownControl,
   SwitchControl,
   TextAreaControl,
-} from "../../settings/SettingsControls";
-import type { SettingsContentProps } from "../../settings/settings_types";
+} from "@/features/settings/SettingsControls";
+import type { SettingsContentProps } from "@/features/settings/settings_types";
 
 const isMac = typeof navigator !== "undefined" && /Mac/i.test(navigator.platform);
 const shortcuts = [
@@ -274,7 +274,10 @@ function VoiceRow({ props }: { props: SettingsContentProps }) {
   if (!voiceModel.runsHere) return null;
   if (!ready) {
     return (
-      <SettingsRow label="Voice" description="Misty and its agents speak with a voice model from Explore.">
+      <SettingsRow
+        label="Voice"
+        description="Misty and its agents speak with a voice model from Explore."
+      >
         <Button onClick={() => requestOpenExplore("speech")}>Get a voice</Button>
       </SettingsRow>
     );

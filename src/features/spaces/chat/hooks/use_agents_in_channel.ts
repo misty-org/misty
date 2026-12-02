@@ -1,7 +1,11 @@
 import { useMemo } from "react";
 import { useNow } from "@misty/ui";
-import type { SpaceMessage } from "../../api/dto/entities";
-import { memberAgentsIn, useMemberAgents, type MemberAgentStatus } from "../../list/member_agents";
+import type { SpaceMessage } from "@/features/spaces/api/dto/entities";
+import {
+  memberAgentsIn,
+  useMemberAgents,
+  type MemberAgentStatus,
+} from "@/features/spaces/list/member_agents";
 
 export interface AgentInChannel {
   userId: string;

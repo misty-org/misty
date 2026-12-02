@@ -2,15 +2,15 @@ import { cachedRequest } from "@/api/cache/cached_request";
 import { otherServerFetch } from "@/api/client/cookie_session";
 import { httpRequest } from "@/api/client/http";
 import {
-  notifyApiSessionInvalid,
-  readApiAuthToken,
-  readApiSessionGeneration,
+  notifyAPISessionInvalid,
+  readAPIAuthToken,
+  readAPISessionGeneration,
 } from "@/api/client/session";
-import { resolveApiBase } from "@/api/deployment/api";
+import { resolveAPIBase } from "@/api/deployment/api";
 import { desktopOs } from "@/shared/platform/desktop_os";
 import { addRequestCorrelation } from "@/shared/platform/request_correlation";
 import { readAvatarDecoration, type AvatarDecoration } from "@/shared/lib/avatar_decoration";
-import { useUserStore } from "../sessions/use_user_store";
+import { useUserStore } from "@/features/account/sessions/use_user_store";
 import type {
   AccountMeResponse,
   LoginResponse,
@@ -18,15 +18,15 @@ import type {
   SetupKeyResponse,
 } from "./account_types";
 import {
-  AccountApiError,
+  AccountAPIError,
   errorMessage,
   parseResponse,
-  recordAccountApiDebugEvent,
+  recordAccountAPIDebugEvent,
 } from "./responses";
 
-export { AccountApiError, isAccountUnauthorizedError } from "./responses";
+export { AccountAPIError, isAccountUnauthorizedError } from "./responses";
 type AccountMethod = "GET" | "POST" | "PUT";
-export const accountApi = {
+export const accountAPI = {
   googleAvailable: () => requestJson<{ enabled: boolean }>("GET", "/auth/google"),
   beginGoogle: (reauthenticate = false, signal?: AbortSignal) =>
     requestJson<{ url: string; flow_token: string; expires_in: number }>(
@@ -125,7 +125,7 @@ export const accountApi = {
     const response = await accountAvatarRequest("DELETE", undefined, "/me/banner");
     return (await response.json()) as { banner_version: number };
   },
-  resolveBase: resolveApiBase,
+  resolveBase: resolveAPIBase,
 };
 async function requestJson<T>(
   method: AccountMethod,
@@ -133,12 +133,12 @@ async function requestJson<T>(
   body?: unknown,
   signal?: AbortSignal,
 ): Promise<T> {
-  const accountGeneration = readApiSessionGeneration();
-  const apiBase = await resolveRequiredAccountApiBase();
+  const accountGeneration = readAPISessionGeneration();
+  const apiBase = await resolveRequiredAccountAPIBase();
   assertAccountGeneration(accountGeneration);
   const url = `${apiBase}${path}`;
   try {
-    const token = shouldAttachAuthToken(path) ? await readApiAuthToken() : null;
+    const token = shouldAttachAuthToken(path) ? await readAPIAuthToken() : null;
     assertAccountGeneration(accountGeneration);
     const headers = addRequestCorrelation(requestHeaders(body, token) ?? new Headers());
     const response = await httpRequest(url, {
@@ -150,18 +150,18 @@ async function requestJson<T>(
     });
     assertAccountGeneration(accountGeneration);
     if (response.status === 401 && shouldAttachAuthToken(path) && !token) {
-      notifyApiSessionInvalid();
+      notifyAPISessionInvalid();
     }
     const result = await parseResponse<T>(response, method, path, url);
     assertAccountGeneration(accountGeneration);
     return result;
   } catch (error) {
-    if (error instanceof AccountApiError || error instanceof AccountSessionChangedError)
+    if (error instanceof AccountAPIError || error instanceof AccountSessionChangedError)
       throw error;
     const message = apiBase
       ? `Could not reach Misty server at ${apiBase}. ${errorMessage(error)}`
       : `Missing Misty API base URL for ${method} ${path}.`;
-    recordAccountApiDebugEvent({
+    recordAccountAPIDebugEvent({
       level: "error",
       scope: "account-api",
       message,
@@ -175,10 +175,10 @@ async function accountAvatarRequest(
   png?: Blob,
   path: "/me/avatar" | "/me/banner" = "/me/avatar",
 ): Promise<Response> {
-  const accountGeneration = readApiSessionGeneration();
-  const apiBase = await resolveRequiredAccountApiBase();
+  const accountGeneration = readAPISessionGeneration();
+  const apiBase = await resolveRequiredAccountAPIBase();
   assertAccountGeneration(accountGeneration);
-  const token = await readApiAuthToken();
+  const token = await readAPIAuthToken();
   assertAccountGeneration(accountGeneration);
   const headers = addRequestCorrelation(requestHeaders(undefined, token) ?? new Headers());
   if (png) headers.set("Content-Type", "image/png");
@@ -192,7 +192,7 @@ async function accountAvatarRequest(
   if (!response.ok) {
     const message = (await response.text()).trim();
     assertAccountGeneration(accountGeneration);
-    throw new AccountApiError(
+    throw new AccountAPIError(
       message || `Profile image request failed (${response.status}).`,
       response.status,
     );
@@ -200,7 +200,7 @@ async function accountAvatarRequest(
   return response;
 }
 function assertAccountGeneration(expected: number): void {
-  if (readApiSessionGeneration() !== expected) throw new AccountSessionChangedError();
+  if (readAPISessionGeneration() !== expected) throw new AccountSessionChangedError();
 }
 function clientHeaders(): Headers {
   const headers = new Headers();
@@ -229,8 +229,8 @@ function shouldAttachAuthToken(path: string): boolean {
     "/logout",
   ].includes(path);
 }
-async function resolveRequiredAccountApiBase(): Promise<string> {
-  const base = await resolveApiBase();
+async function resolveRequiredAccountAPIBase(): Promise<string> {
+  const base = await resolveAPIBase();
   if (!base) throw new Error("Misty server URL is not configured.");
   return base;
 }

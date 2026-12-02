@@ -4,14 +4,17 @@ const mocks = vi.hoisted(() => ({
   createInvocation: vi.fn(),
   subscribe: vi.fn(),
   listPersonalAgents: vi.fn(),
-  sendMessage: vi.fn(async () => ({})),
+  sendMessage: vi.fn(async (..._args: unknown[]) => ({})),
   sendConversationMessage: vi.fn(async () => ({})),
   notice: vi.fn(async () => undefined),
 }));
 
 vi.mock("@/shared/platform/tauri", () => import("@/tests/mocks/tauri_host"));
 vi.mock("@/features/spaces/api/api", () => ({
-  spacesApi: { sendMessage: mocks.sendMessage, sendConversationMessage: mocks.sendConversationMessage },
+  spacesAPI: {
+    sendMessage: mocks.sendMessage,
+    sendConversationMessage: mocks.sendConversationMessage,
+  },
 }));
 vi.mock("@/features/agents/personal/device_grants", () => ({
   desktopDeviceGrants: async () => {
@@ -22,12 +25,12 @@ vi.mock("@/features/agents/personal/personal_agents_api", () => ({
   listPersonalAgents: mocks.listPersonalAgents,
 }));
 vi.mock("@/features/agents/runs/invocations/api", () => ({
-  aiSurfaceApi: { createInvocation: mocks.createInvocation },
+  aiSurfaceAPI: { createInvocation: mocks.createInvocation },
   subscribeToAiInvocation: mocks.subscribe,
 }));
 vi.mock("./agent_memory_notice", () => ({ noticeAgentMemoryOnce: mocks.notice }));
 
-import type { SpaceMessage } from "../api/dto/entities";
+import type { SpaceMessage } from "@/features/spaces/api/dto/entities";
 import { expectOwnMentions, runOwnMentions } from "./mention_runs";
 
 type Handlers = {
@@ -83,7 +86,11 @@ describe("an agent answering its person's mention", () => {
     await settle();
     await settle();
     expect(mocks.createInvocation).toHaveBeenCalledWith(
-      expect.objectContaining({ prompt: "ask @Builder", deviceContexts: [], idempotencyKey: `mention:${sent.id}:builder` }),
+      expect.objectContaining({
+        prompt: "ask @Builder",
+        deviceContexts: [],
+        idempotencyKey: `mention:${sent.id}:builder`,
+      }),
     );
     expect(mocks.notice).toHaveBeenCalledWith("s1");
     expect(mocks.sendMessage).toHaveBeenCalledWith(
@@ -147,7 +154,10 @@ describe("an agent answering its person's mention", () => {
     await settle();
     await settle();
     expect(mocks.sendMessage.mock.calls[0][1]).toEqual([
-      { type: "text", text: "Builder couldn't start this. Check its engine in Settings › Agents and ask again." },
+      {
+        type: "text",
+        text: "Builder couldn't start this. Check its engine in Settings › Agents and ask again.",
+      },
     ]);
   });
 
@@ -169,7 +179,9 @@ describe("an agent answering its person's mention", () => {
 describe("waiting for a sent message to come back", () => {
   function echo(sent: SpaceMessage, type = "message.created") {
     window.dispatchEvent(
-      new CustomEvent("misty:space-message-event", { detail: { event: { type, payload: { ...sent } } } }),
+      new CustomEvent("misty:space-message-event", {
+        detail: { event: { type, payload: { ...sent } } },
+      }),
     );
   }
 

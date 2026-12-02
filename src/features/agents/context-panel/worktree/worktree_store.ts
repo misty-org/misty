@@ -2,11 +2,11 @@
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { create } from "zustand";
 import { createDeviceSetting } from "@/shared/lib/device_setting";
-import { useChatFolders } from "../../shared-folders/chat_folder";
+import { useChatFolders } from "@/features/agents/shared-folders/chat_folder";
 import { randomBranchSuffix } from "./pr_input";
 import {
   WORKTREE_PROGRESS_EVENT,
-  worktreeApi,
+  worktreeAPI,
   type WorktreeCreateArgs,
   type WorktreeCreateProgress,
   type WorktreeCreateStage,
@@ -94,7 +94,7 @@ export const useWorktreeStore = create<WorktreeStore>((set, get) => {
   const launch = (pending: PendingCreation) => {
     ensureWorktreeEvents();
     set((s) => ({ pending: [...s.pending, pending] }));
-    void worktreeApi.create(pending.folder, pending.creationId, pending.args).catch(() => {
+    void worktreeAPI.create(pending.folder, pending.creationId, pending.args).catch(() => {
       const current = get().pending.find((p) => p.creationId === pending.creationId);
       if (current && !["failed", "canceled", "done"].includes(current.stage)) {
         set((s) => ({
@@ -130,7 +130,7 @@ export const useWorktreeStore = create<WorktreeStore>((set, get) => {
     },
 
     cancel: (creationId) => {
-      void worktreeApi.cancel(creationId).catch(() => undefined);
+      void worktreeAPI.cancel(creationId).catch(() => undefined);
     },
 
     retry: (creationId) => {
@@ -154,7 +154,7 @@ export const useWorktreeStore = create<WorktreeStore>((set, get) => {
 
     remove: async ({ folder, space, worktree, branch, deleteBranch }) => {
       try {
-        const result = await worktreeApi.remove(folder, space, worktree, deleteBranch);
+        const result = await worktreeAPI.remove(folder, space, worktree, deleteBranch);
         const notes: string[] = [];
         if (result.orphanDirectory)
           notes.push("Git had lost this worktree, so its folder was removed too.");

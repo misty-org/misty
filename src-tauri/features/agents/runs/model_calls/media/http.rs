@@ -4,7 +4,7 @@ use serde_json::Value;
 use crate::model_calls::error::{retryable_status, scrub, ModelError};
 
 pub(super) fn invalid_json(status: u16) -> ModelError {
-    ModelError::Api {
+    ModelError::API {
         status,
         message: "Invalid JSON response".into(),
         retryable: retryable_status(status),
@@ -26,7 +26,7 @@ pub(super) async fn read_bytes(response: reqwest::Response) -> Result<Vec<u8>, M
         .bytes()
         .await
         .map(|bytes| bytes.to_vec())
-        .map_err(|_| ModelError::Api {
+        .map_err(|_| ModelError::API {
             status,
             message: "Failed to read response as array buffer".into(),
             retryable: retryable_status(status),

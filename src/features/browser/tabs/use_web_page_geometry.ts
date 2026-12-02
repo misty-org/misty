@@ -5,9 +5,12 @@ import {
   onBrowserSettled,
 } from "@/features/app-windows";
 import { appZoomChangedEvent } from "@/shared/hooks/use_app_zoom";
-import { hideAdoptedBrowserPage, showAdoptedBrowserPage } from "../webviews/browser_adopted_pages";
-import { visibleBrowserBounds } from "../webviews/browser_host_bounds";
-import { requestBrowserWebviewLayoutByRuntimeId } from "../webviews/browser_runtime_sync";
+import {
+  hideAdoptedBrowserPage,
+  showAdoptedBrowserPage,
+} from "@/features/browser/webviews/browser_adopted_pages";
+import { visibleBrowserBounds } from "@/features/browser/webviews/browser_host_bounds";
+import { requestBrowserWebviewLayoutByRuntimeId } from "@/features/browser/webviews/browser_runtime_sync";
 
 export const webPageKey = (viewId: string) => `web-page:${viewId}`;
 

@@ -1,5 +1,5 @@
-import { useContextPanel } from "../context_panel_store";
-import { useChatFolders } from "../../shared-folders/chat_folder";
+import { useContextPanel } from "@/features/agents/context-panel/context_panel_store";
+import { useChatFolders } from "@/features/agents/shared-folders/chat_folder";
 import { useFileIndex, type IndexEntry } from "./file_index";
 import { joinPath, useFilesStore } from "./files_store";
 

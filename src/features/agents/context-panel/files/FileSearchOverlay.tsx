@@ -2,8 +2,8 @@
 import { Search, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { IconButton, Input, ChoiceGroup, SkeletonList, Surface, Text } from "@misty/ui";
-import { errorText } from "../project_api";
-import { filesApi, type SearchHit } from "./files_api";
+import { errorText } from "@/features/agents/context-panel/project_api";
+import { filesAPI, type SearchHit } from "./files_api";
 import { useFileIndex, type IndexEntry } from "./file_index";
 import { getFileTreeIconSvg } from "./file_icons";
 import { searchEntries, workspaceRelativePrefix } from "./file_search";
@@ -50,7 +50,7 @@ export function FileSearchOverlay({ searchRoot }: { searchRoot: string }) {
     let live = true;
     setPending(true);
     const timer = window.setTimeout(() => {
-      void filesApi
+      void filesAPI
         .searchText(searchRoot, needle)
         .then((found) => {
           if (!live) return;

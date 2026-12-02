@@ -1,11 +1,11 @@
 import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { browserHomeUrl } from "@/features/app-windows";
-import { agentPageBounds } from "../../tabs/agent_tab_records";
-import { browserTabAgentFileCapabilities } from "../../tabs/browser_tab_capabilities";
+import { agentPageBounds } from "@/features/agents/tabs/agent_tab_records";
+import { browserTabAgentFileCapabilities } from "@/features/agents/tabs/browser_tab_capabilities";
 import type { Execution } from "./local_execution_state";
-import { agentsDeviceSnapshot } from "../../personal/use_agents_store";
-import { ensureAgentDevice } from "../../personal/use_agent_device_store";
+import { agentsDeviceSnapshot } from "@/features/agents/personal/use_agents_store";
+import { ensureAgentDevice } from "@/features/agents/personal/use_agent_device_store";
 
 export async function createWorkspaceView(
   execution: Execution,

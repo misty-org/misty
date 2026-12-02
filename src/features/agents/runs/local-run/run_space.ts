@@ -1,7 +1,7 @@
 import { spacesSnapshot } from "@/features/app-windows";
-import { homeSpaceOf, spacesKnownFor } from "../../personal/agent_home_space";
-import { listPersonalAgents } from "../../personal/personal_agents_api";
-import { usePersonalAgentsStore } from "../../personal/personal_agents_store";
+import { homeSpaceOf, spacesKnownFor } from "@/features/agents/personal/agent_home_space";
+import { listPersonalAgents } from "@/features/agents/personal/personal_agents_api";
+import { usePersonalAgentsStore } from "@/features/agents/personal/personal_agents_store";
 
 export class HomeSpaceGone extends Error {}
 

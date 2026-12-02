@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { NoticeViewport, TooltipProvider } from "@misty/ui";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { SettingsContentProps } from "@/features/settings";
 
 const host = vi.hoisted(() => {
   const listeners = new Map<string, Set<(event: { payload: unknown }) => void>>();
@@ -37,8 +38,8 @@ vi.mock("@tauri-apps/api/event", () => ({
 }));
 vi.mock("@/api/cache/api_cache", async (original) => ({
   ...(await original<object>()),
-  readApiCache: async () => undefined,
-  writeApiCache: async () => undefined,
+  readAPICache: async () => undefined,
+  writeAPICache: async () => undefined,
 }));
 vi.mock("@/features/settings", () => ({
   DesktopSettingsRow: ({ label, children }: { label: string; children: ReactNode }) => (
@@ -50,7 +51,7 @@ vi.mock("@/features/settings", () => ({
     <div role="status" aria-label={`Waiting for ${label}`} />
   ),
 }));
-vi.mock("../settings/SettingsControls", () => ({
+vi.mock("@/features/settings/SettingsControls", () => ({
   DropdownControl: ({
     label,
     value,
@@ -110,10 +111,26 @@ function calls(command: string) {
   return invoked.mock.calls.filter(([name]) => name === command).map(([, args]) => args);
 }
 
+function settingsProps(more: Partial<SettingsContentProps> = {}): SettingsContentProps {
+  return {
+    document: {},
+    launchOnLogin: null,
+    working: false,
+    onSettingChange: vi.fn(),
+    onLoad: vi.fn(async () => undefined),
+    onShortcutChange: vi.fn(async () => undefined),
+    onShortcutReassign: vi.fn(async () => undefined),
+    onResetShortcuts: vi.fn(async () => undefined),
+    shortcuts: null,
+    app: null,
+    ...more,
+  };
+}
+
 const show = () =>
   render(
     <TooltipProvider>
-      <PetsSection {...({ working: false } as never)} />
+      <PetsSection {...settingsProps()} />
       <NoticeViewport />
     </TooltipProvider>,
   );

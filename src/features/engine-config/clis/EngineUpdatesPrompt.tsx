@@ -15,8 +15,12 @@ import {
   Spinner,
   Text,
 } from "@misty/ui";
-import { ENGINE_NAMES, OFFERED_ENGINES, type EngineId } from "../channels/engines";
-import { cliApi, type CliVersionStatus } from "./api";
+import {
+  ENGINE_NAMES,
+  OFFERED_ENGINES,
+  type EngineId,
+} from "@/features/engine-config/channels/engines";
+import { cliAPI, type CliVersionStatus } from "./api";
 import { hasCliUpdate, noteCliStatus } from "./use_cli_version_status";
 
 const startDelayMs = 15_000;
@@ -50,7 +54,7 @@ export function EngineUpdatesPrompt({ accountScope }: { accountScope: string }) 
     const timer = setTimeout(() => {
       if (!claimCheck()) return;
       void Promise.all(
-        OFFERED_ENGINES.map((engine) => cliApi.status(engine).catch(() => null)),
+        OFFERED_ENGINES.map((engine) => cliAPI.status(engine).catch(() => null)),
       ).then((statuses) => {
         if (closed) return;
         for (const status of statuses) if (status) noteCliStatus(status);
@@ -69,7 +73,7 @@ export function EngineUpdatesPrompt({ accountScope }: { accountScope: string }) 
       if (outcomes[engine] === "done") continue;
       setOutcomes((current) => ({ ...current, [engine]: "updating" }));
       try {
-        await cliApi.update(engine, `startup-${engine}-${Date.now()}`);
+        await cliAPI.update(engine, `startup-${engine}-${Date.now()}`);
         setOutcomes((current) => ({ ...current, [engine]: "done" }));
       } catch {
         setOutcomes((current) => ({ ...current, [engine]: "failed" }));

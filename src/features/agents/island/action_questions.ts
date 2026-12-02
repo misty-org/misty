@@ -2,9 +2,9 @@ import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow, UserAttentionType } from "@tauri-apps/api/window";
 import { useMemo } from "react";
 import { create } from "zustand";
-import { rememberSiteGrant } from "../grants/local_site_grants";
+import { rememberSiteGrant } from "@/features/agents/grants/local_site_grants";
 import { hasTauriInternals } from "@/shared/platform/tauri";
-import { startTellingNativeTheAccount } from "../personal/agent_account";
+import { startTellingNativeTheAccount } from "@/features/agents/personal/agent_account";
 
 export interface ActionQuestion {
   id: string;

@@ -83,7 +83,10 @@ fn codex_comes_from_its_release_as_its_scripts_fetch_it() {
 #[test]
 fn antigravity_comes_from_its_manifest_checked_against_its_sha512() {
     let platform = |os, arch| antigravity::agy_platform(target(os, arch));
-    assert_eq!(platform("macos", "aarch64").as_deref(), Some("darwin_arm64"));
+    assert_eq!(
+        platform("macos", "aarch64").as_deref(),
+        Some("darwin_arm64")
+    );
     assert_eq!(
         platform("windows", "x86_64").as_deref(),
         Some("windows_amd64")

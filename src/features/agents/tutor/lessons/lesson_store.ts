@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { localChats } from "../../conversations/state/local_chats";
+import { localChats } from "@/features/agents/conversations/state/local_chats";
 import { applyLessonReply } from "./lesson_router";
 import type { Course, CoursePlan, Lesson, LessonPatch, LessonRoute } from "./lesson_types";
 

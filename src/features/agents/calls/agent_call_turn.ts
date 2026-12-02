@@ -1,9 +1,9 @@
 import type { AgentProfile } from "@/shared/schemas";
-import { runtimeAiApi } from "@/features/agents/agents_runtime";
-import { useMistyStore } from "../conversations/state/use_misty_store";
-import { SpokenSentences, spokenParts } from "../tutor/cursor/companion_sentences";
-import { handOff, handoffAgents } from "../tutor/cursor/tutor_handoff";
-import { uploadMistyImage } from "../conversations/composer/misty_image_attachments";
+import { runtimeAiAPI } from "@/features/agents/agents_runtime";
+import { useMistyStore } from "@/features/agents/conversations/state/use_misty_store";
+import { SpokenSentences, spokenParts } from "@/features/agents/tutor/cursor/companion_sentences";
+import { handOff, handoffAgents } from "@/features/agents/tutor/cursor/tutor_handoff";
+import { uploadMistyImage } from "@/features/agents/conversations/composer/misty_image_attachments";
 
 const answerWaitMs = 10 * 60 * 1000;
 
@@ -124,7 +124,7 @@ function callTurn(
     });
     invocation = started.invocationId;
     if (stopped) {
-      void runtimeAiApi.cancelInvocation(invocation).catch(() => undefined);
+      void runtimeAiAPI.cancelInvocation(invocation).catch(() => undefined);
       return;
     }
     const sentences = new SpokenSentences((sentence) => {
@@ -176,7 +176,7 @@ function callTurn(
     stop() {
       if (stopped) return;
       stopped = true;
-      if (invocation) void runtimeAiApi.cancelInvocation(invocation).catch(() => undefined);
+      if (invocation) void runtimeAiAPI.cancelInvocation(invocation).catch(() => undefined);
       halt();
     },
   };

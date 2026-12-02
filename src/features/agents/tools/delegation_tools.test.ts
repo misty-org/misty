@@ -11,7 +11,7 @@ const run = vi.hoisted(() => ({
   published: [] as { type: string; delegation?: { children: unknown[] } }[],
 }));
 vi.mock("@/features/agents/runs/invocations/api", () => ({
-  aiSurfaceApi: {
+  aiSurfaceAPI: {
     createInvocation: async (input: Record<string, unknown>) => {
       run.created.push(input);
       return { invocationId: `child-${run.created.length}` };

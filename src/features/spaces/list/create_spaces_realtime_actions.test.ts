@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Space } from "../api/dto/entities";
+import type { Space } from "@/features/spaces/api/dto/entities";
 import { resetSpacesAccountState, useSpacesStore } from "./use_spaces_store";
-import { readRealtimeCursor } from "../api/realtime_cursor";
+import { readRealtimeCursor } from "@/features/spaces/api/realtime_cursor";
 import {
   leaveViewingPlace,
   sendAgentStatuses,
@@ -23,7 +23,7 @@ const api = vi.hoisted(() => ({
 }));
 
 vi.mock("@/features/spaces/api/api", () => ({
-  resolveSpacesApiBase: vi.fn(async () => "https://spaces.test/api/"),
+  resolveSpacesAPIBase: vi.fn(async () => "https://spaces.test/api/"),
   spaceRequest: vi.fn(),
   SpaceRequestError: class SpaceRequestError extends Error {
     constructor(
@@ -33,7 +33,7 @@ vi.mock("@/features/spaces/api/api", () => ({
       super(message);
     }
   },
-  spacesApi: api,
+  spacesAPI: api,
 }));
 
 class FakeWebSocket {
@@ -153,7 +153,11 @@ describe("the Spaces realtime connection", () => {
 
   it("shows who is viewing each Space", async () => {
     const socket = await connected();
-    socket.message({ type: "presence", space_id: "s1", viewers: [{ user_id: "u2", active: true }] });
+    socket.message({
+      type: "presence",
+      space_id: "s1",
+      viewers: [{ user_id: "u2", active: true }],
+    });
     expect(useSpacesStore.getState().presenceBySpace.s1).toEqual([{ user_id: "u2", active: true }]);
   });
 
@@ -183,7 +187,13 @@ describe("the Spaces realtime connection", () => {
   it("ignores a stop for someone who wasn't typing", async () => {
     const socket = await connected();
     const before = useSpacesStore.getState().typingByConversation;
-    socket.message({ type: "typing", space_id: "s1", conversation_id: "", user_id: "u9", active: false });
+    socket.message({
+      type: "typing",
+      space_id: "s1",
+      conversation_id: "",
+      user_id: "u9",
+      active: false,
+    });
     expect(useSpacesStore.getState().typingByConversation).toBe(before);
   });
 
@@ -267,8 +277,18 @@ describe("the Spaces realtime connection", () => {
   it("forgets presence, typing and voice when the socket drops, then reconnects", async () => {
     vi.useFakeTimers();
     const socket = await connected();
-    socket.message({ type: "presence", space_id: "s1", viewers: [{ user_id: "u2", active: true }] });
-    socket.message({ type: "typing", space_id: "s1", conversation_id: "", user_id: "u2", active: true });
+    socket.message({
+      type: "presence",
+      space_id: "s1",
+      viewers: [{ user_id: "u2", active: true }],
+    });
+    socket.message({
+      type: "typing",
+      space_id: "s1",
+      conversation_id: "",
+      user_id: "u2",
+      active: true,
+    });
     useVoicePresence.setState({ bySpace: { s1: { v: ["u2"] } } });
 
     socket.onerror?.();

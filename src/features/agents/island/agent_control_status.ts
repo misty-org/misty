@@ -1,8 +1,8 @@
 import { cn } from "@misty/ui";
-import type { useMistyStore } from "../conversations/state/use_misty_store";
-import type { GlobalAiMessage } from "../conversations/state/conversation_types";
-import type { Execution } from "../runs/local-execution/local_execution_state";
-import { toolLabel } from "../progress/progress_timeline";
+import type { useMistyStore } from "@/features/agents/conversations/state/use_misty_store";
+import type { GlobalAiMessage } from "@/features/agents/conversations/state/conversation_types";
+import type { Execution } from "@/features/agents/runs/local-execution/local_execution_state";
+import { toolLabel } from "@/features/agents/progress/progress_timeline";
 
 export const islandClass = cn(
   "pointer-events-auto fixed inset-x-0 bottom-4 layer-workspace-overlay mx-auto flex flex-col gap-2",

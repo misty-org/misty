@@ -84,7 +84,7 @@ pub async fn browser_webview_create(
             &initial_bindings,
         ))
         .initialization_script(browser_status_script(&shortcut_token))
-        .initialization_script(kiri::page_script())
+        .initialization_script(web_api::page_script())
         .initialization_script(misty_page_runtime::PAGE);
     let builder = if is_agent_page(&request.id) {
         builder.initialization_script(misty_page_runtime::WEBMCP)
@@ -131,7 +131,7 @@ pub async fn browser_webview_create(
     };
     #[cfg(target_os = "macos")]
     crate::browser::pages::first_paint::clear_canvas_until_drawn(&webview);
-    crate::browser::kiri_link::host_messages::install(&webview)?;
+    crate::browser::web_api_link::host_messages::install(&webview)?;
     crate::browser::agent_pages::frames::install(&webview)?;
     crate::browser::page_media::install(&webview)?;
     crate::browser::file_inputs::install(&webview)?;

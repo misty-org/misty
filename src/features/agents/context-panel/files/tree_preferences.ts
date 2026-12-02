@@ -1,8 +1,11 @@
 // Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong).
 import { create } from "zustand";
 import { announceDeviceSetting, onDeviceSettingChange } from "@/shared/lib/device_setting";
-import { agentAccountId } from "../../personal/agent_account";
-import { readDeviceState, updateDeviceState } from "../folders/device_state";
+import { agentAccountId } from "@/features/agents/personal/agent_account";
+import {
+  readDeviceState,
+  updateDeviceState,
+} from "@/features/agents/context-panel/folders/device_state";
 
 interface TreePreferencesDocument {
   hideIgnored?: boolean;

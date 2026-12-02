@@ -13,7 +13,10 @@ fn view<T>(run: &str, read: impl FnOnce(&RunView) -> T) -> Option<T> {
 }
 
 fn open_tools(run: &str) -> Vec<String> {
-    view(run, |view| view.tools.iter().map(|tool| tool.name.clone()).collect()).unwrap_or_default()
+    view(run, |view| {
+        view.tools.iter().map(|tool| tool.name.clone()).collect()
+    })
+    .unwrap_or_default()
 }
 
 #[test]
@@ -23,9 +26,21 @@ fn the_answer_gathers_deltas_and_separates_whole_messages() {
     route(&event(&run, "delta", json!("Hello")));
     route(&event(&run, "delta", json!("")));
     route(&event(&run, "delta", json!(" there.")));
-    route(&event(&run, "message", json!({ "role": "assistant", "text": "Second part." })));
-    route(&event(&run, "message", json!({ "role": "assistant", "text": "   " })));
-    route(&event(&run, "message", json!({ "role": "user", "text": "ignored" })));
+    route(&event(
+        &run,
+        "message",
+        json!({ "role": "assistant", "text": "Second part." }),
+    ));
+    route(&event(
+        &run,
+        "message",
+        json!({ "role": "assistant", "text": "   " }),
+    ));
+    route(&event(
+        &run,
+        "message",
+        json!({ "role": "user", "text": "ignored" }),
+    ));
     assert_eq!(
         view(&run, |view| view.answer.clone()).unwrap(),
         "Hello there.\n\nSecond part."
@@ -56,25 +71,53 @@ fn a_session_model_and_scope_are_kept_for_the_run() {
     open(&run, false);
     route(&json!({ "runId": run, "kind": "delta", "data": "x", "sessionId": "s-1" }));
     route(&event(&run, "session", json!("s-1")));
-    assert_eq!(view(&run, |view| view.session.clone()).unwrap().as_deref(), Some("s-1"));
+    assert_eq!(
+        view(&run, |view| view.session.clone()).unwrap().as_deref(),
+        Some("s-1")
+    );
     route(&event(&run, "session", json!("s-2")));
-    assert_eq!(view(&run, |view| view.session.clone()).unwrap().as_deref(), Some("s-2"));
+    assert_eq!(
+        view(&run, |view| view.session.clone()).unwrap().as_deref(),
+        Some("s-2")
+    );
     route(&event(&run, "model", json!("opus")));
-    assert_eq!(view(&run, |view| view.model.clone()).unwrap().as_deref(), Some("opus"));
-    route(&event(&run, "usage", json!({ "used": 1200, "window": 200000, "model": "sonnet", "input_tokens": 1000, "cached_input_tokens": 400, "cost_usd": 0.01, "reasoning_output_tokens": 5 })));
+    assert_eq!(
+        view(&run, |view| view.model.clone()).unwrap().as_deref(),
+        Some("opus")
+    );
+    route(&event(
+        &run,
+        "usage",
+        json!({ "used": 1200, "window": 200000, "model": "sonnet", "input_tokens": 1000, "cached_input_tokens": 400, "cost_usd": 0.01, "reasoning_output_tokens": 5 }),
+    ));
     assert!(view(&run, |view| view.sized).unwrap());
-    assert_eq!(view(&run, |view| view.model.clone()).unwrap().as_deref(), Some("sonnet"));
+    assert_eq!(
+        view(&run, |view| view.model.clone()).unwrap().as_deref(),
+        Some("sonnet")
+    );
     route(&event(&run, "scope", json!({ "parent": "tool-9" })));
-    assert_eq!(view(&run, |view| view.parent.clone()).unwrap().as_deref(), Some("tool-9"));
+    assert_eq!(
+        view(&run, |view| view.parent.clone()).unwrap().as_deref(),
+        Some("tool-9")
+    );
     for (kind, data) in [
         ("warn", json!("slow")),
-        ("retry", json!({ "attempt": 2, "max": 5, "message": "overloaded" })),
+        (
+            "retry",
+            json!({ "attempt": 2, "max": 5, "message": "overloaded" }),
+        ),
         ("compaction", json!({ "active": true })),
-        ("question", json!({ "requestId": "q", "input": { "questions": [] } })),
+        (
+            "question",
+            json!({ "requestId": "q", "input": { "questions": [] } }),
+        ),
         ("question_settled", json!({ "requestId": "q" })),
         ("plan_draft", json!({ "planId": "p", "text": "1. do" })),
         ("plan_review", json!({ "planId": "p" })),
-        ("plan_review_settled", json!({ "planId": "p", "status": "approved" })),
+        (
+            "plan_review_settled",
+            json!({ "planId": "p", "status": "approved" }),
+        ),
         ("effort", json!("high")),
         ("served", json!({ "model": "m" })),
         ("launch", json!({ "model": "m" })),
@@ -82,7 +125,10 @@ fn a_session_model_and_scope_are_kept_for_the_run() {
         ("session_mode", json!("plan")),
         ("session_choice", json!({ "model": "m" })),
         ("todos", json!({ "items": [], "explanation": "why" })),
-        ("helper", json!({ "id": "h", "title": "Sub", "summary": "done" })),
+        (
+            "helper",
+            json!({ "id": "h", "title": "Sub", "summary": "done" }),
+        ),
         ("turn_resumed", json!({})),
         ("something_new", json!({})),
     ] {
@@ -111,19 +157,47 @@ fn tools_open_and_close_by_their_wire_id() {
     let run = run_id("tools");
     open(&run, false);
     route(&event(&run, "delta", json!("before a tool")));
-    route(&event(&run, "message", json!({ "role": "tool", "text": "Read", "toolCallId": "w1", "args": { "file_path": "/a.rs" } })));
-    route(&event(&run, "message", json!({ "role": "tool", "text": "Bash", "toolCallId": "w2" })));
+    route(&event(
+        &run,
+        "message",
+        json!({ "role": "tool", "text": "Read", "toolCallId": "w1", "args": { "file_path": "/a.rs" } }),
+    ));
+    route(&event(
+        &run,
+        "message",
+        json!({ "role": "tool", "text": "Bash", "toolCallId": "w2" }),
+    ));
     assert_eq!(open_tools(&run), ["Read", "Bash"]);
     assert_eq!(view(&run, |view| view.answer.clone()).unwrap(), "");
-    route(&event(&run, "message", json!({ "role": "tool", "text": "Read", "toolCallId": "w1", "patch": true, "args": { "file_path": "/b.rs" } })));
+    route(&event(
+        &run,
+        "message",
+        json!({ "role": "tool", "text": "Read", "toolCallId": "w1", "patch": true, "args": { "file_path": "/b.rs" } }),
+    ));
     assert_eq!(open_tools(&run), ["Read", "Bash"]);
-    route(&event(&run, "message", json!({ "role": "tool", "text": "Read", "toolCallId": "w1", "patch": true, "result": "file text" })));
+    route(&event(
+        &run,
+        "message",
+        json!({ "role": "tool", "text": "Read", "toolCallId": "w1", "patch": true, "result": "file text" }),
+    ));
     assert_eq!(open_tools(&run), ["Bash"]);
-    route(&event(&run, "permission_denied", json!({ "tool": "Bash", "toolUseId": "w2", "message": "" })));
+    route(&event(
+        &run,
+        "permission_denied",
+        json!({ "tool": "Bash", "toolUseId": "w2", "message": "" }),
+    ));
     assert!(open_tools(&run).is_empty());
-    route(&event(&run, "message", json!({ "role": "tool", "text": "Grep", "toolCallId": "late", "patch": true, "result": { "isError": true } })));
+    route(&event(
+        &run,
+        "message",
+        json!({ "role": "tool", "text": "Grep", "toolCallId": "late", "patch": true, "result": { "isError": true } }),
+    ));
     assert!(open_tools(&run).is_empty());
-    route(&event(&run, "message", json!({ "role": "tool", "text": "Write", "toolCallId": "w3" })));
+    route(&event(
+        &run,
+        "message",
+        json!({ "role": "tool", "text": "Write", "toolCallId": "w3" }),
+    ));
     assert_eq!(open_tools(&run), ["Write"]);
     route(&event(&run, "done", json!({})));
     assert!(view(&run, |_| ()).is_none());
@@ -150,7 +224,9 @@ fn a_run_with_background_work_parks_and_resumes_on_its_next_turn() {
     route(&event(&run, "done", json!({})));
     assert!(view(&run, |_| ()).is_none());
     assert_eq!(
-        held(&PARKED).get(&run).map(|(chat, _, pending)| (chat.clone(), *pending)),
+        held(&PARKED)
+            .get(&run)
+            .map(|(chat, _, pending)| (chat.clone(), *pending)),
         Some((run.clone(), 2))
     );
 
@@ -175,7 +251,11 @@ fn a_warm_run_parks_but_a_stopped_or_failed_one_never_does() {
 
     let stopped = run_id("stopped");
     open(&stopped, true);
-    route(&event(&stopped, "background_tasks", json!({ "pending": 1 })));
+    route(&event(
+        &stopped,
+        "background_tasks",
+        json!({ "pending": 1 }),
+    ));
     cancel(&stopped);
     assert!(!held(&PARKED).contains_key(&stopped));
 
@@ -201,7 +281,10 @@ fn an_engine_run_can_speak_for_a_chat_run() {
     assert_eq!(chat_run_of(&engine), chat);
     assert_eq!(engine_run_of(&chat), engine);
     route(&event(&engine, "delta", json!("via alias")));
-    assert_eq!(view(&chat, |view| view.answer.clone()).unwrap(), "via alias");
+    assert_eq!(
+        view(&chat, |view| view.answer.clone()).unwrap(),
+        "via alias"
+    );
     unredirect(&engine);
     assert_eq!(chat_run_of(&engine), engine);
     assert_eq!(engine_run_of(&chat), chat);

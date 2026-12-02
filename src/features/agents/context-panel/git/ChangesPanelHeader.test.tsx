@@ -1,8 +1,12 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("../files/files_store", () => ({ useFilesStore: { getState: () => ({}) } }));
-vi.mock("../../runs/local-run/local_run_events", () => ({ watchAllRunEvents: () => () => {} }));
+vi.mock("@/features/agents/context-panel/files/files_store", () => ({
+  useFilesStore: { getState: () => ({}) },
+}));
+vi.mock("@/features/agents/runs/local-run/local_run_events", () => ({
+  watchAllRunEvents: () => () => {},
+}));
 
 import { NoticeViewport } from "@misty/ui";
 import { ChangesPanelHeader } from "./ChangesPanelHeader";
@@ -125,7 +129,9 @@ describe("ChangesPanelHeader", () => {
     openBranches();
     fireEvent.click(await screen.findByText("New branch"));
     const name = screen.getByLabelText("Branch name");
-    expect((screen.getByRole("button", { name: "Create" }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole("button", { name: "Create" }) as HTMLButtonElement).disabled).toBe(
+      true,
+    );
     fireEvent.change(name, { target: { value: " fix/header " } });
     fireEvent.click(screen.getByRole("button", { name: "Create" }));
     await vi.waitFor(() => expect(git.createBranch).toHaveBeenCalledWith("/repo", "fix/header"));

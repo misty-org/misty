@@ -6,13 +6,13 @@ import { ErrorState, SidePanelHeader, Text, lazyTool, ToolSuspense } from "@mist
 import type { ContextPanelSurface } from "./context_panel_store";
 import { FilesBreadcrumbs } from "./files/FilesBreadcrumbs";
 import { FilesPanel } from "./files/FilesPanel";
-import { useChatFolder } from "../shared-folders/chat_folder";
+import { useChatFolder } from "@/features/agents/shared-folders/chat_folder";
 import { ChatFolderPicker } from "./ChatFolderPicker";
 import { ChangesPanel } from "./git/ChangesPanel";
 import { LaunchScriptButton } from "./launch-script/LaunchScriptActions";
 import { OpenInMenu } from "./open-app/OpenInMenu";
 import { ContextPanelSkeleton } from "./PanelSkeletons";
-import { StepsPanel } from "../activity/StepsPanel";
+import { StepsPanel } from "@/features/agents/activity/StepsPanel";
 import { WorktreesButton } from "./worktree/WorktreesButton";
 import { terminalChatKey } from "./terminal/terminal_store";
 import "./code_views.css";

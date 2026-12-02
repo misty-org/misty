@@ -1,6 +1,5 @@
 import { IconButton } from "@misty/ui";
 import { ArrowLeft, ArrowRight, RotateCw, X } from "lucide-react";
-import { browserToolbarStyles } from "./browser_toolbar_styles";
 
 export function BrowserNavigationButtons(props: {
   canGoBack: boolean;
@@ -12,7 +11,7 @@ export function BrowserNavigationButtons(props: {
   onReload(): void;
 }) {
   return (
-    <div className={browserToolbarStyles.group}>
+    <>
       <IconButton label="Back" disabled={!props.canGoBack} onClick={() => props.onTravel(-1)}>
         <ArrowLeft />
       </IconButton>
@@ -24,8 +23,8 @@ export function BrowserNavigationButtons(props: {
         disabled={!props.showStop && props.reloadDisabled}
         onClick={props.showStop ? props.onStop : props.onReload}
       >
-        {props.showStop ? <X /> : <RotateCw {...browserToolbarStyles.roundIcon} />}
+        {props.showStop ? <X /> : <RotateCw />}
       </IconButton>
-    </div>
+    </>
   );
 }

@@ -1,5 +1,5 @@
 // Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong).
-import { useFileIndex, type IndexEntry } from "../../../context-panel/files/file_index";
+import { useFileIndex, type IndexEntry } from "@/features/agents/context-panel/files/file_index";
 
 const MENTION_MENU_LIMIT = 50;
 

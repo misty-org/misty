@@ -44,7 +44,8 @@ vi.mock("./explore_updates", () => ({
 }));
 vi.mock("./ExploreHeld", () => ({
   HeldEngines: () => null,
-  HeldSkillsAndPlugins: () => null,
+  HeldSkills: () => null,
+  HeldPlugins: () => null,
   HeldSpeech: () => null,
   NothingYet: () => <p>Nothing here yet</p>,
   SkillLogo: () => null,
@@ -75,7 +76,7 @@ vi.mock("@/features/engine-config/clis", () => ({
   updateCli: s.updateCli,
   versionText: (version: string) => `v${version}`,
 }));
-vi.mock("@/features/engine-config/skills", () => ({ skillsHubApi: { install: s.hubInstall } }));
+vi.mock("@/features/engine-config/skills", () => ({ skillsHubAPI: { install: s.hubInstall } }));
 vi.mock("@/features/models", () => ({
   useModelStore: (select: (state: typeof s.modelState) => unknown) => select(s.modelState),
 }));
@@ -174,12 +175,33 @@ it("updates each kind of thing and says when it is done or failed", async () => 
   s.apps = installedApps({ install, listed: [app("a"), app("kept")], versionOf: () => "1.0" });
   s.appRows = [{ app: app("a"), from: "1.0" }];
   s.engines = {
-    rows: [{ engine: { id: "claude", name: "Claude Code" }, status: { localVersion: "1", latestVersion: "2" } }],
+    rows: [
+      {
+        engine: { id: "claude", name: "Claude Code" },
+        status: { localVersion: "1", latestVersion: "2" },
+      },
+    ],
     settled: true,
   };
   s.skills.rows = [
-    { id: "s1", name: "Writer", entry: { id: "w" }, targets: ["claude"], repoOwner: "acme", repoName: "skills" },
-    { id: "s2", name: "Linter", description: "Lints", targets: [], repoOwner: "o", repoName: "r", key: "k", directory: "d" },
+    {
+      id: "s1",
+      name: "Writer",
+      entry: { id: "w" },
+      targets: ["claude"],
+      repoOwner: "acme",
+      repoName: "skills",
+    },
+    {
+      id: "s2",
+      name: "Linter",
+      description: "Lints",
+      targets: [],
+      repoOwner: "o",
+      repoName: "r",
+      key: "k",
+      directory: "d",
+    },
   ];
   s.plugins.rows = [{ id: "p1", name: "Toolkit" }];
   s.speech = [{ id: "whisper", name: "Whisper", packageKey: "w" }];
@@ -194,14 +216,20 @@ it("updates each kind of thing and says when it is done or failed", async () => 
   });
   fireEvent.click(screen.getByRole("button", { name: "Update all" }));
   await waitFor(() => expect(install).toHaveBeenCalledWith("a", "2.0", []));
-  await waitFor(() => expect(s.updateCli).toHaveBeenCalledWith("claude", expect.stringContaining("explore-claude")));
+  await waitFor(() =>
+    expect(s.updateCli).toHaveBeenCalledWith("claude", expect.stringContaining("explore-claude")),
+  );
   expect(s.installSkill).toHaveBeenCalledWith({ id: "w" }, ["claude"]);
   expect(s.hubInstall).toHaveBeenCalledWith(
     expect.objectContaining({ key: "k", repoBranch: "main", directory: "d" }),
     ["claude", "codex"],
     false,
   );
-  await waitFor(() => expect(document.body.textContent).toContain("Toolkit couldn't be updated: it has changes of its own."));
+  await waitFor(() =>
+    expect(document.body.textContent).toContain(
+      "Toolkit couldn't be updated: it has changes of its own.",
+    ),
+  );
   await waitFor(() => expect(document.body.textContent).toContain("Checksum mismatch"));
 });
 

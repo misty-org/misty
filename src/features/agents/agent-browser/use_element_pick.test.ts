@@ -3,10 +3,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const m = vi.hoisted(() => ({ invoke: vi.fn(), setQuery: vi.fn(), query: "" }));
 vi.mock("@/native/invoke", () => ({ invoke: m.invoke }));
-vi.mock("../conversations/state/use_misty_store", () => ({
+vi.mock("@/features/agents/conversations/state/use_misty_store", () => ({
   useMistyStore: { getState: () => ({ query: m.query, setQuery: m.setQuery }) },
 }));
-vi.mock("../context-panel/project_api", () => ({ errorText: (reason: Error) => reason.message }));
+vi.mock("@/features/agents/context-panel/project_api", () => ({
+  errorText: (reason: Error) => reason.message,
+}));
 
 import { useElementPick } from "./use_element_pick";
 
@@ -54,7 +56,9 @@ describe("useElementPick", () => {
   it("cancels a pick in progress when toggled again or when the page changes", async () => {
     let finish: (value: unknown) => void = () => undefined;
     m.invoke.mockImplementation((command: string) =>
-      command === "browser_page_pick" ? new Promise((resolve) => (finish = resolve)) : Promise.resolve(),
+      command === "browser_page_pick"
+        ? new Promise((resolve) => (finish = resolve))
+        : Promise.resolve(),
     );
     const { result, rerender } = renderHook(({ page }) => useElementPick(page, local, false), {
       initialProps: { page: "a" },
@@ -81,7 +85,9 @@ describe("useElementPick", () => {
   });
 
   it("keeps nothing when the pick comes back empty", async () => {
-    m.invoke.mockImplementation(async (command: string) => (command === "browser_page_pick" ? null : undefined));
+    m.invoke.mockImplementation(async (command: string) =>
+      command === "browser_page_pick" ? null : undefined,
+    );
     const { result } = renderHook(() => useElementPick("page", local, false));
     act(() => result.current.toggle());
     await vi.waitFor(() => expect(result.current.picking).toBe(false));

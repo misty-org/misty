@@ -1,18 +1,10 @@
-import { Archive, ArrowDown, ArrowUp, Download, Pencil, Plus, Trash2, Upload } from "lucide-react";
+import { Archive, Download, Pencil, Plus, Trash2, Upload } from "lucide-react";
 import { useState } from "react";
 import {
   Button,
   Checkbox,
   ChoiceTile,
-  Dialog,
-  DialogBody,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  Field,
   FramedBar,
-  IconButton,
   Input,
   ListRow,
   MenuItem,
@@ -21,46 +13,28 @@ import {
   PopoverContent,
   PopoverTrigger,
   RowGroupStack,
-  RowTools,
   SettingsRow,
   SettingsSection,
   Switch,
-  TaskStatusMark,
   Text,
-  Textarea,
-  notify,
   projectIconNames,
   projectIcons,
-  taskStatusName,
 } from "@misty/ui";
-import { pickFile } from "@/shared/lib/file_pick";
-import { tasksApi } from "./tasks_api";
+import { tasksAPI } from "./tasks_api";
 import { fieldIcons } from "./TaskFieldValue";
 import { PersonOrAgentFace, type TaskPeople } from "./TaskFace";
 import {
   defaultColumns,
   type ColumnKind,
-  type FieldKind,
   type ProjectField,
   type ProjectSetup,
   type SpaceProject,
   type SpaceTask,
-  type TaskPriority,
-  type TaskStatus,
 } from "./task_types";
-
-const kinds: ColumnKind[] = ["todo", "in_progress", "in_review", "done"];
-const fieldKindNames: Record<FieldKind, string> = {
-  text: "Text",
-  number: "Number",
-  date: "Date",
-  select: "Dropdown",
-  multiselect: "Dropdown, several",
-  checkbox: "Checkbox",
-};
-
-const failed = (fallback: string) => (error: unknown) =>
-  notify({ message: error instanceof Error ? error.message : fallback, tone: "error" });
+import { exportTasks, importTasks } from "./project_transfer";
+import { failed } from "./task_errors";
+import { FieldDialog, fieldKindNames } from "./ProjectFieldDialog";
+import { ProjectColumnsSection } from "./ProjectColumnsSection";
 
 function SavedInput({
   label,
@@ -80,7 +54,8 @@ function SavedInput({
     if (draft === null) return;
     const next = draft.trim();
     setDraft(null);
-    if (next && next !== value) void onSave(next).catch(failed(`The ${label.toLowerCase()} didn't save.`));
+    if (next && next !== value)
+      void onSave(next).catch(failed(`The ${label.toLowerCase()} didn't save.`));
   };
   return (
     <div className="w-60">
@@ -88,7 +63,9 @@ function SavedInput({
         aria-label={label}
         value={draft ?? value}
         maxLength={maxLength}
-        onChange={(event) => setDraft(transform ? transform(event.target.value) : event.target.value)}
+        onChange={(event) =>
+          setDraft(transform ? transform(event.target.value) : event.target.value)
+        }
         onBlur={commit}
         onKeyDown={(event) => {
           if (event.key === "Enter") commit();
@@ -97,225 +74,6 @@ function SavedInput({
       />
     </div>
   );
-}
-
-function FieldDialog({
-  start,
-  onSave,
-  onClose,
-}: {
-  start?: ProjectField;
-  onSave(field: Omit<ProjectField, "position">): Promise<unknown>;
-  onClose(): void;
-}) {
-  const [name, setName] = useState(start?.name ?? "");
-  const [kind, setKind] = useState<FieldKind>(start?.kind ?? "text");
-  const [options, setOptions] = useState((start?.options ?? []).join("\n"));
-  const [hidden, setHidden] = useState<string[]>(start?.hidden_options ?? []);
-  const [required, setRequired] = useState(start?.required ?? false);
-  const [fallback, setFallback] = useState(start?.default_value ?? "");
-  const [error, setError] = useState("");
-  const choice = kind === "select" || kind === "multiselect";
-  const list = options
-    .split("\n")
-    .map((option) => option.trim())
-    .filter((option, index, all) => option && all.indexOf(option) === index);
-  const kindsAllowed: FieldKind[] = start
-    ? start.kind === "select" || start.kind === "multiselect"
-      ? ["select", "multiselect"]
-      : [start.kind]
-    : (Object.keys(fieldKindNames) as FieldKind[]);
-  const save = async () => {
-    if (!name.trim()) return;
-    if (choice && !list.length) {
-      setError("A dropdown needs at least one option.");
-      return;
-    }
-    if (required && !fallback.trim()) {
-      setError("A required field needs a default, given to tasks without a value.");
-      return;
-    }
-    try {
-      await onSave({
-        id: start?.id ?? "",
-        name: name.trim(),
-        kind,
-        options: choice ? list : [],
-        hidden_options: choice ? hidden.filter((item) => list.includes(item)) : [],
-        required,
-        default_value: fallback.trim(),
-      });
-      onClose();
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "The field couldn't be saved.");
-    }
-  };
-  return (
-    <Dialog open onOpenChange={(open) => (open ? undefined : onClose())}>
-      <DialogContent size="lg">
-        <DialogHeader>
-          <DialogTitle>{start ? `Edit ${start.name}` : "New field"}</DialogTitle>
-        </DialogHeader>
-        <DialogBody className="flex flex-col gap-4">
-          <div className="grid grid-cols-2 gap-3">
-            <Field label="Name">
-              <Input autoFocus value={name} maxLength={40} onChange={(event) => setName(event.target.value)} />
-            </Field>
-            <Field label="Type">
-              <OptionSelect
-                value={kind}
-                disabled={kindsAllowed.length === 1}
-                onValueChange={(value) => setKind(value as FieldKind)}
-                options={kindsAllowed.map((value) => ({ value, label: fieldKindNames[value] }))}
-              />
-            </Field>
-          </div>
-          {choice ? (
-            <Field label="Options, one a line">
-              <Textarea rows={5} value={options} onChange={(event) => setOptions(event.target.value)} />
-            </Field>
-          ) : null}
-          {choice && list.length ? (
-            <SettingsSection title="Offered on new picks">
-              {list.map((option) => (
-                <SettingsRow key={option} label={option}>
-                  <Switch
-                    aria-label={`Offer ${option}`}
-                    checked={!hidden.includes(option)}
-                    onCheckedChange={(on) =>
-                      setHidden((previous) => (on ? previous.filter((item) => item !== option) : [...previous, option]))
-                    }
-                  />
-                </SettingsRow>
-              ))}
-            </SettingsSection>
-          ) : null}
-          <div className="grid grid-cols-2 gap-3">
-            <Field label="Default">
-              {choice ? (
-                <OptionSelect
-                  value={fallback}
-                  onValueChange={setFallback}
-                  options={[{ value: "", label: "None" }, ...list.map((option) => ({ value: kind === "multiselect" ? JSON.stringify([option]) : option, label: option }))]}
-                />
-              ) : kind === "checkbox" ? (
-                <OptionSelect
-                  value={fallback}
-                  onValueChange={setFallback}
-                  options={[
-                    { value: "", label: "None" },
-                    { value: "true", label: "Checked" },
-                    { value: "false", label: "Unchecked" },
-                  ]}
-                />
-              ) : (
-                <Input
-                  value={fallback}
-                  placeholder={kind === "date" ? "YYYY-MM-DD" : undefined}
-                  inputMode={kind === "number" ? "decimal" : undefined}
-                  onChange={(event) => setFallback(event.target.value)}
-                />
-              )}
-            </Field>
-            <Field label="Required">
-              <Checkbox checked={required} onCheckedChange={(on) => setRequired(on === true)} aria-label="Required" />
-            </Field>
-          </div>
-          {error ? (
-            <Text size="meta" tone="danger" wrap>
-              {error}
-            </Text>
-          ) : null}
-        </DialogBody>
-        <DialogFooter>
-          <Button variant="quiet" onClick={onClose}>
-            Cancel
-          </Button>
-          <Button variant="primary" disabled={!name.trim()} onClick={() => void save()}>
-            Save
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-function exportTasks(project: SpaceProject, tasks: SpaceTask[], labels: { id: string; name: string; tone: number }[]) {
-  const body = {
-    project: { name: project.name, key: project.key, description: project.description, exportedAt: new Date().toISOString() },
-    tasks: tasks.map((task) => ({
-      key: task.key,
-      title: task.title,
-      description: task.description,
-      status: task.status,
-      priority: task.priority,
-      startDate: task.start_on ?? null,
-      dueDate: task.due_on ?? null,
-      labels: task.label_ids
-        .map((id) => labels.find((label) => label.id === id))
-        .filter(Boolean)
-        .map((label) => ({ name: label?.name, color: label?.tone })),
-    })),
-  };
-  const url = URL.createObjectURL(new Blob([JSON.stringify(body, null, 2)], { type: "application/json" }));
-  const anchor = document.createElement("a");
-  anchor.href = url;
-  anchor.download = `${project.key.toLowerCase()}-tasks-export.json`;
-  anchor.click();
-  window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
-}
-
-const statuses: TaskStatus[] = ["backlog", "todo", "in_progress", "in_review", "done", "canceled"];
-const priorities: TaskPriority[] = ["none", "low", "medium", "high", "urgent"];
-
-function statusFrom(raw: unknown): TaskStatus {
-  const text = String(raw ?? "").toLowerCase().replace(/[\s-]+/g, "_");
-  if (statuses.includes(text as TaskStatus)) return text as TaskStatus;
-  if (text === "to_do" || text === "planned") return text === "planned" ? "backlog" : "todo";
-  if (text === "archived") return "done";
-  return "todo";
-}
-
-async function importTasks(spaceId: string, project: SpaceProject, labels: { id: string; name: string }[]) {
-  const file = await pickFile({ accept: ".json" });
-  if (!file) return;
-  let parsed: { tasks?: unknown[] };
-  try {
-    parsed = JSON.parse(await file.text()) as { tasks?: unknown[] };
-  } catch {
-    notify({ message: "That file isn't JSON.", tone: "error" });
-    return;
-  }
-  const rows = Array.isArray(parsed.tasks) ? parsed.tasks : [];
-  let made = 0;
-  let missed = 0;
-  for (const raw of rows) {
-    const row = (raw ?? {}) as Record<string, unknown>;
-    const title = String(row.title ?? "").trim();
-    if (!title) {
-      missed++;
-      continue;
-    }
-    const priority = String(row.priority ?? "none").replace("no-priority", "none") as TaskPriority;
-    const day = (value: unknown) => (typeof value === "string" && /^\d{4}-\d{2}-\d{2}/.test(value) ? value.slice(0, 10) : undefined);
-    const names = Array.isArray(row.labels) ? row.labels.map((label) => String((label as { name?: unknown })?.name ?? label).toLowerCase()) : [];
-    try {
-      await tasksApi.createTask(spaceId, {
-        project_id: project.id,
-        title: title.slice(0, 240),
-        description: typeof row.description === "string" ? row.description : undefined,
-        status: statusFrom(row.status),
-        priority: priorities.includes(priority) ? priority : "none",
-        start_on: day(row.startDate ?? row.start_on),
-        due_on: day(row.dueDate ?? row.due_on),
-        label_ids: labels.filter((label) => names.includes(label.name.toLowerCase())).map((label) => label.id),
-      });
-      made++;
-    } catch {
-      missed++;
-    }
-  }
-  notify({ message: missed ? `${made} tasks imported, ${missed} couldn't be` : `${made} tasks imported` });
 }
 
 export function ProjectSettings({
@@ -345,13 +103,15 @@ export function ProjectSettings({
   const fields = setup?.fields ?? [];
   const rules = setup?.rules ?? [];
   const manage = project.can_manage;
-  const update = (input: Parameters<typeof tasksApi.updateSetup>[2]) =>
-    tasksApi.updateSetup(spaceId, project.id, input).catch((error: unknown) => {
+  const update = (input: Parameters<typeof tasksAPI.updateSetup>[2]) =>
+    tasksAPI.updateSetup(spaceId, project.id, input).catch((error: unknown) => {
       failed("That change didn't save.")(error);
       throw error;
     });
   const saveColumns = (next: { id: string; name: string; kind: ColumnKind }[]) =>
-    void update({ columns: next.map((column) => ({ id: column.id, name: column.name, kind: column.kind })) }).catch(() => undefined);
+    void update({
+      columns: next.map((column) => ({ id: column.id, name: column.name, kind: column.kind })),
+    }).catch(() => undefined);
   const saveFields = (next: Omit<ProjectField, "position">[]) => update({ fields: next });
   const Icon = setup?.icon ? projectIcons[setup.icon] : undefined;
 
@@ -372,15 +132,23 @@ export function ProjectSettings({
         <RowGroupStack>
           <SettingsSection title="General">
             <SettingsRow label="Name">
-              <SavedInput label="Name" value={project.name} maxLength={80} onSave={(name) => tasksApi.updateProject(spaceId, project.id, { name })} />
+              <SavedInput
+                label="Name"
+                value={project.name}
+                maxLength={80}
+                onSave={(name) => tasksAPI.updateProject(spaceId, project.id, { name })}
+              />
             </SettingsRow>
-            <SettingsRow label="Key" description={`Starts every task's key, such as ${project.key}-123`}>
+            <SettingsRow
+              label="Key"
+              description={`Starts every task's key, such as ${project.key}-123`}
+            >
               <SavedInput
                 label="Key"
                 value={project.key}
                 maxLength={5}
                 transform={(value) => value.toUpperCase().replace(/[^A-Z0-9]/g, "")}
-                onSave={(key) => tasksApi.updateProject(spaceId, project.id, { key })}
+                onSave={(key) => tasksAPI.updateProject(spaceId, project.id, { key })}
               />
             </SettingsRow>
             <SettingsRow label="Description">
@@ -388,7 +156,9 @@ export function ProjectSettings({
                 label="Description"
                 value={project.description}
                 maxLength={4000}
-                onSave={(description) => tasksApi.updateProject(spaceId, project.id, { description })}
+                onSave={(description) =>
+                  tasksAPI.updateProject(spaceId, project.id, { description })
+                }
               />
             </SettingsRow>
             <SettingsRow label="Icon">
@@ -399,7 +169,11 @@ export function ProjectSettings({
                   </Button>
                 </PopoverTrigger>
                 <PopoverContent size="lg" align="end">
-                  <div role="radiogroup" aria-label="Project icon" className="grid grid-cols-8 gap-1">
+                  <div
+                    role="radiogroup"
+                    aria-label="Project icon"
+                    className="grid grid-cols-8 gap-1"
+                  >
                     {projectIconNames.map((name) => {
                       const Glyph = projectIcons[name];
                       return (
@@ -409,7 +183,9 @@ export function ProjectSettings({
                           label={name}
                           selected={setup?.icon === name}
                           onSelect={() => {
-                            void update({ icon: setup?.icon === name ? "" : name }).catch(() => undefined);
+                            void update({ icon: setup?.icon === name ? "" : name }).catch(
+                              () => undefined,
+                            );
                             setIconOpen(false);
                           }}
                         >
@@ -421,12 +197,17 @@ export function ProjectSettings({
                 </PopoverContent>
               </Popover>
             </SettingsRow>
-            <SettingsRow label="Show subtasks among tasks" description="Each person can change this for themselves in Display.">
+            <SettingsRow
+              label="Show subtasks among tasks"
+              description="Each person can change this for themselves in Display."
+            >
               <Switch
                 aria-label="Show subtasks among tasks"
                 disabled={!manage}
                 checked={setup?.include_subtasks ?? true}
-                onCheckedChange={(include_subtasks) => void update({ include_subtasks }).catch(() => undefined)}
+                onCheckedChange={(include_subtasks) =>
+                  void update({ include_subtasks }).catch(() => undefined)
+                }
               />
             </SettingsRow>
             <SettingsRow label="GitHub repository">
@@ -443,7 +224,9 @@ export function ProjectSettings({
                   aria-label="Keep issues in step"
                   disabled={!manage}
                   checked={setup?.issue_sync ?? false}
-                  onCheckedChange={(issue_sync) => void update({ issue_sync }).catch(() => undefined)}
+                  onCheckedChange={(issue_sync) =>
+                    void update({ issue_sync }).catch(() => undefined)
+                  }
                 />
               </SettingsRow>
             ) : null}
@@ -489,7 +272,10 @@ export function ProjectSettings({
                             const now = setup.members ?? [];
                             void update({
                               access: "picked",
-                              members: on === true ? [...now, member.user_id] : now.filter((id) => id !== member.user_id),
+                              members:
+                                on === true
+                                  ? [...now, member.user_id]
+                                  : now.filter((id) => id !== member.user_id),
                             }).catch(() => undefined);
                           }}
                         />
@@ -500,80 +286,15 @@ export function ProjectSettings({
               : null}
           </SettingsSection>
 
-          <SettingsSection
-            title="Columns"
-            action={
-              manage
-                ? {
-                    label: "Add column",
-                    icon: Plus,
-                    onSelect: () => saveColumns([...columns, { id: "", name: "New column", kind: "todo" }]),
-                  }
-                : undefined
-            }
-          >
-            {columns.map((column, index) => (
-              <SettingsRow
-                key={column.id || `new:${index}`}
-                label={column.name}
-                description={taskStatusName(column.kind)}
-              >
-                <div className="flex items-center gap-2">
-                  <TaskStatusMark status={column.kind} />
-                  {manage ? (
-                    <>
-                      <OptionSelect
-                        value={column.kind}
-                        onValueChange={(kind) =>
-                          saveColumns(columns.map((item, at) => (at === index ? { ...item, kind: kind as ColumnKind } : item)))
-                        }
-                        options={kinds.map((kind) => ({ value: kind, label: `Counts as ${taskStatusName(kind).toLowerCase()}` }))}
-                      />
-                      <RowTools>
-                        <RenameColumn
-                          name={column.name}
-                          onRename={(name) => saveColumns(columns.map((item, at) => (at === index ? { ...item, name } : item)))}
-                        />
-                        <IconButton
-                          label="Move up"
-                          disabled={index === 0}
-                          onClick={() => {
-                            const next = [...columns];
-                            [next[index - 1], next[index]] = [next[index], next[index - 1]];
-                            saveColumns(next);
-                          }}
-                        >
-                          <ArrowUp />
-                        </IconButton>
-                        <IconButton
-                          label="Move down"
-                          disabled={index === columns.length - 1}
-                          onClick={() => {
-                            const next = [...columns];
-                            [next[index + 1], next[index]] = [next[index], next[index + 1]];
-                            saveColumns(next);
-                          }}
-                        >
-                          <ArrowDown />
-                        </IconButton>
-                        <IconButton
-                          label="Remove column"
-                          disabled={columns.length <= 2}
-                          onClick={() => saveColumns(columns.filter((_, at) => at !== index))}
-                        >
-                          <Trash2 />
-                        </IconButton>
-                      </RowTools>
-                    </>
-                  ) : null}
-                </div>
-              </SettingsRow>
-            ))}
-          </SettingsSection>
+          <ProjectColumnsSection columns={columns} manage={manage} onSave={saveColumns} />
 
           <SettingsSection
             title="Fields"
-            action={manage ? { label: "New field", icon: Plus, onSelect: () => setEditing("new") } : undefined}
+            action={
+              manage
+                ? { label: "New field", icon: Plus, onSelect: () => setEditing("new") }
+                : undefined
+            }
           >
             {fields.length ? (
               fields.map((field) => {
@@ -593,7 +314,9 @@ export function ProjectSettings({
                             label="Delete"
                             danger
                             onSelect={() =>
-                              void saveFields(fields.filter((item) => item.id !== field.id)).catch(() => undefined)
+                              void saveFields(fields.filter((item) => item.id !== field.id)).catch(
+                                () => undefined,
+                              )
                             }
                           />
                         </>
@@ -612,7 +335,11 @@ export function ProjectSettings({
               <SettingsRow
                 key={event}
                 label={event === "pr_opened" ? "Pull request opened" : "Pull request merged"}
-                description={project.github_repo ? undefined : "Link a repository to move tasks with its pull requests."}
+                description={
+                  project.github_repo
+                    ? undefined
+                    : "Link a repository to move tasks with its pull requests."
+                }
                 disabled={!project.github_repo || !manage}
               >
                 <OptionSelect
@@ -623,9 +350,15 @@ export function ProjectSettings({
                       let columnId = picked;
                       if (picked.startsWith("kind:")) {
                         const saved = await update({
-                          columns: columns.map((column) => ({ id: column.id, name: column.name, kind: column.kind })),
+                          columns: columns.map((column) => ({
+                            id: column.id,
+                            name: column.name,
+                            kind: column.kind,
+                          })),
                         });
-                        const at = columns.findIndex((column) => `kind:${column.kind}` === picked && !column.id);
+                        const at = columns.findIndex(
+                          (column) => `kind:${column.kind}` === picked && !column.id,
+                        );
                         columnId = saved.columns[at]?.id ?? "";
                       }
                       await update({
@@ -649,12 +382,22 @@ export function ProjectSettings({
           </SettingsSection>
 
           <SettingsSection title="Tasks">
-            <SettingsRow label="Export tasks" description="Every task in this project, as a JSON file.">
-              <Button variant="secondary" icon={Download} onClick={() => exportTasks(project, tasks, labels)}>
+            <SettingsRow
+              label="Export tasks"
+              description="Every task in this project, as a JSON file."
+            >
+              <Button
+                variant="secondary"
+                icon={Download}
+                onClick={() => exportTasks(project, tasks, labels)}
+              >
                 Export
               </Button>
             </SettingsRow>
-            <SettingsRow label="Import tasks" description="Tasks from a JSON file, such as one exported from Kaneo or here.">
+            <SettingsRow
+              label="Import tasks"
+              description="Tasks from a JSON file, such as one exported from Kaneo or here."
+            >
               <Button
                 variant="secondary"
                 icon={Upload}
@@ -673,7 +416,7 @@ export function ProjectSettings({
                   variant="secondary"
                   icon={Archive}
                   onClick={() =>
-                    void tasksApi
+                    void tasksAPI
                       .updateProject(spaceId, project.id, { archived: true })
                       .then(onDone, failed("The project couldn't be archived."))
                   }
@@ -695,47 +438,14 @@ export function ProjectSettings({
           start={editing === "new" ? undefined : editing}
           onSave={(field) =>
             saveFields(
-              editing === "new" ? [...fields, field] : fields.map((item) => (item.id === field.id ? field : item)),
+              editing === "new"
+                ? [...fields, field]
+                : fields.map((item) => (item.id === field.id ? field : item)),
             )
           }
           onClose={() => setEditing(null)}
         />
       ) : null}
     </div>
-  );
-}
-
-function RenameColumn({ name, onRename }: { name: string; onRename(name: string): void }) {
-  const [open, setOpen] = useState(false);
-  const [draft, setDraft] = useState(name);
-  return (
-    <Popover
-      open={open}
-      onOpenChange={(next) => {
-        setOpen(next);
-        if (next) setDraft(name);
-      }}
-    >
-      <PopoverTrigger asChild>
-        <IconButton label="Rename column">
-          <Pencil />
-        </IconButton>
-      </PopoverTrigger>
-      <PopoverContent size="sm" align="end">
-        <Input
-          autoFocus
-          aria-label="Column name"
-          value={draft}
-          maxLength={40}
-          onChange={(event) => setDraft(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === "Enter" && draft.trim()) {
-              onRename(draft.trim());
-              setOpen(false);
-            }
-          }}
-        />
-      </PopoverContent>
-    </Popover>
   );
 }

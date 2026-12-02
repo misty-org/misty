@@ -10,7 +10,7 @@ const host = vi.hoisted(() => ({
 }));
 
 vi.mock("./api", () => ({
-  aiSurfaceApi: {
+  aiSurfaceAPI: {
     decideArtifact: vi.fn(async (...args: unknown[]) => {
       host.decisions.push(args);
       if (host.decideFails) throw host.decideFails;
@@ -21,7 +21,7 @@ vi.mock("./api", () => ({
     }),
   },
 }));
-vi.mock("../../conversations/state/availability", () => ({
+vi.mock("@/features/agents/conversations/state/availability", () => ({
   assertMistyAvailable: vi.fn(async () => {
     if (host.unavailable) throw host.unavailable;
   }),
@@ -33,7 +33,9 @@ import { artifactActions } from "./store_artifacts";
 
 type Store = ReturnType<typeof makeStore>;
 const makeStore = () =>
-  createStore<AiSurfaceState>(() => ({ sessions: {}, registrations: {}, companion: {} }) as unknown as AiSurfaceState);
+  createStore<AiSurfaceState>(
+    () => ({ sessions: {}, registrations: {}, companion: {} }) as unknown as AiSurfaceState,
+  );
 
 const session = (store: Store) => store.getState().sessions["acct:pane"]!;
 const consume = (store: Store, event: Record<string, unknown>) =>
@@ -69,7 +71,14 @@ describe("consumeInvocationEvent", () => {
     expect(session(store).state).toBe("canceled");
     consume(store, { type: "invocation.completed", state: "completed" });
     expect(session(store).state).toBe("completed");
-    for (const type of ["effect.applied", "undo.available", "tool.started", "tool.completed", "tool.failed", "tool.detail"])
+    for (const type of [
+      "effect.applied",
+      "undo.available",
+      "tool.started",
+      "tool.completed",
+      "tool.failed",
+      "tool.detail",
+    ])
       consume(store, { type });
     expect(session(store).messages).toEqual([]);
   });
@@ -81,7 +90,10 @@ describe("consumeInvocationEvent", () => {
     expect(session(store).messages[0]).toMatchObject({ role: "assistant", content: "Hello" });
     consume(store, { type: "assistant.message", text: "Hello there" });
     consume(store, { type: "citation", citation: { title: "Doc" } });
-    expect(session(store).messages[0]).toMatchObject({ content: "Hello there", citations: [{ title: "Doc" }] });
+    expect(session(store).messages[0]).toMatchObject({
+      content: "Hello there",
+      citations: [{ title: "Doc" }],
+    });
     expect(session(store).state).toBe("running");
   });
 
@@ -93,7 +105,10 @@ describe("consumeInvocationEvent", () => {
       paneId: "pane",
       approval: { title: "Rename the file", summary: "Renames notes.md", confirmLabel: "Confirm" },
     });
-    consume(store, { type: "approval.required", artifact: artifact({ id: "art-2", approvalPolicy: "auto" }) });
+    consume(store, {
+      type: "approval.required",
+      artifact: artifact({ id: "art-2", approvalPolicy: "auto" }),
+    });
     expect(store.getState().companion.approval?.confirmLabel).toBe("Apply");
   });
 
@@ -107,11 +122,12 @@ describe("consumeInvocationEvent", () => {
   it("changes one artifact across the messages", () => {
     consume(store, { type: "artifact.proposed", artifact: artifact() });
     consume(store, { type: "artifact.proposed", artifact: artifact({ id: "art-2" }) });
-    patchArtifact(store.setState, store.getState, "acct", "pane", "art-2", { state: "applied" } as never);
-    expect(session(store).messages[0]!.artifacts.map((a) => (a as { state?: string }).state)).toEqual([
-      undefined,
-      "applied",
-    ]);
+    patchArtifact(store.setState, store.getState, "acct", "pane", "art-2", {
+      state: "applied",
+    } as never);
+    expect(
+      session(store).messages[0]!.artifacts.map((a) => (a as { state?: string }).state),
+    ).toEqual([undefined, "applied"]);
     failInvocation(store.setState, store.getState, "acct", "pane", "x");
     expect(session(store).state).toBe("failed");
   });
@@ -132,7 +148,8 @@ describe("artifactActions", () => {
   });
 
   const adapter = (patch: Record<string, unknown> = {}) => ({ getContext: () => [], ...patch });
-  const state = () => (session(store).messages[0]!.artifacts[0] as { state?: string; error?: string });
+  const state = () =>
+    session(store).messages[0]!.artifacts[0] as { state?: string; error?: string };
 
   it("closes the approval to refine without deciding", async () => {
     await actions.decideArtifact("acct", "pane", adapter() as never, artifact() as never, "refine");
@@ -189,11 +206,23 @@ describe("artifactActions", () => {
   it("marks a change stale when its source moved on", async () => {
     host.applyMode = "client";
     await expect(
-      actions.decideArtifact("acct", "pane", adapter({ applyArtifact: vi.fn(), canApply: () => false }) as never, artifact() as never, "accept"),
+      actions.decideArtifact(
+        "acct",
+        "pane",
+        adapter({ applyArtifact: vi.fn(), canApply: () => false }) as never,
+        artifact() as never,
+        "accept",
+      ),
     ).rejects.toThrow("The source changed.");
     expect(state()).toMatchObject({ state: "stale" });
     expect(session(store).state).toBe("failed");
-    await vi.waitFor(() => expect(host.completions[0]).toEqual(["art-1", "failed", expect.stringContaining("source changed")]));
+    await vi.waitFor(() =>
+      expect(host.completions[0]).toEqual([
+        "art-1",
+        "failed",
+        expect.stringContaining("source changed"),
+      ]),
+    );
   });
 
   it("marks a change failed when applying it fails", async () => {
@@ -207,13 +236,23 @@ describe("artifactActions", () => {
   it("refuses to apply while Misty isn't available in the Space", async () => {
     host.unavailable = new Error("Not available");
     await expect(
-      actions.decideArtifact("acct", "pane", adapter() as never, artifact({ target: { spaceId: "s" } }) as never, "accept"),
+      actions.decideArtifact(
+        "acct",
+        "pane",
+        adapter() as never,
+        artifact({ target: { spaceId: "s" } }) as never,
+        "accept",
+      ),
     ).rejects.toThrow("Not available");
     expect(host.decisions).toEqual([]);
   });
 
   it("ignores an expired undo", async () => {
-    store.setState({ companion: { undo: { id: "u", artifactId: "a", title: "Undo", expiresAt: new Date(0).toISOString() } } } as never);
+    store.setState({
+      companion: {
+        undo: { id: "u", artifactId: "a", title: "Undo", expiresAt: new Date(0).toISOString() },
+      },
+    } as never);
     await actions.undoLast();
     expect(store.getState().companion.undo).toBeDefined();
   });

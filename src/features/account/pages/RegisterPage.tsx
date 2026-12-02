@@ -1,12 +1,12 @@
 import { routes } from "@/app/shell";
 import { InlineLink, Text } from "@misty/ui";
 import { useLocation, useNavigate } from "react-router-dom";
-import { useAuth } from "../AuthContext";
-import AuthCard from "../components/AuthCard";
-import AuthShell from "../components/AuthShell";
-import RegisterForm from "../components/RegisterForm";
-import { ServerStep, useNeedsServer } from "../setup/ServerStep";
-import { useFinishSignIn } from "../sign-in-sheet/use_finish_sign_in";
+import { useAuth } from "@/features/account/AuthContext";
+import AuthCard from "@/features/account/components/AuthCard";
+import AuthShell from "@/features/account/components/AuthShell";
+import RegisterForm from "@/features/account/components/RegisterForm";
+import { ServerStep, useNeedsServer } from "@/features/account/setup/ServerStep";
+import { useFinishSignIn } from "@/features/account/sign-in-sheet/use_finish_sign_in";
 
 export default function RegisterPage() {
   const location = useLocation();

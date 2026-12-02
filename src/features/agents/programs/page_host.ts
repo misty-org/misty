@@ -1,9 +1,14 @@
-import { browserTabAgentFileCapabilities } from "../tabs/browser_tab_capabilities";
-import { executeBrowserJob } from "../runs/jobs/browser_job_run";
-import { agentTab, agentTabsForTask, closeAgentTab, keepAgentTab } from "../tabs/agent_tabs";
-import { removeHostedChildTab } from "../runs/hosted-sessions/hosted_sessions_state";
-import type { ClaimedWorkflowNodeJob } from "../runs/jobs/worker_browser_jobs";
-import { addressWithoutHost } from "../tools/address_check";
+import { browserTabAgentFileCapabilities } from "@/features/agents/tabs/browser_tab_capabilities";
+import { executeBrowserJob } from "@/features/agents/runs/jobs/browser_job_run";
+import {
+  agentTab,
+  agentTabsForTask,
+  closeAgentTab,
+  keepAgentTab,
+} from "@/features/agents/tabs/agent_tabs";
+import { removeHostedChildTab } from "@/features/agents/runs/hosted-sessions/hosted_sessions_state";
+import type { ClaimedWorkflowNodeJob } from "@/features/agents/runs/jobs/worker_browser_jobs";
+import { addressWithoutHost } from "@/features/agents/tools/address_check";
 import { pageTarget } from "./page_target";
 import { unwrapSearchRedirect } from "./search_redirect";
 

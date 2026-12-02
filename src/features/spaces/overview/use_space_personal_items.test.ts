@@ -8,7 +8,7 @@ const events = vi.hoisted(() => ({
 }));
 const auth = vi.hoisted(() => ({ user: { id: "me" } as { id: string } | null }));
 
-vi.mock("../api/personal_items", () => ({ spacePersonalItemsApi: items }));
+vi.mock("@/features/spaces/api/personal_items", () => ({ spacePersonalItemsAPI: items }));
 vi.mock("@/api/account_events", () => ({
   subscribeAccountEvents: (_id: string, listener: (event: { topic: string }) => void) => {
     events.listeners.push(listener);
@@ -82,7 +82,9 @@ describe("a Space's recent items", () => {
       await result.current.update("d", { opened: true });
     });
     expect(items.update).toHaveBeenCalledWith(spaceId, "d", { opened: true });
-    await waitFor(() => expect(result.current.items.map((item) => item.item_key)).toEqual(["a", "d"]));
+    await waitFor(() =>
+      expect(result.current.items.map((item) => item.item_key)).toEqual(["a", "d"]),
+    );
   });
 
   it("ignores changes in other Spaces", async () => {

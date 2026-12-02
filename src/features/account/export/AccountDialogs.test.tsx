@@ -1,23 +1,23 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ApiRequestError } from "@/api/client/errors";
+import { APIRequestError } from "@/api/client/errors";
+import type * as UiModule from "@misty/ui";
 
 const mocks = vi.hoisted(() => ({
   apiRequest: vi.fn(),
   notices: [] as string[],
   google: undefined as
-    | undefined
-    | { reauthenticate: (token: string) => Promise<void>; disabled?: boolean },
+    undefined | { reauthenticate: (token: string) => Promise<void>; disabled?: boolean },
 }));
 
 vi.mock("@/api/client/request", () => ({ apiRequest: mocks.apiRequest }));
 vi.mock("@misty/ui", async (original) => ({
-  ...(await original<typeof import("@misty/ui")>()),
+  ...(await original<typeof UiModule>()),
   useNotice: (show: boolean, options: { message: string }) => {
     if (show) mocks.notices.push(options.message);
   },
 }));
-vi.mock("../components/GoogleSignInButton", () => ({
+vi.mock("@/features/account/components/GoogleSignInButton", () => ({
   default: (props: NonNullable<typeof mocks.google>) => {
     mocks.google = props;
     return (
@@ -85,7 +85,7 @@ describe("deleting the account", () => {
     type("Type DELETE to confirm", "DELETE");
     type("Misty password", "wrong");
     mocks.apiRequest.mockRejectedValueOnce(
-      new ApiRequestError("x", 401, "account_reauthentication_failed"),
+      new APIRequestError("x", 401, "account_reauthentication_failed"),
     );
     fireEvent.click(screen.getByRole("button", { name: "Delete account" }));
     await flush();
@@ -109,7 +109,7 @@ describe("deleting the account", () => {
   });
 
   it("names the Spaces still owned, or explains another refusal", () => {
-    const owned = new ApiRequestError(
+    const owned = new APIRequestError(
       "x",
       409,
       "account_deletion_space_ownership",
@@ -119,10 +119,10 @@ describe("deleting the account", () => {
       "Hand over or delete the Spaces you own first: Harbor, Atlas.",
     );
     expect(
-      accountDeletionError(new ApiRequestError("x", 409, "account_deletion_space_ownership", "?")),
+      accountDeletionError(new APIRequestError("x", 409, "account_deletion_space_ownership", "?")),
     ).toBe("Hand over or delete the Spaces you own first.");
     expect(
-      accountDeletionError(new ApiRequestError("x", 409, "account_deletion_already_pending")),
+      accountDeletionError(new APIRequestError("x", 409, "account_deletion_already_pending")),
     ).toBe("This account is already being deleted.");
     expect(accountDeletionError(new Error("x"))).toBe(
       "The account couldn't be deleted. Try again.",
@@ -151,7 +151,7 @@ describe("exporting the account", () => {
     render(<AccountExportDialog open onOpenChange={vi.fn()} email="a@b.c" google={false} />);
     type("Misty password", "pw");
     mocks.apiRequest.mockRejectedValueOnce(
-      new ApiRequestError("x", 401, "account_reauthentication_failed"),
+      new APIRequestError("x", 401, "account_reauthentication_failed"),
     );
     fireEvent.click(screen.getByRole("button", { name: "Export" }));
     await flush();

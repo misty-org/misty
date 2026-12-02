@@ -12,7 +12,7 @@ use std::{
 use agent_runs::{
     local_run::LocalRunHost,
     local_tools::{LocalToolCall, LocalToolHost, LocalToolOutcome},
-    AgentRuntime, AgentRuntimeOptions, InProcessPageReader, Logger, RuntimeApiError, ToolHook,
+    AgentRuntime, AgentRuntimeOptions, InProcessPageReader, Logger, RuntimeAPIError, ToolHook,
 };
 use futures_util::future::BoxFuture;
 use serde_json::{json, Value};
@@ -431,7 +431,7 @@ async fn the_api_refuses_with_its_codes_and_a_repeated_start_starts_nothing() {
     let runtime = run.runtime(Logger::default(), None);
     assert_eq!(
         runtime.start_local("run_short", request()).await,
-        Err(RuntimeApiError::InvalidRunId)
+        Err(RuntimeAPIError::InvalidRunId)
     );
     assert_eq!(runtime.status(""), "missing");
     assert_eq!(runtime.status(RUN), "missing");

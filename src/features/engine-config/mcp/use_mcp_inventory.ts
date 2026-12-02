@@ -3,7 +3,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useCachedResource } from "@/api/cache/cached_resource";
-import { mcpApi, McpHubError } from "./api";
+import { mcpAPI, McpHubError } from "./api";
 import type { McpConfigEntry, McpInventory } from "./types";
 
 export const mcpInventoryKey = (workspacePath: string | null) =>
@@ -23,7 +23,7 @@ const asHubError = (error: unknown): McpHubError | string =>
 
 export function useMcpInventory(workspacePath: string | null): McpInventoryStore {
   const resource = useCachedResource<McpInventory | null>(mcpInventoryKey(workspacePath), () =>
-    mcpApi.inventory(workspacePath),
+    mcpAPI.inventory(workspacePath),
   );
   const [writeError, setWriteError] = useState<McpHubError | string | null>(null);
   const [pendingId, setPendingId] = useState<string | null>(null);
@@ -59,7 +59,7 @@ export function useMcpInventory(workspacePath: string | null): McpInventoryStore
   );
   const setEnabled = useCallback(
     (entry: McpConfigEntry, enabled: boolean) =>
-      write(entry, () => mcpApi.setEnabled(entry, enabled, workspacePath)),
+      write(entry, () => mcpAPI.setEnabled(entry, enabled, workspacePath)),
     [write, workspacePath],
   );
 

@@ -11,27 +11,27 @@ vi.mock("@/features/account/core", async () => {
   stores.user = store;
   return { useUserStore: store };
 });
-vi.mock("../list/use_spaces_store", async () => {
+vi.mock("@/features/spaces/list/use_spaces_store", async () => {
   const { create } = await import("zustand");
   const store = create(() => ({ spaces: [] as unknown[] }));
   stores.spaces = store;
   return { useSpacesStore: store };
 });
-vi.mock("../api/api", () => ({
-  spacesApi: {
+vi.mock("@/features/spaces/api/api", () => ({
+  spacesAPI: {
     openDirectMessage: vi.fn(),
     sendMessage: vi.fn(),
     members: vi.fn(),
   },
 }));
-vi.mock("../routes/default_space", () => ({
+vi.mock("@/features/spaces/routes/default_space", () => ({
   windowSpace: (spaces: { id: string }[]) => spaces[0],
 }));
 
-import { spacesApi } from "../api/api";
+import { spacesAPI } from "@/features/spaces/api/api";
 import { handoffGateway } from "./handoff_gateway";
 
-const spaces = vi.mocked(spacesApi);
+const spaces = vi.mocked(spacesAPI);
 
 beforeEach(() => {
   vi.clearAllMocks();

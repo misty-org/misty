@@ -1,11 +1,11 @@
 import { create } from "zustand";
 import { invoke } from "@tauri-apps/api/core";
-import type { AiInvocationDeviceContext } from "../invocations";
-import type { GlobalAiContextRef } from "../../conversations/state/conversation_types";
-import { releaseLease } from "../jobs/execution_lease";
-import { useMistyStore } from "../../conversations/state/use_misty_store";
-import { replaceActiveGlobalInvocationStream } from "../../conversations/state/misty_store_updates";
-import { aiSurfaceApi } from "../invocations/api";
+import type { AiInvocationDeviceContext } from "@/features/agents/runs/invocations";
+import type { GlobalAiContextRef } from "@/features/agents/conversations/state/conversation_types";
+import { releaseLease } from "@/features/agents/runs/jobs/execution_lease";
+import { useMistyStore } from "@/features/agents/conversations/state/use_misty_store";
+import { replaceActiveGlobalInvocationStream } from "@/features/agents/conversations/state/misty_store_updates";
+import { aiSurfaceAPI } from "@/features/agents/runs/invocations/api";
 
 export interface Execution {
   taskId: string;
@@ -52,7 +52,7 @@ export async function pauseLocalExecution(expectedTaskId?: string) {
   }
   await releaseLease(execution);
   if (invocationId) {
-    await aiSurfaceApi.cancelInvocation(invocationId).catch(() => {});
+    await aiSurfaceAPI.cancelInvocation(invocationId).catch(() => {});
   }
 }
 export async function finishLocalExecution() {

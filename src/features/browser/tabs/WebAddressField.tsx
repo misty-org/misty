@@ -2,7 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { Clock, Search } from "lucide-react";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { Input, SuggestionItem, SuggestionList } from "@misty/ui";
-import { SiteIcon } from "../webviews/SiteIcon";
+import { SiteIcon } from "@/features/browser/webviews/SiteIcon";
 import { looksLikeAddress, pageLabel, shownAddress, webAddress } from "./web_address";
 import { fetchSuggestions, type SearchSuggestion } from "./web_search";
 import { useWebTabs } from "./web_tab_store";

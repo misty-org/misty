@@ -5,7 +5,7 @@ import type { WorktreeCreateArgs, WorktreeCreateProgress } from "./worktree_api"
 const native = vi.hoisted(() => ({ invoke: vi.fn() }));
 vi.mock("@/shared/platform/native_invoke", () => native);
 
-vi.mock("../../personal/agent_account", () => ({ agentAccountId: () => "me" }));
+vi.mock("@/features/agents/personal/agent_account", () => ({ agentAccountId: () => "me" }));
 
 const listenMock = vi.hoisted(() => vi.fn());
 vi.mock("@tauri-apps/api/webview", () => ({
@@ -13,7 +13,7 @@ vi.mock("@tauri-apps/api/webview", () => ({
 }));
 
 const folders = vi.hoisted(() => ({ loadProjects: vi.fn(), use: vi.fn() }));
-vi.mock("../../shared-folders/chat_folder", () => ({
+vi.mock("@/features/agents/shared-folders/chat_folder", () => ({
   useChatFolders: { getState: () => folders },
 }));
 

@@ -9,8 +9,8 @@ import {
   Text,
   rowShapeTwoLine,
 } from "@misty/ui";
-import { offsetLabel } from "../activity/step_sentences";
-import { browserLogApi, type BrowserLogRow } from "./browser_log_api";
+import { offsetLabel } from "@/features/agents/activity/step_sentences";
+import { browserLogAPI, type BrowserLogRow } from "./browser_log_api";
 import { actionIcon, actionSentence, siteOf, verdictWords } from "./browser_log_sentences";
 import { BROWSER_LOG_EVENT } from "./record_browser_log";
 
@@ -27,7 +27,7 @@ function useLogPicture(runId: string, picture: string): string {
     const key = `${runId}/${picture}`;
     let loading = pictures.get(key);
     if (!loading) {
-      loading = browserLogApi.picture(runId, picture).catch(() => "");
+      loading = browserLogAPI.picture(runId, picture).catch(() => "");
       pictures.set(key, loading);
       if (pictures.size > 120) pictures.delete(pictures.keys().next().value!);
     }
@@ -42,7 +42,7 @@ function useLogPicture(runId: string, picture: string): string {
 function useLogRows(runId: string): BrowserLogRow[] | null {
   const [rows, setRows] = useState<BrowserLogRow[] | null>(null);
   const read = useCallback(() => {
-    void browserLogApi
+    void browserLogAPI
       .rows(runId)
       .then(setRows)
       .catch(() => setRows((current) => current ?? []));

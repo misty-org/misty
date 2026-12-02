@@ -1,6 +1,6 @@
 import { notify } from "@misty/ui";
 import { createDeviceSetting } from "@/shared/lib/device_setting";
-import { useSpacesStore } from "../list/use_spaces_store";
+import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
 
 const agentMemoryNoticeSeen = createDeviceSetting<boolean>({
   scope: "agent-memory-across-spaces-notice",

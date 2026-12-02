@@ -28,9 +28,9 @@ vi.mock("./use_auth_token_store", () => ({
   saveAccountAuthToken: vi.fn().mockResolvedValue(undefined),
 }));
 vi.mock("@/api/client/session", () => ({
-  readApiAuthToken: vi.fn().mockResolvedValue("account-a-token"),
-  readApiSessionGeneration: () => mocks.generation,
-  isApiSignedOut: () => false,
+  readAPIAuthToken: vi.fn().mockResolvedValue("account-a-token"),
+  readAPISessionGeneration: () => mocks.generation,
+  isAPISignedOut: () => false,
 }));
 describe("account API generation isolation", () => {
   beforeEach(() => {

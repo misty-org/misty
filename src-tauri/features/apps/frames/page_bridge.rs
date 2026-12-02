@@ -16,8 +16,11 @@ pub fn relay_script(token: &str, shortcuts: &str, sender: &str, file_buttons: bo
             &serde_json::to_string(TOKEN_HEADER).unwrap_or_default(),
         )
         .replace("__MISTY_APP_LIMIT__", &MAX_FRAME_BYTES.to_string())
-        .replace("__KIRI_HOST_SENDER__", sender)
-        .replace("__MISTY_APP_FILE_BUTTONS__", if file_buttons { "true" } else { "false" })
+        .replace("__WEB_API_HOST_SENDER__", sender)
+        .replace(
+            "__MISTY_APP_FILE_BUTTONS__",
+            if file_buttons { "true" } else { "false" },
+        )
 }
 
 fn owned_page(webview: &Webview, mount: &str) -> Result<Webview, String> {

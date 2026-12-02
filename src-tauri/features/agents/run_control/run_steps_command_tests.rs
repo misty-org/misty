@@ -4,7 +4,7 @@ use crate::agents::run_control::step_pictures::tests::Fixture;
 #[tokio::test]
 async fn only_a_profile_window_reads_a_runs_steps() {
     let fixture = Fixture::new();
-    let main = fixture.window("main", "");
+    let main = fixture.window("settings", "");
     let refused = "Only a profile's window can read a run's steps.";
     assert_eq!(
         agent_run_steps(fixture.handle(), main.clone(), "r".into())

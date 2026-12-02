@@ -50,11 +50,7 @@ fn pad_token(tokenizer: &Tokenizer, configs: &[Option<&Value>]) -> (u32, String)
     (0, String::new())
 }
 
-fn tokenizer(
-    files: &Files,
-    length: usize,
-    strategy: PaddingStrategy,
-) -> Result<Tokenizer, String> {
+fn tokenizer(files: &Files, length: usize, strategy: PaddingStrategy) -> Result<Tokenizer, String> {
     let mut tokenizer =
         Tokenizer::from_file(files.required("tokenizer")?).map_err(|_| reason("model"))?;
     let config = files.json("config")?;

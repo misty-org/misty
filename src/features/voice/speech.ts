@@ -1,5 +1,5 @@
 import { listen as listenEvent, type UnlistenFn } from "@tauri-apps/api/event";
-import { useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
 import { useSettingsStore } from "@/features/settings";
 import { invoke } from "@/native/invoke";
 import { hasTauriInternals } from "@/shared/platform/tauri";
@@ -16,25 +16,39 @@ export function speechSupport(): Promise<SpeechSupport> {
   return invoke<SpeechSupport>("speech_support").catch(() => none);
 }
 
+let shared: SpeechSupport | null = null;
+let watching = false;
+const readers = new Set<() => void>();
+
+function askShared() {
+  void speechSupport().then((found) => {
+    if (shared && shared.recognition === found.recognition && shared.speaking === found.speaking)
+      return;
+    shared = found;
+    for (const reader of readers) reader();
+  });
+}
+
+function watchSpeechSupport() {
+  if (watching) return;
+  watching = true;
+  askShared();
+  window.addEventListener(SPEECH_CHANGED, askShared);
+  if (hasTauriInternals())
+    for (const name of ["misty://apps-changed", "misty://models-changed"])
+      void listenEvent(name, askShared).catch(() => null);
+}
+
+function readSpeechSupport(reader: () => void) {
+  watchSpeechSupport();
+  readers.add(reader);
+  return () => {
+    readers.delete(reader);
+  };
+}
+
 export function useSpeechSupport(): SpeechSupport | null {
-  const [support, setSupport] = useState<SpeechSupport | null>(null);
-  useEffect(() => {
-    let live = true;
-    const ask = () => void speechSupport().then((found) => live && setSupport(found));
-    ask();
-    window.addEventListener(SPEECH_CHANGED, ask);
-    const unlisten = hasTauriInternals()
-      ? ["misty://apps-changed", "misty://models-changed"].map((name) =>
-          listenEvent(name, ask).catch(() => null),
-        )
-      : [];
-    return () => {
-      live = false;
-      window.removeEventListener(SPEECH_CHANGED, ask);
-      for (const pending of unlisten) void pending.then((stop) => stop?.());
-    };
-  }, []);
-  return support;
+  return useSyncExternalStore(readSpeechSupport, () => shared);
 }
 
 export const SPEECH_CHANGED = "misty:speech-changed";

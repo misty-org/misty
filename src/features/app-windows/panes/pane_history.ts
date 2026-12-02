@@ -1,4 +1,4 @@
-import type { WorkspacePane, WorkspaceView } from "../tabs/workspace_views";
+import type { WorkspacePane, WorkspaceView } from "@/features/app-windows/tabs/workspace_views";
 
 function paneHistory(pane: WorkspacePane) {
   const active = pane.views[0];

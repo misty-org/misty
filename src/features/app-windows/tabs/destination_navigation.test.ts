@@ -1,11 +1,15 @@
 import { beforeEach, expect, it } from "vitest";
 import { useWorkspaceStore } from "./use_workspace_store";
 import { workspaceSurfaceFromRoute } from "./route_surface";
-import { activeLayoutView, allLayoutViews, layoutTabs } from "../panes/layout_tabs";
-import { dockLeaves, findDockLeaf } from "../panes/dock_tree";
+import {
+  activeLayoutView,
+  allLayoutViews,
+  layoutTabs,
+} from "@/features/app-windows/panes/layout_tabs";
+import { dockLeaves, findDockLeaf } from "@/features/app-windows/panes/dock_tree";
 import { partialWorkspaceStore, migrateWorkspaceStore } from "./workspace_store_persistence";
-import { browserWorkspaceStoreVersion } from "../recovery/workspace_recovery_storage";
-import { normalizeWorkspaceLayout } from "../profiles/windows";
+import { browserWorkspaceStoreVersion } from "@/features/app-windows/recovery/workspace_recovery_storage";
+import { normalizeWorkspaceLayout } from "@/features/app-windows/profiles/windows";
 import { openPage } from "@/tests/workspace_page";
 
 const store = () => useWorkspaceStore.getState();

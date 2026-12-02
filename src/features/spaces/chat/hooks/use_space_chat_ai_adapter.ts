@@ -1,9 +1,9 @@
-import type { SpaceMessage } from "../../api/dto/entities";
+import type { SpaceMessage } from "@/features/spaces/api/dto/entities";
 import { useAiSurfaceAdapter, type AiArtifact, type AiSurfaceAdapter } from "@/features/agents";
-import type { SpaceChatDraft } from "../composer/use_space_chat_draft";
+import type { SpaceChatDraft } from "@/features/spaces/chat/composer/use_space_chat_draft";
 import { useMemo } from "react";
-import { spaceChatConversationPath, spaceChatPath } from "../chat_route";
-import { spaceChatSuggestedActions } from "../space_chat_ai_actions";
+import { spaceChatConversationPath, spaceChatPath } from "@/features/spaces/chat/chat_route";
+import { spaceChatSuggestedActions } from "@/features/spaces/chat/space_chat_ai_actions";
 
 export function useSpaceChatAiAdapter(options: {
   spaceId: string;

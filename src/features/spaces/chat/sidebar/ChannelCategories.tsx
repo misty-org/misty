@@ -13,8 +13,8 @@ import {
   usePointerDropTarget,
   usePointerReorder,
 } from "@misty/ui";
-import { spacesApi } from "../../api/api";
-import type { SpaceChannelCategory, SpaceConversation } from "../../api/dto/entities";
+import { spacesAPI } from "@/features/spaces/api/api";
+import type { SpaceChannelCategory, SpaceConversation } from "@/features/spaces/api/dto/entities";
 import {
   categoryDragScope,
   channelDragScope,
@@ -46,7 +46,7 @@ export function ChannelHeadingTools(props: {
 
   const move = (afterId: string | null) => {
     if (!category) return;
-    void spacesApi
+    void spacesAPI
       .updateCategory(props.spaceId, category.id, { afterId })
       .then(() => reload())
       .catch(() =>
@@ -60,7 +60,7 @@ export function ChannelHeadingTools(props: {
       title: `Delete "${category.name}"?`,
       what: "Its channels move out of it to the top, and keep their messages.",
       onConfirm: async () => {
-        await spacesApi.deleteCategory(props.spaceId, category.id);
+        await spacesAPI.deleteCategory(props.spaceId, category.id);
         removeCategory(category.id);
         void reload().catch(() => undefined);
       },
@@ -132,8 +132,8 @@ export function ChannelHeadingTools(props: {
             const trimmed = name.slice(0, 80);
             const saved =
               dialog === "edit" && category
-                ? await spacesApi.updateCategory(props.spaceId, category.id, { name: trimmed })
-                : await spacesApi.createCategory(props.spaceId, trimmed);
+                ? await spacesAPI.updateCategory(props.spaceId, category.id, { name: trimmed })
+                : await spacesAPI.createCategory(props.spaceId, trimmed);
             upsertCategory(saved);
           }}
           onClose={() => setDialog(null)}

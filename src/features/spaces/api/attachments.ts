@@ -3,7 +3,7 @@ import type { LibraryUploadOptions } from "./library_upload";
 import { attachmentDownloadPath } from "./attachment_paths";
 import { downloadProtectedFile, fetchProtectedBlob } from "./protected_download";
 
-export const spaceAttachmentsApi = {
+export const spaceAttachmentsAPI = {
   uploadLibraryPath: (
     spaceId: string,
     path: string,

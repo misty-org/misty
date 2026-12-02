@@ -35,7 +35,7 @@ fn ask(store: &AccountStore, run_id: &str, kind: &'static str, grant: Option<Rem
 
 #[test]
 fn only_a_profile_window_speaks_for_a_person() {
-    let refused = person_of("main").unwrap_err();
+    let refused = person_of("settings").unwrap_err();
     assert_eq!(refused.code, "not_allowed");
     assert!(person_of("window-0").is_err());
     assert_eq!(person_of("window-4242").unwrap(), super::super::SIGNED_OUT);

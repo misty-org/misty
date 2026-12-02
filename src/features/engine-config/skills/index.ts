@@ -1,4 +1,4 @@
-export { skillsHubApi } from "./api";
+export { skillsHubAPI } from "./api";
 export { useInstalledSkills } from "./use_installed_skills";
 export type { DiscoveredSkill, SkillRow, SkillTargetId } from "./types";
 export type { SkillTargetInfo, SkillUsageEntry } from "./types";

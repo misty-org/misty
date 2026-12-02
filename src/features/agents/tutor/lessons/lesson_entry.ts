@@ -1,5 +1,5 @@
-import { useMistyStore } from "../../conversations/state/use_misty_store";
-import { useCollaborationStore } from "../../plans/store";
+import { useMistyStore } from "@/features/agents/conversations/state/use_misty_store";
+import { useCollaborationStore } from "@/features/agents/plans/store";
 import { activeLesson } from "./lesson_store";
 
 export async function lessonConversation(): Promise<string> {

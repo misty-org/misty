@@ -1,6 +1,6 @@
 import { create } from "zustand";
-import type { AiInvocationEvent } from "../runs/invocations/invocation_event_types";
-import { watchAllRunEvents } from "../runs/local-run/local_run_events";
+import type { AiInvocationEvent } from "@/features/agents/runs/invocations/invocation_event_types";
+import { watchAllRunEvents } from "@/features/agents/runs/local-run/local_run_events";
 
 export const claimIdleMs = 30 * 60 * 1000;
 const maxClaimedFiles = 5;

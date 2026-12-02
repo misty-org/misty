@@ -17,7 +17,7 @@ import {
   PopoverTrigger,
   SearchablePicker,
 } from "@misty/ui";
-import { TaskDatePicker } from "./TaskProperties";
+import { TaskDatePicker } from "./TaskPickers";
 import { plainDay } from "./task_dates";
 import type { FieldKind, ProjectField } from "./task_types";
 
@@ -33,7 +33,9 @@ export const fieldIcons: Record<FieldKind, typeof Type> = {
 export function picks(value: string): string[] {
   try {
     const parsed = JSON.parse(value) as unknown;
-    return Array.isArray(parsed) ? parsed.filter((item): item is string => typeof item === "string") : [];
+    return Array.isArray(parsed)
+      ? parsed.filter((item): item is string => typeof item === "string")
+      : [];
   } catch {
     return [];
   }
@@ -124,9 +126,13 @@ function MultiFieldEditor({
   trigger: React.ReactElement;
 }) {
   const picked = picks(value);
-  const offered = field.options.filter((option) => !field.hidden_options.includes(option) || picked.includes(option));
+  const offered = field.options.filter(
+    (option) => !field.hidden_options.includes(option) || picked.includes(option),
+  );
   const toggle = (option: string) => {
-    const next = picked.includes(option) ? picked.filter((item) => item !== option) : [...picked, option];
+    const next = picked.includes(option)
+      ? picked.filter((item) => item !== option)
+      : [...picked, option];
     if (!next.length && field.required) return;
     onChange(next.length ? JSON.stringify(next) : "");
   };
@@ -211,8 +217,12 @@ export function TaskFieldValue({
         />
       );
     case "multiselect":
-      return <MultiFieldEditor field={field} value={current} onChange={onChange} trigger={trigger} />;
+      return (
+        <MultiFieldEditor field={field} value={current} onChange={onChange} trigger={trigger} />
+      );
     default:
-      return <TextFieldEditor field={field} value={current} onChange={onChange} trigger={trigger} />;
+      return (
+        <TextFieldEditor field={field} value={current} onChange={onChange} trigger={trigger} />
+      );
   }
 }

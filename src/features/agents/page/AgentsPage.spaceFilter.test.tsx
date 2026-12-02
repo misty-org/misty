@@ -10,7 +10,8 @@ import {
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { beforeEach, expect, it } from "vitest";
 import { useMistyStore } from "@/features/agents/conversations/state/use_misty_store";
-import { useRailShown } from "../context-panel/rail_layout_store";
+import { useRailShown } from "@/features/agents/context-panel/rail_layout_store";
+import { provideReactionPicker } from "@/shared/lib/reaction_picker";
 
 beforeEach(() => useRailShown.setState({ value: true }));
 
@@ -77,12 +78,22 @@ it("preserves an unsent message until a new task is explicitly confirmed", () =>
 });
 
 it("saves an emoji avatar while preserving unrelated avatar metadata", async () => {
-  fixture.agent.avatar = { emoji: "✏️", custom: "preserved" };
+  provideReactionPicker(({ anchor, open, onSelect }) => (
+    <span>
+      {anchor}
+      {open ? (
+        <button type="button" onClick={() => onSelect("🦊")}>
+          Pick fox
+        </button>
+      ) : null}
+    </span>
+  ));
+  fixture.agent.avatar = { kind: "persona", persona: "writer", emoji: "✏️", custom: "preserved" };
   renderAgentsPage();
   openAgentSettings();
   await waitFor(() => expect(screen.getByLabelText("Name")).toBeTruthy());
-  fireEvent.click(screen.getByRole("button", { name: "Edit agent avatar" }));
-  fireEvent.change(screen.getByLabelText("Custom emoji"), { target: { value: "🦊" } });
+  fireEvent.click(screen.getByRole("button", { name: "Change face" }));
+  fireEvent.click(screen.getByRole("button", { name: "Pick fox" }));
   fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
   await waitFor(() =>
     expect(fixture.save).toHaveBeenCalledWith(

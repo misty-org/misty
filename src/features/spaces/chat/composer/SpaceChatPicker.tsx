@@ -1,8 +1,8 @@
 import type { MistyPickerSource } from "@/features/files";
-import { FilePickDialog, type FileItem } from "../../file-manager";
-import { localPath } from "../../file-manager/model";
-import type { SpaceMessageArtifact } from "../../api/dto/entities";
-import { ArtifactPickerDialog } from "../../artifacts/ArtifactPickerDialog";
+import { FilePickDialog, type FileItem } from "@/features/spaces/file-manager";
+import { localPath } from "@/features/spaces/file-manager/model";
+import type { SpaceMessageArtifact } from "@/features/spaces/api/dto/entities";
+import { ArtifactPickerDialog } from "@/features/spaces/artifacts/ArtifactPickerDialog";
 import { MAX_CHAT_ATTACHMENTS } from "./chat_draft_constants";
 
 export function SpaceChatPicker({

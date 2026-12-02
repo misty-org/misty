@@ -2,8 +2,8 @@ import { useNavigate } from "react-router-dom";
 import { routes } from "@/app/shell";
 import type { AgentProfile } from "@/shared/schemas/native_agents";
 import { EmptyState } from "@misty/ui";
-import { AgentWelcome } from "../conversations/view/AgentWelcome";
-import { useDefaultEngine } from "../engines/default_engine";
+import { AgentWelcome } from "@/features/agents/conversations/view/AgentWelcome";
+import { useDefaultEngine } from "@/features/agents/engines/default_engine";
 
 function useNeedsSetup(agent: AgentProfile): boolean {
   const { engine, ready } = useDefaultEngine();

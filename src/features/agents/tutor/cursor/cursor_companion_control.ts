@@ -1,6 +1,6 @@
 import { writeDevicePreference } from "@/features/settings/preference_access";
-import { useMistyStore } from "../../conversations/state/use_misty_store";
-import { lessonConversation } from "../lessons/lesson_entry";
+import { useMistyStore } from "@/features/agents/conversations/state/use_misty_store";
+import { lessonConversation } from "@/features/agents/tutor/lessons/lesson_entry";
 import { normalizeCompanionSize } from "./companion_size";
 import type { CompanionControl } from "./companion_state";
 import type { CursorCompanionSession } from "./cursor_companion_session";

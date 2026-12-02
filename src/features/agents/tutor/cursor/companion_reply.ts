@@ -1,4 +1,8 @@
-import type { CoursePlan, LessonPatch, LessonRoute } from "../lessons/lesson_types";
+import type {
+  CoursePlan,
+  LessonPatch,
+  LessonRoute,
+} from "@/features/agents/tutor/lessons/lesson_types";
 import type { DisplayCapture } from "./protocol";
 interface CompanionGuide {
   step: number;

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo } from "react";
 import { useCachedResource } from "@/api/cache/cached_resource";
-import { skillsHubApi, type SkillRow, type SkillTargetId } from "@/features/engine-config/skills";
-import { mcpApi, useMcpInventory } from "@/features/engine-config/mcp";
+import { skillsHubAPI, type SkillRow, type SkillTargetId } from "@/features/engine-config/skills";
+import { mcpAPI, useMcpInventory } from "@/features/engine-config/mcp";
 import { openExternalLink } from "@/shared/platform/open_external_link";
 import {
   registryInstalls,
@@ -10,8 +10,8 @@ import {
   type PluginEntry,
   type PluginOutcome,
 } from "@/native/registry";
-import { useEnginesList } from "../engines/engines_api";
-import { directAppsApi, listenDirectApps } from "../connected-apps/direct_api";
+import { useEnginesList } from "@/features/agents/engines/engines_api";
+import { directAppsAPI, listenDirectApps } from "@/features/agents/connected-apps/direct_api";
 
 const skillTargets: Partial<Record<string, SkillTargetId>> = {
   claude: "claude",
@@ -52,7 +52,7 @@ export const skillKey = (repo: string, path: string) =>
   `${repo}:${skillDirectory(repo, path)}`.toLowerCase();
 
 export function useSkillsHere() {
-  const resource = useCachedResource("explore/skills-installed", () => skillsHubApi.installed(), {
+  const resource = useCachedResource("explore/skills-installed", () => skillsHubAPI.installed(), {
     persist: "device",
   });
   const byKey = useMemo(
@@ -62,6 +62,7 @@ export function useSkillsHere() {
   return {
     loaded: Boolean(resource.data),
     rows: resource.data?.skills ?? null,
+    targets: resource.data?.targets ?? [],
     of: (entry: ListingEntry): SkillRow | undefined =>
       entry.source ? byKey.get(skillKey(entry.source.repo, entry.source.path)) : undefined,
     reload: resource.reload,
@@ -71,7 +72,7 @@ export function useSkillsHere() {
 export function installSkill(entry: ListingEntry, targets: SkillTargetId[]) {
   if (!entry.source) return Promise.reject(new Error("This skill names no repository."));
   const [repoOwner, repoName] = entry.source.repo.split("/");
-  return skillsHubApi.installFromRegistry(
+  return skillsHubAPI.installFromRegistry(
     {
       name: entry.name,
       description: entry.description,
@@ -110,7 +111,7 @@ export const runsHere = (entry: McpEntry) => packageCommand(entry) !== null;
 
 export function useMcpHere() {
   const inventory = useMcpInventory(null);
-  const connections = useCachedResource("direct-apps/connections", () => directAppsApi.list(), {
+  const connections = useCachedResource("direct-apps/connections", () => directAppsAPI.list(), {
     persist: "device",
   });
   const { reload: reloadConnections } = connections;
@@ -145,14 +146,14 @@ export function useMcpHere() {
 
 export async function connectRemote(entry: McpEntry) {
   if (!entry.remote) return;
-  const { url } = await directAppsApi.connect(entry.remote.url, entry.name);
+  const { url } = await directAppsAPI.connect(entry.remote.url, entry.name);
   await openExternalLink(url);
 }
 
-export const disconnectRemote = (id: string) => directAppsApi.disconnect(id);
+export const disconnectRemote = (id: string) => directAppsAPI.disconnect(id);
 
 export async function removePackage(entry: McpEntry, engines: string[]) {
-  for (const engine of engines) await mcpApi.remove(engine, entry.id);
+  for (const engine of engines) await mcpAPI.remove(engine, entry.id);
   if (entry.env?.length) await registryInstalls.mcpKeys(entry.id, []);
 }
 
@@ -173,7 +174,7 @@ export async function addPackage(entry: McpEntry, engines: string[], keys: [stri
       }
     : { transport: "stdio" as const, command: run.command, args: run.args };
   for (const engine of engines) {
-    await mcpApi.add({ engine, name: entry.id, target, env: [], headers: [] });
+    await mcpAPI.add({ engine, name: entry.id, target, env: [], headers: [] });
   }
 }
 

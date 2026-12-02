@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 
 const api = vi.hoisted(() => ({ ringDm: vi.fn(() => Promise.resolve()) }));
-vi.mock("../api", () => ({ directApi: api }));
+vi.mock("@/features/direct/api", () => ({ directAPI: api }));
 const keys = vi.hoisted(() => ({
   openRingKey: vi.fn(() => Promise.resolve(new Uint8Array(32))),
   sealForDm: vi.fn(() =>
@@ -20,7 +20,7 @@ const dms = vi.hoisted(() => ({
     id.startsWith("group") ? { id, kind: "group" } : { id, kind: "direct" },
   ),
 }));
-vi.mock("../direct_data", () => dms);
+vi.mock("@/features/direct/direct_data", () => dms);
 
 import { useCallStore, voiceRoom } from "./call_store";
 import { useMissedCalls } from "./missed_calls";

@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import type { SpaceMessage } from "../api/dto/entities";
+import type { SpaceMessage } from "@/features/spaces/api/dto/entities";
 
 interface ChatSidePanelState {
   threadRootId: string;

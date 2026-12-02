@@ -1,7 +1,7 @@
 import { useStableCallback } from "@/shared/hooks/use_stable_callback";
-import type { GlobalAiConversation } from "../state/conversation_types";
-import { useMistyStore } from "../state/use_misty_store";
-import { resumePrompt, withLedgerRows, type LedgerRow } from "../../checkpoints/ledger";
+import type { GlobalAiConversation } from "@/features/agents/conversations/state/conversation_types";
+import { useMistyStore } from "@/features/agents/conversations/state/use_misty_store";
+import { resumePrompt, withLedgerRows, type LedgerRow } from "@/features/agents/checkpoints/ledger";
 import { loadThreadTurns, rewindThread, useThreadTurns } from "./thread_rewind";
 
 export function useConversationTurnActions(

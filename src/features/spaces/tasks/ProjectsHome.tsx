@@ -26,14 +26,18 @@ import {
   type TaskStatus,
   type TaskWeekDay,
 } from "@misty/ui";
-import { tasksApi } from "./tasks_api";
+import { tasksAPI } from "./tasks_api";
 import { useTaskEvents } from "./use_tasks";
 import { PersonOrAgentFace, type TaskPeople } from "./TaskFace";
 import { said, who } from "./TaskConversation";
 import { plainDay } from "./task_dates";
 import type { ProjectSetup, SpaceProject, SpaceTask, TaskFeedItem, TaskLabel } from "./task_types";
 
-const dayLine = new Intl.DateTimeFormat(undefined, { weekday: "long", month: "long", day: "numeric" });
+const dayLine = new Intl.DateTimeFormat(undefined, {
+  weekday: "long",
+  month: "long",
+  day: "numeric",
+});
 const weekdayShort = new Intl.DateTimeFormat(undefined, { weekday: "short" });
 const weekdayLong = new Intl.DateTimeFormat(undefined, { weekday: "long" });
 const shortDate = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" });
@@ -89,14 +93,22 @@ function action(item: TaskFeedItem, people: TaskPeople, labels: TaskLabel[]) {
     }
     case "due":
       if (!to) return "cleared the due date";
-      return from ? `changed due date from ${plainDay(from)} to ${plainDay(to)}` : `set due date to ${plainDay(to)}`;
+      return from
+        ? `changed due date from ${plainDay(from)} to ${plainDay(to)}`
+        : `set due date to ${plainDay(to)}`;
     case "title":
       return from ? `changed title from “${from}” to “${to}”` : "changed the title";
     case "moved":
       return `moved the task to ${String(data.to_project ?? "another project")}`;
     default:
       return said(
-        { id: 0, kind: item.kind, data, created_at: item.created_at, actor_user_id: item.actor_user_id },
+        {
+          id: 0,
+          kind: item.kind,
+          data,
+          created_at: item.created_at,
+          actor_user_id: item.actor_user_id,
+        },
         people,
         labels,
       ).replace(/\bit\b/, "the task");
@@ -137,7 +149,7 @@ export function ProjectsHome({
   useTaskEvents(spaceId, () => setReload((count) => count + 1));
   useEffect(() => {
     let live = true;
-    tasksApi.feed(spaceId, false).then(
+    tasksAPI.feed(spaceId, false).then(
       (result) => {
         if (!live) return;
         setFeedFailed(false);
@@ -151,8 +163,14 @@ export function ProjectsHome({
   }, [spaceId, reload]);
   const today = dayString(new Date(now));
   const mine = tasks
-    .filter((task) => task.assignee_user_id === me && task.status !== "backlog" && !taskIsClosed(task.status))
-    .sort((a, b) => (a.due_on ?? "9999").localeCompare(b.due_on ?? "9999") || a.rank.localeCompare(b.rank));
+    .filter(
+      (task) =>
+        task.assignee_user_id === me && task.status !== "backlog" && !taskIsClosed(task.status),
+    )
+    .sort(
+      (a, b) =>
+        (a.due_on ?? "9999").localeCompare(b.due_on ?? "9999") || a.rank.localeCompare(b.rank),
+    );
   const days: TaskWeekDay[] = Array.from({ length: 7 }, (_, index) => {
     const date = dayString(addDays(dayDate(today), index - 3));
     return {
@@ -209,7 +227,11 @@ export function ProjectsHome({
                       place={projectName(task.project_id)}
                       due={task.due_on ? dueText(task.due_on, today) : undefined}
                       dueTone={
-                        task.due_on && task.due_on < today ? "overdue" : task.due_on === today ? "today" : undefined
+                        task.due_on && task.due_on < today
+                          ? "overdue"
+                          : task.due_on === today
+                            ? "today"
+                            : undefined
                       }
                       dueLabel={task.due_on ? `Due ${plainDay(task.due_on)}` : undefined}
                       onOpen={() => onOpenTask(task.id)}
@@ -236,7 +258,12 @@ export function ProjectsHome({
                         onClick={() => onOpenProject(project.id)}
                         className="rounded-lg"
                       >
-                        <Surface tone="none" edge="hairline" radius="lg" className="flex flex-col gap-3.5 p-3.5">
+                        <Surface
+                          tone="none"
+                          edge="hairline"
+                          radius="lg"
+                          className="flex flex-col gap-3.5 p-3.5"
+                        >
                           <span className="flex min-w-0 items-center gap-2">
                             {Glyph ? (
                               <Text bare tone="muted" className="flex shrink-0">
@@ -245,7 +272,12 @@ export function ProjectsHome({
                             ) : (
                               <LetterTile name={project.name} size="glyph" />
                             )}
-                            <Text size="control" weight="medium" tone="bright" className="min-w-0 flex-1">
+                            <Text
+                              size="control"
+                              weight="medium"
+                              tone="bright"
+                              className="min-w-0 flex-1"
+                            >
                               {project.name}
                             </Text>
                             <Text size="caption" tone="muted" className="shrink-0 tabular-nums">
@@ -262,7 +294,12 @@ export function ProjectsHome({
                   })}
                 </div>
               ) : (
-                <Surface tone="card" edge="hairline" radius="lg" className="flex flex-col items-start gap-1 p-5">
+                <Surface
+                  tone="card"
+                  edge="hairline"
+                  radius="lg"
+                  className="flex flex-col items-start gap-1 p-5"
+                >
                   <Text size="control" weight="medium" tone="bright">
                     No projects yet
                   </Text>
@@ -302,7 +339,11 @@ export function ProjectsHome({
                     actor={who(people, item.actor_user_id, item.actor_agent_id, item.actor_github)}
                     action={action(item, people, labels)}
                     body={item.kind === "comment" ? item.body?.replace(/\s+/g, " ") : undefined}
-                    subject={{ label: item.task.key, detail: item.task.title, onOpen: () => onOpenTask(item.task.id) }}
+                    subject={{
+                      label: item.task.key,
+                      detail: item.task.title,
+                      onOpen: () => onOpenTask(item.task.id),
+                    }}
                     at={agoWords(item.created_at, now)}
                     atLabel={fullMoment.format(new Date(item.created_at))}
                   />

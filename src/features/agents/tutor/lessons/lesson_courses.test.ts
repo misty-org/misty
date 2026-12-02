@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { companionReply } from "../cursor/companion_reply";
+import { companionReply } from "@/features/agents/tutor/cursor/companion_reply";
 import { lessonTurnPayload } from "./lesson_router";
 import { nextCourseLesson, useLessonStore } from "./lesson_store";
 

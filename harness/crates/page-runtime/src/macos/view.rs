@@ -71,7 +71,11 @@ pub fn place(view: &WKWebView, fit: &crate::Fit, size: Option<(f64, f64)>) {
         None => (fit.width, fit.height, 1.0),
     };
     let (x, top) = (fit.x.round(), fit.y.round());
-    let y = if parent.isFlipped() { top } else { room.size.height - top - frame_height };
+    let y = if parent.isFlipped() {
+        top
+    } else {
+        room.size.height - top - frame_height
+    };
     view.setFrame(objc2_foundation::NSRect::new(
         objc2_foundation::NSPoint::new(x, y),
         objc2_foundation::NSSize::new(frame_width, frame_height),

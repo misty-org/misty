@@ -14,7 +14,7 @@ import {
 } from "@misty/ui";
 import { useEffect, useId, useState } from "react";
 import { create } from "zustand";
-import { useAuth } from "../AuthContext";
+import { useAuth } from "@/features/account/AuthContext";
 
 const useSignOutSheetStore = create<{ open: boolean }>(() => ({ open: false }));
 

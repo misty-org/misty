@@ -3,7 +3,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { Lock, Mic, MicOff } from "lucide-react";
 import { useEffect, useState } from "react";
 import { IconButton, OverflowFadeText, Spinner, Surface } from "@misty/ui";
-import type { PillState } from "../dictation_engine";
+import type { PillState } from "@/features/voice/dictation_engine";
 import { remCss } from "@misty/ui";
 
 const initial: PillState = {

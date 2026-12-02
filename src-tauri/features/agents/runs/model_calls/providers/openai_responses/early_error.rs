@@ -53,7 +53,7 @@ fn status_for(code: Option<&str>, kind: Option<&str>) -> u16 {
 
 fn api_failure(message: &str, code: Option<&str>, kind: Option<&str>, secret: &str) -> ModelError {
     let status = status_for(code, kind);
-    ModelError::Api {
+    ModelError::API {
         status,
         message: scrub(message, secret),
         retryable: retryable_status(status),
@@ -208,7 +208,7 @@ mod tests {
         )
         .await;
         match found.err().unwrap() {
-            ModelError::Api {
+            ModelError::API {
                 status,
                 message,
                 retryable,

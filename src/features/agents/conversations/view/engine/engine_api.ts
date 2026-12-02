@@ -1,5 +1,5 @@
 import { invoke } from "@/native/invoke";
-import type { EnginePlanReview } from "../../../runs/invocations/invocation_types";
+import type { EnginePlanReview } from "@/features/agents/runs/invocations/invocation_types";
 
 export type EngineAnswers = Record<string, string | string[]>;
 

@@ -14,17 +14,39 @@ function normalizeVersion(version: string): string {
   return version.trim().replace(/^v/i, "");
 }
 
-function compareVersions(a: string, b: string): number {
-  const parts = (version: string) =>
-    normalizeVersion(version)
-      .split(".")
-      .map((part) => (/^\d+$/.test(part) ? Number(part) : Number.NaN));
-  const left = parts(a);
-  const right = parts(b);
-  if (left.some(Number.isNaN) || right.some(Number.isNaN)) return 0;
-  for (let i = 0; i < Math.max(left.length, right.length); i += 1) {
-    const diff = (left[i] ?? 0) - (right[i] ?? 0);
-    if (diff !== 0) return diff > 0 ? 1 : -1;
+const sign = (diff: number) => (diff > 0 ? 1 : diff < 0 ? -1 : 0);
+
+function compareIdentifiers(a: string, b: string): number {
+  const numeric = /^\d+$/;
+  if (numeric.test(a) && numeric.test(b)) return sign(Number(a) - Number(b));
+  if (numeric.test(a)) return -1;
+  if (numeric.test(b)) return 1;
+  return sign(a.localeCompare(b));
+}
+
+export function compareVersions(a: string, b: string): number {
+  const split = (version: string) => {
+    const [core = "", pre] = normalizeVersion(version).split("+")[0].split(/-(.*)/s);
+    return {
+      core: core.split(".").map((part) => (/^\d+$/.test(part) ? Number(part) : Number.NaN)),
+      pre: pre ? pre.split(".") : [],
+    };
+  };
+  const left = split(a);
+  const right = split(b);
+  if (left.core.some(Number.isNaN) || right.core.some(Number.isNaN)) return 0;
+  for (let i = 0; i < Math.max(left.core.length, right.core.length); i += 1) {
+    const diff = sign((left.core[i] ?? 0) - (right.core[i] ?? 0));
+    if (diff !== 0) return diff;
+  }
+  if (left.pre.length === 0 || right.pre.length === 0) {
+    return sign(right.pre.length - left.pre.length);
+  }
+  for (let i = 0; i < Math.max(left.pre.length, right.pre.length); i += 1) {
+    if (left.pre[i] === undefined) return -1;
+    if (right.pre[i] === undefined) return 1;
+    const diff = compareIdentifiers(left.pre[i], right.pre[i]);
+    if (diff !== 0) return diff;
   }
   return 0;
 }

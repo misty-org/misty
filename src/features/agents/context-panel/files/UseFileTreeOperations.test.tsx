@@ -15,7 +15,7 @@ const mocks = vi.hoisted(() => ({
   sendPathToComposer: vi.fn(),
 }));
 
-vi.mock("./files_api", () => ({ filesApi: mocks }));
+vi.mock("./files_api", () => ({ filesAPI: mocks }));
 vi.mock("./send_to_composer", () => ({ sendPathToComposer: mocks.sendPathToComposer }));
 vi.mock("./file_index", () => ({ useFileIndex: { getState: () => ({ invalidate: () => {} }) } }));
 vi.mock("./tree_preferences", async () => {

@@ -1,23 +1,23 @@
 import { memo, useMemo } from "react";
 import { Link } from "react-router-dom";
 import { Flag } from "lucide-react";
-import { MistyMarkdown } from "../../runs/markdown/MistyMarkdown";
-import { MistyMessageAttachments } from "../composer/MistyMessageAttachments";
-import type { GlobalAiMessage } from "../state/conversation_types";
+import { MistyMarkdown } from "@/features/agents/runs/markdown/MistyMarkdown";
+import { MistyMessageAttachments } from "@/features/agents/conversations/composer/MistyMessageAttachments";
+import type { GlobalAiMessage } from "@/features/agents/conversations/state/conversation_types";
 import { LinkPreviews } from "@/features/files";
-import { MistyAppRequestCard } from "../state/MistyAppRequestCard";
-import { ScreenRequestCard } from "../context/ScreenRequestCard";
+import { MistyAppRequestCard } from "@/features/agents/conversations/state/MistyAppRequestCard";
+import { ScreenRequestCard } from "@/features/agents/conversations/context/ScreenRequestCard";
 import { Button, ChannelMessage, Text } from "@misty/ui";
 import type { AgentProfile } from "@/shared/schemas";
-import { AgentAvatar } from "../../personal/AgentAvatar";
+import { AgentAvatar } from "@/features/agents/personal/AgentAvatar";
 import { messageStamp, useYou, YouFace } from "./AgentChatFaces";
-import { splitLedger, type LedgerRow } from "../../checkpoints/ledger";
-import { AgentAnsweredQuestions } from "../../plans/AgentAnsweredQuestions";
-import { AgentMessageChecklist } from "../../plans/AgentChecklist";
-import { AgentProgress, runningOutput } from "../../progress/AgentProgress";
-import { continuationEvent } from "../../progress/continuation_event";
-import { splitUnfinished } from "../../progress/unfinished";
-import { useMessageProgress } from "../../progress/use_message_progress";
+import { splitLedger, type LedgerRow } from "@/features/agents/checkpoints/ledger";
+import { AgentAnsweredQuestions } from "@/features/agents/plans/AgentAnsweredQuestions";
+import { AgentMessageChecklist } from "@/features/agents/plans/AgentChecklist";
+import { AgentProgress, runningOutput } from "@/features/agents/progress/AgentProgress";
+import { continuationEvent } from "@/features/agents/progress/continuation_event";
+import { splitUnfinished } from "@/features/agents/progress/unfinished";
+import { useMessageProgress } from "@/features/agents/progress/use_message_progress";
 import { AgentMessageFrame, replyDetails } from "./AgentMessageActions";
 import { AgentNotebookCard } from "./AgentNotebookCard";
 import { AgentRunOutcome } from "./AgentRunOutcome";
@@ -28,7 +28,7 @@ import { EngineHelpers, mistyHelper } from "./engine/EngineHelpers";
 import { useSideThread } from "./side_thread";
 import { EngineTasks } from "./engine/EngineTodos";
 import { AgentTurnChanges } from "./AgentTurnChanges";
-import { turnPhrase } from "../../progress/turn_model";
+import { turnPhrase } from "@/features/agents/progress/turn_model";
 import { LiveStatus } from "./status/LiveStatus";
 import { CollapsibleText, EarlierReply } from "./AgentTranscriptParts";
 import { visibleConversationContent } from "./conversation_turns";
@@ -152,7 +152,7 @@ function AgentMessageView(props: AgentMessageProps) {
       onRetry={props.onRetry}
       onReply={props.onReply}
       live={live}
-      render={(bar, active) => (
+      render={(bar, active, reactions) => (
         <ChannelMessage
           className="agent-message-assistant"
           data-state={message.state}
@@ -266,6 +266,7 @@ function AgentMessageView(props: AgentMessageProps) {
                 invocationId={message.invocationId}
               />
             ) : null}
+            {reactions}
           </div>
         </ChannelMessage>
       )}
@@ -290,7 +291,7 @@ function YouMessage(
       onRetry={props.onRetry}
       onEdit={props.onEdit}
       onReply={props.onReply}
-      render={(bar, active) => (
+      render={(bar, active, reactions) => (
         <ChannelMessage
           className="agent-message-user"
           data-message-id={message.id}
@@ -319,6 +320,7 @@ function YouMessage(
             ) : null}
             <CollapsibleText text={reply.body} />
           </Text>
+          {reactions}
         </ChannelMessage>
       )}
     />

@@ -1,11 +1,11 @@
 import { hasTauriInternals } from "@/shared/platform/tauri";
 import { useEffect, useState } from "react";
-import { useAgentAccountId } from "../../personal/agent_account";
-import { endAllHostedSessions } from "../hosted-sessions/hosted_sessions";
-import { startLocalToolHost } from "../../tools/host";
-import { startLocalRunWork } from "../../tools";
+import { useAgentAccountId } from "@/features/agents/personal/agent_account";
+import { endAllHostedSessions } from "@/features/agents/runs/hosted-sessions/hosted_sessions";
+import { startLocalToolHost } from "@/features/agents/tools/host";
+import { startLocalRunWork } from "@/features/agents/tools";
 import { watchLocalExecutionForKeepAwake } from "./keep_awake";
-import { useLocalExecution } from "../local-execution/local_execution_state";
+import { useLocalExecution } from "@/features/agents/runs/local-execution/local_execution_state";
 import { isHostWindow, onHostWindow } from "@/features/app-windows";
 
 function useHostWindow() {

@@ -10,9 +10,9 @@ import {
   Text,
   Tooltip,
 } from "@misty/ui";
-import { preferredDefaultSpace, spaceNavigationName } from "../../routes/default_space";
-import { useSpacesStore } from "../../list/use_spaces_store";
-import { SpaceAvatar } from "../SpaceAvatar";
+import { preferredDefaultSpace, spaceNavigationName } from "@/features/spaces/routes/default_space";
+import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
+import { SpaceAvatar } from "@/features/spaces/components/SpaceAvatar";
 import { useWindowSpace } from "./use_window_space";
 
 export function SpaceBarMenu() {

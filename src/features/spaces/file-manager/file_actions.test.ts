@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { FileEntry, SourceStat } from "@/features/files";
-import { filesApi, resetAgents } from "./tests/agents";
+import { filesAPI, resetAgents } from "./tests/agents";
 import { answer, flush, invoke, refuse, resetNative, sent } from "./tests/native";
 
 vi.mock("@/shared/platform/native_invoke", async () => ({
@@ -22,6 +22,7 @@ import { canCreateIn, canPasteIn, createFileActions, type ActionDeps } from "./f
 import { diskItem, projectItem, sourceItem, trashedItem, type FilesPlace } from "./model";
 import { createBrowserStore } from "./store/browser_store";
 import { usePlacesStore } from "./use_files_places";
+import type { TransferWhere } from "./transfers";
 
 const entry = (path: string, more: Partial<FileEntry> = {}): FileEntry => ({
   name: path.split("/").pop() ?? path,
@@ -67,10 +68,16 @@ function dialogs() {
   return { api, asked };
 }
 
-function setup(place: FilesPlace = { kind: "disk", path: "/here" }, more: Partial<ActionDeps> = {}) {
+function setup(
+  place: FilesPlace = { kind: "disk", path: "/here" },
+  more: Partial<ActionDeps> = {},
+) {
   const store = createBrowserStore(place, true);
   const { api, asked } = dialogs();
-  const run = vi.fn(async (_label: string, work: (opId: string) => Promise<unknown>) => work("op1"));
+  const run = vi.fn(
+    async (_label: string, work: (opId: string) => Promise<unknown>, _where?: TransferWhere) =>
+      work("op1"),
+  );
   const changed = vi.fn();
   const deps: ActionDeps = {
     store,
@@ -85,7 +92,8 @@ function setup(place: FilesPlace = { kind: "disk", path: "/here" }, more: Partia
   return { actions, store, api, asked, run, changed, selected };
 }
 
-const errors = () => ui.notify.mock.calls.map(([notice]) => (notice as { message: string }).message);
+const errors = () =>
+  ui.notify.mock.calls.map(([notice]) => (notice as { message: string }).message);
 
 beforeEach(() => {
   resetNative();
@@ -180,10 +188,13 @@ describe("copying and moving", () => {
   });
 
   it("pastes one by one without the disk grant", async () => {
-    const { actions, changed } = setup({ kind: "project", root: "/p", path: "/p" }, { granted: false });
-    filesApi.paste.mockRejectedValueOnce(new Error("no"));
+    const { actions, changed } = setup(
+      { kind: "project", root: "/p", path: "/p" },
+      { granted: false },
+    );
+    filesAPI.paste.mockRejectedValueOnce(new Error("no"));
     await actions.transfer("copy", ["/a/x", "/a/y"], "/p");
-    expect(filesApi.paste.mock.calls).toEqual([
+    expect(filesAPI.paste.mock.calls).toEqual([
       ["/a/x", "/p"],
       ["/a/y", "/p"],
     ]);
@@ -217,7 +228,11 @@ describe("copying and moving", () => {
     const { actions } = setup();
     answer("op:files.conflicts", []);
     answer("files_transfer", { created: [], failed: [], cancelled: false });
-    answer("sources_transfer", { created: [], failed: [{ path: "a", error: "e" }], cancelled: false });
+    answer("sources_transfer", {
+      created: [],
+      failed: [{ path: "a", error: "e" }],
+      cancelled: false,
+    });
     actions.dropInto({ kind: "disk", path: "/t" }, [file("/a/x")], true);
     actions.dropInto(
       { kind: "source", source: "cloud", name: "C", path: "in", writable: true },
@@ -343,7 +358,17 @@ describe("naming", () => {
     await expect(asked.name?.onConfirm("b")).rejects.toThrow("denied");
     api.name.mockClear();
     actions.rename(remote("r", false));
-    actions.rename(trashedItem({ id: "t", name: "t", originalPath: "", trashedPath: "", trashedAt: 0, kind: "file", size: 0 }));
+    actions.rename(
+      trashedItem({
+        id: "t",
+        name: "t",
+        originalPath: "",
+        trashedPath: "",
+        trashedAt: 0,
+        kind: "file",
+        size: 0,
+      }),
+    );
     expect(api.name).not.toHaveBeenCalled();
   });
 
@@ -403,7 +428,9 @@ describe("item actions", () => {
     await flush();
     expect(selected()).toEqual(["/a/x copy"]);
     const project = setup({ kind: "project", root: "/p", path: "/p" }, { granted: false });
-    project.actions.duplicate([projectItem("/p", { name: "a", isDir: false, size: 0, mtimeMs: 0 })]);
+    project.actions.duplicate([
+      projectItem("/p", { name: "a", isDir: false, size: 0, mtimeMs: 0 }),
+    ]);
     await flush();
     expect(project.selected()).toEqual(["/p/a copy"]);
   });
@@ -467,7 +494,15 @@ describe("item actions", () => {
       [
         file("/a/x", { tags: [red, { name: "Work", color: 0 }] }),
         remote("r"),
-        trashedItem({ id: "t", name: "t", originalPath: "", trashedPath: "", trashedAt: 0, kind: "file", size: 0 }),
+        trashedItem({
+          id: "t",
+          name: "t",
+          originalPath: "",
+          trashedPath: "",
+          trashedAt: 0,
+          kind: "file",
+          size: 0,
+        }),
       ],
       red,
       false,
@@ -482,7 +517,10 @@ describe("item actions", () => {
   it("stars, shares, copies paths and reveals", async () => {
     const { actions } = setup();
     const write = vi.fn(async () => undefined);
-    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: write } });
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText: write },
+    });
     actions.star([file("/a/x")], true);
     actions.share([file("/a/x")]);
     actions.share([remote("r")]);
@@ -512,8 +550,11 @@ describe("item actions", () => {
     await flush();
     expect(sent("files_clipboard_set")).toEqual([{ paths: ["/a/x"], cut: true }]);
     const ungranted = setup({ kind: "project", root: "/p", path: "/p" }, { granted: false });
-    ungranted.actions.clip([projectItem("/p", { name: "a", isDir: false, size: 0, mtimeMs: 0 })], false);
-    expect(filesApi.clipboardSetFiles).toHaveBeenCalledWith(["/p/a"]);
+    ungranted.actions.clip(
+      [projectItem("/p", { name: "a", isDir: false, size: 0, mtimeMs: 0 })],
+      false,
+    );
+    expect(filesAPI.clipboardSetFiles).toHaveBeenCalledWith(["/p/a"]);
   });
 
   it("pastes the clipboard, moving cut items and clearing the cut", async () => {
@@ -533,15 +574,18 @@ describe("item actions", () => {
   });
 
   it("pastes through the project without the disk grant", async () => {
-    const { actions, selected } = setup({ kind: "project", root: "/p", path: "/p" }, { granted: false });
-    filesApi.pasteClipboard.mockResolvedValueOnce({
+    const { actions, selected } = setup(
+      { kind: "project", root: "/p", path: "/p" },
+      { granted: false },
+    );
+    filesAPI.pasteClipboard.mockResolvedValueOnce({
       created: [{ path: "/p/x", isDir: false }],
       failed: ["/a/y"],
     });
     await actions.paste();
     expect(selected()).toEqual(["/p/x"]);
     expect(errors()).toEqual(["1 item couldn't be pasted."]);
-    filesApi.pasteClipboard.mockRejectedValueOnce(new Error("no clipboard"));
+    filesAPI.pasteClipboard.mockRejectedValueOnce(new Error("no clipboard"));
     await actions.paste();
     expect(errors()).toEqual(["1 item couldn't be pasted.", "no clipboard"]);
   });
@@ -660,7 +704,13 @@ describe("dialogs it opens", () => {
             id: "cloud",
             kind: "bucket",
             name: "Bucket",
-            origin: { type: "cloud", service: "s3", account: "https://acct/", root: "/root/", options: {} },
+            origin: {
+              type: "cloud",
+              service: "s3",
+              account: "https://acct/",
+              root: "/root/",
+              options: {},
+            },
             contents: false,
             shared: false,
             availability: "live",
@@ -683,7 +733,11 @@ describe("dialogs it opens", () => {
 
   it("applies an arranging plan as one operation", async () => {
     const { actions, run, changed } = setup();
-    answer("files_arrange", { created: [], failed: [{ path: "/a/x", error: "e" }], cancelled: false });
+    answer("files_arrange", {
+      created: [],
+      failed: [{ path: "/a/x", error: "e" }],
+      cancelled: false,
+    });
     await actions.applyPlan({ moves: [{}, {}] } as never, "Organize", "/a");
     expect(run.mock.calls[0][2]).toEqual({ to: "/a", items: 2, queuedNatively: true });
     expect(errors()).toEqual(["x couldn't be moved: e"]);
@@ -695,4 +749,3 @@ describe("dialogs it opens", () => {
     expect(() => actions.addLocation()).toThrow("Files isn't open.");
   });
 });
-

@@ -1,10 +1,10 @@
-import { spacesApi } from "../../api/api";
-import type { SpaceMessage } from "../../api/dto/entities";
+import { spacesAPI } from "@/features/spaces/api/api";
+import type { SpaceMessage } from "@/features/spaces/api/dto/entities";
 import { Button, Surface } from "@misty/ui";
 import { Paperclip } from "lucide-react";
 import { requestOpenRoute } from "@/shared/lib/open_route";
 import { FileNameIcon } from "@/features/files";
-import { spaceArtifactsPath } from "../../artifacts/artifacts_route";
+import { spaceArtifactsPath } from "@/features/spaces/artifacts/artifacts_route";
 
 interface MessageAttachmentsProps {
   message: SpaceMessage;
@@ -49,7 +49,7 @@ export function MessageAttachments(props: MessageAttachmentsProps) {
                 size="sm"
                 type="button"
                 onClick={() =>
-                  void spacesApi.downloadAttachment(
+                  void spacesAPI.downloadAttachment(
                     props.spaceId,
                     attachment.id,
                     attachment.display_name,

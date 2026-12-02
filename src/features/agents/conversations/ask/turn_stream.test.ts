@@ -16,31 +16,35 @@ const calls = vi.hoisted(() => ({
   epoch: 1,
 }));
 
-vi.mock("../../plans/agent_collaboration", () => ({
+vi.mock("@/features/agents/plans/agent_collaboration", () => ({
   useCollaborationStore: { getState: () => ({ afterRunSettled: calls.afterSettled }) },
 }));
-vi.mock("../../runs/jobs/execution_handoff", () => ({
+vi.mock("@/features/agents/runs/jobs/execution_handoff", () => ({
   awaitUserForExecution: calls.awaitUser,
   resumeExecutionAfterWait: calls.resume,
 }));
-vi.mock("../../runs/local-execution/local_execution_state", () => ({
+vi.mock("@/features/agents/runs/local-execution/local_execution_state", () => ({
   settleLocalExecution: calls.settleExecution,
 }));
-vi.mock("../../personal/personal_agents_store", () => ({
+vi.mock("@/features/agents/personal/personal_agents_store", () => ({
   usePersonalAgentsStore: { getState: () => ({ load: calls.loadAgents }) },
 }));
-vi.mock("../state/global_misty_actions", () => ({
+vi.mock("@/features/agents/conversations/state/global_misty_actions", () => ({
   globalMistyError: (error: unknown) => `wrapped:${String((error as Error).message)}`,
 }));
-vi.mock("../state/misty_store_updates", () => ({
+vi.mock("@/features/agents/conversations/state/misty_store_updates", () => ({
   applyGlobalInvocationEvent: calls.apply,
   patchConversationMessage: calls.patch,
 }));
 vi.mock("./settle_run", () => ({ settleRun: calls.settleRun }));
-vi.mock("../context/context_bridge", () => ({ requestHostContext: calls.hostContext }));
-vi.mock("../context/screen_requests", () => ({ continueAfterScreenRequest: calls.continueAfter }));
+vi.mock("@/features/agents/conversations/context/context_bridge", () => ({
+  requestHostContext: calls.hostContext,
+}));
+vi.mock("@/features/agents/conversations/context/screen_requests", () => ({
+  continueAfterScreenRequest: calls.continueAfter,
+}));
 vi.mock("./misty_submission_epoch", () => ({ submissionEpoch: () => calls.epoch }));
-vi.mock("../../interventions/store", () => ({
+vi.mock("@/features/agents/interventions/store", () => ({
   useAgentInterventions: {
     getState: () => ({ setAccount: calls.setAccount, refresh: calls.refresh }),
   },
@@ -72,8 +76,10 @@ function harness(extra: Record<string, unknown> = {}) {
   return { set, get, state: () => state };
 }
 
-const handlers = (h: ReturnType<typeof harness>, more: Partial<typeof turn> & Record<string, unknown> = {}) =>
-  turnStreamHandlers(h.set as never, h.get as never, { ...turn, ...more });
+const handlers = (
+  h: ReturnType<typeof harness>,
+  more: Partial<typeof turn> & Record<string, unknown> = {},
+) => turnStreamHandlers(h.set as never, h.get as never, { ...turn, ...more });
 
 beforeEach(() => {
   for (const value of Object.values(calls)) if (typeof value === "function") value.mockReset();
@@ -95,7 +101,9 @@ describe("turnStreamHandlers", () => {
   it("applies events and, once completed, continues screen requests and settles the run's follow-ups", () => {
     const h = harness();
     handlers(h, { executionTaskId: "task-1" }).onEvent!({ type: "invocation.completed" } as never);
-    expect(calls.apply).toHaveBeenCalledWith(h.set, h.get, "c1", "m1", { type: "invocation.completed" });
+    expect(calls.apply).toHaveBeenCalledWith(h.set, h.get, "c1", "m1", {
+      type: "invocation.completed",
+    });
     expect(calls.continueAfter).toHaveBeenCalled();
     expect(calls.settleExecution).toHaveBeenCalledWith("finished", "task-1");
     expect(calls.loadAgents).toHaveBeenCalledWith("acct");
@@ -103,7 +111,9 @@ describe("turnStreamHandlers", () => {
   });
 
   it("pauses the execution when the run fails or is canceled", () => {
-    handlers(harness(), { executionTaskId: "task-1" }).onEvent!({ type: "invocation.failed" } as never);
+    handlers(harness(), { executionTaskId: "task-1" }).onEvent!({
+      type: "invocation.failed",
+    } as never);
     expect(calls.settleExecution).toHaveBeenCalledWith("paused", "task-1");
   });
 

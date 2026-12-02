@@ -2,7 +2,7 @@ import { useLayoutEffect, useMemo, useRef, type FormEvent, type ReactNode } from
 import { Hash, Lock } from "lucide-react";
 import { ChannelDivider, ChannelWelcome, cn, composerScrollClass } from "@misty/ui";
 import { SystemErrorNotice } from "@/shared/platform/system_errors";
-import type { SpaceMessage } from "../../api/dto/entities";
+import type { SpaceMessage } from "@/features/spaces/api/dto/entities";
 import type { SpaceChatMessagesProps } from "./ChatMessages";
 import {
   buildChatDisplayRows,
@@ -15,7 +15,7 @@ import { ChatStarters } from "./ChatStarters";
 import { ChatMessagesLoading } from "./ChatMessagesLoading";
 import { MessageRow } from "./ChatMessageRow";
 import { AgentWorkLine } from "./AgentWorkLine";
-import { useAgentsInChannel } from "../hooks/use_agents_in_channel";
+import { useAgentsInChannel } from "@/features/spaces/chat/hooks/use_agents_in_channel";
 
 const longDate = new Intl.DateTimeFormat(undefined, {
   weekday: "long",
@@ -80,7 +80,7 @@ export function ChatMessageList(props: SpaceChatMessagesProps) {
       <div
         role="log"
         aria-label="Messages"
-        className={`${quiet ? "my-auto" : "mt-auto"} flex min-w-0 flex-col pt-4`}
+        className={`${quiet ? "my-auto" : "mt-auto"} flex min-w-0 flex-col pt-4 pb-6`}
       >
         {props.error ? (
           <div className="px-4 pb-2">

@@ -1,4 +1,4 @@
-import { Ban, Copy, FileText, Image, Link2, OctagonAlert, Paperclip, Plus, Trash2 } from "lucide-react";
+import { Ban, FileText, Image, Link2, OctagonAlert, Paperclip, Plus, Trash2 } from "lucide-react";
 import { useRef, useState } from "react";
 import {
   Button,
@@ -8,13 +8,6 @@ import {
   CommandInput,
   CommandItem,
   CommandList,
-  Dialog,
-  DialogBody,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  Field,
   FileInput,
   Input,
   ListRow,
@@ -26,11 +19,10 @@ import {
   SectionHeading,
   TaskRow,
   TaskStatusMark,
-  notify,
 } from "@misty/ui";
-import { openExternalLink } from "@/shared/platform/open_external_link";
-import { spaceAttachmentsApi } from "../api/attachments";
-import { tasksApi } from "./tasks_api";
+import { spaceAttachmentsAPI } from "@/features/spaces/api/attachments";
+import { failed } from "./task_errors";
+import { tasksAPI } from "./tasks_api";
 import { PersonOrAgentFace, type TaskPeople } from "./TaskFace";
 import { taskFacts } from "./TaskFacts";
 import { isImageType } from "./task_files";
@@ -39,13 +31,9 @@ import {
   type SpaceTask,
   type TaskAttachment,
   type TaskLabel,
-  type TaskLink,
   type TaskRelation,
   type TaskRelationKind,
 } from "./task_types";
-
-const failed = (fallback: string) => (error: unknown) =>
-  notify({ message: error instanceof Error ? error.message : fallback, tone: "error" });
 
 export function TaskSubtasks({
   subtasks,
@@ -113,9 +101,7 @@ export function TaskSubtasks({
         }
       />
       <div ref={list} className="flex flex-col" onKeyDown={step}>
-        {counted ? (
-          <span className="sr-only">{`${done} of ${counted} done`}</span>
-        ) : null}
+        {counted ? <span className="sr-only">{`${done} of ${counted} done`}</span> : null}
         {subtasks.map((task) => (
           <TaskRow
             key={task.id}
@@ -154,7 +140,12 @@ export function TaskSubtasks({
               }
             }}
           />
-          <Button variant="quiet" size="sm" disabled={!draft.trim() || busy} onClick={() => void add()}>
+          <Button
+            variant="quiet"
+            size="sm"
+            disabled={!draft.trim() || busy}
+            onClick={() => void add()}
+          >
             Add
           </Button>
         </div>
@@ -269,12 +260,12 @@ export function TaskRelations({
       onSetParent(other);
       return;
     }
-    void tasksApi
+    void tasksAPI
       .addRelation(spaceId, task.id, other.id, picker ?? "related")
       .then(onChanged, failed("The link couldn't be added."));
   };
   const remove = (relation: TaskRelation) =>
-    void tasksApi
+    void tasksAPI
       .removeRelation(spaceId, task.id, relation.id)
       .then(onChanged, failed("The link couldn't be removed."));
   return (
@@ -339,138 +330,6 @@ export function TaskRelations({
   );
 }
 
-function linkHost(url: string) {
-  try {
-    const parsed = new URL(url);
-    if (parsed.protocol === "http:" || parsed.protocol === "https:")
-      return parsed.host.replace(/^www\./, "");
-    return parsed.protocol.replace(/:$/, "");
-  } catch {
-    return url;
-  }
-}
-
-export function AddLinkDialog({
-  onAdd,
-  onClose,
-}: {
-  onAdd(url: string, title: string): Promise<unknown>;
-  onClose(): void;
-}) {
-  const [url, setUrl] = useState("");
-  const [title, setTitle] = useState("");
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
-  const submit = async () => {
-    const raw = url.trim();
-    if (!raw || busy) return;
-    const href = /^[a-z][a-z0-9+.-]*:/i.test(raw) ? raw : `https://${raw}`;
-    setBusy(true);
-    setError("");
-    try {
-      await onAdd(href, title.trim());
-      onClose();
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "The link couldn't be added.");
-    } finally {
-      setBusy(false);
-    }
-  };
-  return (
-    <Dialog open onOpenChange={(open) => (open ? undefined : onClose())}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Add link</DialogTitle>
-        </DialogHeader>
-        <DialogBody className="flex flex-col gap-4">
-          <Field label="Link" error={error || undefined}>
-            <Input
-              autoFocus
-              value={url}
-              placeholder="https://"
-              onChange={(event) => setUrl(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === "Enter") void submit();
-              }}
-            />
-          </Field>
-          <Field label="Title">
-            <Input
-              value={title}
-              maxLength={200}
-              onChange={(event) => setTitle(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === "Enter") void submit();
-              }}
-            />
-          </Field>
-        </DialogBody>
-        <DialogFooter>
-          <Button variant="quiet" onClick={onClose}>
-            Cancel
-          </Button>
-          <Button variant="primary" disabled={!url.trim() || busy} onClick={() => void submit()}>
-            Add link
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-export function TaskLinks({
-  spaceId,
-  task,
-  links,
-  editable,
-  onAdd,
-  onChanged,
-}: {
-  spaceId: string;
-  task: SpaceTask;
-  links: TaskLink[];
-  editable: boolean;
-  onAdd(): void;
-  onChanged(): void;
-}) {
-  const remove = (link: TaskLink) =>
-    void tasksApi
-      .removeLink(spaceId, task.id, link.id)
-      .then(onChanged, failed("The link couldn't be removed."));
-  const copy = (link: TaskLink) =>
-    void navigator.clipboard.writeText(link.url).then(
-      () => notify({ message: "Link copied" }),
-      () => notify({ message: "The link couldn't be copied", tone: "error" }),
-    );
-  if (!links.length && !editable) return null;
-  return (
-    <section aria-label="Links" className="flex flex-col" data-task-section="links">
-      <SectionHeading
-        title="Links"
-        as="h3"
-        count={links.length}
-        action={editable ? { label: "Add link", icon: Plus, onSelect: onAdd } : undefined}
-      />
-      {links.map((link) => (
-        <ListRow
-          key={link.id}
-          label={link.title || linkHost(link.url)}
-          description={link.title ? linkHost(link.url) : undefined}
-          onOpen={() => void openExternalLink(link.url)}
-          menu={
-            <>
-              <MenuItem icon={Copy} label="Copy link" onSelect={() => copy(link)} />
-              {editable ? (
-                <MenuItem icon={Trash2} label="Remove" danger onSelect={() => remove(link)} />
-              ) : null}
-            </>
-          }
-        />
-      ))}
-    </section>
-  );
-}
-
 function sizeWords(bytes: number) {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 ** 2) return `${Math.round(bytes / 1024)} KB`;
@@ -497,7 +356,7 @@ export function TaskFiles({
 }) {
   const picker = useRef<HTMLInputElement>(null);
   const remove = (file: TaskAttachment) =>
-    void tasksApi
+    void tasksAPI
       .detach(spaceId, task.id, file.id)
       .then(onChanged, failed("The file couldn't be removed."));
   if (!attachments.length && !editable) return null;
@@ -529,7 +388,7 @@ export function TaskFiles({
           label={file.name}
           description={sizeWords(file.byte_size)}
           onOpen={() =>
-            void spaceAttachmentsApi
+            void spaceAttachmentsAPI
               .downloadAttachment(spaceId, file.id, file.name)
               .catch(failed("The file couldn't be downloaded."))
           }

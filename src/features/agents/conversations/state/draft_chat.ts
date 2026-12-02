@@ -1,5 +1,5 @@
-import { moveBrowserChat } from "../../agent-browser/agent_browser_store";
-import { useSessionGoals } from "../../goals/session_goals";
+import { moveBrowserChat } from "@/features/agents/agent-browser/agent_browser_store";
+import { useSessionGoals } from "@/features/agents/goals/session_goals";
 
 export const DRAFT_CHAT = "draft";
 

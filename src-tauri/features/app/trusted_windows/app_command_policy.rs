@@ -35,7 +35,7 @@ mod tests {
         include_str!("../../../tauri-permissions/capabilities/cursor-companion.json"),
         include_str!("../../../tauri-permissions/capabilities/desktop-control.json"),
         include_str!("../../../tauri-permissions/capabilities/dictation-pill.json"),
-        include_str!("../../../tauri-permissions/capabilities/kiri.json"),
+        include_str!("../../../tauri-permissions/capabilities/web_api.json"),
         include_str!("../../../tauri-permissions/capabilities/pet-overlay.json"),
         include_str!("../../../tauri-permissions/capabilities/tutor-ask.json"),
     ];
@@ -189,10 +189,10 @@ mod tests {
                 capability.get("windows").is_none(),
                 "{name} is scoped by window"
             );
-            if name == "kiri-pages" {
+            if name == "web-api-pages" {
                 assert_eq!(
                     capability["permissions"],
-                    serde_json::json!(["kiri:default"])
+                    serde_json::json!(["web-api:default"])
                 );
                 assert_eq!(
                     capability["remote"]["urls"],

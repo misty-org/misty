@@ -1,5 +1,5 @@
 import { useCliStatuses } from "@/features/engine-config/clis";
-import { skillsHubApi, type SkillRow } from "@/features/engine-config/skills";
+import { skillsHubAPI, type SkillRow } from "@/features/engine-config/skills";
 import {
   Button,
   EmptyState,
@@ -16,7 +16,7 @@ import { HearingCard } from "./ExploreSpeech";
 import { useSpeech } from "./ExploreSpeechParts";
 import { useInstallRecords, useSkillsHere } from "./explore_installs";
 import { useExploreNav } from "./explore_view";
-import { ListingItem, ListingLogo } from "./ListingRows";
+import { ListingLogo } from "./ListingRows";
 import { MakerTile, pluginMaker } from "./PluginMaker";
 import { useFoundEntries } from "./explore_updates";
 
@@ -32,40 +32,91 @@ export function SkillLogo({ skill }: { skill: SkillRow }) {
 export function NothingYet() {
   const skills = useSkillsHere();
   const records = useInstallRecords();
-  if (skills.rows?.length || records.data?.some((one) => one.kind === "plugins"))
-    return null;
+  if (skills.rows?.length || records.data?.some((one) => one.kind === "plugins")) return null;
   return (
     <EmptyState inline title="Nothing here yet" line="What you get in Explore shows up here." />
   );
 }
 
-export function HeldSkillsAndPlugins() {
+const removeButton = (onClick: () => void) => (
+  <Button size="sm" widthOf={["Remove"]} onClick={onClick}>
+    Remove
+  </Button>
+);
+
+function groupSkills(rows: SkillRow[]): SkillRow[][] {
+  const groups = new Map<string, SkillRow[]>();
+  for (const row of rows) {
+    const key = `${row.name.toLowerCase()}\u0000${row.description}`;
+    groups.set(key, [...(groups.get(key) ?? []), row]);
+  }
+  return [...groups.values()].sort((a, b) => a[0].name.localeCompare(b[0].name));
+}
+
+export function HeldSkills() {
   const nav = useExploreNav();
   const skills = useSkillsHere();
-  const records = useInstallRecords();
   const { confirm, dialog } = useConfirmDelete();
-  const rows = skills.rows ?? [];
-  const held = (records.data ?? []).filter((one) => one.kind === "plugins");
-  const skillEntries = useFoundEntries(
+  const groups = groupSkills(skills.rows ?? []);
+  const entries = useFoundEntries(
     "skills",
-    rows.flatMap((row) => (row.registryId ? [row.registryId] : [])),
+    (skills.rows ?? []).flatMap((row) => (row.registryId ? [row.registryId] : [])),
   );
-  const pluginEntries = useFoundEntries(
-    "plugins",
-    held.map((one) => one.id),
-  );
-  if (!rows.length && !held.length) return null;
-  const removeSkill = (row: SkillRow) =>
+  if (!groups.length) return null;
+  const remove = (group: SkillRow[]) =>
     void confirm({
-      title: `Remove ${row.name}?`,
-      what: `${row.name} leaves every engine on this computer. You can get it again here.`,
+      title: `Remove ${group[0].name}?`,
+      what: `${group[0].name} leaves every engine on this computer. You can get it again here.`,
       confirmLabel: "Remove",
       onConfirm: async () => {
-        await skillsHubApi.uninstall(row.id);
+        for (const row of group.filter((one) => !one.readonly))
+          await skillsHubAPI.uninstall(row.id);
         await skills.reload();
       },
     });
-  const removePlugin = (id: string, name: string) =>
+  return (
+    <StoreSection title="Skills" detail="On your engines">
+      <StoreList label="Skills on your engines">
+        {groups.map((group) => {
+          const row = group[0];
+          const entry = entries.find((one) => group.some((member) => member.registryId === one.id));
+          return (
+            <StoreRow
+              key={`skill:${row.id}`}
+              logo={entry ? <ListingLogo entry={entry} /> : <SkillLogo skill={row} />}
+              title={row.name}
+              line={row.description || undefined}
+              maker={entry?.maker ?? row.repoOwner ?? undefined}
+              action={
+                group.every((one) => one.readonly) ? undefined : removeButton(() => remove(group))
+              }
+              onOpen={() =>
+                nav.open(
+                  entry
+                    ? { kind: "skills", entry }
+                    : { kind: "skill-here", ids: group.map((member) => member.id) },
+                )
+              }
+            />
+          );
+        })}
+      </StoreList>
+      {dialog}
+    </StoreSection>
+  );
+}
+
+export function HeldPlugins() {
+  const nav = useExploreNav();
+  const records = useInstallRecords();
+  const { confirm, dialog } = useConfirmDelete();
+  const held = (records.data ?? []).filter((one) => one.kind === "plugins");
+  const entries = useFoundEntries(
+    "plugins",
+    held.map((one) => one.id),
+  );
+  if (!held.length) return null;
+  const remove = (id: string, name: string) =>
     void confirm({
       title: `Remove ${name}?`,
       what: `${name} leaves every engine on this computer. You can get it again here.`,
@@ -75,30 +126,11 @@ export function HeldSkillsAndPlugins() {
         await records.reload();
       },
     });
-  const remove = (onClick: () => void) => (
-    <Button size="sm" widthOf={["Remove"]} onClick={onClick}>
-      Remove
-    </Button>
-  );
   return (
-    <StoreSection title="Skills and plugins" detail="On your engines">
-      <StoreList label="Skills and plugins on your engines">
-        {rows.map((row) => {
-          const entry = skillEntries.find((one) => one.id === row.registryId);
-          return (
-            <StoreRow
-              key={`skill:${row.id}`}
-              logo={entry ? <ListingLogo entry={entry} /> : <SkillLogo skill={row} />}
-              title={row.name}
-              line={row.description || undefined}
-              maker={entry?.maker ?? row.repoOwner ?? undefined}
-              action={row.readonly ? undefined : remove(() => removeSkill(row))}
-              onOpen={entry ? () => nav.open({ kind: "skills", entry }) : undefined}
-            />
-          );
-        })}
+    <StoreSection title="Plugins" detail="On your engines">
+      <StoreList label="Plugins on your engines">
         {held.map((record) => {
-          const entry = pluginEntries.find((one) => one.id === record.id);
+          const entry = entries.find((one) => one.id === record.id);
           return (
             <StoreRow
               key={`plugin:${record.id}`}
@@ -112,7 +144,7 @@ export function HeldSkillsAndPlugins() {
               title={record.name}
               line={entry?.description || undefined}
               maker={entry?.maker}
-              action={remove(() => removePlugin(record.id, record.name))}
+              action={removeButton(() => remove(record.id, record.name))}
               onOpen={entry ? () => nav.open({ kind: "plugins", entry }) : undefined}
             />
           );

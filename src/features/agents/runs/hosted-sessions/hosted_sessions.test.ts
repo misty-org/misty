@@ -8,7 +8,7 @@ const mocks = vi.hoisted(() => ({
   events: undefined as undefined | ((runId: string, event: { type: string }) => void),
 }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke: mocks.invoke }));
-vi.mock("@/api/deployment/api", () => ({ resolveApiBase: async () => "https://api.example" }));
+vi.mock("@/api/deployment/api", () => ({ resolveAPIBase: async () => "https://api.example" }));
 vi.mock("@/api/client", () => ({ apiRequest: mocks.request }));
 vi.mock("@/features/agents/runs/local-run/local_run_events", () => ({
   watchAllRunEvents: (listener: typeof mocks.events) => {
@@ -22,7 +22,7 @@ vi.mock("@/features/account/core", () => ({
   useUserStore: { getState: () => ({ me: { id: "account-1" } }) },
 }));
 vi.mock("@/features/agents/runs/invocations/api", () => ({
-  aiSurfaceApi: { settings: async () => ({ settings: { keep_awake_for_agents: true } }) },
+  aiSurfaceAPI: { settings: async () => ({ settings: { keep_awake_for_agents: true } }) },
 }));
 vi.mock("@/shared/platform/tauri", () => import("@/tests/mocks/tauri_host"));
 vi.mock("@/features/app-windows/addresses/browser_home", () => ({
@@ -32,17 +32,17 @@ vi.mock("@/features/app-windows/addresses/browser_home", () => ({
 vi.mock("@/features/devices/api/native_devices", () => ({
   devicesNative: { signRunGrants: mocks.sign },
 }));
-vi.mock("../../personal/use_agents_store", () => ({
+vi.mock("@/features/agents/personal/use_agents_store", () => ({
   agentsDeviceSnapshot: async () => ({
     device: { id: "local-1", status: "online", displayName: "Mac mini" },
   }),
 }));
-vi.mock("../../personal/use_agent_device_store", () => ({
+vi.mock("@/features/agents/personal/use_agent_device_store", () => ({
   ensureAgentDevice: async () => ({ id: "device-b" }),
 }));
 import { endAllHostedSessions, endHostedSession, startHostedSession } from "./hosted_sessions";
 import { useHostedSessions } from "./hosted_sessions_state";
-import { DeviceOperationNotAttempted } from "../jobs/worker_browser_jobs";
+import { DeviceOperationNotAttempted } from "@/features/agents/runs/jobs/worker_browser_jobs";
 
 const job = (overrides: Record<string, unknown> = {}) =>
   ({

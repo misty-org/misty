@@ -17,7 +17,15 @@ const host = vi.hoisted(() => ({
 }));
 
 vi.mock("@/features/settings", () => ({
-  DesktopSettingsRow: ({ label, description, children }: { label: string; description?: string; children?: ReactNode }) => (
+  DesktopSettingsRow: ({
+    label,
+    description,
+    children,
+  }: {
+    label: string;
+    description?: string;
+    children?: ReactNode;
+  }) => (
     <div role="group" aria-label={label}>
       <span>{label}</span>
       {description ? <span>{description}</span> : null}
@@ -33,7 +41,9 @@ vi.mock("./companion_on", () => ({
     host.setOn.push(on);
   }),
 }));
-vi.mock("./tutor_setup", () => ({ useTutorSetup: () => ({ engine: "claude", ready: host.ready }) }));
+vi.mock("./tutor_setup", () => ({
+  useTutorSetup: () => ({ engine: "claude", ready: host.ready }),
+}));
 vi.mock("./cursor_agent", () => ({
   cursorAgents: (agents: unknown[]) => agents,
   useCursorAgent: () => host.cursor,
@@ -41,8 +51,9 @@ vi.mock("./cursor_agent", () => ({
     host.setAgent.push(id);
   }),
 }));
-vi.mock("../../personal/personal_agents_store", () => ({
-  usePersonalAgentsStore: (select: (state: { agents: unknown[] }) => unknown) => select({ agents: host.agents }),
+vi.mock("@/features/agents/personal/personal_agents_store", () => ({
+  usePersonalAgentsStore: (select: (state: { agents: unknown[] }) => unknown) =>
+    select({ agents: host.agents }),
 }));
 vi.mock("./tutor_style", () => ({
   useTutorStyle: () => host.style,
@@ -77,7 +88,15 @@ beforeEach(() => {
   controls.length = 0;
   vi.spyOn(navigator, "platform", "get").mockReturnValue("MacIntel");
   useCompanionState.setState({
-    presentation: { generation: 0, phase: "idle", visible: false, size: 100, enabled: true, mode: "auto", ask: false },
+    presentation: {
+      generation: 0,
+      phase: "idle",
+      visible: false,
+      size: 100,
+      enabled: true,
+      mode: "auto",
+      ask: false,
+    },
     control: async (control) => {
       controls.push(control);
     },
@@ -152,7 +171,10 @@ describe("TutorTalkingSection", () => {
   it("disables its controls until the companion is running", () => {
     useCompanionState.setState({ control: undefined });
     mount(<TutorTalkingSection />);
-    expect((screen.getByRole("switch", { name: "Captions while it talks" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(
+      (screen.getByRole("switch", { name: "Captions while it talks" }) as HTMLButtonElement)
+        .disabled,
+    ).toBe(true);
   });
 });
 

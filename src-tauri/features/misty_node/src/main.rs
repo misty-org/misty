@@ -29,13 +29,17 @@ struct Settings {
 }
 
 fn setting(name: &str) -> Option<String> {
-    std::env::var(name).ok().filter(|value| !value.trim().is_empty())
+    std::env::var(name)
+        .ok()
+        .filter(|value| !value.trim().is_empty())
 }
 
 fn settings() -> Result<Settings, String> {
-    let server = setting("MISTY_NODE_SERVER").ok_or("Set MISTY_NODE_SERVER to your Misty server's address.")?;
+    let server = setting("MISTY_NODE_SERVER")
+        .ok_or("Set MISTY_NODE_SERVER to your Misty server's address.")?;
     let server = url::Url::parse(&server).map_err(|error| format!("MISTY_NODE_SERVER: {error}"))?;
-    let token = setting("MISTY_NODE_TOKEN").ok_or("Set MISTY_NODE_TOKEN to a session token for your account.")?;
+    let token = setting("MISTY_NODE_TOKEN")
+        .ok_or("Set MISTY_NODE_TOKEN to a session token for your account.")?;
     let name = setting("MISTY_NODE_NAME")
         .or_else(|| setting("HOSTNAME"))
         .unwrap_or_else(|| "NAS".to_owned());

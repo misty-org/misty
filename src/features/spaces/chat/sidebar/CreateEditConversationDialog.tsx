@@ -1,6 +1,6 @@
-import { spacesApi } from "../../api/api";
+import { spacesAPI } from "@/features/spaces/api/api";
 import { SystemErrorNotice } from "@/shared/platform/system_errors";
-import type { SpaceConversation } from "../../api/dto/entities";
+import type { SpaceConversation } from "@/features/spaces/api/dto/entities";
 import {
   Button,
   ChoiceGroup,
@@ -16,8 +16,8 @@ import {
   Text,
 } from "@misty/ui";
 import { Hash, Lock, Volume2 } from "lucide-react";
-import { useSpaceRoles } from "../../roles/use_space_roles";
-import { allowedRoleIds, withPrivacy } from "../../roles/channel_privacy";
+import { useSpaceRoles } from "@/features/spaces/roles/use_space_roles";
+import { allowedRoleIds, withPrivacy } from "@/features/spaces/roles/channel_privacy";
 import { isPrivateChannel } from "./conversation_groups";
 import { channelLayout, channelsIn } from "./channel_layout";
 import { useSpaceConversations } from "./use_space_conversations";
@@ -76,8 +76,8 @@ export function CreateEditConversationDialog({
       const name = title.trim().slice(0, 80);
       const known = categories.some((item) => item.id === category) ? category : "";
       let saved = conversation
-        ? await spacesApi.updateConversation(spaceId, conversation.id, name)
-        : await spacesApi.createConversation(spaceId, name, {
+        ? await spacesAPI.updateConversation(spaceId, conversation.id, name)
+        : await spacesAPI.createConversation(spaceId, name, {
             voice: kind === "voice",
             categoryId: known || null,
           });
@@ -85,7 +85,7 @@ export function CreateEditConversationDialog({
         const target = channelsIn(channelLayout(conversations, categories), known).filter(
           (item) => item.id !== conversation.id,
         );
-        saved = await spacesApi.placeConversation(
+        saved = await spacesAPI.placeConversation(
           spaceId,
           conversation.id,
           known || null,
@@ -98,7 +98,7 @@ export function CreateEditConversationDialog({
         defaultRoleId &&
         (isPrivate !== wasPrivate || (isPrivate && before !== [...allowed].sort().join()))
       )
-        saved = await spacesApi.setChannelOverwrites(
+        saved = await spacesAPI.setChannelOverwrites(
           spaceId,
           saved.id,
           withPrivacy(saved.overwrites ?? [], defaultRoleId, isPrivate, allowed),

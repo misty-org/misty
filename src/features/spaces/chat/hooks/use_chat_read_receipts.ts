@@ -1,7 +1,10 @@
-import { spacesApi } from "../../api/api";
-import type { SpaceMessage } from "../../api/dto/entities";
+import { spacesAPI } from "@/features/spaces/api/api";
+import type { SpaceMessage } from "@/features/spaces/api/dto/entities";
 import { useEffect, useRef } from "react";
-import { markSpaceChatReadLocally, spaceChatReadSaved } from "../space_conversations_resource";
+import {
+  markSpaceChatReadLocally,
+  spaceChatReadSaved,
+} from "@/features/spaces/chat/space_conversations_resource";
 import { showChat, useWindowViewing } from "./window_viewing";
 
 export function useChatReadReceipts(options: {
@@ -27,7 +30,7 @@ export function useChatReadReceipts(options: {
     lastReadReceiptRef.current = receiptKey;
     markSpaceChatReadLocally(spaceId, conversationId);
     const request = conversationId
-      ? spacesApi.markConversationRead(spaceId, conversationId, last.seq)
+      ? spacesAPI.markConversationRead(spaceId, conversationId, last.seq)
       : markSpaceRead(spaceId, last.seq);
     void request.then(
       () => spaceChatReadSaved(spaceId, conversationId),

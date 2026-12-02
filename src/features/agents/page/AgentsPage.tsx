@@ -13,19 +13,19 @@ import {
   SkeletonControl,
   Surface,
 } from "@misty/ui";
-import { AgentSettingsModal } from "../personal/AgentSettingsModal";
-import { AgentSetup } from "../personal/AgentSetup";
-import { AgentEditor } from "../personal/AgentEditor";
+import { AgentSettingsModal } from "@/features/agents/personal/AgentSettingsModal";
+import { AgentSetup } from "@/features/agents/personal/AgentSetup";
+import { AgentEditor } from "@/features/agents/personal/AgentEditor";
 import { AgentDiscardDialog } from "./AgentDiscardDialog";
-import { AgentWorkspaceFrame } from "../methods/AgentWorkspaceFrame";
+import { AgentWorkspaceFrame } from "@/features/agents/methods/AgentWorkspaceFrame";
 import { AgentsTaskContent, AgentsTaskHeader } from "./AgentsTaskContent";
 import { AgentStudioBar } from "./AgentConversationHeading";
 import { createAgentsPageActions, deriveAgentsPageView } from "./agents_page_actions";
 import { useAgentsPageState } from "./use_agents_page_state";
-import { homeSpaceOf } from "../personal/agent_home_space";
-import { AgentAvatar } from "../personal/AgentAvatar";
-import { SharedThreadView } from "../threads/SharedThreadView";
-import { useOthersThreads } from "../threads/agent_threads";
+import { homeSpaceOf } from "@/features/agents/personal/agent_home_space";
+import { AgentAvatar } from "@/features/agents/personal/AgentAvatar";
+import { SharedThreadView } from "@/features/agents/threads/SharedThreadView";
+import { useOthersThreads } from "@/features/agents/threads/agent_threads";
 
 export default function NativeAgentsPage() {
   return <AgentsWorkspacePage />;
@@ -49,7 +49,6 @@ function AgentsWorkspacePage() {
     setSettingsModalOpen,
     setParams,
     agentConversations,
-    activity,
     activeConversationId,
     workspaceRef,
     agents,
@@ -142,7 +141,6 @@ function AgentsWorkspacePage() {
           accountId={user.id}
           page={workspacePage}
           conversations={agentConversations}
-          activity={activity.entries}
           conversationId={activeConversationId}
           disabled={view.disabled}
           header={taskHeader}

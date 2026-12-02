@@ -42,7 +42,10 @@ async fn a_skill_installs_from_a_local_folder_and_syncs_to_its_engines() {
     assert_eq!(js_string(skill.get("registryId")), "film");
     assert_eq!(js_string(skill.get("registryCategory")), "media");
     assert_eq!(skill.get("managed"), Some(&json!(true)));
-    assert!(managed_skill_path("film").unwrap().join("notes.md").is_file());
+    assert!(managed_skill_path("film")
+        .unwrap()
+        .join("notes.md")
+        .is_file());
     assert!(sandbox
         .home
         .path()
@@ -64,7 +67,11 @@ async fn a_skill_installs_from_a_local_folder_and_syncs_to_its_engines() {
     assert_eq!(again.get("ok"), Some(&json!(true)));
     assert_eq!(read_registry().skills.len(), 1);
 
-    fs::write(managed_skill_path("film").unwrap().join("SKILL.md"), "edited").unwrap();
+    fs::write(
+        managed_skill_path("film").unwrap().join("SKILL.md"),
+        "edited",
+    )
+    .unwrap();
     let kept = install_skill_from(
         &from_repo("skills/film", "acme"),
         &[],
@@ -74,9 +81,14 @@ async fn a_skill_installs_from_a_local_folder_and_syncs_to_its_engines() {
     .await
     .unwrap_err();
     assert_eq!(code(&kept), "conflict");
-    install_skill_from(&from_repo("skills/film", "acme"), &[], true, Some(folder.clone()))
-        .await
-        .unwrap();
+    install_skill_from(
+        &from_repo("skills/film", "acme"),
+        &[],
+        true,
+        Some(folder.clone()),
+    )
+    .await
+    .unwrap();
 
     let taken = install_skill_from(
         &from_repo("other/film", "someone-else"),
@@ -103,9 +115,14 @@ async fn an_install_without_a_repository_skill_md_or_good_directory_is_refused()
         .unwrap_err();
     assert_eq!(code(&error), "invalid_input");
 
-    let bad_dir = install_skill_from(&from_repo("../film", "acme"), &[], false, Some(empty.clone()))
-        .await
-        .unwrap_err();
+    let bad_dir = install_skill_from(
+        &from_repo("../film", "acme"),
+        &[],
+        false,
+        Some(empty.clone()),
+    )
+    .await
+    .unwrap_err();
     assert_eq!(bad_dir.to_string(), "Invalid skill directory");
 
     let no_marker = install_skill_from(&from_repo("film", "acme"), &[], false, Some(empty))
@@ -143,7 +160,10 @@ fn repositories_are_normalized_added_once_and_removed() {
     assert!(!discover_cache_path().exists());
 
     for (input, message) in [
-        (json!({ "owner": "", "name": "x" }), "Repository owner and name are required"),
+        (
+            json!({ "owner": "", "name": "x" }),
+            "Repository owner and name are required",
+        ),
         (
             json!({ "owner": "-bad", "name": "x" }),
             "Repository owner and name may only contain letters, digits, '.', '_', or '-'",
@@ -237,13 +257,20 @@ fn search_entries_become_installable_skills() {
         "installs": 1234,
     }))
     .unwrap();
-    assert_eq!(entry["key"], "vercel-labs/agent-skills:react-best-practices");
+    assert_eq!(
+        entry["key"],
+        "vercel-labs/agent-skills:react-best-practices"
+    );
     assert_eq!(entry["directory"], "react-best-practices");
     assert_eq!(entry["repoOwner"], "vercel-labs");
-    assert_eq!(entry["readmeUrl"], "https://github.com/vercel-labs/agent-skills");
+    assert_eq!(
+        entry["readmeUrl"],
+        "https://github.com/vercel-labs/agent-skills"
+    );
     assert_eq!(entry["installs"], 1234);
 
-    let by_id = parse_search_entry(&json!({ "source": "a/b", "id": "a/b/x", "skillId": "x" })).unwrap();
+    let by_id =
+        parse_search_entry(&json!({ "source": "a/b", "id": "a/b/x", "skillId": "x" })).unwrap();
     assert_eq!(by_id["key"], "a/b/x");
     assert_eq!(by_id["name"], "x");
     assert_eq!(by_id["installs"], 0);

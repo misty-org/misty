@@ -8,14 +8,14 @@ const mocks = vi.hoisted(() => ({
 vi.mock("@/api/client/native_account_fetch", () => ({ nativeAccountFetch: mocks.nativeFetch }));
 vi.mock("./use_auth_token_store", () => ({ saveAccountAuthToken: mocks.saveAccountAuthToken }));
 vi.mock("@/api/client/session", () => ({
-  readApiAuthToken: async () => null,
-  readApiSessionGeneration: () => 0,
-  notifyApiSessionInvalid: vi.fn(),
-  isApiSignedOut: () => false,
+  readAPIAuthToken: async () => null,
+  readAPISessionGeneration: () => 0,
+  notifyAPISessionInvalid: vi.fn(),
+  isAPISignedOut: () => false,
 }));
 vi.mock("@/api/deployment/api", () => ({
-  resolveApiBase: async () => "https://misty.example/v1",
-  resolveHostedApiBase: () => "https://misty.example/v1",
+  resolveAPIBase: async () => "https://misty.example/v1",
+  resolveHostedAPIBase: () => "https://misty.example/v1",
 }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke: mocks.invoke }));
 vi.mock("@/shared/platform/tauri", () => import("@/tests/mocks/tauri_host"));
@@ -33,7 +33,8 @@ function serve(routes: Record<string, Route>) {
   });
 }
 
-const paths = () => mocks.nativeFetch.mock.calls.map(([url]) => String(url).replace("https://misty.example/v1", ""));
+const paths = () =>
+  mocks.nativeFetch.mock.calls.map(([url]) => String(url).replace("https://misty.example/v1", ""));
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -56,11 +57,15 @@ describe("making an account", () => {
   });
 
   it("signs straight in when the server needs no email confirmation", async () => {
-    serve({ "POST /register": () => json({ user_id: "u1", username: "ada", email: "ada@x.test" }) });
-    const account = await import("./use_account_store");
-    await expect(account.accountRegister("ada", "ada@x.test", "good pass!")).resolves.toMatchObject({
-      id: "u1",
+    serve({
+      "POST /register": () => json({ user_id: "u1", username: "ada", email: "ada@x.test" }),
     });
+    const account = await import("./use_account_store");
+    await expect(account.accountRegister("ada", "ada@x.test", "good pass!")).resolves.toMatchObject(
+      {
+        id: "u1",
+      },
+    );
     expect(mocks.saveAccountAuthToken).toHaveBeenCalledWith("cookie-session:u1", expect.anything());
   });
 
@@ -79,7 +84,11 @@ describe("making an account", () => {
     await expect(account.accountRegister("ada", "ada@x.test", "good pass!")).rejects.toThrow(
       "Check your email to finish creating your account.",
     );
-    const waiting = account.accountWaitForConfirmation("ada@x.test", "good pass!", new AbortController().signal);
+    const waiting = account.accountWaitForConfirmation(
+      "ada@x.test",
+      "good pass!",
+      new AbortController().signal,
+    );
     await vi.advanceTimersByTimeAsync(6000);
     await vi.advanceTimersByTimeAsync(6000);
     await expect(waiting).resolves.toBeUndefined();
@@ -99,7 +108,11 @@ describe("making an account", () => {
     vi.useFakeTimers();
     serve({ "POST /login": () => new Response("invalid credentials", { status: 401 }) });
     const account = await import("./use_account_store");
-    const waiting = account.accountWaitForConfirmation("a@x.test", "p", new AbortController().signal);
+    const waiting = account.accountWaitForConfirmation(
+      "a@x.test",
+      "p",
+      new AbortController().signal,
+    );
     const failed = expect(waiting).rejects.toMatchObject({ status: 401 });
     await vi.advanceTimersByTimeAsync(6000);
     await failed;
@@ -120,7 +133,9 @@ describe("signing out", () => {
     const account = await import("./use_account_store");
     await account.accountLogout("u1");
     expect(paths()).toContain("/logout");
-    expect(mocks.invoke.mock.calls.some(([command]) => command === "auth_session_forget")).toBe(true);
+    expect(mocks.invoke.mock.calls.some(([command]) => command === "auth_session_forget")).toBe(
+      true,
+    );
   });
 });
 
@@ -128,7 +143,8 @@ describe("signing in with Google", () => {
   it("opens Google's page, waits for the browser to come back, then signs in", async () => {
     let polls = 0;
     serve({
-      "POST /auth/google": () => json({ url: "https://accounts.example/g", flow_token: "f1", expires_in: 60 }),
+      "POST /auth/google": () =>
+        json({ url: "https://accounts.example/g", flow_token: "f1", expires_in: 60 }),
       "POST /auth/google/complete": (body) => {
         expect(body.flow_token).toBe("f1");
         polls += 1;
@@ -143,7 +159,8 @@ describe("signing in with Google", () => {
   });
 
   it("asks for the code shown in the browser when Google wants it confirmed", async () => {
-    const { deliverGoogleSignInCode } = await import("../google/google_sign_in_code");
+    const { deliverGoogleSignInCode } =
+      await import("@/features/account/google/google_sign_in_code");
     let polls = 0;
     serve({
       "POST /auth/google": () => json({ url: "https://g", flow_token: "f2", expires_in: 60 }),
@@ -156,7 +173,11 @@ describe("signing in with Google", () => {
     const account = await import("./use_account_store");
     const onAwaitingCode = vi.fn(() => deliverGoogleSignInCode("abcde-fghjk"));
     await expect(
-      account.accountGoogleReauthenticate(async () => undefined, new AbortController().signal, onAwaitingCode),
+      account.accountGoogleReauthenticate(
+        async () => undefined,
+        new AbortController().signal,
+        onAwaitingCode,
+      ),
     ).resolves.toBe("re-1");
     expect(onAwaitingCode).toHaveBeenCalledOnce();
     expect(polls).toBeGreaterThanOrEqual(2);
@@ -174,11 +195,15 @@ describe("signing in with Google", () => {
   });
 
   it("stops when the person cancels", async () => {
-    serve({ "POST /auth/google": () => json({ url: "https://g", flow_token: "f4", expires_in: 60 }) });
+    serve({
+      "POST /auth/google": () => json({ url: "https://g", flow_token: "f4", expires_in: 60 }),
+    });
     const account = await import("./use_account_store");
     const controller = new AbortController();
     controller.abort(new Error("Canceled"));
-    await expect(account.accountGoogleSignIn(async () => undefined, controller.signal)).rejects.toThrow();
+    await expect(
+      account.accountGoogleSignIn(async () => undefined, controller.signal),
+    ).rejects.toThrow();
   });
 });
 

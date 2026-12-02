@@ -1,7 +1,7 @@
 import { RefreshCw } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { updateCli, versionText, type CliVersionStatus } from "@/features/engine-config/clis";
-import { skillsHubApi, type SkillTargetId } from "@/features/engine-config/skills";
+import { skillsHubAPI, type SkillTargetId } from "@/features/engine-config/skills";
 import { useModelStore } from "@/features/models";
 import { useSpeechModels } from "@/features/voice";
 import {
@@ -31,7 +31,8 @@ import { askToRun, ListingLogo } from "./ListingRows";
 import { MakerTile, pluginMaker } from "./PluginMaker";
 import {
   HeldEngines,
-  HeldSkillsAndPlugins,
+  HeldPlugins,
+  HeldSkills,
   HeldSpeech,
   NothingYet,
   SkillLogo,
@@ -113,7 +114,7 @@ export function InstalledPage({ spaceId }: { spaceId: string }) {
           return;
         }
         if (!skill.repoOwner || !skill.repoName) return;
-        await skillsHubApi.install(
+        await skillsHubAPI.install(
           {
             key: skill.key,
             name: skill.name,
@@ -224,10 +225,10 @@ export function InstalledPage({ spaceId }: { spaceId: string }) {
     progress?: { value?: number },
     name?: string,
   ): ReactNode =>
-    progress ? (
+    progress || busy.has(key) ? (
       <ProgressPill
-        value={progress.value}
-        label={name ? `Downloading ${name}` : "Downloading"}
+        value={progress?.value}
+        label={`${progress ? "Downloading" : "Updating"}${name ? ` ${name}` : ""}`}
         size="sm"
         widthOf={["Update"]}
       />
@@ -341,7 +342,12 @@ export function InstalledPage({ spaceId }: { spaceId: string }) {
                 title={engine.name}
                 line={busy.has(`engine:${engine.id}`) ? "Updating" : engineLine(status)}
                 state={busy.has(`engine:${engine.id}`) ? "waiting" : undefined}
-                action={updateButton(`engine:${engine.id}`, () => void updateEngine(engine))}
+                action={updateButton(
+                  `engine:${engine.id}`,
+                  () => void updateEngine(engine),
+                  undefined,
+                  engine.name,
+                )}
                 onOpen={() => nav.open({ kind: "engines", id: engine.id })}
               />
             ))}
@@ -355,7 +361,12 @@ export function InstalledPage({ spaceId }: { spaceId: string }) {
                     ? `From ${skill.repoOwner}/${skill.repoName}`
                     : skill.description
                 }
-                action={updateButton(`skill:${skill.id}`, () => void updateSkill(skill))}
+                action={updateButton(
+                  `skill:${skill.id}`,
+                  () => void updateSkill(skill),
+                  undefined,
+                  skill.name,
+                )}
                 onOpen={
                   skill.entry
                     ? () => nav.open({ kind: "skills", entry: skill.entry as ListingEntry })
@@ -369,7 +380,12 @@ export function InstalledPage({ spaceId }: { spaceId: string }) {
                 logo={<ListingLogo entry={entry} />}
                 title={entry.name}
                 line="A newer version"
-                action={updateButton(`plugin:${entry.id}`, () => void updatePlugin(entry))}
+                action={updateButton(
+                  `plugin:${entry.id}`,
+                  () => void updatePlugin(entry),
+                  undefined,
+                  entry.name,
+                )}
                 onOpen={() => nav.open({ kind: "plugins", entry })}
               />
             ))}
@@ -405,7 +421,8 @@ export function InstalledPage({ spaceId }: { spaceId: string }) {
           </StoreTiles>
         </StoreSection>
       ) : null}
-      <HeldSkillsAndPlugins />
+      <HeldSkills />
+      <HeldPlugins />
       <HeldEngines />
       <HeldTools />
       <HeldSpeech />

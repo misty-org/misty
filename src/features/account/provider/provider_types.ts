@@ -1,6 +1,6 @@
 import type { Dispatch, MutableRefObject, SetStateAction } from "react";
-import type { AuthUser } from "../sessions/auth_session";
-import type { SavedAccountSession } from "../sessions/account_vault";
+import type { AuthUser } from "@/features/account/sessions/auth_session";
+import type { SavedAccountSession } from "@/features/account/sessions/account_vault";
 
 export type SetUserState = Dispatch<SetStateAction<AuthUser | null>>;
 export type SetAccounts = Dispatch<SetStateAction<SavedAccountSession[]>>;

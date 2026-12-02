@@ -12,7 +12,7 @@ const m = vi.hoisted(() => ({
   gitStatus: vi.fn(),
 }));
 
-vi.mock("../engines/engines_api", () => ({
+vi.mock("@/features/agents/engines/engines_api", () => ({
   mistyEngine: "misty",
   useEnginesList: () => ({ data: m.engines }),
 }));
@@ -20,31 +20,33 @@ vi.mock("@/features/engine-config/usage", () => ({
   usageLimits: m.usageLimits,
   windowLength: (seconds: number) => `${seconds / 3600}h`,
 }));
-vi.mock("../goals/session_goals", () => ({
+vi.mock("@/features/agents/goals/session_goals", () => ({
   MOST_TURNS: 8,
   useSessionGoals: (select: (s: { goals: Record<string, unknown> }) => unknown) =>
     select({ goals: m.goal ? { c1: m.goal } : {} }),
 }));
-vi.mock("../conversations/composer/controls/context_usage", () => ({
+vi.mock("@/features/agents/conversations/composer/controls/context_usage", () => ({
   useChatContextUsage: () => m.live,
   watchContextUsage: () => () => undefined,
 }));
-vi.mock("../conversations/state/use_misty_store", async () => {
+vi.mock("@/features/agents/conversations/state/use_misty_store", async () => {
   const { create } = await import("zustand");
   return { useMistyStore: create(() => ({ conversations: [] as unknown[], working: false })) };
 });
-vi.mock("../conversations/view/engine/engine_turn_store", async () => {
+vi.mock("@/features/agents/conversations/view/engine/engine_turn_store", async () => {
   const { create } = await import("zustand");
   return {
     useEngineTurnStore: create(() => ({ byRun: {} as Record<string, unknown> })),
     endedState: (state: string) => state === "done" || state === "failed" || state === "stopped",
   };
 });
-vi.mock("../personal/AgentSpaceField", () => ({ useAgentHomeSpace: () => m.home }));
-vi.mock("../plans/AgentFolderMenu", () => ({ ChatFolderMenu: () => <span>Shared folders menu</span> }));
-vi.mock("../shared-folders/chat_folder", () => ({ useChatFolder: () => m.folder }));
+vi.mock("@/features/agents/personal/AgentSpaceField", () => ({ useAgentHomeSpace: () => m.home }));
+vi.mock("@/features/agents/plans/AgentFolderMenu", () => ({
+  ChatFolderMenu: () => <span>Shared folders menu</span>,
+}));
+vi.mock("@/features/agents/shared-folders/chat_folder", () => ({ useChatFolder: () => m.folder }));
 vi.mock("./ChatFolderPicker", () => ({ ChatFolderPicker: () => <span>Folder picker</span> }));
-vi.mock("./git/git_api", () => ({ gitApi: { status: m.gitStatus } }));
+vi.mock("./git/git_api", () => ({ gitAPI: { status: m.gitStatus } }));
 vi.mock("./ThreadLaneRows", () => ({ ThreadLaneRows: () => <span>Thread lane</span> }));
 vi.mock("./SessionSections", () => ({
   ContextSources: (props: { branch?: string }) => <span>Sources {props.branch}</span>,
@@ -54,8 +56,8 @@ vi.mock("./SessionSections", () => ({
 }));
 
 import { SessionPanel } from "./SessionPanel";
-import { useMistyStore } from "../conversations/state/use_misty_store";
-import { useEngineTurnStore } from "../conversations/view/engine/engine_turn_store";
+import { useMistyStore } from "@/features/agents/conversations/state/use_misty_store";
+import { useEngineTurnStore } from "@/features/agents/conversations/view/engine/engine_turn_store";
 import { useContextPanel } from "./context_panel_store";
 
 const setChat = (messages: unknown[], extra: Record<string, unknown> = {}) =>
@@ -69,7 +71,8 @@ const setTurn = (turn: Record<string, unknown>) =>
     byRun: { "run-1": { todos: [], helpers: [], ...turn } },
   });
 
-const agent = (engine = "") => ({ id: "agent-1", name: "Scout", engine, engine_model: "" }) as never;
+const agent = (engine = "") =>
+  ({ id: "agent-1", name: "Scout", engine, engine_model: "" }) as never;
 
 beforeEach(() => {
   m.engines = [{ id: "claude", name: "Claude Code" }];
@@ -101,7 +104,14 @@ describe("SessionPanel", () => {
       {
         role: "assistant",
         invocationId: "run-1",
-        usage: { input: 1000, cacheRead: 3000, output: 500, used: 40000, window: 200000, costUsd: 0.004 },
+        usage: {
+          input: 1000,
+          cacheRead: 3000,
+          output: 500,
+          used: 40000,
+          window: 200000,
+          costUsd: 0.004,
+        },
       },
     ]);
     setTurn({
@@ -146,7 +156,13 @@ describe("SessionPanel", () => {
 
   it("refreshes the plan's usage on request", async () => {
     m.usageLimits.mockResolvedValue({
-      providers: [{ id: "codex", status: "ok", windows: [{ kind: "session", label: "Daily", usedPercent: 3 }] }],
+      providers: [
+        {
+          id: "codex",
+          status: "ok",
+          windows: [{ kind: "session", label: "Daily", usedPercent: 3 }],
+        },
+      ],
     });
     render(<SessionPanel conversationId="c1" agent={agent("codex")} />);
     expect(await screen.findByText("Daily usage")).toBeTruthy();
@@ -199,7 +215,14 @@ describe("SessionPanel", () => {
   it("shows one changed file and a goal", async () => {
     m.folder = { folder: "/repo", kind: "scratch" };
     m.goal = { text: "Ship the beta", turns: 3 };
-    m.gitStatus.mockResolvedValue({ branch: "", ahead: 0, behind: 0, staged: [], unstaged: [{ path: "a" }], untracked: [] });
+    m.gitStatus.mockResolvedValue({
+      branch: "",
+      ahead: 0,
+      behind: 0,
+      staged: [],
+      unstaged: [{ path: "a" }],
+      untracked: [],
+    });
     render(<SessionPanel conversationId="c1" agent={agent()} />);
     expect(await screen.findByText("No branch")).toBeTruthy();
     expect(screen.getByText("1 file changed")).toBeTruthy();

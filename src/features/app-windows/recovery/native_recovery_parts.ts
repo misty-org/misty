@@ -1,5 +1,5 @@
-import { useWorkspaceStore } from "../tabs/use_workspace_store";
-import { partialWorkspaceStore } from "../tabs/workspace_store_persistence";
+import { useWorkspaceStore } from "@/features/app-windows/tabs/use_workspace_store";
+import { partialWorkspaceStore } from "@/features/app-windows/tabs/workspace_store_persistence";
 import { browserWorkspaceStoreVersion } from "./workspace_recovery_storage";
 
 export type TemporaryWorkspace = {

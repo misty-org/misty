@@ -1,4 +1,4 @@
-import { resolveSpacesApiBase, spacesApi } from "../api/api";
+import { resolveSpacesAPIBase, spacesAPI } from "@/features/spaces/api/api";
 import { errorText } from "@/shared/lib/format";
 import { openExternalLink } from "@/shared/platform/open_external_link";
 import {
@@ -6,7 +6,7 @@ import {
   mergeSavedSpaceMessage,
   mergeSpaceMessages,
   noteDeletedSpaceMessage,
-} from "../chat/use_space_message_spans_store";
+} from "@/features/spaces/chat/use_space_message_spans_store";
 import type { SpacesStore } from "./spaces_store_types";
 type SpacesSet = (
   partial: Partial<SpacesStore> | ((state: SpacesStore) => Partial<SpacesStore>),
@@ -50,7 +50,7 @@ export function createSpaceContentActions(
         const spans =
           optimisticMessage?.content ??
           (trimmed ? buildMessageSpans(trimmed, get().membersBySpace[spaceId] ?? []) : []);
-        const response = await spacesApi.sendMessage(
+        const response = await spacesAPI.sendMessage(
           spaceId,
           spans,
           artifactIds,
@@ -99,7 +99,7 @@ export function createSpaceContentActions(
       try {
         const spans =
           content ?? buildMessageSpans(text.trim(), get().membersBySpace[spaceId] ?? []);
-        const saved = await spacesApi.updateMessage(spaceId, messageId, spans, artifactIds);
+        const saved = await spacesAPI.updateMessage(spaceId, messageId, spans, artifactIds);
         set((state) => ({
           messagesBySpace: {
             ...state.messagesBySpace,
@@ -118,7 +118,7 @@ export function createSpaceContentActions(
         error: null,
       });
       try {
-        await spacesApi.deleteMessage(spaceId, messageId);
+        await spacesAPI.deleteMessage(spaceId, messageId);
         noteDeletedSpaceMessage(messageId);
         set((state) => ({
           messagesBySpace: {
@@ -141,8 +141,8 @@ export function createSpaceContentActions(
       });
       try {
         const saved = reacted
-          ? await spacesApi.removeMessageReaction(spaceId, messageId, emoji)
-          : await spacesApi.addMessageReaction(spaceId, messageId, emoji);
+          ? await spacesAPI.removeMessageReaction(spaceId, messageId, emoji)
+          : await spacesAPI.addMessageReaction(spaceId, messageId, emoji);
         set((state) => ({
           messagesBySpace: {
             ...state.messagesBySpace,
@@ -157,12 +157,12 @@ export function createSpaceContentActions(
       }
     },
     markRead: async (spaceId, seq) => {
-      await spacesApi.markRead(spaceId, seq);
+      await spacesAPI.markRead(spaceId, seq);
     },
     openNode: async (spaceId, nodeId, disposition = "open") => {
       const [ticket, base] = await Promise.all([
-        spacesApi.resolve(spaceId, nodeId, disposition),
-        resolveSpacesApiBase(),
+        spacesAPI.resolve(spaceId, nodeId, disposition),
+        resolveSpacesAPIBase(),
       ]);
       await openExternalLink(`${base}${ticket.url}`);
     },

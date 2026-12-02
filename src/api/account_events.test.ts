@@ -3,13 +3,13 @@ const mocks = vi.hoisted(() => ({ http: vi.fn(), generation: 1, invalid: vi.fn()
 vi.mock("./client/http", () => ({ httpRequest: mocks.http, httpOutageRemainingMs: () => 0 }));
 vi.mock("./deployment/api", () => ({
   readDeploymentScope: () => "test",
-  resolveApiBase: async () => "https://events.example/api",
+  resolveAPIBase: async () => "https://events.example/api",
 }));
 vi.mock("./client/session", () => ({
   apiRequestCredentials: () => "include",
-  notifyApiSessionInvalid: mocks.invalid,
-  readApiAuthToken: async () => "",
-  readApiSessionGeneration: () => mocks.generation,
+  notifyAPISessionInvalid: mocks.invalid,
+  readAPIAuthToken: async () => "",
+  readAPISessionGeneration: () => mocks.generation,
 }));
 import { observeAccountChanges, subscribeAccountEvents } from "./account_events";
 

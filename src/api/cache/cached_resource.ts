@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useSyncExternalStore } from "react";
-import { readApiAccountId } from "@/api/client/session";
-import { readApiCache, writeApiCache } from "./api_cache";
+import { readAPIAccountId } from "@/api/client/session";
+import { readAPICache, writeAPICache } from "./api_cache";
 
 export type CachePersistence = "device" | "account" | false;
 
@@ -50,7 +50,7 @@ function changed(key: string) {
 
 function scopeOf(persist: CachePersistence): string | null {
   if (persist === "device") return DEVICE_SCOPE;
-  if (persist === "account") return readApiAccountId() || null;
+  if (persist === "account") return readAPIAccountId() || null;
   return null;
 }
 
@@ -62,7 +62,7 @@ async function restore(key: string, persist: CachePersistence) {
   current.restored = true;
   const scope = scopeOf(persist);
   if (!scope) return;
-  const hit = await readApiCache(scope, savedKey(key));
+  const hit = await readAPICache(scope, savedKey(key));
   if (!hit || entry(key).hasValue) return;
   try {
     Object.assign(entry(key), {
@@ -122,7 +122,7 @@ function load<T>(
       });
       changed(key);
       if (scope && kept === value)
-        void writeApiCache(scope, savedKey(key), JSON.stringify(value ?? null));
+        void writeAPICache(scope, savedKey(key), JSON.stringify(value ?? null));
       return kept;
     },
     (error: unknown) => {
@@ -158,7 +158,7 @@ export function setCachedResource<T>(
   });
   changed(key);
   const scope = scopeOf(persist);
-  if (scope) void writeApiCache(scope, savedKey(key), JSON.stringify(value ?? null));
+  if (scope) void writeAPICache(scope, savedKey(key), JSON.stringify(value ?? null));
 }
 
 export async function readCachedResource<T>(
@@ -169,7 +169,7 @@ export async function readCachedResource<T>(
   if (warm?.hasValue) return warm.value as T;
   const scope = scopeOf(persist);
   if (!scope) return undefined;
-  const hit = await readApiCache(scope, savedKey(key));
+  const hit = await readAPICache(scope, savedKey(key));
   if (!hit) return undefined;
   try {
     return JSON.parse(hit.body) as T;

@@ -1,4 +1,4 @@
-import type { LocalToolHandler } from "../host";
+import type { LocalToolHandler } from "@/features/agents/tools/host";
 import { BAD_SCHEMA, readRoute, refuse } from "./api";
 import { integer, onlyFields, text, textList } from "./args";
 import { listSpaces, spaceArgument, spaceTargets } from "./routing";

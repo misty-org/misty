@@ -1,7 +1,7 @@
 import type { AgentProfile } from "@/shared/schemas";
-import { newLocalConversation } from "../conversations/state/local_conversation";
-import { useMistyStore } from "../conversations/state/use_misty_store";
-import { openAgentThread } from "../tutor/cursor/tutor_handoff";
+import { newLocalConversation } from "@/features/agents/conversations/state/local_conversation";
+import { useMistyStore } from "@/features/agents/conversations/state/use_misty_store";
+import { openAgentThread } from "@/features/agents/tutor/cursor/tutor_handoff";
 import { agentCallsHost } from "./agent_calls_host";
 
 export function startAgentCall(input: {

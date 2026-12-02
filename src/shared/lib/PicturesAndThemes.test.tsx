@@ -1,10 +1,13 @@
 import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import type * as UiModule from "@misty/ui";
 
-const ui = vi.hoisted(() => ({ storage: undefined as undefined | Record<string, Function> }));
+type UiStorage = Parameters<typeof UiModule.setUiStorage>[0];
+
+const ui = vi.hoisted(() => ({ storage: undefined as undefined | UiStorage }));
 vi.mock("@misty/ui", async (original) => ({
-  ...(await original<typeof import("@misty/ui")>()),
-  setUiStorage: (storage: Record<string, Function>) => {
+  ...(await original<typeof UiModule>()),
+  setUiStorage: (storage: UiStorage) => {
     ui.storage = storage;
   },
 }));
@@ -58,7 +61,7 @@ describe("a profile banner", () => {
       drawImage,
     } as unknown as CanvasRenderingContext2D);
     const png = new Blob(["png"], { type: "image/png" });
-    vi.spyOn(HTMLCanvasElement.prototype, "toBlob").mockImplementation(function (done) {
+    vi.spyOn(HTMLCanvasElement.prototype, "toBlob").mockImplementation(function (this: HTMLCanvasElement, done: BlobCallback) {
       expect(this.width).toBe(profileBannerSize.width);
       done(png);
     });

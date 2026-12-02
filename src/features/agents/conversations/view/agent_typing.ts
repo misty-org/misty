@@ -1,6 +1,9 @@
-import type { GlobalAiConversation, GlobalAiMessage } from "../state/conversation_types";
+import type {
+  GlobalAiConversation,
+  GlobalAiMessage,
+} from "@/features/agents/conversations/state/conversation_types";
 import type { EngineTurn } from "./engine/engine_turn_store";
-import { turnPhrase } from "../../progress/turn_model";
+import { turnPhrase } from "@/features/agents/progress/turn_model";
 
 export function liveReply(message: GlobalAiMessage) {
   return (

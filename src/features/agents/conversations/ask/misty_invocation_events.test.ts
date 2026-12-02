@@ -5,9 +5,9 @@ import {
   flushStreamedText,
   type MistyGet,
   type MistySet,
-} from "../state/misty_store_updates";
-import type { MistyState } from "../state/misty_state";
-import type { GlobalAiMessage } from "../state/conversation_types";
+} from "@/features/agents/conversations/state/misty_store_updates";
+import type { MistyState } from "@/features/agents/conversations/state/misty_state";
+import type { GlobalAiMessage } from "@/features/agents/conversations/state/conversation_types";
 
 function store(message: Partial<GlobalAiMessage> = {}) {
   let current = {
@@ -49,7 +49,12 @@ afterEach(() => flushStreamedText());
 describe("a turn's events on the reply", () => {
   it("turns tool events into steps, with the text written before a step kept as a note", () => {
     const { send, reply } = store({ content: "Looking at the code." });
-    send({ type: "tool.started", toolCallId: "t1", toolName: "Read", args: { file_path: "/a.ts" } });
+    send({
+      type: "tool.started",
+      toolCallId: "t1",
+      toolName: "Read",
+      args: { file_path: "/a.ts" },
+    });
     expect(reply().content).toBe("");
     expect(reply().progress).toEqual([
       { type: "note", text: "Looking at the code." },

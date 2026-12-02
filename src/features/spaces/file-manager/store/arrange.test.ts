@@ -1,7 +1,7 @@
 import { renderHook, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { FileEntry } from "@/features/files";
-import { diskItem } from "../model";
+import { diskItem } from "@/features/spaces/file-manager/model";
 import { arrange, lowerName, useArranged } from "./arrange";
 import { arrangeOrder, type ArrangeRow } from "./arrange_rules";
 
@@ -64,7 +64,9 @@ describe("arrange", () => {
       { name: "b", lower: "b", folder: false, size: undefined, modified: 1, kind: "" },
       { name: "c", lower: "c", folder: false, size: 5, modified: 1, kind: "" },
     ];
-    expect(arrangeOrder(rows, { needle: "", sort: { key: "size", descending: false }, finder: false })).toEqual([2, 0, 1]);
+    expect(
+      arrangeOrder(rows, { needle: "", sort: { key: "size", descending: false }, finder: false }),
+    ).toEqual([2, 0, 1]);
   });
 
   it("remembers each item's lowered name", () => {

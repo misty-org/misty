@@ -32,7 +32,7 @@ static CACHE: OnceLock<Mutex<Option<Cache>>> = OnceLock::new();
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-pub struct ApiCacheHit {
+pub struct APICacheHit {
     pub body: String,
     pub fetched_at: i64,
 }
@@ -106,7 +106,7 @@ fn aad(account: &str, key: &str) -> Vec<u8> {
     format!("{account}\n{key}").into_bytes()
 }
 
-fn get(cache: &Cache, account: &str, key: &str) -> Result<Option<ApiCacheHit>, String> {
+fn get(cache: &Cache, account: &str, key: &str) -> Result<Option<APICacheHit>, String> {
     let row: Option<(Vec<u8>, i64)> = cache
         .connection
         .query_row(
@@ -132,7 +132,7 @@ fn get(cache: &Cache, account: &str, key: &str) -> Result<Option<ApiCacheHit>, S
     Ok(opened
         .ok()
         .and_then(|bytes| String::from_utf8(bytes).ok())
-        .map(|body| ApiCacheHit { body, fetched_at }))
+        .map(|body| APICacheHit { body, fetched_at }))
 }
 
 fn put(cache: &Cache, account: &str, key: &str, body: &str) -> Result<(), String> {
@@ -192,7 +192,7 @@ pub async fn api_cache_get(
     runtime: State<'_, MistyRuntime>,
     account: String,
     key: String,
-) -> Result<Option<ApiCacheHit>, String> {
+) -> Result<Option<APICacheHit>, String> {
     with_cache(&runtime, |cache| get(cache, &account, &key))
 }
 

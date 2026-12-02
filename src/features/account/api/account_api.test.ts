@@ -13,16 +13,16 @@ const net = vi.hoisted(() => ({
 vi.mock("@/api/client/http", () => ({ httpRequest: net.http }));
 vi.mock("@/api/client/cookie_session", () => ({ otherServerFetch: net.other }));
 vi.mock("@/api/cache/cached_request", () => ({ cachedRequest: net.cached }));
-vi.mock("@/api/deployment/api", () => ({ resolveApiBase: async () => net.base }));
+vi.mock("@/api/deployment/api", () => ({ resolveAPIBase: async () => net.base }));
 vi.mock("@/api/client/session", () => ({
-  readApiAuthToken: async () => net.token,
-  readApiSessionGeneration: () => net.generation,
-  notifyApiSessionInvalid: net.invalid,
+  readAPIAuthToken: async () => net.token,
+  readAPISessionGeneration: () => net.generation,
+  notifyAPISessionInvalid: net.invalid,
 }));
 vi.mock("@/shared/platform/desktop_os", () => ({ desktopOs: () => "macos" }));
 
-import { useUserStore } from "../sessions/use_user_store";
-import { AccountApiError, accountApi, isAccountUnauthorizedError } from "./api";
+import { useUserStore } from "@/features/account/sessions/use_user_store";
+import { AccountAPIError, accountAPI, isAccountUnauthorizedError } from "./api";
 import { errorMessage, parseResponse } from "./responses";
 
 const json = (body: unknown, status = 200) =>
@@ -51,7 +51,7 @@ describe("talking to the account's server", () => {
 
   it("signs in without a token and sends the account's token elsewhere", async () => {
     net.http.mockResolvedValueOnce(json({ token: "new" }));
-    await accountApi.signIn("a@b.c", "pw");
+    await accountAPI.signIn("a@b.c", "pw");
     const login = sent(0);
     expect(login.url).toBe("https://misty.test/api/login");
     expect(login.init).toMatchObject({ method: "POST", credentials: "include" });
@@ -60,15 +60,15 @@ describe("talking to the account's server", () => {
     expect(login.headers.get("X-Misty-Platform")).toBe("macos");
 
     net.http.mockResolvedValueOnce(json({ username: "anna" }));
-    await expect(accountApi.updateUsername("anna")).resolves.toEqual({ username: "anna" });
+    await expect(accountAPI.updateUsername("anna")).resolves.toEqual({ username: "anna" });
     expect(sent(1).headers.get("Authorization")).toBe("Bearer tok");
     expect(sent(1).init.method).toBe("PUT");
   });
 
   it("sends a password reset's token only when there is one", async () => {
     net.http.mockImplementation(async () => json({ status: "ok" }));
-    await accountApi.changePassword("old", "new");
-    await accountApi.changePassword("old", "new", "reset-1");
+    await accountAPI.changePassword("old", "new");
+    await accountAPI.changePassword("old", "new", "reset-1");
     expect(JSON.parse(sent(0).init.body as string)).toEqual({
       current_password: "old",
       new_password: "new",
@@ -78,8 +78,8 @@ describe("talking to the account's server", () => {
 
   it("finishes a Google sign-in with its completion code when given", async () => {
     net.http.mockImplementation(async () => json({ status: "pending" }));
-    await accountApi.completeGoogle("flow");
-    await accountApi.completeGoogle("flow", undefined, "code-9");
+    await accountAPI.completeGoogle("flow");
+    await accountAPI.completeGoogle("flow", undefined, "code-9");
     expect(JSON.parse(sent(0).init.body as string)).toEqual({ flow_token: "flow" });
     expect(JSON.parse(sent(1).init.body as string)).toEqual({
       flow_token: "flow",
@@ -90,7 +90,7 @@ describe("talking to the account's server", () => {
   it("says the session ended when a signed-in request comes back unauthorized without a token", async () => {
     net.token = null;
     net.http.mockResolvedValueOnce(json({ error: "unauthorized" }, 401));
-    const failure = await accountApi.me().catch((error: unknown) => error);
+    const failure = await accountAPI.me().catch((error: unknown) => error);
     expect(isAccountUnauthorizedError(failure)).toBe(true);
     expect((failure as Error).message).toBe("unauthorized");
     expect(net.invalid).toHaveBeenCalled();
@@ -98,11 +98,11 @@ describe("talking to the account's server", () => {
 
   it("explains a server that couldn't be reached or isn't set", async () => {
     net.http.mockRejectedValueOnce(new Error("offline"));
-    await expect(accountApi.serverAlerts()).rejects.toThrow(
+    await expect(accountAPI.serverAlerts()).rejects.toThrow(
       "Could not reach Misty server at https://misty.test/api. offline",
     );
     net.base = "";
-    await expect(accountApi.logout()).rejects.toThrow("Misty server URL is not configured.");
+    await expect(accountAPI.logout()).rejects.toThrow("Misty server URL is not configured.");
   });
 
   it("drops an answer that arrives after the person switched accounts", async () => {
@@ -110,41 +110,43 @@ describe("talking to the account's server", () => {
       net.generation = 1;
       return json({ id: "u1" });
     });
-    await expect(accountApi.me()).rejects.toThrow("The active Misty account changed");
+    await expect(accountAPI.me()).rejects.toThrow("The active Misty account changed");
   });
 
   it("uploads, fetches and removes the account's picture and banner", async () => {
     net.http.mockResolvedValueOnce(json({ avatar_version: 3 }));
-    await expect(accountApi.uploadAvatar(new Blob(["png"]))).resolves.toEqual({ avatar_version: 3 });
+    await expect(accountAPI.uploadAvatar(new Blob(["png"]))).resolves.toEqual({
+      avatar_version: 3,
+    });
     expect(sent(0).url).toBe("https://misty.test/api/me/avatar");
     expect(sent(0).headers.get("Content-Type")).toBe("image/png");
 
     net.http.mockResolvedValueOnce(new Response("pic"));
-    await expect((await accountApi.avatar()).text()).resolves.toBe("pic");
+    await expect((await accountAPI.avatar()).text()).resolves.toBe("pic");
 
     net.http.mockResolvedValueOnce(json({ banner_version: 2 }));
-    await expect(accountApi.uploadBanner(new Blob(["b"]))).resolves.toEqual({ banner_version: 2 });
+    await expect(accountAPI.uploadBanner(new Blob(["b"]))).resolves.toEqual({ banner_version: 2 });
     expect(sent(2).url).toBe("https://misty.test/api/me/banner");
 
     net.http.mockResolvedValueOnce(json({ banner_version: 0 }));
-    await expect(accountApi.removeBanner()).resolves.toEqual({ banner_version: 0 });
+    await expect(accountAPI.removeBanner()).resolves.toEqual({ banner_version: 0 });
     net.http.mockResolvedValueOnce(new Response("b"));
-    await accountApi.banner();
+    await accountAPI.banner();
     net.http.mockResolvedValueOnce(json({ avatar_version: 0 }));
-    await expect(accountApi.removeAvatar()).resolves.toEqual({ avatar_version: 0 });
+    await expect(accountAPI.removeAvatar()).resolves.toEqual({ avatar_version: 0 });
 
     net.http.mockResolvedValueOnce(new Response("Too big", { status: 413 }));
-    await expect(accountApi.uploadAvatar(new Blob(["x"]))).rejects.toMatchObject({
+    await expect(accountAPI.uploadAvatar(new Blob(["x"]))).rejects.toMatchObject({
       message: "Too big",
       status: 413,
     });
     net.http.mockResolvedValueOnce(new Response("", { status: 500 }));
-    await expect(accountApi.avatar()).rejects.toThrow("Profile image request failed (500).");
+    await expect(accountAPI.avatar()).rejects.toThrow("Profile image request failed (500).");
   });
 
   it("keeps the outline the server saved on the shown account", async () => {
     net.http.mockResolvedValueOnce(json({ avatar_decoration: { outline: "#123456" } }));
-    await expect(accountApi.setAvatarDecoration({ outline: "#123456" })).resolves.toEqual({
+    await expect(accountAPI.setAvatarDecoration({ outline: "#123456" })).resolves.toEqual({
       outline: "#123456",
     });
     expect(useUserStore.getState().me?.avatar_decoration).toEqual({ outline: "#123456" });
@@ -152,7 +154,7 @@ describe("talking to the account's server", () => {
 
   it("redeems a setup key on another server", async () => {
     net.other.mockResolvedValueOnce(json({ token: "t" }));
-    await expect(accountApi.redeemSetupKeyOn("https://other.test", "KEY")).resolves.toEqual({
+    await expect(accountAPI.redeemSetupKeyOn("https://other.test", "KEY")).resolves.toEqual({
       token: "t",
     });
     const [url, init] = net.other.mock.calls[0]! as [string, RequestInit];
@@ -163,7 +165,7 @@ describe("talking to the account's server", () => {
   it("reads the account through the cache, with this client's headers", async () => {
     net.cached.mockResolvedValueOnce({ id: "u1" });
     const onCached = vi.fn();
-    await accountApi.meCached(onCached);
+    await accountAPI.meCached(onCached);
     const [path, options] = net.cached.mock.calls[0]!;
     expect(path).toBe("/me");
     expect(options.onCached).toBe(onCached);
@@ -207,7 +209,7 @@ describe("reading the server's answers", () => {
     await expect(read(json({ error: "Bad" }, 400))).rejects.toThrow("Bad");
     await expect(read(new Response(" Down ", { status: 503 }))).rejects.toThrow("Down");
     const failure = await read(json({}, 500)).catch((error: unknown) => error);
-    expect(failure).toBeInstanceOf(AccountApiError);
+    expect(failure).toBeInstanceOf(AccountAPIError);
     expect((failure as Error).message).toBe("GET https://x/me failed: 500 HTTP error");
   });
 

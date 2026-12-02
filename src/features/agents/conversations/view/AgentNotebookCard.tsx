@@ -1,8 +1,8 @@
 import { Text } from "@misty/ui";
-import type { AgentNotebook } from "../../runs/invocations/invocation_types";
-import { MistyMarkdown } from "../../runs/markdown/MistyMarkdown";
-import { StatusRow, StatusTable } from "../../progress/StatusTable";
-import { WorkGroup } from "../../progress/WorkGroup";
+import type { AgentNotebook } from "@/features/agents/runs/invocations/invocation_types";
+import { MistyMarkdown } from "@/features/agents/runs/markdown/MistyMarkdown";
+import { StatusRow, StatusTable } from "@/features/agents/progress/StatusTable";
+import { WorkGroup } from "@/features/agents/progress/WorkGroup";
 
 export function AgentNotebookCard({ notebook }: { notebook: AgentNotebook }) {
   const findings = notebook.findings.trim();

@@ -1,12 +1,12 @@
 import { openExternalLink } from "@/shared/platform/open_external_link";
-import { useContextPanel } from "../context_panel_store";
-import { filesApi } from "../files/files_api";
-import { useFilesStore } from "../files/files_store";
+import { useContextPanel } from "@/features/agents/context-panel/context_panel_store";
+import { filesAPI } from "@/features/agents/context-panel/files/files_api";
+import { useFilesStore } from "@/features/agents/context-panel/files/files_store";
 import { notify } from "@misty/ui";
 
 export function openTerminalPath(target: { path: string; isDir: boolean }): void {
   if (target.isDir) {
-    void filesApi
+    void filesAPI
       .reveal(target.path)
       .catch(() => notify({ message: "Couldn't show that folder.", tone: "error" }));
     return;

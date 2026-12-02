@@ -57,8 +57,8 @@ Task: {task}"""
 # Scripts the bridge runs in the app's window, with the app's own modules (`module`) and the
 # request (`request`). Module paths are relative to misty/src.
 AGENT_SCRIPT = """
-const { personalAgentsApi } = await module("features/agents/personal/personalAgentsApi.ts");
-const { agents } = await personalAgentsApi.list();
+const { personalAgentsAPI } = await module("features/agents/personal/personalAgentsAPI.ts");
+const { agents } = await personalAgentsAPI.list();
 // A named agent, else the engine's agent: its built-in id, or the one agent on that engine.
 const onEngine = agents.filter((candidate) => candidate.engine === request.engine);
 const agent = request.agentId
@@ -87,7 +87,7 @@ OUTPUTS_DIR = "bu-bench-outputs"
 # offered the browser's tools (misty `engines/mcp.rs`). The attachment is used up by one message,
 # so it is set for every run.
 START_SCRIPT = """
-const { aiSurfaceApi } = await module("features/agents/runs/invocations/api.ts");
+const { aiSurfaceAPI } = await module("features/agents/runs/invocations/api.ts");
 const { useBrowserAttachment } = await module("features/agents/conversations/composer/controls/composerChoices.ts");
 const { desktopDeviceGrants } = await module("features/agents/personal/deviceGrants.ts");
 const { thisComputerDeviceId } = await module("features/agents/personal/useAgentsStore.ts");
@@ -96,7 +96,7 @@ if (!deviceContexts.length) throw new Error("This computer has no Misty-browser 
 useBrowserAttachment.getState().set(undefined, true);
 const windowLabel = window.__TAURI_INTERNALS__?.metadata?.currentWindow?.label;
 if (!windowLabel) throw new Error("The bridge's window has no label to start the run from");
-return aiSurfaceApi.createInvocation({
+return aiSurfaceAPI.createInvocation({
   ...request,
   // The window the run belongs to: its browser tab opens there (`tools/screenTools.ts`).
   windowLabel,
@@ -105,12 +105,12 @@ return aiSurfaceApi.createInvocation({
 });
 """
 STEPS_SCRIPT = """
-const { activityApi } = await module("features/agents/activity/activityApi.ts");
-return activityApi.steps(request.runId);
+const { activityAPI } = await module("features/agents/activity/activityAPI.ts");
+return activityAPI.steps(request.runId);
 """
 PICTURE_SCRIPT = """
-const { activityApi } = await module("features/agents/activity/activityApi.ts");
-return activityApi.picture(request.runId, request.picture);
+const { activityAPI } = await module("features/agents/activity/activityAPI.ts");
+return activityAPI.picture(request.runId, request.picture);
 """
 # The window's profile, whose website data store the runs' pages browse in.
 # Also whether a run started there could have Misty's browser (the grant START_SCRIPT sends).

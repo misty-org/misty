@@ -2,7 +2,7 @@
 // See NOTICE.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { refreshCachedResource, useCachedResource } from "@/api/cache/cached_resource";
-import { skillsHubApi } from "./api";
+import { skillsHubAPI } from "./api";
 import type { DiscoveredSkill, SkillRepo, SkillTargetId } from "./types";
 
 const POPULAR_KEY = "engine-skills/popular";
@@ -11,9 +11,9 @@ const REPOS_KEY = "engine-skills/repos";
 
 type DiscoverSource = "popular" | "repos";
 
-const loadPopularList = () => skillsHubApi.popular(false);
-const loadRepoSkills = () => skillsHubApi.discover(false);
-const loadRepoList = async () => (await skillsHubApi.repos()).repos ?? [];
+const loadPopularList = () => skillsHubAPI.popular(false);
+const loadRepoSkills = () => skillsHubAPI.discover(false);
+const loadRepoList = async () => (await skillsHubAPI.repos()).repos ?? [];
 
 const errorText = (error: unknown) =>
   error == null ? null : error instanceof Error ? error.message : String(error);
@@ -81,7 +81,7 @@ export function useSkillDiscovery(active: boolean): SkillDiscoveryStore {
     setSource("popular");
     setSearchResults(null);
     if (!force) return;
-    await refreshCachedResource(POPULAR_KEY, () => skillsHubApi.popular(true), "device").catch(
+    await refreshCachedResource(POPULAR_KEY, () => skillsHubAPI.popular(true), "device").catch(
       () => {},
     );
   }, []);
@@ -91,7 +91,7 @@ export function useSkillDiscovery(active: boolean): SkillDiscoveryStore {
     setSource("repos");
     setSearchResults(null);
     if (!force) return;
-    await refreshCachedResource(REPO_SKILLS_KEY, () => skillsHubApi.discover(true), "device").catch(
+    await refreshCachedResource(REPO_SKILLS_KEY, () => skillsHubAPI.discover(true), "device").catch(
       () => {},
     );
   }, []);
@@ -103,7 +103,7 @@ export function useSkillDiscovery(active: boolean): SkillDiscoveryStore {
     setSearchLoading(true);
     setSearchError(null);
     try {
-      const payload = await skillsHubApi.search(needle);
+      const payload = await skillsHubAPI.search(needle);
       if (!canCommit()) return;
       setSearchResults(payload.skills ?? []);
       setTotalCount(payload.totalCount ?? 0);
@@ -119,7 +119,7 @@ export function useSkillDiscovery(active: boolean): SkillDiscoveryStore {
   const setRepoList = repoList.set;
   const addRepo = useCallback(
     async (repo: { owner: string; name: string; branch: string }) => {
-      await skillsHubApi.addRepo(repo);
+      await skillsHubAPI.addRepo(repo);
       setRepoList(await loadRepoList());
       setSearchResults(null);
     },
@@ -128,7 +128,7 @@ export function useSkillDiscovery(active: boolean): SkillDiscoveryStore {
 
   const removeRepo = useCallback(
     async (owner: string, name: string) => {
-      await skillsHubApi.removeRepo(owner, name);
+      await skillsHubAPI.removeRepo(owner, name);
       setRepoList(await loadRepoList());
     },
     [setRepoList],
@@ -137,7 +137,7 @@ export function useSkillDiscovery(active: boolean): SkillDiscoveryStore {
   const install = useCallback(async (skill: DiscoveredSkill, targets: SkillTargetId[]) => {
     setInstallingKey(skill.key);
     try {
-      await skillsHubApi.install(skill, targets);
+      await skillsHubAPI.install(skill, targets);
     } finally {
       if (mounted.current) setInstallingKey(null);
     }

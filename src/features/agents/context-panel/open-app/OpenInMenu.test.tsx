@@ -4,9 +4,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const native = vi.hoisted(() => ({ invoke: vi.fn() }));
 vi.mock("@/shared/platform/native_invoke", () => native);
-vi.mock("../../personal/agent_account", () => ({ agentAccountId: () => "me" }));
+vi.mock("@/features/agents/personal/agent_account", () => ({ agentAccountId: () => "me" }));
 
-import { useFolderSettings } from "../folders/folder_settings";
+import { useFolderSettings } from "@/features/agents/context-panel/folders/folder_settings";
 import { availableTargets, chosenTarget, useOpenApps } from "./open_app";
 import { NoticeViewport } from "@misty/ui";
 import { OpenInMenu } from "./OpenInMenu";

@@ -1,4 +1,4 @@
-import type { Turn } from "../transcript/transcript";
+import type { Turn } from "@/features/voice/transcript/transcript";
 import type { VoiceTurn } from "./capture_api";
 
 export function speakerLabel(key: string) {

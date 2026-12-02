@@ -5,12 +5,12 @@ import type { WorktreeInfo, WorktreeListing } from "./worktree_api";
 
 const native = vi.hoisted(() => ({ invoke: vi.fn() }));
 vi.mock("@/shared/platform/native_invoke", () => native);
-vi.mock("../../personal/agent_account", () => ({ agentAccountId: () => "me" }));
+vi.mock("@/features/agents/personal/agent_account", () => ({ agentAccountId: () => "me" }));
 vi.mock("@tauri-apps/api/webview", () => ({
   getCurrentWebview: () => ({ listen: vi.fn(() => Promise.resolve(() => {})) }),
 }));
-vi.mock("../../engines/engines_api", () => ({ currentSpaceKey: () => "space-1" }));
-vi.mock("../../shared-folders/chat_folder", () => {
+vi.mock("@/features/agents/engines/engines_api", () => ({ currentSpaceKey: () => "space-1" }));
+vi.mock("@/features/agents/shared-folders/chat_folder", () => {
   const state = {
     byConversation: {},
     loadProjects: vi.fn(() => Promise.resolve([])),

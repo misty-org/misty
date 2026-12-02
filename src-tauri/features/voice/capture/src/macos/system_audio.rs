@@ -57,16 +57,16 @@ type DestroyProcessTap = unsafe extern "C-unwind" fn(AudioObjectID) -> i32;
 type ListenerBlock = RcBlock<dyn Fn(u32, NonNull<AudioObjectPropertyAddress>)>;
 
 #[derive(Clone, Copy)]
-struct TapApi {
+struct TapAPI {
     create: CreateProcessTap,
     destroy: DestroyProcessTap,
 }
 
-fn tap_api() -> Option<TapApi> {
+fn tap_api() -> Option<TapAPI> {
     if !objc2::available!(macos = 14.2) {
         return None;
     }
-    static API: OnceLock<Option<TapApi>> = OnceLock::new();
+    static API: OnceLock<Option<TapAPI>> = OnceLock::new();
     *API.get_or_init(|| {
         let find = |name: &CStr| {
             // SAFETY: a lookup in the images already loaded; CoreAudio is
@@ -81,7 +81,7 @@ fn tap_api() -> Option<TapApi> {
         // SAFETY: both symbols are the C functions declared in AudioHardware.h
         // with exactly these signatures.
         Some(unsafe {
-            TapApi {
+            TapAPI {
                 create: transmute::<*mut c_void, CreateProcessTap>(create),
                 destroy: transmute::<*mut c_void, DestroyProcessTap>(destroy),
             }
@@ -126,7 +126,7 @@ fn dictionary(entries: &[(&CStr, &AnyObject)]) -> Retained<NSDictionary<NSString
 }
 
 pub(super) struct SystemAudioCapture {
-    api: TapApi,
+    api: TapAPI,
     tap: AudioObjectID,
     device: AudioObjectID,
     io: AudioDeviceIOProcID,
@@ -136,7 +136,7 @@ pub(super) struct SystemAudioCapture {
 }
 
 impl SystemAudioCapture {
-    fn new(api: TapApi, delivery: Arc<Delivery>) -> Self {
+    fn new(api: TapAPI, delivery: Arc<Delivery>) -> Self {
         Self {
             api,
             tap: 0,

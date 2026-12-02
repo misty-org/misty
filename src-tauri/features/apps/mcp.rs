@@ -371,10 +371,13 @@ pub struct About {
     pub category: Option<super::manifest::Category>,
 }
 
-static ABOUT: LazyLock<Mutex<HashMap<String, About>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
+static ABOUT: LazyLock<Mutex<HashMap<String, About>>> =
+    LazyLock::new(|| Mutex::new(HashMap::new()));
 
 fn about() -> MutexGuard<'static, HashMap<String, About>> {
-    ABOUT.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+    ABOUT
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
 pub fn describe(apps: Vec<(String, About)>) {
@@ -390,10 +393,18 @@ fn reaches(entry: &Entry, space: Option<&str>) -> bool {
         .is_none_or(|space| entry.space_id.as_deref().is_none_or(|own| own == space))
 }
 
-fn live_entry<'a>(registry: &'a HashMap<String, Entry>, app_id: &str, space: Option<&str>) -> Option<&'a Entry> {
+fn live_entry<'a>(
+    registry: &'a HashMap<String, Entry>,
+    app_id: &str,
+    space: Option<&str>,
+) -> Option<&'a Entry> {
     registry
         .values()
-        .filter(|entry| entry.app_id == app_id && matches!(entry.source, Source::Frame { .. }) && reaches(entry, space))
+        .filter(|entry| {
+            entry.app_id == app_id
+                && matches!(entry.source, Source::Frame { .. })
+                && reaches(entry, space)
+        })
         .max_by_key(|entry| entry.order)
 }
 
@@ -408,8 +419,18 @@ pub fn listing(space: Option<&str>, search: Option<&str>) -> Vec<Value> {
     let mut rows: Vec<(bool, bool, String, Value)> = known
         .into_iter()
         .filter(|(id, info)| {
-            let category = info.category.map(|category| json!(category)).unwrap_or(Value::Null);
-            let haystack = format!("{} {} {} {}", id, info.name, info.description, category.as_str().unwrap_or("")).to_lowercase();
+            let category = info
+                .category
+                .map(|category| json!(category))
+                .unwrap_or(Value::Null);
+            let haystack = format!(
+                "{} {} {} {}",
+                id,
+                info.name,
+                info.description,
+                category.as_str().unwrap_or("")
+            )
+            .to_lowercase();
             words.iter().all(|word| haystack.contains(word))
         })
         .map(|(id, info)| {
@@ -469,9 +490,18 @@ pub fn opener(app_id: &str, space: Option<&str>) -> Option<String> {
     let registry = registry();
     let found = registry
         .values()
-        .filter(|entry| entry.app_id == app_id && matches!(entry.source, Source::Standby { .. }) && reaches(entry, space))
+        .filter(|entry| {
+            entry.app_id == app_id
+                && matches!(entry.source, Source::Standby { .. })
+                && reaches(entry, space)
+        })
         .max_by_key(|entry| entry.order)
-        .and_then(|entry| entry.tools.first().map(|tool| internal_name(&entry.app_id, &tool.name)));
+        .and_then(|entry| {
+            entry
+                .tools
+                .first()
+                .map(|tool| internal_name(&entry.app_id, &tool.name))
+        });
     found
 }
 
@@ -498,7 +528,13 @@ fn filled(phrase: &str, input: &Value) -> Option<String> {
 fn words(name: &str) -> String {
     let spaced: String = name
         .chars()
-        .map(|c| if c == '_' || c == '.' || c == '-' { ' ' } else { c })
+        .map(|c| {
+            if c == '_' || c == '.' || c == '-' {
+                ' '
+            } else {
+                c
+            }
+        })
         .collect();
     let trimmed = spaced.split_whitespace().collect::<Vec<_>>().join(" ");
     let mut chars = trimmed.chars();
@@ -523,7 +559,12 @@ pub fn step_line(app_id: &str, tool: &str, input: &Value) -> String {
         .cloned();
     let line = found
         .as_ref()
-        .and_then(|candidate| candidate.phrase.as_deref().and_then(|phrase| filled(phrase, input)))
+        .and_then(|candidate| {
+            candidate
+                .phrase
+                .as_deref()
+                .and_then(|phrase| filled(phrase, input))
+        })
         .or_else(|| found.as_ref().and_then(|candidate| candidate.title.clone()))
         .unwrap_or_else(|| words(tool));
     format!("{line} in {name}")
@@ -537,7 +578,12 @@ pub fn target(app_id: &str, tool: &str, space: Option<&str>) -> Option<(String, 
         .tools
         .iter()
         .find(|candidate| candidate.original == tool || candidate.name == wanted)
-        .map(|candidate| (internal_name(&entry.app_id, &candidate.name), candidate.schema.clone()))
+        .map(|candidate| {
+            (
+                internal_name(&entry.app_id, &candidate.name),
+                candidate.schema.clone(),
+            )
+        })
 }
 
 #[cfg(test)]

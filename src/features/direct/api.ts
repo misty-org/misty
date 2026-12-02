@@ -74,7 +74,7 @@ export interface CallConfig {
 const json = (body: unknown) => ({ body: JSON.stringify(body) });
 const id = (value: string) => encodeURIComponent(value);
 
-export const directApi = {
+export const directAPI = {
   friends: () => spaceRequest<FriendsList>("/friends"),
   sendFriendRequest: (username: string) =>
     spaceRequest("/friends/requests", { method: "POST", ...json({ username }) }),

@@ -17,7 +17,7 @@ export const binKey = (engine: string) =>
 
 const ENGINE_SETTINGS_KEY = "engine-config/settings";
 
-const engineSettingsApi = {
+const engineSettingsAPI = {
   get: () => invoke<EngineSettings>("engine_settings_get"),
   async update(change: (settings: EngineSettings) => EngineSettings): Promise<EngineSettings> {
     const next = change(await invoke<EngineSettings>("engine_settings_get"));
@@ -27,14 +27,14 @@ const engineSettingsApi = {
 };
 
 export function useEngineSettings() {
-  const resource = useCachedResource(ENGINE_SETTINGS_KEY, engineSettingsApi.get, {
+  const resource = useCachedResource(ENGINE_SETTINGS_KEY, engineSettingsAPI.get, {
     persist: "device",
   });
   const { set } = resource;
   const save = useCallback(
     async (change: (settings: EngineSettings) => EngineSettings): Promise<string | null> => {
       try {
-        set(await engineSettingsApi.update(change));
+        set(await engineSettingsAPI.update(change));
         return null;
       } catch (error) {
         return error instanceof Error ? error.message : String(error);

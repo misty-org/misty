@@ -7,13 +7,21 @@ const api = vi.hoisted(() => ({
   uploadLibraryBlob: vi.fn(),
   discardUnsentAttachment: vi.fn(async () => undefined),
 }));
-vi.mock("@/features/spaces/api/api", () => ({ spacesApi: api }));
-vi.mock("@/api/client/session", () => ({ readApiSessionGeneration: () => api.session }));
+vi.mock("@/features/spaces/api/api", () => ({ spacesAPI: api }));
+vi.mock("@/api/client/session", () => ({ readAPISessionGeneration: () => api.session }));
 
 import { useSpaceChatDraft } from "./use_space_chat_draft";
 
-const artifact = (id: string) => ({ id, name: id, mime: "text/plain", size: 1, current_version: 1 });
-const attachment = (id: string) => ({ attachment: { id, upload_id: `up-${id}`, display_name: id } });
+const artifact = (id: string) => ({
+  id,
+  name: id,
+  mime: "text/plain",
+  size: 1,
+  current_version: 1,
+});
+const attachment = (id: string) => ({
+  attachment: { id, upload_id: `up-${id}`, display_name: id },
+});
 
 afterEach(() => {
   cleanup();
@@ -24,8 +32,22 @@ afterEach(() => {
 it("adds each artifact once and no more than the message has room for", () => {
   const { result } = renderHook(() => useSpaceChatDraft("s", "c"));
   act(() => result.current.attachArtifacts([artifact("a"), artifact("b")]));
-  act(() => result.current.attachArtifacts([artifact("a"), artifact("c"), artifact("d"), artifact("e"), artifact("f")]));
-  expect(result.current.selectedArtifacts.map((item) => item.id)).toEqual(["a", "b", "c", "d", "e"]);
+  act(() =>
+    result.current.attachArtifacts([
+      artifact("a"),
+      artifact("c"),
+      artifact("d"),
+      artifact("e"),
+      artifact("f"),
+    ]),
+  );
+  expect(result.current.selectedArtifacts.map((item) => item.id)).toEqual([
+    "a",
+    "b",
+    "c",
+    "d",
+    "e",
+  ]);
   expect(result.current.attachmentSlotsLeft).toBe(0);
   expect(result.current.isEmpty).toBe(false);
   act(() => result.current.removeArtifact("c"));
@@ -35,7 +57,9 @@ it("adds each artifact once and no more than the message has room for", () => {
 });
 
 it("uploads dropped files into the conversation, only as many as fit", async () => {
-  api.uploadLibraryBlob.mockImplementation(async (_space: string, file: File) => attachment(file.name));
+  api.uploadLibraryBlob.mockImplementation(async (_space: string, file: File) =>
+    attachment(file.name),
+  );
   const { result } = renderHook(() => useSpaceChatDraft("s", "c"));
   act(() => result.current.attachArtifacts([artifact("a"), artifact("b"), artifact("c")]));
   const files = ["one", "two", "three"].map((name) => new File(["x"], name));

@@ -28,7 +28,7 @@ export const MODELS_CHANGED_EVENT = "misty://models-changed";
 
 const quiet: UnlistenFn = () => undefined;
 
-export const modelsApi = {
+export const modelsAPI = {
   list: () => invoke<ModelView[]>("models_list"),
   install: (id: string) => invoke<void>("models_install", { id }),
   remove: (id: string) => invoke<void>("models_remove", { id }),

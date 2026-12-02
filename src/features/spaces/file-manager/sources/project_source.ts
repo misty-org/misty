@@ -1,16 +1,22 @@
-import { filesApi, imageFileUrl } from "@/features/agents";
+import { filesAPI, imageFileUrl } from "@/features/agents";
 import type { Failure } from "@/features/files";
-import { checkName, childOf, parentOf, projectItem, type FileItem } from "../model";
+import {
+  checkName,
+  childOf,
+  parentOf,
+  projectItem,
+  type FileItem,
+} from "@/features/spaces/file-manager/model";
 import type { FileSourceAdapter } from "./source_types";
 
 const pathOf = (item: FileItem) => (item.source.kind === "project" ? item.source.path : item.id);
 
 export const projectFolder = {
   list: async (path: string) =>
-    (await filesApi.listDir(path)).map((entry) => projectItem(path, entry)),
+    (await filesAPI.listDir(path)).map((entry) => projectItem(path, entry)),
   create: async (folder: string, kind: "folder" | "file", name: string) => {
     const path = childOf(folder, checkName(name));
-    await (kind === "folder" ? filesApi.createDir(path) : filesApi.createFile(path));
+    await (kind === "folder" ? filesAPI.createDir(path) : filesAPI.createFile(path));
     return path;
   },
 };
@@ -24,13 +30,13 @@ export const projectSource: FileSourceAdapter = {
   rename: async (item, name) => {
     const from = pathOf(item);
     const to = childOf(parentOf(from), checkName(name));
-    await filesApi.rename(from, to);
+    await filesAPI.rename(from, to);
     return to;
   },
   trash: async (items) => {
     const failed: Failure[] = [];
     for (const item of items)
-      await filesApi.trash(pathOf(item)).catch((cause: unknown) =>
+      await filesAPI.trash(pathOf(item)).catch((cause: unknown) =>
         failed.push({
           path: pathOf(item),
           error: cause instanceof Error ? cause.message : String(cause),
@@ -38,10 +44,10 @@ export const projectSource: FileSourceAdapter = {
       );
     return failed;
   },
-  reveal: (item) => filesApi.reveal(pathOf(item)),
+  reveal: (item) => filesAPI.reveal(pathOf(item)),
   previewUrl: (item) => imageFileUrl(pathOf(item), item.modifiedMs),
   readHead: async (item, limit) => {
-    const read = await filesApi.readFile(pathOf(item));
+    const read = await filesAPI.readFile(pathOf(item));
     const text = read.text ?? "";
     return {
       text: text.length > limit ? text.slice(0, limit) : text,

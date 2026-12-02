@@ -10,7 +10,7 @@ import {
   RenameItemDialog,
   useConfirmDelete,
 } from "@misty/ui";
-import { albumsApi, type Album } from "@/features/files";
+import { albumsAPI, type Album } from "@/features/files";
 import type { FilesPlace } from "./model";
 import { PlaceRow } from "./SidebarRows";
 import { createAlbum, useAlbums } from "./use_albums";
@@ -52,7 +52,7 @@ function AlbumRow({
               void confirm({
                 title: `Delete the album “${album.name}”?`,
                 what: "Only the album goes. Its pictures and videos stay where they are.",
-                onConfirm: () => albumsApi.remove(album.id),
+                onConfirm: () => albumsAPI.remove(album.id),
               })
             }
           />
@@ -62,7 +62,7 @@ function AlbumRow({
         <RenameItemDialog
           title="Rename album"
           initialName={album.name}
-          onConfirm={(name) => albumsApi.rename(album.id, name.trim())}
+          onConfirm={(name) => albumsAPI.rename(album.id, name.trim())}
           onClose={() => setRenaming(false)}
         />
       ) : null}

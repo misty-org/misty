@@ -4,9 +4,9 @@ import { useSetupStore } from "@/features/account";
 import { SetupPage, WelcomePage } from "@/features/onboarding";
 import { SpaceInvitationRedemption } from "@/features/spaces";
 import { createBrowserRouter, Navigate } from "react-router-dom";
-import { AppFrameLayout } from "../layouts/AppFrameLayout";
-import { AppPagesLayout } from "../layouts/AppPagesLayout";
-import { RootLayout } from "../layouts/RootLayout";
+import { AppFrameLayout } from "@/app/layouts/AppFrameLayout";
+import { AppPagesLayout } from "@/app/layouts/AppPagesLayout";
+import { RootLayout } from "@/app/layouts/RootLayout";
 import { isDeepLinkRouteAllowed, resolveAuthDeepLinkRoute } from "./navigation";
 function StartupRedirect() {
   const { user } = useAuth();
@@ -83,7 +83,9 @@ export const router = createBrowserRouter([
                 ? [
                     {
                       path: "dev/ui",
-                      lazy: async () => ({ Component: (await import("../dev/UiGallery")).default }),
+                      lazy: async () => ({
+                        Component: (await import("@/app/dev/UiGallery")).default,
+                      }),
                     },
                   ]
                 : []),

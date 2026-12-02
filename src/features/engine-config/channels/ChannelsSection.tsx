@@ -28,8 +28,8 @@ import {
   Switch,
   type SectionHeadingAction,
 } from "@misty/ui";
-import { EngineSetupSections } from "../engine-setup/EngineSetupSections";
-import { channelsApi } from "./api";
+import { EngineSetupSections } from "@/features/engine-config/engine-setup/EngineSetupSections";
+import { channelsAPI } from "./api";
 import { ChannelRow } from "./ChannelRow";
 import {
   CC_SWITCH_ENGINES,
@@ -106,7 +106,7 @@ function useDragOrder(cli: CliConfigState) {
       if (!from || from === id) return;
       const ids = cli.entries.map((entry) => entry.id).filter((existing) => existing !== from);
       ids.splice(ids.indexOf(id), 0, from);
-      void cli.mutate(() => channelsApi.reorder(cli.engine, ids));
+      void cli.mutate(() => channelsAPI.reorder(cli.engine, ids));
     },
   });
 }
@@ -150,7 +150,7 @@ function ChannelsRows({ cli }: { cli: CliConfigState }) {
           aria-label={`Use ${name}`}
           checked={enabled}
           disabled={busy}
-          onCheckedChange={(on) => void cli.mutate(() => channelsApi.setEnabled(engine, on))}
+          onCheckedChange={(on) => void cli.mutate(() => channelsAPI.setEnabled(engine, on))}
         />
       </DesktopSettingsRow>
       {enabled ? (

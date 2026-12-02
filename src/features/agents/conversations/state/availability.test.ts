@@ -8,8 +8,8 @@ const fixture = vi.hoisted(() => ({
 }));
 vi.mock("@/api/client", () => ({ apiRequest: fixture.request }));
 vi.mock("@/api/client/session", () => ({
-  readApiSessionGeneration: () => fixture.generation,
-  isApiSessionTransitioning: () => fixture.transitioning,
+  readAPISessionGeneration: () => fixture.generation,
+  isAPISessionTransitioning: () => fixture.transitioning,
 }));
 vi.mock("@/features/account/core", () => {
   const store = () => undefined;

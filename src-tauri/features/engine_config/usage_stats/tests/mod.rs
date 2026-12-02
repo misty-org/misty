@@ -2,12 +2,12 @@
 // See NOTICE.
 #![allow(clippy::disallowed_methods, clippy::disallowed_types)]
 
+mod flow;
 mod parsers;
 mod pricing;
 mod query;
 mod scan;
 mod sources;
-mod flow;
 
 use super::parsers::{FileParser, ParseCtx};
 use super::sources::SourceSpec;

@@ -12,11 +12,14 @@ import {
 } from "@misty/ui";
 import { useAuth } from "@/features/account";
 import { chatMuteId, useMuted } from "@/shared/lib/message_notices";
-import { spacesApi } from "../../api/api";
-import type { SpaceConversation } from "../../api/dto/entities";
-import { SpaceDialogs, type SpaceDialog } from "../../components/space-row/SpaceDialogs";
-import { useSpacesStore } from "../../list/use_spaces_store";
-import { spaceCan } from "../../roles/use_space_roles";
+import { spacesAPI } from "@/features/spaces/api/api";
+import type { SpaceConversation } from "@/features/spaces/api/dto/entities";
+import {
+  SpaceDialogs,
+  type SpaceDialog,
+} from "@/features/spaces/components/space-row/SpaceDialogs";
+import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
+import { spaceCan } from "@/features/spaces/roles/use_space_roles";
 import { CreateEditConversationDialog } from "./CreateEditConversationDialog";
 import { conversationName } from "./conversation_groups";
 import { channelLayout, moveTargets } from "./channel_layout";
@@ -65,7 +68,7 @@ export function ChannelRowMenu(props: {
   const moves = conversation && canEdit ? moveTargets(group, conversation.id) : null;
   const move = (afterId: string | null) => {
     if (!conversation) return;
-    void spacesApi
+    void spacesAPI
       .placeConversation(
         props.spaceId,
         conversation.id,
@@ -146,7 +149,7 @@ export function ChannelRowMenu(props: {
             what={`#${conversationName(conversation, user?.id)} and its messages, for everyone.`}
             onConfirm={async () => {
               try {
-                await spacesApi.deleteOrClearConversation(props.spaceId, conversation.id);
+                await spacesAPI.deleteOrClearConversation(props.spaceId, conversation.id);
                 remove(conversation.id);
                 props.onDeleted?.();
               } catch {

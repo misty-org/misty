@@ -3,8 +3,8 @@ import { notify } from "@misty/ui";
 import { DesktopSettingsRow as Row } from "@/features/settings";
 import { DropdownControl } from "@/features/settings/SettingsControls";
 import { TextControl } from "@/features/settings/SettingsTextControls";
-import type { ChosenStatus } from "../api";
-import { useStatusStore } from "../status_store";
+import type { ChosenStatus } from "@/features/direct/api";
+import { useStatusStore } from "@/features/direct/status_store";
 
 const clearAfterChoices = [
   { value: "never", label: "Don't clear" },

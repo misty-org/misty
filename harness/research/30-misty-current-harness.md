@@ -61,7 +61,7 @@ The cost is likely real but unmeasured **(inferred)**. A pinned `WKUserScript` i
 document start, or a hash check (`if (!globalThis.__mistyAgentPageV1)`), would remove it.
 
 There is a second, older path: `browser.inspect` and `browser.visual` use
-`src-tauri/features/browser/kiri_link/scripts/inspection_*.js`. These run in the **page world** via `eval_json`.
+`src-tauri/features/browser/web_api_link/scripts/inspection_*.js`. These run in the **page world** via `eval_json`.
 Their refs look like `element-<generation>-<index>` and are stored in `BrowserSession.element_targets`
 (`agent_pages/agent_actions.rs:102-120`). `browser.interact` (`input/interact.rs`) uses them for visual-point clicks.
 Engines see only `browser.visual` from this path.
@@ -178,7 +178,7 @@ links, list items and table rows into Markdown, and adds `collapsedText`: text i
   and a document swap inside one world resets the refs (`page_core.js:10-13`).
 - **Resolution** (`P.resolve`, 213-230) fails as `browser_snapshot_stale` when any of these holds:
   - the documentId differs;
-  - a provider "semantic" probe (account or reviewed content; `kiri_link/scripts/semantic_snapshot.js`, which has
+  - a provider "semantic" probe (account or reviewed content; `web_api_link/scripts/semantic_snapshot.js`, which has
     only a Todoist adapter today) changed;
   - the ref is unknown;
   - the element is disconnected, or a frame in its chain swapped its document;
@@ -434,7 +434,7 @@ the point counts as payment (`page_consequence.js:151-158`). The page's verdict 
   (`browser_job_run.ts:146`, `pictureAgentTab`).
 - `browser.visual` returns the same 640 px JPEG with the inspection. The BU Bench runner records screenshot timing
   as "after_tool_event" (`benchmarks/bu-bench/misty_eval.py:466`).
-- **Agent cursor and ring**: an in-page overlay cursor (`kiri_link/scripts/agent_cursor.js`) glides 320 ms
+- **Agent cursor and ring**: an in-page overlay cursor (`web_api_link/scripts/agent_cursor.js`) glides 320 ms
   before input. The person's own physical input is blocked from a locked agent view by an `NSEvent` local monitor
   (`input/macos/lock.rs:1-40`).
 

@@ -2,16 +2,20 @@ import { invoke } from "@/native/invoke";
 import { confirmAction } from "@/shared/lib/confirm_action";
 import { openExternalLink } from "@/shared/platform/open_external_link";
 import type { SettingsSection } from "@/features/settings";
-import { engineCatalog, mistyEngine, type EngineCatalog } from "../../../engines/engines_api";
+import {
+  engineCatalog,
+  mistyEngine,
+  type EngineCatalog,
+} from "@/features/agents/engines/engines_api";
 import {
   engineConceptsFor,
   offers,
   type EngineConcepts,
-} from "../../../engines/engine_concepts";
-import { agentAccountId } from "../../../personal/agent_account";
-import type { ContextPanelTab } from "../../../context-panel/context_panel_store";
-import { forkChat } from "../../state/chat_organizing";
-import { useMistyStore } from "../../state/use_misty_store";
+} from "@/features/agents/engines/engine_concepts";
+import { agentAccountId } from "@/features/agents/personal/agent_account";
+import type { ContextPanelTab } from "@/features/agents/context-panel/context_panel_store";
+import { forkChat } from "@/features/agents/conversations/state/chat_organizing";
+import { useMistyStore } from "@/features/agents/conversations/state/use_misty_store";
 import { useCommandReport, type CommandOutput } from "./command_output";
 import {
   done,

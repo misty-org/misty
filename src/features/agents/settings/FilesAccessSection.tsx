@@ -5,7 +5,7 @@ import { invoke } from "@/shared/platform/native_invoke";
 import { ErrorState, useNotice } from "@misty/ui";
 import { DesktopSettingsRow as Row, DesktopSettingsRowSkeleton } from "@/features/settings";
 import { hasTauriInternals } from "@/shared/platform/tauri";
-import { SwitchControl } from "../../settings/SettingsControls";
+import { SwitchControl } from "@/features/settings/SettingsControls";
 
 interface FilesAccess {
   disk: boolean;

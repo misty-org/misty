@@ -4,9 +4,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 type Held = { message: string; onDismiss?: () => void };
 const mocks = vi.hoisted(() => ({ alerts: vi.fn(), shown: [] as Held[] }));
 
-vi.mock("../api/api", async () => {
-  const { AccountApiError } = await import("../api/responses");
-  return { accountApi: { serverAlerts: mocks.alerts }, AccountApiError };
+vi.mock("@/features/account/api/api", async () => {
+  const { AccountAPIError } = await import("@/features/account/api/responses");
+  return { accountAPI: { serverAlerts: mocks.alerts }, AccountAPIError };
 });
 vi.mock("@misty/ui", () => ({
   useNotice: (show: boolean, options: Held) => {
@@ -14,9 +14,9 @@ vi.mock("@misty/ui", () => ({
   },
 }));
 
-import { AccountApiError } from "../api/responses";
-import { AuthContext } from "../sessions/auth_state";
-import type { AuthContextValue } from "../sessions/auth_session";
+import { AccountAPIError } from "@/features/account/api/responses";
+import { AuthContext } from "@/features/account/sessions/auth_state";
+import type { AuthContextValue } from "@/features/account/sessions/auth_session";
 import { ServerAlertsNotice } from "./ServerAlertsNotice";
 
 const alert = {
@@ -34,10 +34,11 @@ function show(user: { id: string } | null = { id: "u1" }) {
   );
 }
 
-const settle = () => act(async () => {
-  await Promise.resolve();
-  await Promise.resolve();
-});
+const settle = () =>
+  act(async () => {
+    await Promise.resolve();
+    await Promise.resolve();
+  });
 
 describe("what the server says needs a look", () => {
   beforeEach(() => {
@@ -78,7 +79,7 @@ describe("what the server says needs a look", () => {
   });
 
   it("stops asking someone the server won't tell, and keeps asking after a hiccup", async () => {
-    mocks.alerts.mockRejectedValueOnce(new AccountApiError("forbidden", 403));
+    mocks.alerts.mockRejectedValueOnce(new AccountAPIError("forbidden", 403));
     const forbidden = show();
     await settle();
     await act(async () => {

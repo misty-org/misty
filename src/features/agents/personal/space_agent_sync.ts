@@ -1,7 +1,7 @@
-import { ApiRequestError } from "@/api/client";
+import { APIRequestError } from "@/api/client";
 import { invoke } from "@/native/invoke";
 import type { AgentProfile } from "@/shared/schemas";
-import { spaceAgentsApi, type SpaceAgent } from "../api/space_agents";
+import { spaceAgentsAPI, type SpaceAgent } from "@/features/agents/api/space_agents";
 import { agentAccountId, isSignedIn } from "./agent_account";
 import { ownSpaceOf } from "./agent_home_space";
 import { definitionOf, differsFromSpace, fromSpace, withSpace } from "./agent_definition";
@@ -17,10 +17,10 @@ import {
 
 const listedAtMost = 2000;
 
-const statusOf = (error: unknown) => (error instanceof ApiRequestError ? error.status : 0);
+const statusOf = (error: unknown) => (error instanceof APIRequestError ? error.status : 0);
 
 const conflicted = (error: unknown) =>
-  error instanceof ApiRequestError && error.status === 409 && error.code === "version_conflict";
+  error instanceof APIRequestError && error.status === 409 && error.code === "version_conflict";
 
 const sharedEngineId = (id: string) => id.startsWith("personal_engine_");
 
@@ -86,7 +86,7 @@ export async function publishAgent(
   let oldListing = "";
   if (sharedEngineId(current.agent.id) && spaceId !== personal) {
     const there = (
-      listed ?? (await spaceAgentsApi.list(spaceId).catch(() => ({ agents: [] }))).agents
+      listed ?? (await spaceAgentsAPI.list(spaceId).catch(() => ({ agents: [] }))).agents
     ).find((agent) => agent.space_id === spaceId && agent.agent_id === current.agent.id);
     if (there && !there.revision && there.owner_user_id === account) oldListing = there.agent_id;
     const moved = await rekey(
@@ -100,17 +100,17 @@ export async function publishAgent(
   const oldListingSpace = spaceId;
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
-      const saved = await spaceAgentsApi.put(spaceId, current.agent.id, {
+      const saved = await spaceAgentsAPI.put(spaceId, current.agent.id, {
         ...definitionOf(current.agent),
         revision: 0,
       });
       if (oldListing)
-        await spaceAgentsApi.remove(oldListingSpace, oldListing).catch(() => undefined);
+        await spaceAgentsAPI.remove(oldListingSpace, oldListing).catch(() => undefined);
       return adopt(account, current, saved);
     } catch (error) {
       const status = statusOf(error);
       if (conflicted(error)) {
-        const fresh = await spaceAgentsApi.list(spaceId).catch(() => null);
+        const fresh = await spaceAgentsAPI.list(spaceId).catch(() => null);
         if (!fresh) return current.agent;
         const there = fresh.agents.find(
           (agent) => agent.space_id === spaceId && agent.agent_id === current.agent.id,
@@ -166,7 +166,7 @@ async function moveOldListings(
     try {
       if (listing.space_id !== personal) {
         const id = await copyIdFor(account, listing.agent_id, listing.space_id);
-        const copy = await spaceAgentsApi
+        const copy = await spaceAgentsAPI
           .put(listing.space_id, id, { ...definitionOf(agent), revision: 0 })
           .catch((error: unknown) => {
             if (!conflicted(error)) throw error;
@@ -174,7 +174,7 @@ async function moveOldListings(
           });
         if (copy) await writeAgent(account, fromSpace(copy), null).catch(() => false);
       }
-      await spaceAgentsApi.remove(listing.space_id, listing.agent_id).catch((error: unknown) => {
+      await spaceAgentsAPI.remove(listing.space_id, listing.agent_id).catch((error: unknown) => {
         if (statusOf(error) !== 404) throw error;
       });
     } catch {
@@ -244,7 +244,7 @@ export function syncSpaceAgents(account: string): Promise<AgentProfile[] | null>
     if (!ready(account)) return null;
     let listed: SpaceAgent[];
     try {
-      listed = (await spaceAgentsApi.mine()).agents;
+      listed = (await spaceAgentsAPI.mine()).agents;
     } catch {
       return null;
     }
@@ -274,7 +274,7 @@ export function refreshSpaceAgents(
       if (!ready(account)) return null;
       let listed: SpaceAgent[];
       try {
-        listed = (await spaceAgentsApi.list(spaceId)).agents;
+        listed = (await spaceAgentsAPI.list(spaceId)).agents;
       } catch (error) {
         if (statusOf(error) !== 403 && statusOf(error) !== 404) return result;
         listed = [];
@@ -292,7 +292,7 @@ export async function copyAgentToSpace(
   spaceId: string,
 ): Promise<AgentProfile> {
   const account = agentAccountId();
-  const saved = await spaceAgentsApi.put(spaceId, freshAgentId(), {
+  const saved = await spaceAgentsAPI.put(spaceId, freshAgentId(), {
     ...definitionOf(agent),
     revision: 0,
   });
@@ -305,7 +305,7 @@ export async function saveAgentDefinition(
   agent: AgentProfile,
   revision: number,
 ): Promise<AgentProfile> {
-  const saved = await spaceAgentsApi.put(agent.space_id, agent.id, {
+  const saved = await spaceAgentsAPI.put(agent.space_id, agent.id, {
     ...definitionOf(agent),
     revision,
   });
@@ -314,7 +314,7 @@ export async function saveAgentDefinition(
 
 export async function removeSpaceAgent(agent: AgentProfile) {
   if (!agent.revision) return;
-  await spaceAgentsApi.remove(agent.space_id, agent.id).catch((error: unknown) => {
+  await spaceAgentsAPI.remove(agent.space_id, agent.id).catch((error: unknown) => {
     if (statusOf(error) !== 404) throw error;
   });
 }

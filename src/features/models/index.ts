@@ -1,5 +1,5 @@
 export {
-  modelsApi,
+  modelsAPI,
   MODELS_CHANGED_EVENT,
   MODELS_INSTALL_EVENT,
   type ModelGroup,

@@ -1,19 +1,22 @@
-import { resolveApiBase } from "@/api/deployment/api";
-import { readApiSessionGeneration } from "@/api/client/session";
+import { resolveAPIBase } from "@/api/deployment/api";
+import { readAPISessionGeneration } from "@/api/client/session";
 import {
   openWorkspaceRecovery,
   recoveryKey,
   registerRecoveryFlush,
   type NativeRecoveryStorage,
 } from "./recovery_storage";
-import { useWorkspaceStore } from "../tabs/use_workspace_store";
-import { partialWorkspaceStore } from "../tabs/workspace_store_persistence";
+import { useWorkspaceStore } from "@/features/app-windows/tabs/use_workspace_store";
+import { partialWorkspaceStore } from "@/features/app-windows/tabs/workspace_store_persistence";
 import { mergeRecoveredWorkspace } from "./merge_recovered_workspace";
 import { SaveRetryBackoff } from "./save_retry_backoff";
-import { currentWindowId, refreshProfileWindow } from "../profiles/profile_window";
-import { startProfileTabs } from "../tabs/profile_tabs";
+import {
+  currentWindowId,
+  refreshProfileWindow,
+} from "@/features/app-windows/profiles/profile_window";
+import { startProfileTabs } from "@/features/app-windows/tabs/profile_tabs";
 import { startWindowOrphans } from "./window_orphans";
-import { parseWorkspaceRecord } from "../tabs/workspace_record";
+import { parseWorkspaceRecord } from "@/features/app-windows/tabs/workspace_record";
 import {
   readRecoveryRecord,
   windowRecoveryKey,
@@ -82,7 +85,7 @@ export function continueWithTemporaryWorkspace(accountId: string, error: unknown
 
 export function restoreNativeWorkspace(accountId: string, keepLive = false): Promise<void> {
   if (owner?.accountId === accountId) return owner.flush();
-  const generation = readApiSessionGeneration();
+  const generation = readAPISessionGeneration();
   if (opening?.accountId === accountId && opening.generation === generation) return opening.task;
   const task = restore(accountId, generation, keepLive);
   opening = { accountId, generation, task };
@@ -98,11 +101,11 @@ async function restore(accountId: string, generation: number, keepLive: boolean)
   if (temporary && temporary.accountId !== accountId)
     throw new Error("Save and close the previous workspace before changing accounts.");
   const attempt = ++epoch;
-  const valid = () => attempt === epoch && generation === readApiSessionGeneration();
+  const valid = () => attempt === epoch && generation === readAPISessionGeneration();
   useWorkspaceRecoveryState.setState({ accountId, ready: false });
   let recovery: Awaited<ReturnType<typeof openWorkspaceRecovery>> | undefined;
   try {
-    const apiBase = await resolveApiBase();
+    const apiBase = await resolveAPIBase();
     if (!valid()) return;
     let backoff: SaveRetryBackoff | undefined = undefined;
     recovery = await openWorkspaceRecovery(apiBase, accountId, (saves) => {

@@ -5,7 +5,7 @@ const mocks = vi.hoisted(() => ({
   decide: vi.fn(),
 }));
 vi.mock("./api", () => ({
-  appsApi: { request: mocks.request, decide: mocks.decide },
+  appsAPI: { request: mocks.request, decide: mocks.decide },
 }));
 import { AppRequestCard } from "./AppRequestCard";
 import type { AppRequest } from "./api";

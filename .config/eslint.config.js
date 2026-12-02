@@ -1,3 +1,4 @@
+import { readdirSync } from "node:fs";
 import js from "@eslint/js";
 import globals from "globals";
 import reactHooks from "eslint-plugin-react-hooks";
@@ -7,13 +8,26 @@ const REFACTOR = "error";
 
 const restrict = (groups) => [
   REFACTOR,
-  { patterns: groups.map(([group, message]) => ({ group, message })) },
+  {
+    patterns: groups.map((entry) =>
+      Array.isArray(entry) ? { group: entry[0], message: entry[1] } : entry,
+    ),
+  },
 ];
 
-const FEATURE_INTERNALS = [
-  ["@/features/*/*/*"],
-  "Import a feature through its public entrypoint, not its internals.",
-];
+const FEATURE_INTERNALS_MESSAGE =
+  "Import a feature through its public entrypoint, not its internals.";
+
+const FEATURE_INTERNALS = [["@/features/*/*/*"], FEATURE_INTERNALS_MESSAGE];
+
+const features = readdirSync(new URL("../src/features", import.meta.url), { withFileTypes: true })
+  .filter((entry) => entry.isDirectory())
+  .map((entry) => entry.name);
+
+const RELATIVE_PARENT = {
+  regex: "^\\.\\./",
+  message: "Import from another folder with @/, never a trail of ../.",
+};
 
 const noNestedComponentRule = {
   meta: {
@@ -125,6 +139,7 @@ export default tseslint.config(
           ["@/api/*", "@/app/*", "@/features/*", "@/native/*"],
           "shared/ must not depend on any layer above it.",
         ],
+        RELATIVE_PARENT,
       ]),
     },
   },
@@ -133,6 +148,7 @@ export default tseslint.config(
     rules: {
       "no-restricted-imports": restrict([
         [["@/app/*", "@/features/*"], "api/ must not depend on application or features."],
+        RELATIVE_PARENT,
       ]),
     },
   },
@@ -141,25 +157,30 @@ export default tseslint.config(
     rules: {
       "no-restricted-imports": restrict([
         [["@/api/*", "@/app/*", "@/features/*"], "native/ must not depend on application layers."],
+        RELATIVE_PARENT,
       ]),
     },
   },
-  {
-    files: ["src/features/**/*.{ts,tsx}"],
+  ...features.map((feature) => ({
+    files: [`src/features/${feature}/**/*.{ts,tsx}`],
     rules: {
       "no-restricted-imports": restrict([
         [
           ["@/app/*", "!@/app/shell", "!@/app/shell/*"],
           "features/ must not import from app/ (except the shell state in app/shell).",
         ],
-        FEATURE_INTERNALS,
+        [
+          features.filter((other) => other !== feature).map((other) => `@/features/${other}/*/*`),
+          FEATURE_INTERNALS_MESSAGE,
+        ],
+        RELATIVE_PARENT,
       ]),
     },
-  },
+  })),
   {
     files: ["src/app/**/*.{ts,tsx}"],
     rules: {
-      "no-restricted-imports": restrict([FEATURE_INTERNALS]),
+      "no-restricted-imports": restrict([FEATURE_INTERNALS, RELATIVE_PARENT]),
     },
   },
 
@@ -178,7 +199,8 @@ export default tseslint.config(
         REFACTOR,
         {
           name: "fetch",
-          message: "Network access belongs in src/api/ or a feature's api/ folder. Stores hold state, not HTTP.",
+          message:
+            "Network access belongs in src/api/ or a feature's api/ folder. Stores hold state, not HTTP.",
         },
       ],
     },

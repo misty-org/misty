@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const m = vi.hoisted(() => ({ invoke: vi.fn(), rewindConversation: vi.fn() }));
 vi.mock("@/native/invoke", () => ({ invoke: m.invoke }));
-vi.mock("../state/use_misty_store", async () => {
+vi.mock("@/features/agents/conversations/state/use_misty_store", async () => {
   const { create } = await import("zustand");
   return {
     useMistyStore: create(() => ({
@@ -23,7 +23,7 @@ import {
   turnOfRun,
   useThreadTurns,
 } from "./thread_rewind";
-import { useMistyStore } from "../state/use_misty_store";
+import { useMistyStore } from "@/features/agents/conversations/state/use_misty_store";
 
 const messages = [
   { id: "u1", role: "user", content: "a" },
@@ -58,7 +58,12 @@ describe("thread rewind", () => {
     expect(keptMessages(messages, undefined)).toBe(messages);
     expect(keptMessages(messages, turns(2))).toBe(messages);
     expect(keptMessages(messages, turns(1)).map((m: { id: string }) => m.id)).toEqual(["u1", "a1"]);
-    expect(keptMessages(messages, { current: 0, turns: [{ n: 3, runId: "rx", files: [], artifacts: 0 }] })).toBe(messages);
+    expect(
+      keptMessages(messages, {
+        current: 0,
+        turns: [{ n: 3, runId: "rx", files: [], artifacts: 0 }],
+      }),
+    ).toBe(messages);
   });
 
   it("loads a thread's turns and finds the turn of a run", async () => {
@@ -76,7 +81,9 @@ describe("thread rewind", () => {
     useThreadTurns.setState({ byThread: { c1: turns(2) }, moving: {} });
     let finish: (value: unknown) => void = () => undefined;
     m.invoke.mockImplementation((command: string) =>
-      command === "thread_rewind" ? new Promise((resolve) => (finish = resolve)) : Promise.resolve(turns(1)),
+      command === "thread_rewind"
+        ? new Promise((resolve) => (finish = resolve))
+        : Promise.resolve(turns(1)),
     );
     const first = rewindThread("c1", 1);
     expect(useThreadTurns.getState().moving.c1).toBe(true);
@@ -86,7 +93,9 @@ describe("thread rewind", () => {
     expect(m.invoke.mock.calls.filter(([command]) => command === "thread_rewind")).toHaveLength(1);
     expect(useThreadTurns.getState().byThread.c1!.current).toBe(1);
     expect(useThreadTurns.getState().moving.c1).toBe(false);
-    m.invoke.mockImplementation(async (command: string) => (command === "thread_forward" ? { current: 2 } : null));
+    m.invoke.mockImplementation(async (command: string) =>
+      command === "thread_forward" ? { current: 2 } : null,
+    );
     await forwardThread("c1", 2);
     expect(m.invoke).toHaveBeenCalledWith("thread_forward", { conversationId: "c1", toTurn: 2 });
     expect(useThreadTurns.getState().byThread.c1!.current).toBe(2);

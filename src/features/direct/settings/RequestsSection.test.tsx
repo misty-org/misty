@@ -33,13 +33,13 @@ const privacy = vi.hoisted(() => ({
   resource: { data: undefined as unknown, set: vi.fn() },
 }));
 vi.mock("@/features/spaces", () => ({ useSpaceResource: () => privacy.resource }));
-vi.mock("../api", () => ({ directApi: { privacy: vi.fn(), setPrivacy: vi.fn() } }));
+vi.mock("@/features/direct/api", () => ({ directAPI: { privacy: vi.fn(), setPrivacy: vi.fn() } }));
 
 import { NoticeViewport, TooltipProvider } from "@misty/ui";
-import { directApi } from "../api";
+import { directAPI } from "@/features/direct/api";
 import { RequestsSection } from "./RequestsSection";
 
-const api = vi.mocked(directApi);
+const api = vi.mocked(directAPI);
 
 function show() {
   render(

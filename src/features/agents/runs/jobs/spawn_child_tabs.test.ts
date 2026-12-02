@@ -7,7 +7,7 @@ const mocks = vi.hoisted(() => ({
 }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke: mocks.invoke }));
 vi.mock("@tauri-apps/api/window", () => ({ getCurrentWindow: () => ({ label: "main" }) }));
-vi.mock("@/api/deployment/api", () => ({ resolveApiBase: async () => "https://api.example" }));
+vi.mock("@/api/deployment/api", () => ({ resolveAPIBase: async () => "https://api.example" }));
 vi.mock("@/features/account/core", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   useUserStore: { getState: () => ({ me: { id: "account-1" } }), subscribe: () => () => {} },
@@ -20,14 +20,17 @@ vi.mock("@/features/devices/api/native_devices", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   devicesNative: { signRunGrants: mocks.sign },
 }));
-vi.mock("../../personal/use_agents_store", () => ({
+vi.mock("@/features/agents/personal/use_agents_store", () => ({
   agentsDeviceSnapshot: async () => ({ device: { id: "local-1", status: "active" } }),
 }));
-vi.mock("../../personal/use_agent_device_store", () => ({
+vi.mock("@/features/agents/personal/use_agent_device_store", () => ({
   ensureAgentDevice: async () => ({ id: "device-1" }),
 }));
-import { useHostedSessions } from "../hosted-sessions/hosted_sessions_state";
-import { useLocalExecution, type Execution } from "../local-execution/local_execution_state";
+import { useHostedSessions } from "@/features/agents/runs/hosted-sessions/hosted_sessions_state";
+import {
+  useLocalExecution,
+  type Execution,
+} from "@/features/agents/runs/local-execution/local_execution_state";
 import { childTabCapabilities, spawnChildTabs } from "./spawn_child_tabs";
 import { DeviceOperationNotAttempted } from "./worker_browser_jobs";
 

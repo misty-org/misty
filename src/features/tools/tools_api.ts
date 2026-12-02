@@ -43,7 +43,7 @@ export const GH_SIGN_IN_EVENT = "misty://gh-sign-in";
 
 const quiet: UnlistenFn = () => undefined;
 
-export const toolsApi = {
+export const toolsAPI = {
   list: () => invoke<ToolView[]>("tools_list"),
   install: (id: string) => invoke<string>("tool_install", { id }),
   remove: (id: string) => invoke<void>("tool_remove", { id }),

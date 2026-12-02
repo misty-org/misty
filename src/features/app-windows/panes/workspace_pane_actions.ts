@@ -18,12 +18,15 @@ import {
   swapDockLeaves,
   updateDockSplitRatio,
 } from "./dock_tree";
-import { canCloseWorkspaceView, removeDockView } from "../tabs/workspace_view_operations";
-import { maxWorkspacePanes } from "../tabs/workspace_views";
-import { createDefaultWorkspaceView } from "../tabs/workspace_default_view";
+import {
+  canCloseWorkspaceView,
+  removeDockView,
+} from "@/features/app-windows/tabs/workspace_view_operations";
+import { maxWorkspacePanes } from "@/features/app-windows/tabs/workspace_views";
+import { createDefaultWorkspaceView } from "@/features/app-windows/tabs/workspace_default_view";
 import type { StoreApi } from "zustand";
-import type { WorkspaceStore } from "../tabs/use_workspace_store";
-import { withLayout } from "../tabs/workspace_layout_update";
+import type { WorkspaceStore } from "@/features/app-windows/tabs/use_workspace_store";
+import { withLayout } from "@/features/app-windows/tabs/workspace_layout_update";
 
 export function workspacePaneActions(
   set: StoreApi<WorkspaceStore>["setState"],

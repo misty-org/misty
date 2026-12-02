@@ -1,6 +1,6 @@
 import { invoke } from "@/native/invoke";
-import { agentAccountId } from "../personal/agent_account";
-import { gitApi, isNotARepo, type GitFileEntry } from "./git/git_api";
+import { agentAccountId } from "@/features/agents/personal/agent_account";
+import { gitAPI, isNotARepo, type GitFileEntry } from "./git/git_api";
 
 interface ProjectEntry {
   name: string;
@@ -35,7 +35,7 @@ const summaryOf = (entry: GitFileEntry): Omit<GitChange, "staged"> => ({
   status: entry.status === "typechange" ? "modified" : entry.status,
 });
 
-export const projectApi = {
+export const projectAPI = {
   listDir: (path: string) =>
     invoke<ProjectEntry[]>("project_list_dir", { account: account(), path }),
   readFile: (path: string) =>
@@ -44,7 +44,7 @@ export const projectApi = {
     invoke<void>("project_write_file", { account: account(), path, content }),
   gitStatus: async (folder: string): Promise<GitStatus> => {
     try {
-      const status = await gitApi.status(folder);
+      const status = await gitAPI.status(folder);
       const changes: GitChange[] = [
         ...status.staged.map((entry) => ({ ...summaryOf(entry), staged: true })),
         ...status.unstaged.map((entry) => ({ ...summaryOf(entry), staged: false })),

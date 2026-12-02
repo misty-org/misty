@@ -1,5 +1,5 @@
 import { disk } from "@/features/files";
-import { trashedItem, type FileItem } from "../model";
+import { trashedItem, type FileItem } from "@/features/spaces/file-manager/model";
 import type { FileSourceAdapter } from "./source_types";
 
 const idsOf = (items: FileItem[]) =>

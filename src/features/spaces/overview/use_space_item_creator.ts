@@ -1,5 +1,5 @@
 import { useAuth } from "@/features/account";
-import { useSpacesStore } from "../list/use_spaces_store";
+import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
 
 export function useSpaceItemCreator(spaceId: string) {
   const { user } = useAuth();

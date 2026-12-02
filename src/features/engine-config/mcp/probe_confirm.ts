@@ -1,7 +1,7 @@
 // Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong).
 // See NOTICE.
 
-import { mcpApi } from "./api";
+import { mcpAPI } from "./api";
 import type { McpConfigEntry, McpProbePlan } from "./types";
 
 interface ProbeConfirmItem {
@@ -55,7 +55,7 @@ async function ask(entries: McpConfigEntry[], workspace: string | null): Promise
   const planned = await Promise.all(
     entries.map(async (entry) => ({
       entry,
-      plan: await mcpApi.probePlan(entry, workspace).catch(() => null),
+      plan: await mcpAPI.probePlan(entry, workspace).catch(() => null),
     })),
   );
   const items = planned.filter(

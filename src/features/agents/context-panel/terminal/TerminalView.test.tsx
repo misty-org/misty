@@ -11,7 +11,7 @@ const apiMocks = vi.hoisted(() => ({
 }));
 vi.mock("./terminal_api", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
-  terminalApi: apiMocks,
+  terminalAPI: apiMocks,
 }));
 
 vi.mock("@tauri-apps/api/webview", () => ({

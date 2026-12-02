@@ -1,5 +1,5 @@
-import { dockTreeViews } from "../panes/dock_tree";
-import { isEmptyTab } from "../panes/layout_tabs";
+import { dockTreeViews } from "@/features/app-windows/panes/dock_tree";
+import { isEmptyTab } from "@/features/app-windows/panes/layout_tabs";
 import { isTabGroupColor } from "@misty/ui";
 import type {
   WorkspaceDockNode,

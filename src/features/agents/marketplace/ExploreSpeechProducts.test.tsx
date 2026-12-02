@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { NoticeViewport, TooltipProvider } from "@misty/ui";
+import type * as ExplorespeechpartsModule from "./ExploreSpeechParts";
 
 const speech = vi.hoisted(() => ({
   hearing: [] as Array<Record<string, unknown>>,
@@ -12,7 +13,7 @@ const speech = vi.hoisted(() => ({
 }));
 
 vi.mock("./ExploreSpeechParts", async (load) => ({
-  ...(await load<typeof import("./ExploreSpeechParts")>()),
+  ...(await load<typeof ExplorespeechpartsModule>()),
   useSpeech: () => ({
     catalog: { hearing: speech.hearing, installing: [] },
     settings: { hearingModel: speech.current },

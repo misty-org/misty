@@ -6,8 +6,8 @@ const mocks = vi.hoisted(() => ({
   openFile: vi.fn(),
 }));
 
-vi.mock("./files_api", () => ({ filesApi: { fileIndex: mocks.fileIndex } }));
-vi.mock("../../shared-folders/chat_folder", () => ({
+vi.mock("./files_api", () => ({ filesAPI: { fileIndex: mocks.fileIndex } }));
+vi.mock("@/features/agents/shared-folders/chat_folder", () => ({
   useChatFolders: { getState: () => ({ loadProjects: mocks.loadProjects }) },
 }));
 vi.mock("./files_store", () => ({
@@ -17,9 +17,10 @@ vi.mock("./files_store", () => ({
 
 import { openFolderFile, searchFolderFiles } from "./folder_file_search";
 import { useFileIndex } from "./file_index";
-import { useContextPanel } from "../context_panel_store";
+import { useContextPanel } from "@/features/agents/context-panel/context_panel_store";
 
-const byName = (query: string) => (name: string) => (name.includes(query) ? 10 - name.length / 10 : 0);
+const byName = (query: string) => (name: string) =>
+  name.includes(query) ? 10 - name.length / 10 : 0;
 
 beforeEach(() => {
   useFileIndex.setState({ byRoot: {} });

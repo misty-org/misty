@@ -5,7 +5,7 @@ import { useSpaceItemCreator } from "./use_space_item_creator";
 vi.mock("@/features/account", () => ({
   useAuth: () => ({ user: { id: "me", username: "Alex" } }),
 }));
-vi.mock("../list/use_spaces_store", () => ({
+vi.mock("@/features/spaces/list/use_spaces_store", () => ({
   useSpacesStore: (selector: (state: unknown) => unknown) =>
     selector({ membersBySpace: { family: [{ user_id: "sam", name: "Sam" }] } }),
 }));

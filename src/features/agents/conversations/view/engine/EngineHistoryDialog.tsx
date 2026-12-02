@@ -16,10 +16,10 @@ import {
   Skeleton,
   Text,
 } from "@misty/ui";
-import { defaultEngineAgent } from "../../../engines/default_engine";
-import { folderName } from "../../../engines/engines_api";
-import { useChatFolders } from "../../../shared-folders/chat_folder";
-import { resumeInNewChat } from "../../start_chat";
+import { defaultEngineAgent } from "@/features/agents/engines/default_engine";
+import { folderName } from "@/features/agents/engines/engines_api";
+import { useChatFolders } from "@/features/agents/shared-folders/chat_folder";
+import { resumeInNewChat } from "@/features/agents/conversations/start_chat";
 import {
   listEngineSessions,
   renameEngineSession,

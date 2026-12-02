@@ -8,13 +8,13 @@ import {
   SettingsSection,
   notify,
 } from "@misty/ui";
-import { spacesApi } from "../api/api";
-import type { Space } from "../api/dto/entities";
-import { SpaceAvatar } from "../components/SpaceAvatar";
-import { DeleteSpaceDialog } from "../components/SpaceLifecycleDialogs";
-import { useSpaceLifecycleActions } from "../components/use_space_lifecycle_actions";
-import { useSpacePictureEditor } from "../components/UseSpacePictureEditor";
-import { useSpacesStore } from "../list/use_spaces_store";
+import { spacesAPI } from "@/features/spaces/api/api";
+import type { Space } from "@/features/spaces/api/dto/entities";
+import { SpaceAvatar } from "@/features/spaces/components/SpaceAvatar";
+import { DeleteSpaceDialog } from "@/features/spaces/components/SpaceLifecycleDialogs";
+import { useSpaceLifecycleActions } from "@/features/spaces/components/use_space_lifecycle_actions";
+import { useSpacePictureEditor } from "@/features/spaces/components/UseSpacePictureEditor";
+import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
 import { SpaceSettingsFrame, type SpaceSettingsNav } from "./SpaceSettingsFrame";
 import { canDeleteSpace, canEditSpace } from "./space_settings_pages";
 
@@ -61,7 +61,7 @@ function PictureRow({ space }: { space: Space }) {
   const remove = async () => {
     setRemoving(true);
     try {
-      await spacesApi.removeSpacePicture(space.id);
+      await spacesAPI.removeSpacePicture(space.id);
       await useSpacesStore.getState().load({ force: true });
     } catch (cause) {
       notify({

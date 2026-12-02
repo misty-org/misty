@@ -25,7 +25,7 @@ fn jpeg(bytes: &[u8]) -> String {
 #[tokio::test]
 async fn only_a_profile_window_uses_the_browser_log() {
     let fixture = Fixture::new();
-    let main = fixture.window("main", "");
+    let main = fixture.window("settings", "");
     let refused = "Only a profile's window can use a run's browser log.";
     assert_eq!(
         agent_browser_log_record(fixture.handle(), main.clone(), entry("r", None))

@@ -1,11 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { useSpacesStore } from "../list/use_spaces_store";
+import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
 import { noticeAgentMemoryOnce } from "./agent_memory_notice";
+import type * as UiModule from "@misty/ui";
 
 const notify = vi.hoisted(() => vi.fn());
 
 vi.mock("@misty/ui", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@misty/ui")>()),
+  ...(await importOriginal<typeof UiModule>()),
   notify,
 }));
 

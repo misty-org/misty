@@ -15,9 +15,9 @@ import {
   SectionHeading,
 } from "@misty/ui";
 import { disk, type DuplicateGroup } from "@/features/files";
-import { countText, formatBytes, messageOf } from "../format";
-import { nameOf, parentOf } from "../model";
-import { newOpId } from "../use_operations";
+import { countText, formatBytes, messageOf } from "@/features/spaces/file-manager/format";
+import { nameOf, parentOf } from "@/features/spaces/file-manager/model";
+import { newOpId } from "@/features/spaces/file-manager/use_operations";
 
 export function DuplicatesDialog({
   dir,

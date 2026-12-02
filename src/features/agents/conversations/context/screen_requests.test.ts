@@ -1,6 +1,6 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import type { ScreenRequest } from "@/features/agents/runs/invocations/invocation_types";
-import type { MistyState } from "../state/misty_state";
+import type { MistyState } from "@/features/agents/conversations/state/misty_state";
 const mocks = vi.hoisted(() => ({
   capture: vi.fn(async () => ({ capture: { id: "shot" }, label: "Window" })),
   desktop: true,

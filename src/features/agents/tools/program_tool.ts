@@ -1,4 +1,4 @@
-import { deviceWorkflowErrorCode } from "../runs/jobs/worker_device_jobs";
+import { deviceWorkflowErrorCode } from "@/features/agents/runs/jobs/worker_device_jobs";
 import { deviceOffline, invalidRequest } from "./device_failures";
 import { browserRunMs, browserToolConfig, buildDeviceJob, settleDeviceJob } from "./device_job";
 import type { LocalToolRequest } from "./host";

@@ -5,16 +5,16 @@ import {
   getAppliedAppZoom,
   setAppZoom,
 } from "@/shared/hooks/use_app_zoom";
-import { writeDevicePreference } from "../device-preferences/bridge";
-import { applyAppTheme } from "../preferences/app_theme";
+import { writeDevicePreference } from "@/features/settings/device-preferences/bridge";
+import { applyAppTheme } from "@/features/settings/preferences/app_theme";
 import {
   applyNightLight,
   msUntilNextNightLightSwitch,
   nightLightActive,
   nightLightTint,
-} from "../preferences/night_light";
-import { selectAppearancePreferences } from "../preferences/preferences";
-import { useSettingsStore } from "../preferences/use_settings_store";
+} from "@/features/settings/preferences/night_light";
+import { selectAppearancePreferences } from "@/features/settings/preferences/preferences";
+import { useSettingsStore } from "@/features/settings/preferences/use_settings_store";
 import { useEffect, useRef } from "react";
 import { useShallow } from "zustand/react/shallow";
 

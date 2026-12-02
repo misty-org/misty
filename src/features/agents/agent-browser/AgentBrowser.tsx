@@ -1,20 +1,24 @@
 import { invoke } from "@tauri-apps/api/core";
 import { Globe, Hand, MousePointerClick, PictureInPicture2, Play, ScrollText } from "lucide-react";
 import { useState } from "react";
-import { aiSurfaceApi } from "../runs/invocations/api";
+import { aiSurfaceAPI } from "@/features/agents/runs/invocations/api";
 import { BrowserNavigationButtons } from "@/features/browser";
 import { Button, IconButton, Input, notify, SidePanelHeader } from "@misty/ui";
 import { AgentBrowserStage } from "./AgentBrowserStage";
 import { AgentBrowserTabs } from "./AgentBrowserTabs";
 import { AgentViewSwitcher } from "./AgentViewSwitcher";
-import { browserAddress } from "../context-panel/browser_address";
+import { browserAddress } from "@/features/agents/context-panel/browser_address";
 import { hostAddress } from "./host_address";
-import { navigateShownTab } from "../tabs/agent_person_tabs";
-import { agentTab } from "../tabs/agent_tabs";
+import { navigateShownTab } from "@/features/agents/tabs/agent_person_tabs";
+import { agentTab } from "@/features/agents/tabs/agent_tabs";
 import { detachAgentBrowser, useAgentBrowser } from "./agent_browser_store";
-import { ErrorNotice } from "../conversations/ErrorNotice";
-import { BrowserLog } from "../browser-log/BrowserLog";
-import { closeBrowserLog, openBrowserLog, useBrowserLog } from "../browser-log/browser_log_store";
+import { ErrorNotice } from "@/features/agents/conversations/ErrorNotice";
+import { BrowserLog } from "@/features/agents/browser-log/BrowserLog";
+import {
+  closeBrowserLog,
+  openBrowserLog,
+  useBrowserLog,
+} from "@/features/agents/browser-log/browser_log_store";
 import { PickedElementCard } from "./PickedElementCard";
 import { useElementPick } from "./use_element_pick";
 
@@ -55,12 +59,12 @@ export function AgentBrowser({ conversationId }: { conversationId?: string }) {
   const hold = async (takeOver: boolean) => {
     if (!runId) return;
     if (!takeOver) {
-      if (await aiSurfaceApi.resumeInvocation(runId).catch(() => false)) setHeldRun(undefined);
+      if (await aiSurfaceAPI.resumeInvocation(runId).catch(() => false)) setHeldRun(undefined);
       else
         notify({ message: "Couldn't hand the page back to the agent. Try again.", tone: "error" });
       return;
     }
-    if (await aiSurfaceApi.pauseInvocation(runId).catch(() => false)) setHeldRun(runId);
+    if (await aiSurfaceAPI.pauseInvocation(runId).catch(() => false)) setHeldRun(runId);
     else notify({ message: "Couldn't take over the page. Try again.", tone: "error" });
   };
   const run = (command: string) => {

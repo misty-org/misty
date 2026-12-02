@@ -1,7 +1,11 @@
 import { reportSystemError } from "@/shared/platform/system_errors";
 import { useAppStore } from "@/app/shell";
-import { spacesApi } from "../api/api";
-import type { CreateSpaceRequest, CreateSpaceResult, SpacePerson } from "../api/dto/entities";
+import { spacesAPI } from "@/features/spaces/api/api";
+import type {
+  CreateSpaceRequest,
+  CreateSpaceResult,
+  SpacePerson,
+} from "@/features/spaces/api/dto/entities";
 import { useEffect, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { restoreDocumentInteractivityAfterModalClose } from "./spaces_shell_storage";
@@ -21,7 +25,7 @@ export function useCreateSpaceDialog(options: {
   useEffect(() => {
     if (!open) return;
     let active = true;
-    void spacesApi.people().then(
+    void spacesAPI.people().then(
       (result) => {
         if (active) setPeople(result.people);
       },
@@ -75,7 +79,7 @@ export function useCreateSpaceDialog(options: {
     resetDraft();
     navigate(`/spaces/${encodeURIComponent(created.space.id)}/chat`);
     const sent = await Promise.allSettled(
-      pendingInvites.map((email) => spacesApi.invite(created.space.id, email)),
+      pendingInvites.map((email) => spacesAPI.invite(created.space.id, email)),
     );
     const unsent = sent.filter((result) => result.status === "rejected").length;
     if (unsent) {

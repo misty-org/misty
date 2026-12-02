@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { agentAccountId } from "../../personal/agent_account";
+import { agentAccountId } from "@/features/agents/personal/agent_account";
 import { readDeviceState, updateDeviceState } from "./device_state";
 
 interface FolderSettings {

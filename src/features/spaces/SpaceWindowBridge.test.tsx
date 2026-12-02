@@ -8,7 +8,7 @@ const windows = vi.hoisted(() => ({
   stop: vi.fn(),
   startProfileWindow: vi.fn(),
   notePersonalSpace: vi.fn(),
-  preferredDefaultSpace: vi.fn((spaces: { id: string }[]) => spaces[0]),
+  preferredDefaultSpace: vi.fn((spaces: { id: string }[]): { id: string } | undefined => spaces[0]),
   switchSpaceWindow: vi.fn(),
 }));
 

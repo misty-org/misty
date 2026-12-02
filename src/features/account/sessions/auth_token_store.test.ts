@@ -14,7 +14,7 @@ vi.mock("@tauri-apps/api/core", () => ({
 }));
 vi.mock("@/api/deployment/api", async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  resolveApiBase: async () => "https://misty.example/api",
+  resolveAPIBase: async () => "https://misty.example/api",
 }));
 vi.mock("@/shared/platform/tauri", () => import("@/tests/mocks/tauri_host"));
 const ada = {

@@ -9,23 +9,23 @@ import {
 import { useMistyStore, usePersonalAgentsStore, useAgentsNow } from "@/features/agents";
 import { useNow } from "@/shared/hooks/use_now";
 import { avatarOutline } from "@/shared/lib/avatar_decoration";
-import type { Space, SpaceMember, SpaceRoleDef } from "../../api/dto/entities";
-import { MemberRolesMenu } from "../../roles/MemberRolesMenu";
-import { loadSpaceMembers } from "../load_space_members";
-import { useSpacesStore } from "../../list/use_spaces_store";
+import type { Space, SpaceMember, SpaceRoleDef } from "@/features/spaces/api/dto/entities";
+import { MemberRolesMenu } from "@/features/spaces/roles/MemberRolesMenu";
+import { loadSpaceMembers } from "@/features/spaces/chat/load_space_members";
+import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
 import {
   doingLabel,
   memberAgentsIn,
   useMemberAgents,
   type MemberAgentStatus,
-} from "../../list/member_agents";
-import { spaceAgentStatuses } from "../../list/SpaceAgentsBroadcast";
-import { memberColor, memberRoles, useSpaceRoles } from "../../roles/use_space_roles";
-import { useMemberPicture } from "../../members/member_pictures";
+} from "@/features/spaces/list/member_agents";
+import { spaceAgentStatuses } from "@/features/spaces/list/SpaceAgentsBroadcast";
+import { memberColor, memberRoles, useSpaceRoles } from "@/features/spaces/roles/use_space_roles";
+import { useMemberPicture } from "@/features/spaces/members/member_pictures";
 import { useAccountPresence } from "@/shared/lib/account_presence";
-import { useVoicePresence } from "../../list/voice_presence";
-import { useSpaceConversations } from "../sidebar/use_space_conversations";
-import { appEntry } from "../../apps/third_party_apps";
+import { useVoicePresence } from "@/features/spaces/list/voice_presence";
+import { useSpaceConversations } from "@/features/spaces/chat/sidebar/use_space_conversations";
+import { appEntry } from "@/features/spaces/apps/third_party_apps";
 import { ChatAgentAvatar, ChatAvatar } from "./ChatAvatar";
 
 interface RowBase {

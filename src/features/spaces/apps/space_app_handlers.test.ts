@@ -31,9 +31,9 @@ const mocks = vi.hoisted(() => ({
   appEntry: vi.fn(),
 }));
 
-vi.mock("../api/api", async (original) => ({
+vi.mock("@/features/spaces/api/api", async (original) => ({
   ...(await original<object>()),
-  spacesApi: mocks.api,
+  spacesAPI: mocks.api,
 }));
 vi.mock("@misty/ui", async (original) => ({
   ...(await original<object>()),
@@ -58,7 +58,7 @@ vi.mock("./app_agents", () => ({
     return () => mocks.agentListeners.delete(listener);
   },
 }));
-vi.mock("../list/use_spaces_store", async () => {
+vi.mock("@/features/spaces/list/use_spaces_store", async () => {
   const { create } = await import("zustand");
   return {
     useSpacesStore: create(() => ({
@@ -68,20 +68,24 @@ vi.mock("../list/use_spaces_store", async () => {
   };
 });
 
-import { SpaceRequestError } from "../api/api";
+import { SpaceRequestError } from "@/features/spaces/api/api";
+import type { SpaceMember } from "@/features/spaces/api/dto/member_types";
 import { useAccountPresence } from "@/shared/lib/account_presence";
-import { useMemberAgents } from "../list/member_agents";
-import { useSpacesStore } from "../list/use_spaces_store";
-import { useSpaceRolesStore } from "../roles/use_space_roles";
+import { useMemberAgents } from "@/features/spaces/list/member_agents";
+import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
+import { useSpaceRolesStore } from "@/features/spaces/roles/use_space_roles";
 import { createSpaceAppHandlers, type AppHostContext } from "./space_app_handlers";
 import { HostError, PROTOCOL_VERSIONS } from "./protocol";
 
 const SPACE = "space-1";
 
-const member = (user_id: string, name: string) => ({
+const member = (user_id: string, name: string): SpaceMember => ({
+  space_id: SPACE,
   user_id,
   name,
+  email: `${user_id}@example.com`,
   role: "member",
+  read_message_seq: 0,
   avatar_version: 1,
   joined_at: "2026-11-01T00:00:00Z",
 });
@@ -280,8 +284,16 @@ describe("chat.post", () => {
     [{ channel: "general" }, "text", "invalid"],
     [{ channel: "general" }, [], "invalid"],
     [{ channel: "general" }, [{ kind: "picture" }], "invalid"],
-    [{ channel: "general" }, [{ kind: "mention", mention: { kind: "member", id: "x" } }], "invalid"],
-    [{ channel: "general" }, [{ kind: "mention", mention: { kind: "role", id: "role-quiet" } }], "invalid"],
+    [
+      { channel: "general" },
+      [{ kind: "mention", mention: { kind: "member", id: "x" } }],
+      "invalid",
+    ],
+    [
+      { channel: "general" },
+      [{ kind: "mention", mention: { kind: "role", id: "role-quiet" } }],
+      "invalid",
+    ],
     [{ channel: "general" }, [{ kind: "mention", mention: { kind: "team" } }], "invalid"],
     [{ channel: "general" }, [{ kind: "link" }], "invalid"],
   ])("refuses %j with %j", async (target, spans, code) => {
@@ -351,9 +363,9 @@ describe("chat.open and chat.notify", () => {
     await expect(
       handlers.call("chat.notify", { user_id: "stranger", text: "hi" }),
     ).rejects.toMatchObject({ code: "invalid" });
-    await expect(handlers.call("chat.notify", { user_id: "ana", text: "  " })).rejects.toMatchObject(
-      { code: "invalid" },
-    );
+    await expect(
+      handlers.call("chat.notify", { user_id: "ana", text: "  " }),
+    ).rejects.toMatchObject({ code: "invalid" });
   });
 });
 
@@ -397,7 +409,7 @@ describe("subscriptions", () => {
   it("follows who is here, what they're in and whose agent is working", () => {
     useSpacesStore.setState({
       membersBySpace: { [SPACE]: [member("me", "Me"), member("ana", "Ana"), member("ben", "Ben")] },
-      presenceBySpace: { [SPACE]: [{ user_id: "ana", place: "app", item_id: "sketch" }] },
+      presenceBySpace: { [SPACE]: [{ user_id: "ana", active: true, place: "app", item_id: "sketch" }] },
     });
     useAccountPresence.setState({ byUser: { ana: "idle" } });
     const { handlers } = context();

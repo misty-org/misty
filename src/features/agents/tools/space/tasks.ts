@@ -1,5 +1,5 @@
-import type { LocalToolHandler, LocalToolRequest } from "../host";
-import { loadRunEntry } from "../run_contexts";
+import type { LocalToolHandler, LocalToolRequest } from "@/features/agents/tools/host";
+import { loadRunEntry } from "@/features/agents/tools/run_contexts";
 import {
   BAD_SCHEMA,
   readRoute,
@@ -105,7 +105,12 @@ interface Detail {
     data: unknown;
     created_at: string;
   }[];
-  relations?: { id: string; kind: string; direction: string; task: { id: string; key: string; title: string; status: string } }[];
+  relations?: {
+    id: string;
+    kind: string;
+    direction: string;
+    task: { id: string; key: string; title: string; status: string };
+  }[];
   links?: { id: string; url: string; title: string }[];
   attachments?: { id: string; name: string; mime_type: string; byte_size: number }[];
   time_entries?: { user_id?: string; started_at: string; ended_at?: string; note: string }[];
@@ -123,7 +128,10 @@ const projects = (request: LocalToolRequest, space: SpaceRow) =>
   );
 
 async function setupOf(request: LocalToolRequest, space: SpaceRow, projectId: string) {
-  const { setups } = await readRoute<{ setups: Setup[] }>(request, spacePath(space.id, "/project-setups"));
+  const { setups } = await readRoute<{ setups: Setup[] }>(
+    request,
+    spacePath(space.id, "/project-setups"),
+  );
   return setups.find((setup) => setup.project_id === projectId);
 }
 
@@ -341,17 +349,29 @@ const taskGet = routedTool("read", async (request, space) => {
       (setup?.fields ?? []).map((field) => [field.name, detail.task.fields?.[field.id] ?? null]),
     ),
     relations: (detail.relations ?? []).map((relation) => ({
-      kind: relation.kind === "related" ? "related" : relation.direction === "out" ? "blocks" : "blocked_by",
+      kind:
+        relation.kind === "related"
+          ? "related"
+          : relation.direction === "out"
+            ? "blocks"
+            : "blocked_by",
       task: relation.task.key,
       title: relation.task.title,
       status: relation.task.status,
     })),
     links: (detail.links ?? []).map((link) => ({ url: link.url, title: link.title })),
-    files: (detail.attachments ?? []).map((file) => ({ name: file.name, type: file.mime_type, bytes: file.byte_size })),
+    files: (detail.attachments ?? []).map((file) => ({
+      name: file.name,
+      type: file.mime_type,
+      bytes: file.byte_size,
+    })),
     time_logged_minutes: Math.round(
       (detail.time_entries ?? []).reduce(
         (sum, entry) =>
-          sum + ((entry.ended_at ? Date.parse(entry.ended_at) : Date.now()) - Date.parse(entry.started_at)) / 60000,
+          sum +
+          ((entry.ended_at ? Date.parse(entry.ended_at) : Date.now()) -
+            Date.parse(entry.started_at)) /
+            60000,
         0,
       ),
     ),
@@ -393,8 +413,11 @@ const weekdayNames = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
 function recurrenceOf(input: ReturnType<typeof fields>) {
   if (!input.repeats) return {};
   if (input.repeats === "none") return { recurrence: null };
-  const weekdays = (input.weekdays ?? []).map((day) => weekdayNames.indexOf(day.slice(0, 3).toLowerCase()));
-  if (weekdays.some((day) => day < 0) || (weekdays.length && input.repeats !== "weekly")) throw refuse(BAD_SCHEMA);
+  const weekdays = (input.weekdays ?? []).map((day) =>
+    weekdayNames.indexOf(day.slice(0, 3).toLowerCase()),
+  );
+  if (weekdays.some((day) => day < 0) || (weekdays.length && input.repeats !== "weekly"))
+    throw refuse(BAD_SCHEMA);
   let zone: string | undefined;
   try {
     zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -431,16 +454,23 @@ async function columnAndFields(
     }
   }
   if (input.fieldValues !== undefined) {
-    if (!input.fieldValues || typeof input.fieldValues !== "object" || Array.isArray(input.fieldValues))
+    if (
+      !input.fieldValues ||
+      typeof input.fieldValues !== "object" ||
+      Array.isArray(input.fieldValues)
+    )
       throw refuse(BAD_SCHEMA);
     const values: Record<string, string> = {};
     for (const [name, raw] of Object.entries(input.fieldValues as Record<string, unknown>)) {
-      const field = setup?.fields.find((item) => item.name.toLowerCase() === name.trim().toLowerCase());
+      const field = setup?.fields.find(
+        (item) => item.name.toLowerCase() === name.trim().toLowerCase(),
+      );
       if (!field) throw refuse(`no field named ${name} in this project; call project_get`);
       if (raw === null || raw === "") values[field.id] = "";
       else if (field.kind === "multiselect")
         values[field.id] = JSON.stringify(Array.isArray(raw) ? raw.map(String) : [String(raw)]);
-      else if (field.kind === "checkbox") values[field.id] = raw === true || raw === "true" ? "true" : "false";
+      else if (field.kind === "checkbox")
+        values[field.id] = raw === true || raw === "true" ? "true" : "false";
       else values[field.id] = String(raw);
     }
     change.fields = values;
@@ -638,21 +668,41 @@ const projectGet = routedTool("read", async (request, space) => {
 
 const labelList = routedTool("read", async (request, space) => {
   onlyFields(request.input, ["space"]);
-  const { labels } = await readRoute<{ labels: Label[] }>(request, spacePath(space.id, "/task-labels"));
+  const { labels } = await readRoute<{ labels: Label[] }>(
+    request,
+    spacePath(space.id, "/task-labels"),
+  );
   return { labels: labels.map((label) => label.name) };
 });
 
 const taskRelate = routedTool("change", async (request, space) => {
   onlyFields(request.input, ["task", "other", "kind", "remove", "space"]);
-  const found = await taskNamed(request, space, text(request.input, "task", { required: true, min: 1, max: 200 }));
-  const other = await taskNamed(request, space, text(request.input, "other", { required: true, min: 1, max: 200 }));
-  const kind = text(request.input, "kind", { allowed: ["blocks", "blocked_by", "related"] }) || "related";
+  const found = await taskNamed(
+    request,
+    space,
+    text(request.input, "task", { required: true, min: 1, max: 200 }),
+  );
+  const other = await taskNamed(
+    request,
+    space,
+    text(request.input, "other", { required: true, min: 1, max: 200 }),
+  );
+  const kind =
+    text(request.input, "kind", { allowed: ["blocks", "blocked_by", "related"] }) || "related";
   if (request.input.remove === true) {
-    const detail = await readRoute<Detail>(request, spacePath(space.id, `/tasks/${segment(found.id)}`));
+    const detail = await readRoute<Detail>(
+      request,
+      spacePath(space.id, `/tasks/${segment(found.id)}`),
+    );
     const relation = (detail.relations ?? []).find((item) => item.task.id === other.id);
     if (!relation) throw refuse("these tasks aren't linked");
     await rewordRefusal(
-      () => writeRoute(request, spacePath(space.id, `/tasks/${segment(found.id)}/relations/${segment(relation.id)}`), "DELETE"),
+      () =>
+        writeRoute(
+          request,
+          spacePath(space.id, `/tasks/${segment(found.id)}/relations/${segment(relation.id)}`),
+          "DELETE",
+        ),
       refusedChange,
     );
     return { unlinked: [found.key, other.key] };
@@ -664,14 +714,19 @@ const taskRelate = routedTool("change", async (request, space) => {
         kind,
         ...(await asAgent(request, space)),
       }),
-    (refused) => (refused.status === 409 ? "these tasks are already linked" : refusedChange(refused)),
+    (refused) =>
+      refused.status === 409 ? "these tasks are already linked" : refusedChange(refused),
   );
   return { linked: { task: found.key, kind, other: other.key } };
 });
 
 const taskAddLink = routedTool("change", async (request, space) => {
   onlyFields(request.input, ["task", "url", "title", "space"]);
-  const found = await taskNamed(request, space, text(request.input, "task", { required: true, min: 1, max: 200 }));
+  const found = await taskNamed(
+    request,
+    space,
+    text(request.input, "task", { required: true, min: 1, max: 200 }),
+  );
   const url = text(request.input, "url", { required: true, min: 3, max: 2000 }).trim();
   const title = text(request.input, "title", { max: 200 });
   await rewordRefusal(
@@ -688,8 +743,16 @@ const taskAddLink = routedTool("change", async (request, space) => {
 
 const taskMove = routedTool("change", async (request, space) => {
   onlyFields(request.input, ["task", "project", "status", "space"]);
-  const found = await taskNamed(request, space, text(request.input, "task", { required: true, min: 1, max: 200 }));
-  const project = await projectNamed(request, space, text(request.input, "project", { required: true, min: 1, max: 200 }));
+  const found = await taskNamed(
+    request,
+    space,
+    text(request.input, "task", { required: true, min: 1, max: 200 }),
+  );
+  const project = await projectNamed(
+    request,
+    space,
+    text(request.input, "project", { required: true, min: 1, max: 200 }),
+  );
   const status = text(request.input, "status", { allowed: STATUSES });
   const moved = await rewordRefusal(
     async () =>
@@ -705,14 +768,23 @@ const taskMove = routedTool("change", async (request, space) => {
 
 const taskDuplicate = routedTool("create", async (request, space) => {
   onlyFields(request.input, ["task", "title", "space"]);
-  const found = await taskNamed(request, space, text(request.input, "task", { required: true, min: 1, max: 200 }));
+  const found = await taskNamed(
+    request,
+    space,
+    text(request.input, "task", { required: true, min: 1, max: 200 }),
+  );
   const title = text(request.input, "title", { min: 1, max: 240 });
   const made = await rewordRefusal(
     async () =>
-      writeRoute<Task>(request, spacePath(space.id, `/tasks/${segment(found.id)}/duplicate`), "POST", {
-        ...(title ? { title } : {}),
-        ...(await asAgent(request, space)),
-      }),
+      writeRoute<Task>(
+        request,
+        spacePath(space.id, `/tasks/${segment(found.id)}/duplicate`),
+        "POST",
+        {
+          ...(title ? { title } : {}),
+          ...(await asAgent(request, space)),
+        },
+      ),
     refusedChange,
   );
   return { task: { key: made.key, title: made.title } };
@@ -720,8 +792,15 @@ const taskDuplicate = routedTool("create", async (request, space) => {
 
 const taskTime = routedTool("change", async (request, space) => {
   onlyFields(request.input, ["task", "action", "minutes", "note", "space"]);
-  const found = await taskNamed(request, space, text(request.input, "task", { required: true, min: 1, max: 200 }));
-  const action = text(request.input, "action", { required: true, allowed: ["start", "stop", "log"] });
+  const found = await taskNamed(
+    request,
+    space,
+    text(request.input, "task", { required: true, min: 1, max: 200 }),
+  );
+  const action = text(request.input, "action", {
+    required: true,
+    allowed: ["start", "stop", "log"],
+  });
   const minutes = integer(request.input, "minutes", 1, 100000);
   const note = text(request.input, "note", { max: 500 });
   const path = spacePath(space.id, `/tasks/${segment(found.id)}/time`);
@@ -730,7 +809,12 @@ const taskTime = routedTool("change", async (request, space) => {
     const end = new Date();
     const start = new Date(end.getTime() - minutes * 60000);
     await rewordRefusal(
-      () => writeRoute(request, path, "POST", { started_at: start.toISOString(), ended_at: end.toISOString(), note }),
+      () =>
+        writeRoute(request, path, "POST", {
+          started_at: start.toISOString(),
+          ended_at: end.toISOString(),
+          note,
+        }),
       refusedChange,
     );
     return { task: found.key, logged_minutes: minutes };

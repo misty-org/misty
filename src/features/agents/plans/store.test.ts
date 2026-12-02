@@ -9,7 +9,7 @@ const api = vi.hoisted(() => ({
   revisePlan: vi.fn(),
   rejectPlan: vi.fn(),
 }));
-vi.mock("./api", () => ({ collaborationApi: api }));
+vi.mock("./api", () => ({ collaborationAPI: api }));
 
 import { pendingQuestionSet, useCollaborationStore } from "./store";
 

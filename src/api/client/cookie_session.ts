@@ -3,8 +3,8 @@ import { noteAppVersionResponse, withAppVersion } from "./app_version";
 import { nativeAccountFetch } from "./native_account_fetch";
 import { invoke } from "@tauri-apps/api/core";
 import { hasTauriInternals } from "@/shared/platform/tauri";
-import { resolveApiBase, resolveHostedApiBase } from "@/api/deployment/api";
-import { isApiSignedOut, readApiSessionGeneration } from "./session";
+import { resolveAPIBase, resolveHostedAPIBase } from "@/api/deployment/api";
+import { isAPISignedOut, readAPISessionGeneration } from "./session";
 
 const refreshes = new Map<string, Promise<boolean>>();
 const refreshResults = new Map<string, { generation: number; revision: number; valid: boolean }>();
@@ -119,7 +119,7 @@ async function refresh(base: string, generation: number, revision: number): Prom
 }
 
 function assertGeneration(generation: number): void {
-  if (readApiSessionGeneration() !== generation) throw new Error("The active account changed.");
+  if (readAPISessionGeneration() !== generation) throw new Error("The active account changed.");
 }
 
 const signedOutPaths = new Set([
@@ -136,9 +136,9 @@ export async function cookieSessionFetch(
   init: RequestInit,
 ): Promise<Response> {
   shareSessionChange();
-  const generation = readApiSessionGeneration();
+  const generation = readAPISessionGeneration();
   const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
-  const bases = [await resolveApiBase(), resolveHostedApiBase()].filter(Boolean);
+  const bases = [await resolveAPIBase(), resolveHostedAPIBase()].filter(Boolean);
   const base = bases.find((candidate) => url.startsWith(`${candidate}/`));
   if (!base) return fetch(input, init);
   const headers = new Headers(
@@ -148,7 +148,7 @@ export async function cookieSessionFetch(
   const options: RequestInit = { credentials: "include", ...init, headers };
   const revision = refreshRevision;
   const path = url.slice(base.length).split("?")[0];
-  const signedOut = isApiSignedOut();
+  const signedOut = isAPISignedOut();
   if (signedOut && !signedOutPaths.has(path)) {
     return new Response(JSON.stringify({ code: "not_authenticated" }), {
       status: 401,

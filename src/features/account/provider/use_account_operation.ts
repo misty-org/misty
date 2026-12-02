@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState } from "react";
-import { setAccountSessionTransitioning } from "../sessions/use_auth_token_store";
+import { setAccountSessionTransitioning } from "@/features/account/sessions/use_auth_token_store";
 
 export function useAccountOperation() {
   const [transitioning, setTransitioning] = useState(false);

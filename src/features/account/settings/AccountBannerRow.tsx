@@ -1,8 +1,8 @@
-import { accountApi } from "../api/api";
-import type { AccountMeResponse } from "../api/account_types";
-import { useAccountBannerUrl } from "../hooks/use_account_banner_url";
-import { BannerDialog } from "../profile/BannerDialog";
-import { useUserStore } from "../sessions/use_user_store";
+import { accountAPI } from "@/features/account/api/api";
+import type { AccountMeResponse } from "@/features/account/api/account_types";
+import { useAccountBannerUrl } from "@/features/account/hooks/use_account_banner_url";
+import { BannerDialog } from "@/features/account/profile/BannerDialog";
+import { useUserStore } from "@/features/account/sessions/use_user_store";
 import { Button, Surface, useNotice } from "@misty/ui";
 import { useState } from "react";
 import { DesktopSettingsRow as Row } from "@/features/settings";
@@ -19,7 +19,7 @@ export function AccountBannerRow({ account }: { account: AccountMeResponse }) {
     setError("");
     setWorking(true);
     try {
-      const { banner_version } = await accountApi.removeBanner();
+      const { banner_version } = await accountAPI.removeBanner();
       useUserStore.getState().patchMe({ banner_version });
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Your banner couldn't be removed.");

@@ -1,12 +1,12 @@
 import { renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 
-vi.mock("./api", () => ({ directApi: { personBanner: vi.fn() } }));
+vi.mock("./api", () => ({ directAPI: { personBanner: vi.fn() } }));
 
-import { directApi } from "./api";
+import { directAPI } from "./api";
 import { usePersonBanner } from "./person_banner";
 
-const api = vi.mocked(directApi);
+const api = vi.mocked(directAPI);
 
 beforeEach(() => {
   api.personBanner.mockReset();

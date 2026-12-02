@@ -1,7 +1,7 @@
 import { apiRequest } from "@/api/client";
-import type { GlobalAiConversation } from "../conversations/state/conversation_types";
-import { useMistyStore } from "../conversations/state/use_misty_store";
-import { startRun } from "../conversations/start_run";
+import type { GlobalAiConversation } from "@/features/agents/conversations/state/conversation_types";
+import { useMistyStore } from "@/features/agents/conversations/state/use_misty_store";
+import { startRun } from "@/features/agents/conversations/start_run";
 
 const pickUpMark = "Pick up:";
 

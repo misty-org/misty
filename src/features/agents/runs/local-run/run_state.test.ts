@@ -1,11 +1,11 @@
 import { expect, it, vi } from "vitest";
 
-vi.mock("../invocations/invocation_subscription", () => ({
+vi.mock("@/features/agents/runs/invocations/invocation_subscription", () => ({
   readRunFollow: vi.fn(),
   readRunState: vi.fn(),
 }));
 
-import type { AiInvocationEvent } from "../invocations/invocation_types";
+import type { AiInvocationEvent } from "@/features/agents/runs/invocations/invocation_types";
 import { progressOf } from "./run_state";
 
 it("rebuilds a reply's timeline from what its run kept", () => {

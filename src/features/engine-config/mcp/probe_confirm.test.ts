@@ -6,7 +6,7 @@ import type * as ConfirmExports from "./probe_confirm";
 import type { McpConfigEntry, McpProbePlan } from "./types";
 
 const api = vi.hoisted(() => ({ probePlan: vi.fn() }));
-vi.mock("./api", () => ({ mcpApi: api }));
+vi.mock("./api", () => ({ mcpAPI: api }));
 
 type ConfirmModule = typeof ConfirmExports;
 

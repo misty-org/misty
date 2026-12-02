@@ -1,12 +1,12 @@
 import { Server } from "lucide-react";
-import { currentApiBase, isMistyCloud, useServerChoice } from "@/api/deployment/server_choice";
+import { currentAPIBase, isMistyCloud, useServerChoice } from "@/api/deployment/server_choice";
 import { useSpacesConnection } from "@/features/spaces";
 import { openSettings } from "@/features/settings";
 import { Button, StateMark } from "@misty/ui";
 
 function useServerName(): string {
   const choice = useServerChoice((state) => state.choice);
-  const base = choice ? (choice.mode === "server" ? choice.url : "") : currentApiBase();
+  const base = choice ? (choice.mode === "server" ? choice.url : "") : currentAPIBase();
   if (!base) return "";
   if (isMistyCloud(choice)) return "Misty Cloud";
   try {

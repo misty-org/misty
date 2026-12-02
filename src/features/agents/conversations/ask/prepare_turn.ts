@@ -1,17 +1,20 @@
 import {
   selectedPersonalAgent,
   usePersonalAgentsStore,
-} from "../../personal/personal_agents_store";
-import type { AiInvocationDeviceContext, AiSelectionSnapshot } from "../../runs/invocations";
-import type { AiCaptureAttachment } from "../../runs/invocations/invocation_types";
-import { assertMistyAvailable } from "../state/availability";
-import { requestHostContext } from "../context/context_bridge";
-import { globalMistyError } from "../state/global_misty_actions";
+} from "@/features/agents/personal/personal_agents_store";
+import type {
+  AiInvocationDeviceContext,
+  AiSelectionSnapshot,
+} from "@/features/agents/runs/invocations";
+import type { AiCaptureAttachment } from "@/features/agents/runs/invocations/invocation_types";
+import { assertMistyAvailable } from "@/features/agents/conversations/state/availability";
+import { requestHostContext } from "@/features/agents/conversations/context/context_bridge";
+import { globalMistyError } from "@/features/agents/conversations/state/global_misty_actions";
 import type { MistyHandoff } from "./handoff";
-import type { MistyState } from "../state/misty_state";
-import type { MistyGet, MistySet } from "../state/misty_store_updates";
+import type { MistyState } from "@/features/agents/conversations/state/misty_state";
+import type { MistyGet, MistySet } from "@/features/agents/conversations/state/misty_store_updates";
 import { submissionEpoch } from "./misty_submission_epoch";
-import type { GlobalAiContextRef } from "../state/conversation_types";
+import type { GlobalAiContextRef } from "@/features/agents/conversations/state/conversation_types";
 
 type SubmitArgs = Parameters<MistyState["submitAnswer"]>;
 
@@ -56,7 +59,9 @@ export async function prepareTurnContext(
     set({
       selectedAgentId: agent,
     });
-    const external = (await (await import("../context/screen_context")).screenStatus()).external;
+    const external = (
+      await (await import("@/features/agents/conversations/context/screen_context")).screenStatus()
+    ).external;
     if (!origin && !handoff?.selection && !external) {
       const snapshot = await requestHostContext({
         accountId,
@@ -87,9 +92,15 @@ export async function prepareTurnContext(
     if (
       !companion &&
       !handoff?.selection &&
-      (await (await import("../context/screen_context")).screenStatus()).external
+      (
+        await (
+          await import("@/features/agents/conversations/context/screen_context")
+        ).screenStatus()
+      ).external
     ) {
-      const screen = await (await import("../context/screen_context")).captureMistyScreen();
+      const screen = await (
+        await import("@/features/agents/conversations/context/screen_context")
+      ).captureMistyScreen();
       capture = screen.capture;
       if (get().accountId !== accountId || epoch !== submissionEpoch()) return null;
       set({

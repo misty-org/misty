@@ -16,7 +16,7 @@ import {
   type RemoteTrackPublication,
 } from "livekit-client";
 import { notify } from "@misty/ui";
-import { directApi } from "../api";
+import { directAPI } from "@/features/direct/api";
 import { useCallStore, type ActiveCall } from "./call_store";
 import { playCallSound } from "./call_sounds";
 import { CallKeyProvider, startKeyRotation, type KeyRotation } from "./key_rotation";
@@ -491,7 +491,7 @@ export function useLiveKitCall(call: ActiveCall, maxPeople: number): CallControl
         await keyProvider.remember(key, 0);
         keyProvider.use(0);
         await room.setE2EEEnabled(true);
-        const { token, url } = await directApi.callToken(roomName);
+        const { token, url } = await directAPI.callToken(roomName);
         if (cancelled) return;
         await room.connect(url, token, { autoSubscribe: false });
         othersHere = room.remoteParticipants.size;
@@ -556,7 +556,7 @@ export function useLiveKitCall(call: ActiveCall, maxPeople: number): CallControl
           fullRoom(error) ||
           (error instanceof ConnectionError &&
             !cancelled &&
-            (await directApi.callToken(roomName).then(() => false, fullRoom)));
+            (await directAPI.callToken(roomName).then(() => false, fullRoom)));
         fail(full ? "This call is full." : "The call couldn’t connect.");
       }
     })();
@@ -726,7 +726,7 @@ export function useLiveKitCall(call: ActiveCall, maxPeople: number): CallControl
     toggleCaptions: () => signals?.setCaptions(!view.captionsWanted.has(self)),
     lowerHandOf: (personId) => signals?.lowerHandOf(personId),
     moderate: (personId, action) => {
-      void directApi
+      void directAPI
         .moderateCall(roomName, action, personId)
         .then(() => {
           if (action === "mute") signals?.tellMuted(personId);

@@ -1,6 +1,8 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type * as SpacesModule from "@/features/spaces";
+import type * as DirectDataModule from "./direct_data";
 
 const navigate = vi.hoisted(() => vi.fn());
 vi.mock("react-router-dom", async (original) => ({
@@ -18,7 +20,7 @@ const chat = vi.hoisted(() => ({
   loadMembers: vi.fn(() => Promise.resolve()),
 }));
 vi.mock("@/features/spaces", async (original) => {
-  const actual = await original<typeof import("@/features/spaces")>();
+  const actual = await original<typeof SpacesModule>();
   return {
     ...actual,
     useMemberPicture: () => null,
@@ -54,7 +56,7 @@ vi.mock("./calls/call_store", async (original) => ({
   useCallsAvailable: () => true,
 }));
 vi.mock("./api", () => ({
-  directApi: {
+  directAPI: {
     dm: vi.fn(),
     deleteDm: vi.fn(),
     unfriend: vi.fn(),
@@ -78,7 +80,7 @@ const data = vi.hoisted(() => ({
   mutual: { data: [] as unknown[], error: undefined as unknown, reload: vi.fn() },
 }));
 vi.mock("./direct_data", async (original) => {
-  const actual = await original<typeof import("./direct_data")>();
+  const actual = await original<typeof DirectDataModule>();
   return {
     dmName: actual.dmName,
     dmOthers: actual.dmOthers,
@@ -102,14 +104,14 @@ import {
   TooltipProvider,
 } from "@misty/ui";
 import { useSpacesStore } from "@/features/spaces";
-import { directApi, type DirectConversation, type Person } from "./api";
+import { directAPI, type DirectConversation, type Person } from "./api";
 import { useDirectAccount } from "./direct_account";
 import { DmView } from "./DmView";
 import { useCallStore } from "./calls/call_store";
 import { useMissedCalls } from "./calls/missed_calls";
 import { useDmLocal } from "./dm_local";
 
-const api = vi.mocked(directApi);
+const api = vi.mocked(directAPI);
 
 const person = (user_id: string, username: string, since = "2026-11-01T00:00:00Z"): Person => ({
   user_id,

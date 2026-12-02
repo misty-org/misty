@@ -1,10 +1,10 @@
-import { defaultEngineAgent, savedDefaultEngine } from "../../engines/default_engine";
+import { defaultEngineAgent, savedDefaultEngine } from "@/features/agents/engines/default_engine";
 import {
   effectiveValues,
   useDevicePreferences,
   writeDevicePreference,
 } from "@/features/settings/preference_access";
-import { useMistyStore } from "../../conversations/state/use_misty_store";
+import { useMistyStore } from "@/features/agents/conversations/state/use_misty_store";
 import { invoke } from "@tauri-apps/api/core";
 import type { CompanionConversation } from "./companion_conversation";
 import { normalizeCompanionSize } from "./companion_size";
@@ -17,7 +17,7 @@ import type { DisplayCapture, Presentation, PresentedFocus } from "./protocol";
 import type { HandedFiles } from "./tutor_handed";
 import { TutorTour } from "./tutor_tour";
 import { useSettingsStore } from "@/features/settings";
-import { voiceSettings } from "../../../voice/voice_settings";
+import { voiceSettings } from "@/features/voice/voice_settings";
 
 export type CompanionOrigin = { conversationId: string; agentId?: string; tutor?: boolean };
 

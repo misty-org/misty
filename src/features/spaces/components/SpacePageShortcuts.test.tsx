@@ -7,10 +7,10 @@ import {
   useWorkspaceStore,
   workspaceSurfaceFromRoute,
 } from "@/features/app-windows";
-import { useSpacesStore } from "../list/use_spaces_store";
+import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
 import { SpacePageShortcuts } from "./SpacePageShortcuts";
 import { WorkspaceViewRouteScope } from "@/features/app-windows/tabs/WorkspaceViewRouteScope";
-import { useSpaceRoute } from "../routes/space_route";
+import { useSpaceRoute } from "@/features/spaces/routes/space_route";
 
 const { preload, shortcuts } = vi.hoisted(() => ({
   preload: vi.fn(async () => {}),
@@ -20,7 +20,7 @@ vi.mock("@/features/shortcuts", () => ({
   useShortcutHandler: (id: string, handler: () => void) => shortcuts.set(id, handler),
 }));
 vi.mock("@/features/account", () => ({ useAuth: () => ({ user: { id: "one" } }) }));
-vi.mock("../overview/SpaceSectionView", () => ({ preloadSpaceSection: preload }));
+vi.mock("@/features/spaces/overview/SpaceSectionView", () => ({ preloadSpaceSection: preload }));
 const space = (id: string, name: string): Space => ({
   id,
   name,

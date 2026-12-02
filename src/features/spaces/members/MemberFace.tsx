@@ -1,6 +1,6 @@
 import { avatarOutline } from "@/shared/lib/avatar_decoration";
-import { ChatAvatar } from "../chat/components/ChatAvatar";
-import { useSpacesStore } from "../list/use_spaces_store";
+import { ChatAvatar } from "@/features/spaces/chat/components/ChatAvatar";
+import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
 import { useMemberPicture } from "./member_pictures";
 
 export function MemberFace({

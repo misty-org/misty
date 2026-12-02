@@ -10,11 +10,11 @@ import {
   type StepDotState,
   rowShapeWrap,
 } from "@misty/ui";
-import { checklistForInvocation } from "../../../plans/checklists";
-import { useCollaborationStore } from "../../../plans/store";
-import type { ChecklistItem } from "../../../plans/plan_types";
-import type { AgentSubagent } from "../../../runs/invocations/invocation_types";
-import type { GlobalAiMessage } from "../../state/conversation_types";
+import { checklistForInvocation } from "@/features/agents/plans/checklists";
+import { useCollaborationStore } from "@/features/agents/plans/store";
+import type { ChecklistItem } from "@/features/agents/plans/plan_types";
+import type { AgentSubagent } from "@/features/agents/runs/invocations/invocation_types";
+import type { GlobalAiMessage } from "@/features/agents/conversations/state/conversation_types";
 import { RollingStat } from "./RollingStat";
 import { createEditedFilesBuilder, latestReply, type EditedFile } from "./run_status";
 

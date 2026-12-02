@@ -4,12 +4,12 @@ import type { WorktreeListing } from "./worktree_api";
 
 const native = vi.hoisted(() => ({ invoke: vi.fn() }));
 vi.mock("@/shared/platform/native_invoke", () => native);
-vi.mock("../../personal/agent_account", () => ({ agentAccountId: () => "me" }));
+vi.mock("@/features/agents/personal/agent_account", () => ({ agentAccountId: () => "me" }));
 vi.mock("@tauri-apps/api/webview", () => ({
   getCurrentWebview: () => ({ listen: vi.fn(() => Promise.resolve(() => {})) }),
 }));
-vi.mock("../../engines/engines_api", () => ({ currentSpaceKey: () => "space-1" }));
-vi.mock("../../shared-folders/chat_folder", () => {
+vi.mock("@/features/agents/engines/engines_api", () => ({ currentSpaceKey: () => "space-1" }));
+vi.mock("@/features/agents/shared-folders/chat_folder", () => {
   const state = { byConversation: {}, loadProjects: vi.fn(async () => []), use: vi.fn() };
   return {
     useChatFolders: Object.assign((select: (value: typeof state) => unknown) => select(state), {
@@ -48,7 +48,8 @@ const show = () =>
     />,
   );
 
-const createButton = () => screen.getByRole("button", { name: "Create worktree" }) as HTMLButtonElement;
+const createButton = () =>
+  screen.getByRole("button", { name: "Create worktree" }) as HTMLButtonElement;
 const pickTab = (name: string) => fireEvent.click(screen.getByRole("radio", { name }));
 const typeInto = (label: string | RegExp, value: string) =>
   fireEvent.change(screen.getByLabelText(label), { target: { value } });
@@ -78,7 +79,13 @@ it("creates a new branch from the chosen base and switches to it", () => {
   fireEvent.click(createButton());
   expect(start).toHaveBeenCalledWith(
     "/repo/app",
-    { space: "space-1", branch: "feature/new", baseRef: "origin/main", prNumber: null, existingBranch: false },
+    {
+      space: "space-1",
+      branch: "feature/new",
+      baseRef: "origin/main",
+      prNumber: null,
+      existingBranch: false,
+    },
     expect.objectContaining({ conversationId: "chat-1" }),
   );
   expect(onOpenChange).toHaveBeenCalledWith(false);

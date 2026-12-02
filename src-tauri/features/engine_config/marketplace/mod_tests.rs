@@ -47,12 +47,18 @@ fn a_failure_says_sign_in_or_the_engines_own_words() {
     assert_eq!(
         failure_text(
             "claude",
-            &output("progress\n{\"ok\":false,\"error\":\"Plugin not found\"}\n", "")
+            &output(
+                "progress\n{\"ok\":false,\"error\":\"Plugin not found\"}\n",
+                ""
+            )
         ),
         "Plugin not found"
     );
     assert_eq!(
-        failure_text("codex", &output("{\"message\":\"No such marketplace\"}", "")),
+        failure_text(
+            "codex",
+            &output("{\"message\":\"No such marketplace\"}", "")
+        ),
         "No such marketplace"
     );
     assert_eq!(

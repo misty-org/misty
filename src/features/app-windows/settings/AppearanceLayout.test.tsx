@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { defaultDockingLayout, useDockingLayoutStore } from "@/app/shell/docking_layout";
 import { useWorkspaceStore } from "@/features/app-windows";
 import { useWindowDockingLayout } from "@/features/app-windows/panes/use_window_docking_layout";
-import type { SettingsContentProps } from "../../settings/settings_types";
+import type { SettingsContentProps } from "@/features/settings/settings_types";
 import { WindowSection } from "./AppearanceSection";
 
 const props: SettingsContentProps = {

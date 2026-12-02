@@ -1,5 +1,5 @@
 import type { Failure, FileHead } from "@/features/files";
-import type { FileItem, FileSource } from "../model";
+import type { FileItem, FileSource } from "@/features/spaces/file-manager/model";
 
 export type SourceKind = FileSource["kind"];
 

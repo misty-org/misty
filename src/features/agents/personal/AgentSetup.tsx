@@ -1,4 +1,4 @@
-import { personalAgentsApi } from "./personal_agents_api";
+import { personalAgentsAPI } from "./personal_agents_api";
 import type { AgentProfile, AgentProfileInput } from "@/shared/schemas";
 import {
   BackButton,
@@ -47,12 +47,7 @@ export function AgentSetup(props: {
     };
   }, []);
   const { onStatusChange } = props;
-  const dirty = Boolean(
-    draft.name ||
-    draft.voice ||
-    draft.instructions ||
-    step,
-  );
+  const dirty = Boolean(draft.name || draft.voice || draft.instructions || step);
   useEffect(() => {
     onStatusChange({ dirty, busy });
     return () => onStatusChange({ dirty: false, busy: false });
@@ -66,7 +61,7 @@ export function AgentSetup(props: {
     setBusy(true);
     setError("");
     try {
-      const id = createdId.current ?? (await personalAgentsApi.save(draft)).id;
+      const id = createdId.current ?? (await personalAgentsAPI.save(draft)).id;
       createdId.current = id;
       if (live.current) await props.onSaved(id, companion);
     } catch (reason) {
@@ -176,11 +171,7 @@ export function AgentSetup(props: {
         )}
       </fieldset>
       <div className="flex items-center justify-between gap-3">
-        {step > 0 ? (
-          <BackButton disabled={busy} onClick={() => setStep(step - 1)} />
-        ) : (
-          <span />
-        )}
+        {step > 0 ? <BackButton disabled={busy} onClick={() => setStep(step - 1)} /> : <span />}
         <Button type="submit" variant="primary" size="lg" disabled={!draft.name.trim() || busy}>
           {step === 2 ? "Create agent" : "Continue"}
         </Button>

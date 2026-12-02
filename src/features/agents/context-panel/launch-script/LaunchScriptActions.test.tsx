@@ -10,7 +10,7 @@ const mocks = vi.hoisted(() => ({
   show: vi.fn(),
 }));
 
-vi.mock("../folders/device_state", () => ({
+vi.mock("@/features/agents/context-panel/folders/device_state", () => ({
   readDeviceState: async (scope: string) => mocks.stored.get(scope) ?? null,
   updateDeviceState: async (
     scope: string,
@@ -22,22 +22,22 @@ vi.mock("../folders/device_state", () => ({
     return next;
   },
 }));
-vi.mock("../terminal/terminal_api", () => ({
-  terminalApi: { open: mocks.open, write: mocks.write, close: mocks.close },
+vi.mock("@/features/agents/context-panel/terminal/terminal_api", () => ({
+  terminalAPI: { open: mocks.open, write: mocks.write, close: mocks.close },
 }));
-vi.mock("../terminal/sessions", async (importOriginal) => ({
+vi.mock("@/features/agents/context-panel/terminal/sessions", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   ensureTerminalOutputListener: () => {},
 }));
-vi.mock("../context_panel_store", () => ({
+vi.mock("@/features/agents/context-panel/context_panel_store", () => ({
   useContextPanel: { getState: () => ({ show: mocks.show }) },
 }));
-vi.mock("../../personal/agent_account", () => ({ agentAccountId: () => "local" }));
+vi.mock("@/features/agents/personal/agent_account", () => ({ agentAccountId: () => "local" }));
 
 import { LaunchScriptButton, requestLaunchScriptEditor } from "./LaunchScriptActions";
 import { useLaunchScripts } from "./launch_scripts";
 import { LAUNCH_TAB_KEY } from "./run_launch_script";
-import { useTerminalStore } from "../terminal/terminal_store";
+import { useTerminalStore } from "@/features/agents/context-panel/terminal/terminal_store";
 
 const FOLDER = "/work/app";
 const CHAT = "chat-1";

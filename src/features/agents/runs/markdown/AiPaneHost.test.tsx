@@ -1,10 +1,12 @@
 import { act, cleanup, render, renderHook } from "@testing-library/react";
 import type { ReactNode } from "react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 
 const host = vi.hoisted(() => ({ account: "acct" }));
-vi.mock("../../personal/agent_account", () => ({ useAgentAccountId: () => host.account }));
-vi.mock("../invocations/store", async () => {
+vi.mock("@/features/agents/personal/agent_account", () => ({
+  useAgentAccountId: () => host.account,
+}));
+vi.mock("@/features/agents/runs/invocations/store", async () => {
   const { create } = await import("zustand");
   return {
     useAiSurfaceStore: create(() => ({
@@ -21,14 +23,26 @@ vi.mock("../invocations/store", async () => {
 });
 
 import { AiPaneHost, useAiSurfaceActions, useAiSurfaceAdapter } from "./AiPaneHost";
-import { useAiSurfaceStore } from "../invocations/store";
+import { useAiSurfaceStore } from "@/features/agents/runs/invocations/store";
 
-type Store = Record<string, ReturnType<typeof vi.fn>> & { companion: Record<string, unknown> };
+type Store = {
+  registerPane: Mock;
+  updatePaneAdapter: Mock;
+  summon: Mock;
+  setContextBoundary: Mock;
+  submit: Mock;
+  dismiss: Mock;
+  decideArtifact: Mock;
+  companion: Record<string, unknown>;
+};
 const store = () => (useAiSurfaceStore as unknown as { getState: () => Store }).getState();
 const setStore = (patch: Partial<Store>) =>
   (useAiSurfaceStore as unknown as { setState: (p: object) => void }).setState(patch);
 
-const adapter = (context: { privacy: string; spaceId?: string }[], extra: Record<string, unknown> = {}) =>
+const adapter = (
+  context: { privacy: string; spaceId?: string }[],
+  extra: Record<string, unknown> = {},
+) =>
   ({
     surfaceId: "notes",
     label: "Notes",
@@ -57,7 +71,13 @@ afterEach(cleanup);
 describe("AiPaneHost", () => {
   it("registers the pane with its default adapter and the narrowest context boundary", () => {
     const view = render(
-      <AiPaneHost paneId="pane" defaultAdapter={adapter([{ privacy: "shared", spaceId: "b" }, { privacy: "shared", spaceId: "a" }])}>
+      <AiPaneHost
+        paneId="pane"
+        defaultAdapter={adapter([
+          { privacy: "shared", spaceId: "b" },
+          { privacy: "shared", spaceId: "a" },
+        ])}
+      >
         <p>content</p>
       </AiPaneHost>,
     );
@@ -75,7 +95,11 @@ describe("AiPaneHost", () => {
     [[{ privacy: "provider" }], "provider"],
     [[], "surface:notes"],
   ])("sets the boundary for %j to %s", (context, boundary) => {
-    render(<AiPaneHost paneId="pane" defaultAdapter={adapter(context)}>x</AiPaneHost>);
+    render(
+      <AiPaneHost paneId="pane" defaultAdapter={adapter(context)}>
+        x
+      </AiPaneHost>,
+    );
     expect(store().setContextBoundary).toHaveBeenCalledWith("acct", "pane", boundary);
   });
 
@@ -83,7 +107,14 @@ describe("AiPaneHost", () => {
     render(
       <AiPaneHost
         paneId="pane"
-        defaultAdapter={{ surfaceId: "x", getContext: () => { throw new Error("no"); } } as never}
+        defaultAdapter={
+          {
+            surfaceId: "x",
+            getContext: () => {
+              throw new Error("no");
+            },
+          } as never
+        }
       >
         x
       </AiPaneHost>,
@@ -92,15 +123,25 @@ describe("AiPaneHost", () => {
   });
 
   it("registers nothing while inactive or signed out", () => {
-    render(<AiPaneHost paneId="pane" active={false} defaultAdapter={adapter([])}>x</AiPaneHost>);
+    render(
+      <AiPaneHost paneId="pane" active={false} defaultAdapter={adapter([])}>
+        x
+      </AiPaneHost>,
+    );
     host.account = "";
-    render(<AiPaneHost paneId="pane2" defaultAdapter={adapter([])}>x</AiPaneHost>);
+    render(
+      <AiPaneHost paneId="pane2" defaultAdapter={adapter([])}>
+        x
+      </AiPaneHost>,
+    );
     expect(store().registerPane).not.toHaveBeenCalled();
   });
 });
 
 describe("pane hooks", () => {
-  const wrapper = (props: { children: ReactNode }) => <AiPaneHost paneId="pane">{props.children}</AiPaneHost>;
+  const wrapper = (props: { children: ReactNode }) => (
+    <AiPaneHost paneId="pane">{props.children}</AiPaneHost>
+  );
 
   it("takes a feature's adapter, updates it, and drops it when the feature goes", () => {
     const first = adapter([{ privacy: "private" }]);

@@ -1,5 +1,6 @@
 import { act, cleanup, fireEvent, render, renderHook, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import type * as VitestModule from "vitest";
 
 const made = vi.hoisted(() => ({ sessions: [] as FakeAgents[] }));
 interface FakeAgents {
@@ -8,11 +9,11 @@ interface FakeAgents {
   nameOf: (id: string) => string;
   list: unknown[];
   listeners: Set<() => void>;
-  setKey: ReturnType<typeof import("vitest").vi.fn>;
-  dispose: ReturnType<typeof import("vitest").vi.fn>;
-  toggle: ReturnType<typeof import("vitest").vi.fn>;
-  remove: ReturnType<typeof import("vitest").vi.fn>;
-  stopTurn: ReturnType<typeof import("vitest").vi.fn>;
+  setKey: ReturnType<typeof VitestModule.vi.fn>;
+  dispose: ReturnType<typeof VitestModule.vi.fn>;
+  toggle: ReturnType<typeof VitestModule.vi.fn>;
+  remove: ReturnType<typeof VitestModule.vi.fn>;
+  stopTurn: ReturnType<typeof VitestModule.vi.fn>;
   subscribe: (listener: () => void) => () => void;
   agents: () => unknown[];
   publish(list: unknown[]): void;

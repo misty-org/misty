@@ -1,4 +1,8 @@
-import type { WorkspaceDockNode, WorkspaceLayout, WorkspaceView } from "../tabs/workspace_views";
+import type {
+  WorkspaceDockNode,
+  WorkspaceLayout,
+  WorkspaceView,
+} from "@/features/app-windows/tabs/workspace_views";
 function leaves(node: WorkspaceDockNode): Array<{ id: string; views: WorkspaceView[] }> {
   return node.type === "leaf" ? [node] : [...leaves(node.first), ...leaves(node.second)];
 }

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { PhotoMap } from "@misty/ui";
-import { albumsApi, type LocatedItem } from "@/features/files";
+import { albumsAPI, type LocatedItem } from "@/features/files";
 import { shownItem } from "./model";
 
 const OPENFREEMAP = {
@@ -12,7 +12,7 @@ export function FilesMap({ onChosen }: { onChosen(ids: ReadonlySet<string> | nul
   const [located, setLocated] = useState<LocatedItem[]>([]);
   useEffect(() => {
     let live = true;
-    void albumsApi.located().then(
+    void albumsAPI.located().then(
       (found) => live && setLocated(found),
       () => undefined,
     );

@@ -17,10 +17,10 @@ import {
   SkeletonList,
   notify,
 } from "@misty/ui";
-import { spacesApi } from "../api/api";
-import type { Space } from "../api/dto/entities";
-import { useSpacesStore } from "../list/use_spaces_store";
-import { spaceNavigationName } from "../routes/default_space";
+import { spacesAPI } from "@/features/spaces/api/api";
+import type { Space } from "@/features/spaces/api/dto/entities";
+import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
+import { spaceNavigationName } from "@/features/spaces/routes/default_space";
 import { avatarOutline } from "@/shared/lib/avatar_decoration";
 import { PersonFace } from "./PersonFace";
 import { reloadSpaceInvitations, useFriendPeople, useSpaceInvitations } from "./space_people";
@@ -83,7 +83,7 @@ function InviteBody({ space }: { space: Space }) {
   const inviteFriend = async (userId: string, name: string) => {
     setBusy(userId);
     try {
-      await spacesApi.inviteFriend(space.id, userId);
+      await spacesAPI.inviteFriend(space.id, userId);
       setSent((current) => [...current, userId]);
       void reloadSpaceInvitations(space.id).catch(() => undefined);
     } catch (cause) {
@@ -103,7 +103,7 @@ function InviteBody({ space }: { space: Space }) {
     setSending(true);
     setEmailError("");
     try {
-      const invite = await spacesApi.invite(space.id, address);
+      const invite = await spacesAPI.invite(space.id, address);
       setEmail("");
       void reloadSpaceInvitations(space.id).catch(() => undefined);
       const link = invite.link;

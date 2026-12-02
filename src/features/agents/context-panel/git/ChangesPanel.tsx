@@ -1,8 +1,8 @@
 // Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong).
 import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { useFilesStore } from "../files/files_store";
-import { ChangesSkeleton } from "../PanelSkeletons";
-import { resolveWorkspaceRepository } from "../files/repository_selection";
+import { useFilesStore } from "@/features/agents/context-panel/files/files_store";
+import { ChangesSkeleton } from "@/features/agents/context-panel/PanelSkeletons";
+import { resolveWorkspaceRepository } from "@/features/agents/context-panel/files/repository_selection";
 import { ChangesFileMenu } from "./ChangesFileContextMenu";
 import { ChangesSummary, GroupSection } from "./ChangesGroupSection";
 import { ChangesPanelHeader } from "./ChangesPanelHeader";
@@ -18,7 +18,7 @@ import { DiffView } from "./DiffView";
 import type { GitFileEntry } from "./git_api";
 import { useGitStore } from "./store";
 import { useChangesActions } from "./use_changes_actions";
-import "../code_views.css";
+import "@/features/agents/context-panel/code_views.css";
 
 export function ChangesPanel({ folder }: { folder: string }) {
   const selectedPath = useFilesStore((state) => state.selectedPath);

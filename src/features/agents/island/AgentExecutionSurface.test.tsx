@@ -1,6 +1,8 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NoticeViewport, TooltipProvider } from "@misty/ui";
+import type { GlobalAiContextRef } from "@/features/agents/conversations/state/conversation_types";
+import type { Execution } from "@/features/agents/runs/local-execution/local_execution_state";
 
 const mocks = vi.hoisted(() => ({
   invoke: vi.fn(async () => undefined),
@@ -18,27 +20,35 @@ vi.mock("@tauri-apps/api/window", () => ({
     },
   }),
 }));
-vi.mock("../runs/local-execution/local_execution_state", async () => {
+vi.mock("@/features/agents/runs/local-execution/local_execution_state", async () => {
   const { create } = await import("zustand");
   return {
     useLocalExecution: create(() => ({ execution: null as unknown })),
     pauseLocalExecution: mocks.pause,
   };
 });
-vi.mock("../runs/local-execution/local_execution_followups", () => ({
+vi.mock("@/features/agents/runs/local-execution/local_execution_followups", () => ({
   continueQueuedLocalWork: mocks.continueQueued,
 }));
-vi.mock("../personal/personal_agents_store", async () => {
+vi.mock("@/features/agents/personal/personal_agents_store", async () => {
   const { create } = await import("zustand");
   return { usePersonalAgentsStore: create(() => ({ agents: [{ id: "a1", name: "Scout" }] })) };
 });
 vi.mock("./AgentControlIsland", () => ({ AgentControlIsland: () => <p>Control island</p> }));
-vi.mock("../artifacts/TaskArtifactList", () => ({ TaskArtifacts: () => null }));
+vi.mock("@/features/agents/artifacts/TaskArtifactList", () => ({ TaskArtifacts: () => null }));
 
-const { useLocalExecution } = await import("../runs/local-execution/local_execution_state");
+const { useLocalExecution } =
+  await import("@/features/agents/runs/local-execution/local_execution_state");
 const { AgentExecutionSurface } = await import("./AgentExecutionSurface");
 
-const execution = (over: Record<string, unknown> = {}) => ({
+const page = (id: string, title: string): GlobalAiContextRef => ({
+  id,
+  kind: "page",
+  title,
+  source: "local",
+});
+
+const execution = (over: Partial<Execution> = {}): Execution => ({
   taskId: "t1",
   accountId: "acc",
   agentId: "a1",
@@ -46,8 +56,8 @@ const execution = (over: Record<string, unknown> = {}) => ({
   state: "running",
   views: ["v1", "v2"],
   context: [
-    { id: "v1", title: "Shop" },
-    { id: "v2", title: "Cart" },
+    page("v1", "Shop"),
+    page("v2", "Cart"),
   ],
   deviceContexts: [],
   ...over,
@@ -95,7 +105,9 @@ describe("AgentExecutionSurface", () => {
     expect(mocks.invoke).toHaveBeenCalledWith("browser_webviews_hide_all");
     expect(mocks.invoke).toHaveBeenCalledWith("browser_webview_show", { request: { id: "v1" } });
     fireEvent.click(screen.getByRole("button", { name: "Cart" }));
-    await waitFor(() => expect(mocks.invoke).toHaveBeenCalledWith("browser_webview_show", { request: { id: "v2" } }));
+    await waitFor(() =>
+      expect(mocks.invoke).toHaveBeenCalledWith("browser_webview_show", { request: { id: "v2" } }),
+    );
     expect(screen.getByRole("button", { name: "Cart" }).getAttribute("aria-pressed")).toBe("true");
   });
 
@@ -110,10 +122,14 @@ describe("AgentExecutionSurface", () => {
   });
 
   it("says when native apps are the work, with no pages", () => {
-    useLocalExecution.setState({ execution: execution({ views: [], context: [], agentId: "ghost" }) });
+    useLocalExecution.setState({
+      execution: execution({ views: [], context: [], agentId: "ghost" }),
+    });
     ui();
     expect(screen.getByRole("region", { name: "Agent workspace" })).toBeTruthy();
-    expect(screen.getByText("Working with native apps. Progress and results appear in chat.")).toBeTruthy();
+    expect(
+      screen.getByText("Working with native apps. Progress and results appear in chat."),
+    ).toBeTruthy();
   });
 
   it("carries on with queued work once a task finishes, saying when it can't", async () => {

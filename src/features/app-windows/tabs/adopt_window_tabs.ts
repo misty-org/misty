@@ -1,8 +1,8 @@
-import { dockTreeViews } from "../panes/dock_tree";
-import { activateTab, isEmptyTab, layoutTabs } from "../panes/layout_tabs";
+import { dockTreeViews } from "@/features/app-windows/panes/dock_tree";
+import { activateTab, isEmptyTab, layoutTabs } from "@/features/app-windows/panes/layout_tabs";
 import type { WorkspaceLayout, WorkspaceTab } from "./workspace_views";
 import type { WorkspaceStore } from "./use_workspace_store";
-import { normalizeWorkspaceLayout } from "../profiles/windows";
+import { normalizeWorkspaceLayout } from "@/features/app-windows/profiles/windows";
 
 const unusedTab = (tab: WorkspaceTab) =>
   isEmptyTab(tab) || dockTreeViews(tab.root).every((view) => view.placeholder);

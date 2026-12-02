@@ -4,7 +4,7 @@ import {
   useDockingLayoutStore,
   validDockingLayout,
 } from "@/app/shell/docking_layout";
-import { useWorkspaceStore } from "../tabs/use_workspace_store";
+import { useWorkspaceStore } from "@/features/app-windows/tabs/use_workspace_store";
 
 export function useWindowDockingLayout() {
   const layout = useWorkspaceStore((state) => state.dockingLayout);

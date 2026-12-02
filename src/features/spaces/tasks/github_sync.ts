@@ -1,5 +1,5 @@
 import { invoke } from "@/native/invoke";
-import { spaceRequest } from "../api/api";
+import { spaceRequest } from "@/features/spaces/api/api";
 import type { SpaceProject } from "./task_types";
 
 interface RepoPullRequest {

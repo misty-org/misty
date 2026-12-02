@@ -1,11 +1,11 @@
-import type { AiProgressItem } from "../../../runs/invocations/invocation_event_types";
+import type { AiProgressItem } from "@/features/agents/runs/invocations/invocation_event_types";
 import type {
   GlobalAiMessage,
   MessageUsage,
   MistyImageAttachment,
-} from "../../state/conversation_types";
-import { useMistyStore } from "../../state/use_misty_store";
-import { parseUsage } from "../meta/usage";
+} from "@/features/agents/conversations/state/conversation_types";
+import { useMistyStore } from "@/features/agents/conversations/state/use_misty_store";
+import { parseUsage } from "@/features/agents/conversations/view/meta/usage";
 import { readChatSession, readEngineSession, type EngineHistoryMessage } from "./engine_history";
 
 const MAX_MESSAGES = 400;

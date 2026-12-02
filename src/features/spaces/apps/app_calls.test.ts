@@ -6,8 +6,8 @@ const mocks = vi.hoisted(() => ({
   watch: vi.fn(),
 }));
 
-vi.mock("../api/api", () => ({ spacesApi: { conversations: mocks.conversations } }));
-vi.mock("../list/voice_presence", async () => {
+vi.mock("@/features/spaces/api/api", () => ({ spacesAPI: { conversations: mocks.conversations } }));
+vi.mock("@/features/spaces/list/voice_presence", async () => {
   const { create } = await import("zustand");
   return {
     useVoicePresence: create(() => ({ bySpace: {} as Record<string, Record<string, string[]>> })),
@@ -15,7 +15,7 @@ vi.mock("../list/voice_presence", async () => {
   };
 });
 
-import { useVoicePresence } from "../list/voice_presence";
+import { useVoicePresence } from "@/features/spaces/list/voice_presence";
 import { appCallsHost, createAppCalls, type WindowCall } from "./app_calls";
 
 const SPACE = "space-1";
@@ -108,9 +108,9 @@ describe("joining calls", () => {
     host.join.mockImplementation(async () => {
       host.set({ spaceId: SPACE, channelId: "stage", micOn: false });
     });
-    await expect(createAppCalls(SPACE).calls["calls.join"]({ channel_id: "lounge" })).rejects.toThrow(
-      "Couldn’t join the voice channel.",
-    );
+    await expect(
+      createAppCalls(SPACE).calls["calls.join"]({ channel_id: "lounge" }),
+    ).rejects.toThrow("Couldn’t join the voice channel.");
   });
 
   it("gives up when the call never goes live", async () => {

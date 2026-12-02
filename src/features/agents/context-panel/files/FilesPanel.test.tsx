@@ -19,12 +19,16 @@ vi.mock("./files_store", async () => {
   }));
   return { useFilesStore, fileName: paths.fileName };
 });
-vi.mock("./tree_preferences", () => ({ useTreePreferences: { getState: () => ({ hydrate: m.hydrate }) } }));
+vi.mock("./tree_preferences", () => ({
+  useTreePreferences: { getState: () => ({ hydrate: m.hydrate }) },
+}));
 vi.mock("./FileTree", () => ({ FileTree: () => <div>File tree</div> }));
 vi.mock("./FileSearchOverlay", () => ({
   FileSearchOverlay: (props: { searchRoot: string }) => <div>Searching {props.searchRoot}</div>,
 }));
-vi.mock("../editor/EditorPane", () => ({ default: (props: { path: string }) => <div>Editing {props.path}</div> }));
+vi.mock("@/features/agents/context-panel/editor/EditorPane", () => ({
+  default: (props: { path: string }) => <div>Editing {props.path}</div>,
+}));
 
 import { CloseFileDialog, FileTabs, FilesPanel } from "./FilesPanel";
 import { useFilesStore } from "./files_store";
@@ -32,7 +36,13 @@ import { useFilesStore } from "./files_store";
 beforeEach(() => {
   for (const fn of Object.values(m)) fn.mockReset();
   m.hydrate.mockResolvedValue(undefined);
-  useFilesStore.setState({ root: "", searchRoot: null, openFiles: [], activeFilePath: null, dirtyPaths: {} });
+  useFilesStore.setState({
+    root: "",
+    searchRoot: null,
+    openFiles: [],
+    activeFilePath: null,
+    dirtyPaths: {},
+  });
 });
 afterEach(cleanup);
 
@@ -47,11 +57,18 @@ describe("FilesPanel", () => {
   });
 
   it("switches between the tree and open files, and closes a saved file at once", async () => {
-    useFilesStore.setState({ openFiles: ["/repo/a.ts", "/repo/b.md"], activeFilePath: "/repo/a.ts" });
+    useFilesStore.setState({
+      openFiles: ["/repo/a.ts", "/repo/b.md"],
+      activeFilePath: "/repo/a.ts",
+    });
     render(<FilesPanel folder="/repo" />);
     expect(await screen.findByText("Editing /repo/a.ts")).toBeTruthy();
     const tabs = screen.getAllByRole("tab");
-    expect(tabs.map((tab) => tab.textContent)).toEqual(["Files", expect.stringMatching(/a\.ts$/), expect.stringMatching(/b\.md$/)]);
+    expect(tabs.map((tab) => tab.textContent)).toEqual([
+      "Files",
+      expect.stringMatching(/a\.ts$/),
+      expect.stringMatching(/b\.md$/),
+    ]);
     fireEvent.click(screen.getByText("Files"));
     expect(useFilesStore.getState().activeFilePath).toBeNull();
     fireEvent.click(screen.getByText("b.md"));
@@ -61,10 +78,17 @@ describe("FilesPanel", () => {
   });
 
   it("asks before closing a file with unsaved edits", () => {
-    useFilesStore.setState({ openFiles: ["/repo/a.ts"], activeFilePath: null, dirtyPaths: { "/repo/a.ts": true } });
+    useFilesStore.setState({
+      openFiles: ["/repo/a.ts"],
+      activeFilePath: null,
+      dirtyPaths: { "/repo/a.ts": true },
+    });
     render(<FilesPanel folder="/repo" />);
     expect(screen.getByLabelText("Unsaved")).toBeTruthy();
-    fireEvent(screen.getAllByRole("tab")[1]!, new MouseEvent("auxclick", { bubbles: true, button: 1 }));
+    fireEvent(
+      screen.getAllByRole("tab")[1]!,
+      new MouseEvent("auxclick", { bubbles: true, button: 1 }),
+    );
     expect(screen.getByText("Close without saving?")).toBeTruthy();
     expect(screen.getByText("Your edits to “a.ts” will be lost.")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Keep editing" }));

@@ -25,11 +25,16 @@ import {
 } from "@misty/ui";
 import { useAuth } from "@/features/account";
 import { useNow } from "@/shared/hooks/use_now";
-import { spacesApi } from "../api/api";
-import type { Space, SpaceInvitation, SpaceMember, SpaceRoleDef } from "../api/dto/entities";
-import { useSpacesStore } from "../list/use_spaces_store";
-import { canManageSpaceLifecycle } from "../routes/default_space";
-import { spaceCan, useSpaceRoles } from "../roles/use_space_roles";
+import { spacesAPI } from "@/features/spaces/api/api";
+import type {
+  Space,
+  SpaceInvitation,
+  SpaceMember,
+  SpaceRoleDef,
+} from "@/features/spaces/api/dto/entities";
+import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
+import { canManageSpaceLifecycle } from "@/features/spaces/routes/default_space";
+import { spaceCan, useSpaceRoles } from "@/features/spaces/roles/use_space_roles";
 import { InviteDialog } from "./InviteDialog";
 import { avatarOutline } from "@/shared/lib/avatar_decoration";
 import { PersonFace } from "./PersonFace";
@@ -79,7 +84,7 @@ export function PeoplePage({ nav }: { nav: SpaceSettingsNav }) {
     });
 
   const cancelInvitation = (invitation: SpaceInvitation) =>
-    void spacesApi
+    void spacesAPI
       .revokeInvitation(space.id, invitation.id)
       .then(() => reloadSpaceInvitations(space.id))
       .catch(() =>
@@ -87,7 +92,7 @@ export function PeoplePage({ nav }: { nav: SpaceSettingsNav }) {
       );
 
   const copyNewLink = (invitation: SpaceInvitation) =>
-    void spacesApi
+    void spacesAPI
       .resendInvitation(space.id, invitation.id)
       .then(async (refreshed) => {
         if (refreshed.link) await navigator.clipboard?.writeText(refreshed.link);
@@ -224,7 +229,7 @@ function MemberPerson(props: {
   const toggle = (roleId: string, on: boolean) => {
     const current = member.role_ids ?? [];
     const next = on ? [...new Set([...current, roleId])] : current.filter((id) => id !== roleId);
-    void spacesApi
+    void spacesAPI
       .setMemberRoles(space.id, member.user_id, next)
       .then(() => useSpacesStore.getState().loadMembers(space.id))
       .catch(() =>

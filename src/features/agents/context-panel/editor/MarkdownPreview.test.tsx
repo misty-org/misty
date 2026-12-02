@@ -2,11 +2,17 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const m = vi.hoisted(() => ({ openFile: vi.fn(), openLink: vi.fn() }));
-vi.mock("../../runs/markdown/MistyMarkdown", () => ({
-  MistyMarkdown: (props: { children: string }) => <div dangerouslySetInnerHTML={{ __html: props.children }} />,
+vi.mock("@/features/agents/runs/markdown/MistyMarkdown", () => ({
+  MistyMarkdown: (props: { children: string }) => (
+    <div dangerouslySetInnerHTML={{ __html: props.children }} />
+  ),
 }));
-vi.mock("../files/files_api", () => ({ imageFileUrl: (path: string) => `misty-file://${path}` }));
-vi.mock("../files/files_store", () => ({ useFilesStore: { getState: () => ({ openFile: m.openFile }) } }));
+vi.mock("@/features/agents/context-panel/files/files_api", () => ({
+  imageFileUrl: (path: string) => `misty-file://${path}`,
+}));
+vi.mock("@/features/agents/context-panel/files/files_store", () => ({
+  useFilesStore: { getState: () => ({ openFile: m.openFile }) },
+}));
 vi.mock("@/shared/platform/open_external_link", () => ({ openExternalLink: m.openLink }));
 
 import { MarkdownPreview } from "./MarkdownPreview";
@@ -25,7 +31,8 @@ beforeEach(() => {
     return 0;
   });
   if (!Range.prototype.getBoundingClientRect)
-    Range.prototype.getBoundingClientRect = () => ({ top: 0, bottom: 0, left: 0, right: 0, height: 0, width: 0 }) as DOMRect;
+    Range.prototype.getBoundingClientRect = () =>
+      ({ top: 0, bottom: 0, left: 0, right: 0, height: 0, width: 0 }) as DOMRect;
 });
 afterEach(cleanup);
 
@@ -43,7 +50,9 @@ function Harness(props: { open?: boolean; onSearchOpenChange?(open: boolean): vo
 describe("MarkdownPreview", () => {
   it("loads local pictures from the file's folder and leaves web ones alone", () => {
     render(<Harness />);
-    expect(screen.getByAltText("local").getAttribute("src")).toBe("misty-file:///repo/docs/img/shot.png");
+    expect(screen.getByAltText("local").getAttribute("src")).toBe(
+      "misty-file:///repo/docs/img/shot.png",
+    );
     expect(screen.getByAltText("remote").getAttribute("src")).toBe("https://x.test/a.png");
     expect(screen.getByAltText("other").getAttribute("src")).toBe("notes.txt");
   });

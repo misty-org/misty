@@ -30,7 +30,7 @@ export interface RunRow {
 const call = <T>(command: string, args: Record<string, unknown>, fallback: T): Promise<T> =>
   hasTauriInternals() ? invoke<T>(command, args) : Promise.resolve(fallback);
 
-export const activityApi = {
+export const activityAPI = {
   steps: (runId: string) => call<RunStep[]>("agent_run_steps", { runId }, []),
   latestSteps: (runIds: string[]) =>
     call<{ runId: string; step: RunStep }[]>("agent_run_latest_steps", { runIds }, []),

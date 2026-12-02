@@ -2,7 +2,7 @@
 // See NOTICE.
 import { useCallback, useMemo, useState } from "react";
 import { useCachedResource } from "@/api/cache/cached_resource";
-import { skillsHubApi } from "./api";
+import { skillsHubAPI } from "./api";
 import type {
   SkillMutationResult,
   SkillRow,
@@ -15,7 +15,7 @@ import { sortSkills } from "./utils";
 const INSTALLED_KEY = "engine-skills/installed";
 
 async function loadInstalled(): Promise<SkillsInstalledResult> {
-  const payload = await skillsHubApi.installed();
+  const payload = await skillsHubAPI.installed();
   return { ...payload, targets: payload.targets ?? [], skills: sortSkills(payload.skills ?? []) };
 }
 
@@ -80,25 +80,25 @@ export function useInstalledSkills(active: boolean): InstalledSkillsStore {
   );
 
   const setTargets = useCallback(
-    (id: string, next: SkillTargetId[]) => runMutation(id, () => skillsHubApi.setTargets(id, next)),
+    (id: string, next: SkillTargetId[]) => runMutation(id, () => skillsHubAPI.setTargets(id, next)),
     [runMutation],
   );
   const uninstall = useCallback(
-    (id: string) => runMutation(id, () => skillsHubApi.uninstall(id)),
+    (id: string) => runMutation(id, () => skillsHubAPI.uninstall(id)),
     [runMutation],
   );
   const restore = useCallback(
-    (id: string) => runMutation(id, () => skillsHubApi.restore(id)),
+    (id: string) => runMutation(id, () => skillsHubAPI.restore(id)),
     [runMutation],
   );
   const deleteLocal = useCallback(
     (directory: string, next?: SkillTargetId[]) =>
-      runMutation(directory, () => skillsHubApi.deleteLocal(directory, next)),
+      runMutation(directory, () => skillsHubAPI.deleteLocal(directory, next)),
     [runMutation],
   );
   const importLocal = useCallback(
     (directory: string, next: SkillTargetId[]) =>
-      runMutation(directory, () => skillsHubApi.importLocal(directory, next)),
+      runMutation(directory, () => skillsHubAPI.importLocal(directory, next)),
     [runMutation],
   );
 

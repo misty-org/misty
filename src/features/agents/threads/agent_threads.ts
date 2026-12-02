@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   AGENT_THREAD_EVENT,
   isSharedSpace,
-  sharedThreadsApi,
+  sharedThreadsAPI,
   type SharedThread,
 } from "./shared_threads";
 
@@ -19,7 +19,7 @@ export function useOthersThreads(spaceId: string, agentId: string, myUserId: str
       return;
     }
     setFailed(false);
-    void sharedThreadsApi.list(spaceId, agentId).then(
+    void sharedThreadsAPI.list(spaceId, agentId).then(
       (all) => {
         if (ask === asking.current)
           setOthers(all.filter((thread) => thread.owner_user_id !== myUserId));

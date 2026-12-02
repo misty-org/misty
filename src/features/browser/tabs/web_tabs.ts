@@ -7,7 +7,7 @@ import {
   workspaceTabsById,
 } from "@/features/app-windows";
 import { hasTauriInternals } from "@/shared/platform/tauri";
-import { forgetPageMedia } from "../media/page_media";
+import { forgetPageMedia } from "@/features/browser/media/page_media";
 import {
   prewarmTurn,
   shownPageBox,

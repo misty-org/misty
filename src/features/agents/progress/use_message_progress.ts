@@ -1,10 +1,10 @@
-import { aiSurfaceApi } from "../runs/invocations/api";
-import type { AiProgressItem } from "../runs/invocations/invocation_types";
-import type { GlobalAiMessage } from "../conversations/state/conversation_types";
-import { useMistyStore } from "../conversations/state/use_misty_store";
+import { aiSurfaceAPI } from "@/features/agents/runs/invocations/api";
+import type { AiProgressItem } from "@/features/agents/runs/invocations/invocation_types";
+import type { GlobalAiMessage } from "@/features/agents/conversations/state/conversation_types";
+import { useMistyStore } from "@/features/agents/conversations/state/use_misty_store";
 import { useEffect, useState } from "react";
 
-type StoredHistory = Awaited<ReturnType<typeof aiSurfaceApi.invocationProgress>>;
+type StoredHistory = Awaited<ReturnType<typeof aiSurfaceAPI.invocationProgress>>;
 
 function keepProgress(invocationId: string, stored: StoredHistory) {
   const items = stored.items ?? [];
@@ -51,7 +51,7 @@ export function useMessageProgress(message: GlobalAiMessage): AiProgressItem[] |
     let current = true;
     let request = finished.get(invocationId);
     if (!request) {
-      request = aiSurfaceApi.invocationProgress(invocationId).catch(() => {
+      request = aiSurfaceAPI.invocationProgress(invocationId).catch(() => {
         finished.delete(invocationId);
         return { items: [] };
       });

@@ -1,6 +1,6 @@
-import type { SpaceMember } from "../../api/dto/entities";
-import type { ChatComposerSuggestion } from "../../api/dto/space_chat";
-import type { MentionableAgent } from "../use_space_message_spans_store";
+import type { SpaceMember } from "@/features/spaces/api/dto/entities";
+import type { ChatComposerSuggestion } from "@/features/spaces/api/dto/space_chat";
+import type { MentionableAgent } from "@/features/spaces/chat/use_space_message_spans_store";
 import { useMemo, useState } from "react";
 
 const MAX_SUGGESTIONS = 24;

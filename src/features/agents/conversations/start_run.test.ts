@@ -2,9 +2,16 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const m = vi.hoisted(() => ({ setMode: vi.fn(), submit: vi.fn() }));
 vi.mock("./state/local_conversation", () => ({
-  newLocalConversation: (title: string, _space: unknown, agentId: string) => ({ id: "new-chat", title, agentId, messages: [] }),
+  newLocalConversation: (title: string, _space: unknown, agentId: string) => ({
+    id: "new-chat",
+    title,
+    agentId,
+    messages: [],
+  }),
 }));
-vi.mock("../plans/store", () => ({ useCollaborationStore: { getState: () => ({ setMode: m.setMode }) } }));
+vi.mock("@/features/agents/plans/store", () => ({
+  useCollaborationStore: { getState: () => ({ setMode: m.setMode }) },
+}));
 vi.mock("./state/use_misty_store", async () => {
   const { create } = await import("zustand");
   return { useMistyStore: create(() => ({})) };
@@ -26,9 +33,19 @@ const input = {
 
 beforeEach(() => {
   m.setMode.mockReset().mockResolvedValue(undefined);
-  m.submit.mockReset().mockImplementation(async (_prompt: string, _a: unknown, _b: unknown, _c: unknown, target: { conversationId: string }) => {
-    store.setState({ invocationConversationId: target.conversationId, invocationId: "run-1" });
-  });
+  m.submit
+    .mockReset()
+    .mockImplementation(
+      async (
+        _prompt: string,
+        _a: unknown,
+        _b: unknown,
+        _c: unknown,
+        target: { conversationId: string },
+      ) => {
+        store.setState({ invocationConversationId: target.conversationId, invocationId: "run-1" });
+      },
+    );
   store.setState({
     conversations: [],
     working: false,
@@ -57,14 +74,23 @@ describe("startRun", () => {
   it("teaches in a new chat and runs in the background without moving the window", async () => {
     const result = await startRun({ ...input, mode: "teach", background: true });
     expect(m.setMode).toHaveBeenCalledWith("new-chat", "teach");
-    expect(m.submit.mock.calls[0]![5]).toMatchObject({ permissionMode: "auto", collaborationMode: "teach" });
-    expect(store.getState()).toMatchObject({ selectedAgentId: "old-agent", activeConversationId: "old-chat" });
+    expect(m.submit.mock.calls[0]![5]).toMatchObject({
+      permissionMode: "auto",
+      collaborationMode: "teach",
+    });
+    expect(store.getState()).toMatchObject({
+      selectedAgentId: "old-agent",
+      activeConversationId: "old-chat",
+    });
     expect(result.started).toBe(true);
   });
 
   it("does nothing while another run works", async () => {
     store.setState({ working: true });
-    expect(await startRun({ ...input, conversationId: "c9" })).toEqual({ conversationId: "c9", started: false });
+    expect(await startRun({ ...input, conversationId: "c9" })).toEqual({
+      conversationId: "c9",
+      started: false,
+    });
     expect(m.submit).not.toHaveBeenCalled();
   });
 
@@ -77,7 +103,9 @@ describe("startRun", () => {
     });
     expect(store.getState().activeConversationId).toBe("old-chat");
     m.submit.mockRejectedValueOnce("odd");
-    expect((await startRun({ ...input, conversationId: "c1" })).error).toBe("Misty could not start this run.");
+    expect((await startRun({ ...input, conversationId: "c1" })).error).toBe(
+      "Misty could not start this run.",
+    );
     m.submit.mockImplementationOnce(async () => store.setState({ error: "Sign in first" }));
     expect(await startRun({ ...input, conversationId: "c2" })).toEqual({
       conversationId: "c2",

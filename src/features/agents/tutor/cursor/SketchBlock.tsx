@@ -3,7 +3,7 @@ import { Play, Shapes } from "lucide-react";
 import { openReading } from "@/features/voice";
 import { Button, notify, PaneLoading, sketchInk, Surface, Text } from "@misty/ui";
 import { spacesSnapshot, windowSpace } from "@/features/app-windows";
-import { spacesGateway } from "../../spaces-gateway/spaces_gateway";
+import { spacesGateway } from "@/features/agents/spaces-gateway/spaces_gateway";
 import { withPictures } from "./companion_pictures";
 import { parseSketch, sketchSkeleton } from "./companion_sketch";
 import { createModelView, type ModelView } from "./model_view";

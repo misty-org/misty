@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const close = vi.hoisted(() => vi.fn(async () => {}));
-vi.mock("./terminal_api", () => ({ terminalApi: { close } }));
+vi.mock("./terminal_api", () => ({ terminalAPI: { close } }));
 
 import { terminalChatKey, terminalTabTitle, useTerminalStore } from "./terminal_store";
 

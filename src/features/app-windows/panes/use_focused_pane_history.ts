@@ -2,7 +2,7 @@ import { useCallback } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { findDockLeaf } from "./dock_tree";
 import { paneHistoryPosition } from "./pane_history";
-import { useWorkspaceStore } from "../tabs/use_workspace_store";
+import { useWorkspaceStore } from "@/features/app-windows/tabs/use_workspace_store";
 
 export function useFocusedPaneHistory() {
   const state = useWorkspaceStore(

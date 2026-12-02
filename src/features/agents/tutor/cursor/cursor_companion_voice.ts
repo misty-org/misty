@@ -1,5 +1,5 @@
-import { conversationForGlobalPrompt } from "../../conversations/state/global_misty_conversation_scope";
-import { useMistyStore } from "../../conversations/state/use_misty_store";
+import { conversationForGlobalPrompt } from "@/features/agents/conversations/state/global_misty_conversation_scope";
+import { useMistyStore } from "@/features/agents/conversations/state/use_misty_store";
 import {
   CompanionConversation,
   type ConversationTool,

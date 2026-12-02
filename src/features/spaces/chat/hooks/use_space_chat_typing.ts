@@ -1,6 +1,6 @@
-import type { SpaceMember } from "../../api/dto/entities";
-import { useSpacesStore } from "../../list/use_spaces_store";
-import { spaceTypingScopeKey } from "../../list/realtime_types";
+import type { SpaceMember } from "@/features/spaces/api/dto/entities";
+import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
+import { spaceTypingScopeKey } from "@/features/spaces/list/realtime_types";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 const typingTimeoutMs = 1_800;

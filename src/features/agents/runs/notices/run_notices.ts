@@ -1,5 +1,5 @@
-import type { MistyActivityEntry } from "../../conversations/state/activity";
-import type { AiInvocationEvent } from "../invocations/invocation_types";
+import type { MistyActivityEntry } from "@/features/agents/conversations/state/activity";
+import type { AiInvocationEvent } from "@/features/agents/runs/invocations/invocation_types";
 
 export type RunNoticeKind = "finished" | "failed" | "needs-you";
 

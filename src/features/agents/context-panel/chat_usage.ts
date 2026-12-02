@@ -1,4 +1,7 @@
-import type { GlobalAiMessage, MessageUsage } from "../conversations/state/conversation_types";
+import type {
+  GlobalAiMessage,
+  MessageUsage,
+} from "@/features/agents/conversations/state/conversation_types";
 
 export interface ChatUsage {
   used?: number;

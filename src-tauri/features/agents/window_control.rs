@@ -269,10 +269,10 @@ fn validate_action(action: &Value) -> Result<(), String> {
 }
 #[cfg(target_os = "macos")]
 pub(crate) mod macos;
+#[cfg(all(test, any(target_os = "macos", windows)))]
+#[path = "window_control/session_tests.rs"]
+mod session_tests;
 #[cfg(test)]
 mod tests;
 #[cfg(windows)]
 pub mod windows;
-#[cfg(all(test, any(target_os = "macos", windows)))]
-#[path = "window_control/session_tests.rs"]
-mod session_tests;

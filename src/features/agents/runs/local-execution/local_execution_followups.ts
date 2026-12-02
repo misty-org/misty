@@ -1,6 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
-import { followUpOnEngine } from "../../engines/misty_calls";
-import type { GlobalAiConversation } from "../../conversations/state/conversation_types";
+import { followUpOnEngine } from "@/features/agents/engines/misty_calls";
+import type { GlobalAiConversation } from "@/features/agents/conversations/state/conversation_types";
 import {
   executionGeneration,
   finishLocalExecution,
@@ -8,9 +8,9 @@ import {
   useLocalExecution,
   type Execution,
 } from "./local_execution_state";
-import { useMistyStore } from "../../conversations/state/use_misty_store";
-import { replaceActiveGlobalInvocationStream } from "../../conversations/state/misty_store_updates";
-import { useCompanionState } from "../../tutor/cursor/companion_state";
+import { useMistyStore } from "@/features/agents/conversations/state/use_misty_store";
+import { replaceActiveGlobalInvocationStream } from "@/features/agents/conversations/state/misty_store_updates";
+import { useCompanionState } from "@/features/agents/tutor/cursor/companion_state";
 
 export async function steerLocalExecution(prompt: string) {
   const before = useMistyStore.getState();

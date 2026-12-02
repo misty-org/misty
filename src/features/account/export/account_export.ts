@@ -1,10 +1,10 @@
 import { apiRequest } from "@/api/client/request";
-import { ApiRequestError } from "@/api/client/errors";
+import { APIRequestError } from "@/api/client/errors";
 
 export type AccountExportProof = { password: string } | { reauthenticationToken: string };
 
 const refused = (error: unknown) =>
-  error instanceof ApiRequestError && error.code === "account_reauthentication_failed";
+  error instanceof APIRequestError && error.code === "account_reauthentication_failed";
 
 function proofFields(
   proof: AccountExportProof,
@@ -30,13 +30,13 @@ export async function requestAccountDeletion(proof: AccountExportProof): Promise
 
 export function accountDeletionError(error: unknown): string {
   if (refused(error)) return "That password didn't work. Try again.";
-  if (error instanceof ApiRequestError && error.code === "account_deletion_space_ownership") {
+  if (error instanceof APIRequestError && error.code === "account_deletion_space_ownership") {
     const names = ownedSpaceNames(error.responseText);
     return names
       ? `Hand over or delete the Spaces you own first: ${names}.`
       : "Hand over or delete the Spaces you own first.";
   }
-  if (error instanceof ApiRequestError && error.code === "account_deletion_already_pending")
+  if (error instanceof APIRequestError && error.code === "account_deletion_already_pending")
     return "This account is already being deleted.";
   return "The account couldn't be deleted. Try again.";
 }
@@ -65,7 +65,7 @@ export function saveAccountExport(data: unknown, now = new Date()): string {
 
 export function accountExportError(error: unknown): string {
   if (refused(error)) return "That password didn't work. Try again.";
-  if (error instanceof ApiRequestError && error.code === "account_export_assets_unavailable")
+  if (error instanceof APIRequestError && error.code === "account_export_assets_unavailable")
     return "Your files can't be exported from this server right now. Try again later.";
   return "The export couldn't be made. Try again.";
 }

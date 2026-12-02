@@ -245,23 +245,6 @@ fn finder_color(name: &str) -> u8 {
     }
 }
 
-fn set_modified(path: &Path, ms: i64) -> io::Result<()> {
-    let parent = path.parent().ok_or_else(|| io::Error::other("no folder"))?;
-    let name = path
-        .file_name()
-        .ok_or_else(|| io::Error::other("no name"))?;
-    let dir = file_access::disk::CheckedDir::open(parent, file_access::Access::Write)?;
-    let at = std::time::UNIX_EPOCH + std::time::Duration::from_millis(ms.max(0) as u64);
-    dir.set_attributes(
-        name,
-        &file_access::disk::Attributes {
-            mode: None,
-            modified: Some(at),
-            hidden: None,
-        },
-    )
-}
-
 pub(crate) fn restore_manifest(folder: &Path) {
     let manifest = folder.join(MANIFEST);
     let Ok(text) = file_access::fs::read_to_string(&manifest) else {
@@ -282,7 +265,7 @@ pub(crate) fn restore_manifest(folder: &Path) {
             continue;
         }
         if let Some(modified) = file["modified"].as_i64().filter(|ms| *ms > 0) {
-            let _ = set_modified(&full, modified);
+            let _ = crate::files::arrange::set_modified(&full, modified);
         }
         let tags: Vec<crate::files::entry::FinderTag> = file["tags"]
             .as_array()

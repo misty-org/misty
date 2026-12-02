@@ -5,6 +5,7 @@ import {
   Globe,
   BookOpenText,
   ListOrdered,
+  Pin,
   SquarePen,
   SquareTerminal,
   Target,
@@ -17,10 +18,10 @@ import {
   closeAgentBrowser,
   isBrowserOpen,
   useAgentBrowser,
-} from "../agent-browser/agent_browser_store";
+} from "@/features/agents/agent-browser/agent_browser_store";
 import { useSidePanelShown } from "./ChatSidePanels";
-import { toggleChatBrowser } from "../tabs/agent_person_tabs";
-import { chatKey } from "../conversations/state/draft_chat";
+import { toggleChatBrowser } from "@/features/agents/tabs/agent_person_tabs";
+import { chatKey } from "@/features/agents/conversations/state/draft_chat";
 import { useContextPanel, type ContextPanelTab } from "./context_panel_store";
 import { useRailLayout, type RailItemId } from "./rail_layout_store";
 
@@ -32,6 +33,7 @@ const panels: [ContextPanelTab, string, LucideIcon][] = [
   ["files", "Files", FolderTree],
   ["terminal", "Terminal", SquareTerminal],
   ["memory", "Memory", BookOpenText],
+  ["pinned", "Pinned", Pin],
 ];
 
 export function ContextRail(props: {

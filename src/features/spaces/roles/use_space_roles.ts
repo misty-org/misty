@@ -1,8 +1,13 @@
 import { useEffect, useMemo } from "react";
 import { create } from "zustand";
-import { spacesApi } from "../api/api";
-import type { Space, SpaceMember, SpacePermission, SpaceRoleDef } from "../api/dto/entities";
-import { useSpacesStore } from "../list/use_spaces_store";
+import { spacesAPI } from "@/features/spaces/api/api";
+import type {
+  Space,
+  SpaceMember,
+  SpacePermission,
+  SpaceRoleDef,
+} from "@/features/spaces/api/dto/entities";
+import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
 
 interface SpaceRolesState {
   bySpace: Record<string, SpaceRoleDef[]>;
@@ -21,7 +26,7 @@ export const useSpaceRolesStore = create<SpaceRolesState>((set, get) => ({
     const running = reads.get(spaceId);
     if (running) return running;
     const read = Promise.resolve()
-      .then(() => spacesApi.roles(spaceId))
+      .then(() => spacesAPI.roles(spaceId))
       .then((roles) => get().set(spaceId, roles))
       .finally(() => reads.delete(spaceId));
     reads.set(spaceId, read);

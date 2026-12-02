@@ -1,4 +1,4 @@
-import type { FileItem } from "../model";
+import type { FileItem } from "@/features/spaces/file-manager/model";
 import { diskSource } from "./disk_source";
 import { projectSource } from "./project_source";
 import { cloudSource, remoteSource } from "./remote_source";

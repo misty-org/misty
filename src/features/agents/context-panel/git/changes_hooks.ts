@@ -1,7 +1,7 @@
 // Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong).
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { createDeviceSetting } from "@/shared/lib/device_setting";
-import { watchAllRunEvents } from "../../runs/local-run/local_run_events";
+import { watchAllRunEvents } from "@/features/agents/runs/local-run/local_run_events";
 import type { GitStatus } from "./git_api";
 import { useGitStore } from "./store";
 

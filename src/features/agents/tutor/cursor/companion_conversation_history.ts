@@ -1,7 +1,7 @@
 import type {
   GlobalAiConversation,
   GlobalAiMessage,
-} from "../../conversations/state/conversation_types";
+} from "@/features/agents/conversations/state/conversation_types";
 import type { SavedVoiceTurn } from "./companion_conversation";
 
 export function mergeVoiceTurn(

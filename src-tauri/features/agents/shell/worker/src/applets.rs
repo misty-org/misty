@@ -1,8 +1,5 @@
 use crate::archive;
-use std::{
-    ffi::OsString,
-    io::Write,
-};
+use std::{ffi::OsString, io::Write};
 
 fn uutils(name: &str, tool: impl FnOnce() -> i32) -> i32 {
     uucore::panic::mute_sigpipe_panic();
@@ -16,7 +13,11 @@ fn uutils(name: &str, tool: impl FnOnce() -> i32) -> i32 {
 }
 
 fn with_text_args(name: &str, args: &[OsString], tool: impl FnOnce(&[&str]) -> i32) -> i32 {
-    let Some(text) = args.iter().map(|arg| arg.to_str()).collect::<Option<Vec<_>>>() else {
+    let Some(text) = args
+        .iter()
+        .map(|arg| arg.to_str())
+        .collect::<Option<Vec<_>>>()
+    else {
         eprintln!("{name}: a file name isn't valid text");
         return 1;
     };
@@ -128,9 +129,13 @@ mod tests {
     #[test]
     fn the_list_misty_links_is_exactly_the_tools_here() {
         let linked: BTreeSet<&str> = NAMES.iter().copied().collect();
-        let here: BTreeSet<&str> = COREUTILS.iter().chain(OTHERS).copied().chain(["sh", "bash"]).collect();
+        let here: BTreeSet<&str> = COREUTILS
+            .iter()
+            .chain(OTHERS)
+            .copied()
+            .chain(["sh", "bash"])
+            .collect();
         assert_eq!(linked, here);
         assert_eq!(linked.len(), NAMES.len(), "a name is listed twice");
     }
 }
-

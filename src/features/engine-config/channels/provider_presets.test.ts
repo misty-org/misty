@@ -32,7 +32,7 @@ describe("API Route preset configuration", () => {
       preset.name,
       preset.baseUrl,
       preset.model,
-      preset.wireApi ?? "chat",
+      preset.wireAPI ?? "chat",
     );
     expect(config).toContain('base_url = "https://global.api-route.com/v1"');
     expect(config).toContain('model = "gpt-6.1-sol"');

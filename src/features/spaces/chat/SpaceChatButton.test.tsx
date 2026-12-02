@@ -1,20 +1,20 @@
-import type * as SpacesApiModule from "@/features/spaces/api/api";
+import type * as SpacesAPIModule from "@/features/spaces/api/api";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { TooltipProvider } from "@misty/ui";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useMessageNotices } from "@/shared/lib/message_notices";
-import { forgetSpaceResources } from "../api/space_resource";
+import { forgetSpaceResources } from "@/features/spaces/api/space_resource";
 import { SpaceChatButton } from "./SpaceChatButton";
 
 const api = vi.hoisted(() => ({ conversations: vi.fn() }));
 const preload = vi.hoisted(() => vi.fn(async () => undefined));
 
 vi.mock("@/features/spaces/api/api", async (importOriginal) => ({
-  ...(await importOriginal<typeof SpacesApiModule>()),
-  spacesApi: api,
+  ...(await importOriginal<typeof SpacesAPIModule>()),
+  spacesAPI: api,
 }));
-vi.mock("../overview/SpaceSectionView", () => ({ preloadSpaceSection: preload }));
+vi.mock("@/features/spaces/overview/SpaceSectionView", () => ({ preloadSpaceSection: preload }));
 
 function Where() {
   return <span data-testid="where">{useLocation().pathname}</span>;
@@ -35,7 +35,15 @@ function show(spaceId: string) {
     <TooltipProvider>
       <MemoryRouter initialEntries={["/"]}>
         <Routes>
-          <Route path="*" element={<><SpaceChatButton spaceId={spaceId} /><Where /></>} />
+          <Route
+            path="*"
+            element={
+              <>
+                <SpaceChatButton spaceId={spaceId} />
+                <Where />
+              </>
+            }
+          />
         </Routes>
       </MemoryRouter>
     </TooltipProvider>,
@@ -60,10 +68,15 @@ describe("the Space's chat button", () => {
   it("leaves muted chats out of the count and caps it", async () => {
     const spaceId = `button-${count}`;
     api.conversations.mockResolvedValue({
-      conversations: [{ id: "c1", unread_count: 150 }, { id: "c2", unread_count: 4 }],
+      conversations: [
+        { id: "c1", unread_count: 150 },
+        { id: "c2", unread_count: 4 },
+      ],
       everyone_unread_count: 3,
     });
-    useMessageNotices.getState().set((current) => ({ ...current, muted: [`${spaceId}/everyone`, `${spaceId}/c2`] }));
+    useMessageNotices
+      .getState()
+      .set((current) => ({ ...current, muted: [`${spaceId}/everyone`, `${spaceId}/c2`] }));
     show(spaceId);
     await screen.findByRole("button", { name: "Chat, 99+ unread" });
   });

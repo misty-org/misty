@@ -47,7 +47,7 @@ pub fn browser_webview_reconcile(
     )?;
     present_macos_webview(&webview)?;
     #[cfg(target_os = "macos")]
-    crate::browser::kiri_link::host_messages::replay_page_background(&app, &request.id);
+    crate::browser::web_api_link::host_messages::replay_page_background(&app, &request.id);
     Ok(true)
 }
 

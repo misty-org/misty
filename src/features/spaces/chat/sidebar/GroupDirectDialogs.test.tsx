@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { SpaceConversation, SpaceMember } from "../../api/dto/entities";
-import type { MentionableAgent } from "../use_space_message_spans_store";
+import type { SpaceConversation, SpaceMember } from "@/features/spaces/api/dto/entities";
+import type { MentionableAgent } from "@/features/spaces/chat/use_space_message_spans_store";
 
 const api = vi.hoisted(() => ({
   addConversationMembers: vi.fn(),
@@ -10,9 +10,9 @@ const api = vi.hoisted(() => ({
 }));
 const ui = vi.hoisted(() => ({ notify: vi.fn() }));
 
-vi.mock("../../api/api", async (original) => ({
+vi.mock("@/features/spaces/api/api", async (original) => ({
   ...(await original<object>()),
-  spacesApi: api,
+  spacesAPI: api,
 }));
 vi.mock("@misty/ui", async (original) => ({ ...(await original<object>()), notify: ui.notify }));
 
@@ -69,12 +69,26 @@ describe("adding people to a group direct message", () => {
   });
 
   it("stops picking once the group would pass ten people", () => {
-    show(group(Array.from({ length: 9 }, (_, index) => person(`p${index}`)).concat(person("me"), person("ana"))));
+    show(
+      group(
+        Array.from({ length: 9 }, (_, index) => person(`p${index}`)).concat(
+          person("me"),
+          person("ana"),
+        ),
+      ),
+    );
     expect(row("Bo").getAttribute("data-disabled")).toBe("true");
   });
 
   it("lets nobody be picked once only one more fits, after the first", () => {
-    show(group(Array.from({ length: 7 }, (_, index) => person(`p${index}`)).concat(person("me"), person("ana"))));
+    show(
+      group(
+        Array.from({ length: 7 }, (_, index) => person(`p${index}`)).concat(
+          person("me"),
+          person("ana"),
+        ),
+      ),
+    );
     open("Bo");
     expect(row("Cy").getAttribute("data-disabled")).toBe("true");
     expect(row("Bo").getAttribute("data-disabled")).toBeNull();

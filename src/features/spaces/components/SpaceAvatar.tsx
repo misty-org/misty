@@ -1,6 +1,6 @@
 import type { CSSProperties } from "react";
-import { spacesApi } from "../api/api";
-import type { Space } from "../api/dto/entities";
+import { spacesAPI } from "@/features/spaces/api/api";
+import type { Space } from "@/features/spaces/api/dto/entities";
 import { Avatar, AvatarFallback, AvatarImage, cn } from "@misty/ui";
 import { avatarOutline } from "@/shared/lib/avatar_decoration";
 import { seedPicture, useVersionedPicture } from "@/shared/lib/versioned_picture";
@@ -10,7 +10,7 @@ export function seedSpacePicture(spaceId: string, version: number, url: string) 
 }
 
 export function useSpacePicture(spaceId: string, version: number) {
-  return useVersionedPicture(`space:${spaceId}`, version, () => spacesApi.spacePicture(spaceId));
+  return useVersionedPicture(`space:${spaceId}`, version, () => spacesAPI.spacePicture(spaceId));
 }
 
 const tones = ["blue", "teal", "violet", "orange", "pink", "green", "amber", "red"] as const;

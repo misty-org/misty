@@ -2,21 +2,21 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   saveAccountAuthToken: vi.fn(),
-  notifyApiSessionInvalid: vi.fn(),
+  notifyAPISessionInvalid: vi.fn(),
   invoke: vi.fn<(command: string, args?: unknown) => Promise<string>>(async () => "account-a"),
   nativeFetch: vi.fn<typeof fetch>(),
 }));
 vi.mock("@/api/client/native_account_fetch", () => ({ nativeAccountFetch: mocks.nativeFetch }));
 vi.mock("./use_auth_token_store", () => ({ saveAccountAuthToken: mocks.saveAccountAuthToken }));
 vi.mock("@/api/client/session", () => ({
-  readApiAuthToken: async () => null,
-  readApiSessionGeneration: () => 0,
-  notifyApiSessionInvalid: mocks.notifyApiSessionInvalid,
-  isApiSignedOut: () => false,
+  readAPIAuthToken: async () => null,
+  readAPISessionGeneration: () => 0,
+  notifyAPISessionInvalid: mocks.notifyAPISessionInvalid,
+  isAPISignedOut: () => false,
 }));
 vi.mock("@/api/deployment/api", () => ({
-  resolveApiBase: async () => "https://misty.example/v1",
-  resolveHostedApiBase: () => "https://misty.example/v1",
+  resolveAPIBase: async () => "https://misty.example/v1",
+  resolveHostedAPIBase: () => "https://misty.example/v1",
 }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke: mocks.invoke }));
 vi.mock("@/shared/platform/tauri", () => import("@/tests/mocks/tauri_host"));
@@ -92,7 +92,7 @@ describe("server JWT cookie account contract", () => {
     );
     const account = await import("./use_account_store");
     await expect(account.accountFetchMe()).rejects.toMatchObject({ status: 401 });
-    expect(mocks.notifyApiSessionInvalid).toHaveBeenCalledOnce();
+    expect(mocks.notifyAPISessionInvalid).toHaveBeenCalledOnce();
   });
 
   it("does not invalidate a saved account for an incorrect sign-in password", async () => {
@@ -103,7 +103,7 @@ describe("server JWT cookie account contract", () => {
     await expect(account.accountSignIn("ada@example.test", "wrong")).rejects.toMatchObject({
       status: 401,
     });
-    expect(mocks.notifyApiSessionInvalid).not.toHaveBeenCalled();
+    expect(mocks.notifyAPISessionInvalid).not.toHaveBeenCalled();
     expect(mocks.invoke).not.toHaveBeenCalledWith("auth_session_capture", expect.anything());
   });
 

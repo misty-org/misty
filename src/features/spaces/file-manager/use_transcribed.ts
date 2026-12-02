@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { sourcesApi } from "@/features/files";
+import { sourcesAPI } from "@/features/files";
 import { localPath, type FileItem } from "./model";
 
 export function useTranscribed(items: ReadonlyArray<FileItem>, on: boolean): Set<string> | null {
@@ -12,7 +12,7 @@ export function useTranscribed(items: ReadonlyArray<FileItem>, on: boolean): Set
       return;
     }
     let live = true;
-    void sourcesApi.transcribed(key ? key.split("\n") : []).then(
+    void sourcesAPI.transcribed(key ? key.split("\n") : []).then(
       (found) => live && setHeard(new Set(found)),
       () => live && setHeard(new Set()),
     );

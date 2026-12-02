@@ -1,4 +1,4 @@
-import type { Space } from "../api/dto/entities";
+import type { Space } from "@/features/spaces/api/dto/entities";
 import { preferredDefaultSpace, windowSpace } from "@/features/app-windows";
 
 export { preferredDefaultSpace, windowSpace };

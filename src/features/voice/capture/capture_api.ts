@@ -33,7 +33,7 @@ interface VoiceNoteResult {
 
 const json = (method: string, body: unknown) => ({ method, body: JSON.stringify(body) });
 
-export const captureApi = {
+export const captureAPI = {
   save: (transcript: Omit<VoiceTranscript, "id" | "note_id">) =>
     apiRequest<{ id: string }>("/me/voice/transcripts", json("POST", transcript)),
   get: (id: string) =>

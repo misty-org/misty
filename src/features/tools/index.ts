@@ -1,6 +1,6 @@
 export {
   GH_SIGN_IN_EVENT,
-  toolsApi,
+  toolsAPI,
   TOOLS_CHANGED_EVENT,
   TOOLS_INSTALL_EVENT,
   type GhSignInEvent,

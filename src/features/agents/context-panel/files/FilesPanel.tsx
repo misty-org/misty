@@ -25,7 +25,7 @@ import { getFileTreeIconSvg } from "./file_icons";
 import { fileName, useFilesStore } from "./files_store";
 import { useTreePreferences } from "./tree_preferences";
 
-const EditorPane = lazyTool(() => import("../editor/EditorPane"));
+const EditorPane = lazyTool(() => import("@/features/agents/context-panel/editor/EditorPane"));
 
 const tabClass = "flex h-7 min-w-0 max-w-45 flex-none items-center gap-1 text-caption";
 const blockClass =

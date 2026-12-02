@@ -4,18 +4,18 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const session = vi.hoisted(() => ({ transitioning: false, generation: 0 }));
 
 vi.mock("@/api/deployment/api", () => ({
-  resolveApiBase: vi.fn(async () => "https://misty.example/api"),
-  resolveHostedApiBase: () => "https://misty.example/api",
+  resolveAPIBase: vi.fn(async () => "https://misty.example/api"),
+  resolveHostedAPIBase: () => "https://misty.example/api",
 }));
 
 import { apiRequest } from "./request";
-import { configureApiSession } from "./session";
+import { configureAPISession } from "./session";
 
 beforeEach(() => {
   vi.restoreAllMocks();
   session.transitioning = false;
   session.generation++;
-  configureApiSession({
+  configureAPISession({
     isTransitioning: () => session.transitioning,
     readGeneration: () => session.generation,
     readToken: async () => null,
@@ -49,7 +49,7 @@ describe("apiRequest", () => {
   });
 
   it("keeps account cookies out of scoped app-runtime requests", async () => {
-    configureApiSession({
+    configureAPISession({
       isTransitioning: () => false,
       readGeneration: () => 0,
       readToken: async () => "app-runtime-token",
@@ -81,7 +81,7 @@ describe("apiRequest", () => {
     release(new Response(JSON.stringify({ agents: [] }), { status: 200 }));
 
     await expect(pending).rejects.toMatchObject({
-      name: "ApiRequestError",
+      name: "APIRequestError",
       code: "account_changed",
       status: 409,
     });
@@ -94,7 +94,7 @@ describe("apiRequest", () => {
 
     await expect(apiRequest("/cloud/connections")).rejects.toEqual(
       expect.objectContaining({
-        name: "ApiRequestError",
+        name: "APIRequestError",
         message: "You do not have permission to perform that action.",
         code: "forbidden",
         status: 403,
@@ -110,7 +110,7 @@ describe("apiRequest", () => {
     window.addEventListener("misty:account-session-invalid", invalidSession);
 
     await expect(apiRequest("/agents")).rejects.toMatchObject({
-      name: "ApiRequestError",
+      name: "APIRequestError",
       status: 401,
     });
 

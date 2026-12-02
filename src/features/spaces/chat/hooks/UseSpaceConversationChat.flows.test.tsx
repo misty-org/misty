@@ -1,16 +1,16 @@
-import type * as SpacesApiModule from "@/features/spaces/api/api";
+import type * as SpacesAPIModule from "@/features/spaces/api/api";
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SpaceEvent, SpaceMessage } from "@/features/spaces/api/dto/entities";
-import { forgetSpaceResources } from "../../api/space_resource";
-import { spacesResyncEvent } from "../../list/spaces_resync";
+import { forgetSpaceResources } from "@/features/spaces/api/space_resource";
+import { spacesResyncEvent } from "@/features/spaces/list/spaces_resync";
 import { useSpaceConversationChat } from "./use_space_conversation_chat";
 
 const api = vi.hoisted(() => ({ conversations: vi.fn(), conversationMessages: vi.fn() }));
 
 vi.mock("@/features/spaces/api/api", async (importOriginal) => ({
-  ...(await importOriginal<typeof SpacesApiModule>()),
-  spacesApi: api,
+  ...(await importOriginal<typeof SpacesAPIModule>()),
+  spacesAPI: api,
 }));
 
 function message(seq: number, extra: Partial<SpaceMessage> = {}): SpaceMessage {
@@ -43,7 +43,9 @@ function raise(event: Partial<SpaceEvent> | undefined, conversationId = "c") {
         detail: {
           spaceId: "s",
           conversationId,
-          event: event ? { id: 1, space_id: "s", created_at: "now", payload: {}, ...event } : undefined,
+          event: event
+            ? { id: 1, space_id: "s", created_at: "now", payload: {}, ...event }
+            : undefined,
         },
       }),
     );
@@ -73,7 +75,12 @@ describe("a conversation's messages", () => {
   it("shows the saved copy first, then the newest page", async () => {
     let finish: (value: { messages: SpaceMessage[] }) => void = () => {};
     api.conversationMessages.mockImplementation(
-      (_s: string, _c: string, _before: number, onCached?: (value: { messages: SpaceMessage[] }) => void) =>
+      (
+        _s: string,
+        _c: string,
+        _before: number,
+        onCached?: (value: { messages: SpaceMessage[] }) => void,
+      ) =>
         new Promise((resolve) => {
           onCached?.({ messages: [message(2), message(1)] });
           finish = resolve;
@@ -111,7 +118,9 @@ describe("a conversation's messages", () => {
     api.conversations.mockRejectedValue("x");
     forgetSpaceResources();
     const other = chat("c", `other-${run}`);
-    await waitFor(() => expect(other.result.current.error).toBe("This group chat could not be loaded."));
+    await waitFor(() =>
+      expect(other.result.current.error).toBe("This group chat could not be loaded."),
+    );
   });
 });
 
@@ -140,11 +149,19 @@ describe("live changes", () => {
   it("patches reactions in place and ignores other conversations", async () => {
     const { result } = await loaded();
     raise(
-      { type: "message.reaction_added", payload: { message_id: "m2", emoji: "👍", reactions: [{ emoji: "👍", count: 1 }] } },
+      {
+        type: "message.reaction_added",
+        payload: { message_id: "m2", emoji: "👍", reactions: [{ emoji: "👍", count: 1 }] },
+      },
       "other",
     );
-    raise({ type: "message.reaction_added", payload: { message_id: "m2", emoji: "👍", reactions: [{ emoji: "👍", count: 1 }] } });
-    expect(result.current.messages[1].reactions).toEqual([{ emoji: "👍", count: 1, reacted_by_me: false }]);
+    raise({
+      type: "message.reaction_added",
+      payload: { message_id: "m2", emoji: "👍", reactions: [{ emoji: "👍", count: 1 }] },
+    });
+    expect(result.current.messages[1].reactions).toEqual([
+      { emoji: "👍", count: 1, reacted_by_me: false },
+    ]);
     expect(api.conversationMessages).not.toHaveBeenCalled();
   });
 
@@ -152,7 +169,9 @@ describe("live changes", () => {
     const { result } = await loaded();
     api.conversationMessages.mockResolvedValue({ messages: newestFirst(2, 4) });
     raise({ type: "conversation.updated" });
-    await waitFor(() => expect(result.current.messages.map((m) => m.id)).toEqual(["m1", "m2", "m3", "m4"]));
+    await waitFor(() =>
+      expect(result.current.messages.map((m) => m.id)).toEqual(["m1", "m2", "m3", "m4"]),
+    );
     api.conversationMessages.mockRejectedValue(new Error("Offline"));
     act(() => {
       window.dispatchEvent(new Event(spacesResyncEvent));
@@ -193,7 +212,9 @@ describe("older messages", () => {
     });
     expect(result.current.history).toBe("more");
     let finish: (value: { messages: SpaceMessage[] }) => void = () => {};
-    api.conversationMessages.mockImplementationOnce(() => new Promise((resolve) => (finish = resolve)));
+    api.conversationMessages.mockImplementationOnce(
+      () => new Promise((resolve) => (finish = resolve)),
+    );
     let pending: Promise<void> = Promise.resolve();
     act(() => {
       pending = result.current.loadOlder();

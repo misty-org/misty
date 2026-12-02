@@ -219,10 +219,15 @@ async fn saving_the_thread_s_own_file_again_makes_a_new_version() {
     let run = place(Some(root.path().to_path_buf()));
     let asked_project = std::sync::atomic::AtomicBool::new(false);
 
-    let (artifact, before) = save(&server, &run, &json!({ "path": "out/chart.png" }), || async {
-        asked_project.store(true, std::sync::atomic::Ordering::SeqCst);
-        "proj".to_owned()
-    })
+    let (artifact, before) = save(
+        &server,
+        &run,
+        &json!({ "path": "out/chart.png" }),
+        || async {
+            asked_project.store(true, std::sync::atomic::Ordering::SeqCst);
+            "proj".to_owned()
+        },
+    )
     .await
     .unwrap();
     assert_eq!((artifact.id.as_str(), before), ("art_1", 2));
@@ -289,9 +294,12 @@ async fn a_run_with_no_thread_always_makes_a_new_artifact() {
     let mut run = place(Some(root.path().to_path_buf()));
     run.thread.clear();
 
-    let (artifact, before) = save(&server, &run, &json!({ "path": "out/chart.png" }), || async {
-        String::new()
-    })
+    let (artifact, before) = save(
+        &server,
+        &run,
+        &json!({ "path": "out/chart.png" }),
+        || async { String::new() },
+    )
     .await
     .unwrap();
     assert_eq!((artifact.id.as_str(), before), ("art_new", 0));
@@ -317,11 +325,18 @@ async fn a_save_that_cannot_happen_says_why() {
     let root = run_folder();
     let none = || async { String::new() };
 
-    let code = |result: Result<(crate::artifacts::Artifact, u64), (String, String)>| {
-        result.unwrap_err().0
-    };
+    let code =
+        |result: Result<(crate::artifacts::Artifact, u64), (String, String)>| result.unwrap_err().0;
     assert_eq!(
-        code(save(&server, &place(None), &json!({ "path": "out/chart.png" }), none).await),
+        code(
+            save(
+                &server,
+                &place(None),
+                &json!({ "path": "out/chart.png" }),
+                none
+            )
+            .await
+        ),
         "no_folder"
     );
     let run = place(Some(root.path().to_path_buf()));
@@ -336,7 +351,15 @@ async fn a_save_that_cannot_happen_says_why() {
     let mut threadless = place(Some(root.path().to_path_buf()));
     threadless.thread.clear();
     assert_eq!(
-        code(save(&server, &threadless, &json!({ "path": "out/chart.png" }), none).await),
+        code(
+            save(
+                &server,
+                &threadless,
+                &json!({ "path": "out/chart.png" }),
+                none
+            )
+            .await
+        ),
         "artifacts_failed"
     );
 }

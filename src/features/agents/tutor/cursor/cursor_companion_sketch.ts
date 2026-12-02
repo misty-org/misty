@@ -1,4 +1,4 @@
-import { useMistyStore } from "../../conversations/state/use_misty_store";
+import { useMistyStore } from "@/features/agents/conversations/state/use_misty_store";
 import { withPictures } from "./companion_pictures";
 import { mapSketch, parseSketch, type Sketch } from "./companion_sketch";
 import type { CursorCompanionSession } from "./cursor_companion_session";

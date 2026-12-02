@@ -47,7 +47,6 @@ fn scripts_policy(
     )
 }
 
-
 const VIEW_PATH: &str = "/__misty/mcp-view";
 
 fn with_tag(html: &[u8], tag: &str) -> Vec<u8> {
@@ -95,9 +94,7 @@ async fn serve_page(
     let mount = frames::mount_of(label).ok_or(StatusCode::FORBIDDEN)?;
     match requested(request.uri()).ok_or(StatusCode::FORBIDDEN)? {
         Target::Bytes(reference) => page_bytes(request, mount, &reference),
-        Target::View if frames::serves(label, None) => {
-            serve(request, frame_parent).await
-        }
+        Target::View if frames::serves(label, None) => serve(request, frame_parent).await,
         Target::App { id, version, .. } if frames::runs(mount, &id, &version) => {
             serve(request, frame_parent).await
         }
@@ -179,7 +176,7 @@ pub(crate) fn requested(uri: &tauri::http::Uri) -> Option<Target> {
         Some(host) => (app_host(host), rest),
     };
     let (version, file) = rest.split_once('/').unwrap_or((rest, ""));
-    if id.is_empty() || version.is_empty() {
+    if id.is_empty() || id.starts_with("__") || version.is_empty() {
         return None;
     }
     let decoded = percent_encoding::percent_decode_str(file)
@@ -263,7 +260,10 @@ async fn serve(
                 || manifest.collab == Some(super::manifest::CollabKind::Integration);
             if let (true, Some(integration)) = (integrated, manifest.integration.as_deref()) {
                 let up = "../".repeat(manifest.entry.matches('/').count());
-                body = with_tag(&body, &format!(r#"<script src="{up}{integration}"></script>"#));
+                body = with_tag(
+                    &body,
+                    &format!(r#"<script src="{up}{integration}"></script>"#),
+                );
             }
         }
         let hosts: Vec<String> = manifest
@@ -296,11 +296,9 @@ fn view_page(request: &Request<Vec<u8>>) -> Result<Response<Cow<'static, [u8]>>,
         (Some(scheme), Some(host)) => format!("{scheme}://{host}"),
         _ => return Err(StatusCode::FORBIDDEN),
     };
-    let declared = crate::agents::connected_apps::direct::sandbox::declared_at(
-        &uri.to_string(),
-        VIEW_PATH,
-    )
-    .ok_or(StatusCode::NOT_FOUND)?;
+    let declared =
+        crate::agents::connected_apps::direct::sandbox::declared_at(&uri.to_string(), VIEW_PATH)
+            .ok_or(StatusCode::NOT_FOUND)?;
     let policy = crate::agents::connected_apps::direct::sandbox::policy(&declared, OWN_SOURCES);
     let body = crate::agents::connected_apps::direct::sandbox::page(&host).into_bytes();
     Response::builder()

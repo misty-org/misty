@@ -1,5 +1,5 @@
 import { useBrowserRuntimeStore, useWorkspaceStore } from "@/features/app-windows";
-import { visibleBrowserBounds } from "../webviews/browser_host_bounds";
+import { visibleBrowserBounds } from "@/features/browser/webviews/browser_host_bounds";
 import { hostShown } from "./use_web_page_geometry";
 
 export type PageBox = { x: number; y: number; width: number; height: number };

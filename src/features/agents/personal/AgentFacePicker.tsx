@@ -4,6 +4,11 @@ import { Button, FaceEdit } from "@misty/ui";
 import { reactionPicker } from "@/shared/lib/reaction_picker";
 import { AgentAvatar } from "./AgentAvatar";
 
+const faceKeys = ["kind", "persona", "division", "emoji"];
+
+const keptAvatar = (avatar: AgentProfileInput["avatar"]) =>
+  Object.fromEntries(Object.entries(avatar ?? {}).filter(([key]) => !faceKeys.includes(key)));
+
 export function AgentFacePicker({
   profile,
   name,
@@ -34,7 +39,7 @@ export function AgentFacePicker({
           onOpenChange={setOpen}
           anchor={face}
           onSelect={(emoji) => {
-            onChange({ emoji });
+            onChange({ ...keptAvatar(avatar), emoji });
             setOpen(false);
           }}
         />

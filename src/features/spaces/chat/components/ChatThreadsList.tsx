@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { X } from "lucide-react";
-import { spacesApi } from "../../api/api";
-import type { SpaceEvent, SpaceThread } from "../../api/dto/entities";
-import { spaceReadEvent, spacesResyncEvent } from "../../list/spaces_resync";
+import { spacesAPI } from "@/features/spaces/api/api";
+import type { SpaceEvent, SpaceThread } from "@/features/spaces/api/dto/entities";
+import { spaceReadEvent, spacesResyncEvent } from "@/features/spaces/list/spaces_resync";
 import {
   EmptyState,
   ErrorState,
@@ -12,7 +12,7 @@ import {
   ListRowSkeleton,
   Text,
 } from "@misty/ui";
-import { useChatSidePanel } from "../chat_side_panel_store";
+import { useChatSidePanel } from "@/features/spaces/chat/chat_side_panel_store";
 import { spansToText } from "./message_text";
 
 export function ChatThreadsHeader() {
@@ -47,7 +47,7 @@ export function ChatThreadsList({
   useEffect(() => {
     let active = true;
     const load = () =>
-      spacesApi
+      spacesAPI
         .threads(spaceId)
         .then(({ threads: next }) => {
           if (!active) return;

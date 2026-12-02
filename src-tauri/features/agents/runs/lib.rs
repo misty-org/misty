@@ -13,7 +13,9 @@ pub mod live;
 pub(crate) mod local_prompt;
 pub mod local_run;
 pub mod voice;
-pub use local_prompt::{companion_engine_note, engine_teach_note, screens_note, without_cursor_tags};
+pub use local_prompt::{
+    companion_engine_note, engine_teach_note, screens_note, without_cursor_tags,
+};
 pub(crate) mod browser_reinspection;
 pub(crate) mod citation_check;
 pub(crate) mod closing_answer;
@@ -70,7 +72,7 @@ pub use web_search::news::{device_news, NewsHit, NewsSearchError, MAX_NEWS};
 pub(crate) mod tools_parity_tests;
 
 pub use agent_api::{
-    runtime_client_builder, AgentRuntimeOptions, ResumedRuns, RuntimeApiError, ToolHook,
+    runtime_client_builder, AgentRuntimeOptions, ResumedRuns, RuntimeAPIError, ToolHook,
 };
 pub use agent_runtime::AgentRuntime;
 pub use logger::{LogSink, Logger};

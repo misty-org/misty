@@ -1,5 +1,5 @@
-import { settleProgress } from "../../progress/progress_timeline";
-import { readRunState } from "../../runs/invocations/invocation_subscription";
+import { settleProgress } from "@/features/agents/progress/progress_timeline";
+import { readRunState } from "@/features/agents/runs/invocations/invocation_subscription";
 import type { GlobalAiConversation } from "./conversation_types";
 import { isStoredChat, localChats } from "./local_chats";
 

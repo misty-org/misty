@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import { NoticeViewport, TooltipProvider } from "@misty/ui";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { SettingsContentProps } from "@/features/settings";
 
 const voiceModel = vi.hoisted(() => ({
   state: null as { runsHere: boolean; installed: boolean } | null,
@@ -38,7 +39,7 @@ vi.mock("@/features/settings", async () => ({
     <div role="status" aria-label={`Waiting for ${label}`} />
   ),
 }));
-vi.mock("../../settings/SettingsControls", async (original) => {
+vi.mock("@/features/settings/SettingsControls", async (original) => {
   const Select = ({
     value,
     options,
@@ -87,31 +88,31 @@ vi.mock("../../settings/SettingsControls", async (original) => {
     ),
   };
 });
-vi.mock("../speech_models", async (original) => ({
+vi.mock("@/features/voice/speech_models", async (original) => ({
   ...(await original<object>()),
   chooseHearing: vi.fn(),
   chooseMistyVoice: vi.fn(),
   ensureSpeech: vi.fn(async () => undefined),
 }));
-vi.mock("../voice_model", () => ({
+vi.mock("@/features/voice/voice_model", () => ({
   useVoiceModel: () => voiceModel.state,
   useVoices: () => voiceModel.voices,
 }));
-vi.mock("../speech", async (original) => ({
+vi.mock("@/features/voice/speech", async (original) => ({
   ...(await original<object>()),
   previewVoice: vi.fn(async () => undefined),
 }));
 
 import { useSettingsStore } from "@/features/settings/preferences/use_settings_store";
 import { openExploreEvent } from "@/shared/lib/open_explore";
-import { previewVoice } from "../speech";
+import { previewVoice } from "@/features/voice/speech";
 import {
   chooseHearing,
   chooseMistyVoice,
   ensureSpeech,
   useSpeechModels,
   type HearingModelView,
-} from "../speech_models";
+} from "@/features/voice/speech_models";
 import {
   ListeningSection,
   SpeakingSection,
@@ -158,15 +159,30 @@ function catalog(hearing: HearingModelView[], installing: string[] = []) {
   } as never);
 }
 
+function settingsProps(more: Partial<SettingsContentProps> = {}): SettingsContentProps {
+  return {
+    document: {},
+    launchOnLogin: null,
+    working: false,
+    onSettingChange: vi.fn(),
+    onLoad: vi.fn(async () => undefined),
+    onShortcutChange: vi.fn(async () => undefined),
+    onShortcutReassign: vi.fn(async () => undefined),
+    onResetShortcuts: vi.fn(async () => undefined),
+    shortcuts: null,
+    app: null,
+    ...more,
+  };
+}
+
 function show(
-  node: (props: never) => ReactNode,
+  Section: (props: SettingsContentProps) => ReactNode,
   voice: Record<string, unknown> = {},
   working = false,
 ) {
-  const Section = node as (props: unknown) => ReactNode;
   return render(
     <TooltipProvider>
-      <Section document={{ voice }} working={working} onSettingChange={onSettingChange} />
+      <Section {...settingsProps({ document: { voice }, working, onSettingChange })} />
       <NoticeViewport />
     </TooltipProvider>,
   );
@@ -316,7 +332,7 @@ describe("speaking settings", () => {
     voiceModel.state = { runsHere: false, installed: false };
     view.rerender(
       <TooltipProvider>
-        <SpeakingSection {...({ document: {}, working: false, onSettingChange } as never)} />
+        <SpeakingSection {...settingsProps({ onSettingChange })} />
       </TooltipProvider>,
     );
     expect(screen.queryByRole("group", { name: "Voice" })).toBeNull();
@@ -342,7 +358,7 @@ describe("speaking settings", () => {
     voiceModel.voices = { voices: null, error: null, retry: vi.fn() };
     view.rerender(
       <TooltipProvider>
-        <SpeakingSection {...({ document: {}, working: false, onSettingChange } as never)} />
+        <SpeakingSection {...settingsProps({ onSettingChange })} />
       </TooltipProvider>,
     );
     expect(screen.getByRole("status", { name: "Waiting for Voice" })).toBeTruthy();

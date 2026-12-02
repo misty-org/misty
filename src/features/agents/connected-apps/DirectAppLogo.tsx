@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { LogoInitial, Mark, markFor } from "@misty/ui";
-import { directAppsApi } from "./direct_api";
+import { directAppsAPI } from "./direct_api";
 
 const logos = new Map<string, string | null>();
 const waiting = new Map<string, Promise<string | null>>();
@@ -10,7 +10,7 @@ function logoOf(url: string): Promise<string | null> {
   if (known !== undefined) return Promise.resolve(known);
   let pending = waiting.get(url);
   if (!pending) {
-    pending = directAppsApi
+    pending = directAppsAPI
       .icon(url)
       .catch(() => null)
       .then((found) => {

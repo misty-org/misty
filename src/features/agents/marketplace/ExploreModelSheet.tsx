@@ -1,5 +1,5 @@
 import { ExternalLink } from "lucide-react";
-import { useModelStore, type ModelView } from "@/features/models";
+import { useModelStore, type ModelGroup, type ModelView } from "@/features/models";
 import { openExternalLink } from "@/shared/platform/open_external_link";
 import {
   Button,
@@ -19,11 +19,11 @@ import { ModelLogo } from "./ExploreModels";
 import { gigabytes, languageName } from "./ExploreSpeechParts";
 import { ActionButton } from "./ListingRows";
 
-const purpose = {
+const purpose: Partial<Record<ModelGroup, string>> = {
   text: "For searching your files by what they mean",
   picture: "For finding photos by words and naming what they show",
   captions: "For describing your pictures in a sentence, so search finds them",
-} as const;
+};
 
 function languagesFact(languages: readonly string[]) {
   if (languages.includes("*")) return "Any";
@@ -90,7 +90,7 @@ function ModelDetails({ model, onClose }: { model: ModelView; onClose: () => voi
         <SettingsSection title="On this computer">
           <SettingsRow
             label={model.inUse ? "In use" : "Downloaded"}
-            description={`${purpose[model.group]}, ${memory}`}
+            description={[purpose[model.group], memory].filter(Boolean).join(", ")}
           >
             {model.inUse ? (
               <Button size="sm" onClick={() => void stopUsingModel(model)}>

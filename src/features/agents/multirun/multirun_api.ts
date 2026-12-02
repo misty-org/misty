@@ -1,5 +1,5 @@
 import { invoke } from "@/native/invoke";
-import { agentAccountId } from "../personal/agent_account";
+import { agentAccountId } from "@/features/agents/personal/agent_account";
 
 export interface MultirunLane {
   index: number;
@@ -30,7 +30,7 @@ export type Readiness = "ready" | "no_git" | "not_repository" | "not_top_level" 
 
 const account = () => agentAccountId();
 
-export const multirunApi = {
+export const multirunAPI = {
   check: (folder: string) => invoke<Readiness>("multirun_check", { account: account(), folder }),
   start: (
     space: string,

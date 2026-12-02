@@ -54,7 +54,9 @@ pub(super) fn with_project(
         (true, false) => project.key.clone(),
         (true, true) => "a Project".to_owned(),
     };
-    let mut lines = vec![format!("This thread works in {named}, a Project of this Space.")];
+    let mut lines = vec![format!(
+        "This thread works in {named}, a Project of this Space."
+    )];
     lines.push(match (project.repo.is_empty(), branch) {
         (false, Some(branch)) => format!(
             "Its code is the GitHub repository {}, and this folder is your own git worktree of it on the branch {branch}.",

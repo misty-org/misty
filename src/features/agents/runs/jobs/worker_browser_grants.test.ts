@@ -4,7 +4,7 @@ const invoke = vi.hoisted(() => vi.fn());
 const attachment = vi.hoisted(() => vi.fn());
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke }));
-vi.mock("../../conversations/composer/local_attachments", () => ({
+vi.mock("@/features/agents/conversations/composer/local_attachments", () => ({
   localAttachmentFile: attachment,
 }));
 
@@ -37,7 +37,7 @@ const job = (over: Partial<Job> = {}): Job => ({
   ...over,
 });
 
-const sha = async (bytes: Uint8Array) =>
+const sha = async (bytes: Uint8Array<ArrayBuffer>) =>
   Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)), (b) =>
     b.toString(16).padStart(2, "0"),
   ).join("");
@@ -64,9 +64,11 @@ it("builds the request with the task named, and refuses a job with no agent or c
     "invalid_browser_grant",
   );
   expect(() => browserAgentExecutionRequest(job({ config: {} }))).toThrow("invalid_browser_grant");
-  expect(browserAgentExecutionRequest(job({ input: "x", config: { agentId: "a" } })).input).toEqual({
-    __mistyTaskId: undefined,
-  });
+  expect(browserAgentExecutionRequest(job({ input: "x", config: { agentId: "a" } })).input).toEqual(
+    {
+      __mistyTaskId: undefined,
+    },
+  );
 });
 
 it("registers a grant for the browser that ends at the earlier of its deadlines", async () => {
@@ -87,9 +89,9 @@ it("registers a grant for the browser that ends at the earlier of its deadlines"
 });
 
 it("refuses a grant the context doesn't allow, and one whose browser has closed", async () => {
-  await expect(
-    registerRunBoundBrowserContext(job({ operation: "browser.type" })),
-  ).rejects.toThrow("invalid_browser_grant");
+  await expect(registerRunBoundBrowserContext(job({ operation: "browser.type" }))).rejects.toThrow(
+    "invalid_browser_grant",
+  );
   await expect(registerRunBoundBrowserContext(job({ config: "x" }))).rejects.toThrow(
     "invalid_browser_grant",
   );
@@ -111,16 +113,26 @@ it("sends a download from another tab only when the task names that download", a
     ),
   ).resolves.toMatchObject({ operation: "browser.upload" });
   await expect(
-    browserDeviceRequest(upload({ downloadId: "d2", sourceScopeId: "s1" }, { taskId: "t", downloadUpload: source })),
+    browserDeviceRequest(
+      upload({ downloadId: "d2", sourceScopeId: "s1" }, { taskId: "t", downloadUpload: source }),
+    ),
   ).rejects.toThrow("invalid_task_download");
   await expect(
-    browserDeviceRequest(upload({ downloadId: "d1", sourceScopeId: "s1" }, { downloadUpload: source })),
+    browserDeviceRequest(
+      upload({ downloadId: "d1", sourceScopeId: "s1" }, { downloadUpload: source }),
+    ),
   ).rejects.toBeInstanceOf(DeviceOperationNotAttempted);
 });
 
 it("uploads a chat attachment only while its bytes are the ones the task named", async () => {
   const bytes = new TextEncoder().encode("hello file");
-  const file = { id: "att-1", name: "a.txt", mimeType: "text/plain", byteSize: bytes.length, sha256: await sha(bytes) };
+  const file = {
+    id: "att-1",
+    name: "a.txt",
+    mimeType: "text/plain",
+    byteSize: bytes.length,
+    sha256: await sha(bytes),
+  };
   attachment.mockResolvedValue(new Blob([bytes]));
   const upload = (config: Record<string, unknown>, input: unknown = { attachmentId: "att-1" }) =>
     job({ operation: "browser.upload", input, config: { agentId: "a", ...config } });
@@ -129,9 +141,9 @@ it("uploads a chat attachment only while its bytes are the ones the task named",
   await expect(browserDeviceRequest(upload({ upload: { ...file, sha256: "0" } }))).rejects.toThrow(
     "task_file_changed",
   );
-  await expect(browserDeviceRequest(upload({ upload: file }, { attachmentId: "other" }))).rejects.toThrow(
-    "invalid_task_file",
-  );
+  await expect(
+    browserDeviceRequest(upload({ upload: file }, { attachmentId: "other" })),
+  ).rejects.toThrow("invalid_task_file");
   await expect(
     browserDeviceRequest(upload({ upload: { ...file, byteSize: 11 * 1024 * 1024 } })),
   ).rejects.toThrow("invalid_task_file");

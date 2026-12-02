@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { deleteMistyImage, uploadMistyImage } from "./misty_image_attachments";
-import type { MistyImageAttachment } from "../state/conversation_types";
+import type { MistyImageAttachment } from "@/features/agents/conversations/state/conversation_types";
 import {
   readMistyDraftAttachments,
   updateMistyDraftAttachments,

@@ -5,8 +5,8 @@ import {
   flushStreamedText,
   type MistyGet,
   type MistySet,
-} from "../state/misty_store_updates";
-import type { MistyState } from "../state/misty_state";
+} from "@/features/agents/conversations/state/misty_store_updates";
+import type { MistyState } from "@/features/agents/conversations/state/misty_state";
 
 function store(state: GlobalAiMessageState = "streaming") {
   let current = {

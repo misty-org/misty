@@ -26,14 +26,14 @@ use crate::app::runtime::MistyRuntime;
 
 pub const PROGRESS_EVENT: &str = "misty://worktree-progress";
 
+#[cfg(test)]
+#[allow(clippy::disallowed_methods)]
+mod commands_tests;
 mod create;
 mod helpers;
 mod pr;
 mod remove;
 mod repo;
-#[cfg(test)]
-#[allow(clippy::disallowed_methods)]
-mod commands_tests;
 #[cfg(test)]
 #[allow(clippy::disallowed_methods)]
 mod tests;

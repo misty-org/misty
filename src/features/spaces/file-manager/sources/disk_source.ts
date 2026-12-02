@@ -1,5 +1,5 @@
 import { disk, fileUrl } from "@/features/files";
-import { checkName, diskItem, type FileItem } from "../model";
+import { checkName, diskItem, type FileItem } from "@/features/spaces/file-manager/model";
 import type { FileSourceAdapter } from "./source_types";
 
 const pathOf = (item: FileItem) => (item.source.kind === "disk" ? item.source.entry.path : item.id);

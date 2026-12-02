@@ -1,4 +1,4 @@
-import type { SpaceChannelCategory, SpaceConversation } from "../../api/dto/entities";
+import type { SpaceChannelCategory, SpaceConversation } from "@/features/spaces/api/dto/entities";
 
 export interface ChannelCategoryGroup {
   category: SpaceChannelCategory;

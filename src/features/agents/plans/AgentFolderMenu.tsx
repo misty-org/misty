@@ -13,14 +13,14 @@ import {
   MenuTrigger,
   notify,
 } from "@misty/ui";
-import type { AgentScope } from "../personal/agent_scope";
+import type { AgentScope } from "@/features/agents/personal/agent_scope";
 import {
   agentsDeviceSnapshot,
   allowFolderChanges,
   shareFolder,
   stopFolderChanges,
-} from "../personal/use_agents_store";
-import { useConversationFolder } from "../shared-folders/use_conversation_folder";
+} from "@/features/agents/personal/use_agents_store";
+import { useConversationFolder } from "@/features/agents/shared-folders/use_conversation_folder";
 
 const none = "none";
 

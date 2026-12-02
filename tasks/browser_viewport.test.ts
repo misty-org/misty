@@ -16,11 +16,11 @@ const context = readFileSync(
   "utf8",
 );
 const sender = readFileSync(
-  new URL("../src-tauri/features/kiri/src/channel/macos.rs", import.meta.url),
+  new URL("../src-tauri/features/web_api/src/channel/macos.rs", import.meta.url),
   "utf8",
 ).match(/SENDER_SCRIPT: &str = "(.*)";/)[1];
 const script = viewport
-  .replace("__KIRI_HOST_SENDER_PLACEHOLDER__", sender)
+  .replace("__WEB_API_HOST_SENDER_PLACEHOLDER__", sender)
   .replace("__MISTY_BACKGROUND_PLACEHOLDER__", "")
   .replace("__MISTY_CONTEXT_MENU_PLACEHOLDER__", context)
   .replace("__MISTY_CONTEXT_SEMANTIC_PLACEHOLDER__", "() => null")

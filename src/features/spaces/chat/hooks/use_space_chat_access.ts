@@ -1,5 +1,5 @@
-import { useSpacesStore } from "../../list/use_spaces_store";
-import type { Space } from "../../api/dto/entities";
+import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
+import type { Space } from "@/features/spaces/api/dto/entities";
 
 export interface SpaceChatAccess {
   activeSpace: Space | undefined;

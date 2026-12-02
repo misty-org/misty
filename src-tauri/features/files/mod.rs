@@ -15,6 +15,7 @@
 //! The renderer's side is `src/features/files/api/disk.ts`, which names every command and shape.
 
 pub mod clipboard;
+pub mod drag_out;
 pub mod entry;
 mod fs_events;
 pub(crate) mod gated;
@@ -31,6 +32,9 @@ pub mod protocol;
 mod quick_look_thumbnail;
 pub mod registered_ops;
 pub mod runtime;
+pub mod share;
+#[cfg(windows)]
+pub(crate) mod shell_thumbnail;
 #[cfg(target_os = "macos")]
 mod system_thumbnail;
 pub mod terminal;
@@ -38,14 +42,10 @@ pub mod thumbnail_cache;
 pub mod transfer;
 pub mod trash;
 pub mod undo;
-pub mod drag_out;
 pub mod versions;
-pub mod share;
-#[cfg(windows)]
-pub(crate) mod shell_thumbnail;
-pub mod watch;
 #[cfg(target_os = "macos")]
 pub(crate) mod video_frames;
+pub mod watch;
 
 pub mod archive;
 pub mod arrange;

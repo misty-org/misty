@@ -8,7 +8,7 @@ import {
   type ReactNode,
 } from "react";
 import { ArrowLeft, RefreshCw, Smile, X } from "lucide-react";
-import type { SpaceMessage } from "../../api/dto/entities";
+import type { SpaceMessage } from "@/features/spaces/api/dto/entities";
 import {
   PaneLoading,
   ChannelDivider,
@@ -32,9 +32,9 @@ import {
 import { ChatAgentAvatar, ChatAvatar } from "./ChatAvatar";
 import { Span } from "./ChatMessageParts";
 import { isAgentAuthoredMessage } from "./message_text";
-import { useChatSidePanel } from "../chat_side_panel_store";
-import { ChatEmojiPicker } from "../emoji/ChatEmojiPicker";
-import { useSpaceChatDraft } from "../composer/use_space_chat_draft";
+import { useChatSidePanel } from "@/features/spaces/chat/chat_side_panel_store";
+import { ChatEmojiPicker } from "@/features/spaces/chat/emoji/ChatEmojiPicker";
+import { useSpaceChatDraft } from "@/features/spaces/chat/composer/use_space_chat_draft";
 
 const MAX_REPLY_LENGTH = 3000;
 

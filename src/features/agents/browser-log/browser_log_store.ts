@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { useContextPanel } from "../context-panel/context_panel_store";
+import { useContextPanel } from "@/features/agents/context-panel/context_panel_store";
 
 export interface OpenBrowserLog {
   runId: string;

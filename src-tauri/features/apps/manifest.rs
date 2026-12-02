@@ -307,7 +307,9 @@ mod tests {
         assert_eq!(manifest.collab, Some(CollabKind::Room));
         assert_eq!(manifest.mcp, Some(McpKind::Integration));
         assert_eq!(manifest.category, Some(Category::Canvas));
-        let older = AppManifest::parse(json(r#","mcp":"adapter","adapter":"misty/adapter.js""#).as_bytes()).unwrap();
+        let older =
+            AppManifest::parse(json(r#","mcp":"adapter","adapter":"misty/adapter.js""#).as_bytes())
+                .unwrap();
         assert_eq!(older.mcp, Some(McpKind::Integration));
         assert_eq!(older.integration.as_deref(), Some("misty/adapter.js"));
         assert_eq!(

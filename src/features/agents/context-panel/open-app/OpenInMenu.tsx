@@ -14,9 +14,9 @@ import {
   SplitButton,
   useNotice,
 } from "@misty/ui";
-import { useFolderSettings } from "../folders/folder_settings";
-import { useFilesStore } from "../files/files_store";
-import { isWithinDirectory } from "../files/repository_selection";
+import { useFolderSettings } from "@/features/agents/context-panel/folders/folder_settings";
+import { useFilesStore } from "@/features/agents/context-panel/files/files_store";
+import { isWithinDirectory } from "@/features/agents/context-panel/files/repository_selection";
 import {
   availableTargets,
   chosenTarget,

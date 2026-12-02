@@ -12,8 +12,8 @@ import {
   PropertyList,
 } from "@misty/ui";
 import { disk } from "@/features/files";
-import { messageOf } from "../format";
-import { newOpId } from "../use_operations";
+import { messageOf } from "@/features/spaces/file-manager/format";
+import { newOpId } from "@/features/spaces/file-manager/use_operations";
 
 export function SpeedDialog({
   path,

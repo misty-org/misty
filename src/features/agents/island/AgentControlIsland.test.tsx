@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { NoticeViewport } from "@misty/ui";
-import type * as LocalExecutionState from "../runs/local-execution/local_execution_state";
+import type * as LocalExecutionState from "@/features/agents/runs/local-execution/local_execution_state";
 const mocks = vi.hoisted(() => ({
   pause: vi.fn(),
   watch: vi.fn(() => vi.fn()),
@@ -23,11 +23,11 @@ vi.mock("@tauri-apps/api/window", () => ({
     },
   }),
 }));
-vi.mock("../runs/jobs/workspace_autopilot", () => ({
+vi.mock("@/features/agents/runs/jobs/workspace_autopilot", () => ({
   watchWorkspaceAutopilot: mocks.watch,
   autopilotStopShortcut: () => "Cmd+Shift+Escape",
 }));
-vi.mock("../runs/local-execution/local_execution_state", async (importOriginal) => {
+vi.mock("@/features/agents/runs/local-execution/local_execution_state", async (importOriginal) => {
   const { create } = await import("zustand");
   return {
     ...(await importOriginal<typeof LocalExecutionState>()),
@@ -36,7 +36,7 @@ vi.mock("../runs/local-execution/local_execution_state", async (importOriginal) 
     finishLocalExecution: mocks.finish,
   };
 });
-vi.mock("../runs/local-execution/local_execution_followups", () => ({
+vi.mock("@/features/agents/runs/local-execution/local_execution_followups", () => ({
   steerLocalExecution: mocks.steer,
   routeLocalFollowup: mocks.route,
   queueLocalFollowup: mocks.queue,
@@ -52,15 +52,17 @@ vi.mock("@/features/agents/conversations/state/use_misty_store", async () => {
     })),
   };
 });
-vi.mock("../personal/personal_agents_store", async () => {
+vi.mock("@/features/agents/personal/personal_agents_store", async () => {
   const { create } = await import("zustand");
   return { usePersonalAgentsStore: create(() => ({ agents: [{ id: "agent", name: "Misty" }] })) };
 });
-vi.mock("../runs/hosted-sessions/hosted_sessions_state", async () => {
+vi.mock("@/features/agents/runs/hosted-sessions/hosted_sessions_state", async () => {
   const { create } = await import("zustand");
   return { useHostedSessions: create(() => ({ sessions: [] as unknown[] })) };
 });
-vi.mock("../runs/hosted-sessions/hosted_sessions", () => ({ endHostedSession: mocks.endHosted }));
+vi.mock("@/features/agents/runs/hosted-sessions/hosted_sessions", () => ({
+  endHostedSession: mocks.endHosted,
+}));
 vi.mock("@/features/agents/interventions/store", async () => {
   const { create } = await import("zustand");
   return { useAgentInterventions: create(() => ({ items: [] as unknown[] })) };
@@ -74,8 +76,11 @@ vi.mock("@/features/agents/interventions/WaitingForYouCard", () => ({
 import { useAgentInterventions } from "@/features/agents/interventions/store";
 import { useMistyStore } from "@/features/agents/conversations/state/use_misty_store";
 import { AgentControlIsland } from "./AgentControlIsland";
-import { useHostedSessions } from "../runs/hosted-sessions/hosted_sessions_state";
-import { useLocalExecution, type Execution } from "../runs/local-execution/local_execution_state";
+import { useHostedSessions } from "@/features/agents/runs/hosted-sessions/hosted_sessions_state";
+import {
+  useLocalExecution,
+  type Execution,
+} from "@/features/agents/runs/local-execution/local_execution_state";
 
 const execution: Execution = {
   taskId: "task",

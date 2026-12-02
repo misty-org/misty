@@ -60,7 +60,11 @@ impl Fake {
     }
 
     pub(super) fn answer(&self, method: &str, value: Value) {
-        std::fs::write(self.dir.path().join(Self::file(method, "json")), value.to_string()).unwrap();
+        std::fs::write(
+            self.dir.path().join(Self::file(method, "json")),
+            value.to_string(),
+        )
+        .unwrap();
     }
 
     pub(super) fn refuse(&self, method: &str, message: &str) {
@@ -136,15 +140,27 @@ pub(super) fn rows(section: &Section) -> Vec<(String, String)> {
 #[tokio::test(flavor = "multi_thread")]
 async fn personality_reads_and_writes_codex_config() {
     let fake = Fake::new();
-    fake.answer("config/read", json!({ "config": { "personality": "friendly" } }));
+    fake.answer(
+        "config/read",
+        json!({ "config": { "personality": "friendly" } }),
+    );
     let (title, sections) = info(run(fake.context(None, ""), "personality").await.unwrap());
     assert_eq!(title, "Personality");
-    assert_eq!(rows(&sections[0])[0], ("Now".to_string(), "friendly".to_string()));
+    assert_eq!(
+        rows(&sections[0])[0],
+        ("Now".to_string(), "friendly".to_string())
+    );
     assert!(fake.dir.path().join("argv.log").exists());
 
-    assert!(run(fake.context(None, "grumpy"), "personality").await.is_err());
+    assert!(run(fake.context(None, "grumpy"), "personality")
+        .await
+        .is_err());
     assert_eq!(
-        notice(run(fake.context(None, " Pragmatic "), "personality").await.unwrap()),
+        notice(
+            run(fake.context(None, " Pragmatic "), "personality")
+                .await
+                .unwrap()
+        ),
         "Codex will answer in the pragmatic style from the next message."
     );
     assert!(fake.requests().contains(r#""keyPath":"personality""#));
@@ -170,17 +186,30 @@ async fn experimental_features_page_and_toggle() {
     assert_eq!(
         rows(&sections[0]),
         [
-            ("Web search".to_string(), "on · web_search · Search the web.".to_string()),
+            (
+                "Web search".to_string(),
+                "on · web_search · Search the web.".to_string()
+            ),
             ("plain".to_string(), "off · plain".to_string()),
         ]
     );
     assert_eq!(
-        notice(run(fake.context(None, "web_search off"), "experimental").await.unwrap()),
+        notice(
+            run(fake.context(None, "web_search off"), "experimental")
+                .await
+                .unwrap()
+        ),
         "Turned web_search off. Codex uses it from the next message."
     );
-    assert!(fake.requests().contains(r#""keyPath":"features.web_search""#));
-    assert!(run(fake.context(None, "old on"), "experimental").await.is_err());
-    assert!(run(fake.context(None, "web_search maybe"), "experimental").await.is_err());
+    assert!(fake
+        .requests()
+        .contains(r#""keyPath":"features.web_search""#));
+    assert!(run(fake.context(None, "old on"), "experimental")
+        .await
+        .is_err());
+    assert!(run(fake.context(None, "web_search maybe"), "experimental")
+        .await
+        .is_err());
 
     fake.answer("experimentalFeature/list", json!({ "data": [] }));
     assert_eq!(
@@ -200,7 +229,10 @@ async fn status_shows_the_chat_settings_and_account() {
         "account/read",
         json!({ "account": { "type": "chatgpt", "email": "ana@example.test", "planType": "pro" } }),
     );
-    fake.answer("thread/read", json!({ "thread": { "name": "Parser", "cwd": "/work" } }));
+    fake.answer(
+        "thread/read",
+        json!({ "thread": { "name": "Parser", "cwd": "/work" } }),
+    );
     let (title, sections) = info(run(fake.context(Some("t-1"), ""), "status").await.unwrap());
     assert_eq!(title, "Codex status");
     assert_eq!(
@@ -227,18 +259,30 @@ async fn status_shows_the_chat_settings_and_account() {
 
     for (account, said) in [
         (json!({ "account": { "type": "apiKey" } }), "API key"),
-        (json!({ "account": { "type": "amazonBedrock" } }), "Amazon Bedrock"),
-        (json!({ "requiresOpenaiAuth": false }), "Not needed for this provider"),
+        (
+            json!({ "account": { "type": "amazonBedrock" } }),
+            "Amazon Bedrock",
+        ),
+        (
+            json!({ "requiresOpenaiAuth": false }),
+            "Not needed for this provider",
+        ),
         (json!({}), "No"),
     ] {
         fake.answer("account/read", account);
         let (_, sections) = info(run(fake.context(None, ""), "status").await.unwrap());
-        assert_eq!(rows(&sections[0]), [("Thread".to_string(), "None yet".to_string())]);
+        assert_eq!(
+            rows(&sections[0]),
+            [("Thread".to_string(), "None yet".to_string())]
+        );
         assert_eq!(rows(&sections[2])[0].1, said);
     }
     fake.refuse("account/read", "not signed in");
     let (_, sections) = info(run(fake.context(None, ""), "status").await.unwrap());
-    assert_eq!(rows(&sections[2]), [("Account".to_string(), "not signed in".to_string())]);
+    assert_eq!(
+        rows(&sections[2]),
+        [("Account".to_string(), "not signed in".to_string())]
+    );
     fake.refuse("config/read", "");
     assert_eq!(
         run(fake.context(None, ""), "status").await.unwrap_err(),
@@ -290,7 +334,10 @@ async fn usage_shows_limits_and_tokens_in_each_view() {
             ("Resets available".to_string(), "2".to_string()),
         ]
     );
-    assert_eq!(sections[0].text.as_deref(), Some("Use a reset with /usage reset."));
+    assert_eq!(
+        sections[0].text.as_deref(),
+        Some("Use a reset with /usage reset.")
+    );
     assert_eq!(
         rows(&sections[1]),
         [
@@ -311,7 +358,11 @@ async fn usage_shows_limits_and_tokens_in_each_view() {
             ("Week of 2026-11-30".to_string(), "1,000".to_string()),
         ]
     );
-    let (_, sections) = info(run(fake.context(None, "cumulative"), "usage").await.unwrap());
+    let (_, sections) = info(
+        run(fake.context(None, "cumulative"), "usage")
+            .await
+            .unwrap(),
+    );
     assert_eq!(rows(&sections[0]).last().unwrap().1, "1,305");
     let (_, sections) = info(run(fake.context(None, "daily"), "usage").await.unwrap());
     assert_eq!(rows(&sections[0]).len(), 4);
@@ -321,17 +372,32 @@ async fn usage_shows_limits_and_tokens_in_each_view() {
     fake.refuse("account/rateLimits/read", "no limits here");
     let (_, sections) = info(run(fake.context(None, ""), "usage").await.unwrap());
     assert_eq!(sections[0].text.as_deref(), Some("no limits here"));
-    assert_eq!(sections[1].text.as_deref(), Some("Codex reported no token use."));
+    assert_eq!(
+        sections[1].text.as_deref(),
+        Some("Codex reported no token use.")
+    );
 
     for (outcome, said) in [
         ("reset", "Your usage limit was reset."),
-        ("nothingToReset", "Nothing to reset: you're within your limits."),
+        (
+            "nothingToReset",
+            "Nothing to reset: you're within your limits.",
+        ),
         ("noCredit", "You have no usage-limit resets left."),
         ("alreadyRedeemed", "That reset was already used."),
-        ("other", "Codex answered, but didn't say whether the limit was reset."),
+        (
+            "other",
+            "Codex answered, but didn't say whether the limit was reset.",
+        ),
     ] {
-        fake.answer("account/rateLimitResetCredit/consume", json!({ "outcome": outcome }));
-        assert_eq!(notice(run(fake.context(None, "reset"), "usage").await.unwrap()), said);
+        fake.answer(
+            "account/rateLimitResetCredit/consume",
+            json!({ "outcome": outcome }),
+        );
+        assert_eq!(
+            notice(run(fake.context(None, "reset"), "usage").await.unwrap()),
+            said
+        );
     }
 }
 
@@ -351,16 +417,27 @@ async fn memories_show_and_change_codex_settings_and_the_thread() {
             ("Make new memories".to_string(), "Codex default".to_string()),
         ]
     );
-    assert!(notice(run(fake.context(Some("t-1"), "on"), "memories").await.unwrap())
-        .starts_with("Memories are on"));
+    assert!(notice(
+        run(fake.context(Some("t-1"), "on"), "memories")
+            .await
+            .unwrap()
+    )
+    .starts_with("Memories are on"));
     assert!(fake.requests().contains(r#""keyPath":"features.memories""#));
     assert!(fake.calls().contains(&"thread/memoryMode/set".to_string()));
 
     fake.refuse_once("thread/memoryMode/set", "thread not found");
-    assert!(notice(run(fake.context(Some("t-1"), "off"), "memories").await.unwrap())
-        .starts_with("Memories are off"));
+    assert!(notice(
+        run(fake.context(Some("t-1"), "off"), "memories")
+            .await
+            .unwrap()
+    )
+    .starts_with("Memories are off"));
     let calls = fake.calls();
-    let resumed = calls.iter().rposition(|call| call == "thread/resume").unwrap();
+    let resumed = calls
+        .iter()
+        .rposition(|call| call == "thread/resume")
+        .unwrap();
     assert_eq!(calls[resumed + 1], "thread/memoryMode/set");
 
     assert_eq!(
@@ -394,10 +471,19 @@ async fn debug_config_names_every_layer_and_requirement() {
     assert_eq!(
         rows(&sections[0]),
         [
-            ("Launch flags".to_string(), "Codex's command line".to_string()),
-            ("Project".to_string(), "/work/.codex · off: untrusted".to_string()),
+            (
+                "Launch flags".to_string(),
+                "Codex's command line".to_string()
+            ),
+            (
+                "Project".to_string(),
+                "/work/.codex · off: untrusted".to_string()
+            ),
             ("User".to_string(), "~/.codex/config.toml".to_string()),
-            ("Managed by MDM".to_string(), "com.openai.codex · config".to_string()),
+            (
+                "Managed by MDM".to_string(),
+                "com.openai.codex · config".to_string()
+            ),
             ("Layer".to_string(), "Layer".to_string()),
         ]
     );
@@ -407,7 +493,10 @@ async fn debug_config_names_every_layer_and_requirement() {
     );
     assert_eq!(
         rows(&sections[2]),
-        [("allowedSandboxModes".to_string(), r#"["read-only"]"#.to_string())]
+        [(
+            "allowedSandboxModes".to_string(),
+            r#"["read-only"]"#.to_string()
+        )]
     );
 
     fake.answer("configRequirements/read", json!({}));
@@ -418,7 +507,10 @@ async fn debug_config_names_every_layer_and_requirement() {
     );
     fake.refuse("configRequirements/read", "unsupported");
     let (_, sections) = info(run(fake.context(None, ""), "debug-config").await.unwrap());
-    assert_eq!(sections.last().unwrap().text.as_deref(), Some("unsupported"));
+    assert_eq!(
+        sections.last().unwrap().text.as_deref(),
+        Some("unsupported")
+    );
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -444,7 +536,10 @@ async fn hooks_list_each_folders_hooks_and_problems() {
     assert_eq!(
         rows(&sections[0]),
         [
-            ("PreToolUse".to_string(), "./check.sh · project · matches shell".to_string()),
+            (
+                "PreToolUse".to_string(),
+                "./check.sh · project · matches shell".to_string()
+            ),
             ("Stop".to_string(), "prompt · user · off".to_string()),
         ]
     );
@@ -473,8 +568,19 @@ fn numbers_amounts_and_times_read_plainly() {
 async fn thread_commands_need_a_thread_first() {
     let fake = Fake::new();
     for name in [
-        "rename", "fork", "side", "btw", "archive", "approve", "delete", "goal", "ps", "stop",
-        "agent", "subagents", "rollout",
+        "rename",
+        "fork",
+        "side",
+        "btw",
+        "archive",
+        "approve",
+        "delete",
+        "goal",
+        "ps",
+        "stop",
+        "agent",
+        "subagents",
+        "rollout",
     ] {
         assert_eq!(
             notice(run(fake.context(None, "x"), name).await.unwrap()),
@@ -494,7 +600,10 @@ async fn thread_commands_need_a_thread_first() {
 #[tokio::test(flavor = "multi_thread")]
 async fn renaming_archiving_and_deleting_reload_a_thread_codex_forgot() {
     let fake = Fake::new();
-    match run(fake.context(Some("t-1"), "  Parser fix "), "rename").await.unwrap() {
+    match run(fake.context(Some("t-1"), "  Parser fix "), "rename")
+        .await
+        .unwrap()
+    {
         Output::Rename { title } => assert_eq!(title, "Parser fix"),
         other => panic!("{other:?}"),
     }
@@ -509,11 +618,15 @@ async fn renaming_archiving_and_deleting_reload_a_thread_codex_forgot() {
         fake.calls()[1..],
         ["thread/archive", "thread/resume", "thread/archive"]
     );
-    assert!(notice(run(fake.context(Some("t-1"), ""), "delete").await.unwrap())
-        .starts_with("Deleted this Codex thread"));
+    assert!(
+        notice(run(fake.context(Some("t-1"), ""), "delete").await.unwrap())
+            .starts_with("Deleted this Codex thread")
+    );
     fake.refuse("thread/delete", "permission denied");
     assert_eq!(
-        run(fake.context(Some("t-1"), ""), "delete").await.unwrap_err(),
+        run(fake.context(Some("t-1"), ""), "delete")
+            .await
+            .unwrap_err(),
         "permission denied"
     );
     assert_eq!(
@@ -525,9 +638,19 @@ async fn renaming_archiving_and_deleting_reload_a_thread_codex_forgot() {
 #[tokio::test(flavor = "multi_thread")]
 async fn forking_hands_back_the_new_thread_and_the_prompt() {
     let fake = Fake::new();
-    fake.answer("thread/fork", json!({ "thread": { "id": "t-2", "name": "Copy" } }));
-    match run(fake.context(Some("t-1"), " go on "), "fork").await.unwrap() {
-        Output::Fork { session, title, prompt } => {
+    fake.answer(
+        "thread/fork",
+        json!({ "thread": { "id": "t-2", "name": "Copy" } }),
+    );
+    match run(fake.context(Some("t-1"), " go on "), "fork")
+        .await
+        .unwrap()
+    {
+        Output::Fork {
+            session,
+            title,
+            prompt,
+        } => {
             assert_eq!(session, "t-2");
             assert_eq!(title.as_deref(), Some("Copy"));
             assert_eq!(prompt.as_deref(), Some("go on"));
@@ -536,7 +659,9 @@ async fn forking_hands_back_the_new_thread_and_the_prompt() {
     }
     fake.answer("thread/fork", json!({ "thread": {} }));
     assert_eq!(
-        run(fake.context(Some("t-1"), ""), "fork").await.unwrap_err(),
+        run(fake.context(Some("t-1"), ""), "fork")
+            .await
+            .unwrap_err(),
         "Codex made no thread for the fork."
     );
 }
@@ -554,7 +679,11 @@ async fn a_side_question_runs_in_a_throwaway_thread_and_returns_its_answer() {
             json!({ "jsonrpc": "2.0", "method": "turn/completed", "params": { "threadId": "side-1", "turn": { "status": "completed" } } }),
         ],
     );
-    let (title, sections) = info(run(fake.context(Some("t-1"), "what is it?"), "btw").await.unwrap());
+    let (title, sections) = info(
+        run(fake.context(Some("t-1"), "what is it?"), "btw")
+            .await
+            .unwrap(),
+    );
     assert_eq!(title, "Side question");
     assert_eq!(sections[0].heading.as_deref(), Some("what is it?"));
     assert_eq!(sections[0].text.as_deref(), Some("It is 42."));
@@ -565,7 +694,9 @@ async fn a_side_question_runs_in_a_throwaway_thread_and_returns_its_answer() {
         &[json!({ "jsonrpc": "2.0", "method": "turn/completed", "params": { "threadId": "side-1", "turn": { "status": "failed", "error": { "message": "quota" } } } })],
     );
     assert_eq!(
-        run(fake.context(Some("t-1"), "again?"), "side").await.unwrap_err(),
+        run(fake.context(Some("t-1"), "again?"), "side")
+            .await
+            .unwrap_err(),
         "quota"
     );
     fake.then_notify(
@@ -573,12 +704,16 @@ async fn a_side_question_runs_in_a_throwaway_thread_and_returns_its_answer() {
         &[json!({ "jsonrpc": "2.0", "method": "turn/completed", "params": { "threadId": "side-1", "turn": { "status": "completed" } } })],
     );
     assert_eq!(
-        run(fake.context(Some("t-1"), "silent?"), "side").await.unwrap_err(),
+        run(fake.context(Some("t-1"), "silent?"), "side")
+            .await
+            .unwrap_err(),
         "Codex finished without an answer."
     );
     fake.answer("thread/fork", json!({}));
     assert_eq!(
-        run(fake.context(Some("t-1"), "q"), "side").await.unwrap_err(),
+        run(fake.context(Some("t-1"), "q"), "side")
+            .await
+            .unwrap_err(),
         "Codex made no thread for the side question."
     );
 }
@@ -600,7 +735,10 @@ async fn goals_are_read_set_paused_and_cleared() {
             ("Tokens used".to_string(), "12,000 of 50,000".to_string()),
         ]
     );
-    fake.answer("thread/goal/set", json!({ "goal": { "objective": "x", "tokensUsed": 5 } }));
+    fake.answer(
+        "thread/goal/set",
+        json!({ "goal": { "objective": "x", "tokensUsed": 5 } }),
+    );
     for args in ["pause", "resume", "Write the docs"] {
         let (_, sections) = info(run(fake.context(Some("t-1"), args), "goal").await.unwrap());
         assert_eq!(rows(&sections[0])[1].1, "unknown");
@@ -611,12 +749,18 @@ async fn goals_are_read_set_paused_and_cleared() {
     assert!(requests.contains(r#""status":"active""#));
     assert!(requests.contains(r#""objective":"Write the docs""#));
     assert_eq!(
-        notice(run(fake.context(Some("t-1"), "clear"), "goal").await.unwrap()),
+        notice(
+            run(fake.context(Some("t-1"), "clear"), "goal")
+                .await
+                .unwrap()
+        ),
         "Cleared the goal."
     );
     fake.answer("thread/goal/get", json!({ "goal": null }));
-    assert!(notice(run(fake.context(Some("t-1"), ""), "goal").await.unwrap())
-        .starts_with("No goal is set."));
+    assert!(
+        notice(run(fake.context(Some("t-1"), ""), "goal").await.unwrap())
+            .starts_with("No goal is set.")
+    );
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -650,22 +794,37 @@ async fn background_terminals_subagents_and_the_rollout_are_listed() {
             { "id": "t-9" },
         ]}),
     );
-    let (_, sections) = info(run(fake.context(Some("t-1"), ""), "subagents").await.unwrap());
+    let (_, sections) = info(
+        run(fake.context(Some("t-1"), ""), "subagents")
+            .await
+            .unwrap(),
+    );
     assert_eq!(
         rows(&sections[0]),
         [
-            ("Scout".to_string(), "explorer · Looking at the parser".to_string()),
+            (
+                "Scout".to_string(),
+                "explorer · Looking at the parser".to_string()
+            ),
             ("t-9".to_string(), String::new()),
         ]
     );
 
-    assert!(notice(run(fake.context(Some("t-1"), ""), "rollout").await.unwrap())
-        .starts_with("Codex hasn't written"));
-    fake.answer("thread/read", json!({ "thread": { "path": "/home/.codex/sessions/r.jsonl" } }));
+    assert!(
+        notice(run(fake.context(Some("t-1"), ""), "rollout").await.unwrap())
+            .starts_with("Codex hasn't written")
+    );
+    fake.answer(
+        "thread/read",
+        json!({ "thread": { "path": "/home/.codex/sessions/r.jsonl" } }),
+    );
     let (_, sections) = info(run(fake.context(Some("t-1"), ""), "rollout").await.unwrap());
     assert_eq!(
         rows(&sections[0]),
-        [("File".to_string(), "/home/.codex/sessions/r.jsonl".to_string())]
+        [(
+            "File".to_string(),
+            "/home/.codex/sessions/r.jsonl".to_string()
+        )]
     );
 }
 
@@ -717,20 +876,27 @@ async fn mcp_lists_servers_briefly_or_with_every_tool() {
     assert!(run(fake.context(None, "login"), "mcp").await.is_err());
     assert!(run(fake.context(None, "restart"), "mcp").await.is_err());
     assert_eq!(
-        run(fake.context(None, "login github"), "mcp").await.unwrap_err(),
+        run(fake.context(None, "login github"), "mcp")
+            .await
+            .unwrap_err(),
         "Codex gave no sign-in page for this server."
     );
     fake.answer(
         "mcpServer/oauth/login",
         json!({ "authorizationUrl": "https://auth.test/start" }),
     );
-    match run(fake.context(None, "login github"), "mcp").await.unwrap() {
+    match run(fake.context(None, "login github"), "mcp")
+        .await
+        .unwrap()
+    {
         Output::Open { target } => assert_eq!(target, "url:https://auth.test/start"),
         other => panic!("{other:?}"),
     }
     fake.refuse("mcpServer/oauth/login", "no such server");
     assert_eq!(
-        run(fake.context(None, "login nope"), "mcp").await.unwrap_err(),
+        run(fake.context(None, "login nope"), "mcp")
+            .await
+            .unwrap_err(),
         "no such server"
     );
 }
@@ -739,7 +905,11 @@ async fn mcp_lists_servers_briefly_or_with_every_tool() {
 async fn apps_list_what_is_installed_and_callable() {
     let fake = Fake::new();
     let (_, sections) = info(run(fake.context(None, ""), "apps").await.unwrap());
-    assert!(sections[0].text.as_deref().unwrap().starts_with("No apps are installed."));
+    assert!(sections[0]
+        .text
+        .as_deref()
+        .unwrap()
+        .starts_with("No apps are installed."));
     fake.answer(
         "app/installed",
         json!({ "apps": [

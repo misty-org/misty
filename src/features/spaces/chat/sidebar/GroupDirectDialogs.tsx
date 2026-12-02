@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { spacesApi } from "../../api/api";
-import type { SpaceConversation, SpaceMember } from "../../api/dto/entities";
+import { spacesAPI } from "@/features/spaces/api/api";
+import type { SpaceConversation, SpaceMember } from "@/features/spaces/api/dto/entities";
 import { SystemErrorNotice } from "@/shared/platform/system_errors";
 import {
   Button,
@@ -12,7 +12,7 @@ import {
   ListRow,
   Text,
 } from "@misty/ui";
-import type { MentionableAgent } from "../use_space_message_spans_store";
+import type { MentionableAgent } from "@/features/spaces/chat/use_space_message_spans_store";
 
 const maxMembers = 10;
 
@@ -47,7 +47,7 @@ export function AddPeopleDialog({
     setSaving(true);
     setError("");
     try {
-      onChanged(await spacesApi.addConversationMembers(spaceId, conversation.id, picked));
+      onChanged(await spacesAPI.addConversationMembers(spaceId, conversation.id, picked));
       setPicked([]);
       onOpenChange(false);
     } catch (reason) {
@@ -138,9 +138,9 @@ export function ConversationAgentsDialog({
     setError("");
     try {
       if (listed.has(agent.agent_id))
-        await spacesApi.removeConversationAgent(spaceId, conversation.id, agent.agent_id);
+        await spacesAPI.removeConversationAgent(spaceId, conversation.id, agent.agent_id);
       else
-        await spacesApi.addConversationAgent(
+        await spacesAPI.addConversationAgent(
           spaceId,
           conversation.id,
           agent.agent_id,

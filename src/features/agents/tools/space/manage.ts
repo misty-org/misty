@@ -1,4 +1,4 @@
-import type { LocalToolHandler, LocalToolRequest } from "../host";
+import type { LocalToolHandler, LocalToolRequest } from "@/features/agents/tools/host";
 import {
   readRoute,
   refuse,

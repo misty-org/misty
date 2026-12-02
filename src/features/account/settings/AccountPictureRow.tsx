@@ -1,8 +1,8 @@
-import { accountApi } from "../api/api";
-import type { AccountMeResponse } from "../api/account_types";
-import { useAccountAvatarUrl } from "../hooks/use_account_avatar_url";
-import { useAccountPictureEditor } from "../hooks/UseAccountPictureEditor";
-import { useUserStore } from "../sessions/use_user_store";
+import { accountAPI } from "@/features/account/api/api";
+import type { AccountMeResponse } from "@/features/account/api/account_types";
+import { useAccountAvatarUrl } from "@/features/account/hooks/use_account_avatar_url";
+import { useAccountPictureEditor } from "@/features/account/hooks/UseAccountPictureEditor";
+import { useUserStore } from "@/features/account/sessions/use_user_store";
 import { Avatar, AvatarFallback, AvatarImage, Button, FaceEdit, notify } from "@misty/ui";
 import { useState } from "react";
 import { DesktopSettingsRow as Row } from "@/features/settings";
@@ -15,7 +15,7 @@ export function AccountPictureRow({ account }: { account: AccountMeResponse }) {
   const remove = async () => {
     setRemoving(true);
     try {
-      const { avatar_version } = await accountApi.removeAvatar();
+      const { avatar_version } = await accountAPI.removeAvatar();
       useUserStore.getState().patchMe({ avatar_version });
     } catch (cause) {
       notify({

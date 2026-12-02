@@ -1,9 +1,9 @@
-import { newLocalConversation } from "../conversations/state/local_conversation";
-import { useMistyStore } from "../conversations/state/use_misty_store";
-import { usePersonalAgentsStore } from "../personal/personal_agents_store";
-import { projectWithPlace } from "../projects/project_place";
-import { useChatFolders } from "../shared-folders/chat_folder";
-import { handOff } from "../tutor/cursor/tutor_handoff";
+import { newLocalConversation } from "@/features/agents/conversations/state/local_conversation";
+import { useMistyStore } from "@/features/agents/conversations/state/use_misty_store";
+import { usePersonalAgentsStore } from "@/features/agents/personal/personal_agents_store";
+import { projectWithPlace } from "@/features/agents/projects/project_place";
+import { useChatFolders } from "@/features/agents/shared-folders/chat_folder";
+import { handOff } from "@/features/agents/tutor/cursor/tutor_handoff";
 
 export async function startTaskThread(input: {
   agentId: string;

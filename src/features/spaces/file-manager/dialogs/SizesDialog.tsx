@@ -15,10 +15,10 @@ import {
   Meter,
   RowGroup,
 } from "@misty/ui";
-import { disk, sourcesApi } from "@/features/files";
-import { countText, formatBytes, messageOf } from "../format";
-import { nameOf, parentOf } from "../model";
-import { newOpId } from "../use_operations";
+import { disk, sourcesAPI } from "@/features/files";
+import { countText, formatBytes, messageOf } from "@/features/spaces/file-manager/format";
+import { nameOf, parentOf } from "@/features/spaces/file-manager/model";
+import { newOpId } from "@/features/spaces/file-manager/use_operations";
 
 export type SizesRoot =
   { kind: "disk"; path: string } | { kind: "source"; source: string; name: string; path: string };
@@ -39,7 +39,7 @@ export function SizesDialog({ root, onClose }: { root: SizesRoot; onClose(): voi
     setParts(null);
     setError("");
     const asked =
-      root.kind === "disk" ? disk.sizeTree(at, opId) : sourcesApi.sizeTree(root.source, at);
+      root.kind === "disk" ? disk.sizeTree(at, opId) : sourcesAPI.sizeTree(root.source, at);
     void asked.then(
       (found) => live && setParts(found),
       (cause) => live && setError(messageOf(cause, "Sizes couldn't be measured.")),

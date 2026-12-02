@@ -186,7 +186,7 @@ export type SourceTransfer =
 
 export const sourcesEvent = "sources://changed";
 
-export const sourcesApi = {
+export const sourcesAPI = {
   places: () => invoke<SourcePlaces>("sources_places"),
   addFolder: (path: string, contents: boolean) =>
     invoke<Source>("sources_add_folder", { path, contents }),

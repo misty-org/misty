@@ -1,8 +1,8 @@
 import { useState } from "react";
-import { MistyMarkdown } from "../runs/markdown/MistyMarkdown";
+import { MistyMarkdown } from "@/features/agents/runs/markdown/MistyMarkdown";
 import { Button, Text } from "@misty/ui";
-import { ErrorNotice } from "../conversations/ErrorNotice";
-import { StatusRow, StatusTable } from "../progress/StatusTable";
+import { ErrorNotice } from "@/features/agents/conversations/ErrorNotice";
+import { StatusRow, StatusTable } from "@/features/agents/progress/StatusTable";
 import { AgentPlanEditor } from "./AgentPlanEditor";
 import { PlanRiskTag } from "./PlanRiskTag";
 import { useCollaborationStore } from "./store";

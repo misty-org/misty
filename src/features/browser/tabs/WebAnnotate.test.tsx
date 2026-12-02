@@ -1,13 +1,14 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { AnnotationMark } from "@misty/ui";
+import type * as UiModule from "@misty/ui";
 
 const invoke = vi.hoisted(() => vi.fn());
 const notify = vi.hoisted(() => vi.fn());
 const renderAnnotatedPicture = vi.hoisted(() => vi.fn());
 vi.mock("@tauri-apps/api/core", () => ({ invoke }));
 vi.mock("@misty/ui", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@misty/ui")>()),
+  ...(await importOriginal<typeof UiModule>()),
   notify,
   renderAnnotatedPicture,
   AnnotationCanvas: (props: {

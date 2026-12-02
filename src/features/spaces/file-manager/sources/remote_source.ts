@@ -1,5 +1,5 @@
-import { sourceFileUrl, sourcesApi } from "@/features/files";
-import type { FileItem } from "../model";
+import { sourceFileUrl, sourcesAPI } from "@/features/files";
+import type { FileItem } from "@/features/spaces/file-manager/model";
 import type { Failure } from "@/features/files";
 import { failuresOf, headOf, type FileSourceAdapter } from "./source_types";
 
@@ -18,7 +18,7 @@ const reading = {
   readHead: async (item: FileItem, limit: number) => {
     const remote = remoteOf(item);
     if (!remote) throw new Error("That isn't in a place Misty reaches.");
-    const bytes = await sourcesApi.read(remote.id, remote.path, 0, limit + 1);
+    const bytes = await sourcesAPI.read(remote.id, remote.path, 0, limit + 1);
     return headOf(bytes, item.size, limit);
   },
 } as const;
@@ -41,13 +41,13 @@ export const cloudSource: FileSourceAdapter = {
   rename: async (item, name) => {
     const remote = remoteOf(item);
     if (!remote) throw new Error("This item can't be renamed here.");
-    const renamed = await sourcesApi.rename(remote.id, remote.path, name);
+    const renamed = await sourcesAPI.rename(remote.id, remote.path, name);
     return `${remote.id}:${renamed}`;
   },
   trash: async (items) => {
     const failed: Failure[] = [];
     for (const [id, paths] of bySourceId(items))
-      failed.push(...failuresOf(await sourcesApi.trash(id, paths)));
+      failed.push(...failuresOf(await sourcesAPI.trash(id, paths)));
     return failed;
   },
 };
@@ -58,12 +58,12 @@ export async function createInSource(
   kind: "folder" | "file",
   name: string,
 ): Promise<string> {
-  const made = await sourcesApi.create(source, folder, name, kind);
+  const made = await sourcesAPI.create(source, folder, name, kind);
   return `${source}:${made.path}`;
 }
 
 export async function openRemote(item: FileItem): Promise<string> {
   const remote = remoteOf(item);
   if (!remote) throw new Error("That isn't in a place Misty reaches.");
-  return sourcesApi.openCopy(remote.id, remote.path);
+  return sourcesAPI.openCopy(remote.id, remote.path);
 }

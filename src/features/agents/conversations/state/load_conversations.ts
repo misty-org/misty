@@ -1,6 +1,6 @@
 import { subscribeAgentsInvocation as subscribeToAiInvocation } from "@/features/agents/agents_runtime";
-import { adoptSignedOutAgents } from "../../personal/agent_account";
-import { followAddress } from "../../runs/local-run/local_run_parts";
+import { adoptSignedOutAgents } from "@/features/agents/personal/agent_account";
+import { followAddress } from "@/features/agents/runs/local-run/local_run_parts";
 import type { MistyState } from "./misty_state";
 import {
   applyGlobalInvocationEvent,
@@ -10,11 +10,11 @@ import {
   type MistyGet,
   type MistySet,
 } from "./misty_store_updates";
-import { settleRun } from "../ask/settle_run";
-import { useCollaborationStore } from "../../plans/agent_collaboration";
+import { settleRun } from "@/features/agents/conversations/ask/settle_run";
+import { useCollaborationStore } from "@/features/agents/plans/agent_collaboration";
 import { keepUnchangedChats, localChats, markStoredChats } from "./local_chats";
 import { syncLocalChats } from "./local_chat_sync";
-import { submissionEpoch } from "../ask/misty_submission_epoch";
+import { submissionEpoch } from "@/features/agents/conversations/ask/misty_submission_epoch";
 
 let retryTimer: ReturnType<typeof setTimeout> | null = null;
 let retryAttempt = 0;

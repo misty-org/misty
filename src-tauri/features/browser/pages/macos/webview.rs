@@ -58,7 +58,7 @@ pub(crate) fn configure_browser_webview(
     webview: &Webview,
     native_live_resize: bool,
 ) -> Result<(), String> {
-    kiri::engine::deny_permission_requests(webview)?;
+    web_api::engine::deny_permission_requests(webview)?;
     configure_page_view(webview, native_live_resize)
 }
 
@@ -145,7 +145,7 @@ pub(crate) fn configure_browser_webview(
     webview: &Webview,
     _native_live_resize: bool,
 ) -> Result<(), String> {
-    kiri::engine::deny_permission_requests(webview)
+    web_api::engine::deny_permission_requests(webview)
 }
 
 #[cfg(not(target_os = "macos"))]

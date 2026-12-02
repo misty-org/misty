@@ -1,9 +1,9 @@
 import { useState } from "react";
-import { accountApi } from "../api/api";
+import { accountAPI } from "@/features/account/api/api";
 import { accountClosingMessage, useAccountClosing } from "@/api/client/account_limits";
 import { useNotice } from "@misty/ui";
-import { AccountExportDialog } from "../export/AccountExportDialog";
-import { useAuth } from "../sessions/auth_state";
+import { AccountExportDialog } from "@/features/account/export/AccountExportDialog";
+import { useAuth } from "@/features/account/sessions/auth_state";
 
 export function AccountClosingNotice() {
   const deleteAt = useAccountClosing((state) => state.deleteAt);
@@ -13,7 +13,7 @@ export function AccountClosingNotice() {
   const [google, setGoogle] = useState(false);
   const openExport = () => {
     setExporting(true);
-    void accountApi
+    void accountAPI
       .me()
       .then((me) => setGoogle(me.provider === "google"))
       .catch(() => undefined);

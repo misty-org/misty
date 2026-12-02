@@ -1,5 +1,5 @@
-import type { CollaborationEvent } from "../../plans/agent_collaboration";
-import type { AppRequest } from "../../connected-apps/api";
+import type { CollaborationEvent } from "@/features/agents/plans/agent_collaboration";
+import type { AppRequest } from "@/features/agents/connected-apps/api";
 
 import type { ScreenRequest, AiArtifact, AiCitation, MistyUndoReceipt } from "./invocation_types";
 

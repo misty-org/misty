@@ -50,8 +50,8 @@ vi.mock("./call_room", () => room);
 const support = vi.hoisted(() => ({ on: true }));
 vi.mock("./call_support", () => ({ callEncryptionSupported: () => support.on }));
 
-vi.mock("../api", () => ({ directApi: { ringDm: vi.fn(() => Promise.resolve()) } }));
-vi.mock("../direct_data", () => ({
+vi.mock("@/features/direct/api", () => ({ directAPI: { ringDm: vi.fn(() => Promise.resolve()) } }));
+vi.mock("@/features/direct/direct_data", () => ({
   peekDm: () => undefined,
   dmPath: (dmId: string) => `/dm/${dmId}`,
 }));
@@ -60,7 +60,7 @@ const ui = vi.hoisted(() => ({ notify: vi.fn() }));
 vi.mock("@misty/ui", async (original) => ({ ...(await original<object>()), notify: ui.notify }));
 
 import { useVoicePresence } from "@/features/spaces";
-import { useDirectAccount } from "../direct_account";
+import { useDirectAccount } from "@/features/direct/direct_account";
 import { useCallSession } from "./call_session_store";
 import { useCallStore, voiceRoom } from "./call_store";
 import {

@@ -1,10 +1,10 @@
 import { useNotice } from "@misty/ui";
 import { useEffect, useState } from "react";
-import { aiSurfaceApi } from "../runs/invocations/api";
-import { type ScreenLocation } from "../runs/invocations/ai_settings_types";
+import { aiSurfaceAPI } from "@/features/agents/runs/invocations/api";
+import { type ScreenLocation } from "@/features/agents/runs/invocations/ai_settings_types";
 import { DesktopSettingsRow } from "@/features/settings";
-import { ChoiceControl, SwitchControl } from "../../settings/SettingsControls";
-import { setKeepAwakeForAgents } from "../runs/jobs/keep_awake";
+import { ChoiceControl, SwitchControl } from "@/features/settings/SettingsControls";
+import { setKeepAwakeForAgents } from "@/features/agents/runs/jobs/keep_awake";
 
 const options: { value: ScreenLocation; label: string }[] = [
   { value: "window", label: "New tab" },
@@ -18,7 +18,7 @@ export function ScreenLocationSection() {
   const [error, setError] = useState("");
   useEffect(() => {
     let live = true;
-    aiSurfaceApi
+    aiSurfaceAPI
       .settings()
       .then((result) => {
         if (!live) return;
@@ -35,7 +35,7 @@ export function ScreenLocationSection() {
     setWorking(true);
     setError("");
     try {
-      const { settings } = await aiSurfaceApi.updateScreenLocation(value);
+      const { settings } = await aiSurfaceAPI.updateScreenLocation(value);
       setLocation(settings.screen_location === "ask" ? "ask" : "window");
     } catch {
       setError("The screen preference could not be saved. Try again.");
@@ -48,7 +48,7 @@ export function ScreenLocationSection() {
     setWorking(true);
     setError("");
     try {
-      const { settings } = await aiSurfaceApi.updateKeepAwake(value);
+      const { settings } = await aiSurfaceAPI.updateKeepAwake(value);
       const next = settings.keep_awake_for_agents ?? value;
       setKeepAwake(next);
       setKeepAwakeForAgents(next);

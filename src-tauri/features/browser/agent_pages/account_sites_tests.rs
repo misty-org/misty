@@ -54,7 +54,12 @@ fn always_allowing_a_site_holds_for_that_account_and_agent_only() {
     assert!(account_site_granted(&store, "ana", "scout", MAIL));
     assert!(!account_site_granted(&store, "ben", "scout", MAIL));
     assert!(!account_site_granted(&store, "ana", "writer", MAIL));
-    assert!(!account_site_granted(&store, "ana", "scout", "https://calendar.example.com"));
+    assert!(!account_site_granted(
+        &store,
+        "ana",
+        "scout",
+        "https://calendar.example.com"
+    ));
     assert!(!account_site_granted(&store, "", "scout", MAIL));
 }
 
@@ -63,7 +68,12 @@ fn a_plain_http_site_is_never_allowed_for_good() {
     let (_directory, store) = store();
     always_allow(&store, "ana", "scout", "http://mail.example.com");
 
-    assert!(!account_site_granted(&store, "ana", "scout", "http://mail.example.com"));
+    assert!(!account_site_granted(
+        &store,
+        "ana",
+        "scout",
+        "http://mail.example.com"
+    ));
 }
 
 #[test]
@@ -113,7 +123,11 @@ fn every_web_page_in_the_persons_own_tab_is_gated_but_never_an_app_or_agent_page
     let mail = Url::parse("https://mail.example.com/").unwrap();
     assert!(!gated("app-whiteboard-1", &mail));
     assert!(!gated("agent-research", &mail));
-    for page in ["file:///Users/ana/notes.txt", "data:text/html,hi", "misty://settings"] {
+    for page in [
+        "file:///Users/ana/notes.txt",
+        "data:text/html,hi",
+        "misty://settings",
+    ] {
         assert!(!gated("web-7", &Url::parse(page).unwrap()), "{page}");
     }
 }

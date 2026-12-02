@@ -3,8 +3,8 @@ import { useEffect, useRef, useState } from "react";
 import { usePresentedPageHost } from "@/features/browser";
 import { useBrowserRuntimeStore } from "@/features/app-windows";
 import { PaneLoading, Surface, Text } from "@misty/ui";
-import { loadRunEntry } from "../tools/run_contexts";
-import { agentTab, setShownAgentTab, wakeAgentTab } from "../tabs/agent_tabs";
+import { loadRunEntry } from "@/features/agents/tools/run_contexts";
+import { agentTab, setShownAgentTab, wakeAgentTab } from "@/features/agents/tabs/agent_tabs";
 import { useAgentBrowser } from "./agent_browser_store";
 import { agentPageKey, useAgentPageGeometry } from "./use_agent_page_geometry";
 

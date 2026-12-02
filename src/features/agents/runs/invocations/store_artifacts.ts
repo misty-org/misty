@@ -1,10 +1,10 @@
-import { aiSurfaceApi } from "./api";
+import { aiSurfaceAPI } from "./api";
 import { failInvocation, patchArtifact } from "./store_runtime";
 import type { MistyUndoReceipt } from "./invocation_types";
 
 import type { StoreApi } from "zustand";
 import type { AiSurfaceState } from "./store";
-import { assertMistyAvailable } from "../../conversations/state/availability";
+import { assertMistyAvailable } from "@/features/agents/conversations/state/availability";
 
 const undoCallbacks = new Map<string, () => void | Promise<void>>();
 
@@ -30,12 +30,12 @@ export function artifactActions(
         state: decision === "accept" ? "applying" : "rejected",
       });
       if (decision === "reject") {
-        await aiSurfaceApi.decideArtifact(artifact.id, "reject", artifact.idempotencyKey);
+        await aiSurfaceAPI.decideArtifact(artifact.id, "reject", artifact.idempotencyKey);
         set((state) => ({ companion: { ...state.companion, approval: undefined } }));
         return;
       }
       try {
-        const response = await aiSurfaceApi.decideArtifact(
+        const response = await aiSurfaceAPI.decideArtifact(
           artifact.id,
           "accept",
           artifact.idempotencyKey,
@@ -47,7 +47,7 @@ export function artifactActions(
           const clearHighlight = adapter.highlightArtifactTarget?.(artifact);
           await adapter.applyArtifact(artifact);
           if (typeof clearHighlight === "function") window.setTimeout(clearHighlight, 1_500);
-          await aiSurfaceApi.completeArtifact(artifact.id, "applied");
+          await aiSurfaceAPI.completeArtifact(artifact.id, "applied");
         }
         await adapter.onArtifactApplied?.(response.artifact ?? artifact, response.result);
         patchArtifact(set, get, accountId, paneId, artifact.id, { state: "applied" });
@@ -69,7 +69,7 @@ export function artifactActions(
           state: message.includes("changed") ? "stale" : "failed",
           error: message,
         });
-        void aiSurfaceApi.completeArtifact(artifact.id, "failed", message).catch(() => undefined);
+        void aiSurfaceAPI.completeArtifact(artifact.id, "failed", message).catch(() => undefined);
         failInvocation(set, get, accountId, paneId, message);
         throw error;
       }

@@ -16,10 +16,10 @@ import {
   type FramedPageColumn,
 } from "@misty/ui";
 import type { AgentProfile } from "@/shared/schemas";
-import { MistyMarkdown } from "../../runs/markdown/MistyMarkdown";
-import { aiSurfaceApi } from "../../runs/invocations/api";
-import { useCompanionState } from "../../tutor/cursor/companion_state";
-import { useMistyStore } from "../state/use_misty_store";
+import { MistyMarkdown } from "@/features/agents/runs/markdown/MistyMarkdown";
+import { aiSurfaceAPI } from "@/features/agents/runs/invocations/api";
+import { useCompanionState } from "@/features/agents/tutor/cursor/companion_state";
+import { useMistyStore } from "@/features/agents/conversations/state/use_misty_store";
 import { AgentConversationView } from "./AgentConversationView";
 import { submitWorkspaceMessage } from "./conversation_send";
 import { endedState, useEngineTurnStore, type EngineHelper } from "./engine/engine_turn_store";
@@ -69,7 +69,7 @@ function HelperThread({ thread }: { thread: HelperThreadRef }) {
   const [stopping, setStopping] = useState(false);
   const stop = async () => {
     setStopping(true);
-    await aiSurfaceApi.cancelInvocation(thread.helperId).catch(() => {
+    await aiSurfaceAPI.cancelInvocation(thread.helperId).catch(() => {
       setStopping(false);
       notify({ message: "Couldn't stop that helper. Try again.", tone: "error" });
     });

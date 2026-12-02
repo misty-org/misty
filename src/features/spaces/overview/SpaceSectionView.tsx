@@ -3,13 +3,13 @@ import { useWorkspaceViewTitle } from "@/features/app-windows";
 import { EmptyState } from "@misty/ui";
 import { lazy, Suspense, useEffect } from "react";
 import { useShallow } from "zustand/react/shallow";
-import { SpacePageLoadingPlaceholder } from "../components/SpacePageLoadingPlaceholder";
-import { voiceChannelPage } from "../apps/app_calls";
-import { LazyFilesPage } from "../file-manager/LazyFilesPage";
-import { useSpacesStore } from "../list/use_spaces_store";
+import { SpacePageLoadingPlaceholder } from "@/features/spaces/components/SpacePageLoadingPlaceholder";
+import { voiceChannelPage } from "@/features/spaces/apps/app_calls";
+import { LazyFilesPage } from "@/features/spaces/file-manager/LazyFilesPage";
+import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
 
 async function loadChat() {
-  const { SpaceChatEntry } = await import("../chat/SpaceChatEntry");
+  const { SpaceChatEntry } = await import("@/features/spaces/chat/SpaceChatEntry");
   return { default: SpaceChatEntry };
 }
 const Chat = lazy(loadChat);
@@ -20,17 +20,17 @@ async function loadExplore() {
 }
 const Explore = lazy(loadExplore);
 async function loadTasks() {
-  const { TasksPage } = await import("../tasks/TasksPage");
+  const { TasksPage } = await import("@/features/spaces/tasks/TasksPage");
   return { default: TasksPage };
 }
 const Tasks = lazy(loadTasks);
 async function loadArtifacts() {
-  const { ArtifactsPage } = await import("../artifacts/ArtifactsPage");
+  const { ArtifactsPage } = await import("@/features/spaces/artifacts/ArtifactsPage");
   return { default: ArtifactsPage };
 }
 const Artifacts = lazy(loadArtifacts);
 async function loadApp() {
-  const { SpaceAppPage } = await import("../apps/SpaceAppPage");
+  const { SpaceAppPage } = await import("@/features/spaces/apps/SpaceAppPage");
   return { default: SpaceAppPage };
 }
 const App = lazy(loadApp);

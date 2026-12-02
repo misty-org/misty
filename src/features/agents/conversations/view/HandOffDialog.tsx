@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useCachedResource } from "@/api/cache/cached_resource";
-import { readApiAccountId } from "@/api/client/session";
+import { readAPIAccountId } from "@/api/client/session";
 import {
   Button,
   Dialog,
@@ -14,7 +14,7 @@ import {
   Skeleton,
   Textarea,
 } from "@misty/ui";
-import { spacesGateway } from "../../spaces-gateway/spaces_gateway";
+import { spacesGateway } from "@/features/agents/spaces-gateway/spaces_gateway";
 
 const maxLength = 2980;
 
@@ -27,7 +27,7 @@ export function HandOffDialog(props: {
 }) {
   const { space } = props;
   const people = useCachedResource<Member[]>(
-    `spaces/handoff-members:${readApiAccountId()}:${space.id}`,
+    `spaces/handoff-members:${readAPIAccountId()}:${space.id}`,
     () => spacesGateway.get().otherMembers(space.id),
     { persist: "account" },
   );

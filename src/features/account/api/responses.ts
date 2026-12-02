@@ -1,7 +1,7 @@
 import { accountLimitMessage } from "@/api/client/account_limits";
 
-export class AccountApiError extends Error {
-  name = "AccountApiError";
+export class AccountAPIError extends Error {
+  name = "AccountAPIError";
   constructor(
     message: string,
     readonly status?: number,
@@ -10,7 +10,7 @@ export class AccountApiError extends Error {
   }
 }
 export function isAccountUnauthorizedError(error: unknown): boolean {
-  return error instanceof AccountApiError && error.status === 401;
+  return error instanceof AccountAPIError && error.status === 401;
 }
 export async function parseResponse<T>(
   response: Response,
@@ -29,13 +29,13 @@ export async function parseResponse<T>(
     const requestUrl = response.url || url;
     const fallback = `${method} ${requestUrl} failed: ${response.status} ${response.statusText || "HTTP error"}`;
     const errorMessage = message || fallback;
-    recordAccountApiDebugEvent({
+    recordAccountAPIDebugEvent({
       level: "error",
       scope: "account-api",
       message: errorMessage,
       detail: `${fallback}\n${payloadDetail(payload)}`,
     });
-    throw new AccountApiError(errorMessage, response.status);
+    throw new AccountAPIError(errorMessage, response.status);
   }
   return payload as T;
 }
@@ -49,13 +49,13 @@ async function parsePayload(response: Response, method: string, path: string): P
   } catch (error) {
     const firstJsonValue = firstJsonValueText(text);
     if (firstJsonValue) return JSON.parse(firstJsonValue);
-    throw new AccountApiError(
+    throw new AccountAPIError(
       `Misty server returned malformed JSON for ${method} ${path}: ${textPreview(text)}${error instanceof Error ? ` (${error.message})` : ""}`,
       response.status,
     );
   }
 }
-export function recordAccountApiDebugEvent(event: {
+export function recordAccountAPIDebugEvent(event: {
   level: "info" | "warn" | "error";
   scope: string;
   message: string;

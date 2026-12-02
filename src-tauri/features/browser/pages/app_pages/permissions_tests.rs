@@ -9,7 +9,7 @@ fn store() -> (tempfile::TempDir, Store) {
 }
 
 fn mounted(mount: &str, app: &str) -> String {
-    frames::register(mount, app, "1.0.0", "main").unwrap();
+    frames::register(mount, app, "1.0.0", "window-1").unwrap();
     key_of(mount).unwrap()
 }
 

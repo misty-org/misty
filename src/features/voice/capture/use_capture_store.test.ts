@@ -26,21 +26,26 @@ vi.mock("@tauri-apps/api/event", () => ({
     return () => set.delete(listener);
   }),
 }));
-vi.mock("../speech", () => ({ hear: vi.fn(), recognizeAudio: vi.fn() }));
+vi.mock("@/features/voice/speech", () => ({ hear: vi.fn(), recognizeAudio: vi.fn() }));
 vi.mock("./capture_api", () => ({
-  captureApi: { save: vi.fn(), renameSpeakers: vi.fn(), notes: vi.fn() },
+  captureAPI: { save: vi.fn(), renameSpeakers: vi.fn(), notes: vi.fn() },
 }));
 
 import { invoke } from "@tauri-apps/api/core";
 import { useSettingsStore } from "@/features/settings";
-import { hear, recognizeAudio, type HearingEvent, type HearingSession } from "../speech";
-import { captureApi } from "./capture_api";
+import {
+  hear,
+  recognizeAudio,
+  type HearingEvent,
+  type HearingSession,
+} from "@/features/voice/speech";
+import { captureAPI } from "./capture_api";
 import { noteAsk, askAboutCapturedNote } from "./open_note";
 import { captureMicrophone, captureSystemAudio, transcribeAudioFile } from "./start_capture";
 import { useCaptureStore } from "./use_capture_store";
 
 const invoked = vi.mocked(invoke);
-const api = vi.mocked(captureApi);
+const api = vi.mocked(captureAPI);
 let heardBy: (event: HearingEvent) => void;
 let session: { push: ReturnType<typeof vi.fn>; stop: ReturnType<typeof vi.fn> };
 

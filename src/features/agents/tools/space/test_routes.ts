@@ -1,6 +1,6 @@
 import { vi } from "vitest";
-import { ApiRequestError, apiRequest } from "@/api/client";
-import type { LocalToolHandler } from "../host";
+import { APIRequestError, apiRequest } from "@/api/client";
+import type { LocalToolHandler } from "@/features/agents/tools/host";
 
 interface Call {
   method: string;
@@ -12,7 +12,7 @@ interface Call {
 type Answer = unknown | (() => unknown);
 
 export function refusedWith(status: number, code?: string, message = "server words") {
-  return new ApiRequestError(message, status, code);
+  return new APIRequestError(message, status, code);
 }
 
 export function serve(routes: Record<string, Answer>): Call[] {

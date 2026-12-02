@@ -1,35 +1,44 @@
-import { engineModels, mistyEngine, modelNamed, usablePick } from "../../engines/engines_api";
-import { effectiveEffort } from "../../conversations/composer/controls/engine_options";
-import { defaultEngineId } from "../../engines/engine_run";
-import { engineModesFor, resolveEngineMode } from "../../engines/engine_modes";
-import { DEFAULT_PERMISSION_MODE } from "../../plans/permission_mode";
-import { personaInstructions } from "../../personas/catalog_api";
+import {
+  engineModels,
+  mistyEngine,
+  modelNamed,
+  usablePick,
+} from "@/features/agents/engines/engines_api";
+import { effectiveEffort } from "@/features/agents/conversations/composer/controls/engine_options";
+import { defaultEngineId } from "@/features/agents/engines/engine_run";
+import { engineModesFor, resolveEngineMode } from "@/features/agents/engines/engine_modes";
+import { DEFAULT_PERMISSION_MODE } from "@/features/agents/plans/permission_mode";
+import { personaInstructions } from "@/features/agents/personas/catalog_api";
 import { takeComputerUseAttachment } from "@/features/computer-use/computer_use_attachment";
-import { multirunFolderOf } from "../../multirun/multirun_folders";
-import { continuationNote } from "../../threads/continuation";
-import { chatProjectOf, isProjectChat } from "../../shared-folders/chat_folder";
-import { agentAccountId, isSignedIn } from "../../personal/agent_account";
-import { blankConversationState, collaborationOf, readConversationState } from "../../local_run";
-import { computerName } from "../../local_run";
-import { personalAgentFor } from "../../personal/personal_agents_store";
-import { homeSpaceOf } from "../../personal/agent_home_space";
+import { multirunFolderOf } from "@/features/agents/multirun/multirun_folders";
+import { continuationNote } from "@/features/agents/threads/continuation";
+import { chatProjectOf, isProjectChat } from "@/features/agents/shared-folders/chat_folder";
+import { agentAccountId, isSignedIn } from "@/features/agents/personal/agent_account";
+import {
+  blankConversationState,
+  collaborationOf,
+  readConversationState,
+} from "@/features/agents/local_run";
+import { computerName } from "@/features/agents/local_run";
+import { personalAgentFor } from "@/features/agents/personal/personal_agents_store";
+import { homeSpaceOf } from "@/features/agents/personal/agent_home_space";
 import { useUserStore } from "@/features/account/core";
 import { invoke } from "@/native/invoke";
-import { localAttachmentsForRun } from "../../conversations/composer/local_attachments";
+import { localAttachmentsForRun } from "@/features/agents/conversations/composer/local_attachments";
 import {
   choicesForTurn,
   takeBrowserAttachment,
-} from "../../conversations/composer/controls/composer_choices";
-import { toServerInvocation } from "../invocations/server_invocation";
+} from "@/features/agents/conversations/composer/controls/composer_choices";
+import { toServerInvocation } from "@/features/agents/runs/invocations/server_invocation";
 import type {
   AiInvocationDeviceContext,
   AiInvocationRequest,
-} from "../invocations/invocation_types";
+} from "@/features/agents/runs/invocations/invocation_types";
 import { inferredArtifactKind } from "./artifact_specs";
 import { resolveContext, type ResolvedSource } from "./resolved_context";
 import { goNow } from "./run_identity";
-import { teammateClaimsNote } from "../../now/teammates";
-import { useMistyStore } from "../../conversations/state/use_misty_store";
+import { teammateClaimsNote } from "@/features/agents/now/teammates";
+import { useMistyStore } from "@/features/agents/conversations/state/use_misty_store";
 
 const placeholderTitle = "New conversation";
 

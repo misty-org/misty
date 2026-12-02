@@ -18,7 +18,7 @@ vi.mock("./use_agent_device_store", () => ({
 }));
 
 import { chatDeviceGrants, desktopDeviceGrants } from "./device_grants";
-import { useConversationFolder } from "../shared-folders/use_conversation_folder";
+import { useConversationFolder } from "@/features/agents/shared-folders/use_conversation_folder";
 
 beforeEach(() => vi.clearAllMocks());
 

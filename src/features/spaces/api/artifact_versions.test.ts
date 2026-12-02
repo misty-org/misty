@@ -19,7 +19,7 @@ vi.mock("./protected_download", () => ({
   downloadProtectedFile: mocks.download,
 }));
 
-import { artifactsApi } from "./artifacts";
+import { artifactsAPI } from "./artifacts";
 
 const SPACE = "space-1";
 
@@ -44,18 +44,22 @@ describe("an artifact's versions", () => {
   it("lists, restores, removes and clears versions", async () => {
     mocks.device.mockResolvedValue({ id: "dev-1", name: "Ana's Mac" });
     mocks.spaceRequest.mockResolvedValueOnce({ versions: [{ version: 2 }, { version: 1 }] });
-    await expect(artifactsApi.versions(SPACE, "art/1")).resolves.toEqual([
+    await expect(artifactsAPI.versions(SPACE, "art/1")).resolves.toEqual([
       { version: 2 },
       { version: 1 },
     ]);
-    await artifactsApi.restoreVersion(SPACE, "art/1", 1);
-    await artifactsApi.removeVersion(SPACE, "art/1", 2);
-    await artifactsApi.clearHistory(SPACE, "art/1");
-    await artifactsApi.rename(SPACE, "art/1", "Plan.md");
-    await artifactsApi.remove(SPACE, "art/1");
+    await artifactsAPI.restoreVersion(SPACE, "art/1", 1);
+    await artifactsAPI.removeVersion(SPACE, "art/1", 2);
+    await artifactsAPI.clearHistory(SPACE, "art/1");
+    await artifactsAPI.rename(SPACE, "art/1", "Plan.md");
+    await artifactsAPI.remove(SPACE, "art/1");
     expect(sent().map(({ path, method, body }) => ({ path, method, body }))).toEqual([
       { path: "/spaces/space-1/artifacts/art%2F1/versions", method: "GET", body: undefined },
-      { path: "/spaces/space-1/artifacts/art%2F1/versions/1/restore", method: "POST", body: undefined },
+      {
+        path: "/spaces/space-1/artifacts/art%2F1/versions/1/restore",
+        method: "POST",
+        body: undefined,
+      },
       { path: "/spaces/space-1/artifacts/art%2F1/versions/2", method: "DELETE", body: undefined },
       { path: "/spaces/space-1/artifacts/art%2F1/versions/clear", method: "POST", body: undefined },
       { path: "/spaces/space-1/artifacts/art%2F1", method: "PATCH", body: { name: "Plan.md" } },
@@ -69,9 +73,12 @@ describe("an artifact's versions", () => {
 
   it("opens and downloads a version's content", async () => {
     mocks.blob.mockResolvedValue(new Blob(["v2"]));
-    await artifactsApi.content(SPACE, "art_1", 2);
+    await artifactsAPI.content(SPACE, "art_1", 2);
     expect(mocks.blob).toHaveBeenCalledWith("/spaces/space-1/artifacts/art_1/content?version=2");
-    await artifactsApi.download(SPACE, { id: "art_1", name: "plan.md" });
-    expect(mocks.download).toHaveBeenCalledWith("/spaces/space-1/artifacts/art_1/content", "plan.md");
+    await artifactsAPI.download(SPACE, { id: "art_1", name: "plan.md" });
+    expect(mocks.download).toHaveBeenCalledWith(
+      "/spaces/space-1/artifacts/art_1/content",
+      "plan.md",
+    );
   });
 });

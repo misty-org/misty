@@ -67,7 +67,7 @@ vi.mock("@/features/settings", () => ({
   useSettingsStore: { getState: () => ({ updateSetting: () => undefined }) },
 }));
 vi.mock("@/api/deployment/server_choice", () => ({
-  currentApiBase: () => "",
+  currentAPIBase: () => "",
   isMistyCloud: () => host.cloud,
   useServerChoice: (select: (state: { choice: unknown }) => unknown) =>
     select({ choice: host.server }),

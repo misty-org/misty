@@ -1,5 +1,5 @@
 import { invoke } from "@/native/invoke";
-import type { AppRequest } from "../connected-apps/api";
+import type { AppRequest } from "@/features/agents/connected-apps/api";
 import { appRunRequest } from "./apps_run";
 import { appsBounded, appsSearchView, mayConnect, searchAppRefusal } from "./apps_view";
 import {

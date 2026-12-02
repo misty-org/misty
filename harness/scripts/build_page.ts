@@ -5,7 +5,7 @@ import ts from "typescript";
 
 const harness = join(dirname(fileURLToPath(import.meta.url)), "..");
 const runtime = join(harness, "crates/page-runtime");
-const kiri = join(harness, "../src-tauri/features/kiri/src");
+const webAPI = join(harness, "../src-tauri/features/web_api/src");
 
 export interface PageScript {
   source: string;
@@ -25,8 +25,8 @@ export const pageScripts = (): PageScript[] => [
   ...group("harness", ""),
   ...group("bridge", "bridge"),
   ...group("browser", "browser"),
-  { source: join(kiri, "page/transport.ts"), output: join(kiri, "page/transport.js") },
-  { source: join(kiri, "capabilities/webauthn/shim.ts"), output: join(kiri, "capabilities/webauthn/shim.js") },
+  { source: join(webAPI, "page/transport.ts"), output: join(webAPI, "page/transport.js") },
+  { source: join(webAPI, "capabilities/webauthn/shim.ts"), output: join(webAPI, "capabilities/webauthn/shim.js") },
 ];
 
 const EXPRESSION = "export default ";

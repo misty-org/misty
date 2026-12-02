@@ -1,7 +1,11 @@
 import { cleanup, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import type { SpaceConversation, SpaceMember, SpaceMessage } from "@/features/spaces/api/dto/entities";
-import { useSpacesStore } from "../../list/use_spaces_store";
+import type {
+  SpaceConversation,
+  SpaceMember,
+  SpaceMessage,
+} from "@/features/spaces/api/dto/entities";
+import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
 import { useSpaceChatScope, useSpaceChatStore } from "./use_space_chat_data";
 
 const members = [
@@ -27,7 +31,12 @@ beforeEach(() => {
   useSpacesStore.setState({
     membersBySpace: { s: members },
     messagesBySpace: { s: spaceMessages },
-    nodesBySpace: { s: [{ id: "n1", kind: "link" }, { id: "n2", kind: "note" }] },
+    nodesBySpace: {
+      s: [
+        { id: "n1", kind: "link" },
+        { id: "n2", kind: "note" },
+      ],
+    },
   } as never);
 });
 
@@ -64,8 +73,12 @@ describe("a chat's scope", () => {
   });
 
   it("has no single recipient in a group or a channel", () => {
-    expect(scope("g", [conversation("g", "dm", ["me", "ana", "bo"])]).directRecipient).toBeUndefined();
-    expect(scope("ch", [conversation("ch", "channel", ["me", "ana"])]).directRecipient).toBeUndefined();
+    expect(
+      scope("g", [conversation("g", "dm", ["me", "ana", "bo"])]).directRecipient,
+    ).toBeUndefined();
+    expect(
+      scope("ch", [conversation("ch", "channel", ["me", "ana"])]).directRecipient,
+    ).toBeUndefined();
   });
 
   it("is empty for a Space it knows nothing of", () => {

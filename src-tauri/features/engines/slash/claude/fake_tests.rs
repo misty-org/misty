@@ -150,17 +150,28 @@ async fn status_hides_internal_rows_and_names_the_folder() {
             { "label": "Fast mode", "value": true },
         ]}, { "title": "", "rows": [] }] }),
     );
-    let (title, sections) = info(run_named(fake.context(Some("s-1"), ""), "status").await.unwrap());
+    let (title, sections) = info(
+        run_named(fake.context(Some("s-1"), ""), "status")
+            .await
+            .unwrap(),
+    );
     assert_eq!(title, "Status");
     assert_eq!(sections[0].heading.as_deref(), Some("Session"));
     assert_eq!(
         rows(&sections[0]),
-        pairs(&[("Session ID", "s-1"), ("Folder", "/work"), ("Model", "opus"), ("Fast mode", "Yes")])
+        pairs(&[
+            ("Session ID", "s-1"),
+            ("Folder", "/work"),
+            ("Model", "opus"),
+            ("Fast mode", "Yes")
+        ])
     );
     assert!(sections[1].heading.is_none());
 
     let (_, fresh) = info(run_named(fake.context(None, ""), "status").await.unwrap());
-    assert!(!rows(&fresh[0]).iter().any(|(label, _)| label == "Session ID"));
+    assert!(!rows(&fresh[0])
+        .iter()
+        .any(|(label, _)| label == "Session ID"));
     assert!(fake.log("argv.log").contains("--resume s-1"));
     assert!(fake.log("argv.log").contains("--input-format stream-json"));
 }
@@ -183,11 +194,18 @@ async fn context_usage_reads_tokens_shares_and_auto_compact() {
     assert_eq!(title, "Context");
     assert_eq!(
         rows(&sections[0]),
-        pairs(&[("Model", "claude-opus"), ("Tokens", "12.5k / 200k (6%)"), ("Auto-compact", "At 1.5m")])
+        pairs(&[
+            ("Model", "claude-opus"),
+            ("Tokens", "12.5k / 200k (6%)"),
+            ("Auto-compact", "At 1.5m")
+        ])
     );
     assert_eq!(
         rows(&sections[1]),
-        pairs(&[("System prompt", "3k (1.5%)"), ("MCP tools", "999 (0.5%), loaded when used")])
+        pairs(&[
+            ("System prompt", "3k (1.5%)"),
+            ("MCP tools", "999 (0.5%), loaded when used")
+        ])
     );
 
     fake.answer(
@@ -195,7 +213,10 @@ async fn context_usage_reads_tokens_shares_and_auto_compact() {
         json!({ "model": "m", "totalTokens": 5, "maxTokens": 0, "categories": [{ "name": "x", "tokens": 5 }] }),
     );
     let (_, sections) = info(run_named(fake.context(None, ""), "context").await.unwrap());
-    assert_eq!(rows(&sections[0])[2], ("Auto-compact".to_string(), "Off".to_string()));
+    assert_eq!(
+        rows(&sections[0])[2],
+        ("Auto-compact".to_string(), "Off".to_string())
+    );
     assert_eq!(rows(&sections[1]), pairs(&[("x", "5")]));
 }
 
@@ -227,7 +248,10 @@ async fn memory_lists_files_settings_and_saved_memories() {
             ("Auto-memory folder", "~/.claude/projects/x/memory"),
         ])
     );
-    assert_eq!(rows(&sections[1]), pairs(&[("Auto-memory", "On"), ("Auto-dream", "Off")]));
+    assert_eq!(
+        rows(&sections[1]),
+        pairs(&[("Auto-memory", "On"), ("Auto-dream", "Off")])
+    );
     assert_eq!(
         rows(&sections[2]),
         pairs(&[("user_role", "Ana designs"), ("deploys", "project")])
@@ -248,7 +272,10 @@ async fn hooks_and_permissions_list_what_the_settings_hold() {
     assert_eq!(sections[0].text.as_deref(), Some("Hooks are turned off."));
     assert_eq!(
         rows(&sections[1]),
-        pairs(&[("PreToolUse · Bash", "./check.sh (User)"), ("Stop", "notify")])
+        pairs(&[
+            ("PreToolUse · Bash", "./check.sh (User)"),
+            ("Stop", "notify")
+        ])
     );
     fake.answer("get_hooks_listing", json!({}));
     let (_, sections) = info(run_named(fake.context(None, ""), "hooks").await.unwrap());
@@ -265,21 +292,41 @@ async fn hooks_and_permissions_list_what_the_settings_hold() {
             "workspaceDirectories": ["/shared", { "path": "/other", "source": "session" }],
         }}),
     );
-    let (_, sections) = info(run_named(fake.context(None, ""), "permissions").await.unwrap());
-    let headings: Vec<&str> = sections.iter().filter_map(|s| s.heading.as_deref()).collect();
+    let (_, sections) = info(
+        run_named(fake.context(None, ""), "permissions")
+            .await
+            .unwrap(),
+    );
+    let headings: Vec<&str> = sections
+        .iter()
+        .filter_map(|s| s.heading.as_deref())
+        .collect();
     assert_eq!(headings, ["Allow", "Deny", "Folders"]);
     assert_eq!(
         rows(&sections[0]),
-        pairs(&[("Bash(npm test)", "User settings"), ("WebFetch", "Launch flag")])
+        pairs(&[
+            ("Bash(npm test)", "User settings"),
+            ("WebFetch", "Launch flag")
+        ])
     );
-    assert_eq!(rows(&sections[1]), pairs(&[("Read(.env)", "Project settings")]));
+    assert_eq!(
+        rows(&sections[1]),
+        pairs(&[("Read(.env)", "Project settings")])
+    );
     assert_eq!(
         rows(&sections[2]),
         pairs(&[("/shared", ""), ("/other", "This session")])
     );
     fake.answer("list_permission_rules", json!({ "state": {} }));
-    let (_, sections) = info(run_named(fake.context(None, ""), "permissions").await.unwrap());
-    assert_eq!(sections[0].text.as_deref(), Some("No permission rules are set."));
+    let (_, sections) = info(
+        run_named(fake.context(None, ""), "permissions")
+            .await
+            .unwrap(),
+    );
+    assert_eq!(
+        sections[0].text.as_deref(),
+        Some("No permission rules are set.")
+    );
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -287,7 +334,11 @@ async fn the_sandbox_shows_its_mode_limits_and_problems() {
     let fake = Fake::new();
     fake.answer("get_sandbox_dialog", json!({ "supported": false }));
     let (_, sections) = info(run_named(fake.context(None, ""), "sandbox").await.unwrap());
-    assert!(sections[0].text.as_deref().unwrap().contains("isn't available"));
+    assert!(sections[0]
+        .text
+        .as_deref()
+        .unwrap()
+        .contains("isn't available"));
 
     fake.answer(
         "get_sandbox_dialog",
@@ -326,28 +377,50 @@ async fn skills_are_split_into_on_and_off() {
     );
     let (_, sections) = info(run_named(fake.context(None, ""), "skills").await.unwrap());
     assert_eq!(sections[0].heading.as_deref(), Some("On"));
-    assert_eq!(rows(&sections[0]), pairs(&[("PDF", "plugin · ~2.4k tokens")]));
-    assert_eq!(rows(&sections[1]), pairs(&[("film", "Make a product film.")]));
+    assert_eq!(
+        rows(&sections[0]),
+        pairs(&[("PDF", "plugin · ~2.4k tokens")])
+    );
+    assert_eq!(
+        rows(&sections[1]),
+        pairs(&[("film", "Make a product film.")])
+    );
     fake.answer("get_skills_dialog", json!({ "skills": [] }));
     let (_, sections) = info(run_named(fake.context(None, ""), "skills").await.unwrap());
-    assert_eq!(sections[0].text.as_deref(), Some("No skills are installed."));
+    assert_eq!(
+        sections[0].text.as_deref(),
+        Some("No skills are installed.")
+    );
 }
 
 #[tokio::test(flavor = "multi_thread")]
 async fn the_plan_is_shown_only_when_the_session_has_one() {
     let fake = Fake::new();
-    assert!(run_named(fake.context(Some("s"), "edit"), "plan").await.is_err());
+    assert!(run_named(fake.context(Some("s"), "edit"), "plan")
+        .await
+        .is_err());
     assert_eq!(
         notice(run_named(fake.context(None, ""), "plan").await.unwrap()),
         "There's no plan in this chat yet."
     );
     fake.answer("get_plan", json!({ "exists": false }));
     assert_eq!(
-        notice(run_named(fake.context(Some("s"), "open"), "plan").await.unwrap()),
+        notice(
+            run_named(fake.context(Some("s"), "open"), "plan")
+                .await
+                .unwrap()
+        ),
         "There's no plan in this chat yet."
     );
-    fake.answer("get_plan", json!({ "exists": true, "content": "1. Read\n2. Fix" }));
-    let (title, sections) = info(run_named(fake.context(Some("s"), ""), "plan").await.unwrap());
+    fake.answer(
+        "get_plan",
+        json!({ "exists": true, "content": "1. Read\n2. Fix" }),
+    );
+    let (title, sections) = info(
+        run_named(fake.context(Some("s"), ""), "plan")
+            .await
+            .unwrap(),
+    );
     assert_eq!(title, "Plan");
     assert_eq!(sections[0].text.as_deref(), Some("1. Read\n2. Fix"));
 }
@@ -382,7 +455,9 @@ async fn help_and_version_come_from_the_engines_handshake() {
     );
     fake.answer("initialize", json!({}));
     assert_eq!(
-        run_named(fake.context(None, ""), "version").await.unwrap_err(),
+        run_named(fake.context(None, ""), "version")
+            .await
+            .unwrap_err(),
         "Claude Code didn't say its version."
     );
 }
@@ -423,7 +498,10 @@ async fn doctor_reports_failed_servers_and_sandbox_problems() {
 async fn renaming_tells_a_running_session_and_always_renames_the_chat() {
     let fake = Fake::new();
     assert!(run_named(fake.context(None, "  "), "rename").await.is_err());
-    match run_named(fake.context(None, " New \n name "), "rename").await.unwrap() {
+    match run_named(fake.context(None, " New \n name "), "rename")
+        .await
+        .unwrap()
+    {
         Output::Rename { title } => assert_eq!(title, "New name"),
         other => panic!("{other:?}"),
     }
@@ -439,18 +517,31 @@ async fn renaming_tells_a_running_session_and_always_renames_the_chat() {
 async fn branching_copies_the_session_under_a_new_name() {
     let fake = Fake::new();
     assert_eq!(
-        run_named(fake.context(None, ""), "branch").await.unwrap_err(),
+        run_named(fake.context(None, ""), "branch")
+            .await
+            .unwrap_err(),
         "Send Claude a message in this chat first."
     );
-    assert!(run_named(fake.context(Some("s-1"), " "), "fork").await.is_err());
+    assert!(run_named(fake.context(Some("s-1"), " "), "fork")
+        .await
+        .is_err());
 
     fake.answer(
         "get_status",
         json!({ "sections": [{ "rows": [{ "label": "Session name", "value": "Parser  work" }] }] }),
     );
-    fake.turn(json!({ "type": "result", "is_error": false, "result": "Renamed", "session_id": "s-copy" }));
-    match run_named(fake.context(Some("s-1"), ""), "branch").await.unwrap() {
-        Output::Fork { session, title, prompt } => {
+    fake.turn(
+        json!({ "type": "result", "is_error": false, "result": "Renamed", "session_id": "s-copy" }),
+    );
+    match run_named(fake.context(Some("s-1"), ""), "branch")
+        .await
+        .unwrap()
+    {
+        Output::Fork {
+            session,
+            title,
+            prompt,
+        } => {
             assert_eq!(session, "s-copy");
             assert_eq!(title.as_deref(), Some("Parser work (Branch)"));
             assert_eq!(prompt, None);
@@ -459,7 +550,10 @@ async fn branching_copies_the_session_under_a_new_name() {
     }
     assert!(fake.log("argv.log").contains("--resume s-1 --fork-session"));
 
-    match run_named(fake.context(Some("s-1"), "write the tests"), "fork").await.unwrap() {
+    match run_named(fake.context(Some("s-1"), "write the tests"), "fork")
+        .await
+        .unwrap()
+    {
         Output::Fork { title, prompt, .. } => {
             assert_eq!(title.as_deref(), Some("Parser work (Branch)"));
             assert_eq!(prompt.as_deref(), Some("write the tests"));
@@ -467,24 +561,34 @@ async fn branching_copies_the_session_under_a_new_name() {
         other => panic!("{other:?}"),
     }
 
-    match run_named(fake.context(Some("s-1"), "Named copy"), "branch").await.unwrap() {
+    match run_named(fake.context(Some("s-1"), "Named copy"), "branch")
+        .await
+        .unwrap()
+    {
         Output::Fork { title, .. } => assert_eq!(title.as_deref(), Some("Named copy")),
         other => panic!("{other:?}"),
     }
 
     fake.turn(json!({ "type": "result", "result": "ok", "session_id": "s-1" }));
     assert_eq!(
-        run_named(fake.context(Some("s-1"), "x"), "branch").await.unwrap_err(),
+        run_named(fake.context(Some("s-1"), "x"), "branch")
+            .await
+            .unwrap_err(),
         "Claude Code didn't make a copy of this session."
     );
     fake.turn(json!({ "type": "result", "is_error": true, "result": "No such session" }));
     assert_eq!(
-        run_named(fake.context(Some("s-1"), "x"), "branch").await.unwrap_err(),
+        run_named(fake.context(Some("s-1"), "x"), "branch")
+            .await
+            .unwrap_err(),
         "No such session"
     );
     fake.answer("get_status", json!({ "sections": [] }));
     fake.turn(json!({ "type": "result", "result": "ok", "session_id": "s-2" }));
-    match run_named(fake.context(Some("s-1"), ""), "branch").await.unwrap() {
+    match run_named(fake.context(Some("s-1"), ""), "branch")
+        .await
+        .unwrap()
+    {
         Output::Fork { title, .. } => assert_eq!(title.as_deref(), Some("Branch")),
         other => panic!("{other:?}"),
     }
@@ -500,17 +604,28 @@ async fn feedback_is_sent_or_says_why_it_wasnt() {
     assert!(run_named(fake.context(None, ""), "feedback").await.is_err());
     fake.answer("submit_feedback", json!({ "feedback_id": "fb-9" }));
     assert_eq!(
-        notice(run_named(fake.context(None, "it crashed"), "bug").await.unwrap()),
+        notice(
+            run_named(fake.context(None, "it crashed"), "bug")
+                .await
+                .unwrap()
+        ),
         "Sent to Anthropic. Feedback ID: fb-9"
     );
-    fake.answer("submit_feedback", json!({ "unavailable_reason": "Feedback is off for your org." }));
+    fake.answer(
+        "submit_feedback",
+        json!({ "unavailable_reason": "Feedback is off for your org." }),
+    );
     assert_eq!(
-        run_named(fake.context(None, "x"), "feedback").await.unwrap_err(),
+        run_named(fake.context(None, "x"), "feedback")
+            .await
+            .unwrap_err(),
         "Feedback is off for your org."
     );
     fake.answer("submit_feedback", json!({}));
     assert_eq!(
-        run_named(fake.context(None, "x"), "feedback").await.unwrap_err(),
+        run_named(fake.context(None, "x"), "feedback")
+            .await
+            .unwrap_err(),
         "Claude Code couldn't send it."
     );
 }
@@ -522,8 +637,12 @@ async fn mcp_reconnects_or_toggles_named_servers() {
         Output::Open { target } => assert_eq!(target, "settings:engine-mcp"),
         other => panic!("{other:?}"),
     }
-    assert!(run_named(fake.context(None, "restart github"), "mcp").await.is_err());
-    assert!(run_named(fake.context(None, "enable"), "mcp").await.is_err());
+    assert!(run_named(fake.context(None, "restart github"), "mcp")
+        .await
+        .is_err());
+    assert!(run_named(fake.context(None, "enable"), "mcp")
+        .await
+        .is_err());
 
     fake.answer(
         "mcp_status",
@@ -532,34 +651,57 @@ async fn mcp_reconnects_or_toggles_named_servers() {
     fake.answer("mcp_reconnect", json!({}));
     fake.answer("mcp_toggle", json!({}));
     assert_eq!(
-        notice(run_named(fake.context(None, "reconnect github"), "mcp").await.unwrap()),
+        notice(
+            run_named(fake.context(None, "reconnect github"), "mcp")
+                .await
+                .unwrap()
+        ),
         "Reconnected github."
     );
     assert_eq!(
-        notice(run_named(fake.context(None, "DISABLE all"), "mcp").await.unwrap()),
+        notice(
+            run_named(fake.context(None, "DISABLE all"), "mcp")
+                .await
+                .unwrap()
+        ),
         "Turned off 2 MCP servers."
     );
     assert_eq!(
-        run_named(fake.context(None, "enable nope"), "mcp").await.unwrap_err(),
+        run_named(fake.context(None, "enable nope"), "mcp")
+            .await
+            .unwrap_err(),
         "Claude Code has no MCP server called nope."
     );
 
     fake.refuse("mcp_toggle", "files", "timed out");
-    let (_, sections) = info(run_named(fake.context(None, "enable all"), "mcp").await.unwrap());
-    assert_eq!(sections[0].text.as_deref(), Some("Turned on 1 of 2 MCP servers."));
+    let (_, sections) = info(
+        run_named(fake.context(None, "enable all"), "mcp")
+            .await
+            .unwrap(),
+    );
+    assert_eq!(
+        sections[0].text.as_deref(),
+        Some("Turned on 1 of 2 MCP servers.")
+    );
     assert_eq!(
         sections[1].text.as_deref(),
         Some("files is on but couldn't connect: timed out")
     );
     fake.refuse("mcp_reconnect", "github", "refused");
     assert_eq!(
-        run_named(fake.context(None, "reconnect github"), "mcp").await.unwrap_err(),
+        run_named(fake.context(None, "reconnect github"), "mcp")
+            .await
+            .unwrap_err(),
         "github: refused"
     );
 
     fake.answer("mcp_status", json!({ "mcpServers": [] }));
     assert_eq!(
-        notice(run_named(fake.context(None, "reconnect all"), "mcp").await.unwrap()),
+        notice(
+            run_named(fake.context(None, "reconnect all"), "mcp")
+                .await
+                .unwrap()
+        ),
         "Claude Code has no MCP servers here."
     );
 }
@@ -568,17 +710,27 @@ async fn mcp_reconnects_or_toggles_named_servers() {
 async fn an_unanswered_request_or_a_crash_says_what_went_wrong() {
     let fake = Fake::new();
     assert_eq!(
-        run_named(fake.context(None, ""), "status").await.unwrap_err(),
+        run_named(fake.context(None, ""), "status")
+            .await
+            .unwrap_err(),
         "Claude Code couldn't do that."
     );
-    std::fs::write(fake.dir.path().join("crash"), "warming up\nError: not logged in\n\n").unwrap();
+    std::fs::write(
+        fake.dir.path().join("crash"),
+        "warming up\nError: not logged in\n\n",
+    )
+    .unwrap();
     assert_eq!(
-        run_named(fake.context(None, ""), "status").await.unwrap_err(),
+        run_named(fake.context(None, ""), "status")
+            .await
+            .unwrap_err(),
         "Claude Code stopped: Error: not logged in"
     );
     std::fs::write(fake.dir.path().join("crash"), "").unwrap();
     assert_eq!(
-        run_named(fake.context(None, ""), "status").await.unwrap_err(),
+        run_named(fake.context(None, ""), "status")
+            .await
+            .unwrap_err(),
         "Claude Code stopped before answering."
     );
 }

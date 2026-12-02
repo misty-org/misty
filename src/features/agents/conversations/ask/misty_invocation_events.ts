@@ -2,14 +2,21 @@ import {
   useCollaborationStore,
   collaborationEventTypes,
   type CollaborationEvent,
-} from "../../plans/agent_collaboration";
-import type { AiCitation, AiInvocationEvent } from "../../runs/invocations";
-import { settleProgress, withAnswer, withToolEvent } from "../../progress/progress_timeline";
-import type { GlobalAiCitation } from "../state/conversation_types";
-import { withDeniedFolder } from "../view/grants/folder_grants";
-import { useComposerChoices, type ComposerChoices } from "../composer/controls/composer_choices";
-import { chooseEngineMode, effectivePermissionMode } from "../../plans/permission_mode";
-import { engineModesFor } from "../../engines/engine_modes";
+} from "@/features/agents/plans/agent_collaboration";
+import type { AiCitation, AiInvocationEvent } from "@/features/agents/runs/invocations";
+import {
+  settleProgress,
+  withAnswer,
+  withToolEvent,
+} from "@/features/agents/progress/progress_timeline";
+import type { GlobalAiCitation } from "@/features/agents/conversations/state/conversation_types";
+import { withDeniedFolder } from "@/features/agents/conversations/view/grants/folder_grants";
+import {
+  useComposerChoices,
+  type ComposerChoices,
+} from "@/features/agents/conversations/composer/controls/composer_choices";
+import { chooseEngineMode, effectivePermissionMode } from "@/features/agents/plans/permission_mode";
+import { engineModesFor } from "@/features/agents/engines/engine_modes";
 
 import {
   patchConversationMessage,
@@ -17,7 +24,7 @@ import {
   updateConversation,
   type MistyGet,
   type MistySet,
-} from "../state/misty_store_updates";
+} from "@/features/agents/conversations/state/misty_store_updates";
 
 interface PendingText {
   set: MistySet;

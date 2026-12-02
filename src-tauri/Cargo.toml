@@ -1,6 +1,6 @@
 [package]
 name = "misty-native"
-version = "0.1.0-beta.1"
+version = "0.1.0-beta.2"
 description = "Misty native application shell"
 authors = ["Misty Contributors"]
 edition = "2021"
@@ -26,7 +26,7 @@ members = [
     "features/file_access",
     "features/file_ops",
     "features/jobs",
-    "features/kiri",
+    "features/web_api",
     "features/misty_node",
     "features/models/runtime",
     "features/models/runtime/helper",
@@ -82,7 +82,7 @@ agent-runs = { path = "features/agents/runs" }
 page_text = { path = "features/browser/page_text" }
 # The in-page agent runtime, from the browser harness in harness/.
 misty_page_runtime = { path = "../harness/crates/page-runtime" }
-kiri = { path = "features/kiri" }
+web-api = { path = "features/web_api" }
 file_access = { path = "features/file_access" }
 engine_config = { path = "features/engine_config" }
 database = { path = "features/database" }

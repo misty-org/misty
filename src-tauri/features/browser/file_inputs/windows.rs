@@ -15,32 +15,35 @@ pub(super) fn install(page: &Webview) -> Result<(), String> {
             return;
         };
         let owner = owner.clone();
-        let handler = DevToolsProtocolEventReceivedEventHandler::create(Box::new(move |_, args| {
-            let Some(args) = args else {
-                return Ok(());
-            };
-            // SAFETY: event arguments are valid for the handler's duration.
-            let Some(parameters) =
-                (unsafe { owned_string(|value| args.ParameterObjectAsJson(value)) })
-            else {
-                return Ok(());
-            };
-            let Ok(parameters) = serde_json::from_str::<Value>(&parameters) else {
-                return Ok(());
-            };
-            let Some(node) = parameters["backendNodeId"].as_i64() else {
-                return Ok(());
-            };
-            let multiple = parameters["mode"].as_str() == Some("selectMultiple");
-            let page = owner.clone();
-            tauri::async_runtime::spawn(async move { answer(&page, node, multiple).await });
-            Ok(())
-        }));
+        let handler =
+            DevToolsProtocolEventReceivedEventHandler::create(Box::new(move |_, args| {
+                let Some(args) = args else {
+                    return Ok(());
+                };
+                // SAFETY: event arguments are valid for the handler's duration.
+                let Some(parameters) =
+                    (unsafe { owned_string(|value| args.ParameterObjectAsJson(value)) })
+                else {
+                    return Ok(());
+                };
+                let Ok(parameters) = serde_json::from_str::<Value>(&parameters) else {
+                    return Ok(());
+                };
+                let Some(node) = parameters["backendNodeId"].as_i64() else {
+                    return Ok(());
+                };
+                let multiple = parameters["mode"].as_str() == Some("selectMultiple");
+                let page = owner.clone();
+                tauri::async_runtime::spawn(async move { answer(&page, node, multiple).await });
+                Ok(())
+            }));
         let mut token = Default::default();
         // SAFETY: as above.
         let _ = unsafe {
             core.GetDevToolsProtocolEventReceiver(&HSTRING::from(OPENED))
-                .and_then(|receiver| receiver.add_DevToolsProtocolEventReceived(&handler, &mut token))
+                .and_then(|receiver| {
+                    receiver.add_DevToolsProtocolEventReceived(&handler, &mut token)
+                })
         };
     })
     .map_err(|error| error.to_string())?;

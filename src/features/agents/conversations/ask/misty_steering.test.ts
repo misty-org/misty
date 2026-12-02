@@ -8,7 +8,7 @@ vi.mock("@/features/agents/local_run", () => ({
 }));
 
 import { resetSteering, steerResponse } from "./misty_steering";
-import type { MistyGet, MistySet } from "../state/misty_store_updates";
+import type { MistyGet, MistySet } from "@/features/agents/conversations/state/misty_store_updates";
 
 type Message = { id: string; role: string; state?: string; invocationId?: string; content: string };
 
@@ -26,7 +26,8 @@ function harness(initial: Record<string, unknown>) {
   };
   const get = (() => state) as unknown as MistyGet;
   const set = ((patch: unknown) => {
-    const next = typeof patch === "function" ? (patch as (s: typeof state) => object)(state) : patch;
+    const next =
+      typeof patch === "function" ? (patch as (s: typeof state) => object)(state) : patch;
     state = { ...state, ...(next as object) };
   }) as MistySet;
   return { get, set, state: () => state };

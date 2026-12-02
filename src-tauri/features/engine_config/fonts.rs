@@ -156,7 +156,8 @@ pub async fn engine_fonts_pick(
 ) -> Result<String, String> {
     crate::host::person_window(&webview)?;
     let role = normalize_role(&role)?;
-    let source = file_access::disk::normalize_asked(std::path::Path::new(&path)).map_err(|error| error.to_string())?;
+    let source = file_access::paths::normalize_asked(std::path::Path::new(&path))
+        .map_err(|error| error.to_string())?;
     blocking(move || {
         let bytes = (crate::host::host().read_picked)(&source)
             .map_err(|_| "font.err.read_failed".to_string())?;

@@ -18,7 +18,7 @@ import {
 } from "@misty/ui";
 import { DirectAppLogo } from "./DirectAppLogo";
 import {
-  directAppsApi,
+  directAppsAPI,
   listenDirectApps,
   type DirectAccess,
   type DirectCatalogApp,
@@ -51,10 +51,10 @@ export function DirectApps({
   }, [query, term]);
   const firstPage = useCachedResource(
     `direct-apps/catalog:${term}`,
-    () => directAppsApi.catalog(term, 0),
+    () => directAppsAPI.catalog(term, 0),
     { persist: term ? false : "device" },
   );
-  const connectionsList = useCachedResource("direct-apps/connections", () => directAppsApi.list(), {
+  const connectionsList = useCachedResource("direct-apps/connections", () => directAppsAPI.list(), {
     persist: "device",
   });
   const [lastPage, setLastPage] = useState(firstPage.data);
@@ -97,7 +97,7 @@ export function DirectApps({
     if (loadingMore || !catalog) return;
     setLoadingMore(true);
     try {
-      const next = await directAppsApi.catalog(term, loadedShipped);
+      const next = await directAppsAPI.catalog(term, loadedShipped);
       setMore((current) => {
         const kept = current?.term === term ? current.apps : [];
         const known = new Set(kept.map((app) => app.url));
@@ -127,7 +127,7 @@ export function DirectApps({
       );
       setAccess((current) => ({ ...current, ...settled }));
     };
-    directAppsApi
+    directAppsAPI
       .check(unchecked)
       .then(settle)
       .catch(() => settle({}));
@@ -150,7 +150,7 @@ export function DirectApps({
   const connect = async (app: DirectCatalogApp) => {
     setError("");
     try {
-      const { url } = await directAppsApi.connect(app.url, app.name);
+      const { url } = await directAppsAPI.connect(app.url, app.name);
       setPending({ url: app.url, name: app.name });
       await openExternalLink(url);
     } catch (reason) {
@@ -161,7 +161,7 @@ export function DirectApps({
   const disconnect = async (connection: DirectConnection) => {
     setError("");
     try {
-      await directAppsApi.disconnect(connection.id);
+      await directAppsAPI.disconnect(connection.id);
       await loadConnections();
     } catch (reason) {
       setError(message(reason, `${connection.name} couldn’t be disconnected.`));

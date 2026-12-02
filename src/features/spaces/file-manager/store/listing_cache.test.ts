@@ -1,19 +1,29 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { FileEntry } from "@/features/files";
-import { answer, emit, flush, refuse, resetNative, sent } from "../tests/native";
+import {
+  answer,
+  emit,
+  flush,
+  refuse,
+  resetNative,
+  sent,
+} from "@/features/spaces/file-manager/tests/native";
 
 vi.mock("@/shared/platform/native_invoke", async () => ({
-  invoke: (await import("../tests/native")).invoke,
+  invoke: (await import("@/features/spaces/file-manager/tests/native")).invoke,
 }));
-vi.mock("@tauri-apps/api/webview", async () => (await import("../tests/native")).webview);
+vi.mock(
+  "@tauri-apps/api/webview",
+  async () => (await import("@/features/spaces/file-manager/tests/native")).webview,
+);
 vi.mock("@/shared/platform/tauri", () => ({
   hasTauriInternals: () => true,
   safeTauriAssetUrl: (path: string) => path,
 }));
-vi.mock("@/features/agents", () => import("../tests/agents"));
+vi.mock("@/features/agents", () => import("@/features/spaces/file-manager/tests/agents"));
 
-import type { FilesPlace } from "../model";
+import type { FilesPlace } from "@/features/spaces/file-manager/model";
 import {
   cachedListing,
   listingKey,

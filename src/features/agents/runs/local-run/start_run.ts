@@ -1,10 +1,13 @@
-import { agentAccountId } from "../../personal/agent_account";
+import { agentAccountId } from "@/features/agents/personal/agent_account";
 import { rememberRun } from "@/features/agents/local_run";
 import { spacesSnapshot } from "@/features/app-windows";
 import { invoke } from "@/native/invoke";
 import { hasTauriInternals } from "@/shared/platform/tauri";
-import { withDeviceRunGrants } from "../invocations/device_run_grants";
-import type { AiInvocationCreated, AiInvocationRequest } from "../invocations/invocation_types";
+import { withDeviceRunGrants } from "@/features/agents/runs/invocations/device_run_grants";
+import type {
+  AiInvocationCreated,
+  AiInvocationRequest,
+} from "@/features/agents/runs/invocations/invocation_types";
 import { rememberArtifactRequest } from "./artifacts";
 import { buildRunBody } from "./run_body";
 import { conversationIdFor, followAddress, runIdFor } from "./run_identity";

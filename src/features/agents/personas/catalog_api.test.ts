@@ -14,8 +14,8 @@ vi.mock("@/native/invoke", () => ({
     return value;
   }),
 }));
-vi.mock("../personal/personal_agents_api", () => ({
-  personalAgentsApi: {
+vi.mock("@/features/agents/personal/personal_agents_api", () => ({
+  personalAgentsAPI: {
     save: vi.fn(async (profile: Record<string, unknown>) => {
       native.saved.push(profile);
       return { id: "new-agent", ...profile };
@@ -24,7 +24,13 @@ vi.mock("../personal/personal_agents_api", () => ({
 }));
 
 const catalog = {
-  provider: { id: "agency", displayName: "Agency", sourceUrl: "", sourceRevision: "", license: "MIT" },
+  provider: {
+    id: "agency",
+    displayName: "Agency",
+    sourceUrl: "",
+    sourceRevision: "",
+    license: "MIT",
+  },
   divisions: [{ id: "design", order: 1, label: "Design", count: 2 }],
   agents: [
     { id: "design/ui-designer", divisionId: "design", name: "UI designer", description: "Designs" },
@@ -99,7 +105,8 @@ describe("persona catalog", () => {
     const heard: string[][] = [];
     const stop = api.onPersonasChanged((disabled) => heard.push([...disabled]));
     let commits = 0;
-    native.replies.settings_session_commit = () => (++commits === 1 ? new Error("stale") : undefined);
+    native.replies.settings_session_commit = () =>
+      ++commits === 1 ? new Error("stale") : undefined;
     await api.setPersonasEnabled(["design/ui-designer"], false);
     expect(sent("settings_session_commit")).toHaveLength(2);
     expect(sent("settings_session_commit")[1]![1]).toEqual({
@@ -109,7 +116,9 @@ describe("persona catalog", () => {
     });
     expect(heard).toEqual([["eng/backend", "design/ui-designer"]]);
     await api.setPersonasEnabled(["eng/backend"], true);
-    expect(sent("settings_session_commit").at(-1)![1]).toMatchObject({ document: { disabled: [] } });
+    expect(sent("settings_session_commit").at(-1)![1]).toMatchObject({
+      document: { disabled: [] },
+    });
     stop();
     await api.setPersonasEnabled(["eng/backend"], true);
     expect(heard).toHaveLength(2);

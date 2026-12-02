@@ -1,5 +1,5 @@
 import { observeAccountChanges } from "@/api/account_events";
-import { directAppsApi, type DirectConnection } from "../connected-apps/direct_api";
+import { directAppsAPI, type DirectConnection } from "@/features/agents/connected-apps/direct_api";
 import { agentsDeviceSnapshot } from "./use_agents_store";
 import type { AgentDeviceSnapshot } from "./agent_scope";
 import { hasTauriInternals } from "@/shared/platform/tauri";
@@ -58,7 +58,7 @@ function fetchAccess(accountId: string) {
   const running = fetching.get(accountId);
   if (running) return running;
   const started = Promise.allSettled([
-    directAppsApi.list(),
+    directAppsAPI.list(),
     hasTauriInternals() ? agentsDeviceSnapshot() : Promise.resolve(undefined),
   ]);
   fetching.set(accountId, started);
@@ -85,7 +85,7 @@ const sameAccess = (left: AccessSnapshot, right: AccessSnapshot) =>
   JSON.stringify(left.connections) === JSON.stringify(right.connections) &&
   deviceShape(left.device) === deviceShape(right.device);
 
-export function useAgentAccess(accountId: string, agentId = "") {
+export function useAgentAccess(accountId: string) {
   const [state, setStateNow] = useState<AccessSnapshot>(() => lastAccess(accountId));
   const setState = useCallback((next: (previous: AccessSnapshot) => AccessSnapshot) => {
     setStateNow((previous) => {
@@ -126,7 +126,7 @@ export function useAgentAccess(accountId: string, agentId = "") {
       live = false;
       stop();
     };
-  }, [accountId, agentId, revision, setState]);
+  }, [accountId, revision, setState]);
   return { ...(state.accountId === accountId ? state : lastAccess(accountId)), retry };
 }
 export type AgentAccessState = ReturnType<typeof useAgentAccess>;

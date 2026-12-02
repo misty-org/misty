@@ -16,7 +16,7 @@ export const ENGINE_IDS = [
 ] as const;
 export type EngineId = (typeof ENGINE_IDS)[number];
 
-export const OFFERED_ENGINES: readonly EngineId[] = ["claude", "codex", "agy", "grok"];
+export const OFFERED_ENGINES: readonly EngineId[] = ["claude", "codex", "gemini", "agy", "grok"];
 
 export const ENGINE_NAMES: Record<EngineId, string> = {
   claude: "Claude Code",

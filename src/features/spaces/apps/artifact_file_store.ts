@@ -1,7 +1,7 @@
 import { FILE_TEXT, type FileEntry, type FileStore } from "@misty/sdk";
-import { artifactsApi } from "../api/artifacts";
-import { announceArtifact, onArtifactChange } from "../artifacts/artifact_events";
-import type { Artifact } from "../artifacts/artifact_types";
+import { artifactsAPI } from "@/features/spaces/api/artifacts";
+import { announceArtifact, onArtifactChange } from "@/features/spaces/artifacts/artifact_events";
+import type { Artifact } from "@/features/spaces/artifacts/artifact_types";
 import { artifactFileRef, artifactHostError } from "./artifact_app_files";
 
 const LIVE_TEXT_EXTENSIONS = new Set([
@@ -100,20 +100,20 @@ export function artifactFileStore(spaceId: string): FileStore {
   };
   return {
     entry: (fileId) =>
-      guard(() => artifactsApi.get(spaceId, fileId)).then(keep, (cause: unknown) => {
+      guard(() => artifactsAPI.get(spaceId, fileId)).then(keep, (cause: unknown) => {
         if (artifactHostError(cause).code === "not_found") return null;
         throw cause;
       }),
     read: (entry) =>
-      guard(() => artifactsApi.content(spaceId, entry.id)).then((blob) => blob.arrayBuffer()),
+      guard(() => artifactsAPI.content(spaceId, entry.id)).then((blob) => blob.arrayBuffer()),
     write: async (entry, data) => {
-      const saved = await guard(() => artifactsApi.saveVersion(spaceId, entry.id, data));
+      const saved = await guard(() => artifactsAPI.saveVersion(spaceId, entry.id, data));
       announceArtifact(saved);
       return keep(saved);
     },
     copy: async (entry, name, data) => {
       const mime = known.get(entry.id)?.mime;
-      const made = await guard(() => artifactsApi.create(spaceId, name, data, { mime }));
+      const made = await guard(() => artifactsAPI.create(spaceId, name, data, { mime }));
       announceArtifact(made);
       return keep(made);
     },
@@ -128,7 +128,7 @@ export function artifactFileStore(spaceId: string): FileStore {
         listener({ items: [keep(change.artifact)] });
       }),
     async versions(fileId) {
-      const artifact = known.get(fileId) ?? (await guard(() => artifactsApi.get(spaceId, fileId)));
+      const artifact = known.get(fileId) ?? (await guard(() => artifactsAPI.get(spaceId, fileId)));
       return { version: artifact.current_version, content_version: artifact.current_version };
     },
     ref: (entry) => {

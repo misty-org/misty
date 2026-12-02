@@ -5,17 +5,21 @@ const fixture = vi.hoisted(() => ({
   decide: vi.fn(),
   state: {} as Record<string, unknown>,
 }));
-vi.mock("../state/use_misty_store", () => ({
+vi.mock("@/features/agents/conversations/state/use_misty_store", () => ({
   useMistyStore: Object.assign((select: (state: unknown) => unknown) => select(fixture.state), {
     getState: () => fixture.state,
     setState: vi.fn(),
   }),
 }));
 vi.mock("@/features/agents/agents_runtime", () => ({
-  runtimeAiApi: { decideArtifact: fixture.decide },
+  runtimeAiAPI: { decideArtifact: fixture.decide },
 }));
-vi.mock("../context/context_bridge", () => ({ requestHostContext: vi.fn() }));
-vi.mock("../state/availability", () => ({ assertMistyAvailable: vi.fn() }));
+vi.mock("@/features/agents/conversations/context/context_bridge", () => ({
+  requestHostContext: vi.fn(),
+}));
+vi.mock("@/features/agents/conversations/state/availability", () => ({
+  assertMistyAvailable: vi.fn(),
+}));
 import { MistyContextBar } from "./MistyContextBar";
 beforeEach(() => {
   fixture.decide.mockReset().mockResolvedValue({});

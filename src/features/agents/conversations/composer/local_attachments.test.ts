@@ -27,13 +27,16 @@ import {
   localAttachmentImage,
   localAttachmentsForRun,
 } from "./local_attachments";
-import { agentAccountId } from "../../personal/agent_account";
+import { agentAccountId } from "@/features/agents/personal/agent_account";
 import { useUserStore } from "@/features/account/core";
 
 beforeEach(() => {
   disk.clear();
   useUserStore.setState({ accountId: "acct" });
-  vi.stubGlobal("URL", Object.assign(URL, { createObjectURL: () => "blob:preview", revokeObjectURL: vi.fn() }));
+  vi.stubGlobal(
+    "URL",
+    Object.assign(URL, { createObjectURL: () => "blob:preview", revokeObjectURL: vi.fn() }),
+  );
 });
 
 afterEach(() => vi.unstubAllGlobals());
@@ -43,9 +46,12 @@ const file = (parts: string[], name: string, type: string) => new File(parts, na
 describe("a file attached to a message", () => {
   it("keeps a text file on this computer and hands the run its text", async () => {
     const progress: number[] = [];
-    const attached = await uploadMistyImage(file(["# Notes\nship it"], "notes.md", "text/markdown"), {
-      onProgress: (value) => progress.push(value),
-    });
+    const attached = await uploadMistyImage(
+      file(["# Notes\nship it"], "notes.md", "text/markdown"),
+      {
+        onProgress: (value) => progress.push(value),
+      },
+    );
     expect(attached).toMatchObject({ name: "notes.md", mimeType: "text/markdown", state: "ready" });
     expect(progress).toEqual([0.5, 1]);
     const [forRun] = await localAttachmentsForRun(agentAccountId(), [attached.id, "missing"]);
@@ -63,10 +69,12 @@ describe("a file attached to a message", () => {
   });
 
   it("refuses a file it can't send, one that's empty, and a document with no text", async () => {
-    await expect(uploadMistyImage(file(["x"], "a.exe", "application/x-msdownload"), {})).rejects.toThrow(
-      "a.exe must be an image, PDF, Word document, or text file.",
+    await expect(
+      uploadMistyImage(file(["x"], "a.exe", "application/x-msdownload"), {}),
+    ).rejects.toThrow("a.exe must be an image, PDF, Word document, or text file.");
+    await expect(uploadMistyImage(file([], "e.txt", "text/plain"), {})).rejects.toThrow(
+      "e.txt is empty.",
     );
-    await expect(uploadMistyImage(file([], "e.txt", "text/plain"), {})).rejects.toThrow("e.txt is empty.");
     await expect(uploadMistyImage(file(["   "], "blank.txt", "text/plain"), {})).rejects.toThrow(
       "This document has no readable text.",
     );

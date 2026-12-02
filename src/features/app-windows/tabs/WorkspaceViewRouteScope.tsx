@@ -13,7 +13,7 @@ import {
   type To,
 } from "react-router-dom";
 import { workspaceSurfaceFromRoute } from "./route_surface";
-import { dockLeaves } from "../panes/dock_tree";
+import { dockLeaves } from "@/features/app-windows/panes/dock_tree";
 import type { WorkspaceView } from "./workspace_views";
 import { useWorkspaceStore } from "./use_workspace_store";
 import { useStableCallback } from "@/shared/hooks/use_stable_callback";

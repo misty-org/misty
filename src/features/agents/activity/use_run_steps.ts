@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { peekCachedResource, setCachedResource } from "@/api/cache/cached_resource";
-import { watchAllRunEvents } from "../runs/local-run/local_run_events";
-import { activityApi, type RunStep } from "./activity_api";
+import { watchAllRunEvents } from "@/features/agents/runs/local-run/local_run_events";
+import { activityAPI, type RunStep } from "./activity_api";
 
 const SETTLE_MS = 350;
 
@@ -47,7 +47,7 @@ export function useRunSteps(runIds: readonly string[]): Record<string, RunStep[]
   useEffect(() => {
     let live = true;
     const ids = key ? key.split("\n") : [];
-    void Promise.all(ids.map((id) => activityApi.steps(id).catch(() => undefined))).then(
+    void Promise.all(ids.map((id) => activityAPI.steps(id).catch(() => undefined))).then(
       (found) => {
         if (!live) return;
         const next: Record<string, RunStep[]> = {};
@@ -80,7 +80,7 @@ export function useStepPicture(runId: string, picture: string): string {
     const key = `${runId}/${picture}`;
     let loading = pictures.get(key);
     if (!loading) {
-      loading = activityApi.picture(runId, picture).catch(() => "");
+      loading = activityAPI.picture(runId, picture).catch(() => "");
       pictures.set(key, loading);
       if (pictures.size > 120) pictures.delete(pictures.keys().next().value!);
     }

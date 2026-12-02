@@ -1,7 +1,7 @@
 // Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong).
 import { create } from "zustand";
 import { clearTerminalSessionState } from "./sessions";
-import { terminalApi } from "./terminal_api";
+import { terminalAPI } from "./terminal_api";
 
 export interface TerminalTab {
   id: string;
@@ -28,7 +28,7 @@ export function terminalChatKey(conversationId: string, viewId: string | null): 
 
 function destroySession(id: string): void {
   clearTerminalSessionState(id);
-  void terminalApi.close(id).catch(() => undefined);
+  void terminalAPI.close(id).catch(() => undefined);
 }
 
 const newId = () => `terminal-${crypto.randomUUID()}`;

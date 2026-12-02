@@ -13,8 +13,8 @@ vi.mock("@/api/cache/cached_resource", () => ({
     return m.resource;
   },
 }));
-vi.mock("@/api/client/session", () => ({ readApiAccountId: () => "acct" }));
-vi.mock("../../spaces-gateway/spaces_gateway", () => ({
+vi.mock("@/api/client/session", () => ({ readAPIAccountId: () => "acct" }));
+vi.mock("@/features/agents/spaces-gateway/spaces_gateway", () => ({
   spacesGateway: { get: () => ({ sendHandoff: m.sendHandoff, otherMembers: m.otherMembers }) },
 }));
 
@@ -32,9 +32,13 @@ afterEach(cleanup);
 describe("HandOffDialog", () => {
   it("hands the draft to the only other member", async () => {
     const onClose = vi.fn();
-    render(<HandOffDialog space={space} draft="  Please review the pricing page  " onClose={onClose} />);
+    render(
+      <HandOffDialog space={space} draft="  Please review the pricing page  " onClose={onClose} />,
+    );
     expect(screen.getByText("Hand off in Team")).toBeTruthy();
-    expect((screen.getByRole("textbox") as HTMLTextAreaElement).value).toBe("Please review the pricing page");
+    expect((screen.getByRole("textbox") as HTMLTextAreaElement).value).toBe(
+      "Please review the pricing page",
+    );
     fireEvent.click(screen.getByRole("button", { name: "Send" }));
     await vi.waitFor(() => expect(onClose).toHaveBeenCalled());
     expect(m.sendHandoff).toHaveBeenCalledWith("sp", "u1", "Please review the pricing page");

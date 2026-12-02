@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import { notify } from "@misty/ui";
 import {
-  albumsApi,
+  albumsAPI,
   onFilesEvent,
   sourcesEvent,
   type Album,
@@ -29,7 +29,7 @@ export const useAlbums = create<AlbumsStore>((set, get) => ({
       following = true;
       onFilesEvent(sourcesEvent, () => get().load());
     }
-    void albumsApi.list().then(
+    void albumsAPI.list().then(
       (albums) => set({ albums }),
       () => set({ albums: [] }),
     );
@@ -42,7 +42,7 @@ export const useAlbums = create<AlbumsStore>((set, get) => ({
   },
   add(id, items) {
     if (!items.length) return;
-    void albumsApi
+    void albumsAPI
       .add(id, items)
       .catch((cause) =>
         notify({ message: messageOf(cause, "Couldn't add to the album."), tone: "error" }),
@@ -50,7 +50,7 @@ export const useAlbums = create<AlbumsStore>((set, get) => ({
   },
   take(id, items) {
     if (!items.length) return;
-    void albumsApi.take(id, items).catch((cause) =>
+    void albumsAPI.take(id, items).catch((cause) =>
       notify({
         message: messageOf(cause, "Couldn't take that out of the album."),
         tone: "error",
@@ -60,7 +60,7 @@ export const useAlbums = create<AlbumsStore>((set, get) => ({
 }));
 
 export async function createAlbum(name: string, adding: AlbumItemRef[]) {
-  const id = await albumsApi.create(name.trim());
-  if (adding.length) await albumsApi.add(id, adding);
+  const id = await albumsAPI.create(name.trim());
+  if (adding.length) await albumsAPI.add(id, adding);
   return id;
 }

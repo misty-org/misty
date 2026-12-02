@@ -61,9 +61,9 @@ describe("settings titles", () => {
     const files = import.meta.glob(
       [
         "./sections/**/*.tsx",
-        "../*/settings/**/*.tsx",
-        "../agents/models/*.tsx",
-        "../updater/UpdatesSection.tsx",
+        "@/features/*/settings/**/*.tsx",
+        "@/features/agents/models/*.tsx",
+        "@/features/updater/UpdatesSection.tsx",
       ],
       { query: "?raw", import: "default", eager: true },
     ) as Record<string, string>;

@@ -1,5 +1,5 @@
 import { invoke } from "@/native/invoke";
-import type { EngineId } from "../channels/engines";
+import type { EngineId } from "@/features/engine-config/channels/engines";
 
 export interface EngineEnvVar {
   name: string;
@@ -7,7 +7,7 @@ export interface EngineEnvVar {
   value: string | null;
 }
 
-export const engineEnvApi = {
+export const engineEnvAPI = {
   list: (engine: EngineId) => invoke<EngineEnvVar[]>("engine_env_list", { engine }),
   set: (engine: EngineId, name: string, value: string, previous?: string) =>
     invoke<EngineEnvVar[]>("engine_env_set", { engine, name, value, previous: previous ?? null }),

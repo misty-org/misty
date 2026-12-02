@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { create } from "zustand";
+import type * as PagePrewarmModule from "./page_prewarm";
 
 const stores = vi.hoisted(() => ({ runtime: null as unknown, workspace: null as unknown }));
 const bounds = vi.hoisted(() => ({ visibleBrowserBounds: vi.fn() }));
@@ -11,7 +12,7 @@ vi.mock("@/features/app-windows", () => ({
     return stores.workspace;
   },
 }));
-vi.mock("../webviews/browser_host_bounds", () => bounds);
+vi.mock("@/features/browser/webviews/browser_host_bounds", () => bounds);
 vi.mock("./use_web_page_geometry", () => ({
   hostShown: (host: HTMLElement) => !host.closest("[hidden]"),
 }));
@@ -21,7 +22,7 @@ const workspace = create<{ n: number }>(() => ({ n: 0 }));
 stores.runtime = runtime;
 stores.workspace = workspace;
 
-let prewarm: typeof import("./page_prewarm");
+let prewarm: typeof PagePrewarmModule;
 
 beforeEach(async () => {
   runtime.setState({ presented: {} });

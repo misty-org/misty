@@ -1,6 +1,6 @@
 import { accountLimitMessage } from "./account_limits";
 
-export class ApiRequestError extends Error {
+export class APIRequestError extends Error {
   constructor(
     message: string,
     readonly status: number,
@@ -9,7 +9,7 @@ export class ApiRequestError extends Error {
     readonly retryAfterMs?: number,
   ) {
     super(message);
-    this.name = "ApiRequestError";
+    this.name = "APIRequestError";
   }
 }
 
@@ -51,7 +51,7 @@ function apiErrorMessage(code: string | undefined, fallback: string): string {
   return code && messages[code] ? messages[code] : fallback.trim() || "The Misty request failed.";
 }
 
-export function decodeApiError(text: string): { code?: string; message: string } {
+export function decodeAPIError(text: string): { code?: string; message: string } {
   try {
     const decoded = JSON.parse(text) as {
       code?: unknown;

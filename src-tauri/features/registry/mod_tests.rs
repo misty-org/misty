@@ -294,7 +294,10 @@ fn a_root_signed_by_a_carried_key_is_read_and_any_change_to_it_refused() {
         })
         .to_string()
     };
-    let keys = [("old", other.as_str()), ("misty-registry-test", public.as_str())];
+    let keys = [
+        ("old", other.as_str()),
+        ("misty-registry-test", public.as_str()),
+    ];
     let document = verified(root, &signed("misty-registry-test", root), &keys).unwrap();
     assert!(usable(&document));
     let mut tampered = root.to_vec();

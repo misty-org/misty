@@ -1,7 +1,7 @@
 import { forgetAccountCookies, restoreAccountCookies } from "@/api/client/cookie_session";
-import { clearApiCache } from "@/api/cache/api_cache";
-import { configureApiSession } from "@/api/client/session";
-import { resolveApiBase } from "@/api/deployment/api";
+import { clearAPICache } from "@/api/cache/api_cache";
+import { configureAPISession } from "@/api/client/session";
+import { resolveAPIBase } from "@/api/deployment/api";
 import { hasTauriInternals } from "@/shared/platform/tauri";
 import { activeVaultAccountId, vaultAccountId, type SavedAccountSession } from "./account_vault";
 import { errorDetail, recordRemoveError, recordTokenDebugEvent } from "./auth_token_debug";
@@ -144,8 +144,8 @@ export async function clearAccountAuthToken(): Promise<SavedAccountSession | nul
   try {
     const vault = await loadSecureVault();
     const activeId = readActiveAccountId();
-    if (activeId) await clearApiCache(activeId);
-    if (activeId) await forgetAccountCookies(await resolveApiBase(), activeId);
+    if (activeId) await clearAPICache(activeId);
+    if (activeId) await forgetAccountCookies(await resolveAPIBase(), activeId);
     vault.sessions = vault.sessions.filter((item) => item.account.id !== activeId);
     const next =
       [...vault.sessions].sort((left, right) =>
@@ -187,8 +187,8 @@ export async function removeSavedAccountSession(accountId: string): Promise<bool
     ) {
       throw new Error("The active Misty session cannot be removed as a background account.");
     }
-    await clearApiCache(accountId);
-    await forgetAccountCookies(await resolveApiBase(), accountId);
+    await clearAPICache(accountId);
+    await forgetAccountCookies(await resolveAPIBase(), accountId);
     const sessions = vault.sessions.filter((item) => item.account.id !== accountId);
     if (sessions.length === vault.sessions.length) return true;
     vault.sessions = sessions;
@@ -205,10 +205,10 @@ async function syncManagedAiToken(token: string): Promise<void> {
   const accountId = token.startsWith("cookie-session:")
     ? token.slice("cookie-session:".length)
     : null;
-  const restored = await restoreAccountCookies(await resolveApiBase(), accountId);
+  const restored = await restoreAccountCookies(await resolveAPIBase(), accountId);
   if (accountId && !restored) throw new SavedAccountSessionUnavailableError();
 }
-configureApiSession({
+configureAPISession({
   isTransitioning: isAccountSessionTransitioning,
   isSignedOut: () => hasTauriInternals() && cachedToken === null,
   readAccountId: readActiveAccountId,

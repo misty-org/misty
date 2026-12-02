@@ -1,7 +1,9 @@
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 const appsList = vi.hoisted(() => vi.fn());
-vi.mock("../connected-apps/direct_api", () => ({ directAppsApi: { list: appsList } }));
+vi.mock("@/features/agents/connected-apps/direct_api", () => ({
+  directAppsAPI: { list: appsList },
+}));
 vi.mock("@/shared/platform/tauri", () => ({ hasTauriInternals: () => false }));
 vi.mock("@/api/account_events", () => ({
   observeAccountChanges: (id: string, _topics: string[], refresh: () => Promise<void>) => {
@@ -58,11 +60,9 @@ it("shows the account's connected apps for every agent", async () => {
     app("ca_1"),
     { ...app("ca_2"), app: "googledrive", name: "Google Drive" },
   ]);
-  const { result, rerender } = renderHook(({ agent }) => useAgentAccess("owner", agent), {
-    initialProps: { agent: "first" },
-  });
+  const { result, rerender } = renderHook(() => useAgentAccess("owner"));
   await waitFor(() => expect(result.current.connections).toHaveLength(2));
   expect(result.current.connections[0]).toMatchObject({ name: "Gmail", detail: "Connected app" });
-  rerender({ agent: "second" });
+  rerender();
   await waitFor(() => expect(result.current.connections).toHaveLength(2));
 });

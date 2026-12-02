@@ -219,4 +219,3 @@ pub(crate) async fn evaluate_in_content_world(
     let expression = format!("(async () => {{\n{function_body}\n}})()");
     answer(evaluate(&webview, expression, Some(context)).await)
 }
-

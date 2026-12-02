@@ -132,4 +132,3 @@ pub(super) fn install_close_handler(
         })
         .map_err(|error| error.to_string())
 }
-

@@ -1,14 +1,14 @@
 pub mod details;
 mod listings;
+#[cfg(test)]
+#[path = "mod_tests.rs"]
+mod mod_tests;
 mod parse;
 mod parse_more;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
 mod tests_live;
-#[cfg(test)]
-#[path = "mod_tests.rs"]
-mod mod_tests;
 use serde::Serialize;
 use serde_json::Value;
 use std::path::Path;
@@ -201,9 +201,7 @@ async fn list_engine(engine: &'static str) -> Result<(Vec<MarketItem>, Vec<Marke
             codex_items(
                 &plugins,
                 &read_manifest,
-                &crate::support::codex_home()
-                    .join("plugins")
-                    .join("cache"),
+                &crate::support::codex_home().join("plugins").join("cache"),
             ),
             codex_sources(&sources),
         ),

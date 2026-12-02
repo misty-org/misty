@@ -1,7 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { effectiveValues, useDevicePreferences } from "@/features/settings/preference_access";
-import { useMistyStore } from "../../conversations/state/use_misty_store";
-import { useCollaborationStore } from "../../plans/store";
+import { useMistyStore } from "@/features/agents/conversations/state/use_misty_store";
+import { useCollaborationStore } from "@/features/agents/plans/store";
 import { normalizeCompanionSize } from "./companion_size";
 import { companionStage } from "./companion_stage";
 import { focusCapture } from "./focus_capture";

@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
-import { accountApi, AccountApiError } from "../api/api";
-import type { ServerAlert } from "../api/account_types";
+import { accountAPI, AccountAPIError } from "@/features/account/api/api";
+import type { ServerAlert } from "@/features/account/api/account_types";
 import { useNotice } from "@misty/ui";
-import { useAuth } from "../sessions/auth_state";
+import { useAuth } from "@/features/account/sessions/auth_state";
 
 const refreshEvery = 5 * 60 * 1000;
 
@@ -18,7 +18,7 @@ export function ServerAlertsNotice() {
     let active = true;
     let timer = 0;
     const load = () => {
-      void accountApi
+      void accountAPI
         .serverAlerts()
         .then((answer) => {
           if (!active) return;
@@ -27,7 +27,7 @@ export function ServerAlertsNotice() {
         })
         .catch((error: unknown) => {
           if (!active) return;
-          if (error instanceof AccountApiError && (error.status === 403 || error.status === 404))
+          if (error instanceof AccountAPIError && (error.status === 403 || error.status === 404))
             return;
           timer = window.setTimeout(load, refreshEvery);
         });

@@ -1,8 +1,8 @@
-import type { AiInvocationDeviceContext } from "../runs/invocations/invocation_types";
+import type { AiInvocationDeviceContext } from "@/features/agents/runs/invocations/invocation_types";
 import { hasTauriInternals } from "@/shared/platform/tauri";
 import { adoptFolderChanges, agentsDeviceSnapshot } from "./use_agents_store";
 import { ensureAgentDevice } from "./use_agent_device_store";
-import { useConversationFolder } from "../shared-folders/use_conversation_folder";
+import { useConversationFolder } from "@/features/agents/shared-folders/use_conversation_folder";
 
 const workspaceGrantRef = (deviceId: string) => `workspace:${deviceId}`;
 

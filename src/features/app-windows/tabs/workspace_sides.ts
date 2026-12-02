@@ -1,4 +1,7 @@
-import { initialWorkspaceLayout, normalizeWorkspaceLayout } from "../profiles/windows";
+import {
+  initialWorkspaceLayout,
+  normalizeWorkspaceLayout,
+} from "@/features/app-windows/profiles/windows";
 import type { ClosedWorkspaceItem } from "./closed_workspace_items";
 import { spaceWindow, useSpaceWindowStore, type SpaceWindowIdentity } from "./space_window";
 import { useWorkspaceStore } from "./use_workspace_store";

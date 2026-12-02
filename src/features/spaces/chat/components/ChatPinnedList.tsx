@@ -12,9 +12,9 @@ import {
   SkeletonList,
   Text,
 } from "@misty/ui";
-import type { SpaceMessage } from "../../api/dto/entities";
-import { useSpaceCan } from "../../roles/use_space_roles";
-import { useChatSidePanel } from "../chat_side_panel_store";
+import type { SpaceMessage } from "@/features/spaces/api/dto/entities";
+import { useSpaceCan } from "@/features/spaces/roles/use_space_roles";
+import { useChatSidePanel } from "@/features/spaces/chat/chat_side_panel_store";
 import { ChatAgentAvatar, ChatAvatar } from "./ChatAvatar";
 import { memberOutlineFor, useMemberAvatarUrls, useMemberOutlines } from "./ChatDisplay";
 

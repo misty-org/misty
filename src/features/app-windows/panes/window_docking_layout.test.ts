@@ -1,11 +1,11 @@
 import { cleanup, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { defaultDockingLayout, useDockingLayoutStore } from "@/app/shell/docking_layout";
-import { useWorkspaceStore } from "../tabs/use_workspace_store";
+import { useWorkspaceStore } from "@/features/app-windows/tabs/use_workspace_store";
 import { useWindowDockingLayout } from "./use_window_docking_layout";
-import { parseWorkspaceRecord } from "../tabs/workspace_record";
-import { partialWorkspaceStore } from "../tabs/workspace_store_persistence";
-import { browserWorkspaceStoreVersion } from "../recovery/workspace_recovery_storage";
+import { parseWorkspaceRecord } from "@/features/app-windows/tabs/workspace_record";
+import { partialWorkspaceStore } from "@/features/app-windows/tabs/workspace_store_persistence";
+import { browserWorkspaceStoreVersion } from "@/features/app-windows/recovery/workspace_recovery_storage";
 
 beforeEach(() => {
   useDockingLayoutStore.setState({ initialLayout: defaultDockingLayout, savedLayouts: [] });

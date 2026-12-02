@@ -18,7 +18,7 @@ import { SpaceChat, useChatBar, useSpacesStore } from "@/features/spaces";
 import { DmMembers } from "./DmMembers";
 import { GroupFace } from "./GroupFace";
 import { DmFace, DmProfile, DmWelcome, profileIcon } from "./DmPeople";
-import { directApi, type DirectConversation, type Person } from "./api";
+import { directAPI, type DirectConversation, type Person } from "./api";
 import { AddPeopleDialog } from "./AddPeopleDialog";
 import { reopenDm, useDmNames } from "./dm_local";
 import { useAnyCall } from "./calls/agent_call_store";
@@ -49,7 +49,7 @@ export function DmView({ tab, dmId }: { tab: WorkspaceView; dmId: string }) {
     if (!needsFetch) return;
     let cancelled = false;
     setFetched(undefined);
-    directApi
+    directAPI
       .dm(dmId)
       .then((dm) => !cancelled && setFetched({ id: dmId, dm }))
       .catch((error: unknown) => !cancelled && setFetched({ id: dmId, error }));
@@ -113,7 +113,7 @@ function DmChat({ tab, dm }: { tab: WorkspaceView; dm: DirectConversation }) {
       title: "Delete this conversation?",
       what: "All its messages are deleted for both of you. This can't be undone.",
       onConfirm: async () => {
-        await directApi.deleteDm(dm.id);
+        await directAPI.deleteDm(dm.id);
         await reloadDms().catch(() => undefined);
         navigate(friendsRoute);
       },
@@ -124,7 +124,7 @@ function DmChat({ tab, dm }: { tab: WorkspaceView; dm: DirectConversation }) {
       what: `All your messages with ${person.username} will be deleted too.`,
       confirmLabel: "Remove",
       onConfirm: async () => {
-        await directApi.unfriend(person.user_id);
+        await directAPI.unfriend(person.user_id);
         await Promise.all([reloadFriends(), reloadDms()]);
         navigate(friendsRoute);
       },
@@ -135,7 +135,7 @@ function DmChat({ tab, dm }: { tab: WorkspaceView; dm: DirectConversation }) {
       what: `All your messages with ${person.username} will be deleted too.`,
       confirmLabel: "Block",
       onConfirm: async () => {
-        await directApi.block(person.user_id);
+        await directAPI.block(person.user_id);
         await Promise.all([reloadFriends(), reloadDms()]);
         navigate(friendsRoute);
       },
@@ -146,7 +146,7 @@ function DmChat({ tab, dm }: { tab: WorkspaceView; dm: DirectConversation }) {
       what: "You stop seeing this group and its messages. Someone can add you back.",
       confirmLabel: "Leave",
       onConfirm: async () => {
-        await directApi.leaveDm(dm.id);
+        await directAPI.leaveDm(dm.id);
         await reloadDms().catch(() => undefined);
         navigate(friendsRoute);
       },
@@ -156,7 +156,7 @@ function DmChat({ tab, dm }: { tab: WorkspaceView; dm: DirectConversation }) {
     if (!username || requesting) return;
     setRequesting(true);
     try {
-      await directApi.sendFriendRequest(username);
+      await directAPI.sendFriendRequest(username);
       notify({ message: "Friend request sent" });
     } catch (reason) {
       notify({

@@ -1,4 +1,4 @@
-import { screenModelOnEngine } from "../engines/misty_calls";
+import { screenModelOnEngine } from "@/features/agents/engines/misty_calls";
 
 const slot = (prefix: string) => ({
   [`${prefix}_NAME`]: "misty-run-model",

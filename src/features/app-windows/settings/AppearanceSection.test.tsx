@@ -1,9 +1,9 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type * as SettingsControlsModule from "../../settings/SettingsControls";
-import type { SettingsContentProps } from "../../settings/settings_types";
-import { SettingsPageScope } from "../../settings/device-preferences/SettingScope";
-import { useDevicePreferences } from "../../settings/device-preferences/store";
+import type * as SettingsControlsModule from "@/features/settings/SettingsControls";
+import type { SettingsContentProps } from "@/features/settings/settings_types";
+import { SettingsPageScope } from "@/features/settings/device-preferences/SettingScope";
+import { useDevicePreferences } from "@/features/settings/device-preferences/store";
 import { AppearanceSection, WindowSection } from "./AppearanceSection";
 
 const zoomMocks = vi.hoisted(() => ({
@@ -20,7 +20,7 @@ vi.mock("@/shared/hooks/use_app_zoom", () => ({
   useAppZoomValue: () => zoomMocks.current,
 }));
 
-vi.mock("../../settings/SettingsControls", async () => {
+vi.mock("@/features/settings/SettingsControls", async () => {
   const actual = await vi.importActual<typeof SettingsControlsModule>(
     "../../settings/SettingsControls",
   );

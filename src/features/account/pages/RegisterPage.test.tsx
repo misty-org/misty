@@ -12,7 +12,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("@/features/account/api/api", () => ({
-  accountApi: { googleAvailable: async () => ({ enabled: false }) },
+  accountAPI: { googleAvailable: async () => ({ enabled: false }) },
 }));
 
 vi.mock("react-router-dom", async () => {
@@ -23,21 +23,21 @@ vi.mock("react-router-dom", async () => {
   };
 });
 
-vi.mock("../AuthContext", () => ({
+vi.mock("@/features/account/AuthContext", () => ({
   useAuth: () => ({
     authenticateAccount: mocks.authenticateAccount,
   }),
 }));
 
-vi.mock("../sessions/use_account_store", () => ({
+vi.mock("@/features/account/sessions/use_account_store", () => ({
   accountRegister: mocks.accountRegister,
   accountSignIn: mocks.accountSignIn,
   accountWaitForConfirmation: mocks.accountWaitForConfirmation,
 }));
 
-import { ConfirmEmailSent } from "../sessions/confirm_email_sent";
+import { ConfirmEmailSent } from "@/features/account/sessions/confirm_email_sent";
 import RegisterPage from "./RegisterPage";
-import { useSetupStore } from "../setup/use_setup_store";
+import { useSetupStore } from "@/features/account/setup/use_setup_store";
 import type * as ReactRouterDomModule from "react-router-dom";
 
 function setInputValue(input: HTMLInputElement, value: string) {

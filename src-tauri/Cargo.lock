@@ -5718,26 +5718,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e2db585e1d738fc771bf08a151420d3ed193d9d895a36df7f6f8a9456b911ddc"
 
 [[package]]
-name = "kiri"
-version = "0.1.0"
-dependencies = [
- "base64 0.22.1",
- "block2",
- "ciborium",
- "objc",
- "objc2-foundation",
- "psl",
- "serde",
- "serde_json",
- "tauri",
- "tauri-plugin",
- "tokio",
- "url",
- "webview2-com",
- "windows 0.62.2",
-]
-
-[[package]]
 name = "kqueue"
 version = "1.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -6386,7 +6366,7 @@ dependencies = [
 
 [[package]]
 name = "misty-native"
-version = "0.1.0-beta.1"
+version = "0.1.0-beta.2"
 dependencies = [
  "aes-gcm 0.10.3",
  "agent-runs",
@@ -6420,7 +6400,6 @@ dependencies = [
  "ignore",
  "image",
  "jobs",
- "kiri",
  "libc",
  "mac-notification-sys",
  "misty-credential-store",
@@ -6488,6 +6467,7 @@ dependencies = [
  "voice_capture",
  "voice_speech",
  "walkdir",
+ "web-api",
  "webview2-com",
  "which",
  "windows 0.62.2",
@@ -14297,6 +14277,26 @@ dependencies = [
  "log",
  "memoffset 0.9.1",
  "pkg-config",
+]
+
+[[package]]
+name = "web-api"
+version = "0.1.0"
+dependencies = [
+ "base64 0.22.1",
+ "block2",
+ "ciborium",
+ "objc",
+ "objc2-foundation",
+ "psl",
+ "serde",
+ "serde_json",
+ "tauri",
+ "tauri-plugin",
+ "tokio",
+ "url",
+ "webview2-com",
+ "windows 0.62.2",
 ]
 
 [[package]]

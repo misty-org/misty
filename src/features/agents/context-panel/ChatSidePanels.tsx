@@ -5,6 +5,7 @@ import {
   GitCompareArrows,
   Globe,
   ListOrdered,
+  Pin,
   ScrollText,
   SquareTerminal,
   Target,
@@ -14,23 +15,24 @@ import { useEffect, useRef } from "react";
 import type { AgentProfile } from "@/shared/schemas";
 import type { ReactNode } from "react";
 import { SideCard, SidePanel, lazyTool, profileIcons, ToolSuspense } from "@misty/ui";
-import { AgentMemoryPage } from "../memory/AgentMemoryPage";
-import { SessionGoalPanel } from "../goals/SessionGoalPanel";
-import { homeSpaceOf } from "../personal/agent_home_space";
+import { AgentMemoryPage } from "@/features/agents/memory/AgentMemoryPage";
+import { SessionGoalPanel } from "@/features/agents/goals/SessionGoalPanel";
+import { homeSpaceOf } from "@/features/agents/personal/agent_home_space";
 import {
   closeAgentBrowser,
   isBrowserOpen,
   setBrowserExpanded,
   useAgentBrowser,
-} from "../agent-browser/agent_browser_store";
+} from "@/features/agents/agent-browser/agent_browser_store";
 import {
   PANEL_DEFAULT_WIDTH,
   useContextPanel,
   type ContextPanelSurface,
 } from "./context_panel_store";
-import { chatKey } from "../conversations/state/draft_chat";
-import { closeBrowserLog, useBrowserLog } from "../browser-log/browser_log_store";
+import { chatKey } from "@/features/agents/conversations/state/draft_chat";
+import { closeBrowserLog, useBrowserLog } from "@/features/agents/browser-log/browser_log_store";
 import { AgentProfileCard } from "./AgentProfileCard";
+import { AgentPinnedPanel } from "./AgentPinnedPanel";
 
 const AgentContextPanel = lazyTool(async () => ({
   default: (await import("./AgentContextPanel")).AgentContextPanel,
@@ -39,7 +41,7 @@ const SessionPanel = lazyTool(async () => ({
   default: (await import("./SessionPanel")).SessionPanel,
 }));
 const AgentBrowser = lazyTool(async () => ({
-  default: (await import("../agent-browser/AgentBrowser")).AgentBrowser,
+  default: (await import("@/features/agents/agent-browser/AgentBrowser")).AgentBrowser,
 }));
 
 const surfaces: Record<ContextPanelSurface | "browser", [name: string, icon: LucideIcon]> = {
@@ -50,6 +52,7 @@ const surfaces: Record<ContextPanelSurface | "browser", [name: string, icon: Luc
   files: ["Files", FolderTree],
   terminal: ["Terminal", SquareTerminal],
   memory: ["Memory", BookOpenText],
+  pinned: ["Pinned", Pin],
   profile: ["Profile", profileIcons.agent],
 };
 
@@ -139,6 +142,8 @@ export function useAgentChatSidePanel(props: {
         </ToolSuspense>
       ) : surface === "goal" ? (
         <SessionGoalPanel key={browserChat} conversationId={browserChat} />
+      ) : surface === "pinned" ? (
+        <AgentPinnedPanel conversationId={props.conversationId} agent={props.agent} />
       ) : surface === "memory" ? (
         <AgentMemoryPage
           accountId={props.accountId}

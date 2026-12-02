@@ -1,5 +1,5 @@
-import { mentionOf } from "../../conversations/composer/controls/composer_triggers";
-import { useMistyStore } from "../../conversations/state/use_misty_store";
+import { mentionOf } from "@/features/agents/conversations/composer/controls/composer_triggers";
+import { useMistyStore } from "@/features/agents/conversations/state/use_misty_store";
 
 function relativeToFolder(folder: string, path: string): string | null {
   const base = folder.replace(/\\/g, "/").replace(/\/+$/, "");

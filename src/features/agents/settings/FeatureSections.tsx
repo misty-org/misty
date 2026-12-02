@@ -1,6 +1,10 @@
 import { useCachedResource } from "@/api/cache/cached_resource";
-import { agentsDeviceSnapshot, forgetFolder, shareFolder } from "../personal/use_agents_store";
-import { shareFolderWarning } from "../plans/AgentFolderMenu";
+import {
+  agentsDeviceSnapshot,
+  forgetFolder,
+  shareFolder,
+} from "@/features/agents/personal/use_agents_store";
+import { shareFolderWarning } from "@/features/agents/plans/AgentFolderMenu";
 import { confirmAction } from "@/shared/lib/confirm_action";
 import { hasTauriInternals } from "@/shared/platform/tauri";
 import { Button, useNotice } from "@misty/ui";
@@ -13,10 +17,10 @@ import {
 } from "@/features/settings";
 import { definitionById, fromLegacy } from "@/features/settings";
 import { useDevicePreferences } from "@/features/settings";
-import { ChoiceControl, SwitchControl } from "../../settings/SettingsControls";
-import { useRailShown } from "../context-panel/rail_layout_store";
-import { useShowHiddenSteps } from "../activity/RunSteps";
-import { useComposerVim } from "../conversations/composer/controls/composer_vim";
+import { ChoiceControl, SwitchControl } from "@/features/settings/SettingsControls";
+import { useRailShown } from "@/features/agents/context-panel/rail_layout_store";
+import { useShowHiddenSteps } from "@/features/agents/activity/RunSteps";
+import { useComposerVim } from "@/features/agents/conversations/composer/controls/composer_vim";
 import { useSettingsStore } from "@/features/settings";
 import { AgentSitesSection } from "./AgentSitesSection";
 import { PaymentsAskSection } from "./PaymentsAskSection";

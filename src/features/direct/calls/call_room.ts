@@ -1,4 +1,4 @@
-import { directApi } from "../api";
+import { directAPI } from "@/features/direct/api";
 
 const ROOM_CHECK_MS = 5_000;
 
@@ -13,7 +13,7 @@ const isFull = (error: unknown) =>
 export function checkCallRoom(room: string): Promise<CallRoomCheck> {
   return new Promise((resolve) => {
     const timer = setTimeout(() => resolve({ full: false }), ROOM_CHECK_MS);
-    directApi
+    directAPI
       .callToken(room)
       .then(
         ({ people }) =>

@@ -58,10 +58,9 @@ function toolAction(
 }
 
 function toolState(tool: ToolView): { state: "on" | "off"; line: string } {
-  const by = `, by ${tool.maker}`;
-  if (tool.installed) return { state: "on", line: `Ready${by}` };
-  if (tool.foundElsewhere) return { state: "on", line: `On this computer${by}` };
-  return { state: "off", line: `Not installed${by}` };
+  if (tool.installed) return { state: "on", line: "Ready" };
+  if (tool.foundElsewhere) return { state: "on", line: "On this computer" };
+  return { state: "off", line: "Not installed" };
 }
 
 function ToolLogo({ tool, size = "item" }: { tool: ToolView; size?: "item" | "sheet" }) {

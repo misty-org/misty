@@ -316,10 +316,7 @@ pub fn find_provider<'a>(
     Ok(first.map(|(k, v)| (k.as_str(), v)))
 }
 
-pub fn resolve_provider(
-    engine: &str,
-    provider_id: Option<&str>,
-) -> Result<Option<Value>, String> {
+pub fn resolve_provider(engine: &str, provider_id: Option<&str>) -> Result<Option<Value>, String> {
     let config = read_config()?;
     let section = config
         .section(engine)
@@ -709,11 +706,7 @@ fn mutate_section(
     mutate_section_unlocked(engine, mutate)
 }
 
-pub fn upsert_provider_unlocked(
-    engine: &str,
-    id: &str,
-    mut json: Value,
-) -> Result<(), String> {
+pub fn upsert_provider_unlocked(engine: &str, id: &str, mut json: Value) -> Result<(), String> {
     if id.trim().is_empty() || id == LOCAL_PROVIDER_ID || id == DISABLED_PROVIDER_ID {
         return Err("That channel id can't be used.".into());
     }

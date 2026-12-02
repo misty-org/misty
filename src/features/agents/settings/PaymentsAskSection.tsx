@@ -1,8 +1,8 @@
 import { useNotice } from "@misty/ui";
 import { useEffect, useState } from "react";
-import { aiSurfaceApi } from "../runs/invocations/api";
+import { aiSurfaceAPI } from "@/features/agents/runs/invocations/api";
 import { DesktopSettingsRow } from "@/features/settings";
-import { SwitchControl } from "../../settings/SettingsControls";
+import { SwitchControl } from "@/features/settings/SettingsControls";
 
 export function PaymentsAskSection() {
   const [paymentsAsk, setPaymentsAsk] = useState<boolean | null>(null);
@@ -10,7 +10,7 @@ export function PaymentsAskSection() {
   const [error, setError] = useState("");
   useEffect(() => {
     let live = true;
-    aiSurfaceApi
+    aiSurfaceAPI
       .settings()
       .then((result) => live && setPaymentsAsk(result.settings.payments_ask ?? true))
       .catch(() => live && setError("This setting couldn’t load."));
@@ -23,7 +23,7 @@ export function PaymentsAskSection() {
     setWorking(true);
     setError("");
     try {
-      const { settings } = await aiSurfaceApi.updatePaymentsAsk(value);
+      const { settings } = await aiSurfaceAPI.updatePaymentsAsk(value);
       setPaymentsAsk(settings.payments_ask ?? value);
     } catch {
       setError("This setting couldn’t be saved. Try again.");

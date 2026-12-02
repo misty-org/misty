@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { LocalToolRejected } from "../host";
-import { spaceTools } from "../space_tools";
+import type { LocalToolRejected } from "@/features/agents/tools/host";
+import { spaceTools } from "@/features/agents/tools/space_tools";
 import { SPACES, call, refusedWith, serve } from "./test_routes";
 
 vi.mock("@/api/client", async (original) => ({
@@ -9,7 +9,7 @@ vi.mock("@/api/client", async (original) => ({
 }));
 
 const run = vi.hoisted(() => ({ agentId: "ag1" }));
-vi.mock("../run_contexts", async (original) => ({
+vi.mock("@/features/agents/tools/run_contexts", async (original) => ({
   ...(await original<object>()),
   runSpaceId: vi.fn(async () => "s1"),
   loadRunEntry: vi.fn(async () =>
@@ -139,8 +139,8 @@ describe("task.list", () => {
 
   it("refuses a project the Space doesn't have", async () => {
     serve({ ...SPACES, ...projects });
-    await expect(call(tool("task.list"), { project: "NOPE" })).rejects.toSatisfy(
-      (error) => refusal(error).includes("no project with that key"),
+    await expect(call(tool("task.list"), { project: "NOPE" })).rejects.toSatisfy((error) =>
+      refusal(error).includes("no project with that key"),
     );
   });
 });
@@ -160,11 +160,23 @@ describe("task.get", () => {
         ],
         activity: [{ kind: "status", actor_github: "octo", data: {}, created_at: "c" }],
         relations: [
-          { id: "r1", kind: "blocks", direction: "out", task: { id: "x", key: "WEB-9", title: "T", status: "todo" } },
-          { id: "r2", kind: "blocks", direction: "in", task: { id: "y", key: "OPS-1", title: "U", status: "done" } },
+          {
+            id: "r1",
+            kind: "blocks",
+            direction: "out",
+            task: { id: "x", key: "WEB-9", title: "T", status: "todo" },
+          },
+          {
+            id: "r2",
+            kind: "blocks",
+            direction: "in",
+            task: { id: "y", key: "OPS-1", title: "U", status: "done" },
+          },
         ],
         links: [{ id: "l", url: "https://x.test", title: "Spec" }],
-        time_entries: [{ started_at: "2026-11-30T10:00:00Z", ended_at: "2026-11-30T10:30:00Z", note: "" }],
+        time_entries: [
+          { started_at: "2026-11-30T10:00:00Z", ended_at: "2026-11-30T10:30:00Z", note: "" },
+        ],
         ancestors: [{ key: "WEB-1", title: "Epic" }],
       },
       "GET /spaces/s1/project-setups": {
@@ -177,8 +189,24 @@ describe("task.get", () => {
               { id: "col2", name: "Doing", kind: "in_progress" },
             ],
             fields: [
-              { id: "f1", name: "Points", kind: "number", options: [], hidden_options: [], required: false, default_value: "" },
-              { id: "f2", name: "Area", kind: "select", options: [], hidden_options: [], required: false, default_value: "" },
+              {
+                id: "f1",
+                name: "Points",
+                kind: "number",
+                options: [],
+                hidden_options: [],
+                required: false,
+                default_value: "",
+              },
+              {
+                id: "f2",
+                name: "Area",
+                kind: "select",
+                options: [],
+                hidden_options: [],
+                required: false,
+                default_value: "",
+              },
             ],
             rules: [],
           },
@@ -198,7 +226,9 @@ describe("task.get", () => {
       { by: { agent_id: "ag1" }, text: "Started", at: "a" },
       { by: { user_id: "u1" }, text: "Thanks", at: "b" },
     ]);
-    expect(result.activity).toEqual([{ kind: "status", by: { github: "octo" }, data: {}, at: "c" }]);
+    expect(result.activity).toEqual([
+      { kind: "status", by: { github: "octo" }, data: {}, at: "c" },
+    ]);
     expect(result.time_logged_minutes).toBe(30);
     expect(result.subtasks).toHaveLength(1);
   });
@@ -209,11 +239,21 @@ describe("task.get", () => {
       ...projects,
       ...openWeb([]),
       "GET /spaces/s1/tasks?scope=closed&project=p1": { tasks: [task("WEB-1")], next: "n1" },
-      "GET /spaces/s1/tasks?scope=closed&project=p1&before=n1": { tasks: [task("WEB-2", { status: "done" })] },
-      "GET /spaces/s1/tasks/id-WEB-2": { task: task("WEB-2", { status: "done" }), subtasks: [], comments: [], activity: [] },
+      "GET /spaces/s1/tasks?scope=closed&project=p1&before=n1": {
+        tasks: [task("WEB-2", { status: "done" })],
+      },
+      "GET /spaces/s1/tasks/id-WEB-2": {
+        task: task("WEB-2", { status: "done" }),
+        subtasks: [],
+        comments: [],
+        activity: [],
+      },
       "GET /spaces/s1/project-setups": { setups: [] },
     });
-    const result = (await call(tool("task.get"), { task: "WEB-2" })) as { task: { status: string }; column: unknown };
+    const result = (await call(tool("task.get"), { task: "WEB-2" })) as {
+      task: { status: string };
+      column: unknown;
+    };
     expect(result.task.status).toBe("done");
     expect(result.column).toBeNull();
   });
@@ -270,7 +310,9 @@ describe("task.create", () => {
       as_agent: "ag1",
       recurrence: expect.objectContaining({ frequency: "weekly", interval: 1, weekdays: [1, 5] }),
     });
-    expect(calls.find((item) => item.method === "POST" && item.path.endsWith("task-labels"))?.body).toEqual({
+    expect(
+      calls.find((item) => item.method === "POST" && item.path.endsWith("task-labels"))?.body,
+    ).toEqual({
       name: "Docs",
       tone: 0,
     });
@@ -296,8 +338,24 @@ describe("task.create", () => {
             icon: "",
             columns: [{ id: "c9", name: "Review", kind: "in_review" }],
             fields: [
-              { id: "f1", name: "Tags", kind: "multiselect", options: [], hidden_options: [], required: false, default_value: "" },
-              { id: "f2", name: "Urgent", kind: "checkbox", options: [], hidden_options: [], required: false, default_value: "" },
+              {
+                id: "f1",
+                name: "Tags",
+                kind: "multiselect",
+                options: [],
+                hidden_options: [],
+                required: false,
+                default_value: "",
+              },
+              {
+                id: "f2",
+                name: "Urgent",
+                kind: "checkbox",
+                options: [],
+                hidden_options: [],
+                required: false,
+                default_value: "",
+              },
             ],
             rules: [],
           },
@@ -374,7 +432,10 @@ describe("task.link_pr and task.comment", () => {
       "POST /spaces/s1/tasks/id-WEB-3/pull-requests": task("WEB-3", { status: "in_review" }),
     });
     await expect(
-      call(tool("task.link_pr"), { task: "WEB-3", url: "https://github.com/misty-org/web/pull/44" }),
+      call(tool("task.link_pr"), {
+        task: "WEB-3",
+        url: "https://github.com/misty-org/web/pull/44",
+      }),
     ).resolves.toEqual({ task: { key: "WEB-3", status: "in_review" } });
     expect(calls.at(-1)!.body).toEqual({
       url: "https://github.com/misty-org/web/pull/44",
@@ -424,7 +485,15 @@ describe("the rest of a task's tools", () => {
             icon: "",
             columns: [{ id: "c1", name: "Shipped", kind: "done" }],
             fields: [
-              { id: "f", name: "Size", kind: "select", options: ["S", "M", "XL"], hidden_options: ["XL"], required: true, default_value: "" },
+              {
+                id: "f",
+                name: "Size",
+                kind: "select",
+                options: ["S", "M", "XL"],
+                hidden_options: ["XL"],
+                required: true,
+                default_value: "",
+              },
             ],
             rules: [{ event: "pr_merged", column_id: "c1" }],
           },
@@ -451,7 +520,14 @@ describe("the rest of a task's tools", () => {
         subtasks: [],
         comments: [],
         activity: [],
-        relations: [{ id: "r1", kind: "blocks", direction: "out", task: { id: "id-WEB-4", key: "WEB-4", title: "", status: "" } }],
+        relations: [
+          {
+            id: "r1",
+            kind: "blocks",
+            direction: "out",
+            task: { id: "id-WEB-4", key: "WEB-4", title: "", status: "" },
+          },
+        ],
       },
       "DELETE /spaces/s1/tasks/id-WEB-3/relations/r1": {},
     });

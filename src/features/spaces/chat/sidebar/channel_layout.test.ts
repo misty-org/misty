@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { SpaceChannelCategory, SpaceConversation } from "../../api/dto/entities";
+import type { SpaceChannelCategory, SpaceConversation } from "@/features/spaces/api/dto/entities";
 import { channelLayout, channelsIn, moveTargets } from "./channel_layout";
 import {
   conversationName,

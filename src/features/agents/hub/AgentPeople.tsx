@@ -27,16 +27,20 @@ import {
   Skeleton,
 } from "@misty/ui";
 import type { EngineId } from "@/features/engine-config/channels";
-import { blocksAgent, useEngineReadiness } from "../engines/engine_readiness";
-import { EngineNextStep } from "../engines/EngineNextStep";
-import { mistyEngine, useEnginesList, type EngineInfo } from "../engines/engines_api";
-import { useMistyStore } from "../conversations/state/use_misty_store";
-import { personalAgentsApi } from "../personal/personal_agents_api";
-import { AgentAvatar } from "../personal/AgentAvatar";
-import { freshAgentName } from "../personal/agent_names";
-import { usePersonalAgentsStore } from "../personal/personal_agents_store";
-import { saveAgent, updateAgent } from "../personal/save_agent";
-import { AgentVoicePicker } from "../personal/AgentVoicePicker";
+import { blocksAgent, useEngineReadiness } from "@/features/agents/engines/engine_readiness";
+import { EngineNextStep } from "@/features/agents/engines/EngineNextStep";
+import {
+  mistyEngine,
+  useEnginesList,
+  type EngineInfo,
+} from "@/features/agents/engines/engines_api";
+import { useMistyStore } from "@/features/agents/conversations/state/use_misty_store";
+import { personalAgentsAPI } from "@/features/agents/personal/personal_agents_api";
+import { AgentAvatar } from "@/features/agents/personal/AgentAvatar";
+import { freshAgentName } from "@/features/agents/personal/agent_names";
+import { usePersonalAgentsStore } from "@/features/agents/personal/personal_agents_store";
+import { saveAgent, updateAgent } from "@/features/agents/personal/save_agent";
+import { AgentVoicePicker } from "@/features/agents/personal/AgentVoicePicker";
 import { openAgentsHub } from "./agents_hub_store";
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
@@ -206,7 +210,7 @@ async function deleteAgent(agent: AgentProfile) {
   const store = useMistyStore.getState();
   for (const chat of store.conversations.filter((chat) => chat.agentId === agent.id))
     await store.deleteConversation(chat.id);
-  await personalAgentsApi.remove(agent.id);
+  await personalAgentsAPI.remove(agent.id);
   usePersonalAgentsStore.setState((state) => ({
     agents: state.agents.filter((known) => known.id !== agent.id),
     selected: state.selected.global === agent.id ? {} : state.selected,

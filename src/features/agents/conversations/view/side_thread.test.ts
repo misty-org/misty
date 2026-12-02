@@ -7,20 +7,21 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("@/native/invoke", () => ({ invoke: mocks.invoke }));
-vi.mock("../../personal/agent_account", () => ({ agentAccountId: () => "acct" }));
-vi.mock("../state/local_chats", () => ({ localChats: { messagesPage: mocks.messagesPage } }));
-vi.mock("../state/use_misty_store", async () => {
+vi.mock("@/features/agents/personal/agent_account", () => ({ agentAccountId: () => "acct" }));
+vi.mock("@/features/agents/conversations/state/local_chats", () => ({
+  localChats: { messagesPage: mocks.messagesPage },
+}));
+vi.mock("@/features/agents/conversations/state/use_misty_store", async () => {
   const { create: make } = await import("zustand");
   return { useMistyStore: make(() => ({ accountId: "acct", conversations: [] as unknown[] })) };
 });
-vi.mock("../../tutor/cursor/companion_state", () => ({
+vi.mock("@/features/agents/tutor/cursor/companion_state", () => ({
   useCompanionState: { getState: () => ({ presentation: "shown" }) },
 }));
 vi.mock("./conversation_send", () => ({ submitWorkspaceMessage: mocks.submit }));
 
 import { branchTurns, createThreadFrom, sideThreadKey, useSideThread } from "./side_thread";
-import { useMistyStore } from "../state/use_misty_store";
-
+import { useMistyStore } from "@/features/agents/conversations/state/use_misty_store";
 
 type Message = {
   id: string;
@@ -48,8 +49,9 @@ const setChats = (chats: unknown[]) =>
   });
 
 const chats = () =>
-  (useMistyStore as unknown as { getState: () => { conversations: ReturnType<typeof source>[] } }).getState()
-    .conversations;
+  (
+    useMistyStore as unknown as { getState: () => { conversations: ReturnType<typeof source>[] } }
+  ).getState().conversations;
 
 beforeEach(() => {
   mocks.invoke.mockReset().mockResolvedValue(undefined);

@@ -1,6 +1,6 @@
 import { newLocalConversation } from "./state/local_conversation";
 import { useMistyStore } from "./state/use_misty_store";
-import { useCollaborationStore } from "../plans/store";
+import { useCollaborationStore } from "@/features/agents/plans/store";
 
 type Started = { conversationId: string; started: boolean; error?: string };
 

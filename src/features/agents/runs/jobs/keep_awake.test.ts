@@ -6,7 +6,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock("@tauri-apps/api/core", () => ({ invoke: mocks.invoke }));
 vi.mock("@/shared/platform/tauri", () => import("@/tests/mocks/tauri_host"));
 vi.mock("@/features/agents/runs/invocations/api", () => ({
-  aiSurfaceApi: {
+  aiSurfaceAPI: {
     settings: async () => ({ settings: { keep_awake_for_agents: mocks.keepAwake } }),
   },
 }));

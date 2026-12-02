@@ -1,4 +1,4 @@
-import type { LocalToolHandler } from "../host";
+import type { LocalToolHandler } from "@/features/agents/tools/host";
 import {
   BAD_SCHEMA,
   readRoute,

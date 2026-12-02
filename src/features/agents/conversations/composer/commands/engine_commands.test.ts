@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { GlobalAiMessage } from "../../state/conversation_types";
+import type { GlobalAiMessage } from "@/features/agents/conversations/state/conversation_types";
+import type * as UiModule from "@misty/ui";
 
 const native = vi.hoisted(() => ({
   calls: [] as Array<[string, Record<string, unknown>]>,
@@ -17,17 +18,17 @@ vi.mock("@/native/invoke", () => ({
 
 const notices = vi.hoisted(() => [] as string[]);
 vi.mock("@misty/ui", async (original) => ({
-  ...(await original<typeof import("@misty/ui")>()),
+  ...(await original<typeof UiModule>()),
   notify: ({ message }: { message: string }) => notices.push(message),
 }));
 
 import { runComposerCommand, mistyCommandsFor, type CommandScope } from "./engine_commands";
 import { useCommandReport } from "./command_output";
-import { useComposerChoices } from "../controls/composer_choices";
-import { useComposerVim } from "../controls/composer_vim";
-import { useContextPanel } from "../../../context-panel/context_panel_store";
+import { useComposerChoices } from "@/features/agents/conversations/composer/controls/composer_choices";
+import { useComposerVim } from "@/features/agents/conversations/composer/controls/composer_vim";
+import { useContextPanel } from "@/features/agents/context-panel/context_panel_store";
 import { useConfirmRequest } from "@/shared/lib/confirm_action";
-import { useCollaborationStore } from "../../../plans/agent_collaboration";
+import { useCollaborationStore } from "@/features/agents/plans/agent_collaboration";
 
 const claudeModes = [
   { id: "default", label: "Ask first", kind: "asks" },
@@ -73,7 +74,9 @@ beforeEach(() => {
   native.calls.length = 0;
   notices.length = 0;
   native.replies = {
-    engines_list: [{ id: "claude", name: "Claude Code", installed: true, version: "2", modes: claudeModes }],
+    engines_list: [
+      { id: "claude", name: "Claude Code", installed: true, version: "2", modes: claudeModes },
+    ],
     engine_concepts: concepts,
     engine_catalog: { commands: [], skills: [] },
     engine_models: [
@@ -168,7 +171,9 @@ describe("Misty's own commands in the composer", () => {
 
   it("reports the chat's usage and context from what the engine reported", async () => {
     const messages = [
-      reply("a", "one", { usage: { input: 1000, output: 200, used: 1200, window: 200000, costUsd: 0.5 } }),
+      reply("a", "one", {
+        usage: { input: 1000, output: 200, used: 1200, window: 200000, costUsd: 0.5 },
+      }),
     ];
     await runComposerCommand("/usage", scope({ messages }));
     expect(useCommandReport.getState().report?.sections[0]?.rows).toEqual([
@@ -232,7 +237,9 @@ describe("the engine's own commands", () => {
 
   it("asks before running a command that can't be undone, and runs nothing on no", async () => {
     native.replies.engine_catalog = {
-      commands: [{ name: "delete", description: "", source: "builtin", insert: "/delete", runs: "misty" }],
+      commands: [
+        { name: "delete", description: "", source: "builtin", insert: "/delete", runs: "misty" },
+      ],
       skills: [],
     };
     const pending = runComposerCommand("/delete", scope({ engine: "grok" }));
@@ -247,7 +254,9 @@ describe("the engine's own commands", () => {
 
   it("shows what a command Misty runs for the engine reports", async () => {
     native.replies.engine_catalog = {
-      commands: [{ name: "doctor", description: "", source: "builtin", insert: "/doctor", runs: "misty" }],
+      commands: [
+        { name: "doctor", description: "", source: "builtin", insert: "/doctor", runs: "misty" },
+      ],
       skills: [],
     };
     native.replies.engine_command_run = {
@@ -255,7 +264,10 @@ describe("the engine's own commands", () => {
       title: "Doctor",
       sections: [{ text: "All good" }],
     };
-    const result = await runComposerCommand("/doctor", scope({ engine: "agy", conversationId: "c1" }));
+    const result = await runComposerCommand(
+      "/doctor",
+      scope({ engine: "agy", conversationId: "c1" }),
+    );
     expect(result).toBeNull();
     expect(useCommandReport.getState().report).toEqual({
       title: "Doctor",
@@ -270,7 +282,9 @@ describe("the engine's own commands", () => {
 
   it("sends the prompt an engine command hands back", async () => {
     native.replies.engine_catalog = {
-      commands: [{ name: "review", description: "", source: "builtin", insert: "/review", runs: "misty" }],
+      commands: [
+        { name: "review", description: "", source: "builtin", insert: "/review", runs: "misty" },
+      ],
       skills: [],
     };
     native.replies.engine_command_run = { kind: "send", text: "Review the diff" };

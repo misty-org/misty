@@ -9,11 +9,13 @@ const mocks = vi.hoisted(() => ({
   open: vi.fn(),
   native: true,
 }));
-vi.mock("@/features/account/api/api", () => ({ accountApi: { googleAvailable: mocks.available } }));
+vi.mock("@/features/account/api/api", () => ({ accountAPI: { googleAvailable: mocks.available } }));
 vi.mock("@/shared/platform/tauri", () => ({ hasTauriInternals: () => mocks.native }));
 vi.mock("@tauri-apps/plugin-opener", () => ({ openUrl: mocks.open }));
-vi.mock("../AuthContext", () => ({ useAuth: () => ({ authenticateAccount: mocks.authenticate }) }));
-vi.mock("../sessions/use_account_store", () => ({
+vi.mock("@/features/account/AuthContext", () => ({
+  useAuth: () => ({ authenticateAccount: mocks.authenticate }),
+}));
+vi.mock("@/features/account/sessions/use_account_store", () => ({
   accountGoogleSignIn: mocks.signIn,
   accountGoogleReauthenticate: vi.fn(),
 }));

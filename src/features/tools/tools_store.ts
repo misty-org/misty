@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { notify } from "@misty/ui";
-import { toolsApi, type ToolView } from "./tools_api";
+import { toolsAPI, type ToolView } from "./tools_api";
 
 export interface ToolProgress {
   received: number;
@@ -33,8 +33,8 @@ export const useToolStore = create<ToolStoreState>((set, get) => {
   const listenOnce = () => {
     if (listening) return;
     listening = true;
-    void toolsApi.onChanged(() => void get().load());
-    void toolsApi.onInstall((event) => {
+    void toolsAPI.onChanged(() => void get().load());
+    void toolsAPI.onInstall((event) => {
       if (event.phase === "done" || event.phase === "failed") return;
       const downloaded =
         "received" in event ? { received: event.received, total: event.total } : null;
@@ -55,7 +55,7 @@ export const useToolStore = create<ToolStoreState>((set, get) => {
     async load() {
       listenOnce();
       try {
-        set({ tools: await toolsApi.list(), error: null });
+        set({ tools: await toolsAPI.list(), error: null });
       } catch (error) {
         set({ error: message(error, "Tools couldn't load.") });
       }
@@ -67,7 +67,7 @@ export const useToolStore = create<ToolStoreState>((set, get) => {
         failures: omit(state.failures, id),
       }));
       try {
-        await toolsApi.install(id);
+        await toolsAPI.install(id);
         set((state) => ({ progress: omit(state.progress, id) }));
         await get().load();
         const tool = get().tools?.find((one) => one.id === id);
@@ -83,7 +83,7 @@ export const useToolStore = create<ToolStoreState>((set, get) => {
       }
     },
     async remove(id) {
-      await toolsApi.remove(id);
+      await toolsAPI.remove(id);
       await get().load();
     },
   };

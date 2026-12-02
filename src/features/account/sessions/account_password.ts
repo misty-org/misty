@@ -1,4 +1,4 @@
-import { accountApi, isAccountUnauthorizedError } from "../api/api";
+import { accountAPI, isAccountUnauthorizedError } from "@/features/account/api/api";
 import { forgetPasswordReset, passwordResetToken } from "./password_reset";
 import { passwordProblem } from "./password_rules";
 
@@ -10,7 +10,7 @@ export async function accountSetFirstPassword(
   if (problem) throw new Error(problem);
   const resetToken = passwordResetToken(accountId);
   try {
-    await accountApi.changePassword("", password, resetToken);
+    await accountAPI.changePassword("", password, resetToken);
   } catch (error) {
     if (!isAccountUnauthorizedError(error)) throw error;
     if (resetToken) {

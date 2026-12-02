@@ -1,7 +1,7 @@
 use base64::{engine::general_purpose::STANDARD, Engine as _};
 use ed25519_dalek::{Signer, SigningKey, Verifier, VerifyingKey};
 
-use crate::app::error::{ApiError, ApiResult};
+use crate::app::error::{APIError, APIResult};
 use crate::devices::key;
 
 pub const RUN_GRANT_DOMAIN: &str = "misty.device.run-grant.v1";
@@ -13,7 +13,7 @@ pub struct DeviceIdentity {
 }
 
 impl DeviceIdentity {
-    pub fn load(account_id: &str, local_device_id: &str) -> ApiResult<Self> {
+    pub fn load(account_id: &str, local_device_id: &str) -> APIResult<Self> {
         let seed = key::load_or_create(account_id, local_device_id)?;
         Ok(Self {
             signing: SigningKey::from_bytes(&seed),
@@ -31,12 +31,12 @@ impl DeviceIdentity {
         STANDARD.encode(self.signing.verifying_key().as_bytes())
     }
 
-    pub fn sign_record(&self, payload: &[u8]) -> ApiResult<String> {
+    pub fn sign_record(&self, payload: &[u8]) -> APIResult<String> {
         let allowed = RECORD_DOMAINS
             .iter()
             .any(|domain| payload.starts_with(format!("[\"{domain}\",").as_bytes()));
         if !allowed || payload.len() > 65536 {
-            return Err(ApiError::Message(
+            return Err(APIError::Message(
                 "This device does not sign that record.".to_owned(),
             ));
         }

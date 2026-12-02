@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Button, Text, Tooltip } from "@misty/ui";
-import { runtimeAiApi } from "./agents_runtime";
+import { runtimeAiAPI } from "./agents_runtime";
 import { useSpaceRuns } from "./activity/use_space_runs";
 import { setBrowserExpanded, useAgentBrowser } from "./agent-browser/agent_browser_store";
 import { useChatChoices } from "./conversations/composer/controls/composer_choices";
@@ -63,7 +63,7 @@ function useRunStates(): Record<string, string> {
     let timer: number | undefined;
     const refresh = () =>
       void Promise.resolve()
-        .then(() => runtimeAiApi.activity(""))
+        .then(() => runtimeAiAPI.activity(""))
         .then((result) => {
           if (!live) return;
           const newest = new Map<string, { at: string; state: string }>();

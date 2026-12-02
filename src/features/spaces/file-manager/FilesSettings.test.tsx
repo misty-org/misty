@@ -67,6 +67,7 @@ vi.mock("@/features/settings/SettingsControls", () => ({
 
 import { FilesBackupsSection, FilesVersionsSection } from "./FilesKeepingSections";
 import { FilesSettingsSection } from "./FilesSettingsSection";
+import type { SettingsContentProps } from "@/features/settings";
 
 const show = (node: ReactNode) =>
   render(
@@ -75,7 +76,18 @@ const show = (node: ReactNode) =>
       <NoticeViewport />
     </TooltipProvider>,
   );
-const props = { working: false } as never;
+const props: SettingsContentProps = {
+  document: {},
+  launchOnLogin: null,
+  working: false,
+  onSettingChange: vi.fn(),
+  onLoad: vi.fn(async () => undefined),
+  onShortcutChange: vi.fn(async () => undefined),
+  onShortcutReassign: vi.fn(async () => undefined),
+  onResetShortcuts: vi.fn(async () => undefined),
+  shortcuts: null,
+  app: null,
+};
 const GB = 1024 * 1024 * 1024;
 
 beforeEach(() => {

@@ -1,8 +1,8 @@
-import type * as SpacesApiModule from "@/features/spaces/api/api";
+import type * as SpacesAPIModule from "@/features/spaces/api/api";
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { SpaceConversation } from "../api/dto/entities";
-import { forgetSpaceResources } from "../api/space_resource";
+import type { SpaceConversation } from "@/features/spaces/api/dto/entities";
+import { forgetSpaceResources } from "@/features/spaces/api/space_resource";
 import {
   applySpaceChatReadMarker,
   markSpaceChatReadLocally,
@@ -18,8 +18,8 @@ import {
 const api = vi.hoisted(() => ({ conversations: vi.fn() }));
 
 vi.mock("@/features/spaces/api/api", async (importOriginal) => ({
-  ...(await importOriginal<typeof SpacesApiModule>()),
-  spacesApi: api,
+  ...(await importOriginal<typeof SpacesAPIModule>()),
+  spacesAPI: api,
 }));
 
 const channel = (id: string, unread = 0) => ({ id, unread_count: unread }) as SpaceConversation;
@@ -51,8 +51,12 @@ describe("a Space's conversations", () => {
     const unread = renderHook(() => useSpaceEveryoneUnread(spaceId));
     expect(unread.result.current).toBe(4);
     const categories = renderHook(() => useSpaceChannelCategoryList(spaceId));
-    await waitFor(() => expect(categories.result.current.data).toEqual([{ id: "cat", name: "Text" }]));
-    act(() => updateSpaceChannelCategories(spaceId, (current) => [...current, { id: "n" } as never]));
+    await waitFor(() =>
+      expect(categories.result.current.data).toEqual([{ id: "cat", name: "Text" }]),
+    );
+    act(() =>
+      updateSpaceChannelCategories(spaceId, (current) => [...current, { id: "n" } as never]),
+    );
     expect(categories.result.current.data).toHaveLength(2);
   });
 

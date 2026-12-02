@@ -4,7 +4,7 @@ import {
   writeDevicePreference,
 } from "@/features/settings/preference_access";
 import type { AgentProfile } from "@/shared/schemas";
-import { usePersonalAgentsStore } from "../../personal/personal_agents_store";
+import { usePersonalAgentsStore } from "@/features/agents/personal/personal_agents_store";
 import type { PresentedAgent } from "./protocol";
 
 const cursorAgentSetting = "agents.companion.agent";

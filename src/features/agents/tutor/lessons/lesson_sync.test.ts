@@ -34,8 +34,10 @@ const host = vi.hoisted(() => {
   };
 });
 
-vi.mock("../../conversations/state/use_misty_store", () => ({ useMistyStore: host.store }));
-vi.mock("../../plans/store", () => ({
+vi.mock("@/features/agents/conversations/state/use_misty_store", () => ({
+  useMistyStore: host.store,
+}));
+vi.mock("@/features/agents/plans/store", () => ({
   useCollaborationStore: {
     getState: () => ({
       modeFor: (id: string) => host.modes[id],
@@ -74,9 +76,7 @@ const answer = (id: string, content: string, state = "completed"): Message => ({
 function finishReply(chatId: string, reply: Message) {
   host.store.setState({
     conversations: misty().conversations.map((chat) =>
-      chat.id === chatId
-        ? { ...chat, messages: [...chat.messages.slice(0, -1), reply] }
-        : chat,
+      chat.id === chatId ? { ...chat, messages: [...chat.messages.slice(0, -1), reply] } : chat,
     ),
   });
 }
@@ -174,7 +174,10 @@ describe("followLessons", () => {
     expect(host.deleted).toEqual(["c1"]);
     const lesson = misty().conversations.find((chat) => chat.id === "lesson-2")!;
     expect(lesson.messages.map((m) => m.id)).toEqual(["u1", "a1"]);
-    expect(host.applied[0]).toMatchObject({ lessonId: "lesson-2", route: { kind: "new", title: "Decimals" } });
+    expect(host.applied[0]).toMatchObject({
+      lessonId: "lesson-2",
+      route: { kind: "new", title: "Decimals" },
+    });
   });
 
   it("moves the turn back into the lesson it resumes, keeping the rest of the chat", async () => {
@@ -183,14 +186,19 @@ describe("followLessons", () => {
       ...host.misty.current,
       conversations: [
         { id: "old", messages: [user("o1")] },
-        { id: "c1", messages: [user("u0"), answer("a0", "hi"), user("u1"), answer("a1", "", "running")] },
+        {
+          id: "c1",
+          messages: [user("u0"), answer("a0", "hi"), user("u1"), answer("a1", "", "running")],
+        },
       ],
     };
     followLessons("acct");
     finishReply("c1", answer("a1", "Back to it. [ROUTE:resume:old]"));
     await vi.waitFor(() => expect(host.applied).toHaveLength(1));
     expect(host.applied[0]).toMatchObject({ lessonId: "old" });
-    const chats = Object.fromEntries(misty().conversations.map((chat) => [chat.id, chat.messages.map((m) => m.id)]));
+    const chats = Object.fromEntries(
+      misty().conversations.map((chat) => [chat.id, chat.messages.map((m) => m.id)]),
+    );
     expect(chats).toEqual({ old: ["o1", "u1", "a1"], c1: ["u0", "a0"] });
     expect(host.deleted).toEqual([]);
     expect(host.selected).toEqual(["old"]);

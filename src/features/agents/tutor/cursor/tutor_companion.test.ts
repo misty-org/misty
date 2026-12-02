@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type {
   GlobalAiConversation,
   GlobalAiMessage,
-} from "../../conversations/state/conversation_types";
+} from "@/features/agents/conversations/state/conversation_types";
 import { taskTag } from "./companion_conversation";
 import { keptTutorTurns, tutorConversationOf } from "./tutor_conversation";
 import { handoffStateOf } from "./tutor_handoff_state";

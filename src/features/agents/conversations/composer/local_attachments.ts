@@ -1,6 +1,6 @@
-import { agentAccountId } from "../../personal/agent_account";
-import { localDocuments } from "../state/local_chats";
-import type { MistyImageAttachment } from "../state/conversation_types";
+import { agentAccountId } from "@/features/agents/personal/agent_account";
+import { localDocuments } from "@/features/agents/conversations/state/local_chats";
+import type { MistyImageAttachment } from "@/features/agents/conversations/state/conversation_types";
 
 interface RunAttachment {
   id: string;

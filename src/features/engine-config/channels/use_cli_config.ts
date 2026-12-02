@@ -11,7 +11,7 @@ import {
 } from "react";
 import { useCachedResource } from "@/api/cache/cached_resource";
 import {
-  channelsApi,
+  channelsAPI,
   type CcSwitchImportResult,
   type CcSwitchStatus,
   type EngineChannels,
@@ -65,7 +65,7 @@ export interface CliConfigState {
 const CHANNELS_KEY = "engine-config/channels";
 
 export function useCliConfig(engine: EngineId): CliConfigState {
-  const channels = useCachedResource<EngineChannels[]>(CHANNELS_KEY, channelsApi.list);
+  const channels = useCachedResource<EngineChannels[]>(CHANNELS_KEY, channelsAPI.list);
   const sections = channels.data ?? null;
   const setSections = channels.set;
   const [changeError, setError] = useState<string | null>(null);
@@ -78,7 +78,7 @@ export function useCliConfig(engine: EngineId): CliConfigState {
   const [ccStatus, setCcStatus] = useState<CcSwitchStatus | null>(null);
   useEffect(() => {
     let cancelled = false;
-    channelsApi
+    channelsAPI
       .ccSwitchCheck()
       .then((status) => {
         if (!cancelled && status.installed) setCcStatus(status);
@@ -95,7 +95,7 @@ export function useCliConfig(engine: EngineId): CliConfigState {
       try {
         const result = await fn();
         notifyCliConfigChanged();
-        setSections(await channelsApi.list());
+        setSections(await channelsAPI.list());
         setError(null);
         return result;
       } catch (e) {
@@ -114,7 +114,7 @@ export function useCliConfig(engine: EngineId): CliConfigState {
   const entries = useMemo(() => providerEntries(engine, section), [engine, section]);
 
   const activate = (id: string) => {
-    if (id !== currentId) void mutate(() => channelsApi.setCurrent(engine, id));
+    if (id !== currentId) void mutate(() => channelsAPI.setCurrent(engine, id));
   };
 
   const saveProvider = (value: ProviderFormValue) => {
@@ -167,32 +167,32 @@ export function useCliConfig(engine: EngineId): CliConfigState {
     }
     const id = dialog?.entry?.id ?? crypto.randomUUID();
     setDialog(null);
-    void mutate(() => channelsApi.upsert(engine, id, next));
+    void mutate(() => channelsAPI.upsert(engine, id, next));
   };
 
   const confirmDelete = () => {
     if (!pendingDelete) return;
     const id = pendingDelete.id;
     setPendingDelete(null);
-    void mutate(() => channelsApi.remove(engine, id));
+    void mutate(() => channelsAPI.remove(engine, id));
   };
 
   const syncCcSwitch = async (target: string) => {
-    const result = await mutate(() => channelsApi.ccSwitchImport(target));
+    const result = await mutate(() => channelsAPI.ccSwitchImport(target));
     if (!result) return;
     setCcStatus((status) => (status ? { ...status, changed: false } : status));
     setNotice(syncedText(result));
   };
 
   const importCcSwitchFile = async () => {
-    const result = await mutate(() => channelsApi.ccSwitchImportFile(engine));
+    const result = await mutate(() => channelsAPI.ccSwitchImportFile(engine));
     if (!result) return;
     setNotice(syncedText(result));
   };
 
   const dismissCcSwitch = () => {
     if (!ccStatus) return;
-    void channelsApi.ccSwitchDismiss(ccStatus.hash).catch(() => {});
+    void channelsAPI.ccSwitchDismiss(ccStatus.hash).catch(() => {});
     setCcStatus({ ...ccStatus, changed: false });
   };
 
@@ -202,7 +202,7 @@ export function useCliConfig(engine: EngineId): CliConfigState {
     async (files: OfficialConfigDraft[]): Promise<string | null> => {
       setBusy(true);
       try {
-        await channelsApi.officialWrite(engine, files);
+        await channelsAPI.officialWrite(engine, files);
         setOfficialEditing(false);
         return null;
       } catch (e) {

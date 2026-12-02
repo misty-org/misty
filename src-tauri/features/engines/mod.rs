@@ -35,6 +35,8 @@ pub mod commands;
 mod companion;
 pub(crate) mod concepts;
 mod events;
+#[cfg(all(test, unix))]
+mod fake_acp;
 pub mod folder_grant;
 pub(crate) mod gate;
 pub mod gemini;
@@ -69,12 +71,10 @@ mod shell_env;
 pub mod slash;
 pub mod store;
 pub mod support;
-pub mod thread_turns;
-pub mod turn;
 #[cfg(all(test, unix))]
 mod test_support;
-#[cfg(all(test, unix))]
-mod fake_acp;
+pub mod thread_turns;
+pub mod turn;
 mod warm;
 pub(crate) mod warm_up;
 
@@ -2059,7 +2059,7 @@ mod retry_lifecycle_tests {
             .filter(|event| {
                 !matches!(
                     event["kind"].as_str(),
-                    Some("background_tasks" | "process_closed")
+                    Some("background_tasks" | "helper" | "process_closed")
                 )
             })
             .map(|event| event["kind"].as_str().unwrap())
@@ -2074,7 +2074,7 @@ mod retry_lifecycle_tests {
             .filter(|event| {
                 !matches!(
                     event["kind"].as_str(),
-                    Some("background_tasks" | "process_closed")
+                    Some("background_tasks" | "helper" | "process_closed")
                 )
             })
             .collect();

@@ -38,7 +38,7 @@ export interface BrowserLogRow {
 const call = <T>(command: string, args: Record<string, unknown>, fallback: T): Promise<T> =>
   hasTauriInternals() ? invoke<T>(command, args) : Promise.resolve(fallback);
 
-export const browserLogApi = {
+export const browserLogAPI = {
   record: (entry: BrowserLogEntryIn) =>
     call<void>("agent_browser_log_record", { entry }, undefined),
   rows: (runId: string) => call<BrowserLogRow[]>("agent_browser_log", { runId }, []),

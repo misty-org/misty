@@ -1,10 +1,10 @@
-import { useSpacesStore } from "../../list/use_spaces_store";
+import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
 import type {
   SpaceConversation,
   SpaceMember,
   SpaceMessage,
   SpaceNode,
-} from "../../api/dto/entities";
+} from "@/features/spaces/api/dto/entities";
 import { useMemo } from "react";
 import { useShallow } from "zustand/react/shallow";
 

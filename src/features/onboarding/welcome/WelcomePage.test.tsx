@@ -3,7 +3,7 @@ import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 vi.mock("@tauri-apps/plugin-opener", () => ({ openUrl: vi.fn() }));
-vi.mock("../../account/components/WelcomeNav", () => ({ WelcomeNav: () => null }));
+vi.mock("@/features/account/components/WelcomeNav", () => ({ WelcomeNav: () => null }));
 
 import { useServerChoice } from "@/api/deployment/server_choice";
 import { useSignInSheetStore } from "@/features/account";

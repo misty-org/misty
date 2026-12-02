@@ -119,7 +119,7 @@ async fn a_failure_inside_the_stream_fails_the_call_without_a_retry() {
     let (result, server) = run(vec![stream_reply(bad), stream_reply(OK_STREAM)], settings).await;
     assert!(matches!(
         result,
-        Err(ModelError::Api {
+        Err(ModelError::API {
             retryable: false,
             ..
         })

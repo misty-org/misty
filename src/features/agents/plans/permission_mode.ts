@@ -1,7 +1,7 @@
-import { collaborationApi } from "./api";
+import { collaborationAPI } from "./api";
 import { useCollaborationStore } from "./store";
 import type { ConversationCollaboration, PermissionMode } from "./plan_types";
-import type { EngineModeOption } from "../engines/engine_modes";
+import type { EngineModeOption } from "@/features/agents/engines/engine_modes";
 
 export const DEFAULT_PERMISSION_MODE: PermissionMode = "bypass";
 
@@ -46,7 +46,7 @@ export async function setPermissionMode(conversationId: string | undefined, mode
   const previous = store.getState().byConversation[conversationId]?.permissionMode ?? "";
   patch(mode);
   try {
-    await collaborationApi.setPermissionMode(conversationId, mode);
+    await collaborationAPI.setPermissionMode(conversationId, mode);
   } catch {
     patch(previous);
     store.setState({ error: "Misty couldn't change this chat's mode. Try again." });

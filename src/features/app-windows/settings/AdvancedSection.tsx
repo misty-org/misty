@@ -1,12 +1,12 @@
-import { MAX_PANE_DIM } from "../panes/pane_focus";
+import { MAX_PANE_DIM } from "@/features/app-windows/panes/pane_focus";
 import { DesktopSettingsRow as SettingsRow } from "@/features/settings";
 import {
   booleanSetting,
   numberSetting,
   SliderControl,
   SwitchControl,
-} from "../../settings/SettingsControls";
-import type { SettingsContentProps } from "../../settings/settings_types";
+} from "@/features/settings/SettingsControls";
+import type { SettingsContentProps } from "@/features/settings/settings_types";
 
 function toggle(props: SettingsContentProps, section: string, key: string, fallback: boolean) {
   return {

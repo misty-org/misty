@@ -1,11 +1,11 @@
-import { currentConversationForPrompt } from "../state/global_misty_conversation_scope";
+import { currentConversationForPrompt } from "@/features/agents/conversations/state/global_misty_conversation_scope";
 import {
   conversationMessage,
   updateConversation,
   type MistyGet,
   type MistySet,
-} from "../state/misty_store_updates";
-import type { MistyImageAttachment } from "../state/conversation_types";
+} from "@/features/agents/conversations/state/misty_store_updates";
+import type { MistyImageAttachment } from "@/features/agents/conversations/state/conversation_types";
 
 export function echoPrompt(
   set: MistySet,

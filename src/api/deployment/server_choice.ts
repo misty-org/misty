@@ -1,6 +1,6 @@
 import { invoke } from "@/native/invoke";
 import { create } from "zustand";
-import { isAllowedServerUrl, normalizeApiBaseUrl, withDefaultApiPath } from "@/api/client/base_url";
+import { isAllowedServerUrl, normalizeAPIBaseUrl, withDefaultAPIPath } from "@/api/client/base_url";
 
 export type ServerChoice = { mode: "server"; url: string } | { mode: "none" };
 
@@ -15,8 +15,8 @@ const channelName = "misty:server-choice";
 export function developmentServer(): string {
   if (!import.meta.env.DEV) return "";
   const base =
-    normalizeApiBaseUrl(import.meta.env.VITE_MISTY_PUBLIC_API_URL) ?? "http://127.0.0.1:8081/v1";
-  return withDefaultApiPath(base);
+    normalizeAPIBaseUrl(import.meta.env.VITE_MISTY_PUBLIC_API_URL) ?? "http://127.0.0.1:8081/v1";
+  return withDefaultAPIPath(base);
 }
 
 export function mistyCloudServer(): string {
@@ -107,6 +107,6 @@ export async function saveServerChoice(choice: ServerChoice): Promise<void> {
   channel?.postMessage("changed");
 }
 
-export function currentApiBase(): string {
+export function currentAPIBase(): string {
   return apiBaseFor(useServerChoice.getState().choice);
 }

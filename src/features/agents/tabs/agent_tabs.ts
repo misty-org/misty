@@ -10,8 +10,8 @@ import {
   updateBrowserTab,
   viewOfTab,
   type AgentBrowserTab,
-} from "../agent-browser/agent_browser_store";
-import { followAgentPages } from "../agent-browser/agent_page_events";
+} from "@/features/agents/agent-browser/agent_browser_store";
+import { followAgentPages } from "@/features/agents/agent-browser/agent_page_events";
 import { pictureAgentTab } from "./agent_tab_pictures";
 import { livePagesAllowed, pressureLevel, resetMemoryPressure } from "./agent_tab_pressure";
 import { agentPageBounds, restoredAgentTabs, type AgentTab } from "./agent_tab_records";

@@ -37,14 +37,14 @@ vi.mock("@/features/settings/SettingsTextControls", () => ({
     />
   ),
 }));
-vi.mock("../api", () => ({ directApi: { setMyStatus: vi.fn() } }));
+vi.mock("@/features/direct/api", () => ({ directAPI: { setMyStatus: vi.fn() } }));
 
 import { NoticeViewport, TooltipProvider } from "@misty/ui";
-import { directApi, type ChosenStatus } from "../api";
-import { useStatusStore } from "../status_store";
+import { directAPI, type ChosenStatus } from "@/features/direct/api";
+import { useStatusStore } from "@/features/direct/status_store";
 import { StatusSection } from "./StatusSection";
 
-const api = vi.mocked(directApi);
+const api = vi.mocked(directAPI);
 
 function show() {
   render(

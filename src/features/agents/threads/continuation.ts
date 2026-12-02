@@ -1,7 +1,7 @@
-import { newLocalConversation } from "../conversations/state/local_conversation";
-import { useMistyStore } from "../conversations/state/use_misty_store";
-import { openAgentThread } from "../tutor/cursor/tutor_handoff";
-import { sharedThreadsApi, type SharedThread } from "./shared_threads";
+import { newLocalConversation } from "@/features/agents/conversations/state/local_conversation";
+import { useMistyStore } from "@/features/agents/conversations/state/use_misty_store";
+import { openAgentThread } from "@/features/agents/tutor/cursor/tutor_handoff";
+import { sharedThreadsAPI, type SharedThread } from "./shared_threads";
 
 interface Continuation {
   spaceId: string;
@@ -57,7 +57,7 @@ export async function continuationNote(conversationId: string): Promise<string> 
   if (!continued) return "";
   const chat = useMistyStore.getState().conversations.find((item) => item.id === conversationId);
   if (chat?.messages.some((message) => message.role === "assistant")) return "";
-  const entries = await sharedThreadsApi
+  const entries = await sharedThreadsAPI
     .entries(continued.spaceId, continued.threadId)
     .catch(() => []);
   const lines: string[] = [];

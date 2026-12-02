@@ -14,13 +14,13 @@ import {
   Text,
   Tooltip,
 } from "@misty/ui";
-import { currentSpaceKey } from "../../engines/engines_api";
-import { useMistyStore } from "../../conversations/state/use_misty_store";
-import { multirunFolderOf } from "../../multirun/multirun_folders";
-import { useChatFolders } from "../../shared-folders/chat_folder";
-import { useTerminalStore } from "../terminal/terminal_store";
+import { currentSpaceKey } from "@/features/agents/engines/engines_api";
+import { useMistyStore } from "@/features/agents/conversations/state/use_misty_store";
+import { multirunFolderOf } from "@/features/agents/multirun/multirun_folders";
+import { useChatFolders } from "@/features/agents/shared-folders/chat_folder";
+import { useTerminalStore } from "@/features/agents/context-panel/terminal/terminal_store";
 import { defaultBaseRef, dirNameOf } from "./pr_input";
-import { worktreeApi, type BranchInfo, type WorktreeInfo } from "./worktree_api";
+import { worktreeAPI, type BranchInfo, type WorktreeInfo } from "./worktree_api";
 import { useWorktreeStore } from "./worktree_store";
 
 interface Preflight {
@@ -125,7 +125,7 @@ export function DeleteWorktreeDialog({
       setMerged(null);
       return;
     }
-    void worktreeApi
+    void worktreeAPI
       .branchMerged(folder, branch, base)
       .then((value) => live && setMerged(value))
       .catch(() => live && setMerged(null));

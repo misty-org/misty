@@ -13,15 +13,15 @@ vi.mock("@/features/app-windows/page-runtime/browser_overlay_runtime", async (im
   ...(await importOriginal<Record<string, unknown>>()),
   setBrowserWebviewsSuspended: mocks.suspend,
 }));
-vi.mock("../AuthContext", () => ({ useAuth: () => ({ logout: mocks.logout }) }));
-vi.mock("../components/SignInForm", () => ({
+vi.mock("@/features/account/AuthContext", () => ({ useAuth: () => ({ logout: mocks.logout }) }));
+vi.mock("@/features/account/components/SignInForm", () => ({
   default: () => <form aria-label="Sign in form" />,
 }));
-vi.mock("../components/RegisterForm", () => ({
+vi.mock("@/features/account/components/RegisterForm", () => ({
   default: () => <form aria-label="Create account form" />,
 }));
 vi.mock("@tauri-apps/plugin-opener", () => ({ openUrl: vi.fn() }));
-vi.mock("../setup/use_server_switch", () => ({
+vi.mock("@/features/account/setup/use_server_switch", () => ({
   useServerSwitch: () => ({
     moveTo: vi.fn(),
     switchTo: vi.fn(),

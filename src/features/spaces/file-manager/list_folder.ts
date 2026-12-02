@@ -1,4 +1,4 @@
-import { albumsApi, disk, sourcesApi } from "@/features/files";
+import { albumsAPI, disk, sourcesAPI } from "@/features/files";
 import { diskItem, shownItem, sourceItem, type FileItem, type FilesPlace } from "./model";
 import { createInSource, diskFolder, listTrash, projectFolder } from "./sources";
 
@@ -21,23 +21,23 @@ export async function listPlace(place: FilesPlace, hidden: boolean): Promise<Fil
     case "tag":
       return [
         ...(await disk.tagged(place.name)).map(diskItem),
-        ...(await sourcesApi.tagged(place.name).catch(() => [])).map(
+        ...(await sourcesAPI.tagged(place.name).catch(() => [])).map(
           ({ source, writable, ...stat }) => sourceItem(source, stat, writable),
         ),
       ];
     case "trash":
       return listTrash();
     case "album":
-      return (await albumsApi.items(place.id)).map(shownItem);
+      return (await albumsAPI.items(place.id)).map(shownItem);
     case "map":
-      return (await albumsApi.located()).map((found) => shownItem(found.item));
+      return (await albumsAPI.located()).map((found) => shownItem(found.item));
     case "source":
       if (place.photos)
-        return (await sourcesApi.byDate(place.source)).map((stat) =>
+        return (await sourcesAPI.byDate(place.source)).map((stat) =>
           sourceItem(place.source, stat, place.writable),
         );
       return shown(
-        (await sourcesApi.listDir(place.source, place.path)).map((stat) =>
+        (await sourcesAPI.listDir(place.source, place.path)).map((stat) =>
           sourceItem(place.source, stat, place.writable),
         ),
         hidden,

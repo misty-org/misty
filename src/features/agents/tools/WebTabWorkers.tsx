@@ -2,8 +2,8 @@ import type { TabStripWorker } from "@misty/ui";
 import { useWebTabs, webTabIdOfRoute } from "@/features/browser";
 import { personTone } from "@/shared/lib/person_tone";
 import type { AgentProfile } from "@/shared/schemas";
-import { AgentAvatar } from "../personal/AgentAvatar";
-import { usePersonalAgentsStore } from "../personal/personal_agents_store";
+import { AgentAvatar } from "@/features/agents/personal/AgentAvatar";
+import { usePersonalAgentsStore } from "@/features/agents/personal/personal_agents_store";
 import { useTabAgents } from "./tab_agents";
 
 export function useWebTabWorkers(): (route: string | undefined) => TabStripWorker[] | undefined {

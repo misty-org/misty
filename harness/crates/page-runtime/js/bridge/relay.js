@@ -6,7 +6,7 @@
     const bytesPath = __MISTY_APP_BYTES__;
     const tokenHeader = __MISTY_APP_TOKEN_HEADER__;
     const limit = __MISTY_APP_LIMIT__;
-    const bind = __KIRI_HOST_SENDER__;
+    const bind = __WEB_API_HOST_SENDER__;
     const inline = 16384;
     const mark = "$mistyBytes";
     const sdkLane = "misty:init";

@@ -1,22 +1,22 @@
 import { invoke } from "@tauri-apps/api/core";
 import { webTabOfScope } from "@/features/browser";
-import { appPageOfScope } from "../../tabs/app_page_scopes";
-import { watchAllRunEvents } from "../local-run/local_run_events";
-import { agentAccountId } from "../../personal/agent_account";
-import { holdAwake, releaseAwake } from "../jobs/keep_awake";
-import { ensureAgentDevice } from "../../personal/use_agent_device_store";
-import { agentsDeviceSnapshot } from "../../personal/use_agents_store";
+import { appPageOfScope } from "@/features/agents/tabs/app_page_scopes";
+import { watchAllRunEvents } from "@/features/agents/runs/local-run/local_run_events";
+import { agentAccountId } from "@/features/agents/personal/agent_account";
+import { holdAwake, releaseAwake } from "@/features/agents/runs/jobs/keep_awake";
+import { ensureAgentDevice } from "@/features/agents/personal/use_agent_device_store";
+import { agentsDeviceSnapshot } from "@/features/agents/personal/use_agents_store";
 import {
   DeviceOperationNotAttempted,
   type ClaimedWorkflowNodeJob,
-} from "../jobs/worker_browser_jobs";
+} from "@/features/agents/runs/jobs/worker_browser_jobs";
 import {
   agentPageBounds,
   agentTab,
   closeAgentTab,
   sleepTaskTabs,
   trackAgentTab,
-} from "../../tabs/agent_tabs";
+} from "@/features/agents/tabs/agent_tabs";
 import {
   maxOwnTabs,
   openSessionTab,

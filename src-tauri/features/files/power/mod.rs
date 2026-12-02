@@ -82,7 +82,10 @@ pub(crate) fn checksum(path: &Path) -> Result<String, String> {
     if file_access::disk::fs_disk::symlink_metadata(path)
         .is_ok_and(|meta| file_access::disk::placeholder(&meta))
     {
-        return Err(failed(path, "it's only in the cloud, and its checksum would download it"));
+        return Err(failed(
+            path,
+            "it's only in the cloud, and its checksum would download it",
+        ));
     }
     sha256_of(path, |_| true)?.ok_or_else(|| failed(path, "the checksum was stopped"))
 }

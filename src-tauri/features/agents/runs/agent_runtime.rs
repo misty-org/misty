@@ -9,7 +9,7 @@ use serde_json::Value;
 use tokio::task::{AbortHandle, JoinError};
 
 use super::{
-    agent_api::{AgentRuntimeOptions, ResumedRuns, RuntimeApiError},
+    agent_api::{AgentRuntimeOptions, ResumedRuns, RuntimeAPIError},
     control_plane::RuntimeIdentity,
     control_plane_steps::{complete, HarnessCompletion},
     device::{DeviceCalls, DeviceModels},
@@ -287,17 +287,17 @@ impl AgentRuntime {
         self.inner.models.clone()
     }
 
-    pub fn set_device_models(&self, value: &Value) -> Result<(), RuntimeApiError> {
+    pub fn set_device_models(&self, value: &Value) -> Result<(), RuntimeAPIError> {
         if self.inner.models.set(value) {
             Ok(())
         } else {
-            Err(RuntimeApiError::InvalidModels)
+            Err(RuntimeAPIError::InvalidModels)
         }
     }
 
-    pub async fn start_local(&self, run_id: &str, body: Value) -> Result<(), RuntimeApiError> {
+    pub async fn start_local(&self, run_id: &str, body: Value) -> Result<(), RuntimeAPIError> {
         if !RUN_ID.is_match(run_id) {
-            return Err(RuntimeApiError::InvalidRunId);
+            return Err(RuntimeAPIError::InvalidRunId);
         }
         if self.inner.live(run_id) {
             return Ok(());
@@ -305,7 +305,7 @@ impl AgentRuntime {
         self.inner
             .local
             .save_request(run_id, body)
-            .map_err(|_| RuntimeApiError::WorkflowStartFailed)?;
+            .map_err(|_| RuntimeAPIError::WorkflowStartFailed)?;
         let identity = RuntimeIdentity {
             misty_run_id: run_id.to_owned(),
             runtime_run_id: format!("wrun_{}", hex::encode(rand::random::<[u8; 16]>())),
@@ -314,7 +314,7 @@ impl AgentRuntime {
             .inner
             .save_new(new_stored(&identity))
             .await
-            .map_err(|_| RuntimeApiError::WorkflowStartFailed)?;
+            .map_err(|_| RuntimeAPIError::WorkflowStartFailed)?;
         self.inner.spawn_run(stored);
         Ok(())
     }
@@ -334,7 +334,7 @@ impl AgentRuntime {
         live
     }
 
-    pub fn cancel_local(&self, run_id: &str) -> Result<(), RuntimeApiError> {
+    pub fn cancel_local(&self, run_id: &str) -> Result<(), RuntimeAPIError> {
         let mut runs = locked(&self.inner.runs);
         let Some(abort) = runs.get_mut(run_id).and_then(|entry| entry.abort.take()) else {
             return Ok(());
@@ -355,11 +355,11 @@ impl AgentRuntime {
         &self,
         run_id: &str,
         contexts: Value,
-    ) -> Result<(), RuntimeApiError> {
+    ) -> Result<(), RuntimeAPIError> {
         self.inner
             .local
             .update_contexts(run_id, contexts)
-            .map_err(|_| RuntimeApiError::WorkflowStatusUnavailable)
+            .map_err(|_| RuntimeAPIError::WorkflowStatusUnavailable)
     }
 
     pub fn local_request(&self, run_id: &str) -> Option<Value> {
@@ -381,9 +381,9 @@ impl AgentRuntime {
             .to_owned()
     }
 
-    pub fn resume_device(&self, token: &str, available: bool) -> Result<(), RuntimeApiError> {
+    pub fn resume_device(&self, token: &str, available: bool) -> Result<(), RuntimeAPIError> {
         if token.is_empty() {
-            return Err(RuntimeApiError::InvalidDeviceResume);
+            return Err(RuntimeAPIError::InvalidDeviceResume);
         }
         if self
             .inner
@@ -394,7 +394,7 @@ impl AgentRuntime {
             Ok(())
         } else {
             self.inner.deps.logger.text("device resumption failed");
-            Err(RuntimeApiError::DeviceResumeFailed)
+            Err(RuntimeAPIError::DeviceResumeFailed)
         }
     }
 

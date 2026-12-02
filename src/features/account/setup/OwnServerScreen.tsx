@@ -1,5 +1,5 @@
-import AuthField from "../components/AuthField";
-import AuthMessage from "../components/AuthMessage";
+import AuthField from "@/features/account/components/AuthField";
+import AuthMessage from "@/features/account/components/AuthMessage";
 import { Button, InlineLink, Text } from "@misty/ui";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { useState, type FormEvent } from "react";

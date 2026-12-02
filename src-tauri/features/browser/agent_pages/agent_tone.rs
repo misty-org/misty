@@ -29,7 +29,9 @@ fn hex_rgb(text: &str) -> Option<(u8, u8, u8)> {
 pub fn browser_agent_tone_text(webview: tauri::Webview, text: String) -> Result<(), String> {
     crate::project::person_window(&webview)?;
     let rgb = hex_rgb(&text).ok_or("The text color is a #rrggbb color.")?;
-    *TEXT.write().unwrap_or_else(|poisoned| poisoned.into_inner()) = rgb;
+    *TEXT
+        .write()
+        .unwrap_or_else(|poisoned| poisoned.into_inner()) = rgb;
     Ok(())
 }
 
@@ -79,7 +81,11 @@ mod tests {
         assert_eq!(agent_rgb(None), agent_rgb(Some("")));
         assert_eq!(agent_rgb(Some("otto")), agent_rgb(Some("otto")));
         let (red, green, blue) = agent_rgb(Some("a"));
-        assert!((0.0..=1.0).contains(&red) && (0.0..=1.0).contains(&green) && (0.0..=1.0).contains(&blue));
+        assert!(
+            (0.0..=1.0).contains(&red)
+                && (0.0..=1.0).contains(&green)
+                && (0.0..=1.0).contains(&blue)
+        );
     }
 
     #[test]

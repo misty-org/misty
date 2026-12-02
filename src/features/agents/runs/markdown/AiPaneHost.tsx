@@ -1,4 +1,4 @@
-import { useAgentAccountId } from "../../personal/agent_account";
+import { useAgentAccountId } from "@/features/agents/personal/agent_account";
 import {
   createContext,
   useCallback,
@@ -9,15 +9,15 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { useAiSurfaceStore } from "../invocations/store";
+import { useAiSurfaceStore } from "@/features/agents/runs/invocations/store";
 import type {
   AiCompanionAnchor,
   AiSurfaceAdapter,
   AiSuggestedAction,
-} from "../invocations/invocation_types";
+} from "@/features/agents/runs/invocations/invocation_types";
 import "./ai_surface.css";
 
-export type { AiSurfaceId } from "../invocations/invocation_types";
+export type { AiSurfaceId } from "@/features/agents/runs/invocations/invocation_types";
 
 interface AiPaneContextValue {
   paneId: string;

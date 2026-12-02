@@ -1,4 +1,4 @@
-import type { AiProgressItem } from "../runs/invocations/invocation_types";
+import type { AiProgressItem } from "@/features/agents/runs/invocations/invocation_types";
 
 const limits = [
   {

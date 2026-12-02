@@ -1,4 +1,4 @@
-import { allLayoutViews } from "../panes/layout_tabs";
+import { allLayoutViews } from "@/features/app-windows/panes/layout_tabs";
 import { createContext, createElement, useContext, useEffect, type ReactNode } from "react";
 import { useWorkspaceStore } from "./use_workspace_store";
 

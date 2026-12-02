@@ -1,15 +1,19 @@
-import type { SpaceConversation, SpaceMember, SpaceMessage } from "../../api/dto/entities";
-import type { SpaceChatDraft } from "../composer/use_space_chat_draft";
-import { spacesApi } from "../../api/api";
+import type {
+  SpaceConversation,
+  SpaceMember,
+  SpaceMessage,
+} from "@/features/spaces/api/dto/entities";
+import type { SpaceChatDraft } from "@/features/spaces/chat/composer/use_space_chat_draft";
+import { spacesAPI } from "@/features/spaces/api/api";
 import {
   buildMessageSpans,
   mergeSavedSpaceMessage,
   mergeSpaceMessages,
   noteDeletedSpaceMessage,
   type MentionableAgent,
-} from "../use_space_message_spans_store";
-import { expectOwnMentions, runOwnMentions } from "../mention_runs";
-import { useSpacesStore } from "../../list/use_spaces_store";
+} from "@/features/spaces/chat/use_space_message_spans_store";
+import { expectOwnMentions, runOwnMentions } from "@/features/spaces/chat/mention_runs";
+import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
 import { useRef } from "react";
 import type { Dispatch, FormEvent, SetStateAction } from "react";
 import type { MessageEditingState } from "./use_message_editing";
@@ -102,7 +106,7 @@ export function useSpaceChatMessageActions(options: SpaceChatMessageActionsOptio
     try {
       await options.beforeSend?.(message.content);
       if (conversationId) {
-        const response = await spacesApi.sendConversationMessage(
+        const response = await spacesAPI.sendConversationMessage(
           spaceId,
           conversationId,
           message.content,
@@ -177,7 +181,7 @@ export function useSpaceChatMessageActions(options: SpaceChatMessageActionsOptio
     editing.setEditSaving(true);
     try {
       if (conversationId) {
-        const saved = await spacesApi.updateConversationMessage(
+        const saved = await spacesAPI.updateConversationMessage(
           spaceId,
           conversationId,
           message.id,
@@ -207,7 +211,7 @@ export function useSpaceChatMessageActions(options: SpaceChatMessageActionsOptio
       return false;
     try {
       if (conversationId) {
-        await spacesApi.deleteConversationMessage(spaceId, conversationId, message.id);
+        await spacesAPI.deleteConversationMessage(spaceId, conversationId, message.id);
         noteDeletedSpaceMessage(message.id);
         setGroupMessages((current) => current.filter((item) => item.id !== message.id));
       } else {
@@ -223,13 +227,13 @@ export function useSpaceChatMessageActions(options: SpaceChatMessageActionsOptio
     try {
       if (conversationId) {
         const saved = reacted
-          ? await spacesApi.removeConversationMessageReaction(
+          ? await spacesAPI.removeConversationMessageReaction(
               spaceId,
               conversationId,
               message.id,
               emoji,
             )
-          : await spacesApi.addConversationMessageReaction(
+          : await spacesAPI.addConversationMessageReaction(
               spaceId,
               conversationId,
               message.id,

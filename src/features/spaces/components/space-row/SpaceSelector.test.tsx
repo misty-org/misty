@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, useLocation } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Space } from "../../api/dto/entities";
+import type { Space } from "@/features/spaces/api/dto/entities";
 
 const api = vi.hoisted(() => ({
   spacePicture: vi.fn(async () => null),
@@ -9,9 +9,9 @@ const api = vi.hoisted(() => ({
   pendingInvitations: vi.fn(async () => ({ invitations: [] })),
 }));
 
-vi.mock("../../api/api", async (original) => ({
+vi.mock("@/features/spaces/api/api", async (original) => ({
   ...(await original<object>()),
-  spacesApi: api,
+  spacesAPI: api,
   spaceRequest: vi.fn(async () => ({ friends: [] })),
 }));
 vi.mock("@/features/account", () => ({ useAuth: () => ({ user: { id: "me" } }) }));
@@ -31,7 +31,7 @@ vi.mock("@/features/settings", () => ({
 }));
 
 import { TooltipProvider } from "@misty/ui";
-import { useSpacesStore } from "../../list/use_spaces_store";
+import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
 import { SpaceSelector } from "./SpaceSelector";
 
 const personal: Space = {
@@ -47,7 +47,13 @@ const personal: Space = {
   updated_at: "",
 };
 const team: Space = { ...personal, id: "team", name: "Team", is_default: false, is_shared: true };
-const theirs: Space = { ...team, id: "theirs", name: "Theirs", role: "member", owner_user_id: "them" };
+const theirs: Space = {
+  ...team,
+  id: "theirs",
+  name: "Theirs",
+  role: "member",
+  owner_user_id: "them",
+};
 
 const leaveSpace = vi.fn();
 const loadMembers = vi.fn(async () => undefined);
@@ -122,7 +128,11 @@ describe("the Space's own menu", () => {
   it("opens Preferences and moves between its pages", async () => {
     show(team);
     await choose(team, "Preferences");
-    const frame = await screen.findByRole("region", { name: "Team preferences" }, { timeout: 10_000 });
+    const frame = await screen.findByRole(
+      "region",
+      { name: "Team preferences" },
+      { timeout: 10_000 },
+    );
     expect(within(frame).getByRole("heading", { name: "Overview" })).toBeTruthy();
     fireEvent.click(within(frame).getByText("People"));
     expect(await screen.findByRole("heading", { name: "People" })).toBeTruthy();
@@ -133,7 +143,11 @@ describe("the Space's own menu", () => {
   it("opens People for a member who manages nothing", async () => {
     show(theirs);
     await choose(theirs, "People");
-    const frame = await screen.findByRole("region", { name: "Theirs preferences" }, { timeout: 10_000 });
+    const frame = await screen.findByRole(
+      "region",
+      { name: "Theirs preferences" },
+      { timeout: 10_000 },
+    );
     expect(within(frame).getByRole("heading", { name: "People" })).toBeTruthy();
     expect(within(frame).queryByText("Overview")).toBeNull();
   });
@@ -141,6 +155,8 @@ describe("the Space's own menu", () => {
   it("opens the invite dialog", async () => {
     show(team);
     await choose(team, "Invite people");
-    expect(await screen.findByRole("dialog", { name: "Invite to Team" }, { timeout: 10_000 })).toBeTruthy();
+    expect(
+      await screen.findByRole("dialog", { name: "Invite to Team" }, { timeout: 10_000 }),
+    ).toBeTruthy();
   });
 });

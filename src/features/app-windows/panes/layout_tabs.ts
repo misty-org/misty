@@ -1,11 +1,11 @@
-import { workspaceSurfaceFromRoute } from "../tabs/route_surface";
+import { workspaceSurfaceFromRoute } from "@/features/app-windows/tabs/route_surface";
 import { createDockLeaf, dockLeaves, dockTreeViews, mapDockTreeViews } from "./dock_tree";
 import type {
   WorkspaceDockNode,
   WorkspaceLayout,
   WorkspaceTab,
   WorkspaceView,
-} from "../tabs/workspace_views";
+} from "@/features/app-windows/tabs/workspace_views";
 
 export function layoutTabs(layout: WorkspaceLayout): WorkspaceTab[] {
   if (layout.tabs?.length) return layout.tabs;

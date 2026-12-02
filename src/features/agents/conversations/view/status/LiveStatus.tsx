@@ -1,8 +1,8 @@
 import { useId, useState, type ReactNode } from "react";
 import { ToolBody, ToolList, TurnStatus } from "@misty/ui";
 import { useNow } from "@/shared/hooks/use_now";
-import { Fold } from "../../../progress/WorkGroup";
-import { tookText } from "../meta/format";
+import { Fold } from "@/features/agents/progress/WorkGroup";
+import { tookText } from "@/features/agents/conversations/view/meta/format";
 import { RollingStat } from "./RollingStat";
 
 export function LiveStatus({

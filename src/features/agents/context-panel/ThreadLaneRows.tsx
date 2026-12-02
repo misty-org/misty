@@ -2,8 +2,8 @@ import { useCallback, useEffect, useState } from "react";
 import { GitBranch } from "lucide-react";
 import { Button, notify, useConfirmDelete } from "@misty/ui";
 import { invoke } from "@/native/invoke";
-import { multirunApi, errorText } from "../multirun/multirun_api";
-import { agentAccountId } from "../personal/agent_account";
+import { multirunAPI, errorText } from "@/features/agents/multirun/multirun_api";
+import { agentAccountId } from "@/features/agents/personal/agent_account";
 import { Row } from "./SessionRows";
 
 interface ThreadLane {
@@ -37,7 +37,7 @@ export function ThreadLaneRows(props: { conversationId: string; working: boolean
 
   const keep = () => {
     setBusy(true);
-    void multirunApi
+    void multirunAPI
       .keep(lane.multirun, lane.lane)
       .then(
         () => notify({ message: `This thread's changes are in ${projectName(lane.project)}` }),
@@ -52,7 +52,7 @@ export function ThreadLaneRows(props: { conversationId: string; working: boolean
       what: `Its branch ${lane.branch} and every change on it are deleted. This can't be undone.`,
       confirmLabel: "Discard",
       onConfirm: async () => {
-        await multirunApi.discard(lane.multirun);
+        await multirunAPI.discard(lane.multirun);
         setLane(null);
       },
     });

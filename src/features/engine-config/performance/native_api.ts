@@ -8,7 +8,7 @@ import { hasTauriInternals } from "@/shared/platform/tauri";
 import type { NativePerformanceDiagnostics } from "./types";
 import { getVersion } from "@tauri-apps/api/app";
 
-export const performanceApi = {
+export const performanceAPI = {
   enabled: () => invoke<boolean>("engine_performance_enabled"),
   setEnabled: (enabled: boolean) => invoke<boolean>("engine_performance_set_enabled", { enabled }),
   report: () => invoke<NativePerformanceDiagnostics>("engine_performance_report"),

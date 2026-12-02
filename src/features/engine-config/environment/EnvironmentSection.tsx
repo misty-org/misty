@@ -25,9 +25,9 @@ import {
   SecretField,
   useConfirmDelete,
 } from "@misty/ui";
-import { EnginePicker } from "../channels/ChannelsSection";
-import type { EngineId } from "../channels/engines";
-import { engineEnvApi, type EngineEnvVar } from "./api";
+import { EnginePicker } from "@/features/engine-config/channels/ChannelsSection";
+import type { EngineId } from "@/features/engine-config/channels/engines";
+import { engineEnvAPI, type EngineEnvVar } from "./api";
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
@@ -46,7 +46,7 @@ function PlainValue({
   const commit = async () => {
     if (draft === (variable.value ?? "")) return;
     try {
-      onChange(await engineEnvApi.set(engine, variable.name, draft));
+      onChange(await engineEnvAPI.set(engine, variable.name, draft));
       setError("");
     } catch (failure) {
       setError(message(failure));
@@ -78,7 +78,7 @@ function VariableRow({
   onChange: (vars: EngineEnvVar[]) => void;
 }) {
   const { confirm, dialog } = useConfirmDelete();
-  const remove = async () => onChange(await engineEnvApi.remove(engine, variable.name));
+  const remove = async () => onChange(await engineEnvAPI.remove(engine, variable.name));
   return (
     <DesktopSettingsRow label={variable.name}>
       {variable.secret ? (
@@ -88,7 +88,7 @@ function VariableRow({
           saved
           savedText="Saved in keychain"
           removeWhat={`${variable.name} is removed from this computer.`}
-          onSave={async (value) => onChange(await engineEnvApi.set(engine, variable.name, value))}
+          onSave={async (value) => onChange(await engineEnvAPI.set(engine, variable.name, value))}
           onRemove={remove}
         />
       ) : (
@@ -140,7 +140,7 @@ function AddVariableDialog({
     if (!name.trim() || saving) return;
     setSaving(true);
     try {
-      onChange(await engineEnvApi.set(engine, name.trim(), value));
+      onChange(await engineEnvAPI.set(engine, name.trim(), value));
       onClose();
     } catch (failure) {
       setError(message(failure));
@@ -194,7 +194,7 @@ export function EnvironmentSection({ initialEngine = "claude" }: { initialEngine
   const [engine, setEngine] = useState<EngineId>(initialEngine);
   const [adding, setAdding] = useState(false);
   const variables = useCachedResource(`engine-config/env:${engine}`, () =>
-    engineEnvApi.list(engine),
+    engineEnvAPI.list(engine),
   );
   const vars = variables.data;
   const setVars = variables.set;

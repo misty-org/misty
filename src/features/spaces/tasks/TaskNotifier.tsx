@@ -4,10 +4,10 @@ import { notify, taskStatusName } from "@misty/ui";
 import { noticesMuted, useMessageNotices } from "@/shared/lib/message_notices";
 import { hasTauriInternals } from "@/shared/platform/tauri";
 import { dueReminderDays, useTaskNotices } from "@/shared/lib/task_notices";
-import type { SpaceEvent } from "../api/dto/core";
-import { spaceTaskEvent } from "../list/apply_realtime_event";
-import { useSpacesStore } from "../list/use_spaces_store";
-import { tasksApi } from "./tasks_api";
+import type { SpaceEvent } from "@/features/spaces/api/dto/core";
+import { spaceTaskEvent } from "@/features/spaces/list/apply_realtime_event";
+import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
+import { tasksAPI } from "./tasks_api";
 import { spaceTasksPath } from "./tasks_route";
 import type { SpaceTask, TaskComment } from "./task_types";
 
@@ -56,12 +56,15 @@ const prefs = () => useTaskNotices.getState().value;
 function nameOf(spaceId: string, userId: string | undefined) {
   if (!userId) return "Someone";
   return (
-    useSpacesStore.getState().membersBySpace[spaceId]?.find((member) => member.user_id === userId)?.name ?? "Someone"
+    useSpacesStore.getState().membersBySpace[spaceId]?.find((member) => member.user_id === userId)
+      ?.name ?? "Someone"
   );
 }
 
 function myName(spaceId: string, accountId: string) {
-  return useSpacesStore.getState().membersBySpace[spaceId]?.find((member) => member.user_id === accountId)?.name;
+  return useSpacesStore
+    .getState()
+    .membersBySpace[spaceId]?.find((member) => member.user_id === accountId)?.name;
 }
 
 function tell(spaceId: string, id: string, title: string, body: string) {
@@ -95,7 +98,12 @@ function onTask(event: SpaceEvent, accountId: string) {
   if (event.type !== "task.updated") return;
   if (mine && (!before || before.assignee !== accountId)) {
     if (!prefs().assigned) return;
-    tell(event.space_id, `${task.id}:assigned:${event.id}`, `${who} gave you ${task.key}`, task.title);
+    tell(
+      event.space_id,
+      `${task.id}:assigned:${event.id}`,
+      `${who} gave you ${task.key}`,
+      task.title,
+    );
   } else if (mine && before && before.status !== task.status) {
     if (!prefs().status) return;
     tell(
@@ -114,10 +122,13 @@ function onComment(event: SpaceEvent, accountId: string) {
   if (!comment || !taskId) return;
   const who = nameOf(event.space_id, event.actor_user_id);
   const me = myName(event.space_id, accountId);
-  const mentioned = Boolean(me && new RegExp(`@${me.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i").test(comment.body));
+  const mentioned = Boolean(
+    me && new RegExp(`@${me.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i").test(comment.body),
+  );
   const body = comment.body.replace(/\s+/g, " ").slice(0, 160);
   if (mentioned) {
-    if (prefs().mentions) tell(event.space_id, `comment:${comment.id}`, `${who} mentioned you on a task`, body);
+    if (prefs().mentions)
+      tell(event.space_id, `comment:${comment.id}`, `${who} mentioned you on a task`, body);
   } else if (known.get(taskId)?.assignee === accountId && prefs().comments)
     tell(event.space_id, `comment:${comment.id}`, `${who} commented on your task`, body);
 }
@@ -132,7 +143,7 @@ async function remind(accountId: string) {
   for (const space of spaces) {
     let tasks: SpaceTask[];
     try {
-      tasks = (await tasksApi.openTasks(space.id)).tasks;
+      tasks = (await tasksAPI.openTasks(space.id)).tasks;
     } catch {
       continue;
     }

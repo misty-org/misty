@@ -1,6 +1,6 @@
 // Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong).
 import { create } from "zustand";
-import { filesApi, type FileIndexEntry } from "./files_api";
+import { filesAPI, type FileIndexEntry } from "./files_api";
 
 export interface IndexEntry {
   rel: string;
@@ -51,7 +51,7 @@ export const useFileIndex = create<{
         [root]: { entries: known?.entries ?? [], loadedAt: known?.loadedAt ?? 0, loading: true },
       },
     }));
-    void filesApi
+    void filesAPI
       .fileIndex(root)
       .then(buildEntries)
       .then(

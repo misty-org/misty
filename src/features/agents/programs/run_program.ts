@@ -1,12 +1,12 @@
 import { invoke } from "@/native/invoke";
-import { startHostedSession } from "../runs/hosted-sessions/hosted_sessions";
-import { sessions } from "../runs/hosted-sessions/hosted_sessions_state";
-import { agentTabsForTask } from "../tabs/agent_tabs";
+import { startHostedSession } from "@/features/agents/runs/hosted-sessions/hosted_sessions";
+import { sessions } from "@/features/agents/runs/hosted-sessions/hosted_sessions_state";
+import { agentTabsForTask } from "@/features/agents/tabs/agent_tabs";
 import {
   DeviceOperationNotAttempted,
   jobPolicyCall,
   type ClaimedWorkflowNodeJob,
-} from "../runs/jobs/worker_browser_jobs";
+} from "@/features/agents/runs/jobs/worker_browser_jobs";
 import { pageHost, type ProgramState } from "./page_host";
 import { programPrelude } from "./prelude";
 import { runInSandbox } from "./sandbox";

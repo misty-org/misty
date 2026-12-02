@@ -85,7 +85,7 @@ pub(crate) async fn checked(
     let status = response.status().as_u16();
     let retry_after_ms = retry_after(response.headers());
     let text = response.text().await.unwrap_or_default();
-    Err(ModelError::Api {
+    Err(ModelError::API {
         status,
         message: scrub(&failure_message(&text), secret),
         retryable: retryable_status(status),

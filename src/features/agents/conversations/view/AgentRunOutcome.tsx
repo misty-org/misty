@@ -1,9 +1,9 @@
-import type { GlobalAiMessage } from "../state/conversation_types";
+import type { GlobalAiMessage } from "@/features/agents/conversations/state/conversation_types";
 import { Button } from "@misty/ui";
-import { LedgerTable } from "../../checkpoints/LedgerTable";
-import type { LedgerRow } from "../../checkpoints/ledger";
-import { StatusRow, StatusTable } from "../../progress/StatusTable";
-import type { UnfinishedItem } from "../../progress/unfinished";
+import { LedgerTable } from "@/features/agents/checkpoints/LedgerTable";
+import type { LedgerRow } from "@/features/agents/checkpoints/ledger";
+import { StatusRow, StatusTable } from "@/features/agents/progress/StatusTable";
+import type { UnfinishedItem } from "@/features/agents/progress/unfinished";
 
 export function AgentRunOutcome({
   message,

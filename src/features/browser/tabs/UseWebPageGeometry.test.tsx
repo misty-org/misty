@@ -20,8 +20,8 @@ const pages = vi.hoisted(() => ({
 const bounds = vi.hoisted(() => ({ visibleBrowserBounds: vi.fn() }));
 vi.mock("@/features/app-windows", () => windows);
 vi.mock("@/shared/hooks/use_app_zoom", () => ({ appZoomChangedEvent: "misty:app-zoom-changed" }));
-vi.mock("../webviews/browser_adopted_pages", () => pages);
-vi.mock("../webviews/browser_host_bounds", () => bounds);
+vi.mock("@/features/browser/webviews/browser_adopted_pages", () => pages);
+vi.mock("@/features/browser/webviews/browser_host_bounds", () => bounds);
 
 import { hostShown, useWebPageGeometry, webPageKey } from "./use_web_page_geometry";
 

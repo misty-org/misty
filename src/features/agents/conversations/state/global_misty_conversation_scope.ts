@@ -1,4 +1,7 @@
-import { defaultAgentOf, usePersonalAgentsStore } from "../../personal/personal_agents_store";
+import {
+  defaultAgentOf,
+  usePersonalAgentsStore,
+} from "@/features/agents/personal/personal_agents_store";
 import { adoptDraftChat } from "./draft_chat";
 import type { MistyState } from "./misty_state";
 

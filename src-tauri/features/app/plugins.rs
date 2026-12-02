@@ -17,7 +17,7 @@ pub fn register(builder: Builder<Wry>) -> Builder<Wry> {
     }));
 
     #[cfg(desktop)]
-    let builder = builder.plugin(crate::browser::kiri_link::kiri_host::plugin());
+    let builder = builder.plugin(crate::browser::web_api_link::web_api_host::plugin());
 
     #[cfg(target_os = "macos")]
     let builder = builder

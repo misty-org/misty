@@ -155,6 +155,36 @@
         "locality": "device",
         "name": "media.fetch",
         "readOnly": true
+      },
+      {
+        "description": "List the projects in your home Space's Tasks: each one's key, name, GitHub repository when it has one, and how many tasks are open and done.",
+        "locality": "device",
+        "name": "project.list",
+        "readOnly": true
+      },
+      {
+        "description": "List tasks in your home Space, open ones by default. Filter by project key, status (or open, closed) and assignee (\"me\", \"nobody\", a user id or \"agent:\" and an agent id).",
+        "locality": "device",
+        "name": "task.list",
+        "readOnly": true
+      },
+      {
+        "description": "Read one task in full: its description, details, subtasks, comments, pull requests and recent history. It carries the task's column, the project's fields, the tasks it blocks, is blocked by or relates to, its links, files and the time logged on it.",
+        "locality": "device",
+        "name": "task.get",
+        "readOnly": true
+      },
+      {
+        "description": "Show one project of your home Space: its columns (each standing for a state), its own fields with their types and options, and its automations.",
+        "locality": "device",
+        "name": "project.get",
+        "readOnly": true
+      },
+      {
+        "description": "List the labels of your home Space's tasks.",
+        "locality": "device",
+        "name": "label.list",
+        "readOnly": true
       }
     ]
   },

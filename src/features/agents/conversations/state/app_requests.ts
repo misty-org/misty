@@ -1,5 +1,5 @@
-import type { AppRequest } from "../../connected-apps/api";
-import { continuationScreen } from "../../runs/jobs/execution_handoff";
+import type { AppRequest } from "@/features/agents/connected-apps/api";
+import { continuationScreen } from "@/features/agents/runs/jobs/execution_handoff";
 import { globalMistyError } from "./global_misty_actions";
 import { patchConversationMessage, type MistyGet, type MistySet } from "./misty_store_updates";
 

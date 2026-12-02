@@ -13,13 +13,13 @@ import {
   numberSetting,
   SliderControl,
   stringSetting,
-} from "../../settings/SettingsControls";
-import type { SettingsContentProps } from "../../settings/settings_types";
+} from "@/features/settings/SettingsControls";
+import type { SettingsContentProps } from "@/features/settings/settings_types";
 import { Input } from "@misty/ui";
 import { validClockTime } from "@/features/settings";
 import { normalizeDockingLayout, rememberDockingLayout } from "@/app/shell/docking_layout";
-import { useWindowDockingLayout } from "../panes/use_window_docking_layout";
-import { useWorkspaceStore } from "../tabs/use_workspace_store";
+import { useWindowDockingLayout } from "@/features/app-windows/panes/use_window_docking_layout";
+import { useWorkspaceStore } from "@/features/app-windows/tabs/use_workspace_store";
 
 export function AppearanceSection(props: SettingsContentProps) {
   const nightLight = stringSetting(props.document, "appearance", "night_light_mode", "off");

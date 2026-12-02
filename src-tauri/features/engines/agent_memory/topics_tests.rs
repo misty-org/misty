@@ -178,7 +178,10 @@ fn titles_come_from_front_matter_or_the_file_name() {
     let front = vec!["title: \"Quoted \\\"title\\\"\"".to_string()];
     assert_eq!(title_of(&front, "x.md"), "Quoted \"title\"");
     assert_eq!(title_of(&["name: 'Named'".into()], "x.md"), "Named");
-    assert_eq!(title_of(&["title:   ".into()], "deploy_notes-v2.md"), "deploy notes v2");
+    assert_eq!(
+        title_of(&["title:   ".into()], "deploy_notes-v2.md"),
+        "deploy notes v2"
+    );
     assert_eq!(title_of(&[], "plain.MD"), "plain");
 }
 

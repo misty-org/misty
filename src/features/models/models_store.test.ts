@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import type * as UiModule from "@misty/ui";
 
 const host = vi.hoisted(() => ({
   listeners: new Map<string, (event: { payload: unknown }) => void>(),
@@ -29,12 +30,12 @@ vi.mock("@/native/invoke", () => ({
   }),
 }));
 vi.mock("@misty/ui", async (original) => ({
-  ...(await original<typeof import("@misty/ui")>()),
+  ...(await original<typeof UiModule>()),
   notify: ({ message }: { message: string }) => host.notices.push(message),
 }));
 
 import { useModelStore } from "./models_store";
-import { useToolStore } from "../tools/tools_store";
+import { useToolStore } from "@/features/tools/tools_store";
 
 const emit = (name: string, payload: unknown) => host.listeners.get(name)!({ payload });
 
@@ -42,7 +43,9 @@ beforeEach(() => {
   host.calls.length = 0;
   host.fail = {};
   host.notices.length = 0;
-  host.models = [{ id: "m1", name: "Picture search", group: "picture", installed: true, inUse: false }];
+  host.models = [
+    { id: "m1", name: "Picture search", group: "picture", installed: true, inUse: false },
+  ];
   host.tools = [{ id: "gh", name: "GitHub CLI", installed: true }];
   useModelStore.setState({ models: null, error: null, progress: {}, failures: {} });
   useToolStore.setState({ tools: null, error: null, progress: {}, failures: {} });
@@ -59,9 +62,17 @@ describe("models Misty downloads", () => {
   it("follows a download's progress, then its unpacking", async () => {
     await useModelStore.getState().load();
     emit("misty://models-install", { id: "m2", received: 40, total: 100 });
-    expect(useModelStore.getState().progress.m2).toEqual({ received: 40, total: 100, phase: "downloading" });
+    expect(useModelStore.getState().progress.m2).toEqual({
+      received: 40,
+      total: 100,
+      phase: "downloading",
+    });
     emit("misty://models-install", { id: "m2", phase: "unpacking" });
-    expect(useModelStore.getState().progress.m2).toEqual({ received: 40, total: 100, phase: "unpacking" });
+    expect(useModelStore.getState().progress.m2).toEqual({
+      received: 40,
+      total: 100,
+      phase: "unpacking",
+    });
     emit("misty://models-install", { id: "m2", phase: "done" });
     emit("misty://models-install", { id: "m2", phase: "failed", error: "Checksum didn't match" });
     expect(useModelStore.getState().failures.m2).toBe("Checksum didn't match");
@@ -104,12 +115,20 @@ describe("models Misty downloads", () => {
 describe("command-line tools Misty downloads", () => {
   it("gets a tool, showing progress, and says when it's ready", async () => {
     const pending = useToolStore.getState().install("gh");
-    expect(useToolStore.getState().progress.gh).toEqual({ received: 0, total: 0, phase: "downloading" });
+    expect(useToolStore.getState().progress.gh).toEqual({
+      received: 0,
+      total: 0,
+      phase: "downloading",
+    });
     expect(await pending).toBe(true);
     expect(host.notices).toEqual(["GitHub CLI is ready"]);
     emit("misty://tools-install", { id: "git", received: 5, total: 10 });
     emit("misty://tools-install", { id: "git", phase: "unpacking" });
-    expect(useToolStore.getState().progress.git).toEqual({ received: 5, total: 10, phase: "unpacking" });
+    expect(useToolStore.getState().progress.git).toEqual({
+      received: 5,
+      total: 10,
+      phase: "unpacking",
+    });
   });
 
   it("keeps why a tool couldn't download", async () => {

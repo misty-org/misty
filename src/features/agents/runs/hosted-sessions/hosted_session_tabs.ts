@@ -1,16 +1,20 @@
 import { invoke } from "@tauri-apps/api/core";
 import { browserHomeUrl } from "@/features/app-windows";
 import { devicesNative } from "@/features/devices";
-import { agentPageBounds, agentTabsForTask, trackAgentTab } from "../../tabs/agent_tabs";
-import { browserTabAgentFileCapabilities } from "../../tabs/browser_tab_capabilities";
+import {
+  agentPageBounds,
+  agentTabsForTask,
+  trackAgentTab,
+} from "@/features/agents/tabs/agent_tabs";
+import { browserTabAgentFileCapabilities } from "@/features/agents/tabs/browser_tab_capabilities";
 import { addHostedChildViews, type HostedSession } from "./hosted_sessions_state";
-import { unwrapSearchRedirect } from "../../programs/search_redirect";
-import { ensureAgentDevice } from "../../personal/use_agent_device_store";
-import { agentsDeviceSnapshot } from "../../personal/use_agents_store";
+import { unwrapSearchRedirect } from "@/features/agents/programs/search_redirect";
+import { ensureAgentDevice } from "@/features/agents/personal/use_agent_device_store";
+import { agentsDeviceSnapshot } from "@/features/agents/personal/use_agents_store";
 import {
   DeviceOperationNotAttempted,
   type ClaimedWorkflowNodeJob,
-} from "../jobs/worker_browser_jobs";
+} from "@/features/agents/runs/jobs/worker_browser_jobs";
 
 export const maxOwnTabs = 32;
 

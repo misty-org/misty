@@ -3,11 +3,11 @@ import { onRateLimitRecovery } from "./client/rate_limit";
 import { parseRetryAfter } from "./client/errors";
 import {
   apiRequestCredentials,
-  readApiAuthToken,
-  readApiSessionGeneration,
-  notifyApiSessionInvalid,
+  readAPIAuthToken,
+  readAPISessionGeneration,
+  notifyAPISessionInvalid,
 } from "./client/session";
-import { readDeploymentScope, resolveApiBase } from "./deployment/api";
+import { readDeploymentScope, resolveAPIBase } from "./deployment/api";
 import { validEvent, type AccountEvent, type Subscriber } from "./account_event_model";
 import { onWindowFocus } from "@/shared/platform/window_focus";
 interface Subscription {
@@ -18,7 +18,7 @@ const subscriptions = new Map<string, Subscription>();
 
 export function subscribeAccountEvents(accountId: string, listener: Subscriber): () => void {
   if (!accountId || accountId === "local") return () => {};
-  const generation = readApiSessionGeneration();
+  const generation = readAPISessionGeneration();
   const channelKey = JSON.stringify([readDeploymentScope(), accountId]);
   const key = JSON.stringify([channelKey, generation]);
   let subscription = subscriptions.get(key);
@@ -27,7 +27,7 @@ export function subscribeAccountEvents(accountId: string, listener: Subscriber):
     subscriptions.set(key, subscription);
     const current = subscription;
     const dispatch = (event: AccountEvent) => {
-      if (current.controller.signal.aborted || generation !== readApiSessionGeneration()) return;
+      if (current.controller.signal.aborted || generation !== readAPISessionGeneration()) return;
       for (const callback of current.listeners) callback(event);
     };
     const stopRecovery = onRateLimitRecovery(() => dispatch({ topic: "reset" }));
@@ -74,12 +74,12 @@ async function coordinate(
 
 async function stream(signal: AbortSignal, generation: number, deliver: Subscriber) {
   let failures = 0;
-  while (!signal.aborted && generation === readApiSessionGeneration()) {
+  while (!signal.aborted && generation === readAPISessionGeneration()) {
     let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
     let delay = Math.min(60_000, 1_000 * 2 ** Math.min(failures++, 6)) + Math.random() * 1_000;
     try {
-      const [base, token] = await Promise.all([resolveApiBase(), readApiAuthToken()]);
-      if (!base || signal.aborted || generation !== readApiSessionGeneration()) return;
+      const [base, token] = await Promise.all([resolveAPIBase(), readAPIAuthToken()]);
+      if (!base || signal.aborted || generation !== readAPISessionGeneration()) return;
       const headers = new Headers({ Accept: "text/event-stream" });
       if (token) headers.set("Authorization", `Bearer ${token}`);
       const response = await httpRequest(`${base}/me/events`, {
@@ -94,10 +94,10 @@ async function stream(signal: AbortSignal, generation: number, deliver: Subscrib
           response.status === 401 &&
           !token &&
           apiRequestCredentials() !== "omit" &&
-          generation === readApiSessionGeneration() &&
+          generation === readAPISessionGeneration() &&
           !signal.aborted
         )
-          notifyApiSessionInvalid();
+          notifyAPISessionInvalid();
         if ([401, 403].includes(response.status)) return;
         if (response.status === 404) delay = Math.max(delay, 60_000);
         throw new Error("Event stream unavailable");

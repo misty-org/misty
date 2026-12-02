@@ -1,4 +1,4 @@
-import { apiSessionInvalidEvent, readApiAuthToken } from "@/api/client/session";
+import { apiSessionInvalidEvent, readAPIAuthToken } from "@/api/client/session";
 import {
   accountScopeFor,
   isLocalAccountScope,
@@ -14,14 +14,14 @@ import {
   shouldPersistAuthUser,
   writeStoredUser,
   type AuthUser,
-} from "../sessions/auth_session";
-import { accountFetchMe } from "../sessions/use_account_store";
+} from "@/features/account/sessions/auth_session";
+import { accountFetchMe } from "@/features/account/sessions/use_account_store";
 import {
   listSavedAccountSessions,
   readAccountSessionGeneration,
   updateSavedAccountSession,
-} from "../sessions/use_auth_token_store";
-import { useUserStore } from "../sessions/use_user_store";
+} from "@/features/account/sessions/use_auth_token_store";
+import { useUserStore } from "@/features/account/sessions/use_user_store";
 import type { AccountOperation, AccountStateSetters, SetAccounts } from "./provider_types";
 
 export function useNativeWorkspaceRecovery(
@@ -33,7 +33,7 @@ export function useNativeWorkspaceRecovery(
     const accountScope = accountScopeFor(activeUserId);
     let canceled = false;
     void (async () => {
-      if (!isLocalAccountScope(accountScope)) await readApiAuthToken();
+      if (!isLocalAccountScope(accountScope)) await readAPIAuthToken();
       if (canceled || accountOperationActive.current) return;
       await restoreAccountWorkspace(accountScope);
     })().catch((error) => {

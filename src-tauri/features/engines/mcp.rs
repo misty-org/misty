@@ -315,7 +315,11 @@ async fn call_tool(app: &AppHandle, caller: &Caller, params: &Value) -> Value {
         let input = match &params["arguments"]["input"] {
             Value::Null => json!({}),
             input @ Value::Object(_) => input.clone(),
-            _ => return tool_error("input should be an object matching the tool's input schema.".into()),
+            _ => {
+                return tool_error(
+                    "input should be an object matching the tool's input schema.".into(),
+                )
+            }
         };
         let inner = json!({ "name": inner, "arguments": input, "_meta": params["_meta"] });
         return Box::pin(call_tool(app, caller, &inner)).await;

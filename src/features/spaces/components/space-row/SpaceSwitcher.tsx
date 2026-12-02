@@ -1,9 +1,9 @@
 import { useCallback, useState } from "react";
-import type { Space } from "../../api/dto/entities";
+import type { Space } from "@/features/spaces/api/dto/entities";
 import { DropdownMenu, DropdownMenuContent, MenuTrigger } from "@misty/ui";
-import { GlobalCreateSpaceDialog } from "../../create/GlobalCreateSpaceDialog";
-import { spaceNavigationName } from "../../routes/default_space";
-import { SpaceAvatar } from "../SpaceAvatar";
+import { GlobalCreateSpaceDialog } from "@/features/spaces/create/GlobalCreateSpaceDialog";
+import { spaceNavigationName } from "@/features/spaces/routes/default_space";
+import { SpaceAvatar } from "@/features/spaces/components/SpaceAvatar";
 import { SpaceDialogs, type SpaceDialog } from "./SpaceDialogs";
 import { SpaceMenuItems } from "./SpaceMenuItems";
 

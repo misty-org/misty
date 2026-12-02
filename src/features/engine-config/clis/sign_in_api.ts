@@ -22,7 +22,7 @@ export interface SignInStarted {
   asks: SignInAsks;
 }
 
-export const signInApi = {
+export const signInAPI = {
   start: (request: SignInRequest, id: string, cols: number, rows: number) =>
     invoke<SignInStarted>("engine_cli_sign_in", {
       engine: request.engine,

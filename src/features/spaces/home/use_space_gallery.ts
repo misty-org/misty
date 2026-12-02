@@ -1,6 +1,6 @@
 import { useMemo } from "react";
-import { spacesApi } from "../api/api";
-import { useSpaceConversationList } from "../chat/space_conversations_resource";
+import { spacesAPI } from "@/features/spaces/api/api";
+import { useSpaceConversationList } from "@/features/spaces/chat/space_conversations_resource";
 import { chatItem, type GalleryItem } from "./gallery_items";
 
 interface SpaceGallery {
@@ -20,7 +20,7 @@ export function useSpaceGallery(spaceId: string, me: string, isSpaceOwner = fals
         ...chatItem(spaceId, conversation, me),
         ...(isSpaceOwner || conversation.created_by_user_id === me
           ? {
-              remove: () => spacesApi.deleteOrClearConversation(spaceId, conversation.id),
+              remove: () => spacesAPI.deleteOrClearConversation(spaceId, conversation.id),
               removeLabel: "Delete",
             }
           : {}),

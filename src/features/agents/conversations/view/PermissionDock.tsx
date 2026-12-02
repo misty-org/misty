@@ -2,8 +2,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { Check, CircleHelp, Clock, X } from "lucide-react";
 import { Button, CodeText, OverflowFadeText, QuestionPanel, Text, Tooltip } from "@misty/ui";
-import { useWorkspaceViewShown } from "@/features/app-windows";
-import { ErrorNotice } from "../ErrorNotice";
+import { useChatShown } from "@/features/agents/conversations/state/chat_shown";
+import { ErrorNotice } from "@/features/agents/conversations/ErrorNotice";
 import {
   actionQuestionRemembers,
   actionQuestionVerb,
@@ -12,9 +12,9 @@ import {
   listenForActionQuestions,
   useActionQuestions,
   type ActionQuestion,
-} from "../../island/action_questions";
-import { toolKind } from "../../progress/progress_timeline";
-import { kindIcons } from "../../progress/AgentProgress";
+} from "@/features/agents/island/action_questions";
+import { toolKind } from "@/features/agents/progress/progress_timeline";
+import { kindIcons } from "@/features/agents/progress/AgentProgress";
 
 function askSummary(tool: string) {
   const name = tool.toLowerCase().replace(/[^a-z]/g, "");
@@ -41,7 +41,7 @@ function askParts(question: ActionQuestion) {
 
 export function PermissionDock({ agentId }: { agentId?: string }) {
   useEffect(() => listenForActionQuestions(), []);
-  const shown = useWorkspaceViewShown();
+  const shown = useChatShown();
   useEffect(() => (agentId && shown ? dockQuestionsFor(agentId) : undefined), [agentId, shown]);
   const items = useActionQuestions((state) => state.items);
   const questions = useMemo(

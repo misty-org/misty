@@ -1,7 +1,7 @@
-import { spaceRequest } from "../api/api";
-import type { SpaceMessage } from "../api/dto/core";
-import { spaceChatConversationPath, spaceChatPath } from "../chat/chat_route";
-import { spansToText } from "../chat/components/message_text";
+import { spaceRequest } from "@/features/spaces/api/api";
+import type { SpaceMessage } from "@/features/spaces/api/dto/core";
+import { spaceChatConversationPath, spaceChatPath } from "@/features/spaces/chat/chat_route";
+import { spansToText } from "@/features/spaces/chat/components/message_text";
 
 export interface SpaceSearchHit {
   kind: "message" | "task";

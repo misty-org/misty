@@ -150,10 +150,7 @@ pub fn get_meta_i64(conn: &Connection, key: &str) -> rusqlite::Result<Option<i64
     Ok(get_meta(conn, key)?.and_then(|v| v.parse().ok()))
 }
 
-pub fn cursors_for(
-    conn: &Connection,
-    engine: &str,
-) -> rusqlite::Result<HashMap<String, Cursor>> {
+pub fn cursors_for(conn: &Connection, engine: &str) -> rusqlite::Result<HashMap<String, Cursor>> {
     let mut stmt = conn.prepare(
         "SELECT path, engine, size, mtime_ms, offset, head_len, head_hash, state
          FROM files WHERE engine = ?1",
@@ -194,11 +191,7 @@ pub fn save_cursor(conn: &Connection, cursor: &Cursor) -> rusqlite::Result<()> {
     .map(|_| ())
 }
 
-pub fn prune_cursors(
-    conn: &Connection,
-    engine: &str,
-    keep: &[String],
-) -> rusqlite::Result<usize> {
+pub fn prune_cursors(conn: &Connection, engine: &str, keep: &[String]) -> rusqlite::Result<usize> {
     let existing = cursors_for(conn, engine)?;
     let keep: std::collections::HashSet<&str> = keep.iter().map(String::as_str).collect();
     let mut removed = 0;

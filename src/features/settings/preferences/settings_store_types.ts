@@ -1,1 +1,1 @@
-export type { SettingsSection, SettingValue } from "../settings_types";
+export type { SettingsSection, SettingValue } from "@/features/settings/settings_types";

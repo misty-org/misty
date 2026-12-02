@@ -17,7 +17,7 @@ import {
 } from "@misty/ui";
 import { companionAvailable, setCompanionOn, useCompanionOn } from "./companion_on";
 import { cursorAgents, setCursorAgent, useCursorAgent } from "./cursor_agent";
-import { usePersonalAgentsStore } from "../../personal/personal_agents_store";
+import { usePersonalAgentsStore } from "@/features/agents/personal/personal_agents_store";
 import {
   companionSizeDefault,
   companionSizeMax,

@@ -27,7 +27,7 @@ vi.mock("@tauri-apps/api/window", () => ({
 }));
 vi.mock("./pets_api", async (original) => ({
   ...(await original<object>()),
-  petsApi: {
+  petsAPI: {
     settings: vi.fn(),
     overlayState: vi.fn(),
     getPackage: vi.fn(),
@@ -37,9 +37,9 @@ vi.mock("./pets_api", async (original) => ({
 }));
 
 import { PetOverlayApp } from "./PetOverlayApp";
-import { petsApi } from "./pets_api";
+import { petsAPI } from "./pets_api";
 
-const api = vi.mocked(petsApi);
+const api = vi.mocked(petsAPI);
 const cat = {
   id: "cat",
   displayName: "Cat",

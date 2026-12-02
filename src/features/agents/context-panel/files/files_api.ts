@@ -1,7 +1,7 @@
 // Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong).
 import { invoke } from "@/native/invoke";
 import { safeTauriAssetUrl } from "@/shared/platform/tauri";
-import { agentAccountId } from "../../personal/agent_account";
+import { agentAccountId } from "@/features/agents/personal/agent_account";
 
 export interface DirEntry {
   name: string;
@@ -73,7 +73,7 @@ export function imageFileUrl(path: string, version?: number): string {
   return `${safeTauriAssetUrl(path, "misty-file")}?${query}`;
 }
 
-export const filesApi = {
+export const filesAPI = {
   listDir: (path: string, gitIgnoreRoot?: string) =>
     invoke<DirEntry[]>("project_list_dir", { account: account(), path, gitIgnoreRoot }),
   readFile: (path: string) =>

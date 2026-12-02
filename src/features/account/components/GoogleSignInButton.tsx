@@ -1,11 +1,14 @@
-import { accountApi } from "../api/api";
+import { accountAPI } from "@/features/account/api/api";
 import { hasTauriInternals } from "@/shared/platform/tauri";
 import { Button, Field, Input, Mark, Separator, Text, useNotice } from "@misty/ui";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { useEffect, useRef, useState } from "react";
-import { useAuth } from "../AuthContext";
-import { deliverGoogleSignInCode } from "../google/google_sign_in_code";
-import { accountGoogleSignIn, accountGoogleReauthenticate } from "../sessions/use_account_store";
+import { useAuth } from "@/features/account/AuthContext";
+import { deliverGoogleSignInCode } from "@/features/account/google/google_sign_in_code";
+import {
+  accountGoogleSignIn,
+  accountGoogleReauthenticate,
+} from "@/features/account/sessions/use_account_store";
 
 export default function GoogleSignInButton({
   disabled,
@@ -29,7 +32,7 @@ export default function GoogleSignInButton({
   const controller = useRef<AbortController | null>(null);
   useEffect(() => {
     let mounted = true;
-    void accountApi
+    void accountAPI
       .googleAvailable()
       .then((result) => {
         if (mounted) setAvailable(result.enabled);

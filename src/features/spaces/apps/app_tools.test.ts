@@ -58,10 +58,16 @@ const SESSION = "inst-1";
 function page(tools: ToolDefinition[] = []) {
   const toolListeners = new Set<() => void>();
   const pointListeners = new Set<(spot: ScreenPoint) => void>();
-  const command = vi.fn(async (name: string, _args?: Record<string, unknown>) => {
+  const command = vi.fn(
+    async (
+      name: string,
+      _args?: Record<string, unknown>,
+      _options?: { timeoutMs?: number },
+    ): Promise<unknown> => {
     if (name === "tools.list") return { tools };
     return { done: true };
-  });
+    },
+  );
   const channel = {
     command,
     onTools: (listener: () => void) => {
@@ -283,11 +289,8 @@ describe("tools the page offers", () => {
     });
     release();
     await expect(result).resolves.toEqual({ drawn: true });
-    const [, args, options] = screen.command.mock.calls.find(([name]) => name === "tools.call")! as [
-      string,
-      Record<string, unknown>,
-      unknown,
-    ];
+    const [, maybeArgs, options] = screen.command.mock.calls.find(([name]) => name === "tools.call")!;
+    const args = maybeArgs!;
     expect(args).toMatchObject({
       name: "draw",
       call: "call-1",

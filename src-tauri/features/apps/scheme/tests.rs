@@ -60,7 +60,9 @@ fn a_tag_goes_first_in_the_head_and_the_page_is_otherwise_unchanged() {
     let page =
         b"<!DOCTYPE html><HTML><head data-x=\"1\"><title>t</title></head><body>b</body></HTML>";
     let out = String::from_utf8(with_tag(page, tag)).unwrap();
-    assert!(out.contains("<head data-x=\"1\"><script src=\"integration.js\"></script><title>t</title>"));
+    assert!(
+        out.contains("<head data-x=\"1\"><script src=\"integration.js\"></script><title>t</title>")
+    );
     assert_eq!(out.replace(tag, "").as_bytes(), page);
     assert!(String::from_utf8(with_tag(b"<p>x</p>", tag))
         .unwrap()
@@ -116,10 +118,7 @@ async fn an_installed_app_is_served_with_its_entry_and_policy() {
     let page = serve(&get("/demo/1.0.0/"), "tauri://localhost")
         .await
         .unwrap();
-    assert_eq!(
-        page.body().as_ref(),
-        b"<html>hi</html>"
-    );
+    assert_eq!(page.body().as_ref(), b"<html>hi</html>");
     assert_eq!(
         page.headers()[header::CONTENT_TYPE],
         "text/html; charset=utf-8"

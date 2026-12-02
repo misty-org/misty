@@ -9,7 +9,7 @@ export interface ShownOrder {
   perRow: number;
 }
 
-export interface PaneApi {
+export interface PaneAPI {
   store: BrowserStore;
   granted: boolean;
   pick?: FilesPick;
@@ -19,15 +19,15 @@ export interface PaneApi {
   searchRef: RefObject<HTMLInputElement | null>;
 }
 
-export const PaneContext = createContext<PaneApi | null>(null);
+export const PaneContext = createContext<PaneAPI | null>(null);
 
-export function usePane(): PaneApi {
+export function usePane(): PaneAPI {
   const pane = useContext(PaneContext);
   if (!pane) throw new Error("Files needs its pane around it.");
   return pane;
 }
 
-export function targetsOf(pane: PaneApi, item: FileItem): FileItem[] {
+export function targetsOf(pane: PaneAPI, item: FileItem): FileItem[] {
   const selected = pane.store.getState().selected;
   if (!selected.has(item.id)) return [item];
   const shown = pane.shown.current;

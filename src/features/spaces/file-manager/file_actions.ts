@@ -1,13 +1,13 @@
 import { notify } from "@misty/ui";
 import { pickPaths } from "@/shared/lib/file_pick";
-import { filesApi } from "@/features/agents";
+import { filesAPI } from "@/features/agents";
 import {
   disk,
   needsConfirm,
   type ExportFrom,
   type Failure,
   type FinderTag,
-  sourcesApi,
+  sourcesAPI,
   type Plan,
   type Resolution,
   type SourceTransfer,
@@ -111,7 +111,7 @@ export function createFileActions(deps: ActionDeps) {
     if (!moving.length) return;
     if (!granted) {
       for (const source of moving)
-        await filesApi.paste(source, dir).catch((cause) => fail(cause, "Couldn't paste."));
+        await filesAPI.paste(source, dir).catch((cause) => fail(cause, "Couldn't paste."));
       return deps.changed();
     }
     try {
@@ -143,7 +143,7 @@ export function createFileActions(deps: ActionDeps) {
 
   const carried = async (label: string, direction: SourceTransfer, where: TransferWhere) => {
     try {
-      const result = await deps.run(label, (opId) => sourcesApi.transfer(direction, opId), {
+      const result = await deps.run(label, (opId) => sourcesAPI.transfer(direction, opId), {
         ...where,
         queuedNatively: true,
       });
@@ -267,7 +267,7 @@ export function createFileActions(deps: ActionDeps) {
       void guard(async () => {
         const made = granted
           ? await disk.duplicate(paths)
-          : await Promise.all(paths.map(async (path) => (await filesApi.duplicate(path)).path));
+          : await Promise.all(paths.map(async (path) => (await filesAPI.duplicate(path)).path));
         select(made);
       }, "Couldn't duplicate.");
     },
@@ -338,7 +338,7 @@ export function createFileActions(deps: ActionDeps) {
               const rest = item.tags.filter((other) => other.name !== tag.name);
               const next = on ? [...rest, tag] : rest;
               if (item.source.kind === "source")
-                return [sourcesApi.setTags(item.source.source, [item.source.stat.path], next)];
+                return [sourcesAPI.setTags(item.source.source, [item.source.stat.path], next)];
               const path = localPath(item);
               if (!path) return [];
               return [disk.setTags([path], next)];
@@ -392,7 +392,7 @@ export function createFileActions(deps: ActionDeps) {
       const paths = pathsOf(items);
       if (!paths.length) return;
       store.getState().setCut(cut ? items.map((item) => item.id) : []);
-      const done = granted ? disk.copyToClipboard(paths, cut) : filesApi.clipboardSetFiles(paths);
+      const done = granted ? disk.copyToClipboard(paths, cut) : filesAPI.clipboardSetFiles(paths);
       void done.catch((cause) => fail(cause, "Couldn't copy."));
     },
 
@@ -400,7 +400,7 @@ export function createFileActions(deps: ActionDeps) {
       const folder = placeFolder(here());
       if (!folder || !canPasteIn(here(), granted)) return;
       if (!granted) {
-        await filesApi.pasteClipboard(folder).then(
+        await filesAPI.pasteClipboard(folder).then(
           (result) => {
             select(result.created.map((made) => made.path));
             if (result.failed.length)

@@ -1,4 +1,4 @@
-import { useMistyStore } from "../state/use_misty_store";
+import { useMistyStore } from "@/features/agents/conversations/state/use_misty_store";
 import { updateMistyDraftAttachments, useMistyDraftAttachments } from "./draft_attachments";
 import { uploadMistyImage } from "./misty_image_attachments";
 

@@ -1,18 +1,18 @@
 import { invoke } from "@tauri-apps/api/core";
-import { visibleAutopilotAvailable } from "../../page/beta_modes";
+import { visibleAutopilotAvailable } from "@/features/agents/page/beta_modes";
 import {
   finishLocalExecution,
   pauseLocalExecution,
   settleLocalExecution,
   useLocalExecution,
-} from "../../runs/local-execution/local_execution_state";
-import { startLocalExecution } from "../../runs/local-execution/local_execution_start";
-import type { AiInvocationDeviceContext } from "../../runs/invocations";
-import { globalMistyError } from "../state/global_misty_actions";
-import type { MistyState } from "../state/misty_state";
-import type { MistyGet, MistySet } from "../state/misty_store_updates";
+} from "@/features/agents/runs/local-execution/local_execution_state";
+import { startLocalExecution } from "@/features/agents/runs/local-execution/local_execution_start";
+import type { AiInvocationDeviceContext } from "@/features/agents/runs/invocations";
+import { globalMistyError } from "@/features/agents/conversations/state/global_misty_actions";
+import type { MistyState } from "@/features/agents/conversations/state/misty_state";
+import type { MistyGet, MistySet } from "@/features/agents/conversations/state/misty_store_updates";
 import { submissionEpoch } from "./misty_submission_epoch";
-import type { GlobalAiContextRef } from "../state/conversation_types";
+import type { GlobalAiContextRef } from "@/features/agents/conversations/state/conversation_types";
 
 type Companion = Parameters<MistyState["submitAnswer"]>[5];
 

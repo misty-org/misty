@@ -1,7 +1,7 @@
 import { useNavigate } from "react-router-dom";
 import { IconButton, IndicatorDot, spaceIcons } from "@misty/ui";
 import { noticesMuted, useMessageNotices } from "@/shared/lib/message_notices";
-import { preloadSpaceSection } from "../overview/SpaceSectionView";
+import { preloadSpaceSection } from "@/features/spaces/overview/SpaceSectionView";
 import { spaceChatPath } from "./chat_route";
 import { useSpaceConversationList, useSpaceEveryoneUnread } from "./space_conversations_resource";
 

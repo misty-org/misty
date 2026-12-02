@@ -1,9 +1,9 @@
-import { accountApi } from "../api/api";
-import type { AccountMeResponse } from "../api/account_types";
-import { AccountDeleteDialog } from "../export/AccountDeleteDialog";
-import { useAuth } from "../sessions/auth_state";
-import { openSignInSheet } from "../setup/server_setup";
-import { useUserStore } from "../sessions/use_user_store";
+import { accountAPI } from "@/features/account/api/api";
+import type { AccountMeResponse } from "@/features/account/api/account_types";
+import { AccountDeleteDialog } from "@/features/account/export/AccountDeleteDialog";
+import { useAuth } from "@/features/account/sessions/auth_state";
+import { openSignInSheet } from "@/features/account/setup/server_setup";
+import { useUserStore } from "@/features/account/sessions/use_user_store";
 import { Button, Input, Text, useNotice } from "@misty/ui";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import {
@@ -26,7 +26,7 @@ function UsernameRow({ account }: { account: AccountMeResponse }) {
     setSaving(true);
     setError("");
     try {
-      const saved = await accountApi.updateUsername(next);
+      const saved = await accountAPI.updateUsername(next);
       setUsername(saved.username);
       useUserStore.getState().patchMe({ username: saved.username });
     } catch (cause) {
@@ -127,7 +127,7 @@ export function AccountSection() {
     if (!userId) return;
     setFailed(false);
     const matches = (loaded: AccountMeResponse) => loaded.id === userId;
-    void accountApi
+    void accountAPI
       .meCached((saved) => {
         const shown = useUserStore.getState().me;
         if (matches(saved) && shown?.id !== userId) useUserStore.getState().setMe(saved);

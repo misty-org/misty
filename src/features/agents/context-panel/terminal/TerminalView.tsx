@@ -3,7 +3,7 @@ import type { IDisposable, Terminal } from "@xterm/xterm";
 import type { FitAddon } from "@xterm/addon-fit";
 import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { cn, PaneLoading } from "@misty/ui";
-import { errorText } from "../project_api";
+import { errorText } from "@/features/agents/context-panel/project_api";
 import {
   TERMINAL_FONT_SIZE,
   terminalFontFamily,
@@ -22,7 +22,7 @@ import {
   terminalBacklog,
 } from "./sessions";
 import { TerminalContextMenu } from "./TerminalContextMenu";
-import { TERMINAL_GONE, terminalApi } from "./terminal_api";
+import { TERMINAL_GONE, terminalAPI } from "./terminal_api";
 import { loadXterm, type XtermModules } from "@/shared/lib/terminal/xterm_loader";
 import { uiPx } from "@misty/ui";
 
@@ -97,7 +97,7 @@ export const TerminalView = memo(function TerminalView({
       resizeTimer = window.setTimeout(() => {
         resizeTimer = undefined;
         if (termRef && hasTerminalSession(id)) {
-          void terminalApi.resize(id, termRef.cols, termRef.rows).catch(() => undefined);
+          void terminalAPI.resize(id, termRef.cols, termRef.rows).catch(() => undefined);
         }
       }, PTY_RESIZE_DEBOUNCE_MS);
     };
@@ -153,7 +153,7 @@ export const TerminalView = memo(function TerminalView({
       setTerminalWriter(id, (data) => term.write(data));
 
       const openSession = () =>
-        terminalApi
+        terminalAPI
           .open(id, cwd, term.cols, term.rows)
           .then(() => {
             if (disposed) return;
@@ -192,7 +192,7 @@ export const TerminalView = memo(function TerminalView({
       );
 
       const inputQueue = createInputQueue({
-        write: (data) => terminalApi.write(id, data),
+        write: (data) => terminalAPI.write(id, data),
         reopen: () => {
           markTerminalClosed(id);
           return openSession();

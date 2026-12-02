@@ -1,4 +1,4 @@
-import type { MistyActivityEntry } from "../conversations/state/activity";
+import type { MistyActivityEntry } from "@/features/agents/conversations/state/activity";
 
 const toolWords: [prefix: string, words: string, code: string][] = [
   ["artifacts_save", "Saving an artifact", "files"],

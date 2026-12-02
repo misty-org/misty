@@ -4,17 +4,27 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({ startRun: vi.fn(), apiRequest: vi.fn() }));
 
 vi.mock("@/api/client", () => ({ apiRequest: mocks.apiRequest }));
-vi.mock("../conversations/start_run", () => ({ startRun: mocks.startRun }));
-vi.mock("../conversations/state/use_misty_store", async () => {
+vi.mock("@/features/agents/conversations/start_run", () => ({ startRun: mocks.startRun }));
+vi.mock("@/features/agents/conversations/state/use_misty_store", async () => {
   const { create } = await import("zustand");
   return { useMistyStore: create(() => ({ conversations: [] as unknown[], working: false })) };
 });
 
-const { useMistyStore } = await import("../conversations/state/use_misty_store");
+const { useMistyStore } = await import("@/features/agents/conversations/state/use_misty_store");
 const { draftPickUp, sendPickUp } = await import("./pick_up");
 
-const reply = (id: string, content: string, state = "completed") => ({ id, role: "assistant", content, state });
-const chat = (messages: unknown[], agentId = "a1") => ({ id: "c1", title: "Prices", agentId, messages });
+const reply = (id: string, content: string, state = "completed") => ({
+  id,
+  role: "assistant",
+  content,
+  state,
+});
+const chat = (messages: unknown[], agentId = "a1") => ({
+  id: "c1",
+  title: "Prices",
+  agentId,
+  messages,
+});
 const setChat = (messages: unknown[], working = false) =>
   useMistyStore.setState({ conversations: [chat(messages)], working } as never);
 
@@ -33,7 +43,9 @@ describe("drafting a pick-up note", () => {
       expect.objectContaining({ agentId: "a1", conversationId: "c1", mode: "act", stay: true }),
     );
     act(() => setChat([reply("old", "Earlier answer"), reply("new", " ## Done ", "running")]));
-    act(() => setChat([reply("old", "Earlier answer"), reply("new", "## Done\nAll", "completed")], true));
+    act(() =>
+      setChat([reply("old", "Earlier answer"), reply("new", "## Done\nAll", "completed")], true),
+    );
     act(() => setChat([reply("old", "Earlier answer"), reply("new", "## Done\nAll", "completed")]));
     await expect(drafting).resolves.toBe("## Done\nAll");
     expect(progress).toEqual(["## Done"]);
@@ -71,7 +83,9 @@ describe("drafting a pick-up note", () => {
   });
 
   it("sends the note to the Space's notes", async () => {
-    await expect(sendPickUp("space 1", "Pick up: Prices", "## Done")).resolves.toEqual({ id: "note-1" });
+    await expect(sendPickUp("space 1", "Pick up: Prices", "## Done")).resolves.toEqual({
+      id: "note-1",
+    });
     expect(mocks.apiRequest).toHaveBeenCalledWith("/spaces/space%201/notes", {
       method: "POST",
       body: JSON.stringify({ title: "Pick up: Prices", markdown: "## Done" }),

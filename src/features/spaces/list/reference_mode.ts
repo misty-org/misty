@@ -1,7 +1,10 @@
 import type { SpacesStore } from "./spaces_store_types";
-import { SpaceRequestError } from "../api/api";
-import { setSpaceReferenceOnly, subscribeSpaceReferenceOnly } from "../api/connectivity";
-import type { SpacesSnapshot } from "../api/dto/entities";
+import { SpaceRequestError } from "@/features/spaces/api/api";
+import {
+  setSpaceReferenceOnly,
+  subscribeSpaceReferenceOnly,
+} from "@/features/spaces/api/connectivity";
+import type { SpacesSnapshot } from "@/features/spaces/api/dto/entities";
 
 export function liveSpaceSnapshotState(snapshot: SpacesSnapshot): Partial<SpacesStore> {
   setSpaceReferenceOnly(false);

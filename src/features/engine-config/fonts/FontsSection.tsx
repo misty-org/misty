@@ -9,7 +9,7 @@ import {
   DesktopSettingsRowSkeleton,
 } from "@/features/settings";
 import { Button, Input, OverflowFadeText } from "@misty/ui";
-import { DropdownControl } from "../../settings/SettingsControls";
+import { DropdownControl } from "@/features/settings/SettingsControls";
 import {
   applyFontPreferences,
   CUSTOM_FONT_VALUE,

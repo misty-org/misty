@@ -1,11 +1,12 @@
 import { beforeEach, expect, it, vi } from "vitest";
+import type * as SiteIconLoaderModule from "./site_icon_loader";
 
 const invoke = vi.hoisted(() => vi.fn());
 const tauri = vi.hoisted(() => ({ present: true }));
 vi.mock("@/native/invoke", () => ({ invoke }));
 vi.mock("@/shared/platform/tauri", () => ({ hasTauriInternals: () => tauri.present }));
 
-let loader: typeof import("./site_icon_loader");
+let loader: typeof SiteIconLoaderModule;
 let images: { src: string; fail: boolean }[];
 
 class FakeImage {

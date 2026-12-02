@@ -12,7 +12,7 @@ vi.mock("@/features/spaces", async (original) => ({
   useSpacePicture: () => null,
   spaceChatPath: (id: string) => `/spaces/${id}`,
 }));
-vi.mock("./api", () => ({ directApi: { openDm: vi.fn(), personBanner: vi.fn() } }));
+vi.mock("./api", () => ({ directAPI: { openDm: vi.fn(), personBanner: vi.fn() } }));
 const data = vi.hoisted(() => ({
   friends: { data: undefined as unknown, loading: false },
   shared: { data: undefined as unknown, error: undefined as unknown, reload: vi.fn() },
@@ -28,11 +28,11 @@ vi.mock("./direct_data", () => ({
 }));
 
 import { NoticeViewport, TooltipProvider } from "@misty/ui";
-import { directApi, type DirectConversation, type Person } from "./api";
+import { directAPI, type DirectConversation, type Person } from "./api";
 import { DmProfile, DmWelcome } from "./DmPeople";
 import { useStatusStore } from "./status_store";
 
-const api = vi.mocked(directApi);
+const api = vi.mocked(directAPI);
 
 const person = (user_id: string, username: string): Person => ({
   user_id,

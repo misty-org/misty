@@ -1,11 +1,11 @@
-import type * as SpacesApiModule from "@/features/spaces/api/api";
+import type * as SpacesAPIModule from "@/features/spaces/api/api";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger, TooltipProvider } from "@misty/ui";
 import type { ReactNode } from "react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { SpaceConversation } from "../api/dto/entities";
-import { useSpacesStore } from "../list/use_spaces_store";
+import type { SpaceConversation } from "@/features/spaces/api/dto/entities";
+import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
 import { SpaceChatEntry } from "./SpaceChatEntry";
 
 const state = vi.hoisted(() => ({
@@ -18,12 +18,14 @@ const state = vi.hoisted(() => ({
 const api = vi.hoisted(() => ({ leaveConversation: vi.fn(), conversations: vi.fn() }));
 
 vi.mock("@/features/spaces/api/api", async (importOriginal) => ({
-  ...(await importOriginal<typeof SpacesApiModule>()),
-  spacesApi: api,
+  ...(await importOriginal<typeof SpacesAPIModule>()),
+  spacesAPI: api,
 }));
 vi.mock("@/features/account", () => ({ useAuth: () => ({ user: { id: "me" } }) }));
 vi.mock("./own_agents", () => ({ useOwnMentionableAgents: () => [] }));
-vi.mock("./SpaceChat", () => ({ SpaceChat: (props: { search?: ReactNode }) => <div>{props.search}</div> }));
+vi.mock("./SpaceChat", () => ({
+  SpaceChat: (props: { search?: ReactNode }) => <div>{props.search}</div>,
+}));
 vi.mock("./components/ChatBarButtons", () => ({
   useChatBar: (options: { more?: ReactNode }) => ({
     actions: [],
@@ -87,7 +89,9 @@ afterEach(cleanup);
 function open(conversationId: string, spaceId = "s") {
   render(
     <TooltipProvider>
-      <MemoryRouter initialEntries={[`/spaces/${spaceId}/social/misty?conversation=${conversationId}`]}>
+      <MemoryRouter
+        initialEntries={[`/spaces/${spaceId}/social/misty?conversation=${conversationId}`]}
+      >
         <Routes>
           <Route
             path="*"
@@ -147,7 +151,9 @@ describe("a group direct message's own actions", () => {
 
   it("says why leaving failed", async () => {
     state.conversations = [dm("g", ["me", "ana", "bo"])];
-    api.leaveConversation.mockRejectedValueOnce(new Error("You own this group")).mockRejectedValueOnce("x");
+    api.leaveConversation
+      .mockRejectedValueOnce(new Error("You own this group"))
+      .mockRejectedValueOnce("x");
     open("g");
     fireEvent.click(await screen.findByRole("menuitem", { name: "Leave group" }));
     fireEvent.click(await screen.findByRole("button", { name: "Leave" }));

@@ -251,25 +251,13 @@ pub(super) fn target_home_dirs(target: &Target) -> Vec<PathBuf> {
             Some("KIMI_CODE_HOME"),
             ".kimi-code",
         )],
-        TargetKind::Grok => vec![crate::support::engine_home(
-            Some("GROK_HOME"),
-            ".grok",
-        )],
+        TargetKind::Grok => vec![crate::support::engine_home(Some("GROK_HOME"), ".grok")],
         TargetKind::Agy => antigravity_homes(),
-        TargetKind::Gemini => vec![crate::support::engine_home(
-            Some("GEMINI_DIR"),
-            ".gemini",
-        )],
+        TargetKind::Gemini => vec![crate::support::engine_home(Some("GEMINI_DIR"), ".gemini")],
         TargetKind::Qoder => vec![crate::support::engine_home(None, ".qoder")],
-        TargetKind::QoderCn => vec![crate::support::engine_home(
-            None,
-            ".qoder-cn",
-        )],
+        TargetKind::QoderCn => vec![crate::support::engine_home(None, ".qoder-cn")],
         TargetKind::Qwen => vec![crate::support::engine_home(None, ".qwen")],
-        TargetKind::Hermes => vec![crate::support::engine_home(
-            Some("HERMES_HOME"),
-            ".hermes",
-        )],
+        TargetKind::Hermes => vec![crate::support::engine_home(Some("HERMES_HOME"), ".hermes")],
         TargetKind::Agents => vec![crate::support::engine_home(None, ".agents")],
     }
 }

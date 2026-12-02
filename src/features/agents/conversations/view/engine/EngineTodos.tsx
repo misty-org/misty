@@ -1,5 +1,5 @@
 import { TurnTasks, type TurnTaskState } from "@misty/ui";
-import type { EngineTodo } from "../../../runs/invocations/invocation_types";
+import type { EngineTodo } from "@/features/agents/runs/invocations/invocation_types";
 
 const taskStates: Record<NonNullable<EngineTodo["status"]>, TurnTaskState> = {
   pending: "pending",

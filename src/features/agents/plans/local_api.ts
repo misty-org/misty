@@ -1,15 +1,18 @@
-import { publishLocalRunEvent } from "../runs/local-run/local_run_events";
-import type { AiInvocationEvent } from "../runs/invocations/invocation_types";
+import { publishLocalRunEvent } from "@/features/agents/runs/local-run/local_run_events";
+import type { AiInvocationEvent } from "@/features/agents/runs/invocations/invocation_types";
 import {
   changeConversationState,
   collaborationOf,
   conversationStateExists,
   publicQuestionSet,
   readConversationState,
-} from "../tools/run-state/conversation_state";
-import { RunStateError, runStateAccount } from "../tools/run-state/documents";
-import { approvePlan, rejectPlan, revisePlan } from "../tools/run-state/plans";
-import { answerQuestionSet, questionContinuationPrompt } from "../tools/run-state/questions";
+} from "@/features/agents/tools/run-state/conversation_state";
+import { RunStateError, runStateAccount } from "@/features/agents/tools/run-state/documents";
+import { approvePlan, rejectPlan, revisePlan } from "@/features/agents/tools/run-state/plans";
+import {
+  answerQuestionSet,
+  questionContinuationPrompt,
+} from "@/features/agents/tools/run-state/questions";
 import type {
   AgentPlan,
   AgentPlanPayload,
@@ -24,7 +27,7 @@ function account(): string {
   return current;
 }
 
-export const localCollaborationApi = {
+export const localCollaborationAPI = {
   async get(conversationId: string) {
     const owner = account();
     if (!(await conversationStateExists(owner, conversationId)))

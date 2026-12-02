@@ -1,12 +1,12 @@
-import { agentAccountId } from "../../personal/agent_account";
-import { localDocuments } from "../../conversations/state/local_chats";
+import { agentAccountId } from "@/features/agents/personal/agent_account";
+import { localDocuments } from "@/features/agents/conversations/state/local_chats";
 import { endProposalRun, publishLocalRunEvent } from "./local_run_events";
 import type {
   AiArtifact,
   AiCitation,
   AiContextReference,
   AiSelectionSnapshot,
-} from "../invocations/invocation_types";
+} from "@/features/agents/runs/invocations/invocation_types";
 import { artifactSpecs } from "./artifact_specs";
 
 const artifactLifetimeMs = 24 * 3_600_000;

@@ -1,11 +1,14 @@
 import type { MistyPickerSource } from "@/features/files";
-import type { SpaceMessage } from "../../api/dto/entities";
+import type { SpaceMessage } from "@/features/spaces/api/dto/entities";
 import type { RefObject, UIEventHandler } from "react";
-import type { ChatSuggestionsState } from "../hooks/use_chat_suggestions";
-import type { MessageEditingState } from "../hooks/use_message_editing";
-import type { useSpaceChatScope, useSpaceChatStore } from "../hooks/use_space_chat_data";
-import type { useSpaceChatMessageActions } from "../hooks/use_space_chat_message_actions";
-import type { SpaceChatAccess } from "../hooks/use_space_chat_access";
+import type { ChatSuggestionsState } from "@/features/spaces/chat/hooks/use_chat_suggestions";
+import type { MessageEditingState } from "@/features/spaces/chat/hooks/use_message_editing";
+import type {
+  useSpaceChatScope,
+  useSpaceChatStore,
+} from "@/features/spaces/chat/hooks/use_space_chat_data";
+import type { useSpaceChatMessageActions } from "@/features/spaces/chat/hooks/use_space_chat_message_actions";
+import type { SpaceChatAccess } from "@/features/spaces/chat/hooks/use_space_chat_access";
 import type { SpaceChatMessagesProps } from "./ChatMessages";
 import { ChatMessageList } from "./ChatMessageList";
 

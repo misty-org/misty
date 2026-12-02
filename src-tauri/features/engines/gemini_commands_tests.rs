@@ -55,9 +55,15 @@ fn commands_are_named_by_their_path_and_project_ones_win() {
         &user.join("commands/git/commit.toml"),
         "description = \"Write a commit message\"\nprompt = \"Write a commit for {{args}}\"\n",
     );
-    write(&user.join("commands/review.toml"), "prompt = \"User review\"\n");
+    write(
+        &user.join("commands/review.toml"),
+        "prompt = \"User review\"\n",
+    );
     write(&user.join("commands/broken.toml"), "prompt = [\n");
-    write(&user.join("commands/no-prompt.toml"), "description = \"x\"\n");
+    write(
+        &user.join("commands/no-prompt.toml"),
+        "description = \"x\"\n",
+    );
     write(&user.join("commands/readme.md"), "not a command");
 
     let found = custom_commands_from(Some(&user), None);
@@ -75,15 +81,24 @@ fn a_trusted_project_adds_its_own_commands_over_the_users() {
     let _home = GeminiHome::set(&dir.path().join("home"));
     let user = dir.path().join("home/.gemini");
     let project = dir.path().join("work");
-    write(&user.join("commands/review.toml"), "prompt = \"User review\"\n");
+    write(
+        &user.join("commands/review.toml"),
+        "prompt = \"User review\"\n",
+    );
     write(
         &project.join(".gemini/commands/review.toml"),
         "prompt = \"Project review of {{args}}\"\n",
     );
-    write(&project.join(".gemini/commands/ship.toml"), "prompt = \"Ship it\"\n");
+    write(
+        &project.join(".gemini/commands/ship.toml"),
+        "prompt = \"Ship it\"\n",
+    );
 
     let found = custom_commands_from(Some(&user), Some(&project));
-    let review = found.iter().find(|command| command.name == "review").unwrap();
+    let review = found
+        .iter()
+        .find(|command| command.name == "review")
+        .unwrap();
     assert_eq!(review.scope, "Project");
     assert_eq!(review.prompt, "Project review of {{args}}");
     assert_eq!(found.len(), 2);
@@ -123,7 +138,10 @@ fn arguments_fill_the_prompt_but_never_its_shell_or_file_injections() {
         expand_prompt("Nested !{a {b} c} {{args}}", "z", "/n z").as_deref(),
         Some("Nested !{a {b} c} z")
     );
-    assert_eq!(expand_prompt("Open !{never closed {{args}}", "z", "/o z"), None);
+    assert_eq!(
+        expand_prompt("Open !{never closed {{args}}", "z", "/o z"),
+        None
+    );
     assert_eq!(
         expand_prompt("Plain", "", "/plain").as_deref(),
         Some("Plain")

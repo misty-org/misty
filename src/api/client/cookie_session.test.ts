@@ -5,8 +5,8 @@ vi.mock("./native_account_fetch", () => ({ nativeAccountFetch: native.fetch }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke: native.invoke }));
 
 vi.mock("@/api/deployment/api", () => ({
-  resolveApiBase: async () => "https://misty.example/v1",
-  resolveHostedApiBase: () => "https://misty.example/v1",
+  resolveAPIBase: async () => "https://misty.example/v1",
+  resolveHostedAPIBase: () => "https://misty.example/v1",
 }));
 vi.mock("@/shared/platform/tauri", () => ({ hasTauriInternals: () => native.enabled }));
 
@@ -100,8 +100,8 @@ describe("JWT cookie transport", () => {
   it("answers account requests locally while signed out, without refreshing", async () => {
     native.enabled = true;
     native.fetch.mockImplementation(async () => new Response(null, { status: 204 }));
-    const { configureApiSession } = await import("./session");
-    configureApiSession({
+    const { configureAPISession } = await import("./session");
+    configureAPISession({
       isTransitioning: () => false,
       readGeneration: () => 0,
       readToken: async () => null,
@@ -144,8 +144,8 @@ describe("JWT cookie transport", () => {
   it("allows Google begin and completion while signed out without refreshing another session", async () => {
     native.enabled = true;
     native.fetch.mockImplementation(async () => new Response(null, { status: 202 }));
-    const { configureApiSession } = await import("./session");
-    configureApiSession({
+    const { configureAPISession } = await import("./session");
+    configureAPISession({
       isTransitioning: () => false,
       readGeneration: () => 0,
       readToken: async () => null,
@@ -273,7 +273,7 @@ describe("JWT cookie transport", () => {
   it("never refreshes a late response after the account has switched", async () => {
     let generation = 0;
     const session = await import("./session");
-    session.configureApiSession({
+    session.configureAPISession({
       readGeneration: () => generation,
       isTransitioning: () => false,
       readToken: async () => null,
@@ -297,7 +297,7 @@ describe("JWT cookie transport", () => {
   it("does not retry a mutation under a different account after refresh", async () => {
     let generation = 0;
     const session = await import("./session");
-    session.configureApiSession({
+    session.configureAPISession({
       readGeneration: () => generation,
       isTransitioning: () => false,
       readToken: async () => null,

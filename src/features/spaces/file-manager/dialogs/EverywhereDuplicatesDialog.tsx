@@ -15,9 +15,9 @@ import {
   RowGroupSection,
   RowGroupStack,
 } from "@misty/ui";
-import { sourcesApi, type DuplicateSet, type Source, type SourceCopy } from "@/features/files";
-import { countText, formatBytes, messageOf } from "../format";
-import { nameOf, parentOf } from "../model";
+import { sourcesAPI, type DuplicateSet, type Source, type SourceCopy } from "@/features/files";
+import { countText, formatBytes, messageOf } from "@/features/spaces/file-manager/format";
+import { nameOf, parentOf } from "@/features/spaces/file-manager/model";
 
 const keyOf = (copy: SourceCopy) => `${copy.source}:${copy.path}`;
 
@@ -39,7 +39,7 @@ export function EverywhereDuplicatesDialog({
     let live = true;
     setSets(null);
     setError("");
-    void sourcesApi.duplicates().then(
+    void sourcesAPI.duplicates().then(
       (found) => live && setSets(found),
       (cause) => live && setError(messageOf(cause, "Duplicates couldn't be found.")),
     );
@@ -69,7 +69,7 @@ export function EverywhereDuplicatesDialog({
           failed.push(`Every copy of ${nameOf(set.copies[0].path)} was picked, so one is kept.`);
           continue;
         }
-        const refused = await sourcesApi.trashDuplicates(
+        const refused = await sourcesAPI.trashDuplicates(
           { source: keep.source, path: keep.path },
           removing.map((copy) => ({ source: copy.source, path: copy.path })),
         );

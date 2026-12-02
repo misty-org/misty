@@ -10,8 +10,10 @@ const m = vi.hoisted(() => ({
   openFile: vi.fn(),
 }));
 
-vi.mock("./files_api", () => ({ filesApi: { searchText: m.searchText, fileIndex: m.fileIndex } }));
-vi.mock("../project_api", () => ({ errorText: (reason: Error) => reason.message }));
+vi.mock("./files_api", () => ({ filesAPI: { searchText: m.searchText, fileIndex: m.fileIndex } }));
+vi.mock("@/features/agents/context-panel/project_api", () => ({
+  errorText: (reason: Error) => reason.message,
+}));
 vi.mock("./files_store", async () => {
   const { create } = await import("zustand");
   const useFilesStore = create<Record<string, unknown>>((set) => ({
@@ -100,7 +102,9 @@ describe("FileSearchOverlay", () => {
 
   it("searches inside files after a pause and opens a matching line", async () => {
     vi.useFakeTimers();
-    m.searchText.mockResolvedValue([{ path: "/repo/src/form.tsx", line: 12, text: "const button = 1" }]);
+    m.searchText.mockResolvedValue([
+      { path: "/repo/src/form.tsx", line: 12, text: "const button = 1" },
+    ]);
     render(<FileSearchOverlay searchRoot="/repo" />);
     fireEvent.click(screen.getByRole("radio", { name: "Text" }));
     expect(screen.getByRole("listbox", { name: "Matching lines" })).toBeTruthy();

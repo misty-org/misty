@@ -7,11 +7,11 @@ import {
   DesktopSettingsSection,
   SettingsPageBar,
 } from "@/features/settings";
-import { booleanSetting, SwitchControl } from "../../settings/SettingsControls";
-import type { SettingsContentProps } from "../../settings/settings_types";
+import { booleanSetting, SwitchControl } from "@/features/settings/SettingsControls";
+import type { SettingsContentProps } from "@/features/settings/settings_types";
 import { ShortcutCommandRow, type ShortcutConflict } from "./ShortcutCommandRow";
 import { findShortcutConflict, groupShortcutsByCategory } from "./shortcut_settings_model";
-import { settingsDisabledControlClass } from "../../settings/settings_constants";
+import { settingsDisabledControlClass } from "@/features/settings/settings_constants";
 import { confirmAction } from "@/shared/lib/confirm_action";
 
 interface PendingConflict {

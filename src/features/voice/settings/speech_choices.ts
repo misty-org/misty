@@ -1,4 +1,4 @@
-import type { Voice } from "../voice_model";
+import type { Voice } from "@/features/voice/voice_model";
 
 export const speechLanguages = [
   { value: "auto", label: "System language" },

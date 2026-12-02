@@ -162,11 +162,7 @@ pub(in crate::browser) async fn eval_json(
     webview: Webview,
     script: String,
 ) -> Result<Value, String> {
-    let script = format!(
-        "{}\n{}",
-        misty_page_runtime::browser::AGENT_CURSOR,
-        script
-    );
+    let script = format!("{}\n{}", misty_page_runtime::browser::AGENT_CURSOR, script);
     let (sender, receiver) = tokio::sync::oneshot::channel();
     let sender = Mutex::new(Some(sender));
     webview

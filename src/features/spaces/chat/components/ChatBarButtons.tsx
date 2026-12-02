@@ -3,9 +3,9 @@ import { Bell, BellOff, MessagesSquare, Pin, Users, type LucideIcon } from "luci
 import { IconButton, IndicatorDot, SearchField, type ActionBarItem } from "@misty/ui";
 import { chatCallItems, chatMoreItem, type ChatBarCalls } from "@/shared/hooks/ChatBarItems";
 import { useMuted } from "@/shared/lib/message_notices";
-import { useChatSidePanel } from "../chat_side_panel_store";
-import { useThreadsUnread } from "../hooks/use_threads_unread";
-import { useChatSidebarPreferences } from "../sidebar/chat_sidebar_preferences";
+import { useChatSidePanel } from "@/features/spaces/chat/chat_side_panel_store";
+import { useThreadsUnread } from "@/features/spaces/chat/hooks/use_threads_unread";
+import { useChatSidebarPreferences } from "@/features/spaces/chat/sidebar/chat_sidebar_preferences";
 
 export function useChatBar(props: {
   spaceId: string;

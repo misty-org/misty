@@ -1,11 +1,11 @@
-import type { ScreenRequest } from "../../runs/invocations/invocation_types";
-import { globalMistyError } from "../state/global_misty_actions";
+import type { ScreenRequest } from "@/features/agents/runs/invocations/invocation_types";
+import { globalMistyError } from "@/features/agents/conversations/state/global_misty_actions";
 import {
   patchConversationMessage,
   type MistyGet,
   type MistySet,
-} from "../state/misty_store_updates";
-import { useCompanionState } from "../../tutor/cursor/companion_state";
+} from "@/features/agents/conversations/state/misty_store_updates";
+import { useCompanionState } from "@/features/agents/tutor/cursor/companion_state";
 
 function findRequest(get: MistyGet, conversationId: string, messageId: string) {
   return get()

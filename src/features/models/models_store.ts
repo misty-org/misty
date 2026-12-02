@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { notify } from "@misty/ui";
-import { modelsApi, type ModelGroup, type ModelView } from "./api";
+import { modelsAPI, type ModelGroup, type ModelView } from "./api";
 
 export interface ModelProgress {
   received: number;
@@ -34,8 +34,8 @@ export const useModelStore = create<ModelStoreState>((set, get) => {
   const listenOnce = () => {
     if (listening) return;
     listening = true;
-    void modelsApi.onChanged(() => void get().load());
-    void modelsApi.onInstall((event) => {
+    void modelsAPI.onChanged(() => void get().load());
+    void modelsAPI.onInstall((event) => {
       if (event.phase === "done") return;
       if (event.phase === "failed") {
         if (event.error)
@@ -68,7 +68,7 @@ export const useModelStore = create<ModelStoreState>((set, get) => {
     async load() {
       listenOnce();
       try {
-        const models = await modelsApi.list();
+        const models = await modelsAPI.list();
         set({ models, error: null });
       } catch (error) {
         set({ error: message(error, "Models couldn't load.") });
@@ -81,7 +81,7 @@ export const useModelStore = create<ModelStoreState>((set, get) => {
         failures: omit(state.failures, id),
       }));
       try {
-        await modelsApi.install(id);
+        await modelsAPI.install(id);
         set((state) => ({ progress: omit(state.progress, id) }));
         await get().load();
         const model = get().models?.find((one) => one.id === id);
@@ -95,11 +95,11 @@ export const useModelStore = create<ModelStoreState>((set, get) => {
       }
     },
     async remove(id) {
-      await modelsApi.remove(id);
+      await modelsAPI.remove(id);
       await get().load();
     },
     async use(group, id) {
-      await modelsApi.use(group, id);
+      await modelsAPI.use(group, id);
       await get().load();
     },
   };

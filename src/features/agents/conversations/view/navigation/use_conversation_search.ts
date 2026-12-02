@@ -1,7 +1,7 @@
 // Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong).
 import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { useShortcutHandler } from "@/features/shortcuts";
-import type { GlobalAiMessage } from "../../state/conversation_types";
+import type { GlobalAiMessage } from "@/features/agents/conversations/state/conversation_types";
 import {
   clearSearchHighlights,
   findTimelineMatches,

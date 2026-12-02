@@ -25,10 +25,10 @@ use pages::first_paint::{
 
 use history_downloads::download_names::{reserve_download_path, sanitize_download_name};
 
-pub(crate) use kiri_link::host_messages::init as init_host_messages;
 #[cfg(target_os = "macos")]
 use pages::load_watch::emit_navigated;
 use pages::load_watch::{next_load_generation, watch_load};
+pub(crate) use web_api_link::host_messages::init as init_host_messages;
 
 #[cfg(target_os = "macos")]
 pub(crate) use input::click_focus::install as install_click_focus;
@@ -73,15 +73,15 @@ use crate::browser::input::shortcuts::{
     apply as apply_shortcuts, forget_shortcut_token, forward_navigation, shortcut_token_for,
     shortcut_token_matches, BrowserShortcutBinding,
 };
-use crate::browser::kiri_link::scripts::{
-    browser_status_script, browser_status_update_script, browser_viewport_script,
-    emit_browser_pointer, BROWSER_FAVICON_SCRIPT,
-};
 #[cfg(target_os = "macos")]
 use crate::browser::pages::macos::configure_main_webview_pointer_guard;
 use crate::browser::pages::macos::{
     configure_browser_frame_rate, configure_browser_webview, native_macos_safari_user_agent,
     refresh_browser_cursor_ownership, reload_browser_webview, unregister_browser_cursor_ownership,
+};
+use crate::browser::web_api_link::scripts::{
+    browser_status_script, browser_status_update_script, browser_viewport_script,
+    emit_browser_pointer, BROWSER_FAVICON_SCRIPT,
 };
 
 const MAX_SNAPSHOT_CHARS: usize = 256 * 1024;
@@ -188,7 +188,6 @@ pub mod app_windows;
 pub mod file_inputs;
 pub mod history_downloads;
 pub mod input;
-pub mod kiri_link;
 pub mod link_previews;
 pub mod menus;
 pub mod page_media;
@@ -202,5 +201,6 @@ pub mod site_icons;
 #[cfg(test)]
 #[allow(clippy::disallowed_methods, clippy::disallowed_types)]
 mod tests;
+pub mod web_api_link;
 #[cfg(desktop)]
 pub mod web_tabs;

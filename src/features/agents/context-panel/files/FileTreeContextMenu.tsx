@@ -15,7 +15,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { ContextMenuContent, ContextMenuSeparator, MenuItem } from "@misty/ui";
-import { canOpenInBrowser } from "../editor/editor_view_mode";
+import { canOpenInBrowser } from "@/features/agents/context-panel/editor/editor_view_mode";
 import { parentPath } from "./files_store";
 import type { FileTreeMenuTarget } from "./use_file_tree_operations";
 

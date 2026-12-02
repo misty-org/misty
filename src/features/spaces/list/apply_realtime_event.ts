@@ -1,7 +1,7 @@
-import { useSpaceRolesStore } from "../roles/use_space_roles";
-import * as accessErrors from "../api/access_errors";
-import type { SpaceEvent } from "../api/dto/entities";
-import { beginRealtimeEvent, finishRealtimeEvent } from "../api/realtime_cursor";
+import { useSpaceRolesStore } from "@/features/spaces/roles/use_space_roles";
+import * as accessErrors from "@/features/spaces/api/access_errors";
+import type { SpaceEvent } from "@/features/spaces/api/dto/entities";
+import { beginRealtimeEvent, finishRealtimeEvent } from "@/features/spaces/api/realtime_cursor";
 import { errorText } from "@/shared/lib/format";
 import { readAvatarDecoration } from "@/shared/lib/avatar_decoration";
 import { useUserStore } from "@/features/account/core";
@@ -12,14 +12,14 @@ import {
   patchedBySpaceEvent,
   withThreadReply,
   withoutThreadReply,
-} from "../chat/use_space_message_spans_store";
+} from "@/features/spaces/chat/use_space_message_spans_store";
 import { coalescedReload } from "./coalesced_reload";
-import { dispatchArtifactEvent } from "../artifacts/artifact_events";
+import { dispatchArtifactEvent } from "@/features/spaces/artifacts/artifact_events";
 import {
   applySpaceChatReadMarker,
   reloadSpaceConversations,
   reloadSpaceConversationsForMessage,
-} from "../chat/space_conversations_resource";
+} from "@/features/spaces/chat/space_conversations_resource";
 import type { SpacesStore } from "./spaces_store_types";
 import { spacesSnapshotLoadedSince, spacesSnapshotReloadQueued } from "./spaces_snapshot_freshness";
 import { spaceReadEvent } from "./spaces_resync";

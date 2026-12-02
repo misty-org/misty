@@ -5,8 +5,13 @@ import {
   appendTabBehind,
   mapLayoutViews,
   singleViewTab,
-} from "../panes/layout_tabs";
-import { createDockId, dockLeaves, findDockLeaf, mapDockLeaf } from "../panes/dock_tree";
+} from "@/features/app-windows/panes/layout_tabs";
+import {
+  createDockId,
+  dockLeaves,
+  findDockLeaf,
+  mapDockLeaf,
+} from "@/features/app-windows/panes/dock_tree";
 import type { WorkspaceView } from "./workspace_views";
 import {
   compareViewRecency,

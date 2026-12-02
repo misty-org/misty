@@ -1,7 +1,7 @@
 import { useNavigate } from "react-router-dom";
-import type { SpaceConversation } from "../../api/dto/entities";
-import { spaceChatConversationPath, spaceChatPath } from "../chat_route";
-import { conversationName } from "../sidebar/conversation_groups";
+import type { SpaceConversation } from "@/features/spaces/api/dto/entities";
+import { spaceChatConversationPath, spaceChatPath } from "@/features/spaces/chat/chat_route";
+import { conversationName } from "@/features/spaces/chat/sidebar/conversation_groups";
 import { useChatSearchResults } from "./ChatSearchResults";
 
 export function useSpaceChatSearch(props: {

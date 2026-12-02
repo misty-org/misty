@@ -8,10 +8,10 @@ const mocks = vi.hoisted(() => ({
   findFiles: vi.fn(async (_folder: string, _query: string): Promise<Found[]> => []),
 }));
 
-vi.mock("../../../context-panel/project_api", () => ({
-  projectApi: { listDir: mocks.listDir },
+vi.mock("@/features/agents/context-panel/project_api", () => ({
+  projectAPI: { listDir: mocks.listDir },
 }));
-vi.mock("../../../engines/engines_api", () => ({ findFiles: mocks.findFiles }));
+vi.mock("@/features/agents/engines/engines_api", () => ({ findFiles: mocks.findFiles }));
 
 const WS = "/Users/me/Work";
 const found = (relative: string): Found => ({ relative, path: `${WS}/${relative}`, isDir: false });

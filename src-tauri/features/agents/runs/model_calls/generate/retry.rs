@@ -9,7 +9,7 @@ pub const DEFAULT_MAX_RETRIES: u32 = 2;
 
 pub(crate) fn delay_in_ms(error: &ModelError, backoff_ms: u64) -> u64 {
     let asked = match error {
-        ModelError::Api { retry_after_ms, .. } => *retry_after_ms,
+        ModelError::API { retry_after_ms, .. } => *retry_after_ms,
         _ => None,
     };
     match asked {
@@ -68,7 +68,7 @@ mod tests {
     use super::*;
 
     fn api(status: u16, retry_after_ms: Option<u64>) -> ModelError {
-        ModelError::Api {
+        ModelError::API {
             status,
             message: format!("failed with {status}"),
             retryable: status == 429 || status >= 500,
@@ -164,7 +164,7 @@ mod tests {
         assert_eq!(calls.load(Ordering::SeqCst), 1);
         assert_eq!(took, Duration::ZERO);
         assert!(
-            matches!(result, Err(ModelError::Api { status: 400, .. })),
+            matches!(result, Err(ModelError::API { status: 400, .. })),
             "the original error"
         );
     }
@@ -202,7 +202,7 @@ mod tests {
         })
         .await;
         assert_eq!(calls.load(Ordering::SeqCst), 1);
-        assert!(matches!(result, Err(ModelError::Api { status: 503, .. })));
+        assert!(matches!(result, Err(ModelError::API { status: 503, .. })));
     }
 
     #[tokio::test(start_paused = true)]

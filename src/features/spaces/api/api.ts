@@ -1,15 +1,15 @@
 import {
-  ApiRequestError,
+  APIRequestError,
   HttpRequestError,
   apiRequest,
-  assertStableApiSession,
-  resolveRequiredApiBase,
+  assertStableAPISession,
+  resolveRequiredAPIBase,
 } from "@/api/client";
 import { cachedRequest } from "@/api/cache/cached_request";
 import { accountLimitMessages } from "@/api/client/account_limits";
 import { isSpaceReferenceOnly, isSpaceWriteRequest, setSpaceReferenceOnly } from "./connectivity";
-import { createSpaceConversationsApi } from "./conversations";
-import { createSpacePinsApi } from "./pins";
+import { createSpaceConversationsAPI } from "./conversations";
+import { createSpacePinsAPI } from "./pins";
 import type {
   CreateSpaceRequest,
   CreateSpaceResult,
@@ -19,23 +19,23 @@ import type {
   SpacePerson,
   SpacesSnapshot,
 } from "./dto/entities";
-import { createSpaceMembersApi } from "./members";
-import { createSpaceRolesApi } from "./roles";
-import { createSpaceChatApi } from "./chat";
-import { spaceAttachmentsApi } from "./attachments";
+import { createSpaceMembersAPI } from "./members";
+import { createSpaceRolesAPI } from "./roles";
+import { createSpaceChatAPI } from "./chat";
+import { spaceAttachmentsAPI } from "./attachments";
 import { fetchProtectedBlob } from "./protected_download";
 import type { SpaceRequestInit } from "./space_request_types";
 import { readAvatarDecoration, type AvatarDecoration } from "@/shared/lib/avatar_decoration";
 
-export class SpaceRequestError extends ApiRequestError {
+export class SpaceRequestError extends APIRequestError {
   constructor(message: string, status: number, code?: string, responseText = "") {
     super(message, status, code, responseText);
     this.name = "SpaceRequestError";
   }
 }
 
-export async function resolveSpacesApiBase(): Promise<string> {
-  return resolveRequiredApiBase();
+export async function resolveSpacesAPIBase(): Promise<string> {
+  return resolveRequiredAPIBase();
 }
 
 export async function spaceRequest<T = void>(path: string, init?: SpaceRequestInit): Promise<T> {
@@ -60,7 +60,7 @@ export async function spaceRequest<T = void>(path: string, init?: SpaceRequestIn
       ? cachedRequest<T>(path, { onCached: onCached as (value: T) => void, init: requestInit })
       : apiRequest<T>(path, requestInit));
   } catch (error) {
-    if (error instanceof ApiRequestError) {
+    if (error instanceof APIRequestError) {
       throw new SpaceRequestError(
         spaceErrorMessage(error.code, error.responseText || error.message),
         error.status,
@@ -91,9 +91,9 @@ function createSpaceRequest(request: CreateSpaceRequest): Promise<CreateSpaceRes
 
 export function assertStableSpaceAccount(generation: number): void {
   try {
-    assertStableApiSession(generation);
+    assertStableAPISession(generation);
   } catch (error) {
-    if (error instanceof ApiRequestError) {
+    if (error instanceof APIRequestError) {
       throw new SpaceRequestError(error.message, error.status, error.code, error.responseText);
     }
     throw error;
@@ -168,7 +168,7 @@ function quotaReason(responseText: string): string | undefined {
   }
 }
 
-export const spacesApi = {
+export const spacesAPI = {
   snapshot: (onCached?: (value: SpacesSnapshot) => void) =>
     spaceRequest<SpacesSnapshot>("/spaces", { onCached }),
   create: createSpaceRequest,
@@ -208,7 +208,7 @@ export const spacesApi = {
       { method: "PUT", body: JSON.stringify(decoration) },
     );
     const avatar_decoration = readAvatarDecoration(result?.avatar_decoration);
-    const { useSpacesStore } = await import("../list/use_spaces_store");
+    const { useSpacesStore } = await import("@/features/spaces/list/use_spaces_store");
     useSpacesStore.setState((state) => ({
       spaces: state.spaces.map((space) =>
         space.id === spaceId ? { ...space, avatar_decoration } : space,
@@ -216,11 +216,11 @@ export const spacesApi = {
     }));
     return avatar_decoration;
   },
-  ...createSpaceMembersApi(spaceRequest, fetchProtectedBlob),
-  ...createSpaceRolesApi(spaceRequest),
-  ...createSpaceConversationsApi(spaceRequest),
-  ...createSpacePinsApi(spaceRequest),
-  ...createSpaceChatApi(spaceRequest),
+  ...createSpaceMembersAPI(spaceRequest, fetchProtectedBlob),
+  ...createSpaceRolesAPI(spaceRequest),
+  ...createSpaceConversationsAPI(spaceRequest),
+  ...createSpacePinsAPI(spaceRequest),
+  ...createSpaceChatAPI(spaceRequest),
   nodes: (spaceId: string, onCached?: (value: { nodes: SpaceNode[] }) => void) =>
     spaceRequest<{ nodes: SpaceNode[] }>(`/spaces/${encodeURIComponent(spaceId)}/nodes`, {
       onCached,
@@ -236,5 +236,5 @@ export const spacesApi = {
       body: JSON.stringify({ after }),
       allowWhileReferenceOnly: true,
     }),
-  ...spaceAttachmentsApi,
+  ...spaceAttachmentsAPI,
 };

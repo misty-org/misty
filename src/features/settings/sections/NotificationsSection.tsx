@@ -1,7 +1,7 @@
-import { DesktopSettingsRow as Row } from "../components/DesktopSettingsUI";
+import { DesktopSettingsRow as Row } from "@/features/settings/components/DesktopSettingsUI";
 import { useMessageNotices } from "@/shared/lib/message_notices";
 import { useTaskNotices, type DueReminder } from "@/shared/lib/task_notices";
-import { ChoiceControl, SwitchControl } from "../SettingsControls";
+import { ChoiceControl, SwitchControl } from "@/features/settings/SettingsControls";
 import { PreferenceRow } from "./PreferenceRow";
 
 const spaceChoices = [

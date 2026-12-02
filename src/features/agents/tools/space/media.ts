@@ -1,7 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
-import { spacesGateway } from "../../spaces-gateway/spaces_gateway";
-import type { LocalToolHandler, LocalToolRequest } from "../host";
-import { loadRunEntry } from "../run_contexts";
+import { spacesGateway } from "@/features/agents/spaces-gateway/spaces_gateway";
+import type { LocalToolHandler, LocalToolRequest } from "@/features/agents/tools/host";
+import { loadRunEntry } from "@/features/agents/tools/run_contexts";
 import { refuse } from "./api";
 import { text } from "./args";
 import { routedTool } from "./routing";

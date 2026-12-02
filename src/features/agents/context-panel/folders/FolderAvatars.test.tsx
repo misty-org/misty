@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const invoke = vi.hoisted(() => vi.fn());
 vi.mock("@/native/invoke", () => ({ invoke }));
-vi.mock("../../personal/agent_account", () => ({ agentAccountId: () => "acct" }));
+vi.mock("@/features/agents/personal/agent_account", () => ({ agentAccountId: () => "acct" }));
 
 import { FolderAvatar } from "./FolderAvatars";
 
@@ -21,7 +21,10 @@ describe("FolderAvatar", () => {
     );
     await waitFor(() => expect(view.container.querySelector("img")).not.toBeNull());
     expect(invoke).toHaveBeenCalledTimes(1);
-    expect(invoke).toHaveBeenCalledWith("project_git_owners", { account: "acct", folders: ["/a", "/b"] });
+    expect(invoke).toHaveBeenCalledWith("project_git_owners", {
+      account: "acct",
+      folders: ["/a", "/b"],
+    });
     expect(view.container.querySelector("img")!.getAttribute("src")).toBe(
       "https://github.com/octo%20cat.png?size=40",
     );

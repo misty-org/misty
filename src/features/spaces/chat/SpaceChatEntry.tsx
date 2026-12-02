@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Bot, LogOut, UserPlus, type LucideIcon } from "lucide-react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "@/features/account";
-import { useSpacesStore } from "../list/use_spaces_store";
+import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
 import { useChatBar } from "./components/ChatBarButtons";
 import { chatMuteId } from "@/shared/lib/message_notices";
 import { spaceChatPath } from "./chat_route";
@@ -10,7 +10,7 @@ import { loadSpaceMembers } from "./load_space_members";
 import { AddPeopleDialog, ConversationAgentsDialog } from "./sidebar/GroupDirectDialogs";
 import { isGroupDirectMessage } from "./sidebar/conversation_groups";
 import { useOwnMentionableAgents } from "./own_agents";
-import { spacesApi } from "../api/api";
+import { spacesAPI } from "@/features/spaces/api/api";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -88,7 +88,7 @@ export function SpaceChatEntry(props: React.ComponentProps<typeof SpaceChat>) {
     if (!openGroup) return;
     setLeaveError("");
     try {
-      await spacesApi.leaveConversation(spaceId, openGroup.id);
+      await spacesAPI.leaveConversation(spaceId, openGroup.id);
       data.remove(openGroup.id);
       setLeaving(false);
       navigate(spaceChatPath(spaceId));

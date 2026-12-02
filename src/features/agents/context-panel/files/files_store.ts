@@ -1,8 +1,8 @@
 // Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong).
 import { create } from "zustand";
-import { errorText } from "../project_api";
+import { errorText } from "@/features/agents/context-panel/project_api";
 import {
-  filesApi,
+  filesAPI,
   type DirEntry,
   type FileContent,
   type FileTreeColor,
@@ -45,7 +45,7 @@ async function listTreeDir(path: string, root: string): Promise<DirEntry[] | nul
   listingSeq.set(path, seq);
   const latest = () => listingSeq.get(path) === seq;
   try {
-    const entries = await filesApi.listDir(path, root);
+    const entries = await filesAPI.listDir(path, root);
     return latest() ? entries : null;
   } catch (error) {
     if (!latest()) return null;
@@ -227,7 +227,7 @@ export const useFilesStore = create<FilesStore>((set, get) => ({
     }));
     if (requests.length === 0) return;
     try {
-      const result = await filesApi.gitTreeStatus(requests);
+      const result = await filesAPI.gitTreeStatus(requests);
       if (generation !== treeGeneration) return;
       set((state) => {
         const repositories = { ...state.repositories };
@@ -401,7 +401,7 @@ export const useFilesStore = create<FilesStore>((set, get) => ({
     if (!entry?.content || entry.content.kind !== "text" || entry.content.truncated) {
       throw new Error("This file can't be edited here.");
     }
-    await filesApi.writeFile(path, content);
+    await filesAPI.writeFile(path, content);
     set((state) => {
       const current = state.fileStates[path];
       if (!current?.content) return state;
@@ -436,7 +436,7 @@ export const useFilesStore = create<FilesStore>((set, get) => ({
       };
     });
     try {
-      const content = await filesApi.readFile(path);
+      const content = await filesAPI.readFile(path);
       set((state) => {
         const current = state.fileStates[path];
         if (!current) return state;

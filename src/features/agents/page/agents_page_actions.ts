@@ -1,8 +1,8 @@
-import type { AgentSettingsTab } from "../personal/AgentSettingsModal";
-import { useMistyStore } from "../conversations/state/use_misty_store";
+import type { AgentSettingsTab } from "@/features/agents/personal/AgentSettingsModal";
+import { useMistyStore } from "@/features/agents/conversations/state/use_misty_store";
 import type { AgentsPageState } from "./use_agents_page_state";
-import type { AgentWorkspacePage } from "../methods/AgentWorkspaceFrame";
-import { openAgentsHub } from "../hub/agents_hub_store";
+import type { AgentWorkspacePage } from "@/features/agents/methods/AgentWorkspaceFrame";
+import { openAgentsHub } from "@/features/agents/hub/agents_hub_store";
 
 export function createAgentsPageActions(state: AgentsPageState) {
   const {

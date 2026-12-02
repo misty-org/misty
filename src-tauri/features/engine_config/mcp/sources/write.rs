@@ -105,6 +105,5 @@ fn set_grok_user_enabled(
         }
         document.insert("disabled_mcp_servers", toml_value(array));
     }
-    crate::support::atomic_write(path, &document.to_string())
-        .map_err(McpError::internal)
+    crate::support::atomic_write(path, &document.to_string()).map_err(McpError::internal)
 }

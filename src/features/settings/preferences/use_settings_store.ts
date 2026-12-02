@@ -3,8 +3,8 @@ import {
   validPreference,
   projectPreferences,
   type PreferenceValues,
-} from "../device-preferences/registry";
-import { writeDevicePreference } from "../device-preferences/bridge";
+} from "@/features/settings/device-preferences/registry";
+import { writeDevicePreference } from "@/features/settings/device-preferences/bridge";
 import {
   hydrateShortcutsSnapshot,
   settingsApplyLaunchOnLogin,

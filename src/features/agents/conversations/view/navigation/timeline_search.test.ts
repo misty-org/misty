@@ -1,11 +1,7 @@
 // Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong).
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { GlobalAiMessage } from "../../state/conversation_types";
-import {
-  findTimelineMatches,
-  messageSearchText,
-  paintSearchHighlights,
-} from "./timeline_search";
+import type { GlobalAiMessage } from "@/features/agents/conversations/state/conversation_types";
+import { findTimelineMatches, messageSearchText, paintSearchHighlights } from "./timeline_search";
 
 const msg = (
   id: string,
@@ -63,7 +59,7 @@ describe("findTimelineMatches", () => {
 describe("chat search highlights", () => {
   afterEach(() => vi.unstubAllGlobals());
 
-  function stubHighlightApi() {
+  function stubHighlightAPI() {
     class FakeHighlight {
       priority = 0;
       ranges: Range[];
@@ -85,7 +81,7 @@ describe("chat search highlights", () => {
   }
 
   it("marks only the active occurrence in the current message", () => {
-    const highlights = stubHighlightApi();
+    const highlights = stubHighlightAPI();
     const root = makeRoot(
       '<div data-message-id="m0"><p>one one one</p></div><div data-message-id="m1"><p>one two</p></div>',
     );
@@ -97,7 +93,7 @@ describe("chat search highlights", () => {
   });
 
   it("does not guess the active word when the message's DOM and data counts differ", () => {
-    const highlights = stubHighlightApi();
+    const highlights = stubHighlightAPI();
     const total = findTimelineMatches(
       [msg("m0", "assistant", "See [docs](https://x.dev/foo). Then foo, and foo.")],
       "foo",
@@ -116,7 +112,7 @@ describe("chat search highlights", () => {
   });
 
   it("picks the active word when the message's DOM and data counts agree", () => {
-    stubHighlightApi();
+    stubHighlightAPI();
     const root = makeRoot('<div data-message-id="m0"><p>one <b>one</b> one</p></div>');
     const active = paintSearchHighlights(root, "one", "m0", undefined, 1, 3);
     expect(active?.startContainer.parentElement?.tagName).toBe("B");
@@ -124,7 +120,7 @@ describe("chat search highlights", () => {
   });
 
   it("falls back to the first mounted occurrence when the active page is not rendered", () => {
-    stubHighlightApi();
+    stubHighlightAPI();
     const root = makeRoot('<div data-message-id="m0"><p>one two</p></div>');
     const active = paintSearchHighlights(root, "one", "m0", undefined, 5);
     expect(active?.toString()).toBe("one");

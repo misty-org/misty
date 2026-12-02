@@ -13,7 +13,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("./direct_api", () => ({
-  directAppsApi: {
+  directAppsAPI: {
     catalog: mocks.catalog,
     check: mocks.check,
     list: mocks.list,
@@ -78,12 +78,16 @@ describe("DirectApps", () => {
     expect(
       await screen.findByText("Finish signing in to Linear in your browser, then come back here."),
     ).toBeTruthy();
-    expect((screen.getByRole("button", { name: "Connect Linear" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(
+      (screen.getByRole("button", { name: "Connect Linear" }) as HTMLButtonElement).disabled,
+    ).toBe(true);
     mocks.list.mockResolvedValue([
       { id: "x1", app: "linear", name: "Linear", url: "https://linear.test/mcp", created_at: "" },
     ]);
     await act(async () => mocks.changed?.({ ok: true }));
-    await waitFor(() => expect(screen.queryByRole("button", { name: "Connect Linear" })).toBeNull());
+    await waitFor(() =>
+      expect(screen.queryByRole("button", { name: "Connect Linear" })).toBeNull(),
+    );
     expect(screen.getByText("Linear does things")).toBeTruthy();
   });
 
@@ -163,11 +167,12 @@ describe("DirectApps", () => {
         target: { value: "zzz" },
       });
       await act(async () => vi.advanceTimersByTimeAsync(400));
-      expect(await screen.findByText("No app by that name takes a direct sign-in yet.")).toBeTruthy();
+      expect(
+        await screen.findByText("No app by that name takes a direct sign-in yet."),
+      ).toBeTruthy();
       expect(mocks.catalog).toHaveBeenCalledWith("zzz", 0);
     } finally {
       vi.useRealTimers();
     }
   });
-
 });

@@ -37,7 +37,7 @@ vi.mock("./calls/call_store", async (original) => ({
   useCallsAvailable: () => true,
 }));
 vi.mock("./api", () => ({
-  directApi: {
+  directAPI: {
     openDm: vi.fn(),
     unfriend: vi.fn(),
     block: vi.fn(),
@@ -66,12 +66,12 @@ vi.mock("./direct_data", () => ({
 }));
 
 import { NoticeViewport, TooltipProvider } from "@misty/ui";
-import { directApi, type DirectConversation, type Person } from "./api";
+import { directAPI, type DirectConversation, type Person } from "./api";
 import { FriendsPage } from "./FriendsPage";
 import { useStatusStore } from "./status_store";
 import { useCallStore } from "./calls/call_store";
 
-const api = vi.mocked(directApi);
+const api = vi.mocked(directAPI);
 
 const person = (user_id: string, username: string): Person => ({
   user_id,

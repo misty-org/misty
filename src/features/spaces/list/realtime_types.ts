@@ -1,4 +1,4 @@
-import type { SpaceEvent } from "../api/dto/entities";
+import type { SpaceEvent } from "@/features/spaces/api/dto/entities";
 import type { MemberAgentStatus } from "./member_agents";
 
 export type PresencePlace = "app";

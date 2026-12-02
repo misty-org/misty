@@ -9,8 +9,8 @@ const apiMocks = vi.hoisted(() => ({
 }));
 
 vi.mock("@/features/spaces/api/api", () => ({
-  resolveSpacesApiBase: vi.fn(async () => "http://localhost:8081/api"),
-  spacesApi: {
+  resolveSpacesAPIBase: vi.fn(async () => "http://localhost:8081/api"),
+  spacesAPI: {
     snapshot: apiMocks.snapshot,
     members: apiMocks.members,
   },

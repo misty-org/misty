@@ -1,14 +1,14 @@
 import { useEffect, useState } from "react";
-import { spacesApi } from "../../api/api";
-import type { SpaceEvent } from "../../api/dto/entities";
-import { spaceReadEvent, spacesResyncEvent } from "../../list/spaces_resync";
+import { spacesAPI } from "@/features/spaces/api/api";
+import type { SpaceEvent } from "@/features/spaces/api/dto/entities";
+import { spaceReadEvent, spacesResyncEvent } from "@/features/spaces/list/spaces_resync";
 
 export function useThreadsUnread(spaceId: string, conversationId: string): number {
   const [unread, setUnread] = useState(0);
   useEffect(() => {
     let active = true;
     const load = () =>
-      spacesApi
+      spacesAPI
         .threads(spaceId)
         .then(({ threads }) => {
           if (!active) return;

@@ -24,7 +24,7 @@ import {
 import { rows, settings } from "@/features/agents/tools/run-state/fake_misty_db.test_support";
 import { openQuestionSet } from "@/features/agents/tools/run-state/questions";
 import { forgetKnownRunsForTests } from "@/features/agents/tools/run_contexts";
-import { collaborationApi } from "./api";
+import { collaborationAPI } from "./api";
 import { admitLocalTurn, supersedeRunQuestions } from "./local_turns";
 import { turnModes } from "./permission_mode";
 import { pendingQuestionSet, useCollaborationStore } from "./store";
@@ -58,8 +58,8 @@ beforeEach(() => {
 });
 
 it("reads and writes misty.db, and never the server", async () => {
-  await collaborationApi.setMode("chat", "plan");
-  await expect(collaborationApi.get("chat")).resolves.toMatchObject({ mode: "plan" });
+  await collaborationAPI.setMode("chat", "plan");
+  await expect(collaborationAPI.get("chat")).resolves.toMatchObject({ mode: "plan" });
   expect(client.apiRequest).not.toHaveBeenCalled();
   expect(client.cachedRequest).not.toHaveBeenCalled();
 });
@@ -87,7 +87,7 @@ it("a follow-up answers only its own run's questions", async () => {
 });
 
 it("sends a chat's own Ask or Auto, which only this computer now knows", async () => {
-  await collaborationApi.setPermissionMode("chat", "auto");
+  await collaborationAPI.setPermissionMode("chat", "auto");
   await useCollaborationStore.getState().load("chat");
   expect(turnModes("chat", false)).toEqual({ collaborationMode: "act", permissionMode: "auto" });
 });

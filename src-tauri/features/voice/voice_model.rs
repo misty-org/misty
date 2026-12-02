@@ -23,8 +23,7 @@ pub struct VoiceOption {
     pub language: String,
 }
 
-static OPEN: LazyLock<Mutex<Option<(PathBuf, ModelsClient)>>> =
-    LazyLock::new(|| Mutex::new(None));
+static OPEN: LazyLock<Mutex<Option<(PathBuf, ModelsClient)>>> = LazyLock::new(|| Mutex::new(None));
 
 fn missing() -> String {
     "No voice is set up on this computer. Get one in Explore › Speech to hear Misty.".into()
@@ -87,9 +86,7 @@ fn with_model<T>(
     work: impl FnOnce(&mut ModelsClient, &SpeechRecipe) -> Result<T, String>,
 ) -> Result<T, String> {
     let chosen = chosen(app);
-    let mut open = OPEN
-        .lock()
-        .map_err(|_| voice_speech::reason("failed"))?;
+    let mut open = OPEN.lock().map_err(|_| voice_speech::reason("failed"))?;
     let Some(chosen) = chosen else {
         open.take();
         return Err(missing());

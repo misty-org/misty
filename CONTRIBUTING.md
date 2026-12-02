@@ -6,7 +6,7 @@
 | --- | --- |
 | `src/` | The React and TypeScript app, organized by feature under `src/features/`. Components come from `@misty/ui` (the `misty-ui` repository). |
 | `src-tauri/` | The Tauri app in Rust. Each feature, with its macOS and Windows code, tests and worker programs, is in `src-tauri/features/<feature>/`. |
-| `src-tauri/features/kiri/` | Kiri, the native layer that adds the web APIs the system webviews leave out. |
+| `src-tauri/features/web_api/` | The web API layer, the native layer that adds the web APIs the system webviews leave out. |
 | `tasks/` | The dev runner behind `npm run tauri` and the Node tests for the scripts the app injects into pages. |
 | `.githooks/` | The public-history guard the pre-push hook runs. There is no hosted CI. |
 

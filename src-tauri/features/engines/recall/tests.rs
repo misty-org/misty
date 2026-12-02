@@ -135,13 +135,30 @@ fn search_finds_this_agents_chat_with_typos_and_says_who_said_it() {
         "2026-11-03T10:00:00Z",
         "I will rotate the staging keys on friday",
     );
-    said(&store, "acc", "agent-2", "user", "2026-11-04", "deployment for another agent");
+    said(
+        &store,
+        "acc",
+        "agent-2",
+        "user",
+        "2026-11-04",
+        "deployment for another agent",
+    );
 
     let found = search(&store, "acc", "agent-1", "none", None, None, "deploymnt", 0).unwrap();
     assert!(found.starts_with("[chat, you, 2026-11-02] Remember the deployment"));
     assert!(!found.contains("another agent"));
 
-    let mine = search(&store, "acc", "agent-1", "none", None, None, "staging keys", 0).unwrap();
+    let mine = search(
+        &store,
+        "acc",
+        "agent-1",
+        "none",
+        None,
+        None,
+        "staging keys",
+        0,
+    )
+    .unwrap();
     assert!(mine.contains("[chat, me, 2026-11-03]"));
 
     let nothing = search(&store, "acc", "agent-1", "none", None, None, "zz", 0).unwrap();
@@ -154,7 +171,11 @@ fn notes_rank_above_chat_and_the_limit_is_kept() {
     let (_dir, store) = store();
     let folder = home.path().join("project");
     std::fs::create_dir_all(&folder).unwrap();
-    std::fs::write(folder.join("AGENTS.md"), "Release checklist: tag then publish").unwrap();
+    std::fs::write(
+        folder.join("AGENTS.md"),
+        "Release checklist: tag then publish",
+    )
+    .unwrap();
     for day in 1..=9 {
         said(
             &store,
@@ -222,7 +243,10 @@ fn search_includes_the_agents_space_memory() {
 fn unreadable_memory_is_reported_after_the_hits() {
     let home = Home::new();
     let (_dir, store) = store();
-    home.write(".gemini/GEMINI.md", &"x".repeat(MAX_NOTE_BYTES as usize + 1));
+    home.write(
+        ".gemini/GEMINI.md",
+        &"x".repeat(MAX_NOTE_BYTES as usize + 1),
+    );
     said(&store, "acc", "a", "user", "2026-11-01", "hello there");
     let found = search(&store, "acc", "a", "gemini", None, None, "hello", 0).unwrap();
     assert_eq!(
@@ -239,7 +263,10 @@ fn warnings_name_each_engines_memory() {
         "Couldn't read the project's instruction files."
     );
     assert_eq!(warning_for("Grok memory"), "Couldn't read Grok's memory.");
-    assert_eq!(warning_for("Hermes memory"), "Couldn't read Hermes's memory.");
+    assert_eq!(
+        warning_for("Hermes memory"),
+        "Couldn't read Hermes's memory."
+    );
     assert_eq!(
         warning_for("Claude Code memory"),
         "Couldn't read Claude Code's memory."
@@ -249,7 +276,10 @@ fn warnings_name_each_engines_memory() {
 
 #[test]
 fn a_note_is_titled_by_its_folder_and_name() {
-    assert_eq!(note_title(Path::new("/a/memory/deploy.md")), "memory/deploy.md");
+    assert_eq!(
+        note_title(Path::new("/a/memory/deploy.md")),
+        "memory/deploy.md"
+    );
     assert_eq!(note_title(Path::new("deploy.md")), "deploy.md");
 }
 
@@ -265,7 +295,12 @@ fn file_notes_skip_missing_folders_and_repeats_and_flag_large_files() {
 
     add_file_note(&good, "project instructions", &mut notes, &mut seen);
     add_file_note(&good, "project instructions", &mut notes, &mut seen);
-    add_file_note(&dir.path().join("missing.md"), "project instructions", &mut notes, &mut seen);
+    add_file_note(
+        &dir.path().join("missing.md"),
+        "project instructions",
+        &mut notes,
+        &mut seen,
+    );
     add_file_note(dir.path(), "project instructions", &mut notes, &mut seen);
     add_file_note(&big, "Codex memory", &mut notes, &mut seen);
     let bigger = dir.path().join("bigger.md");
@@ -295,7 +330,12 @@ fn markdown_trees_read_nested_notes_but_no_links_or_other_files() {
     let mut notes = MemoryNotes::default();
     let mut seen = BTreeSet::new();
     add_markdown_tree(&root, "Hermes memory", &mut notes, &mut seen);
-    add_markdown_tree(&dir.path().join("missing"), "Hermes memory", &mut notes, &mut seen);
+    add_markdown_tree(
+        &dir.path().join("missing"),
+        "Hermes memory",
+        &mut notes,
+        &mut seen,
+    );
     let mut titles: Vec<&str> = notes.notes.iter().map(|note| note.title.as_str()).collect();
     titles.sort();
     assert_eq!(titles, ["er/b.MD", "memory/a.md"]);
@@ -314,13 +354,20 @@ fn project_instructions_are_read_from_the_folder_and_its_parents() {
     let mut seen = BTreeSet::new();
     project_instructions(Some(&inner), &mut notes, &mut seen);
     project_instructions(None, &mut notes, &mut seen);
-    let contents: Vec<&str> = notes.notes.iter().map(|note| note.content.as_str()).collect();
+    let contents: Vec<&str> = notes
+        .notes
+        .iter()
+        .map(|note| note.content.as_str())
+        .collect();
     assert_eq!(contents, ["app rules", "gemini rules", "repo rules"]);
 }
 
 #[test]
 fn grok_slugs_lowercase_the_folder_name() {
-    assert_eq!(grok_slug(Path::new("/x/My App.v2")).as_deref(), Some("my-app-v2"));
+    assert_eq!(
+        grok_slug(Path::new("/x/My App.v2")).as_deref(),
+        Some("my-app-v2")
+    );
     assert_eq!(grok_slug(Path::new("/")), None);
 }
 
@@ -450,8 +497,14 @@ fn grok_reads_global_topics_and_its_workspaces_topics() {
     let home = Home::new();
     home.write(".grok/memory-v2/global/topics/style.md", "style");
     home.write(".grok/memory-v2/workspaces/my-app/topics/a.md", "mine");
-    home.write(".grok/memory-v2/workspaces/my-app-1a2b/topics/b.md", "mine too");
-    home.write(".grok/memory-v2/workspaces/my-apple/topics/c.md", "not mine");
+    home.write(
+        ".grok/memory-v2/workspaces/my-app-1a2b/topics/b.md",
+        "mine too",
+    );
+    home.write(
+        ".grok/memory-v2/workspaces/my-apple/topics/c.md",
+        "not mine",
+    );
     home.write(".grok/memory-v2/workspaces/my-app-file", "a file");
     let folder = home.path().join("My App");
     let mut contents: Vec<String> = memory_notes("grok", Some(&folder))
@@ -515,8 +568,14 @@ fn an_agents_folder_comes_from_its_own_chat_only() {
     crate::engines::store::set_chat_folder(&store, "acc", "c1", "/work/app", "project").unwrap();
 
     assert!(resolve_agent_folder(&store, "", "agent-1", None).is_err());
-    assert_eq!(resolve_agent_folder(&store, "acc", "agent-1", None), Ok(None));
-    assert_eq!(resolve_agent_folder(&store, "acc", "agent-1", Some("")), Ok(None));
+    assert_eq!(
+        resolve_agent_folder(&store, "acc", "agent-1", None),
+        Ok(None)
+    );
+    assert_eq!(
+        resolve_agent_folder(&store, "acc", "agent-1", Some("")),
+        Ok(None)
+    );
     assert_eq!(
         resolve_agent_folder(&store, "acc", "agent-1", Some("c1")),
         Ok(Some(PathBuf::from("/work/app")))

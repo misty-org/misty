@@ -6,6 +6,8 @@ export type ReactionPicker = ComponentType<{
   open?: boolean;
   onOpenChange?(open: boolean): void;
   onSelect(emoji: string): void;
+  side?: "top" | "right" | "bottom" | "left";
+  align?: "start" | "center" | "end";
 }>;
 
 let provided: ReactionPicker | null = null;

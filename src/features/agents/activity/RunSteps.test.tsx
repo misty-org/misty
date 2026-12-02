@@ -1,7 +1,15 @@
-import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  renderHook,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TooltipProvider } from "@misty/ui";
-import type { AiInvocationEvent } from "../runs/invocations/invocation_types";
+import type { AiInvocationEvent } from "@/features/agents/runs/invocations/invocation_types";
 
 const native = vi.hoisted(() => ({
   steps: {} as Record<string, unknown>,
@@ -30,7 +38,7 @@ vi.mock("@tauri-apps/api/core", () => ({
 
 import { RunSteps } from "./RunSteps";
 import { forgetStepPictures, useRunSteps } from "./use_run_steps";
-import { publishLocalRunEvent } from "../runs/local-run/local_run_events";
+import { publishLocalRunEvent } from "@/features/agents/runs/local-run/local_run_events";
 import { clearCachedResources } from "@/api/cache/cached_resource";
 import type { RunStep } from "./activity_api";
 
@@ -74,7 +82,10 @@ const picture = () => document.querySelector("img")?.getAttribute("src");
 
 describe("a run's steps", () => {
   it("lists each step in a sentence with when it happened", () => {
-    show([step("Read", { target: "/repo/src/app.ts", at: 65_000 }), step("Bash", { state: "failed" })]);
+    show([
+      step("Read", { target: "/repo/src/app.ts", at: 65_000 }),
+      step("Bash", { state: "failed" }),
+    ]);
     const rows = screen.getAllByRole("listitem");
     expect(rows).toHaveLength(2);
     expect(rows[0]!.textContent).toContain("src/app.ts");

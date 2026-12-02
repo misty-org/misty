@@ -1,7 +1,7 @@
 import { DesktopSettingsRow as SettingsRow } from "@/features/settings";
-import { DropdownControl } from "../../settings/SettingsControls";
-import type { SettingsContentProps } from "../../settings/settings_types";
-import { useSavedInputDevice, useInputDevices } from "../input_device";
+import { DropdownControl } from "@/features/settings/SettingsControls";
+import type { SettingsContentProps } from "@/features/settings/settings_types";
+import { useSavedInputDevice, useInputDevices } from "@/features/voice/input_device";
 
 export function MicrophoneRow(props: SettingsContentProps) {
   const chosen = useSavedInputDevice((state) => state.value);

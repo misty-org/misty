@@ -15,7 +15,7 @@ vi.mock("@/native/invoke", () => ({
 }));
 
 import { matchMentionEntries, mentionIndex, prefetchMentionIndex } from "./mention_files";
-import { useFileIndex } from "../../../context-panel/files/file_index";
+import { useFileIndex } from "@/features/agents/context-panel/files/file_index";
 
 beforeEach(() => {
   native.reads = 0;

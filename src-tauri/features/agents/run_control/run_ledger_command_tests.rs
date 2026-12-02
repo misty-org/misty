@@ -29,7 +29,7 @@ async fn only_a_profile_window_reads_the_timeline() {
     let fixture = Fixture::new();
     let result = agent_run_timeline(
         fixture.handle(),
-        fixture.window("main", ""),
+        fixture.window("settings", ""),
         vec!["c".into()],
         None,
     )

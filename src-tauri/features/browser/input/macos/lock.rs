@@ -55,7 +55,10 @@ fn swallows(mtm: MainThreadMarker, event: &NSEvent) -> bool {
     };
     let keyboard = matches!(event.r#type(), NSEventType::KeyDown | NSEventType::KeyUp);
     if event.r#type() == NSEventType::ScrollWheel
-        || (keyboard && event.modifierFlags().contains(NSEventModifierFlags::Command))
+        || (keyboard
+            && event
+                .modifierFlags()
+                .contains(NSEventModifierFlags::Command))
     {
         return false;
     }

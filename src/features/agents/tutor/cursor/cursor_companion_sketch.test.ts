@@ -20,7 +20,9 @@ const host = vi.hoisted(() => {
   };
 });
 
-vi.mock("../../conversations/state/use_misty_store", () => ({ useMistyStore: host.store }));
+vi.mock("@/features/agents/conversations/state/use_misty_store", () => ({
+  useMistyStore: host.store,
+}));
 vi.mock("./companion_pictures", () => ({ withPictures: (elements: unknown[]) => elements }));
 
 import { CursorCompanionSketch } from "./cursor_companion_sketch";
@@ -42,7 +44,15 @@ function fakeSession() {
   const s = {
     turn: 2,
     current: 2,
-    state: {} as { sketch?: { id: string; surface: string; elements: { id: string }[]; displayId?: number; done: boolean } },
+    state: {} as {
+      sketch?: {
+        id: string;
+        surface: string;
+        elements: { id: string }[];
+        displayId?: number;
+        done: boolean;
+      };
+    },
     captures: [
       {
         primary: true,
@@ -63,7 +73,9 @@ function fakeSession() {
 
 const reply = (content: string, state = "running") =>
   host.store.setState({
-    conversations: [{ id: "c", messages: [{ role: "assistant", invocationId: "inv", content, state }] }],
+    conversations: [
+      { id: "c", messages: [{ role: "assistant", invocationId: "inv", content, state }] },
+    ],
   });
 
 beforeEach(() => {
@@ -82,7 +94,13 @@ describe("CursorCompanionSketch", () => {
     sketch.follow("inv");
     expect(changes).toHaveLength(0);
     reply(drawing('{"surface":"board","title":"Gears"}', ["a"], false));
-    expect(s.state.sketch).toMatchObject({ id: "inv", surface: "board", title: "Gears", displayId: 7, done: false });
+    expect(s.state.sketch).toMatchObject({
+      id: "inv",
+      surface: "board",
+      title: "Gears",
+      displayId: 7,
+      done: false,
+    });
     reply(drawing('{"surface":"board","title":"Gears"}', ["a"], false));
     expect(changes).toHaveLength(1);
     reply(drawing('{"surface":"board","title":"Gears"}', ["a", "b"]), "completed");

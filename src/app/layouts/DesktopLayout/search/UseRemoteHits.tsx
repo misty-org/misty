@@ -2,7 +2,7 @@ import { FileCode, History, Plug } from "lucide-react";
 import { useEffect, useState } from "react";
 import {
   defaultEngineAgent,
-  directAppsApi,
+  directAppsAPI,
   folderName,
   openAgentsHub,
   openFolderFile,
@@ -14,7 +14,7 @@ import { searchSpaceText, type SpaceSearchHit } from "@/features/spaces";
 import { useSettingsStore } from "@/features/settings";
 import { selectSearchSources } from "./search_sources";
 import type { AgentProfile } from "@/shared/schemas";
-import { agentChatRoute } from "../space_navigation";
+import { agentChatRoute } from "@/app/layouts/DesktopLayout/space_navigation";
 import { excerpt, fieldScore, matchScore, type Part } from "./search_rank";
 import type { SearchHit } from "./search_types";
 import { icon, spaceGroups, spaceIcons } from "./SearchIcons";
@@ -86,7 +86,7 @@ export function useRemoteHits({
       );
     if (include.apps)
       sources.push(async () => {
-        const { apps } = await directAppsApi.catalog(words, 0);
+        const { apps } = await directAppsAPI.catalog(words, 0);
         return apps.slice(0, 6).flatMap((app) => {
           const match = fieldScore(words, app.name, app.description);
           if (!match) return [];

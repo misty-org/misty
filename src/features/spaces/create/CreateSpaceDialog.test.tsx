@@ -13,7 +13,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("@/features/spaces/api/api", () => ({
-  spacesApi: { people: mocks.people, invite: mocks.invite },
+  spacesAPI: { people: mocks.people, invite: mocks.invite },
 }));
 vi.mock("@/shared/platform/system_errors", () => ({ reportSystemError: vi.fn() }));
 vi.mock("react-router-dom", async (load) => ({

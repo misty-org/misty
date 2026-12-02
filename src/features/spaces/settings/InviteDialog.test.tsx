@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Space, SpaceMember } from "../api/dto/entities";
+import type { Space, SpaceMember } from "@/features/spaces/api/dto/entities";
 
 const api = vi.hoisted(() => ({
   pendingInvitations: vi.fn(),
@@ -10,9 +10,9 @@ const api = vi.hoisted(() => ({
 const request = vi.hoisted(() => vi.fn());
 const notices = vi.hoisted(() => ({ notify: vi.fn() }));
 
-vi.mock("../api/api", async (original) => ({
+vi.mock("@/features/spaces/api/api", async (original) => ({
   ...(await original<object>()),
-  spacesApi: api,
+  spacesAPI: api,
   spaceRequest: request,
 }));
 vi.mock("@misty/ui", async (original) => ({
@@ -21,8 +21,8 @@ vi.mock("@misty/ui", async (original) => ({
 }));
 
 import { TooltipProvider } from "@misty/ui";
-import { forgetSpaceResources } from "../api/space_resource";
-import { useSpacesStore } from "../list/use_spaces_store";
+import { forgetSpaceResources } from "@/features/spaces/api/space_resource";
+import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
 import { InviteDialog } from "./InviteDialog";
 
 const space: Space = {

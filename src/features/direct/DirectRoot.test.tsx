@@ -9,14 +9,14 @@ vi.mock("./MessageNotifier", () => ({ MessageNotifier: () => <p>Messages</p> }))
 const hooks = vi.hoisted(() => ({ useStatusUpdates: vi.fn(), useProfileUpdates: vi.fn() }));
 vi.mock("./status_store", () => ({ useStatusUpdates: hooks.useStatusUpdates }));
 vi.mock("./direct_data", () => ({ useProfileUpdates: hooks.useProfileUpdates }));
-vi.mock("./api", () => ({ directApi: { notices: vi.fn(), markNoticeSeen: vi.fn() } }));
+vi.mock("./api", () => ({ directAPI: { notices: vi.fn(), markNoticeSeen: vi.fn() } }));
 
 import { NoticeViewport } from "@misty/ui";
-import { directApi } from "./api";
+import { directAPI } from "./api";
 import { useDirectAccount } from "./direct_account";
 import { DirectRoot } from "./DirectRoot";
 
-const api = vi.mocked(directApi);
+const api = vi.mocked(directAPI);
 
 beforeEach(() => {
   api.notices.mockReset();

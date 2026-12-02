@@ -7,7 +7,7 @@ export interface SpaceMembersList {
 
 type ProtectedBlobRequest = (path: string, init?: RequestInit) => Promise<Blob>;
 
-export function createSpaceMembersApi(
+export function createSpaceMembersAPI(
   request: SpaceRequest,
   fetchProtectedBlob: ProtectedBlobRequest,
 ) {

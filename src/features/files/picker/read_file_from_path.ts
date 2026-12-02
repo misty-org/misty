@@ -1,5 +1,5 @@
-import { disk } from "../api/disk";
-import { readLocalFileFromPath } from "../api/local_files";
+import { disk } from "@/features/files/api/disk";
+import { readLocalFileFromPath } from "@/features/files/api/local_files";
 
 function fileNameFromPath(path: string): string {
   const normalized = path.replace(/\\/g, "/");

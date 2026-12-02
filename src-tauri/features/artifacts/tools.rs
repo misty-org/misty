@@ -19,7 +19,8 @@ pub(crate) const READ: &str = "artifacts.read";
 const MOST_READ: u64 = 4 * 1024 * 1024 * 1024;
 const READ_FOLDER: &str = "artifacts";
 
-const INSTRUCTIONS: &str = "What you make for the Space (images, video, audio, documents, designs, \
+const INSTRUCTIONS: &str =
+    "What you make for the Space (images, video, audio, documents, designs, \
 data, reports: anything but code) is saved as an artifact with artifacts_save, from a file in your \
 folder. Saving the same file again makes a new version of it. artifacts_list lists the Space's \
 artifacts and artifacts_read fetches one into your folder.";
@@ -208,8 +209,7 @@ pub(crate) async fn call(
             "This run belongs to no Space, so it has no artifacts.",
         )
     })?;
-    let server =
-        crate::server_api::active().map_err(|message| refused("signed_out", message))?;
+    let server = crate::server_api::active().map_err(|message| refused("signed_out", message))?;
     match name {
         SAVE => {
             let (artifact, before) =
@@ -228,7 +228,10 @@ pub(crate) async fn call(
         }
         LIST => list(&server, &place, &input).await,
         READ => read(&server, &place, &input).await,
-        _ => Err(refused("unknown_tool", format!("There is no tool named {name}."))),
+        _ => Err(refused(
+            "unknown_tool",
+            format!("There is no tool named {name}."),
+        )),
     }
 }
 
@@ -350,8 +353,7 @@ async fn read(
         .await
         .map_err(server_refused)?;
     let into = folder.join(READ_FOLDER);
-    file_access::fs::create_dir_all(&into)
-        .map_err(|error| refused("io", error.to_string()))?;
+    file_access::fs::create_dir_all(&into).map_err(|error| refused("io", error.to_string()))?;
     let to = into.join(safe_name(&artifact.name));
     let version = input["version"].as_u64().filter(|version| *version > 0);
     let size = super::download(server, &place.space, id, version, &to, MOST_READ)

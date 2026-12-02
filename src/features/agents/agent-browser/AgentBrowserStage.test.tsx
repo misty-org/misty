@@ -16,8 +16,8 @@ vi.mock("@/features/app-windows", () => ({
   useBrowserRuntimeStore: (select: (s: { presented: Record<string, boolean> }) => unknown) =>
     select({ presented: m.presented }),
 }));
-vi.mock("../tools/run_contexts", () => ({ loadRunEntry: m.loadRunEntry }));
-vi.mock("../tabs/agent_tabs", () => ({
+vi.mock("@/features/agents/tools/run_contexts", () => ({ loadRunEntry: m.loadRunEntry }));
+vi.mock("@/features/agents/tabs/agent_tabs", () => ({
   agentTab: (scope: string) => m.tabs.get(scope),
   setShownAgentTab: m.setShown,
   wakeAgentTab: m.wake,
@@ -93,7 +93,9 @@ describe("AgentBrowserStage", () => {
     view.rerender(<AgentBrowserStage scopeId="s2" locked={false} picture="old.png" />);
     expect(screen.queryByRole("img")).toBeNull();
     view.rerender(<AgentBrowserStage scopeId="s2" locked={false} picture="new.png" />);
-    expect(screen.getByRole("img", { name: "The page's last picture" }).getAttribute("src")).toBe("new.png");
+    expect(screen.getByRole("img", { name: "The page's last picture" }).getAttribute("src")).toBe(
+      "new.png",
+    );
     m.presented = { "agent-page:page-1": true };
     view.rerender(<AgentBrowserStage scopeId="s2" locked={false} picture="new.png" />);
     expect(screen.queryByRole("img")).toBeNull();

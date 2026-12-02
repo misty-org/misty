@@ -1,4 +1,4 @@
-import type { SpaceMessage } from "../api/dto/entities";
+import type { SpaceMessage } from "@/features/spaces/api/dto/entities";
 
 const handoffMark = "Handoff:";
 const claimMark = "Working on:";

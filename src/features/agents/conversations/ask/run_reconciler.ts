@@ -1,7 +1,7 @@
-import { runtimeAiApi as aiSurfaceApi } from "@/features/agents/agents_runtime";
+import { runtimeAiAPI as aiSurfaceAPI } from "@/features/agents/agents_runtime";
 import { submissionEpoch } from "./misty_submission_epoch";
 import { settleRun } from "./settle_run";
-import type { useMistyStore } from "../state/use_misty_store";
+import type { useMistyStore } from "@/features/agents/conversations/state/use_misty_store";
 
 const TERMINAL = ["completed", "failed", "canceled"] as const;
 const CHECK_EVERY_MS = 2_000;
@@ -23,7 +23,7 @@ export function startRunReconciler(store: typeof useMistyStore) {
     const epoch = submissionEpoch();
     checking = true;
     try {
-      const { state } = await aiSurfaceApi.invocationState(invocationId);
+      const { state } = await aiSurfaceAPI.invocationState(invocationId);
       const now = store.getState();
       if (now.invocationId !== invocationId || now.accountId !== accountId) return;
       const settled = settledAs(state);

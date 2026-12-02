@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Plus, X } from "lucide-react";
-import type { SpacePerson } from "../api/dto/entities";
+import type { SpacePerson } from "@/features/spaces/api/dto/entities";
 import { avatarColorClass, avatarInkClass } from "@/shared/lib/avatar_palette";
 import {
   Avatar,

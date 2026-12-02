@@ -10,14 +10,21 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("@/native/invoke", () => ({ invoke: mocks.invoke }));
-vi.mock("../runs/hosted-sessions/hosted_sessions", () => ({ startHostedSession: mocks.start }));
-vi.mock("../runs/hosted-sessions/hosted_sessions_state", () => ({ sessions: () => mocks.sessions }));
-vi.mock("../tabs/agent_tabs", () => ({ agentTabsForTask: (taskId: string) => (taskId === "task-1" ? mocks.tabs : []) }));
+vi.mock("@/features/agents/runs/hosted-sessions/hosted_sessions", () => ({
+  startHostedSession: mocks.start,
+}));
+vi.mock("@/features/agents/runs/hosted-sessions/hosted_sessions_state", () => ({
+  sessions: () => mocks.sessions,
+}));
+vi.mock("@/features/agents/tabs/agent_tabs", () => ({
+  agentTabsForTask: (taskId: string) => (taskId === "task-1" ? mocks.tabs : []),
+}));
 vi.mock("./page_host", () => ({ pageHost: (state: unknown) => mocks.host(state) }));
 vi.mock("./prelude", () => ({ programPrelude: "prelude" }));
 vi.mock("./sandbox", () => ({ runInSandbox: mocks.sandbox }));
 
-const { DeviceOperationNotAttempted } = await import("../runs/jobs/worker_browser_jobs");
+const { DeviceOperationNotAttempted } =
+  await import("@/features/agents/runs/jobs/worker_browser_jobs");
 const { runProgram } = await import("./run_program");
 type Job = Parameters<typeof runProgram>[0];
 
@@ -74,14 +81,19 @@ describe("runProgram", () => {
     const state = mocks.host.mock.calls[0]![0] as State;
     await expect(state.openTab("https://b.test/")).resolves.toBe("tab-9");
     await state.openTab("https://b.test/again");
-    expect(mocks.invoke).toHaveBeenCalledWith("agent_program_opens", { policyCall: "call-7", url: "https://b.test/" });
+    expect(mocks.invoke).toHaveBeenCalledWith("agent_program_opens", {
+      policyCall: "call-7",
+      url: "https://b.test/",
+    });
     expect(mocks.start.mock.calls[0]![0]).toMatchObject({
       id: "job-1.open.1",
       operation: "browser.session",
       input: { scopeId: "scope-1", url: "https://b.test/", newTab: true, conversationId: "c1" },
     });
     mocks.start.mockResolvedValueOnce({ tabs: [] });
-    await expect(state.openTab("https://c.test/")).rejects.toThrow("The browser did not open a tab.");
+    await expect(state.openTab("https://c.test/")).rejects.toThrow(
+      "The browser did not open a tab.",
+    );
   });
 
   it("returns the program's failure", async () => {
@@ -115,10 +127,18 @@ describe("runProgram", () => {
       runProgram(job({ input: { code: "  " } }), new AbortController().signal, () => null),
     ).rejects.toBeInstanceOf(DeviceOperationNotAttempted);
     await expect(
-      runProgram(job({ input: { code: "x".repeat(20_001) } }), new AbortController().signal, () => null),
+      runProgram(
+        job({ input: { code: "x".repeat(20_001) } }),
+        new AbortController().signal,
+        () => null,
+      ),
     ).rejects.toThrow("invalid_program");
     await expect(
-      runProgram(job({ deadlineAt: new Date(Date.now() + 5_000).toISOString() }), new AbortController().signal, () => null),
+      runProgram(
+        job({ deadlineAt: new Date(Date.now() + 5_000).toISOString() }),
+        new AbortController().signal,
+        () => null,
+      ),
     ).rejects.toThrow("device_execution_expired");
     await expect(
       runProgram(job({ deadlineAt: undefined }), new AbortController().signal, () => null),

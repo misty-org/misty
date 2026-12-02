@@ -22,7 +22,7 @@ import {
 } from "@misty/ui";
 import { AgentPersonRows, NewAgentButton, useListedAgents } from "@/features/agents";
 import { startTour, useTours } from "@/features/onboarding";
-import { directApi, type Person } from "./api";
+import { directAPI, type Person } from "./api";
 import { dmPath, reloadDms, reloadFriends, useFriends } from "./direct_data";
 import { AddPeopleDialog } from "./AddPeopleDialog";
 import { DmProfile } from "./DmPeople";
@@ -66,7 +66,7 @@ export function FriendsPage() {
 
   const message = async (person: Person) => {
     try {
-      const dm = await directApi.openDm(person.user_id);
+      const dm = await directAPI.openDm(person.user_id);
       void reloadDms().catch(() => undefined);
       navigate(dmPath(dm.id));
     } catch (reason) {
@@ -75,7 +75,7 @@ export function FriendsPage() {
   };
   const call = async (person: Person, video: boolean) => {
     try {
-      const dm = await directApi.openDm(person.user_id);
+      const dm = await directAPI.openDm(person.user_id);
       void reloadDms().catch(() => undefined);
       navigate(dmPath(dm.id));
       await useCallStore.getState().start(dm.id, video);
@@ -89,7 +89,7 @@ export function FriendsPage() {
       what: `All your messages with ${person.username} will be deleted too.`,
       confirmLabel: "Remove",
       onConfirm: async () => {
-        await directApi.unfriend(person.user_id);
+        await directAPI.unfriend(person.user_id);
         await Promise.all([reloadFriends(), reloadDms()]);
       },
     });
@@ -99,7 +99,7 @@ export function FriendsPage() {
       what: `All your messages with ${person.username} will be deleted too.`,
       confirmLabel: "Block",
       onConfirm: async () => {
-        await directApi.block(person.user_id);
+        await directAPI.block(person.user_id);
         await Promise.all([reloadFriends(), reloadDms()]);
       },
     });
@@ -167,7 +167,7 @@ export function FriendsPage() {
                   label: "Clear all",
                   onSelect: () =>
                     void act(
-                      () => directApi.clearIncomingRequests(),
+                      () => directAPI.clearIncomingRequests(),
                       "The requests couldn't be cleared.",
                     ),
                 }
@@ -186,7 +186,7 @@ export function FriendsPage() {
                     size="sm"
                     onClick={() =>
                       void act(async () => {
-                        await directApi.acceptFriendRequest(person.user_id);
+                        await directAPI.acceptFriendRequest(person.user_id);
                         void reloadDms().catch(() => undefined);
                       }, "The request couldn't be accepted.")
                     }
@@ -198,7 +198,7 @@ export function FriendsPage() {
                     variant="quiet"
                     onClick={() =>
                       void act(
-                        () => directApi.removeFriendRequest(person.user_id),
+                        () => directAPI.removeFriendRequest(person.user_id),
                         "The request couldn't be ignored.",
                       )
                     }
@@ -221,7 +221,7 @@ export function FriendsPage() {
                   variant="quiet"
                   onClick={() =>
                     void act(
-                      () => directApi.removeFriendRequest(person.user_id),
+                      () => directAPI.removeFriendRequest(person.user_id),
                       "The request couldn't be cancelled.",
                     )
                   }
@@ -256,7 +256,7 @@ export function FriendsPage() {
                     label="Unblock"
                     onClick={() =>
                       void act(
-                        () => directApi.unblock(person.user_id),
+                        () => directAPI.unblock(person.user_id),
                         "They couldn't be unblocked.",
                       )
                     }

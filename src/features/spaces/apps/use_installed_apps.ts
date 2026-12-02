@@ -86,6 +86,10 @@ function watch() {
   void listen("misty://apps-changed", () => void load()).catch(() => {
     watching = false;
   });
+  void listen<{ appId: string } & AppDownload>("misty://apps-download", ({ payload }) => {
+    if (downloads[payload.appId])
+      setDownload(payload.appId, { received: payload.received, total: payload.total });
+  });
 }
 
 const downloadSnapshot = () => downloads;

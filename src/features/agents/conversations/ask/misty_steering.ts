@@ -5,7 +5,7 @@ import {
   updateConversation,
   type MistyGet,
   type MistySet,
-} from "../state/misty_store_updates";
+} from "@/features/agents/conversations/state/misty_store_updates";
 
 let steeringRequest:
   { accountId: string; invocationId: string; text: string; pending?: Promise<void> } | undefined;

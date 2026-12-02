@@ -49,8 +49,9 @@ fn valid_source(source: &str) -> bool {
         && host
             .chars()
             .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '*'));
-    let port_ok =
-        port.is_empty() || port == "*" || (port.len() <= 5 && port.chars().all(|c| c.is_ascii_digit()));
+    let port_ok = port.is_empty()
+        || port == "*"
+        || (port.len() <= 5 && port.chars().all(|c| c.is_ascii_digit()));
     let path_ok = path
         .chars()
         .all(|c| !c.is_whitespace() && !matches!(c, ';' | ',' | '\'' | '"'));

@@ -1,10 +1,10 @@
-import { chatKey } from "../../state/draft_chat";
+import { chatKey } from "@/features/agents/conversations/state/draft_chat";
 import {
   goalPrompt,
   guidedGoalPrompt,
   MOST_TURNS,
   useSessionGoals,
-} from "../../../goals/session_goals";
+} from "@/features/agents/goals/session_goals";
 import { done, type MistyCommand } from "./command_kit";
 
 export const goalCommands: readonly MistyCommand[] = [

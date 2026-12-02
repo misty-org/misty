@@ -1,14 +1,14 @@
 // Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong).
-import type * as GitApiModule from "./git_api";
+import type * as GitAPIModule from "./git_api";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const api = vi.hoisted(() => ({ init: vi.fn(), status: vi.fn() }));
 
 vi.mock("./git_api", async (importOriginal) => ({
-  ...(await importOriginal<typeof GitApiModule>()),
-  gitApi: api,
+  ...(await importOriginal<typeof GitAPIModule>()),
+  gitAPI: api,
 }));
-vi.mock("../files/files_store", () => ({
+vi.mock("@/features/agents/context-panel/files/files_store", () => ({
   useFilesStore: { getState: () => ({ refreshTree: () => Promise.resolve() }) },
 }));
 

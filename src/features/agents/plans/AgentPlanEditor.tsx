@@ -11,7 +11,7 @@ import {
 import { useState } from "react";
 import { reorderIds, usePointerReorder } from "@misty/ui";
 import { Button, IconButton, Input, OptionSelect, Textarea, type SelectOption } from "@misty/ui";
-import { ErrorNotice } from "../conversations/ErrorNotice";
+import { ErrorNotice } from "@/features/agents/conversations/ErrorNotice";
 import { useCollaborationStore } from "./store";
 import type { AgentPlan, AgentPlanStep, PlanRisk } from "./plan_types";
 

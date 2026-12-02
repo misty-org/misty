@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NoticeViewport, TooltipProvider } from "@misty/ui";
+import type * as SharedThreadsModule from "./shared_threads";
 
 const mocks = vi.hoisted(() => ({
   entries: vi.fn(),
@@ -9,11 +10,11 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("./shared_threads", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("./shared_threads")>()),
-  sharedThreadsApi: { entries: mocks.entries, react: mocks.react },
+  ...(await importOriginal<typeof SharedThreadsModule>()),
+  sharedThreadsAPI: { entries: mocks.entries, react: mocks.react },
 }));
 vi.mock("./continuation", () => ({ continueThread: mocks.continueThread }));
-vi.mock("../runs/markdown/MistyMarkdown", () => ({
+vi.mock("@/features/agents/runs/markdown/MistyMarkdown", () => ({
   MistyMarkdown: ({ children }: { children: string }) => <p>{children}</p>,
 }));
 
@@ -53,12 +54,14 @@ const ui = () =>
   );
 
 beforeEach(() => {
-  mocks.entries.mockReset().mockResolvedValue([
-    entry("1:ask", "ask", "Check the prices", [{ emoji: "👍", count: 2, mine: true }]),
-    entry("1:steps", "step", "Read\tpricing.md\nEdited\tprices.json"),
-    entry("1:reply", "reply", "Two prices were wrong"),
-    entry("1:out", "output", "reports/prices.pdf"),
-  ]);
+  mocks.entries
+    .mockReset()
+    .mockResolvedValue([
+      entry("1:ask", "ask", "Check the prices", [{ emoji: "👍", count: 2, mine: true }]),
+      entry("1:steps", "step", "Read\tpricing.md\nEdited\tprices.json"),
+      entry("1:reply", "reply", "Two prices were wrong"),
+      entry("1:out", "output", "reports/prices.pdf"),
+    ]);
   mocks.react.mockReset().mockResolvedValue(undefined);
   mocks.continueThread.mockClear();
 });
@@ -82,7 +85,9 @@ describe("SharedThreadView", () => {
     ui();
     await screen.findByText("Check the prices");
     fireEvent.click(screen.getByRole("button", { name: /👍/ }));
-    await waitFor(() => expect(mocks.react).toHaveBeenCalledWith("s1", "th1", "1:ask", "👍", false));
+    await waitFor(() =>
+      expect(mocks.react).toHaveBeenCalledWith("s1", "th1", "1:ask", "👍", false),
+    );
     expect(await screen.findByText("That reaction didn't go through. Try again.")).toBeTruthy();
   });
 
@@ -98,7 +103,9 @@ describe("SharedThreadView", () => {
     ui();
     await screen.findByText("Check the prices");
     fireEvent.click(screen.getAllByRole("button", { name: "Pick party" })[1]!);
-    await waitFor(() => expect(mocks.react).toHaveBeenCalledWith("s1", "th1", "1:reply", "🎉", true));
+    await waitFor(() =>
+      expect(mocks.react).toHaveBeenCalledWith("s1", "th1", "1:reply", "🎉", true),
+    );
   });
 
   it("continues the thread as the reader's own", async () => {

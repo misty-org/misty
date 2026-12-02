@@ -1,18 +1,18 @@
 pub mod processor;
 
 #[derive(Debug)]
-pub enum ApiError {
+pub enum APIError {
     Message(String),
 }
-impl std::fmt::Display for ApiError {
+impl std::fmt::Display for APIError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::Message(message) => f.write_str(message),
         }
     }
 }
-impl std::error::Error for ApiError {}
-pub type ApiResult<T> = Result<T, ApiError>;
+impl std::error::Error for APIError {}
+pub type APIResult<T> = Result<T, APIError>;
 
 pub const PROTOCOL_VERSION: u32 = 6;
 
@@ -47,7 +47,7 @@ pub fn process(work: &std::path::Path, request: Request) -> Response {
     let Operation::Document = request.operation;
     let result = (|| {
         if request.protocol != PROTOCOL_VERSION {
-            return Err(ApiError::Message(
+            return Err(APIError::Message(
                 "Unsupported document worker protocol.".into(),
             ));
         }
@@ -61,19 +61,19 @@ pub fn process(work: &std::path::Path, request: Request) -> Response {
                 .chars()
                 .any(|c| matches!(c, '/' | '\\' | '\0'))
         {
-            return Err(ApiError::Message("Invalid document description.".into()));
+            return Err(APIError::Message("Invalid document description.".into()));
         }
         let path = work.join(format!("input.{}", request.extension.to_ascii_lowercase()));
         let metadata = std::fs::symlink_metadata(&path)
-            .map_err(|_| ApiError::Message("The staged document is unavailable.".into()))?;
+            .map_err(|_| APIError::Message("The staged document is unavailable.".into()))?;
         if !metadata.file_type().is_file() {
-            return Err(ApiError::Message(
+            return Err(APIError::Message(
                 "The staged input must be a regular file.".into(),
             ));
         }
         let mut document = processor::prepare_document_sync(
             path.to_str()
-                .ok_or_else(|| ApiError::Message("Invalid worker directory.".into()))?,
+                .ok_or_else(|| APIError::Message("Invalid worker directory.".into()))?,
         )?;
         document.display_name = request.display_name;
         Ok(document)

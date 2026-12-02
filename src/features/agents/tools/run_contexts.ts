@@ -1,7 +1,7 @@
 import type {
   AiInvocationDeviceContext,
   AiInvocationRequest,
-} from "../runs/invocations/invocation_types";
+} from "@/features/agents/runs/invocations/invocation_types";
 import { invoke } from "@/native/invoke";
 
 const scope = "device:agent-run-contexts";

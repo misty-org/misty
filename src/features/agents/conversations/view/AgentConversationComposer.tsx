@@ -2,10 +2,10 @@ import { useSpeechSupport } from "@/features/voice";
 import type { Dispatch, ReactNode, RefObject, SetStateAction } from "react";
 import { useEffect } from "react";
 import { Download, Globe, History, LogIn, Mic, RefreshCw, Square } from "lucide-react";
-import type { useAiVoiceRecorder } from "../../runs/markdown/use_ai_voice_recorder";
-import { MistyComposer } from "../composer/MistyComposer";
-import type { useGlobalMistyAttachments } from "../composer/use_global_misty_attachments";
-import { useMistyStore } from "../state/use_misty_store";
+import type { useAiVoiceRecorder } from "@/features/agents/runs/markdown/use_ai_voice_recorder";
+import { MistyComposer } from "@/features/agents/conversations/composer/MistyComposer";
+import type { useGlobalMistyAttachments } from "@/features/agents/conversations/composer/use_global_misty_attachments";
+import { useMistyStore } from "@/features/agents/conversations/state/use_misty_store";
 import type { AgentProfile } from "@/shared/schemas";
 import {
   ComposerStatusRow,
@@ -15,12 +15,12 @@ import {
   type ActionBarItem,
 } from "@misty/ui";
 import { ENGINE_NAMES, type EngineId } from "@/features/engine-config/channels";
-import { blocksAgent, useEngineReadiness } from "../../engines/engine_readiness";
-import { EngineNextStep } from "../../engines/EngineNextStep";
-import { chooseEngineMode, type usePermissionMode } from "../../plans/permission_mode";
-import { resolveEngineMode, useEngineModes } from "../../engines/engine_modes";
-import type { useCollaborationComposer } from "../../plans/use_collaboration_composer";
-import { mistyEngine } from "../../engines/engines_api";
+import { blocksAgent, useEngineReadiness } from "@/features/agents/engines/engine_readiness";
+import { EngineNextStep } from "@/features/agents/engines/EngineNextStep";
+import { chooseEngineMode, type usePermissionMode } from "@/features/agents/plans/permission_mode";
+import { resolveEngineMode, useEngineModes } from "@/features/agents/engines/engine_modes";
+import type { useCollaborationComposer } from "@/features/agents/plans/use_collaboration_composer";
+import { mistyEngine } from "@/features/agents/engines/engines_api";
 import {
   BrowserChip,
   captureRegionFile,
@@ -28,19 +28,25 @@ import {
   modelEffortItem,
   vimItem,
   useEngineModels,
-} from "../composer/controls/ComposerControls";
-import { useComposerSuggestions } from "../composer/controls/ComposerSuggestions";
-import { handleVimKey, useComposerVim } from "../composer/controls/composer_vim";
-import { useChatFolder } from "../../shared-folders/chat_folder";
+} from "@/features/agents/conversations/composer/controls/ComposerControls";
+import { useComposerSuggestions } from "@/features/agents/conversations/composer/controls/ComposerSuggestions";
+import {
+  handleVimKey,
+  useComposerVim,
+} from "@/features/agents/conversations/composer/controls/composer_vim";
+import { useChatFolder } from "@/features/agents/shared-folders/chat_folder";
 import {
   useBrowserAttached,
   useBrowserAttachment,
   useChatChoices,
   useComposerChoices,
-} from "../composer/controls/composer_choices";
-import { ContextMeter } from "../composer/controls/ContextMeter";
-import { useChatContextUsage, watchContextUsage } from "../composer/controls/context_usage";
-import { usePromptHistoryNav } from "../composer/use_prompt_history_nav";
+} from "@/features/agents/conversations/composer/controls/composer_choices";
+import { ContextMeter } from "@/features/agents/conversations/composer/controls/ContextMeter";
+import {
+  useChatContextUsage,
+  watchContextUsage,
+} from "@/features/agents/conversations/composer/controls/context_usage";
+import { usePromptHistoryNav } from "@/features/agents/conversations/composer/use_prompt_history_nav";
 
 const engineNames: Record<string, string> = {
   claude: "Claude Code",
@@ -138,6 +144,17 @@ export function AgentConversationComposer({
   const vimMode = useComposerVim((s) => s.state.mode);
   const models = useEngineModels(engine);
 
+  const listening = voice.recording;
+  const speech = useSpeechSupport();
+  const voiceBusy = voice.requesting || voice.transcribing;
+
+  const voiceLabel = listening
+    ? "Stop recording"
+    : voiceBusy
+      ? "Transcribing"
+      : "Start voice input";
+  const voiceDisabled = disabled || working || voiceBusy;
+  const toggleVoice = () => (listening ? voice.stop() : void voice.start());
   const items = [
     mode && mode.id !== resolveEngineMode(modes, "")?.id
       ? engineModeItem({ conversationId, modes, current: mode, teaching, disabled })
@@ -170,9 +187,6 @@ export function AgentConversationComposer({
         <Square fill="currentColor" />
       </MessageComposerAction>
     ) : undefined;
-  const listening = voice.recording;
-  const speech = useSpeechSupport();
-  const voiceBusy = voice.requesting || voice.transcribing;
   return (
     <>
       <MistyComposer
@@ -272,12 +286,11 @@ export function AgentConversationComposer({
             <ContextMeter usage={usage} engine={engine || mistyEngine} />
             {speech?.recognition ? (
               <IconButton
-                label={
-                  listening ? "Stop recording" : voiceBusy ? "Transcribing" : "Start voice input"
-                }
+                variant="soft"
+                label={voiceLabel}
                 aria-pressed={listening || undefined}
-                disabled={disabled || working || voiceBusy}
-                onClick={() => (listening ? voice.stop() : void voice.start())}
+                disabled={voiceDisabled}
+                onClick={toggleVoice}
               >
                 {listening ? <Square /> : <Mic />}
               </IconButton>

@@ -5,9 +5,9 @@ import { Check, Copy, Download, RefreshCw } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { DesktopSettingsNotice, DesktopSettingsRow as Row } from "@/features/settings";
 import { Button, CodeBlock, Skeleton } from "@misty/ui";
-import { SwitchControl } from "../../settings/SettingsControls";
+import { SwitchControl } from "@/features/settings/SettingsControls";
 import { exportPerformanceReport } from "./export";
-import { appVersion, performanceApi } from "./native_api";
+import { appVersion, performanceAPI } from "./native_api";
 import {
   getPerformancePreference,
   setPerformanceEnabled,
@@ -42,7 +42,7 @@ export function PerformanceSection() {
     const current = ++revision.current;
     setCollecting(true);
     setStatus(null);
-    void collectPerformanceReport(() => performanceApi.report(), appVersion).then((next) => {
+    void collectPerformanceReport(() => performanceAPI.report(), appVersion).then((next) => {
       if (current !== revision.current) return;
       setReport(next);
       setText(summarizePerformanceReport(next));

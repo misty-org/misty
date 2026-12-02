@@ -1,4 +1,4 @@
-import { engineConfigHost } from "../host";
+import { engineConfigHost } from "@/features/engine-config/host";
 import { performanceRecorder } from "./diagnostics";
 
 const TEXT_EVENTS = new Set(["response.delta", "thinking.delta", "assistant.message"]);

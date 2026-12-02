@@ -20,7 +20,7 @@ import {
   Text,
 } from "@misty/ui";
 import {
-  agentMemoryApi,
+  agentMemoryAPI,
   SPACE_MEMORY_SOURCE,
   type AgentMemoryNote,
   type AgentMemoryNotes,
@@ -45,7 +45,7 @@ export function AgentMemoryPage(props: {
     setLoading(true);
     setError("");
     try {
-      const next = await agentMemoryApi.list({
+      const next = await agentMemoryAPI.list({
         accountId: props.accountId,
         agentId: props.agentId,
         engine: props.engine ?? "",
@@ -70,7 +70,7 @@ export function AgentMemoryPage(props: {
     setDeleting(undefined);
     setDeleteError("");
     try {
-      await agentMemoryApi.delete(
+      await agentMemoryAPI.delete(
         {
           accountId: props.accountId,
           agentId: props.agentId,

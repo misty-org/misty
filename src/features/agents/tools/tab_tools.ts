@@ -1,6 +1,6 @@
 import { openWebTabs, pageLabel, wakeWebTab, webTabOfScope } from "@/features/browser";
 import { deviceOffline, invalidRequest, notAllowed } from "./device_failures";
-import { appPageOfScope } from "../tabs/app_page_scopes";
+import { appPageOfScope } from "@/features/agents/tabs/app_page_scopes";
 import { noteTabAgent } from "./tab_agents";
 import { browserSessionMs, buildDeviceJob, settleDeviceJob } from "./device_job";
 import type { LocalToolRequest } from "./host";

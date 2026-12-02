@@ -1,4 +1,4 @@
-import { desktopOs } from "../desktop_os";
+import { desktopOs } from "@/shared/platform/desktop_os";
 export const tmpdir = () => "/tmp";
 export const platform = () => {
   const os = desktopOs();

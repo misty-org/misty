@@ -1,6 +1,11 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Space, SpaceInvitation, SpaceMember, SpaceRoleDef } from "../api/dto/entities";
+import type {
+  Space,
+  SpaceInvitation,
+  SpaceMember,
+  SpaceRoleDef,
+} from "@/features/spaces/api/dto/entities";
 
 const api = vi.hoisted(() => ({
   roles: vi.fn(),
@@ -14,9 +19,9 @@ const api = vi.hoisted(() => ({
 const request = vi.hoisted(() => vi.fn());
 const notices = vi.hoisted(() => ({ notify: vi.fn() }));
 
-vi.mock("../api/api", async (original) => ({
+vi.mock("@/features/spaces/api/api", async (original) => ({
   ...(await original<object>()),
-  spacesApi: api,
+  spacesAPI: api,
   spaceRequest: request,
 }));
 vi.mock("@/features/account", () => ({ useAuth: () => ({ user: { id: "me" } }) }));
@@ -26,9 +31,9 @@ vi.mock("@misty/ui", async (original) => ({
 }));
 
 import { TooltipProvider } from "@misty/ui";
-import { forgetSpaceResources } from "../api/space_resource";
-import { useSpacesStore } from "../list/use_spaces_store";
-import { useSpaceRolesStore } from "../roles/use_space_roles";
+import { forgetSpaceResources } from "@/features/spaces/api/space_resource";
+import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
+import { useSpaceRolesStore } from "@/features/spaces/roles/use_space_roles";
 import { PeoplePage } from "./PeoplePage";
 
 function member(patch: Partial<SpaceMember>): SpaceMember {
@@ -273,7 +278,9 @@ describe("people page", () => {
     const dialog = await screen.findByRole("dialog", { name: "Make Bo the owner?" });
     fireEvent.click(within(dialog).getByRole("button", { name: "Make owner" }));
     await waitFor(() => expect(transferOwner).toHaveBeenCalledWith("s1", "bo"));
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Make Bo the owner?" })).toBeNull());
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: "Make Bo the owner?" })).toBeNull(),
+    );
   });
 
   it("says so when ownership wasn't moved, and Cancel closes it", async () => {
@@ -290,7 +297,9 @@ describe("people page", () => {
       }),
     );
     fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Make Bo the owner?" })).toBeNull());
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: "Make Bo the owner?" })).toBeNull(),
+    );
   });
 
   it("gives someone a role from the Roles menu", async () => {

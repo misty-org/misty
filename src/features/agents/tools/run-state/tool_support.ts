@@ -1,8 +1,11 @@
-import type { AiInvocationEvent } from "../../runs/invocations/invocation_types";
-import { publishLocalRunEvent } from "../../runs/local-run/local_run_events";
-import { LocalToolRejected, type LocalToolRequest } from "../host";
+import type { AiInvocationEvent } from "@/features/agents/runs/invocations/invocation_types";
+import { publishLocalRunEvent } from "@/features/agents/runs/local-run/local_run_events";
+import { LocalToolRejected, type LocalToolRequest } from "@/features/agents/tools/host";
 import { RunStateError } from "./documents";
-import { runContext, type RunContextOfChat as RunContext } from "../run_contexts";
+import {
+  runContext,
+  type RunContextOfChat as RunContext,
+} from "@/features/agents/tools/run_contexts";
 import { matchesSchema, type Schema } from "./schemas";
 
 type WithoutId<Event> = Event extends { id: string } ? Omit<Event, "id"> : never;

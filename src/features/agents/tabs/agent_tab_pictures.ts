@@ -1,5 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import { setViewPicture, viewOfTab } from "../agent-browser/agent_browser_store";
+import { setViewPicture, viewOfTab } from "@/features/agents/agent-browser/agent_browser_store";
 import { agentTab } from "./agent_tabs";
 
 const PICTURE_EVERY_MS = 1_500;

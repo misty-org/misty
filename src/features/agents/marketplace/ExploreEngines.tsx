@@ -6,7 +6,7 @@ import {
   type EngineId,
 } from "@/features/engine-config/channels";
 import {
-  cliApi,
+  cliAPI,
   CliUpdateDialog,
   refreshCliStatus,
   SignInButton,
@@ -37,8 +37,8 @@ import {
   StoreSheetSection,
   StoreSkeleton,
 } from "@misty/ui";
-import { listEngines } from "../engines/engines_api";
-import { usePersonalAgentsStore } from "../personal/personal_agents_store";
+import { listEngines } from "@/features/agents/engines/engines_api";
+import { usePersonalAgentsStore } from "@/features/agents/personal/personal_agents_store";
 import {
   installRouteText,
   useRegistryEngineIds,
@@ -91,16 +91,15 @@ function useEngine(engine: CatalogEngine) {
     action = { label: "Get", variant: "get", disabled: busy, onClick: () => void flow.begin() };
   else if (canUpdate)
     action = { label: "Update", variant: "get", disabled: busy, onClick: () => void flow.begin() };
-  const by = engine.maker ? `, by ${engine.maker}` : "";
-  let line = installed ? `Ready${by}` : `Not installed${by}`;
+  let line = installed ? "Ready" : "Not installed";
   let state: "on" | "waiting" | "off" = installed ? "on" : "off";
   if (updating) {
     line = installed ? "Updating" : "Installing";
     state = "waiting";
   } else if (signedOut) {
-    line = `Signed out${by}`;
+    line = "Signed out";
     state = "off";
-  } else if (installed && signIn?.signedIn) line = `Signed in${by}`;
+  } else if (installed && signIn?.signedIn) line = "Signed in";
   const dialogs = (
     <>
       <CliUpdateDialog engine={engine.id} flow={flow} />
@@ -346,7 +345,7 @@ function EngineSheetBody({ engine, onClose }: { engine: CatalogEngine; onClose: 
         what={uninstallText(removeKind ?? "misty", engine.name)}
         confirmLabel="Uninstall"
         onConfirm={async () => {
-          await cliApi.remove(engine.id);
+          await cliAPI.remove(engine.id);
           await refreshCliStatus(engine.id);
           void listEngines();
         }}

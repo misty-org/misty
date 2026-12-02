@@ -1,8 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { SpaceEvent } from "../api/dto/core";
-import { refreshSpaceResource, setSpaceResource, useSpaceResource } from "../api/space_resource";
-import { spaceTaskEvent } from "../list/apply_realtime_event";
-import { tasksApi } from "./tasks_api";
+import type { SpaceEvent } from "@/features/spaces/api/dto/core";
+import {
+  refreshSpaceResource,
+  setSpaceResource,
+  useSpaceResource,
+} from "@/features/spaces/api/space_resource";
+import { spaceTaskEvent } from "@/features/spaces/list/apply_realtime_event";
+import { tasksAPI } from "./tasks_api";
 import {
   taskIsOpen,
   type ProjectSetup,
@@ -73,14 +77,14 @@ export function useTaskEvents(spaceId: string, onEvent: (event: SpaceEvent) => v
 
 export function useTasksData(spaceId: string) {
   const projects = useSpaceResource(projectsKey(spaceId), () =>
-    tasksApi.projects(spaceId).then((result) => result.projects),
+    tasksAPI.projects(spaceId).then((result) => result.projects),
   );
-  const open = useSpaceResource<OpenTasks>(openKey(spaceId), () => tasksApi.openTasks(spaceId));
+  const open = useSpaceResource<OpenTasks>(openKey(spaceId), () => tasksAPI.openTasks(spaceId));
   const labels = useSpaceResource(labelsKey(spaceId), () =>
-    tasksApi.labels(spaceId).then((result) => result.labels),
+    tasksAPI.labels(spaceId).then((result) => result.labels),
   );
   const setups = useSpaceResource(setupsKey(spaceId), () =>
-    tasksApi.setups(spaceId).then((result) => result.setups),
+    tasksAPI.setups(spaceId).then((result) => result.setups),
   );
   const [closed, setClosed] = useState<ClosedPages>({});
   const [archived, setArchived] = useState<Record<string, SpaceTask[]>>({});
@@ -95,7 +99,7 @@ export function useTasksData(spaceId: string) {
       setClosed((previous) => placeClosed(previous, task));
       setArchived((previous) => placeArchived(previous, task));
       void refreshSpaceResource(projectsKey(spaceId), () =>
-        tasksApi.projects(spaceId).then((result) => result.projects),
+        tasksAPI.projects(spaceId).then((result) => result.projects),
       );
     } else if (event.type === "task.removed") {
       const id = String(event.payload.task_id ?? event.entity_id ?? "");
@@ -123,7 +127,7 @@ export function useTasksData(spaceId: string) {
     async (projectId: string, more = false) => {
       const before = more ? closed[projectId]?.next : undefined;
       if (more && !before) return;
-      const page = await tasksApi.closedTasks(spaceId, projectId, before);
+      const page = await tasksAPI.closedTasks(spaceId, projectId, before);
       setClosed((previous) => ({
         ...previous,
         [projectId]: {
@@ -137,7 +141,7 @@ export function useTasksData(spaceId: string) {
 
   const loadArchived = useCallback(
     async (projectId: string) => {
-      const page = await tasksApi.archivedTasks(spaceId, projectId);
+      const page = await tasksAPI.archivedTasks(spaceId, projectId);
       setArchived((previous) => ({ ...previous, [projectId]: page.tasks }));
     },
     [spaceId],
@@ -169,7 +173,7 @@ export function useTasksData(spaceId: string) {
         optimistic.assignee_agent_id = change.assignee_agent_id;
       if (Object.keys(optimistic).length) patchLocal(task.id, optimistic);
       try {
-        const saved = await tasksApi.updateTask(spaceId, task.id, change);
+        const saved = await tasksAPI.updateTask(spaceId, task.id, change);
         setSpaceResource<OpenTasks>(openKey(spaceId), (previous) => ({
           tasks: placeTask(previous?.tasks ?? [], saved),
         }));

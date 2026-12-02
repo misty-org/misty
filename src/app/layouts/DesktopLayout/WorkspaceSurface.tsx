@@ -4,7 +4,7 @@ import {
   useWorkspaceStore,
   type WorkspaceView,
 } from "@/features/app-windows";
-import { RenderErrorBoundary } from "../RenderErrorBoundary";
+import { RenderErrorBoundary } from "@/app/layouts/RenderErrorBoundary";
 import { QuietPane } from "@misty/ui";
 import {
   loadAgentsSurface,

@@ -1,5 +1,5 @@
 import { appZoomFromStoredScale, appZoomStoredDefault } from "@/shared/hooks/use_app_zoom";
-import { booleanSetting, numberSetting, stringSetting } from "../settings_values";
+import { booleanSetting, numberSetting, stringSetting } from "@/features/settings/settings_values";
 import type { AppThemeMode } from "./app_theme";
 import type { NightLightMode } from "./night_light";
 export const settingsBoolean = booleanSetting;

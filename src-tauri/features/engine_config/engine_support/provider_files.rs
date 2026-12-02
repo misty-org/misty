@@ -107,10 +107,7 @@ fn channel_field(engine: &str, provider: &Value, field: &str) -> Option<String> 
     channel_env_maps(provider).find_map(|map| non_empty_str(map.get(var)))
 }
 
-pub fn channel_env(
-    engine: &str,
-    provider: &Value,
-) -> Result<HashMap<String, String>, String> {
+pub fn channel_env(engine: &str, provider: &Value) -> Result<HashMap<String, String>, String> {
     let mut out: HashMap<String, String> = HashMap::new();
     let mut seen = HashSet::new();
     for map in channel_env_maps(provider) {

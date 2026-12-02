@@ -12,11 +12,13 @@ const mocks = vi.hoisted(() => ({
   dialog: vi.fn(),
 }));
 
-vi.mock("../sessions/auth_state", () => ({ useAuth: () => ({ user: mocks.user }) }));
-vi.mock("@/features/account/api/api", () => ({
-  accountApi: { me: async () => ({ provider: "google" }) },
+vi.mock("@/features/account/sessions/auth_state", () => ({
+  useAuth: () => ({ user: mocks.user }),
 }));
-vi.mock("../export/AccountExportDialog", () => ({
+vi.mock("@/features/account/api/api", () => ({
+  accountAPI: { me: async () => ({ provider: "google" }) },
+}));
+vi.mock("@/features/account/export/AccountExportDialog", () => ({
   AccountExportDialog: (props: { open: boolean; google: boolean }) => {
     mocks.dialog(props);
     return props.open ? <div data-testid="export-dialog" /> : null;

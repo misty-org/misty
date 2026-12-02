@@ -102,7 +102,16 @@ describe("what speech this computer has", () => {
     host.emit("misty://models-changed", {});
     await waitFor(() => expect(result.current?.recognition).toBe(false));
     unmount();
-    await waitFor(() => expect(host.count("misty://apps-changed")).toBe(0));
+    const asked = calls("speech_support").length;
+    const more = [renderHook(() => useSpeechSupport()), renderHook(() => useSpeechSupport())];
+    expect(more.map(({ result }) => result.current)).toEqual([
+      { recognition: false, speaking: true },
+      { recognition: false, speaking: true },
+    ]);
+    expect(host.count("misty://models-changed")).toBe(1);
+    expect(host.count("misty://apps-changed")).toBe(1);
+    expect(calls("speech_support")).toHaveLength(asked);
+    for (const hook of more) hook.unmount();
   });
 });
 

@@ -18,7 +18,7 @@ import {
   Tooltip,
   useNotice,
 } from "@misty/ui";
-import { errorText } from "../project_api";
+import { errorText } from "@/features/agents/context-panel/project_api";
 import {
   createLaunchScriptEntry,
   useLaunchScripts,

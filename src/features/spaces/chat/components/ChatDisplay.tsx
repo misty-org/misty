@@ -2,9 +2,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 import { ChannelDivider } from "@misty/ui";
 
-import { memberPicture } from "../../members/member_pictures";
-import { useSpacesStore } from "../../list/use_spaces_store";
-import type { SpaceMessage } from "../../api/dto/entities";
+import { memberPicture } from "@/features/spaces/members/member_pictures";
+import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
+import type { SpaceMessage } from "@/features/spaces/api/dto/entities";
 import { isAgentAuthoredMessage } from "./message_text";
 import { avatarOutline } from "@/shared/lib/avatar_decoration";
 import { usePicturePreviews } from "@/shared/lib/picture_previews";

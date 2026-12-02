@@ -1,6 +1,6 @@
 // Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong).
 import type { IBufferRange, ILink, ILinkProvider, Terminal } from "@xterm/xterm";
-import { filesApi } from "../files/files_api";
+import { filesAPI } from "@/features/agents/context-panel/files/files_api";
 
 const PATH_CANDIDATE = /(?:[A-Za-z]:[\\/](?![\\/])|\/)[^\s`"'<>|]+(?: [^\s`"'<>|]+)*/g;
 
@@ -50,7 +50,7 @@ export async function probePath(path: string): Promise<{ isDir: boolean } | null
   if (!split) return null;
   const [parent, name] = split;
   try {
-    const entries = await filesApi.listDir(parent);
+    const entries = await filesAPI.listDir(parent);
     const found = entries.find((entry) => entry.name === name);
     return found ? { isDir: found.isDir } : null;
   } catch {

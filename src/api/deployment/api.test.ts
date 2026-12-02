@@ -22,20 +22,20 @@ describe("hosted deployment routing", () => {
   beforeEach(() => localStorage.clear());
 
   it("uses the loopback Go API for desktop development until a server is chosen", async () => {
-    expect(await deployment.resolveApiBase()).toBe("http://127.0.0.1:8081/v1");
+    expect(await deployment.resolveAPIBase()).toBe("http://127.0.0.1:8081/v1");
     expect(choice.useServerChoice.getState()).toMatchObject({ loaded: true, choice: null });
   });
 
   it("uses the server this device chose, and none when browsing only", async () => {
     await choice.saveServerChoice({ mode: "server", url: "https://misty.example.org/v1" });
-    expect(await deployment.resolveApiBase()).toBe("https://misty.example.org/v1");
-    expect(deployment.resolveHostedApiBase()).toBe("https://misty.example.org/v1");
+    expect(await deployment.resolveAPIBase()).toBe("https://misty.example.org/v1");
+    expect(deployment.resolveHostedAPIBase()).toBe("https://misty.example.org/v1");
     expect(saved.state).toEqual({
       version: 1,
       choice: { mode: "server", url: "https://misty.example.org/v1" },
     });
     await choice.saveServerChoice({ mode: "none" });
-    expect(await deployment.resolveApiBase()).toBe("");
+    expect(await deployment.resolveAPIBase()).toBe("");
   });
 
   it("forgets a saved server a release build can't use", async () => {
@@ -44,7 +44,7 @@ describe("hosted deployment routing", () => {
     vi.resetModules();
     const release = await import("@/api/deployment/server_choice");
     expect(await release.loadServerChoice()).toBeNull();
-    expect(release.currentApiBase()).toBe("");
+    expect(release.currentAPIBase()).toBe("");
     vi.unstubAllEnvs();
   });
 

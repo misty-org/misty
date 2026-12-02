@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { ApiRequestError } from "@/api/client/errors";
+import { APIRequestError } from "@/api/client/errors";
 
 const mocks = vi.hoisted(() => ({ apiRequest: vi.fn() }));
 
@@ -7,7 +7,7 @@ vi.mock("@/api/client/request", () => ({ apiRequest: mocks.apiRequest }));
 
 import { accountExportError, requestAccountExport } from "./account_export";
 
-const refused = () => new ApiRequestError("refused", 401, "account_reauthentication_failed", "{}");
+const refused = () => new APIRequestError("refused", 401, "account_reauthentication_failed", "{}");
 const sent = (call: number) => JSON.parse(mocks.apiRequest.mock.calls[call]![1].body as string);
 
 describe("account export", () => {

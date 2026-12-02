@@ -51,7 +51,7 @@ vi.mock("@/features/direct", () => {
       Boolean((direct.local.closedAgents as Record<string, string>)[id]),
     closeAgentDm: direct.closeAgentDm,
     closeDm: direct.closeDm,
-    directApi: { leaveDm: direct.leaveDm, deleteDm: direct.deleteDm },
+    directAPI: { leaveDm: direct.leaveDm, deleteDm: direct.deleteDm },
     dmClosed: (dm: Dm) => Boolean(direct.local.closed[dm.id]),
     dmMembersName: membersName,
     dmName: (dm: Dm, me?: string) =>

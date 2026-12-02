@@ -3,7 +3,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 
 const rows = new Map<string, string>();
 const key = (kind: string, id: string) => `${kind}:${id}`;
-vi.mock("../conversations/state/local_chats", () => ({
+vi.mock("@/features/agents/conversations/state/local_chats", () => ({
   localDocuments: {
     list: async (_account: string, kind: string) =>
       [...rows].filter(([at]) => at.startsWith(`${kind}:`)).map(([, row]) => row),
@@ -22,7 +22,7 @@ vi.mock("../conversations/state/local_chats", () => ({
     remove: async (_account: string, kind: string, id: string) => void rows.delete(key(kind, id)),
   },
 }));
-vi.mock("../engines/engines_api", () => ({
+vi.mock("@/features/agents/engines/engines_api", () => ({
   listEngines: async () => [],
   mistyEngine: "misty",
 }));
@@ -33,9 +33,9 @@ vi.mock("@/shared/platform/native_invoke", () => ({
 
 import { useSpaceWindowStore } from "@/features/app-windows";
 import { useSpacesStore } from "@/features/spaces/core";
-import { listPersonalAgents, personalAgentsApi } from "./personal_agents_api";
+import { listPersonalAgents, personalAgentsAPI } from "./personal_agents_api";
 import { usePersonalAgentsStore } from "./personal_agents_store";
-import { HomeSpaceGone, runHomeSpace } from "../runs/local-run/run_space";
+import { HomeSpaceGone, runHomeSpace } from "@/features/agents/runs/local-run/run_space";
 
 const input = {
   name: "Reviewer",
@@ -64,17 +64,17 @@ beforeEach(() => {
 it("makes a new agent in the Space the window shows", async () => {
   useSpaceWindowStore.setState({ personalSpaceId: "own", personalSpaceOwner: "acct" });
   window("team", "team");
-  const made = await personalAgentsApi.save(input);
+  const made = await personalAgentsAPI.save(input);
   expect(made.space_id).toBe("team");
 });
 
 it("makes a new agent in Personal while the window shows Personal", async () => {
   useSpaceWindowStore.setState({ personalSpaceId: "own", personalSpaceOwner: "acct" });
-  const made = await personalAgentsApi.save(input);
+  const made = await personalAgentsAPI.save(input);
   expect(made.space_id).toBe("own");
 });
 
-const homedIn = (spaceId: string) => personalAgentsApi.save(input, undefined, { spaceId });
+const homedIn = (spaceId: string) => personalAgentsAPI.save(input, undefined, { spaceId });
 
 const unplaced = () =>
   rows.set(
@@ -115,7 +115,7 @@ it("never takes another account's own Space", async () => {
 it("keeps an agent in the Space it was made in", async () => {
   const made = await homedIn("other");
   window("team", "team");
-  const saved = await personalAgentsApi.save(
+  const saved = await personalAgentsAPI.save(
     { ...input, space_id: "team", version: made.version } as typeof input,
     made.id,
   );

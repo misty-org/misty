@@ -10,7 +10,7 @@ import {
 import { personInitials } from "@/shared/lib/person_initials";
 import { avatarOutline } from "@/shared/lib/avatar_decoration";
 import { personTone } from "@/shared/lib/person_tone";
-import { directApi, type Person } from "./api";
+import { directAPI, type Person } from "./api";
 import { dmPath, reloadDms } from "./direct_data";
 import { useCustomStatus, usePresence } from "./status_store";
 
@@ -18,7 +18,7 @@ export function useOpenDm() {
   const navigate = useNavigate();
   return async (userId: string) => {
     try {
-      const dm = await directApi.openDm(userId);
+      const dm = await directAPI.openDm(userId);
       await reloadDms().catch(() => undefined);
       navigate(dmPath(dm.id));
     } catch (reason) {

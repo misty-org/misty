@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { ChannelMessage, TurnStatus } from "@misty/ui";
-import { doingLabel } from "../../list/member_agents";
-import type { AgentInChannel } from "../hooks/use_agents_in_channel";
+import { doingLabel } from "@/features/spaces/list/member_agents";
+import type { AgentInChannel } from "@/features/spaces/chat/hooks/use_agents_in_channel";
 import { ChatAgentAvatar } from "./ChatAvatar";
 
 const time = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });

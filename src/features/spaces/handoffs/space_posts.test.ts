@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { SpaceMessage } from "../api/dto/entities";
+import type { SpaceMessage } from "@/features/spaces/api/dto/entities";
 import {
   handoffBody,
   handoffIsFor,

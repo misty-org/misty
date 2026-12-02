@@ -18,7 +18,7 @@ const mocks = vi.hoisted(() => ({
 let mockAccounts: Array<{ id: string; email: string; username: string }> = [];
 
 vi.mock("@/features/account/api/api", () => ({
-  accountApi: { googleAvailable: async () => ({ enabled: false }) },
+  accountAPI: { googleAvailable: async () => ({ enabled: false }) },
 }));
 
 vi.mock("react-router-dom", async () => {
@@ -29,7 +29,7 @@ vi.mock("react-router-dom", async () => {
   };
 });
 
-vi.mock("../AuthContext", () => ({
+vi.mock("@/features/account/AuthContext", () => ({
   useAuth: () => ({
     accounts: mockAccounts,
     user: mocks.user,
@@ -40,14 +40,14 @@ vi.mock("../AuthContext", () => ({
   }),
 }));
 
-vi.mock("../sessions/use_account_store", () => ({
+vi.mock("@/features/account/sessions/use_account_store", () => ({
   accountSignIn: mocks.accountSignIn,
 }));
 
 import { NoticeViewport } from "@misty/ui";
 import SignIn from "./SignInPage";
-import { useSetupStore } from "../setup/use_setup_store";
-import { SavedAccountSessionUnavailableError } from "../sessions/session_errors";
+import { useSetupStore } from "@/features/account/setup/use_setup_store";
+import { SavedAccountSessionUnavailableError } from "@/features/account/sessions/session_errors";
 
 function setInputValue(input: HTMLInputElement, value: string) {
   const valueSetter = Object.getOwnPropertyDescriptor(

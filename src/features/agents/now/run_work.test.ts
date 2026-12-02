@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { AiInvocationEvent } from "../runs/invocations/invocation_event_types";
+import type { AiInvocationEvent } from "@/features/agents/runs/invocations/invocation_event_types";
 import { claimedFiles, claimIdleMs, nextRunWork, relativeToFolders, writesFile } from "./run_work";
 
 const started = (toolName: string, path?: string) =>

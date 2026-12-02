@@ -19,7 +19,7 @@ import { useRef } from "react";
 import { useFileDropZone } from "@/shared/hooks/use_file_drop_zone";
 import { pickFiles } from "@/shared/lib/file_pick";
 import { validateMistyImage } from "./misty_image_values";
-import type { MistyImageAttachment } from "../state/conversation_types";
+import type { MistyImageAttachment } from "@/features/agents/conversations/state/conversation_types";
 
 const ATTACHABLE = "image/jpeg,image/png,image/webp,.pdf,.docx,.txt,.md,.csv,.json";
 

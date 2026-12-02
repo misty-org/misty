@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
-import { deviceAgentOperations } from "../../personal/device_agent_tools";
+import { deviceAgentOperations } from "@/features/agents/personal/device_agent_tools";
 
 const nativeList = readFileSync("src-tauri/tauri-permissions/actions/agent_jobs.in", "utf8");
 const listed = new Set([...nativeList.matchAll(/^\s*"([^"]+)",$/gm)].map((match) => match[1]));

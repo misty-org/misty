@@ -9,7 +9,7 @@ import type { AgentProfile } from "@/shared/schemas";
 import { atlasBackgroundPosition } from "./pet_atlas";
 import { normalizePetScale } from "./pet_scale";
 import { derivePetStates } from "./pet_state";
-import { petErrorMessage, petsApi } from "./pets_api";
+import { petErrorMessage, petsAPI } from "./pets_api";
 
 const now = Date.parse("2026-11-30T12:00:00Z");
 
@@ -141,14 +141,14 @@ describe("the pets api", () => {
   beforeEach(() => vi.mocked(invoke).mockClear());
 
   it("calls the native commands", async () => {
-    await petsApi.list();
-    await petsApi.settings();
-    await petsApi.getPackage("cat");
-    await petsApi.importPet();
-    await petsApi.remove("cat");
-    await petsApi.select("dog");
-    await petsApi.setVisible(true);
-    await petsApi.setScale(1.25);
+    await petsAPI.list();
+    await petsAPI.settings();
+    await petsAPI.getPackage("cat");
+    await petsAPI.importPet();
+    await petsAPI.remove("cat");
+    await petsAPI.select("dog");
+    await petsAPI.setVisible(true);
+    await petsAPI.setScale(1.25);
     const next = {
       sessionKey: null,
       sessionName: null,
@@ -156,9 +156,9 @@ describe("the pets api", () => {
       activity: "idle" as const,
       changedAt: 1,
     };
-    await petsApi.setState(next);
-    await petsApi.overlayState();
-    await petsApi.savePosition({ x: 1, y: 2 });
+    await petsAPI.setState(next);
+    await petsAPI.overlayState();
+    await petsAPI.savePosition({ x: 1, y: 2 });
     expect(vi.mocked(invoke).mock.calls).toEqual([
       ["pet_list", undefined],
       ["pet_settings", undefined],

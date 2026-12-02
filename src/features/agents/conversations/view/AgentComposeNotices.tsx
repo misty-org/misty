@@ -1,9 +1,9 @@
 import { Reply, X } from "lucide-react";
-import type { GlobalAiConversation } from "../state/conversation_types";
-import { useMistyStore } from "../state/use_misty_store";
-import { needsDefaultEngine, openEngineSettings } from "../../engines/engine_needed";
+import type { GlobalAiConversation } from "@/features/agents/conversations/state/conversation_types";
+import { useMistyStore } from "@/features/agents/conversations/state/use_misty_store";
+import { needsDefaultEngine, openEngineSettings } from "@/features/agents/engines/engine_needed";
 import { IconButton, Surface, Text } from "@misty/ui";
-import { ErrorNotice } from "../ErrorNotice";
+import { ErrorNotice } from "@/features/agents/conversations/ErrorNotice";
 
 export function AgentComposeError({
   error,

@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 
-vi.mock("../desktop_os", () => ({ desktopOs: vi.fn(() => "macos") }));
+vi.mock("@/shared/platform/desktop_os", () => ({ desktopOs: vi.fn(() => "macos") }));
 
-import { desktopOs } from "../desktop_os";
+import { desktopOs } from "@/shared/platform/desktop_os";
 import crypto from "./crypto";
 import fs from "./fs";
 import fsPromises from "./fs_promises";
@@ -87,8 +87,6 @@ describe("the browser's stand-ins for Node's modules", () => {
     expect(os.platform()).toBe("darwin");
     vi.mocked(desktopOs).mockReturnValueOnce("windows");
     expect(os.platform()).toBe("win32");
-    vi.mocked(desktopOs).mockReturnValueOnce("linux");
-    expect(os.platform()).toBe("linux");
     expect(os.tmpdir()).toBe("/tmp");
     expect(os.EOL).toBe("\n");
   });

@@ -82,8 +82,8 @@ vi.mock("@tauri-apps/api/webview", () => ({
   getCurrentWebview: () => ({ listen: async () => () => undefined }),
 }));
 vi.mock("@tauri-apps/api/event", () => ({ listen: async () => () => undefined }));
-vi.mock("../personal/personal_agents_api", () => ({
-  personalAgentsApi: {
+vi.mock("@/features/agents/personal/personal_agents_api", () => ({
+  personalAgentsAPI: {
     save: vi.fn(async (input: Record<string, unknown>) => {
       calls.push({ command: "agent_save", args: input });
       return { ...input, id: "agent-1" };

@@ -14,7 +14,7 @@ vi.mock("./local_run_events", () => ({
 }));
 
 import { rows } from "@/features/agents/tools/run-state/fake_misty_db.test_support";
-import type { AiSelectionSnapshot } from "../invocations/invocation_types";
+import type { AiSelectionSnapshot } from "@/features/agents/runs/invocations/invocation_types";
 import { inferredArtifactKind } from "./artifact_specs";
 import {
   ArtifactRefused,

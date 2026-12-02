@@ -89,7 +89,8 @@ function dateMatches(day: string | undefined, filter: SubjectFilter, weekStart: 
     else if (condition.kind === "on") checks.push(day === condition.day);
     else if (condition.kind === "before") checks.push(day < condition.day);
     else if (condition.kind === "after") checks.push(day > condition.day);
-    else checks.push(day >= condition.from && day <= condition.to);
+    else if (condition.kind === "between")
+      checks.push(day >= condition.from && day <= condition.to);
   }
   return checks.some(Boolean);
 }

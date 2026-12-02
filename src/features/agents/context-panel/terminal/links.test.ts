@@ -18,8 +18,8 @@ const mocks = vi.hoisted(() => ({
   dirs: new Map<string, { name: string; isDir: boolean }[]>(),
   listDir: vi.fn(),
 }));
-vi.mock("../files/files_api", () => ({
-  filesApi: {
+vi.mock("@/features/agents/context-panel/files/files_api", () => ({
+  filesAPI: {
     listDir: (path: string) => {
       mocks.listDir(path);
       const entries = mocks.dirs.get(path.replace(/\\/g, "/").replace(/\/+$/, "").toLowerCase());

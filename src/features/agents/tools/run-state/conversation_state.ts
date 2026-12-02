@@ -6,7 +6,7 @@ import type {
   ConversationCollaboration,
   ConversationMode,
   PermissionMode,
-} from "../../plans/plan_types";
+} from "@/features/agents/plans/plan_types";
 import { changeDocument, readDocument } from "./documents";
 
 export interface StoredQuestionSet extends AgentQuestionSet {

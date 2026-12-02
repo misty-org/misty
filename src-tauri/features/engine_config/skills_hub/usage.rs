@@ -15,8 +15,7 @@ use super::target_sync::*;
 use super::updates_popular::*;
 
 pub(super) fn claude_projects_dir() -> PathBuf {
-    crate::support::engine_home(Some("CLAUDE_CONFIG_DIR"), ".claude")
-        .join("projects")
+    crate::support::engine_home(Some("CLAUDE_CONFIG_DIR"), ".claude").join("projects")
 }
 
 pub(super) struct TranscriptFile {

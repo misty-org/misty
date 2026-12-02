@@ -78,7 +78,7 @@ it("places a lifted pane on the indicated side even inside the former center swa
 });
 
 it("commits a right-side drop through the real workspace store", async () => {
-  const { useWorkspaceStore } = await import("../tabs/use_workspace_store");
+  const { useWorkspaceStore } = await import("@/features/app-windows/tabs/use_workspace_store");
   const store = useWorkspaceStore.getState();
   store.reset();
   const leftId = useWorkspaceStore.getState().layout.focusedPaneId;

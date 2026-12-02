@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("./api", async (original) => ({
   ...(await original<object>()),
-  directApi: {
+  directAPI: {
     dms: vi.fn(async () => []),
     friends: vi.fn(),
     renameGroupDm: vi.fn(),
@@ -11,7 +11,7 @@ vi.mock("./api", async (original) => ({
 }));
 
 import { peekSpaceResource, setSpaceResource } from "@/features/spaces";
-import { directApi, type DirectConversation, type FriendsList, type Person } from "./api";
+import { directAPI, type DirectConversation, type FriendsList, type Person } from "./api";
 import {
   dmName,
   isDmId,
@@ -23,7 +23,7 @@ import {
 } from "./direct_data";
 import { renameDm } from "./dm_local";
 
-const api = vi.mocked(directApi);
+const api = vi.mocked(directAPI);
 
 const person = (user_id: string, username: string): Person => ({
   user_id,

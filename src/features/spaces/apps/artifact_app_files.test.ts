@@ -11,15 +11,18 @@ const mocks = vi.hoisted(() => ({
   now: { artifacts: [] as unknown[] },
 }));
 
-vi.mock("../api/artifacts", () => ({ artifactsApi: mocks.api }));
-vi.mock("../artifacts/use_space_artifacts", () => ({
+vi.mock("@/features/spaces/api/artifacts", () => ({ artifactsAPI: mocks.api }));
+vi.mock("@/features/spaces/artifacts/use_space_artifacts", () => ({
   loadSpaceArtifacts: mocks.load,
   spaceArtifactsNow: () => mocks.now,
 }));
 
-import { SpaceRequestError } from "../api/api";
-import { announceArtifact, announceArtifactDeleted } from "../artifacts/artifact_events";
-import type { Artifact } from "../artifacts/artifact_types";
+import { SpaceRequestError } from "@/features/spaces/api/api";
+import {
+  announceArtifact,
+  announceArtifactDeleted,
+} from "@/features/spaces/artifacts/artifact_events";
+import type { Artifact } from "@/features/spaces/artifacts/artifact_types";
 import {
   artifactFileRef,
   artifactHostError,
@@ -55,7 +58,11 @@ function artifact(id: string, name: string, more: Partial<Artifact> = {}): Artif
 function setup() {
   const host = { pickFiles: vi.fn(), saved: vi.fn(), openRoute: vi.fn() };
   const files = createArtifactFileCalls(SPACE, "sketch", host);
-  return { host, files, call: (name: string, params: Record<string, unknown> = {}) => files.calls[name]!(params) };
+  return {
+    host,
+    files,
+    call: (name: string, params: Record<string, unknown> = {}) => files.calls[name]!(params),
+  };
 }
 
 beforeEach(() => {
@@ -159,9 +166,9 @@ describe("uploading and saving", () => {
     mocks.api.saveVersion.mockRejectedValue(new SpaceRequestError("gone", 404));
     const { call, host } = setup();
     await call("files.save", { name: "doc.txt", data: new Uint8Array([1]) });
-    await expect(call("files.save", { name: "doc.txt", data: new Uint8Array([2]) })).resolves.toMatchObject(
-      { id: "doc-2" },
-    );
+    await expect(
+      call("files.save", { name: "doc.txt", data: new Uint8Array([2]) }),
+    ).resolves.toMatchObject({ id: "doc-2" });
     expect(host.saved.mock.calls.map(([, how]) => how)).toEqual(["new", "new"]);
   });
 
@@ -241,7 +248,9 @@ describe("watching files", () => {
     announceArtifactDeleted(SPACE, "never-seen");
     stop();
     announceArtifact(artifact("d", "late.png"));
-    expect(seen.map((change) => [change.kind, "file" in change ? change.file.id : change.id])).toEqual([
+    expect(
+      seen.map((change) => [change.kind, "file" in change ? change.file.id : change.id]),
+    ).toEqual([
       ["changed", "a"],
       ["added", "b"],
       ["removed", "b"],
@@ -273,14 +282,14 @@ describe("artifact file store", () => {
     mocks.api.content.mockResolvedValue(new Blob(["abc"]));
     expect(new TextDecoder().decode(await store.read(entry))).toBe("abc");
     mocks.api.saveVersion.mockResolvedValue(artifact("a", "a.png", { current_version: 3 }));
-    expect((await store.write(entry, new Uint8Array([1]))).version).toBe(3);
+    expect((await store.write(entry, new Uint8Array([1]), 1)).version).toBe(3);
     mocks.api.create.mockResolvedValue(artifact("b", "copy.png"));
     await store.copy(entry, "copy.png", new Uint8Array([1]));
     expect(mocks.api.create).toHaveBeenCalledWith(SPACE, "copy.png", expect.anything(), {
       mime: "image/png",
     });
-    await expect(store.versions("a")).resolves.toEqual({ version: 3, content_version: 3 });
-    expect(store.ref(entry)).toMatchObject({ id: "a", mime: "image/png" });
+    await expect(store.versions!("a")).resolves.toEqual({ version: 3, content_version: 3 });
+    expect(store.ref!(entry)).toMatchObject({ id: "a", mime: "image/png" });
   });
 
   it("finds nothing for a missing artifact and passes on other failures", async () => {
@@ -290,13 +299,13 @@ describe("artifact file store", () => {
     mocks.api.get.mockRejectedValueOnce(new SpaceRequestError("no", 403));
     await expect(store.entry("x")).rejects.toMatchObject({ code: "permission_denied" });
     mocks.api.get.mockResolvedValueOnce(artifact("x", "x.txt", { current_version: 5 }));
-    await expect(store.versions("x")).resolves.toEqual({ version: 5, content_version: 5 });
+    await expect(store.versions!("x")).resolves.toEqual({ version: 5, content_version: 5 });
   });
 
   it("describes an entry it hasn't seen from the entry itself", () => {
     const store = artifactFileStore(SPACE);
     expect(
-      store.ref({
+      store.ref!({
         id: "q",
         path: "/q.bin",
         name: "q.bin",

@@ -1,8 +1,8 @@
 import { render, renderHook, screen } from "@testing-library/react";
 import { createElement } from "react";
 import { describe, expect, it } from "vitest";
-import type { FilesPlace } from "../model";
-import { noFilters } from "../search_filters";
+import type { FilesPlace } from "@/features/spaces/file-manager/model";
+import { noFilters } from "@/features/spaces/file-manager/search_filters";
 import {
   BrowserStoreContext,
   createBrowserStore,
@@ -128,7 +128,11 @@ describe("browser store context", () => {
   it("reads the store from its pane", () => {
     const store = createBrowserStore(docs, true);
     function Where() {
-      return createElement("span", null, useBrowser((state) => placeLabel(state.place)));
+      return createElement(
+        "span",
+        null,
+        useBrowser((state) => placeLabel(state.place)),
+      );
     }
     const placeLabel = (place: FilesPlace) => (place.kind === "disk" ? place.path : place.kind);
     render(createElement(BrowserStoreContext.Provider, { value: store }, createElement(Where)));

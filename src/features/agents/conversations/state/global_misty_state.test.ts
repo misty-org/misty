@@ -1,7 +1,7 @@
 import "./global_misty_state.test_fixtures";
-import { aiSurfaceApi } from "@/features/agents/runs/invocations";
+import { aiSurfaceAPI } from "@/features/agents/runs/invocations";
 import { assertMistyAvailable } from "./availability";
-import { requestHostContext } from "../context/context_bridge";
+import { requestHostContext } from "@/features/agents/conversations/context/context_bridge";
 import { useMistyStore } from "./use_misty_store";
 import { useSpacesStore } from "@/features/spaces";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -22,7 +22,7 @@ describe("Global Misty state", () => {
     });
   });
   it("preserves the draft and prevents model work when Agents admission fails", async () => {
-    const create = vi.spyOn(aiSurfaceApi, "createInvocation");
+    const create = vi.spyOn(aiSurfaceAPI, "createInvocation");
     vi.mocked(assertMistyAvailable).mockRejectedValueOnce(new Error("Agents unavailable"));
     useMistyStore.setState({
       accountId: "account-a",
@@ -39,7 +39,7 @@ describe("Global Misty state", () => {
   });
   it("keeps an explicit selection handoff when the focused view changes", async () => {
     const create = vi
-      .spyOn(aiSurfaceApi, "createInvocation")
+      .spyOn(aiSurfaceAPI, "createInvocation")
       .mockRejectedValueOnce(new Error("stop after admission"));
     const selected = {
       kind: "text" as const,
@@ -119,7 +119,7 @@ describe("Global Misty state", () => {
   });
   it("runs companion calls in the mode they name, without implicit page context", async () => {
     const create = vi
-      .spyOn(aiSurfaceApi, "createInvocation")
+      .spyOn(aiSurfaceAPI, "createInvocation")
       .mockRejectedValueOnce(new Error("stop after admission"));
     useMistyStore.setState({
       accountId: "account-a",
@@ -167,7 +167,7 @@ describe("Global Misty state", () => {
         admit = resolve;
       }),
     );
-    const create = vi.spyOn(aiSurfaceApi, "createInvocation");
+    const create = vi.spyOn(aiSurfaceAPI, "createInvocation");
     useMistyStore.setState({
       accountId: "account-a",
       working: false,
@@ -181,7 +181,7 @@ describe("Global Misty state", () => {
   });
   it("keeps Deep thinking when creating the first conversation", async () => {
     const create = vi
-      .spyOn(aiSurfaceApi, "createInvocation")
+      .spyOn(aiSurfaceAPI, "createInvocation")
       .mockRejectedValueOnce(new Error("stop after admission"));
     useMistyStore.setState({
       accountId: "account-a",
@@ -213,7 +213,7 @@ describe("Global Misty state", () => {
       ],
     });
     const create = vi
-      .spyOn(aiSurfaceApi, "createInvocation")
+      .spyOn(aiSurfaceAPI, "createInvocation")
       .mockRejectedValueOnce(new Error("stop after admission"));
     useMistyStore.setState({
       accountId: "account-a",
@@ -308,7 +308,7 @@ describe("Global Misty state", () => {
   });
   it("uses the originating conversation after workspace preparation changes the active view", async () => {
     const createInvocation = vi
-      .spyOn(aiSurfaceApi, "createInvocation")
+      .spyOn(aiSurfaceAPI, "createInvocation")
       .mockRejectedValueOnce(new Error("stop after admission"));
     const base = {
       title: "Ask",
@@ -359,7 +359,7 @@ describe("Global Misty state", () => {
       ],
     });
     const createInvocation = vi
-      .spyOn(aiSurfaceApi, "createInvocation")
+      .spyOn(aiSurfaceAPI, "createInvocation")
       .mockRejectedValueOnce(new Error("stop after binding"));
     useMistyStore.setState({
       accountId: "account-a",
@@ -473,7 +473,7 @@ describe("Global Misty state", () => {
     expect(useMistyStore.getState().conversations[0].messages).toEqual([]);
   });
   it("authenticates worker resume hints against canonical history without admitting work", async () => {
-    const create = vi.spyOn(aiSurfaceApi, "createInvocation");
+    const create = vi.spyOn(aiSurfaceAPI, "createInvocation");
     const expected = {
       accountId: "account-a",
       agentId: "research",

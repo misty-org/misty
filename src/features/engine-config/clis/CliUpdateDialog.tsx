@@ -3,7 +3,7 @@
 
 import { Check } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
-import { engineName } from "../channels/engines";
+import { engineName } from "@/features/engine-config/channels/engines";
 import {
   Badge,
   Button,

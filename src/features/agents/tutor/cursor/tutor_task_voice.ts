@@ -1,7 +1,7 @@
 import type { AgentProfile } from "@/shared/schemas";
-import { useMistyStore } from "../../conversations/state/use_misty_store";
-import { usePersonalAgentsStore } from "../../personal/personal_agents_store";
-import { agentVoice } from "../../personal/agent_voice";
+import { useMistyStore } from "@/features/agents/conversations/state/use_misty_store";
+import { usePersonalAgentsStore } from "@/features/agents/personal/personal_agents_store";
+import { agentVoice } from "@/features/agents/personal/agent_voice";
 import type { CursorCompanionSession } from "./cursor_companion_session";
 
 function taskAgent(s: CursorCompanionSession, invocationId: string): AgentProfile | undefined {

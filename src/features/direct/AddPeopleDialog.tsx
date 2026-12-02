@@ -16,7 +16,7 @@ import {
   ListRowSkeleton,
   SearchField,
 } from "@misty/ui";
-import { directApi, type DirectConversation, type Person } from "./api";
+import { directAPI, type DirectConversation, type Person } from "./api";
 import { dmPath, reloadDms, reloadFriends, useFriends } from "./direct_data";
 import { Face } from "./FriendsActivity";
 import { statusWords, useCustomStatus, usePresence, useStatusStore } from "./status_store";
@@ -108,8 +108,8 @@ export function AddPeopleDialog({
     setError("");
     try {
       const result = dm
-        ? await directApi.addDmMembers(dm.id, picked)
-        : await directApi.createGroupDm(picked);
+        ? await directAPI.addDmMembers(dm.id, picked)
+        : await directAPI.createGroupDm(picked);
       await reloadDms().catch(() => undefined);
       onOpenChange(false);
       if (result.id !== dm?.id) navigate(dmPath(result.id));

@@ -485,6 +485,7 @@
     "registry_category",
     "registry_find",
     "registry_get",
+    "registry_refresh",
     "tools_list",
     "tool_install",
     "tool_remove",

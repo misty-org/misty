@@ -3,12 +3,12 @@ import { NoticeViewport, TooltipProvider } from "@misty/ui";
 import type { ReactNode } from "react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Source } from "@/features/files";
-import { answer, refuse, resetNative, sent } from "../tests/native";
+import { answer, refuse, resetNative, sent } from "@/features/spaces/file-manager/tests/native";
 
 vi.mock("@/shared/platform/native_invoke", async () => ({
-  invoke: (await import("../tests/native")).invoke,
+  invoke: (await import("@/features/spaces/file-manager/tests/native")).invoke,
 }));
-vi.mock("@/features/agents", () => import("../tests/agents"));
+vi.mock("@/features/agents", () => import("@/features/spaces/file-manager/tests/agents"));
 const links = vi.hoisted(() => ({ openSystemExternalLink: vi.fn(async () => undefined) }));
 vi.mock("@/shared/platform/open_external_link", () => links);
 
@@ -186,7 +186,12 @@ describe("AddLocationDialog", () => {
 
   it("adds a place another computer shares", async () => {
     answer("computers_list", [
-      { device: "d1", name: "Studio", online: true, sources: [{ id: "s1", name: "Music", kind: "folder", records: 1 }] },
+      {
+        device: "d1",
+        name: "Studio",
+        online: true,
+        sources: [{ id: "s1", name: "Music", kind: "folder", records: 1 }],
+      },
       { device: "d2", name: "Old", online: false, sources: [] },
     ]);
     answer("computers_add_source", photos);
@@ -280,7 +285,15 @@ describe("CopiesDialog", () => {
   it("counts files kept elsewhere and lists those only here", async () => {
     answer("sources_copies", {
       places: [
-        { source: "p", name: "Photos", files: 10, checked: 8, elsewhere: 6, alone: 2, aloneBytes: 3000 },
+        {
+          source: "p",
+          name: "Photos",
+          files: 10,
+          checked: 8,
+          elsewhere: 6,
+          alone: 2,
+          aloneBytes: 3000,
+        },
       ],
       onlyHere: [
         { source: "p", sourceName: "Photos", path: "2026/a.jpg", size: 1000 },
@@ -301,7 +314,15 @@ describe("CopiesDialog", () => {
     expect(await screen.findByText("Copies couldn't be checked.")).toBeTruthy();
     answer("sources_copies", {
       places: [
-        { source: "p", name: "Photos", files: 1, checked: 1, elsewhere: 1, alone: 0, aloneBytes: 0 },
+        {
+          source: "p",
+          name: "Photos",
+          files: 1,
+          checked: 1,
+          elsewhere: 1,
+          alone: 0,
+          aloneBytes: 0,
+        },
       ],
       onlyHere: [],
     });

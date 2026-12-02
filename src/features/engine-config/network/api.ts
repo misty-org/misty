@@ -8,7 +8,7 @@ export interface ProxySettings {
   url: string | null;
 }
 
-export const proxyApi = {
+export const proxyAPI = {
   get: () => invoke<ProxySettings>("engine_proxy_get"),
   set: (enabled: boolean, url: string | null) =>
     invoke<ProxySettings>("engine_proxy_set", { enabled, url }),

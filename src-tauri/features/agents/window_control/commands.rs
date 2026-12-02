@@ -1,10 +1,7 @@
 use super::*;
 
 #[tauri::command]
-#[cfg_attr(
-    not(any(target_os = "macos", windows)),
-    allow(unreachable_code)
-)]
+#[cfg_attr(not(any(target_os = "macos", windows)), allow(unreachable_code))]
 pub fn agent_workspace_context(
     app: AppHandle,
     webview: Webview,

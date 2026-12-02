@@ -1,14 +1,19 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { answerFor, registerLocalTools, LocalToolUncertain, type LocalToolRejected } from "../host";
-import { spaceTools } from "../space_tools";
-import { runSpaceId } from "../run_contexts";
+import {
+  answerFor,
+  registerLocalTools,
+  LocalToolUncertain,
+  type LocalToolRejected,
+} from "@/features/agents/tools/host";
+import { spaceTools } from "@/features/agents/tools/space_tools";
+import { runSpaceId } from "@/features/agents/tools/run_contexts";
 import { SPACES, call, refusedWith, serve } from "./test_routes";
 
 vi.mock("@/api/client", async (original) => ({
   ...(await original<object>()),
   apiRequest: vi.fn(),
 }));
-vi.mock("../run_contexts", async (original) => ({
+vi.mock("@/features/agents/tools/run_contexts", async (original) => ({
   ...(await original<object>()),
   runSpaceId: vi.fn(async () => "s1"),
 }));

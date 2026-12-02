@@ -1,5 +1,6 @@
 import { act, cleanup, createEvent, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type * as UiModule from "@misty/ui";
 
 const drops = vi.hoisted(() => ({
   zones: [] as {
@@ -30,7 +31,7 @@ vi.mock("@/shared/platform/native_file_drop", () => ({
 }));
 
 vi.mock("@misty/ui", async (original) => ({
-  ...(await original<typeof import("@misty/ui")>()),
+  ...(await original<typeof UiModule>()),
   usePointerDropTarget: (
     target: { current: HTMLElement | null },
     options: NonNullable<typeof drops.pointer>["options"],

@@ -1,11 +1,11 @@
 import { apiRequest } from "@/api/client";
 import { spacesSnapshot } from "@/features/app-windows";
-import type { AiProgressItem } from "../runs/invocations/invocation_types";
-import type { GlobalAiConversation } from "../conversations/state/conversation_types";
-import { useMistyStore } from "../conversations/state/use_misty_store";
-import { toolParts } from "../progress/progress_timeline";
-import { homeSpaceOf } from "../personal/agent_home_space";
-import { usePersonalAgentsStore } from "../personal/personal_agents_store";
+import type { AiProgressItem } from "@/features/agents/runs/invocations/invocation_types";
+import type { GlobalAiConversation } from "@/features/agents/conversations/state/conversation_types";
+import { useMistyStore } from "@/features/agents/conversations/state/use_misty_store";
+import { toolParts } from "@/features/agents/progress/progress_timeline";
+import { homeSpaceOf } from "@/features/agents/personal/agent_home_space";
+import { usePersonalAgentsStore } from "@/features/agents/personal/personal_agents_store";
 import { continuationOf } from "./continuation";
 
 export type SharedThreadState = "working" | "needs-you" | "resting";
@@ -59,7 +59,7 @@ const spacePath = (spaceId: string) => `/spaces/${encodeURIComponent(spaceId)}`;
 const threadPath = (spaceId: string, threadId: string) =>
   `${spacePath(spaceId)}/agent-threads/${encodeURIComponent(threadId)}`;
 
-export const sharedThreadsApi = {
+export const sharedThreadsAPI = {
   list: (spaceId: string, agentId: string) =>
     apiRequest<{ threads: SharedThread[] }>(
       `${spacePath(spaceId)}/agents/${encodeURIComponent(agentId)}/threads`,
@@ -170,7 +170,7 @@ async function publishChat(chat: GlobalAiConversation, spaceId: string, working:
   const head = `${title}\u0000${state}`;
   if (heads.get(chat.id) !== head) {
     const continued = continuationOf(chat.id);
-    await sharedThreadsApi.put(spaceId, chat.id, {
+    await sharedThreadsAPI.put(spaceId, chat.id, {
       agent_id: chat.agentId ?? "",
       title,
       state,
@@ -183,7 +183,7 @@ async function publishChat(chat: GlobalAiConversation, spaceId: string, working:
   );
   for (let at = 0; at < fresh.length; at += MOST_PER_CALL) {
     const batch = fresh.slice(at, at + MOST_PER_CALL);
-    await sharedThreadsApi.putEntries(spaceId, chat.id, batch);
+    await sharedThreadsAPI.putEntries(spaceId, chat.id, batch);
     for (const entry of batch) sent.set(`${chat.id}\u0000${entry.key}`, entry.body);
   }
 }

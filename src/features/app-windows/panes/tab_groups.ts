@@ -7,7 +7,7 @@ import {
   type WorkspaceLayout,
   type WorkspaceTab,
   type WorkspaceTabGroup,
-} from "../tabs/workspace_views";
+} from "@/features/app-windows/tabs/workspace_views";
 
 export function tabGroups(layout: WorkspaceLayout): WorkspaceTabGroup[] {
   return layout.groups ?? [];

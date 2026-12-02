@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { AiInvocationEvent } from "../invocations/invocation_types";
+import type { AiInvocationEvent } from "@/features/agents/runs/invocations/invocation_types";
 import {
   RunNoticeTracker,
   noticeKindOf,

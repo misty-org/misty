@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { CreateSpaceDialog } from "./CreateSpaceDialog";
 import { useCreateSpaceDialog } from "./use_create_space_dialog";
-import { useSpacesStore } from "../list/use_spaces_store";
+import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
 
 export function GlobalCreateSpaceDialog(props: {
   children: (openCreateSpaceDialog: () => void) => ReactNode;

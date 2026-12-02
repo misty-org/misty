@@ -8,7 +8,7 @@ import {
   finishLocalExecution,
   useLocalExecution,
 } from "./local_execution_state";
-import { useCompanionState } from "../../tutor/cursor/companion_state";
+import { useCompanionState } from "@/features/agents/tutor/cursor/companion_state";
 beforeEach(async () => {
   await finishLocalExecution();
   vi.clearAllMocks();

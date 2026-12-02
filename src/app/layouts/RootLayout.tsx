@@ -5,7 +5,7 @@ import { useNativeSessionStore } from "@/features/account";
 import { DevicePreferencesBridge } from "@/features/account";
 import { useDocumentAppAppearance } from "@/features/settings";
 import { useShortcutHandler } from "@/features/shortcuts";
-import { ShortcutRuntime } from "../ShortcutRuntime";
+import { ShortcutRuntime } from "@/app/ShortcutRuntime";
 import { PetRuntime } from "@/features/pets";
 import { RunNotifier } from "@/features/agents";
 import { TrayVisibility } from "@/features/app-windows";
@@ -16,7 +16,7 @@ import { platform as osPlatform } from "@/shared/platform/os";
 import { useEffect, useRef } from "react";
 import { Outlet, useNavigate } from "react-router-dom";
 import { useShallow } from "zustand/react/shallow";
-import { installMistyDeepLinkHandler } from "../routing/deep_links";
+import { installMistyDeepLinkHandler } from "@/app/routing/deep_links";
 export function RootLayout(props: {
   isDeepLinkRouteAllowed: (route: string) => boolean;
   resolveAuthDeepLinkRoute: () => string;

@@ -8,23 +8,35 @@ const m = vi.hoisted(() => ({
 }));
 
 vi.mock("@/api/cache/cached_resource", () => ({ useCachedResource: () => m.resource }));
-vi.mock("../../shared-folders/chat_folder", () => ({
+vi.mock("@/features/agents/shared-folders/chat_folder", () => ({
   useChatFolders: { getState: () => ({ use: m.use }) },
   useProjectFolders: () => m.projects,
 }));
-vi.mock("./worktree_api", () => ({ worktreeApi: { list: vi.fn() } }));
+vi.mock("./worktree_api", () => ({ worktreeAPI: { list: vi.fn() } }));
 vi.mock("./worktree_store", async () => {
   const { create } = await import("zustand");
   return {
     ensureWorktreeEvents: vi.fn(),
-    useWorktreeStore: create(() => ({ revision: 0, notice: "", noticeTone: "info", pending: [] as unknown[], clearNotice: vi.fn() })),
+    useWorktreeStore: create(() => ({
+      revision: 0,
+      notice: "",
+      noticeTone: "info",
+      pending: [] as unknown[],
+      clearNotice: vi.fn(),
+    })),
   };
 });
-vi.mock("./WorktreeCreateDialog", () => ({ WorktreeCreateDialog: () => <div role="dialog">Create worktree</div> }));
-vi.mock("./DeleteWorktreeDialog", () => ({
-  DeleteWorktreeDialog: (props: { worktree: { path: string } }) => <div role="dialog">Remove {props.worktree.path}</div>,
+vi.mock("./WorktreeCreateDialog", () => ({
+  WorktreeCreateDialog: () => <div role="dialog">Create worktree</div>,
 }));
-vi.mock("./WorktreeProgressRow", () => ({ WorktreeProgressRow: () => <div>Creating a worktree</div> }));
+vi.mock("./DeleteWorktreeDialog", () => ({
+  DeleteWorktreeDialog: (props: { worktree: { path: string } }) => (
+    <div role="dialog">Remove {props.worktree.path}</div>
+  ),
+}));
+vi.mock("./WorktreeProgressRow", () => ({
+  WorktreeProgressRow: () => <div>Creating a worktree</div>,
+}));
 
 import { WorktreesButton } from "./WorktreesButton";
 import { useWorktreeStore } from "./worktree_store";
@@ -35,7 +47,14 @@ const listing = {
   branches: [],
   worktrees: [
     { path: "/repo", branch: "main", head: "a", isMain: true, locked: false, prunable: false },
-    { path: "/wt/feature", branch: "feature", head: "b", isMain: false, locked: false, prunable: false },
+    {
+      path: "/wt/feature",
+      branch: "feature",
+      head: "b",
+      isMain: false,
+      locked: false,
+      prunable: false,
+    },
     { path: "/wt/old", branch: null, head: "c", isMain: false, locked: true, prunable: true },
     { path: "/wt/stranger", branch: "x", head: "d", isMain: false, locked: false, prunable: false },
   ],
@@ -70,7 +89,9 @@ describe("WorktreesButton", () => {
     fireEvent.click(await screen.findByText("x"));
     fireEvent.click(screen.getByText("repo"));
     expect(m.use).not.toHaveBeenCalled();
-    expect((screen.getByRole("button", { name: "Remove old" }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole("button", { name: "Remove old" }) as HTMLButtonElement).disabled).toBe(
+      true,
+    );
   });
 
   it("opens the dialogs to make or remove a worktree", async () => {
@@ -94,7 +115,9 @@ describe("WorktreesButton", () => {
     render(<WorktreesButton folder="/repo" conversationId="c1" />);
     openPopover();
     expect(await screen.findByText("Not a git repository")).toBeTruthy();
-    expect((screen.getByRole("button", { name: "New worktree" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(
+      (screen.getByRole("button", { name: "New worktree" }) as HTMLButtonElement).disabled,
+    ).toBe(true);
   });
 
   it("shows placeholders while the list loads", async () => {

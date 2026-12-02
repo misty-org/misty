@@ -1,10 +1,10 @@
-import type * as SpacesApiModule from "@/features/spaces/api/api";
+import type * as SpacesAPIModule from "@/features/spaces/api/api";
 import { act, cleanup, renderHook } from "@testing-library/react";
 import type { FormEvent } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SpaceMessage } from "@/features/spaces/api/dto/entities";
-import { useSpacesStore } from "../../list/use_spaces_store";
-import { forgetDeletedSpaceMessages } from "../use_space_message_spans_store";
+import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
+import { forgetDeletedSpaceMessages } from "@/features/spaces/chat/use_space_message_spans_store";
 import {
   useSpaceChatMessageActions,
   type SpaceChatMessageActionsOptions,
@@ -19,8 +19,8 @@ const api = vi.hoisted(() => ({
 }));
 
 vi.mock("@/features/spaces/api/api", async (importOriginal) => ({
-  ...(await importOriginal<typeof SpacesApiModule>()),
-  spacesApi: api,
+  ...(await importOriginal<typeof SpacesAPIModule>()),
+  spacesAPI: api,
 }));
 
 const form = { preventDefault: vi.fn() } as unknown as FormEvent;
@@ -213,8 +213,10 @@ describe("retrying", () => {
   });
 
   it("rebuilds the text of a failed Space message for the store", async () => {
-    const storeSendMessage = vi.fn(async () => undefined);
-    const { hook } = setup({ conversationId: "", storeSendMessage } as never);
+    const storeSendMessage = vi.fn<SpaceChatMessageActionsOptions["storeSendMessage"]>(
+      async () => undefined,
+    );
+    const { hook } = setup({ conversationId: "", storeSendMessage });
     const failed = message("f", {
       conversation_id: undefined,
       local_delivery_state: "failed",
@@ -258,9 +260,13 @@ describe("editing", () => {
     await act(async () => {
       await hook.result.current.saveEdited(form, message("m"));
     });
-    expect(options.storeUpdateMessage).toHaveBeenCalledWith("s", "m", "edited text", [], [
-      { type: "text", text: "edited text" },
-    ]);
+    expect(options.storeUpdateMessage).toHaveBeenCalledWith(
+      "s",
+      "m",
+      "edited text",
+      [],
+      [{ type: "text", text: "edited text" }],
+    );
   });
 
   it("doesn't save a blank edit or one already saving, and reports a failure", async () => {

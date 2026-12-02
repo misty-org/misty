@@ -1,11 +1,15 @@
 import { useCallback, type MutableRefObject } from "react";
-import { assertAccountIdentity, authUserFromMe, type AuthUser } from "../sessions/auth_session";
-import { accountFetchMe } from "../sessions/use_account_store";
+import {
+  assertAccountIdentity,
+  authUserFromMe,
+  type AuthUser,
+} from "@/features/account/sessions/auth_session";
+import { accountFetchMe } from "@/features/account/sessions/use_account_store";
 import {
   listSavedAccountSessions,
   readAccountSessionGeneration,
-} from "../sessions/use_auth_token_store";
-import { useUserStore } from "../sessions/use_user_store";
+} from "@/features/account/sessions/use_auth_token_store";
+import { useUserStore } from "@/features/account/sessions/use_user_store";
 import type { SetUserState } from "./provider_types";
 
 export function useRefreshUser(

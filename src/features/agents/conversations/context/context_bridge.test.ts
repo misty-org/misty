@@ -12,7 +12,9 @@ vi.mock("@/features/account/core", () => ({
     subscribe: () => () => {},
   },
 }));
-vi.mock("../state/availability", () => ({ assertMistyAvailable: vi.fn(async () => {}) }));
+vi.mock("@/features/agents/conversations/state/availability", () => ({
+  assertMistyAvailable: vi.fn(async () => {}),
+}));
 vi.mock("./context", () => ({
   contextOptions: () => [],
   resolveMistyContext: () => ({ context: [] }),

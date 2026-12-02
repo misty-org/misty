@@ -72,13 +72,13 @@ test("explicit new-tab gestures still work", () => {
 });
 
 const sender = readFileSync(
-  new URL("../src-tauri/features/kiri/src/channel/macos.rs", import.meta.url),
+  new URL("../src-tauri/features/web_api/src/channel/macos.rs", import.meta.url),
   "utf8",
 ).match(/SENDER_SCRIPT: &str = "(.*)";/)[1];
 
 function rendered(tracking) {
   return source
-    .replace("__KIRI_HOST_SENDER_PLACEHOLDER__", sender)
+    .replace("__WEB_API_HOST_SENDER_PLACEHOLDER__", sender)
     .replace("__MISTY_BACKGROUND_PLACEHOLDER__", "")
     .replace("__MISTY_CARET_PLACEHOLDER__", "")
     .replace("__MISTY_FULLSCREEN_PLACEHOLDER__", "")
@@ -92,7 +92,7 @@ test("pointer focus reports over native messaging without navigating the page", 
   const listeners = {};
   const messages = [];
   const window = {
-    webkit: { messageHandlers: { kiriHost: { postMessage: (token) => messages.push(token) } } },
+    webkit: { messageHandlers: { webAPIHost: { postMessage: (token) => messages.push(token) } } },
     addEventListener() {},
   };
   Object.defineProperty(window, "location", {
@@ -130,7 +130,7 @@ test("companion pointer tracking reports over native messaging without interrupt
     innerWidth: 800,
     innerHeight: 600,
     webkit: {
-      messageHandlers: { kiriHost: { postMessage: (body) => messages.push(JSON.parse(body)) } },
+      messageHandlers: { webAPIHost: { postMessage: (body) => messages.push(JSON.parse(body)) } },
     },
     addEventListener: (type, fn) => {
       listeners[type] = fn;

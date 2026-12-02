@@ -4,7 +4,7 @@ vi.mock("@/api/client", () => ({ apiRequest: vi.fn() }));
 vi.mock("./engine_notes", () => ({ writeNotesOnEngine: vi.fn() }));
 
 import { apiRequest } from "@/api/client";
-import { captureApi } from "./capture_api";
+import { captureAPI } from "./capture_api";
 import { writeNotesOnEngine } from "./engine_notes";
 
 const request = vi.mocked(apiRequest);
@@ -25,10 +25,10 @@ describe("the transcripts api", () => {
       speakers: {},
       duration_ms: 10,
     };
-    await captureApi.save(transcript);
-    await captureApi.get("t/1");
-    await captureApi.renameSpeakers("t/1", { "Speaker 1": "Ana" });
-    await captureApi.remove("t/1");
+    await captureAPI.save(transcript);
+    await captureAPI.get("t/1");
+    await captureAPI.renameSpeakers("t/1", { "Speaker 1": "Ana" });
+    await captureAPI.remove("t/1");
     expect(request.mock.calls).toEqual([
       ["/me/voice/transcripts", { method: "POST", body: JSON.stringify(transcript) }],
       ["/me/voice/transcripts/t%2F1"],
@@ -42,7 +42,7 @@ describe("the transcripts api", () => {
 
   it("returns notes the server wrote", async () => {
     request.mockResolvedValue({ note_id: "n1", title: "Notes" });
-    expect(await captureApi.notes("t1", { mode: "notes" })).toEqual({
+    expect(await captureAPI.notes("t1", { mode: "notes" })).toEqual({
       note_id: "n1",
       title: "Notes",
     });
@@ -55,7 +55,7 @@ describe("the transcripts api", () => {
       .mockResolvedValueOnce({ on_device: true, input: { turns: [] } })
       .mockResolvedValueOnce({ note_id: "n2", title: "T" });
     vi.mocked(writeNotesOnEngine).mockResolvedValue(written);
-    expect(await captureApi.notes("t1", { mode: "actions", user_notes: "mine" })).toEqual({
+    expect(await captureAPI.notes("t1", { mode: "actions", user_notes: "mine" })).toEqual({
       note_id: "n2",
       title: "T",
     });

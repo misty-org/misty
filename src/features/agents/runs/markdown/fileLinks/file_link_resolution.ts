@@ -1,6 +1,6 @@
 // Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong).
-import { findFiles } from "../../../engines/engines_api";
-import { projectApi } from "../../../context-panel/project_api";
+import { findFiles } from "@/features/agents/engines/engines_api";
+import { projectAPI } from "@/features/agents/context-panel/project_api";
 import { resolveFilePath } from "./file_links";
 
 function pathKey(path: string): string {
@@ -29,7 +29,7 @@ async function existsInParent(candidate: string): Promise<boolean> {
   const name = fileName(candidate);
   if (!parent || !name || parent === candidate) return false;
   try {
-    const entries = await projectApi.listDir(parent);
+    const entries = await projectAPI.listDir(parent);
     const wanted = name.toLowerCase();
     return entries.some((entry) => entry.name.toLowerCase() === wanted);
   } catch {

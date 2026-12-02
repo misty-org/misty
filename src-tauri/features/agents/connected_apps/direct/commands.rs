@@ -133,15 +133,13 @@ pub async fn direct_apps_check(
 ) -> Result<HashMap<String, String>, Failure> {
     person(&webview)?;
     let http = http()?;
-    let checks = checkable(urls)
-        .into_iter()
-        .map(|url| {
-            let http = http.clone();
-            async move {
-                let code = catalog::check(&http, &url).await;
-                (url, code)
-            }
-        });
+    let checks = checkable(urls).into_iter().map(|url| {
+        let http = http.clone();
+        async move {
+            let code = catalog::check(&http, &url).await;
+            (url, code)
+        }
+    });
     Ok(futures_util::future::join_all(checks)
         .await
         .into_iter()

@@ -3,7 +3,7 @@ import { resolveSetting } from "./setting_resolution";
 import { settingDefinitions } from "./registry";
 import type { SettingOwnership } from "./registry";
 import { useDevicePreferences } from "./store";
-import { preferenceSection } from "../settings_routing";
+import { preferenceSection } from "@/features/settings/settings_routing";
 export const SettingsPageScope = createContext<{ page: string; owner: SettingOwnership } | null>(
   null,
 );

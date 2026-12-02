@@ -1,6 +1,6 @@
-import { localChats } from "../conversations/state/local_chats";
-import type { MistyActivityEntry } from "../conversations/state/activity";
-import { agentAccountId } from "../personal/agent_account";
+import { localChats } from "@/features/agents/conversations/state/local_chats";
+import type { MistyActivityEntry } from "@/features/agents/conversations/state/activity";
+import { agentAccountId } from "@/features/agents/personal/agent_account";
 
 const maxEntries = 100;
 

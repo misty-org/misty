@@ -1,5 +1,5 @@
 import { preferredDefaultSpace, spacesSnapshot } from "@/features/app-windows";
-import { agentsDeviceSnapshot } from "../personal/use_agents_store";
+import { agentsDeviceSnapshot } from "@/features/agents/personal/use_agents_store";
 import {
   argumentsInvalid,
   computerToolFailure,

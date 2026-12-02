@@ -13,9 +13,9 @@ import {
   ListRowSkeleton,
 } from "@misty/ui";
 import { disk, type CompareRow, type CompareState } from "@/features/files";
-import { formatBytes, messageOf } from "../format";
-import { nameOf } from "../model";
-import { newOpId } from "../use_operations";
+import { formatBytes, messageOf } from "@/features/spaces/file-manager/format";
+import { nameOf } from "@/features/spaces/file-manager/model";
+import { newOpId } from "@/features/spaces/file-manager/use_operations";
 
 const stateText: Record<Exclude<CompareState, "same">, string> = {
   changed: "Different",

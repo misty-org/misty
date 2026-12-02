@@ -1,10 +1,10 @@
 // Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong).
 import { invoke } from "@/native/invoke";
-import { useContextPanel } from "../../../context-panel/context_panel_store";
-import { useFilesStore } from "../../../context-panel/files/files_store";
-import { useMistyStore } from "../../../conversations/state/use_misty_store";
-import { useChatFolder } from "../../../shared-folders/chat_folder";
-import { agentAccountId } from "../../../personal/agent_account";
+import { useContextPanel } from "@/features/agents/context-panel/context_panel_store";
+import { useFilesStore } from "@/features/agents/context-panel/files/files_store";
+import { useMistyStore } from "@/features/agents/conversations/state/use_misty_store";
+import { useChatFolder } from "@/features/agents/shared-folders/chat_folder";
+import { agentAccountId } from "@/features/agents/personal/agent_account";
 import { resolveChatFileLink } from "./file_link_resolution";
 import { notify } from "@misty/ui";
 

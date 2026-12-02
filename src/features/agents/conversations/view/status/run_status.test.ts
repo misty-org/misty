@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { GlobalAiMessage } from "../../state/conversation_types";
+import type { GlobalAiMessage } from "@/features/agents/conversations/state/conversation_types";
 import { createEditedFilesBuilder, latestReply, liveStep } from "./run_status";
 
 const reply = (fields: Partial<GlobalAiMessage>): GlobalAiMessage => ({

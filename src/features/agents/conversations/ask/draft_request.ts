@@ -1,6 +1,6 @@
 import { useWorkspaceStore, workspaceSurfaceFromRoute } from "@/features/app-windows";
-import { usePersonalAgentsStore } from "../../personal/personal_agents_store";
-import { useMistyStore } from "../state/use_misty_store";
+import { usePersonalAgentsStore } from "@/features/agents/personal/personal_agents_store";
+import { useMistyStore } from "@/features/agents/conversations/state/use_misty_store";
 
 export function draftRequestForAgent(agentId: string, text: string): string | undefined {
   const state = useMistyStore.getState();

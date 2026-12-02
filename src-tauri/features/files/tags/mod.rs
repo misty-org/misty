@@ -299,7 +299,6 @@ pub(crate) fn tagged(name: &str) -> Vec<FileEntry> {
         .collect()
 }
 
-
 fn change_everywhere(name: &str, to: Option<&FinderTag>) -> Result<(), String> {
     let mut first_failure = None;
     for entry in tagged(name) {

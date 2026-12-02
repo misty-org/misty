@@ -1,4 +1,4 @@
-import type { AiCaptureAttachment } from "../../runs/invocations/invocation_types";
+import type { AiCaptureAttachment } from "@/features/agents/runs/invocations/invocation_types";
 import type { AgentProfile } from "@/shared/schemas";
 import type { SketchElement } from "./companion_sketch";
 type CompanionMode = "team" | "auto";

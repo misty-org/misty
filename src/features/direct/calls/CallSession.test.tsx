@@ -2,7 +2,9 @@ import { act, cleanup, render } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-const notices = vi.hoisted(() => ({ seen: [] as { show: boolean; message: string; action?: { onSelect(): void } }[] }));
+const notices = vi.hoisted(() => ({
+  seen: [] as { show: boolean; message: string; action?: { onSelect(): void } }[],
+}));
 vi.mock("@misty/ui", async (original) => ({
   ...(await original<object>()),
   useNotice: (show: boolean, notice: { message: string; action?: { onSelect(): void } }) =>
@@ -16,12 +18,13 @@ vi.mock("@/features/spaces", () => ({
   useSpacesStore: (select: (state: unknown) => unknown) =>
     select({ membersBySpace: { sp_1: [{ user_id: "ben", name: "Ben" }] } }),
 }));
-vi.mock("../direct_data", () => ({
+vi.mock("@/features/direct/direct_data", () => ({
   useDms: () => ({ data: [{ id: "dm_1", members: [{ user_id: "ana", username: "Ana" }] }] }),
   dmPath: (id: string) => `/dms/${id}`,
 }));
 vi.mock("./call_store", () => ({
-  dmOf: (call: { place: { kind: string; dmId?: string } }) => (call.place.kind === "dm" ? call.place.dmId : undefined),
+  dmOf: (call: { place: { kind: string; dmId?: string } }) =>
+    call.place.kind === "dm" ? call.place.dmId : undefined,
 }));
 const live = vi.hoisted(() => ({ controls: {} as Record<string, unknown> }));
 vi.mock("./use_live_kit_call", () => ({ useLiveKitCall: () => live.controls }));
@@ -41,9 +44,20 @@ import { CallSession } from "./CallSession";
 import { useCallSession } from "./call_session_store";
 import type { ActiveCall } from "./call_store";
 
-const track = (id: string) => ({ sid: id, attach: vi.fn(), detach: vi.fn(), mediaStreamTrack: { id } });
+const track = (id: string) => ({
+  sid: id,
+  attach: vi.fn(),
+  detach: vi.fn(),
+  mediaStreamTrack: { id },
+});
 
-const person = (id: string, extra: object = {}) => ({ id, name: "", self: false, audio: [], ...extra });
+const person = (id: string, extra: object = {}) => ({
+  id,
+  name: "",
+  self: false,
+  audio: [],
+  ...extra,
+});
 
 function controls(extra: object = {}) {
   return {
@@ -60,7 +74,11 @@ function controls(extra: object = {}) {
   };
 }
 
-const dmCall = { place: { kind: "dm", dmId: "dm_1" }, room: "dm:dm_1", state: "live" } as unknown as ActiveCall;
+const dmCall = {
+  place: { kind: "dm", dmId: "dm_1" },
+  room: "dm:dm_1",
+  state: "live",
+} as unknown as ActiveCall;
 const voiceCall = {
   place: { kind: "voice", spaceId: "sp_1", channelId: "ch_1", name: "Lounge" },
   room: "space:sp_1:voice:ch_1",
@@ -95,7 +113,9 @@ afterEach(() => {
 
 it("plays each other person's audio and lets it go when they leave", () => {
   const first = track("t1");
-  live.controls = controls({ people: [person("me", { self: true }), person("ana", { audio: [first] })] });
+  live.controls = controls({
+    people: [person("me", { self: true }), person("ana", { audio: [first] })],
+  });
   const { container, rerender } = show(dmCall);
   const audio = container.querySelector("audio")!;
   expect(first.attach).toHaveBeenCalledWith(audio);
@@ -156,7 +176,7 @@ it("says when it is reconnecting, when your hand is up while talking, and when t
   const hand = last(/hand up/);
   expect(hand.show).toBe(true);
   hand.action?.onSelect();
-  expect((live.controls.toggleHand as ReturnType<typeof vi.fn>)).toHaveBeenCalled();
+  expect(live.controls.toggleHand as ReturnType<typeof vi.fn>).toHaveBeenCalled();
   const silent = last(/isn’t picking anything up/);
   expect(silent.show).toBe(true);
   silent.action?.onSelect();

@@ -30,7 +30,7 @@ vi.mock("@tauri-apps/api/window", () => ({ getCurrentWindow: () => ({ listen: ho
 vi.mock("@/features/settings", () => ({ openSettings: vi.fn() }));
 vi.mock("./pets_api", async (original) => ({
   ...(await original<object>()),
-  petsApi: {
+  petsAPI: {
     settings: vi.fn(async () => ({ ...host.settings })),
     setState: vi.fn(async () => undefined),
   },
@@ -47,7 +47,7 @@ vi.mock("@/features/agents", async () => {
   return {
     usePersonalAgentsStore: store,
     useAgentAccountId: () => "acct",
-    runtimeAiApi: { activity: vi.fn(async () => ({ entries: host.entries })) },
+    runtimeAiAPI: { activity: vi.fn(async () => ({ entries: host.entries })) },
     watchAllRunEvents: (listener: () => void) => {
       host.runListeners.add(listener);
       return () => host.runListeners.delete(listener);
@@ -58,11 +58,32 @@ vi.mock("@/features/agents", async () => {
 import { openSettings } from "@/features/settings";
 import { usePersonalAgentsStore } from "@/features/agents";
 import { PetRuntime } from "./PetRuntime";
-import { petsApi } from "./pets_api";
+import { petsAPI } from "./pets_api";
+import type { AgentProfile } from "@/shared/schemas";
+
+function agent(id: string, name: string): AgentProfile {
+  return {
+    id,
+    name,
+    role: "",
+    description: "",
+    instructions: "",
+    icon: "",
+    avatar: {},
+    reasoning_effort: "",
+    enabled: true,
+    owner_user_id: "me",
+    system_managed: false,
+    space_id: "",
+    version: 1,
+    created_at: "2026-11-30T12:00:00Z",
+    updated_at: "2026-11-30T12:00:00Z",
+  };
+}
 
 const published = () =>
   vi
-    .mocked(petsApi.setState)
+    .mocked(petsAPI.setState)
     .mock.calls.map(([next]) => [next.sessionName, next.status, next.activity]);
 
 function running(agent: string, tool?: string) {
@@ -94,8 +115,8 @@ beforeEach(() => {
   host.runListeners.clear();
   host.entries = [];
   host.settings = { enabled: true, petId: "cat", scale: 1, position: null };
-  vi.mocked(petsApi.setState).mockClear();
-  vi.mocked(petsApi.settings).mockClear();
+  vi.mocked(petsAPI.setState).mockClear();
+  vi.mocked(petsAPI.settings).mockClear();
   vi.mocked(openSettings).mockClear();
 });
 
@@ -109,7 +130,7 @@ describe("the pet's view of agents at work", () => {
     host.native = false;
     render(<PetRuntime />);
     await tick();
-    expect(petsApi.settings).not.toHaveBeenCalled();
+    expect(petsAPI.settings).not.toHaveBeenCalled();
     expect(host.runListeners.size).toBe(0);
   });
 
@@ -158,13 +179,13 @@ describe("the pet's view of agents at work", () => {
     render(<PetRuntime />);
     await tick();
     await runEvent();
-    act(() => usePersonalAgentsStore.setState({ agents: [{ id: "a1", name: "Scout" }] }));
+    act(() => usePersonalAgentsStore.setState({ agents: [agent("a1", "Scout")] }));
     expect(published()).toEqual([]);
     host.settings = { enabled: true, petId: "cat" };
     host.emit("misty://pet-settings-changed", {});
     await tick();
     expect(published()).toEqual([["Scout", "running", "thinking"]]);
-    act(() => usePersonalAgentsStore.setState({ agents: [{ id: "a1", name: "Scout" }] }));
+    act(() => usePersonalAgentsStore.setState({ agents: [agent("a1", "Scout")] }));
     expect(published()).toHaveLength(1);
   });
 

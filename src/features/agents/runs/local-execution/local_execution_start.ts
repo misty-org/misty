@@ -1,10 +1,10 @@
 import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { hasTauriInternals } from "@/shared/platform/tauri";
-import { isApiSessionTransitioning, readApiSessionGeneration } from "@/api/client/session";
-import { visibleAutopilotAvailable } from "../../page/beta_modes";
-import { agentAccountId } from "../../personal/agent_account";
-import { lease, releaseLease } from "../jobs/execution_lease";
+import { isAPISessionTransitioning, readAPISessionGeneration } from "@/api/client/session";
+import { visibleAutopilotAvailable } from "@/features/agents/page/beta_modes";
+import { agentAccountId } from "@/features/agents/personal/agent_account";
+import { lease, releaseLease } from "@/features/agents/runs/jobs/execution_lease";
 import {
   executionGeneration,
   finishLocalExecution,
@@ -16,7 +16,7 @@ import {
   type Execution,
 } from "./local_execution_state";
 import { createWorkspaceView } from "./local_execution_view";
-import { trackTaskArtifacts } from "../../artifacts/task_artifacts";
+import { trackTaskArtifacts } from "@/features/agents/artifacts/task_artifacts";
 
 interface LocalExecutionOptions {
   desktopControl?: boolean;
@@ -30,11 +30,11 @@ export async function startLocalExecution(
   const spaceId = "";
   if (!hasTauriInternals() || !/Mac|Win/.test(navigator.platform))
     throw new Error("Agent execution requires Misty on macOS or Windows.");
-  const accountGeneration = readApiSessionGeneration();
+  const accountGeneration = readAPISessionGeneration();
   const assertAccount = () => {
     if (
-      isApiSessionTransitioning() ||
-      readApiSessionGeneration() !== accountGeneration ||
+      isAPISessionTransitioning() ||
+      readAPISessionGeneration() !== accountGeneration ||
       agentAccountId() !== accountId
     )
       throw new Error("The active account changed.");
@@ -97,7 +97,7 @@ export async function startLocalExecution(
     if (execution.autopilot) {
       if (!execution.desktopControl) await getCurrentWindow().setFocus();
       await (
-        await import("../jobs/workspace_autopilot")
+        await import("@/features/agents/runs/jobs/workspace_autopilot")
       ).startWorkspaceAutopilot(execution.taskId, accountId, spaceId, execution.desktopControl);
     }
     assertCurrent();

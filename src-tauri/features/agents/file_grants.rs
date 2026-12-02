@@ -221,7 +221,15 @@ fn remote_grant(
     if uri.split('/').any(|part| part == "..") {
         return Err("That address can't be lent.".into());
     }
-    Ok(fresh(agent_id, PathBuf::from(uri), caps, kind, minutes, label, now))
+    Ok(fresh(
+        agent_id,
+        PathBuf::from(uri),
+        caps,
+        kind,
+        minutes,
+        label,
+        now,
+    ))
 }
 
 pub(crate) fn create_remote(
@@ -306,7 +314,11 @@ fn revoke_on(connection: &Connection, id: &str, now: i64) -> Result<(), String> 
     Ok(())
 }
 
-pub(crate) fn extend(app: &tauri::AppHandle, id: &str, minutes: Option<i64>) -> Result<Grant, String> {
+pub(crate) fn extend(
+    app: &tauri::AppHandle,
+    id: &str,
+    minutes: Option<i64>,
+) -> Result<Grant, String> {
     let grant = get(app, id)?.ok_or("That grant isn't there any more.")?;
     let now = db::now_ms();
     let expires_at = extended(&grant, minutes, now)?;

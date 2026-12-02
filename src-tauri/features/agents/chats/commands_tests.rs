@@ -42,7 +42,7 @@ impl Fixture {
 #[tokio::test]
 async fn only_a_profile_window_reaches_agent_chats() {
     let fixture = Fixture::new();
-    let main = fixture.webview("main");
+    let main = fixture.webview("settings");
     let refused = |result: Result<(), String>| assert_eq!(result.unwrap_err(), REFUSED);
     refused(
         agent_chats_list(main.clone(), fixture.state(), "a".into(), "agent".into())

@@ -9,7 +9,7 @@ export interface ProviderPreset {
   baseUrl: string;
   model: string;
   env?: Record<string, string>;
-  wireApi?: "responses" | "chat";
+  wireAPI?: "responses" | "chat";
 }
 
 export const OFFICIAL_BASE_URL = "https://api.anthropic.com";
@@ -76,7 +76,7 @@ export function buildCodexConfigToml(
   providerName: string,
   baseUrl: string,
   model: string,
-  wireApi: "responses" | "chat" = "responses",
+  wireAPI: "responses" | "chat" = "responses",
   providerId = "custom",
 ): string {
   return `model = ${tomlString(model)}
@@ -87,7 +87,7 @@ model_provider = ${tomlString(providerId)}
 base_url = ${tomlString(baseUrl)}
 name = ${tomlString(providerName)}
 requires_openai_auth = true
-wire_api = ${tomlString(wireApi)}`;
+wire_api = ${tomlString(wireAPI)}`;
 }
 
 export const DEFAULT_CODEX_AUTH_JSON = `{
@@ -120,7 +120,7 @@ export function tomlModel(toml: string): string {
   return toml.match(/^\s*model\s*=\s*"([^"]+)"/m)?.[1] ?? "";
 }
 
-export function authJsonApiKey(authJson: string): string {
+export function authJsonAPIKey(authJson: string): string {
   try {
     const parsed: unknown = JSON.parse(authJson);
     if (parsed && typeof parsed === "object") {
@@ -312,79 +312,79 @@ export const PRESETS: Partial<Record<EngineId, ProviderPreset[]>> = {
       name: "API Route",
       baseUrl: "https://global.api-route.com/v1",
       model: "gpt-6.1-sol",
-      wireApi: "responses",
+      wireAPI: "responses",
     },
     {
       name: "Zhipu GLM",
       mark: "zhipu-color",
       baseUrl: "https://open.bigmodel.cn/api/coding/paas/v4",
       model: "glm-5.2",
-      wireApi: "chat",
+      wireAPI: "chat",
     },
     {
       name: "Kimi",
       mark: "kimi",
       baseUrl: "https://api.moonshot.cn/v1",
       model: "kimi-k3",
-      wireApi: "chat",
+      wireAPI: "chat",
     },
     {
       name: "Kimi Coding",
       mark: "kimi",
       baseUrl: "https://api.kimi.com/coding/v1",
       model: "kimi-k3",
-      wireApi: "chat",
+      wireAPI: "chat",
     },
     {
       name: "DeepSeek",
       mark: "deepseek-color",
       baseUrl: "https://api.deepseek.com",
       model: "deepseek-v4-flash",
-      wireApi: "chat",
+      wireAPI: "chat",
     },
     {
       name: "MiniMax",
       mark: "minimax-color",
       baseUrl: "https://api.minimaxi.com/v1",
       model: "MiniMax-M3",
-      wireApi: "chat",
+      wireAPI: "chat",
     },
     {
       name: "Xiaomi MiMo",
       mark: "xiaomimimo",
       baseUrl: "https://api.xiaomimimo.com/v1",
       model: "mimo-v2.5-pro",
-      wireApi: "chat",
+      wireAPI: "chat",
     },
     {
       name: "Bailian Coding",
       mark: "bailian-color",
       baseUrl: "https://coding.dashscope.aliyuncs.com/v1",
       model: "qwen3-coder-plus",
-      wireApi: "chat",
+      wireAPI: "chat",
     },
     {
       name: "LongCat",
       mark: "longcat-color",
       baseUrl: "https://api.longcat.chat/openai/v1",
       model: "LongCat-2.0",
-      wireApi: "chat",
+      wireAPI: "chat",
     },
     {
       name: "OpenCode Go",
       mark: "opencode",
       baseUrl: "https://opencode.ai/zen/go/v1",
       model: "glm-5.2",
-      wireApi: "chat",
+      wireAPI: "chat",
     },
     {
       name: "OpenRouter",
       mark: "openrouter-color",
       baseUrl: "https://openrouter.ai/api/v1",
       model: "",
-      wireApi: "chat",
+      wireAPI: "chat",
     },
-    { name: "Requesty", baseUrl: "https://router.requesty.ai/v1", model: "", wireApi: "chat" },
+    { name: "Requesty", baseUrl: "https://router.requesty.ai/v1", model: "", wireAPI: "chat" },
   ],
 };
 

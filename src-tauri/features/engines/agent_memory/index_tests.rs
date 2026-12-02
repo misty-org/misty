@@ -106,7 +106,12 @@ fn matching_searches_full_text_or_falls_back_to_like() {
         "a",
         &[],
         &[
-            topic("deploy.md", "Deploy", "Staging deploys from the release branch", "1"),
+            topic(
+                "deploy.md",
+                "Deploy",
+                "Staging deploys from the release branch",
+                "1",
+            ),
             topic("food.md", "Food", "Ana likes ramen", "1"),
         ],
     )
@@ -116,7 +121,12 @@ fn matching_searches_full_text_or_falls_back_to_like() {
         "s",
         "b",
         &[],
-        &[topic("deploy.md", "Deploy", "another agent's deploy notes", "1")],
+        &[topic(
+            "deploy.md",
+            "Deploy",
+            "another agent's deploy notes",
+            "1",
+        )],
     )
     .unwrap();
 

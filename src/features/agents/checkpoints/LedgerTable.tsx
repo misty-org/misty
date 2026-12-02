@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Button, Input } from "@misty/ui";
-import { setBrowserExpanded } from "../agent-browser/agent_browser_store";
-import { StatusRow, StatusTable, type StatusState } from "../progress/StatusTable";
+import { setBrowserExpanded } from "@/features/agents/agent-browser/agent_browser_store";
+import { StatusRow, StatusTable, type StatusState } from "@/features/agents/progress/StatusTable";
 import { isOpen, type LedgerRow } from "./ledger";
 
 const states: Record<LedgerRow["state"], StatusState> = {

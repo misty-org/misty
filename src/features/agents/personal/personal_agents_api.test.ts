@@ -2,7 +2,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 
 const rows = new Map<string, string>();
 const key = (kind: string, id: string) => `${kind}:${id}`;
-vi.mock("../conversations/state/local_chats", () => ({
+vi.mock("@/features/agents/conversations/state/local_chats", () => ({
   localDocuments: {
     list: async (_account: string, kind: string) =>
       [...rows].filter(([at]) => at.startsWith(`${kind}:`)).map(([, row]) => row),
@@ -22,7 +22,10 @@ vi.mock("../conversations/state/local_chats", () => ({
   },
 }));
 const engines = vi.hoisted(() => ({ list: vi.fn() }));
-vi.mock("../engines/engines_api", () => ({ listEngines: engines.list, mistyEngine: "misty" }));
+vi.mock("@/features/agents/engines/engines_api", () => ({
+  listEngines: engines.list,
+  mistyEngine: "misty",
+}));
 vi.mock("./agent_account", () => ({ agentAccountId: () => "acct", isSignedIn: () => false }));
 const notes = new Map<string, { revision: number; state: unknown }>();
 vi.mock("@/shared/platform/native_invoke", () => ({
@@ -41,7 +44,7 @@ vi.mock("@/shared/platform/native_invoke", () => ({
   },
 }));
 
-import { listPersonalAgents, personalAgentsApi } from "./personal_agents_api";
+import { listPersonalAgents, personalAgentsAPI } from "./personal_agents_api";
 
 beforeEach(() => {
   rows.clear();
@@ -66,7 +69,7 @@ it("makes an agent for each engine found installed, once", async () => {
 
 it("does not bring back an engine's agent the person removed", async () => {
   const [claude] = await listPersonalAgents("acct");
-  await personalAgentsApi.remove(claude!.id);
+  await personalAgentsAPI.remove(claude!.id);
   expect(await listPersonalAgents("acct")).toEqual([]);
 });
 

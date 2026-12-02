@@ -1,10 +1,10 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, expect, it, vi } from "vitest";
-import type { Space } from "../../api/dto/entities";
+import type { Space } from "@/features/spaces/api/dto/entities";
 
 const spaces: Space[] = [];
-vi.mock("../../list/use_spaces_store", () => ({
+vi.mock("@/features/spaces/list/use_spaces_store", () => ({
   useSpacesStore: (selector: (state: { spaces: Space[] }) => unknown) => selector({ spaces }),
 }));
 vi.mock("@/features/app-windows", async (original) => ({

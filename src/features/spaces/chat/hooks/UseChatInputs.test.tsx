@@ -1,7 +1,7 @@
 import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { SpaceMember, SpaceMessage } from "@/features/spaces/api/dto/entities";
-import type { SpaceChatDraft } from "../composer/use_space_chat_draft";
+import type { SpaceChatDraft } from "@/features/spaces/chat/composer/use_space_chat_draft";
 import { useChatSuggestions } from "./use_chat_suggestions";
 import { useComposerInput } from "./use_composer_input";
 import { useJumpToMessage } from "./use_jump_to_message";
@@ -55,7 +55,10 @@ function suggestionsState() {
 }
 
 describe("typing in the composer", () => {
-  function input(text: string, extra: { canWrite?: boolean; canUpload?: boolean; slots?: number } = {}) {
+  function input(
+    text: string,
+    extra: { canWrite?: boolean; canUpload?: boolean; slots?: number } = {},
+  ) {
     const draft = draftWith(text, extra.slots);
     const suggestions = suggestionsState();
     const openPicker = vi.fn();
@@ -131,8 +134,9 @@ describe("jumping to a message", () => {
       history: "more",
       loadOlder,
     };
-    const hook = renderHook((next: Partial<Parameters<typeof useJumpToMessage>[0]>) =>
-      useJumpToMessage({ ...base, ...props, ...next }),
+    const hook = renderHook(
+      (next: Partial<Parameters<typeof useJumpToMessage>[0]>) =>
+        useJumpToMessage({ ...base, ...props, ...next }),
       { initialProps: {} },
     );
     return { ...hook, loadOlder };

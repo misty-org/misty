@@ -2,8 +2,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ readDeviceState: vi.fn(), updateDeviceState: vi.fn() }));
-vi.mock("../folders/device_state", () => mocks);
-vi.mock("../../personal/agent_account", () => ({ agentAccountId: () => "me" }));
+vi.mock("@/features/agents/context-panel/folders/device_state", () => mocks);
+vi.mock("@/features/agents/personal/agent_account", () => ({ agentAccountId: () => "me" }));
 
 import { useTreePreferences } from "./tree_preferences";
 

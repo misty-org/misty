@@ -3,12 +3,16 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   apiBase: "https://one.test",
   invoke: vi.fn(),
-  opened: [] as { request: Record<string, unknown>; events: Record<string, (...args: unknown[]) => void>; close: ReturnType<typeof vi.fn> }[],
+  opened: [] as {
+    request: Record<string, unknown>;
+    events: Record<string, (...args: unknown[]) => void>;
+    close: ReturnType<typeof vi.fn>;
+  }[],
   tokens: [] as ((options?: { fresh?: boolean }) => Promise<string>)[],
   requestTransport: vi.fn(() => ({ read: vi.fn(), write: vi.fn() })),
 }));
 
-vi.mock("@/api/deployment/api", () => ({ resolveApiBase: async () => mocks.apiBase }));
+vi.mock("@/api/deployment/api", () => ({ resolveAPIBase: async () => mocks.apiBase }));
 vi.mock("@/api/deployment/collab_address", () => ({
   collabAddress: async (base: string) => `${base.replace("https", "wss")}/collab`,
 }));
@@ -77,7 +81,7 @@ describe("roomTransport", () => {
   it("tries once more with a fresh token when the room refuses it before letting it in", async () => {
     const transport = await roomTransport();
     const events = eventsSpy();
-    const link = transport.open({ space: "s", key: "k" }, events);
+    const link = transport.open({ space: "s", key: "k", options: {} }, events);
     mocks.opened[0]!.events.closed!(CLOSE_CODES.unauthorized, "expired");
     expect(mocks.opened).toHaveLength(2);
     expect(mocks.opened[1]!.request).toMatchObject({ fresh: true });
@@ -100,11 +104,11 @@ describe("roomTransport", () => {
   it("passes on a second refusal and stays quiet once closed", async () => {
     const transport = await roomTransport();
     const events = eventsSpy();
-    const link = transport.open({ space: "s", key: "k", fresh: true }, events);
+    const link = transport.open({ space: "s", key: "k", options: {}, fresh: true }, events);
     mocks.opened[0]!.events.closed!(CLOSE_CODES.unauthorized, "no");
     expect(events.closed).toHaveBeenCalledOnce();
     const second = eventsSpy();
-    const other = transport.open({ space: "s", key: "k2" }, second);
+    const other = transport.open({ space: "s", key: "k2", options: {} }, second);
     other.close();
     const inner = mocks.opened[1]!.events;
     inner.opened!({});

@@ -5,7 +5,7 @@ import { confirmAction } from "@/shared/lib/confirm_action";
 import { Button, ErrorState, useNotice } from "@misty/ui";
 import { DesktopSettingsRow as Row, DesktopSettingsRowSkeleton } from "@/features/settings";
 import { hasTauriInternals } from "@/shared/platform/tauri";
-import { SwitchControl } from "../../settings/SettingsControls";
+import { SwitchControl } from "@/features/settings/SettingsControls";
 
 export function SandboxPermissionsSection() {
   const native = hasTauriInternals();

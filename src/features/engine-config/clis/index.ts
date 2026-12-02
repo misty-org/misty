@@ -16,5 +16,5 @@ export {
   useCliVersionStatus,
 } from "./use_cli_version_status";
 export { uninstallText, versionText } from "./ClisSection";
-export { cliApi } from "./api";
+export { cliAPI } from "./api";
 export type { CliRemoveKind, CliVersionStatus } from "./api";

@@ -23,6 +23,7 @@ vi.mock("@/app/shell", () => ({
 }));
 
 import { FilePickDialog, type FilePickChoice } from "./FilePickDialog";
+import type { FileItem } from "./model";
 
 const entry = (path: string, more: Partial<FileEntry> = {}): FileEntry => ({
   name: path.split("/").pop() ?? path,
@@ -79,7 +80,8 @@ const row = (name: string) => {
 
 describe("FilePickDialog", () => {
   it("shows only files it accepts and hands back the picked one", async () => {
-    const { onPick } = open({ accept: ["text/plain"], multiple: true });
+    const onPick = vi.fn<(items: FileItem[]) => void>();
+    open({ accept: ["text/plain"], multiple: true }, { onPick });
     await screen.findAllByText("notes.txt", undefined, { timeout: 5000 });
     expect(screen.queryByText("plan.pdf")).toBeNull();
     const pick = screen.getByRole("button", { name: "Open" });

@@ -37,7 +37,12 @@ mod tests {
 
     #[test]
     fn a_tool_is_named_by_its_file_whatever_the_folder_or_extension() {
-        for (path, name) in [("/a/b/rm", "rm"), ("rm", "rm"), ("C:/tools/RM.EXE", "rm"), ("./sort", "sort")] {
+        for (path, name) in [
+            ("/a/b/rm", "rm"),
+            ("rm", "rm"),
+            ("C:/tools/RM.EXE", "rm"),
+            ("./sort", "sort"),
+        ] {
             assert_eq!(called_as(Some(OsStr::new(path))), name);
         }
         assert_eq!(called_as(None), "");

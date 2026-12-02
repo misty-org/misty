@@ -1,6 +1,8 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TooltipProvider } from "@misty/ui";
+import type { AgentBrowserChat, AgentViewStatus } from "./agent-browser/agent_browser_store";
+import type { Lesson } from "./tutor/lessons/lesson_types";
 
 const mocks = vi.hoisted(() => ({
   activity: vi.fn(),
@@ -19,7 +21,7 @@ const mocks = vi.hoisted(() => ({
   model: "",
 }));
 
-vi.mock("./agents_runtime", () => ({ runtimeAiApi: { activity: mocks.activity } }));
+vi.mock("./agents_runtime", () => ({ runtimeAiAPI: { activity: mocks.activity } }));
 vi.mock("./runs/local-run/local_run_events", () => ({
   watchAllRunEvents: (listener: () => void) => {
     mocks.runEvents.push(listener);
@@ -99,6 +101,33 @@ const {
   UnreadStatus,
 } = await import("./BottomBarStatus");
 
+const browserChat = (id: string, statuses: AgentViewStatus[]): AgentBrowserChat => ({
+  conversationId: id,
+  views: statuses.map((status, index) => ({
+    id: `${id}-v${index}`,
+    label: "",
+    taskId: "",
+    tabs: [],
+    shownScope: "",
+    status,
+    lastActed: 0,
+  })),
+  shownView: `${id}-v0`,
+  expanded: false,
+});
+
+const lesson = (id: string): Lesson => ({
+  id,
+  title: id,
+  objectives: [],
+  answerPolicy: "hints",
+  hintLevel: "nudge",
+  status: "active",
+  appliedRuns: [],
+  createdAt: "2026-11-30T00:00:00Z",
+  updatedAt: "2026-11-30T00:00:00Z",
+});
+
 const chat = (id: string, over: Record<string, unknown> = {}) => ({
   id,
   title: id,
@@ -128,7 +157,9 @@ afterEach(cleanup);
 
 describe("bottom bar statuses", () => {
   it("counts runs waiting for approval and opens the first one's chat", async () => {
-    useMistyStore.setState({ conversations: [chat("c1", { agentId: "scout" }), chat("c2")] } as never);
+    useMistyStore.setState({
+      conversations: [chat("c1", { agentId: "scout" }), chat("c2")],
+    } as never);
     mocks.activity.mockResolvedValue({
       entries: [
         { conversation_id: "c1", state: "running", updated_at: "1" },
@@ -164,8 +195,8 @@ describe("bottom bar statuses", () => {
   it("opens the chat whose agent is browsing with its browser widened", () => {
     useAgentBrowser.setState({
       chats: {
-        c1: { views: [{ status: "working" }] },
-        c2: { views: [{ status: "idle" }] },
+        c1: browserChat("c1", ["working"]),
+        c2: browserChat("c2", ["done"]),
       },
     });
     const open = vi.fn();
@@ -175,7 +206,7 @@ describe("bottom bar statuses", () => {
     expect(open).toHaveBeenCalledWith("misty", "c1");
     cleanup();
     useAgentBrowser.setState({
-      chats: { c1: { views: [{ status: "working" }] }, c2: { views: [{ status: "working" }] } },
+      chats: { c1: browserChat("c1", ["working"]), c2: browserChat("c2", ["working"]) },
     });
     ui(<AgentBrowsingStatus onOpenChat={open} />);
     expect(screen.getByRole("button", { name: "2 agents browsing" })).toBeTruthy();
@@ -191,7 +222,7 @@ describe("bottom bar statuses", () => {
         chat("empty", { markedUnread: true, messages: [] }),
       ],
     } as never);
-    useLessonStore.setState({ lessons: { lesson: {} } });
+    useLessonStore.setState({ lessons: { lesson: lesson("lesson") } });
     const open = vi.fn();
     ui(<UnreadStatus onOpenChat={open} />);
     fireEvent.click(screen.getByRole("button", { name: "2 unread" }));
@@ -224,7 +255,9 @@ describe("bottom bar statuses", () => {
 
   it("shows how full the context is and opens the session card", () => {
     useMistyStore.setState({
-      conversations: [chat("c1", { messages: [{ id: "m", role: "assistant", invocationId: "r1" }] })],
+      conversations: [
+        chat("c1", { messages: [{ id: "m", role: "assistant", invocationId: "r1" }] }),
+      ],
     } as never);
     mocks.usage = { input_tokens: 500, output_tokens: 0, context_window: 1000 };
     ui(<ContextStatus conversationId="c1" />);
@@ -245,7 +278,11 @@ describe("bottom bar statuses", () => {
             { id: "b", role: "assistant", usage: { input: 10, output: 5, costUsd: 0.25 } },
           ],
         }),
-        chat("c2", { messages: [{ id: "a", role: "assistant", usage: { input: 1, output: 1, costUsd: 0.001 } }] }),
+        chat("c2", {
+          messages: [
+            { id: "a", role: "assistant", usage: { input: 1, output: 1, costUsd: 0.001 } },
+          ],
+        }),
       ],
     } as never);
     ui(<CostStatus conversationId="c1" />);
@@ -282,7 +319,13 @@ describe("bottom bar statuses", () => {
     ui(<BranchStatus conversationId="c1" />);
     expect(mocks.refresh).toHaveBeenCalledWith("/w/web");
     expect(screen.queryByRole("button")).toBeNull();
-    act(() => useGitStore.setState({ statusByWorkspace: { "/w/web": { branch: "main" } } }));
+    act(() =>
+      useGitStore.setState({
+        statusByWorkspace: {
+          "/w/web": { branch: "main", staged: [], unstaged: [], untracked: [] },
+        },
+      }),
+    );
     fireEvent.click(screen.getByRole("button", { name: /main/ }));
     expect(screen.getByText("+3 -1")).toBeTruthy();
     expect(useContextPanel.getState().tab).toBe("changes");

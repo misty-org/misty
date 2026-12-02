@@ -1,7 +1,7 @@
-import { currentLessonConversation } from "../lessons/lesson_entry";
+import { currentLessonConversation } from "@/features/agents/tutor/lessons/lesson_entry";
 import { useDevicePreferences } from "@/features/settings/preference_access";
 import { onCall } from "@/features/voice";
-import { useMistyStore } from "../../conversations/state/use_misty_store";
+import { useMistyStore } from "@/features/agents/conversations/state/use_misty_store";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import {
   initialCompanionPresentation,
@@ -12,7 +12,7 @@ import type { CompanionClick } from "./companion_guide";
 import { createCompanionControl } from "./cursor_companion_control";
 import { cursorFace } from "./cursor_agent";
 import { agentInAnApp, useAgentsInApps } from "./agents_in_apps";
-import { usePersonalAgentsStore } from "../../personal/personal_agents_store";
+import { usePersonalAgentsStore } from "@/features/agents/personal/personal_agents_store";
 import { CursorCompanionSession } from "./cursor_companion_session";
 import { CursorCompanionTypedTurns } from "./cursor_companion_typed";
 import { CursorCompanionVoice } from "./cursor_companion_voice";
@@ -118,7 +118,7 @@ async function listenToNative(
   );
   listen<{ taskId: string; reason: string }>("misty://desktop-control-stopped", (event) => {
     const stoppedTurn = s.turn;
-    void import("../../runs/local-execution/local_execution_state").then(
+    void import("@/features/agents/runs/local-execution/local_execution_state").then(
       ({ useLocalExecution, pauseLocalExecution }) => {
         if (useLocalExecution.getState().execution?.taskId !== event.taskId) return;
         if (!s.disposed) s.fail(stoppedTurn, event.reason);

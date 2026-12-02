@@ -14,7 +14,7 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 use uuid::Uuid;
 
-use crate::app::error::{ApiError, ApiResult};
+use crate::app::error::{APIError, APIResult};
 pub(crate) use chats::storage::device_id;
 use chats::storage::{device_snapshot_sync, scoped_file_path_sync};
 use database::environment::AppEnvironmentService;
@@ -53,19 +53,19 @@ impl AgentService {
         }
     }
 
-    pub async fn device_snapshot(&self) -> ApiResult<Value> {
+    pub async fn device_snapshot(&self) -> APIResult<Value> {
         run_db(self.database_path.clone(), device_snapshot_sync).await
     }
 
-    pub async fn share_folder(&self, path: PathBuf, protected: &[PathBuf]) -> ApiResult<Value> {
+    pub async fn share_folder(&self, path: PathBuf, protected: &[PathBuf]) -> APIResult<Value> {
         let chosen = file_access::looks::chosen_folder(&path)
-            .map_err(|error| ApiError::Message(format!("Could not open that folder: {error}")))?;
+            .map_err(|error| APIError::Message(format!("Could not open that folder: {error}")))?;
         let root = shared_folders::plain_path(&chosen.real);
         if !chosen.is_folder {
-            return Err(ApiError::Message("Choose a folder, not a file.".into()));
+            return Err(APIError::Message("Choose a folder, not a file.".into()));
         }
         shared_folders::check_root(&root, protected, dirs::home_dir().as_deref())
-            .map_err(ApiError::Message)?;
+            .map_err(APIError::Message)?;
         let granted = root.clone();
         let shared = run_db(self.database_path.clone(), move |connection| {
             let device = device_id(connection)?;
@@ -111,7 +111,7 @@ impl AgentService {
         }
     }
 
-    pub async fn folder_name(&self, scope_id: String) -> ApiResult<String> {
+    pub async fn folder_name(&self, scope_id: String) -> APIResult<String> {
         run_db(self.database_path.clone(), move |connection| {
             connection.query_row(
                 "SELECT display_name FROM local_agent_scopes WHERE id=?1",
@@ -122,7 +122,7 @@ impl AgentService {
         .await
     }
 
-    pub async fn allow_folder_changes(&self, key: String, scope_id: String) -> ApiResult<()> {
+    pub async fn allow_folder_changes(&self, key: String, scope_id: String) -> APIResult<()> {
         run_db(self.database_path.clone(), move |connection| {
             shared_folders::folder_changes::allow(connection, &key, &scope_id)
         })
@@ -133,14 +133,14 @@ impl AgentService {
         &self,
         key: String,
         scope_id: Option<String>,
-    ) -> ApiResult<()> {
+    ) -> APIResult<()> {
         run_db(self.database_path.clone(), move |connection| {
             shared_folders::folder_changes::stop(connection, &key, scope_id.as_deref())
         })
         .await
     }
 
-    pub async fn adopt_folder_changes(&self, from: String, chat: String) -> ApiResult<()> {
+    pub async fn adopt_folder_changes(&self, from: String, chat: String) -> APIResult<()> {
         run_db(self.database_path.clone(), move |connection| {
             shared_folders::folder_changes::adopt(connection, &from, &chat)
         })
@@ -155,7 +155,7 @@ impl AgentService {
         .unwrap_or(false)
     }
 
-    pub async fn folder_root(&self, scope_id: String) -> ApiResult<PathBuf> {
+    pub async fn folder_root(&self, scope_id: String) -> APIResult<PathBuf> {
         run_db(self.database_path.clone(), move |connection| {
             let root: String = connection.query_row(
                 "SELECT local_path FROM local_agent_scopes WHERE id=?1",
@@ -167,7 +167,7 @@ impl AgentService {
         .await
     }
 
-    pub async fn revoke_folder_scope(&self, scope_id: String) -> ApiResult<()> {
+    pub async fn revoke_folder_scope(&self, scope_id: String) -> APIResult<()> {
         let folder = run_db(self.database_path.clone(), move |connection| {
             let folder: Option<String> = connection
                 .query_row(
@@ -187,7 +187,7 @@ impl AgentService {
         Ok(())
     }
 
-    pub async fn list_scoped_files(&self, request: ListScopedFilesRequest) -> ApiResult<Value> {
+    pub async fn list_scoped_files(&self, request: ListScopedFilesRequest) -> APIResult<Value> {
         run_db(self.database_path.clone(), move |connection| {
             let root: String = connection.query_row(
                 "SELECT local_path FROM local_agent_scopes WHERE id=?1",
@@ -259,7 +259,7 @@ impl AgentService {
     pub async fn scoped_document_path(
         &self,
         request: PrepareScopedAgentDocumentRequest,
-    ) -> ApiResult<PathBuf> {
+    ) -> APIResult<PathBuf> {
         let target = run_db(self.database_path.clone(), move |connection| {
             scoped_file_path_sync(connection, &request.scope_id, &request.relative_path)
         })
@@ -268,20 +268,20 @@ impl AgentService {
     }
 }
 
-pub(crate) async fn run_db<T, F>(path: PathBuf, operation: F) -> ApiResult<T>
+pub(crate) async fn run_db<T, F>(path: PathBuf, operation: F) -> APIResult<T>
 where
     T: Send + 'static,
     F: FnOnce(&mut Connection) -> Result<T, rusqlite::Error> + Send + 'static,
 {
     tokio::task::spawn_blocking(move || {
         let mut connection = Store::at(path).connect().map_err(|error| {
-            ApiError::Message(format!("Could not open device scope database: {error}"))
+            APIError::Message(format!("Could not open device scope database: {error}"))
         })?;
         operation(&mut connection)
-            .map_err(|error| ApiError::Message(format!("Device scope operation failed: {error}")))
+            .map_err(|error| APIError::Message(format!("Device scope operation failed: {error}")))
     })
     .await
-    .map_err(|error| ApiError::Message(format!("Device scope worker failed: {error}")))?
+    .map_err(|error| APIError::Message(format!("Device scope worker failed: {error}")))?
 }
 
 pub(crate) fn io_error(error: std::io::Error) -> rusqlite::Error {

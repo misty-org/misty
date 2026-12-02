@@ -66,7 +66,12 @@ fn parse_tar(args: &[OsString]) -> Result<TarArgs, String> {
             }
         }
     }
-    if [parsed.create, parsed.extract, parsed.list].iter().filter(|on| **on).count() != 1 {
+    if [parsed.create, parsed.extract, parsed.list]
+        .iter()
+        .filter(|on| **on)
+        .count()
+        != 1
+    {
         return Err("say one of -c, -x or -t".to_owned());
     }
     if parsed.archive.is_none() {
@@ -151,7 +156,10 @@ pub fn tar(args: &[OsString]) -> i32 {
     report("tar", result)
 }
 
-fn add_to_zip<W: Write + io::Seek>(writer: &mut zip::ZipWriter<W>, path: &Path) -> Result<(), String> {
+fn add_to_zip<W: Write + io::Seek>(
+    writer: &mut zip::ZipWriter<W>,
+    path: &Path,
+) -> Result<(), String> {
     let options = zip::write::SimpleFileOptions::default()
         .compression_method(zip::CompressionMethod::Deflated);
     let name = path.to_string_lossy().replace('\\', "/");
@@ -165,7 +173,9 @@ fn add_to_zip<W: Write + io::Seek>(writer: &mut zip::ZipWriter<W>, path: &Path) 
             add_to_zip(writer, &entry.path())?;
         }
     } else if kind.is_file() {
-        writer.start_file(name.as_str(), options).map_err(|error| format!("{name}: {error}"))?;
+        writer
+            .start_file(name.as_str(), options)
+            .map_err(|error| format!("{name}: {error}"))?;
         let mut file = File::open(path).map_err(|error| format!("{name}: {error}"))?;
         io::copy(&mut file, writer).map_err(|error| format!("{name}: {error}"))?;
     }
@@ -173,7 +183,9 @@ fn add_to_zip<W: Write + io::Seek>(writer: &mut zip::ZipWriter<W>, path: &Path) 
 }
 
 pub fn zip(args: &[OsString]) -> i32 {
-    let mut names = args.iter().filter(|arg| !matches!(arg.to_str(), Some("-r" | "-q")));
+    let mut names = args
+        .iter()
+        .filter(|arg| !matches!(arg.to_str(), Some("-r" | "-q")));
     let Some(archive) = names.next() else {
         return failed("zip", "say which archive to write");
     };
@@ -216,7 +228,8 @@ pub fn unzip(args: &[OsString]) -> i32 {
     };
     let run = || -> Result<(), String> {
         let file = File::open(archive).map_err(|error| error.to_string())?;
-        let mut zip = zip::ZipArchive::new(BufReader::new(file)).map_err(|error| error.to_string())?;
+        let mut zip =
+            zip::ZipArchive::new(BufReader::new(file)).map_err(|error| error.to_string())?;
         zip.extract(&into).map_err(|error| error.to_string())
     };
     match run() {
@@ -241,7 +254,8 @@ pub fn gzip(args: &[OsString]) -> i32 {
     let (keep, to_stdout, files) = gzip_args(args);
     if files.is_empty() {
         let mut encoder = GzEncoder::new(io::stdout().lock(), Compression::default());
-        let done = io::copy(&mut io::stdin().lock(), &mut encoder).and_then(|_| encoder.try_finish());
+        let done =
+            io::copy(&mut io::stdin().lock(), &mut encoder).and_then(|_| encoder.try_finish());
         return report("gzip", done);
     }
     for path in files {
@@ -272,7 +286,11 @@ pub fn gzip(args: &[OsString]) -> i32 {
 pub fn gunzip(args: &[OsString]) -> i32 {
     let (keep, to_stdout, files) = gzip_args(args);
     if files.is_empty() {
-        let done = io::copy(&mut GzDecoder::new(io::stdin().lock()), &mut io::stdout().lock()).map(|_| ());
+        let done = io::copy(
+            &mut GzDecoder::new(io::stdin().lock()),
+            &mut io::stdout().lock(),
+        )
+        .map(|_| ());
         return report("gunzip", done);
     }
     for path in files {
@@ -282,7 +300,10 @@ pub fn gunzip(args: &[OsString]) -> i32 {
                 io::copy(&mut decoder, &mut io::stdout().lock())?;
                 return Ok(());
             }
-            let Some(name) = Path::new(path).to_str().and_then(|name| name.strip_suffix(".gz")) else {
+            let Some(name) = Path::new(path)
+                .to_str()
+                .and_then(|name| name.strip_suffix(".gz"))
+            else {
                 return Err(io::Error::other("the name doesn't end in .gz"));
             };
             io::copy(&mut decoder, &mut File::create(name)?)?;
@@ -331,10 +352,27 @@ mod tests {
         let archive = temp.path().join("a.tar.gz");
         let into = temp.path().join("into");
         std::fs::create_dir(&into).unwrap();
-        let made = tar(&[word("-czf"), archive.clone().into(), word("-C"), temp.path().into(), word("from")]);
+        let made = tar(&[
+            word("-czf"),
+            archive.clone().into(),
+            word("-C"),
+            temp.path().into(),
+            word("from"),
+        ]);
         assert_eq!(made, 0);
-        assert_eq!(tar(&[word("-xzf"), archive.into(), word("-C"), into.clone().into()]), 0);
-        assert_eq!(std::fs::read_to_string(into.join("from/sub/f.txt")).unwrap(), "kept");
+        assert_eq!(
+            tar(&[
+                word("-xzf"),
+                archive.into(),
+                word("-C"),
+                into.clone().into()
+            ]),
+            0
+        );
+        assert_eq!(
+            std::fs::read_to_string(into.join("from/sub/f.txt")).unwrap(),
+            "kept"
+        );
     }
 
     #[test]
@@ -356,7 +394,12 @@ mod tests {
         std::fs::create_dir_all(&into).unwrap();
         let archive = temp.path().join("evil.zip");
         let mut writer = zip::ZipWriter::new(File::create(&archive).unwrap());
-        writer.start_file("../../escaped.txt", zip::write::SimpleFileOptions::default()).unwrap();
+        writer
+            .start_file(
+                "../../escaped.txt",
+                zip::write::SimpleFileOptions::default(),
+            )
+            .unwrap();
         writer.write_all(b"evil").unwrap();
         writer.finish().unwrap();
         let _ = unzip(&[archive.into(), word("-d"), into.into()]);
@@ -379,7 +422,10 @@ mod tests {
         add_to_zip(&mut writer, &folder).unwrap();
         writer.finish().unwrap();
         let mut bytes = Vec::new();
-        File::open(&archive).unwrap().read_to_end(&mut bytes).unwrap();
+        File::open(&archive)
+            .unwrap()
+            .read_to_end(&mut bytes)
+            .unwrap();
         assert!(!bytes.windows(6).any(|window| window == b"secret"));
     }
 
@@ -397,7 +443,10 @@ mod tests {
     #[test]
     fn anything_it_doesnt_handle_says_so() {
         assert_eq!(tar(&[word("-xf")]), 2);
-        assert_eq!(tar(&[word("--exclude=x"), word("-cf"), word("a.tar"), word("b")]), 2);
+        assert_eq!(
+            tar(&[word("--exclude=x"), word("-cf"), word("a.tar"), word("b")]),
+            2
+        );
         assert_eq!(tar(&[word("-cxf"), word("a.tar")]), 2);
     }
 }

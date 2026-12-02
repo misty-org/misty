@@ -1,19 +1,21 @@
 import { useShallow } from "zustand/react/shallow";
-import { useMistyWhileShown } from "../conversations/state/use_misty_while_shown";
-import { useAgentAccountId } from "../personal/agent_account";
-import { useMistyStore } from "../conversations/state/use_misty_store";
+import { useMistyWhileShown } from "@/features/agents/conversations/state/use_misty_while_shown";
+import { useAgentAccountId } from "@/features/agents/personal/agent_account";
+import { useMistyStore } from "@/features/agents/conversations/state/use_misty_store";
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { useAgentAccess } from "../personal/AgentAccess";
-import type { AgentSettingsTab } from "../personal/AgentSettingsModal";
-import type { AgentVoiceControl } from "../conversations/view/AgentWorkspaceConversation";
-import { useAgentFolderSync } from "../shared-folders/use_agent_folder_sync";
-import { defaultAgentOf, usePersonalAgentsStore } from "../personal/personal_agents_store";
-import { useAgentActivity } from "./use_agent_activity";
+import { useAgentAccess } from "@/features/agents/personal/AgentAccess";
+import type { AgentSettingsTab } from "@/features/agents/personal/AgentSettingsModal";
+import type { AgentVoiceControl } from "@/features/agents/conversations/view/AgentWorkspaceConversation";
+import { useAgentFolderSync } from "@/features/agents/shared-folders/use_agent_folder_sync";
+import {
+  defaultAgentOf,
+  usePersonalAgentsStore,
+} from "@/features/agents/personal/personal_agents_store";
 import { useAgentChangeGuard } from "./use_agent_change_guard";
 import { useSettingsOpen } from "@/features/settings";
-import { openAgentsHub } from "../hub/agents_hub_store";
-import type { AgentWorkspacePage } from "../methods/AgentWorkspaceFrame";
+import { openAgentsHub } from "@/features/agents/hub/agents_hub_store";
+import type { AgentWorkspacePage } from "@/features/agents/methods/AgentWorkspaceFrame";
 import { useViewConversation, useViewTitle } from "./use_view_conversation";
 
 export function useAgentsPageState() {
@@ -124,10 +126,7 @@ export function useAgentsPageState() {
   useEffect(() => {
     shownAgentId.current = profile?.id;
   });
-  const access = useAgentAccess(
-    accountId,
-    settingsModalOpen && settingsModalMode === "create" ? undefined : profile?.id,
-  );
+  const access = useAgentAccess(accountId);
   const accessRetry = access.retry;
   const hubOpen = useSettingsOpen((state) => state.open);
   const hubWasOpen = useRef(hubOpen);
@@ -165,7 +164,6 @@ export function useAgentsPageState() {
       ? profile?.name?.trim() || chatTitle?.trim() || "New chat"
       : workspacePageTitles[workspacePage],
   );
-  const activity = useAgentActivity(accountId, profile?.id);
   return {
     user: { id: accountId },
     spaceId,
@@ -201,7 +199,6 @@ export function useAgentsPageState() {
     access,
     conversation,
     agentConversations,
-    activity,
     setSelected,
   };
 }
@@ -216,4 +213,3 @@ function pageFromView(view: string): AgentWorkspacePage | undefined {
   if (view === "files") return view;
   return undefined;
 }
-

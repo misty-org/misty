@@ -1,9 +1,9 @@
 // Adapted from Kura (MIT, Copyright (c) 2026 Kura contributors). See NOTICE.
 import { createContext, useContext } from "react";
 import { createStore, useStore, type StoreApi } from "zustand";
-import type { FileItem, FilesPlace } from "../model";
-import { noFilters, type FilesFilters } from "../search_filters";
-import { samePlace } from "../model";
+import type { FileItem, FilesPlace } from "@/features/spaces/file-manager/model";
+import { noFilters, type FilesFilters } from "@/features/spaces/file-manager/search_filters";
+import { samePlace } from "@/features/spaces/file-manager/model";
 
 type Modifiers = { shiftKey?: boolean; metaKey?: boolean; ctrlKey?: boolean };
 

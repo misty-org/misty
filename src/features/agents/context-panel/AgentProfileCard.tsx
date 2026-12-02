@@ -2,8 +2,8 @@ import { useSearchParams } from "react-router-dom";
 import { Badge, Button, Text } from "@misty/ui";
 import type { AgentProfile } from "@/shared/schemas";
 import { useSpacesDirectory } from "@/features/app-windows";
-import { AgentAvatar } from "../personal/AgentAvatar";
-import { mistyEngine, useEnginesList } from "../engines/engines_api";
+import { AgentAvatar } from "@/features/agents/personal/AgentAvatar";
+import { mistyEngine, useEnginesList } from "@/features/agents/engines/engines_api";
 import { LentFolders } from "./LentFolders";
 
 const madeOn = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });

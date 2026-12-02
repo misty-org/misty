@@ -1,7 +1,10 @@
 import { devicesNative } from "@/features/devices";
-import { recordBrowserLog } from "../../browser-log/record_browser_log";
+import { recordBrowserLog } from "@/features/agents/browser-log/record_browser_log";
 import { executeBrowserJob } from "./browser_job_run";
-import { deviceAgentOperations, runDeviceAgentOperation } from "../../personal/device_agent_tools";
+import {
+  deviceAgentOperations,
+  runDeviceAgentOperation,
+} from "@/features/agents/personal/device_agent_tools";
 import { DeviceOperationNotAttempted, type ClaimedWorkflowNodeJob } from "./worker_browser_jobs";
 
 export async function executeWorkflowNodeOnDevice(
@@ -17,7 +20,9 @@ export async function executeWorkflowNodeOnDevice(
   }
   signal.throwIfAborted();
   if (job.operation === "browser.session") {
-    return (await import("../hosted-sessions/hosted_sessions")).startHostedSession(job, signal);
+    return (
+      await import("@/features/agents/runs/hosted-sessions/hosted_sessions")
+    ).startHostedSession(job, signal);
   }
   if (job.operation === "browser.spawn_tabs") {
     return (await import("./spawn_child_tabs")).spawnChildTabs(job, signal);
@@ -26,7 +31,7 @@ export async function executeWorkflowNodeOnDevice(
     const started = Date.now();
     try {
       const output = await (
-        await import("../../desktop-control/screen_act_job")
+        await import("@/features/agents/desktop-control/screen_act_job")
       ).runScreenAct(job, signal);
       recordBrowserLog(job, { output }, Date.now() - started);
       return output;
@@ -36,7 +41,7 @@ export async function executeWorkflowNodeOnDevice(
     }
   }
   if (job.operation === "browser.run") {
-    return (await import("../../programs/run_program")).runProgram(job, signal, lease);
+    return (await import("@/features/agents/programs/run_program")).runProgram(job, signal, lease);
   }
   if (job.operation.startsWith("browser.")) return executeBrowserJob(job, signal, lease());
   if (deviceAgentOperations.has(job.operation)) {

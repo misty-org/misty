@@ -1,7 +1,7 @@
 // Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong).
 import { useEffect, useState } from "react";
 import { PaneLoading, Surface, Text } from "@misty/ui";
-import { filesApi } from "../files/files_api";
+import { filesAPI } from "@/features/agents/context-panel/files/files_api";
 
 const SANDBOX = "allow-forms allow-modals";
 
@@ -24,7 +24,7 @@ export function HtmlPreview({
   useEffect(() => {
     if (!active) return;
     let live = true;
-    filesApi
+    filesAPI
       .htmlPreview(path)
       .then((html) => live && setState({ status: "ready", html }))
       .catch((reason: unknown) => {

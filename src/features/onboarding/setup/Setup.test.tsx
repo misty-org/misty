@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, renderHook, screen } from "@testing-library
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { settleDeviceSettings } from "@/tests/fake_device_settings";
 import { SetupStepBody, useSetupSteps } from "./SetupSteps";
-import { setupStorageKey, useSetupStore } from "../../account/setup/use_setup_store";
+import { setupStorageKey, useSetupStore } from "@/features/account/setup/use_setup_store";
 
 const mocks = vi.hoisted(() => ({ native: false, setLayout: vi.fn() }));
 const db = await vi.hoisted(async () =>
@@ -19,7 +19,7 @@ vi.mock("@/features/app-windows", async (importOriginal) => ({
 
 async function restart() {
   vi.resetModules();
-  const { useSetupStore: fresh } = await import("../../account/setup/use_setup_store");
+  const { useSetupStore: fresh } = await import("@/features/account/setup/use_setup_store");
   await settleDeviceSettings();
   return fresh;
 }

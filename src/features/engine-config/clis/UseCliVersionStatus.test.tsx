@@ -13,7 +13,7 @@ const mocks = vi.hoisted(() => ({
   updatePlan: vi.fn(),
 }));
 vi.mock("./api", () => ({
-  cliApi: mocks,
+  cliAPI: mocks,
   listenCliUpdateProgress: () => Promise.resolve(() => {}),
 }));
 

@@ -1,7 +1,12 @@
 import { startupViewOption, startupViewOptions, startupViewStoredIndex } from "@/app/shell";
-import { DesktopSettingsRow as SettingsRow } from "../components/DesktopSettingsUI";
-import { booleanSetting, numberSetting, SelectControl, SwitchControl } from "../SettingsControls";
-import type { SettingsContentProps } from "../settings_types";
+import { DesktopSettingsRow as SettingsRow } from "@/features/settings/components/DesktopSettingsUI";
+import {
+  booleanSetting,
+  numberSetting,
+  SelectControl,
+  SwitchControl,
+} from "@/features/settings/SettingsControls";
+import type { SettingsContentProps } from "@/features/settings/settings_types";
 
 export function LaunchOnLoginRow(props: SettingsContentProps) {
   const unsupported = props.launchOnLogin?.supported === false;

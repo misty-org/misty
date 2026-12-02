@@ -1,5 +1,5 @@
 import { dataUrl, deleteLocalAttachment, saveLocalAttachment } from "./local_attachments";
-import type { MistyImageAttachment } from "../state/conversation_types";
+import type { MistyImageAttachment } from "@/features/agents/conversations/state/conversation_types";
 
 import { validateMistyImage, maxMistyImageBytes } from "./misty_image_values";
 export { validateMistyImage, maxMistyImageBytes };

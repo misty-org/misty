@@ -2,7 +2,7 @@ import { useState } from "react";
 import { invoke } from "@/native/invoke";
 import { useTaskArtifacts } from "./task_artifacts";
 import { InlineLink, OverflowFadeText, Text } from "@misty/ui";
-import { ErrorNotice } from "../conversations/ErrorNotice";
+import { ErrorNotice } from "@/features/agents/conversations/ErrorNotice";
 
 const status = {
   downloading: "Downloading",

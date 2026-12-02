@@ -2,10 +2,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const notify = vi.hoisted(() => vi.fn());
 vi.mock("@misty/ui", async (actual) => ({ ...(await actual<object>()), notify }));
-vi.mock("../../state/use_misty_store", () => ({ useMistyStore: vi.fn() }));
+vi.mock("@/features/agents/conversations/state/use_misty_store", () => ({
+  useMistyStore: vi.fn(),
+}));
 
 import { goalCommands } from "./goal_commands";
-import { MOST_TURNS, useSessionGoals } from "../../../goals/session_goals";
+import { MOST_TURNS, useSessionGoals } from "@/features/agents/goals/session_goals";
 
 const command = (name: string) => goalCommands.find((each) => each.name === name)!;
 const scope = { conversationId: "c1" } as never;

@@ -1,4 +1,4 @@
-import { uniqueGlobalMistyContext } from "../context/global_misty_context";
+import { uniqueGlobalMistyContext } from "@/features/agents/conversations/context/global_misty_context";
 import type { MistyState } from "./misty_state";
 import type { MistyGet, MistySet } from "./misty_store_updates";
 

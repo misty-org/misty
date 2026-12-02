@@ -314,7 +314,10 @@ pub(crate) async fn thread_worktree(
         .filter(|clone| file_access::fs::is_dir(clone))
         .ok_or_else(|| {
             if project.repo.is_empty() {
-                format!("Choose {}'s folder on this computer first.", label(&project))
+                format!(
+                    "Choose {}'s folder on this computer first.",
+                    label(&project)
+                )
             } else {
                 format!("Choose where to keep the clone of {} first.", project.repo)
             }

@@ -10,7 +10,7 @@ import {
   useSpacesStore,
 } from "@/features/spaces";
 import {
-  directApi,
+  directAPI,
   type DirectConversation,
   type FriendsList,
   type Person,
@@ -23,11 +23,11 @@ const friendsPath = "/friends";
 const dmsPath = "/dms";
 
 export function useFriends() {
-  return useSpaceResource<FriendsList>(friendsPath, directApi.friends);
+  return useSpaceResource<FriendsList>(friendsPath, directAPI.friends);
 }
 
 export function reloadFriends() {
-  return refreshSpaceResource(friendsPath, directApi.friends);
+  return refreshSpaceResource(friendsPath, directAPI.friends);
 }
 
 const peopleSeen = new Set<string>();
@@ -39,23 +39,23 @@ const sharedSpacesPath = (userId: string) => `/people/${encodeURIComponent(userI
 export function useMutualFriends(userId: string) {
   peopleSeen.add(userId);
   return useSpaceResource<Person[]>(mutualFriendsPath(userId), () =>
-    directApi.mutualFriends(userId),
+    directAPI.mutualFriends(userId),
   );
 }
 
 export function useSharedSpaces(userId: string) {
   peopleSeen.add(userId);
   return useSpaceResource<SharedSpace[]>(sharedSpacesPath(userId), () =>
-    directApi.sharedSpaces(userId),
+    directAPI.sharedSpaces(userId),
   );
 }
 
 export function useDms() {
-  return useSpaceResource<DirectConversation[]>(dmsPath, directApi.dms);
+  return useSpaceResource<DirectConversation[]>(dmsPath, directAPI.dms);
 }
 
 export function reloadDms() {
-  return refreshSpaceResource(dmsPath, directApi.dms);
+  return refreshSpaceResource(dmsPath, directAPI.dms);
 }
 
 export function updateDms(next: (current: DirectConversation[]) => DirectConversation[]) {
@@ -230,7 +230,7 @@ export function dmMembersName(dm: DirectConversation, myUserId: string | undefin
 }
 
 export async function renameGroupDm(dmId: string, name: string): Promise<void> {
-  const renamed = await directApi.renameGroupDm(dmId, name);
+  const renamed = await directAPI.renameGroupDm(dmId, name);
   updateDms((current) => current.map((dm) => (dm.id === dmId ? renamed : dm)));
 }
 

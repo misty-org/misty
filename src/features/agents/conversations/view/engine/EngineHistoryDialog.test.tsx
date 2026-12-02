@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 import { useState } from "react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type * as EngineHistoryModule from "./engine_history";
 
 const m = vi.hoisted(() => ({
   resource: { data: undefined as unknown, loading: false, error: undefined as unknown },
@@ -23,35 +24,70 @@ vi.mock("@/api/cache/cached_resource", async () => {
         data: key ? data : undefined,
         loading: key ? m.resource.loading : false,
         error: m.resource.error,
-        set: (change: (current: unknown) => unknown) => setData((current: unknown) => change(current)),
+        set: (change: (current: unknown) => unknown) =>
+          setData((current: unknown) => change(current)),
       };
     },
   };
 });
 vi.mock("./engine_history", async (actual) => ({
-  ...(await actual<typeof import("./engine_history")>()),
+  ...(await actual<typeof EngineHistoryModule>()),
   listEngineSessions: vi.fn(),
   searchEngineSessions: m.search,
   renameEngineSession: m.rename,
   resumeEngineSession: m.resume,
 }));
-vi.mock("../../../shared-folders/chat_folder", () => ({
+vi.mock("@/features/agents/shared-folders/chat_folder", () => ({
   useChatFolders: { getState: () => ({ load: m.loadFolder }) },
 }));
 vi.mock("./engine_session_import", () => ({ syncEngineSession: m.sync }));
-vi.mock("../../start_chat", () => ({ resumeInNewChat: m.resumeInNewChat }));
-vi.mock("../../../engines/default_engine", () => ({ defaultEngineAgent: m.defaultAgent }));
-vi.mock("../../../engines/engines_api", () => ({
+vi.mock("@/features/agents/conversations/start_chat", () => ({
+  resumeInNewChat: m.resumeInNewChat,
+}));
+vi.mock("@/features/agents/engines/default_engine", () => ({ defaultEngineAgent: m.defaultAgent }));
+vi.mock("@/features/agents/engines/engines_api", () => ({
   folderName: (path: string) => path.split("/").filter(Boolean).pop() ?? path,
 }));
 
 import { EngineHistoryDialog } from "./EngineHistoryDialog";
 
 const sessions = [
-  { engine: "claude", sessionId: "s1", workspacePath: "/work/site", title: "Fix header", preview: "", updatedAt: 3, messageCount: 4 },
-  { engine: "claude", sessionId: "s2", workspacePath: "/work/site", title: "", customTitle: "Pricing page", preview: "", updatedAt: 5, messageCount: 2 },
-  { engine: "claude", sessionId: "s3", workspacePath: "/work/api", title: "  ", preview: "", updatedAt: null, messageCount: 1 },
-  { engine: "codex", sessionId: "s4", workspacePath: "/work/api", title: "Other engine", preview: "", messageCount: 1 },
+  {
+    engine: "claude",
+    sessionId: "s1",
+    workspacePath: "/work/site",
+    title: "Fix header",
+    preview: "",
+    updatedAt: 3,
+    messageCount: 4,
+  },
+  {
+    engine: "claude",
+    sessionId: "s2",
+    workspacePath: "/work/site",
+    title: "",
+    customTitle: "Pricing page",
+    preview: "",
+    updatedAt: 5,
+    messageCount: 2,
+  },
+  {
+    engine: "claude",
+    sessionId: "s3",
+    workspacePath: "/work/api",
+    title: "  ",
+    preview: "",
+    updatedAt: null,
+    messageCount: 1,
+  },
+  {
+    engine: "codex",
+    sessionId: "s4",
+    workspacePath: "/work/api",
+    title: "Other engine",
+    preview: "",
+    messageCount: 1,
+  },
 ];
 
 function Where() {
@@ -64,7 +100,9 @@ function Harness(props: { conversationId?: string; agentId?: string; onResumed?(
   return (
     <MemoryRouter>
       <EngineHistoryDialog open={open} onOpenChange={setOpen} engine="claude" {...props} />
-      <button type="button" onClick={() => setOpen(true)}>Reopen</button>
+      <button type="button" onClick={() => setOpen(true)}>
+        Reopen
+      </button>
       <Routes>
         <Route path="*" element={<Where />} />
       </Routes>
@@ -74,7 +112,15 @@ function Harness(props: { conversationId?: string; agentId?: string; onResumed?(
 
 beforeEach(() => {
   m.resource = { data: sessions, loading: false, error: undefined };
-  for (const fn of [m.search, m.rename, m.resume, m.loadFolder, m.sync, m.resumeInNewChat, m.defaultAgent])
+  for (const fn of [
+    m.search,
+    m.rename,
+    m.resume,
+    m.loadFolder,
+    m.sync,
+    m.resumeInNewChat,
+    m.defaultAgent,
+  ])
     fn.mockReset().mockResolvedValue(undefined);
 });
 afterEach(() => {
@@ -86,11 +132,14 @@ describe("EngineHistoryDialog", () => {
   it("lists the engine's past chats by folder, newest first", () => {
     render(<Harness />);
     const site = screen.getByRole("region", { name: "site" });
-    expect(within(site).getAllByText(/Pricing page|Fix header/).map((node) => node.textContent)).toEqual([
-      "Pricing page",
-      "Fix header",
-    ]);
-    expect(within(screen.getByRole("region", { name: "api" })).getByText("Untitled session")).toBeTruthy();
+    expect(
+      within(site)
+        .getAllByText(/Pricing page|Fix header/)
+        .map((node) => node.textContent),
+    ).toEqual(["Pricing page", "Fix header"]);
+    expect(
+      within(screen.getByRole("region", { name: "api" })).getByText("Untitled session"),
+    ).toBeTruthy();
     expect(screen.queryByText("Other engine")).toBeNull();
   });
 
@@ -132,7 +181,10 @@ describe("EngineHistoryDialog", () => {
     render(<Harness conversationId="c1" onResumed={onResumed} />);
     fireEvent.click(screen.getByText("Fix header"));
     await vi.waitFor(() => expect(onResumed).toHaveBeenCalled());
-    expect(m.resume).toHaveBeenCalledWith("c1", expect.objectContaining({ sessionId: "s1", title: "Fix header" }));
+    expect(m.resume).toHaveBeenCalledWith(
+      "c1",
+      expect.objectContaining({ sessionId: "s1", title: "Fix header" }),
+    );
     expect(m.loadFolder).toHaveBeenCalledWith("c1");
     expect(m.sync).toHaveBeenCalled();
     expect(screen.queryByRole("dialog")).toBeNull();
@@ -144,9 +196,14 @@ describe("EngineHistoryDialog", () => {
     render(<Harness />);
     fireEvent.click(screen.getByText("Pricing page"));
     await vi.waitFor(() =>
-      expect(screen.getByTestId("where").textContent).toBe("/agents?agent=agent-1&conversation=conv-9"),
+      expect(screen.getByTestId("where").textContent).toBe(
+        "/agents?agent=agent-1&conversation=conv-9",
+      ),
     );
-    expect(m.resumeInNewChat).toHaveBeenCalledWith("agent-1", expect.objectContaining({ title: "Pricing page" }));
+    expect(m.resumeInNewChat).toHaveBeenCalledWith(
+      "agent-1",
+      expect.objectContaining({ title: "Pricing page" }),
+    );
   });
 
   it("opens again with the reason when there is no agent on the engine", async () => {

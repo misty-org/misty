@@ -1,5 +1,5 @@
-import { holdLocalWait } from "../interventions/local_waits";
-import { publishLocalRunEvent } from "../runs/local-run/local_run_events";
+import { holdLocalWait } from "@/features/agents/interventions/local_waits";
+import { publishLocalRunEvent } from "@/features/agents/runs/local-run/local_run_events";
 import { notAllowed } from "./device_failures";
 import type { LocalToolRequest } from "./host";
 import { contextAllows, type RunEntry } from "./run_contexts";

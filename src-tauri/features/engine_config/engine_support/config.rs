@@ -18,10 +18,7 @@ pub fn ensure_engine_enabled(engine: &str) -> Result<(), String> {
     }
 }
 
-pub fn resolve_provider(
-    engine: &str,
-    _provider_id: Option<&str>,
-) -> Result<Option<Value>, String> {
+pub fn resolve_provider(engine: &str, _provider_id: Option<&str>) -> Result<Option<Value>, String> {
     ensure_engine_enabled(engine)?;
     Ok(crate::engine_channels::channel_for(engine))
 }

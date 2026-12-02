@@ -1,4 +1,4 @@
-import type { SpaceMessage } from "../../api/dto/entities";
+import type { SpaceMessage } from "@/features/spaces/api/dto/entities";
 import { personInitials } from "@/shared/lib/person_initials";
 
 export { personInitials as initials };

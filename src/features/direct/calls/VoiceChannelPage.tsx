@@ -13,7 +13,7 @@ import {
 import { useWorkspaceViewTitle } from "@/features/app-windows";
 import { useUserStore } from "@/features/account";
 import { useSpaceConversations, useVoicePresence, watchVoicePresence } from "@/features/spaces";
-import { useDirectUserId } from "../direct_account";
+import { useDirectUserId } from "@/features/direct/direct_account";
 import { OwnCallFace } from "./OwnCallFace";
 import { useCallStore } from "./call_store";
 import { CallStageView } from "./CallView";

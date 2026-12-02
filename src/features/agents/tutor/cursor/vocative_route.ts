@@ -1,8 +1,8 @@
-import { routeLocalFollowup } from "../../runs/local-execution/local_execution_followups";
+import { routeLocalFollowup } from "@/features/agents/runs/local-execution/local_execution_followups";
 import { useCompanionState } from "./companion_state";
-import { useLocalExecution } from "../../runs/local-execution/local_execution_state";
-import { usePersonalAgentsStore } from "../../personal/personal_agents_store";
-import { useMistyStore } from "../../conversations/state/use_misty_store";
+import { useLocalExecution } from "@/features/agents/runs/local-execution/local_execution_state";
+import { usePersonalAgentsStore } from "@/features/agents/personal/personal_agents_store";
+import { useMistyStore } from "@/features/agents/conversations/state/use_misty_store";
 import { matchVocative, type Vocative } from "@/features/voice";
 
 export function findVocative(transcript: string): Vocative | null {

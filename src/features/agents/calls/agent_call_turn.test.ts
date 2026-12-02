@@ -35,15 +35,17 @@ const host = vi.hoisted(() => {
   };
 });
 
-vi.mock("../conversations/state/use_misty_store", () => ({ useMistyStore: host.store }));
+vi.mock("@/features/agents/conversations/state/use_misty_store", () => ({
+  useMistyStore: host.store,
+}));
 vi.mock("@/features/agents/agents_runtime", () => ({
-  runtimeAiApi: {
+  runtimeAiAPI: {
     cancelInvocation: vi.fn(async (id: string) => {
       host.canceled.push(id);
     }),
   },
 }));
-vi.mock("../tutor/cursor/tutor_handoff", () => ({
+vi.mock("@/features/agents/tutor/cursor/tutor_handoff", () => ({
   handoffAgents: () => [{ id: "ada", name: "Ada" }],
   handOff: vi.fn(async (input: Record<string, unknown>) => {
     host.handOffs.push(input);
@@ -51,7 +53,7 @@ vi.mock("../tutor/cursor/tutor_handoff", () => ({
     return { invocationId: "inv-1", conversationId: "conv-1" };
   }),
 }));
-vi.mock("../conversations/composer/misty_image_attachments", () => ({
+vi.mock("@/features/agents/conversations/composer/misty_image_attachments", () => ({
   uploadMistyImage: vi.fn(async (file: File, options: unknown) => {
     host.uploads.push({ name: file.name, type: file.type, options });
     return { id: file.name };
@@ -110,7 +112,11 @@ describe("agentCallTurn", () => {
     expect(heard).toEqual(["On it."]);
     reply({ content: "On it. Looking now", state: "running", progress: [{}] });
     expect(heard).toEqual(["On it.", "Looking now"]);
-    reply({ content: "On it. Looking now. Found it in Files.", state: "completed", progress: [{}] });
+    reply({
+      content: "On it. Looking now. Found it in Files.",
+      state: "completed",
+      progress: [{}],
+    });
     await turn.finished;
     expect(heard).toEqual(["On it.", "Looking now", ". Found it in Files."]);
   });

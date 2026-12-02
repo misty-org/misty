@@ -1,5 +1,5 @@
 import { invoke } from "@/native/invoke";
-import { agentAccountId } from "../../../personal/agent_account";
+import { agentAccountId } from "@/features/agents/personal/agent_account";
 
 export interface EngineSession {
   engine: string;

@@ -1,5 +1,5 @@
 import { seedPicture, useVersionedPicture } from "@/shared/lib/versioned_picture";
-import { accountFetchAvatar } from "../sessions/use_account_store";
+import { accountFetchAvatar } from "@/features/account/sessions/use_account_store";
 
 export function seedAccountAvatar(accountId: string, avatarVersion: number, url: string) {
   seedPicture(`person:${accountId}`, avatarVersion, url);

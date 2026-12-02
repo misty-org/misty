@@ -1,9 +1,15 @@
-import type { DisplayCapture } from "../../tutor/cursor/protocol";
-import type { ThinkingMode } from "../../runs/jobs/thinking_mode";
-import type { AiInvocationDeviceContext, AiSelectionSnapshot } from "../../runs/invocations";
-import type { AiArtifact, AiCaptureAttachment } from "../../runs/invocations/invocation_types";
-import type { MistyContextTarget } from "../context/context";
-import type { MistyHandoff } from "../ask/handoff";
+import type { DisplayCapture } from "@/features/agents/tutor/cursor/protocol";
+import type { ThinkingMode } from "@/features/agents/runs/jobs/thinking_mode";
+import type {
+  AiInvocationDeviceContext,
+  AiSelectionSnapshot,
+} from "@/features/agents/runs/invocations";
+import type {
+  AiArtifact,
+  AiCaptureAttachment,
+} from "@/features/agents/runs/invocations/invocation_types";
+import type { MistyContextTarget } from "@/features/agents/conversations/context/context";
+import type { MistyHandoff } from "@/features/agents/conversations/ask/handoff";
 import type {
   GlobalAiContextRef,
   GlobalAiConversation,

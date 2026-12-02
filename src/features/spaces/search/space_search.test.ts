@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { searchSpaceMessages, searchSpaceText } from "./space_search";
 
 const request = vi.hoisted(() => vi.fn());
-vi.mock("../api/api", () => ({ spaceRequest: request }));
+vi.mock("@/features/spaces/api/api", () => ({ spaceRequest: request }));
 
 function said(id: string, patch: Record<string, unknown> = {}) {
   return {
@@ -40,7 +40,11 @@ describe("searching a Space", () => {
       const path = String(args[0]);
       if (path.includes("/messages/search"))
         return { messages: [said("m1"), said("m2", { conversation_id: "c1", sender_name: "" })] };
-      return { hits: [{ task: { id: "t1", key: "WEB-3", title: "Ship" }, excerpt: "ship it", where: "title" }] };
+      return {
+        hits: [
+          { task: { id: "t1", key: "WEB-3", title: "Ship" }, excerpt: "ship it", where: "title" },
+        ],
+      };
     });
     const hits = await searchSpaceText("s1", "idea");
     expect(hits.map((hit) => [hit.kind, hit.title])).toEqual([

@@ -2,10 +2,10 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useEffect, useMemo, useRef } from "react";
 import { invoke } from "@/native/invoke";
 import { hasTauriInternals } from "@/shared/platform/tauri";
-import { useMistyStore } from "../conversations/state/use_misty_store";
-import { useChatStatuses } from "../page/use_chat_statuses";
-import { usePersonalAgentsStore } from "../personal/personal_agents_store";
-import { aiSurfaceApi } from "../runs/invocations/api";
+import { useMistyStore } from "@/features/agents/conversations/state/use_misty_store";
+import { useChatStatuses } from "@/features/agents/page/use_chat_statuses";
+import { usePersonalAgentsStore } from "@/features/agents/personal/personal_agents_store";
+import { aiSurfaceAPI } from "@/features/agents/runs/invocations/api";
 import { notify } from "@misty/ui";
 
 export interface TrayChat {
@@ -21,11 +21,11 @@ const MOST_CHATS = 6;
 const LIVE = new Set(["running", "queued", "awaiting_approval", "awaiting_intervention"]);
 
 async function stopAllAgents() {
-  const { entries } = await aiSurfaceApi.activity("");
+  const { entries } = await aiSurfaceAPI.activity("");
   const runs = entries.filter((entry) => !entry.parent_run_id && LIVE.has(entry.state));
   const stopped = await Promise.all(
     runs.map((entry) =>
-      aiSurfaceApi.cancelInvocation(entry.run_id || entry.id).then(
+      aiSurfaceAPI.cancelInvocation(entry.run_id || entry.id).then(
         () => true,
         () => false,
       ),

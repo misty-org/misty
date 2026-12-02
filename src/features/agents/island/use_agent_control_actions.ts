@@ -1,16 +1,16 @@
 import { useEffect, useState } from "react";
-import { releasePendingWait } from "../interventions/WaitingForYouCard";
-import { useMistyStore } from "../conversations/state/use_misty_store";
+import { releasePendingWait } from "@/features/agents/interventions/WaitingForYouCard";
+import { useMistyStore } from "@/features/agents/conversations/state/use_misty_store";
 import {
   finishLocalExecution,
   pauseLocalExecution,
   type Execution,
-} from "../runs/local-execution/local_execution_state";
+} from "@/features/agents/runs/local-execution/local_execution_state";
 import {
   queueLocalFollowup,
   routeLocalFollowup,
   steerLocalExecution,
-} from "../runs/local-execution/local_execution_followups";
+} from "@/features/agents/runs/local-execution/local_execution_followups";
 
 export function useAgentControlActions(execution: Execution | null | undefined) {
   const taskId = execution?.taskId;

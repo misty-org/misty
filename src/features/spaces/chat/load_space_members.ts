@@ -1,4 +1,4 @@
-import { useSpacesStore } from "../list/use_spaces_store";
+import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
 
 const pending = new Map<string, Promise<void>>();
 

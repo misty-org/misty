@@ -1,5 +1,8 @@
 import { expect, it } from "vitest";
-import type { GlobalAiConversation, GlobalAiMessage } from "../state/conversation_types";
+import type {
+  GlobalAiConversation,
+  GlobalAiMessage,
+} from "@/features/agents/conversations/state/conversation_types";
 import { openTurn } from "./conversation_turn";
 
 const message = {

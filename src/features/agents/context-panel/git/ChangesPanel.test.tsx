@@ -2,13 +2,15 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("../files/files_store", () => {
+vi.mock("@/features/agents/context-panel/files/files_store", () => {
   const state = { selectedPath: null, repositories: {}, openFile: vi.fn(), refreshTree: vi.fn() };
   const useFilesStore = (select: (value: typeof state) => unknown) => select(state);
   useFilesStore.getState = () => state;
   return { useFilesStore };
 });
-vi.mock("../../runs/local-run/local_run_events", () => ({ watchAllRunEvents: () => () => {} }));
+vi.mock("@/features/agents/runs/local-run/local_run_events", () => ({
+  watchAllRunEvents: () => () => {},
+}));
 
 import { ChangesPanel } from "./ChangesPanel";
 import { useGitStore } from "./store";

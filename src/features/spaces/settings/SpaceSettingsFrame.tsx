@@ -2,9 +2,9 @@ import { ShieldCheck, UsersRound, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { NavList, NavRow, OverflowFadeText, Text, spaceIcons } from "@misty/ui";
 import { DesktopSettingsFrame } from "@/features/settings";
-import type { Space } from "../api/dto/entities";
-import { SpaceAvatar } from "../components/SpaceAvatar";
-import { spaceNavigationName } from "../routes/default_space";
+import type { Space } from "@/features/spaces/api/dto/entities";
+import { SpaceAvatar } from "@/features/spaces/components/SpaceAvatar";
+import { spaceNavigationName } from "@/features/spaces/routes/default_space";
 import { spaceSettingsPages, type SpaceSettingsPage } from "./space_settings_pages";
 
 const pageRows: Record<SpaceSettingsPage, { label: string; icon: LucideIcon }> = {

@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("./api", async (original) => ({
   ...(await original<object>()),
-  directApi: {
+  directAPI: {
     statuses: vi.fn(),
     myStatus: vi.fn(),
     setMyStatus: vi.fn(),
@@ -11,10 +11,10 @@ vi.mock("./api", async (original) => ({
 }));
 
 import { useDoNotDisturb } from "@/shared/lib/do_not_disturb";
-import { directApi, type ChosenStatus } from "./api";
+import { directAPI, type ChosenStatus } from "./api";
 import { isDoNotDisturb, useMyPresence, useStatusStore } from "./status_store";
 
-const api = vi.mocked(directApi);
+const api = vi.mocked(directAPI);
 
 const inMinutes = (minutes: number) => new Date(Date.now() + minutes * 60_000).toISOString();
 

@@ -8,12 +8,12 @@ import {
   readRealtimeCursor,
   resetRealtimeCursor,
   resetRealtimeCursors,
-} from "../api/realtime_cursor";
-import { refreshWatchedSpaceResources } from "../api/space_resource";
-import { useSpaceRolesStore } from "../roles/use_space_roles";
-import { forgetDeletedSpaceMessages } from "../chat/use_space_message_spans_store";
+} from "@/features/spaces/api/realtime_cursor";
+import { refreshWatchedSpaceResources } from "@/features/spaces/api/space_resource";
+import { useSpaceRolesStore } from "@/features/spaces/roles/use_space_roles";
+import { forgetDeletedSpaceMessages } from "@/features/spaces/chat/use_space_message_spans_store";
 import { clearVoicePresence, resetVoicePresence } from "./voice_presence";
-import { resolveSpacesApiBase, SpaceRequestError, spacesApi } from "../api/api";
+import { resolveSpacesAPIBase, SpaceRequestError, spacesAPI } from "@/features/spaces/api/api";
 import { errorText } from "@/shared/lib/format";
 import type { SpacesStore } from "./spaces_store_types";
 import { spaceTypingScopeKey, type PresencePlace, type RealtimeEnvelope } from "./realtime_types";
@@ -98,8 +98,8 @@ export function createSpacesRealtimeActions(
         try {
           const after = readRealtimeCursor(accountId);
           const [{ ticket }, base] = await Promise.all([
-            spacesApi.realtimeTicket(after),
-            resolveSpacesApiBase(),
+            spacesAPI.realtimeTicket(after),
+            resolveSpacesAPIBase(),
           ]);
           if (
             !realtimeWanted ||

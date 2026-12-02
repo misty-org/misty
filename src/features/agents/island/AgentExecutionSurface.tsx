@@ -1,18 +1,18 @@
-import { needsDefaultEngine, openEngineSettings } from "../engines/engine_needed";
-import { ErrorNotice } from "../conversations/ErrorNotice";
+import { needsDefaultEngine, openEngineSettings } from "@/features/agents/engines/engine_needed";
+import { ErrorNotice } from "@/features/agents/conversations/ErrorNotice";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { usePersonalAgentsStore } from "../personal/personal_agents_store";
+import { usePersonalAgentsStore } from "@/features/agents/personal/personal_agents_store";
 import {
   pauseLocalExecution,
   useLocalExecution,
-} from "../runs/local-execution/local_execution_state";
-import { continueQueuedLocalWork } from "../runs/local-execution/local_execution_followups";
+} from "@/features/agents/runs/local-execution/local_execution_state";
+import { continueQueuedLocalWork } from "@/features/agents/runs/local-execution/local_execution_followups";
 import { Button, Surface, Text, ViewportLayer } from "@misty/ui";
 import { AgentControlIsland } from "./AgentControlIsland";
 
-import { TaskArtifacts } from "../artifacts/TaskArtifactList";
+import { TaskArtifacts } from "@/features/agents/artifacts/TaskArtifactList";
 
 export function AgentExecutionSurface() {
   const execution = useLocalExecution((s) => s.execution);

@@ -25,7 +25,7 @@ import {
   tagToneName,
   useConfirmDelete,
 } from "@misty/ui";
-import { tasksApi } from "./tasks_api";
+import { tasksAPI } from "./tasks_api";
 import type { SpaceTask, TaskLabel } from "./task_types";
 
 const tones = [1, 2, 3, 4, 5, 6, 7];
@@ -37,7 +37,7 @@ function NewLabelDialog({ spaceId, onClose }: { spaceId: string; onClose(): void
   const save = async () => {
     if (!name.trim()) return;
     try {
-      await tasksApi.createLabel(spaceId, name.trim(), tone);
+      await tasksAPI.createLabel(spaceId, name.trim(), tone);
       onClose();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "The label couldn't be made.");
@@ -102,10 +102,17 @@ export function LabelsPage({
   const { confirm, dialog } = useConfirmDelete();
   const failed = (fallback: string) => (error: unknown) =>
     notify({ message: error instanceof Error ? error.message : fallback, tone: "error" });
-  const used = (label: TaskLabel) => tasks.filter((task) => task.label_ids.includes(label.id)).length;
+  const used = (label: TaskLabel) =>
+    tasks.filter((task) => task.label_ids.includes(label.id)).length;
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <FramedBar start={<Text size="control" weight="semibold" tone="bright">Labels</Text>}>
+      <FramedBar
+        start={
+          <Text size="control" weight="semibold" tone="bright">
+            Labels
+          </Text>
+        }
+      >
         {labels.length ? (
           <Button variant="primary" icon={Plus} onClick={() => setMaking(true)}>
             New label
@@ -129,7 +136,7 @@ export function LabelsPage({
                       <MenuRadioGroup
                         value={String(label.tone)}
                         onValueChange={(value) =>
-                          void tasksApi
+                          void tasksAPI
                             .updateLabel(spaceId, label.id, { tone: Number(value) })
                             .then(onChanged, failed("The color didn't change."))
                         }
@@ -153,7 +160,7 @@ export function LabelsPage({
                           title: `Delete ${label.name}?`,
                           what: "It comes off every task that has it.",
                           onConfirm: async () => {
-                            await tasksApi.deleteLabel(spaceId, label.id);
+                            await tasksAPI.deleteLabel(spaceId, label.id);
                             onChanged();
                           },
                         })
@@ -188,7 +195,7 @@ export function LabelsPage({
           fieldLabel="Name"
           initialName={renaming.name}
           onConfirm={async (name) => {
-            await tasksApi.updateLabel(spaceId, renaming.id, { name });
+            await tasksAPI.updateLabel(spaceId, renaming.id, { name });
             onChanged();
           }}
           onClose={() => setRenaming(null)}

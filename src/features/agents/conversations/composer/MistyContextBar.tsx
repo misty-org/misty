@@ -1,11 +1,11 @@
-import { needsDefaultEngine, openEngineSettings } from "../../engines/engine_needed";
-import { ErrorNotice } from "../ErrorNotice";
-import { useAiSurfaceStore } from "../../runs/invocations/store";
-import { runtimeAiApi } from "@/features/agents/agents_runtime";
+import { needsDefaultEngine, openEngineSettings } from "@/features/agents/engines/engine_needed";
+import { ErrorNotice } from "@/features/agents/conversations/ErrorNotice";
+import { useAiSurfaceStore } from "@/features/agents/runs/invocations/store";
+import { runtimeAiAPI } from "@/features/agents/agents_runtime";
 import { useEffect, useState } from "react";
-import { useMistyStore } from "../state/use_misty_store";
-import { requestHostContext } from "../context/context_bridge";
-import { assertMistyAvailable } from "../state/availability";
+import { useMistyStore } from "@/features/agents/conversations/state/use_misty_store";
+import { requestHostContext } from "@/features/agents/conversations/context/context_bridge";
+import { assertMistyAvailable } from "@/features/agents/conversations/state/availability";
 import { Button, Text } from "@misty/ui";
 
 export function MistyContextBar() {
@@ -46,7 +46,7 @@ export function MistyContextBar() {
           variant="quiet"
           className="mt-1"
           onClick={() =>
-            void runtimeAiApi
+            void runtimeAiAPI
               .cancelInvocation(invocationId)
               .catch((reason) => setError(String(reason)))
           }
@@ -94,7 +94,7 @@ export function MistyContextBar() {
                         decision,
                         artifactId: pendingArtifact.id,
                       })
-                    : runtimeAiApi.decideArtifact(
+                    : runtimeAiAPI.decideArtifact(
                         pendingArtifact.id,
                         decision,
                         `misty-${pendingArtifact.id}-${decision}`,

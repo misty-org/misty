@@ -14,11 +14,13 @@ const host = vi.hoisted(() => ({
 vi.mock("@misty/ui", () => ({
   notify: (notice: Record<string, unknown>) => host.notices.push(notice),
 }));
-vi.mock("../../hub/agents_hub_store", () => ({ openAgentsHub: (tab: string) => host.hub.push(tab) }));
-vi.mock("../../plans/store", () => ({
+vi.mock("@/features/agents/hub/agents_hub_store", () => ({
+  openAgentsHub: (tab: string) => host.hub.push(tab),
+}));
+vi.mock("@/features/agents/plans/store", () => ({
   useCollaborationStore: { getState: () => ({ modeFor: (id: string) => host.modes[id] }) },
 }));
-vi.mock("../../conversations/state/use_misty_store", () => ({
+vi.mock("@/features/agents/conversations/state/use_misty_store", () => ({
   useMistyStore: {
     getState: () => host.misty,
     setState: (patch: Record<string, unknown>) => Object.assign(host.misty, patch),
@@ -34,7 +36,8 @@ vi.mock("./tutor_handoff", () => {
     NoAgentError,
     handoffAgents: () => host.agents,
     pickAgent: () => host.picked,
-    agentNamed: (name: string) => host.agents.find((a) => a.name.toLowerCase() === name?.toLowerCase()),
+    agentNamed: (name: string) =>
+      host.agents.find((a) => a.name.toLowerCase() === name?.toLowerCase()),
     openAgentThread: (...args: unknown[]) => host.opened.push(args),
     handOff: vi.fn(async (input: Record<string, unknown>) => {
       host.handOffs.push(input);
@@ -194,7 +197,12 @@ describe("CursorCompanionTasks.reassign", () => {
     const cancel = vi.fn(async () => {
       host.misty.working = false;
     });
-    host.misty = { working: true, invocationId: "inv-0", conversations: [], cancelResponse: cancel };
+    host.misty = {
+      working: true,
+      invocationId: "inv-0",
+      conversations: [],
+      cancelResponse: cancel,
+    };
     const { session } = fakeSession({
       delegatedTask: {
         id: "inv-0",
@@ -212,7 +220,11 @@ describe("CursorCompanionTasks.reassign", () => {
 
   it("keeps work with the agent that already has it", async () => {
     const { session } = fakeSession({
-      delegatedTask: { id: "inv-0", conversationId: "t", handoff: { agentId: "ada", instruction: "x", key: "k" } },
+      delegatedTask: {
+        id: "inv-0",
+        conversationId: "t",
+        handoff: { agentId: "ada", instruction: "x", key: "k" },
+      },
     });
     const tasks = new CursorCompanionTasks(session as never, () => undefined);
     expect(await tasks.reassign(tool({ agent: "Ada" }), "conv")).toBe("inv-0");
@@ -265,10 +277,14 @@ describe("CursorCompanionTasks.lesson", () => {
       working: true,
       invocationId: "inv",
       invocationConversationId: "c",
-      conversations: [{ id: "c", messages: [{ role: "assistant", invocationId: "inv", content: "half" }] }],
+      conversations: [
+        { id: "c", messages: [{ role: "assistant", invocationId: "inv", content: "half" }] },
+      ],
       activeConversationId: "c",
     };
-    expect(JSON.parse((await tasks.lesson(tool({ name: "get_task_status" }), "c", origin))!)).toEqual({
+    expect(
+      JSON.parse((await tasks.lesson(tool({ name: "get_task_status" }), "c", origin))!),
+    ).toEqual({
       invocation_id: "inv",
       state: "running",
       reply: "half",
@@ -321,13 +337,15 @@ describe("CursorCompanionTasks.lesson", () => {
     };
     const { session } = fakeSession();
     const tasks = new CursorCompanionTasks(session as never, () => undefined);
-    expect(await tasks.lesson(tool({ name: "steer_task", invocationId: "inv" }), "c", origin)).toBe("inv");
+    expect(await tasks.lesson(tool({ name: "steer_task", invocationId: "inv" }), "c", origin)).toBe(
+      "inv",
+    );
     expect(steer).toHaveBeenCalledWith("Write the report", "c");
     await tasks.lesson(tool({ name: "cancel_task", invocationId: "inv" }), "c", origin);
     expect(cancel).toHaveBeenCalled();
-    await expect(tasks.lesson(tool({ name: "steer_task", invocationId: "other" }), "c", origin)).rejects.toThrow(
-      "No matching active task.",
-    );
+    await expect(
+      tasks.lesson(tool({ name: "steer_task", invocationId: "other" }), "c", origin),
+    ).rejects.toThrow("No matching active task.");
     await expect(
       tasks.lesson(tool({ name: "reassign_task", invocationId: "inv" }), "c", origin),
     ).rejects.toThrow("Unknown companion tool.");

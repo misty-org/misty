@@ -1,13 +1,13 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Space, SpaceMember, SpaceRoleDef } from "../api/dto/entities";
+import type { Space, SpaceMember, SpaceRoleDef } from "@/features/spaces/api/dto/entities";
 
 const api = vi.hoisted(() => ({ roles: vi.fn(), setMemberRoles: vi.fn() }));
 const notices = vi.hoisted(() => ({ useNotice: vi.fn() }));
 
-vi.mock("../api/api", async (original) => ({
+vi.mock("@/features/spaces/api/api", async (original) => ({
   ...(await original<object>()),
-  spacesApi: api,
+  spacesAPI: api,
 }));
 vi.mock("@/features/account", () => ({ useAuth: () => ({ user: { id: "me" } }) }));
 vi.mock("@misty/ui", async (original) => ({
@@ -16,7 +16,7 @@ vi.mock("@misty/ui", async (original) => ({
 }));
 
 import { Button } from "@misty/ui";
-import { useSpacesStore } from "../list/use_spaces_store";
+import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
 import { MemberRolesMenu } from "./MemberRolesMenu";
 import { useSpaceRolesStore } from "./use_space_roles";
 
@@ -52,7 +52,11 @@ beforeEach(() => {
   loadMembers.mockClear();
   useSpaceRolesStore.setState({
     bySpace: {
-      sp: [role("mods", "Mods", 5), role("crew", "Crew", 2), role("everyone", "@everyone", 0, true)],
+      sp: [
+        role("mods", "Mods", 5),
+        role("crew", "Crew", 2),
+        role("everyone", "@everyone", 0, true),
+      ],
     },
   });
   useSpacesStore.setState({
@@ -68,7 +72,9 @@ describe("a member's roles menu", () => {
     show();
     open();
     fireEvent.click(await screen.findByRole("menuitemcheckbox", { name: "Mods" }));
-    await waitFor(() => expect(api.setMemberRoles).toHaveBeenCalledWith("sp", "bo", ["crew", "mods"]));
+    await waitFor(() =>
+      expect(api.setMemberRoles).toHaveBeenCalledWith("sp", "bo", ["crew", "mods"]),
+    );
     await waitFor(() => expect(loadMembers).toHaveBeenCalledWith("sp"));
     fireEvent.click(await screen.findByRole("menuitemcheckbox", { name: "Crew" }));
     await waitFor(() => expect(api.setMemberRoles).toHaveBeenLastCalledWith("sp", "bo", []));

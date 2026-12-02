@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, expect, it, vi } from "vitest";
-import { useSpacesStore } from "../list/use_spaces_store";
+import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
 import { SpaceChatEntry } from "./SpaceChatEntry";
 vi.mock("@/features/account", () => ({ useAuth: () => ({ user: { id: "owner" } }) }));
 vi.mock("./hooks/use_space_chat_access", () => ({

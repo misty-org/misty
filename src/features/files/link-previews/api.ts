@@ -1,6 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
-import { readApiCache, writeApiCache } from "@/api/cache/api_cache";
-import { readApiAccountId } from "@/api/client/session";
+import { readAPICache, writeAPICache } from "@/api/cache/api_cache";
+import { readAPIAccountId } from "@/api/client/session";
 import { hasTauriInternals } from "@/shared/platform/tauri";
 
 export interface LinkPreview {
@@ -17,10 +17,10 @@ const pending = new Map<string, Promise<LinkPreview | null>>();
 const known = new Map<string, LinkPreview | null>();
 
 async function fetchPreview(url: string): Promise<LinkPreview | null> {
-  const account = readApiAccountId();
+  const account = readAPIAccountId();
   const key = `link-preview:v1:${url}`;
   if (account) {
-    const hit = await readApiCache(account, key);
+    const hit = await readAPICache(account, key);
     if (hit) {
       try {
         const saved = JSON.parse(hit.body) as LinkPreview | null;
@@ -34,7 +34,7 @@ async function fetchPreview(url: string): Promise<LinkPreview | null> {
   } catch {
     return null;
   }
-  if (account) void writeApiCache(account, key, JSON.stringify(preview));
+  if (account) void writeAPICache(account, key, JSON.stringify(preview));
   return preview;
 }
 

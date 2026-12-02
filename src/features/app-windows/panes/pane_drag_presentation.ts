@@ -1,5 +1,5 @@
 import { dockLeaves, dockPaneBounds, removeDockLeaf } from "./dock_tree";
-import type { WorkspaceDockNode } from "../tabs/workspace_views";
+import type { WorkspaceDockNode } from "@/features/app-windows/tabs/workspace_views";
 
 export function liftPanePresentation(root: WorkspaceDockNode, paneId: string): () => void {
   const remaining = removeDockLeaf(root, paneId);

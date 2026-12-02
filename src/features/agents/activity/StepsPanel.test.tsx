@@ -8,13 +8,20 @@ const mocks = vi.hoisted(() => ({
   openLog: vi.fn(),
 }));
 
-vi.mock("./activity_api", () => ({ activityApi: { timeline: mocks.timeline, steps: mocks.steps } }));
+vi.mock("./activity_api", () => ({
+  activityAPI: { timeline: mocks.timeline, steps: mocks.steps },
+}));
 vi.mock("./use_run_steps", () => ({
   runStepsKey: (runId: string) => `agents/run-steps:${runId}`,
   useRunEvents: () => undefined,
 }));
 vi.mock("./RunSteps", () => ({
-  RunSteps: (props: { runId: string; steps: Array<{ title: string }>; folder?: string; onOpenBrowserLog: (id: string) => void }) => (
+  RunSteps: (props: {
+    runId: string;
+    steps: Array<{ title: string }>;
+    folder?: string;
+    onOpenBrowserLog: (id: string) => void;
+  }) => (
     <ol aria-label={`Steps of ${props.runId}`} data-folder={props.folder}>
       {props.steps.map((step) => (
         <li key={step.title}>{step.title}</li>
@@ -26,13 +33,19 @@ vi.mock("./RunSteps", () => ({
   ),
   RunStepsEmpty: ({ children }: { children: string }) => <p>{children}</p>,
 }));
-vi.mock("../shared-folders/chat_folder", () => ({ useChatFolder: () => ({ folder: "/w/site" }) }));
-vi.mock("../browser-log/browser_log_store", () => ({ openBrowserLog: mocks.openLog }));
-vi.mock("../conversations/state/draft_chat", () => ({ chatKey: (id: string) => `chat:${id}` }));
-vi.mock("../personal/AgentAvatar", () => ({
+vi.mock("@/features/agents/shared-folders/chat_folder", () => ({
+  useChatFolder: () => ({ folder: "/w/site" }),
+}));
+vi.mock("@/features/agents/browser-log/browser_log_store", () => ({
+  openBrowserLog: mocks.openLog,
+}));
+vi.mock("@/features/agents/conversations/state/draft_chat", () => ({
+  chatKey: (id: string) => `chat:${id}`,
+}));
+vi.mock("@/features/agents/personal/AgentAvatar", () => ({
   AgentAvatar: ({ agent }: { agent: { name: string } }) => <span>{`Face of ${agent.name}`}</span>,
 }));
-vi.mock("../personal/personal_agents_store", async () => {
+vi.mock("@/features/agents/personal/personal_agents_store", async () => {
   const { create } = await import("zustand");
   return { usePersonalAgentsStore: create(() => ({ agents: [{ id: "scout", name: "Scout" }] })) };
 });
@@ -62,7 +75,9 @@ const ui = () =>
 
 beforeEach(() => {
   mocks.timeline.mockReset();
-  mocks.steps.mockReset().mockImplementation(async (runId: string) => [{ title: `Step of ${runId}` }]);
+  mocks.steps
+    .mockReset()
+    .mockImplementation(async (runId: string) => [{ title: `Step of ${runId}` }]);
   mocks.openLog.mockClear();
 });
 afterEach(() => {
@@ -74,7 +89,9 @@ describe("StepsPanel", () => {
   it("says steps will show once the agent works", async () => {
     mocks.timeline.mockResolvedValue([]);
     ui();
-    expect(await screen.findByText("Each step the agent takes shows here, as it happens.")).toBeTruthy();
+    expect(
+      await screen.findByText("Each step the agent takes shows here, as it happens."),
+    ).toBeTruthy();
     expect(mocks.timeline).toHaveBeenCalledWith(["c1"], 50);
   });
 
@@ -87,13 +104,18 @@ describe("StepsPanel", () => {
     const older = screen.getByRole("button", { expanded: false });
     fireEvent.click(older);
     expect(await screen.findByText("Step of r1")).toBeTruthy();
-    expect(screen.getByRole("list", { name: "Steps of r1" }).getAttribute("data-folder")).toBe("/w/site");
+    expect(screen.getByRole("list", { name: "Steps of r1" }).getAttribute("data-folder")).toBe(
+      "/w/site",
+    );
     fireEvent.click(screen.getByRole("button", { expanded: true }));
     await waitFor(() => expect(screen.queryByText("Step of r1")).toBeNull());
   });
 
   it("shows whose run each is when several agents worked in the chat", async () => {
-    mocks.timeline.mockResolvedValue([run("r2", { agentId: "scout" }), run("r1", { agentId: "ghost" })]);
+    mocks.timeline.mockResolvedValue([
+      run("r2", { agentId: "scout" }),
+      run("r1", { agentId: "ghost" }),
+    ]);
     ui();
     expect(await screen.findByText("Face of Scout")).toBeTruthy();
     expect(screen.getByText("Face of Agent")).toBeTruthy();

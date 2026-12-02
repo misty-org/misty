@@ -15,8 +15,8 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useId, useState, type ReactNode } from "react";
-import { MistyMarkdown } from "../runs/markdown/MistyMarkdown";
-import type { AiProgressItem } from "../runs/invocations/invocation_types";
+import { MistyMarkdown } from "@/features/agents/runs/markdown/MistyMarkdown";
+import type { AiProgressItem } from "@/features/agents/runs/invocations/invocation_types";
 import {
   CodeText,
   Text,
@@ -46,7 +46,10 @@ import { usageLimitNotice, usageLimitNotices } from "./usage_limits";
 import { countEditLines } from "./payload/edit_line_stats";
 import { hasToolPayload, ToolPayloadViewer } from "./payload/ToolPayloadViewer";
 import { safeTauriAssetUrl } from "@/shared/platform/tauri";
-import { ConnectedAppView, hasConnectedAppView } from "../connected-apps/ConnectedAppView";
+import {
+  ConnectedAppView,
+  hasConnectedAppView,
+} from "@/features/agents/connected-apps/ConnectedAppView";
 
 export const kindIcons: Record<ToolKind, LucideIcon> = {
   command: SquareTerminal,
@@ -81,20 +84,27 @@ export function AgentProgress({ items, live = true }: { items: AiProgressItem[];
   const shown = live
     ? entries.filter((entry) => entry.type === "note" || entry.step.state !== "running")
     : entries;
+  const parts: (NoteEntry | StepEntry[])[] = [];
+  for (const entry of shown) {
+    const last = parts[parts.length - 1];
+    if (entry.type === "note") parts.push(entry);
+    else if (Array.isArray(last)) last.push(entry);
+    else parts.push([entry]);
+  }
   const limits = usageLimitNotices(items).map((text) => (
     <Text key={text} as="p" bare size="control" tone="default" className="w-full leading-[1.6]">
       {text}
     </Text>
   ));
   return (
-    <div className="mb-3 grid gap-3">
-      {runsOf(shown).map((run) =>
-        run.type === "note" ? (
-          <Text key={run.key} as="div" bare tone="default" className="w-full">
-            <MistyMarkdown size="body">{run.text}</MistyMarkdown>
-          </Text>
+    <div className="grid gap-2 py-1">
+      {parts.map((part) =>
+        Array.isArray(part) ? (
+          <Run key={part[0].key} steps={part} />
         ) : (
-          <Run key={run.key} steps={run.steps} />
+          <Text key={part.key} as="div" bare tone="default" className="w-full">
+            <MistyMarkdown size="body">{part.text}</MistyMarkdown>
+          </Text>
         ),
       )}
       {limits}
@@ -102,23 +112,8 @@ export function AgentProgress({ items, live = true }: { items: AiProgressItem[];
   );
 }
 
-type RunPart =
-  | { type: "note"; key: string; text: string }
-  | { type: "steps"; key: string; steps: Extract<Entry, { type: "step" }>[] };
-
-function runsOf(entries: Entry[]): RunPart[] {
-  const runs: RunPart[] = [];
-  for (const entry of entries) {
-    if (entry.type === "note") {
-      runs.push(entry);
-      continue;
-    }
-    const last = runs[runs.length - 1];
-    if (last?.type === "steps") last.steps.push(entry);
-    else runs.push({ type: "steps", key: entry.key, steps: [entry] });
-  }
-  return runs;
-}
+type StepEntry = Extract<Entry, { type: "step" }>;
+type NoteEntry = Extract<Entry, { type: "note" }>;
 
 const MOST_PICTURES = 4;
 
@@ -127,7 +122,7 @@ function picturesOf(steps: ProgressTool[]): TurnPicture[] {
     .flatMap((step) =>
       (step.pictures ?? []).map((path) => ({
         src: safeTauriAssetUrl(path),
-        label: toolLabel(step.name, false, step.args),
+        label: path.split(/[\\/]/).filter(Boolean).pop() || toolLabel(step.name, false, step.args),
       })),
     )
     .slice(-MOST_PICTURES);
@@ -140,7 +135,7 @@ export function runningOutput(items: AiProgressItem[] | undefined): ReactNode {
   return running?.type === "tool" ? stepOutput({ ...running, attempts: 1 }) : null;
 }
 
-function Run({ steps }: { steps: Extract<Entry, { type: "step" }>[] }) {
+function Run({ steps }: { steps: StepEntry[] }) {
   const [open, setOpen] = useState(false);
   const stepsId = useId();
   const pictures = picturesOf(steps.map((entry) => entry.step));
@@ -168,7 +163,6 @@ function Run({ steps }: { steps: Extract<Entry, { type: "step" }>[] }) {
   );
 }
 
-type StepEntry = Extract<Entry, { type: "step" }>;
 type RunItem = StepEntry | { type: "explore"; key: string; steps: ProgressStep[] };
 
 function exploreGroups(steps: StepEntry[]): RunItem[] {

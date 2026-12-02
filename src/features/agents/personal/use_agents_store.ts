@@ -1,7 +1,7 @@
 import { hasTauriInternals } from "@/shared/platform/tauri";
 import { invoke } from "@tauri-apps/api/core";
 import type { AgentDeviceSnapshot, PreparedAgentDocument } from "./agent_scope";
-import { useConversationFolder } from "../shared-folders/use_conversation_folder";
+import { useConversationFolder } from "@/features/agents/shared-folders/use_conversation_folder";
 
 export async function agentsDeviceSnapshot(): Promise<AgentDeviceSnapshot> {
   return invoke<AgentDeviceSnapshot>("agents_device_snapshot");

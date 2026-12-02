@@ -1,5 +1,5 @@
 import type { LibraryUploadResult } from "./dto/entities";
-import { isApiSessionTransitioning, readApiSessionGeneration } from "@/api/client/session";
+import { isAPISessionTransitioning, readAPISessionGeneration } from "@/api/client/session";
 import { assertUploadLimit } from "./upload_limits";
 import { safeTauriAssetUrl } from "@/shared/platform/tauri";
 
@@ -11,7 +11,7 @@ export async function uploadLibraryPath(
   purpose: "attachment",
   options?: LibraryUploadOptions,
 ): Promise<LibraryUploadResult> {
-  const accountGeneration = readApiSessionGeneration();
+  const accountGeneration = readAPISessionGeneration();
   assertStableSpaceAccount(accountGeneration);
   options?.onStage?.("reading");
   const response = await fetch(safeTauriAssetUrl(path), { signal: options?.signal });
@@ -37,7 +37,7 @@ export async function uploadLibraryBlob(
   purpose: "attachment" = "attachment",
   options?: LibraryUploadOptions,
 ): Promise<LibraryUploadResult> {
-  const accountGeneration = readApiSessionGeneration();
+  const accountGeneration = readAPISessionGeneration();
   assertStableSpaceAccount(accountGeneration);
   if (blob.size > maxWebviewUploadBytes) throw webviewUploadSizeError();
   const file = new File([blob], filename, {
@@ -107,7 +107,7 @@ async function uploadLibraryFile(
       headers: finalizeHeaders,
     });
   } catch (error) {
-    if (accountGeneration === readApiSessionGeneration())
+    if (accountGeneration === readAPISessionGeneration())
       void spaceRequest(`${uploadPath}/abort`, { method: "POST", headers: finalizeHeaders }).catch(
         () => undefined,
       );
@@ -135,7 +135,7 @@ export async function transferLibraryObject(
       request.setRequestHeader(name, value);
     }
     request.upload.onprogress = (event) => {
-      if (isApiSessionTransitioning() || accountGeneration !== readApiSessionGeneration()) {
+      if (isAPISessionTransitioning() || accountGeneration !== readAPISessionGeneration()) {
         request.abort();
         return;
       }

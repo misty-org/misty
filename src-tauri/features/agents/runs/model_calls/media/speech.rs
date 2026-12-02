@@ -326,7 +326,7 @@ impl SpeechModel for GatewaySpeechModel {
             let parsed: GatewaySpeech = read_json(response).await?;
             let audio = lenient_base64()
                 .decode(&parsed.audio)
-                .map_err(|_| ModelError::Api {
+                .map_err(|_| ModelError::API {
                     status: 200,
                     message: "Invalid JSON response".into(),
                     retryable: false,

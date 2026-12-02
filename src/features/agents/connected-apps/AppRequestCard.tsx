@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Button, Mark, useNotice } from "@misty/ui";
-import { StatusRow, StatusTable, type StatusState } from "../progress/StatusTable";
-import { appsApi, type AppRequest, type AppRequestDecision } from "./api";
+import { StatusRow, StatusTable, type StatusState } from "@/features/agents/progress/StatusTable";
+import { appsAPI, type AppRequest, type AppRequestDecision } from "./api";
 import { ApprovalActions } from "./ApprovalActions";
 import { useNow } from "@/shared/hooks/use_now";
 
@@ -54,7 +54,7 @@ export function AppRequestCard({
     }
   }
   const decide = (decision: AppRequestDecision) =>
-    act(async () => answered((await appsApi.decide(current.id, decision)).request));
+    act(async () => answered((await appsAPI.decide(current.id, decision)).request));
 
   const logo = current.subject ? (
     <Mark of={current.subject} size={16} className="mr-1.5 inline-block align-[-0.1875rem]" />

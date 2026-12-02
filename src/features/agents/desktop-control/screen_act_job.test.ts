@@ -150,7 +150,8 @@ it("reports a failure before any input as not attempted", async () => {
   await expect(runScreenAct(job, new AbortController().signal)).rejects.toMatchObject({
     message: "browser_context_closed",
   });
-  const { DeviceOperationNotAttempted } = await import("../runs/jobs/worker_browser_jobs");
+  const { DeviceOperationNotAttempted } =
+    await import("@/features/agents/runs/jobs/worker_browser_jobs");
   await expect(runScreenAct(job, new AbortController().signal)).rejects.toBeInstanceOf(
     DeviceOperationNotAttempted,
   );

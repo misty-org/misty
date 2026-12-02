@@ -6,7 +6,7 @@ import {
   useAccountClosing,
   useAccountSuspension,
 } from "./account_limits";
-import { decodeApiError } from "./errors";
+import { decodeAPIError } from "./errors";
 
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
@@ -27,7 +27,7 @@ describe("account limits", () => {
     expect(accountLimitMessage("account_suspended")).toContain("whoever runs your Misty server");
     expect(accountLimitMessage("no_devices_allowed")).not.toMatch(/Misty Pro|pricing/);
     expect(accountLimitMessage("not_found")).toBeNull();
-    expect(decodeApiError(JSON.stringify({ code: "device_limit_reached" })).message).toBe(
+    expect(decodeAPIError(JSON.stringify({ code: "device_limit_reached" })).message).toBe(
       accountLimitMessage("device_limit_reached"),
     );
   });
@@ -86,7 +86,7 @@ describe("account limits", () => {
     expect(message).toContain("2026");
     expect(message).toContain("Subscribe again");
     expect(accountClosingMessage(null)).toBe(accountLimitMessage("account_closing"));
-    expect(decodeApiError(JSON.stringify({ code: "account_closing" })).message).toBe(
+    expect(decodeAPIError(JSON.stringify({ code: "account_closing" })).message).toBe(
       accountLimitMessage("account_closing"),
     );
   });

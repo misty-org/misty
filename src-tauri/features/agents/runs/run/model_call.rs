@@ -28,7 +28,7 @@ pub(super) enum ModelReply {
 pub(crate) fn model_failure(error: ModelError) -> StepFailure {
     match &error {
         ModelError::Setup { .. } => StepFailure::Fatal(error.to_string()),
-        ModelError::Api { status, .. } => StepFailure::Unrecognized(
+        ModelError::API { status, .. } => StepFailure::Unrecognized(
             RuntimeError::named("AI_APICallError", error.to_string()).with_status(*status),
         ),
         ModelError::Retry { .. } => {

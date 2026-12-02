@@ -112,7 +112,10 @@ fn agents_are_read_from_front_matter_or_named_after_the_file() {
         "---\nname: code-reviewer\ndescription: |\n  Reviews diffs.\n  Second line.\n---\nBody",
     );
     write(&agents.join("plain.md"), "No front matter");
-    write(&agents.join("team/designer.md"), "---\ndescription: \"  \"\n---\n");
+    write(
+        &agents.join("team/designer.md"),
+        "---\ndescription: \"  \"\n---\n",
+    );
     write(
         &agents.join("long.md"),
         &format!("---\nname: long\ndescription: {}\n---\n", "w".repeat(300)),
@@ -127,7 +130,10 @@ fn agents_are_read_from_front_matter_or_named_after_the_file() {
     );
     let found = rows(&section);
     let labels: Vec<&str> = found.iter().map(|(label, _)| label.as_str()).collect();
-    assert_eq!(labels, ["broken", "code-reviewer", "designer", "long", "plain"]);
+    assert_eq!(
+        labels,
+        ["broken", "code-reviewer", "designer", "long", "plain"]
+    );
     assert_eq!(found[1].1, "Reviews diffs.");
     assert_eq!(found[2].1, "");
     assert_eq!(found[3].1.chars().count(), MOST_DESCRIPTION);
@@ -209,7 +215,10 @@ fn long_lists_are_capped_with_a_count_of_the_rest() {
     let rules: Vec<String> = (0..205).map(|n| format!("\"Bash(cmd{n})\"")).collect();
     write(
         &settings,
-        &format!(r#"{{ "permissions": {{ "allow": [{}] }} }}"#, rules.join(",")),
+        &format!(
+            r#"{{ "permissions": {{ "allow": [{}] }} }}"#,
+            rules.join(",")
+        ),
     );
     let section = permissions_section("User", &settings).unwrap();
     assert_eq!(section.rows.len(), MOST_ROWS + 1);
@@ -229,7 +238,10 @@ fn settings_files_add_the_project_and_its_local_file() {
             ("Local", folder.join(".claude/settings.local.json")),
         ]
     );
-    assert_eq!(settings_files(user, ".gemini", Some(folder), false).len(), 2);
+    assert_eq!(
+        settings_files(user, ".gemini", Some(folder), false).len(),
+        2
+    );
     assert_eq!(settings_files(user, ".gemini", None, true).len(), 1);
 }
 
@@ -273,7 +285,9 @@ fn info_pages_say_when_nothing_is_configured() {
 #[test]
 fn engines_list_only_their_own_commands() {
     assert!(super::super::commands("nobody").is_empty());
-    for engine in ["claude", "codex", "gemini", "qwen", "qoder", "agy", "kimi", "grok", "hermes"] {
+    for engine in [
+        "claude", "codex", "gemini", "qwen", "qoder", "agy", "kimi", "grok", "hermes",
+    ] {
         let listed = super::super::commands(engine);
         assert!(!listed.is_empty(), "{engine} lists commands");
         let mut names: Vec<&str> = listed.iter().map(|command| command.name).collect();

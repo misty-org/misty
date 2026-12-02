@@ -1,6 +1,8 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { TooltipProvider } from "@misty/ui";
+import type * as ExploreIndexModule from "./explore_index";
+import type * as ExploreViewModule from "./explore_view";
 
 const state = vi.hoisted(() => ({
   shard: { data: undefined, error: undefined, loading: false, reload: vi.fn() } as {
@@ -19,7 +21,7 @@ const state = vi.hoisted(() => ({
 }));
 
 vi.mock("./explore_index", async (load) => ({
-  ...(await load<typeof import("./explore_index")>()),
+  ...(await load<typeof ExploreIndexModule>()),
   useCategoryShard: () => state.shard,
   useListingSearch: (query: string, options: unknown) => {
     state.searched.push([query, options]);
@@ -27,7 +29,7 @@ vi.mock("./explore_index", async (load) => ({
   },
 }));
 vi.mock("./explore_view", async (load) => ({
-  ...(await load<typeof import("./explore_view")>()),
+  ...(await load<typeof ExploreViewModule>()),
   useExploreNav: () => ({ open: state.open, go: vi.fn(), close: vi.fn(), back: vi.fn() }),
 }));
 vi.mock("./ListingRows", () => ({

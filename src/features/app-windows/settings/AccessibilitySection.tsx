@@ -1,6 +1,6 @@
 import { DesktopSettingsRow as SettingsRow } from "@/features/settings";
-import { booleanSetting, SwitchControl } from "../../settings/SettingsControls";
-import type { SettingsContentProps } from "../../settings/settings_types";
+import { booleanSetting, SwitchControl } from "@/features/settings/SettingsControls";
+import type { SettingsContentProps } from "@/features/settings/settings_types";
 
 export function AccessibilitySection(props: SettingsContentProps) {
   return (

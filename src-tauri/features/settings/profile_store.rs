@@ -1,4 +1,4 @@
-use crate::error::{Error as ApiError, Result as ApiResult};
+use crate::error::{Error as APIError, Result as APIResult};
 use database::store::Store;
 use rusqlite::{params, OptionalExtension};
 use serde::Serialize;
@@ -23,9 +23,9 @@ pub fn profile_state(
     store: &Store,
     scope: &str,
     update: Option<(i64, Value)>,
-) -> ApiResult<ProfileStateSnapshot> {
+) -> APIResult<ProfileStateSnapshot> {
     if scope.is_empty() || scope.len() > 1024 || is_protected_scope(scope) {
-        return Err(ApiError::new("Invalid settings scope"));
+        return Err(APIError::new("Invalid settings scope"));
     }
     let result = (|| -> Result<ProfileStateSnapshot, Box<dyn std::error::Error>> {
         let mut db = store.connect()?;
@@ -62,7 +62,7 @@ pub fn profile_state(
             state: existing.map(|v| serde_json::from_str(&v.1)).transpose()?,
         })
     })();
-    result.map_err(|err| ApiError::new(format!("Settings persistence failed: {err}")))
+    result.map_err(|err| APIError::new(format!("Settings persistence failed: {err}")))
 }
 
 #[cfg(test)]

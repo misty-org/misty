@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { createDockLeaf } from "../panes/dock_tree";
+import { createDockLeaf } from "@/features/app-windows/panes/dock_tree";
 import type { WorkspaceTab, WorkspaceView } from "./workspace_views";
 import { tabFields } from "./profile_tab_record";
 

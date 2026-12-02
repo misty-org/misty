@@ -28,8 +28,8 @@ import {
   RowTools,
   Text,
 } from "@misty/ui";
-import { notifyCliConfigChanged } from "../channels/providers";
-import { ENGINE_NAMES, type EngineId } from "../channels/engines";
+import { notifyCliConfigChanged } from "@/features/engine-config/channels/providers";
+import { ENGINE_NAMES, type EngineId } from "@/features/engine-config/channels/engines";
 import { binKey, useEngineSettings, type EngineSettings } from "./api";
 
 type Save = (change: (settings: EngineSettings) => EngineSettings) => Promise<string | null>;

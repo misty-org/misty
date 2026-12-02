@@ -46,7 +46,7 @@ fn document(scope: &str) -> PrepareScopedAgentDocumentRequest {
 #[tokio::test]
 async fn only_a_profile_window_reads_shared_folders() {
     let fixture = Fixture::new();
-    let main = fixture.webview("main");
+    let main = fixture.webview("settings");
     let state = fixture.app.state::<MistyRuntime>();
     let refused = agents_list_scoped_files(main.clone(), listing("s"), state.clone())
         .await

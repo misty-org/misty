@@ -2,7 +2,7 @@
     const shortcutToken = __MISTY_SHORTCUT_TOKEN_PLACEHOLDER__;
     const encode = encodeURIComponent;
     const stringify = JSON.stringify;
-    const bindChannel = __KIRI_HOST_SENDER_PLACEHOLDER__;
+    const bindChannel = __WEB_API_HOST_SENDER_PLACEHOLDER__;
     let postToHost = bindChannel();
     const sendToHost = (message) => {
         postToHost = postToHost || bindChannel();

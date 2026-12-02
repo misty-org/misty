@@ -1,7 +1,10 @@
 import { resolveSetting, useDevicePreferences } from "@/features/settings";
-import type { GlobalAiConversation, GlobalAiMessage } from "../state/conversation_types";
+import type {
+  GlobalAiConversation,
+  GlobalAiMessage,
+} from "@/features/agents/conversations/state/conversation_types";
 
-export { awaitConversationTitle } from "../state/conversation_titles";
+export { awaitConversationTitle } from "@/features/agents/conversations/state/conversation_titles";
 
 export const planDeepThinking = () => {
   const profile = useDevicePreferences.getState().state;

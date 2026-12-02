@@ -1,7 +1,7 @@
 // Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong).
 // See NOTICE.
 
-import { listen, performanceApi } from "./native_api";
+import { listen, performanceAPI } from "./native_api";
 import { performanceRecorder, type PerformanceContext } from "./diagnostics";
 import { startPerformanceMonitor } from "./monitor";
 
@@ -36,14 +36,14 @@ function apply(enabledNext: boolean) {
 export async function setPerformanceEnabled(value: boolean) {
   const currentGeneration = generation;
   const currentRevision = ++revision;
-  const saved = await performanceApi.setEnabled(value);
+  const saved = await performanceAPI.setEnabled(value);
   if (generation === currentGeneration && revision === currentRevision) apply(saved);
 }
 
 export async function synchronizePerformancePreference() {
   const currentGeneration = generation;
   const currentRevision = ++revision;
-  const saved = await performanceApi.enabled();
+  const saved = await performanceAPI.enabled();
   if (generation === currentGeneration && revision === currentRevision) apply(saved);
 }
 

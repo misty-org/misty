@@ -75,7 +75,7 @@ async fn a_single_file_model_lands_in_its_folder_once_its_checksum_matches() {
     let bytes = body("single");
     let package = package_for(bytes.clone(), "silero.onnx", "file", None).await;
     assert!(!installed(&package));
-    install_package(app.handle(), "main", "test-single", &package, true)
+    install_package(app.handle(), "window-1", "test-single", &package, true)
         .await
         .unwrap();
     assert!(installed(&package));
@@ -103,7 +103,7 @@ async fn a_download_that_doesnt_match_its_checksum_is_thrown_away() {
     let events = heard(&app);
     let mut package = package_for(body("tampered"), "model.onnx", "file", None).await;
     package.sha256 = checksum(b"what the registry pinned");
-    let error = install_package(app.handle(), "main", "test-tampered", &package, false)
+    let error = install_package(app.handle(), "window-1", "test-tampered", &package, false)
         .await
         .unwrap_err();
     assert!(error.contains("didn't match its published checksum"));
@@ -125,7 +125,7 @@ async fn an_address_without_a_file_name_is_refused_before_downloading() {
             folder: None,
             mirror: None,
         };
-        let error = install_package(app.handle(), "main", "test-address", &package, false)
+        let error = install_package(app.handle(), "window-1", "test-address", &package, false)
             .await
             .unwrap_err();
         assert_eq!(error, "That model's address isn't one Misty can use.");
@@ -148,7 +148,7 @@ async fn an_unreachable_download_leaves_nothing_behind() {
         mirror: None,
     };
     assert!(
-        install_package(app.handle(), "main", "test-gone", &package, false)
+        install_package(app.handle(), "window-1", "test-gone", &package, false)
             .await
             .is_err()
     );
@@ -186,7 +186,7 @@ async fn an_archive_is_unpacked_into_its_folder_and_the_download_removed() {
     .await;
     let stale = package_dir(&package).unwrap().join("left-over");
     std::fs::create_dir_all(&stale).unwrap();
-    install_package(app.handle(), "main", "test-archive", &package, false)
+    install_package(app.handle(), "window-1", "test-archive", &package, false)
         .await
         .unwrap();
     assert!(installed(&package));
@@ -207,7 +207,7 @@ async fn an_archive_that_wont_unpack_leaves_no_model() {
     )
     .await;
     assert!(
-        install_package(app.handle(), "main", "test-broken", &package, false)
+        install_package(app.handle(), "window-1", "test-broken", &package, false)
             .await
             .is_err()
     );
@@ -223,16 +223,20 @@ async fn a_newer_model_replaces_the_one_pinned_before_unless_another_still_uses_
     let second = package_for(body("pin two"), "two.onnx", "file", None).await;
     let third = package_for(body("pin three"), "three.onnx", "file", None).await;
     let id = "test-pinned-model";
-    install_all(app.handle(), "main", id, &first).await.unwrap();
+    install_all(app.handle(), "window-1", id, &first)
+        .await
+        .unwrap();
     assert_eq!(pins().get(id), Some(&first.sha256));
-    install_all(app.handle(), "main", id, &second)
+    install_all(app.handle(), "window-1", id, &second)
         .await
         .unwrap();
     assert_eq!(pins().get(id), Some(&second.sha256));
     assert!(installed(&second));
     assert!(!package_dir(&first).unwrap().exists());
     set_pin("test-pinned-other", Some(&second.sha256));
-    install_all(app.handle(), "main", id, &third).await.unwrap();
+    install_all(app.handle(), "window-1", id, &third)
+        .await
+        .unwrap();
     assert!(installed(&second));
     assert!(installed(&third));
     set_pin("test-pinned-other", None);
@@ -254,7 +258,7 @@ async fn a_model_already_in_place_isnt_downloaded_again() {
     let dir = package_dir(&package).unwrap();
     std::fs::create_dir_all(&dir).unwrap();
     std::fs::write(dir.join(COMPLETE), &package.sha256).unwrap();
-    install_all(app.handle(), "main", "test-in-place", &package)
+    install_all(app.handle(), "window-1", "test-in-place", &package)
         .await
         .unwrap();
     assert_eq!(pins().get("test-in-place"), Some(&package.sha256));

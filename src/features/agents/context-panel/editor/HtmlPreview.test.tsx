@@ -2,7 +2,7 @@ import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const htmlPreview = vi.hoisted(() => vi.fn());
-vi.mock("../files/files_api", () => ({ filesApi: { htmlPreview } }));
+vi.mock("@/features/agents/context-panel/files/files_api", () => ({ filesAPI: { htmlPreview } }));
 
 import { HtmlPreview } from "./HtmlPreview";
 
@@ -28,12 +28,16 @@ describe("HtmlPreview", () => {
     const again = render(<HtmlPreview path="/a.html" name="a.html" reloadKey={0} active />);
     await screen.findByTitle("a.html");
     htmlPreview.mockRejectedValueOnce("gone");
-    await act(async () => again.rerender(<HtmlPreview path="/a.html" name="a.html" reloadKey={1} active />));
+    await act(async () =>
+      again.rerender(<HtmlPreview path="/a.html" name="a.html" reloadKey={1} active />),
+    );
     expect(screen.getByTitle("a.html")).toBeTruthy();
   });
 
   it("shows nothing while hidden", () => {
-    const { container } = render(<HtmlPreview path="/a.html" name="a.html" reloadKey={0} active={false} />);
+    const { container } = render(
+      <HtmlPreview path="/a.html" name="a.html" reloadKey={0} active={false} />,
+    );
     expect(container.textContent).toBe("");
     expect(htmlPreview).not.toHaveBeenCalled();
   });

@@ -1,6 +1,6 @@
 import { Hash, User, Users } from "lucide-react";
 import { useState } from "react";
-import type { SpaceConversation } from "../api/dto/entities";
+import type { SpaceConversation } from "@/features/spaces/api/dto/entities";
 import {
   Command,
   CommandEmpty,

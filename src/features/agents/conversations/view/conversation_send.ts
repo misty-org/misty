@@ -1,8 +1,8 @@
-import { releasePendingWait } from "../../interventions/WaitingForYouCard";
-import type { MistyImageAttachment } from "../state/conversation_types";
-import { useMistyStore } from "../state/use_misty_store";
-import type { Presentation } from "../../tutor/cursor/protocol";
-import { continuationScreen } from "../../runs/jobs/execution_handoff";
+import { releasePendingWait } from "@/features/agents/interventions/WaitingForYouCard";
+import type { MistyImageAttachment } from "@/features/agents/conversations/state/conversation_types";
+import { useMistyStore } from "@/features/agents/conversations/state/use_misty_store";
+import type { Presentation } from "@/features/agents/tutor/cursor/protocol";
+import { continuationScreen } from "@/features/agents/runs/jobs/execution_handoff";
 import { dropRewoundTurns } from "./thread_rewind";
 
 export async function steerRunningTask(

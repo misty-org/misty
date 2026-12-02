@@ -1,13 +1,13 @@
-import { offeredAgents } from "../personal/offered_agents";
+import { offeredAgents } from "@/features/agents/personal/offered_agents";
 import { useEffect, useMemo, useState } from "react";
 import { useCachedResource } from "@/api/cache/cached_resource";
 import type { AgentProfile } from "@/shared/schemas";
-import { runtimeAiApi } from "../agents_runtime";
-import type { MistyActivityEntry } from "../conversations/state/activity";
-import { useAgentAccountId } from "../personal/agent_account";
-import { usePersonalAgentsStore } from "../personal/personal_agents_store";
-import { watchAllRunEvents } from "../runs/local-run/local_run_events";
-import { useProjectFolders } from "../shared-folders/chat_folder";
+import { runtimeAiAPI } from "@/features/agents/agents_runtime";
+import type { MistyActivityEntry } from "@/features/agents/conversations/state/activity";
+import { useAgentAccountId } from "@/features/agents/personal/agent_account";
+import { usePersonalAgentsStore } from "@/features/agents/personal/personal_agents_store";
+import { watchAllRunEvents } from "@/features/agents/runs/local-run/local_run_events";
+import { useProjectFolders } from "@/features/agents/shared-folders/chat_folder";
 import { doingOf, stepsOf, wordsOf } from "./doing";
 import { claimedFiles, followRunWork, type RunWork, useRunWork } from "./run_work";
 
@@ -98,7 +98,7 @@ export function useAgentsNow(): {
   const profilesLoading = usePersonalAgentsStore((state) => state.loading);
   const activity = useCachedResource<MistyActivityEntry[]>(
     accountId ? `agents/activity:${accountId}` : null,
-    () => runtimeAiApi.activity("").then((result) => result.entries),
+    () => runtimeAiAPI.activity("").then((result) => result.entries),
   );
   const entries = activity.data ?? (activity.loading ? null : []);
   const { reload: reloadActivity } = activity;

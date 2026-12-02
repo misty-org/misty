@@ -1,5 +1,5 @@
-import type { AiProgressItem } from "../runs/invocations/invocation_types";
-import type { EngineTurn } from "../conversations/view/engine/engine_turn_store";
+import type { AiProgressItem } from "@/features/agents/runs/invocations/invocation_types";
+import type { EngineTurn } from "@/features/agents/conversations/view/engine/engine_turn_store";
 import { countEditLines, parseEditArgs } from "./payload/edit_line_stats";
 import { stepTarget, toolKind, toolParts } from "./progress_timeline";
 

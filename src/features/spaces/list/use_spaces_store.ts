@@ -4,11 +4,11 @@ import {
   mergeNewestSpaceMessagePage,
   mergeSpaceMessages,
   oldestServerMessage,
-} from "../chat/use_space_message_spans_store";
+} from "@/features/spaces/chat/use_space_message_spans_store";
 import * as referenceMode from "./reference_mode";
-import * as accessErrors from "../api/access_errors";
-import { SpaceRequestError, spacesApi } from "../api/api";
-import { spaceMessagePageSize } from "../api/chat";
+import * as accessErrors from "@/features/spaces/api/access_errors";
+import { SpaceRequestError, spacesAPI } from "@/features/spaces/api/api";
+import { spaceMessagePageSize } from "@/features/spaces/api/chat";
 import { errorText } from "@/shared/lib/format";
 import { create } from "zustand";
 import type { SpacesStore } from "./spaces_store_types";
@@ -23,7 +23,7 @@ import {
   createSpacesRealtimeActions,
   resetSpacesRealtimeRuntime,
 } from "./create_spaces_realtime_actions";
-export { buildMessageSpans } from "../chat/use_space_message_spans_store";
+export { buildMessageSpans } from "@/features/spaces/chat/use_space_message_spans_store";
 
 const snapshotAutoMinIntervalMs = 1_500;
 const snapshotRateLimitCooldownMs = 10_000;
@@ -115,7 +115,7 @@ export const useSpacesStore = create<SpacesStore>((set, get) => ({
       snapshotLastRequestedAt = requestedAt;
       set({ loading: true, error: null });
       try {
-        const snapshot = await spacesApi.snapshot((saved) => {
+        const snapshot = await spacesAPI.snapshot((saved) => {
           if (generation !== spacesAccountGeneration || get().snapshotReady) return;
           set({
             spaces: saved.spaces,
@@ -210,7 +210,7 @@ export const useSpacesStore = create<SpacesStore>((set, get) => ({
       messageErrorsBySpace: { ...state.messageErrorsBySpace, [spaceId]: "" },
     }));
     try {
-      const { messages } = await spacesApi.messages(spaceId, 0, (saved) => {
+      const { messages } = await spacesAPI.messages(spaceId, 0, (saved) => {
         if (generation !== spacesAccountGeneration || get().messagesBySpace[spaceId]?.length) {
           return;
         }
@@ -266,7 +266,7 @@ export const useSpacesStore = create<SpacesStore>((set, get) => ({
       messageHistoryBySpace: { ...state.messageHistoryBySpace, [spaceId]: "loading" },
     }));
     try {
-      const { messages } = await spacesApi.messages(spaceId, oldest.seq);
+      const { messages } = await spacesAPI.messages(spaceId, oldest.seq);
       if (generation !== spacesAccountGeneration) return;
       if (!(get().messagesBySpace[spaceId] ?? []).some((message) => message.id === oldest.id)) {
         if (get().messageHistoryBySpace[spaceId] === "loading") setHistory("more");
@@ -293,7 +293,7 @@ export const useSpacesStore = create<SpacesStore>((set, get) => ({
   loadNodes: async (spaceId) => {
     const generation = spacesAccountGeneration;
     try {
-      const { nodes } = await spacesApi.nodes(spaceId, (saved) => {
+      const { nodes } = await spacesAPI.nodes(spaceId, (saved) => {
         if (generation !== spacesAccountGeneration || get().nodesBySpace[spaceId]) return;
         set((state) => ({ nodesBySpace: { ...state.nodesBySpace, [spaceId]: saved.nodes } }));
       });
@@ -309,7 +309,7 @@ export const useSpacesStore = create<SpacesStore>((set, get) => ({
   loadMembers: async (spaceId) => {
     const generation = spacesAccountGeneration;
     try {
-      const { members } = await spacesApi.members(spaceId, (saved) => {
+      const { members } = await spacesAPI.members(spaceId, (saved) => {
         if (generation !== spacesAccountGeneration || get().membersBySpace[spaceId]) return;
         set((state) => ({
           membersBySpace: { ...state.membersBySpace, [spaceId]: saved.members },

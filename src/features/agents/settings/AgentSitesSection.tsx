@@ -1,9 +1,9 @@
 import { useNotice } from "@misty/ui";
 import { useEffect, useState, type ReactNode } from "react";
-import { aiSurfaceApi } from "../runs/invocations/api";
-import { type AiUserSettings } from "../runs/invocations/ai_settings_types";
+import { aiSurfaceAPI } from "@/features/agents/runs/invocations/api";
+import { type AiUserSettings } from "@/features/agents/runs/invocations/ai_settings_types";
 import { DesktopSettingsRow } from "@/features/settings";
-import { SwitchControl, TextAreaControl } from "../../settings/SettingsControls";
+import { SwitchControl, TextAreaControl } from "@/features/settings/SettingsControls";
 
 export function AgentSitesSection(props: { children?: ReactNode }) {
   const [settings, setSettings] = useState<AiUserSettings | null>(null);
@@ -11,7 +11,7 @@ export function AgentSitesSection(props: { children?: ReactNode }) {
   const [error, setError] = useState("");
   useEffect(() => {
     let live = true;
-    aiSurfaceApi
+    aiSurfaceAPI
       .settings()
       .then((result) => live && setSettings(result.settings))
       .catch(() => live && setError("These settings couldn’t load."));
@@ -24,7 +24,7 @@ export function AgentSitesSection(props: { children?: ReactNode }) {
     setWorking(true);
     setError("");
     try {
-      setSettings((await aiSurfaceApi.updateAgentSites(change)).settings);
+      setSettings((await aiSurfaceAPI.updateAgentSites(change)).settings);
     } catch {
       setError("Site access could not be saved. Try again.");
     } finally {

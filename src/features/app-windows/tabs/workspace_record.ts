@@ -1,4 +1,4 @@
-import { initialWorkspaceWindow } from "../profiles/windows";
+import { initialWorkspaceWindow } from "@/features/app-windows/profiles/windows";
 import { migrateWorkspaceStore } from "./workspace_store_persistence";
 
 export function parseWorkspaceRecord(raw: string) {

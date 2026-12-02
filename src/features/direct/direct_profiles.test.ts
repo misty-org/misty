@@ -13,7 +13,7 @@ vi.mock("@/features/spaces", async (original) => ({
 }));
 vi.mock("./api", async (original) => ({
   ...(await original<object>()),
-  directApi: {
+  directAPI: {
     dms: vi.fn(async () => []),
     friends: vi.fn(),
     mutualFriends: vi.fn(),
@@ -23,7 +23,7 @@ vi.mock("./api", async (original) => ({
 
 import { useUserStore } from "@/features/account";
 import { peekSpaceResource, setSpaceResource, useSpacesStore } from "@/features/spaces";
-import { directApi, type FriendsList, type Person, type SharedSpace } from "./api";
+import { directAPI, type FriendsList, type Person, type SharedSpace } from "./api";
 import {
   reloadDms,
   reloadFriends,
@@ -36,7 +36,7 @@ import {
   useSharedSpaces,
 } from "./direct_data";
 
-const api = vi.mocked(directApi);
+const api = vi.mocked(directAPI);
 
 const person = (user_id: string, username: string): Person => ({
   user_id,

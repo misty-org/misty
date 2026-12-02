@@ -17,15 +17,15 @@ vi.mock("@/features/voice", () => ({
   stopSaying: m.stopSaying,
   useSpeechSupport: () => ({ speaking: m.speaking }),
 }));
-vi.mock("../state/use_misty_store", async () => {
+vi.mock("@/features/agents/conversations/state/use_misty_store", async () => {
   const { create } = await import("zustand");
   return { useMistyStore: create(() => ({ conversations: [] as unknown[] })) };
 });
-vi.mock("../../personal/personal_agents_store", () => ({
+vi.mock("@/features/agents/personal/personal_agents_store", () => ({
   usePersonalAgentsStore: { getState: () => ({ agents: [{ id: "a1", voice: "nova" }] }) },
 }));
 vi.mock("@/features/app-windows", () => ({ useSpaceWindowStore: () => "key" }));
-vi.mock("../../spaces-gateway/spaces_gateway", () => ({
+vi.mock("@/features/agents/spaces-gateway/spaces_gateway", () => ({
   spacesGateway: { maybe: () => ({ sharedWindowSpace: () => m.space }) },
 }));
 vi.mock("./HandOffDialog", () => ({
@@ -40,18 +40,25 @@ vi.mock("./thread_rewind", async () => {
     forwardThread: m.forward,
   };
 });
-vi.mock("../../engines/engine_concepts", () => ({
+vi.mock("@/features/agents/engines/engine_concepts", () => ({
   useEngineConcepts: () => ({}),
   offers: (_concepts: unknown, concept: string) => m.offered.includes(concept),
 }));
 
 import { NoticeViewport } from "@misty/ui";
 import { AgentMessageFrame, replyDetails, type AgentMessageToolProps } from "./AgentMessageActions";
-import { useMistyStore } from "../state/use_misty_store";
+import { useMistyStore } from "@/features/agents/conversations/state/use_misty_store";
 import { useThreadTurns } from "./thread_rewind";
 
 const reply = (extra: Record<string, unknown> = {}) =>
-  ({ id: "m1", role: "assistant", content: "Done", invocationId: "r1", state: "completed", ...extra }) as never;
+  ({
+    id: "m1",
+    role: "assistant",
+    content: "Done",
+    invocationId: "r1",
+    state: "completed",
+    ...extra,
+  }) as never;
 
 function view(props: Partial<AgentMessageToolProps> & { live?: boolean } = {}) {
   const onRetry = vi.fn();
@@ -78,7 +85,8 @@ function view(props: Partial<AgentMessageToolProps> & { live?: boolean } = {}) {
 }
 
 const openMenu = () => fireEvent.contextMenu(screen.getByText("message body"));
-const pick = async (name: RegExp | string) => fireEvent.click(await screen.findByRole("menuitem", { name }));
+const pick = async (name: RegExp | string) =>
+  fireEvent.click(await screen.findByRole("menuitem", { name }));
 
 beforeEach(() => {
   m.say.mockReset().mockResolvedValue(undefined);
@@ -92,7 +100,10 @@ beforeEach(() => {
   (useMistyStore as unknown as { setState(s: object): void }).setState({
     conversations: [{ id: "c1", agentId: "a1", messages: [reply()] }],
   });
-  (useThreadTurns as unknown as { setState(s: object): void }).setState({ byThread: {}, moving: {} });
+  (useThreadTurns as unknown as { setState(s: object): void }).setState({
+    byThread: {},
+    moving: {},
+  });
   Object.assign(navigator, { clipboard: { writeText: vi.fn().mockResolvedValue(undefined) } });
 });
 afterEach(cleanup);
@@ -114,7 +125,8 @@ describe("AgentMessageFrame", () => {
     openMenu();
     fireEvent.click(await screen.findByRole("menuitemcheckbox", { name: "Good response" }));
     const rating = () =>
-      (useMistyStore.getState() as { conversations: { messages: { rating?: string }[] }[] }).conversations[0]!.messages[0]!.rating;
+      (useMistyStore.getState() as { conversations: { messages: { rating?: string }[] }[] })
+        .conversations[0]!.messages[0]!.rating;
     expect(rating()).toBe("good");
   });
 
@@ -147,7 +159,16 @@ describe("AgentMessageFrame", () => {
 
   it("rewinds to an earlier turn and forwards to a later one", async () => {
     (useThreadTurns as unknown as { setState(s: object): void }).setState({
-      byThread: { c1: { current: 2, turns: [{ n: 1, runId: "r1" }, { n: 2, runId: "r2" }, { n: 3, runId: "r3" }] } },
+      byThread: {
+        c1: {
+          current: 2,
+          turns: [
+            { n: 1, runId: "r1" },
+            { n: 2, runId: "r2" },
+            { n: 3, runId: "r3" },
+          ],
+        },
+      },
       moving: {},
     });
     view();
@@ -172,7 +193,7 @@ describe("AgentMessageFrame", () => {
       onEdit,
       resendable: true,
     });
-    fireEvent.click(screen.getByRole("button", { name: "Edit as new message" }));
+    fireEvent.click(screen.getByRole("button", { name: "Edit message" }));
     expect(onEdit).toHaveBeenCalledWith("hi");
     openMenu();
     await pick("Reply");
@@ -184,7 +205,10 @@ describe("AgentMessageFrame", () => {
 
   it("tries a failed turn again and hands a reply off in a shared Space", async () => {
     m.space = { id: "sp", name: "Team" };
-    const { onRetry } = view({ message: reply({ state: "failed", retryable: true }), retryPrompt: "do it" });
+    const { onRetry } = view({
+      message: reply({ state: "failed", retryable: true }),
+      retryPrompt: "do it",
+    });
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(onRetry).toHaveBeenCalledWith("do it");
     openMenu();
@@ -192,9 +216,17 @@ describe("AgentMessageFrame", () => {
     expect(screen.getByText("Hand off: **Done** with `code`")).toBeTruthy();
   });
 
-  it("shows no tools for an empty message on an engine without threads", () => {
+  it("offers an empty message on an engine without threads only what every message has", async () => {
     m.offered = [];
     view({ text: "", message: reply({ invocationId: undefined }) });
+    expect(screen.getAllByRole("button").map((button) => button.getAttribute("aria-label"))).toEqual(
+      ["More"],
+    );
+    openMenu();
+    const rows = (await screen.findAllByRole("menuitem")).map((row) => row.textContent);
+    expect(rows).toEqual(["Add reaction", "Pin message", "Delete message"]);
+    cleanup();
+    view({ conversationId: undefined, text: "", message: reply({ invocationId: undefined }) });
     expect(screen.queryAllByRole("button")).toHaveLength(0);
   });
 });
@@ -203,7 +235,10 @@ describe("replyDetails", () => {
   it("says when, how long, the tokens and the cost", () => {
     expect(
       replyDetails(
-        { durationMs: 65000, usage: { input: 1200, output: 300, reasoning: 50, cacheRead: 900, costUsd: 0.02 } } as never,
+        {
+          durationMs: 65000,
+          usage: { input: 1200, output: 300, reasoning: 50, cacheRead: 900, costUsd: 0.02 },
+        } as never,
         "Today",
       ),
     ).toMatch(/^Today, worked for .+, 1\.2k in, 300 out, 50 reasoning, 900 cached, \$0\.02$/);

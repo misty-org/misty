@@ -1,5 +1,5 @@
-import { AppRequestCard } from "../../connected-apps/AppRequestCard";
-import { type AppRequest } from "../../connected-apps/api";
+import { AppRequestCard } from "@/features/agents/connected-apps/AppRequestCard";
+import { type AppRequest } from "@/features/agents/connected-apps/api";
 import { continueAfterAppRequest } from "./app_requests";
 import { useMistyStore } from "./use_misty_store";
 

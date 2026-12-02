@@ -1,4 +1,4 @@
-import { useMistyStore } from "../../conversations/state/use_misty_store";
+import { useMistyStore } from "@/features/agents/conversations/state/use_misty_store";
 import { DesktopSettingsRow, DesktopSettingsSection } from "@/features/settings";
 import { hasTauriInternals } from "@/shared/platform/tauri";
 import { Button, IconButton, Kbd, RowGroupStack, Switch, Slider, Text, useNotice } from "@misty/ui";

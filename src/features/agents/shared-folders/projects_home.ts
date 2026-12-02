@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import { create } from "zustand";
 import { useUserStore } from "@/features/account/core";
 import { invoke } from "@/native/invoke";
-import { agentAccountId, useAgentAccountId } from "../personal/agent_account";
+import { agentAccountId, useAgentAccountId } from "@/features/agents/personal/agent_account";
 
 interface ProjectsHomeState {
   path: string | null;

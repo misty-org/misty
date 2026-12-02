@@ -59,7 +59,7 @@ vi.mock("@/features/voice", () => ({
     host.stopSaying++;
   }),
 }));
-vi.mock("../../engines/engine_run", () => ({
+vi.mock("@/features/agents/engines/engine_run", () => ({
   runOnEngine: vi.fn(
     (input: RunInput) =>
       new Promise((resolve) => {
@@ -75,8 +75,10 @@ vi.mock("../../engines/engine_run", () => ({
     host.stoppedRuns.push(id);
   }),
 }));
-vi.mock("./cursor_agent", () => ({ cursorAgent: () => ({ id: "ada", engine: "claude", voice: "qwen-ryan" }) }));
-vi.mock("../../personal/agent_voice", () => ({ agentVoice: () => "qwen-ryan" }));
+vi.mock("./cursor_agent", () => ({
+  cursorAgent: () => ({ id: "ada", engine: "claude", voice: "qwen-ryan" }),
+}));
+vi.mock("@/features/agents/personal/agent_voice", () => ({ agentVoice: () => "qwen-ryan" }));
 
 import { CompanionConversation } from "./companion_conversation";
 
@@ -270,7 +272,9 @@ describe("CompanionConversation", () => {
     await conversation.submitText("Do it");
     await vi.waitFor(() => expect(host.runs).toHaveLength(1));
     host.finishRun[0]!({ runId: "run-1", text: "", error: "Engine is signed out" });
-    await vi.waitFor(() => expect(seen.errors.map((e) => e.message)).toEqual(["Engine is signed out"]));
+    await vi.waitFor(() =>
+      expect(seen.errors.map((e) => e.message)).toEqual(["Engine is signed out"]),
+    );
     expect(host.readings[0]!.ended).toBe(true);
   });
 
@@ -293,7 +297,11 @@ describe("CompanionConversation", () => {
     await vi.waitFor(() => expect(host.runs).toHaveLength(1));
     host.finishRun[0]!({ runId: "run-1", text: "Ada is on it. [TASK @Ada: write the report]" });
     await vi.waitFor(() => expect(seen.done).toHaveLength(1));
-    expect(seen.tools[0]).toMatchObject({ name: "start_task", instruction: "write the report", agent: "Ada" });
+    expect(seen.tools[0]).toMatchObject({
+      name: "start_task",
+      instruction: "write the report",
+      agent: "Ada",
+    });
     expect(host.copied).toEqual(["Ada is on it."]);
     expect(seen.muted).toBe(1);
   });

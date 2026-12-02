@@ -1,7 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { desktopOs } from "@/shared/platform/desktop_os";
 import { hasTauriInternals } from "@/shared/platform/tauri";
-import { captureAttachmentFromDataUrl } from "../../runs/invocations/capture_attachment";
+import { captureAttachmentFromDataUrl } from "@/features/agents/runs/invocations/capture_attachment";
 
 interface MistyScreenStatus {
   supported: boolean;

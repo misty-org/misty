@@ -15,9 +15,9 @@ vi.mock("./api", async (original) => ({
 }));
 vi.mock("@/api/client/session", async (original) => ({
   ...(await original<object>()),
-  readApiSessionGeneration: () => mocks.generation,
-  isApiSessionTransitioning: () => mocks.transitioning,
-  readApiAuthToken: async () => mocks.token,
+  readAPISessionGeneration: () => mocks.generation,
+  isAPISessionTransitioning: () => mocks.transitioning,
+  readAPIAuthToken: async () => mocks.token,
 }));
 vi.mock("@/api/client/http", () => ({ httpRequest: mocks.httpRequest }));
 vi.mock("@/shared/platform/tauri", () => ({
@@ -26,7 +26,7 @@ vi.mock("@/shared/platform/tauri", () => ({
 }));
 
 import { provideDirectSpaceCheck } from "./attachment_paths";
-import { spaceAttachmentsApi } from "./attachments";
+import { spaceAttachmentsAPI } from "./attachments";
 import {
   discardUnsentAttachment,
   toHex,
@@ -54,7 +54,10 @@ class FakeRequest {
   status = 0;
   withCredentials = true;
   aborted = false;
-  upload: { onprogress: ((event: { lengthComputable: boolean; loaded: number; total: number }) => void) | null } = {
+  upload: {
+    onprogress:
+      ((event: { lengthComputable: boolean; loaded: number; total: number }) => void) | null;
+  } = {
     onprogress: null,
   };
   onload: (() => void) | null = null;
@@ -80,7 +83,11 @@ class FakeRequest {
     queueMicrotask(() => {
       if (switchAccount) mocks.generation = 1;
       if (progress)
-        this.upload.onprogress?.({ lengthComputable: true, loaded: progress[0], total: progress[1] });
+        this.upload.onprogress?.({
+          lengthComputable: true,
+          loaded: progress[0],
+          total: progress[1],
+        });
       if (this.aborted) return;
       if (error) return this.onerror?.();
       this.status = status;
@@ -134,11 +141,17 @@ describe("uploading an attachment", () => {
     const stages: string[] = [];
     const progress: number[] = [];
     FakeRequest.behavior = { progress: [5, 10] };
-    const result = await uploadLibraryBlob("space-1", new Blob(["hello"], { type: "text/plain" }), "hi.txt", "attachment", {
-      conversationId: "conv-1",
-      onStage: (stage) => stages.push(stage),
-      onProgress: (share) => progress.push(share),
-    });
+    const result = await uploadLibraryBlob(
+      "space-1",
+      new Blob(["hello"], { type: "text/plain" }),
+      "hi.txt",
+      "attachment",
+      {
+        conversationId: "conv-1",
+        onStage: (stage) => stages.push(stage),
+        onProgress: (share) => progress.push(share),
+      },
+    );
     expect(result).toEqual({ attachment: { id: "att-1" } });
     expect(stages).toEqual(["hashing", "uploading", "finalizing"]);
     expect(progress).toEqual([0.5, 1]);
@@ -161,8 +174,15 @@ describe("uploading an attachment", () => {
       headers: { "X-Misty-Library-Upload-Token": "tok" },
     });
     const sent = FakeRequest.made[0]!;
-    expect(sent).toMatchObject({ method: "PUT", url: "https://bucket.test/put", withCredentials: false });
-    expect(sent.headers).toEqual({ "Content-Type": "text/plain", "X-Misty-Library-Upload-Token": "tok" });
+    expect(sent).toMatchObject({
+      method: "PUT",
+      url: "https://bucket.test/put",
+      withCredentials: false,
+    });
+    expect(sent.headers).toEqual({
+      "Content-Type": "text/plain",
+      "X-Misty-Library-Upload-Token": "tok",
+    });
   });
 
   it("sends a direct message's attachment to the direct message", async () => {
@@ -188,7 +208,9 @@ describe("uploading an attachment", () => {
       "The direct R2 upload was blocked by the bucket CORS/preflight policy.",
     );
     await vi.waitFor(() =>
-      expect(calls().map((call) => call.path)).toContain("/spaces/space-1/library/uploads/up-1/abort"),
+      expect(calls().map((call) => call.path)).toContain(
+        "/spaces/space-1/library/uploads/up-1/abort",
+      ),
     );
   });
 
@@ -220,7 +242,10 @@ describe("uploading an attachment", () => {
   });
 
   it("says when a file on disk can't be read", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => new Response(null, { status: 404 })));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(null, { status: 404 })),
+    );
     await expect(uploadLibraryPath("space-1", "C:\\files\\gone.txt", "attachment")).rejects.toThrow(
       "Misty could not read gone.txt.",
     );
@@ -228,8 +253,11 @@ describe("uploading an attachment", () => {
 
   it("lets go of an attachment that was never sent", async () => {
     await discardUnsentAttachment("space-1", "up/1");
-    expect(calls()[0]).toMatchObject({ path: "/spaces/space-1/library/uploads/up%2F1/abort", method: "POST" });
-    await spaceAttachmentsApi.discardUnsentAttachment("space-1", "up-2");
+    expect(calls()[0]).toMatchObject({
+      path: "/spaces/space-1/library/uploads/up%2F1/abort",
+      method: "POST",
+    });
+    await spaceAttachmentsAPI.discardUnsentAttachment("space-1", "up-2");
     expect(calls()[1]!.path).toBe("/spaces/space-1/library/uploads/up-2/abort");
   });
 });
@@ -296,7 +324,11 @@ describe("protected downloads", () => {
     mocks.token = null;
     mocks.httpRequest.mockResolvedValue(new Response("x"));
     await fetchProtectedBlob("/x");
-    expect(new Headers((mocks.httpRequest.mock.calls[0]![1] as RequestInit).headers).has("Authorization")).toBe(false);
+    expect(
+      new Headers((mocks.httpRequest.mock.calls[0]![1] as RequestInit).headers).has(
+        "Authorization",
+      ),
+    ).toBe(false);
   });
 
   it("turns a refusal into a Space error with its message", async () => {
@@ -307,7 +339,10 @@ describe("protected downloads", () => {
       new SpaceRequestError("You no longer have access to this Space.", 403, "forbidden"),
     );
     mocks.httpRequest.mockResolvedValue(new Response("plain failure", { status: 500 }));
-    await expect(fetchProtectedBlob("/x")).rejects.toMatchObject({ status: 500, message: "plain failure" });
+    await expect(fetchProtectedBlob("/x")).rejects.toMatchObject({
+      status: 500,
+      message: "plain failure",
+    });
   });
 
   it("passes on a network failure", async () => {
@@ -318,14 +353,17 @@ describe("protected downloads", () => {
   it("saves a downloaded attachment under its name", async () => {
     mocks.httpRequest.mockResolvedValue(new Response("pdf"));
     const createUrl = vi.fn(() => "blob:1");
-    vi.stubGlobal("URL", Object.assign(URL, { createObjectURL: createUrl, revokeObjectURL: vi.fn() }));
+    vi.stubGlobal(
+      "URL",
+      Object.assign(URL, { createObjectURL: createUrl, revokeObjectURL: vi.fn() }),
+    );
     const clicked: HTMLAnchorElement[] = [];
-    const click = vi
-      .spyOn(HTMLAnchorElement.prototype, "click")
-      .mockImplementation(function (this: HTMLAnchorElement) {
-        clicked.push(this);
-      });
-    await spaceAttachmentsApi.downloadAttachment("space-1", "att-1", "report.pdf");
+    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (
+      this: HTMLAnchorElement,
+    ) {
+      clicked.push(this);
+    });
+    await spaceAttachmentsAPI.downloadAttachment("space-1", "att-1", "report.pdf");
     expect(mocks.httpRequest.mock.calls[0]![0]).toMatch(
       /\/v1\/spaces\/space-1\/attachments\/att-1\/download$/,
     );
@@ -337,6 +375,8 @@ describe("protected downloads", () => {
 
   it("fetches an attachment's content", async () => {
     mocks.httpRequest.mockResolvedValue(new Response("body"));
-    await expect((await spaceAttachmentsApi.attachmentContent("space-1", "a")).text()).resolves.toBe("body");
+    await expect(
+      (await spaceAttachmentsAPI.attachmentContent("space-1", "a")).text(),
+    ).resolves.toBe("body");
   });
 });

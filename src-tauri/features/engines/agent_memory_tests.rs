@@ -55,11 +55,11 @@ fn a_run_keeps_memory_only_with_a_safe_space_and_agent() {
 fn memory_paths_encode_every_segment() {
     assert_eq!(
         memory_path(&place(), ""),
-        "/spaces/space%201%2Fx/agents/agent%5Fa/memory"
+        "/spaces/space%201%2Fx/agents/agent_a/memory"
     );
     assert_eq!(
         memory_path(&place(), "deploy notes.md"),
-        "/spaces/space%201%2Fx/agents/agent%5Fa/memory/deploy%20notes%2Emd"
+        "/spaces/space%201%2Fx/agents/agent_a/memory/deploy%20notes.md"
     );
 }
 
@@ -180,7 +180,12 @@ async fn a_resumed_or_claude_run_or_one_without_memory_keeps_its_prompt() {
 async fn forgetting_from_the_view_refuses_notes_that_are_not_space_topics() {
     let dir = tempfile::tempdir().unwrap();
     let store = Store::at(dir.path().join("misty.db"));
-    for note in ["file:/tmp/a.md", "space:../x.md", "space:MEMORY.md", "space:"] {
+    for note in [
+        "file:/tmp/a.md",
+        "space:../x.md",
+        "space:MEMORY.md",
+        "space:",
+    ] {
         assert_eq!(
             forget_from_view(&store, "s", "a", note).await.unwrap_err(),
             "This memory note is no longer available."

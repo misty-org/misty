@@ -1,18 +1,24 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Space, SpaceMember, SpaceRoleDef } from "../../api/dto/entities";
+import type { Space, SpaceMember, SpaceRoleDef } from "@/features/spaces/api/dto/entities";
 
 const api = vi.hoisted(() => ({ personAvatar: vi.fn(), roles: vi.fn() }));
 const agents = vi.hoisted(() => ({
-  personal: [] as { id: string; name: string; space_id: string; enabled: boolean; system_managed?: boolean }[],
+  personal: [] as {
+    id: string;
+    name: string;
+    space_id: string;
+    enabled: boolean;
+    system_managed?: boolean;
+  }[],
   mine: [] as unknown[],
   chats: [] as unknown[],
 }));
 const conversations = vi.hoisted(() => ({ value: [] as unknown[] }));
 
-vi.mock("../../api/api", async (original) => ({
+vi.mock("@/features/spaces/api/api", async (original) => ({
   ...(await original<object>()),
-  spacesApi: api,
+  spacesAPI: api,
 }));
 vi.mock("@/features/agents", async (original) => ({
   ...(await original<object>()),
@@ -22,18 +28,20 @@ vi.mock("@/features/agents", async (original) => ({
     select({ conversations: agents.chats }),
   useAgentsNow: () => ({ agents: agents.mine }),
 }));
-vi.mock("../../roles/MemberRolesMenu", () => ({
+vi.mock("@/features/spaces/roles/MemberRolesMenu", () => ({
   MemberRolesMenu: (props: { children: unknown }) => props.children,
 }));
-vi.mock("../sidebar/use_space_conversations", () => ({
-  useSpaceConversations: (spaceId: string) => ({ conversations: spaceId ? conversations.value : [] }),
+vi.mock("@/features/spaces/chat/sidebar/use_space_conversations", () => ({
+  useSpaceConversations: (spaceId: string) => ({
+    conversations: spaceId ? conversations.value : [],
+  }),
 }));
 
 import { useAccountPresence } from "@/shared/lib/account_presence";
-import { useMemberAgents } from "../../list/member_agents";
-import { useSpacesStore } from "../../list/use_spaces_store";
-import { useVoicePresence } from "../../list/voice_presence";
-import { useSpaceRolesStore } from "../../roles/use_space_roles";
+import { useMemberAgents } from "@/features/spaces/list/member_agents";
+import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
+import { useVoicePresence } from "@/features/spaces/list/voice_presence";
+import { useSpaceRolesStore } from "@/features/spaces/roles/use_space_roles";
 import { ChatMemberList } from "./ChatMemberList";
 
 const space = { id: "sp", name: "Crew", role: "member" } as unknown as Space;
@@ -43,7 +51,15 @@ function member(user_id: string, name: string, extra: Partial<SpaceMember> = {})
 }
 
 function role(id: string, name: string, extra: Partial<SpaceRoleDef> = {}) {
-  return { id, name, position: 1, color: "", permissions: [], hoist: false, ...extra } as unknown as SpaceRoleDef;
+  return {
+    id,
+    name,
+    position: 1,
+    color: "",
+    permissions: [],
+    hoist: false,
+    ...extra,
+  } as unknown as SpaceRoleDef;
 }
 
 function show(extra: Partial<Parameters<typeof ChatMemberList>[0]> = {}) {
@@ -51,7 +67,6 @@ function show(extra: Partial<Parameters<typeof ChatMemberList>[0]> = {}) {
     <ChatMemberList space={space} spaceId="sp" ownerUserId="owner" currentUserId="me" {...extra} />,
   );
 }
-
 
 const loadMembers = vi.fn(async () => undefined);
 
@@ -72,14 +87,11 @@ beforeEach(() => {
   useSpacesStore.setState({
     spaces: [space],
     membersBySpace: {
-      sp: [
-        member("me", "Me"),
-        member("ana", "Ana"),
-        member("bo", "Bo"),
-        member("owner", "Olive"),
-      ],
+      sp: [member("me", "Me"), member("ana", "Ana"), member("bo", "Bo"), member("owner", "Olive")],
     },
-    presenceBySpace: { sp: [{ user_id: "ana", place: "app", item_id: "sketchpad" }, { user_id: "olive" }] },
+    presenceBySpace: {
+      sp: [{ user_id: "ana", place: "app", item_id: "sketchpad" }, { user_id: "olive" }],
+    },
     loadMembers,
   } as never);
 });
@@ -152,7 +164,13 @@ describe("a channel's member list", () => {
           ana: {
             at: Date.now(),
             agents: [
-              { id: "a1", name: "Scout", state: "working", doing: "web", files: ["src/deep/page.tsx"] },
+              {
+                id: "a1",
+                name: "Scout",
+                state: "working",
+                doing: "web",
+                files: ["src/deep/page.tsx"],
+              },
               { id: "a2", name: "Quill", state: "needs-you", doing: "" },
             ],
           },
@@ -160,8 +178,20 @@ describe("a channel's member list", () => {
       },
     });
     agents.mine = [
-      { agent: { id: "a1", name: "Scout" }, state: "resting", doingCode: "", files: [], conversationId: "x" },
-      { agent: { id: "a5", name: "Rover" }, state: "working", doingCode: "shell", files: [], conversationId: "chat-1" },
+      {
+        agent: { id: "a1", name: "Scout" },
+        state: "resting",
+        doingCode: "",
+        files: [],
+        conversationId: "x",
+      },
+      {
+        agent: { id: "a5", name: "Rover" },
+        state: "working",
+        doingCode: "shell",
+        files: [],
+        conversationId: "chat-1",
+      },
     ];
     agents.chats = [{ id: "chat-1", spaceId: "sp" }];
     show();
@@ -183,5 +213,4 @@ describe("a channel's member list", () => {
     fireEvent.click(retry);
     await waitFor(() => expect(loadMembers).toHaveBeenCalledTimes(2));
   });
-
 });

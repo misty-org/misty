@@ -9,16 +9,16 @@ import {
 import { confirmAction } from "@/shared/lib/confirm_action";
 import { hasTauriInternals } from "@/shared/platform/tauri";
 import { Button, ErrorState, useNotice } from "@misty/ui";
-import { DropdownControl, SwitchControl } from "../settings/SettingsControls";
+import { DropdownControl, SwitchControl } from "@/features/settings/SettingsControls";
 import type { PetSummary } from "./pet_atlas";
 import { normalizePetScale, PET_SCALE_OPTIONS } from "./pet_scale";
-import { petErrorMessage, petsApi, petSettingsEvent } from "./pets_api";
+import { petErrorMessage, petsAPI, petSettingsEvent } from "./pets_api";
 import { listen } from "@tauri-apps/api/event";
 
 const PETS_KEY = "pets/list";
 
 function usePets() {
-  const listing = useCachedResource(PETS_KEY, () => petsApi.list(), { persist: "device" });
+  const listing = useCachedResource(PETS_KEY, () => petsAPI.list(), { persist: "device" });
   const [error, setError] = useState("");
   useNotice(Boolean(error), { message: error, tone: "error", onDismiss: () => setError("") });
   const [busy, setBusy] = useState(false);
@@ -78,13 +78,13 @@ export function PetsSection(_props: SettingsContentProps) {
   const selected = pets.find((pet) => pet.id === settings.petId);
   const importPet = () =>
     act(async () => {
-      const imported = await petsApi.importPet();
-      if (imported && !settings.enabled) await petsApi.setVisible(true);
+      const imported = await petsAPI.importPet();
+      if (imported && !settings.enabled) await petsAPI.setVisible(true);
     });
   const removePet = async (pet: PetSummary) => {
     if (!(await confirmAction(`Remove “${pet.displayName}” from this computer?`, "Remove pet")))
       return;
-    await act(() => petsApi.remove(pet.id));
+    await act(() => petsAPI.remove(pet.id));
   };
   return (
     <>
@@ -92,7 +92,7 @@ export function PetsSection(_props: SettingsContentProps) {
         <SwitchControl
           checked={settings.enabled && Boolean(selected)}
           disabled={busy || !selected}
-          onChange={(visible) => void act(() => petsApi.setVisible(visible))}
+          onChange={(visible) => void act(() => petsAPI.setVisible(visible))}
         />
       </Row>
       <Row label="Pet">
@@ -103,7 +103,7 @@ export function PetsSection(_props: SettingsContentProps) {
               value={selected?.id ?? ""}
               disabled={busy}
               options={pets.map((pet) => ({ value: pet.id, label: pet.displayName }))}
-              onValueChange={(id) => void act(() => petsApi.select(id))}
+              onValueChange={(id) => void act(() => petsAPI.select(id))}
             />
           ) : null}
           <Button disabled={busy} onClick={() => void importPet()}>
@@ -125,7 +125,7 @@ export function PetsSection(_props: SettingsContentProps) {
             value: String(value),
             label: `${value * 100}%`,
           }))}
-          onValueChange={(value) => void act(() => petsApi.setScale(Number(value)))}
+          onValueChange={(value) => void act(() => petsAPI.setScale(Number(value)))}
         />
       </Row>
     </>

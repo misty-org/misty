@@ -1,6 +1,6 @@
 import { notify } from "@misty/ui";
-import { spaceAttachmentsApi } from "../api/attachments";
-import { tasksApi } from "./tasks_api";
+import { spaceAttachmentsAPI } from "@/features/spaces/api/attachments";
+import { tasksAPI } from "./tasks_api";
 import type { UploadedTaskFile } from "./TaskTextEditor";
 
 const imageTypes = /^image\/(apng|avif|gif|heic|heif|jpeg|png|webp)$/;
@@ -14,7 +14,7 @@ export async function uploadTaskFiles(
   const made: UploadedTaskFile[] = [];
   try {
     for (const file of files) {
-      const result = await spaceAttachmentsApi.uploadLibraryBlob(
+      const result = await spaceAttachmentsAPI.uploadLibraryBlob(
         spaceId,
         file,
         file.name || "file",
@@ -28,7 +28,7 @@ export async function uploadTaskFiles(
         });
     }
     if (made.length)
-      await tasksApi.attach(
+      await tasksAPI.attach(
         spaceId,
         taskId,
         made.map((file) => file.id),

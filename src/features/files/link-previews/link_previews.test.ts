@@ -8,10 +8,10 @@ const native = vi.hoisted(() => ({
 }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke: native.invoke }));
 vi.mock("@/shared/platform/tauri", () => ({ hasTauriInternals: () => native.on }));
-vi.mock("@/api/client/session", () => ({ readApiAccountId: () => native.account }));
+vi.mock("@/api/client/session", () => ({ readAPIAccountId: () => native.account }));
 vi.mock("@/api/cache/api_cache", () => ({
-  readApiCache: async (_account: string, key: string) => native.cache.get(key),
-  writeApiCache: async (_account: string, key: string, body: string) =>
+  readAPICache: async (_account: string, key: string) => native.cache.get(key),
+  writeAPICache: async (_account: string, key: string, body: string) =>
     void native.cache.set(key, { body, fetchedAt: Date.now() }),
 }));
 
@@ -48,7 +48,10 @@ describe("extractLinks", () => {
 
   it("skips addresses that can't be previewed, repeats, and stops at the limit", () => {
     expect(
-      extractLinks("http://localhost/x http://10.0.0.1/y https://a.io https://a.io https://b.io", 1),
+      extractLinks(
+        "http://localhost/x http://10.0.0.1/y https://a.io https://a.io https://b.io",
+        1,
+      ),
     ).toEqual(["https://a.io"]);
     expect(extractLinks("no links here")).toEqual([]);
   });

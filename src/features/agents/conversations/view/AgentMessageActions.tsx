@@ -1,40 +1,55 @@
-import type { GlobalAiMessage } from "../state/conversation_types";
-import { useMistyStore } from "../state/use_misty_store";
+import type { GlobalAiMessage } from "@/features/agents/conversations/state/conversation_types";
+import { useMistyStore } from "@/features/agents/conversations/state/use_misty_store";
 import {
   ContextMenu,
   ContextMenuContent,
   ContextMenuTrigger,
+  AddReactionButton,
+  ChannelReactions,
+  IconButton,
+  ReactionChip,
+  useConfirmDelete,
   MessageToolRows,
   MessageTools,
   notify,
   type MessageTool,
 } from "@misty/ui";
 import { say, stopSaying, useSpeechSupport } from "@/features/voice";
-import { usePersonalAgentsStore } from "../../personal/personal_agents_store";
+import { usePersonalAgentsStore } from "@/features/agents/personal/personal_agents_store";
 import {
   Copy,
   Forward,
   MessagesSquare,
   PencilLine,
+  Pin,
+  PinOff,
   Redo2,
   RefreshCw,
   Reply,
   RotateCcw,
+  SmilePlus,
   Square,
   ThumbsDown,
+  Trash2,
   ThumbsUp,
   Undo2,
   Volume2,
 } from "lucide-react";
 import { useEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
 import { useSpaceWindowStore } from "@/features/app-windows";
-import { spacesGateway } from "../../spaces-gateway/spaces_gateway";
+import { spacesGateway } from "@/features/agents/spaces-gateway/spaces_gateway";
+import { reactionPicker } from "@/shared/lib/reaction_picker";
+import { deleteMessage, toggleMessagePin, toggleMessageReaction } from "./agent_message_marks";
 import { HandOffDialog } from "./HandOffDialog";
-import { formatCost } from "../../context-panel/chat_usage";
+import { formatCost } from "@/features/agents/context-panel/chat_usage";
 import { formatTokens, tookText } from "./meta/format";
 import { createThreadFrom } from "./side_thread";
 import { forwardThread, rewindThread, useThreadTurns, type ThreadTurns } from "./thread_rewind";
-import { offers, useEngineConcepts, type EngineConcepts } from "../../engines/engine_concepts";
+import {
+  offers,
+  useEngineConcepts,
+  type EngineConcepts,
+} from "@/features/agents/engines/engine_concepts";
 
 export type AgentMessageToolProps = {
   conversationId?: string;
@@ -55,7 +70,7 @@ export function AgentMessageFrame({
   ...props
 }: AgentMessageToolProps & {
   live?: boolean;
-  render: (bar: ReactNode, active: boolean) => ReactElement;
+  render: (bar: ReactNode, active: boolean, reactions?: ReactNode) => ReactElement;
 }) {
   const { message } = props;
   const state = message.state ?? "completed";
@@ -73,6 +88,8 @@ export function AgentMessageFrame({
     props.conversationId ? Boolean(store.moving[props.conversationId]) : false,
   );
   const concepts = useEngineConcepts(props.engine);
+  const { confirm, dialog } = useConfirmDelete();
+  const [pickerOpen, setPickerOpen] = useState(false);
   if (live || state === "pending" || state === "streaming") return render(undefined, false);
   const tools = agentMessageTools(props, {
     speech,
@@ -80,21 +97,65 @@ export function AgentMessageFrame({
     moving,
     concepts,
     handOff: space ? () => setHandOff(true) : undefined,
+    react: () => setPickerOpen(true),
+    remove: () =>
+      void confirm({
+        title: "Delete this message?",
+        what: "It is removed from this chat and can't be brought back.",
+        onConfirm: () => {
+          if (props.conversationId) deleteMessage(props.conversationId, message.id);
+        },
+      }),
   });
   if (!tools.length) return render(undefined, false);
+  const conversationId = props.conversationId;
+  const react = (emoji: string) =>
+    conversationId && toggleMessageReaction(conversationId, message.id, emoji);
+  const Picker = reactionPicker();
+  const picker =
+    conversationId && Picker ? (
+      <Picker
+        side="left"
+        align="start"
+        open={pickerOpen}
+        onOpenChange={setPickerOpen}
+        onSelect={react}
+      >
+        <IconButton label="Add reaction" aria-pressed={pickerOpen}>
+          <SmilePlus />
+        </IconButton>
+      </Picker>
+    ) : undefined;
+  const reactions = message.reactions?.length ? (
+    <ChannelReactions
+      add={
+        conversationId && Picker ? (
+          <Picker side="right" align="start" onSelect={react}>
+            <AddReactionButton />
+          </Picker>
+        ) : undefined
+      }
+    >
+      {message.reactions.map((emoji) => (
+        <ReactionChip key={emoji} emoji={emoji} count={1} mine onToggle={() => react(emoji)} />
+      ))}
+    </ChannelReactions>
+  ) : undefined;
   return (
     <>
       <ContextMenu onOpenChange={setContextOpen}>
         <ContextMenuTrigger asChild>
           {render(
-            <MessageTools tools={tools} open={menuOpen} onOpenChange={setMenuOpen} />,
-            menuOpen || contextOpen,
+            <MessageTools tools={tools} lead={picker} open={menuOpen} onOpenChange={setMenuOpen} />,
+            menuOpen || contextOpen || pickerOpen,
+            reactions,
           )}
         </ContextMenuTrigger>
         <ContextMenuContent aria-label="Message actions">
           <MessageToolRows tools={tools} />
         </ContextMenuContent>
       </ContextMenu>
+      {dialog}
       {handOff && space ? (
         <HandOffDialog space={space} draft={props.text} onClose={() => setHandOff(false)} />
       ) : null}
@@ -107,6 +168,8 @@ function agentMessageTools(
   extra: {
     speech: ReturnType<typeof useReadAloud>;
     handOff?: () => void;
+    react: () => void;
+    remove: () => void;
     threadTurns?: ThreadTurns;
     moving?: boolean;
     concepts?: EngineConcepts;
@@ -116,6 +179,8 @@ function agentMessageTools(
   const state = message.state ?? "completed";
   const user = message.role === "user";
   const tools: MessageTool[] = [];
+  if (props.conversationId && state === "completed")
+    tools.push({ id: "react", icon: SmilePlus, label: "Add reaction", onSelect: extra.react });
   if (props.onReply && text)
     tools.push({
       id: "reply",
@@ -128,7 +193,7 @@ function agentMessageTools(
     tools.push({
       id: "edit",
       icon: PencilLine,
-      label: "Edit as new message",
+      label: "Edit message",
       quick: true,
       onSelect: () => props.onEdit?.(text),
     });
@@ -145,6 +210,15 @@ function agentMessageTools(
       label: "Create thread",
       quick: true,
       onSelect: () => void createThreadFrom(conversationId, message.id),
+    });
+  }
+  if (props.conversationId && state === "completed") {
+    const conversationId = props.conversationId;
+    tools.push({
+      id: "pin",
+      icon: message.pinnedAt ? PinOff : Pin,
+      label: message.pinnedAt ? "Unpin message" : "Pin message",
+      onSelect: () => toggleMessagePin(conversationId, message.id),
     });
   }
   if (text)
@@ -228,6 +302,15 @@ function agentMessageTools(
       onSelect: () => props.onRetry(prompt),
     });
   }
+  if (props.conversationId && state !== "pending" && state !== "streaming")
+    tools.push({
+      id: "delete",
+      icon: Trash2,
+      label: "Delete message",
+      danger: true,
+      disabled: props.working,
+      onSelect: extra.remove,
+    });
   return tools;
 }
 

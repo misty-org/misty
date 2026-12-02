@@ -1,5 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import type { AgentConversationFolder } from "../../api/conversation_folders";
+import type { AgentConversationFolder } from "@/features/agents/api/conversation_folders";
 import type { GlobalAiConversation, GlobalAiMessage } from "./conversation_types";
 import { hasTauriInternals } from "@/shared/platform/tauri";
 

@@ -11,8 +11,8 @@ import {
   Text,
 } from "@misty/ui";
 import type { Conflict, Resolution } from "@/features/files";
-import { formatBytes, formatDate } from "../format";
-import { nameOf } from "../model";
+import { formatBytes, formatDate } from "@/features/spaces/file-manager/format";
+import { nameOf } from "@/features/spaces/file-manager/model";
 
 export function ConflictDialog({
   conflicts,

@@ -1,18 +1,18 @@
 import { clientDebugEnabled } from "@/shared/platform/client_debug";
-import { turnModes } from "../../plans/agent_collaboration";
+import { turnModes } from "@/features/agents/plans/agent_collaboration";
 import { loadLocalModes } from "@/features/agents/local_run";
-import { settleLocalExecution } from "../../runs/local-execution/local_execution_state";
-import { thinkingEffort, thinkingMode } from "../../runs/jobs/thinking_mode";
+import { settleLocalExecution } from "@/features/agents/runs/local-execution/local_execution_state";
+import { thinkingEffort, thinkingMode } from "@/features/agents/runs/jobs/thinking_mode";
 import { awaitConversationTitle, openTurn } from "./conversation_turn";
-import { globalMistyError } from "../state/global_misty_actions";
-import { conversationForGlobalPrompt } from "../state/global_misty_conversation_scope";
-import type { MistyState } from "../state/misty_state";
+import { globalMistyError } from "@/features/agents/conversations/state/global_misty_actions";
+import { conversationForGlobalPrompt } from "@/features/agents/conversations/state/global_misty_conversation_scope";
+import type { MistyState } from "@/features/agents/conversations/state/misty_state";
 import {
   globalAiContext,
   replaceActiveGlobalInvocationStream,
   updateConversation,
-} from "../state/misty_store_updates";
-import type { MistyGet, MistySet } from "../state/misty_store_updates";
+} from "@/features/agents/conversations/state/misty_store_updates";
+import type { MistyGet, MistySet } from "@/features/agents/conversations/state/misty_store_updates";
 import { advanceSubmissionEpoch, submissionEpoch } from "./misty_submission_epoch";
 import { prepareTurnContext } from "./prepare_turn";
 import { echoPrompt } from "./prompt_echo";
@@ -34,7 +34,8 @@ async function moveForegroundAside(set: MistySet, get: MistyGet, target: string 
   if ((target ?? state.activeConversationId) === (running ?? state.activeConversationId))
     return "same";
   if (!running || !runId) return "starting";
-  const { followReply, latestReply } = await import("../state/background_replies");
+  const { followReply, latestReply } =
+    await import("@/features/agents/conversations/state/background_replies");
   const reply = latestReply(get().conversations, running);
   if (get().invocationId !== runId) return "moved";
   replaceActiveGlobalInvocationStream();

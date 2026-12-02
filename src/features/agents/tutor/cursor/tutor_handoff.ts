@@ -6,13 +6,13 @@ import {
 } from "@/features/app-windows";
 import { hasTauriInternals } from "@/shared/platform/tauri";
 import type { AgentProfile } from "@/shared/schemas";
-import { newLocalConversation } from "../../conversations/state/local_conversation";
-import { useMistyStore } from "../../conversations/state/use_misty_store";
-import { homeSpaceOf, ownSpaceOf } from "../../personal/agent_home_space";
-import { usePersonalAgentsStore } from "../../personal/personal_agents_store";
-import { useLocalExecution } from "../../runs/local-execution/local_execution_state";
-import { useLessonStore } from "../lessons/lesson_store";
-import type { MistyImageAttachment } from "../../conversations/state/conversation_types";
+import { newLocalConversation } from "@/features/agents/conversations/state/local_conversation";
+import { useMistyStore } from "@/features/agents/conversations/state/use_misty_store";
+import { homeSpaceOf, ownSpaceOf } from "@/features/agents/personal/agent_home_space";
+import { usePersonalAgentsStore } from "@/features/agents/personal/personal_agents_store";
+import { useLocalExecution } from "@/features/agents/runs/local-execution/local_execution_state";
+import { useLessonStore } from "@/features/agents/tutor/lessons/lesson_store";
+import type { MistyImageAttachment } from "@/features/agents/conversations/state/conversation_types";
 import type { DisplayCapture } from "./protocol";
 
 export function handoffAgents(): AgentProfile[] {

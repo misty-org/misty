@@ -1,4 +1,4 @@
-import { readApiSessionGeneration } from "@/api/client/session";
+import { readAPISessionGeneration } from "@/api/client/session";
 import { invoke } from "@/shared/platform/native_invoke";
 import { hasTauriInternals } from "@/shared/platform/tauri";
 import { assertStableSpaceAccount, spaceRequest, SpaceRequestError } from "./api";
@@ -9,7 +9,7 @@ import type {
   ArtifactBytes,
   ArtifactTags,
   ArtifactVersion,
-} from "../artifacts/artifact_types";
+} from "@/features/spaces/artifacts/artifact_types";
 
 interface UploadTarget {
   url: string;
@@ -112,7 +112,7 @@ async function put(target: UploadTarget, body: Blob, generation: number): Promis
 
 async function upload(spaceId: string, blob: Blob): Promise<string> {
   if (blob.size === 0) throw new SpaceRequestError("An empty file can't be saved.", 400, "empty");
-  const generation = readApiSessionGeneration();
+  const generation = readAPISessionGeneration();
   const digest = await crypto.subtle.digest("SHA-256", await blob.arrayBuffer());
   assertStableSpaceAccount(generation);
   const started = await request<UploadStart>(
@@ -170,7 +170,7 @@ const mimeByExtension: Record<string, string> = {
   zip: "application/zip",
 };
 
-export const artifactsApi = {
+export const artifactsAPI = {
   async list(
     spaceId: string,
     filter: { agent_id?: string; thread_id?: string; project_id?: string } = {},
@@ -234,7 +234,7 @@ export const artifactsApi = {
   contentPath: (spaceId: string, id: string, version?: number) =>
     `${artifactPath(spaceId, id)}/content${version ? `?version=${version}` : ""}`,
   content: (spaceId: string, id: string, version?: number) =>
-    fetchProtectedBlob(artifactsApi.contentPath(spaceId, id, version)),
+    fetchProtectedBlob(artifactsAPI.contentPath(spaceId, id, version)),
   download: (spaceId: string, artifact: Pick<Artifact, "id" | "name">, version?: number) =>
-    downloadProtectedFile(artifactsApi.contentPath(spaceId, artifact.id, version), artifact.name),
+    downloadProtectedFile(artifactsAPI.contentPath(spaceId, artifact.id, version), artifact.name),
 };

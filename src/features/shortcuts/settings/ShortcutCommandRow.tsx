@@ -3,7 +3,7 @@ import type { ShortcutBindingSet } from "@/native/ipc";
 import { Button, IconButton, ShortcutField } from "@misty/ui";
 import { RotateCcw } from "lucide-react";
 import { DesktopSettingsRow } from "@/features/settings";
-import { settingsDisabledControlClass } from "../../settings/settings_constants";
+import { settingsDisabledControlClass } from "@/features/settings/settings_constants";
 
 export interface ShortcutConflict {
   message: string;

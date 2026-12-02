@@ -2,12 +2,12 @@ import { beforeEach, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ request: vi.fn() }));
 vi.mock("@/api/client", () => ({ apiRequest: mocks.request }));
-import { configureApiSession } from "@/api/client/session";
-import { clearApiCache, mutationScope } from "./api_cache";
+import { configureAPISession } from "@/api/client/session";
+import { clearAPICache, mutationScope } from "./api_cache";
 import { cachedRequest } from "./cached_request";
 
 const signIn = (account: string) =>
-  configureApiSession({
+  configureAPISession({
     isTransitioning: () => false,
     readGeneration: () => 1,
     readToken: async () => "",
@@ -16,8 +16,8 @@ const signIn = (account: string) =>
 
 beforeEach(async () => {
   mocks.request.mockReset();
-  await clearApiCache("account-1");
-  await clearApiCache("account-2");
+  await clearAPICache("account-1");
+  await clearAPICache("account-2");
   signIn("account-1");
 });
 

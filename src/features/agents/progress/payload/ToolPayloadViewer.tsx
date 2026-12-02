@@ -11,7 +11,7 @@ import {
   type CodeDiffLine,
   type CodeDiffLineKind,
 } from "@misty/ui";
-import { indentedJson } from "../../runs/markdown/readable_json";
+import { indentedJson } from "@/features/agents/runs/markdown/readable_json";
 import {
   computeDiffLines,
   isEditToolName,

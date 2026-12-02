@@ -1,9 +1,9 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import { localChats } from "../state/local_chats";
+import { localChats } from "@/features/agents/conversations/state/local_chats";
 import type { AiArtifact } from "@/features/agents/runs/invocations/invocation_types";
-import { useMistyStore } from "../state/use_misty_store";
+import { useMistyStore } from "@/features/agents/conversations/state/use_misty_store";
 import { usePersonalAgentsStore } from "@/features/agents/personal/personal_agents_store";
-import type { GlobalAiConversation } from "../state/conversation_types";
+import type { GlobalAiConversation } from "@/features/agents/conversations/state/conversation_types";
 
 const windowMocks = vi.hoisted(() => ({
   getByLabel: vi.fn(),

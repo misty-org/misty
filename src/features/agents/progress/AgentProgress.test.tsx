@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen, within } from "@testing-library/rea
 import { afterEach, describe, expect, it } from "vitest";
 import { TooltipProvider } from "@misty/ui";
 import { AgentProgress, runningOutput } from "./AgentProgress";
-import type { AiProgressItem } from "../runs/invocations/invocation_types";
+import type { AiProgressItem } from "@/features/agents/runs/invocations/invocation_types";
 
 const tool = (id: string, name: string, extra: Record<string, unknown> = {}): AiProgressItem =>
   ({ type: "tool", id, name, state: "completed", ...extra }) as AiProgressItem;
@@ -34,7 +34,9 @@ describe("an agent's turn, step by step", () => {
     ]);
     expect(fold(/^1 step/)).toBeTruthy();
     expect(fold(/^2 steps/)).toBeTruthy();
-    expect(await screen.findByText("Tests pass. Now the docs.", {}, { timeout: 5000 })).toBeTruthy();
+    expect(
+      await screen.findByText("Tests pass. Now the docs.", {}, { timeout: 5000 }),
+    ).toBeTruthy();
     const steps = screen.getAllByRole("list", { name: "Steps", hidden: true });
     expect(fold(/^1 step/).getAttribute("aria-expanded")).toBe("false");
     fireEvent.click(fold(/^1 step/));
@@ -54,14 +56,21 @@ describe("an agent's turn, step by step", () => {
   });
 
   it("leaves a running step out until it ends, as the status line names it", () => {
-    show([tool("1", "Bash", { args: { command: "ls" } }), tool("2", "Bash", { state: "running", args: { command: "sleep 9" } })]);
+    show([
+      tool("1", "Bash", { args: { command: "ls" } }),
+      tool("2", "Bash", { state: "running", args: { command: "sleep 9" } }),
+    ]);
     expect(fold(/^1 step/)).toBeTruthy();
   });
 
   it("shows a turn that ended with its unfinished step failed and why", () => {
     show(
       [
-        tool("1", "Bash", { args: { command: "npm run build" }, state: "failed", error: "exit 1\nmissing module x" }),
+        tool("1", "Bash", {
+          args: { command: "npm run build" },
+          state: "failed",
+          error: "exit 1\nmissing module x",
+        }),
         tool("2", "Read", { args: { file_path: "/repo/x.ts" }, state: "running" }),
       ],
       false,
@@ -100,18 +109,25 @@ describe("an agent's turn, step by step", () => {
   it("opens a command's output", () => {
     show([tool("1", "Bash", { args: { command: "echo hi" }, activity: { output: "hi there" } })]);
     fireEvent.click(fold(/^1 step/));
-    const toggles = screen.getAllByRole("button").filter((button) => button.getAttribute("aria-controls"));
+    const toggles = screen
+      .getAllByRole("button")
+      .filter((button) => button.getAttribute("aria-controls"));
     fireEvent.click(toggles.at(-1)!);
     expect(screen.getAllByText(/echo hi/).length).toBeGreaterThan(0);
   });
 
   it("says when the engine's usage limit stopped the turn", () => {
-    show([tool("1", "Bash", { state: "failed", error: "You've hit your usage limit. Resets at 5pm" })], false);
+    show(
+      [tool("1", "Bash", { state: "failed", error: "You've hit your usage limit. Resets at 5pm" })],
+      false,
+    );
     expect(document.body.textContent).toMatch(/limit/i);
   });
 
   it("gives the live output of the step running now to the status line", () => {
-    expect(runningOutput([tool("1", "Bash", { state: "running", activity: { output: "building…" } })])).not.toBeNull();
+    expect(
+      runningOutput([tool("1", "Bash", { state: "running", activity: { output: "building…" } })]),
+    ).not.toBeNull();
     expect(runningOutput([tool("1", "Bash")])).toBeNull();
     expect(runningOutput(undefined)).toBeNull();
   });

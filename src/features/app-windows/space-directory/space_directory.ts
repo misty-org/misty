@@ -1,5 +1,5 @@
 import { createPort } from "@/shared/lib/seams";
-import { spaceWindow } from "../tabs/space_window";
+import { spaceWindow } from "@/features/app-windows/tabs/space_window";
 
 export interface SpaceSummary {
   id: string;

@@ -1,15 +1,15 @@
-import { spacesApi } from "../api/api";
-import type { SpaceMessage } from "../api/dto/entities";
+import { spacesAPI } from "@/features/spaces/api/api";
+import type { SpaceMessage } from "@/features/spaces/api/dto/entities";
 import { desktopDeviceGrants } from "@/features/agents";
 import { listPersonalAgents } from "@/features/agents";
 import { agentAccountId } from "@/features/agents";
-import { aiSurfaceApi, subscribeToAiInvocation } from "@/features/agents";
+import { aiSurfaceAPI, subscribeToAiInvocation } from "@/features/agents";
 import { followAddress } from "@/features/agents";
 import { hasTauriInternals } from "@/shared/platform/tauri";
 import type { MentionableAgent } from "./use_space_message_spans_store";
 import { noticeAgentMemoryOnce } from "./agent_memory_notice";
 import { messageFromSpaceEvent } from "./use_space_message_spans_store";
-import type { SpaceEvent } from "../api/dto/entities";
+import type { SpaceEvent } from "@/features/spaces/api/dto/entities";
 
 const maxAgents = 3;
 const rememberedLimit = 500;
@@ -105,7 +105,7 @@ async function answerOne(
   const local = mine.find((item) => item.id === agent.agent_id);
   if (!local?.enabled) return;
   try {
-    const created = await aiSurfaceApi.createInvocation({
+    const created = await aiSurfaceAPI.createInvocation({
       mode: "drawer",
       surfaceId: "space.chat",
       trigger: "message",
@@ -139,7 +139,7 @@ export function runOwnMentions(
     const nonce = `mention_${crypto.randomUUID()}`;
     const threadRootId = message.thread_root_id ?? "";
     return message.conversation_id
-      ? spacesApi.sendConversationMessage(
+      ? spacesAPI.sendConversationMessage(
           message.space_id,
           message.conversation_id,
           content,
@@ -150,7 +150,7 @@ export function runOwnMentions(
           "text",
           threadRootId,
         )
-      : spacesApi.sendMessage(message.space_id, content, [], [], message.id, nonce, threadRootId);
+      : spacesAPI.sendMessage(message.space_id, content, [], [], message.id, nonce, threadRootId);
   };
   const mentioned = ownMentions(message.content, agents, senderId);
   if (!mentioned.length) return;

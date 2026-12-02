@@ -3,12 +3,22 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const m = vi.hoisted(() => ({ toggleBrowser: vi.fn(), sidePanel: false, load: vi.fn() }));
 vi.mock("./ChatSidePanels", () => ({ useSidePanelShown: () => m.sidePanel }));
-vi.mock("../tabs/agent_person_tabs", () => ({ toggleChatBrowser: m.toggleBrowser }));
+vi.mock("@/features/agents/tabs/agent_person_tabs", () => ({ toggleChatBrowser: m.toggleBrowser }));
 vi.mock("./rail_layout_store", async () => {
   const { create } = await import("zustand");
   return {
     useRailLayout: create(() => ({
-      order: ["new-task", "goal", "memory", "session", "steps", "changes", "files", "terminal", "browser"],
+      order: [
+        "new-task",
+        "goal",
+        "memory",
+        "session",
+        "steps",
+        "changes",
+        "files",
+        "terminal",
+        "browser",
+      ],
       hidden: ["goal"],
       load: m.load,
       set: vi.fn(),
@@ -19,7 +29,7 @@ vi.mock("./rail_layout_store", async () => {
 
 import { ContextRail } from "./ContextRail";
 import { useContextPanel } from "./context_panel_store";
-import { useAgentBrowser } from "../agent-browser/agent_browser_store";
+import { useAgentBrowser } from "@/features/agents/agent-browser/agent_browser_store";
 
 const button = (name: string) => screen.getByRole("button", { name });
 
@@ -74,7 +84,9 @@ describe("ContextRail", () => {
     expect(m.toggleBrowser).toHaveBeenCalledWith("c1");
     cleanup();
     useAgentBrowser.setState({
-      chats: { c1: { conversationId: "c1", views: [{ id: "v" } as never], shownView: "v", expanded: true } },
+      chats: {
+        c1: { conversationId: "c1", views: [{ id: "v" } as never], shownView: "v", expanded: true },
+      },
       tabs: {},
     });
     useContextPanel.setState({ tab: "terminal" });

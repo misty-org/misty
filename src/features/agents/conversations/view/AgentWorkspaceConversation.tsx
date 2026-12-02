@@ -1,7 +1,7 @@
 import { takeComputerCommand } from "@/features/computer-use/computer_use_attachment";
-import { MistyContextBar } from "../composer/MistyContextBar";
-import { useGlobalMistyAttachments } from "../composer/use_global_misty_attachments";
-import { useMistyStore } from "../state/use_misty_store";
+import { MistyContextBar } from "@/features/agents/conversations/composer/MistyContextBar";
+import { useGlobalMistyAttachments } from "@/features/agents/conversations/composer/use_global_misty_attachments";
+import { useMistyStore } from "@/features/agents/conversations/state/use_misty_store";
 import type { AgentProfile } from "@/shared/schemas";
 import {
   useCallback,
@@ -14,8 +14,8 @@ import {
 } from "react";
 import { useStableCallback } from "@/shared/hooks/use_stable_callback";
 import { PaneLoading, cn, ComposerDock, composerScrollClass, Text } from "@misty/ui";
-import { useMistyWhileShown } from "../state/use_misty_while_shown";
-import { useCompanionState } from "../../tutor/cursor/companion_state";
+import { useMistyWhileShown } from "@/features/agents/conversations/state/use_misty_while_shown";
+import { useCompanionState } from "@/features/agents/tutor/cursor/companion_state";
 import {
   AgentComposeError,
   AgentReplyTarget,
@@ -35,21 +35,21 @@ import { RunStatusStrip } from "./status/RunStatusStrip";
 import { PermissionDock } from "./PermissionDock";
 import { ConversationNavigation } from "./navigation/ConversationNavigation";
 import { useChatShortcuts } from "./navigation/use_chat_shortcuts";
-import { recordPrompt } from "../composer/prompt_history";
-import { usePermissionMode } from "../../plans/permission_mode";
-import { AgentQuestionCard } from "../../plans/AgentQuestionCard";
-import { WaitingForYouCard } from "../../interventions/WaitingForYouCard";
-import { useCollaborationComposer } from "../../plans/use_collaboration_composer";
-import { takeBrowserCommand } from "../composer/controls/composer_choices";
-import { mistyEngine } from "../../engines/engines_api";
-import { useChatFolder } from "../../shared-folders/chat_folder";
-import { runComposerCommand } from "../composer/commands/engine_commands";
-import { CommandReportDialog } from "../composer/commands/CommandReportDialog";
+import { recordPrompt } from "@/features/agents/conversations/composer/prompt_history";
+import { usePermissionMode } from "@/features/agents/plans/permission_mode";
+import { AgentQuestionCard } from "@/features/agents/plans/AgentQuestionCard";
+import { WaitingForYouCard } from "@/features/agents/interventions/WaitingForYouCard";
+import { useCollaborationComposer } from "@/features/agents/plans/use_collaboration_composer";
+import { takeBrowserCommand } from "@/features/agents/conversations/composer/controls/composer_choices";
+import { mistyEngine } from "@/features/agents/engines/engines_api";
+import { useChatFolder } from "@/features/agents/shared-folders/chat_folder";
+import { runComposerCommand } from "@/features/agents/conversations/composer/commands/engine_commands";
+import { CommandReportDialog } from "@/features/agents/conversations/composer/commands/CommandReportDialog";
 import { EngineQueueChips } from "./engine/EngineQueueChips";
 import { EngineHistoryDialog } from "./engine/EngineHistoryDialog";
 import { useEngineQueue } from "./engine/engine_queue";
 import { syncChat } from "./engine/engine_session_import";
-import { localChats, markStoredChats } from "../state/local_chats";
+import { localChats, markStoredChats } from "@/features/agents/conversations/state/local_chats";
 export type { AgentVoiceControl } from "./use_conversation_voice";
 import { conversationClass } from "./conversation_class";
 

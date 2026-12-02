@@ -18,7 +18,7 @@ const mocks = vi.hoisted(() => ({
   stop: vi.fn(),
 }));
 vi.mock("./native_api", () => ({
-  performanceApi: { enabled: mocks.get, setEnabled: mocks.set },
+  performanceAPI: { enabled: mocks.get, setEnabled: mocks.set },
   listen: mocks.listen,
 }));
 vi.mock("./monitor", () => ({ startPerformanceMonitor: mocks.start }));

@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { dockLeaves } from "./dock_tree";
-import { useWorkspaceStore } from "../tabs/use_workspace_store";
+import { useWorkspaceStore } from "@/features/app-windows/tabs/use_workspace_store";
 
 export type PaneSwapDirection = "left" | "right" | "up" | "down";
 

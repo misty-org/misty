@@ -1,6 +1,6 @@
 // Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong).
 import { invoke } from "@/native/invoke";
-import { agentAccountId } from "../../personal/agent_account";
+import { agentAccountId } from "@/features/agents/personal/agent_account";
 
 export interface WorktreeInfo {
   path: string;
@@ -88,7 +88,7 @@ export const WORKTREE_PROGRESS_EVENT = "misty://worktree-progress";
 
 const account = () => agentAccountId();
 
-export const worktreeApi = {
+export const worktreeAPI = {
   list: (folder: string) =>
     invoke<WorktreeListing>("project_worktree_list", { account: account(), folder }),
   create: (folder: string, creationId: string, args: WorktreeCreateArgs) =>

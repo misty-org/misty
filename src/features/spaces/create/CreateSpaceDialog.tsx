@@ -14,7 +14,7 @@ import {
   cn,
 } from "@misty/ui";
 import { avatarColorClass, avatarInkClass } from "@/shared/lib/avatar_palette";
-import { spaceInitials } from "../components/SpaceAvatar";
+import { spaceInitials } from "@/features/spaces/components/SpaceAvatar";
 import { CreateSpaceInvitePeople } from "./CreateSpaceInvitePeople";
 import type { useCreateSpaceDialog } from "./use_create_space_dialog";
 

@@ -15,8 +15,8 @@ import {
 } from "@misty/ui";
 import { useAgentAccountId, usePersonalAgentsStore } from "@/features/agents";
 import { disk } from "@/features/files";
-import { messageOf } from "../format";
-import { nameOf } from "../model";
+import { messageOf } from "@/features/spaces/file-manager/format";
+import { nameOf } from "@/features/spaces/file-manager/model";
 
 const lengths = [
   { value: "60", label: "For an hour" },

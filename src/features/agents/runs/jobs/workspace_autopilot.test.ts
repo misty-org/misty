@@ -1,7 +1,7 @@
 import {
   initialCompanionPresentation,
   useCompanionState,
-} from "../../tutor/cursor/companion_state";
+} from "@/features/agents/tutor/cursor/companion_state";
 import { beforeEach, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   invoke: vi.fn(),

@@ -19,11 +19,13 @@ vi.mock("@/features/agents", () => ({
     select({ conversations: mocks.conversations }),
   useTeammateAgents: { getState: () => ({ show: mocks.showTeammates }) },
 }));
-vi.mock("../components/space-row/use_window_space", () => ({ useWindowSpace: () => mocks.space }));
-vi.mock("../overview/use_space_item_creator", () => ({
+vi.mock("@/features/spaces/components/space-row/use_window_space", () => ({
+  useWindowSpace: () => mocks.space,
+}));
+vi.mock("@/features/spaces/overview/use_space_item_creator", () => ({
   useSpaceItemCreator: () => (userId: string) => ({ id: userId, name: `Person ${userId}` }),
 }));
-vi.mock("../members/member_pictures", () => ({ memberPicture: mocks.picture }));
+vi.mock("@/features/spaces/members/member_pictures", () => ({ memberPicture: mocks.picture }));
 vi.mock("./create_spaces_realtime_actions", async (load) => ({
   ...(await load<object>()),
   sendAgentStatuses: mocks.send,

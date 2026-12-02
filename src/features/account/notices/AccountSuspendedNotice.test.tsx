@@ -10,7 +10,9 @@ const db = await vi.hoisted(async () =>
 );
 
 vi.mock("@/shared/platform/native_invoke", () => ({ invoke: db.invoke }));
-vi.mock("../sessions/auth_state", () => ({ useAuth: () => ({ user: { id: "account" } }) }));
+vi.mock("@/features/account/sessions/auth_state", () => ({
+  useAuth: () => ({ user: { id: "account" } }),
+}));
 vi.mock("@misty/ui", () => ({
   useNotice: (show: boolean, options: Held) => {
     if (show) notices.shown.push(options);

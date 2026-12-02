@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { spaceRequest } from "../api/api";
+import { spaceRequest } from "@/features/spaces/api/api";
 
 export interface MemberAgentStatus {
   id: string;
@@ -67,7 +67,7 @@ export function doingLabel(doing: string, state: MemberAgentStatus["state"]): st
   );
 }
 
-export const agentActivityApi = {
+export const agentActivityAPI = {
   list: (spaceId: string) =>
     spaceRequest<{ activity: AgentActivityLine[] }>(
       `/spaces/${encodeURIComponent(spaceId)}/agent-activity`,

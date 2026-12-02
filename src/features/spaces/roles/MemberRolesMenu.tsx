@@ -8,9 +8,9 @@ import {
   RoleDot,
   useNotice,
 } from "@misty/ui";
-import { spacesApi } from "../api/api";
-import type { Space, SpaceMember } from "../api/dto/entities";
-import { useSpacesStore } from "../list/use_spaces_store";
+import { spacesAPI } from "@/features/spaces/api/api";
+import type { Space, SpaceMember } from "@/features/spaces/api/dto/entities";
+import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
 import { spaceCan, useSpaceRoles } from "./use_space_roles";
 
 export function MemberRolesMenu(props: {
@@ -36,7 +36,7 @@ export function MemberRolesMenu(props: {
   const toggle = (roleId: string, on: boolean) => {
     const current = member.role_ids ?? [];
     const next = on ? [...new Set([...current, roleId])] : current.filter((id) => id !== roleId);
-    void spacesApi
+    void spacesAPI
       .setMemberRoles(space.id, member.user_id, next)
       .then(() => useSpacesStore.getState().loadMembers(space.id))
       .catch(() => setError(`${member.name}'s roles couldn't be changed.`));

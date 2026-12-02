@@ -1,8 +1,11 @@
-import { copyAgentToSpace } from "../personal/space_agent_sync";
+import { copyAgentToSpace } from "@/features/agents/personal/space_agent_sync";
 import { LocalToolRejected, type LocalToolHandler } from "./host";
 import { listSpaces, spaceTargets } from "./space/routing";
-import { agentAccountId } from "../personal/agent_account";
-import { listPersonalAgents, personalAgentsApi } from "../personal/personal_agents_api";
+import { agentAccountId } from "@/features/agents/personal/agent_account";
+import {
+  listPersonalAgents,
+  personalAgentsAPI,
+} from "@/features/agents/personal/personal_agents_api";
 import type { AgentProfile } from "@/shared/schemas";
 
 const invalid = (message: string) => new LocalToolRejected("invalid_request", message);
@@ -39,7 +42,7 @@ const configure: LocalToolHandler = async (request) => {
   if (operation === "delete") {
     if (!current) throw invalid("That agent doesn't exist.");
     if (current.system_managed) throw invalid("The default Misty agent can't be deleted.");
-    await personalAgentsApi.remove(id);
+    await personalAgentsAPI.remove(id);
     return { deleted_agent_id: id };
   }
   if (operation === "update" && !current) throw invalid("That agent doesn't exist.");
@@ -49,7 +52,7 @@ const configure: LocalToolHandler = async (request) => {
   const name = (textOf(input.name) ?? base.name ?? "").trim();
   if (!name) throw invalid("An agent needs a name.");
   const emoji = textOf(input.avatar_emoji);
-  const saved = await personalAgentsApi.save(
+  const saved = await personalAgentsAPI.save(
     {
       name,
       role: textOf(input.role) ?? base.role ?? "",

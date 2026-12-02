@@ -13,7 +13,7 @@ import {
   parentOf,
   type FilesPlace,
 } from "./model";
-import type { PaneApi } from "./pane_context";
+import type { PaneAPI } from "./pane_context";
 import { sourceOf } from "./sources";
 import { lowerName } from "./store/arrange";
 import { FINDER_COLORS } from "./finder_colors";
@@ -148,7 +148,7 @@ export interface KeyExtras {
   focusSearch(): void;
 }
 
-export function keyCommands(pane: PaneApi, extras: KeyExtras): FilesKeyCommands {
+export function keyCommands(pane: PaneAPI, extras: KeyExtras): FilesKeyCommands {
   const { actions, pick, granted, store } = pane;
   const state = store.getState();
   const shown = pane.shown.current;

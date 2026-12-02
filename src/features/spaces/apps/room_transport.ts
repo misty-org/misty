@@ -10,7 +10,7 @@ import {
   type TransportConnection,
   type TransportEvents,
 } from "@misty/sdk";
-import { resolveApiBase } from "@/api/deployment/api";
+import { resolveAPIBase } from "@/api/deployment/api";
 import { collabAddress } from "@/api/deployment/collab_address";
 import { invoke } from "@/native/invoke";
 
@@ -78,7 +78,7 @@ function renewedOnRefusal(transport: Transport): Transport {
 const transports = new Map<string, RoomTransport>();
 
 export async function roomTransport(): Promise<RoomTransport> {
-  const apiBase = await resolveApiBase();
+  const apiBase = await resolveAPIBase();
   if (!apiBase) throw new MistyError("closed", "Choose a server before opening a room.");
   const address = await collabAddress(apiBase);
   const key = `${apiBase}\n${address}`;

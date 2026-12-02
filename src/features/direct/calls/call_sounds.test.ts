@@ -1,4 +1,5 @@
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
+import type * as CallSoundsModule from "./call_sounds";
 
 const sink = vi.hoisted(() => ({ wake: vi.fn(), destination: { name: "out" } }));
 vi.mock("./speaker_sink", () => ({
@@ -34,7 +35,7 @@ class FakeContext {
   }
 }
 
-let sounds: typeof import("./call_sounds");
+let sounds: typeof CallSoundsModule;
 
 beforeAll(async () => {
   vi.stubGlobal("AudioContext", FakeContext);

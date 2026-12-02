@@ -4,7 +4,7 @@ export interface SpacePersonalItem {
   favorite: boolean;
   opened_at?: string;
 }
-export const spacePersonalItemsApi = {
+export const spacePersonalItemsAPI = {
   list: (spaceId: string) =>
     spaceRequest<{ items: SpacePersonalItem[] }>(
       `/spaces/${encodeURIComponent(spaceId)}/item-state`,

@@ -1,5 +1,5 @@
 import { BellOff, LogOut, Plus, Settings, UserPlus, UsersRound } from "lucide-react";
-import type { Space } from "../../api/dto/entities";
+import type { Space } from "@/features/spaces/api/dto/entities";
 import { switchSpaceWindow } from "@/features/app-windows";
 import { DropdownMenuSeparator, MenuCheckItem, MenuItem } from "@misty/ui";
 import { setMutedWithNotice, useMessageNotices } from "@/shared/lib/message_notices";
@@ -7,11 +7,11 @@ import {
   canManageSpaceLifecycle,
   preferredDefaultSpace,
   spaceNavigationName,
-} from "../../routes/default_space";
-import { spaceSettingsPages } from "../../settings/space_settings_pages";
-import { useSpacesStore } from "../../list/use_spaces_store";
-import { SpaceAvatar } from "../SpaceAvatar";
-import { spaceCan } from "../../roles/use_space_roles";
+} from "@/features/spaces/routes/default_space";
+import { spaceSettingsPages } from "@/features/spaces/settings/space_settings_pages";
+import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
+import { SpaceAvatar } from "@/features/spaces/components/SpaceAvatar";
+import { spaceCan } from "@/features/spaces/roles/use_space_roles";
 import type { SpaceDialog } from "./SpaceDialogs";
 
 export function SpaceMenuItems(props: {

@@ -1,5 +1,5 @@
-import type { LocalToolHandler, LocalToolRequest } from "../host";
-import { runSpaceId } from "../run_contexts";
+import type { LocalToolHandler, LocalToolRequest } from "@/features/agents/tools/host";
+import { runSpaceId } from "@/features/agents/tools/run_contexts";
 import { NOT_ALLOWED, readRoute, refuse } from "./api";
 import { text } from "./args";
 

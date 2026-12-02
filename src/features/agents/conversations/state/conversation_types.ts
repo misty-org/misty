@@ -1,11 +1,11 @@
-import type { AppRequest } from "../../connected-apps/api";
+import type { AppRequest } from "@/features/agents/connected-apps/api";
 import type {
   AgentNotebook,
   AgentSubagent,
   AiArtifact,
   AiProgressItem,
   ScreenRequest,
-} from "../../runs/invocations/invocation_types";
+} from "@/features/agents/runs/invocations/invocation_types";
 type GlobalAiCitationKind =
   | "space"
   | "note"
@@ -67,6 +67,8 @@ export interface GlobalAiMessage {
   durationMs?: number;
   folderGrants?: FolderGrant[];
   rating?: "good" | "bad";
+  reactions?: string[];
+  pinnedAt?: string;
   importedFrom?: string;
   reasoning?: string;
 }

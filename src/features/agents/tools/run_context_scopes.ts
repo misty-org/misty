@@ -1,4 +1,4 @@
-import type { AiInvocationDeviceContext } from "../runs/invocations/invocation_types";
+import type { AiInvocationDeviceContext } from "@/features/agents/runs/invocations/invocation_types";
 import { invoke } from "@/native/invoke";
 import type { RunDeviceContext, RunEntry } from "./run_contexts";
 import { asContext, change } from "./run_contexts";

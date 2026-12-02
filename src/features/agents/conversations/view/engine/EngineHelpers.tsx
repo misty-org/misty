@@ -1,5 +1,5 @@
 import { ToolList, ToolRow } from "@misty/ui";
-import type { AgentSubagent } from "../../../runs/invocations/invocation_types";
+import type { AgentSubagent } from "@/features/agents/runs/invocations/invocation_types";
 import type { EngineHelper } from "./engine_turn_store";
 
 const verbs: Record<EngineHelper["state"], string> = {

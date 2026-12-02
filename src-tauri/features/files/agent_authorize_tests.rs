@@ -48,7 +48,11 @@ fn a_new_file_in_a_lent_folder_is_inside_the_grant() {
 
     let resolved = resolve(&new).unwrap();
 
-    assert!(grant(&lent.folder).holds(&resolved), "{}", resolved.display());
+    assert!(
+        grant(&lent.folder).holds(&resolved),
+        "{}",
+        resolved.display()
+    );
 }
 
 #[test]
@@ -71,11 +75,7 @@ fn a_link_in_a_lent_folder_that_points_outside_leads_outside_the_grant() {
 #[test]
 fn a_link_that_points_nowhere_is_refused() {
     let lent = lent();
-    symlink(
-        lent.outside.join("not-yet"),
-        lent.folder.join("dangling"),
-    )
-    .unwrap();
+    symlink(lent.outside.join("not-yet"), lent.folder.join("dangling")).unwrap();
 
     assert!(resolve(&lent.folder.join("dangling")).is_err());
     assert!(resolve(&lent.folder.join("dangling").join("new.txt")).is_err());

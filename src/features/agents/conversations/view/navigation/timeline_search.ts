@@ -1,5 +1,5 @@
 // Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong).
-import type { GlobalAiMessage } from "../../state/conversation_types";
+import type { GlobalAiMessage } from "@/features/agents/conversations/state/conversation_types";
 import {
   findStringMatches,
   findTextMatches,
@@ -7,7 +7,7 @@ import {
   type TextSearchOptions,
 } from "./dom_text_search";
 import { FIND_CURRENT_HIGHLIGHT, FIND_MATCH_HIGHLIGHT } from "@misty/ui";
-import { REVEAL_FOLD_EVENT } from "../../../progress/WorkGroup";
+import { REVEAL_FOLD_EVENT } from "@/features/agents/progress/WorkGroup";
 
 export function messageSearchText(message: GlobalAiMessage): string {
   const parts = [message.content];

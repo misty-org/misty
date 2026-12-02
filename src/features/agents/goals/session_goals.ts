@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import { create } from "zustand";
-import { useMistyStore } from "../conversations/state/use_misty_store";
+import { useMistyStore } from "@/features/agents/conversations/state/use_misty_store";
 
 export const GOAL_MET = "GOAL MET";
 export const MOST_TURNS = 8;

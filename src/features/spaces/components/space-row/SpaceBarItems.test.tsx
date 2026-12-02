@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Space } from "../../api/dto/entities";
+import type { Space } from "@/features/spaces/api/dto/entities";
 
 const windows = vi.hoisted(() => ({ switchSpaceWindow: vi.fn() }));
 
@@ -9,14 +9,14 @@ vi.mock("@/features/app-windows", async (original) => ({
   switchSpaceWindow: windows.switchSpaceWindow,
 }));
 vi.mock("@/features/account", () => ({ useAuth: () => ({ user: { id: "me" } }) }));
-vi.mock("../../api/api", async (original) => ({
+vi.mock("@/features/spaces/api/api", async (original) => ({
   ...(await original<object>()),
-  spacesApi: { spacePicture: vi.fn(async () => null) },
+  spacesAPI: { spacePicture: vi.fn(async () => null) },
 }));
 
 import { TooltipProvider } from "@misty/ui";
 import { useSpaceWindowStore } from "@/features/app-windows";
-import { useSpacesStore } from "../../list/use_spaces_store";
+import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
 import { SpaceBarMenu, SpacePresence } from "./SpaceBarItems";
 
 const personal: Space = {
@@ -109,7 +109,9 @@ describe("who else is in the Space", () => {
 
   it("shows nothing when the person is alone", () => {
     inWindow("team");
-    useSpacesStore.setState({ presenceBySpace: { team: [{ user_id: "me", active: true }] } } as never);
+    useSpacesStore.setState({
+      presenceBySpace: { team: [{ user_id: "me", active: true }] },
+    } as never);
     show(<SpacePresence />);
     expect(screen.queryByText(/here/)).toBeNull();
     expect(loadMembers).not.toHaveBeenCalled();

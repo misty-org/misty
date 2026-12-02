@@ -1,4 +1,8 @@
-import type { AgentChecklist, AgentPlan, AgentPlanPayload } from "../plans/plan_types";
+import type {
+  AgentChecklist,
+  AgentPlan,
+  AgentPlanPayload,
+} from "@/features/agents/plans/plan_types";
 import { LocalToolRejected, type LocalToolHandler } from "./host";
 import { askUser } from "./run-state/ask_user";
 import {

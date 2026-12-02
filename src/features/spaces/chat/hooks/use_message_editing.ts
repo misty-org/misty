@@ -1,5 +1,5 @@
-import { spansToText } from "../components/message_text";
-import type { SpaceMessage } from "../../api/dto/entities";
+import { spansToText } from "@/features/spaces/chat/components/message_text";
+import type { SpaceMessage } from "@/features/spaces/api/dto/entities";
 import { useCallback, useState } from "react";
 
 export function useMessageEditing() {

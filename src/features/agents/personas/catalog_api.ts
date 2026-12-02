@@ -7,7 +7,7 @@
  */
 import { invoke } from "@/native/invoke";
 import type { AgentProfile } from "@/shared/schemas";
-import { personalAgentsApi } from "../personal/personal_agents_api";
+import { personalAgentsAPI } from "@/features/agents/personal/personal_agents_api";
 
 export interface CatalogProvider {
   id: string;
@@ -158,7 +158,7 @@ export async function personaInstructions(prompt: string): Promise<string> {
 export async function makeAgentFromPersona(id: string): Promise<AgentProfile> {
   const [persona, catalog] = await Promise.all([personaPrompt(id), personaCatalog()]);
   const division = catalog.agents.find((agent) => agent.id === id)?.divisionId ?? "";
-  return personalAgentsApi.save({
+  return personalAgentsAPI.save({
     name: persona.name.slice(0, 80),
     role: persona.description.slice(0, 160),
     description: persona.description.slice(0, 2000),

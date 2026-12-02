@@ -20,49 +20,58 @@ const host = vi.hoisted(() => ({
 }));
 
 vi.mock("@/features/app-windows", () => ({ currentProfile: () => ({ timezone: "UTC" }) }));
-vi.mock("../../engines/engines_api", () => ({
+vi.mock("@/features/agents/engines/engines_api", () => ({
   mistyEngine: "misty",
   engineModels: vi.fn(async () => [{ id: "opus" }, { id: "sonnet" }]),
   usablePick: (_engine: string, models: { id: string }[], wanted: string) =>
     models.some((m) => m.id === wanted) ? wanted : models[0]!.id,
   modelNamed: (models: { id: string }[], id: string) => models.find((m) => m.id === id),
 }));
-vi.mock("../../conversations/composer/controls/engine_options", () => ({
-  effectiveEffort: (input: { chosen: string; agentEffort?: string }) => input.chosen || input.agentEffort || "",
+vi.mock("@/features/agents/conversations/composer/controls/engine_options", () => ({
+  effectiveEffort: (input: { chosen: string; agentEffort?: string }) =>
+    input.chosen || input.agentEffort || "",
 }));
-vi.mock("../../engines/engine_run", () => ({
+vi.mock("@/features/agents/engines/engine_run", () => ({
   defaultEngineId: vi.fn(async () => {
     if (host.defaultEngine instanceof Error) throw host.defaultEngine;
     return host.defaultEngine;
   }),
 }));
-vi.mock("../../engines/engine_modes", () => ({
+vi.mock("@/features/agents/engines/engine_modes", () => ({
   engineModesFor: vi.fn(async () => host.modes),
   resolveEngineMode: () => host.mode,
 }));
-vi.mock("../../plans/permission_mode", () => ({ DEFAULT_PERMISSION_MODE: "default" }));
-vi.mock("../../personas/catalog_api", () => ({ personaInstructions: vi.fn(async () => host.personas) }));
+vi.mock("@/features/agents/plans/permission_mode", () => ({ DEFAULT_PERMISSION_MODE: "default" }));
+vi.mock("@/features/agents/personas/catalog_api", () => ({
+  personaInstructions: vi.fn(async () => host.personas),
+}));
 vi.mock("@/features/computer-use/computer_use_attachment", () => ({
   takeComputerUseAttachment: () => host.computer,
 }));
-vi.mock("../../multirun/multirun_folders", () => ({ multirunFolderOf: vi.fn(async () => host.folder) }));
-vi.mock("../../threads/continuation", () => ({ continuationNote: vi.fn(async () => "Continued from Ana's thread.") }));
-vi.mock("../../shared-folders/chat_folder", () => ({
+vi.mock("@/features/agents/multirun/multirun_folders", () => ({
+  multirunFolderOf: vi.fn(async () => host.folder),
+}));
+vi.mock("@/features/agents/threads/continuation", () => ({
+  continuationNote: vi.fn(async () => "Continued from Ana's thread."),
+}));
+vi.mock("@/features/agents/shared-folders/chat_folder", () => ({
   chatProjectOf: () => "/projects/web",
   isProjectChat: () => host.projectChat,
 }));
-vi.mock("../../personal/agent_account", () => ({
+vi.mock("@/features/agents/personal/agent_account", () => ({
   agentAccountId: () => "acct",
   isSignedIn: () => host.signedIn,
 }));
-vi.mock("../../local_run", () => ({
+vi.mock("@/features/agents/local_run", () => ({
   blankConversationState: () => ({ permissionMode: "", mode: undefined }),
   collaborationOf: () => ({ mode: "act" }),
   readConversationState: vi.fn(async () => host.state),
   computerName: vi.fn(async () => "Studio Mac"),
 }));
-vi.mock("../../personal/personal_agents_store", () => ({ personalAgentFor: vi.fn(async () => host.agent) }));
-vi.mock("../../personal/agent_home_space", () => ({ homeSpaceOf: () => "home-space" }));
+vi.mock("@/features/agents/personal/personal_agents_store", () => ({
+  personalAgentFor: vi.fn(async () => host.agent),
+}));
+vi.mock("@/features/agents/personal/agent_home_space", () => ({ homeSpaceOf: () => "home-space" }));
 vi.mock("@/features/account/core", () => ({
   useUserStore: { getState: () => ({ me: { username: " ana " } }) },
 }));
@@ -74,10 +83,10 @@ vi.mock("@/native/invoke", () => ({
     return undefined;
   }),
 }));
-vi.mock("../../conversations/composer/local_attachments", () => ({
+vi.mock("@/features/agents/conversations/composer/local_attachments", () => ({
   localAttachmentsForRun: vi.fn(async () => [{ name: "notes.txt" }]),
 }));
-vi.mock("../../conversations/composer/controls/composer_choices", () => ({
+vi.mock("@/features/agents/conversations/composer/controls/composer_choices", () => ({
   choicesForTurn: vi.fn(async () => host.choices),
   takeBrowserAttachment: () => host.browser,
 }));
@@ -86,8 +95,8 @@ vi.mock("./resolved_context", () => ({
     { kind: "note", title: "Plan", content: "Ship it", citation: { id: "n" } },
   ]),
 }));
-vi.mock("../../now/teammates", () => ({ teammateClaimsNote: () => "" }));
-vi.mock("../../conversations/state/use_misty_store", () => ({
+vi.mock("@/features/agents/now/teammates", () => ({ teammateClaimsNote: () => "" }));
+vi.mock("@/features/agents/conversations/state/use_misty_store", () => ({
   useMistyStore: { getState: () => ({ conversations: host.chats }) },
 }));
 
@@ -145,7 +154,11 @@ describe("buildRunBody", () => {
     host.receipts = [{ path: "a.md" }];
     host.apps = [{ id: "app" }];
     const { body, sources, permissionMode, collaborationMode } = await buildRunBody(
-      input({ spaceId: "space-1", deviceContexts: [{ deviceId: "d1" }], images: [{ mimeType: "image/png", dataUrl: "data:x" }] }),
+      input({
+        spaceId: "space-1",
+        deviceContexts: [{ deviceId: "d1" }],
+        images: [{ mimeType: "image/png", dataUrl: "data:x" }],
+      }),
       "run-1",
       "conv",
     );
@@ -161,7 +174,11 @@ describe("buildRunBody", () => {
       signed_in: true,
       apps_connected: true,
       device_names: { d1: "Studio Mac" },
-      agent: { name: "Ada", role: "Writer", instructions: "Be brief.\n\nContinued from Ana's thread." },
+      agent: {
+        name: "Ada",
+        role: "Writer",
+        instructions: "Be brief.\n\nContinued from Ana's thread.",
+      },
       agent_memory: { space_id: "home-space", by: "ana" },
       engine: {
         id: "codex",
@@ -173,7 +190,10 @@ describe("buildRunBody", () => {
       },
       resolved_context: [{ kind: "note", title: "Plan", content: "Ship it" }],
       prior_write_receipts: JSON.stringify([{ path: "a.md" }]),
-      attachments: [{ name: "notes.txt" }, { name: "image-1", mime_type: "image/png", data_url: "data:x" }],
+      attachments: [
+        { name: "notes.txt" },
+        { name: "image-1", mime_type: "image/png", data_url: "data:x" },
+      ],
     });
     expect(host.invoked.find(([command]) => command === "agent_run_receipts")![1]).toEqual({
       runIds: ["old2", "older"],
@@ -184,7 +204,12 @@ describe("buildRunBody", () => {
     host.agent = { ...host.agent, engine: "misty" };
     host.choices = { model: "opus", effort: "low" };
     const { body } = await buildRunBody(input(), "run-1", "conv");
-    expect(body.engine).toMatchObject({ id: "claude", model: "opus", effort: "low", thread: undefined });
+    expect(body.engine).toMatchObject({
+      id: "claude",
+      model: "opus",
+      effort: "low",
+      thread: undefined,
+    });
   });
 
   it("leaves the engine out when there is none to run on", async () => {

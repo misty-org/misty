@@ -3,10 +3,10 @@ import { UnassignedFace, type AvatarSize } from "@misty/ui";
 import { AgentAvatar, usePersonalAgentsStore } from "@/features/agents";
 import { avatarOutline } from "@/shared/lib/avatar_decoration";
 import type { AgentProfile } from "@/shared/schemas";
-import { ChatAvatar } from "../chat/components/ChatAvatar";
-import type { SpaceMember } from "../api/dto/member_types";
-import { useSpacesStore } from "../list/use_spaces_store";
-import { useMemberPicture } from "../members/member_pictures";
+import { ChatAvatar } from "@/features/spaces/chat/components/ChatAvatar";
+import type { SpaceMember } from "@/features/spaces/api/dto/member_types";
+import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
+import { useMemberPicture } from "@/features/spaces/members/member_pictures";
 import type { SpaceTask } from "./task_types";
 
 const noMembers: SpaceMember[] = [];

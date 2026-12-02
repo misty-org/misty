@@ -22,7 +22,7 @@ export type { MarketTab } from "./marketplace/ExplorePage";
 export const loadExplorePage = () => import("./marketplace/ExplorePage");
 
 export type { AppRequest } from "./connected-apps/api";
-export { appsApi } from "./connected-apps/api";
+export { appsAPI } from "./connected-apps/api";
 export { AppLogo } from "./connected-apps/ConnectedAppRows";
 export { DirectApps } from "./connected-apps/DirectApps";
 export { AgentAvatar, AgentMark } from "./personal/AgentAvatar";
@@ -45,7 +45,7 @@ export { agentAccountId } from "./personal/agent_account";
 export { desktopDeviceGrants } from "./personal/device_grants";
 export { listPersonalAgents } from "./personal/personal_agents_api";
 export { resetAiSurfaceAccountState } from "./runs/invocations";
-export { aiSurfaceApi, subscribeToAiInvocation } from "./runs/invocations/api";
+export { aiSurfaceAPI, subscribeToAiInvocation } from "./runs/invocations/api";
 export {
   type AiArtifact,
   type AiCompanionAnchor,
@@ -81,7 +81,7 @@ export {
   TutorTourSection,
 } from "./tutor/cursor/TutorSettings";
 
-export { spaceAgentsApi, type SpaceAgent } from "./api/space_agents";
+export { spaceAgentsAPI, type SpaceAgent } from "./api/space_agents";
 export { copyAgent, removeAgent } from "./personal/save_agent";
 export { spacesGateway } from "./spaces-gateway/spaces_gateway";
 export { findVocative, routeToAgent } from "./tutor/cursor/vocative_route";
@@ -102,7 +102,7 @@ export {
   type EngineSetupState,
 } from "./engines/engine_readiness";
 export { EngineNextStep } from "./engines/EngineNextStep";
-export { runtimeAiApi } from "./agents_runtime";
+export { runtimeAiAPI } from "./agents_runtime";
 export type { MistyActivityEntry } from "./conversations/state/activity";
 export type { GlobalAiConversation } from "./conversations/state/conversation_types";
 export { watchAllRunEvents } from "./runs/local-run/local_run_events";
@@ -118,10 +118,11 @@ export {
   useProjectFolders,
   type ProjectFolder,
 } from "./shared-folders/chat_folder";
-export { filesApi, imageFileUrl, type DirEntry } from "./context-panel/files/files_api";
+export { filesAPI, imageFileUrl, type DirEntry } from "./context-panel/files/files_api";
 export { useProjectsHome, useProjectsHomePath } from "./shared-folders/projects_home";
+export { ProjectPlaceHost } from "./projects/ProjectPlaceHost";
 export { RunNotifier } from "./runs/notices/RunNotifier";
-export { projectApi, type GitStatus } from "./context-panel/project_api";
+export { projectAPI, type GitStatus } from "./context-panel/project_api";
 export { useContextPanel } from "./context-panel/context_panel_store";
 export { endNewChatTerminals } from "./page/use_view_conversation";
 export { readDeviceState, updateDeviceState } from "./context-panel/folders/device_state";
@@ -158,7 +159,7 @@ export { requestChatFind } from "./conversations/view/navigation/chat_find";
 export { messageSearchText } from "./conversations/view/navigation/timeline_search";
 export { searchEngineSessions } from "./conversations/view/engine/engine_history";
 export { defaultEngineAgent } from "./engines/default_engine";
-export { directAppsApi } from "./connected-apps/direct_api";
+export { directAppsAPI } from "./connected-apps/direct_api";
 export { openFolderFile, searchFolderFiles } from "./context-panel/files/folder_file_search";
 export { tourCorner, type AgentSurfaceTour } from "./TourCorner";
 export { memberFace } from "./threads/member_face";

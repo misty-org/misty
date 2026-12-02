@@ -1,13 +1,13 @@
-import { currentApiBase, useServerChoice } from "@/api/deployment/server_choice";
-import { useAuth } from "../sessions/auth_state";
-import { openSignInSheet, serverHost } from "../setup/server_setup";
+import { currentAPIBase, useServerChoice } from "@/api/deployment/server_choice";
+import { useAuth } from "@/features/account/sessions/auth_state";
+import { openSignInSheet, serverHost } from "@/features/account/setup/server_setup";
 import { Button } from "@misty/ui";
 import { DesktopSettingsRow as Row } from "@/features/settings";
 
 export function ServerSection() {
   const { user } = useAuth();
   const choice = useServerChoice((state) => state.choice);
-  const base = choice ? (choice.mode === "server" ? choice.url : "") : currentApiBase();
+  const base = choice ? (choice.mode === "server" ? choice.url : "") : currentAPIBase();
   const host = base ? serverHost(base) : "";
   return (
     <Row

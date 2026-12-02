@@ -358,7 +358,10 @@ fn restore_preserves_scope(url: &url::Url, account: Option<&str>, scope: &str) -
 pub(crate) fn sign_in_for_tests(url: &url::Url, account: &str) {
     let token = |kind: &str| {
         let claims = serde_json::json!({ "sub": account, "token_use": kind, "exp": now() + 3600 });
-        format!("header.{}.signature", URL_SAFE_NO_PAD.encode(claims.to_string()))
+        format!(
+            "header.{}.signature",
+            URL_SAFE_NO_PAD.encode(claims.to_string())
+        )
     };
     let client = AccountClient::new().expect("an account client");
     client

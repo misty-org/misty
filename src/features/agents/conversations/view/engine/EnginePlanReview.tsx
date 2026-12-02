@@ -1,8 +1,8 @@
 import { useState } from "react";
-import type { EnginePlanReview as PlanReview } from "../../../runs/invocations/invocation_types";
-import { MistyMarkdown } from "../../../runs/markdown/MistyMarkdown";
-import { setPermissionMode } from "../../../plans/permission_mode";
-import { useCollaborationStore } from "../../../plans/store";
+import type { EnginePlanReview as PlanReview } from "@/features/agents/runs/invocations/invocation_types";
+import { MistyMarkdown } from "@/features/agents/runs/markdown/MistyMarkdown";
+import { setPermissionMode } from "@/features/agents/plans/permission_mode";
+import { useCollaborationStore } from "@/features/agents/plans/store";
 import { Button, Surface, Text, Textarea } from "@misty/ui";
 import { respondToPlan, type PlanDecision } from "./engine_api";
 

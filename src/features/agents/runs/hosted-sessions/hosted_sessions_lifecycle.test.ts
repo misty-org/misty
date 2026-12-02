@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import type * as BrowserModule from "@/features/browser";
 const mocks = vi.hoisted(() => ({
   invoke: vi.fn(async (_command: string, _args?: unknown) => undefined as unknown),
   sign: vi.fn(async (grants: unknown[]) =>
@@ -9,7 +10,7 @@ const mocks = vi.hoisted(() => ({
   appPage: vi.fn((_scope: string) => undefined as undefined | string),
 }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke: mocks.invoke }));
-vi.mock("@/api/deployment/api", () => ({ resolveApiBase: async () => "https://api.example" }));
+vi.mock("@/api/deployment/api", () => ({ resolveAPIBase: async () => "https://api.example" }));
 vi.mock("@/api/client", () => ({ apiRequest: async () => ({ state: "running" }) }));
 vi.mock("@/features/agents/runs/local-run/local_run_events", () => ({
   watchAllRunEvents: () => () => undefined,
@@ -18,7 +19,7 @@ vi.mock("@/features/account/core", () => ({
   useUserStore: { getState: () => ({ me: { id: mocks.account.id } }) },
 }));
 vi.mock("@/features/agents/runs/invocations/api", () => ({
-  aiSurfaceApi: { settings: async () => ({ settings: { keep_awake_for_agents: false } }) },
+  aiSurfaceAPI: { settings: async () => ({ settings: { keep_awake_for_agents: false } }) },
 }));
 vi.mock("@/shared/platform/tauri", () => import("@/tests/mocks/tauri_host"));
 vi.mock("@/features/app-windows/addresses/browser_home", () => ({
@@ -29,16 +30,16 @@ vi.mock("@/features/devices/api/native_devices", () => ({
   devicesNative: { signRunGrants: mocks.sign },
 }));
 vi.mock("@/features/browser", async (load) => ({
-  ...(await load<typeof import("@/features/browser")>()),
+  ...(await load<typeof BrowserModule>()),
   webTabOfScope: mocks.webTab,
 }));
-vi.mock("../../tabs/app_page_scopes", () => ({ appPageOfScope: mocks.appPage }));
-vi.mock("../../personal/use_agents_store", () => ({
+vi.mock("@/features/agents/tabs/app_page_scopes", () => ({ appPageOfScope: mocks.appPage }));
+vi.mock("@/features/agents/personal/use_agents_store", () => ({
   agentsDeviceSnapshot: async () => ({
     device: { id: "local-1", status: "online", displayName: "Mac mini" },
   }),
 }));
-vi.mock("../../personal/use_agent_device_store", () => ({
+vi.mock("@/features/agents/personal/use_agent_device_store", () => ({
   ensureAgentDevice: async () => ({ id: "device-b" }),
 }));
 import { endAllHostedSessions, startHostedSession } from "./hosted_sessions";
@@ -155,7 +156,10 @@ it("renews its lease while in use, and ends once idle, on another account or whe
   mocks.account.id = "account-1";
   await start();
   mocks.invoke.mockImplementation(async (command, args) => {
-    if (command === "agent_workspace_acquire" && (args as { request: { renew?: boolean } }).request.renew)
+    if (
+      command === "agent_workspace_acquire" &&
+      (args as { request: { renew?: boolean } }).request.renew
+    )
       throw new Error("lost");
     return undefined;
   });

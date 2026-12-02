@@ -59,8 +59,16 @@ fn restore_drops_geometry_without_monitor_information() {
 #[test]
 fn restore_fits_the_size_between_the_minimum_and_the_work_area() {
     let cases = [
-        (state(3000, 2000, 0, 0), monitor(0, 0, 1920, 1040), (1920, 1040)),
-        (state(320, 200, 10, 10), monitor(0, 0, 1920, 1080), (640, 420)),
+        (
+            state(3000, 2000, 0, 0),
+            monitor(0, 0, 1920, 1040),
+            (1920, 1040),
+        ),
+        (
+            state(320, 200, 10, 10),
+            monitor(0, 0, 1920, 1080),
+            (640, 420),
+        ),
     ];
     for (saved, display, size) in cases {
         let Placement::Restore(rect) = resolve(Some(&saved), &[display]).placement else {

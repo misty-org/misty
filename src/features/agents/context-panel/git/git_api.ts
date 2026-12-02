@@ -1,6 +1,6 @@
 // Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong).
 import { invoke } from "@/native/invoke";
-import { agentAccountId } from "../../personal/agent_account";
+import { agentAccountId } from "@/features/agents/personal/agent_account";
 
 export interface GitFileEntry {
   path: string;
@@ -47,7 +47,7 @@ export interface BranchPullRequest {
 
 const account = () => agentAccountId();
 
-export const gitApi = {
+export const gitAPI = {
   status: (folder: string) =>
     invoke<GitStatus>("project_git_status", { account: account(), folder }),
   diff: (folder: string, file: string, staged: boolean) =>

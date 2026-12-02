@@ -1,6 +1,6 @@
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { GlobalAiConversation } from "../state/conversation_types";
+import type { GlobalAiConversation } from "@/features/agents/conversations/state/conversation_types";
 import type * as ThreadRewind from "./thread_rewind";
 
 const turns = vi.hoisted(() => ({ load: vi.fn(), rewind: vi.fn() }));
@@ -14,7 +14,9 @@ vi.mock("./thread_rewind", async (original) => ({
   loadThreadTurns: turns.load,
   rewindThread: turns.rewind,
 }));
-vi.mock("../state/use_misty_store", () => ({ useMistyStore: { getState: () => store } }));
+vi.mock("@/features/agents/conversations/state/use_misty_store", () => ({
+  useMistyStore: { getState: () => store },
+}));
 
 import { useConversationTurnActions } from "./use_conversation_turn_actions";
 

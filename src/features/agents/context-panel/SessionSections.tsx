@@ -26,12 +26,12 @@ import { readonlyReasonText, useMcpInventory } from "@/features/engine-config/mc
 import { useInstalledSkills } from "@/features/engine-config/skills";
 import { openExternalLink } from "@/shared/platform/open_external_link";
 import { Switch, Tooltip } from "@misty/ui";
-import { formatTokens, tookText } from "../conversations/view/meta/format";
-import { openAgentsHub } from "../hub/agents_hub_store";
-import { useMistyStore } from "../conversations/state/use_misty_store";
-import { mistyEngine } from "../engines/engines_api";
+import { formatTokens, tookText } from "@/features/agents/conversations/view/meta/format";
+import { openAgentsHub } from "@/features/agents/hub/agents_hub_store";
+import { useMistyStore } from "@/features/agents/conversations/state/use_misty_store";
+import { mistyEngine } from "@/features/agents/engines/engines_api";
 import { formatCost, turnStats } from "./chat_usage";
-import { gitApi, type BranchPullRequest } from "./git/git_api";
+import { gitAPI, type BranchPullRequest } from "./git/git_api";
 import { useLaunchScripts } from "./launch-script/launch_scripts";
 import { runLaunchScript } from "./launch-script/run_launch_script";
 import { Row, Section } from "./SessionRows";
@@ -86,7 +86,7 @@ export function ContextSources(props: { engine: string; folder: string; branch?:
   const [open, setOpen] = useState(true);
   const prKey =
     props.folder && props.branch ? `agents/branch-pr:${props.folder}:${props.branch}` : null;
-  const pr = useCachedResource(prKey, () => gitApi.pullRequest(props.folder)).data ?? null;
+  const pr = useCachedResource(prKey, () => gitAPI.pullRequest(props.folder)).data ?? null;
   const skills = useEngineSkills(props.engine);
   if (!pr && skills === null) return null;
   const subject = [

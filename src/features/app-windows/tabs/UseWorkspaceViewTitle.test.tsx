@@ -1,7 +1,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { allLayoutViews } from "../panes/layout_tabs";
+import { allLayoutViews } from "@/features/app-windows/panes/layout_tabs";
 import { useWorkspaceStore } from "./use_workspace_store";
 import { useWorkspaceViewTitle, WorkspaceViewTitleProvider } from "./use_workspace_view_title";
 

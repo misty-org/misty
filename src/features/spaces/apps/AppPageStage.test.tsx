@@ -75,14 +75,16 @@ function route(responses: Record<string, unknown>) {
   });
 }
 
-function stage(more: Partial<Parameters<typeof AppPageStage>[0]> = {}) {
+type StageProps = Parameters<typeof AppPageStage>[0];
+
+function stage(more: Partial<Omit<StageProps, "start">> = {}) {
   const props = {
     spaceId: "s1",
     appId: "sketch",
     version: "1.0.0",
     appName: "Sketch",
     instance: "inst",
-    start: vi.fn(),
+    start: vi.fn<StageProps["start"]>(),
     leave: vi.fn(),
     save: vi.fn(async () => undefined),
     onChannel: vi.fn(),

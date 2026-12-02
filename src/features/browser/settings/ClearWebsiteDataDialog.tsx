@@ -19,7 +19,7 @@ import {
   Text,
   useNotice,
 } from "@misty/ui";
-import { browserLibrary, type BrowserWebsiteDataKind } from "../library/native";
+import { browserLibrary, type BrowserWebsiteDataKind } from "@/features/browser/library/native";
 
 const ranges = [
   { label: "Last hour", ms: 3_600_000, icon: Clock },

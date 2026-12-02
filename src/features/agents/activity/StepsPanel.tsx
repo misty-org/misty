@@ -1,22 +1,22 @@
 import { useMemo, useState } from "react";
 import { useCachedResource } from "@/api/cache/cached_resource";
 import { Button, cn, ErrorState, FoldChevron, Pressable, Text, rowShapeWrap } from "@misty/ui";
-import { useChatFolder } from "../shared-folders/chat_folder";
-import { activityApi, type RunRow } from "./activity_api";
+import { useChatFolder } from "@/features/agents/shared-folders/chat_folder";
+import { activityAPI, type RunRow } from "./activity_api";
 import { RunSteps, RunStepsEmpty } from "./RunSteps";
 import { RunStateBadge, runWhen } from "./RunLabels";
 import { StepRowsSkeleton, StepsSkeleton } from "./StepsSkeleton";
 import { runStepsKey, useRunEvents } from "./use_run_steps";
 import { useNow } from "@/shared/hooks/use_now";
-import { openBrowserLog } from "../browser-log/browser_log_store";
-import { chatKey } from "../conversations/state/draft_chat";
-import { AgentAvatar } from "../personal/AgentAvatar";
-import { usePersonalAgentsStore } from "../personal/personal_agents_store";
+import { openBrowserLog } from "@/features/agents/browser-log/browser_log_store";
+import { chatKey } from "@/features/agents/conversations/state/draft_chat";
+import { AgentAvatar } from "@/features/agents/personal/AgentAvatar";
+import { usePersonalAgentsStore } from "@/features/agents/personal/personal_agents_store";
 import type { AgentProfile } from "@/shared/schemas";
 
 function useChatRuns(conversationId: string) {
   const runs = useCachedResource(`agents/run-timeline:${conversationId}`, () =>
-    activityApi.timeline([conversationId], 50),
+    activityAPI.timeline([conversationId], 50),
   );
   useRunEvents(null, runs.reload);
   return {
@@ -28,7 +28,7 @@ function useChatRuns(conversationId: string) {
 
 function RunStepsBody(props: { run: RunRow; folder?: string; conversationId: string }) {
   const { runId } = props.run;
-  const steps = useCachedResource(runStepsKey(runId), () => activityApi.steps(runId));
+  const steps = useCachedResource(runStepsKey(runId), () => activityAPI.steps(runId));
   const runIds = useMemo(() => [runId], [runId]);
   useRunEvents(runIds, steps.reload);
   if (!steps.data && steps.loading) return <StepRowsSkeleton />;

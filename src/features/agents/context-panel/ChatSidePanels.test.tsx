@@ -1,26 +1,32 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("../memory/AgentMemoryPage", () => ({
+vi.mock("@/features/agents/memory/AgentMemoryPage", () => ({
   AgentMemoryPage: (props: { agentName: string; spaceId?: string }) => (
-    <div>Memory of {props.agentName} in {props.spaceId ?? "none"}</div>
+    <div>
+      Memory of {props.agentName} in {props.spaceId ?? "none"}
+    </div>
   ),
 }));
-vi.mock("../goals/SessionGoalPanel", () => ({ SessionGoalPanel: () => <div>Goal panel</div> }));
-vi.mock("../personal/agent_home_space", () => ({ homeSpaceOf: () => "space-1" }));
+vi.mock("@/features/agents/goals/SessionGoalPanel", () => ({
+  SessionGoalPanel: () => <div>Goal panel</div>,
+}));
+vi.mock("@/features/agents/personal/agent_home_space", () => ({ homeSpaceOf: () => "space-1" }));
 vi.mock("./AgentProfileCard", () => ({ AgentProfileCard: () => <div>Profile card</div> }));
 vi.mock("./AgentContextPanel", () => ({
   AgentContextPanel: (props: { tab: string }) => <div>Context {props.tab}</div>,
 }));
 vi.mock("./SessionPanel", () => ({ SessionPanel: () => <div>Session details</div> }));
-vi.mock("../agent-browser/AgentBrowser", () => ({
-  AgentBrowser: (props: { conversationId: string }) => <div>Browser for {props.conversationId}</div>,
+vi.mock("@/features/agents/agent-browser/AgentBrowser", () => ({
+  AgentBrowser: (props: { conversationId: string }) => (
+    <div>Browser for {props.conversationId}</div>
+  ),
 }));
 
 import { ChatSessionCard, useAgentChatSidePanel, useSidePanelShown } from "./ChatSidePanels";
 import { useContextPanel } from "./context_panel_store";
-import { useAgentBrowser } from "../agent-browser/agent_browser_store";
-import { useBrowserLog } from "../browser-log/browser_log_store";
+import { useAgentBrowser } from "@/features/agents/agent-browser/agent_browser_store";
+import { useBrowserLog } from "@/features/agents/browser-log/browser_log_store";
 
 const agent = { id: "a1", name: "Scout", engine: "claude" } as never;
 
@@ -42,7 +48,9 @@ function Panel(props: { active?: boolean; conversationId?: string }) {
 
 const openBrowser = () =>
   useAgentBrowser.setState({
-    chats: { c1: { conversationId: "c1", views: [{ id: "v" } as never], shownView: "v", expanded: true } },
+    chats: {
+      c1: { conversationId: "c1", views: [{ id: "v" } as never], shownView: "v", expanded: true },
+    },
     tabs: {},
   });
 

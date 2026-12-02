@@ -9,7 +9,8 @@ import {
 import { openExternalLink } from "@/shared/platform/open_external_link";
 import { TaskFace, type TaskPeople } from "./TaskFace";
 import { assigneeChange, assigneeValue } from "./TaskMenus";
-import { assigneeOptions, priorityOptions, TaskDatePicker, TaskLabelPicker } from "./TaskProperties";
+import { assigneeOptions, priorityOptions } from "./TaskProperties";
+import { TaskDatePicker, TaskLabelPicker } from "./TaskPickers";
 import { dueState, dueWords, fullDay } from "./task_dates";
 import type { TaskShown } from "./task_display";
 import { checklistOf } from "./task_view";
@@ -139,7 +140,10 @@ export function taskFacts(
       ? {
           number: pullRequest.number,
           state: pullRequest.state,
-          label: task.pull_requests.length > 1 ? `${task.pull_requests.length} pull requests` : pullRequest.title || undefined,
+          label:
+            task.pull_requests.length > 1
+              ? `${task.pull_requests.length} pull requests`
+              : pullRequest.title || undefined,
           items: task.pull_requests.map((item) => ({
             id: `${item.repo}#${item.number}`,
             mark: <PullRequestMark number={item.number} state={item.state} bare />,
@@ -159,7 +163,10 @@ export function taskFacts(
       .map((field) => {
         const value = task.fields[field.id];
         if (!value || (field.kind === "checkbox" && value !== "true")) return null;
-        return { name: field.name, value: field.kind === "checkbox" ? "" : fieldWords(field, value) };
+        return {
+          name: field.name,
+          value: field.kind === "checkbox" ? "" : fieldWords(field, value),
+        };
       })
       .filter((field): field is { name: string; value: string } => Boolean(field)),
     controls: options.chips ? taskControls(task, options.chips) : undefined,

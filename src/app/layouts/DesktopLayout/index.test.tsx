@@ -1,5 +1,5 @@
 import "@/app/feature_seams";
-import type * as DeploymentApi from "@/api/deployment/api";
+import type * as DeploymentAPI from "@/api/deployment/api";
 import type * as AgentsModule from "@/features/agents";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -88,8 +88,8 @@ vi.mock("@/features/shortcuts", async (importOriginal) => ({
 }));
 
 vi.mock("@/api/deployment/api", async (importOriginal) => ({
-  ...(await importOriginal<typeof DeploymentApi>()),
-  resolveApiBase: async () => "https://api.example.test/v1",
+  ...(await importOriginal<typeof DeploymentAPI>()),
+  resolveAPIBase: async () => "https://api.example.test/v1",
 }));
 
 vi.mock("@/features/account/AuthContext", async (importOriginal) => ({

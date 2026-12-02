@@ -1,13 +1,17 @@
 // Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong).
-import type { AiProgressItem } from "../../../runs/invocations/invocation_types";
-import { stepTarget, toolParts, type ProgressTool } from "../../../progress/progress_timeline";
+import type { AiProgressItem } from "@/features/agents/runs/invocations/invocation_types";
+import {
+  stepTarget,
+  toolParts,
+  type ProgressTool,
+} from "@/features/agents/progress/progress_timeline";
 import {
   createEditLineStatsBuilder,
   editPath,
   isEditToolName,
   type EditLineStat,
-} from "../../../progress/payload/edit_line_stats";
-import type { GlobalAiMessage } from "../../state/conversation_types";
+} from "@/features/agents/progress/payload/edit_line_stats";
+import type { GlobalAiMessage } from "@/features/agents/conversations/state/conversation_types";
 
 const live = (message: GlobalAiMessage) =>
   message.state === "pending" || message.state === "streaming";

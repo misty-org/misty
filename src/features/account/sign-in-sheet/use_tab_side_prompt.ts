@@ -1,5 +1,5 @@
 import { isAuthPath } from "@/app/shell/routes";
-import { useSetupStore } from "../setup/use_setup_store";
+import { useSetupStore } from "@/features/account/setup/use_setup_store";
 import { useEffect } from "react";
 import { useLocation } from "react-router-dom";
 import { openSignInSheet, useSignInSheetStore } from "./sign_in_sheet_store";

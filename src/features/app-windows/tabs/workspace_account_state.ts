@@ -1,16 +1,16 @@
 import { invoke } from "@tauri-apps/api/core";
-import { nativeWorkspaceRecoveryEnabled } from "../recovery/workspace_recovery_platform";
+import { nativeWorkspaceRecoveryEnabled } from "@/features/app-windows/recovery/workspace_recovery_platform";
 import {
   closeNativeWorkspaceRecovery,
   flushNativeWorkspace,
   restoreNativeWorkspace,
-} from "../recovery/native_workspace_recovery";
-import { deploymentStorageKey, resolveApiBase } from "@/api/deployment/api";
+} from "@/features/app-windows/recovery/native_workspace_recovery";
+import { deploymentStorageKey, resolveAPIBase } from "@/api/deployment/api";
 import {
   browserWorkspaceStoreVersion,
   workspaceRecoveryKey,
   workspaceRecoveryStorage,
-} from "../recovery/workspace_recovery_storage";
+} from "@/features/app-windows/recovery/workspace_recovery_storage";
 import { useWorkspaceStore } from "./use_workspace_store";
 import { migrateWorkspaceStore, partialWorkspaceStore } from "./workspace_store_persistence";
 
@@ -88,7 +88,7 @@ export function resetWorkspaceAccountState(): void {
 }
 
 async function removeNativeAccountWorkspace(accountId: string) {
-  await invoke("browser_recovery_forget", { apiBase: await resolveApiBase(), accountId });
+  await invoke("browser_recovery_forget", { apiBase: await resolveAPIBase(), accountId });
   const key = workspaceAccountStorageKey(accountId);
   localStorage.removeItem(key);
   localStorage.removeItem(workspaceRecoveryKey(key));

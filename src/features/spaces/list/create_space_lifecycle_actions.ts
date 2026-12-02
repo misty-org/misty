@@ -1,4 +1,4 @@
-import { spacesApi } from "../api/api";
+import { spacesAPI } from "@/features/spaces/api/api";
 import { errorText } from "@/shared/lib/format";
 import type { SpacesStore } from "./spaces_store_types";
 type SpacesSet = (
@@ -23,7 +23,7 @@ export function createSpaceLifecycleActions(
     createSpace: async (request) => {
       set({ error: null });
       try {
-        const result = await spacesApi.create(request);
+        const result = await spacesAPI.create(request);
         await get().load({ force: true });
         return result;
       } catch (error) {
@@ -35,7 +35,7 @@ export function createSpaceLifecycleActions(
     renameSpace: async (spaceId, name) => {
       set({ error: null });
       try {
-        const space = await spacesApi.rename(spaceId, name);
+        const space = await spacesAPI.rename(spaceId, name);
         set((state) => ({
           spaces: state.spaces.map((item) => (item.id === spaceId ? space : item)),
         }));
@@ -49,7 +49,7 @@ export function createSpaceLifecycleActions(
     invite: async (spaceId, email) => {
       set({ error: null });
       try {
-        const invitation = await spacesApi.invite(spaceId, email);
+        const invitation = await spacesAPI.invite(spaceId, email);
         await Promise.all([get().loadMembers(spaceId), get().load({ force: true })]);
         return invitation.link ?? "";
       } catch (error) {
@@ -61,7 +61,7 @@ export function createSpaceLifecycleActions(
     respondInvite: async (inviteId, accept) => {
       set({ error: null });
       try {
-        await spacesApi.respondInvite(inviteId, accept);
+        await spacesAPI.respondInvite(inviteId, accept);
         await get().load({ force: true });
       } catch (error) {
         set({ error: errorText(error) });
@@ -72,7 +72,7 @@ export function createSpaceLifecycleActions(
     removeMember: async (spaceId, userId) => {
       set({ error: null });
       try {
-        await spacesApi.removeMember(spaceId, userId);
+        await spacesAPI.removeMember(spaceId, userId);
         await Promise.all([get().loadMembers(spaceId), get().load({ force: true })]);
       } catch (error) {
         set({ error: errorText(error) });
@@ -83,7 +83,7 @@ export function createSpaceLifecycleActions(
     leaveSpace: async (spaceId) => {
       set({ error: null });
       try {
-        await spacesApi.leave(spaceId);
+        await spacesAPI.leave(spaceId);
         set((state) => ({
           spaces: state.spaces.filter((space) => space.id !== spaceId),
         }));
@@ -97,7 +97,7 @@ export function createSpaceLifecycleActions(
     transferOwner: async (spaceId, userId) => {
       set({ error: null });
       try {
-        await spacesApi.transfer(spaceId, userId);
+        await spacesAPI.transfer(spaceId, userId);
         await Promise.all([get().loadMembers(spaceId), get().load({ force: true })]);
       } catch (error) {
         set({ error: errorText(error) });
@@ -108,7 +108,7 @@ export function createSpaceLifecycleActions(
     deleteSpace: async (spaceId, confirmation) => {
       set({ error: null });
       try {
-        await spacesApi.delete(spaceId, confirmation);
+        await spacesAPI.delete(spaceId, confirmation);
         set((state) => {
           const spaces = state.spaces.filter((space) => space.id !== spaceId);
           const messagesBySpace = { ...state.messagesBySpace };

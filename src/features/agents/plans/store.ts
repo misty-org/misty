@@ -1,6 +1,6 @@
 import { create } from "zustand";
-import { setRunStateAccount } from "../tools/run-state/documents";
-import { collaborationApi } from "./api";
+import { setRunStateAccount } from "@/features/agents/tools/run-state/documents";
+import { collaborationAPI } from "./api";
 import { upsertChecklist } from "./checklists";
 import { upsertQuestionSet, withVersion } from "./store_lists";
 import type {
@@ -98,7 +98,7 @@ export const useCollaborationStore = create<CollaborationStore>((set, get) => {
       const accountId = get().accountId;
       const pending = loading.get(conversationId);
       if (pending) return pending;
-      const request = collaborationApi
+      const request = collaborationAPI
         .get(conversationId)
         .then((value) => {
           if (!sameAccount(accountId)) return undefined;
@@ -131,7 +131,7 @@ export const useCollaborationStore = create<CollaborationStore>((set, get) => {
       const previous = get().modeFor(conversationId);
       patch(conversationId, () => ({ mode }));
       try {
-        await collaborationApi.setMode(conversationId, mode);
+        await collaborationAPI.setMode(conversationId, mode);
       } catch (error) {
         patch(conversationId, () => ({ mode: previous }));
         set({ error: error instanceof Error ? error.message : "Misty couldn't change the mode." });
@@ -164,7 +164,7 @@ export const useCollaborationStore = create<CollaborationStore>((set, get) => {
     },
     async answer(questionSet, answers) {
       const accountId = get().accountId;
-      const result = await collaborationApi.answer(
+      const result = await collaborationAPI.answer(
         questionSet.id,
         answers,
         questionSet.conversationId,
@@ -176,7 +176,7 @@ export const useCollaborationStore = create<CollaborationStore>((set, get) => {
       return result.continuation?.prompt;
     },
     async approvePlan(plan) {
-      const result = await collaborationApi.approvePlan(plan);
+      const result = await collaborationAPI.approvePlan(plan);
       const leavesPlan =
         result.mode !== "plan" &&
         get().byConversation[plan.conversationId]?.permissionMode === "plan";
@@ -186,20 +186,20 @@ export const useCollaborationStore = create<CollaborationStore>((set, get) => {
         ...(leavesPlan ? { permissionMode: "" } : {}),
       }));
       if (leavesPlan)
-        await collaborationApi
+        await collaborationAPI
           .setPermissionMode(plan.conversationId, "")
           .catch(() => notify({ message: "Couldn't switch out of plan mode.", tone: "error" }));
       return result.prompt;
     },
     async revisePlan(plan, payload) {
-      const result = await collaborationApi.revisePlan(plan, payload);
+      const result = await collaborationAPI.revisePlan(plan, payload);
       patch(plan.conversationId, (current) => ({
         plan: result.plan,
         planHistory: withVersion(current.planHistory, result.plan),
       }));
     },
     async rejectPlan(plan) {
-      const result = await collaborationApi.rejectPlan(plan);
+      const result = await collaborationAPI.rejectPlan(plan);
       patch(plan.conversationId, () => ({ plan: result.plan }));
     },
     afterRunSettled(conversationId) {

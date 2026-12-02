@@ -63,7 +63,7 @@ pub(super) fn page_load(
             let _ = apply_shortcuts(&webview, &state);
         }
         #[cfg(target_os = "macos")]
-        crate::browser::kiri_link::host_messages::forget_page_background(page_id);
+        crate::browser::web_api_link::host_messages::forget_page_background(page_id);
         #[cfg(target_os = "macos")]
         crate::browser::pages::first_paint::clear_canvas_until_drawn(&webview);
     }

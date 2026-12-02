@@ -1,7 +1,10 @@
 import "./process_shim";
 import { invoke } from "@tauri-apps/api/core";
 import { Agent } from "@midscene/core/agent";
-import { DeviceOperationNotAttempted, jobPolicyCall } from "../runs/jobs/worker_browser_jobs";
+import {
+  DeviceOperationNotAttempted,
+  jobPolicyCall,
+} from "@/features/agents/runs/jobs/worker_browser_jobs";
 import { actionContexts } from "./screen_actions";
 import { MistyScreenDevice, type ScreenFrame } from "./screen_device";
 import { screenModelClient, screenModelConfig } from "./screen_model";

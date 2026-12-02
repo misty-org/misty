@@ -179,7 +179,7 @@ async fn replay(path: &PathBuf) {
             );
         }
         (
-            Err(ModelError::Api {
+            Err(ModelError::API {
                 status,
                 message,
                 retryable,

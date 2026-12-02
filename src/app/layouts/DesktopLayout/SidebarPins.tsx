@@ -1,4 +1,5 @@
 import { ArrowUpDown, Check, Ellipsis, GripVertical } from "lucide-react";
+import type { spaceIcons } from "@misty/ui";
 import { useId, useRef, useState, type KeyboardEvent } from "react";
 import {
   Checkbox,
@@ -16,7 +17,6 @@ import {
   PopoverAnchor,
   PopoverContent,
   reorderIds,
-  spaceIcons,
   Surface,
   Text,
   usePointerReorder,

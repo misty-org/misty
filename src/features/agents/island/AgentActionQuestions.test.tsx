@@ -2,12 +2,19 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NoticeViewport, TooltipProvider } from "@misty/ui";
 
-const mocks = vi.hoisted(() => ({ invoke: vi.fn(async () => undefined), remember: vi.fn(async () => undefined) }));
+const mocks = vi.hoisted(() => ({
+  invoke: vi.fn(async () => undefined),
+  remember: vi.fn(async () => undefined),
+}));
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: mocks.invoke }));
-vi.mock("../grants/local_site_grants", () => ({ rememberSiteGrant: mocks.remember }));
-vi.mock("../personal/agent_account", () => ({ startTellingNativeTheAccount: vi.fn() }));
-vi.mock("../personal/personal_agents_store", async () => {
+vi.mock("@/features/agents/grants/local_site_grants", () => ({
+  rememberSiteGrant: mocks.remember,
+}));
+vi.mock("@/features/agents/personal/agent_account", () => ({
+  startTellingNativeTheAccount: vi.fn(),
+}));
+vi.mock("@/features/agents/personal/personal_agents_store", async () => {
   const { create } = await import("zustand");
   return { usePersonalAgentsStore: create(() => ({ agents: [{ id: "a1", name: "Scout" }] })) };
 });
@@ -54,9 +61,13 @@ describe("AgentActionQuestions", () => {
     ui();
     expect(screen.getByRole("group", { name: "Agent needs your OK" })).toBeTruthy();
     expect(screen.getByText(/Scout wants to pay or buy on shop.test: Buy now\./)).toBeTruthy();
-    expect(screen.getByText(/It costs \$5\. Always allow pay or buy on https:\/\/shop.test/)).toBeTruthy();
+    expect(
+      screen.getByText(/It costs \$5\. Always allow pay or buy on https:\/\/shop.test/),
+    ).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Accept and continue" }));
-    await waitFor(() => expect(mocks.invoke).toHaveBeenCalledWith("agent_action_confirm", { id: "q1", allow: true }));
+    await waitFor(() =>
+      expect(mocks.invoke).toHaveBeenCalledWith("agent_action_confirm", { id: "q1", allow: true }),
+    );
     await waitFor(() => expect(screen.queryByRole("group")).toBeNull());
   });
 
@@ -69,26 +80,41 @@ describe("AgentActionQuestions", () => {
 
   it("denies, showing the full details of a long request, for an unknown agent", async () => {
     useActionQuestions.setState({
-      items: [question({ agentId: "ghost", rememberable: false, control: "line one\nline two", reason: "" })] as never,
+      items: [
+        question({
+          agentId: "ghost",
+          rememberable: false,
+          control: "line one\nline two",
+          reason: "",
+        }),
+      ] as never,
     });
     ui();
     expect(screen.getByText(/Your agent wants to pay or buy on shop.test:/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Accept and remember" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Deny" }));
-    await waitFor(() => expect(mocks.invoke).toHaveBeenCalledWith("agent_action_confirm", { id: "q1", allow: false }));
+    await waitFor(() =>
+      expect(mocks.invoke).toHaveBeenCalledWith("agent_action_confirm", { id: "q1", allow: false }),
+    );
   });
 
   it("says when an answer comes too late, or a remembered approval fails, while others still wait", async () => {
     mocks.invoke.mockRejectedValueOnce(new Error("closed"));
-    useActionQuestions.setState({ items: [question(), question({ id: "q2", control: "Pay again" })] as never });
+    useActionQuestions.setState({
+      items: [question(), question({ id: "q2", control: "Pay again" })] as never,
+    });
     ui();
     fireEvent.click(screen.getAllByRole("button", { name: "Accept and continue" })[0]!);
     expect(await screen.findByText("That question already closed. Nothing was done.")).toBeTruthy();
     mocks.remember.mockRejectedValueOnce(new Error("disk"));
-    useActionQuestions.setState({ items: [question({ id: "q2" }), question({ id: "q3" })] as never });
+    useActionQuestions.setState({
+      items: [question({ id: "q2" }), question({ id: "q3" })] as never,
+    });
     fireEvent.click(screen.getAllByRole("button", { name: "Accept and remember" })[0]!);
     expect(
-      await screen.findByText("Misty couldn’t remember that approval, so nothing was done. Try again."),
+      await screen.findByText(
+        "Misty couldn’t remember that approval, so nothing was done. Try again.",
+      ),
     ).toBeTruthy();
   });
 });

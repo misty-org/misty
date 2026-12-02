@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { hasCliUpdate, useCliStatuses, type CliVersionStatus } from "@/features/engine-config/clis";
-import { skillsHubApi, type SkillRow } from "@/features/engine-config/skills";
+import { skillsHubAPI, type SkillRow } from "@/features/engine-config/skills";
 import { useSpeechModels, type HearingModelView } from "@/features/voice";
 import {
   registryShards,
@@ -44,13 +44,13 @@ export function useSkillUpdates() {
   const [round, setRound] = useState(0);
   useEffect(() => {
     let live = true;
-    skillsHubApi
+    skillsHubAPI
       .installed()
       .then(async (installed) => {
         const fromGitHub = installed.skills.filter((row) => !row.registryId);
         const [github, registry] = await Promise.all([
           fromGitHub.length
-            ? skillsHubApi.updates()
+            ? skillsHubAPI.updates()
             : Promise.resolve({ updates: {} as Record<string, unknown> }),
           registryUpdates(installed.skills),
         ]);
@@ -90,7 +90,15 @@ export function useSpeechUpdates(): SpeechEntry[] | null {
 }
 
 export const appProgress = (download: { received: number; total: number } | undefined) =>
-  download ? { value: download.total ? download.received / download.total : 0 } : undefined;
+  download
+    ? {
+        value: download.total
+          ? download.received / download.total
+          : download.received
+            ? undefined
+            : 0,
+      }
+    : undefined;
 
 export function useDownloads(spaceId: string) {
   const apps = exploreApps().useExploreInstalledApps(spaceId);

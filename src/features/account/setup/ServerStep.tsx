@@ -2,7 +2,7 @@ import { useServerChoice } from "@/api/deployment/server_choice";
 import { Button, ChoiceGroup } from "@misty/ui";
 import { Cloud, Server } from "lucide-react";
 import { useState } from "react";
-import AuthMessage from "../components/AuthMessage";
+import AuthMessage from "@/features/account/components/AuthMessage";
 import { OwnServerScreen } from "./OwnServerScreen";
 import { useServerSwitch } from "./use_server_switch";
 

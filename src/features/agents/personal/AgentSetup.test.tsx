@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { NoticeViewport, resetNotices } from "@misty/ui";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 const save = vi.hoisted(() => vi.fn());
-vi.mock("@/features/agents/personal/personal_agents_api", () => ({ personalAgentsApi: { save } }));
+vi.mock("@/features/agents/personal/personal_agents_api", () => ({ personalAgentsAPI: { save } }));
 vi.mock("@/features/voice", () => ({
   previewVoice: async () => {},
   useVoiceModel: () => ({ runsHere: true, installed: true }),

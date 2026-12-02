@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { directApi } from "./api";
+import { directAPI } from "./api";
 
 const banners = new Map<string, Promise<string | null>>();
 
@@ -7,7 +7,7 @@ function personBanner(userId: string, version: number) {
   const key = `${userId}:${version}`;
   let banner = banners.get(key);
   if (!banner) {
-    banner = directApi
+    banner = directAPI
       .personBanner(userId)
       .then((blob) => (blob.size ? URL.createObjectURL(blob) : null))
       .catch(() => {

@@ -1,7 +1,7 @@
 import { runtimeProperty } from "@/shared/lib/runtime_property";
-import type { aiSurfaceApi, subscribeToAiInvocation } from "./runs/invocations/api";
+import type { aiSurfaceAPI, subscribeToAiInvocation } from "./runs/invocations/api";
 interface AgentsRuntime {
-  aiSurfaceApi: typeof aiSurfaceApi;
+  aiSurfaceAPI: typeof aiSurfaceAPI;
   subscribeToAiInvocation: typeof subscribeToAiInvocation;
   readImage(id: string): Promise<Blob>;
 }
@@ -36,6 +36,6 @@ function service<K extends keyof AgentsRuntime>(name: K): AgentsRuntime[K] {
     },
   ) as AgentsRuntime[K];
 }
-export const runtimeAiApi = service("aiSurfaceApi"),
+export const runtimeAiAPI = service("aiSurfaceAPI"),
   subscribeAgentsInvocation = service("subscribeToAiInvocation"),
   readAgentsImage = service("readImage");

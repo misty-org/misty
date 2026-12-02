@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import type { SpaceEvent, SpaceMember, SpaceMessage } from "../api/dto/entities";
+import type { SpaceEvent, SpaceMember, SpaceMessage } from "@/features/spaces/api/dto/entities";
 import {
   buildMessageSpans,
   forgetDeletedSpaceMessages,
@@ -31,7 +31,11 @@ function message(id: string, seq: number, extra: Partial<SpaceMessage> = {}): Sp
   };
 }
 
-function event(type: string, payload: Record<string, unknown>, extra: Partial<SpaceEvent> = {}): SpaceEvent {
+function event(
+  type: string,
+  payload: Record<string, unknown>,
+  extra: Partial<SpaceEvent> = {},
+): SpaceEvent {
   return { id: 1, space_id: "s", type, payload, created_at: "now", ...extra };
 }
 
@@ -40,19 +44,19 @@ afterEach(forgetDeletedSpaceMessages);
 describe("merging messages", () => {
   it("orders by seq and lets a saved message replace its optimistic copy", () => {
     const optimistic = message("opt", 99, { client_nonce: "n1", local_delivery_state: "sending" });
-    const merged = mergeSpaceMessages([message("b", 2), optimistic], [
-      message("a", 1),
-      message("saved", 3, { client_nonce: "n1" }),
-    ]);
+    const merged = mergeSpaceMessages(
+      [message("b", 2), optimistic],
+      [message("a", 1), message("saved", 3, { client_nonce: "n1" })],
+    );
     expect(merged.map((m) => m.id)).toEqual(["a", "b", "saved"]);
   });
 
   it("never brings back a message someone deleted", () => {
     noteDeletedSpaceMessage("gone");
     noteDeletedSpaceMessage("");
-    expect(mergeSpaceMessages([], [message("gone", 1), message("kept", 2)]).map((m) => m.id)).toEqual([
-      "kept",
-    ]);
+    expect(
+      mergeSpaceMessages([], [message("gone", 1), message("kept", 2)]).map((m) => m.id),
+    ).toEqual(["kept"]);
     forgetDeletedSpaceMessages();
     expect(mergeSpaceMessages([], [message("gone", 1)])).toHaveLength(1);
   });
@@ -98,14 +102,20 @@ describe("the newest page", () => {
 
   it("keeps earlier loaded messages when the page overlaps them", () => {
     const loaded = [message("a", 1), message("b", 2), message("c", 3)];
-    const { messages, keptEarlier } = mergeNewestSpaceMessagePage(loaded, [message("c", 3), message("d", 4)]);
+    const { messages, keptEarlier } = mergeNewestSpaceMessagePage(loaded, [
+      message("c", 3),
+      message("d", 4),
+    ]);
     expect(messages.map((m) => m.id)).toEqual(["a", "b", "c", "d"]);
     expect(keptEarlier).toBe(true);
   });
 
   it("drops a gap of older messages when the page doesn't reach them", () => {
     const loaded = [message("a", 1), message("b", 2)];
-    const { messages, keptEarlier } = mergeNewestSpaceMessagePage(loaded, [message("y", 10), message("z", 11)]);
+    const { messages, keptEarlier } = mergeNewestSpaceMessagePage(loaded, [
+      message("y", 10),
+      message("z", 11),
+    ]);
     expect(messages.map((m) => m.id)).toEqual(["y", "z"]);
     expect(keptEarlier).toBe(false);
   });
@@ -119,13 +129,16 @@ describe("the newest page", () => {
 
   it("finds the oldest message the server has", () => {
     expect(
-      oldestServerMessage([message("l", 1, { local_delivery_state: "sending" }), message("s", 2)])?.id,
+      oldestServerMessage([message("l", 1, { local_delivery_state: "sending" }), message("s", 2)])
+        ?.id,
     ).toBe("s");
   });
 });
 
 describe("events patching messages", () => {
-  const current = [message("m", 1, { reactions: [{ emoji: "👍", count: 1, reacted_by_me: true }] })];
+  const current = [
+    message("m", 1, { reactions: [{ emoji: "👍", count: 1, reacted_by_me: true }] }),
+  ];
 
   it("leaves pins alone", () => {
     expect(patchedBySpaceEvent(current, event("message.pinned", {}), "me")).toBe(current);
@@ -151,7 +164,9 @@ describe("events patching messages", () => {
     );
     expect(withFiles?.[0].artifacts).toEqual([{ id: "f" }]);
     expect(withFiles?.[0].edited_at).toBe("t");
-    expect(patchedBySpaceEvent(current, event("message.updated", { message_id: "m" }), "me")).toBeNull();
+    expect(
+      patchedBySpaceEvent(current, event("message.updated", { message_id: "m" }), "me"),
+    ).toBeNull();
   });
 
   it("updates reaction counts and whether the reader reacted", () => {
@@ -184,9 +199,13 @@ describe("events patching messages", () => {
     expect(removedByOther?.[0].reactions).toEqual([{ emoji: "👍", count: 0, reacted_by_me: true }]);
     const removedMine = patchedBySpaceEvent(
       [message("m", 1)],
-      event("message.reaction_removed", { message_id: "m", emoji: "👍", reactions: [{ emoji: "👍", count: 0 }] }, {
-        actor_user_id: "me",
-      }),
+      event(
+        "message.reaction_removed",
+        { message_id: "m", emoji: "👍", reactions: [{ emoji: "👍", count: 0 }] },
+        {
+          actor_user_id: "me",
+        },
+      ),
       "me",
     );
     expect(removedMine?.[0].reactions).toEqual([{ emoji: "👍", count: 0, reacted_by_me: false }]);
@@ -238,11 +257,16 @@ describe("mentions in typed text", () => {
 
   it("leaves an ambiguous name as text and joins the text around it", () => {
     expect(
-      buildMessageSpans("hi @Sam there", [{ user_id: "a", name: "Sam" }, { user_id: "b", name: "sam" }] as SpaceMember[]),
+      buildMessageSpans("hi @Sam there", [
+        { user_id: "a", name: "Sam" },
+        { user_id: "b", name: "sam" },
+      ] as SpaceMember[]),
     ).toEqual([{ type: "text", text: "hi @Sam there" }]);
   });
 
   it("does not match a name inside a longer word", () => {
-    expect(buildMessageSpans("@Anaxagoras", members)).toEqual([{ type: "text", text: "@Anaxagoras" }]);
+    expect(buildMessageSpans("@Anaxagoras", members)).toEqual([
+      { type: "text", text: "@Anaxagoras" },
+    ]);
   });
 });

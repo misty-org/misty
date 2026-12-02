@@ -1,6 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { emitTo, listen, type UnlistenFn } from "@tauri-apps/api/event";
-import { voiceApi } from "./api";
+import { voiceAPI } from "./api";
 import { insertIntoFocusedField } from "./insert_text";
 import { hear, type HearingSession } from "./speech";
 import type { VoiceSettings } from "./voice_settings";
@@ -180,7 +180,7 @@ export class DictationController {
   private async clean(text: string) {
     if (!this.settings.cleanup || text.split(/\s+/).length < CLEANUP_MIN_WORDS) return text;
     try {
-      const result = await voiceApi.cleanup({
+      const result = await voiceAPI.cleanup({
         text,
         style: this.settings.style,
         dictionary: this.settings.dictionary,

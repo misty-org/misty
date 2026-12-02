@@ -1,8 +1,8 @@
 import { invoke } from "@tauri-apps/api/core";
-import { spacesGateway } from "../spaces-gateway/spaces_gateway";
+import { spacesGateway } from "@/features/agents/spaces-gateway/spaces_gateway";
 import { devicesNative } from "@/features/devices";
 import { agentsPrepareScopedDocument } from "./use_agents_store";
-import type { ClaimedWorkflowNodeJob } from "../runs/jobs/worker_browser_jobs";
+import type { ClaimedWorkflowNodeJob } from "@/features/agents/runs/jobs/worker_browser_jobs";
 
 export const deviceAgentOperations = new Set([
   "folder.list",

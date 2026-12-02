@@ -466,8 +466,14 @@ async fn body_of(response: reqwest::Response) -> Result<Vec<u8>, ServerError> {
     Ok(body)
 }
 
+const PATH_SEGMENT: &percent_encoding::AsciiSet = &percent_encoding::NON_ALPHANUMERIC
+    .remove(b'-')
+    .remove(b'_')
+    .remove(b'.')
+    .remove(b'~');
+
 pub(crate) fn segment(text: &str) -> String {
-    percent_encoding::utf8_percent_encode(text, percent_encoding::NON_ALPHANUMERIC).to_string()
+    percent_encoding::utf8_percent_encode(text, PATH_SEGMENT).to_string()
 }
 
 #[cfg(test)]

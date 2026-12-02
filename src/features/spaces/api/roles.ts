@@ -5,7 +5,7 @@ import type { SpaceRequest } from "./space_request_types";
 const listOf = <T>(value: T[] | { roles?: T[] } | null | undefined): T[] =>
   Array.isArray(value) ? value : (value?.roles ?? []);
 
-export function createSpaceRolesApi(request: SpaceRequest) {
+export function createSpaceRolesAPI(request: SpaceRequest) {
   const base = (spaceId: string) => `/spaces/${encodeURIComponent(spaceId)}`;
   const rolePath = (spaceId: string, roleId: string) =>
     `${base(spaceId)}/roles/${encodeURIComponent(roleId)}`;

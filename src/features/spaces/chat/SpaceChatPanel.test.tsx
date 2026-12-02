@@ -1,9 +1,10 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { TooltipProvider } from "@misty/ui";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Space, SpaceConversation } from "../api/dto/entities";
-import { useSpacesStore } from "../list/use_spaces_store";
+import type { Space, SpaceConversation } from "@/features/spaces/api/dto/entities";
+import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
 import { SpaceChatPanel } from "./SpaceChatPanel";
+import type * as UseOpenSpaceChatModule from "./use_open_space_chat";
 
 const conversations = vi.hoisted(() => ({
   value: { conversations: [] as SpaceConversation[], loading: false, error: undefined as unknown },
@@ -11,13 +12,20 @@ const conversations = vi.hoisted(() => ({
 const openFullChat = vi.hoisted(() => vi.fn());
 
 vi.mock("@/features/account", () => ({ useAuth: () => ({ user: { id: "me" } }) }));
-vi.mock("./sidebar/use_space_conversations", () => ({ useSpaceConversations: () => conversations.value }));
+vi.mock("./sidebar/use_space_conversations", () => ({
+  useSpaceConversations: () => conversations.value,
+}));
 vi.mock("./use_open_space_chat", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("./use_open_space_chat")>()),
+  ...(await importOriginal<typeof UseOpenSpaceChatModule>()),
   useOpenSpaceChat: () => openFullChat,
 }));
 vi.mock("./SpaceChat", () => ({
-  SpaceChat: (props: { spaceName: string; conversationId: string; onBack: () => void; header: unknown }) => (
+  SpaceChat: (props: {
+    spaceName: string;
+    conversationId: string;
+    onBack: () => void;
+    header: unknown;
+  }) => (
     <div>
       {props.header as never}
       <span data-testid="chat">{`${props.spaceName}:${props.conversationId || "everyone"}`}</span>

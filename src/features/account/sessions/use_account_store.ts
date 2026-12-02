@@ -1,12 +1,16 @@
-import { clearApiCache } from "@/api/cache/api_cache";
+import { clearAPICache } from "@/api/cache/api_cache";
 import { captureAccountCookies, forgetAccountCookies } from "@/api/client/cookie_session";
-import { accountApi, AccountApiError, isAccountUnauthorizedError } from "../api/api";
+import {
+  accountAPI,
+  AccountAPIError,
+  isAccountUnauthorizedError,
+} from "@/features/account/api/api";
 import type {
   AccountAuthUser,
   AccountMeResponse,
   LoginResponse,
   SetupKeyResponse,
-} from "../api/account_types";
+} from "@/features/account/api/account_types";
 import { ConfirmEmailSent } from "./confirm_email_sent";
 import { rememberPasswordReset } from "./password_reset";
 import { passwordProblem } from "./password_rules";
@@ -15,14 +19,14 @@ import {
   deliveredGoogleSignInCode,
   endGoogleSignInCodeWait,
   waitForGoogleSignInCode,
-} from "../google/google_sign_in_code";
+} from "@/features/account/google/google_sign_in_code";
 import { saveAccountAuthToken } from "./use_auth_token_store";
 
-export { isAccountUnauthorizedError } from "../api/api";
+export { isAccountUnauthorizedError } from "@/features/account/api/api";
 
 function authenticatedUser(data: LoginResponse, operation: string): AccountAuthUser {
   const id = data.user_id ?? data.id;
-  if (!id) throw new AccountApiError(`${operation} response did not include a user id.`);
+  if (!id) throw new AccountAPIError(`${operation} response did not include a user id.`);
   return {
     id,
     username: data.username,
@@ -33,17 +37,17 @@ function authenticatedUser(data: LoginResponse, operation: string): AccountAuthU
 
 async function persistLogin(data: LoginResponse, operation: string): Promise<AccountAuthUser> {
   const user = authenticatedUser(data, operation);
-  await captureAccountCookies(await accountApi.resolveBase(), user.id);
+  await captureAccountCookies(await accountAPI.resolveBase(), user.id);
   await saveAccountAuthToken(`cookie-session:${user.id}`, user);
   return user;
 }
 
 export async function accountSignIn(email: string, password: string): Promise<AccountAuthUser> {
-  return persistLogin(await accountApi.signIn(email, password), "Sign-in");
+  return persistLogin(await accountAPI.signIn(email, password), "Sign-in");
 }
 
 export async function accountRedeemSetupKey(setupKey: string): Promise<AccountAuthUser> {
-  return accountFinishSetupKey(await accountApi.redeemSetupKey(setupKey.trim()));
+  return accountFinishSetupKey(await accountAPI.redeemSetupKey(setupKey.trim()));
 }
 
 export async function accountFinishSetupKey(data: SetupKeyResponse): Promise<AccountAuthUser> {
@@ -79,7 +83,7 @@ async function googleFlow(
   reauthenticate: boolean,
   onAwaitingCode?: () => void,
 ): Promise<LoginResponse | { reauthentication_token: string }> {
-  const flow = await accountApi.beginGoogle(reauthenticate, signal);
+  const flow = await accountAPI.beginGoogle(reauthenticate, signal);
   signal.throwIfAborted();
   beginGoogleSignInCodeWait();
   try {
@@ -89,7 +93,7 @@ async function googleFlow(
     while (Date.now() < deadline) {
       signal.throwIfAborted();
       const code = deliveredGoogleSignInCode();
-      const result = await accountApi.completeGoogle(flow.flow_token, signal, code || undefined);
+      const result = await accountAPI.completeGoogle(flow.flow_token, signal, code || undefined);
       signal.throwIfAborted();
       if (!("status" in result)) return result;
       if (result.status === "confirm" && !announced) {
@@ -106,11 +110,11 @@ async function googleFlow(
 
 export async function accountLogout(accountId: string): Promise<void> {
   try {
-    await accountApi.logout();
+    await accountAPI.logout();
   } finally {
     if (accountId) {
-      await clearApiCache(accountId);
-      await forgetAccountCookies(await accountApi.resolveBase(), accountId);
+      await clearAPICache(accountId);
+      await forgetAccountCookies(await accountAPI.resolveBase(), accountId);
     }
   }
 }
@@ -122,7 +126,7 @@ export async function accountRegister(
 ): Promise<AccountAuthUser> {
   const problem = passwordProblem(password);
   if (problem) throw new Error(problem);
-  const answer = await accountApi.register({ username, email, password });
+  const answer = await accountAPI.register({ username, email, password });
   if ("status" in answer) throw new ConfirmEmailSent();
   return persistLogin(answer, "Registration");
 }
@@ -151,7 +155,7 @@ export async function accountWaitForConfirmation(
   for (;;) {
     await confirmationCheckDelay(signal);
     try {
-      const { status } = await accountApi.confirmationStatus(email, password);
+      const { status } = await accountAPI.confirmationStatus(email, password);
       if (status === "confirmed") return;
     } catch (error) {
       if (isAccountUnauthorizedError(error)) throw error;
@@ -160,13 +164,13 @@ export async function accountWaitForConfirmation(
 }
 
 export function accountFetchMe(): Promise<AccountMeResponse> {
-  return accountApi.me();
+  return accountAPI.me();
 }
 
 export function accountFetchBanner(): Promise<Blob> {
-  return accountApi.banner();
+  return accountAPI.banner();
 }
 
 export function accountFetchAvatar(): Promise<Blob> {
-  return accountApi.avatar();
+  return accountAPI.avatar();
 }

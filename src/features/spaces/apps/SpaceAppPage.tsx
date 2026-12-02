@@ -1,26 +1,44 @@
 import { useEffect, useRef, useState } from "react";
-import { leaveViewingPlace, setViewingPlace } from "../list/create_spaces_realtime_actions";
-import { useLocation, useNavigate } from "react-router-dom";
-import { artifactsApi } from "../api/artifacts";
-import { ArtifactPickerDialog } from "../artifacts/ArtifactPickerDialog";
+import {
+  leaveViewingPlace,
+  setViewingPlace,
+} from "@/features/spaces/list/create_spaces_realtime_actions";
+import { useLocation } from "react-router-dom";
+import { artifactsAPI } from "@/features/spaces/api/artifacts";
+import { ArtifactPickerDialog } from "@/features/spaces/artifacts/ArtifactPickerDialog";
 import { artifactFileRef } from "./artifact_app_files";
 import { useAuth } from "@/features/account";
 import { useWorkspaceViewTitle } from "@/features/app-windows";
 import { EmptyState, FramedPage, notify, Skeleton } from "@misty/ui";
-import type { Space } from "../api/dto/entities";
+import type { Space } from "@/features/spaces/api/dto/entities";
 import { SpaceAppFrame } from "./SpaceAppFrame";
 import type { AppFileRef } from "./space_app_files";
 import { createSpaceAppHandlers, type Source } from "./space_app_handlers";
 import { themeSource } from "./theme_source";
 import { appEntry, catalogSource, runsHere } from "./third_party_apps";
 import { useInstalledApps } from "./use_installed_apps";
-import { spaceCan } from "../roles/use_space_roles";
+import { spaceCan } from "@/features/spaces/roles/use_space_roles";
 
 type AppRoute = { path: string; params: Record<string, string> };
-const fixedRoute = (file: string): Source<AppRoute> => {
-  const route: AppRoute = { path: "/", params: file ? { file } : {} };
-  return { get: () => route, subscribe: () => () => {} };
-};
+
+function appRouteSource(file: string) {
+  let route: AppRoute = { path: "/", params: file ? { file } : {} };
+  const listeners = new Set<(value: AppRoute) => void>();
+  const source: Source<AppRoute> = {
+    get: () => route,
+    subscribe: (listener) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+  };
+  const go = (next: AppRoute) => {
+    if (next.path === route.path && JSON.stringify(next.params) === JSON.stringify(route.params))
+      return;
+    route = next;
+    for (const listener of listeners) listener(route);
+  };
+  return { source, go };
+}
 
 interface PickRequest {
   accept: string[];
@@ -38,7 +56,6 @@ export function SpaceAppPage({
   workspaceTabId?: string;
 }) {
   const { user } = useAuth();
-  const navigate = useNavigate();
   const location = useLocation();
   const openedWith = new URLSearchParams(location.search).get("file") ?? "";
   const handed = useRef("");
@@ -101,8 +118,9 @@ export function SpaceAppPage({
         version={installed.version}
         approved={installed.permissions ?? []}
         source={catalog ? catalogSource(catalog) : undefined}
-        makeHandlers={(manifest) =>
-          createSpaceAppHandlers({
+        makeHandlers={(manifest) => {
+          const route = appRouteSource(openedWith);
+          return createSpaceAppHandlers({
             appId,
             appName: name,
             space: {
@@ -122,13 +140,13 @@ export function SpaceAppPage({
             },
             permissions: manifest.permissions,
             theme: themeSource,
-            route: fixedRoute(openedWith),
-            navigate: (route, replace) => navigate(route.path, { replace }),
+            route: route.source,
+            navigate: (next) => route.go(next),
             files: {
               pickFiles: async (options) => {
                 if (openedWith && handed.current !== openedWith) {
                   handed.current = openedWith;
-                  const file = await artifactsApi
+                  const file = await artifactsAPI
                     .get(space.id, openedWith)
                     .then(artifactFileRef, () => undefined);
                   if (file) return [file];
@@ -150,8 +168,8 @@ export function SpaceAppPage({
                         : `Saved ${file.name} to artifacts`,
                 }),
             },
-          })
-        }
+          });
+        }}
       />
       {pick ? (
         <ArtifactPickerDialog

@@ -1,14 +1,14 @@
 import { describe, expect, it, vi } from "vitest";
-import { voiceApi, voiceCleanup, voiceDevice, voiceDeviceId } from "./api";
+import { voiceAPI, voiceCleanup, voiceDevice, voiceDeviceId } from "./api";
 
 describe("the voice ports", () => {
   it("keeps the words as they were until cleanup is provided", async () => {
     const body = { text: "um hello", style: "plain", dictionary: [], language: "en" };
-    expect(await voiceApi.cleanup(body)).toEqual({ text: "um hello" });
+    expect(await voiceAPI.cleanup(body)).toEqual({ text: "um hello" });
     const signal = new AbortController().signal;
     const cleanup = vi.fn(async () => ({ text: "Hello." }));
     voiceCleanup.provide(cleanup);
-    expect(await voiceApi.cleanup(body, signal)).toEqual({ text: "Hello." });
+    expect(await voiceAPI.cleanup(body, signal)).toEqual({ text: "Hello." });
     expect(cleanup).toHaveBeenCalledWith(body, signal);
   });
 

@@ -24,7 +24,7 @@ vi.mock("@/features/settings", () => ({
   searchSettings: () => [],
   useSettingsStore: (select: (state: { settings: null }) => unknown) => select({ settings: null }),
 }));
-vi.mock("../space_navigation", () => ({
+vi.mock("@/app/layouts/DesktopLayout/space_navigation", () => ({
   agentChatRoute: (agent: string, chat?: string) => `/agents?agent=${agent}&conversation=${chat}`,
   openNewChat: vi.fn(),
   openWorkspaceRoute: (route: string) => calls.routes.push(route),
@@ -57,7 +57,7 @@ vi.mock("@/features/agents", () => {
       calls.asked.push([agent, prompt]);
       return "c9";
     },
-    directAppsApi: {
+    directAppsAPI: {
       catalog: async () => ({
         apps: [
           {

@@ -1,11 +1,11 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import type { Space } from "../../api/dto/entities";
+import type { Space } from "@/features/spaces/api/dto/entities";
 
-vi.mock("../../api/api", async (original) => ({
+vi.mock("@/features/spaces/api/api", async (original) => ({
   ...(await original<object>()),
-  spacesApi: {
+  spacesAPI: {
     spacePicture: vi.fn(async () => null),
     people: vi.fn(async () => ({ people: [] })),
   },
@@ -16,7 +16,7 @@ vi.mock("@/features/app-windows", async (original) => ({
 }));
 
 import { TooltipProvider } from "@misty/ui";
-import { useSpacesStore } from "../../list/use_spaces_store";
+import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
 import { SpaceSwitcher } from "./SpaceSwitcher";
 
 const team: Space = {

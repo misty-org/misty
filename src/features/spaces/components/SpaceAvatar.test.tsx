@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { spaceInitials } from "../components/SpaceAvatar";
+import { spaceInitials } from "@/features/spaces/components/SpaceAvatar";
 
 describe("spaceInitials", () => {
   it("creates compact default profile-picture initials", () => {

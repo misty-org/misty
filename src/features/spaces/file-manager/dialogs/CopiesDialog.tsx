@@ -15,9 +15,9 @@ import {
   RowGroupStack,
   Text,
 } from "@misty/ui";
-import { sourcesApi, type Redundancy, type Source } from "@/features/files";
-import { countText, formatBytes, messageOf } from "../format";
-import { nameOf, parentOf } from "../model";
+import { sourcesAPI, type Redundancy, type Source } from "@/features/files";
+import { countText, formatBytes, messageOf } from "@/features/spaces/file-manager/format";
+import { nameOf, parentOf } from "@/features/spaces/file-manager/model";
 
 export function CopiesDialog({ source, onClose }: { source: Source; onClose(): void }) {
   const [found, setFound] = useState<Redundancy | null>(null);
@@ -28,7 +28,7 @@ export function CopiesDialog({ source, onClose }: { source: Source; onClose(): v
     let live = true;
     setFound(null);
     setError("");
-    void sourcesApi.copies(source.id).then(
+    void sourcesAPI.copies(source.id).then(
       (copies) => live && setFound(copies),
       (cause) => live && setError(messageOf(cause, "Copies couldn't be checked.")),
     );

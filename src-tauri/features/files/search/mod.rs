@@ -551,7 +551,15 @@ fn search(
         ),
         None => None,
     };
-    let hits = match query::matches(&reader, &fields, text, scope.as_deref(), narrow, limit, current)? {
+    let hits = match query::matches(
+        &reader,
+        &fields,
+        text,
+        scope.as_deref(),
+        narrow,
+        limit,
+        current,
+    )? {
         Ok(hits) => hits,
         Err(query::Superseded) => return Err(SUPERSEDED.into()),
     };

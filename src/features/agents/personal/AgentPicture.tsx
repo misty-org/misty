@@ -2,7 +2,7 @@ import type { AgentProfile } from "@/shared/schemas";
 import { personTone } from "@/shared/lib/person_tone";
 import { personInitials } from "@/shared/lib/person_initials";
 import { AgentFace, cn, personaTone, type AvatarSize } from "@misty/ui";
-import { personaGlyph } from "../personas/persona_glyph";
+import { personaGlyph } from "@/features/agents/personas/persona_glyph";
 
 export function AgentAvatar({
   agent,

@@ -1,9 +1,9 @@
 import { deploymentStorageKey } from "@/api/deployment/api";
-import { workspaceRecoveryKey } from "../recovery/workspace_recovery_storage";
+import { workspaceRecoveryKey } from "@/features/app-windows/recovery/workspace_recovery_storage";
 import { partialWorkspaceStore } from "./workspace_store_persistence";
 import { beforeEach, describe, expect, it } from "vitest";
 import { useWorkspaceStore } from "./use_workspace_store";
-import { allLayoutViews } from "../panes/layout_tabs";
+import { allLayoutViews } from "@/features/app-windows/panes/layout_tabs";
 import {
   adoptAccountWorkspace,
   liveWorkspace,

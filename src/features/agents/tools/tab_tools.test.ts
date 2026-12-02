@@ -1,11 +1,21 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const host = vi.hoisted(() => ({
-  tabs: [] as { id: string; scopeId: string; url: string; title: string; viewId?: string; spaceId?: string }[],
+  tabs: [] as {
+    id: string;
+    scopeId: string;
+    url: string;
+    title: string;
+    viewId?: string;
+    spaceId?: string;
+  }[],
   awake: true,
   entry: null as Record<string, unknown> | null,
   target: { opaqueRef: "session-ref", deviceId: "dev-1" } as Record<string, unknown> | undefined,
-  outcome: { ok: true, output: { tabs: [{ id: "t" }] } } as { ok: boolean; output?: Record<string, unknown> },
+  outcome: { ok: true, output: { tabs: [{ id: "t" }] } } as {
+    ok: boolean;
+    output?: Record<string, unknown>;
+  },
   opened: [{ scopeId: "x" }] as unknown[] | undefined,
   jobs: [] as Record<string, unknown>[],
   joined: [] as unknown[][],
@@ -44,7 +54,7 @@ vi.mock("./run_contexts", () => ({
   }),
 }));
 
-import { registerAppPage } from "../tabs/app_page_scopes";
+import { registerAppPage } from "@/features/agents/tabs/app_page_scopes";
 import { joinAppPage, runTabList, runTabUse } from "./tab_tools";
 
 const started = { runId: "run-1" } as never;
@@ -83,14 +93,22 @@ describe("runTabList", () => {
 
 describe("runTabUse", () => {
   it("hands the agent one of the person's tabs and notes who is working in it", async () => {
-    const result = await runTabUse(request({ scopeId: "scope-1", reason: " Check headlines " }), started);
+    const result = await runTabUse(
+      request({ scopeId: "scope-1", reason: " Check headlines " }),
+      started,
+    );
     expect(result).toMatchObject({ status: "open", scopeId: "scope-1", catalog_changed: true });
     expect(result.message).toContain('the person\'s tab "News"');
     expect(host.jobs[0]).toMatchObject({
       callId: "call-1",
       node: "browser_session",
       operation: "browser.session",
-      input: { scopeId: "session-ref", reason: "Check headlines", conversationId: "c1", useScope: "scope-1" },
+      input: {
+        scopeId: "session-ref",
+        reason: "Check headlines",
+        conversationId: "c1",
+        useScope: "scope-1",
+      },
       config: { agentId: "ada" },
       waitMs: 30_000,
     });
@@ -138,17 +156,27 @@ describe("runTabUse", () => {
   });
 
   it("works only on a desktop run", () => {
-    expect(() => runTabUse(request({ scopeId: "scope-1" }), { desktop: false } as never)).toThrow("desktop only");
+    expect(() => runTabUse(request({ scopeId: "scope-1" }), { desktop: false } as never)).toThrow(
+      "desktop only",
+    );
   });
 });
 
 describe("joinAppPage", () => {
   it("joins an app's page for the run", async () => {
-    const stop = registerAppPage({ scopeId: "app-scope-pad", appId: "pad", appName: "Pad", beforeCall: async () => undefined });
+    const stop = registerAppPage({
+      scopeId: "app-scope-pad",
+      appId: "pad",
+      appName: "Pad",
+      beforeCall: async () => undefined,
+    });
     expect(await joinAppPage(request(), started, "app-scope-other")).toBeNull();
     const joined = await joinAppPage(request(), started, "app-scope-pad");
     expect(joined).toMatchObject({ joined: true });
-    expect(host.jobs[0]!.input).toMatchObject({ reason: "Working in Pad", useScope: "app-scope-pad" });
+    expect(host.jobs[0]!.input).toMatchObject({
+      reason: "Working in Pad",
+      useScope: "app-scope-pad",
+    });
     expect(host.joined[0]![2]).toEqual({ app_page: "true" });
     host.entry = { ...host.entry, contexts: [{ opaqueRef: "app-scope-pad" }] };
     expect(await joinAppPage(request(), started, "app-scope-pad")).toBe(host.entry);

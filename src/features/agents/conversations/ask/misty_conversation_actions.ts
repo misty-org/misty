@@ -1,16 +1,16 @@
 import { invoke } from "@tauri-apps/api/core";
 import { hasTauriInternals } from "@/shared/platform/tauri";
-import { selectedPersonalAgent } from "../../personal/personal_agents_store";
-import { globalMistyError } from "../state/global_misty_actions";
-import type { MistyState } from "../state/misty_state";
-import { newLocalConversation } from "../state/local_conversation";
-import type { MistyGet, MistySet } from "../state/misty_store_updates";
-import { updateMistyDraftAttachments } from "../composer/draft_attachments";
-import { localChats } from "../state/local_chats";
-import { useChatFolders } from "../../shared-folders/chat_folder";
+import { selectedPersonalAgent } from "@/features/agents/personal/personal_agents_store";
+import { globalMistyError } from "@/features/agents/conversations/state/global_misty_actions";
+import type { MistyState } from "@/features/agents/conversations/state/misty_state";
+import { newLocalConversation } from "@/features/agents/conversations/state/local_conversation";
+import type { MistyGet, MistySet } from "@/features/agents/conversations/state/misty_store_updates";
+import { updateMistyDraftAttachments } from "@/features/agents/conversations/composer/draft_attachments";
+import { localChats } from "@/features/agents/conversations/state/local_chats";
+import { useChatFolders } from "@/features/agents/shared-folders/chat_folder";
 import { submissionEpoch } from "./misty_submission_epoch";
 
-import { createLoadConversations } from "../state/load_conversations";
+import { createLoadConversations } from "@/features/agents/conversations/state/load_conversations";
 export function createMistyConversationActions(
   set: MistySet,
   get: MistyGet,

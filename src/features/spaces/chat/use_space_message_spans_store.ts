@@ -1,5 +1,5 @@
-import type { SpaceEvent, SpaceMember, SpaceMessage } from "../api/dto/entities";
-import type { MessageSpan } from "../api/dto/common";
+import type { SpaceEvent, SpaceMember, SpaceMessage } from "@/features/spaces/api/dto/entities";
+import type { MessageSpan } from "@/features/spaces/api/dto/common";
 
 const deletedMessageIds = new Set<string>();
 const deletedMessageLimit = 2_000;

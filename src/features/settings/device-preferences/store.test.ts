@@ -7,7 +7,7 @@ const mocks = vi.hoisted(() => ({
   apply: vi.fn(async (_values: unknown, _valid?: () => boolean) => {}),
   preview: vi.fn((_values: unknown) => {}),
 }));
-vi.mock("../preferences/use_settings_store", () => ({
+vi.mock("@/features/settings/preferences/use_settings_store", () => ({
   useSettingsStore: {
     getState: () => ({
       applyPreferenceValues: mocks.apply,

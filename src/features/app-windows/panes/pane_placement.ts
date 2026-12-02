@@ -1,4 +1,4 @@
-import type { DockDropZone, WorkspaceDockNode } from "../tabs/workspace_views";
+import type { DockDropZone, WorkspaceDockNode } from "@/features/app-windows/tabs/workspace_views";
 import {
   dockLeaves,
   dockPaneBounds,

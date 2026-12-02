@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TooltipProvider } from "@misty/ui";
 import type { SidebarChat } from "./sidebar_types";
 
-const agentsApi = vi.hoisted(() => ({
+const agentsAPI = vi.hoisted(() => ({
   forkChat: vi.fn((): string | null => "forked"),
   setChatsArchived: vi.fn(),
   setChatsPinned: vi.fn(),
@@ -16,21 +16,21 @@ const agentsApi = vi.hoisted(() => ({
 
 vi.mock("@/features/agents", () => ({
   AgentAvatar: () => <span />,
-  forkChat: agentsApi.forkChat,
+  forkChat: agentsAPI.forkChat,
   isChatUnread: (chat: { markedUnread?: boolean }) => Boolean(chat.markedUnread),
-  setChatsArchived: agentsApi.setChatsArchived,
-  setChatsPinned: agentsApi.setChatsPinned,
+  setChatsArchived: agentsAPI.setChatsArchived,
+  setChatsPinned: agentsAPI.setChatsPinned,
   useChatFolders: Object.assign(
     (select: (state: { projectChats: Record<string, string> | null }) => unknown) =>
-      select({ projectChats: agentsApi.projectChats }),
-    { getState: () => ({ loadProjectChats: agentsApi.loadProjectChats }) },
+      select({ projectChats: agentsAPI.projectChats }),
+    { getState: () => ({ loadProjectChats: agentsAPI.loadProjectChats }) },
   ),
   useMistyStore: (select: (state: Record<string, unknown>) => unknown) =>
     select({
-      renameConversation: agentsApi.renameConversation,
-      deleteConversation: agentsApi.deleteConversation,
+      renameConversation: agentsAPI.renameConversation,
+      deleteConversation: agentsAPI.deleteConversation,
     }),
-  useOthersThreads: () => ({ others: agentsApi.others }),
+  useOthersThreads: () => ({ others: agentsAPI.others }),
 }));
 
 const { SidebarAgentThreads } = await import("./SidebarAgentThreads");
@@ -93,10 +93,10 @@ function openActions(threadName: string | RegExp) {
 }
 
 beforeEach(() => {
-  for (const fn of Object.values(agentsApi)) if (typeof fn === "function") fn.mockClear?.();
-  agentsApi.forkChat.mockReturnValue("forked");
-  agentsApi.others = [];
-  agentsApi.projectChats = {};
+  for (const fn of Object.values(agentsAPI)) if (typeof fn === "function") fn.mockClear?.();
+  agentsAPI.forkChat.mockReturnValue("forked");
+  agentsAPI.others = [];
+  agentsAPI.projectChats = {};
 });
 afterEach(cleanup);
 
@@ -156,11 +156,11 @@ describe("an agent's threads", () => {
   });
 
   it("groups threads by their project's folder and loads which chats are in projects", () => {
-    agentsApi.projectChats = null;
+    agentsAPI.projectChats = null;
     show({ here, chats: [chat("a")] });
-    expect(agentsApi.loadProjectChats).toHaveBeenCalled();
+    expect(agentsAPI.loadProjectChats).toHaveBeenCalled();
     cleanup();
-    agentsApi.projectChats = { b: "/Users/me/code/harbor/" };
+    agentsAPI.projectChats = { b: "/Users/me/code/harbor/" };
     show({ here, chats: [chat("a"), chat("b")] });
     expect(screen.getByText("harbor")).toBeTruthy();
   });
@@ -175,7 +175,7 @@ describe("an agent's threads", () => {
   });
 
   it("lists other people's threads with this agent and opens them", () => {
-    agentsApi.others = [
+    agentsAPI.others = [
       { id: "t1", title: "Their plan", owner_name: "Ana", state: "working" },
       { id: "t2", title: "", owner_name: "Bo", state: "needs-you" },
     ];
@@ -191,30 +191,30 @@ describe("an agent's threads", () => {
     fireEvent.click(screen.getByText("1 archived"));
     const menu = openActions("Thread old");
     fireEvent.click(within(menu).getByRole("menuitem", { name: /Unarchive/ }));
-    expect(agentsApi.setChatsArchived).toHaveBeenCalledWith(["old"], false);
+    expect(agentsAPI.setChatsArchived).toHaveBeenCalledWith(["old"], false);
   });
 
   it("pins, forks, archives and renames a thread from its menu", async () => {
     const handlers = show({ here, chats: [chat("a"), chat("b")] });
     fireEvent.click(within(openActions("Thread b")).getByRole("menuitem", { name: /^Pin/ }));
-    expect(agentsApi.setChatsPinned).toHaveBeenCalledWith(["b"], true);
+    expect(agentsAPI.setChatsPinned).toHaveBeenCalledWith(["b"], true);
     fireEvent.click(within(openActions("Thread b")).getByRole("menuitem", { name: /Fork/ }));
     expect(handlers.onOpenThread).toHaveBeenCalledWith(scout, "forked");
     fireEvent.click(within(openActions("Thread b")).getByRole("menuitem", { name: /^Archive/ }));
-    expect(agentsApi.setChatsArchived).toHaveBeenCalledWith(["b"], true);
+    expect(agentsAPI.setChatsArchived).toHaveBeenCalledWith(["b"], true);
     fireEvent.click(within(openActions("Thread b")).getByRole("menuitem", { name: /Rename/ }));
     const dialog = await screen.findByRole("dialog");
     const field = within(dialog).getByRole("textbox");
     fireEvent.change(field, { target: { value: "Better name" } });
     fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
     await act(async () => undefined);
-    expect(agentsApi.renameConversation).toHaveBeenCalledWith("b", "Better name");
+    expect(agentsAPI.renameConversation).toHaveBeenCalledWith("b", "Better name");
   });
 
   it("unpins a pinned thread", () => {
     show({ here, chats: [chat("a", { pinnedAt: "2026-11-29" })] });
     fireEvent.click(within(openActions("Thread a")).getByRole("menuitem", { name: /Unpin/ }));
-    expect(agentsApi.setChatsPinned).toHaveBeenCalledWith(["a"], false);
+    expect(agentsAPI.setChatsPinned).toHaveBeenCalledWith(["a"], false);
   });
 
   it("asks before deleting the open thread, then goes back to the agent", async () => {
@@ -224,7 +224,7 @@ describe("an agent's threads", () => {
     expect(dialog.textContent).toContain('Delete "Thread a"?');
     fireEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
     await act(async () => undefined);
-    expect(agentsApi.deleteConversation).toHaveBeenCalledWith("a");
+    expect(agentsAPI.deleteConversation).toHaveBeenCalledWith("a");
     expect(handlers.onOpen).toHaveBeenCalledWith(scout);
   });
 
@@ -243,7 +243,7 @@ describe("an agent's threads", () => {
     expect(dialog.textContent).toContain("Delete 3 threads?");
     fireEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
     await act(async () => undefined);
-    expect(agentsApi.deleteConversation).toHaveBeenCalledTimes(3);
+    expect(agentsAPI.deleteConversation).toHaveBeenCalledTimes(3);
   });
 
   it("drops a pick when pressed again and clears picks on Escape", () => {

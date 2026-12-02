@@ -8,7 +8,7 @@ import {
   useCachedResource,
   useCachedResources,
 } from "@/api/cache/cached_resource";
-import { cliApi, type CliSignInStatus, type CliVersionStatus } from "./api";
+import { cliAPI, type CliSignInStatus, type CliVersionStatus } from "./api";
 
 interface Probe {
   status: CliVersionStatus | null;
@@ -44,8 +44,8 @@ function subscribe(listener: () => void) {
 
 async function probe(engine: string): Promise<Probe> {
   const [status, signIn] = await Promise.all([
-    cliApi.status(engine),
-    cliApi.signedIn(engine).catch(() => null),
+    cliAPI.status(engine),
+    cliAPI.signedIn(engine).catch(() => null),
   ]);
   if (updates.get(engine)?.error) patch(engine, { error: null });
   return { status, signIn };
@@ -73,7 +73,7 @@ export async function updateCli(engine: string, runId: string): Promise<void> {
 async function update(engine: string, runId: string): Promise<void> {
   patch(engine, { updating: true, error: null });
   try {
-    await cliApi.update(engine, runId);
+    await cliAPI.update(engine, runId);
   } catch (e) {
     patch(engine, { updating: false, error: errorText(e) });
     throw e;

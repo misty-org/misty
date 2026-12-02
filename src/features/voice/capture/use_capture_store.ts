@@ -1,10 +1,10 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { create } from "zustand";
-import { LocalTranscriber } from "../local_transcriber";
-import type { Channel as LiveChannel } from "../transcript/segment";
+import { LocalTranscriber } from "@/features/voice/local_transcriber";
+import type { Channel as LiveChannel } from "@/features/voice/transcript/segment";
 import {
-  captureApi,
+  captureAPI,
   type VoiceNoteMode,
   type VoiceSourceKind,
   type VoiceTurn,
@@ -173,7 +173,7 @@ export const useCaptureStore = create<CaptureStore>((set, get) => ({
       return;
     }
     try {
-      const saved = await captureApi.save({
+      const saved = await captureAPI.save({
         title,
         language: current.language === "auto" ? "" : current.language,
         turns,
@@ -194,7 +194,7 @@ export const useCaptureStore = create<CaptureStore>((set, get) => ({
     set({ speakers });
     const id = get().transcriptId;
     if (id)
-      void captureApi
+      void captureAPI
         .renameSpeakers(id, speakers)
         .catch(() => set({ notice: "The name couldn't be saved." }));
   },
@@ -206,7 +206,7 @@ export const useCaptureStore = create<CaptureStore>((set, get) => ({
     if (!transcriptId || get().phase === "working") return;
     set({ phase: "working", notice: undefined });
     try {
-      const result = await captureApi.notes(transcriptId, {
+      const result = await captureAPI.notes(transcriptId, {
         mode,
         user_notes: notes || undefined,
         note_id: noteId,

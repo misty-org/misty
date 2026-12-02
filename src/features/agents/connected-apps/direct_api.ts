@@ -1,6 +1,6 @@
 import type { UnlistenFn } from "@tauri-apps/api/event";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
-import { currentApiBase, mistyCloudServer, mistyWebsite } from "@/api/deployment/server_choice";
+import { currentAPIBase, mistyCloudServer, mistyWebsite } from "@/api/deployment/server_choice";
 import { invoke } from "@/native/invoke";
 import { hasTauriInternals } from "@/shared/platform/tauri";
 
@@ -35,7 +35,7 @@ async function call<T>(command: string, args?: Record<string, unknown>): Promise
   }
 }
 
-export const directAppsApi = {
+export const directAppsAPI = {
   catalog: (search: string, offset: number) =>
     call<{ apps: DirectCatalogApp[]; total: number }>("direct_apps_catalog", { search, offset }),
   icon: (url: string) => call<string>("direct_apps_icon", { url }),
@@ -47,7 +47,7 @@ export const directAppsApi = {
 };
 
 function connectedPage(): string | null {
-  return currentApiBase() === mistyCloudServer() ? `${mistyWebsite()}/connected` : null;
+  return currentAPIBase() === mistyCloudServer() ? `${mistyWebsite()}/connected` : null;
 }
 
 export function listenDirectApps(

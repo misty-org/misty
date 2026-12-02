@@ -27,7 +27,6 @@ const SITE: &str = "https://registry.mistysys.com/";
 const ROOT: &str = "index.min.json";
 const SIGNATURE: &str = "index.min.json.sig";
 const SCOPE: &str = "registry:feed";
-const STALE_AFTER_SECS: u64 = 24 * 60 * 60;
 const MAX_ROOT_BYTES: usize = 1 << 20;
 const MAX_SHARD_BYTES: u64 = 6 << 20;
 const MAX_SIGNATURE_BYTES: usize = 4 << 10;
@@ -243,12 +242,12 @@ fn newer_than_current(document: &Value) -> bool {
 
 pub fn start(app: &AppHandle) {
     let cached = read_cached(app);
-    let held = cached.document.as_ref().filter(|document| usable(document));
-    if let Some(document) = held {
+    if let Some(document) = cached
+        .document
+        .as_ref()
+        .filter(|document| usable(document) && newer_than_current(document))
+    {
         replace(document.clone());
-    }
-    if held.is_some() && now().saturating_sub(cached.checked_at) < STALE_AFTER_SECS {
-        return;
     }
     let app = app.clone();
     crate::app::first_draw::after_first_draw(move || {
@@ -516,6 +515,12 @@ pub struct RegistryView {
     ignore: Value,
     listings: Value,
     published_at: String,
+}
+
+#[tauri::command]
+pub async fn registry_refresh(app: AppHandle) -> Result<String, String> {
+    refresh(&app, read_cached(&app)).await?;
+    Ok(current().published_at().to_string())
 }
 
 #[tauri::command]

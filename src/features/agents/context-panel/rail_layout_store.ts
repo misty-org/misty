@@ -11,6 +11,7 @@ export const railItemIds = [
   "new-task",
   "goal",
   "memory",
+  "pinned",
   "session",
   "steps",
   "changes",

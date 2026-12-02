@@ -4,7 +4,7 @@ const mocks = vi.hoisted(() => ({ createInvocation: vi.fn() }));
 
 vi.mock("@/shared/platform/tauri", () => import("@/tests/mocks/tauri_host"));
 vi.mock("@/features/spaces/api/api", () => ({
-  spacesApi: { sendMessage: async () => ({}) },
+  spacesAPI: { sendMessage: async () => ({}) },
 }));
 vi.mock("@/features/agents/personal/device_grants", () => ({
   desktopDeviceGrants: async () => [],
@@ -13,11 +13,11 @@ vi.mock("@/features/agents/personal/personal_agents_api", () => ({
   listPersonalAgents: async () => [{ id: "builder", name: "Builder", enabled: true }],
 }));
 vi.mock("@/features/agents/runs/invocations/api", () => ({
-  aiSurfaceApi: { createInvocation: mocks.createInvocation },
+  aiSurfaceAPI: { createInvocation: mocks.createInvocation },
   subscribeToAiInvocation: vi.fn(),
 }));
 
-import type { SpaceMessage } from "../api/dto/entities";
+import type { SpaceMessage } from "@/features/spaces/api/dto/entities";
 import { runOwnMentions } from "./mention_runs";
 
 const message = (sender: string, agentId: string) =>

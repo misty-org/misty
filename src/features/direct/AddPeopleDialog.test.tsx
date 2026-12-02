@@ -7,7 +7,7 @@ vi.mock("react-router-dom", async (original) => ({
   useNavigate: () => navigate,
 }));
 vi.mock("./api", () => ({
-  directApi: { addDmMembers: vi.fn(), createGroupDm: vi.fn() },
+  directAPI: { addDmMembers: vi.fn(), createGroupDm: vi.fn() },
 }));
 const data = vi.hoisted(() => ({
   friends: { data: undefined as unknown, loading: false },
@@ -19,11 +19,11 @@ const data = vi.hoisted(() => ({
 vi.mock("./direct_data", () => ({ ...data, useFriends: () => data.friends }));
 
 import { TooltipProvider } from "@misty/ui";
-import { directApi, type DirectConversation, type Person } from "./api";
+import { directAPI, type DirectConversation, type Person } from "./api";
 import { AddPeopleDialog } from "./AddPeopleDialog";
 import { useStatusStore } from "./status_store";
 
-const api = vi.mocked(directApi);
+const api = vi.mocked(directAPI);
 
 const person = (user_id: string, username: string): Person => ({
   user_id,

@@ -7,7 +7,7 @@ import type { PerformanceReport } from "./summary";
 
 const mocks = vi.hoisted(() => ({ save: vi.fn(), write: vi.fn() }));
 vi.mock("./native_api", () => ({
-  performanceApi: { pickSavePath: mocks.save, writeFile: mocks.write },
+  performanceAPI: { pickSavePath: mocks.save, writeFile: mocks.write },
 }));
 beforeEach(() => {
   mocks.save.mockReset();

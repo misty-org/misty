@@ -1,5 +1,9 @@
-import { ApiRequestError, apiRequest } from "@/api/client";
-import { LocalToolRejected, LocalToolUncertain, type LocalToolRequest } from "../host";
+import { APIRequestError, apiRequest } from "@/api/client";
+import {
+  LocalToolRejected,
+  LocalToolUncertain,
+  type LocalToolRequest,
+} from "@/features/agents/tools/host";
 
 const NOT_COMPLETED = "Misty could not complete this tool call.";
 export const NOT_ALLOWED = "This tool call is not allowed for the current run.";
@@ -20,7 +24,7 @@ export class SpaceCallRefused extends LocalToolRejected {
 export const refuse = (message: string, code = "invalid_request") =>
   new LocalToolRejected(code, message);
 
-function refusalMessage(error: ApiRequestError): string {
+function refusalMessage(error: APIRequestError): string {
   switch (error.code) {
     case "account_closing":
     case "not_authenticated":
@@ -35,7 +39,7 @@ function refusalMessage(error: ApiRequestError): string {
 
 function classify(error: unknown, writes: boolean): Error {
   if (error instanceof LocalToolRejected || error instanceof LocalToolUncertain) return error;
-  const refused = error instanceof ApiRequestError && (error.status < 500 || isUnconfigured(error));
+  const refused = error instanceof APIRequestError && (error.status < 500 || isUnconfigured(error));
   if (refused) {
     return new SpaceCallRefused(
       error.code ?? "request_refused",
@@ -47,7 +51,7 @@ function classify(error: unknown, writes: boolean): Error {
   return new LocalToolRejected("request_failed", NOT_COMPLETED);
 }
 
-const isUnconfigured = (error: ApiRequestError) => error.code === "collaboration_unconfigured";
+const isUnconfigured = (error: APIRequestError) => error.code === "collaboration_unconfigured";
 
 const json = (body: unknown): RequestInit =>
   body === undefined ? {} : { body: JSON.stringify(body) };

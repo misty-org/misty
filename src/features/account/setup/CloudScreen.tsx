@@ -1,10 +1,13 @@
-import { accountApi } from "../api/api";
+import { accountAPI } from "@/features/account/api/api";
 import { probeServer } from "@/api/deployment/probe";
-import { currentApiBase } from "@/api/deployment/server_choice";
-import { useAuth } from "../sessions/auth_state";
-import AuthField from "../components/AuthField";
-import AuthMessage from "../components/AuthMessage";
-import { accountFinishSetupKey, accountRedeemSetupKey } from "../sessions/use_account_store";
+import { currentAPIBase } from "@/api/deployment/server_choice";
+import { useAuth } from "@/features/account/sessions/auth_state";
+import AuthField from "@/features/account/components/AuthField";
+import AuthMessage from "@/features/account/components/AuthMessage";
+import {
+  accountFinishSetupKey,
+  accountRedeemSetupKey,
+} from "@/features/account/sessions/use_account_store";
 import { Button } from "@misty/ui";
 import { useEffect, useState, type FormEvent } from "react";
 import { isSetupKey, parseServerAddress, parseSetupLink } from "./server_address";
@@ -42,9 +45,9 @@ export function CloudScreen(props: {
         return;
       }
       const redeemed =
-        currentApiBase() === target.apiBase
+        currentAPIBase() === target.apiBase
           ? null
-          : await accountApi.redeemSetupKeyOn(target.apiBase, target.setupKey);
+          : await accountAPI.redeemSetupKeyOn(target.apiBase, target.setupKey);
       await moveTo(target.apiBase);
       let provider: string | undefined;
       await authenticateAccount(async () => {

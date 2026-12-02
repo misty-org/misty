@@ -1,6 +1,6 @@
-import type { Space } from "../api/dto/entities";
-import { canManageSpaceLifecycle } from "../routes/default_space";
-import { spaceCan } from "../roles/use_space_roles";
+import type { Space } from "@/features/spaces/api/dto/entities";
+import { canManageSpaceLifecycle } from "@/features/spaces/routes/default_space";
+import { spaceCan } from "@/features/spaces/roles/use_space_roles";
 
 export type SpaceSettingsPage = "overview" | "people" | "roles";
 

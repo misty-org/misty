@@ -85,7 +85,9 @@ pub struct Seen {
 }
 
 fn like_escaped(text: &str) -> String {
-    text.replace('\\', "\\\\").replace('%', "\\%").replace('_', "\\_")
+    text.replace('\\', "\\\\")
+        .replace('%', "\\%")
+        .replace('_', "\\_")
 }
 
 pub fn parent_of(path: &str) -> &str {
@@ -546,7 +548,8 @@ impl Store {
     }
 
     pub fn forget_text(&self) -> SourceResult<()> {
-        self.lock().execute("UPDATE record SET text_state = 0", [])?;
+        self.lock()
+            .execute("UPDATE record SET text_state = 0", [])?;
         Ok(())
     }
 

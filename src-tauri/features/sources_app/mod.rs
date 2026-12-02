@@ -21,12 +21,12 @@ use tauri::{AppHandle, Emitter, Manager};
 
 pub mod albums;
 pub mod archives;
+pub mod captions;
 pub mod changes;
 pub mod copies;
 pub mod meaning;
 pub mod oauth;
 pub mod peers;
-pub mod captions;
 pub mod remote;
 pub mod search;
 pub mod transcribe;

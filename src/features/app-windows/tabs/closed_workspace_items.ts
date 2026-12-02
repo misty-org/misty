@@ -1,4 +1,9 @@
-import { createDockLeaf, dockLeaves, findDockLeaf, insertDockSplit } from "../panes/dock_tree";
+import {
+  createDockLeaf,
+  dockLeaves,
+  findDockLeaf,
+  insertDockSplit,
+} from "@/features/app-windows/panes/dock_tree";
 import {
   maxWorkspacePanes,
   type DockSplitDirection,

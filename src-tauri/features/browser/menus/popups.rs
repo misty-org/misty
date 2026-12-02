@@ -186,9 +186,9 @@ fn create_popup(
         crate::browser::history_downloads::downloads::macos::install(window.as_ref());
     #[cfg(not(target_os = "macos"))]
     let attachment_downloads: Result<(), String> = Ok(());
-    if kiri::engine::deny_permission_requests(window.as_ref()).is_err()
+    if web_api::engine::deny_permission_requests(window.as_ref()).is_err()
         || attachment_downloads.is_err()
-        || crate::browser::kiri_link::host_messages::install(window.as_ref()).is_err()
+        || crate::browser::web_api_link::host_messages::install(window.as_ref()).is_err()
         || install_close_handler(app, window.as_ref(), &id).is_err()
     {
         let _ = window.destroy();

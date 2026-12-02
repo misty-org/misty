@@ -1,6 +1,10 @@
-import { spacesApi } from "../../api/api";
-import type { SpaceConversation, SpaceEvent, SpaceMessage } from "../../api/dto/entities";
-import { readApiAccountId, readApiSessionGeneration } from "@/api/client/session";
+import { spacesAPI } from "@/features/spaces/api/api";
+import type {
+  SpaceConversation,
+  SpaceEvent,
+  SpaceMessage,
+} from "@/features/spaces/api/dto/entities";
+import { readAPIAccountId, readAPISessionGeneration } from "@/api/client/session";
 import {
   useCallback,
   useEffect,
@@ -9,7 +13,7 @@ import {
   type Dispatch,
   type SetStateAction,
 } from "react";
-import { spaceMessagePageSize } from "../../api/chat";
+import { spaceMessagePageSize } from "@/features/spaces/api/chat";
 import {
   historyAfterNewestPage,
   mergeNewestSpaceMessagePage,
@@ -20,13 +24,13 @@ import {
   withThreadReply,
   withoutThreadReply,
   type SpaceMessageHistory,
-} from "../use_space_message_spans_store";
-import { spacesResyncEvent } from "../../list/spaces_resync";
-import { coalescedReload } from "../../list/coalesced_reload";
+} from "@/features/spaces/chat/use_space_message_spans_store";
+import { spacesResyncEvent } from "@/features/spaces/list/spaces_resync";
+import { coalescedReload } from "@/features/spaces/list/coalesced_reload";
 import {
   reloadSpaceConversations,
   useSpaceConversationList,
-} from "../space_conversations_resource";
+} from "@/features/spaces/chat/space_conversations_resource";
 
 const pendingByConversation = new Map<string, SpaceMessage[]>();
 let loadInstance = 0;
@@ -37,7 +41,7 @@ export function useSpaceConversationChat(spaceId: string, conversationId: string
   const conversations = conversationId
     ? (conversationList.data ?? noConversations)
     : noConversations;
-  const session = readApiSessionGeneration();
+  const session = readAPISessionGeneration();
   if (pendingGeneration !== session) {
     pendingByConversation.clear();
     pendingGeneration = session;
@@ -54,7 +58,7 @@ export function useSpaceConversationChat(spaceId: string, conversationId: string
   const frames = useRef(new Map<string, SpaceMessage[]>());
   const setMessages = useCallback<Dispatch<SetStateAction<SpaceMessage[]>>>(
     (action) => {
-      if (session !== readApiSessionGeneration()) return;
+      if (session !== readAPISessionGeneration()) return;
       const previous = frames.current.get(key) ?? pendingByConversation.get(key) ?? [];
       const next = typeof action === "function" ? action(previous) : action;
       frames.current.set(key, next);
@@ -127,7 +131,7 @@ export function useSpaceConversationChat(spaceId: string, conversationId: string
       setLoadedConversationId(conversationId);
       setLoading(false);
     };
-    void spacesApi
+    void spacesAPI
       .conversationMessages(spaceId, conversationId, 0, paintSaved)
       .then((messageResult) => {
         if (!active) return;
@@ -177,7 +181,7 @@ export function useSpaceConversationChat(spaceId: string, conversationId: string
       }
       const spaceEvent = detail.event;
       if (spaceEvent) {
-        const me = readApiAccountId();
+        const me = readAPIAccountId();
         const shown = frames.current.get(key) ?? pendingByConversation.get(key) ?? [];
         if (patchedBySpaceEvent(shown, spaceEvent, me)) {
           setMessages((current) => patchedBySpaceEvent(current, spaceEvent, me) ?? current);
@@ -185,7 +189,7 @@ export function useSpaceConversationChat(spaceId: string, conversationId: string
         }
       }
       void coalescedReload(reloadKey, () =>
-        spacesApi.conversationMessages(spaceId, conversationId).then(({ messages: next }) => {
+        spacesAPI.conversationMessages(spaceId, conversationId).then(({ messages: next }) => {
           if (!active) return;
           applyNewestPage(next);
           setError("");
@@ -214,7 +218,7 @@ export function useSpaceConversationChat(spaceId: string, conversationId: string
     if (!oldest) return;
     setHistory("loading");
     try {
-      const { messages: older } = await spacesApi.conversationMessages(
+      const { messages: older } = await spacesAPI.conversationMessages(
         spaceId,
         conversationId,
         oldest.seq,

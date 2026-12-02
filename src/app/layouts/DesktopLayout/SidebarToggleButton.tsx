@@ -1,7 +1,7 @@
 import { PanelLeft, PanelRight } from "lucide-react";
 import { IconButton } from "@misty/ui";
 import { setBrowserWebviewsSuspended } from "@/features/app-windows";
-import { useSidebarCollapsedStore } from "../../shell/sidebar_collapsed";
+import { useSidebarCollapsedStore } from "@/app/shell/sidebar_collapsed";
 
 export function SidebarToggleButton({ side = "left" }: { side?: "left" | "right" }) {
   const collapsed = useSidebarCollapsedStore((state) => state.collapsed);

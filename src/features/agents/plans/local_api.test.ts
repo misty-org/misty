@@ -19,7 +19,7 @@ import { setRunStateAccount } from "@/features/agents/tools/run-state/documents"
 import { rows } from "@/features/agents/tools/run-state/fake_misty_db.test_support";
 import { openQuestionSet, validateAnswers } from "@/features/agents/tools/run-state/questions";
 import { proposePlan } from "@/features/agents/tools/run-state/plans";
-import { localCollaborationApi as api } from "./local_api";
+import { localCollaborationAPI as api } from "./local_api";
 import type { AgentPlan, AgentPlanPayload } from "./plan_types";
 
 const payload: AgentPlanPayload = {

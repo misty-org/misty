@@ -1,6 +1,6 @@
 import { invoke } from "@/native/invoke";
-import { agentAccountId } from "../personal/agent_account";
-import { localDocuments } from "../conversations/state/local_chats";
+import { agentAccountId } from "@/features/agents/personal/agent_account";
+import { localDocuments } from "@/features/agents/conversations/state/local_chats";
 import type { AgentGrant } from "./api";
 
 const kind = "agent" as const;

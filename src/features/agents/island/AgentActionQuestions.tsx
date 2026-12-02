@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Button } from "@misty/ui";
-import { ErrorNotice } from "../conversations/ErrorNotice";
+import { ErrorNotice } from "@/features/agents/conversations/ErrorNotice";
 import {
   actionQuestionHasDetails,
   actionQuestionRemembers,
@@ -8,8 +8,8 @@ import {
   answerActionQuestion,
   useIslandQuestions,
 } from "./action_questions";
-import { usePersonalAgentsStore } from "../personal/personal_agents_store";
-import { StatusRow, StatusTable } from "../progress/StatusTable";
+import { usePersonalAgentsStore } from "@/features/agents/personal/personal_agents_store";
+import { StatusRow, StatusTable } from "@/features/agents/progress/StatusTable";
 
 export function AgentActionQuestions() {
   const questions = useIslandQuestions();

@@ -1,4 +1,4 @@
-import { StatusRow, StatusTable } from "../progress/StatusTable";
+import { StatusRow, StatusTable } from "@/features/agents/progress/StatusTable";
 import { useCollaborationStore } from "./store";
 import type { AgentQuestionSet } from "./plan_types";
 

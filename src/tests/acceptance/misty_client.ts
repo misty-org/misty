@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import { randomBytes, randomUUID } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
 
-const acceptanceApi = (process.env.MISTY_ACCEPTANCE_API ?? "http://127.0.0.1:8081").replace(
+const acceptanceAPI = (process.env.MISTY_ACCEPTANCE_API ?? "http://127.0.0.1:8081").replace(
   /\/$/,
   "",
 );
@@ -82,8 +82,8 @@ const request = ${JSON.stringify(request ?? null)};`;
 
 export async function defaultAgentId(): Promise<string> {
   return windowCall<string>(
-    `const { personalAgentsApi } = await module("features/agents/personal_agents_api.ts");
-     return (await personalAgentsApi.list()).agents[0]?.id ?? "";`,
+    `const { personalAgentsAPI } = await module("features/agents/personal_agents_api.ts");
+     return (await personalAgentsAPI.list()).agents[0]?.id ?? "";`,
   );
 }
 
@@ -111,7 +111,7 @@ export class MistyClient {
   userId = "";
 
   static async register(): Promise<MistyClient> {
-    assertLocal(acceptanceApi);
+    assertLocal(acceptanceAPI);
     const client = new MistyClient();
     const suffix = randomBytes(4).toString("hex");
     const account = {
@@ -147,7 +147,7 @@ export class MistyClient {
         "Cookie",
         [...this.cookies].map(([name, value]) => `${name}=${value}`).join("; "),
       );
-    const response = await fetch(`${acceptanceApi}${path}`, { ...init, headers });
+    const response = await fetch(`${acceptanceAPI}${path}`, { ...init, headers });
     for (const cookie of response.headers.getSetCookie()) {
       const [pair] = cookie.split(";");
       const index = pair.indexOf("=");
@@ -170,8 +170,8 @@ export class MistyClient {
     timeoutMs = 240_000,
   ): Promise<InvocationRun> {
     const created = await windowCall<{ invocationId: string; conversationId?: string }>(
-      `const { aiSurfaceApi } = await module("features/ai-surface/api.ts");
-       return aiSurfaceApi.createInvocation(request);`,
+      `const { aiSurfaceAPI } = await module("features/ai-surface/api.ts");
+       return aiSurfaceAPI.createInvocation(request);`,
       {
         mode: "drawer",
         surfaceId: "global",

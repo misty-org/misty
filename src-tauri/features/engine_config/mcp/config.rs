@@ -755,8 +755,7 @@ fn set_codex_enabled_in(
         )));
     };
     server.insert("enabled", toml_value(enabled));
-    crate::support::atomic_write(path, &document.to_string())
-        .map_err(McpError::internal)
+    crate::support::atomic_write(path, &document.to_string()).map_err(McpError::internal)
 }
 
 fn set_claude_disabled_in(

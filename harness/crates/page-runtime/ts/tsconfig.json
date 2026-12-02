@@ -11,7 +11,7 @@
   },
   "include": [
     "./**/*.ts",
-    "../../../../src-tauri/features/kiri/src/page/transport.ts",
-    "../../../../src-tauri/features/kiri/src/capabilities/webauthn/shim.ts"
+    "../../../../src-tauri/features/web_api/src/page/transport.ts",
+    "../../../../src-tauri/features/web_api/src/capabilities/webauthn/shim.ts"
   ]
 }

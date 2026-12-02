@@ -11,8 +11,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   initialCompanionPresentation,
   useCompanionState,
-} from "../../tutor/cursor/companion_state";
-import { AgentCompanionPanel } from "../../tutor/cursor/AgentCompanionPanel";
+} from "@/features/agents/tutor/cursor/companion_state";
+import { AgentCompanionPanel } from "@/features/agents/tutor/cursor/AgentCompanionPanel";
 import { AgentWorkspaceConversation, type AgentVoiceControl } from "./AgentWorkspaceConversation";
 const voiceMock = vi.hoisted(() => ({
   recording: false,

@@ -1,4 +1,4 @@
-import type { SpaceInvitation } from "../api/dto/entities";
+import type { SpaceInvitation } from "@/features/spaces/api/dto/entities";
 import { Button, RowGroupSection, Text } from "@misty/ui";
 import { Check } from "lucide-react";
 

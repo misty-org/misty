@@ -21,8 +21,12 @@ vi.mock("@tauri-apps/api/window", () => ({
   }),
 }));
 vi.mock("@/shared/platform/tauri", () => ({ hasTauriInternals: () => true }));
-vi.mock("../grants/local_site_grants", () => ({ rememberSiteGrant: mocks.remember }));
-vi.mock("../personal/agent_account", () => ({ startTellingNativeTheAccount: mocks.tell }));
+vi.mock("@/features/agents/grants/local_site_grants", () => ({
+  rememberSiteGrant: mocks.remember,
+}));
+vi.mock("@/features/agents/personal/agent_account", () => ({
+  startTellingNativeTheAccount: mocks.tell,
+}));
 
 const {
   actionQuestionHasDetails,
@@ -104,7 +108,9 @@ describe("action questions", () => {
   });
 
   it("does not remember a denial or a question that can't be remembered", async () => {
-    useActionQuestions.setState({ items: [question(), question({ id: "q2", rememberable: false })] });
+    useActionQuestions.setState({
+      items: [question(), question({ id: "q2", rememberable: false })],
+    });
     await answerActionQuestion("q1", false, true);
     await answerActionQuestion("q2", true, true);
     expect(mocks.remember).not.toHaveBeenCalled();
@@ -119,13 +125,15 @@ describe("action questions", () => {
   });
 
   it("says what the agent wants to do", () => {
-    expect(actionQuestionText(question(), "Scout")).toBe("Scout wants to pay or buy on shop.test: Buy now.");
+    expect(actionQuestionText(question(), "Scout")).toBe(
+      "Scout wants to pay or buy on shop.test: Buy now.",
+    );
     expect(actionQuestionText(question({ kind: "send", control: "", site: "" }), "Scout")).toBe(
       "Scout wants to send a message.",
     );
-    expect(actionQuestionText(question({ kind: "delete", control: "line one\nline two" }), "Scout")).toBe(
-      "Scout wants to delete something on shop.test:",
-    );
+    expect(
+      actionQuestionText(question({ kind: "delete", control: "line one\nline two" }), "Scout"),
+    ).toBe("Scout wants to delete something on shop.test:");
     expect(actionQuestionHasDetails({ control: "x".repeat(121) })).toBe(true);
     expect(actionQuestionHasDetails({ control: "short" })).toBe(false);
     expect(actionQuestionVerb({ kind: "publish" })).toBe("post or publish");

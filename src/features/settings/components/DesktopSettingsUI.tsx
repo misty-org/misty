@@ -30,7 +30,7 @@ import {
   type HTMLAttributes,
   type ReactNode,
 } from "react";
-import { useSettingReset } from "../device-preferences/SettingScope";
+import { useSettingReset } from "@/features/settings/device-preferences/SettingScope";
 import { type DesktopSettingsNavGroup, SettingsNavigation } from "./SettingsNavigation";
 export const SettingsControlLabelContext = createContext<string | undefined>(undefined);
 const SettingsBarSlotContext = createContext<HTMLElement | null | undefined>(undefined);

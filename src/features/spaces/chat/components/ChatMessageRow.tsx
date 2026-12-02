@@ -17,16 +17,16 @@ import {
   type MessageTool,
 } from "@misty/ui";
 import { LinkPreviews } from "@/features/files";
-import type { SpaceMessage } from "../../api/dto/entities";
+import type { SpaceMessage } from "@/features/spaces/api/dto/entities";
 import type { SpaceChatMessagesProps } from "./ChatMessages";
 import { MessageAttachments } from "./MessageAttachments";
 import { ChatAgentAvatar, ChatAvatar } from "./ChatAvatar";
 import { usePinTool } from "./pin_tool";
 import { isAgentAuthoredMessage, spansToText } from "./message_text";
-import { useChatSidePanel } from "../chat_side_panel_store";
-import { SpacePostCard } from "../../handoffs/SpacePostCard";
-import { readSpacePost } from "../../handoffs/space_posts";
-import { ChatEmojiPicker, isJumbo } from "../emoji/ChatEmojiPicker";
+import { useChatSidePanel } from "@/features/spaces/chat/chat_side_panel_store";
+import { SpacePostCard } from "@/features/spaces/handoffs/SpacePostCard";
+import { readSpacePost } from "@/features/spaces/handoffs/space_posts";
+import { ChatEmojiPicker, isJumbo } from "@/features/spaces/chat/emoji/ChatEmojiPicker";
 import { messageTextForLinks, Span, ReplyLine, EditBox } from "./ChatMessageParts";
 
 const time = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });

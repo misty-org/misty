@@ -1,20 +1,20 @@
-import { readApiAccountId } from "@/api/client/session";
+import { readAPIAccountId } from "@/api/client/session";
 import { create } from "zustand";
-import { spacesApi } from "../api/api";
-import type { SpaceChannelCategory, SpaceConversation } from "../api/dto/entities";
+import { spacesAPI } from "@/features/spaces/api/api";
+import type { SpaceChannelCategory, SpaceConversation } from "@/features/spaces/api/dto/entities";
 import {
   peekSpaceResource,
   refreshSpaceResource,
   setSpaceResource,
   useSpaceResource,
-} from "../api/space_resource";
-import { coalescedReload, coalescedReloadPending } from "../list/coalesced_reload";
+} from "@/features/spaces/api/space_resource";
+import { coalescedReload, coalescedReloadPending } from "@/features/spaces/list/coalesced_reload";
 
 const path = (spaceId: string) => `/spaces/${encodeURIComponent(spaceId)}/conversations`;
 const categoriesPath = (spaceId: string) => `/spaces/${encodeURIComponent(spaceId)}/categories`;
 
 const useEveryoneUnread = create<{ counts: Record<string, number> }>(() => ({ counts: {} }));
-const everyoneKey = (spaceId: string) => `${readApiAccountId()}:${spaceId}`;
+const everyoneKey = (spaceId: string) => `${readAPIAccountId()}:${spaceId}`;
 const setEveryoneUnread = (spaceId: string, count: number) =>
   useEveryoneUnread.setState((state) =>
     state.counts[everyoneKey(spaceId)] === count
@@ -23,7 +23,7 @@ const setEveryoneUnread = (spaceId: string, count: number) =>
   );
 
 const load = (spaceId: string) =>
-  spacesApi.conversations(spaceId).then((result) => {
+  spacesAPI.conversations(spaceId).then((result) => {
     setEveryoneUnread(spaceId, result.everyone_unread_count ?? 0);
     setSpaceResource<SpaceChannelCategory[]>(categoriesPath(spaceId), result.categories ?? []);
     return result.conversations;

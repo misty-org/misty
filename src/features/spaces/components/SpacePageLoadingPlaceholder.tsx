@@ -1,5 +1,5 @@
 import { CollectionSkeleton, ErrorState, ListRowSkeleton, PaneLoading } from "@misty/ui";
-import { ConversationLoadState } from "../chat/components/ConversationStates";
+import { ConversationLoadState } from "@/features/spaces/chat/components/ConversationStates";
 
 export interface SpacePageShape {
   section: string;

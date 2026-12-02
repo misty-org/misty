@@ -9,7 +9,7 @@ const host = vi.hoisted(() => ({
   platform: "windows",
   calls: [] as Array<[string, Record<string, unknown>]>,
   fail: {} as Record<string, string>,
-  hold: {} as Record<string, Promise<unknown>>,
+  hold: {} as Record<string, Promise<unknown> | undefined>,
   listeners: new Map<string, (event: { payload: unknown }) => void>(),
 }));
 

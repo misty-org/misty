@@ -1,16 +1,18 @@
 import { beforeEach, expect, it, vi } from "vitest";
-import type { AiInvocationEvent } from "../../../runs/invocations/invocation_types";
+import type { AiInvocationEvent } from "@/features/agents/runs/invocations/invocation_types";
 
 const listeners = vi.hoisted(() => [] as Array<(runId: string, event: unknown) => void>);
 const follow = vi.hoisted(() => vi.fn());
 
-vi.mock("../../../runs/local-run/local_run_events", () => ({
+vi.mock("@/features/agents/runs/local-run/local_run_events", () => ({
   watchAllRunEvents: (listener: (runId: string, event: unknown) => void) => {
     listeners.push(listener);
     return () => undefined;
   },
 }));
-vi.mock("../../../runs/invocations/invocation_subscription", () => ({ readRunFollow: follow }));
+vi.mock("@/features/agents/runs/invocations/invocation_subscription", () => ({
+  readRunFollow: follow,
+}));
 
 import {
   endedState,
@@ -61,9 +63,9 @@ it("builds the plan as it is drafted and keeps its review's outcome", () => {
   );
   expect(reviewed.planDraft).toBe("");
   expect(reviewed.plan?.status).toBe("pending");
-  expect(run([{ type: "engine.plan_settled", planId: "p1", status: "approved" }], reviewed).plan?.status).toBe(
-    "approved",
-  );
+  expect(
+    run([{ type: "engine.plan_settled", planId: "p1", status: "approved" }], reviewed).plan?.status,
+  ).toBe("approved");
 });
 
 it("shows a retry until the answer resumes, and the engine's model and background work", () => {
@@ -109,7 +111,11 @@ it("fails a helper's unfinished steps when the run fails, and leaves finished he
 it("names a helper from its task's goal", () => {
   const turn = run([
     { type: "tool.started", toolCallId: "task", toolName: "Task" },
-    { type: "tool.detail", toolCallId: "task", activity: { input: { prompt: "  " , subagent_type: "explorer" } } },
+    {
+      type: "tool.detail",
+      toolCallId: "task",
+      activity: { input: { prompt: "  ", subagent_type: "explorer" } },
+    },
     { type: "helper.started", helperId: "task", state: "working" },
   ]);
   expect(turn.helpers[0]).toMatchObject({ title: "explorer", kind: "agent" });
@@ -138,13 +144,13 @@ it("restores a past run's turn once, only when the engine said something of its 
   follow.mockRejectedValueOnce(new Error("gone"));
   await restoreEngineTurn("missing");
   follow.mockResolvedValueOnce({
-    events: [
-      { type: "thinking.delta", delta: "Looking" },
-      { type: "invocation.completed" },
-    ],
+    events: [{ type: "thinking.delta", delta: "Looking" }, { type: "invocation.completed" }],
   });
   await restoreEngineTurn("past");
-  expect(useEngineTurnStore.getState().byRun.past).toMatchObject({ thinking: "Looking", ended: true });
+  expect(useEngineTurnStore.getState().byRun.past).toMatchObject({
+    thinking: "Looking",
+    ended: true,
+  });
   await restoreEngineTurn("past");
   expect(follow).toHaveBeenCalledTimes(3);
 });

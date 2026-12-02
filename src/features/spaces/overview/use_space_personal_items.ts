@@ -1,14 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { subscribeAccountEvents } from "@/api/account_events";
 import { useAuth } from "@/features/account";
-import { spacePersonalItemsApi, type SpacePersonalItem } from "../api/personal_items";
-import { readApiSessionGeneration } from "@/api/client/session";
+import {
+  spacePersonalItemsAPI,
+  type SpacePersonalItem,
+} from "@/features/spaces/api/personal_items";
+import { readAPISessionGeneration } from "@/api/client/session";
 const eventName = "misty:space-personal-items";
 const pendingReads = new Map<string, Promise<{ items: SpacePersonalItem[] }>>();
 function readItems(spaceId: string, scope: string) {
   let request = pendingReads.get(scope);
   if (!request) {
-    request = spacePersonalItemsApi.list(spaceId);
+    request = spacePersonalItemsAPI.list(spaceId);
     pendingReads.set(scope, request);
     void request.finally(() => pendingReads.delete(scope)).catch(() => {});
   }
@@ -16,7 +19,7 @@ function readItems(spaceId: string, scope: string) {
 }
 export function useSpacePersonalItems(spaceId: string) {
   const { user } = useAuth();
-  const session = readApiSessionGeneration();
+  const session = readAPISessionGeneration();
   const scope = `${session}:${user?.id ?? ""}:${spaceId}`;
   const currentScope = useRef(scope);
   currentScope.current = scope;
@@ -31,13 +34,13 @@ export function useSpacePersonalItems(spaceId: string) {
       const current = ++generation;
       void readItems(spaceId, scope)
         .then((result) => {
-          if (active && current === generation && session === readApiSessionGeneration()) {
+          if (active && current === generation && session === readAPISessionGeneration()) {
             setSnapshot({ scope, items: result.items });
             setFailure(undefined);
           }
         })
         .catch(() => {
-          if (active && current === generation && session === readApiSessionGeneration())
+          if (active && current === generation && session === readAPISessionGeneration())
             setFailure({ scope, message: "Recent items couldn’t load." });
         });
     };
@@ -73,13 +76,13 @@ export function useSpacePersonalItems(spaceId: string) {
   const update = useCallback(
     async (itemKey: string, patch: { opened?: boolean }) => {
       try {
-        const item = await spacePersonalItemsApi.update(spaceId, itemKey, patch);
-        if (session !== readApiSessionGeneration() || currentScope.current !== scope) return;
+        const item = await spacePersonalItemsAPI.update(spaceId, itemKey, patch);
+        if (session !== readAPISessionGeneration() || currentScope.current !== scope) return;
         setFailure(undefined);
         pendingReads.delete(scope);
         window.dispatchEvent(new CustomEvent(eventName, { detail: { spaceId, item } }));
       } catch (cause) {
-        if (session === readApiSessionGeneration() && currentScope.current === scope)
+        if (session === readAPISessionGeneration() && currentScope.current === scope)
           setFailure({
             scope,
             message: cause instanceof Error ? cause.message : "Could not save this change.",

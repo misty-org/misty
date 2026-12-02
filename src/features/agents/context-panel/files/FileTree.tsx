@@ -21,7 +21,7 @@ import {
   Text,
   useNotice,
 } from "@misty/ui";
-import { FileTreeSkeleton } from "../PanelSkeletons";
+import { FileTreeSkeleton } from "@/features/agents/context-panel/PanelSkeletons";
 import { FileTreeContextMenu } from "./FileTreeContextMenu";
 import { TreeChildErrorRow, TreeChildRowsSkeleton, TreeRow } from "./FileTreeRow";
 import { FileTreeToolbar, type FileTreeToolbarOptions } from "./FileTreeToolbar";

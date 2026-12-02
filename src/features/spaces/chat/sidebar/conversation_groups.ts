@@ -1,4 +1,4 @@
-import type { SpaceConversation } from "../../api/dto/entities";
+import type { SpaceConversation } from "@/features/spaces/api/dto/entities";
 
 interface ConversationGroup {
   id: string;

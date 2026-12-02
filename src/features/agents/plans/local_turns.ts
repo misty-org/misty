@@ -1,5 +1,8 @@
-import { changeConversationState, publicQuestionSet } from "../tools/run-state/conversation_state";
-import { endOpenQuestionSets } from "../tools/run-state/questions";
+import {
+  changeConversationState,
+  publicQuestionSet,
+} from "@/features/agents/tools/run-state/conversation_state";
+import { endOpenQuestionSets } from "@/features/agents/tools/run-state/questions";
 import { useCollaborationStore } from "./store";
 import type { ConversationMode, PermissionMode } from "./plan_types";
 

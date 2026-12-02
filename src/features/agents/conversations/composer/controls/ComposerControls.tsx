@@ -29,18 +29,18 @@ import {
   type ButtonIcon,
 } from "@misty/ui";
 import { invoke } from "@/native/invoke";
-import { captureAttachmentFromDataUrl } from "../../../runs/invocations/capture_attachment";
-import { EngineFastItem } from "../../view/engine/EngineFastItem";
-import { chooseEngineMode } from "../../../plans/permission_mode";
-import type { EngineModeKind, EngineModeOption } from "../../../engines/engine_modes";
+import { captureAttachmentFromDataUrl } from "@/features/agents/runs/invocations/capture_attachment";
+import { EngineFastItem } from "@/features/agents/conversations/view/engine/EngineFastItem";
+import { chooseEngineMode } from "@/features/agents/plans/permission_mode";
+import type { EngineModeKind, EngineModeOption } from "@/features/agents/engines/engine_modes";
 import {
   engineModels,
   mistyEngine,
   modelNamed,
   usablePick,
   type EngineModel,
-} from "../../../engines/engines_api";
-import { modelName } from "../../../engines/model_names";
+} from "@/features/agents/engines/engines_api";
+import { modelName } from "@/features/agents/engines/model_names";
 import { useComposerChoices, useModelEfforts, type ComposerChoices } from "./composer_choices";
 import { effectiveEffort, effortLabel, effortNote, modelEfforts } from "./engine_options";
 import { useComposerVim } from "./composer_vim";

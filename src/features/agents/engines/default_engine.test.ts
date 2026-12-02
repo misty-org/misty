@@ -9,7 +9,7 @@ const state = vi.hoisted(() => ({
 vi.mock("@/features/settings", () => ({
   useSettingsStore: { getState: () => ({ settings: state.settings }) },
 }));
-vi.mock("../personal/personal_agents_store", () => ({
+vi.mock("@/features/agents/personal/personal_agents_store", () => ({
   usePersonalAgentsStore: { getState: () => ({ agents: state.agents }) },
 }));
 vi.mock("./engines_api", () => ({ useEnginesList: () => ({ data: undefined }) }));

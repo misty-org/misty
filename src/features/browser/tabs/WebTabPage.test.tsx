@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { create } from "zustand";
+import type * as UiModule from "@misty/ui";
 
 const invoke = vi.hoisted(() => vi.fn());
 const notify = vi.hoisted(() => vi.fn());
@@ -22,7 +23,7 @@ vi.mock("@tauri-apps/api/event", () => ({ listen: vi.fn(async () => () => undefi
 vi.mock("@/shared/platform/tauri", () => import("@/tests/mocks/tauri_host"));
 vi.mock("@/native/invoke", () => ({ invoke: vi.fn(() => new Promise(() => undefined)) }));
 vi.mock("@misty/ui", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@misty/ui")>()),
+  ...(await importOriginal<typeof UiModule>()),
   notify,
 }));
 vi.mock("@/features/app-windows", () => ({

@@ -1,5 +1,5 @@
 import { changeDocument, readDocument, RunStateError } from "./documents";
-import type { RunContextOfChat as RunContext } from "../run_contexts";
+import type { RunContextOfChat as RunContext } from "@/features/agents/tools/run_contexts";
 
 interface Notebook {
   id: string;

@@ -10,7 +10,7 @@ import { deviceCallKey, newCallKey, openCallKey, sealCallKey } from "./call_keys
 import { useCallStore, voiceRoom, type ActiveCall } from "./call_store";
 import { checkCallRoom } from "./call_room";
 import { useCallSession } from "./call_session_store";
-import { useDirectAccount } from "../direct_account";
+import { useDirectAccount } from "@/features/direct/direct_account";
 
 const JOIN_WAIT_MS = 5_000;
 const KEY_WAIT_MS = 10_000;

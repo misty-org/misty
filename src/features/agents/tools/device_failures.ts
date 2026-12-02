@@ -1,4 +1,4 @@
-import { deviceJobFailure } from "../runs/jobs/worker_job_outcome";
+import { deviceJobFailure } from "@/features/agents/runs/jobs/worker_job_outcome";
 import { LocalToolRejected, LocalToolUncertain } from "./host";
 
 const observationReads = new Set([

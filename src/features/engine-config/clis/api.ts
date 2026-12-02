@@ -51,7 +51,7 @@ interface CliUpdateProgressEvent {
 
 const CLI_UPDATE_PROGRESS_EVENT = "engine-cli://update-progress";
 
-export const cliApi = {
+export const cliAPI = {
   status: (engine: string) => invoke<CliVersionStatus>("engine_cli_status", { engine }),
   updatePlan: (engine: string) => invoke<CliUpdatePlan>("engine_cli_update_plan", { engine }),
   update: (engine: string, runId: string) =>

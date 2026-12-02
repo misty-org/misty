@@ -6,7 +6,7 @@ const native = vi.hoisted(() => ({
   live: undefined as undefined | ((event: unknown) => void),
 }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke: native.follow }));
-vi.mock("../local-run/local_run_events", () => ({
+vi.mock("@/features/agents/runs/local-run/local_run_events", () => ({
   followLocalRunEvents: (_run: string, listener: (event: unknown) => void) => {
     native.live = listener;
     return () => {

@@ -44,11 +44,11 @@ vi.mock("./artifact_file_store", () => ({
   liveTextName: () => null,
 }));
 
-import { FILE_TEXT } from "@misty/sdk";
+import { FILE_TEXT, type Identity } from "@misty/sdk";
 import { createSpaceRooms } from "./space_rooms";
 
 const SPACE = "space-1";
-const identity = { user_id: "me", name: "Me", tone: "blue" };
+const identity: Identity = { user_id: "me", name: "Me", tone: "blue" };
 
 function transport() {
   return {

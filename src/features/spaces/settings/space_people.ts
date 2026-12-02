@@ -1,7 +1,7 @@
 import type { AvatarDecoration } from "@/shared/lib/avatar_decoration";
-import { spaceRequest, spacesApi } from "../api/api";
-import type { SpaceInvitation } from "../api/dto/entities";
-import { refreshSpaceResource, useSpaceResource } from "../api/space_resource";
+import { spaceRequest, spacesAPI } from "@/features/spaces/api/api";
+import type { SpaceInvitation } from "@/features/spaces/api/dto/entities";
+import { refreshSpaceResource, useSpaceResource } from "@/features/spaces/api/space_resource";
 
 export interface FriendPerson {
   user_id: string;
@@ -13,7 +13,7 @@ export interface FriendPerson {
 const invitationsPath = (spaceId: string) => `/spaces/${encodeURIComponent(spaceId)}/invitations`;
 
 const loadInvitations = (spaceId: string) => () =>
-  spacesApi.pendingInvitations(spaceId).then((result) => result.invitations);
+  spacesAPI.pendingInvitations(spaceId).then((result) => result.invitations);
 
 export function useSpaceInvitations(spaceId: string, enabled: boolean) {
   return useSpaceResource<SpaceInvitation[]>(

@@ -16,8 +16,8 @@ mod open_panel;
 mod user_scripts;
 
 pub(crate) use media::set_trusted_media_origins;
-pub(crate) use open_panel::set_app as set_open_panel_app;
 pub(crate) use navigation::navigation_is_main_frame;
+pub(crate) use open_panel::set_app as set_open_panel_app;
 
 pub(crate) fn install() {
     if objc2_foundation::MainThreadMarker::new().is_none() {

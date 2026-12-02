@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const api = vi.hoisted(() => ({ rows: vi.fn(), picture: vi.fn() }));
-vi.mock("./browser_log_api", () => ({ browserLogApi: api }));
+vi.mock("./browser_log_api", () => ({ browserLogAPI: api }));
 
 import { BrowserLog } from "./BrowserLog";
 import { BROWSER_LOG_EVENT } from "./record_browser_log";
@@ -27,7 +27,12 @@ const row = (seq: number, extra: Record<string, unknown> = {}) => ({
 });
 
 const rows = [
-  row(1, { operation: "browser.navigate", target: "https://www.example.com", picture: "p1.png", verdict: "navigated" }),
+  row(1, {
+    operation: "browser.navigate",
+    target: "https://www.example.com",
+    picture: "p1.png",
+    verdict: "navigated",
+  }),
   row(2, { picture: "p2.png", note: "took a while" }),
   row(3, { state: "failed", error: "Element not found", callId: "call-2" }),
   row(4, { picture: "p4.png", callId: "call-2", nested: true }),
@@ -35,7 +40,9 @@ const rows = [
 
 beforeEach(() => {
   api.rows.mockReset().mockResolvedValue(rows);
-  api.picture.mockReset().mockImplementation(async (_run: string, picture: string) => `blob:${picture}`);
+  api.picture
+    .mockReset()
+    .mockImplementation(async (_run: string, picture: string) => `blob:${picture}`);
   Element.prototype.scrollIntoView = vi.fn();
 });
 afterEach(() => {
@@ -69,7 +76,9 @@ describe("BrowserLog", () => {
     fireEvent.click(within(list).getByText("Clicked Button 3").closest("button")!);
     expect(screen.getByText("3 of 4")).toBeTruthy();
     await vi.waitFor(() => expect(screen.getByRole("img").getAttribute("src")).toBe("blob:p2.png"));
-    expect(within(list).getByText("Clicked Button 3").closest("button")!.getAttribute("aria-current")).toBe("step");
+    expect(
+      within(list).getByText("Clicked Button 3").closest("button")!.getAttribute("aria-current"),
+    ).toBe("step");
   });
 
   it("opens at the first action of the step it was opened from", async () => {

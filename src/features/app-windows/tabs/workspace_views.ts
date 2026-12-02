@@ -1,7 +1,7 @@
 import type { TabGroupColor } from "@misty/ui";
 import type { DockingLayout } from "@/app/shell/docking_layout";
 
-export { browserHomeUrl } from "../addresses/browser_home";
+export { browserHomeUrl } from "@/features/app-windows/addresses/browser_home";
 
 export type WorkspaceSurfaceId = "space" | "agents" | "direct" | "browser";
 

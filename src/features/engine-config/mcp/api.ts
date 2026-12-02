@@ -48,7 +48,7 @@ export interface McpAddRequest {
   headers: [string, string][];
 }
 
-export const mcpApi = {
+export const mcpAPI = {
   add: (request: McpAddRequest): Promise<void> => call<void>("engine_mcp_add", { request }),
   remove: (engine: string, name: string): Promise<void> =>
     call<void>("engine_mcp_remove", { engine, name }),

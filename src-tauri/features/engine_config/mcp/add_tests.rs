@@ -36,8 +36,19 @@ fn claude_gets_a_user_scoped_stdio_server_with_its_env() {
     assert_eq!(
         args,
         [
-            "mcp", "add", "--scope", "user", "--env", "GITHUB_TOKEN=abc", "--transport", "stdio",
-            "github", "--", "npx", "-y", "@modelcontextprotocol/server-github",
+            "mcp",
+            "add",
+            "--scope",
+            "user",
+            "--env",
+            "GITHUB_TOKEN=abc",
+            "--transport",
+            "stdio",
+            "github",
+            "--",
+            "npx",
+            "-y",
+            "@modelcontextprotocol/server-github",
         ]
     );
 }
@@ -51,8 +62,16 @@ fn claude_gets_a_local_http_server_with_its_headers() {
     assert_eq!(
         args,
         [
-            "mcp", "add", "--scope", "local", "--header", "Authorization: Bearer x", "--transport",
-            "http", "linear", "https://mcp.linear.app/sse",
+            "mcp",
+            "add",
+            "--scope",
+            "local",
+            "--header",
+            "Authorization: Bearer x",
+            "--transport",
+            "http",
+            "linear",
+            "https://mcp.linear.app/sse",
         ]
     );
     adding.scope = Some("project".into());
@@ -67,7 +86,16 @@ fn codex_puts_the_name_first_and_takes_no_headers() {
     assert_eq!(engine, "codex");
     assert_eq!(
         args,
-        ["mcp", "add", "files", "--env", "ROOT=/work", "--", "node", "server.js"]
+        [
+            "mcp",
+            "add",
+            "files",
+            "--env",
+            "ROOT=/work",
+            "--",
+            "node",
+            "server.js"
+        ]
     );
 
     let remote = request("codex", "docs", http("http://localhost:9000/mcp"));
@@ -140,7 +168,9 @@ fn removing_names_the_scope_claude_needs() {
         "That isn't a server Misty added."
     );
     assert_eq!(
-        remove_command("codex", MISTY_SERVER_NAME).unwrap_err().message,
+        remove_command("codex", MISTY_SERVER_NAME)
+            .unwrap_err()
+            .message,
         "Misty's own server is managed by Misty."
     );
 }

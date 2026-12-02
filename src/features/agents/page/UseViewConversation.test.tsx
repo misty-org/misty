@@ -9,8 +9,11 @@ import {
   workspaceSurfaceFromRoute,
   dockTreeViews,
 } from "@/features/app-windows";
-import { useMistyStore } from "../conversations/state/use_misty_store";
-import { terminalChatKey, useTerminalStore } from "../context-panel/terminal/terminal_store";
+import { useMistyStore } from "@/features/agents/conversations/state/use_misty_store";
+import {
+  terminalChatKey,
+  useTerminalStore,
+} from "@/features/agents/context-panel/terminal/terminal_store";
 import { useViewConversation } from "./use_view_conversation";
 
 const db = await vi.hoisted(async () => {

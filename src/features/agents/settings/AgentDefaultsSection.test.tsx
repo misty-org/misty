@@ -1,8 +1,8 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { useSettingsStore } from "../../settings/preferences/use_settings_store";
-import { useDevicePreferences } from "../../settings/device-preferences/store";
-import { registerPreferenceWriter } from "../../settings/device-preferences/bridge";
+import { useSettingsStore } from "@/features/settings/preferences/use_settings_store";
+import { useDevicePreferences } from "@/features/settings/device-preferences/store";
+import { registerPreferenceWriter } from "@/features/settings/device-preferences/bridge";
 import { AgentDefaultsSection } from "./FeatureSections";
 
 describe("AgentDefaultsSection Misty panel controls", () => {

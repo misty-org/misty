@@ -1,9 +1,12 @@
 import { notify } from "@misty/ui";
 import { openSettings, type SettingsSection } from "@/features/settings";
-import { openAgentsHub, type AgentsHubPage } from "../../../hub/agents_hub_store";
-import { useContextPanel, type ContextPanelTab } from "../../../context-panel/context_panel_store";
-import type { GlobalAiMessage } from "../../state/conversation_types";
-import type { EngineConcept } from "../../../engines/engine_concepts";
+import { openAgentsHub, type AgentsHubPage } from "@/features/agents/hub/agents_hub_store";
+import {
+  useContextPanel,
+  type ContextPanelTab,
+} from "@/features/agents/context-panel/context_panel_store";
+import type { GlobalAiMessage } from "@/features/agents/conversations/state/conversation_types";
+import type { EngineConcept } from "@/features/agents/engines/engine_concepts";
 
 export interface CommandScope {
   accountId: string;

@@ -13,20 +13,26 @@ const m = vi.hoisted(() => ({
   personas: vi.fn(),
 }));
 
-vi.mock("../../../engines/engines_api", () => ({ mistyEngine: "misty" }));
-vi.mock("../commands/command_icons", async () => {
+vi.mock("@/features/agents/engines/engines_api", () => ({ mistyEngine: "misty" }));
+vi.mock("@/features/agents/conversations/composer/commands/command_icons", async () => {
   const { Terminal } = await import("lucide-react");
   return { commandIcon: () => Terminal };
 });
-vi.mock("../commands/engine_commands", () => ({ catalogFor: m.catalogFor, mistyCommandsFor: m.mistyCommandsFor }));
-vi.mock("../../../engines/engine_concepts", () => ({ engineConceptsFor: m.concepts }));
+vi.mock("@/features/agents/conversations/composer/commands/engine_commands", () => ({
+  catalogFor: m.catalogFor,
+  mistyCommandsFor: m.mistyCommandsFor,
+}));
+vi.mock("@/features/agents/engines/engine_concepts", () => ({ engineConceptsFor: m.concepts }));
 vi.mock("./mention_files", () => ({
   mentionIndex: m.mentionIndex,
   matchMentionEntries: m.matchMention,
   prefetchMentionIndex: () => undefined,
 }));
-vi.mock("@/features/engine-config/prompts", () => ({ promptsFor: m.prompts, matchPrompts: m.matchPrompts }));
-vi.mock("../../../personas/PersonaSuggestions", () => ({
+vi.mock("@/features/engine-config/prompts", () => ({
+  promptsFor: m.prompts,
+  matchPrompts: m.matchPrompts,
+}));
+vi.mock("@/features/agents/personas/PersonaSuggestions", () => ({
   personaSuggestions: m.personas,
   PersonaMakeAgent: (props: { id: string }) => <span>Make {props.id}</span>,
 }));
@@ -74,7 +80,13 @@ beforeEach(() => {
   onAction.mockReset();
   m.catalogFor.mockResolvedValue({
     commands: [
-      { name: "review", description: "Review the diff", insert: "/review ", argumentHint: "[pr]", source: "builtin" },
+      {
+        name: "review",
+        description: "Review the diff",
+        insert: "/review ",
+        argumentHint: "[pr]",
+        source: "builtin",
+      },
       { name: "deploy", description: "Ship it", insert: "/deploy ", source: "project" },
       { name: "goal", description: "dup", insert: "/goal ", source: "user" },
     ],
@@ -88,8 +100,25 @@ beforeEach(() => {
     { rel: "my notes.md", isDir: false },
   ]);
   m.prompts.mockResolvedValue([]);
-  m.matchPrompts.mockReturnValue([{ path: "/p/fix.md", name: "fix", description: "Fix bugs", content: "Fix the bug", scope: "workspace" }]);
-  m.personas.mockReturnValue([{ key: "persona:designer", name: "designer", description: "Designs", insert: "#designer ", icon: "persona", persona: "designer" }]);
+  m.matchPrompts.mockReturnValue([
+    {
+      path: "/p/fix.md",
+      name: "fix",
+      description: "Fix bugs",
+      content: "Fix the bug",
+      scope: "workspace",
+    },
+  ]);
+  m.personas.mockReturnValue([
+    {
+      key: "persona:designer",
+      name: "designer",
+      description: "Designs",
+      insert: "#designer ",
+      icon: "persona",
+      persona: "designer",
+    },
+  ]);
   vi.spyOn(window, "requestAnimationFrame").mockImplementation((callback) => {
     callback(0);
     return 0;

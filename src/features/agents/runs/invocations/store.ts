@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { aiSurfaceApi } from "./api";
+import { aiSurfaceAPI } from "./api";
 import { aiPaneSession, aiSessionKey } from "./invocation_sessions";
 import { artifactActions } from "./store_artifacts";
 import { patchSession } from "./store_runtime";
@@ -13,8 +13,8 @@ import type {
   MistyApprovalPrompt,
   MistyUndoReceipt,
 } from "./invocation_types";
-import { openMisty } from "../../conversations/ask/handoff";
-import { mistyContextRef } from "../../conversations/context/context";
+import { openMisty } from "@/features/agents/conversations/ask/handoff";
+import { mistyContextRef } from "@/features/agents/conversations/context/context";
 
 export interface AiPaneSession {
   accountId: string;
@@ -171,7 +171,7 @@ export const useAiSurfaceStore = create<AiSurfaceState>((set, get) => ({
   cancel: async (accountId, paneId) => {
     const current = aiPaneSession(get().sessions, accountId, paneId);
     if (!current.invocationId) return;
-    await aiSurfaceApi.cancelInvocation(current.invocationId).catch(() => undefined);
+    await aiSurfaceAPI.cancelInvocation(current.invocationId).catch(() => undefined);
     streamStops.get(aiSessionKey(accountId, paneId))?.();
     patchSession(set, get, accountId, paneId, { state: "canceled" });
   },

@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type * as UiModule from "@misty/ui";
 
 type Notice = { message: string; action?: { label: string; onSelect(): void } };
 
@@ -23,33 +24,35 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("@misty/ui", async (original) => ({
-  ...(await original<typeof import("@misty/ui")>()),
+  ...(await original<typeof UiModule>()),
   notify: mocks.notify,
   useNotice: (show: boolean, options: Notice) => {
     if (show) mocks.notices.push(options);
   },
 }));
-vi.mock("../api/api", () => ({ accountApi: mocks.api }));
-vi.mock("../devices/device_sign_in_api", () => ({
-  deviceSignInApi: { sessions: mocks.sessions, signOutSession: mocks.signOutSession },
+vi.mock("@/features/account/api/api", () => ({ accountAPI: mocks.api }));
+vi.mock("@/features/account/devices/device_sign_in_api", () => ({
+  deviceSignInAPI: { sessions: mocks.sessions, signOutSession: mocks.signOutSession },
   sessionsKey: (id: string) => `test-sessions/${id}/${mocks.run}`,
 }));
 vi.mock("@/shared/lib/file_pick", () => ({ pickFile: mocks.pickFile }));
-vi.mock("../sessions/use_account_store", () => ({
+vi.mock("@/features/account/sessions/use_account_store", () => ({
   accountFetchBanner: mocks.banner,
   accountFetchAvatar: () => new Promise(() => undefined),
 }));
-vi.mock("../setup/server_setup", () => ({ openSignInSheet: mocks.signIn }));
-vi.mock("../sign-in-sheet/SignOutSheet", () => ({ openSignOutSheet: mocks.signOutSheet }));
-vi.mock("../profile/BannerDialog", () => ({
+vi.mock("@/features/account/setup/server_setup", () => ({ openSignInSheet: mocks.signIn }));
+vi.mock("@/features/account/sign-in-sheet/SignOutSheet", () => ({
+  openSignOutSheet: mocks.signOutSheet,
+}));
+vi.mock("@/features/account/profile/BannerDialog", () => ({
   BannerDialog: ({ file }: { file: File | null }) =>
     file ? <div role="dialog" aria-label={`Banner ${file.name}`} /> : null,
 }));
 
-import { AuthContext } from "../sessions/auth_state";
-import type { AuthContextValue } from "../sessions/auth_session";
-import { useUserStore } from "../sessions/use_user_store";
-import { useDeviceApprovalStore } from "../devices/device_approval_store";
+import { AuthContext } from "@/features/account/sessions/auth_state";
+import type { AuthContextValue } from "@/features/account/sessions/auth_session";
+import { useUserStore } from "@/features/account/sessions/use_user_store";
+import { useDeviceApprovalStore } from "@/features/account/devices/device_approval_store";
 import { AccountRemovalSection, AccountSection } from "./AccountSection";
 import { SessionsSection } from "./SessionsSection";
 
@@ -116,7 +119,9 @@ describe("the account's settings", () => {
     mocks.api.meCached.mockRejectedValueOnce(new Error("offline"));
     render(signedIn(<AccountSection />));
     await flush();
-    const notice = mocks.notices.find((shown) => shown.message === "Your account couldn't be loaded.");
+    const notice = mocks.notices.find(
+      (shown) => shown.message === "Your account couldn't be loaded.",
+    );
     expect(notice?.action?.label).toBe("Retry");
     mocks.api.meCached.mockResolvedValueOnce(account);
     act(() => notice!.action!.onSelect());

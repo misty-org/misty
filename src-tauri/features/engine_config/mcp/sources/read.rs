@@ -361,10 +361,7 @@ pub fn probe_target_from_json(object: &Map<String, Value>, fields: Fields) -> Pr
     }
 }
 
-pub fn probe_target_from_toml(
-    table: &dyn toml_edit::TableLike,
-    fields: Fields,
-) -> ProbeTarget {
+pub fn probe_target_from_toml(table: &dyn toml_edit::TableLike, fields: Fields) -> ProbeTarget {
     let toml_string = |key: &str| -> Option<String> {
         if key.is_empty() {
             return None;

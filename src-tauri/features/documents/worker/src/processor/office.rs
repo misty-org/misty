@@ -2,20 +2,20 @@ use super::*;
 
 pub(super) fn prepare_docx_sections(
     path: &Path,
-) -> ApiResult<(Vec<PreparedDocumentSection>, bool)> {
+) -> APIResult<(Vec<PreparedDocumentSection>, bool)> {
     let file = fs::File::open(path)
-        .map_err(|error| ApiError::Message(format!("Could not open document: {error}")))?;
+        .map_err(|error| APIError::Message(format!("Could not open document: {error}")))?;
     let mut archive = ZipArchive::new(file)
-        .map_err(|error| ApiError::Message(format!("Could not read document package: {error}")))?;
+        .map_err(|error| APIError::Message(format!("Could not read document package: {error}")))?;
     let mut entry = archive
         .by_name("word/document.xml")
-        .map_err(|error| ApiError::Message(format!("Could not read DOCX content: {error}")))?;
+        .map_err(|error| APIError::Message(format!("Could not read DOCX content: {error}")))?;
     let mut xml = String::new();
     entry
         .by_ref()
         .take(16 * 1024 * 1024)
         .read_to_string(&mut xml)
-        .map_err(|error| ApiError::Message(format!("Could not extract DOCX content: {error}")))?;
+        .map_err(|error| APIError::Message(format!("Could not extract DOCX content: {error}")))?;
 
     let mut sections: Vec<(String, Vec<String>)> = Vec::new();
     let mut current_heading = "Document".to_owned();
@@ -56,15 +56,15 @@ pub(super) fn prepare_docx_sections(
 pub(super) fn prepare_zip_sections(
     path: &Path,
     section_kind: &str,
-) -> ApiResult<(Vec<PreparedDocumentSection>, bool)> {
+) -> APIResult<(Vec<PreparedDocumentSection>, bool)> {
     let file = fs::File::open(path)
-        .map_err(|error| ApiError::Message(format!("Could not open document package: {error}")))?;
+        .map_err(|error| APIError::Message(format!("Could not open document package: {error}")))?;
     let mut archive = ZipArchive::new(file)
-        .map_err(|error| ApiError::Message(format!("Could not read document package: {error}")))?;
+        .map_err(|error| APIError::Message(format!("Could not read document package: {error}")))?;
     let mut candidates = Vec::new();
     for index in 0..archive.len() {
         let entry = archive.by_index(index).map_err(|error| {
-            ApiError::Message(format!("Could not inspect document package: {error}"))
+            APIError::Message(format!("Could not inspect document package: {error}"))
         })?;
         let name = entry.name().to_ascii_lowercase();
         let include = match section_kind {
@@ -89,7 +89,7 @@ pub(super) fn prepare_zip_sections(
         .enumerate()
     {
         let mut entry = archive.by_index(index).map_err(|error| {
-            ApiError::Message(format!("Could not read document section: {error}"))
+            APIError::Message(format!("Could not read document section: {error}"))
         })?;
         let mut xml = String::new();
         entry
@@ -97,7 +97,7 @@ pub(super) fn prepare_zip_sections(
             .take(4 * 1024 * 1024)
             .read_to_string(&mut xml)
             .map_err(|error| {
-                ApiError::Message(format!("Could not extract document section: {error}"))
+                APIError::Message(format!("Could not extract document section: {error}"))
             })?;
         sections.push(PreparedDocumentSection {
             kind: section_kind.to_owned(),

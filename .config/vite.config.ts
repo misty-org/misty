@@ -101,8 +101,8 @@ export default defineConfig(({ command, mode }) => {
   const tauriDevHost = env.TAURI_DEV_HOST;
   const desktopDevPort = Number(env.MISTY_DESKTOP_DEV_PORT ?? 5173);
   const frozen = env.MISTY_DEV_FROZEN === "1";
-  const accountApiProxyTarget = env.MISTY_ACCOUNT_API_PROXY_TARGET?.trim();
-  const publicApiUrl = (env.MISTY_PUBLIC_API_URL ?? env.VITE_MISTY_PUBLIC_API_URL)?.trim();
+  const accountAPIProxyTarget = env.MISTY_ACCOUNT_API_PROXY_TARGET?.trim();
+  const publicAPIUrl = (env.MISTY_PUBLIC_API_URL ?? env.VITE_MISTY_PUBLIC_API_URL)?.trim();
   const isDev =
     command === "serve" || mode.includes("dev") || process.env.NODE_ENV !== "production";
   const defaultPublicUrl = isDev ? "http://localhost:5174" : "";
@@ -128,7 +128,7 @@ export default defineConfig(({ command, mode }) => {
         ["darwin", "macos"].includes(process.env.TAURI_ENV_PLATFORM || process.platform),
       ),
       ...publicAppEnv(env),
-      "import.meta.env.VITE_MISTY_PUBLIC_API_URL": JSON.stringify(publicApiUrl ?? ""),
+      "import.meta.env.VITE_MISTY_PUBLIC_API_URL": JSON.stringify(publicAPIUrl ?? ""),
       "import.meta.env.VITE_MISTY_PUBLIC_URL": JSON.stringify(publicUrl ?? ""),
       "import.meta.env.MISTY_APP_VERSION": JSON.stringify(appVersion),
     },
@@ -212,10 +212,10 @@ export default defineConfig(({ command, mode }) => {
       host: tauriDevHost ?? "127.0.0.1",
       port: desktopDevPort,
       strictPort: true,
-      proxy: accountApiProxyTarget
+      proxy: accountAPIProxyTarget
         ? {
             "/api": {
-              target: accountApiProxyTarget,
+              target: accountAPIProxyTarget,
               changeOrigin: true,
             },
           }

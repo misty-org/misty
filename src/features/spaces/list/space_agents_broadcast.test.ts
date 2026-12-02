@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/features/agents", () => ({}));
-vi.mock("../components/space-row/use_window_space", () => ({}));
-vi.mock("../overview/use_space_item_creator", () => ({}));
+vi.mock("@/features/spaces/components/space-row/use_window_space", () => ({}));
+vi.mock("@/features/spaces/overview/use_space_item_creator", () => ({}));
 vi.mock("./create_spaces_realtime_actions", () => ({
   createSpacesRealtimeActions: () => ({}),
   resetSpacesRealtimeRuntime: () => {},

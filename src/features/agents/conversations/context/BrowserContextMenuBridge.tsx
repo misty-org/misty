@@ -1,5 +1,5 @@
-import { needsDefaultEngine, openEngineSettings } from "../../engines/engine_needed";
-import { ErrorNotice } from "../ErrorNotice";
+import { needsDefaultEngine, openEngineSettings } from "@/features/agents/engines/engine_needed";
+import { ErrorNotice } from "@/features/agents/conversations/ErrorNotice";
 import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { invoke } from "@tauri-apps/api/core";

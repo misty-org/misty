@@ -40,7 +40,7 @@ vi.mock("@/features/spaces/file-manager/file_drag", () => ({ readItem: mocks.rea
 vi.mock("@/features/spaces/file-manager/model", () => ({ localPath: mocks.localPath }));
 
 function ask(request: Record<string, unknown>) {
-  const answer = vi.fn(() => useFilePickRequest.setState({ request: null }));
+  const answer = vi.fn((_picked: unknown) => useFilePickRequest.setState({ request: null }));
   act(() => useFilePickRequest.setState({ request: { id: 1, answer, ...request } as never }));
   return answer;
 }

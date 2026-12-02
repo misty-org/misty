@@ -11,8 +11,9 @@ import {
 vi.mock("@/shared/platform/native_invoke", async () => ({
   invoke: (await import("@/features/spaces/file-manager/tests/native")).invoke,
 }));
-vi.mock("@tauri-apps/api/webview", async () =>
-  (await import("@/features/spaces/file-manager/tests/native")).webview,
+vi.mock(
+  "@tauri-apps/api/webview",
+  async () => (await import("@/features/spaces/file-manager/tests/native")).webview,
 );
 const tauri = vi.hoisted(() => ({ on: true }));
 vi.mock("@/shared/platform/tauri", () => ({
@@ -31,8 +32,8 @@ import {
   sourceThumbnailUrl,
   thumbnailUrl,
 } from "./disk";
-import { albumsApi, captionsApi } from "./albums";
-import { sourcesApi } from "./sources";
+import { albumsAPI, captionsAPI } from "./albums";
+import { sourcesAPI } from "./sources";
 
 beforeEach(() => {
   resetNative();
@@ -209,13 +210,13 @@ describe("disk", () => {
   it("builds addresses for files, thumbnails and frames", () => {
     expect(thumbnailUrl("/a.png", 7, 128)).toBe("misty-disk:///a.png?kind=thumbnail&size=128&v=7");
     expect(fileUrl("/a.png", 7)).toBe("misty-disk:///a.png?kind=file&v=7");
-    expect(frameUrl("/a.mov", 2, 7, 64)).toBe(
-      "misty-disk:///a.mov?kind=frame&n=2&size=64&v=7",
-    );
+    expect(frameUrl("/a.mov", 2, 7, 64)).toBe("misty-disk:///a.mov?kind=frame&n=2&size=64&v=7");
     expect(sourceThumbnailUrl("s", "x/y.png", "e1", 64)).toBe(
       "misty-disk:///x/y.png?kind=thumbnail&size=64&v=e1&source=s",
     );
-    expect(sourceFileUrl("s", "x/y.png", "e1")).toBe("misty-disk:///x/y.png?kind=file&v=e1&source=s");
+    expect(sourceFileUrl("s", "x/y.png", "e1")).toBe(
+      "misty-disk:///x/y.png?kind=file&v=e1&source=s",
+    );
   });
 
   it("reads when a command needs the person's OK first", () => {
@@ -257,103 +258,103 @@ describe("file events", () => {
 describe("sources and albums", () => {
   it("sends each places command with its arguments", async () => {
     const commands: [Promise<unknown>, string, Record<string, unknown>][] = [
-      [sourcesApi.places(), "sources_places", {}],
-      [sourcesApi.addFolder("/a", true), "sources_add_folder", { path: "/a", contents: true }],
+      [sourcesAPI.places(), "sources_places", {}],
+      [sourcesAPI.addFolder("/a", true), "sources_add_folder", { path: "/a", contents: true }],
       [
-        sourcesApi.addCloud({ service: "s3", name: "B" }),
+        sourcesAPI.addCloud({ service: "s3", name: "B" }),
         "sources_add_cloud",
         { request: { service: "s3", name: "B" } },
       ],
       [
-        sourcesApi.cloudSignIn({ service: "gdrive", name: "D" }),
+        sourcesAPI.cloudSignIn({ service: "gdrive", name: "D" }),
         "sources_cloud_sign_in",
         { request: { service: "gdrive", name: "D" } },
       ],
-      [sourcesApi.cloudOffered(), "sources_cloud_offered", {}],
-      [sourcesApi.sftpServerKey("h:22"), "sources_sftp_server_key", { endpoint: "h:22" }],
-      [sourcesApi.sftpTrust("h", 22, "k"), "sources_sftp_trust", { host: "h", port: 22, key: "k" }],
-      [sourcesApi.remove("s"), "sources_remove", { id: "s" }],
-      [sourcesApi.rescan("s"), "sources_rescan", { id: "s" }],
+      [sourcesAPI.cloudOffered(), "sources_cloud_offered", {}],
+      [sourcesAPI.sftpServerKey("h:22"), "sources_sftp_server_key", { endpoint: "h:22" }],
+      [sourcesAPI.sftpTrust("h", 22, "k"), "sources_sftp_trust", { host: "h", port: 22, key: "k" }],
+      [sourcesAPI.remove("s"), "sources_remove", { id: "s" }],
+      [sourcesAPI.rescan("s"), "sources_rescan", { id: "s" }],
       [
-        sourcesApi.set("s", { shared: true }),
+        sourcesAPI.set("s", { shared: true }),
         "sources_set",
         { id: "s", contents: null, shared: true, name: null, versions: null, peerWrites: null },
       ],
-      [sourcesApi.listDir("s", "p"), "sources_list_dir", { id: "s", path: "p" }],
+      [sourcesAPI.listDir("s", "p"), "sources_list_dir", { id: "s", path: "p" }],
       [
-        sourcesApi.read("s", "p", 0, 10),
+        sourcesAPI.read("s", "p", 0, 10),
         "sources_read",
         { id: "s", path: "p", offset: 0, length: 10 },
       ],
-      [sourcesApi.openCopy("s", "p"), "sources_open_copy", { id: "s", path: "p" }],
+      [sourcesAPI.openCopy("s", "p"), "sources_open_copy", { id: "s", path: "p" }],
       [
-        sourcesApi.create("s", "f", "n", "file"),
+        sourcesAPI.create("s", "f", "n", "file"),
         "sources_create",
         { id: "s", folder: "f", name: "n", kind: "file" },
       ],
-      [sourcesApi.rename("s", "p", "n"), "sources_rename", { id: "s", path: "p", name: "n" }],
+      [sourcesAPI.rename("s", "p", "n"), "sources_rename", { id: "s", path: "p", name: "n" }],
       [
-        sourcesApi.transfer({ direction: "download", source: "s", paths: [], dir: "/d" }, "op"),
+        sourcesAPI.transfer({ direction: "download", source: "s", paths: [], dir: "/d" }, "op"),
         "sources_transfer",
         { direction: { direction: "download", source: "s", paths: [], dir: "/d" }, opId: "op" },
       ],
-      [sourcesApi.media("s", "p"), "sources_media", { id: "s", path: "p" }],
-      [sourcesApi.byDate("s"), "sources_by_date", { id: "s" }],
-      [sourcesApi.transcribe("s", "p"), "sources_transcribe", { id: "s", path: "p" }],
-      [sourcesApi.transcript("s", "p"), "sources_transcript", { id: "s", path: "p" }],
-      [sourcesApi.setTags("s", ["p"], []), "sources_set_tags", { id: "s", paths: ["p"], tags: [] }],
-      [sourcesApi.tagged("Red"), "sources_tagged", { name: "Red" }],
-      [sourcesApi.tagNames(), "sources_tag_names", {}],
-      [sourcesApi.syncRules(), "sources_sync_rules", {}],
+      [sourcesAPI.media("s", "p"), "sources_media", { id: "s", path: "p" }],
+      [sourcesAPI.byDate("s"), "sources_by_date", { id: "s" }],
+      [sourcesAPI.transcribe("s", "p"), "sources_transcribe", { id: "s", path: "p" }],
+      [sourcesAPI.transcript("s", "p"), "sources_transcript", { id: "s", path: "p" }],
+      [sourcesAPI.setTags("s", ["p"], []), "sources_set_tags", { id: "s", paths: ["p"], tags: [] }],
+      [sourcesAPI.tagged("Red"), "sources_tagged", { name: "Red" }],
+      [sourcesAPI.tagNames(), "sources_tag_names", {}],
+      [sourcesAPI.syncRules(), "sources_sync_rules", {}],
       [
-        sourcesApi.syncAdd("a", "p", "b", "q"),
+        sourcesAPI.syncAdd("a", "p", "b", "q"),
         "sources_sync_add",
         { from: "a", fromPath: "p", to: "b", toPath: "q" },
       ],
-      [sourcesApi.syncRun("r"), "sources_sync_run", { id: "r" }],
-      [sourcesApi.syncRemove("r"), "sources_sync_remove", { id: "r" }],
+      [sourcesAPI.syncRun("r"), "sources_sync_run", { id: "r" }],
+      [sourcesAPI.syncRemove("r"), "sources_sync_remove", { id: "r" }],
       [
-        sourcesApi.trashDuplicates({ source: "a", path: "p" }, []),
+        sourcesAPI.trashDuplicates({ source: "a", path: "p" }, []),
         "sources_trash_duplicates",
         { keep: { source: "a", path: "p" }, remove: [] },
       ],
-      [sourcesApi.copies(), "sources_copies", { id: null }],
-      [sourcesApi.duplicates(), "sources_duplicates", {}],
-      [sourcesApi.copiesOf("p"), "sources_copies_of", { id: null, path: "p" }],
-      [sourcesApi.sizeTree("s", "p"), "sources_size_tree", { id: "s", path: "p" }],
-      [sourcesApi.trash("s", ["p"]), "sources_trash", { id: "s", paths: ["p"] }],
-      [sourcesApi.transcribed(["p"]), "sources_transcribed", { paths: ["p"] }],
-      [sourcesApi.pictureLabels("p"), "sources_picture_labels", { path: "p", source: null }],
+      [sourcesAPI.copies(), "sources_copies", { id: null }],
+      [sourcesAPI.duplicates(), "sources_duplicates", {}],
+      [sourcesAPI.copiesOf("p"), "sources_copies_of", { id: null, path: "p" }],
+      [sourcesAPI.sizeTree("s", "p"), "sources_size_tree", { id: "s", path: "p" }],
+      [sourcesAPI.trash("s", ["p"]), "sources_trash", { id: "s", paths: ["p"] }],
+      [sourcesAPI.transcribed(["p"]), "sources_transcribed", { paths: ["p"] }],
+      [sourcesAPI.pictureLabels("p"), "sources_picture_labels", { path: "p", source: null }],
       [
-        sourcesApi.meaning("q", null),
+        sourcesAPI.meaning("q", null),
         "sources_meaning_search",
         { query: "q", source: null, limit: 30 },
       ],
       [
-        sourcesApi.search("q", { source: "s" }),
+        sourcesAPI.search("q", { source: "s" }),
         "sources_search",
         { query: "q", folder: null, source: "s", path: null, limit: 50 },
       ],
-      [sourcesApi.computers(), "computers_list", {}],
+      [sourcesAPI.computers(), "computers_list", {}],
       [
-        sourcesApi.addComputerSource("d", "s", "n"),
+        sourcesAPI.addComputerSource("d", "s", "n"),
         "computers_add_source",
         { device: "d", source: "s", name: "n" },
       ],
       [
-        sourcesApi.sendToComputer("/a", "d", "s", "f"),
+        sourcesAPI.sendToComputer("/a", "d", "s", "f"),
         "files_send_to_computer",
         { path: "/a", device: "d", source: "s", folder: "f" },
       ],
-      [albumsApi.list(), "albums_list", {}],
-      [albumsApi.create("A"), "albums_create", { name: "A" }],
-      [albumsApi.rename("1", "B"), "albums_rename", { id: "1", name: "B" }],
-      [albumsApi.remove("1"), "albums_delete", { id: "1" }],
-      [albumsApi.add("1", []), "albums_add", { id: "1", items: [] }],
-      [albumsApi.take("1", []), "albums_remove", { id: "1", items: [] }],
-      [albumsApi.items("1"), "albums_items", { id: "1" }],
-      [albumsApi.located(), "photos_on_map", {}],
-      [captionsApi.caption("/a.png"), "picture_caption", { path: "/a.png", source: null }],
+      [albumsAPI.list(), "albums_list", {}],
+      [albumsAPI.create("A"), "albums_create", { name: "A" }],
+      [albumsAPI.rename("1", "B"), "albums_rename", { id: "1", name: "B" }],
+      [albumsAPI.remove("1"), "albums_delete", { id: "1" }],
+      [albumsAPI.add("1", []), "albums_add", { id: "1", items: [] }],
+      [albumsAPI.take("1", []), "albums_remove", { id: "1", items: [] }],
+      [albumsAPI.items("1"), "albums_items", { id: "1" }],
+      [albumsAPI.located(), "photos_on_map", {}],
+      [captionsAPI.caption("/a.png"), "picture_caption", { path: "/a.png", source: null }],
     ];
     await Promise.all(commands.map(([done]) => done));
     for (const [, command, args] of commands) expect(sent(command), command).toContainEqual(args);

@@ -266,10 +266,7 @@ pub(crate) enum Input {
     Error(String),
 }
 
-#[cfg_attr(
-    not(any(target_os = "macos", windows)),
-    allow(dead_code)
-)]
+#[cfg_attr(not(any(target_os = "macos", windows)), allow(dead_code))]
 fn dispatch(input: Input) {
     let Ok(mut state) = hub().lock() else { return };
     let broadcast = |state: &Hub, event: HotkeyEvent| {

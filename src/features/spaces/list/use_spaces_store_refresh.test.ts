@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const apiMocks = vi.hoisted(() => ({ snapshot: vi.fn(), members: vi.fn() }));
 
 vi.mock("@/features/spaces/api/api", () => ({
-  resolveSpacesApiBase: vi.fn(async () => "http://localhost:8081/api"),
+  resolveSpacesAPIBase: vi.fn(async () => "http://localhost:8081/api"),
   SpaceRequestError: class SpaceRequestError extends Error {
     constructor(
       message: string,
@@ -15,7 +15,7 @@ vi.mock("@/features/spaces/api/api", () => ({
       this.name = "SpaceRequestError";
     }
   },
-  spacesApi: { snapshot: apiMocks.snapshot, members: apiMocks.members },
+  spacesAPI: { snapshot: apiMocks.snapshot, members: apiMocks.members },
 }));
 
 import { SpaceRequestError } from "@/features/spaces/api/api";

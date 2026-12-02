@@ -110,7 +110,14 @@ fn pulse_phase() -> f64 {
     millis as f64 / 1000.0
 }
 
-fn breathe(layer: &CALayer, key: &str, from: &AnyObject, to: &AnyObject, duration: f64, on_clock: bool) {
+fn breathe(
+    layer: &CALayer,
+    key: &str,
+    from: &AnyObject,
+    to: &AnyObject,
+    duration: f64,
+    on_clock: bool,
+) {
     let key = NSString::from_str(key);
     let animation = CABasicAnimation::animationWithKeyPath(Some(&key));
     // SAFETY: plain value setters on a fresh animation.
@@ -188,9 +195,30 @@ impl MistView {
             wide.removeAllAnimations();
             return;
         }
-        breathe(near, "shadowOpacity", &number(0.3), &number(1.0), PULSE_HALF, true);
-        breathe(near, "shadowRadius", &number(14.0), &number(30.0), PULSE_HALF, true);
-        breathe(wide, "shadowOpacity", &number(0.12), &number(0.42), PULSE_HALF, true);
+        breathe(
+            near,
+            "shadowOpacity",
+            &number(0.3),
+            &number(1.0),
+            PULSE_HALF,
+            true,
+        );
+        breathe(
+            near,
+            "shadowRadius",
+            &number(14.0),
+            &number(30.0),
+            PULSE_HALF,
+            true,
+        );
+        breathe(
+            wide,
+            "shadowOpacity",
+            &number(0.12),
+            &number(0.42),
+            PULSE_HALF,
+            true,
+        );
         // SAFETY: plain value constructors.
         let (left, right) = unsafe {
             (

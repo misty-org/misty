@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { TooltipProvider } from "@misty/ui";
 import type { FormEvent } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { SpaceMember, SpaceMessage } from "../../api/dto/entities";
+import type { SpaceMember, SpaceMessage } from "@/features/spaces/api/dto/entities";
 
 const api = vi.hoisted(() => ({
   session: 0,
@@ -11,15 +11,15 @@ const api = vi.hoisted(() => ({
   discardUnsentAttachment: vi.fn(async () => undefined),
 }));
 
-vi.mock("../../api/api", async (original) => ({
+vi.mock("@/features/spaces/api/api", async (original) => ({
   ...(await original<object>()),
-  spacesApi: api,
+  spacesAPI: api,
 }));
 vi.mock("@/api/client/session", async (original) => ({
   ...(await original<object>()),
-  readApiSessionGeneration: () => api.session,
+  readAPISessionGeneration: () => api.session,
 }));
-vi.mock("../emoji/ChatEmojiPicker", () => ({
+vi.mock("@/features/spaces/chat/emoji/ChatEmojiPicker", () => ({
   ChatEmojiPicker: (props: { children: unknown; onSelect(emoji: string): void }) => (
     <>
       {props.children as never}
@@ -59,8 +59,8 @@ vi.mock("./SpaceChatPicker", () => ({
   ),
 }));
 
-import { useChatSuggestions } from "../hooks/use_chat_suggestions";
-import { useComposerInput } from "../hooks/use_composer_input";
+import { useChatSuggestions } from "@/features/spaces/chat/hooks/use_chat_suggestions";
+import { useComposerInput } from "@/features/spaces/chat/hooks/use_composer_input";
 import { SpaceChatComposer } from "./SpaceChatComposer";
 import { useSpaceChatDraft, type SpaceChatDraft } from "./use_space_chat_draft";
 
@@ -70,7 +70,18 @@ const members = [
   { user_id: "bo", name: "Bo", email: "bo@example.com" },
 ] as SpaceMember[];
 
-const messages = [{ id: "m1", sender_name: "Ana", text: "Hi" }] as SpaceMessage[];
+const messages: SpaceMessage[] = [
+  {
+    seq: 1,
+    id: "m1",
+    space_id: "space-1",
+    sender_user_id: "ana",
+    sender_name: "Ana",
+    sender_kind: "person",
+    content: [{ type: "text", text: "Hi" }],
+    created_at: "2026-11-01T00:00:00Z",
+  },
+];
 
 type Options = {
   canWrite?: boolean;
@@ -82,13 +93,15 @@ type Options = {
 
 const seen = { draft: null as SpaceChatDraft | null };
 
-function Harness(props: Options & {
-  onSubmit(event: FormEvent): void;
-  onOpenPicker(source: string): void;
-  onClosePicker(): void;
-  stop(): void;
-  onTextInput(value: string): void;
-}) {
+function Harness(
+  props: Options & {
+    onSubmit(event: FormEvent): void;
+    onOpenPicker(source: string): void;
+    onClosePicker(): void;
+    stop(): void;
+    onTextInput(value: string): void;
+  },
+) {
   const draft = useSpaceChatDraft("space-1", "conversation-1");
   seen.draft = draft;
   const suggestions = useChatSuggestions({
@@ -114,7 +127,13 @@ function Harness(props: Options & {
       draft={draft}
       suggestions={suggestions}
       input={input}
-      typing={{ label: props.typingLabel ?? "", stop: props.stop, onTextInput: props.onTextInput } as never}
+      typing={
+        {
+          label: props.typingLabel ?? "",
+          stop: props.stop,
+          onTextInput: props.onTextInput,
+        } as never
+      }
       messages={messages}
       pickerOpen={props.pickerOpen ?? false}
       pickerSource="files"
@@ -322,12 +341,9 @@ describe("replying and attaching", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Choose notes" }));
     await screen.findByText("notes.txt");
-    expect(api.uploadLibraryPath).toHaveBeenCalledWith(
-      "space-1",
-      "/home/notes.txt",
-      "attachment",
-      { conversationId: "conversation-1" },
-    );
+    expect(api.uploadLibraryPath).toHaveBeenCalledWith("space-1", "/home/notes.txt", "attachment", {
+      conversationId: "conversation-1",
+    });
     fireEvent.click(screen.getByRole("button", { name: "Choose plan" }));
     screen.getByText("Launch plan");
     expect(screen.getByRole("dialog", { name: "Pick from files" }).textContent).toContain(

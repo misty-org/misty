@@ -2,7 +2,7 @@ import type * as AppZoom from "@/shared/hooks/use_app_zoom";
 import { act, cleanup, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import macosConfig from "../../../src-tauri/tauri.macos.conf.json";
-import { App } from "../App";
+import { App } from "@/app/App";
 import { appZoomRenderScale } from "@/shared/hooks/use_app_zoom";
 import { NativeWindowSetup } from "./NativeWindowSetup";
 const mocks = vi.hoisted(() => ({
@@ -39,7 +39,7 @@ vi.mock("@tauri-apps/api/webview", () => ({
 vi.mock("@/shared/platform/os", () => ({
   platform: mocks.platform,
 }));
-vi.mock("../Router", () => ({
+vi.mock("@/app/Router", () => ({
   AppRouter: () => null,
 }));
 beforeEach(() => {

@@ -21,8 +21,8 @@ const m = vi.hoisted(() => ({
 }));
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: m.invoke }));
-vi.mock("../runs/invocations/api", () => ({
-  aiSurfaceApi: { pauseInvocation: m.pause, resumeInvocation: m.resume },
+vi.mock("@/features/agents/runs/invocations/api", () => ({
+  aiSurfaceAPI: { pauseInvocation: m.pause, resumeInvocation: m.resume },
 }));
 vi.mock("@/features/browser", () => ({
   BrowserNavigationButtons: (props: {
@@ -32,26 +32,40 @@ vi.mock("@/features/browser", () => ({
     reloadDisabled: boolean;
   }) => (
     <>
-      <button type="button" onClick={() => props.onTravel(-1)}>Back</button>
-      <button type="button" onClick={() => props.onTravel(1)}>Forward</button>
-      <button type="button" onClick={props.onStop}>Stop</button>
-      <button type="button" disabled={props.reloadDisabled} onClick={props.onReload}>Reload</button>
+      <button type="button" onClick={() => props.onTravel(-1)}>
+        Back
+      </button>
+      <button type="button" onClick={() => props.onTravel(1)}>
+        Forward
+      </button>
+      <button type="button" onClick={props.onStop}>
+        Stop
+      </button>
+      <button type="button" disabled={props.reloadDisabled} onClick={props.onReload}>
+        Reload
+      </button>
     </>
   ),
 }));
 vi.mock("./AgentBrowserStage", () => ({
-  AgentBrowserStage: (props: { locked: boolean }) => <div>Stage {props.locked ? "locked" : "open"}</div>,
+  AgentBrowserStage: (props: { locked: boolean }) => (
+    <div>Stage {props.locked ? "locked" : "open"}</div>
+  ),
 }));
 vi.mock("./AgentBrowserTabs", () => ({ AgentBrowserTabs: () => <div>Tabs</div> }));
 vi.mock("./AgentViewSwitcher", () => ({ AgentViewSwitcher: () => <div>Views</div> }));
-vi.mock("../tabs/agent_person_tabs", () => ({ navigateShownTab: m.navigate }));
-vi.mock("../tabs/agent_tabs", () => ({ agentTab: (scope: string) => m.tabs.get(scope) }));
-vi.mock("../browser-log/BrowserLog", () => ({
+vi.mock("@/features/agents/tabs/agent_person_tabs", () => ({ navigateShownTab: m.navigate }));
+vi.mock("@/features/agents/tabs/agent_tabs", () => ({
+  agentTab: (scope: string) => m.tabs.get(scope),
+}));
+vi.mock("@/features/agents/browser-log/BrowserLog", () => ({
   BrowserLog: (props: { runId: string }) => <div>Log of {props.runId}</div>,
 }));
 vi.mock("./PickedElementCard", () => ({
   PickedElementCard: (props: { onSend(): void }) => (
-    <button type="button" onClick={props.onSend}>Send element</button>
+    <button type="button" onClick={props.onSend}>
+      Send element
+    </button>
   ),
 }));
 vi.mock("./use_element_pick", () => ({ useElementPick: () => m.pick }));
@@ -59,9 +73,13 @@ vi.mock("./use_element_pick", () => ({ useElementPick: () => m.pick }));
 import { NoticeViewport } from "@misty/ui";
 import { AgentBrowser } from "./AgentBrowser";
 import { useAgentBrowser } from "./agent_browser_store";
-import { useBrowserLog } from "../browser-log/browser_log_store";
+import { useBrowserLog } from "@/features/agents/browser-log/browser_log_store";
 
-function seed(status: "working" | "done" = "working", url = "https://www.example.com/a", extra = {}) {
+function seed(
+  status: "working" | "done" = "working",
+  url = "https://www.example.com/a",
+  extra = {},
+) {
   useAgentBrowser.setState({
     chats: {
       c1: {
@@ -69,7 +87,15 @@ function seed(status: "working" | "done" = "working", url = "https://www.example
         expanded: true,
         shownView: "v1",
         views: [
-          { id: "v1", label: "Research", taskId: "t", tabs: ["s1"], shownScope: "s1", status, lastActed: 0 },
+          {
+            id: "v1",
+            label: "Research",
+            taskId: "t",
+            tabs: ["s1"],
+            shownScope: "s1",
+            status,
+            lastActed: 0,
+          },
         ],
         ...extra,
       },

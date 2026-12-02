@@ -13,9 +13,9 @@ vi.mock("@/native/invoke", () => ({
 }));
 
 import { sessionMessages, syncChat } from "./engine_session_import";
-import { useMistyStore } from "../../state/use_misty_store";
+import { useMistyStore } from "@/features/agents/conversations/state/use_misty_store";
 import type { EngineHistoryMessage } from "./engine_history";
-import type { GlobalAiConversation } from "../../state/conversation_types";
+import type { GlobalAiConversation } from "@/features/agents/conversations/state/conversation_types";
 
 let seq = 0;
 const row = (role: string, text: string, extra: Partial<EngineHistoryMessage> = {}) => ({
@@ -62,7 +62,12 @@ describe("an engine's own session read into a chat", () => {
     });
     expect(messages[1]!.progress).toEqual([
       { type: "note", text: "Checking the logs." },
-      expect.objectContaining({ type: "tool", name: "Bash", args: { command: "npm test" }, durationMs: 900 }),
+      expect.objectContaining({
+        type: "tool",
+        name: "Bash",
+        args: { command: "npm test" },
+        durationMs: 900,
+      }),
     ]);
   });
 
@@ -122,8 +127,20 @@ describe("syncing a chat with its engine session", () => {
     useMistyStore.setState({
       conversations: [
         chat([
-          { id: "u1", role: "user", mode: "ask", content: "Fix the build", createdAt: "2026-11-30T10:00:01Z" },
-          { id: "r1", role: "assistant", mode: "ask", content: "Done", createdAt: "2026-11-30T10:00:02Z" },
+          {
+            id: "u1",
+            role: "user",
+            mode: "ask",
+            content: "Fix the build",
+            createdAt: "2026-11-30T10:00:01Z",
+          },
+          {
+            id: "r1",
+            role: "assistant",
+            mode: "ask",
+            content: "Done",
+            createdAt: "2026-11-30T10:00:02Z",
+          },
         ]),
       ],
     });

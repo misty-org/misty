@@ -2,7 +2,7 @@ import { refreshCachedResource, useCachedResource } from "@/api/cache/cached_res
 import { OFFERED_ENGINES } from "@/features/engine-config/channels";
 import { invoke } from "@/native/invoke";
 import { spaceWindow } from "@/features/app-windows";
-import { agentAccountId } from "../personal/agent_account";
+import { agentAccountId } from "@/features/agents/personal/agent_account";
 import { modelName, rememberModelNames } from "./model_names";
 
 export interface EngineInfo {

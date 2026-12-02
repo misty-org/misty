@@ -26,8 +26,8 @@ import {
   ENGINE_NAMES,
   OFFERED_ENGINES,
   type EngineId,
-} from "../channels/engines";
-import { cliApi, type CliRemoveKind, type CliVersionStatus } from "./api";
+} from "@/features/engine-config/channels/engines";
+import { cliAPI, type CliRemoveKind, type CliVersionStatus } from "./api";
 import { CliUpdateDialog } from "./CliUpdateDialog";
 import { SignInButton } from "./SignInButton";
 import { SignInDialog } from "./SignInDialog";
@@ -201,7 +201,7 @@ function CliRow({ engine }: { engine: EngineId }) {
         what={uninstallText(removing.kind, name)}
         confirmLabel="Uninstall"
         onConfirm={async () => {
-          await cliApi.remove(engine);
+          await cliAPI.remove(engine);
           await refreshCliStatus(engine);
         }}
       />

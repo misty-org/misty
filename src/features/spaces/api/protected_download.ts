@@ -1,10 +1,10 @@
 import { httpRequest } from "@/api/client/http";
-import { readApiAuthToken, readApiSessionGeneration } from "@/api/client/session";
+import { readAPIAuthToken, readAPISessionGeneration } from "@/api/client/session";
 import { readDownloadBlob } from "./signed_download";
 import { addRequestCorrelation } from "@/shared/platform/request_correlation";
 import {
   assertStableSpaceAccount,
-  resolveSpacesApiBase,
+  resolveSpacesAPIBase,
   spaceErrorMessage,
   SpaceRequestError,
 } from "./api";
@@ -25,10 +25,10 @@ export async function downloadProtectedFile(
 }
 
 export async function fetchProtectedBlob(path: string, init?: RequestInit): Promise<Blob> {
-  const accountGeneration = readApiSessionGeneration();
+  const accountGeneration = readAPISessionGeneration();
   assertStableSpaceAccount(accountGeneration);
-  const base = await resolveSpacesApiBase();
-  const token = await readApiAuthToken();
+  const base = await resolveSpacesAPIBase();
+  const token = await readAPIAuthToken();
   assertStableSpaceAccount(accountGeneration);
   const headers = addRequestCorrelation(new Headers(init?.headers));
   if (token) headers.set("Authorization", `Bearer ${token}`);

@@ -85,7 +85,10 @@ pub fn hearing(id: &str) -> Option<HearingEntry> {
 }
 
 fn vad_entry() -> Option<SupportEntry> {
-    catalog().support.into_iter().find(|entry| entry.role == "vad")
+    catalog()
+        .support
+        .into_iter()
+        .find(|entry| entry.role == "vad")
 }
 
 fn models_dir() -> Option<PathBuf> {

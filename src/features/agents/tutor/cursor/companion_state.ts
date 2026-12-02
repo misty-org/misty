@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import type { Presentation } from "./protocol";
-import type { MistyState } from "../../conversations/state/misty_state";
+import type { MistyState } from "@/features/agents/conversations/state/misty_state";
 export interface CompanionSubmission {
   prompt: string;
   attachments?: Parameters<MistyState["submitAnswer"]>[1];

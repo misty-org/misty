@@ -1,6 +1,6 @@
 import { expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({ call: vi.fn() }));
-vi.mock("../engines/misty_calls", () => ({ screenModelOnEngine: mocks.call }));
+vi.mock("@/features/agents/engines/misty_calls", () => ({ screenModelOnEngine: mocks.call }));
 import { screenModelClient, screenModelConfig } from "./screen_model";
 
 it("sends every model call to the default engine", async () => {

@@ -11,7 +11,7 @@ import { Navigate, useLocation } from "react-router-dom";
 import { useAuth } from "@/features/account";
 import { isAuthPath, isSignedOutPath, routes } from "@/app/shell";
 import { useSetupStore } from "@/features/account";
-import { desktopRouteIdFromPath } from "../routing/navigation";
+import { desktopRouteIdFromPath } from "@/app/routing/navigation";
 import { UnsavedQuitGuard } from "@/features/app-windows";
 import { SpaceWindowBridge } from "@/features/spaces";
 import { accountScopeFor } from "@/features/app-windows";

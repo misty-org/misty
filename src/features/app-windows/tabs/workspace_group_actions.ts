@@ -1,6 +1,6 @@
 import type { StoreApi } from "zustand";
-import { dockTreeViews } from "../panes/dock_tree";
-import { layoutTabs } from "../panes/layout_tabs";
+import { dockTreeViews } from "@/features/app-windows/panes/dock_tree";
+import { layoutTabs } from "@/features/app-windows/panes/layout_tabs";
 import {
   addTabToGroup,
   groupTabs,
@@ -12,7 +12,7 @@ import {
   showGroupSideBySide,
   ungroup,
   updateGroup,
-} from "../panes/tab_groups";
+} from "@/features/app-windows/panes/tab_groups";
 import type { WorkspaceStore } from "./use_workspace_store";
 import type { WorkspaceLayout, WorkspaceView } from "./workspace_views";
 import { withLayout } from "./workspace_layout_update";

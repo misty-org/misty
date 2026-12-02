@@ -1,7 +1,7 @@
 use serde::Serialize;
 use tauri::State;
 
-use crate::app::error::ApiResult;
+use crate::app::error::APIResult;
 use crate::app::runtime::MistyRuntime;
 use database::environment::AppEnvironmentSnapshot;
 
@@ -15,7 +15,7 @@ pub struct AppSnapshot {
 }
 
 #[tauri::command]
-pub async fn app_snapshot(state: State<'_, MistyRuntime>) -> ApiResult<AppSnapshot> {
+pub async fn app_snapshot(state: State<'_, MistyRuntime>) -> APIResult<AppSnapshot> {
     Ok(AppSnapshot {
         app_name: "Misty",
         version: env!("CARGO_PKG_VERSION"),

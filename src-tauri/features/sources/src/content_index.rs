@@ -85,7 +85,10 @@ impl ContentIndex {
             _ => {
                 let _ = file_access::fs::remove_dir_all(dir);
                 file_access::fs::create_dir_all(dir)?;
-                (Index::create_in_dir(dir, schema).map_err(index_error)?, true)
+                (
+                    Index::create_in_dir(dir, schema).map_err(index_error)?,
+                    true,
+                )
             }
         };
         let reader = index
@@ -282,7 +285,10 @@ impl ContentIndex {
                     continue;
                 }
             }
-            if hits.iter().any(|hit| hit.source == source && hit.path == path) {
+            if hits
+                .iter()
+                .any(|hit| hit.source == source && hit.path == path)
+            {
                 continue;
             }
             let snippet = snippets.snippet_from_doc(&document);
@@ -292,7 +298,9 @@ impl ContentIndex {
                 path,
                 score,
                 snippet: snippet.fragment().trim().to_owned(),
-                at_ms: document.get_first(self.fields.at).and_then(|value| value.as_u64()),
+                at_ms: document
+                    .get_first(self.fields.at)
+                    .and_then(|value| value.as_u64()),
             });
             if hits.len() >= limit {
                 break;

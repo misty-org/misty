@@ -17,7 +17,7 @@ import {
   Switch,
   Text,
 } from "@misty/ui";
-import { currentSpaceKey } from "../../engines/engines_api";
+import { currentSpaceKey } from "@/features/agents/engines/engines_api";
 import { BranchCombobox } from "./BranchCombobox";
 import {
   defaultBaseRef,
@@ -28,7 +28,7 @@ import {
   suggestPrBranch,
 } from "./pr_input";
 import {
-  worktreeApi,
+  worktreeAPI,
   type PrPreview,
   type WorktreeCreateArgs,
   type WorktreeListing,
@@ -74,7 +74,7 @@ function usePrPreview(tab: SourceTab, folder: string, prNumber: number | null, p
         return;
       }
       lastKey.current = key;
-      void worktreeApi
+      void worktreeAPI
         .resolvePr(folder, prInput, suggested)
         .then((found) => {
           if (seq.current !== mine) return;

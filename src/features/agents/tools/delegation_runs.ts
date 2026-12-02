@@ -1,11 +1,14 @@
-import { aiSurfaceApi } from "../runs/invocations/api";
-import { readRunFollow } from "../runs/invocations/invocation_subscription";
-import { followLocalRunEvents, publishLocalRunEvent } from "../runs/local-run/local_run_events";
+import { aiSurfaceAPI } from "@/features/agents/runs/invocations/api";
+import { readRunFollow } from "@/features/agents/runs/invocations/invocation_subscription";
+import {
+  followLocalRunEvents,
+  publishLocalRunEvent,
+} from "@/features/agents/runs/local-run/local_run_events";
 import type {
   AgentSubagent,
   AiInvocationDeviceContext,
   AiInvocationEvent,
-} from "../runs/invocations/invocation_types";
+} from "@/features/agents/runs/invocations/invocation_types";
 import { invoke } from "@/native/invoke";
 import { buildDeviceJob, deviceJobMs, settleDeviceJob } from "./device_job";
 import { LocalToolRejected, type LocalToolHandler, type LocalToolRequest } from "./host";
@@ -68,7 +71,7 @@ async function startChild(
   task: Task,
   tab: AiInvocationDeviceContext | undefined,
 ): Promise<string> {
-  const created = await aiSurfaceApi.createInvocation({
+  const created = await aiSurfaceAPI.createInvocation({
     mode: "drawer",
     surfaceId: "global",
     trigger: "delegated",

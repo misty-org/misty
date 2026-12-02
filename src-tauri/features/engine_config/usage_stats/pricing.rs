@@ -350,10 +350,7 @@ pub async fn update() -> Result<PriceInfo, String> {
     .map_err(|e| format!("price update task: {e}"))?
 }
 
-pub fn build_cache_text(
-    raw: &serde_json::Value,
-    snapshot_date: &str,
-) -> Result<String, String> {
+pub fn build_cache_text(raw: &serde_json::Value, snapshot_date: &str) -> Result<String, String> {
     let models = compact_litellm(raw);
     if models.len() < MIN_MODELS {
         return Err(format!(
@@ -371,8 +368,7 @@ pub fn build_cache_text(
 
 fn write_atomically(path: &Path, bytes: &[u8]) -> Result<(), String> {
     let text = std::str::from_utf8(bytes).map_err(|e| format!("encode price table: {e}"))?;
-    crate::support::atomic_write(path, text)
-        .map_err(|e| format!("save price table: {e}"))
+    crate::support::atomic_write(path, text).map_err(|e| format!("save price table: {e}"))
 }
 
 async fn download() -> Result<Vec<u8>, String> {

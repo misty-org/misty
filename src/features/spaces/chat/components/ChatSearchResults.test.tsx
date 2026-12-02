@@ -1,27 +1,39 @@
-import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  renderHook,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { MemoryRouter, useLocation } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { SpaceConversation, SpaceMember, SpaceMessage } from "../../api/dto/entities";
+import type {
+  SpaceConversation,
+  SpaceMember,
+  SpaceMessage,
+} from "@/features/spaces/api/dto/entities";
 
 const search = vi.hoisted(() => ({ searchSpaceMessages: vi.fn() }));
 const api = vi.hoisted(() => ({ personAvatar: vi.fn(), threads: vi.fn() }));
 const ui = vi.hoisted(() => ({ notify: vi.fn() }));
 
-vi.mock("../../search/space_search", () => search);
-vi.mock("../../api/api", async (original) => ({
+vi.mock("@/features/spaces/search/space_search", () => search);
+vi.mock("@/features/spaces/api/api", async (original) => ({
   ...(await original<object>()),
-  spacesApi: api,
+  spacesAPI: api,
 }));
 vi.mock("@misty/ui", async (original) => ({
   ...(await original<object>()),
   notify: ui.notify,
 }));
 
-import { useSpacesStore } from "../../list/use_spaces_store";
+import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
 import { useMessageNotices } from "@/shared/lib/message_notices";
 import { showPicturePreview } from "@/shared/lib/picture_previews";
-import { useChatSidePanel } from "../chat_side_panel_store";
-import { useChatSidebarPreferences } from "../sidebar/chat_sidebar_preferences";
+import { useChatSidePanel } from "@/features/spaces/chat/chat_side_panel_store";
+import { useChatSidebarPreferences } from "@/features/spaces/chat/sidebar/chat_sidebar_preferences";
 import { useChatBar } from "./ChatBarButtons";
 import {
   formatChatMessageStamp,
@@ -113,8 +125,18 @@ describe("searching a Space's messages", () => {
   it("lists matches by where they were said, newest first, and flips the order", async () => {
     search.searchSpaceMessages.mockResolvedValue([
       message("plan", { created_at: "2026-11-30T09:00:00Z" }),
-      message("planet", { created_at: "2026-11-30T11:00:00Z", conversation_id: "d", sender_name: "Bo", sender_user_id: "bo" }),
-      message("planner", { created_at: "2026-11-30T12:00:00Z", conversation_id: "gone", sender_agent_id: "a1", sender_name: "Scout" }),
+      message("planet", {
+        created_at: "2026-11-30T11:00:00Z",
+        conversation_id: "d",
+        sender_name: "Bo",
+        sender_user_id: "bo",
+      }),
+      message("planner", {
+        created_at: "2026-11-30T12:00:00Z",
+        conversation_id: "gone",
+        sender_agent_id: "a1",
+        sender_name: "Scout",
+      }),
     ]);
     show("plan");
     expect(await screen.findByText("3 results")).toBeTruthy();
@@ -122,7 +144,8 @@ describe("searching a Space's messages", () => {
     expect(screen.getByText("everyone")).toBeTruthy();
     expect(screen.getAllByText("Bo").length).toBeGreaterThan(0);
     expect(screen.getByText("general")).toBeTruthy();
-    const order = () => screen.getAllByText(/^talk about/).map((node) => node.parentElement?.textContent);
+    const order = () =>
+      screen.getAllByText(/^talk about/).map((node) => node.parentElement?.textContent);
     expect(order()[0]).toContain("planner");
     fireEvent.click(screen.getByRole("button", { name: "Newest first" }));
     expect(order()[0]).toContain("plan");
@@ -143,7 +166,9 @@ describe("searching a Space's messages", () => {
     search.searchSpaceMessages.mockResolvedValue([message("x1")]);
     show("x1");
     fireEvent.click(await screen.findByText("x1"));
-    expect(screen.getByTestId("where").textContent).toBe("/spaces/sp/social/misty?conversation=c&message=x1");
+    expect(screen.getByTestId("where").textContent).toBe(
+      "/spaces/sp/social/misty?conversation=c&message=x1",
+    );
   });
 
   it("opens a match said to everyone with Enter", async () => {
@@ -184,7 +209,9 @@ describe("searching a Space's messages", () => {
   });
 
   it("marks the words that matched", async () => {
-    search.searchSpaceMessages.mockResolvedValue([message("z", { content: [{ type: "text", text: "a (tricky) plan" }] })]);
+    search.searchSpaceMessages.mockResolvedValue([
+      message("z", { content: [{ type: "text", text: "a (tricky) plan" }] }),
+    ]);
     function Results() {
       return useChatSearchResults({
         spaceId: "sp",
@@ -210,7 +237,9 @@ describe("the chat's bar", () => {
 
   beforeEach(() => {
     useChatSidebarPreferences.setState({ value: {} } as never);
-    useMessageNotices.setState({ value: { direct: true, spaces: "mentions", sound: true, badge: true, muted: [] } } as never);
+    useMessageNotices.setState({
+      value: { direct: true, spaces: "mentions", sound: true, badge: true, muted: [] },
+    } as never);
   });
 
   it("toggles the threads list and shows how many are unread", async () => {
@@ -226,7 +255,7 @@ describe("the chat's bar", () => {
     expect(useChatSidePanel.getState().threadsListOpen).toBe(true);
     act(() => item(result, "threads").onSelect?.());
     expect(useChatSidePanel.getState().threadsListOpen).toBe(false);
-    render(<>{item(result, "threads").render?.()}</>);
+    render(<>{item(result, "threads").render?.("full")}</>);
     expect(screen.getByRole("button", { name: "Threads, 2 unread" })).toBeTruthy();
   });
 
@@ -283,10 +312,14 @@ describe("the chat's bar", () => {
     expect(seen.at(-1)!.searchedText).toBe("");
     fireEvent.change(field, { target: { value: "x" } });
     fireEvent.keyDown(field, { key: "Enter" });
-    act(() => seen.at(-1)!.actions.find((action) => action.id === "pinned")!.onSelect?.());
+    act(() =>
+      seen
+        .at(-1)!
+        .actions.find((action) => action.id === "pinned")!
+        .onSelect?.(),
+    );
     expect(seen.at(-1)!.searchedText).toBe("");
   });
-
 });
 
 describe("a conversation that isn't there", () => {
@@ -327,18 +360,35 @@ describe("deleting a message", () => {
 describe("faces and stamps beside messages", () => {
   it("says today, yesterday or the date", () => {
     const now = new Date("2026-11-30T15:00:00");
-    expect(formatChatMessageStamp(new Date("2026-11-30T09:00:00").toISOString(), now)).toMatch(/^Today at /);
-    expect(formatChatMessageStamp(new Date("2026-11-29T09:00:00").toISOString(), now)).toMatch(/^Yesterday at /);
-    expect(formatChatMessageStamp(new Date("2026-11-01T09:00:00").toISOString(), now)).not.toMatch(/Today|Yesterday/);
+    expect(formatChatMessageStamp(new Date("2026-11-30T09:00:00").toISOString(), now)).toMatch(
+      /^Today at /,
+    );
+    expect(formatChatMessageStamp(new Date("2026-11-29T09:00:00").toISOString(), now)).toMatch(
+      /^Yesterday at /,
+    );
+    expect(formatChatMessageStamp(new Date("2026-11-01T09:00:00").toISOString(), now)).not.toMatch(
+      /Today|Yesterday/,
+    );
   });
 
   it("takes a face's outline from the member, or the message when they've left", () => {
     useSpacesStore.setState({
-      membersBySpace: { sp: [{ user_id: "ana", name: "Ana", avatar_decoration: { outline: "#112233" } } as unknown as SpaceMember] },
+      membersBySpace: {
+        sp: [
+          {
+            user_id: "ana",
+            name: "Ana",
+            avatar_decoration: { outline: "#112233" },
+          } as unknown as SpaceMember,
+        ],
+      },
     });
     const messages = [
       message("m1"),
-      message("m2", { sender_user_id: "gone", sender_avatar_decoration: { outline: "#445566" } } as Partial<SpaceMessage>),
+      message("m2", {
+        sender_user_id: "gone",
+        sender_avatar_decoration: { outline: "#445566" },
+      } as Partial<SpaceMessage>),
       message("m3", { sender_user_id: "plain" }),
       message("m4", { sender_kind: "agent", sender_user_id: "bot" }),
     ];
@@ -346,14 +396,23 @@ describe("faces and stamps beside messages", () => {
     expect(result.current.get("ana")).toBe("#112233");
     expect(result.current.get("gone")).toBe("#445566");
     expect(result.current.has("plain")).toBe(false);
-    expect(messageSenderOutline(message("x", { origin: { author_avatar_url: "u" } } as Partial<SpaceMessage>))).toBeUndefined();
+    expect(
+      messageSenderOutline(
+        message("x", { origin: { author_avatar_url: "u" } } as Partial<SpaceMessage>),
+      ),
+    ).toBeUndefined();
   });
 
   it("fetches each sender's picture once by version and prefers a fresh preview", async () => {
     api.personAvatar.mockResolvedValue(new Blob(["face"]));
     Object.assign(URL, { createObjectURL: vi.fn(() => "blob:pic"), revokeObjectURL: vi.fn() });
     useSpacesStore.setState({
-      membersBySpace: { sp: [{ user_id: "ana", name: "Ana", avatar_version: 3 } as unknown as SpaceMember, { user_id: "none", name: "N", avatar_version: 0 } as unknown as SpaceMember] },
+      membersBySpace: {
+        sp: [
+          { user_id: "ana", name: "Ana", avatar_version: 3 } as unknown as SpaceMember,
+          { user_id: "none", name: "N", avatar_version: 0 } as unknown as SpaceMember,
+        ],
+      },
     });
     const messages = [
       message("m1"),
@@ -372,7 +431,9 @@ describe("faces and stamps beside messages", () => {
 
   it("knows a message's attachments and its thread's root", () => {
     expect(hasAnyAttachment(undefined)).toBe(false);
-    expect(hasAnyAttachment(message("a", { attachments: [{ id: "x" }] } as Partial<SpaceMessage>))).toBe(true);
+    expect(
+      hasAnyAttachment(message("a", { attachments: [{ id: "x" }] } as Partial<SpaceMessage>)),
+    ).toBe(true);
     const byId = new Map([
       ["a", { id: "a" }],
       ["b", { id: "b", reply_to_message_id: "a" }],

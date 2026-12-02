@@ -1,16 +1,16 @@
 import { parseRetryAfter } from "./errors";
-import { resolveApiBase } from "@/api/deployment/api";
+import { resolveAPIBase } from "@/api/deployment/api";
 import { addRequestCorrelation } from "@/shared/platform/request_correlation";
-import { ApiRequestError, decodeApiError } from "./errors";
+import { APIRequestError, decodeAPIError } from "./errors";
 import { httpRequest } from "./http";
-import { deleteApiCachePrefix, mutationScope } from "@/api/cache/api_cache";
+import { deleteAPICachePrefix, mutationScope } from "@/api/cache/api_cache";
 import {
   apiRequestCredentials,
-  isApiSessionTransitioning,
-  notifyApiSessionInvalid,
-  readApiAccountId,
-  readApiAuthToken,
-  readApiSessionGeneration,
+  isAPISessionTransitioning,
+  notifyAPISessionInvalid,
+  readAPIAccountId,
+  readAPIAuthToken,
+  readAPISessionGeneration,
 } from "./session";
 
 const inFlightGetRequests = new Map<string, Promise<unknown>>();
@@ -20,7 +20,7 @@ export async function apiRequest<T = void>(path: string, init: RequestInit = {})
   const canDeduplicate = method === "GET" && !init.body && !init.signal;
 
   if (canDeduplicate) {
-    const generation = readApiSessionGeneration();
+    const generation = readAPISessionGeneration();
     const dedupKey = `${generation}:${path}`;
     const inFlight = inFlightGetRequests.get(dedupKey);
     if (inFlight) {
@@ -30,7 +30,7 @@ export async function apiRequest<T = void>(path: string, init: RequestInit = {})
     const promise = (async () => {
       const { response, accountGeneration } = await authenticatedResponse(path, init);
       const result = await responseBody<T>(response);
-      assertStableApiSession(accountGeneration);
+      assertStableAPISession(accountGeneration);
       return result;
     })().finally(() => {
       if (inFlightGetRequests.get(dedupKey) === promise) {
@@ -44,11 +44,11 @@ export async function apiRequest<T = void>(path: string, init: RequestInit = {})
 
   const { response, accountGeneration } = await authenticatedResponse(path, init);
   if (method !== "GET" && method !== "HEAD") {
-    const account = readApiAccountId();
-    if (account) void deleteApiCachePrefix(account, mutationScope(path));
+    const account = readAPIAccountId();
+    if (account) void deleteAPICachePrefix(account, mutationScope(path));
   }
   const result = await responseBody<T>(response);
-  assertStableApiSession(accountGeneration);
+  assertStableAPISession(accountGeneration);
   return result;
 }
 
@@ -62,10 +62,10 @@ async function authenticatedResponse(
   path: string,
   init: RequestInit,
 ): Promise<{ response: Response; accountGeneration: number }> {
-  const accountGeneration = readApiSessionGeneration();
-  assertStableApiSession(accountGeneration);
-  const [base, token] = await Promise.all([resolveRequiredApiBase(), readApiAuthToken(path)]);
-  assertStableApiSession(accountGeneration);
+  const accountGeneration = readAPISessionGeneration();
+  assertStableAPISession(accountGeneration);
+  const [base, token] = await Promise.all([resolveRequiredAPIBase(), readAPIAuthToken(path)]);
+  assertStableAPISession(accountGeneration);
 
   const headers = new Headers(init.headers);
   addRequestCorrelation(headers);
@@ -82,18 +82,18 @@ async function authenticatedResponse(
       headers,
     });
   } catch (error) {
-    assertStableApiSession(accountGeneration);
+    assertStableAPISession(accountGeneration);
     throw error;
   }
-  assertStableApiSession(accountGeneration);
+  assertStableAPISession(accountGeneration);
 
   if (!response.ok) {
     const text = await response.text();
-    assertStableApiSession(accountGeneration);
+    assertStableAPISession(accountGeneration);
     if (response.status === 401 && !token && apiRequestCredentials() !== "omit")
-      notifyApiSessionInvalid();
-    const decoded = decodeApiError(text);
-    throw new ApiRequestError(
+      notifyAPISessionInvalid();
+    const decoded = decodeAPIError(text);
+    throw new APIRequestError(
       decoded.message,
       response.status,
       decoded.code,
@@ -104,14 +104,14 @@ async function authenticatedResponse(
   return { response, accountGeneration };
 }
 
-export async function resolveRequiredApiBase(): Promise<string> {
-  const base = await resolveApiBase();
+export async function resolveRequiredAPIBase(): Promise<string> {
+  const base = await resolveAPIBase();
   if (!base) throw new Error("Misty server URL is not configured.");
   return base;
 }
 
-export function assertStableApiSession(generation: number): void {
-  if (isApiSessionTransitioning() || generation !== readApiSessionGeneration()) {
-    throw new ApiRequestError("Wait for the account switch to finish.", 409, "account_changed");
+export function assertStableAPISession(generation: number): void {
+  if (isAPISessionTransitioning() || generation !== readAPISessionGeneration()) {
+    throw new APIRequestError("Wait for the account switch to finish.", 409, "account_changed");
   }
 }

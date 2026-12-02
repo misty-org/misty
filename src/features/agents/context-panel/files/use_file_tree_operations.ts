@@ -1,7 +1,7 @@
 // Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong).
 import { useCallback, useEffect, useRef, useState, type MouseEvent } from "react";
-import { errorText } from "../project_api";
-import { filesApi, type ClipboardFileSnapshot } from "./files_api";
+import { errorText } from "@/features/agents/context-panel/project_api";
+import { filesAPI, type ClipboardFileSnapshot } from "./files_api";
 import { useFileIndex } from "./file_index";
 import { joinPath, parentPath, useFilesStore, type TreeClipboard } from "./files_store";
 import { choosePasteSource, type PasteSource } from "./paste_source";
@@ -48,10 +48,10 @@ interface FileTreeOperations {
 
 async function readPasteSource(item: TreeClipboard | null): Promise<PasteSource> {
   try {
-    return choosePasteSource(await filesApi.clipboardSnapshot(), item);
+    return choosePasteSource(await filesAPI.clipboardSnapshot(), item);
   } catch (error) {
     if (item?.osChangeCount != null) {
-      const count = await filesApi.clipboardChangeCount().catch(() => null);
+      const count = await filesAPI.clipboardChangeCount().catch(() => null);
       if (count === item.osChangeCount) return "tree";
     }
     throw error;
@@ -105,7 +105,7 @@ export function useFileTreeOperations(): FileTreeOperations {
       const probe = ++probeRef.current;
       setMenuSnapshot(null);
       void clipboardWriteRef.current
-        .then(() => filesApi.clipboardSnapshot())
+        .then(() => filesAPI.clipboardSnapshot())
         .then((snapshot) => {
           if (mountedRef.current && probeRef.current === probe) setMenuSnapshot(snapshot);
         })
@@ -140,7 +140,7 @@ export function useFileTreeOperations(): FileTreeOperations {
           const parent = parentPath(asked.path);
           const to = joinPath(parent, trimmed);
           if (to !== asked.path) {
-            await filesApi.rename(asked.path, to);
+            await filesAPI.rename(asked.path, to);
             useFilesStore.getState().remapTreePath(asked.path, to);
             await invalidateDir(parent);
             selectPath(to, asked.isDir);
@@ -150,11 +150,11 @@ export function useFileTreeOperations(): FileTreeOperations {
         }
         const made = joinPath(asked.path, trimmed);
         if (asked.kind === "newFile") {
-          await filesApi.createFile(made);
+          await filesAPI.createFile(made);
           await revealInTree(asked.path, made, false);
           void useFilesStore.getState().openFile(made);
         } else {
-          await filesApi.createDir(made);
+          await filesAPI.createDir(made);
           await revealInTree(asked.path, made, true);
         }
       } catch (error) {
@@ -169,7 +169,7 @@ export function useFileTreeOperations(): FileTreeOperations {
     setTrashTarget(null);
     if (!item) return;
     try {
-      await filesApi.trash(item.path);
+      await filesAPI.trash(item.path);
       useFilesStore.getState().removeTreePath(item.path);
       await invalidateDir(parentPath(item.path));
       changed();
@@ -191,12 +191,12 @@ export function useFileTreeOperations(): FileTreeOperations {
         if (!mountedRef.current) return;
         const item = useFilesStore.getState().clipboard;
         if (source === "tree" && item) {
-          const result = await filesApi.paste(item.path, dir);
+          const result = await filesAPI.paste(item.path, dir);
           await revealInTree(dir, result.path, result.isDir);
           return;
         }
         if (source === "system") {
-          const { created, failed: refused } = await filesApi.pasteClipboard(dir);
+          const { created, failed: refused } = await filesAPI.pasteClipboard(dir);
           if (created.length > 0) {
             const last = created[created.length - 1];
             await revealInTree(dir, last.path, last.isDir);
@@ -217,7 +217,7 @@ export function useFileTreeOperations(): FileTreeOperations {
   const duplicate = useCallback(async () => {
     if (!target) return;
     try {
-      const result = await filesApi.duplicate(target.path);
+      const result = await filesAPI.duplicate(target.path);
       await revealInTree(parentPath(target.path), result.path, result.isDir);
     } catch (error) {
       failed(error);
@@ -231,7 +231,7 @@ export function useFileTreeOperations(): FileTreeOperations {
     useFilesStore.getState().setClipboard(item);
     clipboardWriteRef.current = clipboardWriteRef.current.then(async () => {
       if (copyIdRef.current !== id) return;
-      const osChangeCount = await filesApi.clipboardSetFiles([item.path]).catch(() => undefined);
+      const osChangeCount = await filesAPI.clipboardSetFiles([item.path]).catch(() => undefined);
       if (osChangeCount === undefined) return;
       const store = useFilesStore.getState();
       if (store.clipboard === item) store.setClipboard({ ...item, osChangeCount });
@@ -248,11 +248,11 @@ export function useFileTreeOperations(): FileTreeOperations {
   }, [target, root]);
 
   const openInBrowser = useCallback(() => {
-    if (target) void filesApi.openInBrowser(target.path).catch(failed);
+    if (target) void filesAPI.openInBrowser(target.path).catch(failed);
   }, [target, failed]);
 
   const reveal = useCallback(() => {
-    if (target) void filesApi.reveal(target.path).catch(failed);
+    if (target) void filesAPI.reveal(target.path).catch(failed);
   }, [target, failed]);
 
   return {
@@ -284,7 +284,7 @@ export function useFileTreeOperations(): FileTreeOperations {
     sendPath,
     openInBrowser,
     reveal,
-    revealPath: useCallback((path: string) => void filesApi.reveal(path).catch(failed), [failed]),
+    revealPath: useCallback((path: string) => void filesAPI.reveal(path).catch(failed), [failed]),
     copyPathOf: useCallback(
       (path: string) => void navigator.clipboard.writeText(path).catch(failed),
       [failed],

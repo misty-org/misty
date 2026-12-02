@@ -4,8 +4,8 @@ import type {
   SpaceChannelCategory,
   SpaceConversation,
   SpaceRoleDef,
-} from "../../api/dto/entities";
-import { forgetSpaceResources } from "../../api/space_resource";
+} from "@/features/spaces/api/dto/entities";
+import { forgetSpaceResources } from "@/features/spaces/api/space_resource";
 
 const api = vi.hoisted(() => ({
   conversations: vi.fn(),
@@ -17,13 +17,13 @@ const api = vi.hoisted(() => ({
 }));
 const ui = vi.hoisted(() => ({ notify: vi.fn() }));
 
-vi.mock("../../api/api", async (original) => ({
+vi.mock("@/features/spaces/api/api", async (original) => ({
   ...(await original<object>()),
-  spacesApi: api,
+  spacesAPI: api,
 }));
 vi.mock("@misty/ui", async (original) => ({ ...(await original<object>()), notify: ui.notify }));
 
-import { useSpaceRolesStore } from "../../roles/use_space_roles";
+import { useSpaceRolesStore } from "@/features/spaces/roles/use_space_roles";
 import { CreateEditConversationDialog } from "./CreateEditConversationDialog";
 
 const channel = (id: string, patch: Partial<SpaceConversation> = {}) =>
@@ -42,7 +42,14 @@ const channel = (id: string, patch: Partial<SpaceConversation> = {}) =>
 const category = (id: string, name: string) =>
   ({ id, name, position: 0, created_at: "2026-01-01" }) as SpaceChannelCategory;
 const role = (id: string, name: string, is_default = false) =>
-  ({ id, name, position: is_default ? 0 : 1, is_default, color: "", permissions: [] }) as unknown as SpaceRoleDef;
+  ({
+    id,
+    name,
+    position: is_default ? 0 : 1,
+    is_default,
+    color: "",
+    permissions: [],
+  }) as unknown as SpaceRoleDef;
 
 let n = 0;
 let spaceId = "";
@@ -115,7 +122,9 @@ describe("making a channel", () => {
 
   it("makes a private channel only the picked roles can see", async () => {
     useSpaceRolesStore.setState({
-      bySpace: { [spaceId]: [role("mods", "Mods"), role("crew", "Crew"), role("all", "@everyone", true)] },
+      bySpace: {
+        [spaceId]: [role("mods", "Mods"), role("crew", "Crew"), role("all", "@everyone", true)],
+      },
     });
     api.createConversation.mockResolvedValue(channel("secret"));
     api.setChannelOverwrites.mockResolvedValue(channel("secret", { overwrites: [] }));
@@ -140,7 +149,10 @@ describe("making a channel", () => {
     fireEvent.click(screen.getByRole("button", { name: "Create" }));
     await waitFor(() =>
       expect(ui.notify).toHaveBeenCalledWith(
-        expect.objectContaining({ message: "Channel could not be saved. Name taken", tone: "error" }),
+        expect.objectContaining({
+          message: "Channel could not be saved. Name taken",
+          tone: "error",
+        }),
       ),
     );
     expect(onSaved).not.toHaveBeenCalled();
@@ -210,9 +222,9 @@ describe("editing a channel", () => {
     const { onSaved } = show({ conversation: hidden });
     const toggle = screen.getByRole("switch");
     expect(toggle.getAttribute("aria-checked")).toBe("true");
-    expect(
-      screen.getByRole("checkbox", { name: /Mods/ }).getAttribute("aria-checked"),
-    ).toBe("true");
+    expect(screen.getByRole("checkbox", { name: /Mods/ }).getAttribute("aria-checked")).toBe(
+      "true",
+    );
     fireEvent.click(toggle);
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(onSaved).toHaveBeenCalledWith({ ...hidden, overwrites: [] }));

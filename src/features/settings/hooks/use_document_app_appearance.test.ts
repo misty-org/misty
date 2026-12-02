@@ -4,8 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn(async () => undefined) }));
 
 import { useDocumentAppAppearance } from "./use_document_app_appearance";
-import { useSettingsStore } from "../preferences/use_settings_store";
-import { registerPreferenceWriter } from "../device-preferences/bridge";
+import { useSettingsStore } from "@/features/settings/preferences/use_settings_store";
+import { registerPreferenceWriter } from "@/features/settings/device-preferences/bridge";
 import {
   appZoomChangedEvent,
   appZoomToStoredScale,
@@ -16,7 +16,7 @@ import {
   msUntilNextNightLightSwitch,
   nightLightActive,
   nightLightTint,
-} from "../preferences/night_light";
+} from "@/features/settings/preferences/night_light";
 
 const root = document.documentElement;
 
@@ -94,7 +94,9 @@ describe("night light's clock", () => {
   it("wakes at the next switch, never sooner than a minute", () => {
     expect(msUntilNextNightLightSwitch(schedule, at(20, 0))).toBe(60 * 60_000);
     expect(msUntilNextNightLightSwitch(schedule, at(21, 0))).toBe(10 * 60 * 60_000);
-    expect(msUntilNextNightLightSwitch({ startAt: "x", endAt: "y" }, at(12))).toBe(24 * 60 * 60_000);
+    expect(msUntilNextNightLightSwitch({ startAt: "x", endAt: "y" }, at(12))).toBe(
+      24 * 60 * 60_000,
+    );
   });
 
   it("warms from white to amber", () => {

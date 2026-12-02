@@ -257,7 +257,8 @@ async fn downloads_land_whole_or_not_at_all() {
 }
 
 #[test]
-fn segments_escape_everything_but_letters_and_digits() {
+fn segments_escape_everything_but_unreserved_characters() {
     assert_eq!(segment("a b/c"), "a%20b%2Fc");
     assert_eq!(segment("abc123"), "abc123");
+    assert_eq!(segment("space_c4-9.x~y"), "space_c4-9.x~y");
 }

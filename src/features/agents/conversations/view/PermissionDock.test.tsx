@@ -4,14 +4,20 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const m = vi.hoisted(() => ({ invoke: vi.fn(), remember: vi.fn(), shown: true }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke: m.invoke }));
 vi.mock("@tauri-apps/api/window", () => ({ getCurrentWindow: vi.fn(), UserAttentionType: {} }));
-vi.mock("../../grants/local_site_grants", () => ({ rememberSiteGrant: m.remember }));
+vi.mock("@/features/agents/grants/local_site_grants", () => ({ rememberSiteGrant: m.remember }));
 vi.mock("@/shared/platform/tauri", () => ({ hasTauriInternals: () => false }));
-vi.mock("../../personal/agent_account", () => ({ startTellingNativeTheAccount: vi.fn() }));
+vi.mock("@/features/agents/personal/agent_account", () => ({
+  startTellingNativeTheAccount: vi.fn(),
+}));
 vi.mock("@/features/app-windows", () => ({ useWorkspaceViewShown: () => m.shown }));
 
 import { NoticeViewport } from "@misty/ui";
 import { PermissionDock } from "./PermissionDock";
-import { useActionQuestions, useDockedQuestionAgents, type ActionQuestion } from "../../island/action_questions";
+import {
+  useActionQuestions,
+  useDockedQuestionAgents,
+  type ActionQuestion,
+} from "@/features/agents/island/action_questions";
 
 const question = (extra: Partial<ActionQuestion> = {}): ActionQuestion => ({
   id: "q1",
@@ -49,7 +55,9 @@ describe("PermissionDock", () => {
   });
 
   it("docks the agent's question, says what it would do, and allows it once", async () => {
-    useActionQuestions.setState({ items: [question(), question({ id: "q2", control: "Write: a.ts" })] });
+    useActionQuestions.setState({
+      items: [question(), question({ id: "q2", control: "Write: a.ts" })],
+    });
     view();
     expect(useDockedQuestionAgents.getState().counts.a1).toBe(1);
     expect(screen.getByText("Permission required")).toBeTruthy();
@@ -57,7 +65,9 @@ describe("PermissionDock", () => {
     expect(screen.getByText("npm publish")).toBeTruthy();
     expect(screen.getByText("Bash, 1 of 2")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Allow once" }));
-    await vi.waitFor(() => expect(m.invoke).toHaveBeenCalledWith("agent_action_confirm", { id: "q1", allow: true }));
+    await vi.waitFor(() =>
+      expect(m.invoke).toHaveBeenCalledWith("agent_action_confirm", { id: "q1", allow: true }),
+    );
     expect(await screen.findByText("Edit files")).toBeTruthy();
   });
 
@@ -90,14 +100,22 @@ describe("PermissionDock", () => {
     expect(screen.getByText("The agent wants to email the report.")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Always allow" }));
     await vi.waitFor(() =>
-      expect(m.remember).toHaveBeenCalledWith({ agentId: "a1", kind: "send", origin: "https://mail.example.com" }),
+      expect(m.remember).toHaveBeenCalledWith({
+        agentId: "a1",
+        kind: "send",
+        origin: "https://mail.example.com",
+      }),
     );
     expect(m.invoke).toHaveBeenCalledWith("agent_action_confirm", { id: "q1", allow: true });
   });
 
   it("answers from the keyboard", async () => {
     useActionQuestions.setState({
-      items: [question({ origin: "https://a.test", rememberable: true }), question({ id: "q2" }), question({ id: "q3" })],
+      items: [
+        question({ origin: "https://a.test", rememberable: true }),
+        question({ id: "q2" }),
+        question({ id: "q3" }),
+      ],
     });
     view();
     fireEvent.keyDown(window, { key: "Enter", altKey: true, shiftKey: true });
@@ -105,11 +123,15 @@ describe("PermissionDock", () => {
     await vi.waitFor(() => expect(useActionQuestions.getState().items).toHaveLength(2));
     await act(async () => undefined);
     fireEvent.keyDown(window, { key: "Backspace", altKey: true });
-    await vi.waitFor(() => expect(m.invoke).toHaveBeenCalledWith("agent_action_confirm", { id: "q2", allow: false }));
+    await vi.waitFor(() =>
+      expect(m.invoke).toHaveBeenCalledWith("agent_action_confirm", { id: "q2", allow: false }),
+    );
     await vi.waitFor(() => expect(useActionQuestions.getState().items).toHaveLength(1));
     await act(async () => undefined);
     fireEvent.keyDown(window, { key: "Enter", altKey: true });
-    await vi.waitFor(() => expect(m.invoke).toHaveBeenCalledWith("agent_action_confirm", { id: "q3", allow: true }));
+    await vi.waitFor(() =>
+      expect(m.invoke).toHaveBeenCalledWith("agent_action_confirm", { id: "q3", allow: true }),
+    );
     fireEvent.keyDown(window, { key: "Enter" });
     expect(m.invoke).toHaveBeenCalledTimes(3);
   });

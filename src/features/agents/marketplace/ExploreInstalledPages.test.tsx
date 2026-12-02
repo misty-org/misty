@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { NoticeViewport, TooltipProvider } from "@misty/ui";
+import type { ExploreCatalogApp } from "./explore_apps";
 
 type Call = { command: string; args?: Record<string, unknown> };
 const calls: Call[] = [];
@@ -164,7 +165,7 @@ const { useSpeechModels } = await import("@/features/voice");
 const { clearCachedResources } = await import("@/api/cache/cached_resource");
 const { ExplorePage } = await import("./ExplorePage");
 
-const apps = section("apps") as Array<{ id: string; name: string; version: string; permissions: string[] }>;
+const apps = section("apps") as ExploreCatalogApp[];
 const installedApps = {
   versions: {} as Record<string, string | undefined>,
 };
@@ -297,7 +298,7 @@ describe("Explore's Installed page", () => {
     ];
     state.skillUpdates = { sk1: { sha: "new" } };
     show("mine");
-    const held = await screen.findByRole("region", { name: "Skills and plugins" }, { timeout: 4000 });
+    const held = await screen.findByRole("region", { name: "Skills" }, { timeout: 4000 });
     fireEvent.click(within(held).getByRole("button", { name: "Remove" }));
     const ask = await screen.findByRole("alertdialog", { name: "Remove Tester?" });
     fireEvent.click(within(ask).getByRole("button", { name: "Remove" }));

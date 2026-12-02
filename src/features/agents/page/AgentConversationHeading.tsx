@@ -4,16 +4,16 @@ import type { AgentProfile } from "@/shared/schemas";
 import { useSpeechSupport } from "@/features/voice";
 import { ChannelHeader, cn, FramedBar, profileIcons, windowToolbarClass } from "@misty/ui";
 import { chatCallItems, chatMoreItem } from "@/shared/hooks/ChatBarItems";
-import { agentCallsHost } from "../calls/agent_calls_host";
-import { startAgentCall } from "../calls/start_agent_call";
-import { useEnginesList } from "../engines/engines_api";
-import { mistyEngine } from "../engines/misty_engine";
-import { AgentConversationActions } from "../conversations/view/AgentConversationActions";
-import { useConversationActions } from "../conversations/view/UseConversationActions";
-import { AgentAvatar } from "../personal/AgentAvatar";
-import { AgentIdentity } from "../personal/AgentIdentity";
-import { useContextPanel } from "../context-panel/context_panel_store";
-import { useRailShown } from "../context-panel/rail_layout_store";
+import { agentCallsHost } from "@/features/agents/calls/agent_calls_host";
+import { startAgentCall } from "@/features/agents/calls/start_agent_call";
+import { useEnginesList } from "@/features/agents/engines/engines_api";
+import { mistyEngine } from "@/features/agents/engines/misty_engine";
+import { AgentConversationActions } from "@/features/agents/conversations/view/AgentConversationActions";
+import { useConversationActions } from "@/features/agents/conversations/view/UseConversationActions";
+import { AgentAvatar } from "@/features/agents/personal/AgentAvatar";
+import { AgentIdentity } from "@/features/agents/personal/AgentIdentity";
+import { useContextPanel } from "@/features/agents/context-panel/context_panel_store";
+import { useRailShown } from "@/features/agents/context-panel/rail_layout_store";
 
 const notBusy = () => false;
 

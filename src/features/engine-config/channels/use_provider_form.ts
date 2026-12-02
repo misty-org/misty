@@ -2,7 +2,7 @@
 // See NOTICE.
 
 import { useState, type Dispatch, type SetStateAction } from "react";
-import { channelsApi } from "./api";
+import { channelsAPI } from "./api";
 import type { EngineId } from "./engines";
 import {
   DEFAULT_CODEX_AUTH_JSON,
@@ -10,7 +10,7 @@ import {
   OFFICIAL_CODEX_BASE_URL,
   OFFICIAL_CODEX_CONFIG_TOML,
   PRESETS,
-  authJsonApiKey,
+  authJsonAPIKey,
   buildCodexConfigToml,
   claudeTemplateJson,
   findMatchedPreset,
@@ -228,7 +228,7 @@ export function useProviderForm({
           preset.name,
           preset.baseUrl,
           preset.model || "gpt-5.1-codex",
-          preset.wireApi ?? "chat",
+          preset.wireAPI ?? "chat",
         ),
       }));
     } else {
@@ -278,7 +278,7 @@ export function useProviderForm({
 
   const handleFetchModels = async () => {
     const baseUrl = isCodex ? tomlBaseUrl(value.configToml) : value.baseUrl.trim();
-    const apiKey = isCodex ? authJsonApiKey(value.authJson) : value.apiKey;
+    const apiKey = isCodex ? authJsonAPIKey(value.authJson) : value.apiKey;
     if (!baseUrl) {
       setFetchError(strings.fetchNeedUrl);
       return;
@@ -286,7 +286,7 @@ export function useProviderForm({
     setFetching(true);
     setFetchError("");
     try {
-      const result = await channelsApi.models(engine, {
+      const result = await channelsAPI.models(engine, {
         id: channelId,
         baseUrl,
         apiKey: apiKey.trim() || undefined,
@@ -342,7 +342,7 @@ export function useProviderForm({
       onSubmit({
         ...value,
         baseUrl: tomlBaseUrl(value.configToml),
-        apiKey: authJsonApiKey(value.authJson),
+        apiKey: authJsonAPIKey(value.authJson),
         model: tomlModel(value.configToml),
       });
       return;

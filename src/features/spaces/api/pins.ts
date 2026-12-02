@@ -6,7 +6,7 @@ function pinsBase(spaceId: string, conversationId: string) {
   return conversationId ? `${space}/conversations/${encodeURIComponent(conversationId)}` : space;
 }
 
-export function createSpacePinsApi(request: SpaceRequest) {
+export function createSpacePinsAPI(request: SpaceRequest) {
   return {
     pinMessage: (spaceId: string, conversationId: string, messageId: string) =>
       request(

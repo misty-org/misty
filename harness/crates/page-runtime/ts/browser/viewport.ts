@@ -1,5 +1,5 @@
 declare const __MISTY_SHORTCUT_TOKEN_PLACEHOLDER__: string;
-declare const __KIRI_HOST_SENDER_PLACEHOLDER__: () => ((message: string) => void) | null;
+declare const __WEB_API_HOST_SENDER_PLACEHOLDER__: () => ((message: string) => void) | null;
 declare const __MISTY_CONTEXT_MENU_PLACEHOLDER__: unknown;
 declare const __MISTY_BACKGROUND_PLACEHOLDER__: unknown;
 declare const __MISTY_CARET_PLACEHOLDER__: unknown;
@@ -11,7 +11,7 @@ declare const __MISTY_WINDOW_DRAG_PLACEHOLDER__: unknown;
   const shortcutToken = __MISTY_SHORTCUT_TOKEN_PLACEHOLDER__;
   const encode = encodeURIComponent;
   const stringify = JSON.stringify;
-  const bindChannel = __KIRI_HOST_SENDER_PLACEHOLDER__;
+  const bindChannel = __WEB_API_HOST_SENDER_PLACEHOLDER__;
   let postToHost = bindChannel();
   const sendToHost = (message) => {
     postToHost = postToHost || bindChannel();

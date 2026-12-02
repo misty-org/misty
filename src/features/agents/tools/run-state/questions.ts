@@ -1,4 +1,4 @@
-import type { AgentQuestionAnswer, AgentQuestionSet } from "../../plans/plan_types";
+import type { AgentQuestionAnswer, AgentQuestionSet } from "@/features/agents/plans/plan_types";
 import { nowText, type ConversationState, type StoredQuestionSet } from "./conversation_state";
 import { RunStateError } from "./documents";
 

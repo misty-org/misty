@@ -1,4 +1,4 @@
-import type { LocalToolHandler } from "../host";
+import type { LocalToolHandler } from "@/features/agents/tools/host";
 import { readRoute, refuse, segment, spacePath, writeRoute } from "./api";
 import { integer, text } from "./args";
 import { containsPhrase, spaceMembers, type Member } from "./members";

@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Space, SpaceMember, SpaceRoleDef } from "../api/dto/entities";
+import type { Space, SpaceMember, SpaceRoleDef } from "@/features/spaces/api/dto/entities";
 
 const api = vi.hoisted(() => ({
   roles: vi.fn(),
@@ -12,9 +12,9 @@ const api = vi.hoisted(() => ({
 }));
 const notices = vi.hoisted(() => ({ notify: vi.fn() }));
 
-vi.mock("../api/api", async (original) => ({
+vi.mock("@/features/spaces/api/api", async (original) => ({
   ...(await original<object>()),
-  spacesApi: api,
+  spacesAPI: api,
 }));
 vi.mock("@/features/account", () => ({ useAuth: () => ({ user: { id: "me" } }) }));
 vi.mock("@misty/ui", async (original) => ({
@@ -23,8 +23,8 @@ vi.mock("@misty/ui", async (original) => ({
 }));
 
 import { TooltipProvider } from "@misty/ui";
-import { useSpacesStore } from "../list/use_spaces_store";
-import { useSpaceRolesStore } from "../roles/use_space_roles";
+import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
+import { useSpaceRolesStore } from "@/features/spaces/roles/use_space_roles";
 import { RolesPage } from "./RolesPage";
 
 function role(patch: Partial<SpaceRoleDef>): SpaceRoleDef {
@@ -141,7 +141,12 @@ describe("roles page", () => {
       useSpaceRolesStore.getState().set("s1", [everyone, mods, helpers, made]);
       return made;
     });
-    api.roles.mockResolvedValue([everyone, mods, helpers, role({ id: "new", name: "New role", position: 4 })]);
+    api.roles.mockResolvedValue([
+      everyone,
+      mods,
+      helpers,
+      role({ id: "new", name: "New role", position: 4 }),
+    ]);
     show();
     fireEvent.click(screen.getByRole("button", { name: "New role" }));
     expect(api.createRole).toHaveBeenCalledWith("s1", { name: "New role", permissions: [] });
@@ -212,8 +217,9 @@ describe("a role's details", () => {
     await openRole("Helpers");
     fireEvent.click(screen.getByRole("switch", { name: "Invite people" }));
     expect(api.updateRole).toHaveBeenCalledWith("s1", "helpers", { permissions: ["space.invite"] });
-    expect(useSpaceRolesStore.getState().bySpace.s1?.find((r) => r.id === "helpers")?.permissions)
-      .toEqual(["space.invite"]);
+    expect(
+      useSpaceRolesStore.getState().bySpace.s1?.find((r) => r.id === "helpers")?.permissions,
+    ).toEqual(["space.invite"]);
   });
 
   it("turns a permission off", async () => {
@@ -232,7 +238,10 @@ describe("a role's details", () => {
     await openRole("Helpers");
     fireEvent.click(screen.getByRole("switch", { name: "Anyone can @mention it" }));
     await waitFor(() =>
-      expect(notices.notify).toHaveBeenCalledWith({ message: "The role wasn't saved.", tone: "error" }),
+      expect(notices.notify).toHaveBeenCalledWith({
+        message: "The role wasn't saved.",
+        tone: "error",
+      }),
     );
     expect(api.roles).toHaveBeenCalledWith("s1");
   });
@@ -334,7 +343,9 @@ describe("a role's details", () => {
     } as never);
     show({ ...space, role: "member", permissions: ["roles.manage"] });
     await openRole("Mods");
-    expect((screen.getByRole("textbox", { name: "Role name" }) as HTMLInputElement).disabled).toBe(true);
+    expect((screen.getByRole("textbox", { name: "Role name" }) as HTMLInputElement).disabled).toBe(
+      true,
+    );
     expect(screen.queryByRole("button", { name: "Delete role" })).toBeNull();
   });
 });

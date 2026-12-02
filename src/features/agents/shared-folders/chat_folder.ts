@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo } from "react";
 import { create } from "zustand";
 import { useUserStore } from "@/features/account/core";
 import { invoke } from "@/native/invoke";
-import { agentAccountId, useAgentAccountId } from "../personal/agent_account";
+import { agentAccountId, useAgentAccountId } from "@/features/agents/personal/agent_account";
 
 export type ChatFolderKind = "repo" | "project" | "scratch";
 

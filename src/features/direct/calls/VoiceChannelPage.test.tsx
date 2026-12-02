@@ -3,7 +3,9 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 const ui = vi.hoisted(() => ({ notify: vi.fn() }));
 vi.mock("@misty/ui", async (original) => ({ ...(await original<object>()), notify: ui.notify }));
-vi.mock("@/shared/platform/native_invoke", () => ({ invoke: vi.fn(() => new Promise(() => undefined)) }));
+vi.mock("@/shared/platform/native_invoke", () => ({
+  invoke: vi.fn(() => new Promise(() => undefined)),
+}));
 vi.mock("@/native/invoke", () => ({ invoke: vi.fn(() => Promise.resolve()) }));
 const titles = vi.hoisted(() => ({ set: vi.fn() }));
 vi.mock("@/features/app-windows", () => ({ useWorkspaceViewTitle: titles.set }));
@@ -16,14 +18,16 @@ const spaces = vi.hoisted(() => ({ count: 0, unwatch: vi.fn(), watch: vi.fn() })
 vi.mock("@/features/spaces", () => ({
   useSpaceConversations: () => ({ conversations: [{ id: "ch_1", title: "Lounge" }] }),
   useVoicePresence: (select: (state: unknown) => unknown) =>
-    select({ bySpace: { sp_1: { ch_1: Array.from({ length: spaces.count }, (_, i) => `p${i}`) } } }),
+    select({
+      bySpace: { sp_1: { ch_1: Array.from({ length: spaces.count }, (_, i) => `p${i}`) } },
+    }),
   watchVoicePresence: (id: string) => {
     spaces.watch(id);
     return spaces.unwatch;
   },
 }));
 const account = vi.hoisted(() => ({ id: "me" as string | undefined }));
-vi.mock("../direct_account", () => ({ useDirectUserId: () => account.id }));
+vi.mock("@/features/direct/direct_account", () => ({ useDirectUserId: () => account.id }));
 vi.mock("./call_store", async () => {
   const { create } = await import("zustand");
   return { useCallStore: create(() => ({ active: null as unknown })) };
@@ -55,7 +59,9 @@ afterEach(() => {
 });
 
 it("shows the channel's lobby with who is there, and names its tab", () => {
-  const { unmount } = render(<VoiceChannelPage spaceId="sp_1" channelId="ch_1" workspaceTabId="tab_1" />);
+  const { unmount } = render(
+    <VoiceChannelPage spaceId="sp_1" channelId="ch_1" workspaceTabId="tab_1" />,
+  );
   expect(screen.getAllByText("Lounge").length).toBeGreaterThan(0);
   expect(screen.getByText("Nobody is here yet.")).toBeTruthy();
   expect(spaces.watch).toHaveBeenCalledWith("sp_1");
@@ -85,10 +91,14 @@ it("joins muted with the camera on as set in the lobby", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Turn camera on" }));
   await waitFor(() => expect(lk.track.attach).toHaveBeenCalled());
   fireEvent.click(screen.getByRole("button", { name: "Join" }));
-  expect(voice.join).toHaveBeenCalledWith({ spaceId: "sp_1", channelId: "ch_1", name: "Lounge" }, "me", {
-    video: true,
-    muted: true,
-  });
+  expect(voice.join).toHaveBeenCalledWith(
+    { spaceId: "sp_1", channelId: "ch_1", name: "Lounge" },
+    "me",
+    {
+      video: true,
+      muted: true,
+    },
+  );
   await waitFor(() => expect(lk.track.stop).toHaveBeenCalled());
   expect(lk.track.detach).toHaveBeenCalled();
 });
@@ -98,7 +108,10 @@ it("says so when the camera preview can't start", async () => {
   render(<VoiceChannelPage spaceId="sp_1" channelId="ch_1" />);
   fireEvent.click(screen.getByRole("button", { name: "Turn camera on" }));
   await waitFor(() =>
-    expect(ui.notify).toHaveBeenCalledWith({ message: "The camera couldn’t be turned on.", tone: "error" }),
+    expect(ui.notify).toHaveBeenCalledWith({
+      message: "The camera couldn’t be turned on.",
+      tone: "error",
+    }),
   );
 });
 
@@ -123,7 +136,17 @@ it("can't join before the account is known", () => {
 it("shows the call itself once you are in this channel", () => {
   render(<VoiceChannelPage spaceId="sp_1" channelId="ch_1" />);
   act(() =>
-    useCallStore.setState({ active: { place: { kind: "voice", spaceId: "sp_1", channelId: "ch_1", name: "Lounge" } } }),
+    useCallStore.setState({
+      active: {
+        place: { kind: "voice", spaceId: "sp_1", channelId: "ch_1", name: "Lounge" },
+        room: "voice-sp_1-ch_1",
+        video: false,
+        key: new Uint8Array(32),
+        state: "live",
+        caller: true,
+        answered: true,
+      },
+    }),
   );
   expect(screen.getByText("call stage")).toBeTruthy();
 });

@@ -1,4 +1,4 @@
-import { localAttachmentFile } from "../../conversations/composer/local_attachments";
+import { localAttachmentFile } from "@/features/agents/conversations/composer/local_attachments";
 import { invoke } from "@tauri-apps/api/core";
 
 export const browserRuntimeIdForScope = (scopeId: string) =>

@@ -1,20 +1,20 @@
-import { layoutTabs } from "../panes/layout_tabs";
+import { layoutTabs } from "@/features/app-windows/panes/layout_tabs";
 import type { WorkspaceLayout } from "./workspace_views";
 import type { WorkspaceStore } from "./use_workspace_store";
 import {
   initialWorkspaceLayout,
   initialWorkspaceWindow,
   normalizeWorkspaceLayout,
-} from "../profiles/windows";
+} from "@/features/app-windows/profiles/windows";
 import {
   knownWorkspacePane,
   knownWorkspaceTab,
   knownWorkspaceView,
   withKnownWorkspaceViews,
-} from "../recovery/known_workspace_views";
+} from "@/features/app-windows/recovery/known_workspace_views";
 import type { ClosedWorkspaceItem } from "./closed_workspace_items";
-import { currentWindowId } from "../profiles/profile_window";
-import { browserWorkspaceStoreVersion } from "../recovery/workspace_recovery_storage";
+import { currentWindowId } from "@/features/app-windows/profiles/profile_window";
+import { browserWorkspaceStoreVersion } from "@/features/app-windows/recovery/workspace_recovery_storage";
 import type { AsideWorkspace } from "./workspace_sides";
 
 const knownLayout = (layout: WorkspaceLayout) =>

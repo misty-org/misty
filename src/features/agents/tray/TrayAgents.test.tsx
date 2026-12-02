@@ -1,5 +1,6 @@
 import { act, cleanup, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { GlobalAiConversation } from "@/features/agents/conversations/state/conversation_types";
 
 const mocks = vi.hoisted(() => ({
   native: true,
@@ -21,12 +22,14 @@ vi.mock("@tauri-apps/api/window", () => ({
 }));
 vi.mock("@/native/invoke", () => ({ invoke: mocks.invoke }));
 vi.mock("@/shared/platform/tauri", () => ({ hasTauriInternals: () => mocks.native }));
-vi.mock("../page/use_chat_statuses", () => ({ useChatStatuses: () => mocks.statuses }));
-vi.mock("../conversations/state/use_misty_store", async () => {
+vi.mock("@/features/agents/page/use_chat_statuses", () => ({
+  useChatStatuses: () => mocks.statuses,
+}));
+vi.mock("@/features/agents/conversations/state/use_misty_store", async () => {
   const { create } = await import("zustand");
   return { useMistyStore: create(() => ({ conversations: [] as unknown[] })) };
 });
-vi.mock("../personal/personal_agents_store", async () => {
+vi.mock("@/features/agents/personal/personal_agents_store", async () => {
   const { create } = await import("zustand");
   return {
     usePersonalAgentsStore: create(() => ({
@@ -37,15 +40,23 @@ vi.mock("../personal/personal_agents_store", async () => {
     })),
   };
 });
-vi.mock("../runs/invocations/api", () => ({
-  aiSurfaceApi: { activity: mocks.activity, cancelInvocation: mocks.cancel },
+vi.mock("@/features/agents/runs/invocations/api", () => ({
+  aiSurfaceAPI: { activity: mocks.activity, cancelInvocation: mocks.cancel },
 }));
 vi.mock("@misty/ui", () => ({ notify: mocks.notify }));
 
-const { useMistyStore } = await import("../conversations/state/use_misty_store");
+const { useMistyStore } = await import("@/features/agents/conversations/state/use_misty_store");
 const { TrayAgentsSync } = await import("./tray_agents");
 
-const chat = (id: string, updatedAt: string, agentId = "scout") => ({ id, title: `Chat ${id}`, agentId, updatedAt });
+const chat = (id: string, updatedAt: string, agentId = "scout"): GlobalAiConversation => ({
+  id,
+  title: `Chat ${id}`,
+  agentId,
+  createdAt: updatedAt,
+  updatedAt,
+  messages: [],
+  remote: false,
+});
 
 beforeEach(() => {
   mocks.native = true;
@@ -65,12 +76,24 @@ describe("tray agents", () => {
       chat(`c${index}`, `2026-11-30T10:0${index}:00Z`),
     );
     useMistyStore.setState({
-      conversations: [...chats, chat("idle", "2026-11-30T11:00:00Z"), chat("own", "2026-11-30T09:00:00Z", ""), chat("gone", "2026-11-30T12:00:00Z", "ghost")],
+      conversations: [
+        ...chats,
+        chat("idle", "2026-11-30T11:00:00Z"),
+        chat("own", "2026-11-30T09:00:00Z", ""),
+        chat("gone", "2026-11-30T12:00:00Z", "ghost"),
+      ],
     });
-    mocks.statuses = Object.fromEntries([...chats.map((one) => [one.id, "working"]), ["own", "needs-you"], ["gone", "working"]]);
+    mocks.statuses = Object.fromEntries([
+      ...chats.map((one) => [one.id, "working"]),
+      ["own", "needs-you"],
+      ["gone", "working"],
+    ]);
     mocks.statuses.c7 = "needs-you";
     render(<TrayAgentsSync onOpenChat={vi.fn()} onNewChat={vi.fn()} />);
-    const [, args] = mocks.invoke.mock.calls.at(-1)! as unknown as [string, { chats: Array<{ id: string; status: string; agentName: string }> }];
+    const [, args] = mocks.invoke.mock.calls.at(-1)! as unknown as [
+      string,
+      { chats: Array<{ id: string; status: string; agentName: string }> },
+    ];
     expect(args.chats.map((one) => one.id)).toEqual(["c7", "c6", "c5", "c4", "c3", "c2"]);
     expect(args.chats[0]).toMatchObject({ status: "needs-you", agentName: "Scout" });
   });
@@ -80,7 +103,9 @@ describe("tray agents", () => {
     mocks.statuses = { own: "working" };
     render(<TrayAgentsSync onOpenChat={vi.fn()} onNewChat={vi.fn()} />);
     expect(mocks.invoke).toHaveBeenCalledWith("tray_agents", {
-      chats: [{ id: "own", agentId: "misty", title: "Chat own", agentName: "Misty", status: "working" }],
+      chats: [
+        { id: "own", agentId: "misty", title: "Chat own", agentName: "Misty", status: "working" },
+      ],
     });
   });
 
@@ -107,7 +132,9 @@ describe("tray agents", () => {
     render(<TrayAgentsSync onOpenChat={vi.fn()} onNewChat={vi.fn()} />);
     await act(async () => undefined);
     await act(async () => mocks.listeners.get("misty://tray-stop-agents")!({ payload: null }));
-    await vi.waitFor(() => expect(mocks.notify).toHaveBeenCalledWith({ message: "Stopped 2 agents" }));
+    await vi.waitFor(() =>
+      expect(mocks.notify).toHaveBeenCalledWith({ message: "Stopped 2 agents" }),
+    );
     expect(mocks.cancel.mock.calls.map(([id]) => id)).toEqual(["r1", "i2"]);
   });
 
@@ -118,21 +145,31 @@ describe("tray agents", () => {
     await act(async () => undefined);
     await act(async () => mocks.listeners.get("misty://tray-stop-agents")!({ payload: null }));
     await vi.waitFor(() =>
-      expect(mocks.notify).toHaveBeenCalledWith({ message: "Some agents couldn't be stopped.", tone: "error" }),
+      expect(mocks.notify).toHaveBeenCalledWith({
+        message: "Some agents couldn't be stopped.",
+        tone: "error",
+      }),
     );
     mocks.activity.mockRejectedValue(new Error("offline"));
     await act(async () => mocks.listeners.get("misty://tray-stop-agents")!({ payload: null }));
     await vi.waitFor(() =>
-      expect(mocks.notify).toHaveBeenCalledWith({ message: "Couldn't stop the agents. Try again.", tone: "error" }),
+      expect(mocks.notify).toHaveBeenCalledWith({
+        message: "Couldn't stop the agents. Try again.",
+        tone: "error",
+      }),
     );
   });
 
   it("stops one agent and says so in the singular", async () => {
-    mocks.activity.mockResolvedValue({ entries: [{ id: "i1", run_id: "r1", state: "awaiting_intervention" }] });
+    mocks.activity.mockResolvedValue({
+      entries: [{ id: "i1", run_id: "r1", state: "awaiting_intervention" }],
+    });
     render(<TrayAgentsSync onOpenChat={vi.fn()} onNewChat={vi.fn()} />);
     await act(async () => undefined);
     await act(async () => mocks.listeners.get("misty://tray-stop-agents")!({ payload: null }));
-    await vi.waitFor(() => expect(mocks.notify).toHaveBeenCalledWith({ message: "Stopped 1 agent" }));
+    await vi.waitFor(() =>
+      expect(mocks.notify).toHaveBeenCalledWith({ message: "Stopped 1 agent" }),
+    );
   });
 
   it("does nothing outside the desktop app", () => {

@@ -101,7 +101,10 @@ fn the_projects_home_is_one_path_per_account() {
     assert!(projects_home(&store, "ana").is_none());
     set_projects_home(&store, "ana", "/home/ana/code").unwrap();
     set_projects_home(&store, "ana", "/home/ana/src").unwrap();
-    assert_eq!(projects_home(&store, "ana").as_deref(), Some("/home/ana/src"));
+    assert_eq!(
+        projects_home(&store, "ana").as_deref(),
+        Some("/home/ana/src")
+    );
     assert!(projects_home(&store, "lee").is_none());
 }
 
@@ -152,7 +155,11 @@ fn forgetting_a_chat_drops_its_folder_and_sessions_only() {
 fn chat_ids_are_the_saved_conversations() {
     let (_dir, store) = store();
     let connection = store.connect().unwrap();
-    for (kind, id) in [("conversation", "c1"), ("conversation", "c2"), ("draft", "d1")] {
+    for (kind, id) in [
+        ("conversation", "c1"),
+        ("conversation", "c2"),
+        ("draft", "d1"),
+    ] {
         connection
             .execute(
                 "INSERT INTO agent_chats (account, kind, id, document, updated_at)

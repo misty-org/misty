@@ -390,10 +390,7 @@ pub struct ProcOutput {
     pub timed_out: bool,
 }
 
-pub async fn run_capture(
-    command: &mut Command,
-    limit: Duration,
-) -> Result<ProcOutput, String> {
+pub async fn run_capture(command: &mut Command, limit: Duration) -> Result<ProcOutput, String> {
     run_capture_capped(command, limit, CAPTURE_CAP_BYTES).await
 }
 

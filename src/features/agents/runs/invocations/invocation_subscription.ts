@@ -1,6 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
-import { followLocalRunEvents } from "../local-run/local_run_events";
-import { runIdOfFollowAddress } from "../local-run/run_identity";
+import { followLocalRunEvents } from "@/features/agents/runs/local-run/local_run_events";
+import { runIdOfFollowAddress } from "@/features/agents/runs/local-run/run_identity";
 import type { AiInvocationEvent } from "./invocation_types";
 
 interface RunFollow {

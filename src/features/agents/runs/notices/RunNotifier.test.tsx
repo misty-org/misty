@@ -34,22 +34,28 @@ vi.mock("@tauri-apps/api/webview", () => ({
     },
   }),
 }));
-vi.mock("react-router-dom", () => ({ useNavigate: () => (route: string) => host.navigated.push(route) }));
+vi.mock("react-router-dom", () => ({
+  useNavigate: () => (route: string) => host.navigated.push(route),
+}));
 vi.mock("@/features/settings", () => ({
-  useDevicePreferences: { getState: () => ({ state: host.setting === undefined ? undefined : {} }) },
+  useDevicePreferences: {
+    getState: () => ({ state: host.setting === undefined ? undefined : {} }),
+  },
   resolveSetting: () => ({ value: host.setting }),
 }));
-vi.mock("@/shared/lib/do_not_disturb", () => ({ useDoNotDisturb: { getState: () => ({ value: host.dnd }) } }));
+vi.mock("@/shared/lib/do_not_disturb", () => ({
+  useDoNotDisturb: { getState: () => ({ value: host.dnd }) },
+}));
 vi.mock("@/shared/platform/tauri", () => ({ hasTauriInternals: () => host.tauri }));
-vi.mock("../../agents_runtime", () => ({
-  runtimeAiApi: {
+vi.mock("@/features/agents/agents_runtime", () => ({
+  runtimeAiAPI: {
     activity: vi.fn(async () => {
       host.activity++;
       return { entries: [] };
     }),
   },
 }));
-vi.mock("../../conversations/state/local_chats", () => ({
+vi.mock("@/features/agents/conversations/state/local_chats", () => ({
   localDocuments: {
     get: vi.fn(async () => {
       if (host.stored instanceof Error) throw host.stored;
@@ -57,11 +63,13 @@ vi.mock("../../conversations/state/local_chats", () => ({
     }),
   },
 }));
-vi.mock("../../conversations/state/use_misty_store", () => ({
+vi.mock("@/features/agents/conversations/state/use_misty_store", () => ({
   useMistyStore: { getState: () => ({ conversations: host.chats }) },
 }));
-vi.mock("../../personal/agent_account", () => ({ useAgentAccountId: () => host.account }));
-vi.mock("../../personal/personal_agents_store", () => ({
+vi.mock("@/features/agents/personal/agent_account", () => ({
+  useAgentAccountId: () => host.account,
+}));
+vi.mock("@/features/agents/personal/personal_agents_store", () => ({
   usePersonalAgentsStore: {
     getState: () => ({
       agents: [
@@ -71,7 +79,7 @@ vi.mock("../../personal/personal_agents_store", () => ({
     }),
   },
 }));
-vi.mock("../local-run/local_run_events", () => ({
+vi.mock("@/features/agents/runs/local-run/local_run_events", () => ({
   watchAllRunEvents: (listener: (runId: string, event: unknown) => void) => {
     host.runListener = listener;
     return () => {
@@ -91,7 +99,8 @@ vi.mock("./run_notices", () => ({
     }
   },
   noticeTitle: (agent: string, kind: string) => `${agent || "Agent"} ${kind}`,
-  noticeRoute: (agent: string, conversation: string) => `/agents?agent=${agent}&conversation=${conversation}`,
+  noticeRoute: (agent: string, conversation: string) =>
+    `/agents?agent=${agent}&conversation=${conversation}`,
 }));
 
 import { RunNotifier } from "./RunNotifier";

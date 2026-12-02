@@ -11,6 +11,15 @@ use crate::app::runtime::MistyRuntime;
 use crate::project::person_window;
 
 pub const CHANGED_EVENT: &str = "misty://apps-changed";
+pub const DOWNLOAD_EVENT: &str = "misty://apps-download";
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct DownloadProgress<'a> {
+    app_id: &'a str,
+    received: u64,
+    total: u64,
+}
 
 #[derive(Debug, Clone, Serialize)]
 pub struct InstalledApp {
@@ -123,9 +132,9 @@ pub async fn apps_installed(webview: Webview, app: AppHandle) -> Result<Vec<Inst
     person_window(&webview)?;
     let listed = list(&app)?;
     let (present, missing): (Vec<_>, Vec<_>) = tauri::async_runtime::spawn_blocking(move || {
-        listed.into_iter().partition(|installed| {
-            !bundle::bundle_gone(&installed.app_id, &installed.version)
-        })
+        listed
+            .into_iter()
+            .partition(|installed| !bundle::bundle_gone(&installed.app_id, &installed.version))
     })
     .await
     .map_err(|error| error.to_string())?;
@@ -150,12 +159,37 @@ pub async fn apps_install(
     }
     let source =
         source.ok_or_else(|| "Misty's registry doesn't say where to get this app.".to_owned())?;
+    let progress = {
+        let (app, app_id) = (app.clone(), app_id.clone());
+        let mut shown = (0u64, std::time::Instant::now());
+        move |received: u64, total: u64| {
+            let step = (total / 100).max(256 << 10);
+            let done = total != 0 && received >= total;
+            if received != 0
+                && !done
+                && received - shown.0 < step
+                && shown.1.elapsed() < std::time::Duration::from_millis(250)
+            {
+                return;
+            }
+            shown = (received, std::time::Instant::now());
+            let _ = app.emit(
+                DOWNLOAD_EVENT,
+                DownloadProgress {
+                    app_id: &app_id,
+                    received,
+                    total,
+                },
+            );
+        }
+    };
     let manifest = install_bundle(
         app_id.clone(),
         version.clone(),
         source.url,
         source.sha256,
         source.wrap,
+        progress,
     )
     .await?;
     let asked: HashSet<Permission> = manifest.permissions.iter().copied().collect();

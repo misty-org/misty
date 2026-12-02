@@ -139,10 +139,9 @@ impl SpeechRecipe {
             || !(1.0..=2.0).contains(&self.repetition_penalty)
             || self.voices.is_empty()
             || keys.len() != self.voices.len()
-            || self
-                .voices
-                .iter()
-                .any(|voice| voice.key.is_empty() || voice.speaker.is_empty() || voice.name.is_empty())
+            || self.voices.iter().any(|voice| {
+                voice.key.is_empty() || voice.speaker.is_empty() || voice.name.is_empty()
+            })
     }
 }
 
@@ -267,8 +266,12 @@ impl Recipe {
             }
         }
         if let Some(picture) = &self.picture {
-            if picture.size.is_some_and(|size| !(16..=1024).contains(&size))
-                || picture.std.is_some_and(|std| std.iter().any(|value| *value <= 0.0))
+            if picture
+                .size
+                .is_some_and(|size| !(16..=1024).contains(&size))
+                || picture
+                    .std
+                    .is_some_and(|std| std.iter().any(|value| *value <= 0.0))
             {
                 return Some("model");
             }
@@ -280,8 +283,12 @@ impl Recipe {
                 || caption.max_tokens > 256
                 || caption.start_token < 0
                 || caption.end_token < 0
-                || caption.size.is_some_and(|size| !(16..=1024).contains(&size))
-                || caption.std.is_some_and(|std| std.iter().any(|value| *value <= 0.0))
+                || caption
+                    .size
+                    .is_some_and(|size| !(16..=1024).contains(&size))
+                || caption
+                    .std
+                    .is_some_and(|std| std.iter().any(|value| *value <= 0.0))
             {
                 return Some("model");
             }

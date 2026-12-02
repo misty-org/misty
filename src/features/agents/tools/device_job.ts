@@ -1,6 +1,6 @@
-import { readAgentSettings } from "../runs/invocations/local_ai_settings";
-import type { ClaimedWorkflowNodeJob } from "../runs/jobs/worker_browser_jobs";
-import { abortable, executeWorkflowNodeOnDevice } from "../runs/jobs/worker_execute";
+import { readAgentSettings } from "@/features/agents/runs/invocations/local_ai_settings";
+import type { ClaimedWorkflowNodeJob } from "@/features/agents/runs/jobs/worker_browser_jobs";
+import { abortable, executeWorkflowNodeOnDevice } from "@/features/agents/runs/jobs/worker_execute";
 import type { RunDeviceContext as RunContext, RunEntry } from "./run_contexts";
 
 type Job = ClaimedWorkflowNodeJob["job"];

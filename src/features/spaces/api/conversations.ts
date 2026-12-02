@@ -3,7 +3,7 @@ import type { MessageSpan } from "./dto/common";
 import type { SpaceRequest } from "./space_request_types";
 import { spaceMessagePageSize, spaceMessageSendTimeoutMs } from "./chat";
 
-export function createSpaceConversationsApi(request: SpaceRequest) {
+export function createSpaceConversationsAPI(request: SpaceRequest) {
   return {
     conversations: (spaceId: string) =>
       request<{

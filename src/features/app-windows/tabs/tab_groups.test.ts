@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { dockLeaves, dockTreeViews } from "../panes/dock_tree";
-import { layoutTabs } from "../panes/layout_tabs";
-import { nextGroupColor, tidyTabGroups } from "../panes/tab_groups";
+import { dockLeaves, dockTreeViews } from "@/features/app-windows/panes/dock_tree";
+import { layoutTabs } from "@/features/app-windows/panes/layout_tabs";
+import { nextGroupColor, tidyTabGroups } from "@/features/app-windows/panes/tab_groups";
 import { useWorkspaceStore } from "./use_workspace_store";
 import { openPage } from "@/tests/workspace_page";
 
@@ -12,7 +12,10 @@ const tabOf = (viewId: string) =>
   tabs().find((tab) => dockTreeViews(tab.root).some((view) => view.id === viewId))!.id;
 const open = (url: string) => tabOf(openPage(state(), { url }).id);
 let home = "";
-const order = () => tabs().map((tab) => tab.id).filter((id) => id !== home);
+const order = () =>
+  tabs()
+    .map((tab) => tab.id)
+    .filter((id) => id !== home);
 const opened = () => tabs().filter((tab) => tab.id !== home);
 
 beforeEach(() => {
@@ -38,7 +41,11 @@ describe("tab groups, as Chrome's", () => {
     state().groupTabWith(c, a);
     expect(order()).toEqual([a, c, b]);
     const id = groups()[0]!.id;
-    expect(tabs().filter((tab) => tab.group === id).map((tab) => tab.id)).toEqual([a, c]);
+    expect(
+      tabs()
+        .filter((tab) => tab.group === id)
+        .map((tab) => tab.id),
+    ).toEqual([a, c]);
   });
 
   it("adds a tab to the end of an existing group, and takes it out again", () => {
@@ -146,7 +153,9 @@ describe("tidying saved groups", () => {
     const b = open("https://b.example");
     const layout = {
       ...state().layout,
-      tabs: tabs().map((tab) => (tab.id === a ? { ...tab, group: "g1" } : { ...tab, group: "gone" })),
+      tabs: tabs().map((tab) =>
+        tab.id === a ? { ...tab, group: "g1" } : { ...tab, group: "gone" },
+      ),
       groups: [
         { id: "g1", title: 7 as unknown as string, color: "plaid" as never },
         { id: "g2", title: "Empty", color: "red" as const },
@@ -160,7 +169,6 @@ describe("tidying saved groups", () => {
   it("opens a folded group holding the open tab, and leaves a tidy layout alone", () => {
     const a = open("https://a.example");
     state().newTabGroup(a);
-    const id = groups()[0]!.id;
     const folded = {
       ...state().layout,
       activeTabId: a,

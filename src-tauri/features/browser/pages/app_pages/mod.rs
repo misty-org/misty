@@ -159,7 +159,7 @@ fn close(page: &Webview, mount: &str) -> Result<(), String> {
     pointer::forget(mount);
     permissions::forget_mount(mount);
     frames::forget(mount);
-    kiri::channel::forget_host_channel(page.label());
+    web_api::channel::forget_host_channel(page.label());
     silence_page(page);
     unregister_browser_cursor_ownership(page)?;
     close_page(page)
@@ -296,7 +296,7 @@ pub async fn space_app_page_open(
     .initialization_script(frames::relay_script(
         &token,
         &shortcuts,
-        kiri::channel::sender_script(),
+        web_api::channel::sender_script(),
         installed.shim,
     ))
     .initialization_script(misty_page_runtime::WEBMCP)
@@ -319,7 +319,7 @@ pub async fn space_app_page_open(
     };
     #[cfg(target_os = "macos")]
     crate::browser::pages::first_paint::clear_canvas_until_drawn(&page);
-    crate::browser::kiri_link::host_messages::install(&page)?;
+    crate::browser::web_api_link::host_messages::install(&page)?;
     permissions::install(&app, &page, &mount)?;
     crate::browser::page_media::install(&page)?;
     crate::browser::file_inputs::install(&page)?;

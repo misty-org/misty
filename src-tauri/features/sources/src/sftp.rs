@@ -19,11 +19,11 @@ use russh::{
     client,
     keys::{self, agent::client::AgentClient, agent::AgentIdentity, PrivateKeyWithHashAlg},
 };
-use serde::Serialize;
 use russh_sftp::{
     client::{error::Error as SftpError, fs::File, SftpSession},
     protocol::{OpenFlags, StatusCode},
 };
+use serde::Serialize;
 use tokio::{
     io::{AsyncRead, AsyncReadExt, AsyncSeekExt, AsyncWrite, AsyncWriteExt},
     sync::Mutex,
@@ -142,15 +142,21 @@ pub async fn server_key(endpoint: &str) -> SourceResult<ServerKey> {
     )
     .await
     .map_err(|_| SourceError::Cloud("The server didn't answer in time.".into()))?;
-    let found = seen.lock().ok().and_then(|seen| {
-        seen.key.clone().map(|key| (key, seen.refused))
-    });
+    let found = seen
+        .lock()
+        .ok()
+        .and_then(|seen| seen.key.clone().map(|key| (key, seen.refused)));
     let Some((key, refused)) = found else {
         return Err(match reached {
             Err(error) => ssh_error(error),
-            Ok(_) if seen.lock().is_ok_and(|seen| seen.refused == Some(HostKey::Certificate)) => {
+            Ok(_)
+                if seen
+                    .lock()
+                    .is_ok_and(|seen| seen.refused == Some(HostKey::Certificate)) =>
+            {
                 SourceError::Cloud(
-                    "This server signs in with a certificate, which Misty doesn't check yet.".into(),
+                    "This server signs in with a certificate, which Misty doesn't check yet."
+                        .into(),
                 )
             }
             Ok(_) => SourceError::Cloud("The server didn't show its key.".into()),
@@ -177,12 +183,10 @@ pub fn trust(host: &str, port: u16, key: &str) -> SourceResult<()> {
         .map_err(|_| SourceError::Invalid("That isn't a server key.".into()))?;
     match standing(host, port, &key) {
         Standing::Known => return Ok(()),
-        Standing::Changed => {
-            return Err(SourceError::Invalid(
-                "This server's key isn't the one this computer knows for it, so Misty won't trust it."
-                    .into(),
-            ))
-        }
+        Standing::Changed => return Err(SourceError::Invalid(
+            "This server's key isn't the one this computer knows for it, so Misty won't trust it."
+                .into(),
+        )),
         Standing::Unknown => {}
     }
     let path = KNOWN_HOSTS

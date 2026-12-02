@@ -1,7 +1,7 @@
 import type { MistyPickerSource } from "@/features/files";
-import type { ChatComposerSuggestion } from "../../api/dto/space_chat";
+import type { ChatComposerSuggestion } from "@/features/spaces/api/dto/space_chat";
 import type { ChatSuggestionsState } from "./use_chat_suggestions";
-import type { SpaceChatDraft } from "../composer/use_space_chat_draft";
+import type { SpaceChatDraft } from "@/features/spaces/chat/composer/use_space_chat_draft";
 
 const FILES_SHORTCUT = /(^|\s)@files\s*$/i;
 const TRAILING_MENTION = /(?:^|\s)@([^\s@]*)$/;

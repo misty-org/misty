@@ -60,7 +60,7 @@ function forceParam(force?: boolean): Record<string, unknown> {
   return force ? { force: "1" } : {};
 }
 
-export const skillsHubApi = {
+export const skillsHubAPI = {
   installed: () => query<SkillsInstalledResult>("installed"),
   discover: (force?: boolean) => query<SkillDiscoverResult>("discover", forceParam(force)),
   search: (q: string, offset = 0, limit = 20) =>

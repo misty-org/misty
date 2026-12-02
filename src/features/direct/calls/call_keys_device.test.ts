@@ -4,7 +4,7 @@ const api = vi.hoisted(() => ({
   putCallKey: vi.fn(() => Promise.resolve()),
   dmCallKeys: vi.fn(),
 }));
-vi.mock("../api", () => ({ directApi: api }));
+vi.mock("@/features/direct/api", () => ({ directAPI: api }));
 
 const records = new Map<string, unknown>();
 let failWrites = false;
@@ -71,7 +71,7 @@ async function otherDevice() {
 
 async function load() {
   const keys = await import("./call_keys");
-  const account = await import("../direct_account");
+  const account = await import("@/features/direct/direct_account");
   return { ...keys, account: account.useDirectAccount };
 }
 

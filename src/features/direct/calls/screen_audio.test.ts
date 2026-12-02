@@ -151,8 +151,10 @@ it("cleans up and says so when the sound can't be captured", async () => {
 
 it("takes the track back off when sharing stopped while it was being published", async () => {
   const { room, local, published } = fakeRoom();
-  let publish!: (value: unknown) => void;
-  local.publishTrack.mockImplementation(() => new Promise((resolve) => (publish = resolve)));
+  let publish!: (value: typeof published) => void;
+  local.publishTrack.mockImplementation(
+    () => new Promise<typeof published>((resolve) => (publish = resolve)),
+  );
   const sharing = shareScreenAudio(room, vi.fn());
   await vi.waitFor(() => expect(local.publishTrack).toHaveBeenCalled());
   window.dispatchEvent(new Event("pagehide"));

@@ -1,12 +1,13 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TooltipProvider } from "@misty/ui";
+import type * as AgentMemoryApiModule from "./agent_memory_api";
 
 const mocks = vi.hoisted(() => ({ list: vi.fn(), remove: vi.fn() }));
 
 vi.mock("./agent_memory_api", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("./agent_memory_api")>()),
-  agentMemoryApi: { list: mocks.list, delete: mocks.remove },
+  ...(await importOriginal<typeof AgentMemoryApiModule>()),
+  agentMemoryAPI: { list: mocks.list, delete: mocks.remove },
 }));
 
 import { AgentMemoryPage } from "./AgentMemoryPage";
@@ -56,7 +57,9 @@ describe("AgentMemoryPage", () => {
     ui();
     fireEvent.click(await screen.findByRole("button", { name: "Delete Note n2" }));
     const ask = await screen.findByRole("alertdialog");
-    expect(within(ask).getByText(/leaves this agent's memory for everyone in the Space/)).toBeTruthy();
+    expect(
+      within(ask).getByText(/leaves this agent's memory for everyone in the Space/),
+    ).toBeTruthy();
     fireEvent.click(within(ask).getByRole("button", { name: "Delete" }));
     await waitFor(() => expect(screen.queryByText("Note n2")).toBeNull());
     expect(mocks.remove).toHaveBeenCalledWith(expect.objectContaining({ agentId: "a1" }), "n2");

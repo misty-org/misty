@@ -7,7 +7,7 @@ const api = vi.hoisted(() => ({
   updatePaymentsAsk: vi.fn(),
 }));
 
-vi.mock("@/features/agents/runs/invocations/api", () => ({ aiSurfaceApi: api }));
+vi.mock("@/features/agents/runs/invocations/api", () => ({ aiSurfaceAPI: api }));
 
 import { PaymentsAskSection } from "./PaymentsAskSection";
 

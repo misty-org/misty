@@ -1,7 +1,15 @@
-import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  renderHook,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { MemoryRouter, useLocation } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Space, SpaceMessage } from "../../api/dto/entities";
+import type { Space, SpaceMessage } from "@/features/spaces/api/dto/entities";
 
 const api = vi.hoisted(() => ({
   pinnedMessages: vi.fn(),
@@ -11,17 +19,17 @@ const api = vi.hoisted(() => ({
 }));
 const notices = vi.hoisted(() => ({ notify: vi.fn() }));
 
-vi.mock("../../api/api", async (original) => ({
+vi.mock("@/features/spaces/api/api", async (original) => ({
   ...(await original<object>()),
-  spacesApi: api,
+  spacesAPI: api,
 }));
 vi.mock("@misty/ui", async (original) => ({
   ...(await original<object>()),
   notify: notices.notify,
 }));
 
-import { useSpacesStore } from "../../list/use_spaces_store";
-import { useChatSidePanel } from "../chat_side_panel_store";
+import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
+import { useChatSidePanel } from "@/features/spaces/chat/chat_side_panel_store";
 import { ChatPinnedHeader, ChatPinnedList, usePinnedMessagesSync } from "./ChatPinnedList";
 import { usePinTool } from "./pin_tool";
 import { pinnedChatKey, useIsPinned, usePinnedStore } from "./pinned_store";
@@ -46,7 +54,13 @@ function message(id: string, extra: Partial<SpaceMessage> = {}): SpaceMessage {
 function setSpace(permissions: string[] = []) {
   useSpacesStore.setState({
     spaces: [
-      { id: "sp", name: "Crew", role: "member", permissions, owner_user_id: "owner" } as unknown as Space,
+      {
+        id: "sp",
+        name: "Crew",
+        role: "member",
+        permissions,
+        owner_user_id: "owner",
+      } as unknown as Space,
     ],
     membersBySpace: {},
   });
@@ -191,7 +205,10 @@ describe("the pinned messages panel", () => {
 
   it("lists the pins with their count and jumps to one", async () => {
     setSpace(["messages.manage"]);
-    api.pinnedMessages.mockResolvedValue([message("m1"), message("m2", { sender_agent_id: "bot", sender_kind: "agent", sender_name: "Scout" })]);
+    api.pinnedMessages.mockResolvedValue([
+      message("m1"),
+      message("m2", { sender_agent_id: "bot", sender_kind: "agent", sender_name: "Scout" }),
+    ]);
     show();
     expect(await screen.findByText("said m1")).toBeTruthy();
     expect(screen.getByText("Scout")).toBeTruthy();

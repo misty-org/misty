@@ -3,16 +3,22 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const m = vi.hoisted(() => ({ invoke: vi.fn(), keep: vi.fn(), discard: vi.fn() }));
 vi.mock("@/native/invoke", () => ({ invoke: m.invoke }));
-vi.mock("../personal/agent_account", () => ({ agentAccountId: () => "acct" }));
-vi.mock("../multirun/multirun_api", () => ({
-  multirunApi: { keep: m.keep, discard: m.discard },
+vi.mock("@/features/agents/personal/agent_account", () => ({ agentAccountId: () => "acct" }));
+vi.mock("@/features/agents/multirun/multirun_api", () => ({
+  multirunAPI: { keep: m.keep, discard: m.discard },
   errorText: (reason: Error) => reason.message,
 }));
 
 import { NoticeViewport } from "@misty/ui";
 import { ThreadLaneRows } from "./ThreadLaneRows";
 
-const lane = { multirun: "mr1", lane: 2, branch: "misty/try-2", folder: "/w/2", project: "/work/site" };
+const lane = {
+  multirun: "mr1",
+  lane: 2,
+  branch: "misty/try-2",
+  folder: "/w/2",
+  project: "/work/site",
+};
 
 const view = (working = false) =>
   render(
@@ -33,7 +39,12 @@ describe("ThreadLaneRows", () => {
   it("shows nothing for a chat that isn't one of several tries", async () => {
     m.invoke.mockResolvedValue(null);
     const { container } = view();
-    await vi.waitFor(() => expect(m.invoke).toHaveBeenCalledWith("thread_lane_of", { account: "acct", conversation: "c1" }));
+    await vi.waitFor(() =>
+      expect(m.invoke).toHaveBeenCalledWith("thread_lane_of", {
+        account: "acct",
+        conversation: "c1",
+      }),
+    );
     expect(container.textContent).toBe("");
   });
 
@@ -64,6 +75,8 @@ describe("ThreadLaneRows", () => {
 
   it("holds the buttons while the agent works", async () => {
     view(true);
-    expect(((await screen.findByRole("button", { name: "Keep changes" })) as HTMLButtonElement).disabled).toBe(true);
+    expect(
+      ((await screen.findByRole("button", { name: "Keep changes" })) as HTMLButtonElement).disabled,
+    ).toBe(true);
   });
 });

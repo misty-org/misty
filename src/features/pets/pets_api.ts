@@ -25,7 +25,7 @@ export const petStateEvent = "misty://pet-state";
 export const petScaleEvent = "misty://pet-scale";
 export const petSettingsEvent = "misty://pet-settings-changed";
 
-export const petsApi = {
+export const petsAPI = {
   list: () => invoke<{ pets: PetSummary[]; settings: PetSettings }>("pet_list"),
   settings: () => invoke<PetSettings>("pet_settings"),
   getPackage: (id: string) => invoke<PetPackage>("pet_get_package", { id }),

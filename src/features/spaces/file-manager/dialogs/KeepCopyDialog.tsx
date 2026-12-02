@@ -18,8 +18,8 @@ import {
   RowGroupSection,
   RowGroupStack,
 } from "@misty/ui";
-import { sourcesApi, type Source, type SyncRule } from "@/features/files";
-import { countText, messageOf } from "../format";
+import { sourcesAPI, type Source, type SyncRule } from "@/features/files";
+import { countText, messageOf } from "@/features/spaces/file-manager/format";
 
 function lineOf(rule: SyncRule) {
   if (rule.lastError) return rule.lastError;
@@ -53,7 +53,7 @@ export function KeepCopyDialog({
     let live = true;
     setRules(null);
     setError("");
-    void sourcesApi.syncRules().then(
+    void sourcesAPI.syncRules().then(
       (all) => live && setRules(all.filter((rule) => rule.fromSource === source.id)),
       (cause) => live && setError(messageOf(cause, "Copies couldn't be listed.")),
     );
@@ -67,7 +67,7 @@ export function KeepCopyDialog({
     setAdding(true);
     setFormError("");
     try {
-      await sourcesApi.syncAdd(source.id, "", into, folder.trim());
+      await sourcesAPI.syncAdd(source.id, "", into, folder.trim());
       setAttempt((n) => n + 1);
     } catch (cause) {
       setFormError(messageOf(cause, "That copy couldn't be set up."));
@@ -118,11 +118,11 @@ export function KeepCopyDialog({
                         <>
                           <MenuItem
                             label="Copy now"
-                            onSelect={() => act(sourcesApi.syncRun(rule.id))}
+                            onSelect={() => act(sourcesAPI.syncRun(rule.id))}
                           />
                           <MenuItem
                             label="Stop keeping a copy"
-                            onSelect={() => act(sourcesApi.syncRemove(rule.id))}
+                            onSelect={() => act(sourcesAPI.syncRemove(rule.id))}
                           />
                         </>
                       }

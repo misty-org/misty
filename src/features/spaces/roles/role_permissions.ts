@@ -1,4 +1,4 @@
-import type { SpacePermission } from "../api/dto/entities";
+import type { SpacePermission } from "@/features/spaces/api/dto/entities";
 
 export interface PermissionInfo {
   permission: SpacePermission;

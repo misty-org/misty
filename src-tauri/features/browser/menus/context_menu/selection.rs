@@ -72,13 +72,13 @@ pub(in crate::browser) fn select(
                 .map_err(|e| e.to_string())?;
         }
         "copy" | "cut" | "paste" => {
-            use kiri::engine::EditCommand;
+            use web_api::engine::EditCommand;
             let command = match action {
                 "copy" => EditCommand::Copy,
                 "cut" => EditCommand::Cut,
                 _ => EditCommand::Paste,
             };
-            kiri::engine::edit(&view, command)?;
+            web_api::engine::edit(&view, command)?;
         }
         _ => unreachable!(),
     }

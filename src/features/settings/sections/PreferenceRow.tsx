@@ -1,11 +1,11 @@
 import {
   DesktopSettingsRow as Row,
   DesktopSettingsRowSkeleton,
-} from "../components/DesktopSettingsUI";
-import { definitionById, fromLegacy } from "../device-preferences/registry";
-import { useDevicePreferences } from "../device-preferences/store";
-import { ChoiceControl, SwitchControl, TextControl } from "../SettingsControls";
-import { useSettingsStore } from "../preferences/use_settings_store";
+} from "@/features/settings/components/DesktopSettingsUI";
+import { definitionById, fromLegacy } from "@/features/settings/device-preferences/registry";
+import { useDevicePreferences } from "@/features/settings/device-preferences/store";
+import { ChoiceControl, SwitchControl, TextControl } from "@/features/settings/SettingsControls";
+import { useSettingsStore } from "@/features/settings/preferences/use_settings_store";
 
 export function PreferenceRow({ id, description }: { id: string; description?: string }) {
   const d = definitionById.get(id)!;

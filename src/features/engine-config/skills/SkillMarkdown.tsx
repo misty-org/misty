@@ -1,7 +1,7 @@
 // Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong).
 // See NOTICE.
 import type { ReactNode } from "react";
-import { HostMarkdown } from "../host";
+import { HostMarkdown } from "@/features/engine-config/host";
 import { PaneLoading, Surface, Text } from "@misty/ui";
 import { t } from "./strings";
 

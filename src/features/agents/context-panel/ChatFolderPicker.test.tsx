@@ -17,16 +17,20 @@ const m = vi.hoisted(() => ({
   loadSpaceProjects: vi.fn(),
 }));
 
-vi.mock("../engines/engines_api", () => ({
+vi.mock("@/features/agents/engines/engines_api", () => ({
   folderName: (path: string) => path.split("/").filter(Boolean).pop() ?? path,
 }));
-vi.mock("../personal/AgentSpaceField", () => ({ useAgentHomeSpace: () => m.home }));
-vi.mock("../projects/chat_projects", () => ({
+vi.mock("@/features/agents/personal/AgentSpaceField", () => ({ useAgentHomeSpace: () => m.home }));
+vi.mock("@/features/agents/projects/chat_projects", () => ({
   useChatProjects: { getState: () => ({ load: m.loadSpaceProjects }) },
   useSpaceChatProjects: () => m.spaceProjects,
 }));
-vi.mock("../projects/ProjectCloneDialog", () => ({
-  ProjectCloneDialog: (props: { project: { name: string }; onClose(): void; onCloned(p: unknown): void }) => (
+vi.mock("@/features/agents/projects/ProjectCloneDialog", () => ({
+  ProjectCloneDialog: (props: {
+    project: { name: string };
+    onClose(): void;
+    onCloned(p: unknown): void;
+  }) => (
     <div role="dialog" aria-label={`Clone ${props.project.name}`}>
       <button type="button" onClick={() => props.onCloned({ ...props.project, clone: "/c" })}>
         Cloned
@@ -37,7 +41,7 @@ vi.mock("../projects/ProjectCloneDialog", () => ({
     </div>
   ),
 }));
-vi.mock("../shared-folders/chat_folder", () => ({
+vi.mock("@/features/agents/shared-folders/chat_folder", () => ({
   useChatFolder: () => m.folder,
   useChatFolders: { getState: () => m.store },
   useProjectFolders: () => m.projects,
@@ -109,7 +113,10 @@ describe("ChatFolderPicker", () => {
     openMenu(/Chat folder/);
     fireEvent.click(await screen.findByRole("menuitemradio", { name: "Mobile" }));
     fireEvent.click(await screen.findByRole("button", { name: "Cloned" }));
-    expect(m.store.useProject).toHaveBeenLastCalledWith("c1", expect.objectContaining({ projectId: "p2" }));
+    expect(m.store.useProject).toHaveBeenLastCalledWith(
+      "c1",
+      expect.objectContaining({ projectId: "p2" }),
+    );
     expect(screen.queryByRole("dialog", { name: "Clone Mobile" })).toBeNull();
   });
 

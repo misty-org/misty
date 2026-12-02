@@ -18,7 +18,7 @@ import {
 import { absoluteOf, openChangedFile } from "./ChangesFileContextMenu";
 import { diffSteps, type DiffStep } from "./diff_steps";
 import {
-  gitApi,
+  gitAPI,
   gitErrorText,
   IMAGE_FILE_RE,
   type GitFileEntry,
@@ -108,10 +108,10 @@ export function DiffView(props: {
     let cancelled = false;
     setError(null);
     const work = isImage
-      ? gitApi
+      ? gitAPI
           .diffImages(workspacePath, target.file, target.staged)
           .then((sides) => !cancelled && setImageDiff(sides))
-      : gitApi.diff(workspacePath, target.file, target.staged).then((text) => {
+      : gitAPI.diff(workspacePath, target.file, target.staged).then((text) => {
           if (cancelled) return;
           rememberDiff(diffKey, text);
           setRead({ key: diffKey, text });

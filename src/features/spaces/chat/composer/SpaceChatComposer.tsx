@@ -21,15 +21,15 @@ import {
 } from "@misty/ui";
 import type { MistyPickerSource } from "@/features/files";
 import { AgentMark } from "@/features/agents";
-import type { ChatComposerSuggestion } from "../../api/dto/space_chat";
-import type { SpaceMessage } from "../../api/dto/entities";
+import type { ChatComposerSuggestion } from "@/features/spaces/api/dto/space_chat";
+import type { SpaceMessage } from "@/features/spaces/api/dto/entities";
 import type { SpaceChatDraft } from "./use_space_chat_draft";
 import { useFileDropZone } from "@/shared/hooks/use_file_drop_zone";
-import type { ChatSuggestionsState } from "../hooks/use_chat_suggestions";
-import type { useComposerInput } from "../hooks/use_composer_input";
-import type { useSpaceChatTyping } from "../hooks/use_space_chat_typing";
-import { ChatEmojiPicker } from "../emoji/ChatEmojiPicker";
-import { ChatAvatar } from "../components/ChatAvatar";
+import type { ChatSuggestionsState } from "@/features/spaces/chat/hooks/use_chat_suggestions";
+import type { useComposerInput } from "@/features/spaces/chat/hooks/use_composer_input";
+import type { useSpaceChatTyping } from "@/features/spaces/chat/hooks/use_space_chat_typing";
+import { ChatEmojiPicker } from "@/features/spaces/chat/emoji/ChatEmojiPicker";
+import { ChatAvatar } from "@/features/spaces/chat/components/ChatAvatar";
 
 const SpaceChatPicker = lazy(() =>
   import("./SpaceChatPicker").then((module) => ({ default: module.SpaceChatPicker })),

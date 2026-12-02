@@ -1,6 +1,6 @@
 import { useSettingsStore } from "@/features/settings";
-import { agentAccountId } from "../personal/agent_account";
-import { usePersonalAgentsStore } from "../personal/personal_agents_store";
+import { agentAccountId } from "@/features/agents/personal/agent_account";
+import { usePersonalAgentsStore } from "@/features/agents/personal/personal_agents_store";
 import { useEnginesList, type EngineInfo } from "./engines_api";
 
 export const canBeDefault = (engine: EngineInfo) =>

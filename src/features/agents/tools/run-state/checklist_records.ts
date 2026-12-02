@@ -1,4 +1,4 @@
-import type { AgentChecklist, ChecklistItem } from "../../plans/plan_types";
+import type { AgentChecklist, ChecklistItem } from "@/features/agents/plans/plan_types";
 import { nowText, type ConversationState } from "./conversation_state";
 import { RunStateError } from "./documents";
 

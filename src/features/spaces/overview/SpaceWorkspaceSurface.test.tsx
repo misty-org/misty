@@ -15,7 +15,7 @@ const state = vi.hoisted(() => ({
   setViewingSpace: vi.fn(),
 }));
 vi.mock("@/features/account", () => ({ useAuth: () => ({ user: state.user }) }));
-vi.mock("../list/use_spaces_store", () => ({
+vi.mock("@/features/spaces/list/use_spaces_store", () => ({
   useSpacesStore: (select: (value: typeof state) => unknown) => select(state),
 }));
 vi.mock("./SpaceSectionView", () => ({
@@ -23,10 +23,12 @@ vi.mock("./SpaceSectionView", () => ({
     <input aria-label={`${section} draft`} defaultValue="kept draft" />
   ),
 }));
-vi.mock("../components/SpacePageShortcuts", () => ({
+vi.mock("@/features/spaces/components/SpacePageShortcuts", () => ({
   SpacePageShortcuts: () => <header aria-label="Space navigation" />,
 }));
-vi.mock("../create/GlobalCreateSpaceDialog", () => ({ GlobalCreateSpaceDialog: () => null }));
+vi.mock("@/features/spaces/create/GlobalCreateSpaceDialog", () => ({
+  GlobalCreateSpaceDialog: () => null,
+}));
 const tab = { id: "space-tab", route: "/spaces/project/social" } as WorkspaceView;
 function mount() {
   return render(

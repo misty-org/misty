@@ -6,7 +6,7 @@ import {
 import { createDeviceSetting } from "@/shared/lib/device_setting";
 import { useNotice } from "@misty/ui";
 import { useEffect } from "react";
-import { useAuth } from "../sessions/auth_state";
+import { useAuth } from "@/features/account/sessions/auth_state";
 
 const keptAccounts = 200;
 

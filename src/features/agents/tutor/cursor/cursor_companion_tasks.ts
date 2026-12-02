@@ -1,7 +1,7 @@
-import { openAgentsHub } from "../../hub/agents_hub_store";
+import { openAgentsHub } from "@/features/agents/hub/agents_hub_store";
 import { notify } from "@misty/ui";
-import { useCollaborationStore } from "../../plans/store";
-import { useMistyStore } from "../../conversations/state/use_misty_store";
+import { useCollaborationStore } from "@/features/agents/plans/store";
+import { useMistyStore } from "@/features/agents/conversations/state/use_misty_store";
 import type { ConversationTool } from "./companion_conversation";
 import type { CompanionOrigin, CursorCompanionSession } from "./cursor_companion_session";
 import {

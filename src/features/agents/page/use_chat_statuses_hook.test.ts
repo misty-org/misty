@@ -4,9 +4,11 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 const runEvents = vi.hoisted(() => ({ watchers: new Set<() => void>() }));
 const activity = vi.hoisted(() => vi.fn());
 
-vi.mock("../agents_runtime", () => ({ runtimeAiApi: { activity } }));
-vi.mock("../personal/agent_account", () => ({ useAgentAccountId: () => "account-1" }));
-vi.mock("../runs/local-run/local_run_events", () => ({
+vi.mock("@/features/agents/agents_runtime", () => ({ runtimeAiAPI: { activity } }));
+vi.mock("@/features/agents/personal/agent_account", () => ({
+  useAgentAccountId: () => "account-1",
+}));
+vi.mock("@/features/agents/runs/local-run/local_run_events", () => ({
   watchAllRunEvents: (watcher: () => void) => {
     runEvents.watchers.add(watcher);
     return () => runEvents.watchers.delete(watcher);
@@ -31,7 +33,12 @@ it("shows each chat's newest top-level run as its status", async () => {
       { conversation_id: "a", updated_at: "2026-11-01T11:00:00Z", state: "running" },
       { conversation_id: "a", updated_at: "2026-11-01T09:00:00Z", state: "failed" },
       { conversation_id: "b", updated_at: "2026-11-01T10:00:00Z", state: "awaiting_intervention" },
-      { conversation_id: "c", parent_run_id: "p", updated_at: "2026-11-01T10:00:00Z", state: "failed" },
+      {
+        conversation_id: "c",
+        parent_run_id: "p",
+        updated_at: "2026-11-01T10:00:00Z",
+        state: "failed",
+      },
       { updated_at: "2026-11-01T10:00:00Z", state: "failed" },
     ],
   });

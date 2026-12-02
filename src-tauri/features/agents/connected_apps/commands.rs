@@ -148,9 +148,11 @@ pub async fn apps_grants_revoke(
 }
 
 async fn revoke_on(store: &AccountStore, id: Option<String>) -> Result<(), Failure> {
-    on_store(store, move |store| grants::revoke_grants(store, id.as_deref()))
-        .await
-        .map_err(|message| rejected("apps_storage", message))
+    on_store(store, move |store| {
+        grants::revoke_grants(store, id.as_deref())
+    })
+    .await
+    .map_err(|message| rejected("apps_storage", message))
 }
 
 #[tauri::command]

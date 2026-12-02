@@ -3,7 +3,7 @@ import { create } from "zustand";
 import {
   disk,
   onFilesEvent,
-  sourcesApi,
+  sourcesAPI,
   sourcesEvent,
   type FinderTag,
   type FreeSpace,
@@ -29,7 +29,7 @@ let loaded = false;
 let followingSources = false;
 
 function loadSources() {
-  void sourcesApi.places().then(
+  void sourcesAPI.places().then(
     (sourcePlaces) => usePlacesStore.setState({ sourcePlaces }),
     () => undefined,
   );
@@ -37,7 +37,7 @@ function loadSources() {
 
 export function refreshPlaces() {
   if (!loaded) return;
-  void Promise.all([disk.tags(), sourcesApi.tagNames().catch(() => [])]).then(
+  void Promise.all([disk.tags(), sourcesAPI.tagNames().catch(() => [])]).then(
     ([local, elsewhere]) =>
       usePlacesStore.setState({
         tags: [

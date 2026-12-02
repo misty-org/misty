@@ -6,7 +6,7 @@ const mocks = vi.hoisted(() => ({
   accountFetchAvatar: vi.fn<() => Promise<Blob>>(),
 }));
 
-vi.mock("../sessions/use_account_store", () => ({
+vi.mock("@/features/account/sessions/use_account_store", () => ({
   accountFetchAvatar: mocks.accountFetchAvatar,
 }));
 

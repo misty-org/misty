@@ -1,34 +1,6 @@
-import { EditorContent, useEditor, useEditorState, type Editor } from "@tiptap/react";
+import { EditorContent, useEditor, type Editor } from "@tiptap/react";
 import { BubbleMenu } from "@tiptap/react/menus";
-import {
-  AtSign,
-  Bold,
-  Maximize2,
-  Minimize2,
-  RotateCcw,
-  Square,
-  Columns2,
-  Expand,
-  FileUp,
-  Pilcrow,
-  Rows2,
-  Table as TableIcon,
-  Trash2,
-  ArrowDownToLine,
-  ArrowLeftToLine,
-  ArrowRightToLine,
-  ArrowUpToLine,
-  Code,
-  Heading2,
-  Italic,
-  Link2,
-  List,
-  ListChecks,
-  ListOrdered,
-  Quote,
-  SquareCode,
-  Strikethrough,
-} from "lucide-react";
+import { AtSign } from "lucide-react";
 import { useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
 import {
   Dialog,
@@ -37,23 +9,19 @@ import {
   DialogHeader,
   DialogTitle,
   FileInput,
-  FormatBar,
-  FormatBarGap,
-  FormatButton,
-  Input,
-  OptionSelect,
   Popover,
   PopoverAnchor,
   PopoverContent,
   SuggestionItem,
   Text,
 } from "@misty/ui";
-import { spaceAttachmentsApi } from "../api/attachments";
-import { journalImage } from "../journal/notes/components/journal_image";
-import { noteSchemaExtensions } from "../journal/notes/components/note_schema_extensions";
-import "../journal/notes/components/note_tiptap_editor.css";
-import { codeLanguageIds } from "@/shared/lib/highlight/code_languages";
+import { spaceAttachmentsAPI } from "@/features/spaces/api/attachments";
+import { journalImage } from "@/features/spaces/journal/notes/components/journal_image";
+import { noteSchemaExtensions } from "@/features/spaces/journal/notes/components/note_schema_extensions";
+import "@/features/spaces/journal/notes/components/note_tiptap_editor.css";
 import { mermaidDiagrams, taskKeyChips, type KnownTask } from "./task_editor_extensions";
+import { BlockTools, blockChoices, toggleTaskItem, type Suggestion } from "./TaskBlockTools";
+import { FormatTools } from "./TaskFormatTools";
 
 export const taskFileScheme = "misty-file:";
 
@@ -76,252 +44,21 @@ function markdownEscape(text: string) {
 
 export function taskFileMarkdown(file: UploadedTaskFile) {
   const name = markdownEscape(file.name);
-  return file.image ? `![${name}](${taskFileScheme}${file.id})` : `[${name}](${taskFileScheme}${file.id})`;
+  return file.image
+    ? `![${name}](${taskFileScheme}${file.id})`
+    : `[${name}](${taskFileScheme}${file.id})`;
 }
 
 function resolver(spaceId: string) {
   return async (source: string) => {
     if (!source.startsWith(taskFileScheme)) return { url: source, release: () => undefined };
-    const blob = await spaceAttachmentsApi.attachmentContent(spaceId, source.slice(taskFileScheme.length));
+    const blob = await spaceAttachmentsAPI.attachmentContent(
+      spaceId,
+      source.slice(taskFileScheme.length),
+    );
     const url = URL.createObjectURL(blob);
     return { url, release: () => URL.revokeObjectURL(url) };
   };
-}
-
-function FormatTools({ editor }: { editor: Editor }) {
-  const [linking, setLinking] = useState<string | null>(null);
-  const active = useEditorState({
-    editor,
-    selector: ({ editor: current }) => ({
-      bold: current.isActive("bold"),
-      italic: current.isActive("italic"),
-      strike: current.isActive("strike"),
-      code: current.isActive("code"),
-      link: current.isActive("link"),
-      heading: current.isActive("heading", { level: 2 }),
-      bullet: current.isActive("bulletList"),
-      ordered: current.isActive("orderedList"),
-      tasks: current.isActive("taskList"),
-      quote: current.isActive("blockquote"),
-      block: current.isActive("codeBlock"),
-    }),
-  });
-  const chain = () => editor.chain().focus();
-  if (linking !== null)
-    return (
-      <FormatBar label="Link">
-        <div className="w-60">
-          <Input
-            variant="compact"
-            autoFocus
-            value={linking}
-            placeholder="Paste a link"
-            aria-label="Link"
-            onChange={(event) => setLinking(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === "Enter") {
-                event.preventDefault();
-                const raw = linking.trim();
-                const href = !raw ? "" : /^[a-z][a-z0-9+.-]*:/i.test(raw) ? raw : `https://${raw}`;
-                if (href) chain().extendMarkRange("link").setLink({ href }).run();
-                else chain().extendMarkRange("link").unsetLink().run();
-                setLinking(null);
-              } else if (event.key === "Escape") {
-                event.preventDefault();
-                setLinking(null);
-                editor.commands.focus();
-              }
-            }}
-          />
-        </div>
-      </FormatBar>
-    );
-  return (
-    <FormatBar label="Format text">
-      <FormatButton label="Heading" pressed={active.heading} onPress={() => chain().toggleHeading({ level: 2 }).run()}>
-        <Heading2 />
-      </FormatButton>
-      <FormatButton label="Bulleted list" shortcut="⌘⇧8" pressed={active.bullet} onPress={() => chain().toggleBulletList().run()}>
-        <List />
-      </FormatButton>
-      <FormatButton label="Numbered list" shortcut="⌘⇧9" pressed={active.ordered} onPress={() => chain().toggleOrderedList().run()}>
-        <ListOrdered />
-      </FormatButton>
-      <FormatButton label="Checklist" shortcut="⌘⇧7" pressed={active.tasks} onPress={() => chain().toggleTaskList().run()}>
-        <ListChecks />
-      </FormatButton>
-      <FormatButton label="Quote" pressed={active.quote} onPress={() => chain().toggleBlockquote().run()}>
-        <Quote />
-      </FormatButton>
-      <FormatButton label="Code block" pressed={active.block} onPress={() => chain().toggleCodeBlock().run()}>
-        <SquareCode />
-      </FormatButton>
-      <FormatBarGap />
-      <FormatButton label="Bold" shortcut="⌘B" pressed={active.bold} onPress={() => chain().toggleBold().run()}>
-        <Bold />
-      </FormatButton>
-      <FormatButton label="Italic" shortcut="⌘I" pressed={active.italic} onPress={() => chain().toggleItalic().run()}>
-        <Italic />
-      </FormatButton>
-      <FormatButton label="Strikethrough" shortcut="⌘⇧X" pressed={active.strike} onPress={() => chain().toggleStrike().run()}>
-        <Strikethrough />
-      </FormatButton>
-      <FormatButton label="Code" shortcut="⌘E" pressed={active.code} onPress={() => chain().toggleCode().run()}>
-        <Code />
-      </FormatButton>
-      <FormatButton
-        label="Link"
-        shortcut="⌘K"
-        pressed={active.link}
-        onPress={() => setLinking((editor.getAttributes("link").href as string | undefined) ?? "")}
-      >
-        <Link2 />
-      </FormatButton>
-    </FormatBar>
-  );
-}
-
-interface Suggestion {
-  id: string;
-  name: string;
-  detail?: string;
-  icon: React.ComponentType | React.ReactElement;
-  person?: boolean;
-  run?(editor: Editor): void;
-}
-
-function blockChoices(files: boolean, pickFiles: () => void): Suggestion[] {
-  const list: Suggestion[] = [
-    { id: "text", name: "Text", detail: "⌘⌥0", icon: Pilcrow, run: (editor) => editor.chain().focus().setParagraph().run() },
-    { id: "heading", name: "Heading", detail: "⌘⌥2", icon: Heading2, run: (editor) => editor.chain().focus().setHeading({ level: 2 }).run() },
-    { id: "bullets", name: "Bulleted list", detail: "⌘⇧8", icon: List, run: (editor) => editor.chain().focus().toggleBulletList().run() },
-    { id: "todo", name: "To-do list", detail: "⌘⇧7", icon: ListChecks, run: (editor) => editor.chain().focus().toggleTaskList().run() },
-    { id: "numbers", name: "Numbered list", detail: "⌘⇧9", icon: ListOrdered, run: (editor) => editor.chain().focus().toggleOrderedList().run() },
-    { id: "quote", name: "Quote", detail: "⌥⇧.", icon: Quote, run: (editor) => editor.chain().focus().toggleBlockquote().run() },
-    { id: "code", name: "Code block", detail: "⌘⇧\\", icon: SquareCode, run: (editor) => editor.chain().focus().toggleCodeBlock().run() },
-    {
-      id: "table",
-      name: "Table",
-      icon: TableIcon,
-      run: (editor) => editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run(),
-    },
-  ];
-  if (files) list.push({ id: "file", name: "File", detail: "⌘⇧U", icon: FileUp, run: () => pickFiles() });
-  return list;
-}
-
-function BlockTools({
-  editor,
-  onViewImage,
-}: {
-  editor: Editor;
-  onViewImage(image: { src: string; alt: string }): void;
-}) {
-  const active = useEditorState({
-    editor,
-    selector: ({ editor: current }) => ({
-      image: current.isActive("image"),
-      table: current.isActive("table"),
-      code: current.isActive("codeBlock"),
-      language: String(current.getAttributes("codeBlock").language ?? ""),
-    }),
-  });
-  const chain = () => editor.chain().focus();
-  if (active.image) {
-    const size = (share: number | null) => {
-      const width = editor.view.dom.clientWidth;
-      const next = share === null ? null : Math.max(80, Math.round(width * share));
-      chain()
-        .updateAttributes("image", { width: next, height: null, title: next ? `w=${next}` : null })
-        .run();
-    };
-    return (
-      <FormatBar label="Picture">
-        <FormatButton label="Small" onPress={() => size(0.25)}>
-          <Minimize2 />
-        </FormatButton>
-        <FormatButton label="Medium" onPress={() => size(0.5)}>
-          <Square />
-        </FormatButton>
-        <FormatButton label="Large" onPress={() => size(1)}>
-          <Maximize2 />
-        </FormatButton>
-        <FormatButton label="Original size" onPress={() => size(null)}>
-          <RotateCcw />
-        </FormatButton>
-        <FormatBarGap />
-        <FormatButton
-          label="View"
-          onPress={() => {
-            const { from } = editor.state.selection;
-            const dom = editor.view.nodeDOM(from);
-            if (dom instanceof HTMLImageElement && dom.src) onViewImage({ src: dom.src, alt: dom.alt });
-          }}
-        >
-          <Expand />
-        </FormatButton>
-      </FormatBar>
-    );
-  }
-  if (active.code)
-    return (
-      <FormatBar label="Code block">
-        <div className="w-44">
-          <OptionSelect
-            value={active.language || "auto"}
-            onValueChange={(language) =>
-              chain().updateAttributes("codeBlock", { language: language === "auto" ? null : language }).run()
-            }
-            options={[
-              { value: "auto", label: "Plain text" },
-              { value: "mermaid", label: "Mermaid diagram" },
-              ...codeLanguageIds.map((id) => ({ value: id, label: id })),
-            ]}
-          />
-        </div>
-      </FormatBar>
-    );
-  return (
-    <FormatBar label="Table">
-      <FormatButton label="Row above" onPress={() => chain().addRowBefore().run()}>
-        <ArrowUpToLine />
-      </FormatButton>
-      <FormatButton label="Row below" onPress={() => chain().addRowAfter().run()}>
-        <ArrowDownToLine />
-      </FormatButton>
-      <FormatButton label="Column before" onPress={() => chain().addColumnBefore().run()}>
-        <ArrowLeftToLine />
-      </FormatButton>
-      <FormatButton label="Column after" onPress={() => chain().addColumnAfter().run()}>
-        <ArrowRightToLine />
-      </FormatButton>
-      <FormatBarGap />
-      <FormatButton label="Delete row" onPress={() => chain().deleteRow().run()}>
-        <Rows2 />
-      </FormatButton>
-      <FormatButton label="Delete column" onPress={() => chain().deleteColumn().run()}>
-        <Columns2 />
-      </FormatButton>
-      <FormatButton label="Delete table" onPress={() => chain().deleteTable().run()}>
-        <Trash2 />
-      </FormatButton>
-    </FormatBar>
-  );
-}
-
-function toggleTaskItem(editor: Editor) {
-  const { $from } = editor.state.selection;
-  for (let depth = $from.depth; depth > 0; depth--) {
-    const node = $from.node(depth);
-    if (node.type.name === "taskItem") {
-      const at = $from.before(depth);
-      editor.view.dispatch(
-        editor.state.tr.setNodeMarkup(at, undefined, { ...node.attrs, checked: !node.attrs.checked }),
-      );
-      return true;
-    }
-  }
-  return false;
 }
 
 export function TaskTextEditor({
@@ -365,7 +102,10 @@ export function TaskTextEditor({
   });
   const extensions = useMemo(
     () => [
-      ...noteSchemaExtensions({ image: journalImage(resolver(spaceId)), linkProtocols: ["misty-file"] }),
+      ...noteSchemaExtensions({
+        image: journalImage(resolver(spaceId)),
+        linkProtocols: ["misty-file"],
+      }),
       taskKeyChips(
         () => known.current?.() ?? new Map(),
         (task) => opener.current?.(task),
@@ -395,7 +135,12 @@ export function TaskTextEditor({
       ? (mentions ?? [])
           .filter((person) => person.name.toLowerCase().includes(mention.query.toLowerCase()))
           .slice(0, 8)
-          .map((person) => ({ id: person.id, name: person.name, icon: person.face ?? AtSign, person }))
+          .map((person) => ({
+            id: person.id,
+            name: person.name,
+            icon: person.face ?? AtSign,
+            person: true,
+          }))
       : blocks.filter((block) => block.name.toLowerCase().includes(mention.query.toLowerCase()))
     : [];
   const mentionState = useRef<{ open: typeof mention; at: number; list: Suggestion[] }>({
@@ -411,7 +156,8 @@ export function TaskTextEditor({
     const open = mentionState.current.open;
     if (!current || !open) return;
     const to = current.state.selection.from;
-    if (choice.person) current.chain().focus().insertContentAt({ from: open.from, to }, `@${choice.name} `).run();
+    if (choice.person)
+      current.chain().focus().insertContentAt({ from: open.from, to }, `@${choice.name} `).run();
     else {
       current.chain().focus().deleteRange({ from: open.from, to }).run();
       choice.run?.(current);
@@ -426,7 +172,9 @@ export function TaskTextEditor({
       if (!made.length) return;
       const text = made.map(taskFileMarkdown).join("\n\n");
       const chain = editor.chain().focus();
-      (at === undefined ? chain : chain.setTextSelection(at)).insertContent(text, { contentType: "markdown" }).run();
+      (at === undefined ? chain : chain.setTextSelection(at))
+        .insertContent(text, { contentType: "markdown" })
+        .run();
     });
     return true;
   };
@@ -479,7 +227,11 @@ export function TaskTextEditor({
             handlers.current.onEscape();
             return true;
           }
-          if (event.key.toLowerCase() === "e" && (event.metaKey || event.ctrlKey) && !event.shiftKey) {
+          if (
+            event.key.toLowerCase() === "e" &&
+            (event.metaKey || event.ctrlKey) &&
+            !event.shiftKey
+          ) {
             current.chain().focus().toggleCode().run();
             return true;
           }
@@ -488,7 +240,8 @@ export function TaskTextEditor({
         handleDoubleClickOn: (view, _position, node, nodePosition) => {
           if (node.type.name !== "image") return false;
           const dom = view.nodeDOM(nodePosition);
-          if (dom instanceof HTMLImageElement && dom.src) setViewing({ src: dom.src, alt: dom.alt });
+          if (dom instanceof HTMLImageElement && dom.src)
+            setViewing({ src: dom.src, alt: dom.alt });
           return true;
         },
         handlePaste: (_view, event) => {
@@ -553,7 +306,11 @@ export function TaskTextEditor({
       },
       insertFiles: (files) => {
         if (!editor || !files.length) return;
-        editor.chain().focus("end").insertContent(files.map(taskFileMarkdown).join("\n\n"), { contentType: "markdown" }).run();
+        editor
+          .chain()
+          .focus("end")
+          .insertContent(files.map(taskFileMarkdown).join("\n\n"), { contentType: "markdown" })
+          .run();
       },
     }),
     [editor],
@@ -569,7 +326,10 @@ export function TaskTextEditor({
         <BubbleMenu
           editor={editor}
           shouldShow={({ editor: current, from, to }) =>
-            from !== to && current.isEditable && !current.isActive("image") && !current.isActive("codeBlock")
+            from !== to &&
+            current.isEditable &&
+            !current.isActive("image") &&
+            !current.isActive("codeBlock")
           }
         >
           <FormatTools editor={editor} />
@@ -607,7 +367,11 @@ export function TaskTextEditor({
             </DialogHeader>
             <DialogBody>
               <div className="grid min-h-full place-items-center p-4">
-                <img src={viewing.src} alt={viewing.alt} className="max-h-full max-w-full object-contain" />
+                <img
+                  src={viewing.src}
+                  alt={viewing.alt}
+                  className="max-h-full max-w-full object-contain"
+                />
               </div>
             </DialogBody>
           </DialogContent>
@@ -618,8 +382,7 @@ export function TaskTextEditor({
         <PopoverAnchor
           virtualRef={{
             current: {
-              getBoundingClientRect: () =>
-                new DOMRect(mention?.left ?? 0, mention?.top ?? 0, 0, 0),
+              getBoundingClientRect: () => new DOMRect(mention?.left ?? 0, mention?.top ?? 0, 0, 0),
             },
           }}
         />

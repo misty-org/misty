@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { SpaceMessage } from "../api/dto/entities";
+import type { SpaceMessage } from "@/features/spaces/api/dto/entities";
 import { withThreadReply, withoutThreadReply } from "./use_space_message_spans_store";
 
 const root = { id: "m1", reply_count: 2 } as SpaceMessage;

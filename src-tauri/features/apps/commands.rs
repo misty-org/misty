@@ -1,5 +1,6 @@
 use std::time::Duration;
 
+use futures_util::StreamExt;
 use tauri::{AppHandle, Webview};
 
 use super::added_files;
@@ -34,7 +35,7 @@ pub async fn space_app_bundle_install(
     wrap: Option<bundle::Wrap>,
 ) -> Result<AppManifest, String> {
     person_window(&webview)?;
-    install_bundle(app_id, version, url, sha256, wrap).await
+    install_bundle(app_id, version, url, sha256, wrap, |_, _| {}).await
 }
 
 pub(crate) async fn install_bundle(
@@ -43,6 +44,7 @@ pub(crate) async fn install_bundle(
     url: String,
     sha256: String,
     wrap: Option<bundle::Wrap>,
+    progress: impl FnMut(u64, u64) + Send,
 ) -> Result<AppManifest, String> {
     let mut wrap = wrap;
     if let Some(wrap) = wrap.as_mut() {
@@ -52,7 +54,7 @@ pub(crate) async fn install_bundle(
             }
         }
     }
-    let bytes = download(&url, MAX_DOWNLOAD_BYTES).await?;
+    let bytes = download_with(&url, MAX_DOWNLOAD_BYTES, progress).await?;
     tauri::async_runtime::spawn_blocking(move || {
         let root = bundle::cache_root()?;
         match &wrap {
@@ -65,6 +67,14 @@ pub(crate) async fn install_bundle(
 }
 
 pub(crate) async fn download(url: &str, max: u64) -> Result<Vec<u8>, String> {
+    download_with(url, max, |_, _| {}).await
+}
+
+pub(crate) async fn download_with(
+    url: &str,
+    max: u64,
+    mut progress: impl FnMut(u64, u64) + Send,
+) -> Result<Vec<u8>, String> {
     let parsed = url::Url::parse(url).map_err(|_| "That isn't an address.".to_owned())?;
     #[cfg(debug_assertions)]
     if parsed.scheme() == "file" {
@@ -92,13 +102,21 @@ pub(crate) async fn download(url: &str, max: u64) -> Result<Vec<u8>, String> {
     if response.content_length().is_some_and(|length| length > max) {
         return Err("The app is larger than a bundle may be.".into());
     }
-    let bytes = response.bytes().await.map_err(|_| {
-        "Couldn't download the app. Check your connection and try again.".to_owned()
-    })?;
-    if bytes.len() as u64 > max {
-        return Err("The app is larger than a bundle may be.".into());
+    let total = response.content_length().unwrap_or(0);
+    let mut bytes = Vec::with_capacity(total.min(max) as usize);
+    let mut stream = response.bytes_stream();
+    progress(0, total);
+    while let Some(chunk) = stream.next().await {
+        let chunk = chunk.map_err(|_| {
+            "Couldn't download the app. Check your connection and try again.".to_owned()
+        })?;
+        if (bytes.len() + chunk.len()) as u64 > max {
+            return Err("The app is larger than a bundle may be.".into());
+        }
+        bytes.extend_from_slice(&chunk);
+        progress(bytes.len() as u64, total);
     }
-    Ok(bytes.to_vec())
+    Ok(bytes)
 }
 
 #[tauri::command]
@@ -211,9 +229,9 @@ pub fn space_apps_describe(webview: Webview, apps: Vec<AppAbout>) -> Result<(), 
                         name: app.name,
                         description: app.description,
                         brief: app.brief.filter(|brief| !brief.trim().is_empty()),
-                        category: app
-                            .category
-                            .and_then(|category| serde_json::from_value(serde_json::Value::String(category)).ok()),
+                        category: app.category.and_then(|category| {
+                            serde_json::from_value(serde_json::Value::String(category)).ok()
+                        }),
                     },
                 )
             })

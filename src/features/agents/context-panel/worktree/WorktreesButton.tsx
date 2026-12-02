@@ -16,12 +16,12 @@ import {
   Tooltip,
   useNotice,
 } from "@misty/ui";
-import { useChatFolders, useProjectFolders } from "../../shared-folders/chat_folder";
+import { useChatFolders, useProjectFolders } from "@/features/agents/shared-folders/chat_folder";
 import { DeleteWorktreeDialog } from "./DeleteWorktreeDialog";
 import { dirNameOf } from "./pr_input";
 import { WorktreeCreateDialog } from "./WorktreeCreateDialog";
 import { WorktreeProgressRow } from "./WorktreeProgressRow";
-import { worktreeApi, type WorktreeInfo, type WorktreeListing } from "./worktree_api";
+import { worktreeAPI, type WorktreeInfo, type WorktreeListing } from "./worktree_api";
 import { ensureWorktreeEvents, useWorktreeStore } from "./worktree_store";
 
 const errorText = (reason: unknown) => (reason instanceof Error ? reason.message : String(reason));
@@ -65,7 +65,7 @@ export function WorktreesButton({
   const [opened, setOpened] = useState(false);
   const worktrees = useCachedResource<WorktreeListing>(
     opened ? `agents/worktrees:${folder}` : null,
-    () => worktreeApi.list(folder),
+    () => worktreeAPI.list(folder),
     { persist: "device" },
   );
   const listing = worktrees.data ?? null;

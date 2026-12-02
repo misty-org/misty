@@ -5,7 +5,7 @@ const pickFiles = vi.hoisted(() => vi.fn());
 vi.mock("@/shared/lib/file_pick", () => ({ pickFiles }));
 
 import { MistyComposer } from "./MistyComposer";
-import type { MistyImageAttachment } from "../state/conversation_types";
+import type { MistyImageAttachment } from "@/features/agents/conversations/state/conversation_types";
 
 afterEach(cleanup);
 

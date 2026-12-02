@@ -86,19 +86,25 @@ pub async fn jobs_list(webview: tauri::Webview) -> Result<Vec<JobRow>, String> {
 #[tauri::command]
 pub async fn jobs_pause(webview: tauri::Webview, id: String) -> Result<(), String> {
     crate::project::person_window(&webview)?;
-    jobs()?.pause(job_id(&id)?).map_err(|error| error.to_string())
+    jobs()?
+        .pause(job_id(&id)?)
+        .map_err(|error| error.to_string())
 }
 
 #[tauri::command]
 pub async fn jobs_resume(webview: tauri::Webview, id: String) -> Result<(), String> {
     crate::project::person_window(&webview)?;
-    jobs()?.resume(job_id(&id)?).map_err(|error| error.to_string())
+    jobs()?
+        .resume(job_id(&id)?)
+        .map_err(|error| error.to_string())
 }
 
 #[tauri::command]
 pub async fn jobs_cancel(webview: tauri::Webview, id: String) -> Result<(), String> {
     crate::project::person_window(&webview)?;
-    jobs()?.cancel(job_id(&id)?).map_err(|error| error.to_string())
+    jobs()?
+        .cancel(job_id(&id)?)
+        .map_err(|error| error.to_string())
 }
 
 #[tauri::command]

@@ -1,7 +1,7 @@
 import { create } from "zustand";
-import type { AgentConversationFolder } from "../api/conversation_folders";
-import { localChats } from "../conversations/state/local_chats";
-import { useMistyStore } from "../conversations/state/use_misty_store";
+import type { AgentConversationFolder } from "@/features/agents/api/conversation_folders";
+import { localChats } from "@/features/agents/conversations/state/local_chats";
+import { useMistyStore } from "@/features/agents/conversations/state/use_misty_store";
 
 export type { AgentConversationFolder };
 

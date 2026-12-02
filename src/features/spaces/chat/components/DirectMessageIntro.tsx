@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 
-import { spacesApi } from "../../api/api";
-import { useSpacesStore } from "../../list/use_spaces_store";
+import { spacesAPI } from "@/features/spaces/api/api";
+import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
 import { avatarOutline } from "@/shared/lib/avatar_decoration";
 import { ChannelWelcome } from "@misty/ui";
 import { ChatAvatar } from "./ChatAvatar";
@@ -49,7 +49,7 @@ function useMemberAvatarUrl(spaceId: string, userId: string): string {
     let canceled = false;
     let objectUrl = "";
     setUrl("");
-    void spacesApi
+    void spacesAPI
       .personAvatar(userId)
       .then((blob) => {
         if (canceled) return;

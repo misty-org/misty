@@ -13,15 +13,15 @@ import {
 import { Trash2, UserPlus } from "lucide-react";
 import { useState } from "react";
 import { Navigate, useLocation, useNavigate } from "react-router-dom";
-import { useAuth } from "../AuthContext";
-import { SavedAccountSessionUnavailableError } from "../sessions/session_errors";
-import AuthCard from "../components/AuthCard";
-import AuthMessage from "../components/AuthMessage";
-import AuthShell from "../components/AuthShell";
-import SignInForm from "../components/SignInForm";
-import { ServerStep, useNeedsServer } from "../setup/ServerStep";
-import { useFinishSignIn } from "../sign-in-sheet/use_finish_sign_in";
-import type { SavedAccountSession } from "../sessions/account_vault";
+import { useAuth } from "@/features/account/AuthContext";
+import { SavedAccountSessionUnavailableError } from "@/features/account/sessions/session_errors";
+import AuthCard from "@/features/account/components/AuthCard";
+import AuthMessage from "@/features/account/components/AuthMessage";
+import AuthShell from "@/features/account/components/AuthShell";
+import SignInForm from "@/features/account/components/SignInForm";
+import { ServerStep, useNeedsServer } from "@/features/account/setup/ServerStep";
+import { useFinishSignIn } from "@/features/account/sign-in-sheet/use_finish_sign_in";
+import type { SavedAccountSession } from "@/features/account/sessions/account_vault";
 
 export default function SignIn() {
   const location = useLocation();

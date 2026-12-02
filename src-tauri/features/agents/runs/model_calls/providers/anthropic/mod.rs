@@ -66,7 +66,7 @@ fn failure_before_output(error: &Value) -> ModelError {
         return ModelError::Network(message);
     }
     let overloaded = text("type") == Some("overloaded_error");
-    ModelError::Api {
+    ModelError::API {
         status: if overloaded { 529 } else { 500 },
         message,
         retryable: overloaded,

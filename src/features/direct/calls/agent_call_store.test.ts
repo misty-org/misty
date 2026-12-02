@@ -3,14 +3,19 @@ import { afterEach, expect, it, vi } from "vitest";
 
 const ui = vi.hoisted(() => ({ notify: vi.fn() }));
 vi.mock("@misty/ui", () => ui);
-vi.mock("../api", () => ({ directApi: {} }));
+vi.mock("@/features/direct/api", () => ({ directAPI: {} }));
 vi.mock("./call_keys", () => ({ newCallKey: vi.fn(), openRingKey: vi.fn(), sealForDm: vi.fn() }));
 vi.mock("./call_room", () => ({ checkCallRoom: vi.fn() }));
 vi.mock("./call_support", () => ({ callEncryptionSupported: () => true }));
-vi.mock("../direct_data", () => ({ peekDm: () => undefined }));
+vi.mock("@/features/direct/direct_data", () => ({ peekDm: () => undefined }));
 
 const made = vi.hoisted(() => ({
-  calls: [] as { open: ReturnType<typeof vi.fn>; end: ReturnType<typeof vi.fn>; onEnded: () => void; conversationId: string }[],
+  calls: [] as {
+    open: ReturnType<typeof vi.fn>;
+    end: ReturnType<typeof vi.fn>;
+    onEnded: () => void;
+    conversationId: string;
+  }[],
   fail: false,
 }));
 vi.mock("./local_agent_call", () => {

@@ -3,15 +3,19 @@ import { Button, ErrorState, notify } from "@misty/ui";
 import { useCachedResource } from "@/api/cache/cached_resource";
 import { useNow } from "@/shared/hooks/use_now";
 import { DesktopSettingsRow as Row, DesktopSettingsRowSkeleton } from "@/features/settings";
-import { useAuth } from "../sessions/auth_state";
-import { openSignOutSheet } from "../sign-in-sheet/SignOutSheet";
-import { openDeviceApproval } from "../devices/device_approval_store";
-import { deviceSignInApi, sessionsKey, type AccountSession } from "../devices/device_sign_in_api";
-import { sessionLine, sessionName, sortSessions } from "../devices/session_lines";
+import { useAuth } from "@/features/account/sessions/auth_state";
+import { openSignOutSheet } from "@/features/account/sign-in-sheet/SignOutSheet";
+import { openDeviceApproval } from "@/features/account/devices/device_approval_store";
+import {
+  deviceSignInAPI,
+  sessionsKey,
+  type AccountSession,
+} from "@/features/account/devices/device_sign_in_api";
+import { sessionLine, sessionName, sortSessions } from "@/features/account/devices/session_lines";
 
 export function SessionsSection() {
   const { user } = useAuth();
-  const listing = useCachedResource(user ? sessionsKey(user.id) : null, deviceSignInApi.sessions, {
+  const listing = useCachedResource(user ? sessionsKey(user.id) : null, deviceSignInAPI.sessions, {
     persist: "account",
   });
   const now = useNow();
@@ -23,7 +27,7 @@ export function SessionsSection() {
     if (session.current) return openSignOutSheet();
     setSigningOut(session.id);
     try {
-      await deviceSignInApi.signOutSession(session.id);
+      await deviceSignInAPI.signOutSession(session.id);
       listing.set((previous) => (previous ?? []).filter((item) => item.id !== session.id));
     } catch {
       notify({

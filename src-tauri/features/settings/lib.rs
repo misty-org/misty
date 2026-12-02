@@ -10,7 +10,7 @@ use serde_json::Value;
 
 use self::defaults::normalize_settings_document;
 
-use crate::error::{Error as ApiError, Result as ApiResult};
+use crate::error::{Error as APIError, Result as APIResult};
 use database::environment::AppEnvironmentService;
 
 use database::store::Store;
@@ -34,11 +34,11 @@ pub struct SaveSettingsRequest {
 }
 
 async fn blocking<T: Send + 'static>(
-    work: impl FnOnce() -> ApiResult<T> + Send + 'static,
-) -> ApiResult<T> {
+    work: impl FnOnce() -> APIResult<T> + Send + 'static,
+) -> APIResult<T> {
     tokio::task::spawn_blocking(work)
         .await
-        .map_err(|err| ApiError::new(format!("Settings worker failed: {err}")))?
+        .map_err(|err| APIError::new(format!("Settings worker failed: {err}")))?
 }
 
 impl SettingsService {
@@ -46,7 +46,7 @@ impl SettingsService {
         &self,
         scope: String,
         update: Option<(i64, Value)>,
-    ) -> ApiResult<profile_store::ProfileStateSnapshot> {
+    ) -> APIResult<profile_store::ProfileStateSnapshot> {
         let store = self.store.clone();
         blocking(move || profile_store::profile_state(&store, &scope, update)).await
     }
@@ -57,28 +57,28 @@ impl SettingsService {
         }
     }
 
-    pub async fn snapshot(&self) -> ApiResult<SettingsSnapshot> {
+    pub async fn snapshot(&self) -> APIResult<SettingsSnapshot> {
         let store = self.store.clone();
         blocking(move || load_settings(&store)).await
     }
 
-    pub async fn save(&self, request: SaveSettingsRequest) -> ApiResult<SettingsSnapshot> {
+    pub async fn save(&self, request: SaveSettingsRequest) -> APIResult<SettingsSnapshot> {
         let store = self.store.clone();
         let saved = blocking(move || save_settings(&store, request.document)).await;
         saved
     }
 
-    pub async fn document(&self) -> ApiResult<Value> {
+    pub async fn document(&self) -> APIResult<Value> {
         let store = self.store.clone();
         blocking(move || load_settings_document(&store)).await
     }
 }
 
-fn db_error(error: rusqlite::Error) -> ApiError {
-    ApiError::new(format!("Settings persistence failed: {error}"))
+fn db_error(error: rusqlite::Error) -> APIError {
+    APIError::new(format!("Settings persistence failed: {error}"))
 }
 
-fn load_settings(store: &Store) -> ApiResult<SettingsSnapshot> {
+fn load_settings(store: &Store) -> APIResult<SettingsSnapshot> {
     let mut document = load_settings_document(store)?;
     if normalize_settings_document(&mut document) {
         save_settings_document(store, &document)?;
@@ -90,7 +90,7 @@ fn load_settings(store: &Store) -> ApiResult<SettingsSnapshot> {
     })
 }
 
-fn load_settings_document(store: &Store) -> ApiResult<Value> {
+fn load_settings_document(store: &Store) -> APIResult<Value> {
     let connection = store.connect().map_err(db_error)?;
     let stored: Option<String> = connection
         .query_row(
@@ -106,9 +106,9 @@ fn load_settings_document(store: &Store) -> ApiResult<Value> {
         .unwrap_or_else(|| Value::Object(Default::default())))
 }
 
-fn save_settings(store: &Store, mut document: Value) -> ApiResult<SettingsSnapshot> {
+fn save_settings(store: &Store, mut document: Value) -> APIResult<SettingsSnapshot> {
     if !document.is_object() {
-        return Err(ApiError::new(
+        return Err(APIError::new(
             "Settings document must be a JSON object.".to_owned(),
         ));
     }
@@ -122,7 +122,7 @@ fn save_settings(store: &Store, mut document: Value) -> ApiResult<SettingsSnapsh
     })
 }
 
-fn save_settings_document(store: &Store, document: &Value) -> ApiResult<()> {
+fn save_settings_document(store: &Store, document: &Value) -> APIResult<()> {
     let encoded = serde_json::to_string(document)?;
     let connection = store.connect().map_err(db_error)?;
     connection

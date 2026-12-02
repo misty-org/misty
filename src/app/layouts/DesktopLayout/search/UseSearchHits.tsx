@@ -23,7 +23,7 @@ import { useCommands } from "@/features/commands";
 import { openSettings, searchSettings } from "@/features/settings";
 import { kindIcon, useSpaceGallery, useWindowSpace } from "@/features/spaces";
 import { itemToneClass, spaceIcons } from "@misty/ui";
-import { agentChatRoute } from "../space_navigation";
+import { agentChatRoute } from "@/app/layouts/DesktopLayout/space_navigation";
 import { excerpt, fieldScore, matchScore, rank } from "./search_rank";
 import { useSearchUses } from "./search_store";
 import { icon } from "./SearchIcons";

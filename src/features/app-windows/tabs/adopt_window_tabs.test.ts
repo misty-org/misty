@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { adoptWindowTabs } from "./adopt_window_tabs";
-import { allLayoutViews, singleViewTab } from "../panes/layout_tabs";
+import { allLayoutViews, singleViewTab } from "@/features/app-windows/panes/layout_tabs";
 import type { WorkspaceLayout, WorkspaceTab, WorkspaceView } from "./workspace_views";
 import { useWorkspaceStore } from "./use_workspace_store";
 import { openPage } from "@/tests/workspace_page";

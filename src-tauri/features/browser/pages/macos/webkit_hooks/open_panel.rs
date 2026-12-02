@@ -20,14 +20,8 @@ use super::{original_of, override_method, text_of};
 use crate::files::pick::Pick;
 
 type Picked = Block<dyn Fn(*mut AnyObject)>;
-type OpenPanel = unsafe extern "C-unwind" fn(
-    &Object,
-    Sel,
-    *mut Object,
-    *mut Object,
-    *mut Object,
-    *mut Object,
-);
+type OpenPanel =
+    unsafe extern "C-unwind" fn(&Object, Sel, *mut Object, *mut Object, *mut Object, *mut Object);
 
 static APP: OnceLock<AppHandle> = OnceLock::new();
 static ORIGINAL: OnceLock<usize> = OnceLock::new();
@@ -92,8 +86,7 @@ unsafe fn pick_of(parameters: *mut Object) -> Pick {
     }
     let multiple: BOOL = msg_send![parameters, allowsMultipleSelection];
     pick.multiple = multiple == YES;
-    let knows_folders: BOOL =
-        msg_send![parameters, respondsToSelector: sel!(allowsDirectories)];
+    let knows_folders: BOOL = msg_send![parameters, respondsToSelector: sel!(allowsDirectories)];
     if knows_folders == YES {
         let folders: BOOL = msg_send![parameters, allowsDirectories];
         pick.folders = folders == YES;

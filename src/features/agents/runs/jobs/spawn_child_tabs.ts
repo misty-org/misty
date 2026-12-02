@@ -2,16 +2,16 @@ import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { browserHomeUrl } from "@/features/app-windows";
 import { devicesNative } from "@/features/devices";
-import { browserTabAgentFileCapabilities } from "../../tabs/browser_tab_capabilities";
+import { browserTabAgentFileCapabilities } from "@/features/agents/tabs/browser_tab_capabilities";
 import {
   addHostedChildViews,
   hostedSessionForTask,
-} from "../hosted-sessions/hosted_sessions_state";
-import { useLocalExecution } from "../local-execution/local_execution_state";
-import { ensureAgentDevice } from "../../personal/use_agent_device_store";
-import { agentsDeviceSnapshot } from "../../personal/use_agents_store";
+} from "@/features/agents/runs/hosted-sessions/hosted_sessions_state";
+import { useLocalExecution } from "@/features/agents/runs/local-execution/local_execution_state";
+import { ensureAgentDevice } from "@/features/agents/personal/use_agent_device_store";
+import { agentsDeviceSnapshot } from "@/features/agents/personal/use_agents_store";
 import { DeviceOperationNotAttempted, type ClaimedWorkflowNodeJob } from "./worker_browser_jobs";
-import { agentPageBounds, trackAgentTab } from "../../tabs/agent_tabs";
+import { agentPageBounds, trackAgentTab } from "@/features/agents/tabs/agent_tabs";
 
 export const childTabCapabilities = browserTabAgentFileCapabilities.filter(
   (capability) => capability !== "browser.spawn_tabs",

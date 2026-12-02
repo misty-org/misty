@@ -6,8 +6,8 @@ import type {
   SpaceMember,
   SpaceMessage,
   SpaceNode,
-} from "../api/dto/entities";
-import type { SpaceMessageHistory } from "../chat/use_space_message_spans_store";
+} from "@/features/spaces/api/dto/entities";
+import type { SpaceMessageHistory } from "@/features/spaces/chat/use_space_message_spans_store";
 import type { SpacePresenceViewer } from "./realtime_types";
 
 export interface SpacesStore {

@@ -1,6 +1,10 @@
 import { hasTauriInternals } from "@/shared/platform/tauri";
-import { isLocalGrant, localAppsApi, localGrantHolder } from "../connected-apps/local_api";
-import { personalAgentsApi } from "../personal/personal_agents_api";
+import {
+  isLocalGrant,
+  localAppsAPI,
+  localGrantHolder,
+} from "@/features/agents/connected-apps/local_api";
+import { personalAgentsAPI } from "@/features/agents/personal/personal_agents_api";
 import {
   localSiteGrants,
   namedGrants,
@@ -23,15 +27,15 @@ export interface AgentGrant {
 
 async function localGrants(): Promise<AgentGrant[]> {
   if (!hasTauriInternals()) return [];
-  return (await localAppsApi.grants()).grants;
+  return (await localAppsAPI.grants()).grants;
 }
 
-export const grantsApi = {
+export const grantsAPI = {
   list: async () => {
     const [sites, local, agents] = await Promise.allSettled([
       localSiteGrants(),
       localGrants(),
-      personalAgentsApi.list(),
+      personalAgentsAPI.list(),
     ]);
     const here = local.status === "fulfilled" ? local.value : [];
     if (sites.status === "rejected" && !here.length) throw sites.reason;
@@ -44,9 +48,9 @@ export const grantsApi = {
       grants: [...namedGrants(sites.status === "fulfilled" ? sites.value : [], names), ...here],
     };
   },
-  revoke: (id: string) => (isLocalGrant(id) ? localAppsApi.revokeGrant(id) : revokeSiteGrant(id)),
+  revoke: (id: string) => (isLocalGrant(id) ? localAppsAPI.revokeGrant(id) : revokeSiteGrant(id)),
   revokeAll: (agentId: string) =>
-    agentId === localGrantHolder ? localAppsApi.revokeAllGrants() : revokeAgentSiteGrants(agentId),
+    agentId === localGrantHolder ? localAppsAPI.revokeAllGrants() : revokeAgentSiteGrants(agentId),
 };
 
 export function groupGrants(grants: AgentGrant[]) {

@@ -2,15 +2,15 @@ use super::*;
 
 pub(super) fn prepare_spreadsheet_sections(
     path: &Path,
-) -> ApiResult<(Vec<PreparedDocumentSection>, bool)> {
+) -> APIResult<(Vec<PreparedDocumentSection>, bool)> {
     let mut workbook = open_workbook_auto(path)
-        .map_err(|error| ApiError::Message(format!("Could not open spreadsheet: {error}")))?;
+        .map_err(|error| APIError::Message(format!("Could not open spreadsheet: {error}")))?;
     let sheet_names = workbook.sheet_names().to_vec();
     let truncated = sheet_names.len() > MAX_AGENT_DOCUMENT_PAGES;
     let mut sections = Vec::new();
     for sheet_name in sheet_names.into_iter().take(MAX_AGENT_DOCUMENT_PAGES) {
         let range = workbook.worksheet_range(&sheet_name).map_err(|error| {
-            ApiError::Message(format!("Could not read spreadsheet sheet: {error}"))
+            APIError::Message(format!("Could not read spreadsheet sheet: {error}"))
         })?;
         let (height, width) = range.get_size();
         let text = range
@@ -41,11 +41,11 @@ pub(super) fn prepare_spreadsheet_sections(
     Ok((sections, truncated))
 }
 
-pub(super) fn prepare_csv_sections(path: &Path) -> ApiResult<(Vec<PreparedDocumentSection>, bool)> {
+pub(super) fn prepare_csv_sections(path: &Path) -> APIResult<(Vec<PreparedDocumentSection>, bool)> {
     let mut reader = csv::ReaderBuilder::new()
         .flexible(true)
         .from_path(path)
-        .map_err(|error| ApiError::Message(format!("Could not open CSV: {error}")))?;
+        .map_err(|error| APIError::Message(format!("Could not open CSV: {error}")))?;
     let mut rows = Vec::new();
     if let Ok(headers) = reader.headers() {
         rows.push(headers.iter().map(ToOwned::to_owned).collect::<Vec<_>>());
@@ -58,7 +58,7 @@ pub(super) fn prepare_csv_sections(path: &Path) -> ApiResult<(Vec<PreparedDocume
             break;
         }
         let record =
-            record.map_err(|error| ApiError::Message(format!("Could not read CSV: {error}")))?;
+            record.map_err(|error| APIError::Message(format!("Could not read CSV: {error}")))?;
         rows.push(record.iter().map(ToOwned::to_owned).collect());
     }
     let mut sections = Vec::new();

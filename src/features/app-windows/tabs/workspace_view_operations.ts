@@ -1,5 +1,5 @@
-import { allLayoutViews } from "../panes/layout_tabs";
-import { workspaceViewHasUnsavedChanges } from "../recovery/unsaved_changes";
+import { allLayoutViews } from "@/features/app-windows/panes/layout_tabs";
+import { workspaceViewHasUnsavedChanges } from "@/features/app-windows/recovery/unsaved_changes";
 import type { WorkspaceDockNode, WorkspaceLayout, WorkspaceView } from "./workspace_views";
 
 export function removeDockView(

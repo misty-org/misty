@@ -4,11 +4,11 @@ import { createJSONStorage, persist } from "zustand/middleware";
 import {
   nativeWorkspaceRecoveryEnabled,
   workspaceStoreStorageKey,
-} from "../recovery/workspace_recovery_platform";
+} from "@/features/app-windows/recovery/workspace_recovery_platform";
 import {
   browserWorkspaceStoreVersion,
   workspaceRecoveryStorage,
-} from "../recovery/workspace_recovery_storage";
+} from "@/features/app-windows/recovery/workspace_recovery_storage";
 import type {
   DockDropZone,
   DockSplitDirection,
@@ -17,12 +17,15 @@ import type {
   WorkspaceTabGroup,
   WorkspaceView,
 } from "./workspace_views";
-import { initialWorkspaceWindow, type WorkspaceWindowsState } from "../profiles/windows";
+import {
+  initialWorkspaceWindow,
+  type WorkspaceWindowsState,
+} from "@/features/app-windows/profiles/windows";
 import { type ClosedWorkspaceItem } from "./closed_workspace_items";
 import type { AsideWorkspace, WorkspaceSide } from "./workspace_sides";
 import { migrateWorkspaceStore, partialWorkspaceStore } from "./workspace_store_persistence";
 import { workspaceOpenActions } from "./workspace_open_actions";
-import { workspacePaneActions } from "../panes/workspace_pane_actions";
+import { workspacePaneActions } from "@/features/app-windows/panes/workspace_pane_actions";
 import { workspaceTabActions } from "./workspace_tab_actions";
 import { workspaceViewActions } from "./workspace_view_actions";
 import { workspaceGroupActions } from "./workspace_group_actions";

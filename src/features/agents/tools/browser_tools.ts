@@ -1,4 +1,4 @@
-import { localAttachmentFile } from "../conversations/composer/local_attachments";
+import { localAttachmentFile } from "@/features/agents/conversations/composer/local_attachments";
 import {
   argumentsInvalid,
   browserToolFailure,
@@ -8,7 +8,7 @@ import {
   observationFailed,
 } from "./device_failures";
 import { browserToolConfig, buildDeviceJob, settleDeviceJob } from "./device_job";
-import { appPageOfScope } from "../tabs/app_page_scopes";
+import { appPageOfScope } from "@/features/agents/tabs/app_page_scopes";
 import { addressWithoutHost } from "./address_check";
 import { extractionReply } from "./extract_links";
 import { LocalToolRejected, type LocalToolRequest } from "./host";

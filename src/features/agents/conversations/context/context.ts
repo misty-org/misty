@@ -2,12 +2,12 @@ import { useWorkspaceStore } from "@/features/app-windows";
 import { currentWindows } from "@/features/app-windows";
 import { layoutTabs } from "@/features/app-windows";
 import { dockLeaves } from "@/features/app-windows";
-import { useAiSurfaceStore } from "../../runs/invocations/store";
+import { useAiSurfaceStore } from "@/features/agents/runs/invocations/store";
 import type {
   AiContextReference,
   AiSelectionSnapshot,
-} from "../../runs/invocations/invocation_types";
-import type { GlobalAiContextRef } from "../state/conversation_types";
+} from "@/features/agents/runs/invocations/invocation_types";
+import type { GlobalAiContextRef } from "@/features/agents/conversations/state/conversation_types";
 
 export interface MistyContextTarget {
   kind: "workspace" | "window" | "tab" | "pane" | "view";

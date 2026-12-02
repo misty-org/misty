@@ -12,13 +12,13 @@ const m = vi.hoisted(() => ({
 
 vi.mock("@/shared/platform/tauri", () => ({ hasTauriInternals: () => m.tauri }));
 vi.mock("@/shared/lib/confirm_action", () => ({ confirmAction: m.confirm }));
-vi.mock("../personal/use_agents_store", () => ({
+vi.mock("@/features/agents/personal/use_agents_store", () => ({
   agentsDeviceSnapshot: m.snapshot,
   shareFolder: m.share,
   allowFolderChanges: m.allow,
   stopFolderChanges: m.stop,
 }));
-vi.mock("../shared-folders/use_conversation_folder", async () => {
+vi.mock("@/features/agents/shared-folders/use_conversation_folder", async () => {
   const { create } = await import("zustand");
   type State = {
     byConversation: Record<string, string | null>;
@@ -50,7 +50,7 @@ vi.mock("../shared-folders/use_conversation_folder", async () => {
 
 import { NoticeViewport } from "@misty/ui";
 import { ChatFolderMenu, shareFolderWarning } from "./AgentFolderMenu";
-import { useConversationFolder } from "../shared-folders/use_conversation_folder";
+import { useConversationFolder } from "@/features/agents/shared-folders/use_conversation_folder";
 
 const scopes = [
   { id: "s1", displayName: "Notes", available: true },
@@ -78,7 +78,12 @@ beforeEach(() => {
   m.share.mockReset();
   m.allow.mockReset().mockResolvedValue(true);
   m.stop.mockReset().mockResolvedValue(undefined);
-  useConversationFolder.setState({ byConversation: {}, draft: null, writes: {}, draftWrites: null });
+  useConversationFolder.setState({
+    byConversation: {},
+    draft: null,
+    writes: {},
+    draftWrites: null,
+  });
 });
 afterEach(cleanup);
 

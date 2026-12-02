@@ -12,7 +12,7 @@ import {
 import type { AgentProfile } from "@/shared/schemas";
 import mistyCloud from "@/shared/assets/misty-cloud-expression-cycle.webp";
 import mistyCloudPoster from "@/shared/assets/agents/cloud-sky-poster.webp";
-import { AgentAvatar } from "../../personal/AgentPicture";
+import { AgentAvatar } from "@/features/agents/personal/AgentPicture";
 import { normalizeCompanionSize } from "./companion_size";
 import type { PresentedHandoff, Presentation } from "./protocol";
 

@@ -12,7 +12,7 @@ const api = vi.hoisted(() => ({
 const closed = vi.hoisted(() => ({ current: null as ((ok: boolean) => void) | null }));
 
 vi.mock("./sign_in_api", () => ({
-  signInApi: api,
+  signInAPI: api,
   listenSignIn: vi.fn(async (_id: string, _data: unknown, onClosed: (ok: boolean) => void) => {
     closed.current = onClosed;
     return () => undefined;

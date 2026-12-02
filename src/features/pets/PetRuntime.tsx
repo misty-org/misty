@@ -3,7 +3,7 @@ import { useEffect } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import {
-  runtimeAiApi,
+  runtimeAiAPI,
   useAgentAccountId,
   usePersonalAgentsStore,
   watchAllRunEvents,
@@ -11,7 +11,7 @@ import {
 } from "@/features/agents";
 import { openSettings } from "@/features/settings";
 import { hasTauriInternals } from "@/shared/platform/tauri";
-import { petSettingsEvent, petsApi } from "./pets_api";
+import { petSettingsEvent, petsAPI } from "./pets_api";
 import { derivePetStates, type PetStateSnapshot } from "./pet_state";
 
 const DISPLAY_INTERVAL_MS = 1800;
@@ -100,7 +100,7 @@ export function PetRuntime() {
       const key = snapshotSignature(selected);
       if (key === last) return;
       last = key;
-      void petsApi
+      void petsAPI
         .setState({
           sessionKey: selected.sessionKey,
           sessionName: selected.sessionName,
@@ -112,7 +112,7 @@ export function PetRuntime() {
     };
 
     const refresh = () =>
-      void runtimeAiApi
+      void runtimeAiAPI
         .activity("")
         .then((result) => {
           entries = result.entries;
@@ -121,7 +121,7 @@ export function PetRuntime() {
         .catch(() => undefined);
 
     const reloadPetEnabled = () =>
-      void petsApi
+      void petsAPI
         .settings()
         .then((settings) => {
           const wasEnabled = petEnabled;

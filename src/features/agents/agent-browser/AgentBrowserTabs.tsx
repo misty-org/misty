@@ -10,8 +10,8 @@ import {
   Text,
   Tooltip,
 } from "@misty/ui";
-import { addPersonTab } from "../tabs/agent_person_tabs";
-import { closeAgentTab } from "../tabs/agent_tabs";
+import { addPersonTab } from "@/features/agents/tabs/agent_person_tabs";
+import { closeAgentTab } from "@/features/agents/tabs/agent_tabs";
 import {
   showViewTab,
   useAgentBrowser,

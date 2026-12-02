@@ -1,14 +1,14 @@
 import { relaunch } from "@/shared/platform/relaunch";
 import { probeServer } from "@/api/deployment/probe";
 import {
-  currentApiBase,
+  currentAPIBase,
   mistyCloudServer,
   saveServerChoice,
   useServerChoice,
   type ServerChoice,
 } from "@/api/deployment/server_choice";
 import { hasTauriInternals } from "@/shared/platform/tauri";
-import { useAuth } from "../sessions/auth_state";
+import { useAuth } from "@/features/account/sessions/auth_state";
 import { useCallback } from "react";
 
 export function leavesServer(before: ServerChoice | null, next: ServerChoice): boolean {
@@ -33,7 +33,7 @@ export function useServerSwitch() {
 
   const moveTo = useCallback(
     async (apiBase: string) => {
-      if (currentApiBase() && currentApiBase() !== apiBase) await leave();
+      if (currentAPIBase() && currentAPIBase() !== apiBase) await leave();
       await choose({ mode: "server", url: apiBase });
     },
     [leave],

@@ -1,4 +1,4 @@
-import { voiceEngine } from "../voice_engine";
+import { voiceEngine } from "@/features/voice/voice_engine";
 
 interface NotesInput {
   mode: "notes" | "summary" | "actions" | "chapters";

@@ -1,10 +1,10 @@
 import { create } from "zustand";
 import { invoke } from "@/native/invoke";
-import { agentAccountId } from "../../personal/agent_account";
-import type { GlobalAiConversation } from "../state/conversation_types";
-import { localChats } from "../state/local_chats";
-import { useMistyStore } from "../state/use_misty_store";
-import { useCompanionState } from "../../tutor/cursor/companion_state";
+import { agentAccountId } from "@/features/agents/personal/agent_account";
+import type { GlobalAiConversation } from "@/features/agents/conversations/state/conversation_types";
+import { localChats } from "@/features/agents/conversations/state/local_chats";
+import { useMistyStore } from "@/features/agents/conversations/state/use_misty_store";
+import { useCompanionState } from "@/features/agents/tutor/cursor/companion_state";
 import { submitWorkspaceMessage } from "./conversation_send";
 
 export type SideThread =

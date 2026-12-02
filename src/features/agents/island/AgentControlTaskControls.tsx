@@ -4,8 +4,8 @@ import { Button, Text } from "@misty/ui";
 import {
   finishLocalExecution,
   type Execution,
-} from "../runs/local-execution/local_execution_state";
-import { autopilotStopShortcut } from "../runs/jobs/workspace_autopilot";
+} from "@/features/agents/runs/local-execution/local_execution_state";
+import { autopilotStopShortcut } from "@/features/agents/runs/jobs/workspace_autopilot";
 
 export function AgentControlTaskControls({
   execution,

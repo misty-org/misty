@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const close = vi.hoisted(() => vi.fn(async () => {}));
-vi.mock("./terminal_api", () => ({ terminalApi: { close } }));
+vi.mock("./terminal_api", () => ({ terminalAPI: { close } }));
 vi.mock("./TerminalView", () => ({
   TerminalView: (props: { id: string; cwd: string; onCloseTab(): void }) => (
     <div>

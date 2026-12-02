@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import { kindOf } from "../format";
-import { itemShape, type FileItem } from "../model";
+import { kindOf } from "@/features/spaces/file-manager/format";
+import { itemShape, type FileItem } from "@/features/spaces/file-manager/model";
 import { arrangeOrder, type ArrangeAsk, type ArrangeRow } from "./arrange_rules";
 
 const WORKER_AT = 5000;

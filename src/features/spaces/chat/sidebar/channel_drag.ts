@@ -1,11 +1,11 @@
 import { notify } from "@misty/ui";
-import { spacesApi } from "../../api/api";
-import type { SpaceChannelCategory, SpaceConversation } from "../../api/dto/entities";
+import { spacesAPI } from "@/features/spaces/api/api";
+import type { SpaceChannelCategory, SpaceConversation } from "@/features/spaces/api/dto/entities";
 import {
   reloadSpaceConversations,
   updateSpaceChannelCategories,
   updateSpaceConversations,
-} from "../space_conversations_resource";
+} from "@/features/spaces/chat/space_conversations_resource";
 
 export const channelDragScope = (spaceId: string) => `space-channels:${spaceId}`;
 export const categoryDragScope = (spaceId: string) => `space-categories:${spaceId}`;
@@ -48,7 +48,7 @@ export function dropChannel(
   settle(
     spaceId,
     "The channel couldn't be moved. Try again.",
-  )(spacesApi.placeConversation(spaceId, moving, categoryId, afterId));
+  )(spacesAPI.placeConversation(spaceId, moving, categoryId, afterId));
 }
 
 export function dropCategory(
@@ -74,7 +74,7 @@ export function dropCategory(
   settle(
     spaceId,
     "The category couldn't be moved. Try again.",
-  )(spacesApi.updateCategory(spaceId, moving, { afterId }));
+  )(spacesAPI.updateCategory(spaceId, moving, { afterId }));
 }
 
 export function neighbour<T extends { id: string }>(items: T[], id: string, direction: -1 | 1) {

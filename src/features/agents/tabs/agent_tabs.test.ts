@@ -20,7 +20,10 @@ vi.mock("@/features/app-windows/addresses/browser_home", async (importOriginal) 
   browserHomeUrl: () => "misty://home",
 }));
 
-import { resetAgentBrowser, useAgentBrowser } from "../agent-browser/agent_browser_store";
+import {
+  resetAgentBrowser,
+  useAgentBrowser,
+} from "@/features/agents/agent-browser/agent_browser_store";
 import {
   agentTab,
   noteAgentPage,

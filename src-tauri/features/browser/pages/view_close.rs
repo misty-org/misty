@@ -80,7 +80,7 @@ pub fn close_browser_webview(
         )?;
     }
     crate::browser::menus::popups::forget_close_handler(&request.id);
-    crate::browser::kiri_link::host_messages::forget(&request.id);
+    crate::browser::web_api_link::host_messages::forget(&request.id);
     if let Some(popup_window) = app.get_window(&webview_label(&request.id)?) {
         let _ = popup_window.destroy();
     }

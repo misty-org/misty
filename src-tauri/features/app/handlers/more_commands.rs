@@ -332,6 +332,7 @@ macro_rules! with_more_commands {
             crate::project::git::project_git_tree_status,
             crate::project::terminal::project_terminal_host_info,
             crate::registry::registry_get,
+            crate::registry::registry_refresh,
             crate::registry::registry_top,
             crate::registry::registry_category,
             crate::registry::registry_source_file,

@@ -1,7 +1,7 @@
 // Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong).
 import { create } from "zustand";
-import { gitApi, gitErrorText, isNotARepo, type BranchInfo, type GitStatus } from "./git_api";
-import { useFilesStore } from "../files/files_store";
+import { gitAPI, gitErrorText, isNotARepo, type BranchInfo, type GitStatus } from "./git_api";
+import { useFilesStore } from "@/features/agents/context-panel/files/files_store";
 
 const TTL_MS = 30_000;
 
@@ -90,7 +90,7 @@ export const useGitStore = create<GitStore>((set, get) => {
       const pending = inflight.get(workspacePath);
       if (pending) return pending;
 
-      const task = gitApi
+      const task = gitAPI
         .status(workspacePath)
         .then((status) => {
           set((state) => ({
@@ -122,7 +122,7 @@ export const useGitStore = create<GitStore>((set, get) => {
     loadBranches: async (workspacePath) => {
       if (get().notRepoByWorkspace[workspacePath]) return;
       try {
-        const branches = await gitApi.branches(workspacePath);
+        const branches = await gitAPI.branches(workspacePath);
         set((state) => ({
           branchesByWorkspace: { ...state.branchesByWorkspace, [workspacePath]: branches },
         }));
@@ -132,25 +132,25 @@ export const useGitStore = create<GitStore>((set, get) => {
     },
 
     stage: (workspacePath, files) =>
-      runMutation(workspacePath, () => gitApi.stage(workspacePath, files)),
+      runMutation(workspacePath, () => gitAPI.stage(workspacePath, files)),
     unstage: (workspacePath, files) =>
-      runMutation(workspacePath, () => gitApi.unstage(workspacePath, files)),
+      runMutation(workspacePath, () => gitAPI.unstage(workspacePath, files)),
     discard: (workspacePath, files) =>
-      runMutation(workspacePath, () => gitApi.discard(workspacePath, files)),
+      runMutation(workspacePath, () => gitAPI.discard(workspacePath, files)),
     commit: (workspacePath, message) =>
-      runMutation(workspacePath, () => gitApi.commit(workspacePath, message)),
-    push: (workspacePath) => runMutation(workspacePath, () => gitApi.push(workspacePath)),
-    pull: (workspacePath) => runMutation(workspacePath, () => gitApi.pull(workspacePath)),
+      runMutation(workspacePath, () => gitAPI.commit(workspacePath, message)),
+    push: (workspacePath) => runMutation(workspacePath, () => gitAPI.push(workspacePath)),
+    pull: (workspacePath) => runMutation(workspacePath, () => gitAPI.pull(workspacePath)),
     checkout: async (workspacePath, branch) => {
-      await runMutation(workspacePath, () => gitApi.checkout(workspacePath, branch));
+      await runMutation(workspacePath, () => gitAPI.checkout(workspacePath, branch));
       await get().loadBranches(workspacePath);
     },
     createBranch: async (workspacePath, name) => {
-      await runMutation(workspacePath, () => gitApi.createBranch(workspacePath, name));
+      await runMutation(workspacePath, () => gitAPI.createBranch(workspacePath, name));
       await get().loadBranches(workspacePath);
     },
     init: async (workspacePath) => {
-      await runMutation(workspacePath, () => gitApi.init(workspacePath));
+      await runMutation(workspacePath, () => gitAPI.init(workspacePath));
       await get().refresh(workspacePath, true);
       if (get().notRepoByWorkspace[workspacePath]) await get().refresh(workspacePath, true);
     },

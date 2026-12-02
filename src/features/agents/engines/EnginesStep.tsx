@@ -3,7 +3,7 @@ import { OFFERED_ENGINES, type EngineId } from "@/features/engine-config/channel
 import { DisclosureButton, ListCard } from "@misty/ui";
 import { EngineSetupRow, type EngineSetupState } from "./EngineSetupRow";
 
-const FEATURED_ENGINES: readonly EngineId[] = ["claude", "codex", "agy"];
+const FEATURED_ENGINES: readonly EngineId[] = ["claude", "codex", "gemini"];
 const otherEngines = (first: readonly EngineId[]) =>
   OFFERED_ENGINES.filter((engine) => !first.includes(engine));
 

@@ -24,7 +24,7 @@ test("native background reporting coalesces changes and sends only changed color
   };
   const window: Record<string, unknown> = {
     webkit: {
-      messageHandlers: { kiriHost: { postMessage: (value: string) => reports.push(value) } },
+      messageHandlers: { webAPIHost: { postMessage: (value: string) => reports.push(value) } },
     },
   };
   window.top = window;

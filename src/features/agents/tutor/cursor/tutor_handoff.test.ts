@@ -57,7 +57,8 @@ vi.mock("@tauri-apps/api/window", () => ({
 vi.mock("@/shared/platform/tauri", () => ({ hasTauriInternals: () => host.tauri }));
 vi.mock("@/features/app-windows", () => ({
   spaceForNewItems: () => host.newItems,
-  workspaceSurfaceFromRoute: (route: string) => (route.startsWith("/agents") ? { kind: "agents" } : undefined),
+  workspaceSurfaceFromRoute: (route: string) =>
+    route.startsWith("/agents") ? { kind: "agents" } : undefined,
   useWorkspaceStore: {
     getState: () => ({
       openDestination: (surface: unknown) => {
@@ -68,8 +69,10 @@ vi.mock("@/features/app-windows", () => ({
     }),
   },
 }));
-vi.mock("../../conversations/state/use_misty_store", () => ({ useMistyStore: host.mistyStore }));
-vi.mock("../../conversations/state/local_conversation", () => ({
+vi.mock("@/features/agents/conversations/state/use_misty_store", () => ({
+  useMistyStore: host.mistyStore,
+}));
+vi.mock("@/features/agents/conversations/state/local_conversation", () => ({
   newLocalConversation: (title: string, _space: unknown, agentId: string) => ({
     id: "new-thread",
     title,
@@ -78,17 +81,17 @@ vi.mock("../../conversations/state/local_conversation", () => ({
     updatedAt: "",
   }),
 }));
-vi.mock("../../personal/agent_home_space", () => ({
+vi.mock("@/features/agents/personal/agent_home_space", () => ({
   ownSpaceOf: (account: string) => `own-${account}`,
   homeSpaceOf: (_account: string, agent: { id: string }) => host.homes[agent.id],
 }));
-vi.mock("../../personal/personal_agents_store", () => ({
+vi.mock("@/features/agents/personal/personal_agents_store", () => ({
   usePersonalAgentsStore: { getState: () => ({ agents: host.agents }) },
 }));
-vi.mock("../../runs/local-execution/local_execution_state", () => ({
+vi.mock("@/features/agents/runs/local-execution/local_execution_state", () => ({
   useLocalExecution: { getState: () => ({ execution: host.execution }) },
 }));
-vi.mock("../lessons/lesson_store", () => ({
+vi.mock("@/features/agents/tutor/lessons/lesson_store", () => ({
   useLessonStore: { getState: () => ({ lessons: host.lessons }) },
 }));
 

@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-use crate::error::{Error as ApiError, Result as ApiResult};
+use crate::error::{Error as APIError, Result as APIResult};
 use database::environment::AppEnvironmentService;
 use database::store::Store;
 
@@ -49,11 +49,11 @@ impl ShortcutService {
         }
     }
 
-    pub async fn snapshot(&self) -> ApiResult<ShortcutsSnapshot> {
+    pub async fn snapshot(&self) -> APIResult<ShortcutsSnapshot> {
         run_shortcut_worker(self.store.clone(), load_shortcuts).await
     }
 
-    pub async fn replace(&self, entries: Vec<ShortcutOverride>) -> ApiResult<ShortcutsSnapshot> {
+    pub async fn replace(&self, entries: Vec<ShortcutOverride>) -> APIResult<ShortcutsSnapshot> {
         run_shortcut_worker(self.store.clone(), move |store| {
             let mut overrides = BTreeMap::new();
             for entry in entries {
@@ -68,20 +68,20 @@ impl ShortcutService {
     }
 }
 
-async fn run_shortcut_worker<F>(store: Store, worker: F) -> ApiResult<ShortcutsSnapshot>
+async fn run_shortcut_worker<F>(store: Store, worker: F) -> APIResult<ShortcutsSnapshot>
 where
-    F: FnOnce(Store) -> ApiResult<ShortcutsSnapshot> + Send + 'static,
+    F: FnOnce(Store) -> APIResult<ShortcutsSnapshot> + Send + 'static,
 {
     tokio::task::spawn_blocking(move || worker(store))
         .await
-        .map_err(|err| ApiError::new(format!("Shortcut worker failed: {err}")))?
+        .map_err(|err| APIError::new(format!("Shortcut worker failed: {err}")))?
 }
 
-fn db_error(error: rusqlite::Error) -> ApiError {
-    ApiError::new(format!("Shortcut persistence failed: {error}"))
+fn db_error(error: rusqlite::Error) -> APIError {
+    APIError::new(format!("Shortcut persistence failed: {error}"))
 }
 
-fn load_shortcuts(store: Store) -> ApiResult<ShortcutsSnapshot> {
+fn load_shortcuts(store: Store) -> APIResult<ShortcutsSnapshot> {
     let overrides = read_overrides(&store)?;
     snapshot_from(store, overrides)
 }
@@ -89,7 +89,7 @@ fn load_shortcuts(store: Store) -> ApiResult<ShortcutsSnapshot> {
 fn snapshot_from(
     store: Store,
     overrides: BTreeMap<String, ShortcutOverride>,
-) -> ApiResult<ShortcutsSnapshot> {
+) -> APIResult<ShortcutsSnapshot> {
     Ok(ShortcutsSnapshot {
         path: store.path().display().to_string(),
         overrides: overrides.into_values().collect(),
@@ -104,7 +104,7 @@ fn column_to_slot(column: Option<String>) -> Option<Option<String>> {
     column.map(|value| (!value.is_empty()).then_some(value))
 }
 
-fn read_overrides(store: &Store) -> ApiResult<BTreeMap<String, ShortcutOverride>> {
+fn read_overrides(store: &Store) -> APIResult<BTreeMap<String, ShortcutOverride>> {
     let connection = store.connect().map_err(db_error)?;
     let mut statement = connection
         .prepare("SELECT command_id, primary_binding, alternate_binding FROM shortcut_overrides")
@@ -126,7 +126,7 @@ fn read_overrides(store: &Store) -> ApiResult<BTreeMap<String, ShortcutOverride>
     Ok(overrides)
 }
 
-fn write_overrides(store: &Store, overrides: &BTreeMap<String, ShortcutOverride>) -> ApiResult<()> {
+fn write_overrides(store: &Store, overrides: &BTreeMap<String, ShortcutOverride>) -> APIResult<()> {
     let mut connection = store.connect().map_err(db_error)?;
     let transaction = connection.transaction().map_err(db_error)?;
     transaction
@@ -152,14 +152,14 @@ fn remove_empty_overrides(overrides: &mut BTreeMap<String, ShortcutOverride>) {
     overrides.retain(|_, entry| entry.primary.is_some() || entry.alternate.is_some());
 }
 
-fn validate_command_id(command_id: &str) -> ApiResult<()> {
+fn validate_command_id(command_id: &str) -> APIResult<()> {
     if command_id.is_empty()
         || command_id.len() > 160
         || !command_id
             .chars()
             .all(|character| character.is_ascii_alphanumeric() || "._:-".contains(character))
     {
-        return Err(ApiError::new("Invalid shortcut command ID."));
+        return Err(APIError::new("Invalid shortcut command ID."));
     }
     Ok(())
 }

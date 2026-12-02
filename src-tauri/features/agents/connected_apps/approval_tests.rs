@@ -40,7 +40,11 @@ async fn attempt(
     };
     let result = approve_and_run(store, &call, &tool(slug, toolkit), ACCOUNT, |_| {
         ran.store(true, Ordering::SeqCst);
-        async { Ok(Executed::Done { result: json!({ "ok": true }) }) }
+        async {
+            Ok(Executed::Done {
+                result: json!({ "ok": true }),
+            })
+        }
     })
     .await;
     (ran.load(Ordering::SeqCst), result)
@@ -116,7 +120,14 @@ async fn reading_runs_without_asking() {
 async fn an_approved_send_runs_once_with_exactly_what_was_approved() {
     let (_directory, store) = store();
     let approved = json!({ "to": "sam@example.com", "body": "Hi" });
-    let (_, asked) = attempt(&store, "GMAIL_SEND_EMAIL", "gmail", "auto", approved.clone()).await;
+    let (_, asked) = attempt(
+        &store,
+        "GMAIL_SEND_EMAIL",
+        "gmail",
+        "auto",
+        approved.clone(),
+    )
+    .await;
     let id = waiting(&asked).expect("the send waits for the person");
     requests::decide(&store, &id, "continue").unwrap();
 
@@ -131,7 +142,14 @@ async fn an_approved_send_runs_once_with_exactly_what_was_approved() {
     assert!(!ran, "a changed message rode on the approval");
     assert!(waiting(&result).is_some());
 
-    let (ran, result) = attempt(&store, "GMAIL_SEND_EMAIL", "gmail", "auto", approved.clone()).await;
+    let (ran, result) = attempt(
+        &store,
+        "GMAIL_SEND_EMAIL",
+        "gmail",
+        "auto",
+        approved.clone(),
+    )
+    .await;
     assert!(ran);
     assert!(matches!(result, Ok(Executed::Done { .. })));
 

@@ -229,7 +229,7 @@ impl TurnModels for FakeModels {
                 .expect("the script ran out");
             match next {
                 Turn::Parts(parts) => Ok(Box::pin(stream::iter(parts)) as ModelStream),
-                Turn::Fails(message) => Err(ModelError::Api {
+                Turn::Fails(message) => Err(ModelError::API {
                     status: 500,
                     message,
                     retryable: false,

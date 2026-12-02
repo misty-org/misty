@@ -49,7 +49,7 @@ export interface CcSwitchImportResult {
   removed: number;
 }
 
-export const channelsApi = {
+export const channelsAPI = {
   list: () => invoke<EngineChannels[]>("engine_channels_list"),
   upsert: (engine: string, id: string, json: Record<string, unknown>) =>
     invoke<void>("engine_channels_upsert", { engine, id, json }),

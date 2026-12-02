@@ -2,14 +2,14 @@
 // See NOTICE.
 import { useCallback } from "react";
 import { refreshCachedResource, useCachedResource } from "@/api/cache/cached_resource";
-import { skillsHubApi } from "./api";
+import { skillsHubAPI } from "./api";
 import type { SkillActivityEntry, SkillUsageResult } from "./types";
 
 const USAGE_KEY = "engine-skills/usage";
 const ACTIVITY_KEY = "engine-skills/activity";
 
-const loadUsage = () => skillsHubApi.usage(false);
-const loadActivity = async () => (await skillsHubApi.activity(50)).activity ?? [];
+const loadUsage = () => skillsHubAPI.usage(false);
+const loadActivity = async () => (await skillsHubAPI.activity(50)).activity ?? [];
 
 const errorText = (error: unknown) =>
   error == null ? null : error instanceof Error ? error.message : String(error);
@@ -34,7 +34,7 @@ export function useSkillUsage(active: boolean): SkillUsageStore {
 
   const refresh = useCallback(async (force?: boolean) => {
     await Promise.all([
-      refreshCachedResource(USAGE_KEY, () => skillsHubApi.usage(force), "device").catch(() => {}),
+      refreshCachedResource(USAGE_KEY, () => skillsHubAPI.usage(force), "device").catch(() => {}),
       refreshCachedResource(ACTIVITY_KEY, loadActivity, "device").catch(() => {}),
     ]);
   }, []);

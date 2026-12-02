@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, renderHook, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type * as UiModule from "@misty/ui";
 
 const mocks = vi.hoisted(() => ({
   setPassword: vi.fn(),
@@ -10,18 +11,20 @@ const mocks = vi.hoisted(() => ({
   current: "",
   choice: null as null | { mode: string; url?: string },
   tauri: true,
-  notify: vi.fn(() => ({ dismiss: () => undefined })),
+  notify: vi.fn((_notice: { message: string }) => ({ dismiss: () => undefined })),
 }));
 
 vi.mock("@misty/ui", async (original) => ({
-  ...(await original<typeof import("@misty/ui")>()),
+  ...(await original<typeof UiModule>()),
   notify: mocks.notify,
 }));
 
-vi.mock("../sessions/account_password", () => ({ accountSetFirstPassword: mocks.setPassword }));
+vi.mock("@/features/account/sessions/account_password", () => ({
+  accountSetFirstPassword: mocks.setPassword,
+}));
 vi.mock("@/api/deployment/probe", () => ({ probeServer: mocks.probe }));
 vi.mock("@/api/deployment/server_choice", () => ({
-  currentApiBase: () => mocks.current,
+  currentAPIBase: () => mocks.current,
   mistyCloudServer: () => "https://cloud.test/v1",
   saveServerChoice: mocks.save,
   useServerChoice: { getState: () => ({ choice: mocks.choice }) },
@@ -29,12 +32,13 @@ vi.mock("@/api/deployment/server_choice", () => ({
 vi.mock("@/shared/platform/relaunch", () => ({ relaunch: mocks.relaunch }));
 vi.mock("@/shared/platform/tauri", () => ({ hasTauriInternals: () => mocks.tauri }));
 
-import { AuthContext } from "../sessions/auth_state";
-import type { AuthContextValue } from "../sessions/auth_session";
+import { AuthContext } from "@/features/account/sessions/auth_state";
+import type { AuthContextValue } from "@/features/account/sessions/auth_session";
 import { ChoosePasswordScreen } from "./ChoosePasswordScreen";
 import { useServerSwitch } from "./use_server_switch";
 
-const said = () => mocks.notify.mock.calls.map(([notice]) => (notice as { message: string }).message);
+const said = () =>
+  mocks.notify.mock.calls.map(([notice]) => notice.message);
 const flush = () => act(() => new Promise((resolve) => setTimeout(resolve, 0)));
 
 beforeEach(() => {

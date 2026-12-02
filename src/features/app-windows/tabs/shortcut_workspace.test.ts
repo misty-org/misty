@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { dockLeaves, findDockLeaf } from "../panes/dock_tree";
+import { dockLeaves, findDockLeaf } from "@/features/app-windows/panes/dock_tree";
 import { useWorkspaceStore } from "./use_workspace_store";
 
 describe("workspace shortcut actions", () => {

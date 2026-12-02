@@ -1,5 +1,5 @@
 import { useEffect, useImperativeHandle, type Ref } from "react";
-import { useAiVoiceRecorder } from "../../runs/markdown/use_ai_voice_recorder";
+import { useAiVoiceRecorder } from "@/features/agents/runs/markdown/use_ai_voice_recorder";
 
 export type AgentVoiceControl = { toggle(): void };
 

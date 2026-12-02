@@ -27,23 +27,27 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react
 import type { AgentProfile } from "@/shared/schemas";
 import { ActionBar, iconBarItem, Mark, Meter, OverflowFadeText, Text } from "@misty/ui";
 import { usageLimits, windowLength, type LimitWindow } from "@/features/engine-config/usage";
-import { mistyEngine, useEnginesList, type EngineInfo } from "../engines/engines_api";
-import { MOST_TURNS, useSessionGoals } from "../goals/session_goals";
+import {
+  mistyEngine,
+  useEnginesList,
+  type EngineInfo,
+} from "@/features/agents/engines/engines_api";
+import { MOST_TURNS, useSessionGoals } from "@/features/agents/goals/session_goals";
 import {
   useChatContextUsage,
   watchContextUsage,
-} from "../conversations/composer/controls/context_usage";
-import { useMistyStore } from "../conversations/state/use_misty_store";
-import { useAgentHomeSpace } from "../personal/AgentSpaceField";
-import { ChatFolderMenu } from "../plans/AgentFolderMenu";
+} from "@/features/agents/conversations/composer/controls/context_usage";
+import { useMistyStore } from "@/features/agents/conversations/state/use_misty_store";
+import { useAgentHomeSpace } from "@/features/agents/personal/AgentSpaceField";
+import { ChatFolderMenu } from "@/features/agents/plans/AgentFolderMenu";
 import { useContextPanel } from "./context_panel_store";
-import { chatKey } from "../conversations/state/draft_chat";
-import { useChatFolder } from "../shared-folders/chat_folder";
+import { chatKey } from "@/features/agents/conversations/state/draft_chat";
+import { useChatFolder } from "@/features/agents/shared-folders/chat_folder";
 import { ChatFolderPicker } from "./ChatFolderPicker";
-import { gitApi, type GitStatus } from "./git/git_api";
+import { gitAPI, type GitStatus } from "./git/git_api";
 import { LineCounts } from "./git/LineCounts";
 import { chatUsage, formatCost, type ChatUsage } from "./chat_usage";
-import { formatTokens } from "../conversations/view/meta/format";
+import { formatTokens } from "@/features/agents/conversations/view/meta/format";
 import { Row, Section } from "./SessionRows";
 import { ThreadLaneRows } from "./ThreadLaneRows";
 import { ContextSources, McpServers, StartCommandRows, TurnStats } from "./SessionSections";
@@ -51,9 +55,9 @@ import {
   endedState,
   useEngineTurnStore,
   type EngineTurn,
-} from "../conversations/view/engine/engine_turn_store";
-import { effortLabel } from "../conversations/composer/controls/engine_options";
-import type { EngineTodo } from "../runs/invocations/invocation_event_types";
+} from "@/features/agents/conversations/view/engine/engine_turn_store";
+import { effortLabel } from "@/features/agents/conversations/composer/controls/engine_options";
+import type { EngineTodo } from "@/features/agents/runs/invocations/invocation_event_types";
 
 function useLatestTurn(conversationId: string): EngineTurn | undefined {
   const runId = useMistyStore((state) => {
@@ -100,7 +104,7 @@ function useGitStatus(folder: string): GitStatus | null {
     setStatus(null);
     if (!folder) return;
     let current = true;
-    void gitApi
+    void gitAPI
       .status(folder)
       .then((next) => current && setStatus(next))
       .catch(() => undefined);

@@ -26,7 +26,7 @@ vi.mock("@/app/shell", async (importOriginal) => ({
   publishNavigatorLayout: vi.fn(),
   configureStartupPreference: vi.fn(),
 }));
-import { registerPreferenceWriter } from "../device-preferences/bridge";
+import { registerPreferenceWriter } from "@/features/settings/device-preferences/bridge";
 import { useSettingsStore as store } from "./use_settings_store";
 import { useDockingLayoutStore } from "@/app/shell/docking_layout";
 beforeEach(() => {

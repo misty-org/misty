@@ -12,10 +12,10 @@
 mod local;
 mod multirun;
 mod pull_request;
-mod repo_issues;
-mod repo_pull_requests;
 mod remote;
 mod repo;
+mod repo_issues;
+mod repo_pull_requests;
 #[cfg(test)]
 mod tests_ported;
 mod tree;
@@ -26,9 +26,9 @@ pub use local::*;
 pub use multirun::FileChange;
 pub(crate) use multirun::{changes_since, run};
 pub use pull_request::*;
+pub use remote::*;
 pub use repo_issues::*;
 pub use repo_pull_requests::*;
-pub use remote::*;
 
 use super::{linked_path, person_window};
 

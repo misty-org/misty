@@ -1,5 +1,5 @@
 import { usePictureEditor } from "@/shared/hooks/UsePictureEditor";
-import { spacesApi } from "../api/api";
+import { spacesAPI } from "@/features/spaces/api/api";
 import { seedSpacePicture, useSpacePicture } from "./SpaceAvatar";
 
 export function useGroupPictureEditor(groupId: string, version: number, onSaved: () => void) {
@@ -11,7 +11,7 @@ export function useGroupPictureEditor(groupId: string, version: number, onSaved:
     src,
     outline: null,
     uploadPicture: async (png, url) => {
-      const { avatar_version } = await spacesApi.setSpacePicture(groupId, png);
+      const { avatar_version } = await spacesAPI.setSpacePicture(groupId, png);
       seedSpacePicture(groupId, avatar_version, url);
       onSaved();
     },

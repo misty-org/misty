@@ -1,4 +1,4 @@
-import type { GlobalAiContextRef } from "../state/conversation_types";
+import type { GlobalAiContextRef } from "@/features/agents/conversations/state/conversation_types";
 
 export function uniqueGlobalMistyContext(context: GlobalAiContextRef[]): GlobalAiContextRef[] {
   const seen = new Set<string>();

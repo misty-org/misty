@@ -1,11 +1,14 @@
 import { useCallback, useState, type ReactNode } from "react";
-import type { Space } from "../../api/dto/entities";
+import type { Space } from "@/features/spaces/api/dto/entities";
 import { DropdownMenu, DropdownMenuContent, MenuTrigger } from "@misty/ui";
-import { spaceNavigationName } from "../../routes/default_space";
+import { spaceNavigationName } from "@/features/spaces/routes/default_space";
 import { SpaceDialogs, type SpaceDialog } from "./SpaceDialogs";
 import { SpaceSettingsItems } from "./SpaceMenuItems";
-import { SpaceAvatar } from "../SpaceAvatar";
-import { canChangeSpacePicture, useSpacePictureEditor } from "../UseSpacePictureEditor";
+import { SpaceAvatar } from "@/features/spaces/components/SpaceAvatar";
+import {
+  canChangeSpacePicture,
+  useSpacePictureEditor,
+} from "@/features/spaces/components/UseSpacePictureEditor";
 
 export function SpaceSelector({
   space,

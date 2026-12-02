@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import { invoke } from "@tauri-apps/api/core";
 import { hasTauriInternals } from "@/shared/platform/tauri";
-import { openingSpaceKey } from "../profiles/profile_window";
+import { openingSpaceKey } from "@/features/app-windows/profiles/profile_window";
 
 const personalSpaceKey = "personal";
 

@@ -14,7 +14,7 @@ vi.mock("@/features/settings", () => ({
     </div>
   ),
 }));
-vi.mock("../../settings/SettingsControls", () => ({
+vi.mock("@/features/settings/SettingsControls", () => ({
   DropdownControl: ({
     value,
     options,
@@ -38,8 +38,24 @@ vi.mock("../../settings/SettingsControls", () => ({
   ),
 }));
 
-import { useSavedInputDevice } from "../input_device";
+import { useSavedInputDevice } from "@/features/voice/input_device";
 import { MicrophoneRow } from "./DevicesSection";
+import type { SettingsContentProps } from "@/features/settings";
+
+function settingsProps(): SettingsContentProps {
+  return {
+    document: {},
+    launchOnLogin: null,
+    working: false,
+    onSettingChange: vi.fn(),
+    onLoad: vi.fn(async () => undefined),
+    onShortcutChange: vi.fn(async () => undefined),
+    onShortcutReassign: vi.fn(async () => undefined),
+    onResetShortcuts: vi.fn(async () => undefined),
+    shortcuts: null,
+    app: null,
+  };
+}
 
 let devices: { kind: string; deviceId: string; label: string }[];
 const changes = new Set<() => void>();
@@ -66,7 +82,7 @@ const picker = () => screen.getByRole("combobox", { name: "Microphone" }) as HTM
 
 describe("the microphone setting", () => {
   it("lists this computer's microphones and saves the one picked", async () => {
-    const { unmount } = render(<MicrophoneRow {...({ working: false } as never)} />);
+    const { unmount } = render(<MicrophoneRow {...settingsProps()} />);
     await waitFor(() =>
       expect([...picker().options].map((option) => option.textContent)).toEqual([
         "System default",
@@ -92,14 +108,14 @@ describe("the microphone setting", () => {
 
   it("keeps the default when devices can't be listed", async () => {
     media.enumerateDevices.mockRejectedValueOnce(new Error("denied"));
-    render(<MicrophoneRow {...({ working: false } as never)} />);
+    render(<MicrophoneRow {...settingsProps()} />);
     await act(async () => undefined);
     expect([...picker().options].map((option) => option.textContent)).toEqual(["System default"]);
   });
 
   it("works without media devices at all", async () => {
     Object.defineProperty(navigator, "mediaDevices", { configurable: true, value: undefined });
-    render(<MicrophoneRow {...({ working: false } as never)} />);
+    render(<MicrophoneRow {...settingsProps()} />);
     await act(async () => undefined);
     expect(picker().options).toHaveLength(1);
   });

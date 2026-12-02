@@ -1,7 +1,7 @@
 import type { ComponentType } from "react";
 import { createPort } from "@/shared/lib/seams";
-import { spacesApi } from "../api/api";
-import { useVoicePresence, watchVoicePresence } from "../list/voice_presence";
+import { spacesAPI } from "@/features/spaces/api/api";
+import { useVoicePresence, watchVoicePresence } from "@/features/spaces/list/voice_presence";
 import { HostError } from "./protocol";
 
 export interface WindowCall {
@@ -62,7 +62,7 @@ export const voiceChannelPage =
   );
 
 const voiceChannelsOf = async (spaceId: string) =>
-  (await spacesApi.conversations(spaceId)).conversations.filter(
+  (await spacesAPI.conversations(spaceId)).conversations.filter(
     (conversation) => conversation.voice,
   );
 

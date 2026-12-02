@@ -117,7 +117,10 @@ pub fn read_frame<T: DeserializeOwned>(input: &mut impl Read) -> io::Result<Opti
 }
 
 pub fn floats_to_bytes(floats: &[f32]) -> Vec<u8> {
-    floats.iter().flat_map(|float| float.to_le_bytes()).collect()
+    floats
+        .iter()
+        .flat_map(|float| float.to_le_bytes())
+        .collect()
 }
 
 pub fn bytes_to_floats(bytes: &[u8]) -> Vec<f32> {
@@ -183,7 +186,10 @@ mod tests {
         let mut reading = wire.as_slice();
         let (request, picture) = read_frame::<Request>(&mut reading).unwrap().unwrap();
         assert_eq!((request, picture), (Request::Caption, vec![1]));
-        assert_eq!(read_frame::<Reply>(&mut reading).unwrap().unwrap().0, caption);
+        assert_eq!(
+            read_frame::<Reply>(&mut reading).unwrap().unwrap().0,
+            caption
+        );
     }
 
     #[test]

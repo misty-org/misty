@@ -1,4 +1,4 @@
-import { useMistyStore } from "../conversations/state/use_misty_store";
+import { useMistyStore } from "@/features/agents/conversations/state/use_misty_store";
 import { loadRunEntry } from "./run_contexts";
 
 export async function appRunRequest(runId: string): Promise<string> {

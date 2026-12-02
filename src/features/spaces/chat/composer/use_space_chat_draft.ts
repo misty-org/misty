@@ -1,9 +1,9 @@
-import { spacesApi } from "../../api/api";
-import type { MessageAttachment, SpaceMessageArtifact } from "../../api/dto/entities";
+import { spacesAPI } from "@/features/spaces/api/api";
+import type { MessageAttachment, SpaceMessageArtifact } from "@/features/spaces/api/dto/entities";
 import { useCallback, useMemo, useSyncExternalStore } from "react";
-import { readApiSessionGeneration } from "@/api/client/session";
+import { readAPISessionGeneration } from "@/api/client/session";
 import type { Dispatch, SetStateAction } from "react";
-import type { LibraryUploadResult } from "../../api/dto/entities";
+import type { LibraryUploadResult } from "@/features/spaces/api/dto/entities";
 import { MAX_CHAT_ATTACHMENTS } from "./chat_draft_constants";
 type DraftState = {
   text: string;
@@ -31,7 +31,7 @@ const subscribe = (listener: () => void) => {
 };
 
 export function useSpaceChatDraft(spaceId: string, conversationId = "") {
-  const session = readApiSessionGeneration();
+  const session = readAPISessionGeneration();
   if (session !== generation) {
     drafts.clear();
     generation = session;
@@ -43,7 +43,7 @@ export function useSpaceChatDraft(spaceId: string, conversationId = "") {
     const setter =
       <K extends keyof DraftState>(field: K): Dispatch<SetStateAction<DraftState[K]>> =>
       (value) => {
-        if (readApiSessionGeneration() !== session) return;
+        if (readAPISessionGeneration() !== session) return;
         const current = drafts.get(key) ?? emptyDraft();
         const next =
           typeof value === "function"
@@ -81,9 +81,9 @@ export function useSpaceChatDraft(spaceId: string, conversationId = "") {
   }, [setText, setSelectedArtifacts, setPendingAttachments, setReplyToMessageId]);
   const discard = useCallback(
     (attachments: MessageAttachment[]) => {
-      if (session !== readApiSessionGeneration()) return;
+      if (session !== readAPISessionGeneration()) return;
       for (const attachment of attachments)
-        void spacesApi
+        void spacesAPI
           .discardUnsentAttachment(spaceId, attachment.upload_id)
           .catch(() => undefined);
     },
@@ -103,9 +103,9 @@ export function useSpaceChatDraft(spaceId: string, conversationId = "") {
       const uploaded: MessageAttachment[] = [];
       try {
         for (const send of sends.slice(0, attachmentSlotsLeft)) {
-          if (session !== readApiSessionGeneration()) return;
+          if (session !== readAPISessionGeneration()) return;
           const result = await send(conversationId || undefined);
-          if (session !== readApiSessionGeneration()) return;
+          if (session !== readAPISessionGeneration()) return;
           if (result.attachment) uploaded.push(result.attachment);
         }
         setPendingAttachments((current) => [...current, ...uploaded]);
@@ -131,7 +131,7 @@ export function useSpaceChatDraft(spaceId: string, conversationId = "") {
       upload(
         paths.map(
           (path) => (conversation?: string) =>
-            spacesApi.uploadLibraryPath(spaceId, path, "attachment", {
+            spacesAPI.uploadLibraryPath(spaceId, path, "attachment", {
               conversationId: conversation,
             }),
         ),
@@ -157,7 +157,7 @@ export function useSpaceChatDraft(spaceId: string, conversationId = "") {
       upload(
         files.map(
           (file) => (conversation?: string) =>
-            spacesApi.uploadLibraryBlob(spaceId, file, file.name, "attachment", {
+            spacesAPI.uploadLibraryBlob(spaceId, file, file.name, "attachment", {
               conversationId: conversation,
             }),
         ),

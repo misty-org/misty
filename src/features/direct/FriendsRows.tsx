@@ -16,9 +16,9 @@ import {
   notify,
   type SectionHeadingAction,
 } from "@misty/ui";
-import { ApiRequestError } from "@/api/client";
+import { APIRequestError } from "@/api/client";
 import { useUserStore } from "@/features/account";
-import { directApi, type Person } from "./api";
+import { directAPI, type Person } from "./api";
 import { reloadFriends } from "./direct_data";
 import { Face, activityLine, type Activity } from "./FriendsActivity";
 import { statusWords, useCustomStatus, usePresence } from "./status_store";
@@ -111,14 +111,14 @@ export function AddFriendForm(props: { onDone: () => void }) {
     setError("");
     setSending(true);
     try {
-      await directApi.sendFriendRequest(name);
+      await directAPI.sendFriendRequest(name);
       setUsername("");
       notify({ message: "Friend request sent" });
       void reloadFriends().catch(() => undefined);
       props.onDone();
     } catch (reason) {
       if (
-        reason instanceof ApiRequestError &&
+        reason instanceof APIRequestError &&
         (reason.code === "friend_request_limit_reached" || reason.status === 429)
       )
         setError("You've sent too many requests today. Try again tomorrow.");

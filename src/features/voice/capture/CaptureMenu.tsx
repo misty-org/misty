@@ -7,7 +7,7 @@ import {
   DropdownMenuTrigger,
   MenuItem,
 } from "@misty/ui";
-import { useSpeechSupport } from "../speech";
+import { useSpeechSupport } from "@/features/voice/speech";
 import { captureMicrophone, captureSystemAudio } from "./start_capture";
 import { useCaptureStore } from "./use_capture_store";
 

@@ -14,9 +14,9 @@ const editor = vi.hoisted(() => ({
   },
 }));
 
-vi.mock("../api/api", async (original) => ({
+vi.mock("@/features/spaces/api/api", async (original) => ({
   ...(await original<object>()),
-  spacesApi: api,
+  spacesAPI: api,
 }));
 vi.mock("@/shared/hooks/UsePictureEditor", () => ({
   usePictureEditor: (options: typeof editor.options) => {

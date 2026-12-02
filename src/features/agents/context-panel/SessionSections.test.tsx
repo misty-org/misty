@@ -24,16 +24,20 @@ vi.mock("@/api/cache/cached_resource", () => ({
 vi.mock("@/features/app-windows", () => ({ useWorkspaceViewId: () => "view-1" }));
 vi.mock("@/features/engine-config/mcp", () => ({
   readonlyReasonText: () => "Set by your company",
-  useMcpInventory: () => ({ inventory: m.inventory, pendingId: m.pendingId, setEnabled: m.setEnabled }),
+  useMcpInventory: () => ({
+    inventory: m.inventory,
+    pendingId: m.pendingId,
+    setEnabled: m.setEnabled,
+  }),
 }));
 vi.mock("@/features/engine-config/skills", () => ({ useInstalledSkills: () => m.skills }));
 vi.mock("@/shared/platform/open_external_link", () => ({ openExternalLink: m.openLink }));
-vi.mock("../hub/agents_hub_store", () => ({ openAgentsHub: m.openHub }));
-vi.mock("../conversations/state/use_misty_store", async () => {
+vi.mock("@/features/agents/hub/agents_hub_store", () => ({ openAgentsHub: m.openHub }));
+vi.mock("@/features/agents/conversations/state/use_misty_store", async () => {
   const { create } = await import("zustand");
   return { useMistyStore: create(() => ({ conversations: [] as unknown[] })) };
 });
-vi.mock("./git/git_api", () => ({ gitApi: { pullRequest: m.pullRequest } }));
+vi.mock("./git/git_api", () => ({ gitAPI: { pullRequest: m.pullRequest } }));
 vi.mock("./launch-script/launch_scripts", () => {
   const useLaunchScripts = (select: (s: { byFolder: typeof m.scripts }) => unknown) =>
     select({ byFolder: m.scripts });
@@ -43,10 +47,12 @@ vi.mock("./launch-script/launch_scripts", () => {
 vi.mock("./launch-script/run_launch_script", () => ({ runLaunchScript: m.runScript }));
 
 import { ContextSources, McpServers, StartCommandRows, TurnStats } from "./SessionSections";
-import { useMistyStore } from "../conversations/state/use_misty_store";
+import { useMistyStore } from "@/features/agents/conversations/state/use_misty_store";
 
 const setChats = (chats: unknown[]) =>
-  (useMistyStore as unknown as { setState: (s: object) => void }).setState({ conversations: chats });
+  (useMistyStore as unknown as { setState: (s: object) => void }).setState({
+    conversations: chats,
+  });
 
 beforeEach(() => {
   m.pr = null;
@@ -61,7 +67,12 @@ afterEach(cleanup);
 
 describe("StartCommandRows", () => {
   it("lists the folder's start commands and runs one in the chat's terminal", () => {
-    m.scripts = { "/repo": [{ id: "a", label: "Dev server", script: "npm run dev" }, { id: "b", label: "", script: "make" }] };
+    m.scripts = {
+      "/repo": [
+        { id: "a", label: "Dev server", script: "npm run dev" },
+        { id: "b", label: "", script: "make" },
+      ],
+    };
     render(<StartCommandRows conversationId="" folder="/repo" />);
     expect(m.load).toHaveBeenCalledWith("/repo");
     expect(screen.getByText("make")).toBeTruthy();
@@ -89,7 +100,10 @@ describe("ContextSources", () => {
         { number: 4, state: "CLOSED" },
       ],
     };
-    m.skills = { targets: [{ id: "claude" }], skills: [{ targets: ["claude"] }, { targets: ["codex"] }] };
+    m.skills = {
+      targets: [{ id: "claude" }],
+      skills: [{ targets: ["claude"] }, { targets: ["codex"] }],
+    };
     render(<ContextSources engine="claude" folder="/repo" branch="main" />);
     expect(screen.getByText("2 issues and 1 PR")).toBeTruthy();
     expect(screen.getByText("Checks failing")).toBeTruthy();
@@ -132,7 +146,9 @@ describe("McpServers", () => {
   });
 
   it("shows nothing for Misty itself or an engine with no servers", () => {
-    m.inventory = { engines: [{ id: "claude", support: "none", config: { entries: [entry("a", "x")] } }] };
+    m.inventory = {
+      engines: [{ id: "claude", support: "none", config: { entries: [entry("a", "x")] } }],
+    };
     const { container, rerender } = render(<McpServers engine="claude" folder="/repo" />);
     expect(container.textContent).toBe("");
     rerender(<McpServers engine="misty" folder="/repo" />);
@@ -159,7 +175,9 @@ describe("McpServers", () => {
     render(<McpServers engine="claude" folder="/repo" />);
     expect(screen.getByText("3/4")).toBeTruthy();
     expect(screen.getByText("files (project)")).toBeTruthy();
-    expect((screen.getByRole("switch", { name: "locked on" }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole("switch", { name: "locked on" }) as HTMLButtonElement).disabled).toBe(
+      true,
+    );
     fireEvent.click(screen.getByRole("switch", { name: "github on" }));
     expect(m.setEnabled).toHaveBeenCalledWith(expect.objectContaining({ id: "a" }), false);
     fireEvent.click(screen.getByText("All MCP servers"));
@@ -180,7 +198,12 @@ describe("TurnStats", () => {
         id: "c1",
         messages: [
           { role: "user", state: "completed" },
-          { role: "assistant", state: "completed", durationMs: 2000, usage: { input: 100, output: 50, reasoning: 20, costUsd: 0.5 } },
+          {
+            role: "assistant",
+            state: "completed",
+            durationMs: 2000,
+            usage: { input: 100, output: 50, reasoning: 20, costUsd: 0.5 },
+          },
           { role: "assistant", state: "failed", durationMs: 4000, usage: { costUsd: 0.25 } },
         ],
       },
@@ -190,7 +213,14 @@ describe("TurnStats", () => {
     expect(screen.queryByText("Replies")).toBeNull();
     act(() => fireEvent.click(screen.getByRole("button", { name: /Turn stats/ })));
     expect(screen.getByText("1 finished, 1 stopped")).toBeTruthy();
-    for (const label of ["Last turn", "Average turn", "Longest turn", "Last turn tokens", "Reasoning", "Cost per turn"])
+    for (const label of [
+      "Last turn",
+      "Average turn",
+      "Longest turn",
+      "Last turn tokens",
+      "Reasoning",
+      "Cost per turn",
+    ])
       expect(screen.getByText(label)).toBeTruthy();
     expect(screen.getByText("$0.38")).toBeTruthy();
   });

@@ -1,11 +1,11 @@
 import { useEffect } from "react";
 import {
-  isApiSessionTransitioning,
-  readApiAuthToken,
-  readApiSessionGeneration,
+  isAPISessionTransitioning,
+  readAPIAuthToken,
+  readAPISessionGeneration,
 } from "@/api/client/session";
 import { nativeWorkspaceRecoveryEnabled } from "./workspace_recovery_platform";
-import { isLocalAccountScope } from "../tabs/account_scope";
+import { isLocalAccountScope } from "@/features/app-windows/tabs/account_scope";
 import {
   continueWithTemporaryWorkspace,
   restoreNativeWorkspace,
@@ -18,9 +18,9 @@ export function useWorkspaceRecoveryRetry(accountId: string) {
   );
   useEffect(() => {
     if (!accountId || !nativeWorkspaceRecoveryEnabled() || usable) return;
-    const generation = readApiSessionGeneration();
+    const generation = readAPISessionGeneration();
     const timer = setTimeout(() => {
-      if (!isApiSessionTransitioning() && generation === readApiSessionGeneration())
+      if (!isAPISessionTransitioning() && generation === readAPISessionGeneration())
         continueWithTemporaryWorkspace(
           accountId,
           new Error("Local workspace recovery is taking longer than expected."),
@@ -37,9 +37,9 @@ export function useWorkspaceRecoveryRetry(accountId: string) {
     let running = false;
     let failures = 0;
     let timer: ReturnType<typeof setTimeout>;
-    const generation = readApiSessionGeneration();
+    const generation = readAPISessionGeneration();
     const valid = () =>
-      active && !isApiSessionTransitioning() && generation === readApiSessionGeneration();
+      active && !isAPISessionTransitioning() && generation === readAPISessionGeneration();
     const retry = async () => {
       if (!valid() || running) return;
       running = true;
@@ -74,7 +74,7 @@ export function useWorkspaceRecoveryRetry(accountId: string) {
 
 async function retryWorkspaceRecovery(accountId: string, valid: () => boolean) {
   try {
-    if (!isLocalAccountScope(accountId)) await readApiAuthToken();
+    if (!isLocalAccountScope(accountId)) await readAPIAuthToken();
     if (valid()) await restoreNativeWorkspace(accountId);
   } catch (error) {
     if (valid()) continueWithTemporaryWorkspace(accountId, error);

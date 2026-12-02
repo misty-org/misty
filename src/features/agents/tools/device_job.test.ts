@@ -5,7 +5,7 @@ import type { RunEntry } from "./run_contexts";
 vi.mock("@/features/agents/runs/invocations/local_ai_settings", () => ({
   readAgentSettings: vi.fn(),
 }));
-vi.mock("../runs/jobs/worker_execute", () => ({}));
+vi.mock("@/features/agents/runs/jobs/worker_execute", () => ({}));
 
 const entry = (over: Partial<RunEntry> = {}) => ({ agentId: "agent", ...over }) as RunEntry;
 

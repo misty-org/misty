@@ -197,7 +197,7 @@ async fn a_step_picture_is_read_only_by_its_own_window() {
         )
     };
     assert_eq!(
-        read("main", "", &name).await.unwrap_err(),
+        read("settings", "", &name).await.unwrap_err(),
         "Only a profile's window can read a run's pictures."
     );
     assert_eq!(

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { AiInvocationEvent } from "../../../runs/invocations/invocation_types";
+import type { AiInvocationEvent } from "@/features/agents/runs/invocations/invocation_types";
 import { reduceEngineTurn, type EngineTurn } from "./engine_turn_store";
 
 const blank: EngineTurn = {

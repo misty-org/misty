@@ -2,11 +2,12 @@ use serde_json::Value;
 use thiserror::Error;
 
 #[derive(Debug, Error)]
+#[allow(clippy::upper_case_acronyms)]
 pub enum ModelError {
     #[error("{code}: {detail}")]
     Setup { code: &'static str, detail: String },
     #[error("{message}")]
-    Api {
+    API {
         status: u16,
         message: String,
         retryable: bool,
@@ -56,7 +57,7 @@ impl ModelError {
 
     pub fn is_retryable(&self) -> bool {
         match self {
-            Self::Api { retryable, .. } => *retryable,
+            Self::API { retryable, .. } => *retryable,
             Self::Network(_) => true,
             Self::Setup { .. }
             | Self::Unsupported(_)

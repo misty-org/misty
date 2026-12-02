@@ -1,4 +1,4 @@
-import { LocalToolRejected, type LocalToolHandler } from "../host";
+import { LocalToolRejected, type LocalToolHandler } from "@/features/agents/tools/host";
 import {
   changeConversationState,
   publicQuestionSet,

@@ -1,5 +1,5 @@
 import { Image } from "@tiptap/extension-image";
-import type { JournalImageLease } from "../../journal_assets";
+import type { JournalImageLease } from "@/features/spaces/journal/journal_assets";
 
 export function journalImage(resolve: (reference: string) => Promise<JournalImageLease>) {
   return Image.extend({

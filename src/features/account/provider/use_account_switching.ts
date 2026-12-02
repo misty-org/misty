@@ -1,6 +1,6 @@
 import { routes } from "@/app/shell";
 import { flushWorkspaceRecovery } from "@/features/app-windows";
-import { useNativeSessionStore } from "../native-session";
+import { useNativeSessionStore } from "@/features/account/native-session";
 import { restoreAccountWorkspace, saveAccountWorkspace } from "@/features/app-windows";
 import { useCallback } from "react";
 import { useNavigate } from "react-router-dom";
@@ -10,17 +10,17 @@ import {
   isInvalidAccountSessionError,
   resetAccountScopedState,
   type AuthUser,
-} from "../sessions/auth_session";
-import { SavedAccountSessionUnavailableError } from "../sessions/session_errors";
-import { tryRestoreSavedSession } from "../sessions/session_recovery";
-import { accountFetchMe } from "../sessions/use_account_store";
+} from "@/features/account/sessions/auth_session";
+import { SavedAccountSessionUnavailableError } from "@/features/account/sessions/session_errors";
+import { tryRestoreSavedSession } from "@/features/account/sessions/session_recovery";
+import { accountFetchMe } from "@/features/account/sessions/use_account_store";
 import {
   activateAccountSession,
   deactivateActiveAccount,
   listSavedAccountSessions,
   updateSavedAccountSession,
-} from "../sessions/use_auth_token_store";
-import { useUserStore } from "../sessions/use_user_store";
+} from "@/features/account/sessions/use_auth_token_store";
+import { useUserStore } from "@/features/account/sessions/use_user_store";
 import type { AccountOperation, AccountStateSetters } from "./provider_types";
 
 export function useAccountSwitching(

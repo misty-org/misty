@@ -13,8 +13,8 @@ import {
 } from "@misty/ui";
 import { MAX_PICTURE_BYTES } from "@/shared/lib/square_png";
 import { bannerRatio, fullBannerCrop, toBannerPng } from "@/shared/lib/banner_png";
-import { accountApi } from "../api/api";
-import { useUserStore } from "../sessions/use_user_store";
+import { accountAPI } from "@/features/account/api/api";
+import { useUserStore } from "@/features/account/sessions/use_user_store";
 
 interface Picked {
   image: ImageBitmap;
@@ -64,7 +64,7 @@ function BannerCrop({ file, onClose }: { file: File; onClose(): void }) {
     try {
       const png = await toBannerPng(picked.image, crop);
       if (png.size > MAX_PICTURE_BYTES) throw new Error("That image is too large.");
-      const { banner_version } = await accountApi.uploadBanner(png);
+      const { banner_version } = await accountAPI.uploadBanner(png);
       useUserStore.getState().patchMe({ banner_version });
       onClose();
     } catch (cause) {

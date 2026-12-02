@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Button, Text, TurnTasks, type TurnTask } from "@misty/ui";
-import { useMistyStore } from "../../conversations/state/use_misty_store";
-import { useCollaborationStore } from "../../plans/store";
+import { useMistyStore } from "@/features/agents/conversations/state/use_misty_store";
+import { useCollaborationStore } from "@/features/agents/plans/store";
 import { lessonProgress } from "./lesson_router";
 import { nextCourseLesson, useLessonStore } from "./lesson_store";
 import type { LessonObjective } from "./lesson_types";

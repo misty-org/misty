@@ -151,8 +151,7 @@ async fn gallery() -> Result<std::sync::Arc<Value>, String> {
 fn extension_folder(engine: &str) -> (std::path::PathBuf, &'static [&'static str]) {
     match engine {
         "gemini" => (
-            crate::support::engine_home(Some("GEMINI_CLI_HOME"), ".gemini")
-                .join("extensions"),
+            crate::support::engine_home(Some("GEMINI_CLI_HOME"), ".gemini").join("extensions"),
             &["gemini-extension.json"],
         ),
         _ => (

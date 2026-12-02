@@ -3,7 +3,7 @@ import { useSettingsStore } from "@/features/settings/preferences/use_settings_s
 import { useWorkspaceStore } from "@/features/app-windows/tabs/use_workspace_store";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { dispatchShortcutEvent, invokeShortcutCommand, registerShortcutHandler } from "./Runtime";
-import { detectShortcutPlatform } from "../../shared/shortcuts/bindings";
+import { detectShortcutPlatform } from "@/shared/shortcuts/bindings";
 
 describe("shortcut dispatcher", () => {
   beforeEach(() => {

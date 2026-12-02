@@ -1,14 +1,14 @@
 use tauri::State;
 
 use crate::agents::PrepareScopedAgentDocumentRequest;
-use crate::app::error::ApiResult;
+use crate::app::error::APIResult;
 use crate::app::runtime::MistyRuntime;
 use documents::PreparedAgentDocument;
 
 #[tauri::command]
 pub async fn agents_device_snapshot(
     state: State<'_, MistyRuntime>,
-) -> ApiResult<serde_json::Value> {
+) -> APIResult<serde_json::Value> {
     state.agents.device_snapshot().await
 }
 
@@ -17,9 +17,9 @@ pub async fn agents_list_scoped_files<R: tauri::Runtime>(
     webview: tauri::Webview<R>,
     request: crate::agents::ListScopedFilesRequest,
     state: State<'_, MistyRuntime>,
-) -> ApiResult<serde_json::Value> {
+) -> APIResult<serde_json::Value> {
     if !crate::browser::app_windows::is_person_window(webview.label()) {
-        return Err(crate::app::error::ApiError::Message(
+        return Err(crate::app::error::APIError::Message(
             "Only the Host can process approved device scopes.".into(),
         ));
     }
@@ -31,22 +31,22 @@ pub async fn agents_prepare_scoped_document<R: tauri::Runtime>(
     webview: tauri::Webview<R>,
     request: PrepareScopedAgentDocumentRequest,
     state: State<'_, MistyRuntime>,
-) -> ApiResult<PreparedAgentDocument> {
+) -> APIResult<PreparedAgentDocument> {
     if !crate::browser::app_windows::is_person_window(webview.label()) {
-        return Err(crate::app::error::ApiError::Message(
+        return Err(crate::app::error::APIError::Message(
             "Only the Host can process approved device scopes.".into(),
         ));
     }
     let target = state.agents.scoped_document_path(request).await?;
     documents::prepare_document(target, crate::app::workers::program)
         .await
-        .map_err(crate::app::error::ApiError::Message)
+        .map_err(crate::app::error::APIError::Message)
 }
 
 #[tauri::command]
-pub async fn tutor_pick_sources(webview: tauri::Webview) -> ApiResult<Vec<PreparedAgentDocument>> {
+pub async fn tutor_pick_sources(webview: tauri::Webview) -> APIResult<Vec<PreparedAgentDocument>> {
     if !crate::browser::app_windows::is_person_window(webview.label()) {
-        return Err(crate::app::error::ApiError::Message(
+        return Err(crate::app::error::APIError::Message(
             "Only Misty's own windows can add sources.".into(),
         ));
     }
@@ -57,7 +57,7 @@ pub async fn tutor_pick_sources(webview: tauri::Webview) -> ApiResult<Vec<Prepar
         ]);
     let files = crate::files::pick::pick(&webview, pick)
         .await
-        .map_err(crate::app::error::ApiError::Message)?;
+        .map_err(crate::app::error::APIError::Message)?;
     let mut prepared = Vec::new();
     for path in files.into_iter().take(20) {
         file_access::allow_picked_file(&path, file_access::Access::Read);

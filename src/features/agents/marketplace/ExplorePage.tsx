@@ -38,6 +38,7 @@ import { EnginesPage } from "./ExploreEngines";
 import { SpeechPage } from "./ExploreSpeech";
 import { ModelsPage } from "./ExploreModels";
 import { InstalledPage } from "./ExploreUpdates";
+import { InstalledBar } from "./InstalledBar";
 import { useInstalledCount } from "./explore_updates";
 import { ListingList } from "./ListingList";
 import { kindNames, useCategories, useListing, type ExploreSort } from "./explore_index";
@@ -144,6 +145,7 @@ export function ExplorePage({ spaceId }: ExplorePageProps) {
 
   const [sort, setSort] = useState<ExploreSort>("popular");
   const [category, setCategory] = useState("all");
+  const [checks, setChecks] = useState(0);
   const [facet, setFacet] = useState("all");
   const [layout, setLayout] = useState<"list" | "grid">("list");
   const scroller = useRef<HTMLElement>(null);
@@ -234,25 +236,30 @@ export function ExplorePage({ spaceId }: ExplorePageProps) {
     </nav>
   );
 
-  const header = view.at === "apps" ? (
-    <AppCategoryBar spaceId={spaceId} category={view.category} onBack={nav.back} />
-  ) : (view.at === "list" || searchPages.has(page)) && (
-    <ExploreBar
-      view={view}
-      page={page}
-      query={query}
-      onQuery={setQuery}
-      sort={sort}
-      onSort={setSort}
-      category={category}
-      onCategory={setCategory}
-      facet={facet}
-      onFacet={setFacet}
-      layout={layout}
-      onLayout={setLayout}
-      onBack={nav.back}
-    />
-  );
+  const header =
+    view.at === "apps" ? (
+      <AppCategoryBar spaceId={spaceId} category={view.category} onBack={nav.back} />
+    ) : view.at === "page" && view.page === "mine" ? (
+      <InstalledBar onChecked={() => setChecks((count) => count + 1)} />
+    ) : (
+      (view.at === "list" || searchPages.has(page)) && (
+        <ExploreBar
+          view={view}
+          page={page}
+          query={query}
+          onQuery={setQuery}
+          sort={sort}
+          onSort={setSort}
+          category={category}
+          onCategory={setCategory}
+          facet={facet}
+          onFacet={setFacet}
+          layout={layout}
+          onLayout={setLayout}
+          onBack={nav.back}
+        />
+      )
+    );
 
   let body: ReactNode;
   if (view.at === "list")
@@ -283,7 +290,7 @@ export function ExplorePage({ spaceId }: ExplorePageProps) {
   else if (view.page === "engines") body = <EnginesPage />;
   else if (view.page === "speech") body = <SpeechPage />;
   else if (view.page === "models") body = <ModelsPage />;
-  else if (view.page === "mine") body = <InstalledPage spaceId={spaceId} />;
+  else if (view.page === "mine") body = <InstalledPage key={checks} spaceId={spaceId} />;
   else body = <KindPage kind={view.page} sort={sort} category={category} facet={facet} />;
 
   const flush = view.at === "list" && layout === "list";

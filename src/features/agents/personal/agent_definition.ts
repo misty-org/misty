@@ -4,7 +4,7 @@ import {
   type AgentProfile,
   type AgentProfileInput,
 } from "@/shared/schemas";
-import type { SpaceAgent, SpaceAgentDefinition } from "../api/space_agents";
+import type { SpaceAgent, SpaceAgentDefinition } from "@/features/agents/api/space_agents";
 
 export function definitionOf(agent: AgentProfileInput): Omit<SpaceAgentDefinition, "revision"> {
   return {

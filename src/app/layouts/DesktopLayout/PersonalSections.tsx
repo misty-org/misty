@@ -7,7 +7,7 @@ import {
   agentDmClosed,
   closeAgentDm,
   closeDm,
-  directApi,
+  directAPI,
   dmClosed,
   dmMembersName,
   dmName,
@@ -80,7 +80,7 @@ function DmRowMenu({
       what: "You stop seeing this group and its messages. Someone can add you back.",
       confirmLabel: "Leave",
       onConfirm: async () => {
-        await directApi.leaveDm(dm.id);
+        await directAPI.leaveDm(dm.id);
         onLeft();
         await reloadDms().catch(() => undefined);
       },
@@ -90,7 +90,7 @@ function DmRowMenu({
       title: "Delete this conversation?",
       what: "All its messages are deleted for both of you. This can't be undone.",
       onConfirm: async () => {
-        await directApi.deleteDm(dm.id);
+        await directAPI.deleteDm(dm.id);
         onLeft();
         await reloadDms().catch(() => undefined);
       },

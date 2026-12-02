@@ -1,6 +1,6 @@
-import type { GlobalAiMessage } from "../state/conversation_types";
-import { splitLedger } from "../../checkpoints/ledger";
-import { companionReply } from "../../tutor/cursor/companion_reply";
+import type { GlobalAiMessage } from "@/features/agents/conversations/state/conversation_types";
+import { splitLedger } from "@/features/agents/checkpoints/ledger";
+import { companionReply } from "@/features/agents/tutor/cursor/companion_reply";
 
 type Turn = {
   key: string;

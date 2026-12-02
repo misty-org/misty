@@ -227,7 +227,10 @@ mod tests {
     #[test]
     fn channels_swap_and_alpha_comes_from_the_icon_or_else_its_mask() {
         let cases = [
-            ([10, 20, 30, 255, 1, 2, 3, 0], [255, 255, 255, 0, 255, 255, 255, 0]),
+            (
+                [10, 20, 30, 255, 1, 2, 3, 0],
+                [255, 255, 255, 0, 255, 255, 255, 0],
+            ),
             ([10, 20, 30, 0, 1, 2, 3, 0], [0, 0, 0, 0, 255, 255, 255, 0]),
         ];
         for (bgra, mask) in cases {

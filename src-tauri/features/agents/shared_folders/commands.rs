@@ -1,14 +1,14 @@
 use serde_json::Value;
 use tauri::State;
 
-use crate::app::error::{ApiError, ApiResult};
+use crate::app::error::{APIError, APIResult};
 use crate::app::runtime::MistyRuntime;
 
-fn require_main(webview: &tauri::Webview) -> ApiResult<()> {
+fn require_main(webview: &tauri::Webview) -> APIResult<()> {
     if crate::browser::app_windows::is_person_window(webview.label()) {
         Ok(())
     } else {
-        Err(ApiError::Message(
+        Err(APIError::Message(
             "Only Misty's main window can share folders.".into(),
         ))
     }
@@ -18,12 +18,12 @@ fn require_main(webview: &tauri::Webview) -> ApiResult<()> {
 pub async fn agents_share_folder(
     webview: tauri::Webview,
     state: State<'_, MistyRuntime>,
-) -> ApiResult<Option<Value>> {
+) -> APIResult<Option<Value>> {
     require_main(&webview)?;
     let pick = crate::files::pick::Pick::folder("Choose a folder to share with agents");
     let Some(path) = crate::files::pick::pick_one(&webview, pick)
         .await
-        .map_err(ApiError::Message)?
+        .map_err(APIError::Message)?
     else {
         return Ok(None);
     };
@@ -34,9 +34,9 @@ pub async fn agents_share_folder(
         .map(Some)
 }
 
-fn folder_changes_key(key: &str) -> ApiResult<()> {
+fn folder_changes_key(key: &str) -> APIResult<()> {
     if key.is_empty() || key.len() > 200 {
-        return Err(ApiError::Message("That chat can't be given this.".into()));
+        return Err(APIError::Message("That chat can't be given this.".into()));
     }
     Ok(())
 }
@@ -48,7 +48,7 @@ pub async fn agents_allow_folder_changes(
     state: State<'_, MistyRuntime>,
     key: String,
     scope_id: String,
-) -> ApiResult<bool> {
+) -> APIResult<bool> {
     use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
     require_main(&webview)?;
     folder_changes_key(&key)?;
@@ -83,7 +83,7 @@ pub async fn agents_stop_folder_changes(
     state: State<'_, MistyRuntime>,
     key: String,
     scope_id: Option<String>,
-) -> ApiResult<()> {
+) -> APIResult<()> {
     require_main(&webview)?;
     folder_changes_key(&key)?;
     state.agents.stop_folder_changes(key, scope_id).await
@@ -95,7 +95,7 @@ pub async fn agents_adopt_folder_changes(
     state: State<'_, MistyRuntime>,
     from: String,
     chat: String,
-) -> ApiResult<()> {
+) -> APIResult<()> {
     require_main(&webview)?;
     folder_changes_key(&chat)?;
     state.agents.adopt_folder_changes(from, chat).await
@@ -106,7 +106,7 @@ pub async fn agents_forget_folder(
     webview: tauri::Webview,
     state: State<'_, MistyRuntime>,
     scope_id: String,
-) -> ApiResult<()> {
+) -> APIResult<()> {
     require_main(&webview)?;
     state.agents.revoke_folder_scope(scope_id).await
 }

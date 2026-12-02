@@ -17,8 +17,8 @@ import {
   RowGroupStack,
 } from "@misty/ui";
 import { disk, type MergePolicy, type OrganizeBy, type Period, type Plan } from "@/features/files";
-import { countText, messageOf } from "../format";
-import { nameOf } from "../model";
+import { countText, messageOf } from "@/features/spaces/file-manager/format";
+import { nameOf } from "@/features/spaces/file-manager/model";
 
 export type ArrangeAsk =
   | { kind: "organize"; dir: string }

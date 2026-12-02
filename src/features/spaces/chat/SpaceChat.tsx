@@ -4,20 +4,23 @@ import { SpaceChatHeader } from "./components/SpaceChatHeader";
 import { SpaceChatComposer } from "./composer/SpaceChatComposer";
 import { ChatStageSplit } from "./components/ChatStageSplit";
 import { useSpaceChatSearch } from "./components/SpaceChatSearch";
-import { useSpacesStore } from "../list/use_spaces_store";
-import { spaceCan, useMemberColors, useSpaceRoles } from "../roles/use_space_roles";
-import { isPrivateChannel } from "./sidebar/conversation_groups";
+import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
+import { spaceCan, useMemberColors, useSpaceRoles } from "@/features/spaces/roles/use_space_roles";
 import { useChatSidebarPreferences } from "./sidebar/chat_sidebar_preferences";
 import { useSpaceEveryoneUnread } from "./space_conversations_resource";
 import { useAuth, useNativeSessionStore } from "@/features/account";
 import { useSpaceChatDraft } from "./composer/use_space_chat_draft";
 import { useWorkspaceViewShown, useWorkspaceViewTitle } from "@/features/app-windows";
-import { SpaceSetupCards } from "../components/SpaceSetupCards";
+import { SpaceSetupCards } from "@/features/spaces/components/SpaceSetupCards";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { spaceChatPath } from "./chat_route";
 import { DeleteMessageDialog } from "./components/ChatMessages";
-import { conversationName, isGroupDirectMessage } from "./sidebar/conversation_groups";
+import {
+  conversationName,
+  isGroupDirectMessage,
+  isPrivateChannel,
+} from "./sidebar/conversation_groups";
 import { SpaceChatThread } from "./components/SpaceChatThread";
 import { useChatScrollRestoration } from "./hooks/use_chat_scroll_restoration";
 import { useChatSuggestions } from "./hooks/use_chat_suggestions";
@@ -39,6 +42,7 @@ import { usePinnedMessagesSync } from "./components/ChatPinnedList";
 import { chatSideColumn, threadsColumn } from "./ChatSideColumn";
 import { useSpaceThread } from "./hooks/use_space_thread";
 import { useJumpToMessage } from "./hooks/use_jump_to_message";
+import { useFirstUnreadId } from "./hooks/use_first_unread";
 import { useChatSidePanel } from "./chat_side_panel_store";
 export function SpaceChat({
   spaceId,
@@ -143,20 +147,14 @@ export function SpaceChat({
     dm ? undefined : workspaceTabId,
     isDirect ? `@${channelName}` : `#${channelName}`,
   );
-  const unreadAtOpen = useRef<{ key: string; count: number } | null>(null);
-  const openKey = `${spaceId}:${conversationId}`;
-  if (unreadAtOpen.current?.key !== openKey && (conversationId ? conversation : true))
-    unreadAtOpen.current = {
-      key: openKey,
-      count: conversationId ? (conversation?.unread_count ?? 0) : everyoneUnread,
-    };
-  const unreadCount = unreadAtOpen.current?.count ?? 0;
-  const fromOthers = unreadCount
-    ? scope.messages.filter((message) => message.sender_user_id !== user?.id)
-    : [];
-  const firstUnreadId = unreadCount
-    ? fromOthers[Math.max(0, fromOthers.length - unreadCount)]?.id
-    : undefined;
+  const firstUnreadId = useFirstUnreadId({
+    spaceId,
+    conversationId,
+    conversation,
+    everyoneUnread,
+    messages: scope.messages,
+    currentUserId: user?.id,
+  });
   const draft = useSpaceChatDraft(spaceId, conversationId);
   const editing = useMessageEditing();
   const groupConversationId =

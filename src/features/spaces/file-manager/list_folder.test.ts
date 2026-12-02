@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { FileEntry, SourceStat } from "@/features/files";
-import { filesApi } from "./tests/agents";
+import { filesAPI } from "./tests/agents";
 import { answer, refuse, resetNative, sent } from "./tests/native";
 
 vi.mock("@/shared/platform/native_invoke", async () => ({
@@ -48,7 +48,7 @@ const trashed = {
 
 beforeEach(() => {
   resetNative();
-  vi.mocked(filesApi.listDir).mockReset();
+  vi.mocked(filesAPI.listDir).mockReset();
 });
 
 describe("listPlace", () => {
@@ -63,7 +63,7 @@ describe("listPlace", () => {
   });
 
   it("lists a project folder through the agent's files", async () => {
-    filesApi.listDir.mockResolvedValue([
+    filesAPI.listDir.mockResolvedValue([
       { name: "src", isDir: true, size: 0, mtimeMs: 1 },
       { name: ".env", isDir: false, size: 2, mtimeMs: 1 },
     ]);
@@ -133,15 +133,17 @@ describe("createIn", () => {
     answer("op:files.create_file", (input: Record<string, unknown>) =>
       entry(`${input.dir}/${input.name}`),
     );
-    answer("sources_create", (args: Record<string, unknown>) => stat(`${args.folder}/${args.name}`));
+    answer("sources_create", (args: Record<string, unknown>) =>
+      stat(`${args.folder}/${args.name}`),
+    );
     expect(await createIn({ kind: "disk", path: "/a" }, "folder", "new", true)).toBe("/a/new");
-    expect(
-      await createIn({ kind: "project", root: "/p", path: "/p" }, "file", "x.txt", true),
-    ).toBe("/p/x.txt");
-    expect(
-      await createIn({ kind: "project", root: "/p", path: "/p" }, "folder", "d", false),
-    ).toBe("/p/d");
-    expect(filesApi.createDir).toHaveBeenCalledWith("/p/d");
+    expect(await createIn({ kind: "project", root: "/p", path: "/p" }, "file", "x.txt", true)).toBe(
+      "/p/x.txt",
+    );
+    expect(await createIn({ kind: "project", root: "/p", path: "/p" }, "folder", "d", false)).toBe(
+      "/p/d",
+    );
+    expect(filesAPI.createDir).toHaveBeenCalledWith("/p/d");
     expect(
       await createIn(
         { kind: "source", source: "s", name: "S", path: "f", writable: true },
@@ -199,22 +201,22 @@ describe("source adapters", () => {
   it("renames, trashes and reads files in a project", async () => {
     const item = projectItem("/p", { name: "a.txt", isDir: false, size: 1, mtimeMs: 1 });
     expect(await projectSource.rename?.(item, "b.txt")).toBe("/p/b.txt");
-    expect(filesApi.rename).toHaveBeenCalledWith("/p/a.txt", "/p/b.txt");
-    filesApi.trash.mockRejectedValueOnce(new Error("busy"));
-    filesApi.trash.mockRejectedValueOnce("plain");
+    expect(filesAPI.rename).toHaveBeenCalledWith("/p/a.txt", "/p/b.txt");
+    filesAPI.trash.mockRejectedValueOnce(new Error("busy"));
+    filesAPI.trash.mockRejectedValueOnce("plain");
     expect(await projectSource.trash?.([item, item])).toEqual([
       { path: "/p/a.txt", error: "busy" },
       { path: "/p/a.txt", error: "plain" },
     ]);
     await projectSource.reveal?.(item);
-    expect(filesApi.reveal).toHaveBeenCalledWith("/p/a.txt");
-    filesApi.readFile.mockResolvedValueOnce({ kind: "text", text: "abcdef", truncated: false });
+    expect(filesAPI.reveal).toHaveBeenCalledWith("/p/a.txt");
+    filesAPI.readFile.mockResolvedValueOnce({ kind: "text", text: "abcdef", truncated: false });
     expect(await projectSource.readHead?.(item, 3)).toEqual({
       text: "abc",
       truncated: true,
       binary: false,
     });
-    filesApi.readFile.mockResolvedValueOnce({ kind: "binary", text: null, truncated: false });
+    filesAPI.readFile.mockResolvedValueOnce({ kind: "binary", text: null, truncated: false });
     expect(await projectSource.readHead?.(item, 3)).toEqual({
       text: "",
       truncated: false,
@@ -251,7 +253,11 @@ describe("source adapters", () => {
 
   it("puts back and purges from the Trash", async () => {
     const item = trashedItem(trashed);
-    answer("op:files.put_back", { created: [], failed: [{ path: "/a/old", error: "x" }], cancelled: false });
+    answer("op:files.put_back", {
+      created: [],
+      failed: [{ path: "/a/old", error: "x" }],
+      cancelled: false,
+    });
     answer("op:files.delete_trashed", []);
     expect(await trashSource.restore?.([item, diskItem(entry("/no"))])).toEqual([
       { path: "/a/old", error: "x" },

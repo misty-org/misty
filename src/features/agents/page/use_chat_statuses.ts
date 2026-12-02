@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
-import { runtimeAiApi } from "../agents_runtime";
-import { useAgentAccountId } from "../personal/agent_account";
-import { watchAllRunEvents } from "../runs/local-run/local_run_events";
+import { runtimeAiAPI } from "@/features/agents/agents_runtime";
+import { useAgentAccountId } from "@/features/agents/personal/agent_account";
+import { watchAllRunEvents } from "@/features/agents/runs/local-run/local_run_events";
 
 export type ChatStatus = "working" | "needs-you" | "failed" | "done";
 
@@ -37,7 +37,7 @@ export function useChatStatuses(): Record<string, ChatStatus> {
     let timer: number | undefined;
     const refresh = () =>
       void Promise.resolve()
-        .then(() => runtimeAiApi.activity(""))
+        .then(() => runtimeAiAPI.activity(""))
         .then((result) => {
           if (!live) return;
           const newest = new Map<string, { at: string; state: string }>();

@@ -12,11 +12,19 @@ import {
   useNotice,
 } from "@misty/ui";
 import type { AgentProfile } from "@/shared/schemas";
-import { folderName } from "../engines/engines_api";
-import { useAgentHomeSpace } from "../personal/AgentSpaceField";
-import { useChatProjects, useSpaceChatProjects, type ChatProject } from "../projects/chat_projects";
-import { ProjectCloneDialog } from "../projects/ProjectCloneDialog";
-import { useChatFolder, useChatFolders, useProjectFolders } from "../shared-folders/chat_folder";
+import { folderName } from "@/features/agents/engines/engines_api";
+import { useAgentHomeSpace } from "@/features/agents/personal/AgentSpaceField";
+import {
+  useChatProjects,
+  useSpaceChatProjects,
+  type ChatProject,
+} from "@/features/agents/projects/chat_projects";
+import { ProjectCloneDialog } from "@/features/agents/projects/ProjectCloneDialog";
+import {
+  useChatFolder,
+  useChatFolders,
+  useProjectFolders,
+} from "@/features/agents/shared-folders/chat_folder";
 import { errorText } from "./project_api";
 
 const scratchValue = "scratch";
@@ -57,7 +65,7 @@ function FolderMenu(props: {
     else setCloning(project);
   };
   const value = props.projectId
-    ? (currentProject?.name || props.projectRepo?.split("/").pop() || "Project")
+    ? currentProject?.name || props.projectRepo?.split("/").pop() || "Project"
     : props.current
       ? folderName(props.current)
       : props.scratch

@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
-import { conversationInSpace } from "../conversations/state/conversation_space";
-import type { GlobalAiConversation } from "../conversations/state/conversation_types";
-import { useMistyStore } from "../conversations/state/use_misty_store";
-import { activityApi, type RunRow } from "./activity_api";
+import { conversationInSpace } from "@/features/agents/conversations/state/conversation_space";
+import type { GlobalAiConversation } from "@/features/agents/conversations/state/conversation_types";
+import { useMistyStore } from "@/features/agents/conversations/state/use_misty_store";
+import { activityAPI, type RunRow } from "./activity_api";
 import { useRunEvents } from "./use_run_steps";
 
 function useSpaceChats(): GlobalAiConversation[] {
@@ -26,7 +26,7 @@ export function useSpaceRuns(limit = 200): {
   useEffect(() => {
     let live = true;
     const chatIds = ids ? ids.split("\n") : [];
-    void activityApi
+    void activityAPI
       .timeline(chatIds, limit)
       .then((rows) => live && setRuns(rows))
       .catch(() => live && setRuns((known) => known ?? []));

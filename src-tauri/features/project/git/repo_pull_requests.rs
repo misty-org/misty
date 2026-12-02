@@ -57,7 +57,9 @@ pub(super) fn valid_repo(repo: &str) -> bool {
 }
 
 #[tauri::command]
-pub async fn project_repo_pull_requests(repo: String) -> Result<Option<Vec<RepoPullRequest>>, String> {
+pub async fn project_repo_pull_requests(
+    repo: String,
+) -> Result<Option<Vec<RepoPullRequest>>, String> {
     if !valid_repo(&repo) {
         return Err("That isn't a GitHub repository.".into());
     }

@@ -1,14 +1,22 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { createDockLeaf, dockLeaves, findDockLeaf, insertDockSplit } from "../panes/dock_tree";
-import { useWorkspaceStore } from "../tabs/use_workspace_store";
+import {
+  createDockLeaf,
+  dockLeaves,
+  findDockLeaf,
+  insertDockSplit,
+} from "@/features/app-windows/panes/dock_tree";
+import { useWorkspaceStore } from "@/features/app-windows/tabs/use_workspace_store";
 import { currentWindows } from "./windows";
 import { currentWindowId } from "./profile_window";
-import { followSpaceWindow, spaceWindow } from "../tabs/space_window";
-import { parseWorkspaceRecord } from "../tabs/workspace_record";
-import { migrateWorkspaceStore, partialWorkspaceStore } from "../tabs/workspace_store_persistence";
-import { allLayoutViews } from "../panes/layout_tabs";
+import { followSpaceWindow, spaceWindow } from "@/features/app-windows/tabs/space_window";
+import { parseWorkspaceRecord } from "@/features/app-windows/tabs/workspace_record";
+import {
+  migrateWorkspaceStore,
+  partialWorkspaceStore,
+} from "@/features/app-windows/tabs/workspace_store_persistence";
+import { allLayoutViews } from "@/features/app-windows/panes/layout_tabs";
 import { openPage } from "@/tests/workspace_page";
-import { browserWorkspaceStoreVersion } from "../recovery/workspace_recovery_storage";
+import { browserWorkspaceStoreVersion } from "@/features/app-windows/recovery/workspace_recovery_storage";
 
 const record = (state: unknown) => JSON.stringify({ version: browserWorkspaceStoreVersion, state });
 

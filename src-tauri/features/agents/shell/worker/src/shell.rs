@@ -6,8 +6,14 @@ use brush_core::{ProfileLoadBehavior, RcLoadBehavior, Shell};
 const USAGE_ERROR: i32 = 2;
 
 enum Asked {
-    Command { command: String, arguments: Vec<String> },
-    Script { path: String, arguments: Vec<String> },
+    Command {
+        command: String,
+        arguments: Vec<String>,
+    },
+    Script {
+        path: String,
+        arguments: Vec<String>,
+    },
     Stdin,
 }
 

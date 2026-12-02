@@ -12,10 +12,10 @@ vi.mock("@/shared/platform/tauri", () => import("@/tests/mocks/tauri_host"));
 vi.mock("@/app/shell/use_app_store", () => ({
   useAppStore: { getState: () => ({ setError: vi.fn() }) },
 }));
-vi.mock("@/api/client/session", () => ({ readApiSessionGeneration: () => 1 }));
+vi.mock("@/api/client/session", () => ({ readAPISessionGeneration: () => 1 }));
 vi.mock("@/api/deployment/api", () => ({
   deploymentStorageKey: (key: string) => key,
-  resolveApiBase: async () => "https://sync.example.test",
+  resolveAPIBase: async () => "https://sync.example.test",
 }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke: native.invoke }));
 vi.mock("@tauri-apps/api/event", () => ({
@@ -69,8 +69,9 @@ afterEach(() => {
 });
 
 async function context() {
-  const recovery = await import("../recovery/native_workspace_recovery");
-  const { useWorkspaceStore: workspace } = await import("../tabs/use_workspace_store");
+  const recovery = await import("@/features/app-windows/recovery/native_workspace_recovery");
+  const { useWorkspaceStore: workspace } =
+    await import("@/features/app-windows/tabs/use_workspace_store");
   close = recovery.closeNativeWorkspaceRecovery;
   return { ...recovery, workspace };
 }

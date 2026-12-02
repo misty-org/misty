@@ -2,7 +2,7 @@ import { create } from "zustand";
 import { createDeviceSetting } from "@/shared/lib/device_setting";
 
 export type ContextPanelTab =
-  "session" | "goal" | "steps" | "files" | "changes" | "terminal" | "memory" | "profile";
+  "session" | "goal" | "steps" | "files" | "changes" | "terminal" | "memory" | "pinned" | "profile";
 
 export type ContextPanelSurface = Exclude<ContextPanelTab, "session">;
 
@@ -47,6 +47,7 @@ const surfaces: ContextPanelSurface[] = [
   "changes",
   "terminal",
   "memory",
+  "pinned",
   "profile",
 ];
 

@@ -1,4 +1,4 @@
-import { invoke } from "../../../native/invoke";
+import { invoke } from "@/native/invoke";
 
 interface SignedRecord {
   payload: string;

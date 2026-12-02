@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { rememberReleaseNotes, takeReleaseNotes } from "./release_notes";
+import { compareVersions, rememberReleaseNotes, takeReleaseNotes } from "./release_notes";
 
 beforeEach(() => localStorage.clear());
 
@@ -52,5 +52,24 @@ describe("what's new after an update", () => {
     localStorage.setItem("misty.updater.pendingReleaseNotes:v1", JSON.stringify({ version: 1 }));
     expect(takeReleaseNotes("1.0.1")).toBeNull();
     expect(takeReleaseNotes("  ")).toBeNull();
+  });
+
+  it("shows a beta's notes after updating from an earlier beta", () => {
+    takeReleaseNotes("0.1.0-beta.1");
+    rememberReleaseNotes({ version: "0.1.0-beta.2", body: "Gemini CLI at setup" });
+    expect(takeReleaseNotes("0.1.0-beta.2")).toMatchObject({ notes: "Gemini CLI at setup" });
+    takeReleaseNotes("0.1.0-beta.10");
+    expect(takeReleaseNotes("0.1.0-beta.2")).toBeNull();
+  });
+});
+
+describe("comparing versions", () => {
+  it("orders betas before their release, by number", () => {
+    expect(compareVersions("0.1.0-beta.2", "0.1.0-beta.1")).toBe(1);
+    expect(compareVersions("0.1.0-beta.10", "0.1.0-beta.9")).toBe(1);
+    expect(compareVersions("0.1.0", "0.1.0-beta.9")).toBe(1);
+    expect(compareVersions("0.1.0-beta.1", "0.1.0-beta.1")).toBe(0);
+    expect(compareVersions("0.2.0-beta.1", "0.1.0")).toBe(1);
+    expect(compareVersions("v1.0.0", "1.0.0")).toBe(0);
   });
 });

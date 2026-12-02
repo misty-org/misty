@@ -1,5 +1,5 @@
 import type { AgentProfile } from "@/shared/schemas";
-import { localDocuments } from "../conversations/state/local_chats";
+import { localDocuments } from "@/features/agents/conversations/state/local_chats";
 
 const kind = "agent" as const;
 

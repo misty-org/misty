@@ -1,5 +1,5 @@
 import type { FormEvent, ReactNode, RefObject, UIEventHandler } from "react";
-import type { SpaceMessage, SpaceNode } from "../../api/dto/entities";
+import type { SpaceMessage, SpaceNode } from "@/features/spaces/api/dto/entities";
 
 export type SpaceChatStarter = "mention" | "files" | "space";
 

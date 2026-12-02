@@ -1,5 +1,5 @@
 import { subscribeAgentsInvocation } from "@/features/agents/agents_runtime";
-import { followAddress } from "../../runs/local-run/local_run_parts";
+import { followAddress } from "@/features/agents/runs/local-run/local_run_parts";
 import type { GlobalAiConversation, GlobalAiMessage } from "./conversation_types";
 import {
   applyGlobalInvocationEvent,

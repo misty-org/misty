@@ -1,10 +1,10 @@
 import type {
   GlobalAiConversation,
   GlobalAiMessage,
-} from "../../conversations/state/conversation_types";
-import { useMistyStore } from "../../conversations/state/use_misty_store";
-import { useCollaborationStore } from "../../plans/store";
-import { companionReply } from "../cursor/companion_reply";
+} from "@/features/agents/conversations/state/conversation_types";
+import { useMistyStore } from "@/features/agents/conversations/state/use_misty_store";
+import { useCollaborationStore } from "@/features/agents/plans/store";
+import { companionReply } from "@/features/agents/tutor/cursor/companion_reply";
 import { routeTarget } from "./lesson_router";
 import { useLessonStore } from "./lesson_store";
 

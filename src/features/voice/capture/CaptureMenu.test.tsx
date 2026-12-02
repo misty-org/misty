@@ -8,7 +8,7 @@ vi.mock("@/shared/platform/tauri", () => ({
   hasTauriInternals: () => host.native,
   safeTauriAssetUrl: (path: string) => path,
 }));
-vi.mock("../speech", () => ({
+vi.mock("@/features/voice/speech", () => ({
   useSpeechSupport: () => ({ recognition: host.recognition, speaking: true }),
 }));
 vi.mock("./start_capture", () => ({

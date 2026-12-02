@@ -35,7 +35,8 @@ export type ExploreItem =
   | { kind: "engines"; id: string }
   | { kind: "tool"; id: string }
   | { kind: "hearing"; id: string }
-  | { kind: "model"; id: string };
+  | { kind: "model"; id: string }
+  | { kind: "skill-here"; ids: string[] };
 
 export type ExploreView =
   | { at: "page"; page: ExplorePage }
@@ -67,4 +68,4 @@ export function useExploreNav(): ExploreNav {
 }
 
 export const itemKey = (item: ExploreItem) =>
-  `${item.kind}:${"entry" in item ? item.entry.id : item.id}`;
+  `${item.kind}:${"entry" in item ? item.entry.id : "ids" in item ? item.ids.join(",") : item.id}`;

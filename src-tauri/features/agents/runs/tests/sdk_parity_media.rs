@@ -168,7 +168,7 @@ fn check_failure(fixture: &Fixture, error: ModelError) {
         .unwrap_or_else(|| panic!("{name}: failed where the SDK didn't: {error}"));
     assert_eq!(Some(error.to_string()), thrown.message, "{name}: message");
     match error {
-        ModelError::Api {
+        ModelError::API {
             status, retryable, ..
         } => {
             assert_eq!(Some(status), thrown.status_code, "{name}: status");

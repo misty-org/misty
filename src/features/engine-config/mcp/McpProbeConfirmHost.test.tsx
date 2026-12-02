@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { McpConfigEntry, McpProbePlan } from "./types";
 
 const api = vi.hoisted(() => ({ probePlan: vi.fn() }));
-vi.mock("./api", () => ({ mcpApi: api }));
+vi.mock("./api", () => ({ mcpAPI: api }));
 
 import { McpProbeConfirmHost } from "./McpProbeConfirmHost";
 import { confirmWorkspaceProbe, forgetProbeConfirm } from "./probe_confirm";

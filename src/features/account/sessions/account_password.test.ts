@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ changePassword: vi.fn() }));
 vi.mock("@/features/account/api/api", () => ({
-  accountApi: { changePassword: mocks.changePassword },
+  accountAPI: { changePassword: mocks.changePassword },
   isAccountUnauthorizedError: (error: unknown) => (error as { status?: number })?.status === 401,
 }));
 import { accountSetFirstPassword } from "./account_password";

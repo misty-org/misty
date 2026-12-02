@@ -202,10 +202,7 @@ async fn urgent_work_makes_background_work_yield() {
     let background = jobs.dispatch(Background { steps: 0 }).unwrap();
     status_of(&jobs, background, Status::Running).await;
     let urgent = jobs.dispatch(count(3)).unwrap();
-    assert!(matches!(
-        jobs.wait(urgent).await,
-        Outcome::Completed(_)
-    ));
+    assert!(matches!(jobs.wait(urgent).await, Outcome::Completed(_)));
     status_of(&jobs, background, Status::Running).await;
     jobs.cancel(background).unwrap();
 }

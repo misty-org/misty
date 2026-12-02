@@ -18,8 +18,8 @@ import {
   Switch,
 } from "@misty/ui";
 import { disk, type FileInfo } from "@/features/files";
-import { messageOf } from "../format";
-import { nameOf } from "../model";
+import { messageOf } from "@/features/spaces/file-manager/format";
+import { nameOf } from "@/features/spaces/file-manager/model";
 
 const WHO = [
   { label: "Owner", read: 0o400, write: 0o200 },

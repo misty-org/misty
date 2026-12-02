@@ -1,5 +1,5 @@
 import { useState, type KeyboardEvent } from "react";
-import type { EngineQuestion } from "../../../runs/invocations/invocation_types";
+import type { EngineQuestion } from "@/features/agents/runs/invocations/invocation_types";
 import { Button, ChoiceList, Input, QuestionPanel, Text } from "@misty/ui";
 import { answerEngineQuestion, type EngineAnswers } from "./engine_api";
 import type { EngineAsk } from "./engine_turn_store";

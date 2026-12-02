@@ -1,11 +1,11 @@
 import { useRef, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { Button, ChannelReply, EmojiText, InlineLink, RoleMention, Textarea } from "@misty/ui";
-import type { SpaceMessage } from "../../api/dto/entities";
-import type { MessageSpan } from "../../api/dto/common";
+import type { SpaceMessage } from "@/features/spaces/api/dto/entities";
+import type { MessageSpan } from "@/features/spaces/api/dto/common";
 import { ChatAgentAvatar, ChatAvatar } from "./ChatAvatar";
 import { isAgentAuthoredMessage, messageReplyPreviewText } from "./message_text";
-import { useSpaceRolesStore } from "../../roles/use_space_roles";
+import { useSpaceRolesStore } from "@/features/spaces/roles/use_space_roles";
 
 export function messageTextForLinks(spans: MessageSpan[]): string {
   return spans

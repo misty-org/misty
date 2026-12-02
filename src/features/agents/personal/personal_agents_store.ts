@@ -3,7 +3,7 @@ import { useSpaceWindowStore } from "@/features/app-windows";
 import { invoke } from "@/native/invoke";
 import type { AgentProfile } from "@/shared/schemas";
 import { useSettingsStore } from "@/features/settings";
-import { listPersonalAgents, newEngineAgents, personalAgentsApi } from "./personal_agents_api";
+import { listPersonalAgents, newEngineAgents, personalAgentsAPI } from "./personal_agents_api";
 import { refreshSpaceAgents } from "./space_agent_sync";
 import { agentAccountId } from "./agent_account";
 
@@ -55,7 +55,7 @@ export const usePersonalAgentsStore = create<PersonalAgentsState>((set, get) => 
       set({ agents, loading: false });
     };
     try {
-      const { agents } = await personalAgentsApi.list(showSaved);
+      const { agents } = await personalAgentsAPI.list(showSaved);
       if (revision === request && get().accountId === accountId) {
         set({ agents: keepIfSame(get().agents, agents), loading: false, error: "" });
         const fresh = newEngineAgents;

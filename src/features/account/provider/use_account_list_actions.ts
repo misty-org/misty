@@ -5,11 +5,11 @@ import {
 } from "@/features/app-windows";
 import { flushWorkspaceRecovery } from "@/features/app-windows";
 import { useCallback } from "react";
-import { resetAccountScopedState, type AuthUser } from "../sessions/auth_session";
+import { resetAccountScopedState, type AuthUser } from "@/features/account/sessions/auth_session";
 import {
   listSavedAccountSessions,
   removeSavedAccountSession,
-} from "../sessions/use_auth_token_store";
+} from "@/features/account/sessions/use_auth_token_store";
 import type { AccountStateSetters } from "./provider_types";
 
 export function useAccountListActions(

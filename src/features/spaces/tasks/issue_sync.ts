@@ -1,6 +1,6 @@
 import { invoke } from "@/native/invoke";
-import { spaceRequest } from "../api/api";
-import { tasksApi } from "./tasks_api";
+import { spaceRequest } from "@/features/spaces/api/api";
+import { tasksAPI } from "./tasks_api";
 import {
   taskIsOpen,
   type ProjectSetup,
@@ -75,7 +75,7 @@ async function labelIdsFor(spaceId: string, names: string[], labels: TaskLabel[]
     if (known) ids.push(known.id);
     else {
       try {
-        const made = await tasksApi.createLabel(spaceId, name.slice(0, 40), 0);
+        const made = await tasksAPI.createLabel(spaceId, name.slice(0, 40), 0);
         labels.push(made);
         ids.push(made.id);
       } catch {
@@ -99,19 +99,23 @@ async function syncProject(
   tasks: SpaceTask[],
   names: Map<string, string>,
 ) {
-  const issues = await invoke<RepoIssue[] | null>("project_repo_issues", { repo: project.github_repo });
+  const issues = await invoke<RepoIssue[] | null>("project_repo_issues", {
+    repo: project.github_repo,
+  });
   if (!issues) return;
   const { links } = await spaceRequest<{ links: IssueLink[] }>(linksPath(spaceId, project.id));
-  const labels = (await tasksApi.labels(spaceId)).labels;
+  const labels = (await tasksAPI.labels(spaceId)).labels;
   const byNumber = new Map(links.map((link) => [link.number, link]));
   const byTask = new Map(links.map((link) => [link.task_id, link]));
   const changed: IssueLink[] = [];
-  const projectTasks = new Map(tasks.filter((task) => task.project_id === project.id).map((task) => [task.id, task]));
+  const projectTasks = new Map(
+    tasks.filter((task) => task.project_id === project.id).map((task) => [task.id, task]),
+  );
 
   for (const issue of issues) {
     const link = byNumber.get(issue.number);
     if (!link) {
-      const made = await tasksApi.createTask(spaceId, {
+      const made = await tasksAPI.createTask(spaceId, {
         project_id: project.id,
         title: issue.title.slice(0, 240) || `Issue ${issue.number}`,
         description: issue.body.slice(0, 20000),
@@ -138,7 +142,7 @@ async function syncProject(
     let task = projectTasks.get(link.task_id);
     if (!task) {
       try {
-        task = (await tasksApi.task(spaceId, link.task_id)).task;
+        task = (await tasksAPI.task(spaceId, link.task_id)).task;
       } catch {
         continue;
       }
@@ -157,16 +161,26 @@ async function syncProject(
     const issueNewer = issue.updated_at > task.updated_at;
     let next = { ...link };
     if (issueMoved && (!taskMoved || issueNewer)) {
-      await tasksApi.updateTask(spaceId, task.id, {
+      await tasksAPI.updateTask(spaceId, task.id, {
         title: issue.title.slice(0, 240) || task.title,
         description: issue.body.slice(0, 20000),
         ...(issue.open !== taskIsOpen(task) ? { status: issue.open ? "todo" : "done" } : {}),
         label_ids: await labelIdsFor(spaceId, issue.labels, labels),
       });
-      next = { ...next, synced_title: issue.title.slice(0, 300), synced_body_hash: hash(issue.body), synced_open: issue.open, synced_labels: issue.labels };
+      next = {
+        ...next,
+        synced_title: issue.title.slice(0, 300),
+        synced_body_hash: hash(issue.body),
+        synced_open: issue.open,
+        synced_labels: issue.labels,
+      };
     } else if (taskMoved) {
-      const add = taskLabels.filter((name) => !issue.labels.some((label) => label.toLowerCase() === name.toLowerCase()));
-      const remove = issue.labels.filter((name) => !taskLabels.some((label) => label.toLowerCase() === name.toLowerCase()));
+      const add = taskLabels.filter(
+        (name) => !issue.labels.some((label) => label.toLowerCase() === name.toLowerCase()),
+      );
+      const remove = issue.labels.filter(
+        (name) => !taskLabels.some((label) => label.toLowerCase() === name.toLowerCase()),
+      );
       const ok = await invoke<boolean>("project_issue_update", {
         repo: project.github_repo,
         number: issue.number,
@@ -177,7 +191,13 @@ async function syncProject(
         removeLabels: remove.length ? remove : null,
       }).catch(() => false);
       if (ok)
-        next = { ...next, synced_title: task.title, synced_body_hash: hash(task.description), synced_open: taskIsOpen(task), synced_labels: taskLabels };
+        next = {
+          ...next,
+          synced_title: task.title,
+          synced_body_hash: hash(task.description),
+          synced_open: taskIsOpen(task),
+          synced_labels: taskLabels,
+        };
     }
     const copiedIssue = new Set(next.copied_issue_comments);
     const copiedTask = new Set(next.copied_task_comments);
@@ -186,24 +206,35 @@ async function syncProject(
       if (copiedIssue.has(comment.id)) continue;
       copiedIssue.add(comment.id);
       if (comment.body.trimEnd().endsWith(fromMisty)) continue;
-      const body = `**${comment.author_login || "Someone"}** on GitHub:\n\n${comment.body}`.slice(0, 10000);
-      await tasksApi.comment(spaceId, task.id, body).catch(() => undefined);
+      const body = `**${comment.author_login || "Someone"}** on GitHub:\n\n${comment.body}`.slice(
+        0,
+        10000,
+      );
+      await tasksAPI.comment(spaceId, task.id, body).catch(() => undefined);
     }
     if (taskIsOpen(task) || task.updated_at > (link.updated_at ?? "")) {
-      comments = (await tasksApi.task(spaceId, task.id).catch(() => null))?.comments ?? null;
+      comments = (await tasksAPI.task(spaceId, task.id).catch(() => null))?.comments ?? null;
     }
     for (const comment of comments ?? []) {
       if (copiedTask.has(comment.id)) continue;
       copiedTask.add(comment.id);
       if (fromGitHub.test(comment.body)) continue;
-      const author = comment.author_user_id ? names.get(comment.author_user_id) : comment.author_agent_id ? "an agent" : undefined;
+      const author = comment.author_user_id
+        ? names.get(comment.author_user_id)
+        : comment.author_agent_id
+          ? "an agent"
+          : undefined;
       await invoke<boolean>("project_issue_comment", {
         repo: project.github_repo,
         number: issue.number,
         body: `${comment.body}\n\n<sub>From ${author ?? "someone"} ${fromMisty}`,
       }).catch(() => false);
     }
-    next = { ...next, copied_issue_comments: [...copiedIssue], copied_task_comments: [...copiedTask] };
+    next = {
+      ...next,
+      copied_issue_comments: [...copiedIssue],
+      copied_task_comments: [...copiedTask],
+    };
     if (JSON.stringify(next) !== JSON.stringify(link)) changed.push(next);
   }
 
@@ -217,7 +248,11 @@ async function syncProject(
     }).catch(() => null);
     if (!made) continue;
     if (!taskIsOpen(task))
-      await invoke("project_issue_update", { repo: project.github_repo, number: made.number, open: false }).catch(() => undefined);
+      await invoke("project_issue_update", {
+        repo: project.github_repo,
+        number: made.number,
+        open: false,
+      }).catch(() => undefined);
     const taskLabelNames = labelNames(task, labels);
     if (taskLabelNames.length)
       await invoke("project_issue_update", {
@@ -260,7 +295,9 @@ export function syncIssues(
   if (busy) return busy;
   if (!options.now && Date.now() - (lastRun.get(key) ?? 0) < settleMs) return Promise.resolve();
   lastRun.set(key, Date.now());
-  const work = syncProject(spaceId, project, setup, tasks, names).finally(() => running.delete(key));
+  const work = syncProject(spaceId, project, setup, tasks, names).finally(() =>
+    running.delete(key),
+  );
   running.set(key, work);
   return work;
 }

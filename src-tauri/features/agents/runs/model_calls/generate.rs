@@ -116,7 +116,7 @@ pub(crate) fn stream_failure(error: &Value) -> ModelError {
         .get("statusCode")
         .and_then(Value::as_u64)
         .and_then(|code| u16::try_from(code).ok());
-    ModelError::Api {
+    ModelError::API {
         status: status.unwrap_or(200),
         message,
         retryable: false,

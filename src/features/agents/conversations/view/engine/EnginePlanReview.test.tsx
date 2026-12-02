@@ -3,9 +3,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const m = vi.hoisted(() => ({ respond: vi.fn(), setPermissionMode: vi.fn(), setMode: vi.fn() }));
 vi.mock("./engine_api", () => ({ respondToPlan: m.respond }));
-vi.mock("../../../plans/permission_mode", () => ({ setPermissionMode: m.setPermissionMode }));
-vi.mock("../../../plans/store", () => ({ useCollaborationStore: { getState: () => ({ setMode: m.setMode }) } }));
-vi.mock("../../../runs/markdown/MistyMarkdown", () => ({
+vi.mock("@/features/agents/plans/permission_mode", () => ({
+  setPermissionMode: m.setPermissionMode,
+}));
+vi.mock("@/features/agents/plans/store", () => ({
+  useCollaborationStore: { getState: () => ({ setMode: m.setMode }) },
+}));
+vi.mock("@/features/agents/runs/markdown/MistyMarkdown", () => ({
   MistyMarkdown: (props: { children: string }) => <div>{props.children}</div>,
 }));
 
@@ -50,7 +54,9 @@ describe("EnginePlanReview", () => {
     fireEvent.click(screen.getByRole("button", { name: "Request changes" }));
     const send = screen.getByRole("button", { name: "Send changes" }) as HTMLButtonElement;
     expect(send.disabled).toBe(true);
-    fireEvent.change(screen.getByLabelText("What to change"), { target: { value: "  Add tests  " } });
+    fireEvent.change(screen.getByLabelText("What to change"), {
+      target: { value: "  Add tests  " },
+    });
     fireEvent.click(send);
     expect(await screen.findByText("Changes requested")).toBeTruthy();
     expect(m.respond).toHaveBeenCalledWith("p1", 2, "request_changes", "Add tests");

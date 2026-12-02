@@ -3,7 +3,7 @@ export { DirectRoot } from "./DirectRoot";
 export { DirectSurface } from "./DirectSurface";
 export { GroupFace } from "./GroupFace";
 export {
-  directApi,
+  directAPI,
   type AccountStatus,
   type ChosenStatus,
   type DirectConversation,

@@ -3,7 +3,7 @@ import { Folder } from "lucide-react";
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { invoke } from "@/native/invoke";
 import { Text } from "@misty/ui";
-import { agentAccountId } from "../../personal/agent_account";
+import { agentAccountId } from "@/features/agents/personal/agent_account";
 
 const owners = new Map<string, string | null>();
 const listeners = new Map<string, Set<() => void>>();

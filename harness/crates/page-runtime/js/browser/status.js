@@ -2,7 +2,7 @@
     if (window.top !== window || window.__MISTY_SET_STATUS__)
         return;
     const statusToken = __MISTY_STATUS_TOKEN_PLACEHOLDER__;
-    const bindHost = __KIRI_HOST_SENDER_PLACEHOLDER__;
+    const bindHost = __WEB_API_HOST_SENDER_PLACEHOLDER__;
     let postToHost = bindHost();
     const reportStopped = () => {
         postToHost = postToHost || bindHost();

@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { notify } from "@misty/ui";
-import { directApi } from "./api";
+import { directAPI } from "./api";
 import { useStatusUpdates } from "./status_store";
 import { useProfileUpdates } from "./direct_data";
 import { useDirectAccount } from "./direct_account";
@@ -17,7 +17,7 @@ export function DirectRoot({ accountId }: { accountId: string | undefined }) {
   useEffect(() => {
     if (!accountId) return;
     let cancelled = false;
-    void directApi
+    void directAPI
       .notices()
       .then((notices) => {
         for (const notice of notices) {
@@ -28,7 +28,7 @@ export function DirectRoot({ accountId }: { accountId: string | undefined }) {
               message: `${owner}'s Space is now their private Personal, so you're no longer in it.`,
             });
           }
-          void directApi.markNoticeSeen(notice.id).catch(() => undefined);
+          void directAPI.markNoticeSeen(notice.id).catch(() => undefined);
         }
       })
       .catch(() => undefined);

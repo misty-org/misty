@@ -1,6 +1,6 @@
-import type { WorkspaceStore } from "../tabs/use_workspace_store";
-import { layoutTabs } from "../panes/layout_tabs";
-import { partialWorkspaceStore } from "../tabs/workspace_store_persistence";
+import type { WorkspaceStore } from "@/features/app-windows/tabs/use_workspace_store";
+import { layoutTabs } from "@/features/app-windows/panes/layout_tabs";
+import { partialWorkspaceStore } from "@/features/app-windows/tabs/workspace_store_persistence";
 
 export function mergeRecoveredWorkspace(
   recovered: Partial<WorkspaceStore>,

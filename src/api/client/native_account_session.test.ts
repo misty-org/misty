@@ -11,8 +11,8 @@ vi.mock("@tauri-apps/api/core", () => ({
 }));
 vi.mock("@/shared/platform/tauri", () => import("@/tests/mocks/tauri_host"));
 vi.mock("@/api/deployment/api", () => ({
-  resolveApiBase: async () => "https://misty.example/v1",
-  resolveHostedApiBase: () => "https://misty.example/v1",
+  resolveAPIBase: async () => "https://misty.example/v1",
+  resolveHostedAPIBase: () => "https://misty.example/v1",
 }));
 
 describe("desktop account requests through the native HTTP bridge", () => {

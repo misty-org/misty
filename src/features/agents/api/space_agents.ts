@@ -24,7 +24,7 @@ export interface SpaceAgentDefinition {
 const spacePath = (spaceId: string, agentId = "") =>
   `/spaces/${encodeURIComponent(spaceId)}/agents${agentId ? `/${encodeURIComponent(agentId)}` : ""}`;
 
-export const spaceAgentsApi = {
+export const spaceAgentsAPI = {
   async list(spaceId: string, signal?: AbortSignal) {
     const [{ agentsSchema }, body] = await Promise.all([
       schemas(),

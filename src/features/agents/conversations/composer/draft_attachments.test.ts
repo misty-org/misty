@@ -5,7 +5,7 @@ import {
   updateMistyDraftAttachments,
   useMistyDraftAttachments,
 } from "./draft_attachments";
-import type { MistyImageAttachment } from "../state/conversation_types";
+import type { MistyImageAttachment } from "@/features/agents/conversations/state/conversation_types";
 const image: MistyImageAttachment = {
   id: "image",
   name: "drawing.png",

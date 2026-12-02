@@ -1,6 +1,7 @@
-import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, render, waitFor } from "@testing-library/react";
 import type { EmojiSection, EmojiSkinTones } from "@misty/ui";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type * as UiModule from "@misty/ui";
 
 const picker = vi.hoisted(() => ({
   props: null as null | {
@@ -13,7 +14,7 @@ const picker = vi.hoisted(() => ({
 }));
 
 vi.mock("@misty/ui", async (original) => ({
-  ...(await original<typeof import("@misty/ui")>()),
+  ...(await original<typeof UiModule>()),
   EmojiPicker: (props: NonNullable<typeof picker.props> & { children?: React.ReactNode }) => {
     picker.props = props;
     return <div data-testid="picker">{props.children}</div>;

@@ -1,5 +1,4 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
-import { create } from "zustand";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const lk = vi.hoisted(() => {
@@ -237,20 +236,22 @@ const api = vi.hoisted(() => ({
   moderateCall: vi.fn(async () => undefined),
   ringDm: vi.fn(async () => undefined),
 }));
-vi.mock("../api", () => ({ directApi: api }));
+vi.mock("@/features/direct/api", () => ({ directAPI: api }));
 
 const sounds = vi.hoisted(() => ({ playCallSound: vi.fn() }));
 vi.mock("./call_sounds", () => sounds);
 
 const screen = vi.hoisted(() => ({
-  shareScreenAudio: vi.fn(async () => vi.fn(async () => undefined)),
+  shareScreenAudio: vi.fn(async (_room: unknown, _onEnd: () => void) => vi.fn(async () => undefined)),
 }));
 vi.mock("./screen_audio", () => screen);
 
 const noise = vi.hoisted(() => ({ applyNoiseReduction: vi.fn(async () => undefined) }));
 vi.mock("./noise_reduction", () => noise);
 
-const captions = vi.hoisted(() => ({ captionVoice: vi.fn(() => vi.fn()) }));
+const captions = vi.hoisted(() => ({
+  captionVoice: vi.fn((_track: unknown, _say: (text: string) => void) => vi.fn()),
+}));
 vi.mock("./call_captions", () => captions);
 
 const moderators = vi.hoisted(() => ({
@@ -292,7 +293,7 @@ vi.mock("./call_keys", () => ({
 }));
 vi.mock("./call_room", () => ({ checkCallRoom: vi.fn() }));
 vi.mock("./call_support", () => ({ callEncryptionSupported: () => true }));
-vi.mock("../direct_data", () => ({ peekDm: () => undefined }));
+vi.mock("@/features/direct/direct_data", () => ({ peekDm: () => undefined }));
 
 import { useCallStore, type ActiveCall } from "./call_store";
 import { savedCallDevice, useSavedCallAudio, useSavedNoiseReduction } from "./call_devices";
@@ -797,7 +798,7 @@ describe("controls", () => {
     act(() => result.current.toggleCaptions());
     expect(result.current.captionsOn).toBe(true);
     expect(captions.captionVoice).toHaveBeenCalledWith({ id: "mic-media" }, expect.any(Function));
-    const say = captions.captionVoice.mock.calls[0][1] as (text: string) => void;
+    const say = captions.captionVoice.mock.calls[0][1];
     say("hello");
     expect(signals.made.at(-1)?.say).toHaveBeenCalledWith("hello");
   });

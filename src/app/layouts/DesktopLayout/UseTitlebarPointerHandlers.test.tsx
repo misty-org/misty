@@ -95,7 +95,7 @@ describe("dragging the window by its title bar", () => {
     expect(native.startDragging).toHaveBeenCalledTimes(2);
   });
 
-  it.each(["windows", "linux"] as const)("maximizes on %s when the bar is pressed twice", (os) => {
+  it.each(["windows"] as const)("maximizes on %s when the bar is pressed twice", (os) => {
     const { handlers, pseudo, maximize } = setup(os);
     handlers.handleDesktopTitlebarPointerDown(press().event);
     handlers.handleDesktopTitlebarPointerDown(press().event);

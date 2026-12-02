@@ -3,7 +3,7 @@ import { afterEach, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({ list: vi.fn(), revoke: vi.fn(), revokeAll: vi.fn() }));
 vi.mock("@/features/agents/grants/api", async (original) => ({
   ...(await original<Record<string, unknown>>()),
-  grantsApi: { list: mocks.list, revoke: mocks.revoke, revokeAll: mocks.revokeAll },
+  grantsAPI: { list: mocks.list, revoke: mocks.revoke, revokeAll: mocks.revokeAll },
 }));
 vi.mock("@/shared/lib/confirm_action", () => ({ confirmAction: vi.fn(async () => true) }));
 import { NoticeViewport } from "@misty/ui";

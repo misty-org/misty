@@ -3,8 +3,8 @@ import {
   settleConversationMessage,
   type MistyGet,
   type MistySet,
-} from "../state/misty_store_updates";
-import type { GlobalAiMessage } from "../state/conversation_types";
+} from "@/features/agents/conversations/state/misty_store_updates";
+import type { GlobalAiMessage } from "@/features/agents/conversations/state/conversation_types";
 
 export function settleRun(
   set: MistySet,

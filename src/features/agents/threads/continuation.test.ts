@@ -5,7 +5,7 @@ const mocks = vi.hoisted(() => ({
   entries: vi.fn(),
 }));
 
-vi.mock("../conversations/state/local_conversation", () => ({
+vi.mock("@/features/agents/conversations/state/local_conversation", () => ({
   newLocalConversation: (title: string, spaceId: string, agentId: string) => ({
     id: "chat-new",
     title,
@@ -15,14 +15,14 @@ vi.mock("../conversations/state/local_conversation", () => ({
     updatedAt: "2026-11-30T00:00:00Z",
   }),
 }));
-vi.mock("../conversations/state/use_misty_store", async () => {
+vi.mock("@/features/agents/conversations/state/use_misty_store", async () => {
   const { create } = await import("zustand");
   return { useMistyStore: create(() => ({ conversations: [] as unknown[] })) };
 });
-vi.mock("../tutor/cursor/tutor_handoff", () => ({ openAgentThread: mocks.open }));
-vi.mock("./shared_threads", () => ({ sharedThreadsApi: { entries: mocks.entries } }));
+vi.mock("@/features/agents/tutor/cursor/tutor_handoff", () => ({ openAgentThread: mocks.open }));
+vi.mock("./shared_threads", () => ({ sharedThreadsAPI: { entries: mocks.entries } }));
 
-const { useMistyStore } = await import("../conversations/state/use_misty_store");
+const { useMistyStore } = await import("@/features/agents/conversations/state/use_misty_store");
 const { continuationNote, continuationOf, continueThread } = await import("./continuation");
 type Thread = Parameters<typeof continueThread>[1];
 

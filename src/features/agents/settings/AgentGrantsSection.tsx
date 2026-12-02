@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useCachedResource } from "@/api/cache/cached_resource";
-import { grantsApi, groupGrants, lastUsedText } from "../grants/api";
+import { grantsAPI, groupGrants, lastUsedText } from "@/features/agents/grants/api";
 import { confirmAction } from "@/shared/lib/confirm_action";
 import { Button } from "@misty/ui";
 import {
@@ -10,7 +10,7 @@ import {
 } from "@/features/settings";
 
 export function AgentGrantsSection() {
-  const listing = useCachedResource("agents/grants", () => grantsApi.list(), { persist: "device" });
+  const listing = useCachedResource("agents/grants", () => grantsAPI.list(), { persist: "device" });
   const grants = listing.data?.grants ?? null;
   const [working, setWorking] = useState("");
   const [actionError, setError] = useState("");
@@ -39,7 +39,7 @@ export function AgentGrantsSection() {
       return;
     await run(
       "all",
-      () => Promise.all(groups.map((group) => grantsApi.revokeAll(group.agentId))),
+      () => Promise.all(groups.map((group) => grantsAPI.revokeAll(group.agentId))),
       "Misty couldn’t revoke those approvals.",
     );
   };
@@ -81,7 +81,7 @@ export function AgentGrantsSection() {
               onClick={() =>
                 void run(
                   grant.id,
-                  () => grantsApi.revoke(grant.id),
+                  () => grantsAPI.revoke(grant.id),
                   "Misty couldn’t revoke that approval.",
                 )
               }

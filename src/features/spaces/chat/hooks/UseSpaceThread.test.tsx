@@ -1,8 +1,8 @@
-import type * as SpacesApiModule from "@/features/spaces/api/api";
+import type * as SpacesAPIModule from "@/features/spaces/api/api";
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SpaceEvent, SpaceMessage } from "@/features/spaces/api/dto/entities";
-import { spacesResyncEvent } from "../../list/spaces_resync";
+import { spacesResyncEvent } from "@/features/spaces/list/spaces_resync";
 import { useSpaceThread } from "./use_space_thread";
 
 const api = vi.hoisted(() => ({
@@ -13,8 +13,8 @@ const api = vi.hoisted(() => ({
 }));
 
 vi.mock("@/features/spaces/api/api", async (importOriginal) => ({
-  ...(await importOriginal<typeof SpacesApiModule>()),
-  spacesApi: api,
+  ...(await importOriginal<typeof SpacesAPIModule>()),
+  spacesAPI: api,
 }));
 
 function reply(id: string, seq: number, extra: Partial<SpaceMessage> = {}): SpaceMessage {
@@ -67,7 +67,10 @@ afterEach(cleanup);
 
 describe("a thread's replies", () => {
   it("loads the replies, marks the thread read and says whether older ones exist", async () => {
-    api.threadReplies.mockResolvedValue({ messages: [reply("r2", 2), reply("r1", 1)], has_older: true });
+    api.threadReplies.mockResolvedValue({
+      messages: [reply("r2", 2), reply("r1", 1)],
+      has_older: true,
+    });
     const { result } = renderHook(() => useSpaceThread(baseOptions));
     expect(result.current.loading).toBe(true);
     await waitFor(() => expect(result.current.loading).toBe(false));
@@ -123,13 +126,22 @@ describe("a thread's replies", () => {
     expect(result.current.replies.map((m) => m.id)).toEqual(["r1", "r2"]);
     expect(api.markThreadRead).toHaveBeenCalledTimes(1);
 
-    act(() => raise({ type: "message.created", payload: { ...reply("x", 3, { thread_root_id: "other" }) } }));
+    act(() =>
+      raise({
+        type: "message.created",
+        payload: { ...reply("x", 3, { thread_root_id: "other" }) },
+      }),
+    );
     expect(result.current.replies.map((m) => m.id)).toEqual(["r1", "r2"]);
 
     act(() =>
       raise({
         type: "message.updated",
-        payload: { message_id: "r1", content: [{ type: "text", text: "edited" }], edited_at: "later" },
+        payload: {
+          message_id: "r1",
+          content: [{ type: "text", text: "edited" }],
+          edited_at: "later",
+        },
       }),
     );
     expect(result.current.replies[0].content).toEqual([{ type: "text", text: "edited" }]);
@@ -142,7 +154,9 @@ describe("a thread's replies", () => {
         payload: { message_id: "r2", emoji: "👍", reactions: [{ emoji: "👍", count: 1 }] },
       }),
     );
-    expect(result.current.replies[1].reactions).toEqual([{ emoji: "👍", count: 1, reacted_by_me: true }]);
+    expect(result.current.replies[1].reactions).toEqual([
+      { emoji: "👍", count: 1, reacted_by_me: true },
+    ]);
 
     act(() => raise({ type: "message.weird", payload: {} }));
     expect(result.current.replies).toHaveLength(2);
@@ -169,7 +183,10 @@ describe("a thread's replies", () => {
     api.threadReplies.mockResolvedValue({ messages: [reply("r1", 1)], has_older: false });
     const { result } = renderHook(() => useSpaceThread(baseOptions));
     await waitFor(() => expect(result.current.loading).toBe(false));
-    api.threadReplies.mockResolvedValue({ messages: [reply("r1", 1), reply("r2", 2)], has_older: false });
+    api.threadReplies.mockResolvedValue({
+      messages: [reply("r1", 1), reply("r2", 2)],
+      has_older: false,
+    });
     act(() => {
       window.dispatchEvent(new Event(spacesResyncEvent));
     });

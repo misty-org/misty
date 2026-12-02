@@ -9,8 +9,8 @@ const mocks = vi.hoisted(() => ({
   finish: vi.fn(),
 }));
 vi.mock("@/api/deployment/probe", () => ({ probeServer: mocks.probe }));
-vi.mock("@/features/account/api/api", () => ({ accountApi: { redeemSetupKeyOn: mocks.redeemOn } }));
-vi.mock("../sessions/use_account_store", () => ({
+vi.mock("@/features/account/api/api", () => ({ accountAPI: { redeemSetupKeyOn: mocks.redeemOn } }));
+vi.mock("@/features/account/sessions/use_account_store", () => ({
   accountRedeemSetupKey: mocks.redeem,
   accountFinishSetupKey: mocks.finish,
 }));

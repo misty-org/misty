@@ -448,6 +448,6 @@ mod platform {
     use super::*;
 
     pub(super) fn install(_app: &AppHandle, page: &Webview, _mount: &str) -> Result<(), String> {
-        kiri::engine::deny_permission_requests(page)
+        web_api::engine::deny_permission_requests(page)
     }
 }

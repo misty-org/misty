@@ -11,13 +11,16 @@ vi.mock("@/features/agents/runs/local-run/local_run_events", () => ({
     published.push({ runId, event }),
 }));
 
-import { localCollaborationApi } from "@/features/agents/plans/local_api";
-import { LocalToolRejected } from "../host";
-import { runStateTools } from "../run_state_tools";
+import { localCollaborationAPI } from "@/features/agents/plans/local_api";
+import { LocalToolRejected } from "@/features/agents/tools/host";
+import { runStateTools } from "@/features/agents/tools/run_state_tools";
 import { changeConversationState, readConversationState } from "./conversation_state";
 import { setRunStateAccount } from "./documents";
 import { rows } from "./fake_misty_db.test_support";
-import { forgetKnownRunsForTests, noteRunOwner as rememberRun } from "../run_contexts";
+import {
+  forgetKnownRunsForTests,
+  noteRunOwner as rememberRun,
+} from "@/features/agents/tools/run_contexts";
 
 const call = (
   name: string,
@@ -81,7 +84,7 @@ describe("conversation.ask_user", () => {
     void asked.then(() => (settled = true));
     await vi.advanceTimersByTimeAsync(5_000);
     expect(settled).toBe(false);
-    const { continuation, questionSet } = await localCollaborationApi.answer(
+    const { continuation, questionSet } = await localCollaborationAPI.answer(
       set.id,
       [{ selected: ["This one"] }],
       "chat",
@@ -103,7 +106,7 @@ describe("conversation.ask_user", () => {
     await vi.advanceTimersByTimeAsync(45_000);
     await expect(asked).resolves.toMatchObject({ status: "awaiting_answer", question_set: set.id });
     expect((await state()).questionSets[0]).toMatchObject({ state: "pending", handedOff: true });
-    const answered = await localCollaborationApi.answer(
+    const answered = await localCollaborationAPI.answer(
       set.id,
       [{ selected: ["Next one"], other: "and the week after" }],
       "chat",
@@ -112,7 +115,7 @@ describe("conversation.ask_user", () => {
       "My answers to your questions:\n- Scope: Next one; and the week after\n\nContinue the request above with these answers.",
     );
     await expect(
-      localCollaborationApi.answer(set.id, [{ selected: ["Next one"] }], "chat"),
+      localCollaborationAPI.answer(set.id, [{ selected: ["Next one"] }], "chat"),
     ).rejects.toThrow();
   });
 
@@ -120,7 +123,7 @@ describe("conversation.ask_user", () => {
     const asked = call("conversation.ask_user", { questions });
     const set = await answerAtOnce();
     await vi.advanceTimersByTimeAsync(44_000);
-    await localCollaborationApi.answer(set.id, [{ selected: ["This one"] }], "chat");
+    await localCollaborationAPI.answer(set.id, [{ selected: ["This one"] }], "chat");
     await vi.advanceTimersByTimeAsync(1_000);
     await expect(asked).resolves.toMatchObject({ status: "answered" });
     expect((await state()).questionSets[0]).toMatchObject({ continued: false });
@@ -207,7 +210,7 @@ describe("conversation.ask_user", () => {
       },
       result: undefined,
     }));
-    const result = await localCollaborationApi.answer(
+    const result = await localCollaborationAPI.answer(
       "question_old",
       [{ selected: ["A"] }],
       "chat",

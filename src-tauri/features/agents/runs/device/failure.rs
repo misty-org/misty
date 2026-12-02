@@ -66,7 +66,7 @@ pub fn model_call_failure(error: &CallError) -> DeviceCallFailure {
             };
         }
         CallError::Model(ModelError::Setup { code, detail }) => (0, Some((*code, detail.as_str()))),
-        CallError::Model(ModelError::Api { status, .. }) if (400..600).contains(status) => {
+        CallError::Model(ModelError::API { status, .. }) if (400..600).contains(status) => {
             (*status, None)
         }
         _ => (0, None),
@@ -109,7 +109,7 @@ mod tests {
 
     #[test]
     fn provider_failures_keep_only_a_status() {
-        let failure = model_call_failure(&CallError::Model(ModelError::Api {
+        let failure = model_call_failure(&CallError::Model(ModelError::API {
             status: 401,
             message: "secret echoed by provider".into(),
             retryable: false,
@@ -126,7 +126,7 @@ mod tests {
 
     #[test]
     fn a_status_that_is_not_a_failure_reads_as_none() {
-        let failure = model_call_failure(&CallError::Model(ModelError::Api {
+        let failure = model_call_failure(&CallError::Model(ModelError::API {
             status: 200,
             message: "in the stream".into(),
             retryable: false,

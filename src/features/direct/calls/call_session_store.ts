@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import type { PipCorner } from "@misty/ui";
-import { dmPath } from "../direct_data";
+import { dmPath } from "@/features/direct/direct_data";
 import type { ActiveCall } from "./call_store";
 import type { CallControls } from "./use_live_kit_call";
 import type { CallAgentPart } from "./UseCallAgent";

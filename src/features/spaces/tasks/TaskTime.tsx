@@ -23,7 +23,7 @@ import {
   notify,
   useNow,
 } from "@misty/ui";
-import { tasksApi } from "./tasks_api";
+import { tasksAPI } from "./tasks_api";
 import { PersonOrAgentFace, type TaskPeople } from "./TaskFace";
 import { who } from "./TaskConversation";
 import type { SpaceTask, TaskTimeEntry } from "./task_types";
@@ -47,7 +47,8 @@ function parseDuration(raw: string) {
   const text = raw.trim().toLowerCase();
   const hours = text.match(/(\d+(?:\.\d+)?)\s*h/);
   const minutes = text.match(/(\d+)\s*m/);
-  if (hours || minutes) return (hours ? Number(hours[1]) * 60 : 0) + (minutes ? Number(minutes[1]) : 0);
+  if (hours || minutes)
+    return (hours ? Number(hours[1]) * 60 : 0) + (minutes ? Number(minutes[1]) : 0);
   const plain = Number(text);
   return Number.isFinite(plain) && plain > 0 ? plain : 0;
 }
@@ -64,7 +65,9 @@ function TimeDialog({
   const start = entry ? new Date(entry.started_at) : new Date();
   const [day, setDay] = useState(dayString(start));
   const [length, setLength] = useState(
-    entry?.ended_at ? durationWords((new Date(entry.ended_at).getTime() - start.getTime()) / 1000) : "",
+    entry?.ended_at
+      ? durationWords((new Date(entry.ended_at).getTime() - start.getTime()) / 1000)
+      : "",
   );
   const [note, setNote] = useState(entry?.note ?? "");
   const [picking, setPicking] = useState(false);
@@ -170,7 +173,7 @@ export function TaskTime({
   const failed = (fallback: string) => (error: unknown) =>
     notify({ message: error instanceof Error ? error.message : fallback, tone: "error" });
   const toggleTimer = () =>
-    void (mine ? tasksApi.stopTimer(spaceId, task.id) : tasksApi.startTimer(spaceId, task.id)).then(
+    void (mine ? tasksAPI.stopTimer(spaceId, task.id) : tasksAPI.startTimer(spaceId, task.id)).then(
       onChanged,
       failed("The timer couldn't change."),
     );
@@ -199,10 +202,20 @@ export function TaskTime({
               key={entry.id}
               leading={<PersonOrAgentFace userId={entry.user_id} people={people} size="xs" />}
               label={entry.note || who(people, entry.user_id)}
-              description={entry.note ? who(people, entry.user_id) : dayLabel(dayString(new Date(entry.started_at)))}
+              description={
+                entry.note
+                  ? who(people, entry.user_id)
+                  : dayLabel(dayString(new Date(entry.started_at)))
+              }
               trailing={
-                <Text size="meta" tone={entry.ended_at ? "muted" : "default"} className="tabular-nums">
-                  {entry.ended_at ? durationWords(seconds(entry, now)) : `Running ${durationWords(seconds(entry, now))}`}
+                <Text
+                  size="meta"
+                  tone={entry.ended_at ? "muted" : "default"}
+                  className="tabular-nums"
+                >
+                  {entry.ended_at
+                    ? durationWords(seconds(entry, now))
+                    : `Running ${durationWords(seconds(entry, now))}`}
                 </Text>
               }
               menu={
@@ -214,7 +227,7 @@ export function TaskTime({
                       label="Delete"
                       danger
                       onSelect={() =>
-                        void tasksApi
+                        void tasksAPI
                           .deleteTime(spaceId, task.id, entry.id)
                           .then(onChanged, failed("The time couldn't be deleted."))
                       }
@@ -235,8 +248,12 @@ export function TaskTime({
           entry={editing === "new" ? undefined : editing}
           onSave={(startedAt, endedAt, note) =>
             (editing === "new"
-              ? tasksApi.logTime(spaceId, task.id, startedAt, endedAt, note)
-              : tasksApi.editTime(spaceId, task.id, editing.id, { started_at: startedAt, ended_at: endedAt, note })
+              ? tasksAPI.logTime(spaceId, task.id, startedAt, endedAt, note)
+              : tasksAPI.editTime(spaceId, task.id, editing.id, {
+                  started_at: startedAt,
+                  ended_at: endedAt,
+                  note,
+                })
             ).then(onChanged)
           }
           onClose={() => setEditing(null)}

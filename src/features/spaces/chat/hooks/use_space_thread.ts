@@ -1,15 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { spacesApi } from "../../api/api";
-import type { SpaceEvent, SpaceMember, SpaceMessage } from "../../api/dto/entities";
-import { expectOwnMentions, runOwnMentions } from "../mention_runs";
+import { spacesAPI } from "@/features/spaces/api/api";
+import type { SpaceEvent, SpaceMember, SpaceMessage } from "@/features/spaces/api/dto/entities";
+import { expectOwnMentions, runOwnMentions } from "@/features/spaces/chat/mention_runs";
 import {
   buildMessageSpans,
   mergeSpaceMessages,
   messageFromSpaceEvent,
   patchedBySpaceEvent,
   type MentionableAgent,
-} from "../use_space_message_spans_store";
-import { spacesResyncEvent } from "../../list/spaces_resync";
+} from "@/features/spaces/chat/use_space_message_spans_store";
+import { spacesResyncEvent } from "@/features/spaces/list/spaces_resync";
 import { isWindowViewing } from "./window_viewing";
 
 export function useSpaceThread(options: {
@@ -42,7 +42,7 @@ export function useSpaceThread(options: {
       return;
     }
     unreadWhileAway.current = false;
-    void spacesApi.markThreadRead(spaceId, rootId).catch(() => undefined);
+    void spacesAPI.markThreadRead(spaceId, rootId).catch(() => undefined);
   }, [spaceId, rootId]);
 
   useEffect(() => {
@@ -74,7 +74,7 @@ export function useSpaceThread(options: {
     loadingOlderRef.current = false;
     setError("");
     const load = () =>
-      spacesApi
+      spacesAPI
         .threadReplies(spaceId, rootId)
         .then(({ messages, has_older }) => {
           if (!active) return;
@@ -131,7 +131,7 @@ export function useSpaceThread(options: {
     loadingOlderRef.current = true;
     setLoadingOlder(true);
     try {
-      const page = await spacesApi.threadReplies(spaceId, rootId, oldest.seq);
+      const page = await spacesAPI.threadReplies(spaceId, rootId, oldest.seq);
       if (activeThreadRef.current !== threadKey) return false;
       setReplies((current) => mergeSpaceMessages(current, page.messages));
       setHasOlder(page.has_older && page.messages.length > 0);
@@ -161,7 +161,7 @@ export function useSpaceThread(options: {
       try {
         await current.beforeSend?.(content);
         const response = conversationId
-          ? await spacesApi.sendConversationMessage(
+          ? await spacesAPI.sendConversationMessage(
               spaceId,
               conversationId,
               content,
@@ -172,7 +172,7 @@ export function useSpaceThread(options: {
               "text",
               rootId,
             )
-          : await spacesApi.sendMessage(spaceId, content, [], [], "", nonce, rootId);
+          : await spacesAPI.sendMessage(spaceId, content, [], [], "", nonce, rootId);
         response.message.client_nonce ||= nonce;
         setReplies((list) => mergeSpaceMessages(list, [response.message]));
         runOwnMentions(response.message, current.agents, current.currentUser.id);

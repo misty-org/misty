@@ -1,5 +1,5 @@
 import { Pressable, Surface, Text } from "@misty/ui";
-import { settingSearchEntries } from "../device-preferences/registry";
+import { settingSearchEntries } from "@/features/settings/device-preferences/registry";
 import {
   preferenceSection,
   preferencesWithoutRows,
@@ -8,8 +8,8 @@ import {
   settingsGroups,
   settingsPage,
   settingsPageTitle,
-} from "../SettingsRegistry";
-import type { SettingsSection } from "../settings_types";
+} from "@/features/settings/SettingsRegistry";
+import type { SettingsSection } from "@/features/settings/settings_types";
 export interface SettingsSearchResult {
   key: string;
   label: string;

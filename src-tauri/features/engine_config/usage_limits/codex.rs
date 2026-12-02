@@ -57,20 +57,15 @@ fn command_for(program: &std::path::Path) -> tokio::process::Command {
 
 async fn read_through_app_server() -> Result<Value, CodexFailure> {
     use crate::host::AppServerError;
-    let program =
-        crate::support::find_program("codex").ok_or(CodexFailure::NotInstalled)?;
+    let program = crate::support::find_program("codex").ok_or(CodexFailure::NotInstalled)?;
     let mut command = command_for(&program);
-    command
-        .arg("app-server")
-        .envs(crate::support::child_env());
+    command.arg("app-server").envs(crate::support::child_env());
     let call = crate::host::host().codex_app_server_call;
     call(command, "account/rateLimits/read", READ_TIMEOUT)
         .await
         .map_err(|error| match error {
             AppServerError::NotInstalled => CodexFailure::NotInstalled,
-            AppServerError::Refused { message } => {
-                classify_error(&json!({ "message": message }))
-            }
+            AppServerError::Refused { message } => classify_error(&json!({ "message": message })),
             AppServerError::Failed(reason) => CodexFailure::Error(reason),
         })
 }

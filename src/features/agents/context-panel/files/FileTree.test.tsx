@@ -20,9 +20,11 @@ const api = vi.hoisted(() => ({
   pasteClipboard: vi.fn(),
   sendPath: vi.fn(),
 }));
-const db = await vi.hoisted(async () => (await import("@/tests/fake_device_settings")).fakeDeviceSettings());
+const db = await vi.hoisted(async () =>
+  (await import("@/tests/fake_device_settings")).fakeDeviceSettings(),
+);
 vi.mock("@/shared/platform/native_invoke", () => ({ invoke: db.invoke }));
-vi.mock("./files_api", () => ({ filesApi: api }));
+vi.mock("./files_api", () => ({ filesAPI: api }));
 vi.mock("./send_to_composer", () => ({ sendPathToComposer: api.sendPath }));
 vi.mock("./file_index", () => ({ useFileIndex: { getState: () => ({ invalidate: () => {} }) } }));
 vi.mock("./tree_preferences", async () => {
@@ -58,17 +60,40 @@ beforeEach(async () => {
   for (const fn of Object.values(api)) fn.mockReset();
   rootCounter += 1;
   root = `/repo${rootCounter}`;
-  api.listDir.mockImplementation(async (path: string) => listings[path.replace(root, "/repo")] ?? []);
+  api.listDir.mockImplementation(
+    async (path: string) => listings[path.replace(root, "/repo")] ?? [],
+  );
   api.gitTreeStatus.mockResolvedValue({ repositories: [], fileColors: {} });
   api.readFile.mockResolvedValue({ kind: "text", text: "", size: 0, mtimeMs: 0, truncated: false });
   api.clipboardSnapshot.mockResolvedValue({ paths: [], changeCount: null });
-  for (const fn of [api.createFile, api.createDir, api.rename, api.trash, api.reveal, api.openInBrowser])
+  for (const fn of [
+    api.createFile,
+    api.createDir,
+    api.rename,
+    api.trash,
+    api.reveal,
+    api.openInBrowser,
+  ])
     fn.mockResolvedValue(undefined);
   vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({
-    x: 0, y: 0, top: 0, left: 0, right: 300, bottom: 600, width: 300, height: 600, toJSON: () => ({}),
+    x: 0,
+    y: 0,
+    top: 0,
+    left: 0,
+    right: 300,
+    bottom: 600,
+    width: 300,
+    height: 600,
+    toJSON: () => ({}),
   } as DOMRect);
-  Object.defineProperty(HTMLElement.prototype, "offsetHeight", { configurable: true, get: () => 600 });
-  Object.defineProperty(HTMLElement.prototype, "offsetWidth", { configurable: true, get: () => 300 });
+  Object.defineProperty(HTMLElement.prototype, "offsetHeight", {
+    configurable: true,
+    get: () => 600,
+  });
+  Object.defineProperty(HTMLElement.prototype, "offsetWidth", {
+    configurable: true,
+    get: () => 300,
+  });
   useFilesStore.getState().setRoot(root);
 });
 afterEach(() => {
@@ -81,7 +106,9 @@ describe("FileTree", () => {
     view();
     expect(await screen.findByText("README.md")).toBeTruthy();
     fireEvent.click(row("README.md"));
-    await vi.waitFor(() => expect(useFilesStore.getState().activeFilePath).toBe(`${root}/README.md`));
+    await vi.waitFor(() =>
+      expect(useFilesStore.getState().activeFilePath).toBe(`${root}/README.md`),
+    );
     fireEvent.click(row("src"));
     expect(await screen.findByText("app.ts")).toBeTruthy();
     expect(useFilesStore.getState().selectedPath).toBe(`${root}/src`);
@@ -128,7 +155,9 @@ describe("FileTree", () => {
     expect((field as HTMLInputElement).value).toBe("README.md");
     fireEvent.change(field, { target: { value: "NOTES.md" } });
     fireEvent.click(screen.getByRole("button", { name: "Rename" }));
-    await vi.waitFor(() => expect(api.rename).toHaveBeenCalledWith(`${root}/README.md`, `${root}/NOTES.md`));
+    await vi.waitFor(() =>
+      expect(api.rename).toHaveBeenCalledWith(`${root}/README.md`, `${root}/NOTES.md`),
+    );
   });
 
   it("moves a folder to the trash after asking", async () => {
@@ -136,7 +165,9 @@ describe("FileTree", () => {
     await screen.findByText("README.md");
     fireEvent.contextMenu(row("src"));
     fireEvent.click(await screen.findByRole("menuitem", { name: "Move to trash" }));
-    expect(await screen.findByText("“src” and everything in it will be moved to the trash.")).toBeTruthy();
+    expect(
+      await screen.findByText("“src” and everything in it will be moved to the trash."),
+    ).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Move to trash" }));
     await vi.waitFor(() => expect(api.trash).toHaveBeenCalledWith(`${root}/src`));
   });
@@ -171,7 +202,11 @@ describe("FileTree", () => {
     await screen.findByText("app.ts");
     fireEvent.keyDown(screen.getByRole("tree"), { key: "ArrowLeft", altKey: true, shiftKey: true });
     await vi.waitFor(() => expect(screen.queryByText("app.ts")).toBeNull());
-    fireEvent.keyDown(screen.getByRole("tree"), { key: "ArrowRight", altKey: true, shiftKey: true });
+    fireEvent.keyDown(screen.getByRole("tree"), {
+      key: "ArrowRight",
+      altKey: true,
+      shiftKey: true,
+    });
     expect(await screen.findByText("app.ts")).toBeTruthy();
   });
 
@@ -203,7 +238,9 @@ describe("FileTree", () => {
 
   it("names a nested repository's branch and changes on its folder", async () => {
     const nested = `${root}-git`;
-    api.listDir.mockImplementation(async (path: string) => (path === nested ? [entry("lib", true)] : []));
+    api.listDir.mockImplementation(async (path: string) =>
+      path === nested ? [entry("lib", true)] : [],
+    );
     api.gitTreeStatus.mockResolvedValue({
       repositories: [{ path: `${nested}/lib`, branch: "main", changed: 2, untracked: 1 }],
       fileColors: {},

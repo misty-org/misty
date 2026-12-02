@@ -368,8 +368,7 @@ fn readers_keep_old_numbers_while_a_rebuild_is_open() {
     writer.execute_batch("BEGIN IMMEDIATE").unwrap();
     store::reset_cursors(&writer).unwrap();
     let reader = scratch.db();
-    let from =
-        crate::usage_stats::time::parse_iso_ms("2026-10-26T00:00:00Z").unwrap();
+    let from = crate::usage_stats::time::parse_iso_ms("2026-10-26T00:00:00Z").unwrap();
     let rows = store::aggregate(&reader, from, from + 86_400_000, false, 0).unwrap();
     assert_eq!(
         rows.len(),

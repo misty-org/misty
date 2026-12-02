@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ApiRequestError } from "@/api/client/errors";
+import { APIRequestError } from "@/api/client/errors";
+import type * as UiModule from "@misty/ui";
 
 const mocks = vi.hoisted(() => ({
   lookup: vi.fn(),
@@ -11,16 +12,16 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("./device_sign_in_api", () => ({
-  deviceSignInApi: { lookup: mocks.lookup, approve: mocks.approve, refuse: mocks.refuse },
+  deviceSignInAPI: { lookup: mocks.lookup, approve: mocks.approve, refuse: mocks.refuse },
   refreshSessions: mocks.refresh,
 }));
 vi.mock("@misty/ui", async (original) => ({
-  ...(await original<typeof import("@misty/ui")>()),
+  ...(await original<typeof UiModule>()),
   notify: mocks.notify,
 }));
 
-import { AuthContext } from "../sessions/auth_state";
-import type { AuthContextValue } from "../sessions/auth_session";
+import { AuthContext } from "@/features/account/sessions/auth_state";
+import type { AuthContextValue } from "@/features/account/sessions/auth_session";
 import { DeviceApprovalDialog } from "./DeviceApprovalDialog";
 import { openDeviceApproval, useDeviceApprovalStore } from "./device_approval_store";
 
@@ -86,7 +87,7 @@ describe("signing in another device with its code", () => {
     act(() => openDeviceApproval());
     const field = () => screen.getByLabelText("Code");
     fireEvent.change(field(), { target: { value: "BCDFGHJK" } });
-    mocks.lookup.mockRejectedValueOnce(new ApiRequestError("gone", 404));
+    mocks.lookup.mockRejectedValueOnce(new APIRequestError("gone", 404));
     fireEvent.submit(field().closest("form")!);
     await flush();
     expect(screen.getByText("That code is wrong or has expired.")).toBeTruthy();

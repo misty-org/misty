@@ -1,5 +1,8 @@
-import type { DisplayCapture } from "../../tutor/cursor/protocol";
-import type { LessonPayload, LessonSummaryPayload } from "../../tutor/lessons/lesson_types";
+import type { DisplayCapture } from "@/features/agents/tutor/cursor/protocol";
+import type {
+  LessonPayload,
+  LessonSummaryPayload,
+} from "@/features/agents/tutor/lessons/lesson_types";
 
 import type { AiInvocationState } from "./invocation_event_types";
 

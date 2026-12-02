@@ -16,7 +16,7 @@ import {
   OptionSelect,
 } from "@misty/ui";
 import { disk, type RenamePreview, type RenameRule } from "@/features/files";
-import { countText, messageOf } from "../format";
+import { countText, messageOf } from "@/features/spaces/file-manager/format";
 
 type RuleKind = RenameRule["kind"];
 

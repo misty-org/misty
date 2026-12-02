@@ -1,6 +1,6 @@
 import type { RefObject } from "react";
 import { FindBar } from "@misty/ui";
-import type { GlobalAiMessage } from "../../state/conversation_types";
+import type { GlobalAiMessage } from "@/features/agents/conversations/state/conversation_types";
 import { useConversationSearch } from "./use_conversation_search";
 
 const EMPTY: GlobalAiMessage[] = [];

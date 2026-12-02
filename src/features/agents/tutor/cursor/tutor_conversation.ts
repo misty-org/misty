@@ -1,11 +1,11 @@
 import type {
   GlobalAiConversation,
   GlobalAiMessage,
-} from "../../conversations/state/conversation_types";
-import { localChats } from "../../conversations/state/local_chats";
-import { newLocalConversation } from "../../conversations/state/local_conversation";
-import { useMistyStore } from "../../conversations/state/use_misty_store";
-import { homeSpaceOf } from "../../personal/agent_home_space";
+} from "@/features/agents/conversations/state/conversation_types";
+import { localChats } from "@/features/agents/conversations/state/local_chats";
+import { newLocalConversation } from "@/features/agents/conversations/state/local_conversation";
+import { useMistyStore } from "@/features/agents/conversations/state/use_misty_store";
+import { homeSpaceOf } from "@/features/agents/personal/agent_home_space";
 import { cursorAgent } from "./cursor_agent";
 
 export const tutorKeepMs = 24 * 60 * 60 * 1000;

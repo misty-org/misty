@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, renderHook, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type * as EnginesApiModule from "@/features/agents/engines/engines_api";
 
 const m = vi.hoisted(() => ({
   invoke: vi.fn(),
@@ -12,22 +13,29 @@ const m = vi.hoisted(() => ({
 }));
 
 vi.mock("@/native/invoke", () => ({ invoke: m.invoke }));
-vi.mock("../../../runs/invocations/capture_attachment", () => ({ captureAttachmentFromDataUrl: m.capture }));
-vi.mock("../../view/engine/EngineFastItem", () => ({ EngineFastItem: () => null }));
-vi.mock("../../../plans/permission_mode", () => ({ chooseEngineMode: m.chooseMode }));
+vi.mock("@/features/agents/runs/invocations/capture_attachment", () => ({
+  captureAttachmentFromDataUrl: m.capture,
+}));
+vi.mock("@/features/agents/conversations/view/engine/EngineFastItem", () => ({
+  EngineFastItem: () => null,
+}));
+vi.mock("@/features/agents/plans/permission_mode", () => ({ chooseEngineMode: m.chooseMode }));
 vi.mock("./composer_choices", () => ({
   useComposerChoices: { getState: () => ({ choose: m.choose }) },
   useModelEfforts: { getState: () => ({ remember: m.remember }) },
   rememberedEffort: () => undefined,
 }));
-vi.mock("./composer_vim", () => ({ useComposerVim: { getState: () => ({ toggle: m.vimToggle }) } }));
-vi.mock("../../../engines/engines_api", async (actual) => ({
-  ...(await actual<typeof import("../../../engines/engines_api")>()),
+vi.mock("./composer_vim", () => ({
+  useComposerVim: { getState: () => ({ toggle: m.vimToggle }) },
+}));
+vi.mock("@/features/agents/engines/engines_api", async (actual) => ({
+  ...(await actual<typeof EnginesApiModule>()),
   engineModels: m.engineModels,
 }));
 
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@misty/ui";
 import type { ReactNode } from "react";
+import type { EngineModel } from "@/features/agents/engines/engines_api";
 import {
   BrowserChip,
   captureRegionFile,
@@ -47,7 +55,7 @@ const Menu = (props: { children: ReactNode }) => (
 const openTrigger = (name: RegExp) =>
   fireEvent.pointerDown(screen.getByRole("button", { name }), { button: 0, pointerType: "mouse" });
 
-const models = [
+const models: EngineModel[] = [
   {
     id: "big",
     label: "Big model",
@@ -92,8 +100,13 @@ describe("engineModeItem", () => {
   });
 
   it("switches the chat's mode", async () => {
-    const item = engineModeItem({ conversationId: "c1", modes, current: modes[0], teaching: true })!;
-    render(<>{item.render!("label")}</>);
+    const item = engineModeItem({
+      conversationId: "c1",
+      modes,
+      current: modes[0],
+      teaching: true,
+    })!;
+    render(<>{item.render!("full")}</>);
     openTrigger(/Mode/);
     fireEvent.click(await screen.findByRole("menuitemradio", { name: "Auto" }));
     expect(m.chooseMode).toHaveBeenCalledWith("c1", modes[1], true);
@@ -109,7 +122,7 @@ describe("engineModeItem", () => {
 describe("vimItem", () => {
   it("shows the Vim mode and turns Vim keys off", async () => {
     expect(vimItem({ on: false, mode: "normal" })).toBeNull();
-    render(<>{vimItem({ on: true, mode: "insert" })!.render!("label")}</>);
+    render(<>{vimItem({ on: true, mode: "insert" })!.render!("full")}</>);
     expect(screen.getByText("Insert")).toBeTruthy();
     openTrigger(/Vim/);
     fireEvent.click(await screen.findByRole("menuitem", { name: "Turn off Vim keys" }));
@@ -130,7 +143,12 @@ describe("useEngineModels", () => {
 });
 
 describe("modelEffortItem", () => {
-  const base = { accountId: "acct", conversationId: "c1", engine: "claude", choices: { model: "", effort: "" } };
+  const base = {
+    accountId: "acct",
+    conversationId: "c1",
+    engine: "claude",
+    choices: { model: "", effort: "" },
+  };
 
   it("offers nothing for Misty itself", () => {
     expect(modelEffortItem({ ...base, engine: "misty" })).toBeNull();
@@ -156,13 +174,15 @@ describe("modelEffortItem", () => {
   });
 
   it("keeps a chosen model the engine didn't list, and says Default model with none", () => {
-    expect(modelEffortItem({ ...base, models, agentModel: "claude-custom-1" })!.label).toMatch(/custom/i);
+    expect(modelEffortItem({ ...base, models, agentModel: "claude-custom-1" })!.label).toMatch(
+      /custom/i,
+    );
     expect(modelEffortItem({ ...base, models: [] })!.label).toBe("Default model");
   });
 
   it("draws the model picker in the bar", () => {
     const item = modelEffortItem({ ...base, models })!;
-    const view = render(<>{item.render!("label")}</>);
+    const view = render(<>{item.render!("full")}</>);
     expect(view.container.textContent).toContain("Big model");
   });
 });

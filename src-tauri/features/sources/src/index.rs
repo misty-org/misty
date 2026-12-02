@@ -103,7 +103,8 @@ impl IndexJob {
                 ItemKind::Link => store::LINK,
                 ItemKind::Other => return Ok(walk::WalkFlow::Continue),
             };
-            let relative = store::relative(std::path::Path::new(""), step.relative).unwrap_or_default();
+            let relative =
+                store::relative(std::path::Path::new(""), step.relative).unwrap_or_default();
             marks.push((relative.clone(), away));
             batch.push(Seen {
                 path: relative,
