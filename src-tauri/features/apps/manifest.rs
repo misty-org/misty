@@ -14,6 +14,10 @@ pub enum Permission {
     Members,
     #[serde(rename = "calls")]
     Calls,
+    #[serde(rename = "agents")]
+    Agents,
+    #[serde(rename = "local")]
+    Local,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -54,6 +58,13 @@ pub struct NetworkHost {
     pub host: String,
     #[serde(default)]
     pub paid: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LocalServer {
+    pub name: String,
+    pub port: u16,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -112,6 +123,8 @@ pub struct AppManifest {
     pub platforms: Vec<Platform>,
     #[serde(default)]
     pub network: Vec<NetworkHost>,
+    #[serde(default)]
+    pub local_server: Option<LocalServer>,
     #[serde(default)]
     pub collab: Option<CollabKind>,
     #[serde(default, alias = "adapter")]
@@ -229,6 +242,16 @@ impl AppManifest {
             return Err(
                 "The app's network lists too many hosts, or one that isn't a host name.".into(),
             );
+        }
+        match (&self.local_server, self.permissions.contains(&Permission::Local)) {
+            (Some(server), true)
+                if server.port >= 1024
+                    && !server.name.trim().is_empty()
+                    && server.name.chars().count() <= MAX_MANIFEST_NAME => {}
+            (None, false) => {}
+            _ => {
+                return Err("An app that reaches a server on this computer asks for `local` and names the server and its port, 1024 or above.".into())
+            }
         }
         if self
             .license
@@ -350,5 +373,27 @@ mod tests {
         assert!(!valid_version("") && !valid_version(".hidden") && !valid_version("a/b"));
         assert!(safe_relative("a/b.js") && !safe_relative("a//b") && !safe_relative("a/../b"));
         assert!(!safe_relative("C:/x") && !safe_relative("a\\b") && !safe_relative(""));
+    }
+
+    #[test]
+    fn a_server_on_this_computer_is_named_and_asked_for_together() {
+        let local = |permissions: &str, server: &str| {
+            json(server).replace(r#""permissions":["files","chat.post"]"#, permissions)
+        };
+        let manifest = AppManifest::parse(
+            local(r#""permissions":["local"]"#, r#","local_server":{"name":"Tsunagu","port":6007}"#)
+                .as_bytes(),
+        )
+        .unwrap();
+        assert_eq!(manifest.local_server.map(|server| server.port), Some(6007));
+        for bad in [
+            local(r#""permissions":["local"]"#, ""),
+            local(r#""permissions":[]"#, r#","local_server":{"name":"Tsunagu","port":6007}"#),
+            local(r#""permissions":["local"]"#, r#","local_server":{"name":"Tsunagu","port":80}"#),
+            local(r#""permissions":["local"]"#, r#","local_server":{"name":" ","port":6007}"#),
+            local(r#""permissions":["local"]"#, r#","local_server":{"name":"Tsunagu","port":6007,"host":"10.0.0.1"}"#),
+        ] {
+            assert!(AppManifest::parse(bad.as_bytes()).is_err(), "{bad}");
+        }
     }
 }

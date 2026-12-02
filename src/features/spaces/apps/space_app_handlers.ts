@@ -15,6 +15,7 @@ import { createAppCalls } from "./app_calls";
 import { appRoute } from "./app_routes";
 import { watchAgentControl } from "./app_screen";
 import { appEntry } from "./third_party_apps";
+import { askSpaceAgent, spaceAgentsFor } from "./app_agent_asks";
 import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
 import { memberAgentsIn, useMemberAgents } from "@/features/spaces/list/member_agents";
 import { useSpaceRolesStore } from "@/features/spaces/roles/use_space_roles";
@@ -329,6 +330,9 @@ export function createSpaceAppHandlers(context: AppHostContext): HostHandlers {
           : `/dms/${encodeURIComponent(place.spaceId)}`,
       );
     },
+    "agents.list": async () => spaceAgentsFor(spaceId),
+    "agents.ask": async ({ agent_id: agentId, prompt, route }) =>
+      askSpaceAgent({ spaceId, appName, agentId, prompt, route }),
     "chat.notify": async ({ user_id: userId, text: words, route }) => {
       const person = text(userId, "The person");
       const said = text(typeof words === "string" ? words.trim() : words, "The notification");

@@ -169,8 +169,15 @@ function AgentMessageView(props: AgentMessageProps) {
             {props.steps?.map((step) => (
               <EarlierReply key={step.id} message={step} />
             ))}
-            {thinking ? <EngineThinking text={thinking} answering={answering} /> : null}
-            {shownProgress?.length ? <AgentProgress items={shownProgress} live={live} /> : null}
+            {shownProgress?.length ? (
+              <AgentProgress
+                items={shownProgress}
+                live={live}
+                thinking={thinking ? { text: thinking, answering } : undefined}
+              />
+            ) : thinking ? (
+              <EngineThinking text={thinking} answering={answering} />
+            ) : null}
             <EngineHelpers
               helpers={helpers}
               openId={openHelperId}

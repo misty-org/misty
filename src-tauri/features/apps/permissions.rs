@@ -30,6 +30,7 @@ pub fn required(kind: Kind, name: &str) -> Need {
         (Kind::Subscribe, FILE_ROOM) => Some(Files),
         (Kind::Call, "calls.join" | "calls.leave" | "calls.mute") => Some(Calls),
         (Kind::Subscribe, "calls.channels" | "calls.current") => Some(Calls),
+        (Kind::Call, "agents.list" | "agents.ask") => Some(Agents),
         _ => return Need::Unknown,
     };
     needed.map_or(Need::Nothing, Need::Permission)
@@ -200,6 +201,7 @@ mod tests {
         assert!(check(&session, "window-a", Kind::Subscribe, "files.watch").is_ok());
         assert!(check(&session, "window-a", Kind::Call, "members.list").is_err());
         assert!(check(&session, "window-a", Kind::Call, "chat.post").is_err());
+        assert!(check(&session, "window-a", Kind::Call, "agents.ask").is_err());
         assert!(check(&session, "window-a", Kind::Call, "route.navigate").is_ok());
         assert!(check(&session, "window-a", Kind::Subscribe, "theme").is_ok());
         assert!(check(&session, "window-a", Kind::Call, "shell.run").is_err());

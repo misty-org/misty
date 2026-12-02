@@ -30,6 +30,10 @@ import {
 } from "@misty/ui";
 import { Fold } from "./WorkGroup";
 import {
+  EngineThinking,
+  ThinkingStep,
+} from "@/features/agents/conversations/view/engine/EngineThinking";
+import {
   groupProgress,
   settleProgress,
   stepMeta,
@@ -69,8 +73,19 @@ export const kindIcons: Record<ToolKind, LucideIcon> = {
 type Entry =
   { type: "note"; key: string; text: string } | { type: "step"; key: string; step: ProgressStep };
 
-export function AgentProgress({ items, live = true }: { items: AiProgressItem[]; live?: boolean }) {
-  if (!items.length) return null;
+type Thinking = { text: string; answering: boolean };
+
+export function AgentProgress({
+  items,
+  live = true,
+  thinking,
+}: {
+  items: AiProgressItem[];
+  live?: boolean;
+  thinking?: Thinking;
+}) {
+  if (!items.length)
+    return thinking ? <EngineThinking text={thinking.text} answering={thinking.answering} /> : null;
   const steps = live ? items : (settleProgress(items) ?? items);
   const entries: Entry[] = groupProgress(steps).flatMap((group): Entry[] =>
     group.type === "note"
@@ -96,11 +111,19 @@ export function AgentProgress({ items, live = true }: { items: AiProgressItem[];
       {text}
     </Text>
   ));
+  const firstRun = parts.findIndex((part) => Array.isArray(part));
+  const thought =
+    thinking?.text.trim() ? (
+      <ThinkingStep text={thinking.text} answering={thinking.answering} />
+    ) : null;
   return (
     <div className="grid gap-2 py-1">
-      {parts.map((part) =>
+      {firstRun < 0 && thinking ? (
+        <EngineThinking text={thinking.text} answering={thinking.answering} />
+      ) : null}
+      {parts.map((part, index) =>
         Array.isArray(part) ? (
-          <Run key={part[0].key} steps={part} />
+          <Run key={part[0].key} steps={part} lead={index === firstRun ? thought : null} />
         ) : (
           <Text key={part.key} as="div" bare tone="default" className="w-full">
             <MistyMarkdown size="body">{part.text}</MistyMarkdown>
@@ -135,7 +158,7 @@ export function runningOutput(items: AiProgressItem[] | undefined): ReactNode {
   return running?.type === "tool" ? stepOutput({ ...running, attempts: 1 }) : null;
 }
 
-function Run({ steps }: { steps: StepEntry[] }) {
+function Run({ steps, lead }: { steps: StepEntry[]; lead?: ReactNode }) {
   const [open, setOpen] = useState(false);
   const stepsId = useId();
   const pictures = picturesOf(steps.map((entry) => entry.step));
@@ -150,6 +173,7 @@ function Run({ steps }: { steps: StepEntry[] }) {
       />
       <Fold id={stepsId} open={open} onReveal={() => setOpen(true)}>
         <ToolList label="Steps">
+          {lead}
           {exploreGroups(steps).map((item) =>
             item.type === "explore" ? (
               <Explore key={item.key} steps={item.steps} />

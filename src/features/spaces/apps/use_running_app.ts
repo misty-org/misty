@@ -32,6 +32,7 @@ export interface AppManifest {
   license?: string;
   platforms?: ("macos" | "windows" | "linux")[];
   network?: { host: string; paid?: boolean }[];
+  local_server?: { name: string; port: number };
   collab?: "room" | "integration";
   integration?: string;
 }
