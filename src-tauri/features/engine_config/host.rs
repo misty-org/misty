@@ -34,6 +34,7 @@ pub struct Host {
     pub command_for: fn(&Path) -> tokio::process::Command,
     pub engine_bin: fn(&AppSettings, &str) -> String,
     pub installed: fn(&str) -> bool,
+    pub engine_busy: fn(&str) -> bool,
     pub codex_home: fn() -> PathBuf,
     pub codex_plugin_skills_dirs: fn(&Path) -> Vec<(PathBuf, &'static str)>,
     pub unpack_bundle: fn(BundleFile) -> Pending<Result<PathBuf, String>>,
@@ -59,6 +60,10 @@ pub(crate) fn host() -> &'static Host {
 #[cfg(test)]
 pub(crate) fn host() -> &'static Host {
     HOST.get().unwrap_or(&tests::BARE)
+}
+
+pub(crate) fn engine_busy(engine: &str) -> bool {
+    (host().engine_busy)(engine)
 }
 
 pub(crate) fn version() -> &'static str {
@@ -129,6 +134,7 @@ mod tests {
         command_for: |path| tokio::process::Command::new(path),
         engine_bin: |_, engine| engine.to_string(),
         installed: |_| false,
+        engine_busy: |_| false,
         codex_home: || home("CODEX_HOME", ".codex"),
         codex_plugin_skills_dirs: plugin_skills_dirs,
         unpack_bundle: |_| Box::pin(async { Err("No registry in tests.".to_string()) }),

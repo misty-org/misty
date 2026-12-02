@@ -141,6 +141,10 @@ function answer(command: string, args?: Record<string, unknown>): unknown {
       return null;
     case "engine_cli_update":
       return { ok: true };
+    case "engine_cli_update_when_idle":
+      return null;
+    case "engine_cli_update_states":
+      return [];
     default:
       unknown.add(command);
       return null;

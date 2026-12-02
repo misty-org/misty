@@ -4,7 +4,7 @@ import { useWorkspaceRecoveryRetry } from "@/features/app-windows";
 import { SpacesRealtimeBridge } from "@/features/spaces/SpacesRealtimeBridge";
 import { LoadingScreen } from "@misty/ui";
 import { AgentExecutionSurface, defaultChoices, useEnginesList } from "@/features/agents";
-import { UpdateNotices } from "@/features/updater/UpdateNotices";
+import { SignedOutUpdateCheck, UpdateNotices } from "@/features/updater/UpdateNotices";
 import { EngineUpdatesPrompt } from "@/features/engine-config/clis";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { Navigate, useLocation } from "react-router-dom";
@@ -106,6 +106,7 @@ export function AppFrameLayout() {
         <Suspense fallback={null}>
           <DesktopLayout getRouteId={desktopRouteIdFromPath} />
         </Suspense>
+        <SignedOutUpdateCheck />
         {leavingScreen}
       </>
     );

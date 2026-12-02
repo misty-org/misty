@@ -62,6 +62,10 @@ pub(crate) fn wants(body: &Value) -> bool {
     body["engine"]["id"].as_str().is_some_and(super::is_engine)
 }
 
+pub(crate) fn engine_busy(engine: &str) -> bool {
+    live().values().any(|run| run.engine == engine && !run.parked)
+}
+
 pub(crate) fn is_live(run_id: &str) -> bool {
     live().get(run_id).is_some_and(|run| !run.parked)
 }
@@ -212,6 +216,7 @@ async fn launch(app: &AppHandle, run_id: String, body: Value, warming: bool) -> 
         .ok_or("That engine has no adapter.")?
         .to_string();
     let state = support::state().ok_or_else(super::not_ready)?;
+    let _starting = crate::engine_config::cli_lifecycle::background_update::starting(&engine).await;
     if let Err(error) = crate::engine_config::cli_lifecycle::upkeep::ensure_minimum(&engine).await {
         eprintln!("[engines] updating {engine} before the run failed: {error}");
     }

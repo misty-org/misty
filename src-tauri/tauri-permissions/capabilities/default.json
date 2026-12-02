@@ -47,7 +47,6 @@
     "core:event:default",
     "deep-link:default",
     "dialog:allow-message",
-    "updater:default",
     {
       "identifier": "opener:allow-open-url",
       "allow": [

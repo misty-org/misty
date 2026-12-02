@@ -91,8 +91,8 @@ export const accountAPI = {
     }),
   updateUsername: (username: string) =>
     requestJson<{ username: string }>("PUT", "/me/username", { username }),
-  avatar: async () => {
-    const response = await accountAvatarRequest("GET");
+  avatar: async (version?: number) => {
+    const response = await accountAvatarRequest("GET", undefined, "/me/avatar", version);
     return response.blob();
   },
   uploadAvatar: async (png: Blob) => {
@@ -174,6 +174,7 @@ async function accountAvatarRequest(
   method: "GET" | "PUT" | "DELETE",
   png?: Blob,
   path: "/me/avatar" | "/me/banner" = "/me/avatar",
+  version?: number,
 ): Promise<Response> {
   const accountGeneration = readAPISessionGeneration();
   const apiBase = await resolveRequiredAccountAPIBase();
@@ -182,7 +183,7 @@ async function accountAvatarRequest(
   assertAccountGeneration(accountGeneration);
   const headers = addRequestCorrelation(requestHeaders(undefined, token) ?? new Headers());
   if (png) headers.set("Content-Type", "image/png");
-  const response = await httpRequest(`${apiBase}${path}`, {
+  const response = await httpRequest(`${apiBase}${path}${version ? `?v=${version}` : ""}`, {
     method,
     headers,
     body: png,

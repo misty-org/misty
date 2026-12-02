@@ -12,6 +12,7 @@ const appPageTitles = new Map<string, string>([
   [routes.register, "Misty - Register"],
   [routes.welcome, "Misty"],
   [routes.setup, "Misty - Setup"],
+  [routes.update, "Misty - Update"],
 ]);
 
 export function AppPagesLayout() {

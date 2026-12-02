@@ -256,6 +256,8 @@ macro_rules! with_more_commands {
             crate::engine_config::cli_lifecycle::sign_in::engine_cli_sign_in_code,
             crate::engine_config::cli_lifecycle::sign_in::engine_cli_sign_in_resize,
             crate::engine_config::cli_lifecycle::sign_in::engine_cli_sign_in_write,
+            crate::engine_config::cli_lifecycle::background_update::engine_cli_update_when_idle,
+            crate::engine_config::cli_lifecycle::background_update::engine_cli_update_states,
             crate::engine_config::cli_lifecycle::engine_cli_remove,
             crate::engine_config::cli_lifecycle::engine_cli_status,
             crate::engine_config::cli_lifecycle::engine_cli_update,

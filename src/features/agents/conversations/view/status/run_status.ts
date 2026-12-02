@@ -1,6 +1,7 @@
 // Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong).
 import type { AiProgressItem } from "@/features/agents/runs/invocations/invocation_types";
 import {
+  stepArgs,
   stepTarget,
   toolParts,
   type ProgressTool,
@@ -27,7 +28,7 @@ export function liveStep(reply: GlobalAiMessage | undefined): string | undefined
   const running = [...(reply.progress ?? [])]
     .reverse()
     .find((item): item is ProgressTool => item.type === "tool" && item.state === "running");
-  if (running) return `${toolParts(running.name, true).verb} ${stepTarget(running)}`.trim();
+  if (running) return `${toolParts(running.name, true, stepArgs(running)).verb} ${stepTarget(running)}`.trim();
   return reply.activity && !/^[a-z_]+$/.test(reply.activity) ? reply.activity : undefined;
 }
 

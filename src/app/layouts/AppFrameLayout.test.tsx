@@ -58,6 +58,7 @@ vi.mock("@/features/engine-config/clis", async (importOriginal) => ({
 vi.mock("@/features/updater/UpdateNotices", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   UpdateNotices: () => <div data-testid="update-notices" />,
+  SignedOutUpdateCheck: () => null,
 }));
 
 import { AppFrameLayout } from "./AppFrameLayout";

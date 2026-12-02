@@ -10,6 +10,7 @@ import {
   CliUpdateDialog,
   refreshCliStatus,
   SignInButton,
+  updateEnginesWhenIdle,
   SignInDialog,
   hasCliUpdate,
   uninstallText,
@@ -74,7 +75,9 @@ export function EngineTile({
 type SignInAsk = { provider?: string; signOut?: boolean };
 
 function useEngine(engine: CatalogEngine) {
-  const { status, signIn, loading, updating, refresh } = useCliVersionStatus(engine.id);
+  const { status, signIn, loading, updating, waiting, error, refresh } = useCliVersionStatus(
+    engine.id,
+  );
   const flow = useCliUpdateFlow(engine.id, { onSuccess: () => void listEngines() });
   const [signingIn, setSigningIn] = useState<SignInAsk | null>(null);
   const installed = status?.installed === true;
@@ -85,17 +88,29 @@ function useEngine(engine: CatalogEngine) {
     engine.install.route !== "none" &&
     (status === null || status.updateKind !== null);
   const canUpdate = installed && hasCliUpdate(status);
+  const failed = canUpdate && !updating && error !== null;
   const signedOut = installed && signIn?.signedIn === false;
+  const updateNow = () => void updateEnginesWhenIdle([engine.id]);
   let action: BarAction | null = null;
   if (canInstall)
     action = { label: "Get", variant: "get", disabled: busy, onClick: () => void flow.begin() };
-  else if (canUpdate)
-    action = { label: "Update", variant: "get", disabled: busy, onClick: () => void flow.begin() };
+  else if (canUpdate && !updating)
+    action = {
+      label: "Update",
+      variant: "get",
+      disabled: busy || waiting,
+      onClick: updateNow,
+    };
   let line = installed ? "Ready" : "Not installed";
   let state: "on" | "waiting" | "off" = installed ? "on" : "off";
   if (updating) {
     line = installed ? "Updating" : "Installing";
     state = "waiting";
+  } else if (failed) {
+    line = "Couldn't update";
+    state = "off";
+  } else if (waiting) {
+    line = "Updates once its runs end";
   } else if (signedOut) {
     line = "Signed out";
     state = "off";
@@ -118,12 +133,15 @@ function useEngine(engine: CatalogEngine) {
     installed,
     busy,
     updating,
+    waiting,
+    failed,
+    error,
     canUpdate,
     signedOut,
     action,
     line,
     state,
-    flow,
+    updateNow,
     refresh,
     setSigningIn,
     dialogs,
@@ -131,6 +149,15 @@ function useEngine(engine: CatalogEngine) {
 }
 
 type EngineState = ReturnType<typeof useEngine>;
+
+function updateText(state: EngineState) {
+  const latest = state.status?.latestVersion ? versionText(state.status.latestVersion) : null;
+  if (state.updating) return latest ? `Updating to ${latest}` : "Updating";
+  if (!state.canUpdate || !latest) return "Up to date";
+  if (state.failed) return `Couldn't update to ${latest}: ${state.error}`;
+  if (state.waiting) return `${latest} is out, and updates once its runs end`;
+  return `${latest} is out`;
+}
 
 function EngineAction({
   engine,
@@ -301,18 +328,15 @@ function EngineSheetBody({ engine, onClose }: { engine: CatalogEngine; onClose: 
           ) : null}
           <SettingsRow
             label={version ? `Version ${version}` : "Version"}
-            description={
-              state.canUpdate && state.status?.latestVersion
-                ? `${versionText(state.status.latestVersion)} is out`
-                : "Up to date"
-            }
+            description={updateText(state)}
           >
             <Button
               size="sm"
-              disabled={state.busy}
-              onClick={() => (state.canUpdate ? void state.flow.begin() : state.refresh())}
+              widthOf={["Check for updates", "Update", "Try again"]}
+              disabled={state.busy || state.waiting}
+              onClick={state.canUpdate ? state.updateNow : state.refresh}
             >
-              {state.canUpdate ? "Update" : "Check for updates"}
+              {state.failed ? "Try again" : state.canUpdate ? "Update" : "Check for updates"}
             </Button>
           </SettingsRow>
         </SettingsSection>

@@ -1,167 +1,100 @@
-import { reserveMistyUpdate } from "@/features/app-windows";
 import { getVersion } from "@tauri-apps/api/app";
-import { relaunch } from "@/shared/platform/relaunch";
-import { check, type Update } from "@tauri-apps/plugin-updater";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 
+import { routes } from "@/app/shell/routes";
 import { DesktopSettingsRow } from "@/features/settings/desktop";
 import { SystemErrorNotice } from "@/shared/platform/system_errors";
 import { hasTauriInternals } from "@/shared/platform/tauri";
-import { Button, Progress } from "@misty/ui";
-import { rememberReleaseNotes } from "./release_notes";
+import { Button } from "@misty/ui";
 import { onUpdateCheckRequest } from "./update_check_request";
+import { isNoReleaseError, readableUpdateError } from "./update_progress";
 import {
-  applyUpdateProgress,
-  EMPTY_UPDATE_PROGRESS,
-  isNoReleaseError,
-  readableUpdateError,
-  type UpdateProgress,
-} from "./update_progress";
+  checkSelfUpdate,
+  followSelfUpdate,
+  useSelfUpdate,
+  type SelfUpdateState,
+} from "./self_update";
 
-type UpdateState =
-  "idle" | "checking" | "available" | "current" | "noRelease" | "installing" | "error";
+function statusOf(update: SelfUpdateState): string {
+  switch (update.phase) {
+    case "checking":
+      return "";
+    case "current":
+      return "You’re up to date";
+    case "available":
+    case "downloading":
+    case "ready":
+      return `Version ${update.version ?? ""} is available`;
+    case "failed":
+      if (isNoReleaseError(update.error)) return "No release has been published yet";
+      return update.version ? `Version ${update.version} couldn't update` : "The last check failed";
+    default:
+      return "Not checked";
+  }
+}
 
 export function DesktopUpdaterSettings() {
-  const updateRef = useRef<Update | null>(null);
-  const busyRef = useRef(false);
+  const update = useSelfUpdate();
+  const navigate = useNavigate();
   const [version, setVersion] = useState("0.1.0");
-  const [state, setState] = useState<UpdateState>("idle");
-  const [availableVersion, setAvailableVersion] = useState("");
-  const [error, setError] = useState("");
-  const [progress, setProgress] = useState<UpdateProgress>(EMPTY_UPDATE_PROGRESS);
   const supported = hasTauriInternals();
 
-  const releaseUpdate = useCallback(async () => {
-    const update = updateRef.current;
-    updateRef.current = null;
-    if (update) await update.close().catch(() => undefined);
+  useEffect(() => {
+    followSelfUpdate();
+    return onUpdateCheckRequest(() => void checkSelfUpdate());
   }, []);
-
-  const checkForUpdates = useCallback(async () => {
-    if (!supported || busyRef.current) return;
-    busyRef.current = true;
-    await releaseUpdate();
-    setState("checking");
-    setError("");
-    try {
-      const nextUpdate = await check({ timeout: 30_000 });
-      if (!nextUpdate) {
-        setAvailableVersion("");
-        setState("current");
-        return;
-      }
-      updateRef.current = nextUpdate;
-      setAvailableVersion(nextUpdate.version);
-      setState("available");
-    } catch (cause) {
-      if (isNoReleaseError(cause)) {
-        setState("noRelease");
-        return;
-      }
-      setError(readableUpdateError(cause));
-      setState("error");
-    } finally {
-      busyRef.current = false;
-    }
-  }, [releaseUpdate, supported]);
-
-  useEffect(() => onUpdateCheckRequest(() => void checkForUpdates()), [checkForUpdates]);
 
   useEffect(() => {
     if (!supported) return;
     void getVersion()
       .then(setVersion)
       .catch(() => undefined);
-    return () => {
-      void releaseUpdate();
-    };
-  }, [releaseUpdate, supported]);
+  }, [supported]);
 
-  async function installUpdate() {
-    const update = updateRef.current;
-    if (!update || busyRef.current) return;
-    busyRef.current = true;
-    setState("installing");
-    setError("");
-    setProgress(EMPTY_UPDATE_PROGRESS);
-    let releaseUpdate = () => {};
-    try {
-      releaseUpdate = reserveMistyUpdate();
-      rememberReleaseNotes(update);
-      await update.downloadAndInstall((event) => {
-        setProgress((current) => applyUpdateProgress(current, event));
-      });
-      await relaunch();
-    } catch (cause) {
-      setError(readableUpdateError(cause));
-      setState("error");
-      busyRef.current = false;
-    } finally {
-      releaseUpdate();
-    }
-  }
-
-  const status =
-    state === "checking"
-      ? ""
-      : state === "current"
-        ? "You’re up to date"
-        : state === "noRelease"
-          ? "No release has been published yet"
-          : state === "available" || state === "installing"
-            ? `Version ${availableVersion} is ready`
-            : state === "error"
-              ? "The last check failed"
-              : "Not checked";
-  const updateNote = supported ? status : "Updates come with packaged builds";
+  const failure =
+    update.phase === "failed" && !isNoReleaseError(update.error)
+      ? readableUpdateError(update.error)
+      : "";
+  const status = supported ? statusOf(update) : "Updates come with packaged builds";
+  const found =
+    update.phase !== "current" && update.phase !== "checking" && Boolean(update.version);
 
   return (
-    <>
-      <DesktopSettingsRow
-        label="Version"
-        description={
-          updateNote
-            ? `${version}, ${updateNote.charAt(0).toLowerCase()}${updateNote.slice(1)}`
-            : version
-        }
-      >
-        <div className="grid w-full max-w-sm justify-items-end gap-2 max-[836px]:justify-items-start">
-          <div className="flex min-w-0 items-center justify-end gap-2">
-            {state === "error" ? (
-              <SystemErrorNotice
-                error={error}
-                scope="settings:updates"
-                title="Misty update needs attention"
-              />
-            ) : null}
-            {state === "available" || state === "installing" ? (
-              <Button
-                type="button"
-                disabled={state === "installing"}
-                onClick={() => void installUpdate()}
-              >
-                Install and restart
-              </Button>
-            ) : (
-              <Button
-                type="button"
-                variant="secondary"
-                disabled={!supported || state === "checking"}
-                onClick={() => void checkForUpdates()}
-              >
-                Check now
-              </Button>
-            )}
-          </div>
-          {state === "installing" && progress.percent !== null ? (
-            <Progress
-              aria-label="Update download progress"
-              className="h-1.5 w-full"
-              value={progress.percent}
-            />
-          ) : null}
-        </div>
-      </DesktopSettingsRow>
-    </>
+    <DesktopSettingsRow
+      label="Version"
+      description={
+        status ? `${version}, ${status.charAt(0).toLowerCase()}${status.slice(1)}` : version
+      }
+    >
+      <div className="flex min-w-0 items-center justify-end gap-2">
+        {failure ? (
+          <SystemErrorNotice
+            error={failure}
+            scope="settings:updates"
+            title="Misty update needs attention"
+          />
+        ) : null}
+        {found ? (
+          <Button
+            type="button"
+            widthOf={["Update", "Check now"]}
+            onClick={() => navigate(routes.update, { state: { from: routes.agents } })}
+          >
+            Update
+          </Button>
+        ) : (
+          <Button
+            type="button"
+            variant="secondary"
+            widthOf={["Update", "Check now"]}
+            disabled={!supported || update.phase === "checking"}
+            onClick={() => void checkSelfUpdate()}
+          >
+            Check now
+          </Button>
+        )}
+      </div>
+    </DesktopSettingsRow>
   );
 }

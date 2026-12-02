@@ -8,11 +8,17 @@ export const routes = {
   settings: "/settings",
   setup: "/setup",
   signIn: "/signin",
+  update: "/update",
   welcome: "/welcome",
 } as const;
 
 export function isSignedOutPath(pathname: string): boolean {
-  return pathname === routes.welcome || pathname === routes.signIn || pathname === routes.register;
+  return (
+    pathname === routes.welcome ||
+    pathname === routes.signIn ||
+    pathname === routes.register ||
+    pathname === routes.update
+  );
 }
 
 export function isAuthPath(pathname: string): boolean {

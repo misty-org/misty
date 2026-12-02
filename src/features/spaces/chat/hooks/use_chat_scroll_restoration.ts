@@ -1,4 +1,4 @@
-import { useCallback, useLayoutEffect, useRef, type UIEventHandler } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, type UIEventHandler } from "react";
 
 const storagePrefix = "misty.chat-scroll.v1:";
 const bottomThreshold = 48;
@@ -32,16 +32,27 @@ function readPosition(key: string): ChatScrollPosition | undefined {
   }
 }
 
-function writePosition(key: string, element: HTMLDivElement) {
+function rememberPosition(key: string, element: HTMLDivElement) {
   const distanceFromBottom = element.scrollHeight - element.clientHeight - element.scrollTop;
   const position = {
     scrollTop: Math.max(0, element.scrollTop),
     atBottom: distanceFromBottom <= bottomThreshold,
   };
   positions.set(key, position);
+  return position;
+}
+
+function persistPosition(key: string) {
+  const position = positions.get(key);
+  if (!position) return;
   try {
     window.sessionStorage.setItem(storagePrefix + key, JSON.stringify(position));
   } catch {}
+}
+
+function writePosition(key: string, element: HTMLDivElement) {
+  const position = rememberPosition(key, element);
+  persistPosition(key);
   return position;
 }
 
@@ -73,15 +84,25 @@ export function useChatScrollRestoration(options: ChatScrollRestorationOptions) 
   const onReachTopRef = useRef(options.onReachTop);
   onReachTopRef.current = options.onReachTop;
 
+  const nearTopRef = useRef(false);
+
   const onScroll = useCallback<UIEventHandler<HTMLDivElement>>(
     (event) => {
       const element = event.currentTarget;
-      atBottomRef.current = writePosition(key, element).atBottom;
-      if (restoredKeyRef.current === key && element.scrollTop <= topThreshold)
-        onReachTopRef.current?.();
+      atBottomRef.current = rememberPosition(key, element).atBottom;
+      const nearTop = element.scrollTop <= topThreshold;
+      const reached = nearTop && !nearTopRef.current;
+      nearTopRef.current = nearTop;
+      if (reached && restoredKeyRef.current === key) onReachTopRef.current?.();
     },
     [key],
   );
+
+  useEffect(() => {
+    const persist = () => persistPosition(key);
+    window.addEventListener("pagehide", persist);
+    return () => window.removeEventListener("pagehide", persist);
+  }, [key]);
 
   useLayoutEffect(() => {
     if (scrollRef.current) scrollRef.current.style.overflowAnchor = "none";
@@ -139,6 +160,7 @@ export function useChatScrollRestoration(options: ChatScrollRestorationOptions) 
       }
     };
     settle();
+    nearTopRef.current = false;
     const firstId = options.messages[0]?.id;
     const offset = firstId ? contentOffset(element, firstId) : undefined;
     anchorRef.current = firstId && offset !== undefined ? { key, id: firstId, offset } : null;

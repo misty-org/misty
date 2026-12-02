@@ -113,11 +113,16 @@
       pointed = true;
       answer("misty:webmcp-point", { call, x: spot.x, y: spot.y, doing: typeof what === "string" ? what : undefined });
     };
+    const rest = () => {
+      if (!call) return;
+      pointed = true;
+      answer("misty:webmcp-point", { call, rest: true });
+    };
     const fallback = () => {
       if (call && asked.quiet !== true && !pointed) point(workspace(), doing);
     };
     const timer = setTimeout(fallback, POINT_AFTER_MS);
-    return { point, finish: () => { clearTimeout(timer); fallback(); } };
+    return { point, rest, finish: () => { clearTimeout(timer); fallback(); } };
   };
 
   const calls = new Map();
@@ -144,16 +149,18 @@
         signal: controller.signal,
         agent: asked.agent || null,
         point: pointer.point,
+        rest: pointer.rest,
         fast: asked.fast === true,
       });
       if (typeof result === "string") { try { result = JSON.parse(result); } catch {} }
+      pointer.finish();
       answer("misty:webmcp-result", { id: asked.id, ok: true, result: result === undefined ? null : result });
     } catch (error) {
+      pointer.finish();
       answer("misty:webmcp-result", { id: asked.id, ok: false, error: String(error?.message || error) });
     } finally {
       calls.delete(asked.id);
       callEnded();
-      pointer.finish();
     }
   });
   document.addEventListener("misty:webmcp-cancel", (event: CustomEvent) => {

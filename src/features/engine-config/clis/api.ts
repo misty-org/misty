@@ -49,7 +49,15 @@ interface CliUpdateProgressEvent {
   exitOk: boolean | null;
 }
 
+export interface CliBackgroundUpdateState {
+  engine: string;
+  phase: "waiting" | "updating" | "done" | "failed";
+  error: string | null;
+  status: CliVersionStatus | null;
+}
+
 const CLI_UPDATE_PROGRESS_EVENT = "engine-cli://update-progress";
+const CLI_BACKGROUND_UPDATE_EVENT = "engine-cli://background-update";
 
 export const cliAPI = {
   status: (engine: string) => invoke<CliVersionStatus>("engine_cli_status", { engine }),
@@ -58,7 +66,19 @@ export const cliAPI = {
     invoke<CliUpdateResult>("engine_cli_update", { engine, runId }),
   signedIn: (engine: string) => invoke<CliSignInStatus>("engine_cli_signed_in", { engine }),
   remove: (engine: string) => invoke<void>("engine_cli_remove", { engine }),
+  updateWhenIdle: (engines: readonly string[]) =>
+    invoke<void>("engine_cli_update_when_idle", { engines }),
+  updateStates: () => invoke<CliBackgroundUpdateState[]>("engine_cli_update_states"),
 };
+
+export function listenCliBackgroundUpdates(
+  onState: (state: CliBackgroundUpdateState) => void,
+): Promise<UnlistenFn> {
+  if (!hasTauriInternals()) return Promise.resolve(() => {});
+  return listen<CliBackgroundUpdateState>(CLI_BACKGROUND_UPDATE_EVENT, (event) =>
+    onState(event.payload),
+  );
+}
 
 export function listenCliUpdateProgress(
   onEvents: (events: CliUpdateProgressEvent[]) => void,

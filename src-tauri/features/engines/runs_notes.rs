@@ -4,6 +4,14 @@ use super::bridge::RunNote;
 use super::*;
 
 pub(super) fn note(run_id: &str, note: RunNote) {
+    let settles = matches!(note, RunNote::Parked | RunNote::Warm | RunNote::Ended);
+    noted(run_id, note);
+    if settles {
+        crate::engine_config::cli_lifecycle::background_update::runs_changed();
+    }
+}
+
+fn noted(run_id: &str, note: RunNote) {
     match note {
         RunNote::Session(session) => {
             let companion = |run: &LiveRun| {

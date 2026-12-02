@@ -171,6 +171,6 @@ export function accountFetchBanner(): Promise<Blob> {
   return accountAPI.banner();
 }
 
-export function accountFetchAvatar(): Promise<Blob> {
-  return accountAPI.avatar();
+export function accountFetchAvatar(version?: number): Promise<Blob> {
+  return accountAPI.avatar(version);
 }

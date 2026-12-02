@@ -55,6 +55,7 @@ const textOf = (content: unknown[] | undefined) =>
 const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 const PAGE_TOOL_LIMIT_MS = 120_000;
+const CALL_LINGER_MS = 5000;
 const FILE_FORMAT = "misty-file";
 
 const schemaOf = (value: unknown) =>
@@ -114,9 +115,32 @@ export function offerAppTools(options: {
   const stopServing = serveAppTools();
   const stopWatchingPage = options.page?.onTools(() => reoffer());
   const pageCalls = new Map<string, { runId: string; agentId: string; name: string }>();
+  const settling = new Map<string, number>();
+  const resting = new Set<string>();
+  const settle = (agentId: string) => {
+    window.clearTimeout(settling.get(agentId));
+    settling.set(
+      agentId,
+      window.setTimeout(() => {
+        settling.delete(agentId);
+        const acting = [...pageCalls].some(
+          ([callId, call]) => call.agentId === agentId && !resting.has(callId),
+        );
+        if (!live || acting) return;
+        useAppControl.getState().callEnded(session, agentId);
+      }, CALL_LINGER_MS),
+    );
+  };
   const stopPointing = options.page?.onPoint((spot) => {
     const call = pageCalls.get(spot.call);
     if (!call || !live) return;
+    if (spot.rest) {
+      resting.add(spot.call);
+      return settle(call.agentId);
+    }
+    resting.delete(spot.call);
+    window.clearTimeout(settling.get(call.agentId));
+    settling.delete(call.agentId);
     useAppControl.getState().point(session, {
       agentId: call.agentId,
       name: call.name,
@@ -201,6 +225,8 @@ export function offerAppTools(options: {
         } finally {
           signal.removeEventListener("abort", cancel);
           pageCalls.delete(callId);
+          resting.delete(callId);
+          settle(agent.id);
         }
       };
     }
@@ -232,6 +258,9 @@ export function offerAppTools(options: {
       stopWatchingPage?.();
       stopPointing?.();
       pageCalls.clear();
+      resting.clear();
+      for (const timer of settling.values()) window.clearTimeout(timer);
+      settling.clear();
       client.dispose();
       unregisterAppTools(session);
       stopServing();

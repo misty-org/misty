@@ -1,7 +1,7 @@
 import type { AiProgressItem } from "@/features/agents/runs/invocations/invocation_types";
 import type { EngineTurn } from "@/features/agents/conversations/view/engine/engine_turn_store";
 import { countEditLines, parseEditArgs } from "./payload/edit_line_stats";
-import { stepTarget, toolKind, toolParts } from "./progress_timeline";
+import { stepArgs, stepTarget, toolKind, toolParts } from "./progress_timeline";
 
 export type TurnChangeFile = { path: string; added: number; removed: number };
 
@@ -44,7 +44,7 @@ export function turnPhrase(props: {
     .reverse()
     .find((item) => item.type === "tool" && item.state === "running");
   if (running?.type === "tool") {
-    const { verb, subject } = toolParts(running.name, true, running.args);
+    const { verb, subject } = toolParts(running.name, true, stepArgs(running));
     const target = stepTarget(running) || subject;
     return { phrase: target ? `${verb} ${target}` : verb, waiting: false, talking: false };
   }

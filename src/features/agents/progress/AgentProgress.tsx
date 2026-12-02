@@ -36,6 +36,7 @@ import {
 import {
   groupProgress,
   settleProgress,
+  stepArgs,
   stepMeta,
   stepsOf,
   stepTarget,
@@ -236,7 +237,7 @@ function Explore({ steps }: { steps: ProgressStep[] }) {
         <ToolBody>
           {steps.map((step, index) => (
             <Text key={step.id || index} size="meta" tone="muted">
-              {toolParts(step.name, false, step.args).verb}{" "}
+              {toolParts(step.name, false, stepArgs(step)).verb}{" "}
               <Text as="span" bare size="meta" tone="default">
                 {stepTarget(step)}
               </Text>
@@ -271,7 +272,7 @@ function Step({ step }: { step: ProgressStep }) {
   const [open, setOpen] = useState(false);
   const outputId = useId();
   const running = step.state === "running";
-  const { verb } = toolParts(step.name, running, step.args);
+  const { verb } = toolParts(step.name, running, stepArgs(step));
   const target = stepTarget(step);
   const failed = step.state === "failed";
   const output = exploring(step) ? null : stepOutput(step);

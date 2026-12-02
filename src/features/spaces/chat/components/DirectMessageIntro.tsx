@@ -1,6 +1,4 @@
-import { useEffect, useState } from "react";
-
-import { spacesAPI } from "@/features/spaces/api/api";
+import { useMemberPicture } from "@/features/spaces/members/member_pictures";
 import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
 import { avatarOutline } from "@/shared/lib/avatar_decoration";
 import { ChannelWelcome } from "@misty/ui";
@@ -18,13 +16,11 @@ export function DirectMessageIntro({
   spaceId: string;
   recipient: DirectRecipient;
 }) {
-  const avatarUrl = useMemberAvatarUrl(spaceId, recipient.userId);
-  const outline = useSpacesStore((state) =>
-    avatarOutline(
-      state.membersBySpace[spaceId]?.find((member) => member.user_id === recipient.userId)
-        ?.avatar_decoration,
-    ),
+  const member = useSpacesStore((state) =>
+    state.membersBySpace[spaceId]?.find((candidate) => candidate.user_id === recipient.userId),
   );
+  const avatarUrl = useMemberPicture(recipient.userId, member?.avatar_version ?? 0);
+  const outline = avatarOutline(member?.avatar_decoration);
   return (
     <ChannelWelcome
       mark={
@@ -40,28 +36,4 @@ export function DirectMessageIntro({
       line={`This is the beginning of your direct message history with ${recipient.name}.`}
     />
   );
-}
-
-function useMemberAvatarUrl(spaceId: string, userId: string): string {
-  const [url, setUrl] = useState("");
-
-  useEffect(() => {
-    let canceled = false;
-    let objectUrl = "";
-    setUrl("");
-    void spacesAPI
-      .personAvatar(userId)
-      .then((blob) => {
-        if (canceled) return;
-        objectUrl = URL.createObjectURL(blob);
-        setUrl(objectUrl);
-      })
-      .catch(() => {});
-    return () => {
-      canceled = true;
-      if (objectUrl) URL.revokeObjectURL(objectUrl);
-    };
-  }, [spaceId, userId]);
-
-  return url;
 }

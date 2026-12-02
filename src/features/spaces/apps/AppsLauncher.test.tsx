@@ -44,16 +44,18 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("AppsLauncher", () => {
-  it("files the installed apps under their categories, sorted, leaving out empty ones", () => {
+  it("shows every app by name and narrows to a category, offering only categories with apps", () => {
     useRegistry.setState({ categories: [...categories, { id: "games", name: "Games" }] as never });
     launcher();
     const text = document.body.textContent ?? "";
-    expect(text.indexOf("Design")).toBeLessThan(text.indexOf("Paint"));
     expect(text.indexOf("Paint")).toBeLessThan(text.indexOf("Sketch"));
-    expect(text.indexOf("Sketch")).toBeLessThan(text.indexOf("Media"));
+    expect(text.indexOf("Sketch")).toBeLessThan(text.indexOf("Tunes"));
     expect(text).toContain("Oddity");
     expect(text).toContain("ghost");
-    expect(text).not.toContain("Games");
+    expect(screen.queryByRole("button", { name: "Games" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Design" }));
+    expect(screen.getByRole("button", { name: /Sketch/ })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Tunes/ })).toBeNull();
   });
 
   it("opens an app in the Space and closes", () => {
@@ -88,10 +90,12 @@ describe("AppsLauncher", () => {
     expect(onOpen).toHaveBeenCalledWith("/spaces/s%201/explore?tab=apps");
   });
 
-  it("lists apps in one untitled group before the registry's categories arrive", () => {
+  it("lists every app before the registry's categories arrive", () => {
     useRegistry.setState({ categories: [] });
     const onOpen = launcher();
     expect(screen.getByRole("button", { name: /Sketch/ })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Design" })).toBeNull();
+    fireEvent.change(screen.getByRole("textbox", { name: "Search apps" }), { target: { value: "ske" } });
     fireEvent.keyDown(screen.getByRole("textbox", { name: "Search apps" }), { key: "Enter" });
     expect(onOpen).toHaveBeenCalledWith("/spaces/s%201/app/sketch");
   });

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
+import { foldAgentThreads, openAgentThreads, useOpenAgentThreads } from "./open_agent_threads";
 import {
   Archive,
   ArchiveRestore,
@@ -48,11 +49,7 @@ import type { SidebarChat } from "./sidebar_types";
 const rank: Record<string, number> = { working: 3, "needs-you": 2, failed: 1 };
 const firstThreads = 5;
 
-const folderName = (path: string) =>
-  path
-    .replace(/[\\/]+$/, "")
-    .split(/[\\/]/)
-    .pop() || path;
+const folderName = (path: string) => path.replace(/[\\/]+$/, "").split(/[\\/]/).pop() || path;
 
 const stateLabel = (status: ChatStatus | undefined) =>
   status === "working"
@@ -144,13 +141,20 @@ export function SidebarAgentThreads({
         attention: attention.get(agent.id) ?? { count: 0, waiting: false },
       }));
   }, [agents, chats, statuses]);
+  const open = useOpenAgentThreads((state) => state.value);
+  useEffect(() => {
+    if (here.agent) openAgentThreads(here.agent);
+  }, [here.agent]);
+  useEffect(() => {
+    for (const id of tabbed) openAgentThreads(id);
+  }, [tabbed]);
   if (children) return <>{children}</>;
   return (
     <>
       {rows.map(({ agent, status, attention }) => {
         const isHere = here.agent === agent.id;
-        const expanded = isHere || tabbed.includes(agent.id);
         const onThread = isHere && Boolean(here.conversation || here.thread);
+        const expanded = open.includes(agent.id);
         return (
           <div key={agent.id} className="flex flex-col gap-0.5">
             <AgentRowMenu onClose={onClose ? () => onClose(agent) : undefined}>
@@ -160,7 +164,11 @@ export function SidebarAgentThreads({
                   current={isHere && !onThread}
                   aria-expanded={expanded}
                   aria-busy={status === "working" || undefined}
-                  onClick={() => onOpen(agent)}
+                  onClick={() => {
+                    if (expanded) return foldAgentThreads(agent.id);
+                    openAgentThreads(agent.id);
+                    onOpen(agent);
+                  }}
                 >
                   <span className={faceSlotClass}>
                     <AgentAvatar agent={agent} face />

@@ -80,8 +80,12 @@ export function AgentWorkspaceConversation({
 }) {
   const spaceId = "";
   const state = useMistyWhileShown((s) => ({
-    query: s.query,
-    conversations: s.conversations,
+    hasDraft: Boolean(s.query.trim()),
+    conversation: s.conversations.find(
+      (c) =>
+        c.id === (conversationId ?? s.activeConversationId) &&
+        (c.agentId === agent?.id || (!c.agentId && agent?.system_managed)),
+    ),
     activeConversationId: s.activeConversationId,
     working: s.working,
     conversationsLoading: s.conversationsLoading,
@@ -89,7 +93,6 @@ export function AgentWorkspaceConversation({
     invocationId: s.invocationId,
     invocationConversationId: s.invocationConversationId,
   }));
-  const draft = state.query;
   const setDraft = (value: string | ((previous: string) => string)) => {
     const store = useMistyStore.getState();
     store.setQuery(typeof value === "function" ? value(store.query) : value);
@@ -106,10 +109,7 @@ export function AgentWorkspaceConversation({
   const lastAutoScrolledConversation = useRef("");
   const scrollRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
-  const scoped = state.conversations.filter(
-    (c) => c.agentId === agent?.id || (!c.agentId && agent?.system_managed),
-  );
-  const conversation = scoped.find((c) => c.id === (conversationId ?? state.activeConversationId));
+  const conversation = state.conversation;
   const runningReply = conversation?.messages.findLast((message) => message.role === "assistant");
   const backgroundRun =
     runningReply && (runningReply.state === "pending" || runningReply.state === "streaming")
@@ -232,7 +232,7 @@ export function AgentWorkspaceConversation({
     onError: reportError,
   });
   useDraftStatus(
-    Boolean(draft.trim() || attachments.attachments.length),
+    state.hasDraft || attachments.attachments.length > 0,
     voice.recording ||
       voice.requesting ||
       voice.transcribing ||
@@ -246,11 +246,12 @@ export function AgentWorkspaceConversation({
   });
   const { questions, proposedPlan } = collaboration;
   const send = async (
-    typed = draft,
+    typed = useMistyStore.getState().query,
     quote = reply,
     targetConversationId?: string,
     resume = false,
   ) => {
+    const drafted = useMistyStore.getState().query;
     const written = typed;
     if (!quote) {
       const rest = takeComputerCommand(
@@ -339,7 +340,7 @@ export function AgentWorkspaceConversation({
       return;
     }
     if (!useMistyStore.getState().error) {
-      if (written === draft && written.trim()) recordPrompt(written);
+      if (written === drafted && written.trim()) recordPrompt(written);
       setDraft("");
       setReply("");
       attachments.consume();
@@ -458,7 +459,6 @@ export function AgentWorkspaceConversation({
           agent={agent}
           accountId={accountId}
           conversationId={conversation?.id}
-          draft={draft}
           setDraft={setDraft}
           textareaRef={textareaRef}
           attachments={attachments}

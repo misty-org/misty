@@ -25,7 +25,7 @@ const s = vi.hoisted(() => {
     installSkill: vi.fn(async () => undefined),
     installPlugin: vi.fn(async () => undefined),
     hubInstall: vi.fn(async () => undefined),
-    updateCli: vi.fn(async () => undefined),
+    updateEnginesWhenIdle: vi.fn(async () => undefined),
   };
 });
 
@@ -73,7 +73,8 @@ vi.mock("./explore_view", () => ({
   useExploreNav: () => ({ open: s.open, go: vi.fn(), back: vi.fn(), close: vi.fn() }),
 }));
 vi.mock("@/features/engine-config/clis", () => ({
-  updateCli: s.updateCli,
+  updateEnginesWhenIdle: s.updateEnginesWhenIdle,
+  useCliUpdateStates: () => ({}),
   versionText: (version: string) => `v${version}`,
 }));
 vi.mock("@/features/engine-config/skills", () => ({ skillsHubAPI: { install: s.hubInstall } }));
@@ -216,9 +217,7 @@ it("updates each kind of thing and says when it is done or failed", async () => 
   });
   fireEvent.click(screen.getByRole("button", { name: "Update all" }));
   await waitFor(() => expect(install).toHaveBeenCalledWith("a", "2.0", []));
-  await waitFor(() =>
-    expect(s.updateCli).toHaveBeenCalledWith("claude", expect.stringContaining("explore-claude")),
-  );
+  await waitFor(() => expect(s.updateEnginesWhenIdle).toHaveBeenCalledWith(["claude"]));
   expect(s.installSkill).toHaveBeenCalledWith({ id: "w" }, ["claude"]);
   expect(s.hubInstall).toHaveBeenCalledWith(
     expect.objectContaining({ key: "k", repoBranch: "main", directory: "d" }),
@@ -227,7 +226,7 @@ it("updates each kind of thing and says when it is done or failed", async () => 
   );
   await waitFor(() =>
     expect(document.body.textContent).toContain(
-      "Toolkit couldn't be updated: it has changes of its own.",
+      "ToolkitCouldn't update: it has changes of its own",
     ),
   );
   await waitFor(() => expect(document.body.textContent).toContain("Checksum mismatch"));

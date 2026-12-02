@@ -118,7 +118,7 @@ export function AccountIsland(props: {
       <BannerDialog file={bannerFile} onClose={() => setBannerFile(null)} />
       {picture.dialog}
       <CustomStatusDialog open={statusOpen} onOpenChange={setStatusOpen} />
-      <div className="ml-auto flex flex-none items-center gap-2">
+      <div className="ml-auto flex flex-none items-center gap-0.5">
         {expired ? null : <CallAudioControls quiet onVoiceSettings={() => openSettings("voice")} />}
         <IconButton
           label="Settings"

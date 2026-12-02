@@ -1,51 +1,65 @@
 import { useNotice } from "@misty/ui";
-import { useEffect, useState } from "react";
-import { check, type Update } from "@tauri-apps/plugin-updater";
+import { useEffect, useRef, useState } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
+import { useLocation, useNavigate } from "react-router-dom";
+import { routes } from "@/app/shell/routes";
 import { invoke } from "@/native/invoke";
 import { settingsBoolean, useSettingsStore } from "@/features/settings";
 import { hasTauriInternals } from "@/shared/platform/tauri";
 import { ReleaseNotesDialog } from "./ReleaseNotesDialog";
-import { UpdatePromptDialog } from "./UpdatePromptDialog";
-import { UpdateRequiredDialog } from "./UpdateRequiredDialog";
 import { useAppUpdateRequired } from "@/api/client/app_version";
 import { requestUpdateCheck } from "./update_check_request";
+import { checkSelfUpdate, followSelfUpdate, useSelfUpdate } from "./self_update";
 
 const minCheckIntervalMs = 6 * 60 * 60_000;
-const putOffMs = 6 * 60 * 60_000;
-const promptedKey = "misty.updater.prompted:v1";
 
-function claimPrompt(version: string): boolean {
-  try {
-    const last = JSON.parse(localStorage.getItem(promptedKey) ?? "null") as {
-      version?: string;
-      at?: number;
-    } | null;
-    if (last?.version === version && Date.now() - (last.at ?? 0) < putOffMs) return false;
-    localStorage.setItem(promptedKey, JSON.stringify({ version, at: Date.now() }));
-    return true;
-  } catch {
-    return true;
-  }
-}
-
-export function UpdateNotices({ accountScope }: { accountScope: string }) {
-  const [hostVersion, setHostVersion] = useState("");
-  const [prompt, setPrompt] = useState<Update | null>(null);
-  const [notice, setNotice] = useState("");
-  const [dismissed, setDismissed] = useState("");
-  const required = useAppUpdateRequired((state) => state.minimum);
+export function SignedOutUpdateCheck() {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const available = useSelfUpdate((state) => state.phase === "available");
   const enabled = useSettingsStore((s) =>
     settingsBoolean(s.settings?.document ?? {}, "general", "auto_update_enabled", true),
   );
-  const key = JSON.stringify([accountScope, hostVersion, notice]);
+  useEffect(() => {
+    followSelfUpdate();
+    if (enabled && hasTauriInternals()) void checkSelfUpdate().catch(() => undefined);
+  }, [enabled]);
+  useEffect(() => {
+    if (available && location.pathname !== routes.update)
+      navigate(routes.update, { replace: true, state: { from: location.pathname } });
+  }, [available, location.pathname, navigate]);
+  return null;
+}
+
+export function UpdateNotices({ accountScope }: { accountScope: string }) {
+  const [notice, setNotice] = useState("");
+  const [dismissed, setDismissed] = useState("");
+  const navigate = useNavigate();
+  const location = useLocation();
+  const required = useAppUpdateRequired((state) => state.minimum);
+  const update = useSelfUpdate();
+  const enabled = useSettingsStore((s) =>
+    settingsBoolean(s.settings?.document ?? {}, "general", "auto_update_enabled", true),
+  );
+  const found = update.phase === "available" ? (update.version ?? "") : "";
+  const key = JSON.stringify([accountScope, notice]);
+  useEffect(() => followSelfUpdate(), []);
   useEffect(() => {
     if (!hasTauriInternals()) return;
-    void invoke("tray_update", { version: hostVersion }).catch(() => undefined);
-  }, [hostVersion]);
+    void invoke("tray_update", { version: found }).catch(() => undefined);
+  }, [found]);
+  const here = `${location.pathname}${location.search}${location.hash}`;
+  const openUpdate = useRef<(replace?: boolean) => void>(() => {});
+  openUpdate.current = (replace = false) => navigate(routes.update, { replace, state: { from: here } });
+  useEffect(() => {
+    if (required !== null) openUpdate.current(true);
+  }, [required]);
   useEffect(() => {
     if (!hasTauriInternals()) return;
-    const remove = getCurrentWindow().listen("misty://tray-check-updates", requestUpdateCheck);
+    const remove = getCurrentWindow().listen("misty://tray-check-updates", () => {
+      if (useSelfUpdate.getState().phase === "available") openUpdate.current();
+      else requestUpdateCheck();
+    });
     return () => void remove.then((stop) => stop());
   }, []);
   useEffect(() => {
@@ -58,27 +72,11 @@ export function UpdateNotices({ accountScope }: { accountScope: string }) {
   }, []);
   useEffect(() => {
     if (!accountScope || !enabled || !hasTauriInternals()) return;
-    let closed = false,
-      checking = false,
-      found = false,
-      last = 0;
-    const refresh = async () => {
-      if (closed || checking || found || Date.now() - last < minCheckIntervalMs) return;
-      checking = true;
-      last = Date.now();
-      try {
-        const update = await check({ timeout: 30_000 });
-        found = Boolean(update?.version);
-        if (!closed) setHostVersion(update?.version ?? "");
-        if (update && !closed && claimPrompt(update.version)) setPrompt(update);
-        else await update?.close();
-      } catch {
-      } finally {
-        checking = false;
-      }
-    };
+    let last = 0;
     const run = () => {
-      void refresh();
+      if (Date.now() - last < minCheckIntervalMs) return;
+      last = Date.now();
+      void checkSelfUpdate().catch(() => undefined);
     };
     let timer: ReturnType<typeof setTimeout> | undefined;
     const schedule = (delay: number) => {
@@ -91,7 +89,6 @@ export function UpdateNotices({ accountScope }: { accountScope: string }) {
     schedule(minCheckIntervalMs * (0.75 + Math.random() * 0.5));
     window.addEventListener("focus", run);
     return () => {
-      closed = true;
       clearTimeout(timer);
       window.removeEventListener("focus", run);
     };
@@ -102,18 +99,9 @@ export function UpdateNotices({ accountScope }: { accountScope: string }) {
     setNotice("");
   };
   useNotice(showNotice, { message: notice, onDismiss: dismiss });
-  const later = () => {
-    void prompt?.close();
-    setPrompt(null);
-  };
-  return (
-    <>
-      <ReleaseNotesDialog />
-      {required !== null ? (
-        <UpdateRequiredDialog minimum={required} />
-      ) : prompt ? (
-        <UpdatePromptDialog update={prompt} onLater={later} />
-      ) : null}
-    </>
-  );
+  useNotice(update.phase === "available" && required === null, {
+    message: `Misty ${update.version ?? ""} is available`,
+    action: { label: "Update", onSelect: () => openUpdate.current() },
+  });
+  return <ReleaseNotesDialog />;
 }

@@ -365,7 +365,7 @@ declare const __MISTY_APP_FILE_BUTTONS__: boolean;
   });
   document.addEventListener("misty:webmcp-point", (event) => {
     const spot = detailOf(event);
-    if (screenPort && spot) screenPort.postMessage({ t: "point", call: spot.call, x: spot.x, y: spot.y, doing: spot.doing });
+    if (screenPort && spot) screenPort.postMessage({ t: "point", call: spot.call, x: spot.x, y: spot.y, doing: spot.doing, rest: spot.rest === true });
   });
   const listTools = () => new Promise((resolve) => {
     listings.push((tools) => resolve({ tools: tools }));
@@ -461,6 +461,7 @@ declare const __MISTY_APP_FILE_BUTTONS__: boolean;
   let toldInput = 0;
   const personInput = (event) => {
     if (!event.isTrusted || !screenPort) return;
+    if (document.documentElement?.hasAttribute("data-misty-acting")) return;
     const now = Date.now();
     if (now - toldInput < 500) return;
     toldInput = now;

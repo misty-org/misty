@@ -14,6 +14,7 @@ pub(crate) fn install() {
         command_for: crate::engines::resolve::command_for,
         engine_bin: crate::engines::engine_bin,
         installed: crate::engines::installed,
+        engine_busy: crate::engines::runs::engine_busy,
         codex_home: crate::engines::codex_home,
         codex_plugin_skills_dirs: crate::engines::catalog::codex_plugin_skills_dirs,
         unpack_bundle,

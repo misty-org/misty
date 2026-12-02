@@ -3,6 +3,7 @@ import { RegisterPage, SignInPage, useAuth } from "@/features/account";
 import { useSetupStore } from "@/features/account";
 import { SetupPage, WelcomePage } from "@/features/onboarding";
 import { SpaceInvitationRedemption } from "@/features/spaces";
+import { UpdatePage } from "@/features/updater";
 import { createBrowserRouter, Navigate } from "react-router-dom";
 import { AppFrameLayout } from "@/app/layouts/AppFrameLayout";
 import { AppPagesLayout } from "@/app/layouts/AppPagesLayout";
@@ -74,6 +75,10 @@ export const router = createBrowserRouter([
               {
                 path: "register",
                 element: <RegisterPage />,
+              },
+              {
+                path: "update",
+                element: <UpdatePage />,
               },
               {
                 path: "invite/:token",

@@ -3,6 +3,8 @@ import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 
 export const REVEAL_FOLD_EVENT = "misty-reveal-fold";
 
+const foldCloseMs = 240;
+
 export function Fold({
   id,
   open,
@@ -15,6 +17,15 @@ export function Fold({
   children: ReactNode;
 }) {
   const ref = useRef<HTMLDivElement>(null);
+  const [shut, setShut] = useState(!open);
+  useEffect(() => {
+    if (open) {
+      setShut(false);
+      return;
+    }
+    const timer = window.setTimeout(() => setShut(true), foldCloseMs);
+    return () => window.clearTimeout(timer);
+  }, [open]);
   useEffect(() => {
     const element = ref.current;
     if (!element || !onReveal) return;
@@ -32,7 +43,9 @@ export function Fold({
       data-open={open || undefined}
       inert={!open}
     >
-      <div className="min-h-0 overflow-hidden">{children}</div>
+      <div className="min-h-0 overflow-hidden" hidden={!open && shut}>
+        {children}
+      </div>
     </div>
   );
 }

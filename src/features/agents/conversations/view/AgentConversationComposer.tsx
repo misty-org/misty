@@ -6,6 +6,7 @@ import type { useAiVoiceRecorder } from "@/features/agents/runs/markdown/use_ai_
 import { MistyComposer } from "@/features/agents/conversations/composer/MistyComposer";
 import type { useGlobalMistyAttachments } from "@/features/agents/conversations/composer/use_global_misty_attachments";
 import { useMistyStore } from "@/features/agents/conversations/state/use_misty_store";
+import { useMistyWhileShown } from "@/features/agents/conversations/state/use_misty_while_shown";
 import type { AgentProfile } from "@/shared/schemas";
 import {
   ComposerStatusRow,
@@ -65,7 +66,6 @@ export function AgentConversationComposer({
   agent,
   accountId,
   conversationId,
-  draft,
   setDraft,
   textareaRef,
   attachments,
@@ -82,7 +82,6 @@ export function AgentConversationComposer({
   agent?: AgentProfile;
   accountId: string;
   conversationId?: string;
-  draft: string;
   setDraft: Dispatch<SetStateAction<string>>;
   textareaRef: RefObject<HTMLTextAreaElement | null>;
   attachments: ReturnType<typeof useGlobalMistyAttachments>;
@@ -96,6 +95,7 @@ export function AgentConversationComposer({
   onOpenHistory?: () => void;
   onSync?: () => void;
 }) {
+  const draft = useMistyWhileShown((state) => state.query);
   const engine = agent?.engine && agent.engine !== mistyEngine ? agent.engine : "";
   const modes = useEngineModes(engine || mistyEngine);
   const mode = resolveEngineMode(modes, permission, collaboration.mode === "plan");

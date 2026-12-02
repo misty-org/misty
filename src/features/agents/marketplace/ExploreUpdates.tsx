@@ -1,7 +1,12 @@
 import { RefreshCw } from "lucide-react";
-import { useState, type ReactNode } from "react";
-import { updateCli, versionText, type CliVersionStatus } from "@/features/engine-config/clis";
-import { skillsHubAPI, type SkillTargetId } from "@/features/engine-config/skills";
+import { type ReactNode } from "react";
+import {
+  updateEnginesWhenIdle,
+  useCliUpdateStates,
+  versionText,
+  type CliUpdateState,
+  type CliVersionStatus,
+} from "@/features/engine-config/clis";
 import { useModelStore } from "@/features/models";
 import { useSpeechModels } from "@/features/voice";
 import {
@@ -25,7 +30,15 @@ import { HeldTools, useHeldToolCount } from "./ExploreTools";
 import { modelKind } from "./explore_models";
 import type { ExploreCatalogApp } from "./explore_apps";
 import { failureText } from "./explore_index";
-import { installPlugin, installSkill, useReadyEngines } from "./explore_installs";
+import { useReadyEngines } from "./explore_installs";
+import { clearBackgroundUpdate, inBackground, useBackgroundUpdates } from "./background_updates";
+import {
+  asksMore,
+  updateAppNow,
+  updatePluginNow,
+  updateSkillNow,
+  updateSpeechNow,
+} from "./update_actions";
 import { useExploreNav } from "./explore_view";
 import { askToRun, ListingLogo } from "./ListingRows";
 import { MakerTile, pluginMaker } from "./PluginMaker";
@@ -49,7 +62,10 @@ import {
   type SpeechEntry,
 } from "./explore_updates";
 
-function engineLine(status: CliVersionStatus) {
+function engineLine(status: CliVersionStatus, update: CliUpdateState | undefined) {
+  if (update?.updating) return "Updating";
+  if (update?.waiting) return "Updates once its runs end";
+  if (update?.error) return "Couldn't update";
   const from = status.localVersion ? versionText(status.localVersion) : "the version here";
   const to = status.latestVersion ? versionText(status.latestVersion) : "the latest";
   return `From ${from} to ${to}`;
@@ -64,43 +80,42 @@ export function InstalledPage({ spaceId }: { spaceId: string }) {
   const plugins = usePluginUpdates();
   const readyEngines = useReadyEngines();
   const engines = useEngineUpdates();
+  const engineUpdates = useCliUpdateStates();
   const speech = useSpeechUpdates();
   const speechError = useSpeechModels((state) => state.error);
   const speechProgress = useSpeechModels((state) => state.progress);
   const models = useModelStore((state) => state.models);
   const modelsError = useModelStore((state) => state.error);
-  const [busy, setBusy] = useState<ReadonlySet<string>>(new Set());
+  const background = useBackgroundUpdates();
+  const busy = (key: string) => background[key]?.updating === true;
+  const lineFor = (key: string, line: string | undefined) => {
+    const error = background[key]?.error;
+    return error ? `Couldn't update: ${error}` : line;
+  };
 
   const run = async (key: string, work: () => Promise<unknown>, done: string, failed: string) => {
-    setBusy((current) => new Set(current).add(key));
-    try {
-      await work();
+    clearBackgroundUpdate(key);
+    const outcome = await inBackground(key, work);
+    if (!outcome) return;
+    if (outcome.ok) {
       notify({ message: done });
-    } catch (reason) {
-      const code = (reason as { code?: string }).code;
-      notify({
-        message:
-          code === "conflict"
-            ? `${failed}: it has changes of its own.`
-            : failureText(reason, `${failed}.`),
-        tone: "error",
-      });
-    } finally {
-      setBusy((current) => {
-        const next = new Set(current);
-        next.delete(key);
-        return next;
-      });
+      return;
     }
+    const code = (outcome.reason as { code?: string }).code;
+    notify({
+      message:
+        code === "conflict"
+          ? `${failed}: it has changes of its own.`
+          : failureText(outcome.reason, `${failed}.`),
+      tone: "error",
+    });
   };
-  const asksMore = (app: ExploreCatalogApp) =>
-    app.permissions.some((permission) => !apps.approvedOf(app.id).includes(permission));
   const updateApp = (app: ExploreCatalogApp) =>
-    asksMore(app)
+    asksMore(apps, app)
       ? nav.open({ kind: "apps", id: app.id })
       : run(
           `app:${app.id}`,
-          () => apps.install(app.id, app.version, app.permissions),
+          () => updateAppNow(apps, app),
           `${app.name} is up to date.`,
           `${app.name} couldn't be updated`,
         );
@@ -108,43 +123,18 @@ export function InstalledPage({ spaceId }: { spaceId: string }) {
     run(
       `skill:${skill.id}`,
       async () => {
-        if (skill.entry) {
-          await installSkill(skill.entry, skill.targets);
-          skills.reload();
-          return;
-        }
-        if (!skill.repoOwner || !skill.repoName) return;
-        await skillsHubAPI.install(
-          {
-            key: skill.key,
-            name: skill.name,
-            description: skill.description,
-            directory: skill.sourceDirectory || skill.directory,
-            readmeUrl: skill.readmeUrl,
-            repoOwner: skill.repoOwner,
-            repoName: skill.repoName,
-            repoBranch: skill.repoBranch ?? "main",
-          },
-          (skill.targets.length > 0 ? skill.targets : ["claude", "codex"]) as SkillTargetId[],
-          false,
-        );
+        await updateSkillNow(skill);
         skills.reload();
       },
       `${skill.name} is up to date.`,
       `${skill.name} couldn't be updated`,
     );
-  const updateEngine = (engine: CatalogEngine) =>
-    run(
-      `engine:${engine.id}`,
-      () => updateCli(engine.id, `explore-${engine.id}-${Date.now()}`),
-      `${engine.name} is up to date.`,
-      `${engine.name} couldn't be updated`,
-    );
+  const updateEngine = (engine: CatalogEngine) => void updateEnginesWhenIdle([engine.id]);
   const updatePlugin = (entry: PluginEntry) =>
     run(
       `plugin:${entry.id}`,
       async () => {
-        await installPlugin(entry, readyEngines, askToRun);
+        await updatePluginNow(entry, readyEngines, askToRun);
         plugins.reload();
       },
       `${entry.name} is up to date.`,
@@ -153,11 +143,7 @@ export function InstalledPage({ spaceId }: { spaceId: string }) {
   const updateSpeech = (entry: SpeechEntry) =>
     run(
       `speech:${entry.id}`,
-      async () => {
-        await useSpeechModels.getState().install(entry.id);
-        const failure = useSpeechModels.getState().failures[entry.id];
-        if (failure) throw new Error(failure);
-      },
+      () => updateSpeechNow(entry),
       `${entry.name} is up to date.`,
       `${entry.name} couldn't be updated`,
     );
@@ -169,12 +155,16 @@ export function InstalledPage({ spaceId }: { spaceId: string }) {
   const count =
     appRows.length + skillRows.length + pluginRows.length + engineRows.length + speechRows.length;
   const updateAll = () => {
-    for (const { app } of appRows) if (!asksMore(app)) void updateApp(app);
+    for (const { app } of appRows) if (!asksMore(apps, app)) void updateApp(app);
     for (const skill of skillRows) void updateSkill(skill);
     for (const plugin of pluginRows) void updatePlugin(plugin);
-    void (async () => {
-      for (const { engine } of engineRows) await updateEngine(engine);
-    })();
+    void updateEnginesWhenIdle(
+      engineRows
+        .filter(
+          ({ engine }) => !engineUpdates[engine.id]?.updating && !engineUpdates[engine.id]?.waiting,
+        )
+        .map(({ engine }) => engine.id),
+    );
     const packages = new Set<string>();
     for (const entry of speechRows) {
       if (packages.has(entry.packageKey)) continue;
@@ -225,7 +215,7 @@ export function InstalledPage({ spaceId }: { spaceId: string }) {
     progress?: { value?: number },
     name?: string,
   ): ReactNode =>
-    progress || busy.has(key) ? (
+    progress || busy(key) ? (
       <ProgressPill
         value={progress?.value}
         label={`${progress ? "Downloading" : "Updating"}${name ? ` ${name}` : ""}`}
@@ -233,13 +223,7 @@ export function InstalledPage({ spaceId }: { spaceId: string }) {
         widthOf={["Update"]}
       />
     ) : (
-      <Button
-        variant="get"
-        size="sm"
-        widthOf={["Update"]}
-        disabled={busy.has(key)}
-        onClick={onClick}
-      >
+      <Button variant="get" size="sm" widthOf={["Update"]} disabled={busy(key)} onClick={onClick}>
         Update
       </Button>
     );
@@ -313,7 +297,7 @@ export function InstalledPage({ spaceId }: { spaceId: string }) {
           detail={`${count} ready`}
           action={
             count > 1 ? (
-              <Button size="sm" disabled={busy.size > 0} onClick={updateAll}>
+              <Button size="sm" onClick={updateAll}>
                 Update all
               </Button>
             ) : undefined
@@ -325,7 +309,7 @@ export function InstalledPage({ spaceId }: { spaceId: string }) {
                 key={`app:${app.id}`}
                 logo={<AppLogo app={app} size="item" />}
                 title={app.name}
-                line={`From ${from} to ${app.version}`}
+                line={lineFor(`app:${app.id}`, `From ${from} to ${app.version}`)}
                 action={updateButton(
                   `app:${app.id}`,
                   () => void updateApp(app),
@@ -340,14 +324,18 @@ export function InstalledPage({ spaceId }: { spaceId: string }) {
                 key={`engine:${engine.id}`}
                 logo={<EngineTile engine={engine} />}
                 title={engine.name}
-                line={busy.has(`engine:${engine.id}`) ? "Updating" : engineLine(status)}
-                state={busy.has(`engine:${engine.id}`) ? "waiting" : undefined}
-                action={updateButton(
-                  `engine:${engine.id}`,
-                  () => void updateEngine(engine),
-                  undefined,
-                  engine.name,
-                )}
+                line={engineLine(status, engineUpdates[engine.id])}
+                state={engineUpdates[engine.id]?.updating ? "waiting" : undefined}
+                action={
+                  engineUpdates[engine.id]?.updating || engineUpdates[engine.id]?.waiting
+                    ? null
+                    : updateButton(
+                        `engine:${engine.id}`,
+                        () => void updateEngine(engine),
+                        undefined,
+                        engine.name,
+                      )
+                }
                 onOpen={() => nav.open({ kind: "engines", id: engine.id })}
               />
             ))}
@@ -356,11 +344,12 @@ export function InstalledPage({ spaceId }: { spaceId: string }) {
                 key={`skill:${skill.id}`}
                 logo={<SkillLogo skill={skill} />}
                 title={skill.name}
-                line={
+                line={lineFor(
+                  `skill:${skill.id}`,
                   skill.repoOwner && skill.repoName
                     ? `From ${skill.repoOwner}/${skill.repoName}`
-                    : skill.description
-                }
+                    : skill.description,
+                )}
                 action={updateButton(
                   `skill:${skill.id}`,
                   () => void updateSkill(skill),
@@ -379,7 +368,7 @@ export function InstalledPage({ spaceId }: { spaceId: string }) {
                 key={`plugin:${entry.id}`}
                 logo={<ListingLogo entry={entry} />}
                 title={entry.name}
-                line="A newer version"
+                line={lineFor(`plugin:${entry.id}`, "A newer version")}
                 action={updateButton(
                   `plugin:${entry.id}`,
                   () => void updatePlugin(entry),
@@ -399,7 +388,7 @@ export function InstalledPage({ spaceId }: { spaceId: string }) {
                   />
                 }
                 title={entry.name}
-                line="A newer version"
+                line={lineFor(`speech:${entry.id}`, "A newer version")}
                 action={updateButton(
                   `speech:${entry.id}`,
                   () => void updateSpeech(entry),

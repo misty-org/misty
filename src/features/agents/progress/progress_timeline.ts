@@ -280,11 +280,32 @@ const engineTools: Record<string, [running: string, done: string, subject: strin
   exitplanmode: ["Proposing", "Proposed", "a plan"],
 };
 
+function appNameOf(id: string): string {
+  const apps = useRegistry.getState().apps as { id?: unknown; name?: unknown }[];
+  const app = apps.find((each) => each.id === id);
+  return typeof app?.name === "string" ? app.name : plainWords(id);
+}
+
+function gatewayParts(name: string, running: boolean, args: unknown) {
+  if (!args || typeof args !== "object") return null;
+  const fields = args as { app?: unknown; tool?: unknown; input?: unknown };
+  if (typeof fields.app !== "string" || !fields.app) return null;
+  const app = appNameOf(fields.app);
+  if (name === "app_tools")
+    return { verb: running ? "Listing" : "Listed", subject: `tools in ${app}` };
+  if (typeof fields.tool !== "string" || !fields.tool) return null;
+  return inPlace(fields.tool, app, running, fields.input);
+}
+
 export function toolParts(
   name: string,
   running: boolean,
   args?: unknown,
 ): { verb: string; subject: string } {
+  if (name === "app_tools" || name === "app_call") {
+    const gateway = gatewayParts(name, running, args);
+    if (gateway) return gateway;
+  }
   const engine = engineTools[name.toLowerCase()];
   if (engine) return { verb: running ? engine[0] : engine[1], subject: engine[2] };
   const mcp = /^mcp__(.+?)__(.+)$/.exec(name);
@@ -344,10 +365,32 @@ function plainDetail(name: string, detail: string): string {
     .join(", ");
 }
 
+function objectOf(text: string): Record<string, unknown> | null {
+  const trimmed = text.trim();
+  if (!trimmed.startsWith("{")) return null;
+  try {
+    const value: unknown = JSON.parse(trimmed);
+    return value && typeof value === "object" && !Array.isArray(value)
+      ? (value as Record<string, unknown>)
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+export function stepArgs(step: ProgressTool): unknown {
+  if (step.args !== undefined) return step.args;
+  const detail = step.activity?.detail;
+  return detail ? (objectOf(detail) ?? undefined) : undefined;
+}
+
 export function stepTarget(step: ProgressTool): string {
   const detail = step.activity?.detail;
-  if (detail) return plainDetail(step.name, detail);
-  return step.path || toolParts(step.name, false, step.args).subject;
+  const input = detail ? objectOf(detail) : null;
+  if (detail && !input) return plainDetail(step.name, detail);
+  const subject = step.path || toolParts(step.name, false, stepArgs(step)).subject;
+  if (subject) return subject;
+  return typeof input?.toolSummary === "string" ? input.toolSummary : "";
 }
 
 export function stepMeta(step: ProgressStep): string {

@@ -104,6 +104,10 @@ permissions = [
 identifier = "action-app"
 description = "The app's own basics: its window, system info and links"
 permissions = [
+  "allow-app-self-update-check",
+  "allow-app-self-update-download",
+  "allow-app-self-update-install",
+  "allow-app-self-update-state",
   "allow-app-quit-confirmed",
   "allow-app-relaunch",
   "allow-app-reveal-crash-log",
@@ -540,6 +544,8 @@ permissions = [
   "allow-engine-cli-status",
   "allow-engine-cli-update",
   "allow-engine-cli-update-plan",
+  "allow-engine-cli-update-states",
+  "allow-engine-cli-update-when-idle",
   "allow-engine-env-list",
   "allow-engine-env-remove",
   "allow-engine-env-set",

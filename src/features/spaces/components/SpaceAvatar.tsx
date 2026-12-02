@@ -10,7 +10,7 @@ export function seedSpacePicture(spaceId: string, version: number, url: string) 
 }
 
 export function useSpacePicture(spaceId: string, version: number) {
-  return useVersionedPicture(`space:${spaceId}`, version, () => spacesAPI.spacePicture(spaceId));
+  return useVersionedPicture(`space:${spaceId}`, version, (asked) => spacesAPI.spacePicture(spaceId, asked));
 }
 
 const tones = ["blue", "teal", "violet", "orange", "pink", "green", "amber", "red"] as const;

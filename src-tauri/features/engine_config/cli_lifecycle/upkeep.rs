@@ -103,7 +103,7 @@ async fn installed_version(engine: &str, bin: &str) -> Option<String> {
     Some(version)
 }
 
-fn forget(engine: &str) {
+pub(super) fn forget(engine: &str) {
     let mut noted = read_noted();
     if noted.remove(engine).is_some() {
         write_noted(&noted);
@@ -136,10 +136,10 @@ fn write_noted(noted: &Map<String, Value>) {
     }
 }
 
-struct UpdateLock(PathBuf);
+pub(super) struct UpdateLock(PathBuf);
 
 impl UpdateLock {
-    fn take(engine: &str) -> Option<Self> {
+    pub(super) fn take(engine: &str) -> Option<Self> {
         let path = app_home().join(format!("{engine}.updating"));
         let stale = file_access::fs::metadata(&path)
             .ok()

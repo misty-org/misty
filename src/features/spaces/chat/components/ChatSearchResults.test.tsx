@@ -423,7 +423,7 @@ describe("faces and stamps beside messages", () => {
     const { result } = renderHook(() => useMemberAvatarUrls("sp", messages));
     await waitFor(() => expect(result.current.get("ana")).toBeTruthy());
     await waitFor(() => expect(result.current.get("left")).toBeTruthy());
-    expect(api.personAvatar).toHaveBeenCalledWith("ana");
+    expect(api.personAvatar).toHaveBeenCalledWith("ana", expect.any(Number));
     expect(result.current.has("none")).toBe(false);
     act(() => showPicturePreview("person:ana", "blob:preview"));
     expect(result.current.get("ana")).toBe("blob:preview");

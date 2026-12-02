@@ -21,6 +21,7 @@ export interface ScreenPoint {
   x: number;
   y: number;
   doing?: string;
+  rest?: boolean;
 }
 
 export class ScreenRefused extends Error {}
@@ -56,6 +57,7 @@ export function createScreenChannel(frame: FrameTarget, onPersonInput: () => voi
         x: inside(spot.x),
         y: inside(spot.y),
         doing: typeof spot.doing === "string" && spot.doing ? spot.doing.slice(0, 120) : undefined,
+        ...(spot.rest === true ? { rest: true } : {}),
       };
       for (const listener of [...pointListeners]) listener(point);
       return;
@@ -132,6 +134,7 @@ interface AppControlState {
   point(instance: string, agent: AgentInApp): void;
   leave(instance: string): void;
   leaveRun(instance: string, runId: string): void;
+  callEnded(instance: string, agentId: string): void;
   takeBack(instance: string): void;
   handBack(instance: string): void;
   speedUp(instance: string): void;
@@ -195,6 +198,14 @@ export const useAppControl = create<AppControlState>((set, get) => ({
     set((state) => ({
       agents: { ...state.agents, [instance]: crew[crew.length - 1] },
       crew: { ...state.crew, [instance]: crew },
+    }));
+  },
+  callEnded: (instance, agentId) => {
+    const crew = (get().crew[instance] ?? []).filter((agent) => agent.agentId !== agentId);
+    if (crew.length === (get().crew[instance] ?? []).length) return;
+    set((state) => ({
+      agents: { ...state.agents, [instance]: crew.length ? crew[crew.length - 1] : undefined },
+      crew: { ...state.crew, [instance]: crew.length ? crew : undefined },
     }));
   },
   takeBack: (instance) => {

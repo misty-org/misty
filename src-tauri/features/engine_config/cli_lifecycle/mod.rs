@@ -12,8 +12,9 @@
 // into `~/.misty/shared/engines/<engine>`, and npm engines get Misty's own Node.js when the computer has
 // none (`node_runtime.rs`). Remove deletes only what Misty installed.
 //
-// Probes run only when asked (Settings opened, refresh pressed), never on a timer: each one
-// starts processes and the latest-version check is a network call.
+// Probes run only when asked (Explore opened, refresh pressed, or once as Misty starts, when
+// `background_update.rs` updates an engine the person chose to update once none of its runs is working),
+// never on a timer: each one starts processes and the latest-version check is a network call.
 
 use std::process::Stdio;
 use std::sync::Arc;
@@ -28,6 +29,7 @@ use tokio::time::timeout;
 use super::support;
 use crate::engine_support::paths::own_copy_env;
 
+pub mod background_update;
 mod developer_tools;
 mod downloads;
 mod hermes_launchers;
@@ -317,6 +319,7 @@ pub async fn engine_cli_update(engine: String, run_id: String) -> Result<UpdateR
             "The install finished, but Misty can't find {engine} yet. Try Check again."
         ));
     }
+    background_update::settled(&engine, engine_cli_status(engine.clone()).await.ok());
     Ok(UpdateResult {
         ok: true,
         version: probe.version,

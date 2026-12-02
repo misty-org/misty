@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { cachedBlob, keepBlob } from "./blob_cache";
 import { decodedPictureUrl, usePicturePreview } from "./picture_previews";
 
 const loading = new Map<string, Promise<string | null>>();
@@ -32,16 +33,25 @@ export function readyPicture(key: string, version: number): string | null | unde
   return version ? ready.get(cacheKey(key, version)) : null;
 }
 
+async function storedOrLoaded(key: string, version: number, load: (version: number) => Promise<Blob>) {
+  const stored = `picture:${key}:${version}`;
+  const kept = await cachedBlob(stored);
+  if (kept) return kept;
+  const blob = await load(version);
+  if (blob.size) void keepBlob(stored, blob, `picture:${key}:`);
+  return blob;
+}
+
 export function pictureFor(
   key: string,
   version: number,
-  load: () => Promise<Blob>,
+  load: (version: number) => Promise<Blob>,
 ): Promise<string | null> {
   if (!version) return Promise.resolve(null);
   const at = cacheKey(key, version);
   let picture = loading.get(at);
   if (!picture) {
-    picture = load()
+    picture = storedOrLoaded(key, version, load)
       .then((blob) => (blob.size ? decodedPictureUrl(blob) : null))
       .then((url) => {
         settle(key, version, url);
@@ -59,7 +69,7 @@ export function pictureFor(
 export function useVersionedPicture(
   key: string,
   version: number,
-  load: () => Promise<Blob>,
+  load: (version: number) => Promise<Blob>,
 ): string | null {
   const preview = usePicturePreview(key);
   const loader = useRef(load);
@@ -75,7 +85,7 @@ export function useVersionedPicture(
       return;
     }
     let live = true;
-    void pictureFor(key, version, () => loader.current()).then((url) => {
+    void pictureFor(key, version, (asked) => loader.current(asked)).then((url) => {
       if (live) setShown({ key, url });
     });
     return () => {
