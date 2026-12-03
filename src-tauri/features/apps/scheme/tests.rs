@@ -93,7 +93,11 @@ fn files_have_their_types_and_the_policy_has_no_network_or_eval() {
     assert!(open.contains(" https://api.example.com wss://api.example.com"));
     assert!(!open.contains("evil"));
     let local = scripts_policy("x", false, false, &[], Some(6007));
-    assert!(local.contains("connect-src 'self' misty-app: data: blob: http://127.0.0.1:6007 ws://127.0.0.1:6007") || cfg!(windows));
+    assert!(
+        local.contains(
+            "connect-src 'self' misty-app: data: blob: http://127.0.0.1:6007 ws://127.0.0.1:6007"
+        ) || cfg!(windows)
+    );
     assert!(local.contains(" http://localhost:6007 ws://localhost:6007"));
     assert!(!policy.contains("127.0.0.1"));
 }
@@ -134,9 +138,13 @@ async fn an_installed_app_is_served_with_its_entry_and_policy() {
         policy.contains("default-src 'none'")
             && policy.contains("frame-ancestors tauri://localhost")
     );
-    let script = serve(&get("/demo/1.0.0/assets/app.js"), "tauri://localhost", false)
-        .await
-        .unwrap();
+    let script = serve(
+        &get("/demo/1.0.0/assets/app.js"),
+        "tauri://localhost",
+        false,
+    )
+    .await
+    .unwrap();
     assert_eq!(
         script.headers()[header::CONTENT_TYPE],
         "text/javascript; charset=utf-8"
@@ -187,7 +195,9 @@ async fn an_installed_app_is_served_with_its_entry_and_policy() {
         StatusCode::NOT_FOUND
     );
     assert_eq!(
-        serve(&get("/nothing/1.0.0/"), "x", false).await.unwrap_err(),
+        serve(&get("/nothing/1.0.0/"), "x", false)
+            .await
+            .unwrap_err(),
         StatusCode::NOT_FOUND
     );
     assert_eq!(
@@ -197,7 +207,9 @@ async fn an_installed_app_is_served_with_its_entry_and_policy() {
         StatusCode::NOT_FOUND
     );
     assert_eq!(
-        serve(&get("/demo/1.0.0/a/../../x"), "x", false).await.unwrap_err(),
+        serve(&get("/demo/1.0.0/a/../../x"), "x", false)
+            .await
+            .unwrap_err(),
         StatusCode::FORBIDDEN
     );
     *bundle::TEST_CACHE.lock().unwrap() = None;

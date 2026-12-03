@@ -18,9 +18,9 @@ pub mod platform_info;
 pub(crate) mod plugin_routes;
 pub mod plugins;
 pub mod runtime;
-pub mod settings_commands;
 #[cfg(desktop)]
 pub mod self_update;
+pub mod settings_commands;
 pub(crate) mod setup;
 pub(crate) mod shell_plugins;
 #[cfg(desktop)]

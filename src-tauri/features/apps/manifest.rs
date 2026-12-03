@@ -381,17 +381,32 @@ mod tests {
             json(server).replace(r#""permissions":["files","chat.post"]"#, permissions)
         };
         let manifest = AppManifest::parse(
-            local(r#""permissions":["local"]"#, r#","local_server":{"name":"Tsunagu","port":6007}"#)
-                .as_bytes(),
+            local(
+                r#""permissions":["local"]"#,
+                r#","local_server":{"name":"Tsunagu","port":6007}"#,
+            )
+            .as_bytes(),
         )
         .unwrap();
         assert_eq!(manifest.local_server.map(|server| server.port), Some(6007));
         for bad in [
             local(r#""permissions":["local"]"#, ""),
-            local(r#""permissions":[]"#, r#","local_server":{"name":"Tsunagu","port":6007}"#),
-            local(r#""permissions":["local"]"#, r#","local_server":{"name":"Tsunagu","port":80}"#),
-            local(r#""permissions":["local"]"#, r#","local_server":{"name":" ","port":6007}"#),
-            local(r#""permissions":["local"]"#, r#","local_server":{"name":"Tsunagu","port":6007,"host":"10.0.0.1"}"#),
+            local(
+                r#""permissions":[]"#,
+                r#","local_server":{"name":"Tsunagu","port":6007}"#,
+            ),
+            local(
+                r#""permissions":["local"]"#,
+                r#","local_server":{"name":"Tsunagu","port":80}"#,
+            ),
+            local(
+                r#""permissions":["local"]"#,
+                r#","local_server":{"name":" ","port":6007}"#,
+            ),
+            local(
+                r#""permissions":["local"]"#,
+                r#","local_server":{"name":"Tsunagu","port":6007,"host":"10.0.0.1"}"#,
+            ),
         ] {
             assert!(AppManifest::parse(bad.as_bytes()).is_err(), "{bad}");
         }

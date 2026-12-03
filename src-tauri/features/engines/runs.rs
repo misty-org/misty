@@ -63,7 +63,9 @@ pub(crate) fn wants(body: &Value) -> bool {
 }
 
 pub(crate) fn engine_busy(engine: &str) -> bool {
-    live().values().any(|run| run.engine == engine && !run.parked)
+    live()
+        .values()
+        .any(|run| run.engine == engine && !run.parked)
 }
 
 pub(crate) fn is_live(run_id: &str) -> bool {
