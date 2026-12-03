@@ -99,6 +99,9 @@ describe("a question from an outside engine", () => {
   it("stops waiting once the engine has moved on", () => {
     render(<EngineQuestionCard runId="run1" ask={ask({ settled: true })} />);
     expect(screen.getByText("No longer waiting")).toBeTruthy();
-    expect((screen.getByRole("textbox", { name: "Your own answer: Branch name?" }) as HTMLInputElement).disabled).toBe(true);
+    expect(
+      (screen.getByRole("textbox", { name: "Your own answer: Branch name?" }) as HTMLInputElement)
+        .disabled,
+    ).toBe(true);
   });
 });

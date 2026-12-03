@@ -62,7 +62,9 @@ export function AgentVoicePicker({
       </div>
     );
   if (error || !voices)
-    return <PaneLoading label="Listing voices" what="Voices" inline error={error} onRetry={retry} />;
+    return (
+      <PaneLoading label="Listing voices" what="Voices" inline error={error} onRetry={retry} />
+    );
   return (
     <div id={id} role="group" aria-label="Voice" className="grid max-h-64 overflow-y-auto">
       {voices.map((item) => (

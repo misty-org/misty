@@ -87,7 +87,9 @@ describe("NoteCodeBlock", () => {
   });
 
   it("highlights code again as it is typed, and stops once the editor closes", async () => {
-    tokenize.mockImplementation(async (code: string) => [[{ content: code, color: "rgb(9, 9, 9)" }]]);
+    tokenize.mockImplementation(async (code: string) => [
+      [{ content: code, color: "rgb(9, 9, 9)" }],
+    ]);
     const { editor, element } = editorWith("rust", "fn");
     await vi.waitFor(() => expect(colored(element)).toEqual([["fn", "rgb(9, 9, 9)"]]));
     editor.commands.insertContentAt(3, " main");
@@ -99,7 +101,9 @@ describe("NoteCodeBlock", () => {
   });
 
   it("forgets the oldest highlighted code past its limit", async () => {
-    tokenize.mockImplementation(async (code: string) => [[{ content: code, color: "rgb(4, 4, 4)" }]]);
+    tokenize.mockImplementation(async (code: string) => [
+      [{ content: code, color: "rgb(4, 4, 4)" }],
+    ]);
     for (let index = 0; index < 66; index += 1) {
       const { element } = editorWith("go", `v${index}`);
       await vi.waitFor(() => expect(colored(element)).toHaveLength(1));

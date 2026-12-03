@@ -91,7 +91,10 @@ describe("the debug events kept in development", () => {
     expect(announced).toHaveBeenCalledTimes(2);
     localStorage.setItem(
       "misty.clientDebug.events.v1",
-      JSON.stringify([{ id: 1 }, { id: "a", createdAt: "t", level: "info", scope: "s", message: "m" }]),
+      JSON.stringify([
+        { id: 1 },
+        { id: "a", createdAt: "t", level: "info", scope: "s", message: "m" },
+      ]),
     );
     expect(debug.readClientDebugEvents()).toHaveLength(1);
     localStorage.setItem("misty.clientDebug.events.v1", "{broken");

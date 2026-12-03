@@ -13,7 +13,11 @@ const mocks = vi.hoisted(() => ({
   agentsChanged: vi.fn(),
   fileDeps: undefined as undefined | Record<string, unknown>,
   openClient: vi.fn((options: unknown) => ({ client: options })),
-  links: [] as { request: Record<string, unknown>; events: Events; link: Record<string, ReturnType<typeof vi.fn>> }[],
+  links: [] as {
+    request: Record<string, unknown>;
+    events: Events;
+    link: Record<string, ReturnType<typeof vi.fn>>;
+  }[],
   read: vi.fn(),
   write: vi.fn(),
   transport: vi.fn(),
@@ -104,7 +108,8 @@ describe("the room bridge", () => {
 
   it("refuses keys that are empty, hold control characters or are too long", async () => {
     rooms();
-    const source = (mocks.bridge as { source(id: string, options: object): Promise<unknown> }).source;
+    const source = (mocks.bridge as { source(id: string, options: object): Promise<unknown> })
+      .source;
     await expect(source("", {})).rejects.toMatchObject({ code: "invalid" });
     await expect(source("a\u0007b", {})).rejects.toMatchObject({ code: "invalid" });
     await expect(source("x".repeat(300), {})).rejects.toThrow("That room key is too long.");
@@ -118,11 +123,17 @@ describe("the room bridge", () => {
     };
     await deps.open({ key: "art_1", file: "art_1", text: FILE_TEXT });
     expect(mocks.openClient).toHaveBeenLastCalledWith(
-      expect.objectContaining({ key: "art_1", options: { file: "art_1", text: FILE_TEXT, gc: false } }),
+      expect.objectContaining({
+        key: "art_1",
+        options: { file: "art_1", text: FILE_TEXT, gc: false },
+      }),
     );
     await deps.open({ key: "draft", file: "art_2", history: false, gc: true });
     expect(mocks.openClient).toHaveBeenLastCalledWith(
-      expect.objectContaining({ key: "app:sketch:draft", options: { file: "art_2", history: false } }),
+      expect.objectContaining({
+        key: "app:sketch:draft",
+        options: { file: "art_2", history: false },
+      }),
     );
     deps.notice("Saved a copy");
     expect(mocks.notify).toHaveBeenCalledWith({ message: "Saved a copy" });
@@ -147,10 +158,19 @@ describe("raw room frames", () => {
     const made = rooms();
     const emit = vi.fn();
     const end = vi.fn();
-    made.subscribe("room.frames", { key: "board", options: { history: true, gc: false } }, emit, end);
+    made.subscribe(
+      "room.frames",
+      { key: "board", options: { history: true, gc: false } },
+      emit,
+      end,
+    );
     await vi.waitFor(() => expect(mocks.links).toHaveLength(1));
     const { request, events, link } = mocks.links[0]!;
-    expect(request).toEqual({ space: SPACE, key: "app:sketch:board", options: { history: true, gc: false } });
+    expect(request).toEqual({
+      space: SPACE,
+      key: "app:sketch:board",
+      options: { history: true, gc: false },
+    });
     events.opened({ ready: true });
     const conn = (emit.mock.calls[0]![0] as { conn: string }).conn;
     expect(emit.mock.calls[0]![0]).toEqual({ type: "opened", conn, opened: { ready: true } });
@@ -166,28 +186,43 @@ describe("raw room frames", () => {
     events.closed(1000, "bye");
     expect(emit).toHaveBeenLastCalledWith({ type: "closed", code: 1000, reason: "bye" });
     expect(end).toHaveBeenCalledWith();
-    await expect(made.calls["room.frame"]({ conn, frame: new Uint8Array([1]) })).rejects.toMatchObject({
+    await expect(
+      made.calls["room.frame"]({ conn, frame: new Uint8Array([1]) }),
+    ).rejects.toMatchObject({
       code: "closed",
     });
   });
 
   it("refuses frames an app may not send", async () => {
     const made = rooms();
-    made.subscribe("room.frames", { key: "board" }, vi.fn((data) => data), vi.fn());
+    made.subscribe(
+      "room.frames",
+      { key: "board" },
+      vi.fn((data) => data),
+      vi.fn(),
+    );
     await vi.waitFor(() => expect(mocks.links).toHaveLength(1));
     const emit = vi.fn();
     const stop = made.subscribe("room.frames", { key: "b2" }, emit, vi.fn());
     await vi.waitFor(() => expect(mocks.links).toHaveLength(2));
     mocks.links[1]!.events.opened({});
     const conn = (emit.mock.calls[0]![0] as { conn: string }).conn;
-    await expect(made.calls["room.frame"]({ conn, message: { type: "open" } })).rejects.toMatchObject({
+    await expect(
+      made.calls["room.frame"]({ conn, message: { type: "open" } }),
+    ).rejects.toMatchObject({
       code: "invalid",
     });
-    await expect(made.calls["room.frame"]({ conn, message: { option: "file" } })).rejects.toMatchObject({
+    await expect(
+      made.calls["room.frame"]({ conn, message: { option: "file" } }),
+    ).rejects.toMatchObject({
       code: "invalid",
     });
-    await expect(made.calls["room.frame"]({ conn, message: [] })).rejects.toMatchObject({ code: "invalid" });
-    await expect(made.calls["room.frame"]({ conn, frame: "text" })).rejects.toMatchObject({ code: "invalid" });
+    await expect(made.calls["room.frame"]({ conn, message: [] })).rejects.toMatchObject({
+      code: "invalid",
+    });
+    await expect(made.calls["room.frame"]({ conn, frame: "text" })).rejects.toMatchObject({
+      code: "invalid",
+    });
     await expect(made.calls["room.frame"]({})).rejects.toMatchObject({ code: "closed" });
     stop();
     expect(mocks.links[1]!.link.close).toHaveBeenCalled();
@@ -224,7 +259,12 @@ describe("raw room frames", () => {
 
   it("refuses to open a file as a plain room", () => {
     expect(() =>
-      rooms().subscribe("room.frames", { key: "board", options: { file: "art_1" } }, vi.fn(), vi.fn()),
+      rooms().subscribe(
+        "room.frames",
+        { key: "board", options: { file: "art_1" } },
+        vi.fn(),
+        vi.fn(),
+      ),
     ).toThrow("A file opens as a live document through its own room.");
     expect(() =>
       rooms().subscribe("room.frames", { key: "board", options: "x" }, vi.fn(), vi.fn()),
@@ -257,8 +297,17 @@ describe("reading and changing a room", () => {
     });
     expect(mocks.write.mock.calls).toEqual([
       [{ space: SPACE, key: "app:sketch:board", update: new Uint8Array([5]) }],
-      [{ space: SPACE, key: "app:sketch:board", update: new Uint8Array([6]), options: { history: false } }],
+      [
+        {
+          space: SPACE,
+          key: "app:sketch:board",
+          update: new Uint8Array([6]),
+          options: { history: false },
+        },
+      ],
     ]);
-    await expect(made.calls["room.change"]({ key: "board" })).rejects.toMatchObject({ code: "invalid" });
+    await expect(made.calls["room.change"]({ key: "board" })).rejects.toMatchObject({
+      code: "invalid",
+    });
   });
 });

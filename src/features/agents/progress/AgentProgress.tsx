@@ -113,10 +113,9 @@ export function AgentProgress({
     </Text>
   ));
   const firstRun = parts.findIndex((part) => Array.isArray(part));
-  const thought =
-    thinking?.text.trim() ? (
-      <ThinkingStep text={thinking.text} answering={thinking.answering} />
-    ) : null;
+  const thought = thinking?.text.trim() ? (
+    <ThinkingStep text={thinking.text} answering={thinking.answering} />
+  ) : null;
   return (
     <div className="grid gap-2 py-1">
       {firstRun < 0 && thinking ? (

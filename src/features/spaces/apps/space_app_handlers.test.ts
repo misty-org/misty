@@ -409,7 +409,9 @@ describe("subscriptions", () => {
   it("follows who is here, what they're in and whose agent is working", () => {
     useSpacesStore.setState({
       membersBySpace: { [SPACE]: [member("me", "Me"), member("ana", "Ana"), member("ben", "Ben")] },
-      presenceBySpace: { [SPACE]: [{ user_id: "ana", active: true, place: "app", item_id: "sketch" }] },
+      presenceBySpace: {
+        [SPACE]: [{ user_id: "ana", active: true, place: "app", item_id: "sketch" }],
+      },
     });
     useAccountPresence.setState({ byUser: { ana: "idle" } });
     const { handlers } = context();

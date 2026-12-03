@@ -1,7 +1,9 @@
 import { act, cleanup, render } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 
-vi.mock("@/shared/platform/native_invoke", () => ({ invoke: vi.fn(() => new Promise(() => undefined)) }));
+vi.mock("@/shared/platform/native_invoke", () => ({
+  invoke: vi.fn(() => new Promise(() => undefined)),
+}));
 vi.mock("@/native/invoke", () => ({ invoke: vi.fn(() => Promise.resolve()) }));
 vi.mock("@/features/account", () => ({
   useUserStore: (select: (state: { me: { id: string; username: string } }) => unknown) =>
@@ -68,8 +70,18 @@ it("publishes a call with an agent and clears it when it ends", () => {
   const call = fakeCall();
   const { unmount } = render(<AgentCallSession call={call as unknown as LocalAgentCall} />);
   const session = useCallSession.getState();
-  expect(session.where).toMatchObject({ kind: "agent", title: "Scout", live: false, canShow: true });
-  expect(session.agent?.agents[0]).toMatchObject({ key: "ag_1", state: "listening", mine: true, conversationId: "conv_1" });
+  expect(session.where).toMatchObject({
+    kind: "agent",
+    title: "Scout",
+    live: false,
+    canShow: true,
+  });
+  expect(session.agent?.agents[0]).toMatchObject({
+    key: "ag_1",
+    state: "listening",
+    mine: true,
+    conversationId: "conv_1",
+  });
   expect(session.controls?.people[0]).toMatchObject({ id: "me", name: "Mia", self: true });
   expect(session.nameOf("me")).toBe("Mia");
   expect(session.nameOf("ag_1")).toBe("Scout");

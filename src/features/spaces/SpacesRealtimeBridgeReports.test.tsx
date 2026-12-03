@@ -20,7 +20,9 @@ const mocks = vi.hoisted(() => ({
 vi.mock("@/features/account", () => ({ useAuth: () => mocks.auth }));
 vi.mock("@/shared/platform/system_errors", () => ({ reportSystemError: mocks.report }));
 vi.mock("./list/space_claims_tool", () => ({ registerSpaceClaimsTool: () => () => {} }));
-vi.mock("./list/SpaceAgentsBroadcast", () => ({ SpaceAgentsBroadcast: () => <i data-testid="agents" /> }));
+vi.mock("./list/SpaceAgentsBroadcast", () => ({
+  SpaceAgentsBroadcast: () => <i data-testid="agents" />,
+}));
 vi.mock("./list/use_spaces_store", () => ({
   useSpacesStore: Object.assign(
     (selector: (state: typeof mocks.spaces) => unknown) => selector(mocks.spaces),
@@ -41,7 +43,9 @@ describe("SpacesRealtimeBridge errors", () => {
     mocks.spaces.loading = false;
     mocks.spaces.snapshotReady = true;
     mocks.spaces.error = null;
-    Object.values(mocks.spaces).forEach((value) => typeof value === "function" && value.mockClear());
+    Object.values(mocks.spaces).forEach(
+      (value) => typeof value === "function" && value.mockClear(),
+    );
     mocks.report.mockClear();
     container = document.createElement("div");
     document.body.append(container);

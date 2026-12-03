@@ -49,10 +49,14 @@ vi.mock("./native_app_link", () => ({
     return {
       mount,
       frame: link.frame,
-      onReady: (listener: () => void) => (link.ready.add(listener), () => link.ready.delete(listener)),
+      onReady: (listener: () => void) => (
+        link.ready.add(listener),
+        () => link.ready.delete(listener)
+      ),
       onLeft: (listener: () => void) => (link.left.add(listener), () => link.left.delete(listener)),
       onPageEvent: (listener: (kind: string, body: unknown) => void) => (
-        link.events.add(listener), () => link.events.delete(listener)
+        link.events.add(listener),
+        () => link.events.delete(listener)
       ),
       takeBytes: link.takeBytes,
       dispose: link.dispose,
@@ -65,7 +69,8 @@ import { AppPageStage } from "./AppPageStage";
 import { openForAgent, runningKey, useAppControl } from "./app_screen";
 
 const last = () => links[links.length - 1]!;
-const emit = (kind: string, body: unknown) => act(() => last().events.forEach((fn) => fn(kind, body)));
+const emit = (kind: string, body: unknown) =>
+  act(() => last().events.forEach((fn) => fn(kind, body)));
 
 function route(responses: Record<string, unknown>) {
   invoke.mockImplementation(async (command: string) => {
@@ -190,7 +195,10 @@ describe("AppPageStage", () => {
   });
 
   it("refuses a permission when the person declines and says when the answer fails", async () => {
-    route({ space_app_page_open: { channel: false }, space_app_page_permission_answer: new Error("gone") });
+    route({
+      space_app_page_open: { channel: false },
+      space_app_page_permission_answer: new Error("gone"),
+    });
     stage();
     await opened();
     emit("permission", { id: "q2", kinds: ["microphone"] });
@@ -234,7 +242,10 @@ describe("AppPageStage", () => {
     emit("navigation-refused", { url: "mailto:a@b.c", host: "b.c" });
     (notify.mock.calls[0]![0] as { action: { onSelect(): void } }).action.onSelect();
     await waitFor(() =>
-      expect(notify).toHaveBeenCalledWith({ message: "b.c didn't open: no browser", tone: "error" }),
+      expect(notify).toHaveBeenCalledWith({
+        message: "b.c didn't open: no browser",
+        tone: "error",
+      }),
     );
   });
 
@@ -298,7 +309,9 @@ describe("AppPageStage", () => {
     bounds.value = null;
     act(() => window.dispatchEvent(new Event("resize")));
     await waitFor(() =>
-      expect(invoke).toHaveBeenCalledWith("space_app_page_hide", { request: { mount: last().mount } }),
+      expect(invoke).toHaveBeenCalledWith("space_app_page_hide", {
+        request: { mount: last().mount },
+      }),
     );
     const mount = last().mount;
     unmount();
@@ -326,7 +339,9 @@ describe("AppPageStage", () => {
     };
     expect(request.request).toMatchObject({ x: 0, y: 0, width: 1280, height: 800 });
     await waitFor(() =>
-      expect(invoke).toHaveBeenCalledWith("space_app_page_hide", { request: { mount: last().mount } }),
+      expect(invoke).toHaveBeenCalledWith("space_app_page_hide", {
+        request: { mount: last().mount },
+      }),
     );
     expect(props.onChannel).toHaveBeenCalledWith(true);
   });
@@ -340,9 +355,14 @@ describe("AppPageStage", () => {
       }),
     );
     act(() =>
-      useAppControl
-        .getState()
-        .point("inst", { agentId: "ag", name: "Scout", runId: "run-1", x: 0.5, y: 0.5, doing: "Drawing" }),
+      useAppControl.getState().point("inst", {
+        agentId: "ag",
+        name: "Scout",
+        runId: "run-1",
+        x: 0.5,
+        y: 0.5,
+        doing: "Drawing",
+      }),
     );
     await waitFor(() =>
       expect(invoke).toHaveBeenCalledWith("space_app_page_lower", {

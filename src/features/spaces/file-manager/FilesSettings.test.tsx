@@ -38,7 +38,11 @@ vi.mock("@/features/settings/SettingsControls", () => ({
     options: { value: string; label: string }[];
     onValueChange(value: string): void;
   }) => (
-    <select aria-label="Choice" value={value} onChange={(event) => onValueChange(event.target.value)}>
+    <select
+      aria-label="Choice"
+      value={value}
+      onChange={(event) => onValueChange(event.target.value)}
+    >
       {options.map((option) => (
         <option key={option.value} value={option.value}>
           {option.label}
@@ -160,7 +164,12 @@ describe("backups", () => {
     await waitFor(() => expect((daily as HTMLInputElement).checked).toBe(true));
     fireEvent.click(versions);
     await waitFor(() => expect((versions as HTMLInputElement).checked).toBe(true));
-    answer("files_backup_settings", { ...settings, daily: true, versions: true, lastAt: Date.UTC(2026, 2, 3) });
+    answer("files_backup_settings", {
+      ...settings,
+      daily: true,
+      versions: true,
+      lastAt: Date.UTC(2026, 2, 3),
+    });
     fireEvent.click(screen.getByRole("button", { name: "Back up" }));
     expect(await screen.findByText("Misty's data is backed up.")).toBeTruthy();
     expect(screen.getByText(/^Last backed up/)).toBeTruthy();

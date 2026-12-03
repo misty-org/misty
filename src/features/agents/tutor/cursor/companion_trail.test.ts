@@ -1,6 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const host = vi.hoisted(() => ({ trail: [] as [number, number][] | Error, strokes: [] as [number, number][] }));
+const host = vi.hoisted(() => ({
+  trail: [] as [number, number][] | Error,
+  strokes: [] as [number, number][],
+}));
 
 vi.mock("@/native/invoke", () => ({
   invoke: vi.fn(async () => {
@@ -67,7 +70,9 @@ describe("withTrail", () => {
       [400, 100],
       [400, 300],
     ];
-    const other = capture({ display: { id: 2, x: 5000, y: 0, width: 2000, height: 1000 } as never });
+    const other = capture({
+      display: { id: 2, x: 5000, y: 0, width: 2000, height: 1000 } as never,
+    });
     const result = await withTrail([capture(), other], 3);
     expect(result.drawn).toBe(true);
     expect(result.screens[0]).toMatchObject({
@@ -90,7 +95,10 @@ describe("withTrail", () => {
       [300, 0],
     ];
     const result = await withTrail([capture({ mimeType: "image/jpeg" as never })], 1);
-    expect(result.screens[0]).toMatchObject({ mimeType: "image/jpeg", dataUrl: "data:image/jpeg;marked" });
+    expect(result.screens[0]).toMatchObject({
+      mimeType: "image/jpeg",
+      dataUrl: "data:image/jpeg;marked",
+    });
   });
 
   it("skips a picture with no size", async () => {

@@ -170,10 +170,15 @@ export function dueChoices() {
   const choices = [
     { label: "Today", day: dayString(today) },
     { label: "Tomorrow", day: dayString(addDays(today, 1)) },
-    { label: "This weekend", day: dayString(day === 0 || day === 6 ? today : addDays(today, 6 - day)) },
+    {
+      label: "This weekend",
+      day: dayString(day === 0 || day === 6 ? today : addDays(today, 6 - day)),
+    },
     { label: "Next week", day: dayString(addDays(weekStartOf(today, 1), 7)) },
   ];
-  return choices.filter((item, index) => choices.findIndex((other) => other.day === item.day) === index);
+  return choices.filter(
+    (item, index) => choices.findIndex((other) => other.day === item.day) === index,
+  );
 }
 
 export function DueMenuItems({
@@ -273,14 +278,33 @@ export function TaskMenuItems({
         </MenuSubmenu>
       ) : null}
       <MenuSubmenu icon={CalendarDays} label="Due date">
-        <DueMenuItems value={task.due_on} start={task.start_on} onPick={(due_on) => onChange({ due_on })} />
+        <DueMenuItems
+          value={task.due_on}
+          start={task.start_on}
+          onPick={(due_on) => onChange({ due_on })}
+        />
       </MenuSubmenu>
       <MenuSeparator />
       {link ? (
-        <MenuItem icon={Link2} label="Copy link" shortcut="⌘⇧," onSelect={() => onCopy(link, "Link")} />
+        <MenuItem
+          icon={Link2}
+          label="Copy link"
+          shortcut="⌘⇧,"
+          onSelect={() => onCopy(link, "Link")}
+        />
       ) : null}
-      <MenuItem icon={Copy} label="Copy key" shortcut="⌘." onSelect={() => onCopy(task.key, "Key")} />
-      <MenuItem icon={Type} label="Copy title" shortcut="⌘⇧'" onSelect={() => onCopy(task.title, "Title")} />
+      <MenuItem
+        icon={Copy}
+        label="Copy key"
+        shortcut="⌘."
+        onSelect={() => onCopy(task.key, "Key")}
+      />
+      <MenuItem
+        icon={Type}
+        label="Copy title"
+        shortcut="⌘⇧'"
+        onSelect={() => onCopy(task.title, "Title")}
+      />
       <MenuItem
         icon={GitBranch}
         label="Copy branch name"

@@ -2,7 +2,9 @@ import { describe, expect, it, vi } from "vitest";
 import { SpokenSentences, shownElements, spokenParts, spokenText } from "./companion_sentences";
 
 const sketch = (lines: string[], closed = true) =>
-  ["```misty-sketch", JSON.stringify({ surface: "board" }), ...lines, closed ? "```" : ""].join("\n");
+  ["```misty-sketch", JSON.stringify({ surface: "board" }), ...lines, closed ? "```" : ""].join(
+    "\n",
+  );
 
 describe("what the agent on the cursor says aloud", () => {
   it("leaves out code, its own tags and a tag still being written", () => {
@@ -20,9 +22,25 @@ describe("what the agent on the cursor says aloud", () => {
 
   it("narrates a drawing, each part shown as its words are said", () => {
     const answer = `Let me sketch it. ${sketch([
-      JSON.stringify({ id: "a", type: "rectangle", x: 0, y: 0, width: 10, height: 10, say: "First the server" }),
+      JSON.stringify({
+        id: "a",
+        type: "rectangle",
+        x: 0,
+        y: 0,
+        width: 10,
+        height: 10,
+        say: "First the server",
+      }),
       JSON.stringify({ id: "b", type: "arrow", from: "a", to: "c" }),
-      JSON.stringify({ id: "c", type: "ellipse", x: 20, y: 0, width: 10, height: 10, say: "then the database!" }),
+      JSON.stringify({
+        id: "c",
+        type: "ellipse",
+        x: 20,
+        y: 0,
+        width: 10,
+        height: 10,
+        say: "then the database!",
+      }),
     ])} That's it.`;
     const parts = spokenParts(answer);
     expect(parts.narrated).toBe(true);
@@ -32,16 +50,24 @@ describe("what the agent on the cursor says aloud", () => {
 
     const said: string[] = [];
     const sentences = new SpokenSentences((sentence) => said.push(sentence));
-    for (let end = 1; end <= parts.text.length; end += 1) sentences.update(parts.text.slice(0, end));
+    for (let end = 1; end <= parts.text.length; end += 1)
+      sentences.update(parts.text.slice(0, end));
     sentences.finish(parts.text);
-    expect(said).toEqual(["Let me sketch it.", "First the server.", "then the database!", "That's it."]);
+    expect(said).toEqual([
+      "Let me sketch it.",
+      "First the server.",
+      "then the database!",
+      "That's it.",
+    ]);
     expect([...shownElements(parts, sentences, 2)!]).toEqual(["a", "b"]);
     expect([...shownElements(parts, sentences, 4)!]).toEqual(["a", "b", "c"]);
     expect(shownElements(spokenParts("No drawing."), sentences, 1)).toBeUndefined();
   });
 
   it("speaks only what was said before a drawing still being written", () => {
-    const parts = spokenParts(`Here goes. ${sketch([JSON.stringify({ id: "a", type: "rectangle", say: "Box" })], false)}`);
+    const parts = spokenParts(
+      `Here goes. ${sketch([JSON.stringify({ id: "a", type: "rectangle", say: "Box" })], false)}`,
+    );
     expect(parts.text.trim()).toBe("Here goes.");
   });
 

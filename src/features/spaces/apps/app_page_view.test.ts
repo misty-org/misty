@@ -1,7 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const registered = vi.hoisted(() => ({
-  page: null as null | { scopeId: string; appId: string; appName: string; beforeCall(runId: string): Promise<void> },
+  page: null as null | {
+    scopeId: string;
+    appId: string;
+    appName: string;
+    beforeCall(runId: string): Promise<void>;
+  },
   unregister: vi.fn(),
 }));
 const agents: Record<string, { id: string; name: string }> = {
@@ -53,7 +58,11 @@ beforeEach(() => {
 describe("watchAppPage", () => {
   it("offers the app's page to agents under its own scope", () => {
     const { stop, unpoint } = watch();
-    expect(registered.page).toMatchObject({ scopeId: "app-m1", appId: "sketch", appName: "Sketch" });
+    expect(registered.page).toMatchObject({
+      scopeId: "app-m1",
+      appId: "sketch",
+      appName: "Sketch",
+    });
     stop();
     expect(registered.unregister).toHaveBeenCalled();
     expect(unpoint).toHaveBeenCalled();

@@ -219,9 +219,9 @@ describe("AgentMessageFrame", () => {
   it("offers an empty message on an engine without threads only what every message has", async () => {
     m.offered = [];
     view({ text: "", message: reply({ invocationId: undefined }) });
-    expect(screen.getAllByRole("button").map((button) => button.getAttribute("aria-label"))).toEqual(
-      ["More"],
-    );
+    expect(
+      screen.getAllByRole("button").map((button) => button.getAttribute("aria-label")),
+    ).toEqual(["More"]);
     openMenu();
     const rows = (await screen.findAllByRole("menuitem")).map((row) => row.textContent);
     expect(rows).toEqual(["Add reaction", "Pin message", "Delete message"]);

@@ -1,6 +1,8 @@
 import { afterEach, expect, it, vi } from "vitest";
 
-vi.mock("@/shared/platform/native_invoke", () => ({ invoke: vi.fn(() => new Promise(() => undefined)) }));
+vi.mock("@/shared/platform/native_invoke", () => ({
+  invoke: vi.fn(() => new Promise(() => undefined)),
+}));
 vi.mock("@/native/invoke", () => ({ invoke: vi.fn(() => new Promise(() => undefined)) }));
 
 import { useSavedSpeaker } from "./call_devices";
@@ -25,7 +27,9 @@ it("routes a context that picks its own speaker, following the saved choice", ()
   const sink = speakerSink(context);
   expect(sink.destination).toBe(context.destination);
   expect(context.resume).toHaveBeenCalled();
-  expect((context as unknown as { setSinkId: ReturnType<typeof vi.fn> }).setSinkId).toHaveBeenCalledWith("spk-1");
+  expect(
+    (context as unknown as { setSinkId: ReturnType<typeof vi.fn> }).setSinkId,
+  ).toHaveBeenCalledWith("spk-1");
   useSavedSpeaker.setState({ value: "spk-2" });
   useSavedSpeaker.setState({ value: "spk-2" });
   const setSinkId = (context as unknown as { setSinkId: ReturnType<typeof vi.fn> }).setSinkId;
@@ -38,7 +42,9 @@ it("routes a context that picks its own speaker, following the saved choice", ()
 it("plays through an audio element where only elements pick a speaker", () => {
   const elementSink = vi.fn(() => Promise.resolve());
   proto.setSinkId = elementSink;
-  const play = vi.spyOn(HTMLMediaElement.prototype, "play").mockImplementation(() => Promise.resolve());
+  const play = vi
+    .spyOn(HTMLMediaElement.prototype, "play")
+    .mockImplementation(() => Promise.resolve());
   const pause = vi.spyOn(HTMLMediaElement.prototype, "pause").mockImplementation(() => undefined);
   const stream = { stream: {} };
   const context = {

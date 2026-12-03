@@ -19,7 +19,12 @@ import type { TaskDisplay, TaskLayout, TaskShown } from "./task_display";
 import type { TaskSortField } from "./task_view";
 import type { ProjectField } from "./task_types";
 
-export const layoutChoices: { value: TaskLayout; label: string; icon: typeof List; shortcut?: string }[] = [
+export const layoutChoices: {
+  value: TaskLayout;
+  label: string;
+  icon: typeof List;
+  shortcut?: string;
+}[] = [
   { value: "list", label: "List", icon: List },
   { value: "board", label: "Board", icon: Kanban },
   { value: "calendar", label: "Calendar", icon: CalendarDays },
@@ -99,7 +104,9 @@ export function TaskDisplayMenu({
                 <SettingsRow label="Group by">
                   <OptionSelect
                     value={display.groupBy}
-                    onValueChange={(value) => onChange({ groupBy: value as TaskDisplay["groupBy"] })}
+                    onValueChange={(value) =>
+                      onChange({ groupBy: value as TaskDisplay["groupBy"] })
+                    }
                     options={[
                       { value: "status", label: "Status" },
                       { value: "due", label: "Due date" },
@@ -167,7 +174,9 @@ export function TaskDisplayMenu({
               ) : null}
             </SettingsSection>
             {scheduled ? null : (
-              <SettingsSection title={display.layout === "board" && !backlog ? "Show on cards" : "Show on rows"}>
+              <SettingsSection
+                title={display.layout === "board" && !backlog ? "Show on cards" : "Show on rows"}
+              >
                 {shown.map((item) => (
                   <SettingsRow key={item.value} label={item.label}>
                     <Switch

@@ -1,7 +1,9 @@
 import { renderHook, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 
-vi.mock("@/shared/platform/native_invoke", () => ({ invoke: vi.fn(() => new Promise(() => undefined)) }));
+vi.mock("@/shared/platform/native_invoke", () => ({
+  invoke: vi.fn(() => new Promise(() => undefined)),
+}));
 const native = vi.hoisted(() => ({ invoke: vi.fn(() => Promise.resolve()) }));
 vi.mock("@/native/invoke", () => native);
 const tauri = vi.hoisted(() => ({ on: true }));
@@ -129,7 +131,9 @@ it("explains why the microphone failed", () => {
     "Misty isn’t allowed to use the microphone. Allow it.",
   );
   expect(microphoneFailure(named("NotFoundError"), "fallback")).toBe("No microphone was found.");
-  expect(microphoneFailure(named("OverconstrainedError"), "fallback")).toBe("No microphone was found.");
+  expect(microphoneFailure(named("OverconstrainedError"), "fallback")).toBe(
+    "No microphone was found.",
+  );
   expect(microphoneFailure(named("NotReadableError"), "fallback")).toMatch(/Another app/);
   expect(microphoneFailure("odd", "fallback")).toBe("fallback");
 });

@@ -236,7 +236,11 @@ describe("runOperation", () => {
     const seen = hooks();
     const result = await runOperation(
       "Copying",
-      async () => ({ created: ["/b/a"], failed: [{ path: "/a", error: "locked" }], cancelled: false }),
+      async () => ({
+        created: ["/b/a"],
+        failed: [{ path: "/a", error: "locked" }],
+        cancelled: false,
+      }),
       { from: "/a", to: "/b", items: 1, queuedNatively: true },
       seen,
     );

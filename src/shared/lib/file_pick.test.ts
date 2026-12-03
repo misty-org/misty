@@ -45,7 +45,10 @@ describe("asking the person to pick files", () => {
 
   it("opens Misty's picker and answers with the files picked", async () => {
     const picking = pickFiles({ title: "Attach", multiple: true });
-    expect(request()).toMatchObject({ kind: "files", options: { title: "Attach", multiple: true } });
+    expect(request()).toMatchObject({
+      kind: "files",
+      options: { title: "Attach", multiple: true },
+    });
     const file = new File(["x"], "x.txt");
     request().answer([file] as never);
     await expect(picking).resolves.toEqual([file]);

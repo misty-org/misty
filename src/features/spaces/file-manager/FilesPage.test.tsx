@@ -138,9 +138,12 @@ describe("FilesPage", () => {
   it("shows the picked file's details in the inspector", async () => {
     await openHome();
     fireEvent.click(row("todo.txt"));
-    await waitFor(() => expect(sent("op:files.info")).toContainEqual({ path: "/Users/me/todo.txt" }), {
-      timeout: 3000,
-    });
+    await waitFor(
+      () => expect(sent("op:files.info")).toContainEqual({ path: "/Users/me/todo.txt" }),
+      {
+        timeout: 3000,
+      },
+    );
     expect((await screen.findAllByText("rw-r--r--")).length).toBeGreaterThan(0);
   });
 
@@ -151,7 +154,9 @@ describe("FilesPage", () => {
     const trash = screen.getAllByRole("button", { name: "Move to Trash" })[0];
     await waitFor(() => expect(trash.hasAttribute("disabled")).toBe(false));
     fireEvent.click(trash);
-    await waitFor(() => expect(sent("op:files.trash")).toEqual([{ paths: ["/Users/me/todo.txt"] }]));
+    await waitFor(() =>
+      expect(sent("op:files.trash")).toEqual([{ paths: ["/Users/me/todo.txt"] }]),
+    );
   });
 
   it("makes a new folder from the keyboard", async () => {
@@ -259,7 +264,9 @@ describe("FilesPage", () => {
     await pick(/^Copy(?! path)/);
     await pick(/^Cut/);
     await pick(/^Quick Look/);
-    await waitFor(() => expect(sent("op:files.duplicate")).toEqual([{ paths: ["/Users/me/todo.txt"] }]));
+    await waitFor(() =>
+      expect(sent("op:files.duplicate")).toEqual([{ paths: ["/Users/me/todo.txt"] }]),
+    );
     expect(sent("op:files.compress")).toEqual([{ paths: ["/Users/me/todo.txt"] }]);
     expect(sent("op:files.make_link")).toEqual([{ path: "/Users/me/todo.txt" }]);
     expect(sent("op:files.star")).toEqual([{ paths: ["/Users/me/todo.txt"], on: true }]);
@@ -326,7 +333,9 @@ describe("FilesPage", () => {
     answer("files_search", [entry("/Users/me/Downloads/report.pdf")]);
     answer("sources_search", []);
     await openHome();
-    const search = screen.getAllByRole("combobox").find((each) => each.tagName === "INPUT") as HTMLElement;
+    const search = screen
+      .getAllByRole("combobox")
+      .find((each) => each.tagName === "INPUT") as HTMLElement;
     fireEvent.focus(search);
     fireEvent.change(search, { target: { value: "down" } });
     expect((await screen.findAllByText("Downloads")).length).toBeGreaterThan(0);

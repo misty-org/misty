@@ -61,7 +61,10 @@ describe("a profile banner", () => {
       drawImage,
     } as unknown as CanvasRenderingContext2D);
     const png = new Blob(["png"], { type: "image/png" });
-    vi.spyOn(HTMLCanvasElement.prototype, "toBlob").mockImplementation(function (this: HTMLCanvasElement, done: BlobCallback) {
+    vi.spyOn(HTMLCanvasElement.prototype, "toBlob").mockImplementation(function (
+      this: HTMLCanvasElement,
+      done: BlobCallback,
+    ) {
       expect(this.width).toBe(profileBannerSize.width);
       done(png);
     });

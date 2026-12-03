@@ -1,7 +1,10 @@
 import { act, cleanup, fireEvent, render, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SpaceMessage } from "@/features/spaces/api/dto/entities";
-import { TestingClearChatScrollPositions, useChatScrollRestoration } from "./use_chat_scroll_restoration";
+import {
+  TestingClearChatScrollPositions,
+  useChatScrollRestoration,
+} from "./use_chat_scroll_restoration";
 import { useMessageEditing } from "./use_message_editing";
 
 type Props = {
@@ -30,7 +33,10 @@ function Chat(props: Props) {
         scroll.scrollRef.current = element;
         if (!element) return;
         Object.defineProperty(element, "clientHeight", { configurable: true, value: 200 });
-        Object.defineProperty(element, "scrollHeight", { configurable: true, value: props.scrollHeight ?? 2_000 });
+        Object.defineProperty(element, "scrollHeight", {
+          configurable: true,
+          value: props.scrollHeight ?? 2_000,
+        });
         element.getBoundingClientRect = () => ({ top: 0 }) as DOMRect;
       }}
       onScroll={scroll.onScroll}
@@ -62,13 +68,19 @@ afterEach(cleanup);
 
 describe("where a chat opens", () => {
   it("opens where the person left it in this session", () => {
-    window.sessionStorage.setItem("misty.chat-scroll.v1:me:s:c", JSON.stringify({ scrollTop: 700, atBottom: false }));
+    window.sessionStorage.setItem(
+      "misty.chat-scroll.v1:me:s:c",
+      JSON.stringify({ scrollTop: 700, atBottom: false }),
+    );
     render(<Chat ids={["a"]} />);
     expect(scroller().scrollTop).toBe(700);
   });
 
   it("opens at the bottom when what was kept is unreadable", () => {
-    window.sessionStorage.setItem("misty.chat-scroll.v1:me:s:c", JSON.stringify({ scrollTop: "x" }));
+    window.sessionStorage.setItem(
+      "misty.chat-scroll.v1:me:s:c",
+      JSON.stringify({ scrollTop: "x" }),
+    );
     render(<Chat ids={["a"]} />);
     expect(scroller().scrollTop).toBe(1_800);
     cleanup();
@@ -116,7 +128,12 @@ describe("editing a message", () => {
     holder.append(actions);
     document.body.append(holder);
     const { result } = renderHook(() => useMessageEditing());
-    act(() => result.current.begin({ id: "m1", content: [{ type: "text", text: "hello" }] } as SpaceMessage));
+    act(() =>
+      result.current.begin({
+        id: "m1",
+        content: [{ type: "text", text: "hello" }],
+      } as SpaceMessage),
+    );
     expect(result.current.editingMessageId).toBe("m1");
     expect(result.current.editingText).toBe("hello");
     act(() => result.current.cancel("m1"));

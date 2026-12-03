@@ -55,7 +55,9 @@ describe("passes", () => {
   it("keeps what changed within the chosen time", () => {
     const morning = new Date(2026, 5, 15, 1).getTime();
     const yesterday = new Date(2026, 5, 14, 23).getTime();
-    expect(passes(file("a", { modifiedMs: morning }), with_({ modified: "today" }), now)).toBe(true);
+    expect(passes(file("a", { modifiedMs: morning }), with_({ modified: "today" }), now)).toBe(
+      true,
+    );
     expect(passes(file("a", { modifiedMs: yesterday }), with_({ modified: "today" }), now)).toBe(
       false,
     );

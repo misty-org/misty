@@ -45,7 +45,13 @@ describe("finding emoji", () => {
   });
 
   it("puts recently used emoji first among equal matches", () => {
-    const both = { ...data, people: [{ names: ["sm_a"], surrogates: "A" }, { names: ["sm_b"], surrogates: "B" }] };
+    const both = {
+      ...data,
+      people: [
+        { names: ["sm_a"], surrogates: "A" },
+        { names: ["sm_b"], surrogates: "B" },
+      ],
+    };
     expect(searchEmoji(both, "sm", ["B"]).map((e) => e.surrogates)).toEqual(["B", "A"]);
   });
 

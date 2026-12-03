@@ -114,9 +114,7 @@ describe("changing a face's picture", () => {
         throw new Error("The server is away.");
       }),
     });
-    await act(() =>
-      ui.dialog!.onSave({ picture: new Blob(["png"]), outline: "#112233" }),
-    );
+    await act(() => ui.dialog!.onSave({ picture: new Blob(["png"]), outline: "#112233" }));
     await flush();
     expect(props.showOutline).toHaveBeenLastCalledWith("#aabbcc");
     expect(screen.getByTestId("preview").textContent).toBe("none");

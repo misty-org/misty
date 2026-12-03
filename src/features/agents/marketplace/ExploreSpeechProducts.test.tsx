@@ -86,7 +86,9 @@ it("shows a downloaded model's facts with Use and Remove", () => {
 
 it("says what went wrong in place of the description, and covers every language", () => {
   speech.failure = "The download stopped.";
-  speech.hearing = [model({ languages: ["*"], installed: false, detects_language: false, credit: "" })];
+  speech.hearing = [
+    model({ languages: ["*"], installed: false, detects_language: false, credit: "" }),
+  ];
   show();
   expect(screen.getByText("The download stopped.")).toBeTruthy();
   expect(screen.getByText("Over 1,600 languages")).toBeTruthy();

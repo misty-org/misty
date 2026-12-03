@@ -78,7 +78,11 @@ export function TaskList({
           status={task.status}
           hideStatus={byStatus && depth === 0}
           depth={depth}
-          fold={kids.length && depth < 6 ? { open, onToggle: () => onExpand(task.id, !open) } : undefined}
+          fold={
+            kids.length && depth < 6
+              ? { open, onToggle: () => onExpand(task.id, !open) }
+              : undefined
+          }
           selected={task.id === selectedId || task.id === focusedId}
           onOpen={(event) => onPress(task, event ?? plainPress)}
           menu={() => menu(task)}
@@ -112,15 +116,15 @@ export function TaskList({
                     : undefined
               }
             />
-            {open
-              ? group.tasks.length
-                ? group.tasks.map((task) => row(task, 0, "", !group.plain))
-                : (
-                    <Text size="meta" tone="muted" className="px-2 py-1.5">
-                      No tasks
-                    </Text>
-                  )
-              : null}
+            {open ? (
+              group.tasks.length ? (
+                group.tasks.map((task) => row(task, 0, "", !group.plain))
+              ) : (
+                <Text size="meta" tone="muted" className="px-2 py-1.5">
+                  No tasks
+                </Text>
+              )
+            ) : null}
             {open && group.more ? (
               <div className="px-2 py-1">
                 <Button variant="quiet" size="sm" onClick={group.more.onMore}>

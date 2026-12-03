@@ -1,6 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const m = vi.hoisted(() => ({ read: vi.fn(), update: vi.fn(), announce: vi.fn(), listeners: [] as (() => void)[] }));
+const m = vi.hoisted(() => ({
+  read: vi.fn(),
+  update: vi.fn(),
+  announce: vi.fn(),
+  listeners: [] as (() => void)[],
+}));
 vi.mock("./folders/device_state", () => ({ readDeviceState: m.read, updateDeviceState: m.update }));
 vi.mock("@/shared/lib/device_setting", () => ({
   announceDeviceSetting: m.announce,
@@ -19,7 +24,10 @@ beforeEach(() => {
 
 describe("rail layout", () => {
   it("loads the saved order, dropping unknown items and putting new ones after their neighbour", async () => {
-    m.read.mockResolvedValue({ order: ["files", "bogus", "session", "files"], hidden: ["memory", "nope"] });
+    m.read.mockResolvedValue({
+      order: ["files", "bogus", "session", "files"],
+      hidden: ["memory", "nope"],
+    });
     await useRailLayout.getState().load();
     const { order, hidden } = useRailLayout.getState();
     expect(order.slice(0, 5)).toEqual(["new-task", "goal", "memory", "pinned", "files"]);

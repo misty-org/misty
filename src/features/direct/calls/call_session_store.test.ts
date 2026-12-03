@@ -6,10 +6,22 @@ beforeEach(() => useCallSession.getState().clear());
 
 it("builds the address of a voice channel and of a direct message's call", () => {
   expect(voicePath("sp 1", "ch/2")).toBe("/spaces/sp%201/voice/ch%2F2");
-  const base = { room: "r", video: false, key: new Uint8Array(32), state: "live", caller: false, answered: true } as const;
-  expect(callPath({ ...base, place: { kind: "dm", dmId: "dm_1" } } as ActiveCall)).toBe("/dms/dm_1");
+  const base = {
+    room: "r",
+    video: false,
+    key: new Uint8Array(32),
+    state: "live",
+    caller: false,
+    answered: true,
+  } as const;
+  expect(callPath({ ...base, place: { kind: "dm", dmId: "dm_1" } } as ActiveCall)).toBe(
+    "/dms/dm_1",
+  );
   expect(
-    callPath({ ...base, place: { kind: "voice", spaceId: "s", channelId: "c", name: "General" } } as ActiveCall),
+    callPath({
+      ...base,
+      place: { kind: "voice", spaceId: "s", channelId: "c", name: "General" },
+    } as ActiveCall),
   ).toBe("/spaces/s/voice/c");
 });
 

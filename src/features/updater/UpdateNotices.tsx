@@ -50,7 +50,8 @@ export function UpdateNotices({ accountScope }: { accountScope: string }) {
   }, [found]);
   const here = `${location.pathname}${location.search}${location.hash}`;
   const openUpdate = useRef<(replace?: boolean) => void>(() => {});
-  openUpdate.current = (replace = false) => navigate(routes.update, { replace, state: { from: here } });
+  openUpdate.current = (replace = false) =>
+    navigate(routes.update, { replace, state: { from: here } });
   useEffect(() => {
     if (required !== null) openUpdate.current(true);
   }, [required]);

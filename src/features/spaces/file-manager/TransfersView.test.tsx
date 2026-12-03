@@ -91,7 +91,10 @@ describe("TransfersView", () => {
   });
 
   it("pauses and resumes the queue and clears finished transfers", async () => {
-    seed([transfer("run", { state: "queued" }), transfer("ok", { state: "done", label: "Done one" })]);
+    seed([
+      transfer("run", { state: "queued" }),
+      transfer("ok", { state: "done", label: "Done one" }),
+    ]);
     view();
     fireEvent.click(screen.getAllByRole("button", { name: "Pause queue" })[0]);
     expect(useTransfers.getState().paused).toBe(true);

@@ -1,6 +1,12 @@
 import { useCallback } from "react";
 import { createUiMemory, type WeekStart } from "@misty/ui";
-import { manualSort, noFilter, type SubjectFilter, type TaskFilter, type TaskSort } from "./task_view";
+import {
+  manualSort,
+  noFilter,
+  type SubjectFilter,
+  type TaskFilter,
+  type TaskSort,
+} from "./task_view";
 
 export type TaskLayout = "list" | "board" | "calendar" | "timeline";
 export type TaskShown = "key" | "assignee" | "due" | "labels" | "priority" | "checklist";

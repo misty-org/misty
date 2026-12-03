@@ -55,10 +55,7 @@ const execution = (over: Partial<Execution> = {}): Execution => ({
   spaceId: "s1",
   state: "running",
   views: ["v1", "v2"],
-  context: [
-    page("v1", "Shop"),
-    page("v2", "Cart"),
-  ],
+  context: [page("v1", "Shop"), page("v2", "Cart")],
   deviceContexts: [],
   ...over,
 });

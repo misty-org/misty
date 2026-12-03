@@ -6,7 +6,15 @@ vi.mock("./speaker_sink", () => ({
   speakerSink: vi.fn(() => ({ destination: sink.destination, wake: sink.wake, close: vi.fn() })),
 }));
 
-const made = vi.hoisted(() => ({ oscillators: [] as { frequency: { value: number }; start: ReturnType<typeof vi.fn>; stop: ReturnType<typeof vi.fn>; connect: ReturnType<typeof vi.fn> }[], contexts: 0 }));
+const made = vi.hoisted(() => ({
+  oscillators: [] as {
+    frequency: { value: number };
+    start: ReturnType<typeof vi.fn>;
+    stop: ReturnType<typeof vi.fn>;
+    connect: ReturnType<typeof vi.fn>;
+  }[],
+  contexts: 0,
+}));
 
 class FakeContext {
   currentTime = 10;
@@ -14,7 +22,11 @@ class FakeContext {
     made.contexts += 1;
   }
   createOscillator() {
-    const gainParam = { setValueAtTime: vi.fn(), linearRampToValueAtTime: vi.fn(), exponentialRampToValueAtTime: vi.fn() };
+    const gainParam = {
+      setValueAtTime: vi.fn(),
+      linearRampToValueAtTime: vi.fn(),
+      exponentialRampToValueAtTime: vi.fn(),
+    };
     const gain = { gain: gainParam, connect: vi.fn(() => gain) };
     const oscillator = {
       type: "",
@@ -28,7 +40,11 @@ class FakeContext {
   }
   createGain() {
     const gain = {
-      gain: { setValueAtTime: vi.fn(), linearRampToValueAtTime: vi.fn(), exponentialRampToValueAtTime: vi.fn() },
+      gain: {
+        setValueAtTime: vi.fn(),
+        linearRampToValueAtTime: vi.fn(),
+        exponentialRampToValueAtTime: vi.fn(),
+      },
       connect: vi.fn((to: unknown) => to),
     };
     return gain;

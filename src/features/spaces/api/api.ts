@@ -191,7 +191,9 @@ export const spacesAPI = {
       body: JSON.stringify({ confirmation }),
     }),
   spacePicture: (spaceId: string, version?: number) =>
-    fetchProtectedBlob(`/spaces/${encodeURIComponent(spaceId)}/avatar${version ? `?v=${version}` : ""}`),
+    fetchProtectedBlob(
+      `/spaces/${encodeURIComponent(spaceId)}/avatar${version ? `?v=${version}` : ""}`,
+    ),
   setSpacePicture: (spaceId: string, png: Blob) =>
     spaceRequest<{ avatar_version: number }>(`/spaces/${encodeURIComponent(spaceId)}/avatar`, {
       method: "PUT",

@@ -36,11 +36,15 @@ afterEach(cleanup);
 
 describe("MistyMarkdown", () => {
   it("renders a reply's headings, lists, tables and links", () => {
-    mount("# Plan\n\n- one\n- two\n\n| a | b |\n| - | - |\n| 1 | 2 |\n\n[site](https://example.com)");
+    mount(
+      "# Plan\n\n- one\n- two\n\n| a | b |\n| - | - |\n| 1 | 2 |\n\n[site](https://example.com)",
+    );
     expect(screen.getByRole("heading", { name: "Plan" })).toBeTruthy();
     expect(screen.getAllByRole("listitem")).toHaveLength(2);
     expect(screen.getByRole("table")).toBeTruthy();
-    expect(screen.getByRole("link", { name: "site" }).getAttribute("href")).toBe("https://example.com");
+    expect(screen.getByRole("link", { name: "site" }).getAttribute("href")).toBe(
+      "https://example.com",
+    );
   });
 
   it("turns GitHub callouts into labeled callouts and leaves plain quotes alone", () => {
@@ -52,7 +56,9 @@ describe("MistyMarkdown", () => {
 
   it("links file paths in code and links to the file", () => {
     const view = mount("See `src/app/main.tsx` and [the notes](docs/notes.md), not `npm run dev`.");
-    const files = [...view.container.querySelectorAll("[data-file]")].map((node) => node.getAttribute("data-file"));
+    const files = [...view.container.querySelectorAll("[data-file]")].map((node) =>
+      node.getAttribute("data-file"),
+    );
     expect(files).toEqual(["src/app/main.tsx", "docs/notes.md"]);
   });
 
@@ -69,15 +75,19 @@ describe("MistyMarkdown", () => {
   });
 
   it("asks before loading a picture from another site", () => {
-    const view = mount("![chart](https://images.example.com/c.png)\n\n![](https://images.example.com/d.png)\n\n![local](/logo.png)");
+    const view = mount(
+      "![chart](https://images.example.com/c.png)\n\n![](https://images.example.com/d.png)\n\n![local](/logo.png)",
+    );
     expect(view.container.querySelectorAll("img")).toHaveLength(1);
-    fireEvent.click(screen.getByRole("button", { name: 'Show image "chart" from images.example.com' }));
+    fireEvent.click(
+      screen.getByRole("button", { name: 'Show image "chart" from images.example.com' }),
+    );
     expect(screen.getByRole("button", { name: "Show image from images.example.com" })).toBeTruthy();
     expect(view.container.querySelectorAll("img")).toHaveLength(2);
   });
 
   it("draws a sketch block with the sketch view", async () => {
-    mount("```misty-sketch\n{\"surface\":\"board\"}\n```");
+    mount('```misty-sketch\n{"surface":"board"}\n```');
     expect((await screen.findByTestId("sketch")).textContent).toContain('"surface":"board"');
   });
 
@@ -93,7 +103,10 @@ describe("MistyMarkdown", () => {
   });
 
   it("lays out a very long reply in parts after the first paint", async () => {
-    const text = Array.from({ length: 400 }, (_, i) => `Paragraph ${i} ${"words ".repeat(10)}`).join("\n\n");
+    const text = Array.from(
+      { length: 400 },
+      (_, i) => `Paragraph ${i} ${"words ".repeat(10)}`,
+    ).join("\n\n");
     const view = mount(text);
     expect(view.container.querySelector("p")).toBeNull();
     expect(view.container.textContent).toContain("Paragraph 0");

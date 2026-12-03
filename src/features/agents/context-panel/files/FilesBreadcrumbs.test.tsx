@@ -22,7 +22,12 @@ import { useFilesStore } from "./files_store";
 
 beforeEach(() => {
   for (const fn of Object.values(m)) fn.mockReset();
-  useFilesStore.setState({ root: "/repo", activeFilePath: null, selectedPath: null, selectedIsDir: false });
+  useFilesStore.setState({
+    root: "/repo",
+    activeFilePath: null,
+    selectedPath: null,
+    selectedIsDir: false,
+  });
 });
 afterEach(cleanup);
 
@@ -42,7 +47,10 @@ describe("FilesBreadcrumbs", () => {
     expect(m.activateFile).toHaveBeenCalledWith(null);
     expect(m.selectPath).toHaveBeenCalledWith("/repo/a/b/c/d", true);
     expect(m.revealDir).toHaveBeenCalledWith("/repo/a/b/c/d");
-    fireEvent.pointerDown(screen.getByRole("button", { name: "Folders above" }), { button: 0, pointerType: "mouse" });
+    fireEvent.pointerDown(screen.getByRole("button", { name: "Folders above" }), {
+      button: 0,
+      pointerType: "mouse",
+    });
     fireEvent.click(await screen.findByRole("menuitem", { name: "a" }));
     expect(m.selectPath).toHaveBeenLastCalledWith("/repo/a", true);
   });
@@ -50,7 +58,9 @@ describe("FilesBreadcrumbs", () => {
   it("marks a picked folder as where you are", () => {
     useFilesStore.setState({ selectedPath: "/repo/src", selectedIsDir: true });
     render(<FilesBreadcrumbs folder="/repo" picker={null} />);
-    expect(screen.getByRole("button", { name: "src" }).getAttribute("aria-current")).toBe("location");
+    expect(screen.getByRole("button", { name: "src" }).getAttribute("aria-current")).toBe(
+      "location",
+    );
   });
 
   it("ignores a selection from another folder", () => {

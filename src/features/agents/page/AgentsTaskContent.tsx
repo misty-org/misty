@@ -47,8 +47,7 @@ function useKeptChats(
 ) {
   const [kept, setKept] = useState<KeptChat[]>([]);
   const ownerOfActive = useMistyStore(
-    (state) =>
-      state.conversations.find((chat) => chat.id === activeConversationId)?.agentId ?? "",
+    (state) => state.conversations.find((chat) => chat.id === activeConversationId)?.agentId ?? "",
   );
   const held = agent ? kept.find((chat) => chat.agent.id === agent.id) : undefined;
   const belongsElsewhere = Boolean(

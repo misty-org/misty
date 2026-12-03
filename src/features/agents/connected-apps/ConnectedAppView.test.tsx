@@ -50,9 +50,11 @@ const opened = {
 };
 
 beforeEach(() => {
-  mocks.invoke.mockReset().mockImplementation(async (command: string) =>
-    command === "apps_view_open" ? opened : { content: [] },
-  );
+  mocks.invoke
+    .mockReset()
+    .mockImplementation(async (command: string) =>
+      command === "apps_view_open" ? opened : { content: [] },
+    );
   mocks.mount.mockClear();
   mocks.close.mockClear();
 });
@@ -60,11 +62,19 @@ afterEach(cleanup);
 
 describe("ConnectedAppView", () => {
   it("knows which finished steps show an app's own view", () => {
-    expect(hasConnectedAppView({ name: "misty.integration.execute", state: "completed", args })).toBe(true);
-    expect(hasConnectedAppView({ name: "integration_execute", state: "running", args })).toBe(false);
+    expect(
+      hasConnectedAppView({ name: "misty.integration.execute", state: "completed", args }),
+    ).toBe(true);
+    expect(hasConnectedAppView({ name: "integration_execute", state: "running", args })).toBe(
+      false,
+    );
     expect(hasConnectedAppView({ name: "files.read", state: "completed", args })).toBe(false);
     expect(
-      hasConnectedAppView({ name: "integration.execute", state: "completed", args: { tool_slug: "lower_case" } }),
+      hasConnectedAppView({
+        name: "integration.execute",
+        state: "completed",
+        args: { tool_slug: "lower_case" },
+      }),
     ).toBe(false);
   });
 
@@ -86,9 +96,16 @@ describe("ConnectedAppView", () => {
     });
     expect(options.resource).toEqual({ uri: "ui://issues", html: "<p>Issues</p>", meta: {} });
     await options.server.callTool({ name: "refresh" });
-    expect(mocks.invoke).toHaveBeenCalledWith("apps_view_call", { connection: "conn-1", name: "refresh", arguments: {} });
+    expect(mocks.invoke).toHaveBeenCalledWith("apps_view_call", {
+      connection: "conn-1",
+      name: "refresh",
+      arguments: {},
+    });
     await options.server.readResource({ uri: "ui://more" });
-    expect(mocks.invoke).toHaveBeenCalledWith("apps_view_read", { connection: "conn-1", uri: "ui://more" });
+    expect(mocks.invoke).toHaveBeenCalledWith("apps_view_read", {
+      connection: "conn-1",
+      uri: "ui://more",
+    });
     options.onOpenLink("https://linear.test/issue/1");
     expect(mocks.open).toHaveBeenCalledWith("https://linear.test/issue/1");
     unmount();

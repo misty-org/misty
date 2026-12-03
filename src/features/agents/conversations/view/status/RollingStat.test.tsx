@@ -23,7 +23,9 @@ beforeEach(() => {
 afterEach(cleanup);
 
 const columns = (container: HTMLElement) =>
-  [...container.querySelectorAll<HTMLElement>("[style*='translateY']")].map((column) => column.style.transform);
+  [...container.querySelectorAll<HTMLElement>("[style*='translateY']")].map(
+    (column) => column.style.transform,
+  );
 
 describe("RollingStat", () => {
   it("names the whole number and rolls its digits into place", () => {
@@ -40,6 +42,8 @@ describe("RollingStat", () => {
     rerender(<RollingStat value={7} durationMs={-10} />);
     flush();
     expect(columns(container)).toEqual(["translateY(-7em)"]);
-    expect(container.querySelector<HTMLElement>("[style*='translateY']")!.style.transitionDuration).toBe("0ms");
+    expect(
+      container.querySelector<HTMLElement>("[style*='translateY']")!.style.transitionDuration,
+    ).toBe("0ms");
   });
 });

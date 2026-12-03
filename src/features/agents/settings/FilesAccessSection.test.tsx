@@ -62,7 +62,9 @@ describe("FilesAccessSection", () => {
     mocks.granted.mockRejectedValueOnce(new Error("nope"));
     ui();
     fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
-    expect(await screen.findByRole("region", { name: "Files can open this computer" })).toBeTruthy();
+    expect(
+      await screen.findByRole("region", { name: "Files can open this computer" }),
+    ).toBeTruthy();
   });
 
   it("lets Files open this computer, then offers agent deletes", async () => {
@@ -99,7 +101,6 @@ describe("FilesAccessSection", () => {
     fireEvent.click(toggle("Let agents delete files"));
     expect(await screen.findByText("That couldn’t be changed. Try again.")).toBeTruthy();
   });
-
 
   it("shows nothing outside the desktop app", () => {
     mocks.native = false;

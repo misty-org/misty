@@ -75,7 +75,11 @@ export function TaskBoardView({
             onAdd={final ? undefined : () => onCreate(column)}
             action={
               final && onArchiveDone && cards.length
-                ? { label: "Archive all completed", icon: Archive, onSelect: () => onArchiveDone(cards) }
+                ? {
+                    label: "Archive all completed",
+                    icon: Archive,
+                    onSelect: () => onArchiveDone(cards),
+                  }
                 : undefined
             }
             addLabel="Add task"

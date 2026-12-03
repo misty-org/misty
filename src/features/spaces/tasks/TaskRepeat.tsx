@@ -30,7 +30,9 @@ export function recurrenceWords(rule: TaskRecurrence | undefined | null) {
   const [one, many] = units[rule.frequency];
   const every =
     rule.interval === 1
-      ? { daily: "Every day", weekly: "Every week", monthly: "Every month", yearly: "Every year" }[rule.frequency]
+      ? { daily: "Every day", weekly: "Every week", monthly: "Every month", yearly: "Every year" }[
+          rule.frequency
+        ]
       : `Every ${rule.interval} ${rule.interval === 1 ? one : many}`;
   if (rule.frequency === "weekly" && rule.weekdays?.length)
     return `${every} on ${rule.weekdays.map((day) => weekdayNames[day]).join(", ")}`;
@@ -54,7 +56,9 @@ function RepeatDialog({
   onSave(rule: TaskRecurrence): void;
   onClose(): void;
 }) {
-  const [frequency, setFrequency] = useState<TaskRecurrence["frequency"]>(start?.frequency ?? "weekly");
+  const [frequency, setFrequency] = useState<TaskRecurrence["frequency"]>(
+    start?.frequency ?? "weekly",
+  );
   const [interval, setInterval] = useState(String(start?.interval ?? 1));
   const [weekdays, setWeekdays] = useState<number[]>(start?.weekdays ?? []);
   const count = Math.min(99, Math.max(1, Number(interval) || 1));
@@ -93,7 +97,9 @@ function RepeatDialog({
                   aria-checked={weekdays.includes(day)}
                   onClick={() =>
                     setWeekdays((previous) =>
-                      previous.includes(day) ? previous.filter((item) => item !== day) : [...previous, day].sort(),
+                      previous.includes(day)
+                        ? previous.filter((item) => item !== day)
+                        : [...previous, day].sort(),
                     )
                   }
                 >
@@ -147,14 +153,26 @@ export function TaskRepeatPicker({
       <SearchablePicker
         label="Repeat"
         icon={Repeat}
-        value={value ? (value.interval === 1 && !value.weekdays?.length ? value.frequency : "custom") : "none"}
+        value={
+          value
+            ? value.interval === 1 && !value.weekdays?.length
+              ? value.frequency
+              : "custom"
+            : "none"
+        }
         options={[
           { value: "none", label: "Doesn't repeat" },
           { value: "daily", label: "Every day" },
           { value: "weekly", label: "Every week" },
           { value: "monthly", label: "Every month" },
           { value: "yearly", label: "Every year" },
-          { value: "custom", label: value && (value.interval > 1 || value.weekdays?.length) ? recurrenceWords(value) : "Custom…" },
+          {
+            value: "custom",
+            label:
+              value && (value.interval > 1 || value.weekdays?.length)
+                ? recurrenceWords(value)
+                : "Custom…",
+          },
         ]}
         searchLabel="Repeat…"
         emptyLabel="Nothing matches"
@@ -165,7 +183,9 @@ export function TaskRepeatPicker({
         }}
         trigger={trigger}
       />
-      {custom ? <RepeatDialog start={value} onSave={onChange} onClose={() => setCustom(false)} /> : null}
+      {custom ? (
+        <RepeatDialog start={value} onSave={onChange} onClose={() => setCustom(false)} />
+      ) : null}
     </>
   );
 }

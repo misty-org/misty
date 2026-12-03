@@ -6,5 +6,7 @@ export function memberPicture(userId: string, version: number) {
 }
 
 export function useMemberPicture(userId: string, version = 0) {
-  return useVersionedPicture(`person:${userId}`, version, (asked) => spacesAPI.personAvatar(userId, asked));
+  return useVersionedPicture(`person:${userId}`, version, (asked) =>
+    spacesAPI.personAvatar(userId, asked),
+  );
 }

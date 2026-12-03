@@ -1,7 +1,11 @@
 import { dayDate, dayString } from "@misty/ui";
 
 const shortFormat = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" });
-const yearFormat = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", year: "numeric" });
+const yearFormat = new Intl.DateTimeFormat(undefined, {
+  month: "short",
+  day: "numeric",
+  year: "numeric",
+});
 const fullFormat = new Intl.DateTimeFormat(undefined, {
   weekday: "long",
   month: "long",

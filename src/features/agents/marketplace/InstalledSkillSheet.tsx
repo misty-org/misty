@@ -1,4 +1,12 @@
-import { Button, Mark, StoreSheet, StoreSheetSection, Text, useConfirmDelete, type StoreFact } from "@misty/ui";
+import {
+  Button,
+  Mark,
+  StoreSheet,
+  StoreSheetSection,
+  Text,
+  useConfirmDelete,
+  type StoreFact,
+} from "@misty/ui";
 import { skillsHubAPI } from "@/features/engine-config/skills";
 import { SkillLogo } from "./ExploreHeld";
 import { useSkillsHere } from "./explore_installs";

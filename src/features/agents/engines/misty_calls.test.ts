@@ -39,7 +39,12 @@ describe("Misty's one-off jobs on the default engine", () => {
   });
 
   it("reads where an element is in a picture, and only inside it", async () => {
-    const image = { mimeType: "image/png", dataUrl: "data:image/png;base64,A", width: 200, height: 100 };
+    const image = {
+      mimeType: "image/png",
+      dataUrl: "data:image/png;base64,A",
+      width: 200,
+      height: 100,
+    };
     answer("It's at [POINT: 40, 60]");
     await expect(
       refinePointOnEngine({ image, label: "Save", hint: { x: 10.7, y: 20 } }),
@@ -47,9 +52,13 @@ describe("Misty's one-off jobs on the default engine", () => {
     expect(engine.runs[0]!.prompt).toContain("near (10, 20)");
     expect(engine.runs[0]!.images).toEqual([image]);
     answer("[POINT:none]");
-    expect((await refinePointOnEngine({ image, label: "x", hint: { x: 0, y: 0 } })).found).toBe(false);
+    expect((await refinePointOnEngine({ image, label: "x", hint: { x: 0, y: 0 } })).found).toBe(
+      false,
+    );
     answer("[POINT:500,10]");
-    expect((await refinePointOnEngine({ image, label: "x", hint: { x: 0, y: 0 } })).found).toBe(false);
+    expect((await refinePointOnEngine({ image, label: "x", hint: { x: 0, y: 0 } })).found).toBe(
+      false,
+    );
   });
 
   it("fails a job whose engine run failed with nothing said", async () => {
@@ -62,7 +71,13 @@ describe("Misty's one-off jobs on the default engine", () => {
   it("turns a page into data, or says it couldn't", async () => {
     answer('```json\n{"price": 12}\n```');
     await expect(
-      extractOnEngine({ instruction: "price", schema: { type: "object" }, url: "https://shop", title: 'A "b"', markdown: "Price 12" }),
+      extractOnEngine({
+        instruction: "price",
+        schema: { type: "object" },
+        url: "https://shop",
+        title: 'A "b"',
+        markdown: "Price 12",
+      }),
     ).resolves.toEqual({ data: { price: 12 } });
     expect(engine.runs[0]!.prompt).toContain(`title="A 'b'"`);
     answer("I can't");
@@ -73,7 +88,9 @@ describe("Misty's one-off jobs on the default engine", () => {
 
   it("routes a message sent mid-task, steering when unsure", async () => {
     answer('{"route":"queue"}');
-    expect(await followUpOnEngine({ conversation: [], new_message: "also do X" })).toEqual({ route: "queue" });
+    expect(await followUpOnEngine({ conversation: [], new_message: "also do X" })).toEqual({
+      route: "queue",
+    });
     answer('{"route":"stop"}');
     expect((await followUpOnEngine({ conversation: [], new_message: "stop" })).route).toBe("stop");
     answer("not sure");
@@ -85,7 +102,12 @@ describe("Misty's one-off jobs on the default engine", () => {
   it("tidies dictation, keeping the words as spoken when the engine can't", async () => {
     answer("<dictation>Hello, Ada.</dictation>");
     await expect(
-      cleanupOnEngine({ text: " um hello ada ", style: "weird", dictionary: [" Ada ", ""], language: "en" }),
+      cleanupOnEngine({
+        text: " um hello ada ",
+        style: "weird",
+        dictionary: [" Ada ", ""],
+        language: "en",
+      }),
     ).resolves.toEqual({ text: "Hello, Ada." });
     expect(engine.runs[0]!.prompt).toContain("Style: plain");
     expect(engine.runs[0]!.prompt).toContain("Dictionary: Ada");

@@ -253,7 +253,9 @@ describe("Explore's Installed page", () => {
     expect(within(updates).getByText("Whisper small")).toBeTruthy();
     fireEvent.click(within(updates).getAllByRole("button", { name: "Update" })[0]!);
     await waitFor(() =>
-      expect(calls.some((call) => call.command === "app_install" || call.command === "speech_install")).toBe(true),
+      expect(
+        calls.some((call) => call.command === "app_install" || call.command === "speech_install"),
+      ).toBe(true),
     );
     expect(await screen.findByText("Small text")).toBeTruthy();
     expect(await screen.findByText("GitHub CLI")).toBeTruthy();
@@ -266,9 +268,9 @@ describe("Explore's Installed page", () => {
     const updates = await screen.findByRole("region", { name: "Updates" }, { timeout: 4000 });
     fireEvent.click(within(updates).getByRole("button", { name: "Update all" }));
     await waitFor(() =>
-      expect(calls.filter((call) => call.command === "app_install").map((call) => call.args?.appId)).toEqual(
-        expect.arrayContaining([first!.id, second!.id]),
-      ),
+      expect(
+        calls.filter((call) => call.command === "app_install").map((call) => call.args?.appId),
+      ).toEqual(expect.arrayContaining([first!.id, second!.id])),
     );
   });
 
@@ -349,17 +351,28 @@ describe("Explore's engines, models and speech pages", () => {
     state.models = [
       model({}),
       model({ id: "text-big", name: "Big text", inUse: false }),
-      model({ id: "pic", group: "picture", name: "Pictures model", installed: false, inUse: false }),
+      model({
+        id: "pic",
+        group: "picture",
+        name: "Pictures model",
+        installed: false,
+        inUse: false,
+      }),
     ];
     show("models");
     expect(await screen.findByText("Small text", undefined, { timeout: 4000 })).toBeTruthy();
     expect(screen.getByText("Pictures model")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Use" }));
     await waitFor(() =>
-      expect(calls).toContainEqual({ command: "models_use", args: { group: "text", id: "text-big" } }),
+      expect(calls).toContainEqual({
+        command: "models_use",
+        args: { group: "text", id: "text-big" },
+      }),
     );
     fireEvent.click(screen.getByRole("button", { name: "Get" }));
-    await waitFor(() => expect(calls).toContainEqual({ command: "models_install", args: { id: "pic" } }));
+    await waitFor(() =>
+      expect(calls).toContainEqual({ command: "models_install", args: { id: "pic" } }),
+    );
   });
 
   it("opens a model's sheet and stops using it", async () => {
@@ -374,7 +387,10 @@ describe("Explore's engines, models and speech pages", () => {
   });
 
   it("lists hearing models with the one in use", async () => {
-    state.hearing = [hearing({}), hearing({ id: "other", name: "Other ear", installed: false, packageKey: "other" })];
+    state.hearing = [
+      hearing({}),
+      hearing({ id: "other", name: "Other ear", installed: false, packageKey: "other" }),
+    ];
     show("speech");
     expect(await screen.findByText("Whisper small", undefined, { timeout: 4000 })).toBeTruthy();
     expect(screen.getByText("Other ear")).toBeTruthy();
@@ -390,10 +406,14 @@ describe("Explore's apps", () => {
     const app = apps[0]!;
     show("apps");
     const cover = await screen.findByRole("button", { name: app.name }, { timeout: 4000 });
-    fireEvent.click(within(cover.parentElement as HTMLElement).getByRole("button", { name: "Get" }));
+    fireEvent.click(
+      within(cover.parentElement as HTMLElement).getByRole("button", { name: "Get" }),
+    );
     const ask = await screen.findByRole("dialog", { name: `What ${app.name} can do` });
     fireEvent.click(within(ask).getByRole("button", { name: "Allow" }));
-    await waitFor(() => expect(calls).toContainEqual({ command: "app_install", args: { appId: app.id } }));
+    await waitFor(() =>
+      expect(calls).toContainEqual({ command: "app_install", args: { appId: app.id } }),
+    );
   });
 
   it("opens an app's sheet with its facts, and removes an app on this computer after asking", async () => {

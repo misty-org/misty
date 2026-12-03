@@ -33,7 +33,11 @@ const track = { stop: vi.fn(), kind: "audio" };
 
 class FakeContext {
   audioWorklet = { addModule: vi.fn(() => Promise.resolve()) };
-  gains: { gain: { value: number }; connect: ReturnType<typeof vi.fn>; disconnect: ReturnType<typeof vi.fn> }[] = [];
+  gains: {
+    gain: { value: number };
+    connect: ReturnType<typeof vi.fn>;
+    disconnect: ReturnType<typeof vi.fn>;
+  }[] = [];
   resume = vi.fn(() => Promise.resolve());
   close = vi.fn(() => Promise.resolve());
   constructor(readonly options: unknown) {
@@ -104,7 +108,9 @@ it("plays speech resampled to its own rate and tells when it has finished", asyn
   expect(transfer).toEqual([buffer]);
   expect([...new Int16Array(buffer)]).toEqual([100, 300]);
   await voice.speak(pcmOf(7, 8), 24_000);
-  expect([...new Int16Array(node.port.postMessage.mock.calls[1][0] as ArrayBuffer)]).toEqual([7, 8]);
+  expect([...new Int16Array(node.port.postMessage.mock.calls[1][0] as ArrayBuffer)]).toEqual([
+    7, 8,
+  ]);
   await voice.speak(pcmOf(5), 0);
   expect([...new Int16Array(node.port.postMessage.mock.calls[2][0] as ArrayBuffer)]).toEqual([5]);
   node.port.onmessage?.({ data: "idle" });
@@ -147,9 +153,7 @@ it("takes its track out of the call and lets everything go when closed", async (
 it("unpublishes a track that arrives after the voice was closed", async () => {
   const room = fakeRoom();
   let publish!: (value: typeof publication) => void;
-  room.localParticipant.publishTrack.mockReturnValue(
-    new Promise((resolve) => (publish = resolve)),
-  );
+  room.localParticipant.publishTrack.mockReturnValue(new Promise((resolve) => (publish = resolve)));
   const voice = new AgentVoice(room as unknown as Room, "ada", vi.fn());
   const opening = voice.open();
   await vi.waitFor(() => expect(room.localParticipant.publishTrack).toHaveBeenCalled());

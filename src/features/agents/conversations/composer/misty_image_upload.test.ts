@@ -41,9 +41,7 @@ beforeEach(() => {
   vi.stubGlobal("Image", FakeImage);
   URL.createObjectURL = vi.fn(() => "blob:preview");
   URL.revokeObjectURL = vi.fn();
-  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(
-    () => context as never,
-  );
+  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(() => context as never);
   vi.spyOn(HTMLCanvasElement.prototype, "toBlob").mockImplementation(function (callback) {
     const size = blobSizes.length > 1 ? blobSizes.shift()! : blobSizes[0]!;
     callback(size < 0 ? null : new Blob([new Uint8Array(size)], { type: "image/jpeg" }));

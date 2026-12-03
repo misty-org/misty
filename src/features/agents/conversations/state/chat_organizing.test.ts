@@ -53,15 +53,23 @@ describe("organizing chats in the sidebar", () => {
 
   it("files chats into a section, and out again", () => {
     fileChats(["a", "c"], "work");
-    expect([get("a").folderId, get("b").folderId, get("c").folderId]).toEqual(["work", undefined, "work"]);
+    expect([get("a").folderId, get("b").folderId, get("c").folderId]).toEqual([
+      "work",
+      undefined,
+      "work",
+    ]);
     fileChats(["a"], "");
     expect(get("a").folderId).toBeUndefined();
   });
 
   it("counts a chat unread once something new came after it was read", () => {
     expect(isChatUnread({ updatedAt: "2026-11-30T10:00:00Z" })).toBe(false);
-    expect(isChatUnread({ updatedAt: "2026-11-30T10:00:00Z", lastReadAt: "2026-11-30T09:00:00Z" })).toBe(true);
-    expect(isChatUnread({ updatedAt: "2026-11-30T08:00:00Z", lastReadAt: "2026-11-30T09:00:00Z" })).toBe(false);
+    expect(
+      isChatUnread({ updatedAt: "2026-11-30T10:00:00Z", lastReadAt: "2026-11-30T09:00:00Z" }),
+    ).toBe(true);
+    expect(
+      isChatUnread({ updatedAt: "2026-11-30T08:00:00Z", lastReadAt: "2026-11-30T09:00:00Z" }),
+    ).toBe(false);
   });
 });
 
@@ -74,9 +82,31 @@ describe("forking a chat", () => {
           pinnedAt: "x",
           markedUnread: true,
           messages: [
-            { id: "1", role: "user", mode: "ask", content: "hi", createdAt: "t", state: "completed" },
-            { id: "2", role: "assistant", mode: "ask", content: "yo", createdAt: "t", state: "completed", activity: "Reading" },
-            { id: "3", role: "assistant", mode: "ask", content: "", createdAt: "t", state: "streaming" },
+            {
+              id: "1",
+              role: "user",
+              mode: "ask",
+              content: "hi",
+              createdAt: "t",
+              state: "completed",
+            },
+            {
+              id: "2",
+              role: "assistant",
+              mode: "ask",
+              content: "yo",
+              createdAt: "t",
+              state: "completed",
+              activity: "Reading",
+            },
+            {
+              id: "3",
+              role: "assistant",
+              mode: "ask",
+              content: "",
+              createdAt: "t",
+              state: "streaming",
+            },
           ],
         }),
       ],
@@ -84,7 +114,11 @@ describe("forking a chat", () => {
     const id = forkChat("a")!;
     const [first] = useMistyStore.getState().conversations;
     expect(first!.id).toBe(id);
-    expect(first).toMatchObject({ title: "Pricing (fork)", pinnedAt: undefined, markedUnread: undefined });
+    expect(first).toMatchObject({
+      title: "Pricing (fork)",
+      pinnedAt: undefined,
+      markedUnread: undefined,
+    });
     expect(first!.messages.map((message) => message.id)).toEqual(["1", "2"]);
     expect(first!.messages[1]).not.toHaveProperty("activity");
     expect(get("a").messages).toHaveLength(3);

@@ -89,11 +89,16 @@ describe("an engine's channels", () => {
     native.channels = [claude({ current: "relay" })];
     fireEvent.click(relaySwitch);
     await waitFor(() =>
-      expect(sent("engine_channels_set_current")[0]?.[1]).toEqual({ engine: "claude", id: "relay" }),
+      expect(sent("engine_channels_set_current")[0]?.[1]).toEqual({
+        engine: "claude",
+        id: "relay",
+      }),
     );
     await waitFor(() =>
       expect(
-        screen.getByRole("switch", { name: "Claude Code's own config" }).getAttribute("aria-checked"),
+        screen
+          .getByRole("switch", { name: "Claude Code's own config" })
+          .getAttribute("aria-checked"),
       ).toBe("false"),
     );
     fireEvent.click(screen.getByRole("switch", { name: "Claude Code's own config" }));
@@ -111,7 +116,10 @@ describe("an engine's channels", () => {
     native.channels = [claude({ enabled: false, current: "__disabled__" })];
     fireEvent.click(screen.getByRole("switch", { name: "Use Claude Code" }));
     await waitFor(() => expect(screen.queryByText("Team relay")).toBeNull());
-    expect(sent("engine_channels_set_enabled")[0]?.[1]).toEqual({ engine: "claude", enabled: false });
+    expect(sent("engine_channels_set_enabled")[0]?.[1]).toEqual({
+      engine: "claude",
+      enabled: false,
+    });
   });
 
   it("shows why a change failed", async () => {
@@ -155,7 +163,9 @@ describe("editing a channel", () => {
     expect(dialog.getByText("Edit channel")).toBeTruthy();
     const name = dialog.getByPlaceholderText("My relay") as HTMLInputElement;
     expect(name.value).toBe("Team relay");
-    expect((dialog.getByPlaceholderText("Saved in the keychain") as HTMLInputElement).value).toBe("");
+    expect((dialog.getByPlaceholderText("Saved in the keychain") as HTMLInputElement).value).toBe(
+      "",
+    );
     fireEvent.change(name, { target: { value: "Night relay" } });
     fireEvent.click(dialog.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(sent("engine_channels_upsert")).toHaveLength(1));

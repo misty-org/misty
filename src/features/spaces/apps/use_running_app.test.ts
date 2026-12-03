@@ -260,7 +260,10 @@ describe("useRunningApp", () => {
       name: "room.file",
     });
     const denied = authorize("call", "files.save", undefined);
-    await expect(denied).rejects.toMatchObject({ code: "permission_denied", message: "Not approved." });
+    await expect(denied).rejects.toMatchObject({
+      code: "permission_denied",
+      message: "Not approved.",
+    });
     await expect(authorize("call", "files.save", undefined)).rejects.toBeInstanceOf(HostError);
     expect(checks).toBe(3);
     await expect(authorize("call", "boom", undefined)).rejects.toMatchObject({
@@ -303,7 +306,12 @@ describe("useRunningApp", () => {
     const { result, unmount } = run();
     await waitFor(() => expect(result.current.app.status).toBe("ready"));
     const app = result.current.app as Extract<typeof result.current.app, { status: "ready" }>;
-    act(() => app.start({ postMessage: vi.fn() }, document.createElement("div"), { mount: "m", onPoint: vi.fn() }));
+    act(() =>
+      app.start({ postMessage: vi.fn() }, document.createElement("div"), {
+        mount: "m",
+        onPoint: vi.fn(),
+      }),
+    );
     unmount();
     expect(channels[0]!.dispose).toHaveBeenCalled();
     expect(offered[0]!.dispose).toHaveBeenCalled();

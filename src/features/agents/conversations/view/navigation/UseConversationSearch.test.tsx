@@ -12,8 +12,22 @@ import { useConversationSearch } from "./use_conversation_search";
 import { requestChatFind } from "./chat_find";
 
 const messages = [
-  { id: "m1", role: "user", content: "the cat sat", createdAt: "", state: "completed", mode: "ask" },
-  { id: "m2", role: "assistant", content: "cat and Cat and dog", createdAt: "", state: "completed", mode: "ask" },
+  {
+    id: "m1",
+    role: "user",
+    content: "the cat sat",
+    createdAt: "",
+    state: "completed",
+    mode: "ask",
+  },
+  {
+    id: "m2",
+    role: "assistant",
+    content: "cat and Cat and dog",
+    createdAt: "",
+    state: "completed",
+    mode: "ask",
+  },
 ] as never[];
 
 function setup(id = "c1", list = messages) {
@@ -32,7 +46,8 @@ function setup(id = "c1", list = messages) {
 
 beforeEach(() => {
   if (!Range.prototype.getBoundingClientRect)
-    Range.prototype.getBoundingClientRect = () => ({ top: 0, bottom: 0, left: 0, right: 0, height: 0, width: 0 }) as DOMRect;
+    Range.prototype.getBoundingClientRect = () =>
+      ({ top: 0, bottom: 0, left: 0, right: 0, height: 0, width: 0 }) as DOMRect;
   if (!Range.prototype.getClientRects)
     Range.prototype.getClientRects = () => [] as unknown as DOMRectList;
   vi.spyOn(window, "requestAnimationFrame").mockImplementation((callback) => {

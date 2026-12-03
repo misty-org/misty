@@ -89,7 +89,11 @@ describe("files dropped onto the window from the system", () => {
     native.invoke.mockResolvedValueOnce(new TextEncoder().encode("hello").buffer);
     native.invoke.mockResolvedValueOnce(new Uint8Array([1, 2]).buffer);
     await native.handler!({
-      payload: { type: "drop", position: { x: 100, y: 50 }, paths: ["/a/notes.md", "C:\\b\\Photo.JPG"] },
+      payload: {
+        type: "drop",
+        position: { x: 100, y: 50 },
+        paths: ["/a/notes.md", "C:\\b\\Photo.JPG"],
+      },
     });
     expect(small.hover).toHaveBeenLastCalledWith(false);
     const files = small.drop.mock.calls[0]![0] as File[];
@@ -109,7 +113,9 @@ describe("files dropped onto the window from the system", () => {
     const gone = zone(document.createElement("div"));
     registerFileDropZone(gone);
     await flush();
-    await native.handler!({ payload: { type: "drop", position: { x: 1, y: 1 }, paths: ["/x.txt"] } });
+    await native.handler!({
+      payload: { type: "drop", position: { x: 1, y: 1 }, paths: ["/x.txt"] },
+    });
     expect(off.drop).not.toHaveBeenCalled();
     expect(gone.drop).not.toHaveBeenCalled();
     expect(native.invoke).not.toHaveBeenCalled();
@@ -140,7 +146,11 @@ describe("files dropped onto the window from the system", () => {
     native.invoke.mockRejectedValueOnce(new Error("disk"));
     native.invoke.mockResolvedValueOnce(new ArrayBuffer(3));
     await native.handler!({
-      payload: { type: "drop", position: { x: 1, y: 1 }, paths: ["/locked.pdf", "/odd.xyz", "/ok.wav"] },
+      payload: {
+        type: "drop",
+        position: { x: 1, y: 1 },
+        paths: ["/locked.pdf", "/odd.xyz", "/ok.wav"],
+      },
     });
     expect(one.error).toHaveBeenCalledWith("Misty can't open locked.pdf.");
     const files = one.drop.mock.calls[0]![0] as File[];

@@ -95,7 +95,9 @@ describe("an engine's environment variables", () => {
     const ask = await screen.findByRole("alertdialog");
     expect(within(ask).getByText("Remove HTTPS_PROXY?")).toBeTruthy();
     fireEvent.click(within(ask).getByRole("button", { name: "Remove" }));
-    await waitFor(() => expect(screen.queryByRole("textbox", { name: "HTTPS_PROXY value" })).toBeNull());
+    await waitFor(() =>
+      expect(screen.queryByRole("textbox", { name: "HTTPS_PROXY value" })).toBeNull(),
+    );
     expect(sent("engine_env_remove")[0]![1]).toEqual({ engine: "claude", name: "HTTPS_PROXY" });
   });
 

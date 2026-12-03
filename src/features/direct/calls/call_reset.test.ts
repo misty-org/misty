@@ -10,7 +10,10 @@ const store = vi.hoisted(() => {
   };
   return {
     state,
-    useCallStore: { getState: () => state, setState: vi.fn((next: object) => Object.assign(state, next)) },
+    useCallStore: {
+      getState: () => state,
+      setState: vi.fn((next: object) => Object.assign(state, next)),
+    },
   };
 });
 vi.mock("./call_store", () => ({ useCallStore: store.useCallStore }));

@@ -112,7 +112,10 @@ class FakeTrack extends EventEmitter {
 
 class FakeRoom extends EventEmitter {
   peers: FakeRoom[] = [];
-  remoteParticipants = new Map<string, { identity: string; getTrackPublication(source: Track.Source): unknown }>();
+  remoteParticipants = new Map<
+    string,
+    { identity: string; getTrackPublication(source: Track.Source): unknown }
+  >();
   mic?: FakeTrack;
   localParticipant: {
     identity: string;
@@ -493,7 +496,10 @@ it("tells someone who joins about the agents already here", async () => {
   const { mia, ours } = pair();
   const cara = new FakeRoom("cara");
   mia.peers.push(cara);
-  const late = new CallAgents(cara as unknown as Room, (ours as unknown as { key: Uint8Array<ArrayBuffer> }).key);
+  const late = new CallAgents(
+    cara as unknown as Room,
+    (ours as unknown as { key: Uint8Array<ArrayBuffer> }).key,
+  );
   made.push(late);
   ours.bring(scout);
   await settle();
@@ -553,7 +559,12 @@ it("starts and stops hearing people as their microphones come and go", async () 
   expect(voice.sessions[0].remove).toHaveBeenCalledWith("ben");
   mia.emit(RoomEvent.TrackUnsubscribed, {}, { source: Track.Source.Camera }, { identity: "ben" });
   expect(hearing.taps[2].stop).not.toHaveBeenCalled();
-  mia.emit(RoomEvent.TrackUnsubscribed, {}, { source: Track.Source.Microphone }, { identity: "ben" });
+  mia.emit(
+    RoomEvent.TrackUnsubscribed,
+    {},
+    { source: Track.Source.Microphone },
+    { identity: "ben" },
+  );
   await settle();
   expect(hearing.taps[2].stop).toHaveBeenCalled();
 });

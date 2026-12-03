@@ -38,7 +38,10 @@ function adapterFor(options: Partial<Parameters<typeof useSpaceChatAiAdapter>[0]
   return { adapter: registered.adapter as Adapter, draft };
 }
 
-const draftArtifact = (operations: Record<string, unknown>) => ({ kind: "message_draft", operations });
+const draftArtifact = (operations: Record<string, unknown>) => ({
+  kind: "message_draft",
+  operations,
+});
 
 describe("the Space chat's agent surface", () => {
   it("is absent where agents can't help", () => {
@@ -62,7 +65,11 @@ describe("the Space chat's agent surface", () => {
 
   it("puts a draft for this chat into an empty composer", async () => {
     const { adapter, draft } = adapterFor();
-    const artifact = draftArtifact({ conversation_id: "c", text: "  Ship it  ", reply_to_message_id: "m1" });
+    const artifact = draftArtifact({
+      conversation_id: "c",
+      text: "  Ship it  ",
+      reply_to_message_id: "m1",
+    });
     expect(adapter.canApply(artifact)).toBe(true);
     await adapter.applyArtifact(artifact);
     expect(draft.setText).toHaveBeenCalledWith("Ship it");
@@ -76,16 +83,24 @@ describe("the Space chat's agent surface", () => {
     expect(adapter.canApply({ kind: "note", operations: {} })).toBe(false);
     expect(adapter.canApply(draftArtifact({ conversation_id: "other", text: "Hi" }))).toBe(false);
     expect(adapter.canApply(draftArtifact({ conversation_id: "c", text: "  " }))).toBe(false);
-    expect(adapter.canApply(draftArtifact({ conversation_id: "c", text: "x".repeat(20_001) }))).toBe(false);
     expect(
-      adapter.canApply(draftArtifact({ conversation_id: "c", text: "Hi", reply_to_message_id: "gone" })),
+      adapter.canApply(draftArtifact({ conversation_id: "c", text: "x".repeat(20_001) })),
     ).toBe(false);
-    await expect(adapter.applyArtifact(draftArtifact({ conversation_id: "other", text: "Hi" }))).rejects.toThrow(
-      "regenerate",
-    );
-    const busy = adapterFor({ draft: { text: "typing", setText: vi.fn(), setReplyToMessageId: vi.fn() } });
+    expect(
+      adapter.canApply(
+        draftArtifact({ conversation_id: "c", text: "Hi", reply_to_message_id: "gone" }),
+      ),
+    ).toBe(false);
+    await expect(
+      adapter.applyArtifact(draftArtifact({ conversation_id: "other", text: "Hi" })),
+    ).rejects.toThrow("regenerate");
+    const busy = adapterFor({
+      draft: { text: "typing", setText: vi.fn(), setReplyToMessageId: vi.fn() },
+    });
     expect(busy.adapter.canApply(draftArtifact({ conversation_id: "c", text: "Hi" }))).toBe(false);
     const readOnly = adapterFor({ canWrite: false });
-    expect(readOnly.adapter.canApply(draftArtifact({ conversation_id: "c", text: "Hi" }))).toBe(false);
+    expect(readOnly.adapter.canApply(draftArtifact({ conversation_id: "c", text: "Hi" }))).toBe(
+      false,
+    );
   });
 });

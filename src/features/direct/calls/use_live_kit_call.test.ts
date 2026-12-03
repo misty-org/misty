@@ -242,7 +242,9 @@ const sounds = vi.hoisted(() => ({ playCallSound: vi.fn() }));
 vi.mock("./call_sounds", () => sounds);
 
 const screen = vi.hoisted(() => ({
-  shareScreenAudio: vi.fn(async (_room: unknown, _onEnd: () => void) => vi.fn(async () => undefined)),
+  shareScreenAudio: vi.fn(async (_room: unknown, _onEnd: () => void) =>
+    vi.fn(async () => undefined),
+  ),
 }));
 vi.mock("./screen_audio", () => screen);
 

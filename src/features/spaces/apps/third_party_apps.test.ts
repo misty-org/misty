@@ -57,7 +57,9 @@ describe("the registry's apps", () => {
 
   it("says where to fetch an app's build and how to wrap it", () => {
     expect(
-      catalogSource(app("sketch", { manifest: { name: "Sketch" }, add_copies: [{ from: "a", to: "b" }] })),
+      catalogSource(
+        app("sketch", { manifest: { name: "Sketch" }, add_copies: [{ from: "a", to: "b" }] }),
+      ),
     ).toEqual({
       url: "https://releases.test/app.zip",
       sha256: "abc",

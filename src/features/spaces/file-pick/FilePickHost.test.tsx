@@ -25,7 +25,9 @@ vi.mock("@/features/spaces/file-manager/FilePickDialog", () => ({
     mocks.dialog(props.choice);
     return (
       <div>
-        <button onClick={() => void props.onPick([{ name: "a.png", path: "/a.png" }, { name: "b" }])}>
+        <button
+          onClick={() => void props.onPick([{ name: "a.png", path: "/a.png" }, { name: "b" }])}
+        >
           Pick
         </button>
         {props.onPickFolder && (
@@ -65,10 +67,17 @@ describe("the file picker host", () => {
 
   it("hands back the picked files", async () => {
     render(<FilePickHost />);
-    const answer = ask({ kind: "files", options: { title: "Add", accept: "Image/PNG, .jpg", multiple: true } });
+    const answer = ask({
+      kind: "files",
+      options: { title: "Add", accept: "Image/PNG, .jpg", multiple: true },
+    });
     fireEvent.click(await screen.findByRole("button", { name: "Pick" }));
     await vi.waitFor(() => expect(answer).toHaveBeenCalled());
-    expect(mocks.dialog).toHaveBeenCalledWith({ title: "Add", accept: ["image/png", ".jpg"], multiple: true });
+    expect(mocks.dialog).toHaveBeenCalledWith({
+      title: "Add",
+      accept: ["image/png", ".jpg"],
+      multiple: true,
+    });
     const files = answer.mock.calls[0][0] as File[];
     expect(files.map((file) => file.name)).toEqual(["a.png", "b"]);
   });
@@ -86,7 +95,11 @@ describe("the file picker host", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Pick" }));
     await vi.waitFor(() => expect(answer).toHaveBeenCalledWith(["/a.png"]));
     expect(mocks.dialog).toHaveBeenCalledWith(
-      expect.objectContaining({ folders: true, local: true, start: { kind: "disk", path: "/home" } }),
+      expect.objectContaining({
+        folders: true,
+        local: true,
+        start: { kind: "disk", path: "/home" },
+      }),
     );
   });
 

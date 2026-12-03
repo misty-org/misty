@@ -1,4 +1,12 @@
-import { Archive, ArrowDownToLine, ArrowUpFromLine, CalendarDays, Tag, Trash2, X } from "lucide-react";
+import {
+  Archive,
+  ArrowDownToLine,
+  ArrowUpFromLine,
+  CalendarDays,
+  Tag,
+  Trash2,
+  X,
+} from "lucide-react";
 import {
   Button,
   DropdownMenu,
@@ -60,7 +68,11 @@ export function TaskBulkBar({
           emptyLabel="No status matches"
           onPick={(status) => onChange({ status: status as TaskStatus })}
           trigger={
-            <Button variant="quiet" icon={<TaskStatusMark status="in_progress" bare />} data-bulk-field="status">
+            <Button
+              variant="quiet"
+              icon={<TaskStatusMark status="in_progress" bare />}
+              data-bulk-field="status"
+            >
               Status
             </Button>
           }

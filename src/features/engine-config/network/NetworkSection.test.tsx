@@ -47,7 +47,9 @@ describe("the engines' proxy", () => {
   it("turns the proxy on at the usual address and says it applies to engines started from now", async () => {
     show();
     fireEvent.click(await screen.findByRole("switch", { name: "Use a proxy" }));
-    await waitFor(() => expect(native.sets).toEqual([{ enabled: true, url: "http://127.0.0.1:7890" }]));
+    await waitFor(() =>
+      expect(native.sets).toEqual([{ enabled: true, url: "http://127.0.0.1:7890" }]),
+    );
     expect(await screen.findByText("The proxy is on for engines started from now.")).toBeTruthy();
     expect((screen.getByRole("textbox", { name: "Proxy address" }) as HTMLInputElement).value).toBe(
       "http://127.0.0.1:7890",

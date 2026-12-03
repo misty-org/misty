@@ -7,7 +7,17 @@ vi.mock("@/features/agents/agents_runtime", () => ({ readAgentsImage }));
 import { MistyMessageAttachments } from "./MistyMessageAttachments";
 
 const attachment = (id: string, previewUrl = "", name = `${id}.png`) =>
-  ({ id, name, previewUrl, mimeType: "image/png", byteSize: 1, width: 1, height: 1, progress: 1, state: "ready" }) as never;
+  ({
+    id,
+    name,
+    previewUrl,
+    mimeType: "image/png",
+    byteSize: 1,
+    width: 1,
+    height: 1,
+    progress: 1,
+    state: "ready",
+  }) as never;
 
 let urls = 0;
 beforeEach(() => {
@@ -30,7 +40,9 @@ describe("MistyMessageAttachments", () => {
 
   it("reads a saved picture once and reuses it", async () => {
     readAgentsImage.mockResolvedValue(new Blob(["x"]));
-    const view = render(<MistyMessageAttachments attachments={[attachment("saved-1", "misty://x")]} />);
+    const view = render(
+      <MistyMessageAttachments attachments={[attachment("saved-1", "misty://x")]} />,
+    );
     const picture = await screen.findByAltText("saved-1.png");
     expect(picture.getAttribute("src")).toMatch(/^blob:kept-/);
     view.unmount();
@@ -46,7 +58,9 @@ describe("MistyMessageAttachments", () => {
     expect(screen.queryByAltText("broken.png")).toBeNull();
     cleanup();
     readAgentsImage.mockResolvedValue(new Blob(["x"]));
-    const many = Array.from({ length: 201 }, (_, index) => attachment(`many-${index}`, "misty://m"));
+    const many = Array.from({ length: 201 }, (_, index) =>
+      attachment(`many-${index}`, "misty://m"),
+    );
     render(<MistyMessageAttachments attachments={many} />);
     await vi.waitFor(() => expect(screen.getAllByRole("img")).toHaveLength(201));
     expect(URL.revokeObjectURL).toHaveBeenCalled();

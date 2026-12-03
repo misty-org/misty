@@ -37,8 +37,7 @@ import type { AuthContextValue } from "@/features/account/sessions/auth_session"
 import { ChoosePasswordScreen } from "./ChoosePasswordScreen";
 import { useServerSwitch } from "./use_server_switch";
 
-const said = () =>
-  mocks.notify.mock.calls.map(([notice]) => notice.message);
+const said = () => mocks.notify.mock.calls.map(([notice]) => notice.message);
 const flush = () => act(() => new Promise((resolve) => setTimeout(resolve, 0)));
 
 beforeEach(() => {

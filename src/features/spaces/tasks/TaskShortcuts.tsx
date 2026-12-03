@@ -131,7 +131,10 @@ export function TaskShortcutsDialog({ onClose }: { onClose(): void }) {
     .map((group) => ({
       ...group,
       items: group.items.filter(
-        (item) => !text || item.label.toLowerCase().includes(text) || group.title.toLowerCase().includes(text),
+        (item) =>
+          !text ||
+          item.label.toLowerCase().includes(text) ||
+          group.title.toLowerCase().includes(text),
       ),
     }))
     .filter((group) => group.items.length);

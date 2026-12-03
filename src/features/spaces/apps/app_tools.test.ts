@@ -64,8 +64,8 @@ function page(tools: ToolDefinition[] = []) {
       _args?: Record<string, unknown>,
       _options?: { timeoutMs?: number },
     ): Promise<unknown> => {
-    if (name === "tools.list") return { tools };
-    return { done: true };
+      if (name === "tools.list") return { tools };
+      return { done: true };
     },
   );
   const channel = {
@@ -96,7 +96,11 @@ const hostChannel = () =>
 
 const handlerOf = (name: string) => mocks.registered.get(SESSION)?.[name] as LocalToolHandler;
 
-const run = (handler: LocalToolHandler, input: Record<string, unknown> = {}, signal?: AbortSignal) =>
+const run = (
+  handler: LocalToolHandler,
+  input: Record<string, unknown> = {},
+  signal?: AbortSignal,
+) =>
   handler({
     runId: "run-1",
     callId: "call-1",
@@ -141,7 +145,9 @@ describe("the app's MCP tools", () => {
       { name: "shown", inputSchema: {}, _meta: { ui: { visibility: ["model", "app"] } } },
     ]);
     await attached({ mcp: true });
-    const [, args] = mocks.invoke.mock.calls.find(([command]) => command === "space_app_mcp_register")!;
+    const [, args] = mocks.invoke.mock.calls.find(
+      ([command]) => command === "space_app_mcp_register",
+    )!;
     expect((args as { tools: { name: string }[] }).tools.map((tool) => tool.name)).toEqual([
       "draw",
       "shown",
@@ -180,7 +186,10 @@ describe("the app's MCP tools", () => {
       isError: true,
       content: [{ type: "text", text: "No canvas" }, null, { text: 3 }],
     });
-    await expect(run(handler)).rejects.toMatchObject({ code: "app_tool_error", message: "No canvas" });
+    await expect(run(handler)).rejects.toMatchObject({
+      code: "app_tool_error",
+      message: "No canvas",
+    });
     mocks.client.callTool.mockResolvedValueOnce({ isError: true });
     await expect(run(handler)).rejects.toMatchObject({ message: "The app's tool failed." });
     mocks.client.callTool.mockRejectedValueOnce(new McpRemoteError("bad args"));
@@ -249,7 +258,9 @@ describe("tools the page offers", () => {
       { name: "plain", description: "No schema" } as ToolDefinition,
     ]);
     await attached({ mcp: true, page: screen.channel });
-    const [, args] = mocks.invoke.mock.calls.find(([command]) => command === "space_app_mcp_register")!;
+    const [, args] = mocks.invoke.mock.calls.find(
+      ([command]) => command === "space_app_mcp_register",
+    )!;
     expect((args as { tools: ToolDefinition[] }).tools).toEqual([
       { name: "dup", inputSchema: {} },
       drawTool,
@@ -289,7 +300,9 @@ describe("tools the page offers", () => {
     });
     release();
     await expect(result).resolves.toEqual({ drawn: true });
-    const [, maybeArgs, options] = screen.command.mock.calls.find(([name]) => name === "tools.call")!;
+    const [, maybeArgs, options] = screen.command.mock.calls.find(
+      ([name]) => name === "tools.call",
+    )!;
     const args = maybeArgs!;
     expect(args).toMatchObject({
       name: "draw",
@@ -314,7 +327,9 @@ describe("tools the page offers", () => {
     const screen = page([drawTool]);
     await attached({ mcp: false, page: screen.channel });
     const handler = handlerOf("app.sketch.draw");
-    await expect(run(handler, { pictures: [1] })).rejects.toMatchObject({ code: "invalid_request" });
+    await expect(run(handler, { pictures: [1] })).rejects.toMatchObject({
+      code: "invalid_request",
+    });
     await expect(run(handler, { pictures: [] })).rejects.toMatchObject({ code: "invalid_request" });
     mocks.invoke.mockRejectedValueOnce("outside the folder");
     await expect(run(handler, { picture: "x.png" })).rejects.toMatchObject({
@@ -333,7 +348,10 @@ describe("tools the page offers", () => {
     const controller = new AbortController();
     const result = run(handlerOf("app.sketch.draw"), {}, controller.signal);
     controller.abort();
-    await expect(result).rejects.toMatchObject({ code: "app_tool_failed", message: "Nothing selected" });
+    await expect(result).rejects.toMatchObject({
+      code: "app_tool_failed",
+      message: "Nothing selected",
+    });
     expect(screen.command.mock.calls.find(([name]) => name === "tools.call")![1]).toMatchObject({
       quiet: true,
     });

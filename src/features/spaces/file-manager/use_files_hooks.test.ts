@@ -43,7 +43,13 @@ const entry = (path: string, more: Partial<FileEntry> = {}): FileEntry => ({
   hidden: false,
   ...more,
 });
-const stat = (path: string): SourceStat => ({ path, name: path, folder: false, size: 1, modified: 1 });
+const stat = (path: string): SourceStat => ({
+  path,
+  name: path,
+  folder: false,
+  size: 1,
+  modified: 1,
+});
 
 beforeEach(() => {
   resetNative();
@@ -150,7 +156,11 @@ describe("places", () => {
       expect(usePlacesStore.getState().tags.map((tag) => tag.name)).toEqual(["Red", "Cloud"]),
     );
     expect([...usePlacesStore.getState().starred]).toEqual(["/a/s"]);
-    expect(usePlacesStore.getState().sourcePlaces).toEqual({ sources: [], volumes: [], computers: [] });
+    expect(usePlacesStore.getState().sourcePlaces).toEqual({
+      sources: [],
+      volumes: [],
+      computers: [],
+    });
     answer("sources_places", { sources: [], volumes: [{ name: "USB" }], computers: [] });
     emit("sources://changed", null);
     await waitFor(() => expect(usePlacesStore.getState().sourcePlaces?.volumes).toHaveLength(1));
@@ -164,10 +174,9 @@ describe("places", () => {
 
   it("reads the free space of the open folder", async () => {
     answer("op:files.free_space", { free: 5, total: 10 });
-    const { result, rerender } = renderHook(
-      ({ folder }) => useFreeSpace(folder, true, 0),
-      { initialProps: { folder: "/a" as string | undefined } },
-    );
+    const { result, rerender } = renderHook(({ folder }) => useFreeSpace(folder, true, 0), {
+      initialProps: { folder: "/a" as string | undefined },
+    });
     await waitFor(() => expect(result.current).toEqual({ free: 5, total: 10 }));
     rerender({ folder: undefined });
     await waitFor(() => expect(result.current).toBeNull());
@@ -307,7 +316,12 @@ describe("search", () => {
       ["/a/plan.md", "the plan"],
       ["s:deep.txt", "deep"],
     ]);
-    expect(sent("files_search")[0]).toEqual({ query: "plan", scope: "/a", limit: 500, narrow: null });
+    expect(sent("files_search")[0]).toEqual({
+      query: "plan",
+      scope: "/a",
+      limit: 500,
+      narrow: null,
+    });
     expect(sent("sources_search")[0]).toMatchObject({ folder: "/a" });
   });
 

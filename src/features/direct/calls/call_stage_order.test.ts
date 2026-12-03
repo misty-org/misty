@@ -25,7 +25,10 @@ const person = (id: string, extra: Partial<CallPerson> = {}): CallPerson => ({
 it("features the pinned person's screen before their camera", () => {
   const screen = video("ana screen");
   const camera = video("ana camera");
-  const people = [person("me", { self: true, camera: video("me") }), person("ana", { screen, camera })];
+  const people = [
+    person("me", { self: true, camera: video("me") }),
+    person("ana", { screen, camera }),
+  ];
   expect(featured(people, "ana")).toBe(screen);
   expect(featured([person("ana", { camera })], "ana")).toBe(camera);
 });
@@ -35,9 +38,9 @@ it("without a pin, features someone else's screen, then their camera, then your 
   const benCam = video("ben cam");
   const anaScreen = video("ana screen");
   const me = person("me", { self: true, camera: mine, screen: video("my screen") });
-  expect(featured([me, person("ben", { camera: benCam }), person("ana", { screen: anaScreen })], null)).toBe(
-    anaScreen,
-  );
+  expect(
+    featured([me, person("ben", { camera: benCam }), person("ana", { screen: anaScreen })], null),
+  ).toBe(anaScreen);
   expect(featured([me, person("ben", { camera: benCam })], null)).toBe(benCam);
   expect(featured([me, person("ben")], null)).toBe(mine);
   expect(featured([person("ben")], null)).toBeUndefined();

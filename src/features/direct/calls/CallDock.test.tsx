@@ -14,7 +14,13 @@ const where = (live: boolean): CallWhere => ({
 });
 
 const controls = (extra: Partial<CallControls> = {}) =>
-  ({ micOn: true, reconnecting: false, toggleMic: vi.fn(), leave: vi.fn(), ...extra }) as unknown as CallControls;
+  ({
+    micOn: true,
+    reconnecting: false,
+    toggleMic: vi.fn(),
+    leave: vi.fn(),
+    ...extra,
+  }) as unknown as CallControls;
 
 const publish = (w: CallWhere | null, c: CallControls | null) =>
   useCallSession.getState().publish({

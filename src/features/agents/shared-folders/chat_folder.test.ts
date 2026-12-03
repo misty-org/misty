@@ -26,7 +26,13 @@ import { useUserStore } from "@/features/account/core";
 
 const store = () => useChatFolders.getState();
 const sent = (command: string) => native.calls.filter(([name]) => name === command);
-const project = { spaceId: "s1", projectId: "p1", repo: "misty-org/web", key: "WEB", name: "Website" };
+const project = {
+  spaceId: "s1",
+  projectId: "p1",
+  repo: "misty-org/web",
+  key: "WEB",
+  name: "Website",
+};
 
 beforeEach(() => {
   native.calls.length = 0;
@@ -66,7 +72,11 @@ describe("where a chat works", () => {
     native.replies.chat_folder_choose = "/Users/me/site";
     native.replies.project_folder_list = [{ path: "/Users/me/site", lastUsedAt: 1 }];
     expect(await store().choose("c3")).toBe("/Users/me/site");
-    expect(store().byConversation.c3).toEqual({ path: "/Users/me/site", kind: "project", project: null });
+    expect(store().byConversation.c3).toEqual({
+      path: "/Users/me/site",
+      kind: "project",
+      project: null,
+    });
     await waitFor(() => expect(store().projects).toHaveLength(1));
   });
 
@@ -75,10 +85,17 @@ describe("where a chat works", () => {
     native.replies.project_folder_list = [];
     await store().choose("draft");
     const { result } = renderHook(() => useChatFolder(undefined));
-    expect(result.current).toMatchObject({ folder: "/Users/me/site", kind: "project", loaded: true });
+    expect(result.current).toMatchObject({
+      folder: "/Users/me/site",
+      kind: "project",
+      loaded: true,
+    });
     store().adoptDraft("c4");
     await waitFor(() =>
-      expect(sent("chat_folder_use")[0]?.[1]).toMatchObject({ conversation: "c4", path: "/Users/me/site" }),
+      expect(sent("chat_folder_use")[0]?.[1]).toMatchObject({
+        conversation: "c4",
+        path: "/Users/me/site",
+      }),
     );
     expect(store().draft).toBeNull();
   });
@@ -114,7 +131,10 @@ describe("where a chat works", () => {
 
   it("forgets a project folder, and reads again the chats that used it", async () => {
     useChatFolders.setState({
-      projects: [{ path: "/a", lastUsedAt: 1 }, { path: "/b", lastUsedAt: 2 }],
+      projects: [
+        { path: "/a", lastUsedAt: 1 },
+        { path: "/b", lastUsedAt: 2 },
+      ],
       draft: "/a",
       byConversation: { c7: { path: "/a", kind: "project", project: null } },
     });
@@ -134,7 +154,9 @@ describe("where a chat works", () => {
     expect(isProjectChat("c8")).toBe(true);
     expect(isProjectChat("c9")).toBe(false);
     const linked = renderHook(() => useLinkedFolders());
-    await waitFor(() => expect(linked.result.current).toEqual({ folders: ["/repo"], picked: "/repo" }));
+    await waitFor(() =>
+      expect(linked.result.current).toEqual({ folders: ["/repo"], picked: "/repo" }),
+    );
   });
 
   it("picks where a project goes", async () => {
@@ -144,7 +166,9 @@ describe("where a chat works", () => {
 
   it("forgets every chat's folder when the account changes", () => {
     useUserStore.setState({ accountId: "first" });
-    useChatFolders.setState({ byConversation: { c1: { path: "/x", kind: "scratch", project: null } } });
+    useChatFolders.setState({
+      byConversation: { c1: { path: "/x", kind: "scratch", project: null } },
+    });
     useUserStore.setState({ accountId: "second" });
     expect(store().byConversation).toEqual({});
   });

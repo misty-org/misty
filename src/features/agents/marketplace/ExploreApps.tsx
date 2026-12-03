@@ -323,7 +323,11 @@ export function AppCategoryPage({ spaceId, category }: { spaceId: string; catego
   if (!apps.loaded) return <StoreSkeleton label="Apps" look="tiles" items={8} />;
   if (!group)
     return (
-      <EmptyState inline title="No apps here yet" line="Misty's registry lists none in this category." />
+      <EmptyState
+        inline
+        title="No apps here yet"
+        line="Misty's registry lists none in this category."
+      />
     );
   return (
     <StoreTiles label={group.name}>

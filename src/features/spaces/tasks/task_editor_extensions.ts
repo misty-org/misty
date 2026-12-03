@@ -18,7 +18,8 @@ function keyMarks(doc: ProseNode, known: () => Map<string, KnownTask>) {
   if (!tasks.size) return DecorationSet.empty;
   doc.descendants((node, position) => {
     if (node.type.name === "codeBlock") return false;
-    if (!node.isText || !node.text || node.marks.some((mark) => mark.type.name === "code")) return true;
+    if (!node.isText || !node.text || node.marks.some((mark) => mark.type.name === "code"))
+      return true;
     for (const match of node.text.matchAll(keyPattern)) {
       const task = tasks.get(match[0]);
       if (!task || match.index === undefined) continue;
@@ -47,7 +48,9 @@ export function taskKeyChips(known: () => Map<string, KnownTask>, open: (task: K
           state: {
             init: (_, state) => keyMarks(state.doc, known),
             apply: (transaction, old, _before, state) =>
-              transaction.docChanged || transaction.getMeta(keysKey) ? keyMarks(state.doc, known) : old,
+              transaction.docChanged || transaction.getMeta(keysKey)
+                ? keyMarks(state.doc, known)
+                : old,
           },
           props: {
             decorations: (state) => keysKey.getState(state),
@@ -147,7 +150,9 @@ export const mermaidDiagrams = Extension.create({
         state: {
           init: (_, state) => mermaidMarks(state.doc, request),
           apply: (transaction, old, _before, state) =>
-            transaction.docChanged || transaction.getMeta(mermaidKey) ? mermaidMarks(state.doc, request) : old,
+            transaction.docChanged || transaction.getMeta(mermaidKey)
+              ? mermaidMarks(state.doc, request)
+              : old,
         },
         props: { decorations: (state) => mermaidKey.getState(state) },
       }),

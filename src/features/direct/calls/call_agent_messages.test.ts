@@ -15,7 +15,12 @@ it("reads an agent leaving", () => {
 });
 
 it("cuts long ids and names", () => {
-  const message = readMessage({ t: "here", id: "i".repeat(300), name: "n".repeat(300), state: "working" });
+  const message = readMessage({
+    t: "here",
+    id: "i".repeat(300),
+    name: "n".repeat(300),
+    state: "working",
+  });
   expect(message && message.id.length).toBe(120);
   expect(message?.t === "here" && message.name.length).toBe(80);
 });

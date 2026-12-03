@@ -33,7 +33,11 @@ export function readyPicture(key: string, version: number): string | null | unde
   return version ? ready.get(cacheKey(key, version)) : null;
 }
 
-async function storedOrLoaded(key: string, version: number, load: (version: number) => Promise<Blob>) {
+async function storedOrLoaded(
+  key: string,
+  version: number,
+  load: (version: number) => Promise<Blob>,
+) {
   const stored = `picture:${key}:${version}`;
   const kept = await cachedBlob(stored);
   if (kept) return kept;

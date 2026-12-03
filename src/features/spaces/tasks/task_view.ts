@@ -17,13 +17,20 @@ function fieldPicks(raw: string) {
   if (!raw.startsWith("[")) return [raw];
   try {
     const parsed = JSON.parse(raw) as unknown;
-    return Array.isArray(parsed) ? parsed.filter((item): item is string => typeof item === "string") : [];
+    return Array.isArray(parsed)
+      ? parsed.filter((item): item is string => typeof item === "string")
+      : [];
   } catch {
     return [raw];
   }
 }
 
-function fieldMatches(task: SpaceTask, fieldId: string, filter: SubjectFilter, weekStart: WeekStart) {
+function fieldMatches(
+  task: SpaceTask,
+  fieldId: string,
+  filter: SubjectFilter,
+  weekStart: WeekStart,
+) {
   const raw = task.fields?.[fieldId] ?? "";
   const picked = fieldPicks(raw);
   const checks = filter.values.map((value) => {
@@ -32,13 +39,13 @@ function fieldMatches(task: SpaceTask, fieldId: string, filter: SubjectFilter, w
     if (value === "false") return raw !== "true";
     return picked.includes(value);
   });
-  if (filter.condition) checks.push(dateMatches(raw || undefined, { ...filter, values: [] }, weekStart));
+  if (filter.condition)
+    checks.push(dateMatches(raw || undefined, { ...filter, values: [] }, weekStart));
   return filter.all ? checks.every(Boolean) : checks.some(Boolean);
 }
 
 export type DateCondition =
-  | { kind: "on" | "before" | "after"; day: string }
-  | { kind: "between"; from: string; to: string };
+  { kind: "on" | "before" | "after"; day: string } | { kind: "between"; from: string; to: string };
 
 export interface SubjectFilter {
   subject: FilterSubject;
@@ -157,7 +164,8 @@ export function sortTasks(tasks: SpaceTask[], sort: TaskSort) {
   switch (sort.field) {
     case "priority":
       return list.sort(
-        (a, b) => direction * (priorityOrder[b.priority] - priorityOrder[a.priority]) || byRank(a, b),
+        (a, b) =>
+          direction * (priorityOrder[b.priority] - priorityOrder[a.priority]) || byRank(a, b),
       );
     case "due":
       return list.sort((a, b) => {
@@ -192,7 +200,9 @@ export function checklistOf(description: string) {
 }
 
 export function toggleValue(values: string[], value: string, on: boolean) {
-  return on ? [...values.filter((item) => item !== value), value] : values.filter((item) => item !== value);
+  return on
+    ? [...values.filter((item) => item !== value), value]
+    : values.filter((item) => item !== value);
 }
 
 export function setSubject(filter: TaskFilter, next: SubjectFilter): TaskFilter {

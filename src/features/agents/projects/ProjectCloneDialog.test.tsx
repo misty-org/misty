@@ -125,7 +125,9 @@ describe("cloning a Project's repository the first time", () => {
     host.status = { git: false, gh: false, ghSignedIn: false, reachesRepo: false };
     host.tools = [{ id: "git" }];
     show();
-    expect(await screen.findByText("Git isn't on this computer yet. Get it to clone misty-org/web.")).toBeTruthy();
+    expect(
+      await screen.findByText("Git isn't on this computer yet. Get it to clone misty-org/web."),
+    ).toBeTruthy();
     host.status = { git: true, gh: true, ghSignedIn: true, reachesRepo: true };
     fireEvent.click(screen.getByRole("button", { name: "Get Git" }));
     await waitFor(() => expect(sent("tool_install")[0]![1]).toEqual({ id: "git" }));
@@ -135,7 +137,9 @@ describe("cloning a Project's repository the first time", () => {
   it("asks to install Git by hand where there is no way to get it", async () => {
     host.status = { git: false, gh: false, ghSignedIn: false, reachesRepo: false };
     show();
-    expect(await screen.findByText("Git isn't on this computer yet. Install it, then try again.")).toBeTruthy();
+    expect(
+      await screen.findByText("Git isn't on this computer yet. Install it, then try again."),
+    ).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     await waitFor(() => expect(sent("git_status")).toHaveLength(2));
   });
@@ -176,7 +180,9 @@ describe("cloning a Project's repository the first time", () => {
     act(() =>
       host.listeners.get("misty://gh-sign-in")!({ payload: { phase: "code", code: "ABCD-1234" } }),
     );
-    expect(await screen.findByText("Enter ABCD-1234 on GitHub's page to finish signing in.")).toBeTruthy();
+    expect(
+      await screen.findByText("Enter ABCD-1234 on GitHub's page to finish signing in."),
+    ).toBeTruthy();
     finish();
     await waitFor(() => expect(sent("git_status")).toHaveLength(2));
   });
@@ -184,7 +190,9 @@ describe("cloning a Project's repository the first time", () => {
   it("says when the GitHub account can't reach the repository", async () => {
     host.status = { git: true, gh: true, ghSignedIn: true, reachesRepo: false };
     show();
-    expect(await screen.findByText(/can't reach misty-org\/web\. Ask its owner for access/)).toBeTruthy();
+    expect(
+      await screen.findByText(/can't reach misty-org\/web\. Ask its owner for access/),
+    ).toBeTruthy();
   });
 
   it("asks for a folder for a Project with no repository", async () => {
@@ -193,7 +201,9 @@ describe("cloning a Project's repository the first time", () => {
     expect(screen.getByText("Choose Website's folder")).toBeTruthy();
     expect(screen.getByText(/has no GitHub repository/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Choose folder" }));
-    await waitFor(() => expect(onCloned).toHaveBeenCalledWith({ ...web, repo: "", clone: "/Users/me/notes" }));
+    await waitFor(() =>
+      expect(onCloned).toHaveBeenCalledWith({ ...web, repo: "", clone: "/Users/me/notes" }),
+    );
     expect(sent("git_status")).toHaveLength(0);
   });
 

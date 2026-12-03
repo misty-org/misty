@@ -2,7 +2,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const host = vi.hoisted(() => ({
   rendered: [] as unknown[][],
-  views: [] as { updates: unknown[][]; disposed: number; onPick: (part: { id: string; label?: string }) => void }[],
+  views: [] as {
+    updates: unknown[][];
+    disposed: number;
+    onPick: (part: { id: string; label?: string }) => void;
+  }[],
   asked: [] as unknown[],
   empty: false,
 }));
@@ -13,16 +17,18 @@ vi.mock("@tauri-apps/api/core", () => ({
   }),
 }));
 vi.mock("./model_view", () => ({
-  createModelView: vi.fn(async (_stage: HTMLElement, options: { onPick: (part: unknown) => void }) => {
-    const view = { updates: [] as unknown[][], disposed: 0, onPick: options.onPick };
-    host.views.push(view);
-    return {
-      update: (...args: unknown[]) => view.updates.push(args),
-      dispose: () => {
-        view.disposed++;
-      },
-    };
-  }),
+  createModelView: vi.fn(
+    async (_stage: HTMLElement, options: { onPick: (part: unknown) => void }) => {
+      const view = { updates: [] as unknown[][], disposed: 0, onPick: options.onPick };
+      host.views.push(view);
+      return {
+        update: (...args: unknown[]) => view.updates.push(args),
+        dispose: () => {
+          view.disposed++;
+        },
+      };
+    },
+  ),
 }));
 vi.mock("./sketch_render", () => ({
   SKETCH_PADDING: 16,

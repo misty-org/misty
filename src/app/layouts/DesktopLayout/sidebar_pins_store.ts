@@ -2,7 +2,14 @@ import { create } from "zustand";
 import { readDeviceState, updateDeviceState } from "@/features/agents";
 import { announceDeviceSetting, onDeviceSettingChange } from "@/shared/lib/device_setting";
 
-export const sidebarPlaceIds = ["files", "apps", "browser", "artifacts", "explore", "projects"] as const;
+export const sidebarPlaceIds = [
+  "files",
+  "apps",
+  "browser",
+  "artifacts",
+  "explore",
+  "projects",
+] as const;
 export type SidebarPlaceId = (typeof sidebarPlaceIds)[number];
 
 interface SidebarPins {

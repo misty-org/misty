@@ -19,7 +19,12 @@ const plan: AgentPlan = {
     summary: "Two steps to ship it.",
     steps: [
       { id: "step-1", title: "Read the current page", risk: "read" },
-      { id: "step-2", title: "Publish the new prices", risk: "consequential", detail: "Only after review" },
+      {
+        id: "step-2",
+        title: "Publish the new prices",
+        risk: "consequential",
+        detail: "Only after review",
+      },
     ],
     assumptions: ["Prices are final"],
     successCriteria: ["Page shows the new prices"],
@@ -53,7 +58,13 @@ function show(extra: Partial<Parameters<typeof AgentPlanCard>[0]> = {}) {
   const onKeepPlanning = vi.fn();
   render(
     <TooltipProvider>
-      <AgentPlanCard plan={plan} working={false} onRun={onRun} onKeepPlanning={onKeepPlanning} {...extra} />
+      <AgentPlanCard
+        plan={plan}
+        working={false}
+        onRun={onRun}
+        onKeepPlanning={onKeepPlanning}
+        {...extra}
+      />
       <NoticeViewport />
     </TooltipProvider>,
   );
@@ -64,11 +75,20 @@ describe("a plan an agent proposes", () => {
   it("lays out its steps, what it assumes and when it's done", () => {
     show({
       history: [
-        { id: "plan-1", version: 1, author: "user", title: "First try", state: "superseded", createdAt: "" },
+        {
+          id: "plan-1",
+          version: 1,
+          author: "user",
+          title: "First try",
+          state: "superseded",
+          createdAt: "",
+        },
         { id: "plan-2", version: 2, author: "agent", title: "x", state: "proposed", createdAt: "" },
       ],
     });
-    expect(screen.getByRole("region", { name: "Proposed plan: Ship the pricing page" })).toBeTruthy();
+    expect(
+      screen.getByRole("region", { name: "Proposed plan: Ship the pricing page" }),
+    ).toBeTruthy();
     expect(screen.getByText("Two steps to ship it.")).toBeTruthy();
     expect(screen.getByText("Read the current page")).toBeTruthy();
     expect(screen.getByText("Prices are final")).toBeTruthy();
@@ -89,7 +109,9 @@ describe("a plan an agent proposes", () => {
     show({ working: true });
     for (const name of ["Run plan", "Edit", "Dismiss"])
       expect((screen.getByRole("button", { name }) as HTMLButtonElement).disabled).toBe(true);
-    expect((screen.getByRole("button", { name: "Keep planning" }) as HTMLButtonElement).disabled).toBe(false);
+    expect(
+      (screen.getByRole("button", { name: "Keep planning" }) as HTMLButtonElement).disabled,
+    ).toBe(false);
   });
 
   it("says why dismissing failed", async () => {
@@ -111,16 +133,24 @@ describe("editing a plan", () => {
     revisePlan.mockResolvedValue(undefined);
     show();
     fireEvent.click(screen.getByRole("button", { name: "Edit" }));
-    fireEvent.change(screen.getByRole("textbox", { name: "Plan title" }), { target: { value: " Ship it " } });
-    fireEvent.change(screen.getByRole("textbox", { name: "Step 1 title" }), { target: { value: "Check prices" } });
+    fireEvent.change(screen.getByRole("textbox", { name: "Plan title" }), {
+      target: { value: " Ship it " },
+    });
+    fireEvent.change(screen.getByRole("textbox", { name: "Step 1 title" }), {
+      target: { value: "Check prices" },
+    });
     fireEvent.click(screen.getByRole("button", { name: "Add step" }));
-    fireEvent.change(screen.getByRole("textbox", { name: "Step 3 title" }), { target: { value: "Tell the team" } });
+    fireEvent.change(screen.getByRole("textbox", { name: "Step 3 title" }), {
+      target: { value: "Tell the team" },
+    });
     fireEvent.click(screen.getByRole("button", { name: "Remove step 2" }));
     fireEvent.click(screen.getByRole("button", { name: "Save as new version" }));
     await waitFor(() => expect(revisePlan).toHaveBeenCalled());
     const [, payload] = revisePlan.mock.calls[0]!;
     expect(payload.title).toBe("Ship it");
-    expect(payload.steps.map((step: { id: string; title: string }) => [step.id, step.title])).toEqual([
+    expect(
+      payload.steps.map((step: { id: string; title: string }) => [step.id, step.title]),
+    ).toEqual([
       ["step-1", "Check prices"],
       ["step-3", "Tell the team"],
     ]);
@@ -130,8 +160,12 @@ describe("editing a plan", () => {
   it("won't save a step with no title, and goes back on Cancel", () => {
     show();
     fireEvent.click(screen.getByRole("button", { name: "Edit" }));
-    fireEvent.change(screen.getByRole("textbox", { name: "Step 1 title" }), { target: { value: "  " } });
-    expect((screen.getByRole("button", { name: "Save as new version" }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.change(screen.getByRole("textbox", { name: "Step 1 title" }), {
+      target: { value: "  " },
+    });
+    expect(
+      (screen.getByRole("button", { name: "Save as new version" }) as HTMLButtonElement).disabled,
+    ).toBe(true);
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(screen.getByRole("button", { name: "Run plan" })).toBeTruthy();
   });

@@ -110,7 +110,9 @@ describe("frames from Misty to the app", () => {
     expect(frame.result.small).toEqual({ $mistyBytes: "AQI=", k: "Uint8Array" });
     const upload = frame.result.big as { r: string; k: string };
     expect(upload.k).toBe("Uint8Array");
-    const put = host.tauriInvoke.mock.calls.find(([command]) => command === "space_app_page_put_bytes");
+    const put = host.tauriInvoke.mock.calls.find(
+      ([command]) => command === "space_app_page_put_bytes",
+    );
     expect(put![2]).toEqual({ headers: { "x-misty-mount": MOUNT, "x-misty-ref": upload.r } });
     expect((put![1] as Uint8Array).byteLength).toBe(20_000);
   });
@@ -188,7 +190,9 @@ describe("frames from Misty to the app", () => {
     }
     const answers = sentFrames().filter(([, frame]) => (frame as { ok?: boolean }).ok === false);
     expect(answers.length).toBe(3);
-    expect(warn).toHaveBeenCalledWith("Misty couldn't tell the app that its message didn't arrive.");
+    expect(warn).toHaveBeenCalledWith(
+      "Misty couldn't tell the app that its message didn't arrive.",
+    );
   });
 });
 
@@ -283,7 +287,9 @@ describe("frames from the app to Misty", () => {
     const { received } = lane(link, "misty:screen");
     pageEvent(
       "frames",
-      JSON.stringify([["misty:screen", { t: "cmd-res", id: 2, result: { $mistyBytes: "", k: "?" } }]]),
+      JSON.stringify([
+        ["misty:screen", { t: "cmd-res", id: 2, result: { $mistyBytes: "", k: "?" } }],
+      ]),
     );
     await vi.waitFor(() =>
       expect(received).toEqual([{ t: "cmd-res", id: 2, ok: false, error: expect.any(String) }]),

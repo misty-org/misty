@@ -242,7 +242,10 @@ export const defaultColumns: ProjectColumn[] = [
   { id: "", name: "Done", kind: "done", position: 3 },
 ];
 
-export function taskColumn(task: SpaceTask, setup: ProjectSetup | undefined): ProjectColumn | undefined {
+export function taskColumn(
+  task: SpaceTask,
+  setup: ProjectSetup | undefined,
+): ProjectColumn | undefined {
   const columns = setup?.columns ?? defaultColumns;
   return (
     (task.column_id ? columns.find((column) => column.id === task.column_id) : undefined) ??

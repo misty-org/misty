@@ -49,7 +49,7 @@ import type { SidebarChat } from "./sidebar_types";
 const rank: Record<string, number> = { working: 3, "needs-you": 2, failed: 1 };
 const firstThreads = 5;
 
-const folderName = (path: string) => path.replace(/[\\/]+$/, "").split(/[\\/]/).pop() || path;
+const folderName = (path: string) => path.split(/[\\/]/).filter(Boolean).pop() || path;
 
 const stateLabel = (status: ChatStatus | undefined) =>
   status === "working"

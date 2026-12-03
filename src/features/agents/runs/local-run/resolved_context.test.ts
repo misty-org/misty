@@ -67,7 +67,10 @@ describe("resolveContext", () => {
     };
     host.replies["/spaces/s1/conversations/dm%201/messages?limit=100"] = { messages: [] };
     const sources = await resolveContext(
-      [ref({ kind: "space.chat", id: "everyone" }), ref({ kind: "Space.Chat", id: "dm 1", title: "Sam" })],
+      [
+        ref({ kind: "space.chat", id: "everyone" }),
+        ref({ kind: "Space.Chat", id: "dm 1", title: "Sam" }),
+      ],
       true,
     );
     expect(sources[0]).toMatchObject({
@@ -85,9 +88,16 @@ describe("resolveContext", () => {
       sender_name: "A",
       content: [{ type: "text", text: `line ${i} ${"x".repeat(20)}` }],
     }));
-    filler.splice(100, 0, { created_at: "t", sender_name: "B", content: [{ type: "text", text: "the launch date" }] });
+    filler.splice(100, 0, {
+      created_at: "t",
+      sender_name: "B",
+      content: [{ type: "text", text: "the launch date" }],
+    });
     host.replies["/spaces/s1/conversations/c/messages?limit=100"] = { messages: filler };
-    const [source] = await resolveContext([ref({ kind: "space.chat", id: "c", title: "launch date" })], true);
+    const [source] = await resolveContext(
+      [ref({ kind: "space.chat", id: "c", title: "launch date" })],
+      true,
+    );
     expect(source!.content.length).toBe(8_000);
     expect(source!.content).toContain("the launch date");
     expect(source!.content).not.toContain("line 0 ");
@@ -114,7 +124,12 @@ describe("resolveContext", () => {
     host.replies["/spaces/s1/notes/gone"] = new Error("404");
     expect(
       await resolveContext(
-        [ref({ kind: "file" }), ref({ spaceId: " " }), ref({ kind: "space.chat", spaceId: "" }), ref({ id: "gone" })],
+        [
+          ref({ kind: "file" }),
+          ref({ spaceId: " " }),
+          ref({ kind: "space.chat", spaceId: "" }),
+          ref({ id: "gone" }),
+        ],
         true,
       ),
     ).toEqual([]);

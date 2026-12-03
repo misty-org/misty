@@ -116,7 +116,10 @@ describe("a chat's history on this device", () => {
   });
 
   it("never stores a message's live activity line", async () => {
-    await localChats.saveConversation("acct", chat("c9", [message("a", "a", { activity: "Reading" })]));
+    await localChats.saveConversation(
+      "acct",
+      chat("c9", [message("a", "a", { activity: "Reading" })]),
+    );
     const [upsert] = called("agent_chats_messages_upsert");
     expect(JSON.parse((upsert![1].messages as string[])[0]!)).not.toHaveProperty("activity");
   });
@@ -174,7 +177,9 @@ describe("keeping unchanged chats as they were", () => {
 
   it("notices when older messages have since loaded", () => {
     const before = [chat("c1", [message("a")], { hasOlderMessages: true, messageBeforeSeq: 5 })];
-    const result = keepUnchangedChats(before, [chat("c1", [message("a")], { messageBeforeSeq: 2 })]);
+    const result = keepUnchangedChats(before, [
+      chat("c1", [message("a")], { messageBeforeSeq: 2 }),
+    ]);
     expect(result[0]).not.toBe(before[0]);
   });
 

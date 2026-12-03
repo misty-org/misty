@@ -29,7 +29,14 @@ const view = (id: string, extra: Record<string, unknown> = {}) => ({
 function seed(views: unknown[], extra: Record<string, unknown> = {}) {
   useAgentBrowser.setState({
     chats: {
-      c1: { conversationId: "c1", views, shownView: "v1", expanded: false, detached: true, ...extra } as never,
+      c1: {
+        conversationId: "c1",
+        views,
+        shownView: "v1",
+        expanded: false,
+        detached: true,
+        ...extra,
+      } as never,
     },
     tabs: {},
   });

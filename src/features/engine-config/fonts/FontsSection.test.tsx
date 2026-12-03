@@ -99,8 +99,13 @@ describe("fonts in Settings", () => {
     show();
     await pick("Interface font", "Font file");
     fireEvent.click(await screen.findByRole("button", { name: "Choose font file" }));
-    await waitFor(() => expect(native.saved).toMatchObject({ fontFamily: "custom", fontFile: "/fonts/ui.ttf" }));
-    expect(sent("engine_fonts_pick")[0]![1]).toEqual({ role: "ui", path: "/Users/me/Downloads/Comic.ttf" });
+    await waitFor(() =>
+      expect(native.saved).toMatchObject({ fontFamily: "custom", fontFile: "/fonts/ui.ttf" }),
+    );
+    expect(sent("engine_fonts_pick")[0]![1]).toEqual({
+      role: "ui",
+      path: "/Users/me/Downloads/Comic.ttf",
+    });
     expect(await screen.findByRole("button", { name: "ui.ttf" })).toBeTruthy();
   });
 

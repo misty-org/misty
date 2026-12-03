@@ -12,12 +12,20 @@ beforeEach(() => {
   loads = "load";
   shrinks = [];
   qualities = [];
-  Object.defineProperty(HTMLImageElement.prototype, "naturalWidth", { configurable: true, get: () => 4000 });
-  Object.defineProperty(HTMLImageElement.prototype, "naturalHeight", { configurable: true, get: () => 2000 });
+  Object.defineProperty(HTMLImageElement.prototype, "naturalWidth", {
+    configurable: true,
+    get: () => 4000,
+  });
+  Object.defineProperty(HTMLImageElement.prototype, "naturalHeight", {
+    configurable: true,
+    get: () => 2000,
+  });
   Object.defineProperty(HTMLImageElement.prototype, "src", {
     configurable: true,
     set(this: HTMLImageElement) {
-      queueMicrotask(() => (loads === "load" ? this.onload?.(new Event("load")) : this.onerror?.(new Event("error"))));
+      queueMicrotask(() =>
+        loads === "load" ? this.onload?.(new Event("load")) : this.onerror?.(new Event("error")),
+      );
     },
   });
   vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(
@@ -34,7 +42,12 @@ describe("captureAttachmentFromDataUrl", () => {
   it("keeps a capture that fits, naming it and hashing its bytes", async () => {
     const url = small(10);
     const attachment = await captureAttachmentFromDataUrl(url, 640, 480);
-    expect(attachment).toMatchObject({ mimeType: "image/jpeg", dataUrl: url, width: 640, height: 480 });
+    expect(attachment).toMatchObject({
+      mimeType: "image/jpeg",
+      dataUrl: url,
+      width: 640,
+      height: 480,
+    });
     expect(attachment.name).toMatch(/^Misty capture /);
     expect(attachment.contentHash).toMatch(/^[0-9a-f]{64}$/);
     const again = await captureAttachmentFromDataUrl(url, 640, 480);
@@ -68,11 +81,15 @@ describe("captureAttachmentFromDataUrl", () => {
 
   it("says when a capture can't be read", async () => {
     loads = "error";
-    await expect(captureAttachmentFromDataUrl(big, 1, 1)).rejects.toThrow("Misty could not read that capture.");
+    await expect(captureAttachmentFromDataUrl(big, 1, 1)).rejects.toThrow(
+      "Misty could not read that capture.",
+    );
   });
 
   it("says when the capture can't be drawn", async () => {
     vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
-    await expect(captureAttachmentFromDataUrl(big, 1, 1)).rejects.toThrow("Misty could not prepare that capture.");
+    await expect(captureAttachmentFromDataUrl(big, 1, 1)).rejects.toThrow(
+      "Misty could not prepare that capture.",
+    );
   });
 });

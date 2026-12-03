@@ -59,7 +59,12 @@ beforeEach(() => {
   openSurface.mockClear();
   standby.clear();
   stopServing.mockClear();
-  installed.apps = [{ app_id: "sketch" }, { app_id: "notes" }, { app_id: "elsewhere" }, { app_id: "unknown" }];
+  installed.apps = [
+    { app_id: "sketch" },
+    { app_id: "notes" },
+    { app_id: "elsewhere" },
+    { app_id: "unknown" },
+  ];
 });
 
 afterEach(() => {
@@ -69,11 +74,19 @@ afterEach(() => {
 describe("useAppStandby", () => {
   it("tells native what each app that runs here is for", async () => {
     renderHook(() => useAppStandby("s1"));
-    await waitFor(() => expect(invoke).toHaveBeenCalledWith("space_apps_describe", expect.anything()));
+    await waitFor(() =>
+      expect(invoke).toHaveBeenCalledWith("space_apps_describe", expect.anything()),
+    );
     expect(invoke).toHaveBeenCalledWith("space_apps_describe", {
       apps: [
         { id: "notes", name: "Notes", description: "", brief: undefined, category: undefined },
-        { id: "sketch", name: "Sketch", description: "Draw", brief: "Pictures", category: "canvas" },
+        {
+          id: "sketch",
+          name: "Sketch",
+          description: "Draw",
+          brief: "Pictures",
+          category: "canvas",
+        },
       ],
     });
   });

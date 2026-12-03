@@ -94,7 +94,9 @@ it("starts the agents for a room, passes on who is there and lets them go with t
 });
 
 it("shows your working agents with a way to stop them", () => {
-  const { result } = renderHook(() => useCallAgent({ room, call: call(), others: 0, nameOf: (id) => id }));
+  const { result } = renderHook(() =>
+    useCallAgent({ room, call: call(), others: 0, nameOf: (id) => id }),
+  );
   const session = made.sessions[0];
   act(() =>
     session.publish([
@@ -117,22 +119,34 @@ it("offers your agents to bring into a live call", () => {
     { id: "ag_1", name: "Scout" },
     { id: "ag_2", name: "Atlas" },
   ];
-  const { result } = renderHook(() => useCallAgent({ room, call: call(), others: 0, nameOf: (id) => id }));
+  const { result } = renderHook(() =>
+    useCallAgent({ room, call: call(), others: 0, nameOf: (id) => id }),
+  );
   const session = made.sessions[0];
-  act(() => session.publish([{ key: "a", name: "Scout", mine: true, state: "listening", profile: { id: "ag_1" } }]));
+  act(() =>
+    session.publish([
+      { key: "a", name: "Scout", mine: true, state: "listening", profile: { id: "ag_1" } },
+    ]),
+  );
   render(<>{result.current.trigger}</>);
   fireEvent.keyDown(screen.getByRole("button", { name: "Agents" }), { key: "Enter" });
-  expect(screen.getByRole("menuitemcheckbox", { name: "Scout" }).getAttribute("aria-checked")).toBe("true");
+  expect(screen.getByRole("menuitemcheckbox", { name: "Scout" }).getAttribute("aria-checked")).toBe(
+    "true",
+  );
   fireEvent.click(screen.getByRole("menuitemcheckbox", { name: "Atlas" }));
   expect(session.toggle).toHaveBeenCalledWith({ id: "ag_2", name: "Atlas" });
 });
 
 it("offers no agents without speech, and none before the call is live", () => {
   speech.support = { speaking: true, recognition: false };
-  const quiet = renderHook(() => useCallAgent({ room, call: call(), others: 0, nameOf: (id) => id }));
+  const quiet = renderHook(() =>
+    useCallAgent({ room, call: call(), others: 0, nameOf: (id) => id }),
+  );
   expect(quiet.result.current.trigger).toBeNull();
   speech.support = { speaking: true, recognition: true };
-  const early = renderHook(() => useCallAgent({ room, call: call("connecting"), others: 0, nameOf: (id) => id }));
+  const early = renderHook(() =>
+    useCallAgent({ room, call: call("connecting"), others: 0, nameOf: (id) => id }),
+  );
   render(<>{early.result.current.trigger}</>);
   expect((screen.getByRole("button", { name: "Agents" }) as HTMLButtonElement).disabled).toBe(true);
 });

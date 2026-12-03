@@ -17,7 +17,9 @@ describe("pageTarget", () => {
 
   it("turns a role and name into a locator", async () => {
     const operate = finder([]);
-    await expect(pageTarget(operate, "t", { role: "button", name: "Save", index: 2 })).resolves.toEqual({
+    await expect(
+      pageTarget(operate, "t", { role: "button", name: "Save", index: 2 }),
+    ).resolves.toEqual({
       locator: { role: "button", name: "Save", index: 2 },
     });
     await expect(pageTarget(operate, "t", { role: "link" })).resolves.toEqual({

@@ -20,7 +20,9 @@ export function createSpaceMembersAPI(
         onCached,
       }),
     personAvatar: (userId: string, version?: number) =>
-      fetchProtectedBlob(`/people/${encodeURIComponent(userId)}/avatar${version ? `?v=${version}` : ""}`),
+      fetchProtectedBlob(
+        `/people/${encodeURIComponent(userId)}/avatar${version ? `?v=${version}` : ""}`,
+      ),
     invite: (spaceId: string, email: string) =>
       request<SpaceInvitation>(`/spaces/${encodeURIComponent(spaceId)}/invitations`, {
         method: "POST",

@@ -10,7 +10,8 @@ vi.mock("./folder_grants", () => ({
 
 import { GrantCards } from "./GrantCard";
 
-const message = (grants: unknown[]) => ({ id: "msg", role: "assistant", content: "", folderGrants: grants }) as never;
+const message = (grants: unknown[]) =>
+  ({ id: "msg", role: "assistant", content: "", folderGrants: grants }) as never;
 
 beforeEach(() => {
   m.patch.mockReset();
@@ -25,17 +26,29 @@ describe("GrantCards", () => {
     render(
       <GrantCards
         conversationId="c1"
-        message={message([{ id: "g1", path: "~/project", status: "pending", message: "The agent needs this folder." }])}
+        message={message([
+          {
+            id: "g1",
+            path: "~/project",
+            status: "pending",
+            message: "The agent needs this folder.",
+          },
+        ])}
         working={false}
         onRetry={vi.fn()}
       />,
     );
     expect(screen.getByText("Folder access needed")).toBeTruthy();
     expect(screen.getByText("The agent needs this folder.")).toBeTruthy();
-    await vi.waitFor(() => expect(m.patch).toHaveBeenCalledWith("c1", "msg", "g1", { dir: "/Users/me/project" }));
+    await vi.waitFor(() =>
+      expect(m.patch).toHaveBeenCalledWith("c1", "msg", "g1", { dir: "/Users/me/project" }),
+    );
     fireEvent.click(screen.getByRole("button", { name: "Allow folder" }));
     await vi.waitFor(() =>
-      expect(m.patch).toHaveBeenCalledWith("c1", "msg", "g1", { status: "granted", dir: "/Users/me/project" }),
+      expect(m.patch).toHaveBeenCalledWith("c1", "msg", "g1", {
+        status: "granted",
+        dir: "/Users/me/project",
+      }),
     );
   });
 
@@ -58,7 +71,11 @@ describe("GrantCards", () => {
 
   it("offers only Dismiss for access without a folder", () => {
     render(
-      <GrantCards message={message([{ id: "g1", status: "pending" }])} working={false} onRetry={vi.fn()} />,
+      <GrantCards
+        message={message([{ id: "g1", status: "pending" }])}
+        working={false}
+        onRetry={vi.fn()}
+      />,
     );
     expect(screen.getByText("Access needed")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Allow folder" })).toBeNull();

@@ -1,7 +1,9 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-vi.mock("@/shared/platform/native_invoke", () => ({ invoke: vi.fn(() => new Promise(() => undefined)) }));
+vi.mock("@/shared/platform/native_invoke", () => ({
+  invoke: vi.fn(() => new Promise(() => undefined)),
+}));
 vi.mock("@/native/invoke", () => ({ invoke: vi.fn(() => Promise.resolve()) }));
 vi.mock("./call_store", async () => {
   const { create } = await import("zustand");
@@ -56,9 +58,9 @@ it("picks a microphone, turns off noise reduction and opens voice settings", asy
   render(<CallAudioControls onVoiceSettings={onVoiceSettings} />);
   const trigger = () => screen.getByRole("button", { name: "Microphone settings", hidden: true });
   fireEvent.keyDown(trigger(), { key: "Enter" });
-  expect(screen.getByRole("menuitemradio", { name: "System microphone" }).getAttribute("aria-checked")).toBe(
-    "true",
-  );
+  expect(
+    screen.getByRole("menuitemradio", { name: "System microphone" }).getAttribute("aria-checked"),
+  ).toBe("true");
   fireEvent.click(await screen.findByRole("menuitemradio", { name: "Studio mic" }));
   expect(useSavedInputDevice.getState().value).toBe("mic-1");
   fireEvent.keyDown(trigger(), { key: "Enter" });

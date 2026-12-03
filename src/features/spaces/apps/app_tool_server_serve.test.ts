@@ -53,11 +53,17 @@ describe("standby tools", () => {
     registerStandbyTools({ "app.notes.open": async ({ input }) => ({ got: input }) });
     const signal = new AbortController().signal;
     await expect(
-      answerAppCall({ id: "1", run_id: "r", call_id: "c", name: "app.notes.open", input: [1] }, signal),
+      answerAppCall(
+        { id: "1", run_id: "r", call_id: "c", name: "app.notes.open", input: [1] },
+        signal,
+      ),
     ).resolves.toEqual({ state: "done", result: { got: {} } });
     unregisterStandbyTools(["app.notes.open"]);
     await expect(
-      answerAppCall({ id: "1", run_id: "r", call_id: "c", name: "app.notes.open", input: {} }, signal),
+      answerAppCall(
+        { id: "1", run_id: "r", call_id: "c", name: "app.notes.open", input: {} },
+        signal,
+      ),
     ).resolves.toMatchObject({ state: "failed" });
   });
 
@@ -135,7 +141,10 @@ describe("serving app tools", () => {
     await vi.waitFor(() => expect(signals).toHaveLength(2));
     mocks.listeners.get("misty://agent-tool-cancel")!({ payload: { id: "call-3" } });
     await vi.waitFor(() => expect(finished("call-3")).toBeDefined());
-    expect(finished("call-3")!.answer).toEqual({ state: "uncertain", message: "agent_tool_cancelled" });
+    expect(finished("call-3")!.answer).toEqual({
+      state: "uncertain",
+      message: "agent_tool_cancelled",
+    });
     first();
     first();
     expect(signals[1]!.aborted).toBe(false);

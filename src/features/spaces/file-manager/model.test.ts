@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 import type { FileEntry, SourceStat, TrashedItem } from "@/features/files";
-import { countText, extensionOf, formatDate, isArchive, isPictured, kindOf, messageOf } from "./format";
+import {
+  countText,
+  extensionOf,
+  formatDate,
+  isArchive,
+  isPictured,
+  kindOf,
+  messageOf,
+} from "./format";
 import {
   albumRef,
   browsable,
@@ -84,11 +92,18 @@ describe("places", () => {
     expect(placeKey({ kind: "project", root: "/r", path: "/r/a" })).toBe("project:/r/a");
     expect(placeKey({ kind: "tag", name: "Red", color: 6 })).toBe("tag:Red");
     expect(placeKey({ kind: "album", id: "1", name: "Trip" })).toBe("album:1");
+    expect(placeKey({ kind: "source", source: "s", name: "S", path: "x", writable: false })).toBe(
+      "source:s:x",
+    );
     expect(
-      placeKey({ kind: "source", source: "s", name: "S", path: "x", writable: false }),
-    ).toBe("source:s:x");
-    expect(
-      placeKey({ kind: "source", source: "s", name: "S", path: "x", writable: false, photos: true }),
+      placeKey({
+        kind: "source",
+        source: "s",
+        name: "S",
+        path: "x",
+        writable: false,
+        photos: true,
+      }),
     ).toBe("source:s:photos");
     expect(placeKey({ kind: "trash" })).toBe("trash");
     expect(samePlace({ kind: "recent" }, { kind: "recent" })).toBe(true);
@@ -134,7 +149,9 @@ describe("places", () => {
 
 describe("items", () => {
   it("builds items from each source", () => {
-    const local = diskItem(entry("/a/.hidden", { hidden: true, tags: [{ name: "Red", color: 6 }] }));
+    const local = diskItem(
+      entry("/a/.hidden", { hidden: true, tags: [{ name: "Red", color: 6 }] }),
+    );
     expect(local).toMatchObject({ id: "/a/.hidden", hidden: true, tags: [{ name: "Red" }] });
     expect(localPath(local)).toBe("/a/.hidden");
     expect(albumRef(local)).toEqual({ kind: "disk", path: "/a/.hidden" });

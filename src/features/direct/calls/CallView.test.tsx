@@ -32,10 +32,11 @@ import { useCallSession, type CallWhere } from "./call_session_store";
 import type { CallAgentPart } from "./UseCallAgent";
 import type { CallControls, CallPerson, CallVideo } from "./use_live_kit_call";
 
-const video = () => ({ attach: vi.fn(), detach: vi.fn() }) as unknown as CallVideo & {
-  attach: ReturnType<typeof vi.fn>;
-  detach: ReturnType<typeof vi.fn>;
-};
+const video = () =>
+  ({ attach: vi.fn(), detach: vi.fn() }) as unknown as CallVideo & {
+    attach: ReturnType<typeof vi.fn>;
+    detach: ReturnType<typeof vi.fn>;
+  };
 
 const person = (id: string, extra: Partial<CallPerson> = {}): CallPerson => ({
   id,
@@ -100,7 +101,11 @@ const where = (extra: Partial<CallWhere> = {}): CallWhere => ({
 
 const names: Record<string, string> = { me: "me-id", ana: "Ana", ben: "Ben" };
 
-function publish(w: CallWhere | null, controls: CallControls | null, agent: CallAgentPart | null = null) {
+function publish(
+  w: CallWhere | null,
+  controls: CallControls | null,
+  agent: CallAgentPart | null = null,
+) {
   useCallSession.getState().publish({
     where: w,
     controls,
@@ -129,7 +134,14 @@ it("shows nothing until the call has controls", () => {
 
 it("shows everyone in the call with your own name and theirs", () => {
   const camera = video();
-  publish(where(), controlsWith([person("me", { self: true }), person("ana", { camera, speaking: true }), person("ben", { micOn: false })]));
+  publish(
+    where(),
+    controlsWith([
+      person("me", { self: true }),
+      person("ana", { camera, speaking: true }),
+      person("ben", { micOn: false }),
+    ]),
+  );
   const { unmount } = render(<CallStageView />);
   expect(screen.getByLabelText("Mia")).toBeTruthy();
   expect(screen.getByLabelText("Ana, speaking")).toBeTruthy();
@@ -163,7 +175,9 @@ it("holds the bar's controls until the call is live", () => {
   publish(where({ live: false }), controlsWith([person("me", { self: true })]));
   render(<CallStageView />);
   expect((screen.getByRole("button", { name: "Mute" }) as HTMLButtonElement).disabled).toBe(true);
-  expect((screen.getByRole("button", { name: "Raise hand" }) as HTMLButtonElement).disabled).toBe(true);
+  expect((screen.getByRole("button", { name: "Raise hand" }) as HTMLButtonElement).disabled).toBe(
+    true,
+  );
 });
 
 it("says what each control does now while it is on", () => {
@@ -183,7 +197,14 @@ it("says what each control does now while it is on", () => {
     }),
   );
   render(<CallStageView />);
-  for (const name of ["Unmute", "Undeafen", "Turn camera off", "Stop sharing", "Lower hand", "Turn captions off"])
+  for (const name of [
+    "Unmute",
+    "Undeafen",
+    "Turn camera off",
+    "Stop sharing",
+    "Lower hand",
+    "Turn captions off",
+  ])
     expect(screen.getByRole("button", { name })).toBeTruthy();
   expect(screen.getByText("hello")).toBeTruthy();
   expect(screen.getByText("hi")).toBeTruthy();
@@ -207,12 +228,19 @@ it("offers to watch someone's shared screen, then zooms it and stops watching", 
   fireEvent.click(screen.getByRole("button", { name: "Watch" }));
   expect(controls.watch).toHaveBeenCalledWith("ana", true);
   act(() =>
-    publish(where(), controlsWith([person("me", { self: true }), { ...sharing, watching: true }], { watch: controls.watch })),
+    publish(
+      where(),
+      controlsWith([person("me", { self: true }), { ...sharing, watching: true }], {
+        watch: controls.watch,
+      }),
+    ),
   );
   rerender(<CallStageView />);
   expect(screen.getByLabelText("Ana’s screen")).toBeTruthy();
   expect(share.attach).toHaveBeenCalled();
-  expect((screen.getByRole("button", { name: "Zoom out" }) as HTMLButtonElement).disabled).toBe(true);
+  expect((screen.getByRole("button", { name: "Zoom out" }) as HTMLButtonElement).disabled).toBe(
+    true,
+  );
   fireEvent.click(screen.getByRole("button", { name: "Zoom in" }));
   expect(useCallSession.getState().screenZoom).toBe(1.5);
   fireEvent.click(screen.getByRole("button", { name: "Zoom in" }));
@@ -236,7 +264,9 @@ it("lets a voice channel's moderator act on someone from their tile", () => {
   const controls = controlsWith([person("me", { self: true }), person("ana")]);
   publish(where({ voiceSpaceId: "sp_1" }), controls);
   render(<CallStageView />);
-  fireEvent.keyDown(screen.getAllByRole("button", { name: "More", hidden: true })[1], { key: "Enter" });
+  fireEvent.keyDown(screen.getAllByRole("button", { name: "More", hidden: true })[1], {
+    key: "Enter",
+  });
   fireEvent.click(screen.getByRole("menuitem", { name: "Remove from call" }));
   expect(controls.moderate).toHaveBeenCalledWith("ana", "remove");
 });
@@ -265,8 +295,23 @@ it("shows the agents in the call, their screen while they work, and sends one aw
   const remove = vi.fn();
   const agent = {
     agents: [
-      { key: "a1", name: "Scout", state: "working", mine: true, owner: "me", conversationId: "c1", profile: { id: "ag_1", name: "Scout" } },
-      { key: "a2", name: "Atlas", state: "speaking", mine: false, owner: "ana", conversationId: "c2" },
+      {
+        key: "a1",
+        name: "Scout",
+        state: "working",
+        mine: true,
+        owner: "me",
+        conversationId: "c1",
+        profile: { id: "ag_1", name: "Scout" },
+      },
+      {
+        key: "a2",
+        name: "Atlas",
+        state: "speaking",
+        mine: false,
+        owner: "ana",
+        conversationId: "c2",
+      },
     ],
     remove,
     rows: <p>agent rows</p>,
@@ -286,15 +331,24 @@ it("plays the featured video in picture in picture where the system allows", asy
   const camera = video();
   Object.defineProperty(document, "pictureInPictureEnabled", { configurable: true, value: true });
   const request = vi.fn(() => Promise.reject(new Error("no")));
-  Object.defineProperty(HTMLVideoElement.prototype, "requestPictureInPicture", { configurable: true, value: request });
+  Object.defineProperty(HTMLVideoElement.prototype, "requestPictureInPicture", {
+    configurable: true,
+    value: request,
+  });
   publish(where(), controlsWith([person("me", { self: true }), person("ana", { camera })]));
   render(<CallStageView />);
   fireEvent.click(screen.getByRole("button", { name: "Picture in picture" }));
   expect(request).toHaveBeenCalled();
   await vi.waitFor(() =>
-    expect(ui.notify).toHaveBeenCalledWith({ message: "Picture in picture didn't start.", tone: "error" }),
+    expect(ui.notify).toHaveBeenCalledWith({
+      message: "Picture in picture didn't start.",
+      tone: "error",
+    }),
   );
-  Object.defineProperty(document, "pictureInPictureEnabled", { configurable: true, value: undefined });
+  Object.defineProperty(document, "pictureInPictureEnabled", {
+    configurable: true,
+    value: undefined,
+  });
 });
 
 it("shows the stage full screen only while asked, and leaves full screen on Escape", () => {
@@ -346,7 +400,16 @@ it("hides the small player on the call's own page and while full screen", () => 
 
 it("shows an agent's face in the small player when no one else is there, or your own", () => {
   const agent = {
-    agents: [{ key: "a1", name: "Scout", state: "listening", mine: true, owner: "me", profile: { id: "ag_1", name: "Scout" } }],
+    agents: [
+      {
+        key: "a1",
+        name: "Scout",
+        state: "listening",
+        mine: true,
+        owner: "me",
+        profile: { id: "ag_1", name: "Scout" },
+      },
+    ],
   } as unknown as CallAgentPart;
   publish(where(), controlsWith([person("me", { self: true })], { micOn: false }), agent);
   render(

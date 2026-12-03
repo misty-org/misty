@@ -29,7 +29,12 @@ describe("the space.claims tool", () => {
   beforeEach(() => {
     agents.loadRunEntry.mockResolvedValue({ spaceId: "s1" });
     useSpacesStore.setState({
-      membersBySpace: { s1: [{ user_id: "u2", name: " Ana " }, { user_id: "u3", name: "" }] as never },
+      membersBySpace: {
+        s1: [
+          { user_id: "u2", name: " Ana " },
+          { user_id: "u3", name: "" },
+        ] as never,
+      },
     });
   });
 
@@ -46,7 +51,9 @@ describe("the space.claims tool", () => {
 
   it("lists the files other people's working agents are changing", async () => {
     const receive = useMemberAgents.getState().receive;
-    receive("s1", "me", [{ id: "a0", name: "Mine", state: "working", doing: "files", files: ["a.ts"] }]);
+    receive("s1", "me", [
+      { id: "a0", name: "Mine", state: "working", doing: "files", files: ["a.ts"] },
+    ]);
     receive("s1", "u2", [
       { id: "a1", name: "Scout", state: "working", doing: "shell", files: ["src/app.ts"] },
       { id: "a2", name: "Idle", state: "resting", doing: "", files: ["x.ts"] },
@@ -58,7 +65,12 @@ describe("the space.claims tool", () => {
     expect(await run()).toEqual({
       claims: [
         { agent: "Scout", person: "Ana", doing: "Running a command", files: ["src/app.ts"] },
-        { agent: "Asker", person: "A member", doing: "Waiting for its person", files: ["README.md"] },
+        {
+          agent: "Asker",
+          person: "A member",
+          doing: "Waiting for its person",
+          files: ["README.md"],
+        },
       ],
     });
   });

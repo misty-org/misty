@@ -36,7 +36,13 @@ const categories = [
 ];
 
 beforeEach(() => {
-  installed.apps = [{ app_id: "sketch" }, { app_id: "paint" }, { app_id: "tunes" }, { app_id: "odd" }, { app_id: "ghost" }];
+  installed.apps = [
+    { app_id: "sketch" },
+    { app_id: "paint" },
+    { app_id: "tunes" },
+    { app_id: "odd" },
+    { app_id: "ghost" },
+  ];
   useRegistry.setState({ categories: categories as never });
   useAppLauncher.setState({ open: true });
 });
@@ -95,7 +101,9 @@ describe("AppsLauncher", () => {
     const onOpen = launcher();
     expect(screen.getByRole("button", { name: /Sketch/ })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Design" })).toBeNull();
-    fireEvent.change(screen.getByRole("textbox", { name: "Search apps" }), { target: { value: "ske" } });
+    fireEvent.change(screen.getByRole("textbox", { name: "Search apps" }), {
+      target: { value: "ske" },
+    });
     fireEvent.keyDown(screen.getByRole("textbox", { name: "Search apps" }), { key: "Enter" });
     expect(onOpen).toHaveBeenCalledWith("/spaces/s%201/app/sketch");
   });
@@ -109,6 +117,8 @@ describe("AppsLauncher", () => {
     });
     expect(useAppLauncher.getState().open).toBe(false);
     act(() => useAppLauncher.getState().setOpen(true));
-    expect((screen.getByRole("textbox", { name: "Search apps" }) as HTMLInputElement).value).toBe("");
+    expect((screen.getByRole("textbox", { name: "Search apps" }) as HTMLInputElement).value).toBe(
+      "",
+    );
   });
 });

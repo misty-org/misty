@@ -2,14 +2,23 @@ import { renderHook } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 
 const shortcuts = vi.hoisted(() => ({
-  handlers: new Map<string, { run: (invocation: { event: KeyboardEvent }) => unknown; on: boolean }>(),
+  handlers: new Map<
+    string,
+    { run: (invocation: { event: KeyboardEvent }) => unknown; on: boolean }
+  >(),
 }));
 vi.mock("@/features/shortcuts", () => ({
-  useShortcutHandler: (id: string, run: (invocation: { event: KeyboardEvent }) => unknown, on: boolean) => {
+  useShortcutHandler: (
+    id: string,
+    run: (invocation: { event: KeyboardEvent }) => unknown,
+    on: boolean,
+  ) => {
     shortcuts.handlers.set(id, { run, on });
   },
 }));
-const store = vi.hoisted(() => ({ mic: null as null | { on: boolean; set: ReturnType<typeof vi.fn> } }));
+const store = vi.hoisted(() => ({
+  mic: null as null | { on: boolean; set: ReturnType<typeof vi.fn> },
+}));
 vi.mock("./call_store", () => ({ useCallStore: { getState: () => store } }));
 
 import { useCallShortcuts } from "./use_call_shortcuts";

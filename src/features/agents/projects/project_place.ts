@@ -10,7 +10,10 @@ export const useProjectPlaceRequest = create<{ request: PlaceRequest | null }>((
   request: null,
 }));
 
-export async function projectWithPlace(spaceId: string, projectId: string): Promise<ChatProject | null> {
+export async function projectWithPlace(
+  spaceId: string,
+  projectId: string,
+): Promise<ChatProject | null> {
   const projects = await useChatProjects.getState().load(spaceId);
   const project = projects.find((each) => each.id === projectId);
   if (!project) throw new Error("That Project isn't in this Space anymore.");
