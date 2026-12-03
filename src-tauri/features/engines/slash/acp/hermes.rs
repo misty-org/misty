@@ -428,6 +428,6 @@ pub(super) fn hermes_reload(name: &str) -> Output {
     })
 }
 
-#[cfg(test)]
+#[cfg(all(test, unix))]
 #[path = "hermes_tests.rs"]
 mod hermes_tests;

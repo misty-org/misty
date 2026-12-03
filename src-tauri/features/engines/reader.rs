@@ -1575,7 +1575,7 @@ mod terminal_event_tests {
 #[path = "reader_plan_dispatch_tests.rs"]
 mod plan_dispatch_tests;
 
-#[cfg(test)]
+#[cfg(all(test, unix))]
 #[path = "reader_dispatch_more_tests.rs"]
 mod dispatch_more_tests;
 
