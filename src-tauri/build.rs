@@ -10,7 +10,6 @@ fn main() {
         .map(PathBuf::from)
         .unwrap_or_else(|| PathBuf::from("."));
     expose_public_app_configuration();
-    expose_storage_clients();
     build_workers(&manifest_dir);
     pack_agent_catalog(&manifest_dir);
     if env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("macos") {
@@ -89,69 +88,6 @@ fn expose_public_app_configuration() {
     if let Some(value) = value {
         println!("cargo:rustc-env={key}={value}");
     }
-}
-
-const STORAGE_CLIENT_KEYS: [&str; 4] = [
-    "MISTY_GDRIVE_CLIENT_ID",
-    "MISTY_GDRIVE_CLIENT_SECRET",
-    "MISTY_ONEDRIVE_CLIENT_ID",
-    "MISTY_DROPBOX_CLIENT_ID",
-];
-
-fn expose_storage_clients() {
-    let storage_env = client_env_folder().map(|folder| folder.join("storage.env"));
-    if let Some(path) = &storage_env {
-        println!("cargo:rerun-if-changed={}", path.display());
-    }
-    for key in STORAGE_CLIENT_KEYS {
-        println!("cargo:rerun-if-env-changed={key}");
-        let value = env::var(key)
-            .ok()
-            .filter(|value| !value.trim().is_empty())
-            .or_else(|| {
-                storage_env
-                    .as_deref()
-                    .and_then(|path| read_env_value(path, key))
-            });
-        if let Some(value) = value {
-            println!("cargo:rustc-env={key}={value}");
-        }
-    }
-}
-
-fn client_env_folder() -> Option<PathBuf> {
-    let home = env::var_os("HOME")
-        .or_else(|| env::var_os("USERPROFILE"))
-        .map(PathBuf::from)?;
-    let misty_root = home.join(".misty");
-    let conf = misty_root.join("misty.conf");
-    println!("cargo:rerun-if-changed={}", conf.display());
-    let text = std::fs::read_to_string(&conf).ok()?;
-    let mut section = "";
-    let root = text.lines().find_map(|raw| {
-        let line = raw.split('#').next().unwrap_or_default().trim();
-        if let Some(name) = line
-            .strip_prefix('[')
-            .and_then(|rest| rest.strip_suffix(']'))
-        {
-            section = name.trim();
-            return None;
-        }
-        let (key, value) = line.split_once('=')?;
-        (section == "metadata" && key.trim() == "misty.root").then(|| {
-            value
-                .trim()
-                .trim_matches(|character| character == '"' || character == '\'')
-                .to_owned()
-        })
-    })?;
-    let folder = match root.strip_prefix("~/").or_else(|| root.strip_prefix("~\\")) {
-        Some(rest) => home.join(rest),
-        None => PathBuf::from(&root),
-    };
-    folder
-        .starts_with(&misty_root)
-        .then(|| folder.join(".env").join("client"))
 }
 
 fn read_env_value(path: &Path, key: &str) -> Option<String> {

@@ -270,7 +270,6 @@ describe("sources and albums", () => {
         "sources_cloud_sign_in",
         { request: { service: "gdrive", name: "D" } },
       ],
-      [sourcesAPI.cloudOffered(), "sources_cloud_offered", {}],
       [sourcesAPI.sftpServerKey("h:22"), "sources_sftp_server_key", { endpoint: "h:22" }],
       [sourcesAPI.sftpTrust("h", 22, "k"), "sources_sftp_trust", { host: "h", port: 22, key: "k" }],
       [sourcesAPI.remove("s"), "sources_remove", { id: "s" }],

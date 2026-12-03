@@ -104,6 +104,7 @@ const settingsBlocks: readonly SettingsBlock[] = [
   section("general", "updates", "Updates"),
   section("files", "files-versions", "Versions"),
   section("files", "files-backups", "Backups"),
+  section("files", "files-providers", "Providers"),
   section("interface", "appearance", "Theme"),
   section("interface", "display", "Display", { also: ["accessibility"] }),
   section("interface", "fonts", "Fonts"),

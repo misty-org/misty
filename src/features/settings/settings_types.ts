@@ -20,6 +20,7 @@ export const settingsSections = [
   "thumbnails",
   "files-versions",
   "files-backups",
+  "files-providers",
   "general",
   "menu-bar",
   "notifications",

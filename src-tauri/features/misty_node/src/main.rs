@@ -1,6 +1,6 @@
 //! Misty on a NAS (Synology, TrueNAS, Unraid, any Linux box): no window, only the folders it is told
 //! to share, indexed and watched like any source and offered to the person's own computers over
-//! iroh, through their own Misty server's relay. It signs in as the person with a session token
+//! iroh, on the same network. It signs in as the person with a session token
 //! made for it, and shows up beside their computers in Files under Computers.
 //!
 //! It is set up by its environment: `MISTY_NODE_SERVER` (the person's Misty server), `MISTY_NODE_TOKEN`

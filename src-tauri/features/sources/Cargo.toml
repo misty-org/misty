@@ -40,10 +40,9 @@ opendal = { version = "0.54", default-features = false, features = ["services-s3
 # SFTP on every system, in Rust with no ssh program: SSH (Apache-2.0) and its SFTP client (Apache-2.0).
 russh = { version = "0.65", default-features = false, features = ["ring", "flate2", "rsa"] }
 russh-sftp = "4"
-# The person's other computers, peer to peer: QUIC with a relay on the person's own Misty server,
-# then a direct path by hole punching when the network allows (MIT/Apache-2.0).
+# The person's other computers, peer to peer: direct QUIC over the same network (MIT/Apache-2.0).
 iroh = "1.5"
-# Finding the person's computers on the same network with no relay (MIT/Apache-2.0).
+# Finding the person's computers on the same network (MIT/Apache-2.0).
 iroh-mdns-address-lookup = "0.6"
 futures-util = "0.3"
 rmp-serde = "1.3"

@@ -104,7 +104,6 @@ describe("AddLocationDialog", () => {
   });
 
   it("adds cloud storage once its fields are filled in, keeping keys apart", async () => {
-    answer("sources_cloud_offered", ["gdrive"]);
     answer("sources_add_cloud", bucket);
     const onClose = vi.fn();
     show(<AddLocationDialog onClose={onClose} />);
@@ -133,12 +132,10 @@ describe("AddLocationDialog", () => {
   });
 
   it("signs in to a cloud drive in the browser", async () => {
-    answer("sources_cloud_offered", ["gdrive"]);
     answer("sources_cloud_sign_in", "https://accounts.example/sign-in");
     const onClose = vi.fn();
     show(<AddLocationDialog onClose={onClose} />);
     fireEvent.click(screen.getByRole("radio", { name: "Cloud or NAS" }));
-    await waitFor(() => expect(sent("sources_cloud_offered")).toHaveLength(1));
     await choose("Storage", "Google Drive");
     fireEvent.click(button("Sign in"));
     await waitFor(() => expect(onClose).toHaveBeenCalled());
@@ -149,7 +146,6 @@ describe("AddLocationDialog", () => {
   });
 
   it("asks before trusting a new SFTP server and refuses a changed one", async () => {
-    answer("sources_cloud_offered", []);
     answer("sources_sftp_server_key", {
       host: "nas.local",
       port: 2222,

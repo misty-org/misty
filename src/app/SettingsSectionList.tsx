@@ -43,6 +43,7 @@ import {
 } from "@/features/settings";
 import {
   FilesBackupsSection,
+  FilesProvidersSection,
   FilesSettingsSection,
   FilesVersionsSection,
 } from "@/features/spaces/file-manager";
@@ -117,6 +118,7 @@ export const settingsSections = {
   drive: DriveRows,
   "files-versions": FilesVersionsSection,
   "files-backups": FilesBackupsSection,
+  "files-providers": FilesProvidersSection,
   general: StartupRows,
   notifications: NotificationsSection,
   search: SearchSettings,

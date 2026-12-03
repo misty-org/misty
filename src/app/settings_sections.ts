@@ -16,6 +16,7 @@ export const settingsSectionIds = [
   "updates",
   "files-versions",
   "files-backups",
+  "files-providers",
   "appearance",
   "display",
   "fonts",

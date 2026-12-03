@@ -1,12 +1,12 @@
 import { useEffect, useState } from "react";
 import { Button, notify, useConfirmDelete } from "@misty/ui";
-import { disk, type BackupSettings } from "@/features/files";
+import { disk, type BackupSettings, type CloudClients } from "@/features/files";
 import {
   DesktopSettingsRow as SettingsRow,
   DesktopSettingsRowSkeleton,
   type SettingsContentProps,
 } from "@/features/settings";
-import { DropdownControl, SwitchControl } from "@/features/settings/SettingsControls";
+import { DropdownControl, SwitchControl, TextControl } from "@/features/settings/SettingsControls";
 import { createDeviceSetting } from "@/shared/lib/device_setting";
 import { pickPaths } from "@/shared/lib/file_pick";
 import { formatDate, messageOf } from "./format";
@@ -155,6 +155,74 @@ export function FilesBackupsSection(props: SettingsContentProps) {
         </Button>
       </SettingsRow>
       {dialog}
+    </>
+  );
+}
+
+const providerRows: {
+  key: keyof CloudClients;
+  label: string;
+  description?: string;
+}[] = [
+  {
+    key: "gdriveClientId",
+    label: "Google Drive client ID",
+    description: "From a Google OAuth client of the Desktop app type.",
+  },
+  { key: "gdriveClientSecret", label: "Google Drive client secret" },
+  {
+    key: "onedriveClientId",
+    label: "OneDrive client ID",
+    description: "From an Azure public client with http://localhost as its redirect.",
+  },
+  {
+    key: "dropboxClientId",
+    label: "Dropbox client ID",
+    description: "From a Dropbox app whose redirect is http://127.0.0.1:53682/callback.",
+  },
+];
+
+export function FilesProvidersSection(props: SettingsContentProps) {
+  const [clients, setClients] = useState<CloudClients | null>(null);
+
+  useEffect(() => {
+    void disk.cloudClients().then(setClients, () =>
+      setClients({
+        gdriveClientId: "",
+        gdriveClientSecret: "",
+        onedriveClientId: "",
+        dropboxClientId: "",
+      }),
+    );
+  }, []);
+
+  if (!clients)
+    return (
+      <DesktopSettingsRowSkeleton
+        label="Google Drive client ID"
+        rows={providerRows.length}
+        control="button"
+      />
+    );
+
+  const save = (next: CloudClients) =>
+    disk
+      .setCloudClients(next)
+      .then(setClients, (cause) =>
+        notify({ message: messageOf(cause, "That couldn't be saved."), tone: "error" }),
+      );
+
+  return (
+    <>
+      {providerRows.map((row) => (
+        <SettingsRow key={row.key} label={row.label} description={row.description}>
+          <TextControl
+            value={clients[row.key]}
+            disabled={props.working}
+            onCommit={(value) => void save({ ...clients, [row.key]: value })}
+          />
+        </SettingsRow>
+      ))}
     </>
   );
 }

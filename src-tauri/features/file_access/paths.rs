@@ -62,11 +62,11 @@ fn check_conf() -> Option<String> {
                 crate::conf::MANIFEST
             ))
         }
-        None => return Some("misty.conf names no misty.manifest".into()),
+        None => return Some("misty.conf names no MISTY_MANIFEST".into()),
     }
     match conf.root.as_deref() {
         Some(folder) => crate::conf::folder_of(folder, &root).err(),
-        None => Some("misty.conf names no misty.root".into()),
+        None => Some("misty.conf names no MISTY_ROOT".into()),
     }
 }
 

@@ -73,8 +73,8 @@ pub fn parse(text: &str) -> Result<Conf, String> {
             return Err(format!("misty.conf line {}: the key is empty", index + 1));
         }
         match section.as_str() {
-            "metadata" if key == "misty.manifest" => conf.manifest = Some(value),
-            "metadata" if key == "misty.root" => conf.root = Some(value),
+            "metadata" if key == "MISTY_MANIFEST" => conf.manifest = Some(value),
+            "metadata" if key == "MISTY_ROOT" => conf.root = Some(value),
             "defaults" => conf.defaults.push((key, value)),
             name if OVERRIDE_SECTIONS.contains(&name) => {
                 if looks_secret(&key) {
@@ -113,13 +113,13 @@ fn unquote(value: &str) -> &str {
 pub fn render(conf: &Conf) -> String {
     let mut text = String::from(
         "# Which data folder Misty opens, and the defaults new settings start from.\n\
-         # misty.root is always a folder in ~/.misty/dev or ~/.misty/rel.\n\n[metadata]\n",
+         # MISTY_ROOT is always a folder in ~/.misty/dev or ~/.misty/rel.\n\n[metadata]\n",
     );
     if let Some(manifest) = &conf.manifest {
-        text.push_str(&format!("misty.manifest = {manifest}\n"));
+        text.push_str(&format!("MISTY_MANIFEST = {manifest}\n"));
     }
     if let Some(root) = &conf.root {
-        text.push_str(&format!("misty.root = {root}\n"));
+        text.push_str(&format!("MISTY_ROOT = {root}\n"));
     }
     text.push_str("\n[defaults]\n");
     for (key, value) in &conf.defaults {
@@ -161,7 +161,7 @@ pub fn write_root(misty_root: &Path, folder: &Path) -> std::io::Result<()> {
 pub fn folder_of(root: &str, misty_root: &Path) -> Result<PathBuf, String> {
     let refuse = || {
         format!(
-            "misty.conf: misty.root must be a folder in ~/.misty/dev or ~/.misty/rel, not {root}"
+            "misty.conf: MISTY_ROOT must be a folder in ~/.misty/dev or ~/.misty/rel, not {root}"
         )
     };
     let home = misty_root.parent().ok_or_else(refuse)?;
@@ -218,7 +218,7 @@ mod tests {
     #[test]
     fn reads_metadata_and_defaults() {
         let conf = parse(
-            "# mine\n[metadata]\nmisty.manifest = v1\nmisty.root = \"~/.misty/dev/bench\"\n\n\
+            "# mine\n[metadata]\nMISTY_MANIFEST = v1\nMISTY_ROOT = \"~/.misty/dev/bench\"\n\n\
              [defaults]\ngeneral.auto_update_enabled = false # off for benchmarks\n[later]\nx = 1\n\
              [server]\nport = 8081\n",
         )
@@ -238,7 +238,7 @@ mod tests {
         assert!(parse("[server]\nGOOGLE_CLIENT_SECRET = x\n").is_err());
         assert!(parse("[cli]\nOPENAI_API_KEY = x\n").is_err());
         assert!(parse("[client]\nMISTY_AGENTS_ENV = 1\n").is_ok());
-        assert!(parse("[metadata]\nmisty.root\n").is_err());
+        assert!(parse("[metadata]\nMISTY_ROOT\n").is_err());
         assert_eq!(parse(&render(&conf)).unwrap(), conf);
     }
 

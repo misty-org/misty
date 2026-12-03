@@ -20,14 +20,14 @@ fn webviews() -> (
 
 #[test]
 fn only_the_three_drives_have_a_sign_in() {
+    let clients = CloudClients::default();
     for service in ["gdrive", "onedrive", "dropbox"] {
-        assert!(vendor(service).is_some());
-        assert!(vendor_of(service).is_some());
+        assert!(vendor(service, &clients).is_some());
+        assert!(vendor_of(service, &clients).is_some());
     }
-    assert!(vendor("s3").is_none());
-    assert!(!offered("s3"));
-    assert_eq!(vendor("dropbox").unwrap().port, 53682);
-    assert_eq!(vendor("gdrive").unwrap().port, 0);
+    assert!(vendor("s3", &clients).is_none());
+    assert_eq!(vendor("dropbox", &clients).unwrap().port, 53682);
+    assert_eq!(vendor("gdrive", &clients).unwrap().port, 0);
 }
 
 #[test]
@@ -78,23 +78,16 @@ fn a_fresh_token_is_kept_and_a_stale_one_needs_what_it_lacks() {
 
     for service in ["gdrive", "onedrive", "dropbox"] {
         let mut stale = BTreeMap::from([("service".to_owned(), service.to_owned())]);
-        let error = keep_fresh(&id, &mut stale).unwrap_err();
-        if offered(service) {
-            assert_eq!(error, "Sign in to that storage again.");
-        } else {
-            assert_eq!(error, "This build of Misty can't sign in to that storage.");
-        }
+        assert_eq!(
+            keep_fresh(&id, &mut stale).unwrap_err(),
+            "Sign in to that storage again."
+        );
     }
 }
 
 #[tokio::test]
-async fn a_profile_window_hears_which_drives_this_build_signs_in_to() {
+async fn only_a_profile_window_signs_in_to_a_known_drive() {
     let (_app, person, other) = webviews();
-    let offered_here = sources_cloud_offered(person.clone()).await.unwrap();
-    for service in &offered_here {
-        assert!(offered(service));
-    }
-    assert!(sources_cloud_offered(other.clone()).await.is_err());
     let request = |service: &str| SignInRequest {
         service: service.into(),
         name: "Drive".into(),

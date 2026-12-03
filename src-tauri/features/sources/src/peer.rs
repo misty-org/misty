@@ -1,10 +1,9 @@
 // Adapted from Spacedrive (Apache-2.0, Copyright 2026 Spacedrive Technology Inc.). See NOTICE.
 //! The person's other computers, peer to peer over iroh. Each computer is an Ed25519 key (its
 //! device key), and every computer signed in to the same account is one of the person's own: the
-//! Misty server lists them and passes their current addresses over the realtime connection, and
-//! the relay is the person's own Misty server's, never a third party's. Connections start through
-//! the relay and move to a direct path when the network allows; mDNS finds computers on the same
-//! network with no relay at all. A connection from a key that isn't one of the account's computers
+//! Misty server lists them and passes their current addresses over the realtime connection.
+//! There is no relay, and never a third party's: connections are direct, over the same network, and
+//! mDNS finds the computers on it. A connection from a key that isn't one of the account's computers
 //! is closed at once.
 //!
 //! Two protocols. `misty/source/1` answers questions about the sources a computer shares (listing

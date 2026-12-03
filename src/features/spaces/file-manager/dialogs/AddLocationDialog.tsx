@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import {
   Button,
   ChoiceGroup,
@@ -156,14 +156,6 @@ function FolderForm({ onDone, picker }: { onDone(): void; picker: ReactNode }) {
 }
 
 function CloudForm({ onDone, picker }: { onDone(): void; picker: ReactNode }) {
-  const [offered, setOffered] = useState<string[]>([]);
-  useEffect(() => {
-    void sourcesAPI.cloudOffered().then(setOffered, () => undefined);
-  }, []);
-  const choices = useMemo(
-    () => services.filter((service) => !service.signIn || offered.includes(service.value)),
-    [offered],
-  );
   const [service, setService] = useState("s3");
   const spec = services.find((each) => each.value === service) ?? services[0];
   const [name, setName] = useState("");
@@ -247,7 +239,7 @@ function CloudForm({ onDone, picker }: { onDone(): void; picker: ReactNode }) {
           <Field label="Storage">
             <OptionSelect
               value={service}
-              options={choices.map(({ value, label }) => ({ value, label }))}
+              options={services.map(({ value, label }) => ({ value, label }))}
               onValueChange={(next) => {
                 setService(next);
                 setValues({});

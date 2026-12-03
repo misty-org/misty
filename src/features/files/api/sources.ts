@@ -193,7 +193,6 @@ export const sourcesAPI = {
   addCloud: (request: CloudRequest) => invoke<Source>("sources_add_cloud", { request }),
   cloudSignIn: (request: { service: string; name: string; root?: string; contents?: boolean }) =>
     invoke<string>("sources_cloud_sign_in", { request }),
-  cloudOffered: () => invoke<string[]>("sources_cloud_offered"),
   sftpServerKey: (endpoint: string) =>
     invoke<SftpServerKey>("sources_sftp_server_key", { endpoint }),
   sftpTrust: (host: string, port: number, key: string) =>

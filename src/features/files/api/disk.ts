@@ -19,6 +19,13 @@ export interface BackupSettings {
   lastAt: number | null;
 }
 
+export interface CloudClients {
+  gdriveClientId: string;
+  gdriveClientSecret: string;
+  onedriveClientId: string;
+  dropboxClientId: string;
+}
+
 export type ExportFrom =
   { kind: "disk"; path: string } | { kind: "place"; source: string; path: string };
 
@@ -335,6 +342,9 @@ export const disk = {
   backupSettings: () => invoke<BackupSettings>("files_backup_settings"),
   setBackupSettings: (settings: BackupSettings) =>
     invoke<BackupSettings>("files_set_backup_settings", { settings }),
+  cloudClients: () => invoke<CloudClients>("files_cloud_clients"),
+  setCloudClients: (clients: CloudClients) =>
+    invoke<CloudClients>("files_set_cloud_clients", { clients }),
   backUpNow: () => invoke<string>("files_back_up_now"),
   restoreBackup: (path: string) => invoke<void>("files_restore_backup", { path }),
   exportArchive: (from: ExportFrom, to: string, opId: string) =>
