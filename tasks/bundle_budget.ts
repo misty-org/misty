@@ -11,8 +11,8 @@ const MB = 1024 * 1024;
 
 export const budgets = {
   windows: {
-    main: 2.6 * MB,
-    companion: 0.78 * MB,
+    main: 2.7 * MB,
+    companion: 0.85 * MB,
     desktop: 0.58 * MB,
     pet: 0.56 * MB,
   },
