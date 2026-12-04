@@ -138,3 +138,27 @@ it("puts the page's address back on Escape", async () => {
   fireEvent.blur(input);
   expect(screen.queryByRole("listbox")).toBeNull();
 });
+
+it("selects the whole address on the click that focuses it, as Chrome's does", () => {
+  const { input } = field();
+  fireEvent.mouseDown(input);
+  act(() => input.focus());
+  input.setSelectionRange(5, 5);
+  fireEvent.mouseUp(input);
+  expect([input.selectionStart, input.selectionEnd]).toEqual([0, input.value.length]);
+
+  input.setSelectionRange(3, 3);
+  fireEvent.mouseDown(input);
+  fireEvent.mouseUp(input);
+  expect([input.selectionStart, input.selectionEnd]).toEqual([3, 3]);
+});
+
+it("keeps a range dragged on the click that focuses it", () => {
+  const { input } = field();
+  act(() => input.blur());
+  fireEvent.mouseDown(input);
+  act(() => input.focus());
+  input.setSelectionRange(8, 12);
+  fireEvent.mouseUp(input);
+  expect([input.selectionStart, input.selectionEnd]).toEqual([8, 12]);
+});

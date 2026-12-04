@@ -202,7 +202,7 @@ describe("TutorBehaviorSection", () => {
     fireEvent.click(screen.getByRole("radio", { name: "Blue" }));
     fireEvent.click(screen.getByRole("button", { name: "Reset size" }));
     expect(controls).toEqual([
-      { kind: "sprite", sprite: false },
+      { kind: "sprite", sprite: true },
       { kind: "teach", teach: true },
       { kind: "ask", ask: true },
       { kind: "tint", tint: "blue" },

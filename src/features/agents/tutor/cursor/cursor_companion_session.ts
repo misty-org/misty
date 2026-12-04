@@ -140,10 +140,10 @@ export class CursorCompanionSession {
       teach: values["agents.companion.teach"] === true,
       captions: values["agents.companion.captions"] === true,
       tint: String(values["agents.companion.tint"] ?? "white"),
-      sprite: values["agents.companion.sprite"] !== false,
+      sprite: values["agents.companion.sprite"] === true,
       agent: cursorFace(),
       hint: hintFor(
-        values["agents.companion.sprite"] !== false,
+        values["agents.companion.sprite"] === true,
         String(values["agents.companion.hintSince"] ?? ""),
       ),
     });

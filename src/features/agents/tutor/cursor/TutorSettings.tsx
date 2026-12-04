@@ -207,7 +207,7 @@ export function TutorBehaviorSection() {
       >
         <Switch
           aria-label="Show at the cursor"
-          checked={presentation.sprite !== false}
+          checked={presentation.sprite === true}
           disabled={!control}
           onCheckedChange={(sprite) => act({ kind: "sprite", sprite })}
         />
