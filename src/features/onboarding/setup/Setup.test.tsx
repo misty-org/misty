@@ -79,11 +79,3 @@ it("treats a device that finished the old setup as welcomed and moves it into mi
   expect(db.read("first-run-setup")).toEqual({ welcomed: true, tabSidePending: false });
   expect(localStorage.getItem(setupStorageKey)).toBeNull();
 });
-
-it("treats a device that finished the old walkthrough as welcomed", async () => {
-  localStorage.setItem(
-    "misty-app-tour",
-    JSON.stringify({ state: { completedAccounts: { "account-1": true } }, version: 0 }),
-  );
-  expect((await restart()).getState().welcomed).toBe(true);
-});

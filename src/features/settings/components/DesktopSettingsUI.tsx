@@ -45,13 +45,7 @@ export function DesktopSettingsFrame<Id extends string>(props: DesktopSettingsFr
     props.navigationFooter,
   );
   const rail = (
-    <Text
-      bare
-      as="div"
-      tone="muted"
-      data-tour={props.navigationTour}
-      className="flex min-h-0 flex-1 flex-col pt-1.5 pb-3"
-    >
+    <Text bare as="div" tone="muted" className="flex min-h-0 flex-1 flex-col pt-1.5 pb-3">
       {props.navigationOverride ?? (
         <SettingsNavigation
           groups={props.groups}
@@ -344,7 +338,6 @@ interface DesktopSettingsFrameProps<Id extends string> {
   onClose?: () => void;
   saveBar?: ReactNode;
   corner?: ReactNode;
-  navigationTour?: string;
   onSelect: (id: Id) => void;
   presentation?: "page" | "overlay";
   title: ReactNode;

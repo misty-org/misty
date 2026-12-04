@@ -15,7 +15,6 @@ import { CursorCompanionPointer } from "./cursor_companion_pointer";
 import { CursorCompanionSketch } from "./cursor_companion_sketch";
 import type { DisplayCapture, Presentation, PresentedFocus } from "./protocol";
 import type { HandedFiles } from "./tutor_handed";
-import { TutorTour } from "./tutor_tour";
 import { useSettingsStore } from "@/features/settings";
 import { voiceSettings } from "@/features/voice/voice_settings";
 
@@ -24,7 +23,6 @@ export type CompanionOrigin = { conversationId: string; agentId?: string; tutor?
 export const tutorOrigin = (): CompanionOrigin => ({ conversationId: "", tutor: true });
 
 const HINT_WEEK_MS = 7 * 24 * 60 * 60 * 1000;
-const WAVE_MS = 1_800;
 
 const hintText = () =>
   /Mac/.test(navigator.platform)
@@ -56,8 +54,6 @@ export class CursorCompanionSession {
     | undefined;
   readonly pointer: CursorCompanionPointer = new CursorCompanionPointer(this);
   readonly sketch: CursorCompanionSketch = new CursorCompanionSketch(this);
-  readonly tour: TutorTour = new TutorTour(this);
-  toured = true;
   hideTimer: ReturnType<typeof setTimeout> | undefined;
   pointTimer: ReturnType<typeof setTimeout> | undefined;
   focusTimer: ReturnType<typeof setTimeout> | undefined;
@@ -147,7 +143,6 @@ export class CursorCompanionSession {
         String(values["agents.companion.hintSince"] ?? ""),
       ),
     });
-    this.toured = values["agents.companion.toured"] === true;
     this.greet();
   };
 
@@ -159,14 +154,6 @@ export class CursorCompanionSession {
       void writeDevicePreference("agents.companion.hintSince", new Date().toISOString()).catch(
         () => undefined,
       );
-    if (this.toured || !savedDefaultEngine()) return;
-    this.toured = true;
-    this.change({ wave: true });
-    setTimeout(() => {
-      if (this.disposed) return;
-      this.change({ wave: false });
-      if (!this.tour.running) this.tour.start(0);
-    }, WAVE_MS);
   };
 
   showFocus = (focus: PresentedFocus[], holdMs?: number) => {
@@ -197,11 +184,10 @@ export class CursorCompanionSession {
   private noticeTimer: ReturnType<typeof setTimeout> | undefined;
 
   notice = (text: string, holdMs = 6_000) => {
-    if (this.tour.running) return;
     this.setTip(text);
     clearTimeout(this.noticeTimer);
     this.noticeTimer = setTimeout(() => {
-      if (!this.tour.running && this.tip === text) this.setTip(undefined);
+      if (this.tip === text) this.setTip(undefined);
     }, holdMs);
   };
 

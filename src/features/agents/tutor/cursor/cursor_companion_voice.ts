@@ -321,14 +321,6 @@ export class CursorCompanionVoice {
       onCaption: (sentence) => {
         if (s.conversationVoice === session) s.setSpoken(sentence);
       },
-      onAnswered: (turn) => {
-        if (s.conversationVoice !== session) return;
-        if (s.tour.running) return s.tour.answered(turn);
-        if (!s.toured) {
-          s.toured = true;
-          s.tour.start(1);
-        }
-      },
     });
     s.conversationVoice = session;
     return session;

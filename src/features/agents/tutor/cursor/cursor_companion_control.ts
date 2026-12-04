@@ -34,9 +34,6 @@ export function createCompanionControl(s: CursorCompanionSession, voice: CursorC
     } else if (control.kind === "tint") {
       await writeDevicePreference("agents.companion.tint", control.tint);
       s.change({ tint: control.tint });
-    } else if (control.kind === "tour") {
-      if (control.start) s.tour.start();
-      else s.tour.stop();
     } else if (control.kind === "stop_audio") {
       const previous = s.turn;
       const next = s.nativeReady ? await s.endNativeTurn(previous) : previous;

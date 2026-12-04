@@ -27,7 +27,6 @@ import { useSidebarPins, type SidebarPlaceId } from "./sidebar_pins_store";
 export interface SidebarPlace {
   label: string;
   command?: string;
-  tour?: string;
   icon: (typeof spaceIcons)[keyof typeof spaceIcons];
   current: boolean;
   disabled?: boolean;
@@ -45,7 +44,7 @@ export function SidebarPinnedPlaces({ places }: { places: Places }) {
       {order
         .filter((id) => pinned.includes(id) && !places[id].hidden)
         .map((id) => {
-          const { label, icon: Icon, current, open, command, tour, disabled } = places[id];
+          const { label, icon: Icon, current, open, command, disabled } = places[id];
           return (
             <SidebarRow
               key={id}
@@ -55,7 +54,6 @@ export function SidebarPinnedPlaces({ places }: { places: Places }) {
               current={current}
               disabled={disabled}
               onOpen={open}
-              data-tour={tour ?? `sidebar-${id}`}
             />
           );
         })}
@@ -87,7 +85,6 @@ export function SidebarMore({ places }: { places: Places }) {
             <ContextMenuTrigger asChild>
               <DropdownMenuTrigger asChild>
                 <SidebarRow
-                  data-tour="sidebar-more"
                   label="More"
                   icon={<Ellipsis aria-hidden="true" />}
                   current={rest.some((id) => places[id].current)}

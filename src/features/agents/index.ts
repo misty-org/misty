@@ -78,7 +78,6 @@ export {
   TutorBehaviorSection,
   TutorSettings,
   TutorTalkingSection,
-  TutorTourSection,
 } from "./tutor/cursor/TutorSettings";
 
 export { spaceAgentsAPI, type SpaceAgent } from "./api/space_agents";
@@ -161,7 +160,6 @@ export { searchEngineSessions } from "./conversations/view/engine/engine_history
 export { defaultEngineAgent } from "./engines/default_engine";
 export { directAppsAPI } from "./connected-apps/direct_api";
 export { openFolderFile, searchFolderFiles } from "./context-panel/files/folder_file_search";
-export { tourCorner, type AgentSurfaceTour } from "./TourCorner";
 export { memberFace } from "./threads/member_face";
 export {
   AgentBrowsingStatus,

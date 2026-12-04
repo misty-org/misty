@@ -121,7 +121,6 @@ export function CursorOverlayMarkup({
                 screenMarkClass.companion,
               )}
               data-phase={presentation.phase}
-              data-wave={presentation.wave ? "" : undefined}
             >
               {presentation.agent ? (
                 <AgentAvatar agent={presentation.agent as AgentProfile} size="sm" />

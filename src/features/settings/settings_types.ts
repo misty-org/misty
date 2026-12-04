@@ -56,7 +56,6 @@ export const settingsSections = [
   "agents-companion",
   "tutor-behavior",
   "tutor-talking",
-  "tutor-tour",
   "models",
   "engines-clis",
   "engines-channels",

@@ -65,7 +65,6 @@ interface SettingsBlock {
   title?: string;
   owner: SettingOwnership;
   also: readonly SettingsSection[];
-  tour?: string;
 }
 
 interface SettingsRegistryEntry extends SettingsBlock {
@@ -76,14 +75,13 @@ const section = (
   area: SettingsArea,
   id: SettingsSection,
   title: string | undefined,
-  options: { owner?: SettingOwnership; also?: readonly SettingsSection[]; tour?: string } = {},
+  options: { owner?: SettingOwnership; also?: readonly SettingsSection[] } = {},
 ): SettingsBlock => ({
   area,
   id,
   title,
   owner: options.owner ?? "device",
   also: options.also ?? [],
-  tour: options.tour,
 });
 
 const resource = { owner: "resource" } as const;
@@ -131,7 +129,6 @@ const settingsBlocks: readonly SettingsBlock[] = [
   section("tutor", "agents-companion", "Companion"),
   section("tutor", "tutor-behavior", "Behavior"),
   section("tutor", "tutor-talking", "Talking"),
-  section("tutor", "tutor-tour", "Tour"),
   section("engines", "models", "Default"),
   section("engines", "engines-clis", "Installed", resource),
   section("engines", "engines-channels", undefined, resource),

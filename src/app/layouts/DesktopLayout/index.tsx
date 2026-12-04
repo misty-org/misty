@@ -77,12 +77,6 @@ const DeviceApprovalDialog = lazy(() =>
     default: module.DeviceApprovalDialog,
   })),
 );
-const TourHost = lazy(() =>
-  import("@/features/onboarding/tours/TourHost").then((module) => ({ default: module.TourHost })),
-);
-const HelpDialog = lazy(() =>
-  import("./HelpDialog").then((module) => ({ default: module.HelpDialog })),
-);
 const DesktopShellOverlays = lazy(() =>
   import("./DesktopShellOverlays").then((module) => ({ default: module.DesktopShellOverlays })),
 );
@@ -288,8 +282,6 @@ export function DesktopLayout(props: { getRouteId: (pathname: string) => AppTab 
         {!isAuthRoute && user ? <SignOutSheet /> : null}
         {!isAuthRoute && user ? <DeviceApprovalDialog /> : null}
         {!isAuthRoute ? <DirectRoot key={user?.id ?? "signed-out"} accountId={user?.id} /> : null}
-        {!isAuthRoute ? <HelpDialog /> : null}
-        {!isAuthRoute ? <TourHost /> : null}
         {!isAuthRoute ? (
           <DesktopShellOverlays
             settingsOpen={settingsOpen}

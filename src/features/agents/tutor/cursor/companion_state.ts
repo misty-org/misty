@@ -39,10 +39,6 @@ export type CompanionControl =
   | {
       kind: "sprite";
       sprite: boolean;
-    }
-  | {
-      kind: "tour";
-      start: boolean;
     };
 export const initialCompanionPresentation: Presentation = {
   generation: 0,

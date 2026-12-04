@@ -111,7 +111,6 @@ export function ContextRail(props: {
       className="flex flex-none flex-col px-3 pt-[calc((var(--ui-header)-var(--spacing)*8)/2)] pb-2"
       aria-label="Panels"
       data-misty-window-drag-block="true"
-      data-tour="chat-panels"
     >
       <CustomizableBar
         label="Panels"

@@ -9,7 +9,7 @@ The rail at the window's edge switches places:
 The sidebar is the open Space:
 - At its top, the Space's name opens its menu ("Invite people", its people, shared folders, renaming, leaving), then "Search".
 - On Personal, "Friends" sits with those rows, and "Direct messages" lists people, then each of the person's agents as one long thread. A shared Space lists its "Channels" instead; "New channel" makes a text or a voice channel.
-- The profile bar along the foot of the rail and the sidebar opens the account menu with "Settings", "Help", "Switch accounts" and "Sign out…", and sets the person's status.
+- The profile bar along the foot of the rail and the sidebar opens the account menu with "Settings", "Switch accounts" and "Sign out…", and sets the person's status.
 
 Spaces:
 - A Space lives on the person's server: its chat, its files and the apps it added. Its files are also a drive on the computer, in Finder or File Explorer. A window shows one Space at a time.

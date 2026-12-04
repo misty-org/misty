@@ -22,7 +22,6 @@ import {
   openMisty,
   routeToAgent,
   spacesGateway,
-  tourCorner,
 } from "@/features/agents";
 import { browserLibrary } from "@/features/browser";
 import {
@@ -33,12 +32,7 @@ import {
   useAnyCall,
 } from "@/features/direct";
 import { noteAsk, vocativeRouting, voiceCleanup, voiceDevice, voiceEngine } from "@/features/voice";
-import {
-  setupStepCopy,
-  TourInfoButton,
-  useSetupStepDone,
-  useSetupSteps,
-} from "@/features/onboarding";
+import { setupStepCopy, useSetupStepDone, useSetupSteps } from "@/features/onboarding";
 import {
   artifactGateway,
   catalogLogoUrl,
@@ -75,7 +69,6 @@ deviceDataErasers.listen(async () => {
   await browserLibrary.clearWebsiteData({ kinds: ["cookies", "cache"], since: 0 });
 });
 
-tourCorner.provide(TourInfoButton);
 memberFace.provide(MemberFace);
 agentCallsHost.provide({
   start: (input) => useAgentCall.getState().start(input),

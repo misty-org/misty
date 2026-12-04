@@ -34,22 +34,12 @@ vi.mock("@/shared/hooks/use_app_zoom", () => ({
   setAppZoom: host.setZoom,
   useAppZoomValue: () => host.zoom,
 }));
-vi.mock("./HelpDialog", async () => {
-  const { create } = await import("zustand");
-  return {
-    useHelpDialog: create<{ open: boolean; setOpen(open: boolean): void }>((set) => ({
-      open: false,
-      setOpen: (open) => set({ open }),
-    })),
-  };
-});
 vi.mock("./space_navigation", () => ({
   openNewChat: () => host.opened.push("chat"),
   openNewTab: () => host.opened.push("tab"),
 }));
 
 const buttons = await import("./BottomBarButtons");
-const { useHelpDialog } = await import("./HelpDialog");
 const { useSearchDialog } = await import("./search/search_store");
 
 function show(node: ReactNode) {
@@ -80,14 +70,13 @@ describe("the window bar's buttons", () => {
     expect(host.setZoom).toHaveBeenCalledWith(1);
   });
 
-  it("opens the shortcuts, a new chat, a new tab, search and help", () => {
+  it("opens the shortcuts, a new chat, a new tab and search", () => {
     show(
       <>
         <buttons.ShortcutsButton />
         <buttons.NewChatButton />
         <buttons.NewTabButton />
         <buttons.SearchButton />
-        <buttons.HelpButton />
       </>,
     );
     press("Shortcuts");
@@ -97,8 +86,6 @@ describe("the window bar's buttons", () => {
     expect(host.opened).toEqual(["chat", "tab"]);
     press("Search");
     expect(useSearchDialog.getState().open).toBe(true);
-    press("Help");
-    expect(useHelpDialog.getState().open).toBe(true);
   });
 
   it("shows or hides the Misty panel", () => {

@@ -96,7 +96,7 @@ export function WebAddressField(props: {
 }) {
   const { tabId, url, onGo, onOpenBeside, onSwitchTab } = props;
   const input = useRef<HTMLInputElement>(null);
-  const selectOnRelease = useRef(false);
+  const selectOnRelease = useRef<{ x: number; y: number } | null>(null);
   const [draft, setDraft] = useState<string | null>(null);
   const [asking, setAsking] = useState(false);
   const [history, setHistory] = useState<HistoryRow[]>([]);
@@ -201,15 +201,18 @@ export function WebAddressField(props: {
         spellCheck={false}
         value={draft ?? shown}
         onMouseDown={(event) => {
-          selectOnRelease.current = document.activeElement !== event.currentTarget;
+          selectOnRelease.current =
+            document.activeElement === event.currentTarget
+              ? null
+              : { x: event.clientX, y: event.clientY };
         }}
         onMouseUp={(event) => {
-          if (!selectOnRelease.current) return;
-          selectOnRelease.current = false;
-          const field = event.currentTarget;
-          if (field.selectionStart !== field.selectionEnd) return;
+          const down = selectOnRelease.current;
+          selectOnRelease.current = null;
+          if (!down) return;
+          if (Math.hypot(event.clientX - down.x, event.clientY - down.y) > 3) return;
           event.preventDefault();
-          field.select();
+          event.currentTarget.select();
         }}
         onFocus={(event) => {
           setDraft(event.currentTarget.value);

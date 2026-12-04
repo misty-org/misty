@@ -46,7 +46,7 @@ export const done = (message: string) => {
 };
 
 export function openControl(id: "model" | "mode") {
-  const trigger = document.querySelector<HTMLElement>(`[data-tour="composer-${id}"]`);
+  const trigger = document.querySelector<HTMLElement>(`[data-composer-control="${id}"]`);
   if (trigger) {
     trigger.click();
     return null;

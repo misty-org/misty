@@ -18,7 +18,7 @@ export function SpaceChatButton({ spaceId }: { spaceId: string }) {
     );
   const Icon = spaceIcons.chat;
   return (
-    <span className="relative inline-flex" data-tour="space-chat-button">
+    <span className="relative inline-flex">
       <IconButton
         label={unread ? `Chat, ${unread >= 100 ? "99+" : unread} unread` : "Chat"}
         onPointerEnter={() => void preloadSpaceSection("chat").catch(() => undefined)}

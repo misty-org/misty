@@ -25,10 +25,8 @@ export const bottomBarItemIds = [
   "mistyPanel",
   "sidebar",
   "theme",
-  "help",
   "zoom",
   "shortcuts",
-  "info",
 ] as const;
 export type BottomBarItemId = (typeof bottomBarItemIds)[number];
 
@@ -41,7 +39,7 @@ export interface BottomBarLayout {
 const scope = "bottom-bar";
 export const bottomBarDefaults: BottomBarLayout = {
   start: ["agents", "server"],
-  end: ["branch", "zoom", "shortcuts", "info"],
+  end: ["branch", "zoom", "shortcuts"],
   known: [...bottomBarItemIds],
 };
 

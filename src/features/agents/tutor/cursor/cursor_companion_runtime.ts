@@ -181,12 +181,6 @@ async function listenToNative(
       })
       .catch((error: unknown) => s.notice(String(error)));
   });
-  listen("misty://cursor-escape", () => {
-    if (s.tour.running) s.tour.stop();
-  });
-  listen<{ phase: string }>("misty://dictation", (payload) => {
-    if (payload.phase === "finish") s.tour.dictated();
-  });
   listen<{ turn: number; text: string; images?: string[] }>("misty://cursor-ask", (payload) => {
     if (payload.turn < s.turn || !payload.text.trim()) return;
     const images = (payload.images ?? [])

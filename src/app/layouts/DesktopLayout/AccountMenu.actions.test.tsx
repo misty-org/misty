@@ -52,7 +52,6 @@ vi.mock("@/api/deployment/server_choice", () => ({
 vi.mock("./NavRail", () => ({ AccountAvatar: () => <span /> }));
 
 const { AccountMenu } = await import("./AccountMenu");
-const { useHelpDialog } = await import("./HelpDialog");
 
 function Where() {
   const location = useLocation();
@@ -164,18 +163,13 @@ describe("the account menu's actions", () => {
     expect(host.report).toHaveBeenCalledWith(expect.objectContaining({ scope: "account:plan" }));
   });
 
-  it("opens Settings, Help and signing out", () => {
-    vi.useFakeTimers();
+  it("opens Settings and signing out", () => {
     const onOpenSettings = vi.fn();
     const onClose = show({ onOpenSettings });
     fireEvent.click(item(/^Settings/));
     expect(onOpenSettings).toHaveBeenCalled();
-    fireEvent.click(item(/Help/));
-    act(() => void vi.runAllTimers());
-    expect(useHelpDialog.getState().open).toBe(true);
     fireEvent.click(item(/Sign out/));
     expect(host.signOut).toHaveBeenCalled();
     expect(onClose).toHaveBeenCalled();
-    vi.useRealTimers();
   });
 });

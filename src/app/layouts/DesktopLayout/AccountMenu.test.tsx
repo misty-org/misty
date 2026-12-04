@@ -4,7 +4,6 @@ import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DropdownMenu, DropdownMenuTrigger } from "@misty/ui";
 import { AccountMenu } from "./AccountMenu";
-import { useHelpDialog } from "./HelpDialog";
 
 let mockUser: { id: string; email: string; username: string } | null = {
   id: "account-1",
@@ -62,36 +61,10 @@ describe("AccountMenu", () => {
     expect(menu.textContent).toContain("owner@example.com");
     expect(menu.textContent).toContain("Set a status");
     expect(screen.getByRole("menuitem", { name: /Online/ })).toBeTruthy();
-    for (const label of [/Account settings/, /Switch accounts/, /Help/, /Sign out/]) {
+    for (const label of [/Account settings/, /Switch accounts/, /Sign out/]) {
       expect(screen.getByRole("menuitem", { name: label })).toBeTruthy();
     }
     expect(menu.textContent).not.toContain("Report a problem");
-  });
-
-  it("opens Help once the menu has closed", () => {
-    vi.useFakeTimers();
-    const onClose = vi.fn();
-    render(
-      <MemoryRouter>
-        <DropdownMenu open modal={false}>
-          <DropdownMenuTrigger>Account</DropdownMenuTrigger>
-          <AccountMenu
-            onClose={onClose}
-            onOpenAccountSettings={vi.fn()}
-            onChangeBanner={vi.fn()}
-            onChangePicture={vi.fn()}
-            onCustomStatus={vi.fn()}
-          />
-        </DropdownMenu>
-      </MemoryRouter>,
-    );
-    fireEvent.click(screen.getByRole("menuitem", { name: /Help/ }));
-    expect(onClose).toHaveBeenCalled();
-    expect(useHelpDialog.getState().open).toBe(false);
-    vi.runAllTimers();
-    expect(useHelpDialog.getState().open).toBe(true);
-    useHelpDialog.getState().setOpen(false);
-    vi.useRealTimers();
   });
 
   it("switches between saved accounts without extra subtext", () => {

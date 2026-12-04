@@ -141,24 +141,23 @@ it("puts the page's address back on Escape", async () => {
 
 it("selects the whole address on the click that focuses it, as Chrome's does", () => {
   const { input } = field();
-  fireEvent.mouseDown(input);
+  fireEvent.mouseDown(input, { clientX: 40, clientY: 10 });
   act(() => input.focus());
   input.setSelectionRange(5, 5);
-  fireEvent.mouseUp(input);
+  fireEvent.mouseUp(input, { clientX: 40, clientY: 10 });
   expect([input.selectionStart, input.selectionEnd]).toEqual([0, input.value.length]);
 
   input.setSelectionRange(3, 3);
-  fireEvent.mouseDown(input);
-  fireEvent.mouseUp(input);
+  fireEvent.mouseDown(input, { clientX: 20, clientY: 10 });
+  fireEvent.mouseUp(input, { clientX: 20, clientY: 10 });
   expect([input.selectionStart, input.selectionEnd]).toEqual([3, 3]);
 });
 
 it("keeps a range dragged on the click that focuses it", () => {
   const { input } = field();
-  act(() => input.blur());
-  fireEvent.mouseDown(input);
+  fireEvent.mouseDown(input, { clientX: 40, clientY: 10 });
   act(() => input.focus());
   input.setSelectionRange(8, 12);
-  fireEvent.mouseUp(input);
+  fireEvent.mouseUp(input, { clientX: 90, clientY: 10 });
   expect([input.selectionStart, input.selectionEnd]).toEqual([8, 12]);
 });

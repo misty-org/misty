@@ -37,7 +37,7 @@ describe("the bottom bar's layout", () => {
 
   it("starts with the default items", () => {
     expect(useBottomBar.getState().start).toEqual(["agents", "server"]);
-    expect(useBottomBar.getState().end).toEqual(["branch", "zoom", "shortcuts", "info"]);
+    expect(useBottomBar.getState().end).toEqual(["branch", "zoom", "shortcuts"]);
   });
 
   it("keeps the defaults when nothing is stored", async () => {
@@ -49,25 +49,25 @@ describe("the bottom bar's layout", () => {
   it("drops unknown and repeated items and keeps an item on one side only", async () => {
     device.read.mockResolvedValue({
       start: ["server", "nope", "server", "zoom"],
-      end: ["zoom", "info"],
+      end: ["zoom", "shortcuts"],
       known: [...bottomBarItemIds],
     });
     await useBottomBar.getState().load();
     const { start, end } = useBottomBar.getState();
     expect(start).toEqual(["server", "zoom"]);
-    expect(end).toEqual(["info"]);
+    expect(end).toEqual(["shortcuts"]);
   });
 
   it("places a default item the person has never seen where it belongs", async () => {
     device.read.mockResolvedValue({
       start: ["server"],
-      end: ["info"],
+      end: ["shortcuts"],
       known: bottomBarItemIds.filter((id) => id !== "agents" && id !== "branch"),
     });
     await useBottomBar.getState().load();
     const { start, end } = useBottomBar.getState();
     expect(start).toEqual(["agents", "server"]);
-    expect(end).toEqual(["branch", "info"]);
+    expect(end).toEqual(["branch", "shortcuts"]);
   });
 
   it("keeps the bar it has when reading fails", async () => {
@@ -91,11 +91,11 @@ describe("the bottom bar's layout", () => {
 
   it("reloads what was saved when saving fails", async () => {
     device.update.mockRejectedValue(new Error("busy"));
-    device.read.mockResolvedValue({ start: ["help"], end: [], known: [...bottomBarItemIds] });
+    device.read.mockResolvedValue({ start: ["theme"], end: [], known: [...bottomBarItemIds] });
     useBottomBar.getState().set({ start: ["search"], end: [] });
     await flush();
     await flush();
-    expect(useBottomBar.getState().start).toEqual(["help"]);
+    expect(useBottomBar.getState().start).toEqual(["theme"]);
   });
 
   it("puts the defaults back on reset", () => {

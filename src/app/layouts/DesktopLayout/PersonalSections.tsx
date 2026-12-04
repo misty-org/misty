@@ -225,7 +225,7 @@ export function PersonalSections({
 
   return (
     <>
-      <section className={chatSectionClass} aria-label="Direct Messages" data-tour="sidebar-dms">
+      <section className={chatSectionClass} aria-label="Direct Messages">
         <NavGroupHeading
           name="Direct Messages"
           collapsible={{ open: dmsOpen, onToggle: () => toggleSection("dms") }}

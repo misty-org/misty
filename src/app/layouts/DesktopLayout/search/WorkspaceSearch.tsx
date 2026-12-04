@@ -1,4 +1,3 @@
-import { TourInfoButton } from "@/features/onboarding";
 import { X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { shortAgo, usePersonalAgentsStore } from "@/features/agents";
@@ -237,7 +236,6 @@ function SearchBody({
           </span>
         ) : null}
         <CommandPaletteInput
-          data-tour="search-input"
           className={cn("misty-search-input pt-5 pr-14 pb-4", scope ? "pl-2" : "pl-5")}
           placeholder={
             scope
@@ -259,7 +257,7 @@ function SearchBody({
         />
       </div>
       <Separator />
-      <CommandPaletteList className="min-h-0 flex-auto px-2 pt-1.5 pb-2" data-tour="search-list">
+      <CommandPaletteList className="min-h-0 flex-auto px-2 pt-1.5 pb-2">
         {!hits.length && !waiting && (typed || !scope) ? (
           <Text
             wrap
@@ -353,7 +351,6 @@ function SearchBody({
         <div
           className="flex min-w-0 flex-1 items-center gap-5 text-caption leading-(--text-body--line-height)"
           aria-hidden
-          data-tour="search-hints"
         >
           {typed || query.kind || scope ? null : (
             <>
@@ -389,7 +386,6 @@ function SearchBody({
             </Hint>
           ) : null}
         </div>
-        <TourInfoButton tour="search" />
       </footer>
     </CommandPalette>
   );

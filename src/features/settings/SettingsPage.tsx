@@ -184,7 +184,6 @@ export const SettingsWorkspace = memo(function SettingsWorkspace(props: Settings
                 "data-settings-page": item.id,
                 "data-settings-area": item.area,
                 "data-settings-target": `page:${item.id}`,
-                "data-tour": item.tour,
                 tabIndex: -1,
               };
               return item.title ? (
@@ -214,7 +213,6 @@ export const SettingsWorkspace = memo(function SettingsWorkspace(props: Settings
       ariaLabel="Settings"
       groups={navGroups()}
       navigationLabel="Settings sections"
-      navigationTour="settings-nav"
       onClose={() => {
         if (!blockIfUnsaved()) props.onClose?.();
       }}

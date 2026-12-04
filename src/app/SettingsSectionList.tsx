@@ -20,7 +20,6 @@ import {
   TutorBehaviorSection,
   TutorSettings,
   TutorTalkingSection,
-  TutorTourSection,
 } from "@/features/agents";
 import {
   AccessibilitySection,
@@ -150,7 +149,6 @@ export const settingsSections = {
   "agents-companion": TutorSettings,
   "tutor-behavior": TutorBehaviorSection,
   "tutor-talking": TutorTalkingSection,
-  "tutor-tour": TutorTourSection,
   models: EngineSection,
   ...agentsSettingsSections,
 } satisfies Record<(typeof settingsSectionIds)[number], ComponentType<SettingsContentProps>>;

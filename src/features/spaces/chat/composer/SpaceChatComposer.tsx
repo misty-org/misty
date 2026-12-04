@@ -219,7 +219,6 @@ export function SpaceChatComposer(props: {
           variant="dock"
           dragging={dropZone.dragging}
           {...dropZone.handlers}
-          data-tour="space-chat-composer"
           inputRef={textarea}
           inputProps={{
             role: "combobox",

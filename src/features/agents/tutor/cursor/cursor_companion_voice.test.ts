@@ -164,10 +164,8 @@ function fakeSession(patch: Record<string, unknown> = {}) {
     conversationScope: undefined,
     conversationVoice: undefined,
     recordingOrigin: undefined,
-    toured: true,
     onlyDisplay: undefined,
     handed: { files: [], images: [] },
-    tour: { running: false, answered: vi.fn(), start: vi.fn() },
     pointer: { present: vi.fn() },
     sketch: { show: vi.fn(), readOut: vi.fn(), release: vi.fn(), follow: vi.fn() },
     active: vi.fn(() => true),
@@ -380,18 +378,6 @@ describe("CursorCompanionVoice.start", () => {
     expect(host.remembered).toEqual(["shorter"]);
     expect(host.forgot).toBe(1);
     expect(host.soundOn).toBe(1);
-  });
-
-  it("starts the tour after the first answer, and hands answers to a running tour", async () => {
-    const { s } = fakeSession({ toured: false });
-    const voice = new CursorCompanionVoice(s as never);
-    const { options } = await started(voice);
-    const turn = { prompt: "hi", reply: "Hello", trail: false };
-    (options.onAnswered as (turn: unknown) => void)(turn);
-    expect((s.tour as { start: ReturnType<typeof vi.fn> }).start).toHaveBeenCalledWith(1);
-    (s.tour as { running: boolean }).running = true;
-    (options.onAnswered as (turn: unknown) => void)(turn);
-    expect((s.tour as { answered: ReturnType<typeof vi.fn> }).answered).toHaveBeenCalledWith(turn);
   });
 });
 

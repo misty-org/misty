@@ -91,7 +91,6 @@ const options = (overrides: Record<string, unknown> = {}) => {
     drawn: 0,
     drawingRead: 0,
     nothing: 0,
-    answered: [] as Record<string, unknown>[],
     playing: 0,
     muted: 0,
     chats: 0,
@@ -113,7 +112,6 @@ const options = (overrides: Record<string, unknown> = {}) => {
     drawing: () => seen.drawn++,
     drawingRead: () => seen.drawingRead++,
     onNothingHeard: () => seen.nothing++,
-    onAnswered: (turn: Record<string, unknown>) => seen.answered.push(turn),
     onMuted: () => seen.muted++,
     openChat: () => seen.chats++,
     tool: async (tool: Record<string, unknown>) => {
@@ -172,9 +170,6 @@ describe("CompanionConversation", () => {
     expect(host.readings[0]!.ended).toBe(true);
     expect(seen.chats).toBe(1);
     expect(seen.presented).toEqual([["It is a chart. Want more? [CHAT]", "run-1"]]);
-    expect(seen.answered).toEqual([
-      { prompt: "What is on my screen?", reply: "It is a chart. Want more? [CHAT]", trail: false },
-    ]);
     expect(seen.playing).toBeGreaterThan(0);
     expect(seen.errors).toEqual([]);
   });

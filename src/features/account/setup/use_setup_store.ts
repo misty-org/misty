@@ -2,17 +2,6 @@ import { create } from "zustand";
 import { createDeviceSetting } from "@/shared/lib/device_setting";
 
 export const setupStorageKey = "misty-first-run-setup";
-const legacyTourStorageKey = "misty-app-tour";
-
-function legacyTourDone(): boolean {
-  try {
-    const raw = localStorage.getItem(legacyTourStorageKey);
-    const completed = raw ? JSON.parse(raw)?.state?.completedAccounts : null;
-    return Boolean(completed && typeof completed === "object" && Object.keys(completed).length);
-  } catch {
-    return false;
-  }
-}
 
 interface SetupChoices {
   welcomed: boolean;
@@ -32,7 +21,7 @@ function normalize(stored: unknown): SetupChoices {
     tabSidePending?: unknown;
     completedAccounts?: Record<string, boolean>;
   };
-  const setUpBefore = Object.keys(inner.completedAccounts ?? {}).length > 0 || legacyTourDone();
+  const setUpBefore = Object.keys(inner.completedAccounts ?? {}).length > 0;
   return {
     welcomed: typeof inner.welcomed === "boolean" ? inner.welcomed : setUpBefore,
     tabSidePending: inner.tabSidePending === true,
@@ -41,7 +30,7 @@ function normalize(stored: unknown): SetupChoices {
 
 const savedSetup = createDeviceSetting<SetupChoices>({
   scope: "first-run-setup",
-  defaults: { welcomed: legacyTourDone(), tabSidePending: false },
+  defaults: { welcomed: false, tabSidePending: false },
   normalize,
   legacyKey: setupStorageKey,
 });

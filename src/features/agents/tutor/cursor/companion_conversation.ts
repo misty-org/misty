@@ -44,7 +44,6 @@ interface Options extends AnswerActions {
   drawingRead: () => void;
   onCaption?: (sentence: string | undefined) => void;
   onMuted?: () => void;
-  onAnswered?: (turn: { prompt: string; reply: string; trail: boolean }) => void;
   onNothingHeard?: () => void;
   takeHanded?: () => HandedFiles | undefined;
   style?: () => string[];
@@ -341,11 +340,6 @@ export class CompanionConversation {
       reply: keptText(text),
       interrupted: false,
       ...(screenNote(screens) ? { seen: screenNote(screens) } : {}),
-    });
-    this.options.onAnswered?.({
-      prompt,
-      reply: text,
-      trail: screens.some((screen) => screen.trail),
     });
   }
   private async speak(text: string, generation: number, voice?: string) {

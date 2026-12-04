@@ -9,7 +9,7 @@ const HEIGHT: f64 = 64.0;
 const MOST_SHOTS: usize = 4;
 const SHOT_SIDE: f64 = 1568.0;
 const SHOT_BYTES: usize = 12_000_000;
-const OFFSET: f64 = 18.0;
+const BOTTOM: f64 = 45.0;
 const MOST_CHARACTERS: usize = 4_000;
 
 #[cfg(target_os = "macos")]
@@ -70,14 +70,8 @@ fn show(app: &AppHandle) -> Result<(), String> {
                 .map_err(|e| e.to_string())?
         }
     };
-    if let Some((x, y)) = platform::cursor() {
-        #[cfg(target_os = "macos")]
-        let _ = window.set_position(tauri::LogicalPosition::new(x + OFFSET, y + OFFSET));
-        #[cfg(not(target_os = "macos"))]
-        let _ = window.set_position(tauri::PhysicalPosition::new(
-            (x + OFFSET) as i32,
-            (y + OFFSET) as i32,
-        ));
+    if let Some(place) = bottom_center(&window) {
+        let _ = window.set_position(place);
     }
     window.show().map_err(|e| e.to_string())?;
     #[cfg(target_os = "macos")]
@@ -89,6 +83,32 @@ fn show(app: &AppHandle) -> Result<(), String> {
     let _ = window.emit("misty://tutor-ask-open", ());
     capturing(app, true);
     Ok(())
+}
+
+fn bottom_center(window: &tauri::WebviewWindow) -> Option<tauri::PhysicalPosition<i32>> {
+    let (x, y) = platform::cursor()?;
+    let monitors = window.available_monitors().ok()?;
+    let holds = |monitor: &&tauri::Monitor| {
+        let points = if cfg!(target_os = "macos") {
+            monitor.scale_factor()
+        } else {
+            1.0
+        };
+        let left = f64::from(monitor.position().x) / points;
+        let top = f64::from(monitor.position().y) / points;
+        let width = f64::from(monitor.size().width) / points;
+        let height = f64::from(monitor.size().height) / points;
+        x >= left && x < left + width && y >= top && y < top + height
+    };
+    let monitor = monitors.iter().find(holds).or(monitors.first())?;
+    let area = monitor.work_area();
+    let scale = monitor.scale_factor();
+    let left = f64::from(area.position.x) + (f64::from(area.size.width) - WIDTH * scale) / 2.0;
+    let top = f64::from(area.position.y) + f64::from(area.size.height) - (HEIGHT + BOTTOM) * scale;
+    Some(tauri::PhysicalPosition::new(
+        left.round() as i32,
+        top.round() as i32,
+    ))
 }
 
 fn capturing(app: &AppHandle, on: bool) {

@@ -67,7 +67,6 @@ import {
   TutorBehaviorSection,
   TutorSettings,
   TutorTalkingSection,
-  TutorTourSection,
   tutorStatus,
 } from "./TutorSettings";
 
@@ -175,20 +174,6 @@ describe("TutorTalkingSection", () => {
       (screen.getByRole("switch", { name: "Captions while it talks" }) as HTMLButtonElement)
         .disabled,
     ).toBe(true);
-  });
-});
-
-describe("TutorTourSection", () => {
-  it("starts the tour", () => {
-    mount(<TutorTourSection />);
-    fireEvent.click(screen.getByRole("button", { name: "Take the tour" }));
-    expect(controls).toEqual([{ kind: "tour", start: true }]);
-  });
-
-  it("offers no tour while the cursor is off", () => {
-    host.on = false;
-    mount(<TutorTourSection />);
-    expect(screen.queryByRole("button", { name: "Take the tour" })).toBeNull();
   });
 });
 

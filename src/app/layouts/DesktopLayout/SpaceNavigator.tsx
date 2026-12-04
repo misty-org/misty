@@ -233,7 +233,7 @@ function SpaceSections({
 
   return (
     <>
-      <section className={chatSectionClass} aria-label="Channels" data-tour="space-chat-channels">
+      <section className={chatSectionClass} aria-label="Channels">
         <NavGroupHeading
           name="Channels"
           collapsible={{ open: channelsOpen, onToggle: () => toggleSection("channels") }}
@@ -445,7 +445,6 @@ export function SpaceNavigator({ onOpen }: { onOpen(view: WorkspaceView): void }
       <nav
         className="mt-1.5 flex flex-none flex-col gap-1.5"
         aria-label="Space"
-        data-tour="sidebar-space"
         data-misty-window-drag-block="true"
       >
         {space ? (
@@ -464,7 +463,6 @@ export function SpaceNavigator({ onOpen }: { onOpen(view: WorkspaceView): void }
             icon={<Search aria-hidden="true" />}
             command="app.command_palette"
             onOpen={() => useSearchDialog.getState().setOpen(true)}
-            data-tour="sidebar-search"
           />
           <SidebarPlaces onOpen={onOpen} />
         </div>

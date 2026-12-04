@@ -106,13 +106,7 @@ export function MistyComposer(props: {
     menu: addRows,
     render: () => (
       <DropdownMenu>
-        <MenuTrigger
-          label="Add"
-          iconOnly
-          icon={Plus}
-          disabled={props.disabled}
-          data-tour="composer-add"
-        />
+        <MenuTrigger label="Add" iconOnly icon={Plus} disabled={props.disabled} />
         <DropdownMenuContent align="start" side="top" data-misty-layer-portal>
           {addRows}
         </DropdownMenuContent>
@@ -134,7 +128,6 @@ export function MistyComposer(props: {
           if (files.length) accept(files);
         }}
         data-misty-universal-composer
-        data-tour="composer"
         inputRef={textareaRef}
         inputProps={{
           "data-global-misty-launcher-input": true,

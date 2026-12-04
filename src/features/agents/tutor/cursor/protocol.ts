@@ -59,7 +59,6 @@ export interface Presentation {
   caption?: { text: string; tip?: boolean };
   sprite?: boolean;
   spriteAway?: boolean;
-  wave?: boolean;
   words?: { count: number; rate: number; at: number };
   hint?: { text: string; first: boolean };
   handoff?: PresentedHandoff;

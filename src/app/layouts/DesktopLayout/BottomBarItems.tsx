@@ -1,7 +1,6 @@
 import {
   Activity,
   AudioLines,
-  CircleHelp,
   Clock,
   Coins,
   Cpu,
@@ -9,7 +8,6 @@ import {
   Gauge,
   GitBranch,
   Globe,
-  Info,
   Keyboard,
   MessageSquareDot,
   MousePointer2,
@@ -43,12 +41,10 @@ import {
   UnreadStatus,
   useChatStatuses,
 } from "@/features/agents";
-import { TourInfoButton, tourForRoute } from "@/features/onboarding";
 import { SpaceBarMenu, SpacePresence } from "@/features/spaces";
 import { CaptureBarStatus } from "@/features/voice";
 import { Button, StateMark } from "@misty/ui";
 import {
-  HelpButton,
   MistyPanelButton,
   NewChatButton,
   NewTabButton,
@@ -228,13 +224,6 @@ export const bottomBarItems: Record<BottomBarItemId, BarItem> = {
     side: "end",
     Item: ThemeButton,
   },
-  help: {
-    label: "Help",
-    description: "Opens Help.",
-    icon: CircleHelp,
-    side: "end",
-    Item: HelpButton,
-  },
   zoom: {
     label: "Zoom",
     description: "The app's zoom, only while it isn't 100%. Click to reset.",
@@ -248,13 +237,6 @@ export const bottomBarItems: Record<BottomBarItemId, BarItem> = {
     icon: Keyboard,
     side: "end",
     Item: ShortcutsButton,
-  },
-  info: {
-    label: "Page info",
-    description: "The focused page's tour.",
-    icon: Info,
-    side: "end",
-    Item: PageInfo,
   },
 };
 
@@ -316,10 +298,4 @@ function AgentActivity() {
       ) : null}
     </>
   );
-}
-
-function PageInfo() {
-  const view = useFocusedView();
-  const tour = view ? tourForRoute(view.route) : null;
-  return tour ? <TourInfoButton tour={tour} /> : null;
 }

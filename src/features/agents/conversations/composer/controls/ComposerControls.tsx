@@ -85,7 +85,7 @@ function picker(input: {
             iconOnly
             icon={icon}
             disabled={input.disabled}
-            data-tour={`composer-${input.id}`}
+            data-composer-control={input.id}
           />
         ) : (
           <MenuTrigger
@@ -95,7 +95,7 @@ function picker(input: {
             chevron={false}
             disabled={input.disabled}
             className="max-w-full"
-            data-tour={`composer-${input.id}`}
+            data-composer-control={input.id}
           />
         )}
         <DropdownMenuContent align="start" side="top" className="w-64" data-misty-layer-portal>
@@ -294,7 +294,6 @@ export function modelEffortItem(props: {
         effortRows={<EngineFastItem engine={engine} model={current} />}
         mode={mode}
         disabled={props.disabled}
-        tour="composer-model"
       />
     ),
   };

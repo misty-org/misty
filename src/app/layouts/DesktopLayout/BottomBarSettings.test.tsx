@@ -61,7 +61,7 @@ describe("bottom bar settings", () => {
   it("shows the bar's two ends and the items left out, without a reset while unchanged", () => {
     show();
     expect(names("Left end")).toEqual(["agents", "server"]);
-    expect(names("Right end")).toEqual(["branch", "zoom", "shortcuts", "info"]);
+    expect(names("Right end")).toEqual(["branch", "zoom", "shortcuts"]);
     expect(names("More items")).toContain("search");
     expect(screen.queryByRole("region", { name: "Default layout" })).toBeNull();
   });
@@ -69,7 +69,7 @@ describe("bottom bar settings", () => {
   it("adds a left-out item to its own end", () => {
     show();
     fireEvent.click(screen.getByRole("button", { name: "Add Item search to the bar" }));
-    expect(useBottomBar.getState().end).toEqual(["branch", "zoom", "shortcuts", "info", "search"]);
+    expect(useBottomBar.getState().end).toEqual(["branch", "zoom", "shortcuts", "search"]);
     fireEvent.click(screen.getByRole("button", { name: "Add Item space to the bar" }));
     expect(useBottomBar.getState().start).toEqual(["agents", "server", "space"]);
   });
@@ -77,7 +77,7 @@ describe("bottom bar settings", () => {
   it("removes an item from the bar and resets the layout", () => {
     show();
     fireEvent.click(screen.getByRole("button", { name: "Remove Item zoom from the bar" }));
-    expect(useBottomBar.getState().end).toEqual(["branch", "shortcuts", "info"]);
+    expect(useBottomBar.getState().end).toEqual(["branch", "shortcuts"]);
     fireEvent.click(screen.getByRole("button", { name: "Reset" }));
     expect(useBottomBar.getState().end).toEqual(bottomBarDefaults.end);
   });

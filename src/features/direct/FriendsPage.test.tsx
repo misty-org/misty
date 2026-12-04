@@ -13,17 +13,6 @@ vi.mock("@/features/agents", async (original) => ({
   NewAgentButton: () => null,
   useListedAgents: () => [],
 }));
-const tours = vi.hoisted(() => ({
-  startTour: vi.fn(),
-  state: { loaded: true, seen: [] as string[] },
-}));
-vi.mock("@/features/onboarding", () => {
-  const useTours = Object.assign(
-    (select: (state: typeof tours.state) => unknown) => select(tours.state),
-    { getState: () => tours.state },
-  );
-  return { startTour: tours.startTour, useTours };
-});
 vi.mock("@/features/spaces", async (original) => ({
   ...(await original<object>()),
   watchVoicePresence: () => () => undefined,
@@ -112,7 +101,6 @@ beforeEach(() => {
   api.personBanner.mockResolvedValue(new Blob([]));
   data.reloadFriends.mockClear();
   data.reloadDms.mockClear();
-  tours.startTour.mockClear();
   setFriends({ friends: [ana, ben], incoming: [cy], outgoing: [dee], blocked: [eve] });
   useStatusStore.setState({
     byUser: { ana: { user_id: "ana", status: "online", custom_text: "Drawing" } },
@@ -132,7 +120,6 @@ describe("friends page", () => {
     expect(within(section("Online")).getByText("Drawing")).toBeTruthy();
     expect(within(section("Offline")).getByText("Ben")).toBeTruthy();
     expect(within(section("Blocked")).getByText("Eve")).toBeTruthy();
-    expect(tours.startTour).toHaveBeenCalledWith("agents");
   });
 
   it("accepts, ignores and cancels requests, then reloads", async () => {

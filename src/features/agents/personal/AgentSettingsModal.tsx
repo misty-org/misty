@@ -1,4 +1,3 @@
-import { TourCorner } from "@/features/agents/TourCorner";
 import { IconButton, Sheet, SheetContent, SheetDescription, SheetTitle } from "@misty/ui";
 import { X } from "lucide-react";
 import { useRef } from "react";
@@ -57,7 +56,6 @@ export function AgentSettingsModal(props: {
         <div className="misty-transient-scrollbar min-h-0 flex-1 overflow-auto px-5 pt-3 pb-16">
           {props.activeTab === "companion" ? <AgentCompanionPanel /> : props.children}
         </div>
-        {props.activeTab === "companion" ? null : <TourCorner tour="agent-settings" />}
       </SheetContent>
     </Sheet>
   );

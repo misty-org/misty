@@ -110,15 +110,13 @@ export function AgentEditor({
       }}
     >
       <fieldset disabled={readOnly} className="contents">
-        <span data-tour="agent-avatar" className="contents">
-          <AgentFacePicker
-            profile={profile}
-            name={draft.name}
-            avatar={draft.avatar}
-            disabled={busy || readOnly}
-            onChange={(avatar) => update("avatar", avatar)}
-          />
-        </span>
+        <AgentFacePicker
+          profile={profile}
+          name={draft.name}
+          avatar={draft.avatar}
+          disabled={busy || readOnly}
+          onChange={(avatar) => update("avatar", avatar)}
+        />
         <Field label="Name">
           <Input
             required
@@ -128,33 +126,29 @@ export function AgentEditor({
             onChange={(event) => update("name", event.target.value)}
           />
         </Field>
-        <span data-tour="agent-instructions" className="contents">
-          <Field label="Instructions">
-            <Textarea
-              className="min-h-32 resize-y"
-              rows={10}
-              maxLength={100000}
-              placeholder="How this agent works, and what it should know about you"
-              value={draft.instructions}
-              readOnly={readOnly}
-              onChange={(event) => update("instructions", event.target.value)}
-            />
-          </Field>
-        </span>
+        <Field label="Instructions">
+          <Textarea
+            className="min-h-32 resize-y"
+            rows={10}
+            maxLength={100000}
+            placeholder="How this agent works, and what it should know about you"
+            value={draft.instructions}
+            readOnly={readOnly}
+            onChange={(event) => update("instructions", event.target.value)}
+          />
+        </Field>
         <RowGroupStack>
-          <span data-tour="agent-engine" className="contents">
-            <SettingsSection title="Engine">
-              <AgentEngineRows
-                engine={draft.engine ?? ""}
-                model={draft.engine_model ?? ""}
-                locked={managed || readOnly}
-                onEngine={(engine) =>
-                  setDraft((current) => ({ ...current, engine, engine_model: "" }))
-                }
-                onModel={(model) => update("engine_model", model)}
-              />
-            </SettingsSection>
-          </span>
+          <SettingsSection title="Engine">
+            <AgentEngineRows
+              engine={draft.engine ?? ""}
+              model={draft.engine_model ?? ""}
+              locked={managed || readOnly}
+              onEngine={(engine) =>
+                setDraft((current) => ({ ...current, engine, engine_model: "" }))
+              }
+              onModel={(model) => update("engine_model", model)}
+            />
+          </SettingsSection>
           {managed ? null : (
             <SettingsSection title="Voice">
               <AgentVoiceRow

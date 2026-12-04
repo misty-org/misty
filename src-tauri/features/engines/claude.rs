@@ -278,7 +278,7 @@ impl Engine for ClaudeEngine {
         let mut warming = false;
         let mut preassigned = None;
         if let Some(session_id) = req.session_id.as_deref() {
-            if super::warm_up::unborn(session_id) {
+            if super::warm_up::unborn(session_id) || !saved_session(session_id) {
                 warming = super::warm_up::take_warming(session_id);
                 if !warming {
                     super::warm_up::born(session_id);
@@ -986,6 +986,18 @@ fn stage_private_json_with_writer(
         return Err(format!("write private Claude Code settings: {error}"));
     }
     Ok(path)
+}
+
+fn saved_session(session: &str) -> bool {
+    let file = format!("{session}.jsonl");
+    let Ok(projects) =
+        std::fs::read_dir(crate::engine_config::support::claude_home().join("projects"))
+    else {
+        return true;
+    };
+    projects
+        .flatten()
+        .any(|project| project.path().join(&file).is_file())
 }
 
 #[cfg(test)]

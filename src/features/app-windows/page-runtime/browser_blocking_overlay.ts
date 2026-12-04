@@ -14,7 +14,6 @@ const browserBlockingOverlaySelector = [
   '[data-slot="sheet-content"][data-state="open"]',
   '[data-slot="workspace-overlay"]',
   '[data-slot="suggestion-list"]',
-  '[data-slot="tour"]',
   '[data-slot="viewport-layer"][role="dialog"]',
 ].join(",");
 const overlaps = (a: DOMRect, b: DOMRect) =>

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { MessageCircle, Phone, ShieldOff, UserPlus, Users, Video } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import {
@@ -21,7 +21,6 @@ import {
   useConfirmDelete,
 } from "@misty/ui";
 import { AgentPersonRows, NewAgentButton, useListedAgents } from "@/features/agents";
-import { startTour, useTours } from "@/features/onboarding";
 import { directAPI, type Person } from "./api";
 import { dmPath, reloadDms, reloadFriends, useFriends } from "./direct_data";
 import { AddPeopleDialog } from "./AddPeopleDialog";
@@ -49,10 +48,6 @@ export function FriendsPage() {
   const { confirm, dialog } = useConfirmDelete();
   const list = friends.data;
   const agents = useListedAgents(query);
-  const toursLoaded = useTours((state) => state.loaded);
-  useEffect(() => {
-    if (toursLoaded && !useTours.getState().seen.includes("agents")) startTour("agents");
-  }, [toursLoaded]);
   const incoming = list?.incoming ?? [];
   const everyone = list?.friends ?? [];
   const activities = useActivities(everyone);
@@ -232,11 +227,9 @@ export function FriendsPage() {
             />
           ))}
         </FriendSection>
-        <div data-tour="friends-agents" className="contents">
-          <FriendSection title="Agents" count={agents.length}>
-            <AgentPersonRows agents={agents} />
-          </FriendSection>
-        </div>
+        <FriendSection title="Agents" count={agents.length}>
+          <AgentPersonRows agents={agents} />
+        </FriendSection>
         <FriendSection title="Online" count={online.length}>
           {online.map(friendRow)}
         </FriendSection>

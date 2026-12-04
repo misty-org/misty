@@ -31,23 +31,13 @@ import {
   Text,
 } from "@misty/ui";
 import { ShortcutText } from "@/features/shortcuts/Runtime";
-import {
-  Check,
-  CreditCard,
-  LifeBuoy,
-  LogOut,
-  Plus,
-  Repeat2,
-  Settings,
-  UserCircle,
-} from "lucide-react";
+import { Check, CreditCard, LogOut, Plus, Repeat2, Settings, UserCircle } from "lucide-react";
 import { useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useShallow } from "zustand/react/shallow";
 import { emailName, initialsForProfile } from "./account_menu_text";
 import { AccountAvatar } from "./NavRail";
 import { StatusSubmenu, useMyShownPresence } from "./StatusMenu";
-import { useHelpDialog } from "./HelpDialog";
 
 function Initials(props: { children: string }) {
   return (
@@ -117,11 +107,6 @@ function AccountMenuItems(props: AccountMenuProps) {
     } finally {
       setSwitchingAccountId("");
     }
-  };
-
-  const openHelp = () => {
-    props.onClose();
-    window.setTimeout(() => useHelpDialog.getState().setOpen(true), 0);
   };
 
   const openWebsite = (path: string) => {
@@ -197,7 +182,6 @@ function AccountMenuItems(props: AccountMenuProps) {
         </ProfileCardGroup>
       ) : null}
       <ProfileCardGroup>
-        <MenuItem icon={<LifeBuoy />} label="Help" onSelect={openHelp} />
         <MenuSubmenu icon={<Repeat2 />} label="Switch accounts" width="lg" disabled={transitioning}>
           {accounts.map((saved) => (
             <MenuItem

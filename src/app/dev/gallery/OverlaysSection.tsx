@@ -45,13 +45,13 @@ export function OverlaysSection() {
       <GalleryRow label="Popover panel">
         <Popover>
           <PopoverTrigger asChild>
-            <Button variant="secondary">Welcome tour</Button>
+            <Button variant="secondary">Storage</Button>
           </PopoverTrigger>
           <PopoverContent align="start" size="sm">
-            <PopoverHeader title="Welcome tour" />
-            <PopoverText>A short walk through what's here.</PopoverText>
+            <PopoverHeader title="Storage" />
+            <PopoverText>Versions kept for this folder use 2.4 GB.</PopoverText>
             <PopoverActions>
-              <Button variant="secondary">Replay tour</Button>
+              <Button variant="secondary">Clear versions</Button>
             </PopoverActions>
           </PopoverContent>
         </Popover>

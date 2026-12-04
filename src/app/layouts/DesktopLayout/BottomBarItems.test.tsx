@@ -16,7 +16,6 @@ const host = vi.hoisted(() => ({
   cloud: false,
   connection: "connected",
   openSettings: vi.fn(),
-  tour: null as string | null,
 }));
 
 vi.mock("@/features/agents", () => {
@@ -50,10 +49,6 @@ vi.mock("@/features/agents", () => {
     updateDeviceState: async () => undefined,
   };
 });
-vi.mock("@/features/onboarding", () => ({
-  TourInfoButton: ({ tour }: { tour: string }) => <span>{`Tour ${tour}`}</span>,
-  tourForRoute: () => host.tour,
-}));
 vi.mock("@/features/spaces", () => ({
   SpaceBarMenu: () => null,
   SpacePresence: () => null,
@@ -99,7 +94,6 @@ beforeEach(() => {
   host.server = { mode: "server", url: "https://misty.example.org" };
   host.cloud = false;
   host.connection = "connected";
-  host.tour = null;
   host.openHub.mockClear();
   host.openSettings.mockClear();
 });
@@ -161,15 +155,6 @@ describe("the window bar's items", () => {
       expect(screen.getByText(`${name} c7`)).toBeTruthy();
       cleanup();
     }
-  });
-
-  it("shows the focused page's tour when it has one", () => {
-    focus("/friends");
-    expect(item("info").container.textContent).toBe("");
-    cleanup();
-    host.tour = "friends";
-    item("info");
-    expect(screen.getByText("Tour friends")).toBeTruthy();
   });
 });
 

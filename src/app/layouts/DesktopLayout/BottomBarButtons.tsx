@@ -1,5 +1,4 @@
 import {
-  CircleHelp,
   Keyboard,
   Moon,
   PanelLeft,
@@ -16,7 +15,6 @@ import { openSettings, useAppThemeStore, useSettingsStore } from "@/features/set
 import { appZoomDefault, setAppZoom, useAppZoomValue } from "@/shared/hooks/use_app_zoom";
 import { Button, IconButton, Tooltip } from "@misty/ui";
 import { useBottomBarOpen as useOpen } from "./bottom_bar_open_context";
-import { useHelpDialog } from "./HelpDialog";
 import { useSearchDialog } from "./search/search_store";
 import { openNewChat, openNewTab } from "./space_navigation";
 
@@ -104,14 +102,6 @@ export function ThemeButton() {
       }
     >
       {dark ? <Sun /> : <Moon />}
-    </IconButton>
-  );
-}
-
-export function HelpButton() {
-  return (
-    <IconButton label="Help" onClick={() => useHelpDialog.getState().setOpen(true)}>
-      <CircleHelp />
     </IconButton>
   );
 }

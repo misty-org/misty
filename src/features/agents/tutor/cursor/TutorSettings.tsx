@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { GraduationCap, RotateCcw, Settings2 } from "lucide-react";
+import { RotateCcw, Settings2 } from "lucide-react";
 import { DesktopSettingsRow as Row, openSettings } from "@/features/settings";
 import sprite from "@/shared/assets/misty-cloud-expression-cycle.webp";
 import {
@@ -174,24 +174,6 @@ export function TutorTalkingSection() {
         />
       </Row>
     </>
-  );
-}
-
-export function TutorTourSection() {
-  const on = useCompanionOn();
-  const setup = useTutorSetup();
-  const { control, act } = useTutorControl();
-  if (!companionAvailable() || !setup.ready || !on) return null;
-  return (
-    <Row label="Cursor tour">
-      <Button
-        icon={GraduationCap}
-        disabled={!control}
-        onClick={() => act({ kind: "tour", start: true })}
-      >
-        Take the tour
-      </Button>
-    </Row>
   );
 }
 
