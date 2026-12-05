@@ -1,4 +1,4 @@
-import { CalendarDays, ChartGantt, Kanban, List, Plus } from "lucide-react";
+import { CalendarDays, ChartGantt, Kanban, List } from "lucide-react";
 import { Button, ChoiceGroup, FramedBar, SearchField, ToolbarDivider, notify } from "@misty/ui";
 import { TaskBulkBar } from "./TaskBulkBar";
 import { TaskDisplayMenu } from "./TaskDisplayMenu";
@@ -118,7 +118,7 @@ export function TasksToolbar({
       {projects.length ? (
         <>
           <ToolbarDivider />
-          <Button variant="primary" icon={Plus} onClick={() => startTask()}>
+          <Button variant="primary" onClick={() => startTask()}>
             New task
           </Button>
         </>

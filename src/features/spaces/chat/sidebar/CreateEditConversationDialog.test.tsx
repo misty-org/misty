@@ -92,8 +92,10 @@ describe("making a channel", () => {
     api.createConversation.mockResolvedValue(channel("new", { voice: true }));
     const { onSaved, onOpenChange } = show({ categoryId: "work" });
     expect(screen.getByRole("heading", { name: "New channel" })).toBeTruthy();
-    const create = screen.getByRole("button", { name: "Create" }) as HTMLButtonElement;
-    expect(create.disabled).toBe(true);
+    const create = screen.getByRole("button", { name: "Create" });
+    fireEvent.click(create);
+    expect(await screen.findByText("Give the channel a name.")).toBeTruthy();
+    expect(api.createConversation).not.toHaveBeenCalled();
     await screen.findByText("Category");
     fireEvent.click(screen.getByRole("radio", { name: "Voice" }));
     fireEvent.change(nameField(), { target: { value: "  hangout  " } });

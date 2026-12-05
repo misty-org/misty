@@ -274,6 +274,7 @@ export type AiProgressItem =
       name: string;
       state: "running" | "completed" | "failed";
       activity?: AiToolActivity;
+      startedAt?: number;
       durationMs?: number;
       error?: string;
       args?: unknown;

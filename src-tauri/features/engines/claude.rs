@@ -69,7 +69,7 @@ use local::local_command_reply;
 
 #[path = "claude_usage.rs"]
 mod usage;
-use sandbox::{extra_dirs, folder_sandbox_runs, folder_sandbox_settings};
+use sandbox::{extra_dirs, folder_sandbox_runs, folder_sandbox_settings, hide_chat_transcripts};
 
 const MISTY_TOOL_TIMEOUT_MS: u64 = 300_000;
 use usage::{attach_reported_context_window, compact_usage};
@@ -182,6 +182,7 @@ impl Engine for ClaudeEngine {
         let mut memory_settings = memory_dir
             .as_ref()
             .map(|dir| serde_json::json!({ "autoMemoryDirectory": dir }));
+        let mut settings_passed = false;
         if let Some(tools) = req.allowed_tools.as_deref() {
             cmd.arg("--permission-mode");
             cmd.arg("plan");
@@ -203,8 +204,10 @@ impl Engine for ClaudeEngine {
                     if let Some(dir) = memory_settings.take() {
                         settings["autoMemoryDirectory"] = dir["autoMemoryDirectory"].clone();
                     }
+                    hide_chat_transcripts(&mut settings);
                     cmd.arg("--settings");
                     cmd.arg(settings.to_string());
+                    settings_passed = true;
                 }
                 mode => {
                     cmd.arg("--permission-mode");
@@ -219,7 +222,11 @@ impl Engine for ClaudeEngine {
                 }
             }
         }
-        if let Some(settings) = memory_settings.filter(|_| req.provider_id.is_none()) {
+        if !settings_passed {
+            let mut settings = memory_settings
+                .filter(|_| req.provider_id.is_none())
+                .unwrap_or_else(|| serde_json::json!({}));
+            hide_chat_transcripts(&mut settings);
             cmd.arg("--settings");
             cmd.arg(settings.to_string());
         }

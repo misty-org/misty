@@ -7,8 +7,10 @@ const agents = [
 ];
 
 describe("search prefixes", () => {
-  it("narrows to commands or the Space", () => {
-    expect(readQuery("> theme", agents)).toEqual({ text: "theme", kind: "commands" });
+  it("narrows to a kind", () => {
+    expect(readQuery("> theme", agents)).toEqual({ text: "theme", kind: "web" });
+    expect(readQuery("!launch", agents)).toEqual({ text: "launch", kind: "messages" });
+    expect(readQuery("~ invoice", agents)).toEqual({ text: "invoice", kind: "files" });
     expect(readQuery("/theme", agents)).toEqual({ text: "theme", kind: "commands" });
     expect(readQuery("#roadmap", agents)).toEqual({ text: "roadmap", kind: "space" });
   });

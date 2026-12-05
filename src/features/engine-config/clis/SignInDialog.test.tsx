@@ -101,11 +101,11 @@ describe("SignInDialog", () => {
   });
 
   it("points a menu sign-in at the folded terminal, with no code field", async () => {
-    const onClose = await open("gemini", { command: "gemini, then /auth", asks: "menu" });
+    const onClose = await open("claude", { command: "claude, then /login", asks: "menu" });
     expect(screen.getByText(/asks how you'd like to sign in. Open Show details/)).toBeTruthy();
     expect(screen.queryByLabelText("Code")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Show details" }));
-    expect(screen.getByText("gemini, then /auth").closest('[data-state="closed"]')).toBeNull();
+    expect(screen.getByText("claude, then /login").closest('[data-state="closed"]')).toBeNull();
     expect(screen.getByRole("button", { name: "Hide details" })).toBeTruthy();
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Done" }));
@@ -116,8 +116,8 @@ describe("SignInDialog", () => {
   });
 
   it("says what to do on the page for a direct sign-in, with no code field", async () => {
-    const onClose = await open("gemini", { command: "gemini --prompt", asks: "nothing" });
-    expect(screen.getByText(/A Google page opens in your browser/)).toBeTruthy();
+    const onClose = await open("grok", { command: "grok login", asks: "nothing" });
+    expect(screen.getByText(/An xAI page opens in your browser/)).toBeTruthy();
     expect(screen.queryByLabelText("Code")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(onClose).toHaveBeenCalled();

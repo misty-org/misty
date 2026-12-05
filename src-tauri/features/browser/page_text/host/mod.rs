@@ -5,23 +5,24 @@ use page_text::{
     readable::ReadableError,
 };
 
-#[cfg(target_os = "macos")]
-mod unix;
-#[cfg(target_os = "macos")]
-use unix as worker;
-#[cfg(windows)]
-mod windows;
-#[cfg(windows)]
-use windows as worker;
+use agents_link::{Priority, Service};
+use page_text::protocol::MAX_ANSWER_BYTES;
 
-const TIME_LIMIT_SECONDS: u64 = 20;
+const TIME_LIMIT: std::time::Duration = std::time::Duration::from_secs(20);
 
-#[cfg(not(any(target_os = "macos", windows)))]
-mod worker {
-    pub(super) async fn run(_input: Vec<u8>) -> Result<Vec<u8>, String> {
-        Err("The page reader isn't built for this system.".to_owned())
-    }
-    pub(super) fn clean_up() {}
+#[cfg(all(test, target_os = "macos"))]
+#[path = "macos_tests.rs"]
+mod tests;
+
+async fn run(input: Vec<u8>) -> Result<Vec<u8>, String> {
+    crate::app::workers::exchange(
+        Service::ReadPage,
+        Priority::Normal,
+        input,
+        MAX_ANSWER_BYTES,
+        TIME_LIMIT,
+    )
+    .await
 }
 
 pub(crate) struct ConfinedPageReader;
@@ -35,7 +36,7 @@ async fn read(
     let refused = |what: &str| PageReadError::Reader(what.to_owned());
     let input = encode_request(html, content_type, question, limit)
         .map_err(|_| refused("the page is over the reader's limit"))?;
-    let output = worker::run(input).await.map_err(PageReadError::Reader)?;
+    let output = run(input).await.map_err(PageReadError::Reader)?;
     match decode_answer(&output) {
         Ok(Ok(page)) => Ok(page),
         Ok(Err(ReadableError::NoDocumentElement)) => Err(PageReadError::NoDocumentElement),
@@ -57,6 +58,4 @@ impl PageReader for ConfinedPageReader {
     }
 }
 
-pub(crate) fn clean_up() {
-    worker::clean_up();
-}
+pub(crate) fn clean_up() {}

@@ -287,20 +287,6 @@ export function refreshSpaceAgents(
   return entry.work;
 }
 
-export async function copyAgentToSpace(
-  agent: AgentProfile,
-  spaceId: string,
-): Promise<AgentProfile> {
-  const account = agentAccountId();
-  const saved = await spaceAgentsAPI.put(spaceId, freshAgentId(), {
-    ...definitionOf(agent),
-    revision: 0,
-  });
-  const copy = fromSpace(saved);
-  await writeAgent(account, copy, null);
-  return copy;
-}
-
 export async function saveAgentDefinition(
   agent: AgentProfile,
   revision: number,

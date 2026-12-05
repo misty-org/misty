@@ -35,6 +35,7 @@ import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
 import { FileLink } from "./fileLinks/FileLink";
+import { localPathOfFileUrl } from "@/shared/platform/open_external_link";
 import { isLinkableFilePath, toFileLink } from "./fileLinks/file_links";
 import { readableJson } from "./readable_json";
 import { healMarkdown } from "./streaming/heal_markdown";
@@ -149,7 +150,11 @@ const baseComponents: Components = {
   img: ({ src, alt }) =>
     typeof src === "string" && src ? <ReplyImage src={src} alt={alt ?? ""} /> : null,
   a: ({ node: _node, href, children, ...rest }) =>
-    href && !/^[a-z][a-z0-9+.-]*:/i.test(href) && isLinkableFilePath(href) ? (
+    href && /^file:/i.test(href) && localPathOfFileUrl(href) ? (
+      <FileLink href={href} path={localPathOfFileUrl(href)}>
+        {children}
+      </FileLink>
+    ) : href && !/^[a-z][a-z0-9+.-]*:/i.test(href) && isLinkableFilePath(href) ? (
       <FileLink href={href} path={href}>
         {children}
       </FileLink>

@@ -35,9 +35,11 @@ import {
 } from "@/features/agents/conversations/view/engine/EngineThinking";
 import {
   groupProgress,
+  runSummary,
   settleProgress,
   stepArgs,
   stepMeta,
+  stepSaid,
   stepsOf,
   stepTarget,
   toolKind,
@@ -113,6 +115,7 @@ export function AgentProgress({
     </Text>
   ));
   const firstRun = parts.findIndex((part) => Array.isArray(part));
+  const lastPart = parts.length - 1;
   const thought = thinking?.text.trim() ? (
     <ThinkingStep text={thinking.text} answering={thinking.answering} />
   ) : null;
@@ -123,7 +126,12 @@ export function AgentProgress({
       ) : null}
       {parts.map((part, index) =>
         Array.isArray(part) ? (
-          <Run key={part[0].key} steps={part} lead={index === firstRun ? thought : null} />
+          <Run
+            key={part[0].key}
+            steps={part}
+            working={live && index === lastPart}
+            lead={index === firstRun ? thought : null}
+          />
         ) : (
           <Text key={part.key} as="div" bare tone="default" className="w-full">
             <MistyMarkdown size="body">{part.text}</MistyMarkdown>
@@ -158,14 +166,16 @@ export function runningOutput(items: AiProgressItem[] | undefined): ReactNode {
   return running?.type === "tool" ? stepOutput({ ...running, attempts: 1 }) : null;
 }
 
-function Run({ steps, lead }: { steps: StepEntry[]; lead?: ReactNode }) {
-  const [open, setOpen] = useState(false);
+function Run({ steps, working, lead }: { steps: StepEntry[]; working: boolean; lead?: ReactNode }) {
+  const [chosen, setChosen] = useState<boolean>();
+  const open = chosen ?? working;
+  const setOpen = (next: boolean) => setChosen(next);
   const stepsId = useId();
   const pictures = picturesOf(steps.map((entry) => entry.step));
   return (
     <div className="grid">
       <TurnFold
-        summary={steps.length === 1 ? "1 step" : `${steps.length} steps`}
+        summary={runSummary(steps.map((entry) => entry.step))}
         open={open}
         onToggle={() => setOpen(!open)}
         controls={stepsId}
@@ -273,6 +283,7 @@ function Step({ step }: { step: ProgressStep }) {
   const running = step.state === "running";
   const { verb } = toolParts(step.name, running, stepArgs(step));
   const target = stepTarget(step);
+  const said = stepSaid(step);
   const failed = step.state === "failed";
   const output = exploring(step) ? null : stepOutput(step);
   const appView = hasConnectedAppView(step);
@@ -295,6 +306,7 @@ function Step({ step }: { step: ProgressStep }) {
     <li>
       <ToolRow
         name={verb}
+        said={said || undefined}
         target={target ? looksLikePath(target) ? <ToolPath path={target} /> : target : undefined}
         meta={meta}
         state={running ? "running" : failed ? "failed" : "done"}

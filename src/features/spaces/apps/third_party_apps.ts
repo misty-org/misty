@@ -25,6 +25,7 @@ export interface CatalogApp extends AppWrap {
   size: number;
   logo: string;
   icon_render?: MarkRender;
+  icon_crop?: number;
   banner?: string;
   screenshots?: string[];
   permissions: string[];

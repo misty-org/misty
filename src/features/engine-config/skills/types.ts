@@ -3,18 +3,7 @@
 
 export type SkillSourceKind = "managed" | "local" | "builtin" | "system" | "plugin";
 
-export type SkillTargetId =
-  | "claude"
-  | "codex"
-  | "kimi"
-  | "grok"
-  | "agy"
-  | "gemini"
-  | "qoder"
-  | "qoder-cn"
-  | "qwen"
-  | "hermes"
-  | "agents";
+export type SkillTargetId = "claude" | "codex" | "grok" | "agy" | "agents";
 
 export type SkillTargetState = "off" | "synced" | "orphan";
 

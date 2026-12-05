@@ -9,6 +9,8 @@ interface SiteIconImage {
 }
 
 const VISIBLE_SHARE = 0.12;
+const COLORFUL = 0.4;
+const ART_ALPHA = 16;
 const MAX_SIDE = 64;
 const CACHE_SIZE = 256;
 const RETRY_AFTER_MS = 5 * 60 * 1000;
@@ -20,15 +22,52 @@ export function siteIconTone(pixels: ArrayLike<number>): SiteIconTone {
   for (let index = 0; index + 3 < pixels.length; index += 4) {
     if (pixels[index + 3] < 64) continue;
     drawn += 1;
-    const luminance =
-      (0.2126 * pixels[index] + 0.7152 * pixels[index + 1] + 0.0722 * pixels[index + 2]) / 255;
-    if (luminance >= 0.25) showsOnDark += 1;
-    if (luminance <= 0.75) showsOnLight += 1;
+    const red = pixels[index];
+    const green = pixels[index + 1];
+    const blue = pixels[index + 2];
+    const luminance = (0.2126 * red + 0.7152 * green + 0.0722 * blue) / 255;
+    const colorful = (Math.max(red, green, blue) - Math.min(red, green, blue)) / 255 >= COLORFUL;
+    if (colorful || luminance >= 0.25) showsOnDark += 1;
+    if (colorful || luminance <= 0.75) showsOnLight += 1;
   }
   if (!drawn) return "mixed";
   if (showsOnDark / drawn < VISIBLE_SHARE) return "dark";
   if (showsOnLight / drawn < VISIBLE_SHARE) return "light";
   return "mixed";
+}
+
+export function artBounds(pixels: ArrayLike<number>, width: number, height: number) {
+  let left = width;
+  let top = height;
+  let right = -1;
+  let bottom = -1;
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      if (pixels[(y * width + x) * 4 + 3] < ART_ALPHA) continue;
+      if (x < left) left = x;
+      if (x > right) right = x;
+      if (y < top) top = y;
+      if (y > bottom) bottom = y;
+    }
+  }
+  if (right < 0) return null;
+  return { left, top, right: right + 1, bottom: bottom + 1 };
+}
+
+function trimmed(canvas: HTMLCanvasElement, pixels: ArrayLike<number>): HTMLCanvasElement {
+  const bounds = artBounds(pixels, canvas.width, canvas.height);
+  if (!bounds) return canvas;
+  const side = Math.max(bounds.right - bounds.left, bounds.bottom - bounds.top);
+  if (side >= Math.max(canvas.width, canvas.height)) return canvas;
+  const square = document.createElement("canvas");
+  square.width = side;
+  square.height = side;
+  const context = square.getContext("2d");
+  if (!context) return canvas;
+  const left = (bounds.left + bounds.right - side) / 2;
+  const top = (bounds.top + bounds.bottom - side) / 2;
+  context.drawImage(canvas, -left, -top);
+  return square;
 }
 
 function prepared(src: string): Promise<SiteIconImage | null> {
@@ -47,7 +86,8 @@ function prepared(src: string): Promise<SiteIconImage | null> {
         if (!context) throw new Error("no canvas");
         context.drawImage(image, 0, 0, width, height);
         const { data } = context.getImageData(0, 0, width, height);
-        resolve({ src: canvas.toDataURL("image/png"), tone: siteIconTone(data) });
+        const art = trimmed(canvas, data);
+        resolve({ src: art.toDataURL("image/png"), tone: siteIconTone(data) });
       } catch {
         resolve({ src, tone: "mixed" });
       }

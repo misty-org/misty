@@ -1,4 +1,3 @@
-import { mistyCloudServer, useServerChoice } from "@/api/deployment/server_choice";
 import { isAuthPath, isSignedOutPath, routes } from "@/app/shell/routes";
 import { setupFlow, type SetupStep } from "@/features/account/setup/setup_flow";
 import { useSetupStore } from "@/features/account/setup/use_setup_store";
@@ -12,7 +11,6 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  useNotice,
 } from "@misty/ui";
 import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
@@ -20,23 +18,15 @@ import RegisterForm from "@/features/account/components/RegisterForm";
 import SignInForm from "@/features/account/components/SignInForm";
 import { ChoosePasswordScreen } from "@/features/account/setup/ChoosePasswordScreen";
 import { CloudScreen } from "@/features/account/setup/CloudScreen";
-import { OwnServerScreen } from "@/features/account/setup/OwnServerScreen";
-import { serverHost } from "@/features/account/setup/server_address";
-import {
-  ServerChoiceScreen,
-  type ServerChoiceTarget,
-} from "@/features/account/setup/ServerChoiceScreen";
 import { useSetupLinkStore } from "@/features/account/setup/setup_link_store";
-import { useServerSwitch } from "@/features/account/setup/use_server_switch";
 import { useTabSidePrompt } from "./use_tab_side_prompt";
 import { isSetupReason, setupReasonTitle, useSignInSheetStore } from "./sign_in_sheet_store";
 
-type Screen = "server" | "cloud" | "password" | "own" | "signin" | "register" | SetupStep;
+type Screen = "cloud" | "password" | "signin" | "register" | SetupStep;
 
 const screenTitle: Partial<Record<Screen, string>> = {
   cloud: "Use a sign-in link",
   password: "Choose a password",
-  own: "Your own server",
   signin: "Sign in",
   register: "Create an account",
 };
@@ -45,8 +35,6 @@ export function SignInSheet() {
   const reason = useSignInSheetStore((state) => state.reason);
   const initialEmail = useSignInSheetStore((state) => state.email);
   const close = useSignInSheetStore((state) => state.close);
-  const choice = useServerChoice((state) => state.choice);
-  const { switchToMistyCloud } = useServerSwitch();
   const linkRevision = useSetupLinkStore((state) => state.revision);
   const navigate = useNavigate();
   const location = useLocation();
@@ -56,12 +44,6 @@ export function SignInSheet() {
   const [email, setEmail] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  useNotice(screen === "server" && Boolean(error), {
-    message: error,
-    tone: "error",
-    onDismiss: () => setError(""),
-  });
-  const settingUp = useRef(false);
   const done = useRef(false);
   const handledLink = useRef(0);
   const setupReason = reason && isSetupReason(reason) ? reason : null;
@@ -100,8 +82,7 @@ export function SignInSheet() {
           ? firstSetupStep
           : linked
             ? "cloud"
-            : "server";
-    settingUp.current = start === "server" || start === "cloud";
+            : "signin";
     done.current = false;
     setScreen(start);
     setEmail(initialEmail);
@@ -130,29 +111,9 @@ export function SignInSheet() {
     if (!lastSetupStep) return setScreen(setupSteps[setupIndex + 1]);
     finish();
   };
-  const choose = (target: ServerChoiceTarget) => {
-    if (target === "own") return setScreen(target);
-    setError("");
-    setBusy(true);
-    void switchToMistyCloud()
-      .then(() => setScreen("signin"))
-      .catch((cause) => setError(cause instanceof Error ? cause.message : String(cause)))
-      .finally(() => setBusy(false));
-  };
-
-  const host =
-    choice?.mode !== "server"
-      ? ""
-      : choice.url === mistyCloudServer()
-        ? "Misty Cloud"
-        : serverHost(choice.url);
   const title = setupStep
     ? setupStepCopy[setupStep]
-    : screen === "server"
-      ? setupReasonTitle.setup
-      : screen === "signin" && settingUp.current && host
-        ? `Sign in to ${host}`
-        : (screenTitle[screen] ?? setupReasonTitle[setupReason ?? "setup"]);
+    : (screenTitle[screen] ?? setupReasonTitle[setupReason ?? "setup"]);
 
   return (
     <Dialog open={open} onOpenChange={(next) => (next || busy ? undefined : finish())}>
@@ -163,8 +124,6 @@ export function SignInSheet() {
         <DialogBody>
           {setupStep ? (
             <SetupStepBody step={setupStep} onNext={nextSetupStep} />
-          ) : screen === "server" ? (
-            <ServerChoiceScreen busy={busy} onChoose={choose} />
           ) : screen === "cloud" ? (
             <CloudScreen
               key={linkRevision}
@@ -177,8 +136,6 @@ export function SignInSheet() {
             />
           ) : screen === "password" ? (
             <ChoosePasswordScreen onBusy={setBusy} onDone={signedIn} />
-          ) : screen === "own" ? (
-            <OwnServerScreen onBusy={setBusy} onConnected={() => setScreen("signin")} />
           ) : screen === "signin" ? (
             <SignInForm
               email={email}
@@ -204,12 +161,8 @@ export function SignInSheet() {
           </DialogFooter>
         ) : (
           <DialogFooter className="justify-between">
-            {screen === "cloud" || screen === "own" ? (
-              <BackButton disabled={busy} onClick={() => setScreen("server")} />
-            ) : screen === "server" ? (
-              <Button variant="quiet" disabled={busy} onClick={() => setScreen("cloud")}>
-                Use a sign-in link
-              </Button>
+            {screen === "cloud" ? (
+              <BackButton disabled={busy} onClick={() => setScreen("signin")} />
             ) : screen === "signin" ? (
               <Button variant="quiet" onClick={() => setScreen("register")}>
                 Create account

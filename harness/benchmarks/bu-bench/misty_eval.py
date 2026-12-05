@@ -1,7 +1,7 @@
 """Run BU Bench V2 with Misty's own browser harness, scored by BU Bench's findings judge.
 
-Each task is an ordinary agent run on one of Misty's engines (Claude Code, Codex, Gemini CLI,
-...), started in Misty's debug app through its eval bridge
+Each task is an ordinary agent run on one of Misty's engines (Claude Code, Codex, Grok or
+Antigravity), started in Misty's debug app through its eval bridge
 (Misty's `src-tauri/features/browser/agent_pages/eval_bridge`). The run browses with Misty's own browser
 tools. This file saves what the judge reads in the same layout a BrowserCode run leaves, then
 scores it with the benchmark's own code, unchanged: the same task decryption, judge model,
@@ -673,7 +673,7 @@ def parse_args(argv=None):
     parser.add_argument("--bench", type=Path, default=HERE.parent / "browser-use-benchmark", help="BU Bench checkout (default: the browser-use-benchmark submodule, v2.1.1)")
     parser.add_argument("--misty", type=Path, help="The Misty checkout the debug app runs from (default: the checkout this harness is in)")
     who = parser.add_mutually_exclusive_group()
-    who.add_argument("--engine", default="claude", help="Engine id whose default agent runs the tasks (claude, codex, gemini, ...)")
+    who.add_argument("--engine", default="claude", help="Engine id whose default agent runs the tasks (claude, codex, grok, agy)")
     who.add_argument("--agent", help="A specific agent id instead of the engine's default agent")
     parser.add_argument("--model", help="Model id for the engine; the agent's default when omitted")
     parser.add_argument("--effort", choices=["low", "medium", "high", "xhigh"], help="Reasoning effort")

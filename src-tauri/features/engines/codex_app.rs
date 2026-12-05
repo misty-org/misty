@@ -82,7 +82,7 @@ use plan::{
     check_plan_item, collaboration_mode, decision_collaboration, decision_spec, plan_collaboration,
     plan_id_for, plan_title, PLAN_STALE_PREFIX,
 };
-use sandbox::{sandbox_for, writable_roots};
+use sandbox::{permission_profile, sandbox_for, writable_roots};
 
 pub(super) use questions::{answer_frame, async_answer_request, next_async_question_rpc_id};
 use questions::{async_question_cards, park_async_question, park_question, question_cards};
@@ -1399,10 +1399,14 @@ async fn open_thread(
         };
     let (method, mut params) = thread_open_request(req.session_id.as_deref());
     params["cwd"] = json!(req.workspace.to_string_lossy());
-    params["sandbox"] = json!(sandbox_for(req.permission.as_deref()));
     params["approvalPolicy"] = json!(approval_for(req.permission.as_deref()));
-    if let Some(config) = writable_roots(req) {
+    if let Some(config) = permission_profile(req) {
         params["config"] = config;
+    } else {
+        params["sandbox"] = json!(sandbox_for(req.permission.as_deref()));
+        if let Some(config) = writable_roots(req) {
+            params["config"] = config;
+        }
     }
     if codex_read_only::requested(req) {
         params["ephemeral"] = json!(true);
@@ -2277,7 +2281,8 @@ require('node:readline').createInterface({input: process.stdin}).on('line', line
     result = {};
   } else if (method === 'thread/resume' || method === 'thread/start') {
     assert.equal(params.approvalPolicy, 'never');
-    assert.equal(params.sandbox, 'workspace-write');
+    if (params.sandbox === undefined) assert.equal(params.config.default_permissions, 'misty');
+    else assert.equal(params.sandbox, 'workspace-write');
     assert.equal(params.excludeTurns, resumed ? true : undefined);
     assert.equal(params.threadId, resumed ? 'thread-123' : undefined);
     assert.equal(params.history, undefined);

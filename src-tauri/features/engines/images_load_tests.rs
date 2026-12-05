@@ -134,21 +134,3 @@ fn claude_gets_its_images_before_the_prompt_in_one_user_message() {
     );
     assert!(claude_stdin_message("hi", &[ws.outside.to_string_lossy().into()], &ws.root).is_err());
 }
-
-#[test]
-fn minimax_is_told_the_paths_to_read_after_the_prompt() {
-    let ws = workspace();
-    assert_eq!(
-        minimax_prompt_with_images(
-            "hello",
-            &["data:image/png;base64,AA".into(), " ".into()],
-            &ws.root
-        ),
-        "hello"
-    );
-    let prompt = minimax_prompt_with_images("Look  \n", &["shots/a.png".into()], &ws.root);
-    let path = ws.root.join("shots").join("a.png");
-    assert!(prompt.starts_with(&format!("Look{MINIMAX_IMAGE_MARKER}")));
-    assert!(prompt.contains(&format!("1. {}\n", path.display())));
-    assert!(prompt.contains(&format!("<image path=\"{}\"></image>", path.display())));
-}

@@ -454,7 +454,7 @@ fn write_program(path: &Path) {
 fn engines_are_found_in_settings_then_the_computer_then_mistys_folder() {
     let home = ResolveScratch::new();
     let name = format!("misty-find-{}", uuid::Uuid::new_v4().simple());
-    let misty_dir = home.root.program_dirs("kimi")[0].clone();
+    let misty_dir = home.root.program_dirs("grok")[0].clone();
     let mistys = misty_dir.join(&name);
     write_program(&mistys);
     let search = search_path_with(None, std::slice::from_ref(&misty_dir));

@@ -61,6 +61,10 @@ export interface ExploreNav {
 
 export const ExploreNavContext = createContext<ExploreNav | null>(null);
 
+export const ExploreQueryContext = createContext("");
+
+export const useExploreQuery = () => useContext(ExploreQueryContext);
+
 export function useExploreNav(): ExploreNav {
   const nav = useContext(ExploreNavContext);
   if (!nav) throw new Error("Explore's pages are drawn inside ExplorePage");

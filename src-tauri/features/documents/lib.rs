@@ -1,13 +1,16 @@
-#[cfg(target_os = "macos")]
-pub mod unix;
-#[cfg(windows)]
-pub mod windows;
+//! Documents prepared for agents: Misty reads the file it was given, and the `misty-agents` worker
+//! parses it from the bytes, so no document is ever parsed in Misty itself.
+
+use std::future::Future;
+use std::io::Read;
+use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 
-pub type WorkerProgram = fn(&str) -> Result<std::path::PathBuf, String>;
-
 pub const MAX_AGENT_DOCUMENT_BYTES: u64 = 50 * 1024 * 1024;
+pub const MAX_RESPONSE_BYTES: usize = 4 * 1024 * 1024;
+
+const PROTOCOL: u32 = 6;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -28,60 +31,74 @@ pub struct PreparedDocumentSection {
     pub text: String,
 }
 
-#[cfg(windows)]
-pub async fn prepare_document(
-    path: std::path::PathBuf,
-    worker: WorkerProgram,
-) -> Result<PreparedAgentDocument, String> {
-    tokio::task::spawn_blocking(move || {
-        let stop = std::sync::atomic::AtomicBool::new(false);
-        let value = windows::process(&path, &stop, worker)?;
-        serde_json::from_value(value["document"].clone())
-            .map_err(|_| "The document worker returned no document.".to_owned())
-    })
-    .await
-    .map_err(|_| "Document preparation stopped.".to_owned())?
+#[derive(Deserialize)]
+struct Response {
+    #[serde(default)]
+    document: Option<PreparedAgentDocument>,
+    #[serde(default)]
+    error: Option<String>,
 }
 
-#[cfg(target_os = "macos")]
-pub async fn prepare_document(
-    path: std::path::PathBuf,
-    worker: WorkerProgram,
-) -> Result<PreparedAgentDocument, String> {
-    use std::sync::{
-        atomic::{AtomicBool, Ordering},
-        Arc, OnceLock,
-    };
-
-    struct CancelOnDrop(Arc<AtomicBool>);
-    impl Drop for CancelOnDrop {
-        fn drop(&mut self) {
-            self.0.store(true, Ordering::Release);
-        }
+fn request(path: &Path) -> Result<Vec<u8>, String> {
+    let display_name = path
+        .file_name()
+        .and_then(|name| name.to_str())
+        .ok_or("Invalid document name.")?
+        .to_owned();
+    let extension = path
+        .extension()
+        .and_then(|value| value.to_str())
+        .unwrap_or("txt")
+        .to_ascii_lowercase();
+    if extension.len() > 16 || !extension.bytes().all(|c| c.is_ascii_alphanumeric()) {
+        return Err("Invalid document extension.".into());
     }
-
-    static SLOTS: OnceLock<Arc<tokio::sync::Semaphore>> = OnceLock::new();
-    let slot = SLOTS
-        .get_or_init(|| Arc::new(tokio::sync::Semaphore::new(2)))
-        .clone()
-        .try_acquire_owned()
-        .map_err(|_| "Finish an earlier document before opening another.".to_owned())?;
-    let stop = Arc::new(AtomicBool::new(false));
-    let _cancel = CancelOnDrop(stop.clone());
-    tokio::task::spawn_blocking(move || {
-        let _slot = slot;
-        let value = unix::process(&path, &stop, worker)?;
-        serde_json::from_value(value["document"].clone())
-            .map_err(|_| "The document worker returned no document.".to_owned())
-    })
-    .await
-    .map_err(|_| "Document preparation stopped.".to_owned())?
+    let file =
+        file_access::fs::File::open(path).map_err(|_| "Selected document is unavailable.")?;
+    let metadata = file.metadata().map_err(|_| "Document unavailable.")?;
+    if !metadata.is_file() {
+        return Err("Choose a regular file.".into());
+    }
+    if metadata.len() > MAX_AGENT_DOCUMENT_BYTES {
+        return Err("Input exceeds this operation's size limit.".into());
+    }
+    let mut bytes = Vec::with_capacity(metadata.len() as usize);
+    file.take(MAX_AGENT_DOCUMENT_BYTES + 1)
+        .read_to_end(&mut bytes)
+        .map_err(|_| "Could not read selected document.")?;
+    if bytes.len() as u64 > MAX_AGENT_DOCUMENT_BYTES {
+        return Err("Input exceeds this operation's size limit.".into());
+    }
+    let header = serde_json::to_vec(&serde_json::json!({
+        "protocol": PROTOCOL,
+        "displayName": display_name,
+        "extension": extension,
+    }))
+    .map_err(|_| "Could not describe the document.")?;
+    let mut input = Vec::with_capacity(4 + header.len() + bytes.len());
+    input.extend_from_slice(&(header.len() as u32).to_le_bytes());
+    input.extend_from_slice(&header);
+    input.extend_from_slice(&bytes);
+    Ok(input)
 }
 
-#[cfg(not(any(target_os = "macos", windows)))]
-pub async fn prepare_document(
-    _path: std::path::PathBuf,
-    _worker: WorkerProgram,
-) -> Result<PreparedAgentDocument, String> {
-    Err("Misty can't read documents on this system.".to_owned())
+pub async fn prepare_document<F, Fut>(
+    path: std::path::PathBuf,
+    exchange: F,
+) -> Result<PreparedAgentDocument, String>
+where
+    F: FnOnce(Vec<u8>) -> Fut,
+    Fut: Future<Output = Result<Vec<u8>, String>>,
+{
+    let input = tokio::task::spawn_blocking(move || request(&path))
+        .await
+        .map_err(|_| "Document preparation stopped.".to_owned())??;
+    let output = exchange(input).await?;
+    let response: Response = serde_json::from_slice(&output)
+        .map_err(|_| "The document worker returned no document.".to_owned())?;
+    match (response.document, response.error) {
+        (Some(document), _) => Ok(document),
+        (None, Some(error)) => Err(error),
+        (None, None) => Err("The document worker returned no document.".to_owned()),
+    }
 }

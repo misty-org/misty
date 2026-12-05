@@ -1,3 +1,4 @@
+import type { AgentProfile } from "@/shared/schemas";
 import type { DisplayCapture } from "@/features/agents/tutor/cursor/protocol";
 import type {
   LessonPayload,
@@ -161,6 +162,9 @@ export interface AiInvocationRequest {
   displayCaptures?: DisplayCapture[];
   cursor?: boolean;
   agentId?: string;
+  agentDefinition?: AgentProfile;
+  memorySpaceId?: string;
+  memoryConversationId?: string;
   taskId?: string;
   executionMode?: "user" | "agent";
   windowLabel?: string;

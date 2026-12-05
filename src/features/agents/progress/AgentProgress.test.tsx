@@ -25,22 +25,22 @@ describe("an agent's turn, step by step", () => {
     expect(container.textContent).toBe("");
   });
 
-  it("folds each run of steps behind one line naming how many it took, with notes between", async () => {
+  it("folds each run of steps behind one line saying what it did, the run being worked on open", async () => {
     show([
       tool("1", "Bash", { args: { command: "npm test" } }),
       { type: "note", text: "Tests pass. Now the docs." } as AiProgressItem,
       tool("2", "Bash", { args: { command: "ls" } }),
       tool("3", "Bash", { args: { command: "pwd" } }),
     ]);
-    expect(fold(/^1 step/)).toBeTruthy();
-    expect(fold(/^2 steps/)).toBeTruthy();
+    expect(fold(/^Ran a command/)).toBeTruthy();
+    expect(fold(/^Ran 2 commands/).getAttribute("aria-expanded")).toBe("true");
     expect(
       await screen.findByText("Tests pass. Now the docs.", {}, { timeout: 5000 }),
     ).toBeTruthy();
     const steps = screen.getAllByRole("list", { name: "Steps", hidden: true });
-    expect(fold(/^1 step/).getAttribute("aria-expanded")).toBe("false");
-    fireEvent.click(fold(/^1 step/));
-    expect(fold(/^1 step/).getAttribute("aria-expanded")).toBe("true");
+    expect(fold(/^Ran a command/).getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(fold(/^Ran a command/));
+    expect(fold(/^Ran a command/).getAttribute("aria-expanded")).toBe("true");
     expect(within(steps[0]!).getByText(/npm test/)).toBeTruthy();
   });
 
@@ -50,7 +50,7 @@ describe("an agent's turn, step by step", () => {
       tool("2", "Read", { args: { file_path: "/repo/b.ts" } }),
       tool("3", "Grep", { args: { pattern: "TODO" } }),
     ]);
-    fireEvent.click(fold(/^3 steps/));
+    expect(fold(/^Read 2 files, searched the code/)).toBeTruthy();
     expect(screen.getByText("Explored")).toBeTruthy();
     expect(screen.getByText("2 files, 1 search")).toBeTruthy();
   });
@@ -60,7 +60,7 @@ describe("an agent's turn, step by step", () => {
       tool("1", "Bash", { args: { command: "ls" } }),
       tool("2", "Bash", { state: "running", args: { command: "sleep 9" } }),
     ]);
-    expect(fold(/^1 step/)).toBeTruthy();
+    expect(fold(/^Ran a command$/)).toBeTruthy();
   });
 
   it("shows a turn that ended with its unfinished step failed and why", () => {
@@ -75,7 +75,7 @@ describe("an agent's turn, step by step", () => {
       ],
       false,
     );
-    fireEvent.click(fold(/^2 steps/));
+    fireEvent.click(fold(/^Ran a command, read a file, 2 failed/));
     expect(screen.getAllByText("Failed").length).toBe(2);
     expect(screen.getByText("missing module x")).toBeTruthy();
     expect(screen.getAllByText("This step didn't finish.").length).toBeGreaterThan(0);
@@ -89,7 +89,7 @@ describe("an agent's turn, step by step", () => {
       ],
       false,
     );
-    fireEvent.click(fold(/^1 step/));
+    fireEvent.click(fold(/^Ran a command, 1 failed/));
     expect(screen.getByText("Failed 2×")).toBeTruthy();
   });
 
@@ -99,7 +99,7 @@ describe("an agent's turn, step by step", () => {
         args: { file_path: "/repo/src/workers.rs", old_string: "a\nb", new_string: "a\nc\nd" },
       }),
     ]);
-    fireEvent.click(fold(/^1 step/));
+    expect(fold(/^Edited a file/).getAttribute("aria-expanded")).toBe("true");
     const row = screen.getByRole("list", { name: "Steps" }).querySelector("li")!;
     expect(row.textContent).toContain("workers.rs");
     expect(row.textContent).toMatch(/\+2/);
@@ -108,12 +108,32 @@ describe("an agent's turn, step by step", () => {
 
   it("opens a command's output", () => {
     show([tool("1", "Bash", { args: { command: "echo hi" }, activity: { output: "hi there" } })]);
-    fireEvent.click(fold(/^1 step/));
     const toggles = screen
       .getAllByRole("button")
       .filter((button) => button.getAttribute("aria-controls"));
     fireEvent.click(toggles.at(-1)!);
     expect(screen.getAllByText(/echo hi/).length).toBeGreaterThan(0);
+  });
+
+  it("shows a command by the description it came with", () => {
+    show([
+      tool("1", "Bash", {
+        args: { command: "ls ~/Music", description: "Look for the playlist folder" },
+      }),
+    ]);
+    expect(screen.getAllByText("Look for the playlist folder").length).toBeGreaterThan(0);
+  });
+
+  it("folds every run once the turn ends", () => {
+    show(
+      [
+        tool("1", "WebSearch", { args: { query: "aespa" } }),
+        tool("2", "WebFetch"),
+        tool("3", "WebFetch"),
+      ],
+      false,
+    );
+    expect(fold(/^Searched the web, read 2 pages$/).getAttribute("aria-expanded")).toBe("false");
   });
 
   it("says when the engine's usage limit stopped the turn", () => {

@@ -1,4 +1,3 @@
-import { copyAgentToSpace } from "@/features/agents/personal/space_agent_sync";
 import { LocalToolRejected, type LocalToolHandler } from "./host";
 import { listSpaces, spaceTargets } from "./space/routing";
 import { agentAccountId } from "@/features/agents/personal/agent_account";
@@ -48,6 +47,8 @@ const configure: LocalToolHandler = async (request) => {
   if (operation === "update" && !current) throw invalid("That agent doesn't exist.");
   const space = textOf(input.space)?.trim();
   const [target] = space ? spaceTargets(await listSpaces(request), space, "change") : [];
+  if (current && target && current.space_id !== target.id)
+    throw invalid("An agent stays in the Space it was made in.");
   const base: Partial<AgentProfile> = current ?? {};
   const name = (textOf(input.name) ?? base.name ?? "").trim();
   if (!name) throw invalid("An agent needs a name.");
@@ -67,9 +68,7 @@ const configure: LocalToolHandler = async (request) => {
     current?.id,
     current ? {} : { spaceId: target?.id },
   );
-  if (!target || saved.space_id === target.id) return { agent: saved };
-  const copy = await copyAgentToSpace(saved, target.id);
-  return { agent: saved, copied_to_space: target.id, copy_id: copy.id };
+  return { agent: saved };
 };
 
 export const agentTools: Record<string, LocalToolHandler> = {

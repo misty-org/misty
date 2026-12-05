@@ -16,8 +16,8 @@ fn only_engines_with_a_marketplace_are_accepted() {
         assert_eq!(checked_engine(&format!(" {engine} ")).unwrap(), *engine);
     }
     assert_eq!(
-        checked_engine("kimi").unwrap_err(),
-        "kimi has no plugin marketplace Misty can read."
+        checked_engine("grok").unwrap_err(),
+        "grok has no plugin marketplace Misty can read."
     );
 }
 
@@ -25,17 +25,7 @@ fn only_engines_with_a_marketplace_are_accepted() {
 fn engines_are_named_as_people_know_them() {
     assert_eq!(engine_label("claude"), "Claude Code");
     assert_eq!(engine_label("codex"), "Codex");
-    assert_eq!(engine_label("qoder"), "Qoder");
-    assert_eq!(engine_label("minimax"), "MiniMax Code");
-    assert_eq!(engine_label("gemini"), "Gemini CLI");
-    assert_eq!(engine_label("qwen"), "Qwen Code");
     assert_eq!(engine_label("other"), "The engine");
-    assert_eq!(plugin_word("qoder"), "plugins");
-    assert_eq!(plugin_word("minimax"), "plugin");
-    assert_eq!(
-        no_sources("gemini"),
-        "Gemini CLI doesn't take marketplaces from Misty."
-    );
 }
 
 #[test]
@@ -66,8 +56,8 @@ fn a_failure_says_sign_in_or_the_engines_own_words() {
         "network unreachable"
     );
     assert_eq!(
-        failure_text("qoder", &output("", "")),
-        "Qoder couldn't do this."
+        failure_text("codex", &output("", "")),
+        "Codex couldn't do this."
     );
 }
 
@@ -116,11 +106,6 @@ async fn nothing_unsafe_reaches_an_engines_command_line() {
             "That isn't a plugin Misty can remove."
         );
     }
-    assert!(install("gemini", "slack@official", None).await.is_err());
-    assert!(install("gemini", "https://gitlab.com/a/b", None)
-        .await
-        .is_err());
-    assert!(remove("qwen", "https://github.com/a/b").await.is_err());
     for source in ["", "-rf", "a b", "just-a-word", "a/b/c"] {
         assert_eq!(
             add_source("claude", source).await.unwrap_err(),
@@ -131,18 +116,4 @@ async fn nothing_unsafe_reaches_an_engines_command_line() {
         remove_source("claude", "--all").await.unwrap_err(),
         "That isn't a marketplace Misty can remove."
     );
-}
-
-#[tokio::test]
-async fn engines_without_sources_refuse_them_before_running() {
-    for engine in ["minimax", "gemini", "qwen"] {
-        assert_eq!(
-            add_source(engine, "owner/repo").await.unwrap_err(),
-            no_sources(engine)
-        );
-        assert_eq!(
-            remove_source(engine, "official").await.unwrap_err(),
-            no_sources(engine)
-        );
-    }
 }

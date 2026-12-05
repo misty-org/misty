@@ -152,16 +152,6 @@ describe("talking to the account's server", () => {
     expect(useUserStore.getState().me?.avatar_decoration).toEqual({ outline: "#123456" });
   });
 
-  it("redeems a setup key on another server", async () => {
-    net.other.mockResolvedValueOnce(json({ token: "t" }));
-    await expect(accountAPI.redeemSetupKeyOn("https://other.test", "KEY")).resolves.toEqual({
-      token: "t",
-    });
-    const [url, init] = net.other.mock.calls[0]! as [string, RequestInit];
-    expect(url).toBe("https://other.test/setup-keys/redeem");
-    expect(JSON.parse(init.body as string)).toEqual({ setup_key: "KEY" });
-  });
-
   it("reads the account through the cache, with this client's headers", async () => {
     net.cached.mockResolvedValueOnce({ id: "u1" });
     const onCached = vi.fn();

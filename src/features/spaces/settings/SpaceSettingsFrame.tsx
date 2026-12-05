@@ -10,6 +10,7 @@ import { spaceSettingsPages, type SpaceSettingsPage } from "./space_settings_pag
 const pageRows: Record<SpaceSettingsPage, { label: string; icon: LucideIcon }> = {
   overview: { label: "Overview", icon: spaceIcons.space },
   people: { label: "People", icon: UsersRound },
+  agents: { label: "Agents", icon: spaceIcons.agents },
   roles: { label: "Roles", icon: ShieldCheck },
 };
 

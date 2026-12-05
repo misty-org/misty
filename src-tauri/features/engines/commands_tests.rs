@@ -262,7 +262,7 @@ async fn answering_a_question_needs_a_live_turn() {
 fn next_turn_review(plan_id: &str) -> PlanReview {
     PlanReview {
         plan_id: plan_id.into(),
-        engine: "gemini".into(),
+        engine: "codex".into(),
         session_id: "s".into(),
         workspace_path: "/tmp/misty-commands-plan".into(),
         run_id: None,

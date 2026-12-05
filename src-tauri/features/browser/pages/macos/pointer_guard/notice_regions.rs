@@ -56,6 +56,9 @@ unsafe extern "C-unwind" fn renderer_hit_test(
     command: Sel,
     point: NSPoint,
 ) -> *mut NSView {
+    if !passes_look_only(this) {
+        return std::ptr::null_mut();
+    }
     let reaches_page = NOTICE_REGIONS.with(|regions| {
         let regions = regions.borrow();
         let Some(region) = regions

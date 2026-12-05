@@ -6,11 +6,19 @@ export interface SearchQuery {
   ask?: { agentId: string; prompt: string };
 }
 
+export const prefixes: Record<string, SearchKind> = {
+  "/": "commands",
+  "#": "space",
+  "!": "messages",
+  "~": "files",
+  ">": "web",
+};
+
 export function readQuery(raw: string, agents: { id: string; name: string }[]): SearchQuery {
   const typed = raw.trimStart();
   const first = typed[0];
-  if (first === ">" || first === "/") return { text: typed.slice(1).trim(), kind: "commands" };
-  if (first === "#") return { text: typed.slice(1).trim(), kind: "space" };
+  const narrowed = first ? prefixes[first] : undefined;
+  if (narrowed) return { text: typed.slice(1).trim(), kind: narrowed };
   if (first === "@") {
     const rest = typed.slice(1);
     const lower = rest.toLocaleLowerCase();

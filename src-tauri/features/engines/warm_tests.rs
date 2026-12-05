@@ -208,7 +208,7 @@ fn an_intent_is_claimed_once() {
 #[test]
 fn the_fingerprint_changes_with_whatever_a_warm_session_was_started_with() {
     let base = SendRequest::for_test("/w", "hi");
-    let print = |req: &SendRequest| fingerprint("kimi", "/bin/kimi", req, 0, &[]);
+    let print = |req: &SendRequest| fingerprint("grok", "/bin/grok", req, 0, &[]);
     let same = print(&base);
     assert_eq!(same, print(&SendRequest::for_test("/w", "another prompt")));
     let changed = |change: &dyn Fn(&mut SendRequest)| {
@@ -237,14 +237,14 @@ fn the_fingerprint_changes_with_whatever_a_warm_session_was_started_with() {
         changed(&|req| req.mcp_servers = Some(json!({ "b": { "url": "2" }, "a": {} }))),
         "only which servers, not their tokens"
     );
-    assert_ne!(same, fingerprint("kimi", "/bin/other", &base, 0, &[]));
-    assert_ne!(same, fingerprint("agy", "/bin/kimi", &base, 0, &[]));
-    assert_ne!(same, fingerprint("kimi", "/bin/kimi", &base, 1, &[]));
+    assert_ne!(same, fingerprint("grok", "/bin/other", &base, 0, &[]));
+    assert_ne!(same, fingerprint("agy", "/bin/grok", &base, 0, &[]));
+    assert_ne!(same, fingerprint("grok", "/bin/grok", &base, 1, &[]));
     assert_ne!(
         same,
-        fingerprint("kimi", "/bin/kimi", &base, 0, &["--x".into()])
+        fingerprint("grok", "/bin/grok", &base, 0, &["--x".into()])
     );
-    assert_ne!(key("kimi", "s"), key("kim", "is"));
+    assert_ne!(key("grok", "s"), key("gro", "ks"));
 }
 
 fn sleeper(folder: &Path) -> super::super::acp_session::SpawnedAcp {

@@ -1,9 +1,9 @@
 use super::*;
 
 pub(super) fn prepare_spreadsheet_sections(
-    path: &Path,
+    bytes: &[u8],
 ) -> APIResult<(Vec<PreparedDocumentSection>, bool)> {
-    let mut workbook = open_workbook_auto(path)
+    let mut workbook = open_workbook_auto_from_rs(Cursor::new(bytes))
         .map_err(|error| APIError::Message(format!("Could not open spreadsheet: {error}")))?;
     let sheet_names = workbook.sheet_names().to_vec();
     let truncated = sheet_names.len() > MAX_AGENT_DOCUMENT_PAGES;
@@ -41,11 +41,10 @@ pub(super) fn prepare_spreadsheet_sections(
     Ok((sections, truncated))
 }
 
-pub(super) fn prepare_csv_sections(path: &Path) -> APIResult<(Vec<PreparedDocumentSection>, bool)> {
-    let mut reader = csv::ReaderBuilder::new()
-        .flexible(true)
-        .from_path(path)
-        .map_err(|error| APIError::Message(format!("Could not open CSV: {error}")))?;
+pub(super) fn prepare_csv_sections(
+    bytes: &[u8],
+) -> APIResult<(Vec<PreparedDocumentSection>, bool)> {
+    let mut reader = csv::ReaderBuilder::new().flexible(true).from_reader(bytes);
     let mut rows = Vec::new();
     if let Ok(headers) = reader.headers() {
         rows.push(headers.iter().map(ToOwned::to_owned).collect::<Vec<_>>());

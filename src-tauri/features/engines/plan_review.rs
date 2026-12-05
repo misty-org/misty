@@ -32,9 +32,6 @@ pub enum PlanApproval {
         limitations: &'static str,
     },
     Legacy,
-    Unavailable {
-        reason: &'static str,
-    },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

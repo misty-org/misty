@@ -32,8 +32,7 @@ tantivy = { version = "0.26.2", default-features = false, features = ["mmap", "l
 # Live changes to a source on this computer (CC0/Artistic-2.0/MIT).
 notify = { version = "6", default-features = false, features = ["macos_fsevent"] }
 # Text inside Word documents (MIT) and PDFs (MIT).
-zip = { version = "4", default-features = false, features = ["deflate"] }
-pdf-extract = "0.9"
+readers = { path = "../readers" }
 # Cloud storage and network shares without mounting them: S3 and S3-compatible stores, Google Cloud
 # Storage, Azure Blob, Google Drive, OneDrive, Dropbox and WebDAV (Apache-2.0).
 opendal = { version = "0.54", default-features = false, features = ["services-s3", "services-gcs", "services-azblob", "services-gdrive", "services-onedrive", "services-dropbox", "services-webdav"] }

@@ -1,6 +1,5 @@
+import { readDeviceHeaders } from "@/api/client/device_headers";
 import { readAPISessionGeneration } from "@/api/client/session";
-import { invoke } from "@/shared/platform/native_invoke";
-import { hasTauriInternals } from "@/shared/platform/tauri";
 import { assertStableSpaceAccount, spaceRequest, SpaceRequestError } from "./api";
 import { downloadProtectedFile, fetchProtectedBlob } from "./protected_download";
 import type { SpaceRequestInit } from "./space_request_types";
@@ -30,30 +29,7 @@ const spacePath = (spaceId: string) => `/spaces/${encodeURIComponent(spaceId)}/a
 const artifactPath = (spaceId: string, id: string) =>
   `${spacePath(spaceId)}/${encodeURIComponent(id)}`;
 
-let deviceHeaders: Promise<Record<string, string>> | null = null;
-
-function readDeviceHeaders(): Promise<Record<string, string>> {
-  if (!hasTauriInternals()) return Promise.resolve({});
-  const found = (deviceHeaders ??= invoke<{ id: string; name: string } | null>(
-    "server_device",
-  ).then<Record<string, string>, Record<string, string>>(
-    (device): Record<string, string> => {
-      if (!device?.id) {
-        deviceHeaders = null;
-        return {};
-      }
-      return {
-        "X-Misty-Device": device.id,
-        "X-Misty-Device-Name": encodeURIComponent(device.name),
-      };
-    },
-    () => {
-      deviceHeaders = null;
-      return {};
-    },
-  ));
-  return found;
-}
+export { readDeviceHeaders };
 
 const knownFailures: Record<string, string> = {
   storage_limit: "This Space is out of storage. Delete some artifacts or versions to make room.",

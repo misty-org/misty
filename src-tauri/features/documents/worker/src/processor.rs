@@ -1,10 +1,11 @@
+use std::io::{Cursor, Read};
+#[cfg(test)]
 use std::{
     fs,
-    io::Read,
     path::{Path, PathBuf},
 };
 
-use calamine::{open_workbook_auto, Reader};
+use calamine::{open_workbook_auto_from_rs, Reader};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 use zip::ZipArchive;
@@ -39,62 +40,61 @@ pub struct PreparedDocumentSection {
     pub text: String,
 }
 
-pub fn prepare_document_sync(path_value: &str) -> APIResult<PreparedAgentDocument> {
-    let path = PathBuf::from(path_value);
-    let metadata = fs::metadata(&path).map_err(|error| {
-        APIError::Message(format!(
-            "Could not inspect document {}: {error}",
-            path.display()
-        ))
-    })?;
-    if !metadata.is_file() {
-        return Err(APIError::Message(
-            "Document intelligence requires a file.".to_owned(),
-        ));
-    }
-    if metadata.len() > MAX_AGENT_DOCUMENT_BYTES {
+pub fn prepare_document(
+    bytes: &[u8],
+    extension: &str,
+    display_name: &str,
+) -> APIResult<PreparedAgentDocument> {
+    if bytes.len() as u64 > MAX_AGENT_DOCUMENT_BYTES {
         return Err(APIError::Message(format!(
             "Document exceeds the {} MiB agent limit.",
             MAX_AGENT_DOCUMENT_BYTES / (1024 * 1024)
         )));
     }
-    let display_name = path
-        .file_name()
-        .and_then(|value| value.to_str())
-        .unwrap_or("document")
-        .to_owned();
-    let extension = path
-        .extension()
-        .and_then(|value| value.to_str())
-        .unwrap_or("")
-        .to_ascii_lowercase();
+    let extension = extension.to_ascii_lowercase();
     let mime_type = document_mime(&extension).to_owned();
     let (mut sections, mut truncated) = match extension.as_str() {
-        "pdf" => prepare_pdf(&path)?,
-        "docx" => prepare_docx_sections(&path)?,
-        "pptx" => prepare_zip_sections(&path, "slide")?,
-        "xlsx" | "ods" => prepare_spreadsheet_sections(&path)?,
-        "csv" => prepare_csv_sections(&path)?,
+        "pdf" => prepare_pdf(bytes)?,
+        "docx" => prepare_docx_sections(bytes)?,
+        "pptx" => prepare_zip_sections(bytes, "slide")?,
+        "xlsx" | "ods" => prepare_spreadsheet_sections(bytes)?,
+        "csv" => prepare_csv_sections(bytes)?,
         "png" | "jpg" | "jpeg" | "webp" | "gif" | "bmp" | "tif" | "tiff" => {
             return Err(APIError::Message(
                 "unsupported_content: image files do not contain supported native text".to_owned(),
             ))
         }
-        _ => prepare_text_sections(&path)?,
+        _ => prepare_text_sections(bytes)?,
     };
     truncated |= cap_document_text(&mut sections);
     Ok(PreparedAgentDocument {
         document_id: format!("document_{}", Uuid::new_v4().simple()),
-        display_name,
+        display_name: display_name.to_owned(),
         mime_type,
-        size_bytes: metadata.len(),
+        size_bytes: bytes.len() as u64,
         sections,
         truncated,
     })
 }
 
-fn prepare_pdf(path: &Path) -> APIResult<(Vec<PreparedDocumentSection>, bool)> {
-    let pages = std::panic::catch_unwind(|| pdf_extract::extract_text_by_pages(path))
+#[cfg(test)]
+pub(crate) fn prepare_document_sync(path_value: &str) -> APIResult<PreparedAgentDocument> {
+    let path = Path::new(path_value);
+    let bytes = fs::read(path)
+        .map_err(|error| APIError::Message(format!("Could not read document: {error}")))?;
+    let extension = path
+        .extension()
+        .and_then(|value| value.to_str())
+        .unwrap_or("");
+    let name = path
+        .file_name()
+        .and_then(|value| value.to_str())
+        .unwrap_or("document");
+    prepare_document(&bytes, extension, name)
+}
+
+fn prepare_pdf(bytes: &[u8]) -> APIResult<(Vec<PreparedDocumentSection>, bool)> {
+    let pages = std::panic::catch_unwind(|| pdf_extract::extract_text_from_mem_by_pages(bytes))
         .map_err(|_| APIError::Message("PDF page extraction failed safely.".to_owned()))?
         .map_err(|error| APIError::Message(format!("Could not extract PDF pages: {error}")))?;
     let truncated = pages.len() > MAX_AGENT_DOCUMENT_PAGES;
@@ -118,10 +118,8 @@ fn prepare_pdf(path: &Path) -> APIResult<(Vec<PreparedDocumentSection>, bool)> {
     Ok((sections, truncated))
 }
 
-fn prepare_text_sections(path: &Path) -> APIResult<(Vec<PreparedDocumentSection>, bool)> {
-    let bytes = fs::read(path)
-        .map_err(|error| APIError::Message(format!("Could not read document: {error}")))?;
-    let text = String::from_utf8_lossy(&bytes);
+fn prepare_text_sections(bytes: &[u8]) -> APIResult<(Vec<PreparedDocumentSection>, bool)> {
+    let text = String::from_utf8_lossy(bytes);
     let lines: Vec<&str> = text.lines().collect();
     let mut sections = Vec::new();
     for (chunk_index, chunk) in lines.chunks(500).take(MAX_AGENT_DOCUMENT_PAGES).enumerate() {

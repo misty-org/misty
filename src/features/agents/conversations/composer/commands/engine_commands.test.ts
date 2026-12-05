@@ -63,7 +63,6 @@ function scope(extra: Partial<CommandScope> = {}): CommandScope {
     folder: "/work",
     messages: [],
     working: false,
-    openHistory: vi.fn(),
     stop: vi.fn(async () => undefined),
     plan: vi.fn(async (typed: string) => typed.replace(/^\/plan\s*/, "") || undefined),
     ...extra,

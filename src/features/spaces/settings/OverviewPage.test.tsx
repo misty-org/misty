@@ -15,6 +15,7 @@ const editor = vi.hoisted(() => ({
     uploadPicture: (png: Blob, url: string) => Promise<void>;
     saveOutline: (outline: string | null) => Promise<void>;
     showOutline: (outline: string | null) => void;
+    removePicture?: () => Promise<void>;
   },
   open: vi.fn(),
 }));
@@ -139,23 +140,20 @@ describe("a Space's overview", () => {
     });
   });
 
-  it("opens the picture editor and removes the picture", async () => {
+  it("opens the picture editor, which removes the picture", async () => {
     api.removeSpacePicture.mockResolvedValue(undefined);
     show();
-    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    fireEvent.click(screen.getByRole("button", { name: "Edit Space picture" }));
     expect(editor.open).toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: "Remove" }));
-    await waitFor(() => expect(api.removeSpacePicture).toHaveBeenCalledWith("s1"));
-    await waitFor(() => expect(load).toHaveBeenCalledWith({ force: true }));
+    await editor.options!.removePicture!();
+    expect(api.removeSpacePicture).toHaveBeenCalledWith("s1");
+    expect(load).toHaveBeenCalledWith({ force: true });
   });
 
-  it("says why the picture wasn't removed", async () => {
+  it("hands the editor the reason the picture wasn't removed", async () => {
     api.removeSpacePicture.mockRejectedValue(new Error("Too busy"));
     show();
-    fireEvent.click(screen.getByRole("button", { name: "Remove" }));
-    await waitFor(() =>
-      expect(notices.notify).toHaveBeenCalledWith({ message: "Too busy", tone: "error" }),
-    );
+    await expect(editor.options!.removePicture!()).rejects.toThrow("Too busy");
   });
 
   it("saves a new picture and outline onto the Space", async () => {

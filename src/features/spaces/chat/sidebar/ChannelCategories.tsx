@@ -80,11 +80,13 @@ export function ChannelHeadingTools(props: {
               <MenuItem icon={Plus} label="Create channel" onSelect={() => setCreating(true)} />
               {category ? (
                 <>
-                  <MenuItem
-                    icon={Settings}
-                    label="Edit category"
-                    onSelect={() => setDialog("edit")}
-                  />
+                  {category.default ? null : (
+                    <MenuItem
+                      icon={Settings}
+                      label="Edit category"
+                      onSelect={() => setDialog("edit")}
+                    />
+                  )}
                   {moves?.up !== undefined || moves?.down !== undefined ? <MenuSeparator /> : null}
                   {moves?.up !== undefined ? (
                     <MenuItem icon={ArrowUp} label="Move up" onSelect={() => move(moves.up!)} />
@@ -96,8 +98,21 @@ export function ChannelHeadingTools(props: {
                       onSelect={() => move(moves.down!)}
                     />
                   ) : null}
-                  <MenuSeparator />
-                  <MenuItem icon={Trash2} label="Delete category" danger onSelect={remove} />
+                  {category.default ? (
+                    <>
+                      <MenuSeparator />
+                      <MenuItem
+                        icon={FolderPlus}
+                        label="Create category"
+                        onSelect={() => setDialog("create")}
+                      />
+                    </>
+                  ) : (
+                    <>
+                      <MenuSeparator />
+                      <MenuItem icon={Trash2} label="Delete category" danger onSelect={remove} />
+                    </>
+                  )}
                 </>
               ) : (
                 <MenuItem
@@ -191,13 +206,15 @@ type CategorySectionProps = {
   keepShown: (string | null | undefined)[];
   className?: string;
   listClassName?: string;
+  before?: ReactNode;
+  after?: ReactNode;
   row(conversation: SpaceConversation): ReactNode;
   onCreated(conversation: SpaceConversation): void;
 };
 
 export function ChannelCategorySection(props: CategorySectionProps) {
   const manage = useCanManageChannels(props.spaceId);
-  if (!manage && !props.group.channels.length) return null;
+  if (!manage && !props.group.channels.length && !props.before) return null;
   return <CategorySection {...props} manage={manage} />;
 }
 
@@ -237,6 +254,7 @@ function CategorySection(props: CategorySectionProps & { manage: boolean }) {
           onCreated={props.onCreated}
         />
       </NavGroupHeading>
+      {collapsed ? null : props.before}
       <ChannelList
         spaceId={props.spaceId}
         categoryId={category.id}
@@ -245,6 +263,7 @@ function CategorySection(props: CategorySectionProps & { manage: boolean }) {
         className={props.listClassName}
         row={props.row}
       />
+      {collapsed ? null : props.after}
     </section>
   );
 }
@@ -255,6 +274,7 @@ export function ChannelCategoryList(props: {
   keepShown: (string | null | undefined)[];
   className?: string;
   sectionClassName?: string;
+  slots?(category: SpaceChannelCategory): { before?: ReactNode; after?: ReactNode };
   row(conversation: SpaceConversation): ReactNode;
   onCreated(conversation: SpaceConversation): void;
 }) {
@@ -288,6 +308,8 @@ export function ChannelCategoryList(props: {
           keepShown={props.keepShown}
           className={props.sectionClassName}
           listClassName={props.sectionClassName}
+          before={props.slots?.(group.category).before}
+          after={props.slots?.(group.category).after}
           row={props.row}
           onCreated={props.onCreated}
         />

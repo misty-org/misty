@@ -1,4 +1,4 @@
-use std::sync::OnceLock;
+use std::{cell::Cell, sync::OnceLock};
 
 use objc::runtime::{Class, Object, Sel, BOOL};
 use objc::{msg_send, sel, sel_impl};
@@ -11,6 +11,10 @@ const UTF8: usize = 4;
 
 static ADD_USER_SCRIPT: OnceLock<usize> = OnceLock::new();
 
+thread_local! {
+    static WITHOUT_TAURI: Cell<bool> = const { Cell::new(false) };
+}
+
 type AddUserScript = unsafe extern "C-unwind" fn(&Object, Sel, *mut Object);
 
 pub(super) unsafe fn install() {
@@ -22,6 +26,25 @@ pub(super) unsafe fn install() {
         None,
         &ADD_USER_SCRIPT,
     );
+}
+
+pub(crate) fn without_tauri_scripts<T>(make: impl FnOnce() -> T) -> T {
+    let before = WITHOUT_TAURI.with(|flag| flag.replace(true));
+    let made = make();
+    WITHOUT_TAURI.with(|flag| flag.set(before));
+    made
+}
+
+fn tauri_script(source: &str) -> bool {
+    source.contains("__TAURI") || source.contains("isTauri")
+}
+
+unsafe fn dropped(script: *mut Object) -> bool {
+    if !WITHOUT_TAURI.with(Cell::get) {
+        return false;
+    }
+    let source: *mut Object = msg_send![script, source];
+    text_of(source).is_some_and(|source| tauri_script(&source))
 }
 
 fn writable_ipc(source: &str) -> Option<String> {
@@ -58,6 +81,9 @@ unsafe extern "C-unwind" fn add_user_script(
         return;
     };
     let call = std::mem::transmute::<usize, AddUserScript>(implementation);
+    if !script.is_null() && dropped(script) {
+        return;
+    }
     let fresh = if script.is_null() {
         None
     } else {
@@ -74,7 +100,21 @@ unsafe extern "C-unwind" fn add_user_script(
 
 #[cfg(test)]
 mod tests {
-    use super::writable_ipc;
+    use super::{tauri_script, writable_ipc};
+
+    #[test]
+    fn tauri_scripts_are_told_apart() {
+        assert!(tauri_script(
+            "Object.defineProperty(window, 'isTauri', { value: true });"
+        ));
+        assert!(tauri_script(
+            "Object.defineProperty(window.__TAURI_INTERNALS__, 'invoke', {})"
+        ));
+        assert!(!tauri_script(
+            "Object.defineProperty(window, 'ipc', { value: Object.freeze({}) });"
+        ));
+        assert!(!tauri_script("window.__mistyAppRelay = () => {};"));
+    }
 
     #[test]
     fn wry_ipc_bridge_becomes_writable() {

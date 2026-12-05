@@ -3,6 +3,7 @@ function findOpaqueBrowserPageAncestors(root: ParentNode = document): HTMLElemen
   for (const host of root.querySelectorAll<HTMLElement>(
     "[data-browser-page-host][data-browser-page-presented]",
   )) {
+    if (host.closest("[data-web-preview]")) continue;
     const rect = host.getBoundingClientRect();
     if (!rect.width || !rect.height) continue;
     for (let node: HTMLElement | null = host; node; node = node.parentElement) {

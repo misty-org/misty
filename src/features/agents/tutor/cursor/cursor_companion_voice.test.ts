@@ -68,8 +68,8 @@ vi.mock("./companion_conversation", () => ({
 vi.mock("@tauri-apps/api/window", () => ({
   getCurrentWindow: () => ({ show: async () => undefined, setFocus: async () => undefined }),
 }));
-vi.mock("@tauri-apps/plugin-opener", () => ({
-  openUrl: vi.fn(async (url: string) => {
+vi.mock("@/shared/platform/open_external_link", () => ({
+  openExternalLink: vi.fn(async (url: string) => {
     host.opened.push(url);
   }),
 }));

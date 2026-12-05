@@ -46,9 +46,7 @@ import { useChatFolder } from "@/features/agents/shared-folders/chat_folder";
 import { runComposerCommand } from "@/features/agents/conversations/composer/commands/engine_commands";
 import { CommandReportDialog } from "@/features/agents/conversations/composer/commands/CommandReportDialog";
 import { EngineQueueChips } from "./engine/EngineQueueChips";
-import { EngineHistoryDialog } from "./engine/EngineHistoryDialog";
 import { useEngineQueue } from "./engine/engine_queue";
-import { syncChat } from "./engine/engine_session_import";
 import { localChats, markStoredChats } from "@/features/agents/conversations/state/local_chats";
 export type { AgentVoiceControl } from "./use_conversation_voice";
 import { conversationClass } from "./conversation_class";
@@ -103,7 +101,6 @@ export function AgentWorkspaceConversation({
   }, [initialDraft]);
   const [reply, setReply] = useState("");
   const [replyMine, setReplyMine] = useState(false);
-  const [historyOpen, setHistoryOpen] = useState(false);
   const [loadingOlder, setLoadingOlder] = useState(false);
   const loadingOlderRef = useRef(false);
   const lastAutoScrolledConversation = useRef("");
@@ -288,7 +285,6 @@ export function AgentWorkspaceConversation({
           messages: conversation?.messages ?? [],
           working: shownWorking,
           newChat: onNewChat,
-          openHistory: () => setHistoryOpen(true),
           stop: async () => {
             await useMistyStore.getState().cancelResponse?.();
           },
@@ -439,15 +435,6 @@ export function AgentWorkspaceConversation({
         )}
         <RunStatusStrip conversationId={conversation?.id} messages={conversation?.messages} />
         <CommandReportDialog />
-        {agent?.engine && agent.engine !== mistyEngine ? (
-          <EngineHistoryDialog
-            open={historyOpen}
-            onOpenChange={setHistoryOpen}
-            engine={agent.engine}
-            agentId={agent.id}
-            conversationId={conversation?.id}
-          />
-        ) : null}
         <PermissionDock agentId={agent?.id} />
         <AgentReplyTarget
           agentName={agent?.name || "Misty"}
@@ -468,13 +455,6 @@ export function AgentWorkspaceConversation({
           working={shownWorking}
           send={() => void send()}
           reportError={reportError}
-          onOpenHistory={() => setHistoryOpen(true)}
-          onSync={() => {
-            if (!conversation?.id) return;
-            void syncChat(conversation.id).catch((error: unknown) =>
-              reportError(error instanceof Error ? error.message : String(error)),
-            );
-          }}
           status={
             <>
               <EngineQueueChips

@@ -115,7 +115,7 @@ fn codex_puts_the_name_first_and_takes_no_headers() {
 #[test]
 fn a_bad_name_engine_command_address_or_key_is_refused() {
     assert_eq!(
-        refused(&request("gemini", "x", stdio("a", &[]))),
+        refused(&request("grok", "x", stdio("a", &[]))),
         "This agent can't add servers from Misty."
     );
     for name in ["", "-x", "has space", "dot.name", &"a".repeat(65)] {
@@ -160,7 +160,7 @@ fn removing_names_the_scope_claude_needs() {
         ("codex", vec!["mcp", "remove", "files"])
     );
     assert_eq!(
-        remove_command("qwen", "x").unwrap_err().message,
+        remove_command("grok", "x").unwrap_err().message,
         "This agent can't remove servers from Misty."
     );
     assert_eq!(

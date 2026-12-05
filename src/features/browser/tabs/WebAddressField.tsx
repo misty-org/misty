@@ -5,6 +5,7 @@ import { Input, SuggestionItem, SuggestionList } from "@misty/ui";
 import { SiteIcon } from "@/features/browser/webviews/SiteIcon";
 import { looksLikeAddress, pageLabel, shownAddress, webAddress } from "./web_address";
 import { fetchSuggestions, type SearchSuggestion } from "./web_search";
+import { isPreviewTab } from "./web_preview_ids";
 import { useWebTabs } from "./web_tab_store";
 
 type Suggestion =
@@ -132,7 +133,13 @@ export function WebAddressField(props: {
 
   const open: Suggestion[] = typed
     ? Object.values(tabs)
-        .filter((tab) => tab.id !== tabId && web(tab.url) && matches(typed, tab.url, tab.title))
+        .filter(
+          (tab) =>
+            tab.id !== tabId &&
+            !isPreviewTab(tab.id) &&
+            web(tab.url) &&
+            matches(typed, tab.url, tab.title),
+        )
         .map((tab) => ({ kind: "tab", id: tab.id, url: tab.url, title: tab.title }))
     : [];
   const suggestions = rank(typed, open, history, remote);

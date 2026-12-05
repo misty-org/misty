@@ -18,6 +18,7 @@ let disposed = false;
 const fire = (name: string, payload: unknown) => listeners.get(`misty://${name}`)!({ payload });
 
 beforeEach(async () => {
+  document.elementFromPoint = () => null;
   disposed = false;
   shortcut.mockReset();
   await Promise.all(listenBrowserInteractionEvents({ isDisposed: () => disposed }));

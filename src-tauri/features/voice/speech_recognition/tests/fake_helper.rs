@@ -1,24 +1,19 @@
 use std::collections::HashMap;
-use std::io::{BufReader, Write};
+use std::io::{BufReader, Read, Write};
 use std::path::{Path, PathBuf};
-use std::process::Command;
 use std::sync::{Arc, Mutex};
+
+use agents_link::{ChannelReader, ChannelWriter, Link, Priority, Service};
 
 use voice_speech::protocol::{
     bytes_to_samples, read_frame, samples_to_bytes, write_frame, Answer, Call, Message, Request,
 };
 use voice_speech::{
-    decode_file, reason, recognize_file, recognize_samples, resample, use_helper, Hearing,
+    decode_file, reason, recognize_file, recognize_samples, resample, use_worker, Hearing,
     HearingEvent, HearingFamily, HearingSpec, Phrase, Recognizer, VadSpec, SAMPLE_RATE,
 };
 
-const FAKE: &str = "MISTY_FAKE_SPEECH_HELPER";
-
 fn main() {
-    if std::env::var_os(FAKE).is_some() {
-        serve();
-        return;
-    }
     let tests: &[(&str, fn())] = &[
         (
             "without_a_helper_nothing_opens",
@@ -100,11 +95,8 @@ fn phrase(text: String, start: f64) -> Phrase {
     }
 }
 
-fn serve() {
-    let stdin = std::io::stdin();
-    let mut input = BufReader::new(stdin.lock());
-    let stdout = std::io::stdout();
-    let mut output = stdout.lock();
+fn serve(input: impl Read, mut output: impl Write) {
+    let mut input = BufReader::new(input);
     let mut next = 7;
     let mut forgotten: Vec<u64> = Vec::new();
     let mut opened: HashMap<u64, String> = HashMap::new();
@@ -137,14 +129,9 @@ fn serve() {
                 let phrases = vec![phrase(text, 0.0)];
                 reply(&mut output, id, Ok(Answer::Phrases { phrases }), &[]);
             }
-            Request::RecognizeFile {
-                recognizer, path, ..
-            } => {
-                let name = path
-                    .file_name()
-                    .and_then(|name| name.to_str())
-                    .unwrap_or("");
-                match name {
+            Request::RecognizeFile { recognizer, .. } => {
+                let name = String::from_utf8_lossy(&payload).into_owned();
+                match name.as_str() {
                     "missing.wav" => reply(&mut output, id, Err(reason("file")), &[]),
                     "odd.wav" => reply(&mut output, id, Ok(Answer::Done), &[]),
                     "forgotten.wav" => {
@@ -161,9 +148,9 @@ fn serve() {
                     }
                 }
             }
-            Request::DecodeFile { path } => match path.file_name().and_then(|name| name.to_str()) {
-                Some("crash.wav") => return,
-                Some("odd.wav") => reply(&mut output, id, Ok(Answer::Done), &[]),
+            Request::DecodeFile { .. } => match String::from_utf8_lossy(&payload).as_ref() {
+                "crash.wav" => return,
+                "odd.wav" => reply(&mut output, id, Ok(Answer::Done), &[]),
                 _ => {
                     let samples = samples_to_bytes(&[0.5, -0.5, 0.25]);
                     reply(&mut output, id, Ok(Answer::Samples), &samples);
@@ -224,11 +211,32 @@ fn serve() {
     }
 }
 
-fn helper() -> Result<Command, String> {
-    let program = std::env::current_exe().map_err(|error| error.to_string())?;
-    let mut command = Command::new(program);
-    command.env(FAKE, "1");
-    Ok(command)
+fn connect(priority: Priority) -> Result<(ChannelReader, ChannelWriter), String> {
+    static LINK: Mutex<Option<Arc<Link>>> = Mutex::new(None);
+    let mut link = LINK.lock().unwrap();
+    if link.is_none() {
+        let (worker_in, misty_in) = std::io::pipe().unwrap();
+        let (misty_out, worker_out) = std::io::pipe().unwrap();
+        std::thread::spawn(move || {
+            agents_link::serve(worker_in, worker_out, |service, _, reader, writer| {
+                assert_eq!(service, Service::Hearing);
+                serve(reader, writer);
+            });
+        });
+        *link = Some(Link::new(misty_in, misty_out, || {}).unwrap());
+    }
+    link.as_ref()
+        .unwrap()
+        .open(Service::Hearing, priority)
+        .map_err(|error| error.to_string())
+}
+
+fn recording(name: &str) -> PathBuf {
+    let folder = std::env::temp_dir().join(format!("misty-hearing-fake-{}", std::process::id()));
+    std::fs::create_dir_all(&folder).unwrap();
+    let path = folder.join(name);
+    std::fs::write(&path, name).unwrap();
+    path
 }
 
 fn spec() -> HearingSpec {
@@ -262,9 +270,9 @@ fn without_a_helper_nothing_opens() {
         Recognizer::open(&spec(), None).err(),
         Some(reason("failed"))
     );
-    assert_eq!(decode_file(Path::new("/x.wav")), Err(reason("failed")));
+    assert_eq!(decode_file(&recording("x.wav")), Err(reason("failed")));
     assert_eq!(resample(&[1.0, 2.0], 48_000), vec![1.0, 2.0]);
-    use_helper(helper);
+    use_worker(connect);
 }
 
 fn a_recognizer_opens_once_and_hears_samples() {
@@ -288,7 +296,7 @@ fn a_failed_recognition_is_an_empty_phrase_in_place() {
 
 fn files_and_samples_come_back_as_phrases() {
     let recognizer = Recognizer::open(&spec(), None).unwrap();
-    let phrases = recognize_file(&recognizer, &vad(), Path::new("/tmp/talk.wav")).unwrap();
+    let phrases = recognize_file(&recognizer, &vad(), &recording("talk.wav")).unwrap();
     assert_eq!(phrases.len(), 2);
     assert!(phrases[0].text.starts_with("talk.wav on "));
     assert_eq!(
@@ -296,7 +304,7 @@ fn files_and_samples_come_back_as_phrases() {
         Err(reason("file"))
     );
     assert_eq!(
-        recognize_file(&recognizer, &vad(), Path::new("/odd.wav")),
+        recognize_file(&recognizer, &vad(), &recording("odd.wav")),
         Err(reason("failed"))
     );
     let phrases = recognize_samples(&recognizer, &vad(), &[0.1; 3]).unwrap();
@@ -306,10 +314,10 @@ fn files_and_samples_come_back_as_phrases() {
 
 fn decoding_a_file_returns_its_samples() {
     assert_eq!(
-        decode_file(Path::new("/voice.wav")),
+        decode_file(&recording("voice.wav")),
         Ok(vec![0.5, -0.5, 0.25])
     );
-    assert_eq!(decode_file(Path::new("/odd.wav")), Err(reason("file")));
+    assert_eq!(decode_file(&recording("odd.wav")), Err(reason("file")));
 }
 
 fn resampling_skips_the_helper_at_its_own_rate() {
@@ -333,7 +341,7 @@ fn a_dropped_recognizer_is_forgotten() {
     let handle: u64 = handle.rsplit(' ').next().unwrap().parse().unwrap();
     drop(first);
     let second = Recognizer::open(&spec(), None).unwrap();
-    let report = recognize_file(&second, &vad(), Path::new("/forgotten.wav")).unwrap();
+    let report = recognize_file(&second, &vad(), &recording("forgotten.wav")).unwrap();
     assert!(
         report[0].text.contains(&handle.to_string()),
         "{}",
@@ -395,11 +403,11 @@ fn a_closed_hearing_takes_nothing_more() {
 fn a_helper_that_stops_fails_its_calls_and_starts_again() {
     let recognizer = Recognizer::open(&spec(), None).unwrap();
     let before = recognizer.recognize(&[0.0], 0.0).text;
-    assert_eq!(decode_file(Path::new("/crash.wav")), Err(reason("failed")));
+    assert_eq!(decode_file(&recording("crash.wav")), Err(reason("failed")));
     let after = recognizer.recognize(&[0.0], 0.0).text;
     assert!(after.starts_with("1 samples on "), "{after}");
     assert_eq!(
-        decode_file(Path::new("/voice.wav")),
+        decode_file(&recording("voice.wav")),
         Ok(vec![0.5, -0.5, 0.25])
     );
     assert!(!before.is_empty());
@@ -414,7 +422,7 @@ fn a_helper_that_stops_while_closing_still_closes() {
     hearing.close();
     assert_eq!(taken(&heard), vec![HearingEvent::Closed]);
     assert_eq!(
-        decode_file(Path::new("/voice.wav")),
+        decode_file(&recording("voice.wav")),
         Ok(vec![0.5, -0.5, 0.25])
     );
     let again = recognizer.recognize(&[0.0; 3], 0.0).text;

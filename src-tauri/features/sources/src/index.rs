@@ -226,7 +226,7 @@ impl ContentJob {
                 let kind = text::kind_of(&record.name);
                 if source.contents && kind != text::Kind::None && record.size <= text::MOST_FILE {
                     if let Ok(bytes) = provider.read_range(&record.path, 0, record.size).await {
-                        if let Some(body) = text::extract(&record.name, &bytes) {
+                        if let Some(body) = text::extract(&record.name, bytes).await {
                             sources
                                 .content()
                                 .put(&self.source, &record.path, &record.name, &body)

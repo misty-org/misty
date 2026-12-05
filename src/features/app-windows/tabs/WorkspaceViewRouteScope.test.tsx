@@ -165,6 +165,7 @@ describe("WorkspaceTabRouteScope", () => {
     expect(container.querySelector('[data-focus="second"]')?.textContent).toBe("false");
   });
   it("keeps a tab's links and navigators still while only the app route changes", async () => {
+    useWorkspaceStore.getState().newTab();
     const tab = dockTreeViews(useWorkspaceStore.getState().layout.root)[0];
     let renders = 0;
     let goOuter: (to: string) => void = () => undefined;

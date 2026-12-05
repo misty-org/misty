@@ -16,7 +16,6 @@ export interface CommandScope {
   messages: GlobalAiMessage[];
   working: boolean;
   newChat?(): void;
-  openHistory(): void;
   stop(): Promise<void>;
   plan(typed: string): Promise<string | undefined>;
 }

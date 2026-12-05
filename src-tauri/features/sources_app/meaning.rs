@@ -1,7 +1,7 @@
 //! Search by meaning over places marked for content, on the text and picture models the person
 //! turned on in Explore (`crate::models`). The content job hands each text it reads and each picture
 //! (`sources::meaning`); one worker thread cuts a text into passages and embeds them, and embeds a
-//! picture once per content id, in the `misty-models` helper, keeping the vectors in the place's own
+//! picture once per content id, in the `misty-agents` worker, keeping the vectors in the place's own
 //! `meaning.db` beside its `source.db`, under the model they came from. Search embeds what was
 //! typed and ranks by cosine over every vector, brute force; a model turned off or changed leaves
 //! its vectors unread, and they are dropped when the place is read again. Placeholders never reach

@@ -38,6 +38,27 @@ export function wordsMatch(query: string, ...texts: (string | undefined)[]) {
   return words.every((word) => haystack.includes(word));
 }
 
+export function matching<T>(
+  items: readonly T[],
+  query: string,
+  texts: (item: T) => (string | null | undefined)[],
+): T[] {
+  if (!query.trim()) return [...items];
+  return items.filter((item) => wordsMatch(query, ...texts(item).map((text) => text ?? "")));
+}
+
+export function sortedApps<T extends { name: string; maker: string }>(
+  items: readonly T[],
+  sort: ExploreSort,
+): T[] {
+  if (sort === "name") return [...items].sort((a, b) => a.name.localeCompare(b.name));
+  if (sort === "maker")
+    return [...items].sort(
+      (a, b) => a.maker.localeCompare(b.maker) || a.name.localeCompare(b.name),
+    );
+  return [...items];
+}
+
 export function sorted<T extends ListingEntry>(items: readonly T[], sort: ExploreSort): T[] {
   const byRank = (a: T, b: T) => (b.rank ?? 0) - (a.rank ?? 0) || a.name.localeCompare(b.name);
   const order =
@@ -50,6 +71,7 @@ export function sorted<T extends ListingEntry>(items: readonly T[], sort: Explor
 }
 
 export const useCategories = () => useRegistry((state) => state.categories);
+export const usePicks = () => useRegistry((state) => state.picks);
 export const useListing = (kind: ListingKind) => useRegistry((state) => state.listings[kind]);
 
 export function useTopShard<K extends ListingKind>(kind: K) {

@@ -1,8 +1,6 @@
 import { openSettings, type SettingsSection } from "@/features/settings";
 import { openExploreEvent, requestOpenExplore } from "@/shared/lib/open_explore";
-import { requestOpenRoute } from "@/shared/lib/open_route";
-
-const friendsRoute = "/friends";
+import { requestManageAgents } from "@/shared/lib/open_manage_agents";
 
 export type AgentsHubPage =
   | "agents"
@@ -39,7 +37,7 @@ export function openAgentsPage(tab = "agents") {
 
 export function openAgentsHub(page: AgentsHubPage = "agents") {
   const tab = agentsHubTabs[page];
-  if (page === "agents") requestOpenRoute(friendsRoute);
+  if (page === "agents") requestManageAgents();
   else if (tab) openAgentsPage(tab);
   else openSettings(agentsHubSections[page]);
 }

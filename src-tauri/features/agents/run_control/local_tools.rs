@@ -113,6 +113,7 @@ const LOCAL_TOOLS: &[&str] = &[
     "screen.open",
     "search.all",
     "shell.run",
+    "space.call.join",
     "space.claims",
     "space.list",
     "space.manage",

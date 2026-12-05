@@ -1,4 +1,3 @@
-import { AppWindow } from "lucide-react";
 import type { ScreenRequest } from "@/features/agents/runs/invocations/invocation_types";
 import { Button } from "@misty/ui";
 import { StatusRow, StatusTable, type StatusState } from "@/features/agents/progress/StatusTable";
@@ -76,7 +75,7 @@ export function ScreenRequestCard({
         ) : (
           <>
             <Button variant="primary" disabled={working} onClick={choose}>
-              <AppWindow /> New tab
+              New tab
             </Button>
             <Button
               variant="quiet"

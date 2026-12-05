@@ -1,21 +1,38 @@
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::mpsc::channel;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+use agents_link::{ChannelReader, ChannelWriter, Link, Priority, Service};
+
 use voice_speech::{
-    decode_file, recognize_file, use_helper, Hearing, HearingEvent, HearingFamily, HearingSpec,
+    decode_file, recognize_file, use_worker, Hearing, HearingEvent, HearingFamily, HearingSpec,
     Recognizer, VadSpec,
 };
 
-fn helper() -> Result<std::process::Command, String> {
-    let program = std::env::var("MISTY_SPEECH_HELPER").map_err(|_| "set MISTY_SPEECH_HELPER")?;
-    Ok(std::process::Command::new(program))
+fn worker(priority: Priority) -> Result<(ChannelReader, ChannelWriter), String> {
+    static LINK: Mutex<Option<Arc<Link>>> = Mutex::new(None);
+    let mut link = LINK.lock().unwrap();
+    if link.as_ref().is_none_or(|open| !open.alive()) {
+        let program = std::env::var("MISTY_AGENTS").map_err(|_| "set MISTY_AGENTS")?;
+        let mut child = std::process::Command::new(program)
+            .arg("worker")
+            .stdin(std::process::Stdio::piped())
+            .stdout(std::process::Stdio::piped())
+            .spawn()
+            .map_err(|error| error.to_string())?;
+        let (input, output) = (child.stdin.take().unwrap(), child.stdout.take().unwrap());
+        *link = Some(Link::new(input, output, move || drop(child)).map_err(|e| e.to_string())?);
+    }
+    link.as_ref()
+        .unwrap()
+        .open(Service::Hearing, priority)
+        .map_err(|error| error.to_string())
 }
 
 fn models() -> PathBuf {
-    use_helper(helper);
+    use_worker(worker);
     PathBuf::from(std::env::var("MISTY_SPEECH_MODELS").expect("set MISTY_SPEECH_MODELS"))
 }
 

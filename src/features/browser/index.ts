@@ -12,9 +12,19 @@ export {
 } from "./webviews/browser_runtime";
 export { PrivacySection } from "./settings/PrivacySection";
 export { BrowserSearchRows } from "./settings/BrowserSearchRows";
-export { configureWebSearch } from "./tabs/web_search";
+export { configureWebSearch, fetchHistory, fetchSuggestions } from "./tabs/web_search";
+export type { SearchSuggestion, VisitedPage } from "./tabs/web_search";
 export { WebTabPage } from "./tabs/WebTabPage";
-export { pageLabel } from "./tabs/web_address";
+export { WebPreviewStage } from "./tabs/WebPreviewStage";
+export { endPreview, keepPreview, webTabOfPreview } from "./tabs/web_preview";
+export { isPreviewTab, newPreviewTabId } from "./tabs/web_preview_ids";
+export {
+  looksLikeAddress,
+  pageLabel,
+  searchAddress,
+  shownAddress,
+  webAddress,
+} from "./tabs/web_address";
 export { useWebTabs, webTabOfView } from "./tabs/web_tab_store";
 export {
   newWebTabRoute,

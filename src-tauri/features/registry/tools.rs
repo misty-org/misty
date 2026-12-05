@@ -9,7 +9,7 @@ use crate::models::install::{download_to, unpack};
 
 const COMPLETE: &str = ".complete";
 
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Deserialize, Serialize)]
 pub struct Build {
     pub url: String,
     pub sha256: String,
@@ -107,14 +107,11 @@ pub fn tool_dir(id: &str) -> Option<PathBuf> {
 }
 
 pub fn installed(id: &str) -> Option<Installed> {
-    let text = file_access::fs::read_to_string(tool_dir(id)?.join(COMPLETE)).ok()?;
-    serde_json::from_str(&text).ok()
+    installed_in(&tool_dir(id)?)
 }
 
 pub(crate) fn tool_path(id: &str) -> Option<PathBuf> {
-    let held = installed(id)?;
-    let path = tool_dir(id)?.join(relative(&held.bin)?);
-    file_access::fs::is_file(&path).then_some(path)
+    program_in(&tool_dir(id)?)
 }
 
 pub(crate) fn program_dirs() -> Vec<PathBuf> {
@@ -208,19 +205,51 @@ pub async fn install(
     let build = entry
         .build()
         .ok_or_else(|| format!("{} has no build for this computer.", entry.name))?;
-    let bin = relative(&build.bin)
-        .ok_or_else(|| format!("{}'s listing isn't one Misty can use.", entry.name))?;
+    let root = tools_dir().ok_or_else(|| "Misty has no folder for tools.".to_string())?;
+    place(
+        &root,
+        &entry.id,
+        &entry.name,
+        &entry.version,
+        build,
+        progress,
+        unpacking,
+    )
+    .await
+}
+
+pub(crate) fn installed_in(dir: &Path) -> Option<Installed> {
+    let text = file_access::fs::read_to_string(dir.join(COMPLETE)).ok()?;
+    serde_json::from_str(&text).ok()
+}
+
+pub(crate) fn program_in(dir: &Path) -> Option<PathBuf> {
+    let held = installed_in(dir)?;
+    let path = dir.join(relative(&held.bin)?);
+    file_access::fs::is_file(&path).then_some(path)
+}
+
+pub(crate) async fn place(
+    root: &Path,
+    id: &str,
+    name: &str,
+    version: &str,
+    build: &Build,
+    progress: &impl Fn(u64, u64),
+    unpacking: &impl Fn(),
+) -> Result<PathBuf, String> {
+    let bin =
+        relative(&build.bin).ok_or_else(|| format!("{name}'s listing isn't one Misty can use."))?;
     let gz = build.url.ends_with(".tar.gz");
     let bare = build.url.rsplit('/').next() == Some(build.bin.as_str());
     if !gz && !bare && !build.url.ends_with(".zip") {
-        return Err(format!("{}'s listing isn't one Misty can use.", entry.name));
+        return Err(format!("{name}'s listing isn't one Misty can use."));
     }
-    let root = tools_dir().ok_or_else(|| "Misty has no folder for tools.".to_string())?;
-    let dir = root.join(&entry.id);
-    let staging = root.join(format!(".{}.new", entry.id));
+    let dir = root.join(id);
+    let staging = root.join(format!(".{id}.new"));
     let download = root.join(format!(
         ".{}.download.{}",
-        entry.id,
+        id,
         if gz {
             "tar.gz"
         } else if bare {
@@ -229,7 +258,7 @@ pub async fn install(
             "zip"
         }
     ));
-    file_access::fs::create_dir_all(&root).map_err(|error| error.to_string())?;
+    file_access::fs::create_dir_all(root).map_err(|error| error.to_string())?;
     if file_access::fs::exists(&staging) {
         file_access::fs::remove_dir_all(&staging).map_err(|error| error.to_string())?;
     }
@@ -258,15 +287,12 @@ pub async fn install(
     let placed = unpacked.and_then(|()| {
         let program = staging.join(&bin);
         if !file_access::fs::is_file(&program) {
-            return Err(format!(
-                "{}'s download doesn't hold its program.",
-                entry.name
-            ));
+            return Err(format!("{name}'s download doesn't hold its program."));
         }
         make_executable(&program)?;
         let marker = Installed {
             sha256: build.sha256.to_ascii_lowercase(),
-            version: entry.version.clone(),
+            version: version.to_owned(),
             bin: build.bin.clone(),
         };
         let text = serde_json::to_string(&marker).map_err(|error| error.to_string())?;

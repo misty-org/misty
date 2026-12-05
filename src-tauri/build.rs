@@ -10,7 +10,7 @@ fn main() {
         .map(PathBuf::from)
         .unwrap_or_else(|| PathBuf::from("."));
     expose_public_app_configuration();
-    build_workers(&manifest_dir);
+    reserve_agents_program(&manifest_dir);
     pack_agent_catalog(&manifest_dir);
     if env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("macos") {
         for framework in [
@@ -105,161 +105,18 @@ fn read_env_value(path: &Path, key: &str) -> Option<String> {
     })
 }
 
-struct Worker {
-    service: &'static str,
-    folder: &'static str,
-    package: &'static str,
-    dev_profile: &'static str,
-    release_profile: &'static str,
-}
-
-static WORKERS: [Worker; 5] = [
-    Worker {
-        service: "document-processing",
-        folder: "documents/worker",
-        package: "documents_worker",
-        dev_profile: "helper",
-        release_profile: "helper-release",
-    },
-    Worker {
-        service: "page-reader",
-        folder: "browser/page_text/worker",
-        package: "page_text_worker",
-        dev_profile: "helper",
-        release_profile: "helper-release",
-    },
-    Worker {
-        service: "agent-shell",
-        folder: "agents/shell/worker",
-        package: "shell_worker",
-        dev_profile: "helper-abort",
-        release_profile: "helper-release-abort",
-    },
-    Worker {
-        service: "speech",
-        folder: "voice/speech_recognition/helper",
-        package: "speech_helper",
-        dev_profile: "helper-abort",
-        release_profile: "helper-release-fast",
-    },
-    Worker {
-        service: "models",
-        folder: "models/runtime/helper",
-        package: "models_helper",
-        dev_profile: "helper-abort",
-        release_profile: "helper-release-fast",
-    },
-];
-
-fn place(built: &Path, placed: &Path) {
-    let same = match (std::fs::read(built), std::fs::read(placed)) {
-        (Ok(new), Ok(old)) => new == old,
-        _ => false,
-    };
-    if !same {
-        let _ = std::fs::remove_file(placed);
-        std::fs::copy(built, placed).expect("place a helper program");
-    }
-}
-
-fn build_workers(manifest_dir: &Path) {
-    let target_os = env::var("CARGO_CFG_TARGET_OS").unwrap_or_default();
-    let windows = target_os == "windows";
-    let suffix = if windows { ".exe" } else { "" };
+fn reserve_agents_program(manifest_dir: &Path) {
     let target = env::var("TARGET").expect("Cargo target");
-    let release = env::var("PROFILE").expect("Cargo profile") == "release";
-    let placed_dir = manifest_dir.join("target").join("workers");
-    std::fs::create_dir_all(&placed_dir).expect("make the helper programs' folder");
-    let placed = |service: &str| placed_dir.join(format!("misty-{service}-{target}{suffix}"));
-    let placeholder = |service: &str| {
-        let path = placed(service);
-        if !path.exists() {
-            std::fs::write(&path, b"").expect("write a helper program's placeholder");
-        }
+    let suffix = if env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows") {
+        ".exe"
+    } else {
+        ""
     };
-    let supported = matches!(target_os.as_str(), "macos" | "windows");
-    if !supported {
-        for worker in &WORKERS {
-            placeholder(worker.service);
-        }
-        return;
-    }
-    let root = manifest_dir.join("features");
-    let out_dir = PathBuf::from(env::var_os("OUT_DIR").expect("Cargo output directory"));
-    println!(
-        "cargo:rerun-if-changed={}",
-        manifest_dir.join("Cargo.lock").display()
-    );
-    for shared in [
-        root.join("browser").join("page_text"),
-        root.join("voice").join("speech_recognition"),
-        root.join("models").join("runtime"),
-    ] {
-        for input in ["src", "Cargo.toml"] {
-            println!("cargo:rerun-if-changed={}", shared.join(input).display());
-        }
-    }
-    let intel_mac = target_os == "macos" && target.starts_with("x86_64");
-    let mut runs: Vec<(&str, Vec<&Worker>)> = Vec::new();
-    for worker in &WORKERS {
-        if worker.service == "models" && intel_mac {
-            placeholder(worker.service);
-            continue;
-        }
-        let directory = root.join(worker.folder);
-        for input in ["src", "Cargo.toml"] {
-            println!("cargo:rerun-if-changed={}", directory.join(input).display());
-        }
-        let profile = if release {
-            worker.release_profile
-        } else {
-            worker.dev_profile
-        };
-        match runs.iter_mut().find(|(name, _)| *name == profile) {
-            Some((_, workers)) => workers.push(worker),
-            None => runs.push((profile, vec![worker])),
-        }
-    }
-    let helpers_target = out_dir
-        .ancestors()
-        .nth(3)
-        .unwrap_or(&out_dir)
-        .join("helpers");
-    for (profile, workers) in runs {
-        let mut command =
-            std::process::Command::new(env::var_os("CARGO").unwrap_or_else(|| "cargo".into()));
-        command.current_dir(manifest_dir).args([
-            "build",
-            "--locked",
-            "--target",
-            &target,
-            "--profile",
-            profile,
-        ]);
-        for worker in &workers {
-            command.args(["--package", worker.package]);
-        }
-        command.env("CARGO_TARGET_DIR", &helpers_target);
-        command.env("CARGO_BUILD_BUILD_DIR", &helpers_target);
-        if windows {
-            let mut flags = env::var("CARGO_ENCODED_RUSTFLAGS").unwrap_or_default();
-            if !flags.is_empty() {
-                flags.push('\x1f');
-            }
-            flags.push_str("-Ctarget-feature=+crt-static");
-            command.env("CARGO_ENCODED_RUSTFLAGS", flags);
-        }
-        let status = command
-            .status()
-            .expect("could not build the helper programs");
-        assert!(status.success(), "could not build the {profile} helpers");
-        for worker in workers {
-            let built = helpers_target
-                .join(&target)
-                .join(profile)
-                .join(format!("misty-{}{suffix}", worker.service));
-            place(&built, &placed(worker.service));
-        }
+    let folder = manifest_dir.join("target").join("workers");
+    std::fs::create_dir_all(&folder).expect("make the misty-agents folder");
+    let placed = folder.join(format!("misty-agents-{target}{suffix}"));
+    if !placed.exists() {
+        std::fs::write(&placed, b"").expect("reserve misty-agents for the bundle");
     }
 }
 

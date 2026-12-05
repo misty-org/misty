@@ -73,14 +73,14 @@ it("shows nothing for a model the catalog doesn't have", () => {
   expect(screen.queryByText("Whisper small")).toBeNull();
 });
 
-it("shows a downloaded model's facts with Use and Remove", () => {
+it("shows a downloaded model's facts with Use and Uninstall", () => {
   show();
   expect(screen.getAllByText("Whisper small").length).toBeGreaterThan(0);
   expect(screen.getByText("Hears many languages.")).toBeTruthy();
   expect(screen.getByText("Downloaded")).toBeTruthy();
   expect(screen.getByText("Fastest")).toBeTruthy();
   expect(screen.getByRole("button", { name: "Use" })).toBeTruthy();
-  fireEvent.click(screen.getByRole("button", { name: "Remove" }));
+  fireEvent.click(screen.getByRole("button", { name: "Uninstall" }));
   expect(speech.remove).toHaveBeenCalled();
 });
 
@@ -94,7 +94,7 @@ it("says what went wrong in place of the description, and covers every language"
   expect(screen.getByText("Over 1,600 languages")).toBeTruthy();
   expect(screen.getByText("No, set it in Settings")).toBeTruthy();
   expect(screen.getByRole("button", { name: "Get" })).toBeTruthy();
-  expect(screen.queryByRole("button", { name: "Remove" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Uninstall" })).toBeNull();
 });
 
 it("lets the person try the model in use, showing what it heard", async () => {
@@ -107,7 +107,7 @@ it("lets the person try the model in use, showing what it heard", async () => {
   });
   show();
   expect(screen.getByText("In use")).toBeTruthy();
-  expect(screen.queryByRole("button", { name: "Remove" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Uninstall" })).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Listen" }));
   await waitFor(() => expect(speech.listen).toHaveBeenCalled());
   act(() => hear({ text: "Hello there" }));

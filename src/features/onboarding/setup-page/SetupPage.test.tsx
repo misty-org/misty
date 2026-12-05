@@ -66,7 +66,7 @@ vi.mock("@/shared/platform/native_invoke", () => ({
           installing: [],
         };
       case "engines_list":
-        return ["claude", "codex", "gemini", "agy"].map((id) => ({
+        return ["claude", "codex", "grok", "agy"].map((id) => ({
           id,
           name: id,
           installed: mocks.installed.has(id),
@@ -91,7 +91,7 @@ function Where() {
   return <p data-testid="where">{useLocation().pathname}</p>;
 }
 
-function renderSetup({ pastIntro = true } = {}) {
+function renderSetup() {
   render(
     <MemoryRouter initialEntries={["/setup"]}>
       <Routes>
@@ -100,7 +100,6 @@ function renderSetup({ pastIntro = true } = {}) {
       </Routes>
     </MemoryRouter>,
   );
-  if (pastIntro) fireEvent.click(screen.getByRole("button", { name: "Continue" }));
 }
 
 beforeEach(() => {
@@ -148,24 +147,12 @@ it("asks for one next step per engine", () => {
   expect(engineSetupState({ status: status({}), signIn: signIn(true), error: null })).toBe("ready");
 });
 
-it("explains how Misty works before the engines, and comes back to it", async () => {
-  renderSetup({ pastIntro: false });
-  expect(screen.getByRole("heading", { name: "How Misty works" })).toBeTruthy();
-  expect(screen.getByText(/doesn't control how it behaves/)).toBeTruthy();
-  expect(screen.getByText(/An AI does the work/)).toBeTruthy();
-  expect(screen.getAllByRole("listitem", { name: /^Step \d of 4$/ }).length).toBe(4);
-  expect(screen.queryByRole("button", { name: "Install Claude Code" })).toBeNull();
-  fireEvent.click(screen.getByRole("button", { name: "Continue" }));
-  expect(await screen.findByRole("heading", { name: "Pick your default engine" })).toBeTruthy();
-  expect(await screen.findByRole("button", { name: "Install Claude Code" })).toBeTruthy();
-  fireEvent.click(screen.getByRole("button", { name: "Back" }));
-  expect(screen.getByRole("heading", { name: "How Misty works" })).toBeTruthy();
-});
-
-it("needs a ready engine that can run Misty to continue, with no way to skip", async () => {
+it("needs a ready engine that can run Misty to start, with no way to skip", async () => {
   renderSetup();
   expect(await screen.findByRole("button", { name: "Install Claude Code" })).toBeTruthy();
-  expect(screen.getByRole("button", { name: "Continue" }).hasAttribute("disabled")).toBe(true);
+  expect(screen.getByRole("button", { name: "Start using Misty" }).hasAttribute("disabled")).toBe(
+    true,
+  );
   expect(screen.queryByRole("button", { name: "Skip for now" })).toBeNull();
 });
 
@@ -173,9 +160,10 @@ it("doesn't count a ready engine that can't run Misty's own work", async () => {
   mocks.installed.add("agy");
   mocks.signedIn.set("agy", true);
   renderSetup();
-  fireEvent.click(await screen.findByRole("button", { name: "More engines" }));
   expect(await screen.findByText("Can't run Misty's own work")).toBeTruthy();
-  expect(screen.getByRole("button", { name: "Continue" }).hasAttribute("disabled")).toBe(true);
+  expect(screen.getByRole("button", { name: "Start using Misty" }).hasAttribute("disabled")).toBe(
+    true,
+  );
 });
 
 it("picks the first capable engine as the default, and lets another be chosen", async () => {
@@ -191,49 +179,29 @@ it("picks the first capable engine as the default, and lets another be chosen", 
   expect(claude.getAttribute("aria-checked")).toBe("false");
 });
 
-it("opens on the engines alone for someone sent back to pick a default engine", async () => {
-  mocks.installed.add("claude");
-  mocks.signedIn.set("claude", true);
-  render(
-    <MemoryRouter initialEntries={[{ pathname: "/setup", state: { engineOnly: true } }]}>
-      <Routes>
-        <Route path="/setup" element={<SetupPage />} />
-        <Route path="*" element={<Where />} />
-      </Routes>
-    </MemoryRouter>,
-  );
-  expect(screen.getByRole("heading", { name: "Pick your default engine" })).toBeTruthy();
-  await waitFor(() =>
-    expect(screen.getByRole("button", { name: "Continue" }).hasAttribute("disabled")).toBe(false),
-  );
-  fireEvent.click(screen.getByRole("button", { name: "Continue" }));
-  await waitFor(() => expect(screen.getByTestId("where").textContent).toBe("/agents"));
-  expect(screen.queryByRole("heading", { name: "Which apps should agents use?" })).toBeNull();
-});
-
 it("shows a signed-out engine's sign-in, and a signed-in one as ready", async () => {
   mocks.installed.add("claude").add("codex");
   mocks.signedIn.set("claude", true).set("codex", false);
   renderSetup();
   expect(await screen.findByRole("button", { name: "Sign in to Codex" })).toBeTruthy();
   await waitFor(() =>
-    expect(screen.getByRole("button", { name: "Continue" }).hasAttribute("disabled")).toBe(false),
+    expect(screen.getByRole("button", { name: "Start using Misty" }).hasAttribute("disabled")).toBe(
+      false,
+    ),
   );
   expect(screen.queryByRole("button", { name: "Skip for now" })).toBeNull();
 });
 
-it("offers only the direct sign-ins, which need no key, then ends the welcome", async () => {
+it("ends the welcome with the default engine picked", async () => {
   mocks.installed.add("claude");
   mocks.signedIn.set("claude", true);
   renderSetup();
+  expect(screen.getByRole("heading", { name: "Pick your default engine" })).toBeTruthy();
   await waitFor(() =>
-    expect(screen.getByRole("button", { name: "Continue" }).hasAttribute("disabled")).toBe(false),
+    expect(screen.getByRole("button", { name: "Start using Misty" }).hasAttribute("disabled")).toBe(
+      false,
+    ),
   );
-  fireEvent.click(screen.getByRole("button", { name: "Continue" }));
-  expect(await screen.findByRole("heading", { name: "Which language do you speak?" })).toBeTruthy();
-  fireEvent.click(screen.getByRole("button", { name: "Continue" }));
-  expect(await screen.findByRole("button", { name: "Connect Notion" })).toBeTruthy();
-  expect(screen.queryByRole("button", { name: "Connect Asana" })).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Start using Misty" }));
   await waitFor(() => expect(screen.getByTestId("where").textContent).toBe("/agents"));
   expect(useSetupStore.getState().welcomed).toBe(true);

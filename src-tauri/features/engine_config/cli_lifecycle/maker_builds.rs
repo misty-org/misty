@@ -61,8 +61,9 @@ pub(super) fn program_path(engine: &str) -> PathBuf {
 }
 
 pub(super) fn program_path_in(root: &InstallRoot, engine: &str) -> PathBuf {
-    let base = super::cli_binary_name(engine);
-    root.engine_dir(engine).join("bin").join(program_name(base))
+    root.engine_dir(engine)
+        .join("bin")
+        .join(program_name(engine))
 }
 
 pub(super) fn plan_step(engine: &str) -> String {

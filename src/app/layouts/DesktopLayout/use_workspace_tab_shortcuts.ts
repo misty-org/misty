@@ -8,6 +8,7 @@ import {
 } from "@/features/app-windows";
 import { useCallback, useEffect } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
+import { useSearchDialog } from "./search/search_store";
 import { openNewTab } from "./space_navigation";
 
 export function useWorkspaceTabShortcuts(navigateToActiveLayoutTab: () => void) {
@@ -62,7 +63,10 @@ export function useWorkspaceTabShortcuts(navigateToActiveLayoutTab: () => void) 
     ),
   );
   const openChat = useCallback(() => openNewTab(openSelectedTab), [openSelectedTab]);
-  useShortcutHandler("workspace.new_tab", openChat);
+  useShortcutHandler("workspace.new_tab", () => {
+    const search = useSearchDialog.getState();
+    search.setOpen(!search.open);
+  });
   useShortcutHandler("app.open_chat", openChat);
   useEffect(() => {
     const unregister = Array.from({ length: 9 }, (_, index) =>

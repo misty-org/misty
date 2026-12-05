@@ -32,7 +32,7 @@ const FIRST_FRAMES_WITHOUT_END: usize = 2;
 const CACHED_TOKENS: usize = 20_000;
 
 fn ran(error: impl std::fmt::Display) -> String {
-    eprintln!("misty-models: {error}");
+    eprintln!("worker: {error}");
     reason("failed")
 }
 

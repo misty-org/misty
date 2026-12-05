@@ -46,9 +46,11 @@ import {
   useRegistryEngines,
   type CatalogEngine,
 } from "./engine_catalog";
-import { useExploreNav, type BarAction } from "./explore_view";
+import { matching } from "./explore_index";
+import { useExploreNav, useExploreQuery, type BarAction } from "./explore_view";
+import { NoMatches } from "./NoMatches";
 import { ActionButton, actionLabels } from "./ListingRows";
-import { ToolsSection } from "./ExploreTools";
+import { ToolsSection, useExploreTools } from "./ExploreTools";
 import { sourceLabel } from "./PluginMaker";
 
 const isEngineId = (id: string): id is EngineId => OFFERED_ENGINES.some((engine) => engine === id);
@@ -172,7 +174,6 @@ function EngineAction({
   if (!state.signedOut) return null;
   return (
     <SignInButton
-      engine={engine.id}
       size={size}
       widthOf={actionLabels}
       label={`Sign in to ${engine.name}`}
@@ -201,10 +202,19 @@ export function EngineCard({ engine }: { engine: CatalogEngine }) {
 }
 
 export function EnginesPage() {
-  const engines = useRegistryEngines();
+  const query = useExploreQuery();
+  const listed = useRegistryEngines();
+  const tools = useExploreTools().tools ?? [];
   const { statuses, settled } = useCliStatuses(useRegistryEngineIds());
-  if (!engines.length)
+  if (!listed.length)
     return <EmptyState inline title="No engines listed" line="Misty's registry lists none yet." />;
+  const engines = matching(listed, query, (engine) => [engine.name, engine.maker]);
+  if (
+    query.trim() &&
+    !engines.length &&
+    !matching(tools, query, (tool) => [tool.name, tool.description, tool.maker]).length
+  )
+    return <NoMatches query={query} />;
   if (!settled && engines.every((engine) => statuses[engine.id] === null))
     return (
       <>
@@ -271,6 +281,7 @@ function EngineSheetBody({ engine, onClose }: { engine: CatalogEngine; onClose: 
       title={engine.name}
       maker={engine.maker}
       action={<EngineAction engine={engine} state={state} size="md" />}
+      uninstall={removeKind ? { onSelect: () => setRemoving(true) } : undefined}
       menu={
         <>
           {engine.source ? (
@@ -317,7 +328,6 @@ function EngineSheetBody({ engine, onClose }: { engine: CatalogEngine; onClose: 
                 </Button>
               ) : (
                 <SignInButton
-                  engine={engine.id}
                   size="sm"
                   label={`Sign in to ${engine.name}`}
                   disabled={state.updating}
@@ -355,13 +365,6 @@ function EngineSheetBody({ engine, onClose }: { engine: CatalogEngine; onClose: 
           ]}
         />
       </StoreSheetSection>
-      {removeKind ? (
-        <div>
-          <Button variant="danger" onClick={() => setRemoving(true)}>
-            Uninstall
-          </Button>
-        </div>
-      ) : null}
       <ConfirmDeleteDialog
         open={removing}
         onOpenChange={setRemoving}

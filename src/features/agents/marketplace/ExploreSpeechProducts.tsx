@@ -59,6 +59,7 @@ function HearingSheet({ model, onClose }: { model: HearingModelView; onClose: ()
       title={model.name}
       maker={model.maker}
       action={<ActionButton action={action} size="md" label={model.name} />}
+      uninstall={model.installed && remove ? { onSelect: remove } : undefined}
       menu={
         <MenuItem
           icon={ExternalLink}
@@ -114,13 +115,6 @@ function HearingSheet({ model, onClose }: { model: HearingModelView; onClose: ()
           ]}
         />
       </StoreSheetSection>
-      {model.installed && remove ? (
-        <div>
-          <Button variant="danger" onClick={remove}>
-            Remove
-          </Button>
-        </div>
-      ) : null}
       {dialog}
     </StoreSheet>
   );

@@ -9,6 +9,7 @@ import {
   DialogHeader,
   DialogTitle,
   EmptyState,
+  ErrorState,
   Field,
   Input,
   ListRow,
@@ -322,7 +323,7 @@ function ComputerList({ onDone, picker }: { onDone(): void; picker: ReactNode })
         <div className="grid gap-4">
           {picker}
           {failed ? (
-            <EmptyState inline title="Your other computers couldn't be reached" line={failed} />
+            <ErrorState inline title="Your other computers couldn't be reached" line={failed} />
           ) : computers === null ? (
             <ListRowSkeleton label="Your other computers" rows={3} />
           ) : computers.every((computer) => !computer.sources.length) ? (

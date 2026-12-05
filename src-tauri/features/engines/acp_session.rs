@@ -115,11 +115,8 @@ fn extract_tool_call_id(update: &Value) -> Option<String> {
 
 fn extract_tool_name(update: &Value) -> Option<String> {
     update
-        .get("_meta")
-        .and_then(|meta| meta.get("qoder"))
-        .and_then(|qoder| qoder.get("toolName"))
+        .get("title")
         .and_then(Value::as_str)
-        .or_else(|| update.get("title").and_then(Value::as_str))
         .or_else(|| update.get("kind").and_then(Value::as_str))
         .or_else(|| update.get("name").and_then(Value::as_str))
         .map(str::trim)
@@ -137,10 +134,6 @@ fn extract_tool_content_text(update: &Value) -> String {
         return from_raw;
     }
     extract_content_text(update.get("output"))
-}
-
-pub(crate) fn is_error_prefixed_text(text: &str) -> bool {
-    text.trim_start().starts_with("[Error]")
 }
 
 pub(crate) fn map_session_update(update: &Value) -> AcpUpdate {

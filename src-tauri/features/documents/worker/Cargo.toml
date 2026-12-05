@@ -9,10 +9,6 @@ publish = false
 name = "documents_worker"
 path = "src/lib.rs"
 
-[[bin]]
-name = "misty-document-processing"
-path = "src/main.rs"
-
 [dependencies]
 calamine = "0.31"
 csv = "1"

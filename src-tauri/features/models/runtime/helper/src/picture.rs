@@ -137,7 +137,7 @@ impl PictureModel {
             .session
             .run(ort::inputs![self.input.as_str() => tensor])
             .map_err(|error| {
-                eprintln!("misty-models: {error}");
+                eprintln!("worker: {error}");
                 reason("failed")
             })?;
         let value = outputs

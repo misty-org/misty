@@ -1,12 +1,4 @@
-import {
-  Archive,
-  ArrowDownToLine,
-  ArrowUpFromLine,
-  CalendarDays,
-  Tag,
-  Trash2,
-  X,
-} from "lucide-react";
+import { Archive, ArrowDownToLine, ArrowUpFromLine, CalendarDays, Tag, X } from "lucide-react";
 import {
   Button,
   DropdownMenu,
@@ -131,7 +123,7 @@ export function TaskBulkBar({
           <Button variant="quiet" icon={Archive} onClick={onArchive}>
             Archive
           </Button>
-          <Button variant="danger" icon={Trash2} onClick={onDelete}>
+          <Button variant="danger" onClick={onDelete}>
             Delete
           </Button>
         </>

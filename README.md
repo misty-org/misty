@@ -12,7 +12,7 @@
 </p>
 
 Misty is a desktop app (Tauri, Rust and React) for working with coding agents and other people. Agents run
-on engines you install, such as Claude Code, Codex and Gemini CLI, under your own sign-in. Shared Spaces
+on engines you install, Claude Code, Codex, Grok or Antigravity, under your own sign-in. Shared Spaces
 (chat, calls, projects, files) live on a [Misty server](https://github.com/misty-org/misty-server), hosted or
 your own. Every agent runs on your computer: Misty holds no model keys and sends no prompts to the server.
 

@@ -220,9 +220,7 @@ export function SessionPanel(props: { conversationId: string; agent: AgentProfil
         subject={
           <span className="flex min-w-0 items-center gap-1.5">
             {props.agent.engine ? <Mark of={`engine:${props.agent.engine}`} size="1em" /> : null}
-            <OverflowFadeText>
-              {outside ? turn?.model || props.agent.engine_model || engineName : engineName}
-            </OverflowFadeText>
+            <OverflowFadeText>{outside ? turn?.model || engineName : engineName}</OverflowFadeText>
           </span>
         }
       >

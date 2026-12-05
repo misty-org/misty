@@ -71,6 +71,7 @@ vi.mock("./explore_installs", () => ({
 }));
 vi.mock("./explore_view", () => ({
   useExploreNav: () => ({ open: s.open, go: vi.fn(), back: vi.fn(), close: vi.fn() }),
+  useExploreQuery: () => "",
 }));
 vi.mock("@/features/engine-config/clis", () => ({
   updateEnginesWhenIdle: s.updateEnginesWhenIdle,

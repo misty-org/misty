@@ -99,11 +99,11 @@ export function useRemove(entry: SpeechEntry, inUse: boolean) {
   );
   const remove = () =>
     void confirm({
-      title: `Remove ${entry.name}?`,
+      title: `Uninstall ${entry.name}?`,
       what: `${entry.name} is deleted from this computer${
         shared ? ", with the models that came in the same download" : ""
       }. You can get it again here.`,
-      confirmLabel: "Remove",
+      confirmLabel: "Uninstall",
       onConfirm: () => useSpeechModels.getState().remove(entry.id),
     });
   return { remove: inUse ? null : remove, dialog };

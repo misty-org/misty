@@ -10,3 +10,4 @@ pub mod mcp;
 pub mod permissions;
 pub mod schema_check;
 pub mod scheme;
+pub mod servers;

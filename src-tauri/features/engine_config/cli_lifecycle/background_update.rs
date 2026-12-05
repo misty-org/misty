@@ -5,8 +5,8 @@ use serde::Serialize;
 use tokio::sync::Notify;
 
 use super::{
-    checked_engine, developer_tools, engine_bin, engine_cli_status, probe_local_version, route_for,
-    routes, support, upkeep, CliVersionStatus, ProgressReporter,
+    checked_engine, engine_bin, engine_cli_status, probe_local_version, route_for, routes, support,
+    upkeep, CliVersionStatus, ProgressReporter,
 };
 
 pub const BACKGROUND_UPDATE_EVENT: &str = "engine-cli://background-update";
@@ -178,14 +178,6 @@ async fn update(engine: String) {
         );
         return;
     };
-    if developer_tools::needed(&engine, route).await {
-        let reporter = ProgressReporter::new(format!("background-{engine}"), engine.clone());
-        match developer_tools::open_installer(&reporter).await {
-            Ok(()) => phase(&engine, "done", None, Some(status)),
-            Err(error) => phase(&engine, "failed", Some(error), Some(status)),
-        }
-        return;
-    }
     phase(&engine, "waiting", None, Some(status));
     let held = when_idle(&engine).await;
     let Some(status) = behind(&engine).await else {

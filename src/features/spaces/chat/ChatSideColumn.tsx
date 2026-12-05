@@ -46,7 +46,6 @@ export function chatSideColumn(props: {
     <ChatMemberList
       space={props.space}
       spaceId={props.spaceId}
-      ownerUserId={props.space.owner_user_id}
       currentUserId={props.currentUserId}
       visibleTo={
         conversation && props.restricted

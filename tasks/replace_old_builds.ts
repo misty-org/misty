@@ -1,0 +1,227 @@
+import { createHash } from "node:crypto";
+import { existsSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const RECENT_MS = 10 * 60 * 1000;
+const MATCH_MS = 15 * 60 * 1000;
+
+interface Unit {
+  dir: string;
+  pkg: string;
+  hash: string;
+  crate: string;
+  mtime: number;
+  fields: unknown[];
+  deps: string[];
+}
+
+const mtimeOf = (path: string) => {
+  try {
+    return statSync(path).mtimeMs;
+  } catch {
+    return 0;
+  }
+};
+
+const listOf = (path: string) => {
+  try {
+    return readdirSync(path);
+  } catch {
+    return [];
+  }
+};
+
+function series(profile: string, dir: string, crate: string, pkg: string, hash: string): string | null {
+  const candidates = [join(profile, "deps", `${crate}-${hash}.d`)];
+  for (const file of listOf(join(profile, "build", dir))) {
+    if (file.endsWith(".d")) candidates.push(join(profile, "build", dir, file));
+  }
+  for (const path of candidates) {
+    let text = "";
+    try {
+      text = readFileSync(path, "utf8");
+    } catch {
+      continue;
+    }
+    const name = pkg.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const found = new RegExp(`[/\\\\]${name}-(\\d+)\\.(\\d+)\\.(\\d+)[^/\\\\]*[/\\\\]`).exec(text);
+    if (!found) return "local";
+    const [, major, minor, patch] = found;
+    if (major !== "0") return major;
+    return minor !== "0" ? `0.${minor}` : `0.0.${patch}`;
+  }
+  return null;
+}
+
+function unitsIn(profile: string) {
+  const units = new Map<string, Unit>();
+  const byFingerprint = new Map<string, string>();
+  const plain = new Map<string, string>();
+  const root = join(profile, ".fingerprint");
+  for (const dir of listOf(root)) {
+    const split = dir.lastIndexOf("-");
+    if (split <= 0) continue;
+    const files = listOf(join(root, dir));
+    for (const file of files) {
+      if (file.includes(".") || file.startsWith("dep-")) continue;
+      let hex = "";
+      try {
+        hex = readFileSync(join(root, dir, file), "utf8").trim();
+      } catch {}
+      if (!/^[0-9a-f]{16}$/.test(hex)) continue;
+      const bytes = hex.match(/../g) ?? [];
+      byFingerprint.set(BigInt(`0x${bytes.reverse().join("")}`).toString(), dir);
+      if (!files.includes(`${file}.json`)) plain.set(dir, `${dir.slice(0, split)}/${file}`);
+    }
+    const records = files.filter((file) => file.endsWith(".json"));
+    if (records.length !== 1) continue;
+    const record = records[0];
+    let parsed: Record<string, unknown>;
+    try {
+      parsed = JSON.parse(
+        readFileSync(join(root, dir, record), "utf8").replace(
+          /([[,:]\s*)(\d{16,})(?=\s*[,\]}])/g,
+          '$1"$2"',
+        ),
+      );
+    } catch {
+      continue;
+    }
+    const kind = record.slice(0, -".json".length);
+    const deps = Array.isArray(parsed.deps) ? parsed.deps : [];
+    const pkg = dir.slice(0, split);
+    const hash = dir.slice(split + 1);
+    const crate = kind.startsWith("build-script-")
+      ? "build_script_build"
+      : kind.replace(/^(test-)?(lib|bin|example|bench|integration-test)-/, "").replaceAll("-", "_");
+    const version = kind.startsWith("run-build-script-") ? "run" : series(profile, dir, crate, pkg, hash);
+    if (version === null) continue;
+    units.set(dir, {
+      dir,
+      pkg,
+      hash,
+      crate,
+      mtime: mtimeOf(join(root, dir, record)),
+      fields: [
+        pkg,
+        version,
+        kind,
+        parsed.features,
+        parsed.profile,
+        parsed.rustflags,
+        parsed.compile_kind,
+        parsed.config,
+      ],
+      deps: deps.map((dep) => (Array.isArray(dep) ? String(dep[3]) : "")),
+    });
+  }
+  return { units, byFingerprint, plain };
+}
+
+function identities(
+  units: Map<string, Unit>,
+  byFingerprint: Map<string, string>,
+  plain: Map<string, string>,
+) {
+  const known = new Map<string, string | null>();
+  const identity = (dir: string): string | null => {
+    if (known.has(dir)) return known.get(dir) ?? null;
+    known.set(dir, null);
+    const unit = units.get(dir);
+    if (!unit) {
+      const name = plain.get(dir);
+      known.set(dir, name ?? null);
+      return name ?? null;
+    }
+    const deps: string[] = [];
+    for (const fingerprint of unit.deps) {
+      const target = byFingerprint.get(fingerprint);
+      const found = target ? identity(target) : null;
+      if (!found) return null;
+      deps.push(found);
+    }
+    const id = createHash("sha256")
+      .update(JSON.stringify([unit.fields, deps.sort()]))
+      .digest("hex");
+    known.set(dir, id);
+    return id;
+  };
+  for (const dir of units.keys()) identity(dir);
+  return known;
+}
+
+function replaceIn(profile: string, now: number, remove: (path: string) => void) {
+  const { units, byFingerprint, plain } = unitsIn(profile);
+  const known = identities(units, byFingerprint, plain);
+  const groups = new Map<string, Unit[]>();
+  for (const unit of units.values()) {
+    const id = known.get(unit.dir);
+    if (!id) continue;
+    groups.set(id, [...(groups.get(id) ?? []), unit]);
+  }
+  const kept: Unit[] = [];
+  const old: Unit[] = [];
+  for (const group of groups.values()) {
+    group.sort((a, b) => b.mtime - a.mtime);
+    kept.push(group[0]);
+    for (const unit of group.slice(1)) {
+      if (now - unit.mtime > RECENT_MS) old.push(unit);
+      else kept.push(unit);
+    }
+  }
+  for (const unit of units.values()) {
+    if (!known.get(unit.dir)) kept.push(unit);
+  }
+  const oldHashes = new Set(old.map((unit) => unit.hash));
+  for (const unit of old) {
+    remove(join(profile, ".fingerprint", unit.dir));
+    remove(join(profile, "build", unit.dir));
+  }
+  const deps = join(profile, "deps");
+  for (const file of listOf(deps)) {
+    const match = /-([0-9a-f]{16})(?:\.|$)/.exec(file);
+    if (match && oldHashes.has(match[1])) remove(join(deps, file));
+  }
+  const incremental = join(profile, "incremental");
+  for (const dir of listOf(incremental)) {
+    const path = join(incremental, dir);
+    const when = mtimeOf(path);
+    if (now - when <= RECENT_MS) continue;
+    const crate = dir.slice(0, dir.lastIndexOf("-"));
+    let closest: { unit: Unit; live: boolean } | null = null;
+    let gap = MATCH_MS;
+    for (const [list, live] of [
+      [kept, true],
+      [old, false],
+    ] as const) {
+      for (const unit of list) {
+        if (unit.crate !== crate) continue;
+        const distance = Math.abs(unit.mtime - when);
+        if (distance < gap) {
+          gap = distance;
+          closest = { unit, live };
+        }
+      }
+    }
+    if (!closest?.live) remove(path);
+  }
+}
+
+const erase = (path: string) => rmSync(path, { recursive: true, force: true });
+
+export function replaceOldBuilds(target: string, now = Date.now(), remove: (path: string) => void = erase) {
+  if (!existsSync(target)) return;
+  for (const entry of listOf(target)) {
+    const path = join(target, entry);
+    if (existsSync(join(path, ".fingerprint"))) replaceIn(path, now, remove);
+    else
+      for (const inner of listOf(path)) {
+        if (existsSync(join(path, inner, ".fingerprint"))) replaceIn(join(path, inner), now, remove);
+      }
+  }
+}
+
+if (import.meta.main) {
+  replaceOldBuilds(fileURLToPath(new URL("../src-tauri/target", import.meta.url)));
+}

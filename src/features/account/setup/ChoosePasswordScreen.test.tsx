@@ -1,5 +1,4 @@
-import { act, cleanup, fireEvent, render, renderHook, screen } from "@testing-library/react";
-import type { ReactNode } from "react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type * as UiModule from "@misty/ui";
 
@@ -35,7 +34,6 @@ vi.mock("@/shared/platform/tauri", () => ({ hasTauriInternals: () => mocks.tauri
 import { AuthContext } from "@/features/account/sessions/auth_state";
 import type { AuthContextValue } from "@/features/account/sessions/auth_session";
 import { ChoosePasswordScreen } from "./ChoosePasswordScreen";
-import { useServerSwitch } from "./use_server_switch";
 
 const said = () => mocks.notify.mock.calls.map(([notice]) => notice.message);
 const flush = () => act(() => new Promise((resolve) => setTimeout(resolve, 0)));
@@ -102,62 +100,5 @@ describe("choosing the first password after a setup key", () => {
     const { fill } = show(null);
     fill("a", "a");
     expect(said()).toContain("Your session ended. Use a new setup key to sign in again.");
-  });
-});
-
-describe("moving to another server", () => {
-  const logout = vi.fn(async () => undefined);
-  const removeAccount = vi.fn(async () => undefined);
-  const wrap = ({ children }: { children: ReactNode }) => (
-    <AuthContext.Provider
-      value={
-        {
-          user: { id: "u1" },
-          accounts: [{ id: "u1" }, { id: "u2" }],
-          logout,
-          removeAccount,
-        } as unknown as AuthContextValue
-      }
-    >
-      {children}
-    </AuthContext.Provider>
-  );
-
-  beforeEach(() => {
-    logout.mockClear();
-    removeAccount.mockClear();
-  });
-
-  it("signs every account out before leaving a server, then restarts", async () => {
-    mocks.current = "https://old.test/v1";
-    mocks.choice = { mode: "server", url: "https://old.test/v1" };
-    mocks.probe.mockResolvedValueOnce(true);
-    const { result } = renderHook(() => useServerSwitch(), { wrapper: wrap });
-    await expect(result.current.switchTo("https://new.test/v1")).resolves.toBe(true);
-    expect(logout).toHaveBeenCalled();
-    expect(removeAccount).toHaveBeenCalledWith("u2");
-    expect(removeAccount).not.toHaveBeenCalledWith("u1");
-    expect(mocks.save).toHaveBeenCalledWith({ mode: "server", url: "https://new.test/v1" });
-    expect(mocks.relaunch).toHaveBeenCalled();
-  });
-
-  it("stays put when the new server can't be reached", async () => {
-    mocks.probe.mockResolvedValueOnce(false);
-    const { result } = renderHook(() => useServerSwitch(), { wrapper: wrap });
-    await expect(result.current.switchTo("https://new.test/v1")).resolves.toBe(false);
-    expect(mocks.save).not.toHaveBeenCalled();
-    mocks.probe.mockResolvedValueOnce(false);
-    await expect(result.current.switchToMistyCloud()).rejects.toThrow(
-      "Misty couldn't reach Misty Cloud.",
-    );
-  });
-
-  it("chooses a first server without signing out or restarting", async () => {
-    mocks.probe.mockResolvedValueOnce(true);
-    const { result } = renderHook(() => useServerSwitch(), { wrapper: wrap });
-    await result.current.switchToMistyCloud();
-    expect(mocks.save).toHaveBeenCalledWith({ mode: "server", url: "https://cloud.test/v1" });
-    expect(logout).not.toHaveBeenCalled();
-    expect(mocks.relaunch).not.toHaveBeenCalled();
   });
 });

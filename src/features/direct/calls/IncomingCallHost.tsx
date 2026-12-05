@@ -1,8 +1,7 @@
 import { lazy, Suspense, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { callEncryptionSupported } from "./call_support";
-import { Phone, Video } from "lucide-react";
-import { Button, HangUpGlyph, SideCard, Text, ViewportLayer, notify } from "@misty/ui";
+import { Button, SideCard, Text, ViewportLayer, notify } from "@misty/ui";
 import { useDirectUserId } from "@/features/direct/direct_account";
 import { onRealtimeMessage } from "@/features/spaces";
 import { dmPath, peekDm, useDms, useFriends } from "@/features/direct/direct_data";
@@ -157,16 +156,11 @@ export function IncomingCallHost() {
                   {`${callerName} is calling`}
                 </Text>
                 <div className="flex items-center justify-end gap-2">
-                  <Button
-                    variant="hang-up"
-                    icon={HangUpGlyph}
-                    onClick={() => useCallStore.getState().decline()}
-                  >
+                  <Button variant="hang-up" onClick={() => useCallStore.getState().decline()}>
                     Decline
                   </Button>
                   <Button
                     variant="primary"
-                    icon={incoming.video ? Video : Phone}
                     disabled={Boolean(active)}
                     onClick={() => {
                       const dmId = incoming.dmId;

@@ -91,7 +91,7 @@ pub(super) fn with_agent(prompt: String, agent: &Value, resumed: bool) -> String
         return prompt;
     }
     let who = format!(
-        "(You are {name}, an agent this person made in Misty. Always speak as {name}: never call \
+        "(You are {name}, an agent made in Misty. Always speak as {name}: never call \
 yourself Misty, the app, or the engine you run on, and don't sign your replies with your name."
     );
     let instructions = agent["instructions"].as_str().unwrap_or("").trim();
@@ -99,6 +99,41 @@ yourself Misty, the app, or the engine you run on, and don't sign your replies w
         return format!("{who})\n\n{prompt}");
     }
     format!("{who} Your instructions:)\n\n{instructions}\n\n---\n\n{prompt}")
+}
+
+pub(super) fn with_kit(prompt: String, kit: &Value, resumed: bool) -> String {
+    if resumed {
+        return prompt;
+    }
+    let kinds = [
+        ("skills", "skills"),
+        ("plugins", "plugins"),
+        ("mcp_servers", "MCP servers"),
+        ("connectors", "connectors"),
+    ];
+    let named: Vec<String> = kinds
+        .iter()
+        .filter_map(|(key, label)| {
+            let items: Vec<&str> = kit[*key]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(Value::as_str)
+                .map(str::trim)
+                .filter(|item| !item.is_empty())
+                .take(100)
+                .collect();
+            (!items.is_empty()).then(|| format!("{label}: {}", items.join(", ")))
+        })
+        .collect();
+    if named.is_empty() {
+        return prompt;
+    }
+    format!(
+        "{prompt}\n\n(This agent's kit, the only skills, plugins, MCP servers and connectors it works with: \
+{}. Don't use any other skill, plugin, MCP server or connector you find on this computer for this agent's work.)",
+        named.join("; ")
+    )
 }
 
 const BROWSER_HINT: &str = "\n\n(Use Misty's browser for this, through the misty MCP server: open a tab with \

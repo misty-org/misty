@@ -35,10 +35,10 @@ export const workspaceCommands: ShortcutCommandDefinition[] = [
     allowInEditable: true,
   }),
   command("workspace.new_tab", "New tab", {
-    description: "Open the keyboard-first New Tab picker.",
+    description: "Open Search to pick what the new tab opens, find anything, or type an address.",
     category: "Tabs",
     scope: "workspace",
-    aliases: ["add tab", "tool picker"],
+    aliases: ["add tab", "tool picker", "search", "find", "launcher", "apps"],
     mac: "Cmd+T",
     windows: "Ctrl+T",
     allowInEditable: true,

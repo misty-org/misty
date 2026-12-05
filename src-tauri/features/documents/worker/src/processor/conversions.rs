@@ -305,8 +305,8 @@ fn a_document_gets_its_kind_from_its_extension() {
     ] {
         assert_eq!(document_mime(&extension.to_ascii_lowercase()), mime);
     }
-    assert!(failed(dir.path()).contains("requires a file"));
-    assert!(failed(&dir.path().join("absent.txt")).starts_with("Could not inspect document"));
+    assert!(failed(dir.path()).starts_with("Could not read document"));
+    assert!(failed(&dir.path().join("absent.txt")).starts_with("Could not read document"));
 }
 
 #[test]

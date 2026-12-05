@@ -1,44 +1,71 @@
-//! The app's side of `misty-models`: it starts the helper confined to the model's folder (on macOS
-//! with Seatbelt, no network, reading only that folder, the helper itself and the system's
-//! libraries), opens the model there, and asks one thing at a time. A picture is read here and sent
-//! in the request, since the helper can't read anything outside the model's folder. If the helper
-//! stops, the next call starts it again.
+//! The app's side of the models: each model Misty loads is a channel of its own to the
+//! `misty-agents` worker, which opens the model on the first request and unloads it when the channel
+//! closes. At most `MOST_LOADED` models other than the voice stay loaded: opening another closes
+//! the one used least lately, which opens again on its next call. A picture is read here and sent
+//! in the request, since the worker reads nothing outside Misty's models folder. If the worker
+//! stops, the next call opens the model again.
 
 use std::collections::BTreeMap;
 use std::io::{BufReader, Write};
 use std::path::{Path, PathBuf};
-use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
-use std::sync::OnceLock;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError, Weak};
+
+use agents_link::{ChannelReader, ChannelWriter, Priority};
 
 use crate::protocol::{self, bytes_to_floats, bytes_to_vectors, Answer, Reply, Request};
 use crate::{reason, Recipe};
 
-pub type Locate = fn() -> Result<PathBuf, String>;
+pub type Connect = fn(Priority) -> Result<(ChannelReader, ChannelWriter), String>;
 
-static LOCATE: OnceLock<Locate> = OnceLock::new();
+static CONNECT: OnceLock<Connect> = OnceLock::new();
 
-pub fn use_helper(locate: Locate) {
-    let _ = LOCATE.set(locate);
+const MOST_LOADED: usize = 3;
+
+static LOADED: Mutex<Vec<Weak<Slot>>> = Mutex::new(Vec::new());
+static CLOCK: AtomicU64 = AtomicU64::new(0);
+
+#[derive(Default)]
+struct Slot {
+    running: Mutex<Option<Running>>,
+    used: AtomicU64,
 }
 
-#[cfg(target_os = "macos")]
-const SANDBOX_EXEC: &str = "/usr/bin/sandbox-exec";
+fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(PoisonError::into_inner)
+}
 
-#[cfg(target_os = "macos")]
-const PROFILE: &str = r#"
-(version 1)
-(deny default)
-(allow process-exec (literal (param "TOOL")))
-(allow file-read* (literal (param "TOOL")) (subpath (param "MODELS"))
-  (subpath "/System/Library") (subpath "/usr/lib")
-  (subpath "/System/Volumes/Preboot/Cryptexes/OS/System/Library")
-  (subpath "/System/Volumes/Preboot/Cryptexes/OS/usr/lib")
-  (subpath "/usr/share") (subpath "/private/var/db/timezone") (literal "/private/etc/localtime")
-  (literal "/") (literal "/dev/null") (literal "/dev/random") (literal "/dev/urandom"))
-(allow mach-lookup (global-name "com.apple.cfprefsd.daemon") (global-name "com.apple.cfprefsd.agent"))
-(allow sysctl-read)
-(allow file-read-metadata)
-"#;
+fn make_room(opening: &Arc<Slot>) {
+    let mut loaded = lock(&LOADED);
+    loaded.retain(|slot| slot.strong_count() > 0);
+    if !loaded
+        .iter()
+        .any(|slot| std::ptr::eq(slot.as_ptr(), Arc::as_ptr(opening)))
+    {
+        loaded.push(Arc::downgrade(opening));
+    }
+    let mut open: Vec<(u64, Arc<Slot>)> = loaded
+        .iter()
+        .filter_map(Weak::upgrade)
+        .filter(|slot| !Arc::ptr_eq(slot, opening))
+        .filter_map(|slot| {
+            let held = slot.running.try_lock().ok()?.is_some();
+            held.then(|| (slot.used.load(Ordering::SeqCst), slot.clone()))
+        })
+        .collect();
+    drop(loaded);
+    open.sort_by_key(|(used, _)| *used);
+    let over = (open.len() + 1).saturating_sub(MOST_LOADED);
+    for (_, slot) in open.into_iter().take(over) {
+        if let Ok(mut running) = slot.running.try_lock() {
+            *running = None;
+        }
+    }
+}
+
+pub fn use_worker(connect: Connect) {
+    let _ = CONNECT.set(connect);
+}
 
 #[allow(
     clippy::disallowed_methods,
@@ -65,51 +92,18 @@ fn read_picture(path: &Path) -> Result<Vec<u8>, String> {
     Ok(bytes)
 }
 
-#[cfg(target_os = "macos")]
-fn confined(program: &Path, models: &Path) -> Result<Command, String> {
-    let mut command = Command::new(SANDBOX_EXEC);
-    command.arg("-p").arg(PROFILE);
-    for (name, value) in [("TOOL", program), ("MODELS", models)] {
-        let mut define = std::ffi::OsString::from(format!("{name}="));
-        define.push(value.as_os_str());
-        command.arg("-D").arg(define);
-    }
-    command.arg(program).env_clear().current_dir(models);
-    Ok(command)
-}
-
-#[cfg(not(target_os = "macos"))]
-fn confined(program: &Path, models: &Path) -> Result<Command, String> {
-    let mut command = Command::new(program);
-    command.current_dir(models);
-    Ok(command)
-}
-
 type Answered = (Result<Answer, String>, Vec<u8>);
 
 struct Running {
-    child: Child,
-    input: ChildStdin,
-    output: BufReader<ChildStdout>,
+    input: ChannelWriter,
+    output: BufReader<ChannelReader>,
 }
 
 impl Running {
-    fn spawn(models: &Path) -> Result<Self, String> {
-        let locate = LOCATE.get().ok_or_else(|| reason("missing"))?;
-        let program = locate()?;
-        let mut command = confined(&program, models)?;
-        command
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::inherit());
-        let mut child = command.spawn().map_err(|_| reason("failed"))?;
-        let (Some(input), Some(output)) = (child.stdin.take(), child.stdout.take()) else {
-            let _ = child.kill();
-            let _ = child.wait();
-            return Err(reason("failed"));
-        };
+    fn connect(priority: Priority) -> Result<Self, String> {
+        let connect = CONNECT.get().ok_or_else(|| reason("missing"))?;
+        let (output, input) = connect(priority)?;
         Ok(Self {
-            child,
             input,
             output: BufReader::new(output),
         })
@@ -124,18 +118,11 @@ impl Running {
     }
 }
 
-impl Drop for Running {
-    fn drop(&mut self) {
-        let _ = self.child.kill();
-        let _ = self.child.wait();
-    }
-}
-
 pub struct ModelsClient {
     dir: PathBuf,
     recipe: Recipe,
     files: BTreeMap<String, String>,
-    running: Option<Running>,
+    slot: Arc<Slot>,
 }
 
 impl ModelsClient {
@@ -147,18 +134,25 @@ impl ModelsClient {
         if let Some(problem) = recipe.problem() {
             return Err(reason(problem));
         }
-        let mut client = Self {
+        let client = Self {
             dir: real_folder(dir)?,
             recipe: recipe.clone(),
             files: files.clone(),
-            running: None,
+            slot: Arc::default(),
         };
-        client.running()?;
+        let mut running = lock(&client.slot.running);
+        client.ready(&mut running)?;
+        drop(running);
         Ok(client)
     }
 
     fn open(&self) -> Result<Running, String> {
-        let mut running = Running::spawn(&self.dir)?;
+        let priority = if self.speech() {
+            Priority::Interactive
+        } else {
+            Priority::Background
+        };
+        let mut running = Running::connect(priority)?;
         let open = Request::Open {
             recipe: self.recipe.clone(),
             dir: self.dir.clone(),
@@ -171,20 +165,31 @@ impl ModelsClient {
         }
     }
 
-    fn running(&mut self) -> Result<&mut Running, String> {
-        if self.running.is_none() {
-            self.running = Some(self.open()?);
+    fn speech(&self) -> bool {
+        self.recipe.speech.is_some()
+    }
+
+    fn ready<'a>(&self, running: &'a mut Option<Running>) -> Result<&'a mut Running, String> {
+        self.slot
+            .used
+            .store(CLOCK.fetch_add(1, Ordering::SeqCst), Ordering::SeqCst);
+        if running.is_none() {
+            if !self.speech() {
+                make_room(&self.slot);
+            }
+            *running = Some(self.open()?);
         }
-        self.running.as_mut().ok_or_else(|| reason("failed"))
+        running.as_mut().ok_or_else(|| reason("failed"))
     }
 
     fn call(&mut self, request: Request, payload: &[u8]) -> Result<(Answer, Vec<u8>), String> {
-        let running = self.running()?;
-        match running.call(&request, payload) {
+        let mut held = lock(&self.slot.running);
+        let answered = self.ready(&mut held)?.call(&request, payload);
+        match answered {
             Some((Ok(answer), bytes)) => Ok((answer, bytes)),
             Some((Err(error), _)) => Err(error),
             None => {
-                self.running = None;
+                *held = None;
                 Err(reason("failed"))
             }
         }

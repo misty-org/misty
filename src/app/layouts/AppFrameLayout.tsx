@@ -88,16 +88,7 @@ export function AppFrameLayout() {
       />
     );
   if (setUpFirst)
-    return (
-      <Navigate
-        to={routes.setup}
-        replace
-        state={{
-          ...(returnTo ? { from: returnTo } : {}),
-          ...(engineFirst ? { engineOnly: true } : {}),
-        }}
-      />
-    );
+    return <Navigate to={routes.setup} replace state={returnTo ? { from: returnTo } : null} />;
   if (loadingLabel) return <>{leavingScreen}</>;
 
   if (isAuthRoute) {

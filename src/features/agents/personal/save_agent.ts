@@ -1,7 +1,6 @@
 import type { AgentProfile, AgentProfileInput } from "@/shared/schemas";
 import { personalAgentsAPI } from "./personal_agents_api";
 import { usePersonalAgentsStore } from "./personal_agents_store";
-import { copyAgentToSpace } from "./space_agent_sync";
 
 function remember(saved: AgentProfile) {
   usePersonalAgentsStore.setState((state) => ({
@@ -18,10 +17,6 @@ export async function saveAgent(
   options?: { spaceId?: string },
 ): Promise<AgentProfile> {
   return remember(await personalAgentsAPI.save(input, id, options));
-}
-
-export async function copyAgent(agent: AgentProfile, spaceId: string): Promise<AgentProfile> {
-  return remember(await copyAgentToSpace(agent, spaceId));
 }
 
 export async function removeAgent(id: string): Promise<void> {
@@ -46,8 +41,11 @@ export function updateAgent(
     reasoning_effort,
     enabled,
     engine,
-    engine_model,
     version,
+    skills,
+    plugins,
+    mcp_servers,
+    connectors,
   } = agent;
   return saveAgent(
     {
@@ -61,8 +59,11 @@ export function updateAgent(
       reasoning_effort,
       enabled,
       engine,
-      engine_model,
       version,
+      skills,
+      plugins,
+      mcp_servers,
+      connectors,
     },
     agent.id,
   );

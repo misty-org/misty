@@ -58,7 +58,7 @@ fn only_the_current_document_with_the_token_is_heard() {
 
 #[test]
 fn the_relay_carries_its_token_and_limit() {
-    let script = relay_script("abc", "[]", "() => null", true);
+    let script = relay_script("abc", "[]", "() => null", true, &serde_json::json!({}));
     assert!(script.contains("\"abc\""));
     assert!(script.contains(&MAX_FRAME_BYTES.to_string()));
     assert!(!script.contains("__MISTY_APP_") && !script.contains("__WEB_API_HOST_SENDER__"));

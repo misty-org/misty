@@ -92,8 +92,36 @@ vi.mock("@/features/spaces", () => ({
   ),
   spaceChatPath: (space: string) => `/spaces/${space}/social/misty`,
   useSpaceEveryoneUnread: () => world.everyoneUnread,
-  channelLayout: (conversations: Conversation[]) => ({ loose: conversations, categories: [] }),
-  ChannelCategoryList: () => null,
+  channelLayout: (conversations: Conversation[]) => ({
+    loose: [],
+    categories: [
+      { category: { id: "channels", name: "Channels", default: true }, channels: conversations },
+    ],
+  }),
+  ChannelCategoryList: ({
+    layout,
+    slots,
+    row,
+  }: {
+    layout: {
+      categories: { category: { id: string; default: boolean }; channels: Conversation[] }[];
+    };
+    slots?: (category: { id: string; default: boolean }) => {
+      before?: ReactNode;
+      after?: ReactNode;
+    };
+    row: (conversation: Conversation) => ReactNode;
+  }) => (
+    <>
+      {layout.categories.map(({ category, channels }) => (
+        <section key={category.id}>
+          {slots?.(category).before}
+          {channels.map(row)}
+          {slots?.(category).after}
+        </section>
+      ))}
+    </>
+  ),
   ChannelHeadingTools: () => null,
   ChannelList: ({
     channels,
@@ -151,8 +179,6 @@ vi.mock("./SidebarAgentThreads", () => ({
 }));
 vi.mock("./space_navigation", () => ({
   agentChatRoute: (agent: string) => `/agents?agent=${agent}`,
-  agentSharedThreadRoute: (agent: string, thread: string) =>
-    `/agents?agent=${agent}&thread=${thread}`,
   openWorkspaceRoute: (route: string) => world.opened.push(route),
 }));
 
@@ -248,13 +274,6 @@ describe("a shared Space in the sidebar", () => {
     expect(screen.getByText("Channels couldn't load")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(world.retry).toHaveBeenCalled();
-  });
-
-  it("folds the channels away", () => {
-    world.conversations = [{ id: "c1", title: "design" }];
-    useCollapsedSections.setState({ value: ["channels"] } as never);
-    show();
-    expect(screen.queryByText("design")).toBeNull();
   });
 
   it("lists the Space's own agents under its channels", () => {

@@ -2,12 +2,22 @@ import type * as SpacesAPIModule from "@/features/spaces/api/api";
 import { act, cleanup, renderHook } from "@testing-library/react";
 import { usePersonalAgentsStore } from "@/features/agents";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { useBringMentionedAgents, useOwnMentionableAgents } from "./own_agents";
+import {
+  useBringMentionedAgents,
+  useMentionableAgents,
+  useOwnMentionableAgents,
+} from "./own_agents";
 
 vi.mock("@/features/agents", async () => {
   const { create: createStore } = await import("zustand");
   const usePersonalAgentsStore = createStore(() => ({
-    agents: [] as { id: string; name: string; enabled: boolean; space_id: string }[],
+    agents: [] as {
+      id: string;
+      name: string;
+      enabled: boolean;
+      space_id: string;
+      owner_user_id?: string;
+    }[],
     load: vi.fn(async () => undefined),
   }));
   return { useAgentAccountId: () => "acct", usePersonalAgentsStore };
@@ -34,29 +44,38 @@ beforeEach(() => {
 
 afterEach(cleanup);
 
-describe("the person's own agents to mention", () => {
-  it("loads them once when none are known and lists the enabled ones in this Space", () => {
-    const initialProps: { user?: string; space?: string } = { user: "me", space: "s" };
-    const { result, rerender } = renderHook(
-      (props: { user?: string; space?: string }) =>
-        useOwnMentionableAgents(props.user, props.space),
-      { initialProps },
-    );
+describe("agents to mention", () => {
+  it("lists every enabled agent in this Space, whoever made it", () => {
+    const { result } = renderHook(() => useMentionableAgents("me", "s"));
     expect(load).toHaveBeenCalledWith("acct");
     act(() => {
       personalAgents.setState({
         agents: [
-          { id: "a1", name: "Scout", enabled: true, space_id: "s" },
-          { id: "a2", name: "Off", enabled: false, space_id: "s" },
-          { id: "a3", name: "Elsewhere", enabled: true, space_id: "t" },
+          { id: "a1", name: "Scout", enabled: true, space_id: "s", owner_user_id: "me" },
+          { id: "a2", name: "Off", enabled: false, space_id: "s", owner_user_id: "me" },
+          { id: "a3", name: "Elsewhere", enabled: true, space_id: "t", owner_user_id: "me" },
+          { id: "a4", name: "Bo's", enabled: true, space_id: "s", owner_user_id: "bo" },
         ],
       });
     });
-    expect(result.current).toEqual([{ agent_id: "a1", agent_name: "Scout", owner_user_id: "me" }]);
-    rerender({ user: "me", space: undefined });
-    expect(result.current.map((agent) => agent.agent_id)).toEqual(["a1", "a3"]);
-    rerender({ user: undefined, space: undefined });
-    expect(result.current).toEqual([]);
+    expect(result.current).toEqual([
+      { agent_id: "a1", agent_name: "Scout", owner_user_id: "me" },
+      { agent_id: "a4", agent_name: "Bo's", owner_user_id: "bo" },
+    ]);
+  });
+
+  it("offers the person's own agents to bring into a group, beside the ones already there", () => {
+    act(() => {
+      personalAgents.setState({
+        agents: [{ id: "a1", name: "Scout", enabled: true, space_id: "p", owner_user_id: "me" }],
+      });
+    });
+    const group = {
+      participants: [{ kind: "agent", agent_id: "b1", name: "Bo's", owner_user_id: "bo" }],
+    } as never;
+    const { result } = renderHook(() => useMentionableAgents("me", "s", group));
+    expect(result.current.map((agent) => agent.agent_id)).toEqual(["b1", "a1"]);
+    expect(renderHook(() => useOwnMentionableAgents(undefined)).result.current).toEqual([]);
   });
 });
 

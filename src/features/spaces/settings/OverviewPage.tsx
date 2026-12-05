@@ -8,7 +8,6 @@ import {
   SettingsSection,
   notify,
 } from "@misty/ui";
-import { spacesAPI } from "@/features/spaces/api/api";
 import type { Space } from "@/features/spaces/api/dto/entities";
 import { SpaceAvatar } from "@/features/spaces/components/SpaceAvatar";
 import { DeleteSpaceDialog } from "@/features/spaces/components/SpaceLifecycleDialogs";
@@ -57,38 +56,13 @@ export function OverviewPage({ nav }: { nav: SpaceSettingsNav }) {
 
 function PictureRow({ space }: { space: Space }) {
   const editor = useSpacePictureEditor(space);
-  const [removing, setRemoving] = useState(false);
-  const remove = async () => {
-    setRemoving(true);
-    try {
-      await spacesAPI.removeSpacePicture(space.id);
-      await useSpacesStore.getState().load({ force: true });
-    } catch (cause) {
-      notify({
-        message: cause instanceof Error ? cause.message : "The picture wasn't removed. Try again.",
-        tone: "error",
-      });
-    } finally {
-      setRemoving(false);
-    }
-  };
   return (
     <SettingsRow label="Picture">
       <span className="relative inline-flex">
         <SpaceAvatar space={space} className="size-12" />
-        {removing ? null : (
-          <FaceEdit onEdit={editor.open} label="Edit Space picture" shape="tile" />
-        )}
+        <FaceEdit onEdit={editor.open} label="Edit Space picture" shape="tile" />
       </span>
       {editor.dialog}
-      <Button disabled={removing} onClick={editor.open}>
-        Edit
-      </Button>
-      {space.avatar_version ? (
-        <Button variant="quiet" disabled={removing} onClick={() => void remove()}>
-          Remove
-        </Button>
-      ) : null}
     </SettingsRow>
   );
 }

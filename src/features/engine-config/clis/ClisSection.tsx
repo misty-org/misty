@@ -1,7 +1,7 @@
 // Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong).
 // See NOTICE.
 
-import { openUrl } from "@tauri-apps/plugin-opener";
+import { openExternalLink } from "@/shared/platform/open_external_link";
 import { ArrowUp, BookOpen, Download, MoreHorizontal, RefreshCw, Trash2 } from "lucide-react";
 import { Fragment, useState, type ReactNode } from "react";
 import { DesktopSettingsRow } from "@/features/settings";
@@ -35,7 +35,7 @@ import { useCliUpdateFlow } from "./use_cli_update_flow";
 import { refreshCliStatus, useCliVersionStatus } from "./use_cli_version_status";
 
 function openDocs(url: string) {
-  void openUrl(url).catch(() =>
+  void openExternalLink(url).catch(() =>
     notify({ message: "Couldn't open the link. Try again.", tone: "error" }),
   );
 }
@@ -127,8 +127,7 @@ function CliRow({ engine }: { engine: EngineId }) {
         {updating ? "Updating" : installing ? "Install" : updateLabel}
       </Button>
     );
-  else if (canSignIn)
-    action = <SignInButton engine={engine} disabled={updating} onSignIn={setSigningIn} />;
+  else if (canSignIn) action = <SignInButton disabled={updating} onSignIn={setSigningIn} />;
   return (
     <>
       <DesktopSettingsRow

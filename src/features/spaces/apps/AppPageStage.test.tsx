@@ -19,7 +19,9 @@ interface FakeLink {
 const links: FakeLink[] = [];
 
 vi.mock("@/native", () => ({ invoke: (...args: unknown[]) => invoke(...args) }));
-vi.mock("@tauri-apps/plugin-opener", () => ({ openUrl: (url: string) => openUrl(url) }));
+vi.mock("@/shared/platform/open_external_link", () => ({
+  openExternalLink: (url: string) => openUrl(url),
+}));
 vi.mock("@tauri-apps/api/event", () => ({
   listen: vi.fn(async (name: string, handler: (event: { payload: unknown }) => void) => {
     points.set(name, handler);

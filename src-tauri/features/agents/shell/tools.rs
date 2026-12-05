@@ -7,7 +7,7 @@ use file_access::fs;
 
 const TOOL_NAMES: &[&str] = include!("worker/src/tool_names.in");
 #[cfg(windows)]
-const PROGRAM: &str = "misty-agent-shell.exe";
+const PROGRAM: &str = "misty-agents.exe";
 
 pub(super) struct Tools {
     _keep: tempfile::TempDir,
@@ -56,7 +56,7 @@ fn link_tool(program: &Path, link: &Path) -> std::io::Result<()> {
 fn stage(bundled: &Path) -> Result<Tools, String> {
     let failed = |_| "shell_start_failed".to_owned();
     let keep = tempfile::Builder::new()
-        .prefix("misty-agent-shell-")
+        .prefix("misty-tools-")
         .tempdir()
         .map_err(failed)?;
     let folder = fs::canonicalize(keep.path()).map_err(failed)?;
@@ -89,7 +89,7 @@ fn still_intact(tools: &Tools, bundled: &Path) -> bool {
 }
 
 pub(super) fn ready() -> Result<Arc<Tools>, String> {
-    let bundled = crate::app::workers::program("agent-shell")?;
+    let bundled = crate::app::workers::program()?;
     let mut slot = READY.lock().unwrap_or_else(PoisonError::into_inner);
     if let Some(current) = slot.as_ref() {
         if still_intact(current, &bundled) {
@@ -107,7 +107,7 @@ mod tests {
     use super::*;
 
     fn staged() -> (Tools, PathBuf) {
-        let bundled = crate::app::workers::program("agent-shell").unwrap();
+        let bundled = crate::app::workers::program().unwrap();
         (stage(&bundled).unwrap(), bundled)
     }
 

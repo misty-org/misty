@@ -187,6 +187,40 @@ pub(crate) fn close_app_pages(app: &AppHandle) -> Result<(), String> {
     Ok(())
 }
 
+#[cfg(target_os = "macos")]
+async fn add_page(
+    window: tauri::Window,
+    builder: WebviewBuilder<tauri::Wry>,
+    position: LogicalPosition<f64>,
+    size: LogicalSize<f64>,
+) -> Result<Webview, String> {
+    let (sender, receiver) = tokio::sync::oneshot::channel();
+    let parent = window.clone();
+    window
+        .run_on_main_thread(move || {
+            let made = crate::browser::pages::macos::webkit_hooks::without_tauri_scripts(|| {
+                parent.add_child(builder, position, size)
+            });
+            let _ = sender.send(made.map_err(|error| error.to_string()));
+        })
+        .map_err(|error| error.to_string())?;
+    receiver
+        .await
+        .map_err(|_| "The app page couldn't be opened.".to_owned())?
+}
+
+#[cfg(not(target_os = "macos"))]
+async fn add_page(
+    window: tauri::Window,
+    builder: WebviewBuilder<tauri::Wry>,
+    position: LogicalPosition<f64>,
+    size: LogicalSize<f64>,
+) -> Result<Webview, String> {
+    window
+        .add_child(builder, position, size)
+        .map_err(|error| error.to_string())
+}
+
 async fn installed_here(app_id: &str, version: &str) -> Result<manifest::AppManifest, String> {
     let (id, release) = (app_id.to_owned(), version.to_owned());
     let installed =
@@ -229,6 +263,7 @@ pub async fn space_app_page_open(
         }
         close(&existing, &mount)?;
     }
+    let servers = crate::apps::servers::addresses(&crate::apps::servers::ensure(&app_id).await?);
     let _lifecycle = crate::browser::profiles::browser_lifecycle().read().await;
     remember_main_macos_webview(&app, &owner)?;
     let label = frames::label_of(&mount)?;
@@ -298,6 +333,7 @@ pub async fn space_app_page_open(
         &shortcuts,
         web_api::channel::sender_script(),
         installed.shim,
+        &servers,
     ))
     .initialization_script(misty_page_runtime::WEBMCP)
     .initialization_script(misty_page_runtime::DIALOGS)
@@ -308,13 +344,13 @@ pub async fn space_app_page_open(
     let (position, size) = logical_bounds(bounds.x, bounds.y, bounds.width, bounds.height);
     let created = {
         let _creating = super::creation_guard::Creating::enter();
-        caller.window().add_child(builder, position, size)
+        add_page(caller.window(), builder, position, size).await
     };
     let page = match created {
         Ok(page) => page,
         Err(error) => {
             frames::forget(&mount);
-            return Err(error.to_string());
+            return Err(error);
         }
     };
     #[cfg(target_os = "macos")]

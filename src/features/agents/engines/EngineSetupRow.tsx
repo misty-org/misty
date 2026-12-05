@@ -9,8 +9,7 @@ export { engineSetupState, type EngineSetupState } from "./engine_readiness";
 import type { EngineSetupState } from "./engine_readiness";
 
 const ACCOUNT_HINTS: Partial<Record<EngineId, string>> = {
-  gemini: "Free with a Google account",
-  agy: "With a Google account",
+  agy: "Free with a Google account",
   codex: "With a ChatGPT account",
   claude: "With a Claude plan",
 };
@@ -37,6 +36,7 @@ export function EngineSetupRow({
     <Surface
       as="li"
       tone="none"
+      radius="lg"
       wash={choosable ? "card" : undefined}
       className={cn(
         "flex min-h-15 items-center gap-3 px-4 py-2.5",
@@ -58,17 +58,17 @@ export function EngineSetupRow({
     >
       <Text bare tone="bright" className="flex size-9 shrink-0 items-center justify-center">
         {hasMark(`engine:${engine}`) ? (
-          <Mark of={`engine:${engine}`} size={18} />
+          <Mark of={`engine:${engine}`} size={27} />
         ) : (
-          <LogoInitial name={name} size={18} />
+          <LogoInitial name={name} size={27} />
         )}
       </Text>
-      <span className="flex min-w-0 flex-1 items-baseline gap-2">
-        <Text size="control" weight="medium" tone="bright" full className="min-w-0 shrink">
+      <span className="flex min-w-0 flex-1 flex-col">
+        <Text size="control" weight="medium" tone="bright" full>
           {name}
         </Text>
         {ACCOUNT_HINTS[engine] ? (
-          <Text size="meta" tone="muted" className="min-w-0 shrink-[2]">
+          <Text size="meta" tone="muted">
             {ACCOUNT_HINTS[engine]}
           </Text>
         ) : null}

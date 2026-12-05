@@ -1,5 +1,4 @@
 import { cachedRequest } from "@/api/cache/cached_request";
-import { otherServerFetch } from "@/api/client/cookie_session";
 import { httpRequest } from "@/api/client/http";
 import {
   notifyAPISessionInvalid,
@@ -61,17 +60,6 @@ export const accountAPI = {
     requestJson<LoginResponse | { status: "confirm_email" }>("POST", "/register", body),
   redeemSetupKey: (setupKey: string) =>
     requestJson<SetupKeyResponse>("POST", "/setup-keys/redeem", { setup_key: setupKey }),
-  redeemSetupKeyOn: async (apiBase: string, setupKey: string) => {
-    const path = "/setup-keys/redeem";
-    const url = `${apiBase}${path}`;
-    const body = { setup_key: setupKey };
-    const response = await otherServerFetch(url, {
-      method: "POST",
-      headers: addRequestCorrelation(requestHeaders(body, null) ?? new Headers()),
-      body: JSON.stringify(body),
-    });
-    return parseResponse<SetupKeyResponse>(response, "POST", path, url);
-  },
   changePassword: (currentPassword: string, newPassword: string, resetToken?: string) =>
     requestJson<{ status: string }>("PUT", "/me/password", {
       current_password: currentPassword,

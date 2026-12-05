@@ -18,7 +18,7 @@ vi.mock("@/features/browser", () => ({
 vi.mock("@/features/spaces", () => ({ useAppTabWorkers: () => () => undefined }));
 vi.mock("@/features/agents", () => ({ useWebTabWorkers: () => () => undefined }));
 vi.mock("./page_media_views", () => ({ usePlayingSources: () => host.sources }));
-vi.mock("./NewTabMenu", () => ({ NewTabMenu: () => null }));
+vi.mock("./NewTabButton", () => ({ NewTabButton: () => null }));
 vi.mock("./WorkspaceTabIcon", () => ({ WorkspaceTabIcon: () => null }));
 vi.mock("./workspace_surface_loaders", () => ({ preloadWorkspaceSurface: () => undefined }));
 

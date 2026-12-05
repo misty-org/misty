@@ -41,6 +41,10 @@ pub(crate) async fn fresh(store: &Store, space: &str, agent: &str) {
     let _ = tokio::time::timeout(FRESH_WAIT, refresh(store, space, agent)).await;
 }
 
+fn key_of(file: &super::MemoryFile) -> String {
+    format!("{}/{}", file.person, file.name)
+}
+
 fn stamp_of(file: &super::MemoryFile) -> String {
     format!("{}:{}", file.updated_at, file.content.len())
 }
@@ -116,6 +120,8 @@ pub(crate) async fn refresh(store: &Store, space: &str, agent: &str) -> Result<(
         agent: agent.to_string(),
         by: String::new(),
         run: String::new(),
+        person: String::new(),
+        conversation: String::new(),
     };
     let files: Vec<super::MemoryFile> = super::files_of(&place)
         .await?
@@ -130,18 +136,18 @@ pub(crate) async fn refresh(store: &Store, space: &str, agent: &str) -> Result<(
     };
     let read: Vec<Indexed> = files
         .iter()
-        .filter(|file| known.get(&file.name) != Some(&stamp_of(file)))
+        .filter(|file| known.get(&key_of(file)) != Some(&stamp_of(file)))
         .map(|file| {
             let topic = topics::split(&file.content);
             Indexed {
                 title: topics::title_of(&topic.front, &file.name),
-                file: file.name.clone(),
+                file: key_of(file),
                 text: file.content.clone(),
                 stamp: stamp_of(file),
             }
         })
         .collect();
-    let listed: HashSet<&str> = files.iter().map(|file| file.name.as_str()).collect();
+    let listed: HashSet<String> = files.iter().map(key_of).collect();
     let gone: Vec<String> = known
         .keys()
         .filter(|file| !listed.contains(file.as_str()))
@@ -175,7 +181,7 @@ pub(crate) fn notes(store: &Store, space: &str, agent: &str) -> Result<Vec<Memor
         .map_err(|error| error.to_string())?;
     let mut notes: Vec<MemoryNote> = rows
         .flatten()
-        .filter(|(file, _, _)| file != INDEX)
+        .filter(|(file, _, _)| file != INDEX && !file.ends_with(&format!("/{INDEX}")))
         .map(|(file, title, text)| MemoryNote {
             id: format!("{NOTE_PREFIX}{file}"),
             title,

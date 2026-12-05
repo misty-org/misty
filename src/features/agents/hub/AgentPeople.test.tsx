@@ -7,6 +7,7 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
+import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TooltipProvider } from "@misty/ui";
 import type { GlobalAiConversation } from "@/features/agents/conversations/state/conversation_types";
@@ -61,7 +62,7 @@ vi.mock("@/features/agents/personal/AgentVoicePicker", () => ({
     </button>
   ),
 }));
-vi.mock("./agents_hub_store", () => ({ openAgentsHub: mocks.openHub }));
+vi.mock("./agents_hub_store", () => ({ openAgentsHub: mocks.openHub, openAgentsPage: vi.fn() }));
 vi.mock("@/shared/lib/open_route", () => ({ requestOpenRoute: mocks.openRoute }));
 
 const conversation = (id: string, agentId: string): GlobalAiConversation => ({
@@ -76,7 +77,12 @@ const conversation = (id: string, agentId: string): GlobalAiConversation => ({
 
 const { useMistyStore } = await import("@/features/agents/conversations/state/use_misty_store");
 const { usePersonalAgentsStore } = await import("@/features/agents/personal/personal_agents_store");
-const { AgentPersonRows, NewAgentButton, useListedAgents } = await import("./AgentPeople");
+const { AgentPersonRows, NewAgentDialogOpen, useListedAgents } = await import("./AgentPeople");
+
+function Making() {
+  const [open, setOpen] = useState(true);
+  return <NewAgentDialogOpen open={open} onOpenChange={setOpen} spaceId="s1" />;
+}
 
 const agent = (over: Record<string, unknown>) =>
   ({
@@ -195,8 +201,7 @@ describe("agent people", () => {
   });
 
   it("makes a new agent on the first installed engine with a suggested name", async () => {
-    ui(<NewAgentButton />);
-    fireEvent.click(screen.getByRole("button", { name: "New agent" }));
+    ui(<Making />);
     const dialog = await screen.findByRole("dialog", { name: "New agent" });
     expect(within(dialog).getByRole("combobox", { name: "Engine" }).textContent).toContain(
       "Claude Code",
@@ -208,14 +213,14 @@ describe("agent people", () => {
     expect(input.engine).toBe("claude");
     expect(input.voice).toBe("qwen-ryan");
     expect(input.name.length).toBeGreaterThan(0);
+    expect(mocks.save.mock.calls[0]![2]).toEqual({ spaceId: "s1" });
     expect(mocks.openRoute).toHaveBeenCalledWith("/agents?agent=made");
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 
   it("names a new agent as typed, and keeps the dialog open with the error when saving fails", async () => {
     mocks.save.mockRejectedValue(new Error("Name taken"));
-    ui(<NewAgentButton />);
-    fireEvent.click(screen.getByRole("button", { name: "New agent" }));
+    ui(<Making />);
     const dialog = await screen.findByRole("dialog", { name: "New agent" });
     const name = within(dialog).getByRole("textbox");
     fireEvent.change(name, { target: { value: "  Ranger " } });
@@ -226,8 +231,7 @@ describe("agent people", () => {
 
   it("sends the person to install an engine when none is installed", async () => {
     mocks.engines = [{ id: "codex", name: "Codex", installed: false }];
-    ui(<NewAgentButton />);
-    fireEvent.click(screen.getByRole("button", { name: "New agent" }));
+    ui(<Making />);
     const dialog = await screen.findByRole("dialog", { name: "New agent" });
     expect(
       (within(dialog).getByRole("button", { name: "Create agent" }) as HTMLButtonElement).disabled,

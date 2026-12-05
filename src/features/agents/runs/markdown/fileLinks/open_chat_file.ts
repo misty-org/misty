@@ -1,10 +1,9 @@
 // Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong).
-import { invoke } from "@/native/invoke";
+import { showInMistyFiles } from "@/shared/platform/open_external_link";
 import { useContextPanel } from "@/features/agents/context-panel/context_panel_store";
 import { useFilesStore } from "@/features/agents/context-panel/files/files_store";
 import { useMistyStore } from "@/features/agents/conversations/state/use_misty_store";
 import { useChatFolder } from "@/features/agents/shared-folders/chat_folder";
-import { agentAccountId } from "@/features/agents/personal/agent_account";
 import { resolveChatFileLink } from "./file_link_resolution";
 import { notify } from "@misty/ui";
 
@@ -27,9 +26,7 @@ export function revealChatFilePath(rawPath: string, folder: string): void {
       notify({ message: "Couldn't find that file. It may have moved.", tone: "error" });
       return;
     }
-    void invoke("project_reveal_path", { account: agentAccountId(), path }).catch(() =>
-      notify({ message: "Couldn't show the file. It may have moved.", tone: "error" }),
-    );
+    void showInMistyFiles(path);
   });
 }
 

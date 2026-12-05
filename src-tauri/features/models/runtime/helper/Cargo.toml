@@ -5,16 +5,16 @@ edition = "2021"
 license = "AGPL-3.0-or-later"
 publish = false
 
-[[bin]]
-name = "misty-models"
-path = "src/main.rs"
+[lib]
+path = "src/lib.rs"
 
 [dependencies]
 models_runtime = { path = "..", default-features = false }
 serde_json = "1"
-# ONNX Runtime (MIT, Microsoft) through ort (MIT OR Apache-2.0). download-binaries fetches pyke's
-# prebuilt ONNX Runtime for the target at build time and links it into the helper.
-ort = "=2.0.0-rc.13"
+# ONNX Runtime (MIT, Microsoft) through ort (MIT OR Apache-2.0). ort links nothing of its own: the
+# worker hands it the ONNX Runtime sherpa-onnx links in statically (use_linked_runtime), so there is
+# one runtime for every model.
+ort = { version = "=2.0.0-rc.13", default-features = false, features = ["std", "ndarray", "api-27", "alternative-backend"] }
 # Hugging Face's tokenizers (Apache-2.0), with fancy-regex (MIT) in place of the Oniguruma C library.
 tokenizers = { version = "0.23.2", default-features = false, features = ["fancy-regex"] }
 # Decoding and resizing pictures (MIT OR Apache-2.0).
@@ -22,3 +22,7 @@ image = { version = "0.25.10", default-features = false, features = ["bmp", "gif
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
+
+[dev-dependencies]
+# Links the ONNX Runtime the tests' sessions run on, as sherpa-onnx links it into misty-agents.
+sherpa-onnx = "2.0.2"

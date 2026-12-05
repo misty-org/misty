@@ -1,17 +1,16 @@
-use std::path::Path;
-
 use voice_speech::{reason, Phrase, VadSpec, SAMPLE_RATE};
 
-use crate::decode::decode_file;
+use crate::decode::decode_bytes;
 use crate::hearing::{detector, lead_in, WINDOW};
 use crate::recognizer::Recognizer;
 
 pub fn recognize_file(
     recognizer: &Recognizer,
     vad: &VadSpec,
-    path: &Path,
+    bytes: Vec<u8>,
+    extension: Option<&str>,
 ) -> Result<Vec<Phrase>, String> {
-    let samples = decode_file(path)?;
+    let samples = decode_bytes(bytes, extension)?;
     recognize_samples(recognizer, vad, &samples)
 }
 

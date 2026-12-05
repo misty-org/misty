@@ -1,5 +1,4 @@
-import { openUrl } from "@tauri-apps/plugin-opener";
-import { Download, ExternalLink, RefreshCw } from "lucide-react";
+import { openExternalLink } from "@/shared/platform/open_external_link";
 import { useState } from "react";
 import { ENGINE_DOCS_URLS, ENGINE_NAMES, type EngineId } from "@/features/engine-config/channels";
 import {
@@ -28,12 +27,11 @@ export function EngineNextStep({
   return (
     <>
       {state === "failed" ? (
-        <Button icon={RefreshCw} size={size} disabled={view.loading} onClick={view.refresh}>
+        <Button size={size} disabled={view.loading} onClick={view.refresh}>
           Check again
         </Button>
       ) : state === "install" ? (
         <Button
-          icon={Download}
           size={size}
           disabled={view.updating}
           aria-label={`Install ${name}`}
@@ -43,11 +41,10 @@ export function EngineNextStep({
         </Button>
       ) : state === "get" ? (
         <Button
-          icon={ExternalLink}
           size={size}
           aria-label={`Get ${name}`}
           onClick={() =>
-            void openUrl(ENGINE_DOCS_URLS[engine]).catch(() =>
+            void openExternalLink(ENGINE_DOCS_URLS[engine]).catch(() =>
               notify({ message: "Couldn't open the link. Try again.", tone: "error" }),
             )
           }
@@ -55,12 +52,7 @@ export function EngineNextStep({
           Get it
         </Button>
       ) : state === "sign-in" ? (
-        <SignInButton
-          engine={engine}
-          size={size}
-          label={`Sign in to ${name}`}
-          onSignIn={setSigningIn}
-        />
+        <SignInButton size={size} label={`Sign in to ${name}`} onSignIn={setSigningIn} />
       ) : null}
       <CliUpdateDialog engine={engine} flow={flow} plain />
       <SignInDialog

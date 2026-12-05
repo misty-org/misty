@@ -25,9 +25,14 @@ let panes: string[] = [];
 
 function twoPanes() {
   useWorkspaceStore.getState().reset();
-  const paneId = useWorkspaceStore.getState().layout.focusedPaneId;
-  const view = useWorkspaceStore.getState().addSurface(workspaceSurfaceFromRoute("/agents")!);
-  useWorkspaceStore.getState().dockView(view.id, paneId, "right");
+  useWorkspaceStore.getState().openSurface(workspaceSurfaceFromRoute("/friends")!);
+  const second = useWorkspaceStore
+    .getState()
+    .splitPane(useWorkspaceStore.getState().layout.focusedPaneId, "right");
+  if (!second) throw new Error("Expected a second pane");
+  useWorkspaceStore
+    .getState()
+    .openSurface({ ...workspaceSurfaceFromRoute("/agents")!, paneId: second, forceNew: true });
   panes = dockLeaves(useWorkspaceStore.getState().layout.root).map((pane) => pane.id);
   for (const [index, id] of panes.entries()) {
     const element = document.createElement("div");

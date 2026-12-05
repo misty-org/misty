@@ -25,6 +25,7 @@ import {
   type AgentMemoryNote,
   type AgentMemoryNotes,
 } from "./agent_memory_api";
+import { MemoryFolders } from "./MemoryFolders";
 
 export function AgentMemoryPage(props: {
   accountId: string;
@@ -97,6 +98,11 @@ export function AgentMemoryPage(props: {
       className="flex h-full min-h-0 min-w-0 flex-col"
       aria-label={`${props.agentName} memory`}
     >
+      {props.spaceId ? (
+        <div className="px-3 py-2">
+          <MemoryFolders place={{ spaceId: props.spaceId, agentId: props.agentId }} />
+        </div>
+      ) : null}
       {loading ? <ListRowSkeleton label="Agent memory" rows={7} lines={2} /> : null}
       {!loading && error ? (
         <ErrorState

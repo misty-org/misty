@@ -36,6 +36,10 @@ vi.mock("@/features/account/devices/device_sign_in_api", () => ({
   sessionsKey: (id: string) => `test-sessions/${id}/${mocks.run}`,
 }));
 vi.mock("@/shared/lib/file_pick", () => ({ pickFile: mocks.pickFile }));
+vi.mock("@/features/account/hooks/use_account_avatar_url", () => ({
+  useAccountAvatarUrl: (id?: string, version?: number) => (id && version ? "blob:face" : ""),
+  seedAccountAvatar: vi.fn(),
+}));
 vi.mock("@/features/account/sessions/use_account_store", () => ({
   accountFetchBanner: mocks.banner,
   accountFetchAvatar: () => new Promise(() => undefined),
@@ -163,28 +167,26 @@ describe("the account's settings", () => {
       expect(mocks.notices.map((notice) => notice.message)).toContain("That username is taken.");
     });
 
-    it("removes the picture and the banner", async () => {
+    it("removes the picture from its editor, and the banner", async () => {
       render(signedIn(<AccountSection />));
-      const [picture, banner] = screen.getAllByRole("button", { name: "Remove" });
+      fireEvent.click(screen.getByRole("button", { name: "Edit picture" }));
       mocks.api.removeAvatar.mockResolvedValueOnce({ avatar_version: 0 });
-      fireEvent.click(picture!);
+      fireEvent.click(screen.getByRole("button", { name: "Remove picture" }));
       await flush();
       expect(useUserStore.getState().me?.avatar_version).toBe(0);
       mocks.api.removeBanner.mockRejectedValueOnce(new Error("Couldn't remove it."));
-      fireEvent.click(banner!);
+      fireEvent.click(screen.getByRole("button", { name: "Remove" }));
       await flush();
       expect(mocks.notices.map((notice) => notice.message)).toContain("Couldn't remove it.");
     });
 
-    it("says when the picture can't be removed", async () => {
+    it("says in the editor when the picture can't be removed", async () => {
       render(signedIn(<AccountSection />));
-      mocks.api.removeAvatar.mockRejectedValueOnce("nope");
-      fireEvent.click(screen.getAllByRole("button", { name: "Remove" })[0]!);
+      fireEvent.click(screen.getByRole("button", { name: "Edit picture" }));
+      mocks.api.removeAvatar.mockRejectedValueOnce(new Error("The picture is still there."));
+      fireEvent.click(screen.getByRole("button", { name: "Remove picture" }));
       await flush();
-      expect(mocks.notify).toHaveBeenCalledWith({
-        message: "Your picture couldn't be changed.",
-        tone: "error",
-      });
+      expect(screen.getByText("The picture is still there.")).toBeTruthy();
     });
 
     it("crops a newly picked banner", async () => {
@@ -197,7 +199,7 @@ describe("the account's settings", () => {
 
     it("opens the picture editor", () => {
       render(signedIn(<AccountSection />));
-      fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+      fireEvent.click(screen.getByRole("button", { name: "Edit picture" }));
       expect(screen.getByRole("dialog")).toBeTruthy();
     });
 

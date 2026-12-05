@@ -1,13 +1,16 @@
 use crate::app::error::{APIError, APIResult};
 
 #[tauri::command]
-pub async fn server_host_resolves_public(webview: tauri::Webview, host: String) -> APIResult<bool> {
+pub fn server_configured_url(webview: tauri::Webview) -> APIResult<Option<String>> {
     if !crate::browser::app_windows::is_person_window(webview.label()) {
         return Err(APIError::Unavailable(
-            "Only the trusted Misty shell can check a server's address.".into(),
+            "Only the trusted Misty shell can read the server's address.".into(),
         ));
     }
-    Ok(crate::agents::web_fetch::host_resolves_public(&host).await)
+    Ok(std::env::var("MISTY_URL")
+        .ok()
+        .map(|value| value.trim().to_owned())
+        .filter(|value| !value.is_empty()))
 }
 
 pub(crate) use crate::account::api_cache::{

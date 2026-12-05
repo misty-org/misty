@@ -78,7 +78,7 @@ fn follow_subagents(
 
 pub(super) async fn run_acp_turn(
     core: TurnCore,
-    mut req: SendRequest,
+    req: SendRequest,
     built: BuiltCommand,
     killed: Arc<AtomicBool>,
     virtual_pid: u32,
@@ -88,9 +88,6 @@ pub(super) async fn run_acp_turn(
         cleanup_files,
         ..
     } = built;
-    if core.engine_id == "kimi" {
-        req.model = super::kimi_acp::selected_model(req.model.as_deref(), &command);
-    }
     let mut state = TurnState::new(req.session_id.clone());
     let mut view = TurnView::default();
     let preassigned_session_id = req.session_id.clone();
@@ -212,7 +209,6 @@ async fn handshake(
         .routed(
             "initialize",
             match core.engine_id.as_str() {
-                "kimi" => super::kimi_acp::initialization(),
                 "agy" => super::agy::initialization(),
                 _ => initialize_params(),
             },
@@ -228,16 +224,9 @@ async fn handshake(
     };
     let servers = crate::engines::gate::acp_mcp_servers(req, &agent);
     let (session_id, effort) = match core.engine_id.as_str() {
-        "kimi" => super::kimi_acp::attach_session(acp, req, servers, killed).await?,
         "agy" => super::agy::attach_session(acp, req, servers, killed).await?,
         _ => (attach_session(acp, req, servers, killed).await?, None),
     };
-    if let Some(model) = req.model.as_deref().filter(|_| core.engine_id == "hermes") {
-        super::hermes::set_model(acp, &session_id, model, killed).await?;
-    }
-    if core.engine_id == "hermes" {
-        super::hermes::set_mode(acp, &session_id, req.permission.as_deref(), killed).await?;
-    }
     Ok((session_id, effort))
 }
 
@@ -261,14 +250,7 @@ async fn prompt(
     if core.engine_id == "agy" {
         view.subagents = Some(super::agy::Subagents::of(session_id));
     }
-    let expanded = (core.engine_id == "gemini")
-        .then(|| super::gemini::expand_custom_command(&req.prompt, &req.workspace))
-        .flatten();
-    let blocks = prompt_blocks(
-        expanded.as_deref().unwrap_or(&req.prompt),
-        &req.images,
-        &req.workspace,
-    )?;
+    let blocks = prompt_blocks(&req.prompt, &req.images, &req.workspace)?;
     if core.engine_id == "grok" {
         super::grok_plan::sync_plan_mode(
             acp,
@@ -334,11 +316,6 @@ fn route(
             }
             handle_session_update(core, state, view, params);
             None
-        }
-        AcpLine::AgentRequest { id, method, params }
-            if core.engine_id == "kimi" && method == "elicitation/create" =>
-        {
-            super::kimi_acp::park_question(core, state, id, params)
         }
         AcpLine::AgentRequest { id, method, params }
             if core.engine_id == "agy" && method == "elicitation/create" =>

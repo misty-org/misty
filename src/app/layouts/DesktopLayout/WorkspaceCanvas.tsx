@@ -21,8 +21,13 @@ import { WorkspaceTabPanels } from "./WorkspaceTabPanels";
 import { TopEdge } from "./TopEdge";
 import { WorkspaceTabBar } from "./WorkspaceTabBar";
 import { WorkspaceSearch } from "./search/WorkspaceSearch";
-import { openChatRoute, openNewChat, openWorkspaceRoute } from "./space_navigation";
-import { openAgentsPageEvent, SharedThreadsSync, TrayAgentsSync } from "@/features/agents";
+import {
+  openChatRoute,
+  openNewChat,
+  openWorkspaceRoute,
+  openWorkspaceRouteIn,
+} from "./space_navigation";
+import { AgentProfileDialog, openAgentsPageEvent, TrayAgentsSync } from "@/features/agents";
 import { openRouteEvent } from "@/shared/lib/open_route";
 import { useAppStandby, useWindowSpace } from "@/features/spaces";
 import type { WorkspaceTab } from "@/features/app-windows";
@@ -81,8 +86,7 @@ export function WorkspaceCanvas(props: {
     if (followedSavedPages.current) return;
     followedSavedPages.current = true;
     if (allLayoutViews(useWorkspaceStore.getState().layout).length) navigateToActiveLayoutTab();
-    else if (location.pathname === routes.newTab) navigate(routes.agents, { replace: true });
-  }, [location.pathname, navigate, navigateToActiveLayoutTab]);
+  }, [navigateToActiveLayoutTab]);
 
   useEffect(() => {
     window.addEventListener("misty:workspace-projection-applied", navigateToActiveLayoutTab);
@@ -115,9 +119,10 @@ export function WorkspaceCanvas(props: {
   useEffect(() => {
     if (!windowSpace) return;
     const open = (event: Event) => {
-      const detail = (event as CustomEvent<{ tab?: string; app?: string }>).detail;
+      const detail = (event as CustomEvent<{ tab?: string; app?: string; search?: string }>).detail;
       const params = new URLSearchParams({ tab: detail?.tab ?? "agents" });
       if (detail?.app) params.set("app", detail.app);
+      if (detail?.search) params.set("q", detail.search);
       const route = `/spaces/${encodeURIComponent(windowSpace.id)}/explore?${params}`;
       openWorkspaceRoute(route, openTab);
     };
@@ -127,8 +132,11 @@ export function WorkspaceCanvas(props: {
 
   useEffect(() => {
     const open = (event: Event) => {
-      const route = (event as CustomEvent<{ route?: string }>).detail?.route;
-      if (route?.startsWith("/")) openWorkspaceRoute(route, openTab);
+      const detail = (event as CustomEvent<{ route?: string; newTab?: boolean }>).detail;
+      const route = detail?.route;
+      if (!route?.startsWith("/")) return;
+      if (detail?.newTab) openWorkspaceRouteIn(route, "tab", openTab);
+      else openWorkspaceRoute(route, openTab);
     };
     window.addEventListener(openRouteEvent, open);
     return () => window.removeEventListener(openRouteEvent, open);
@@ -212,7 +220,7 @@ export function WorkspaceCanvas(props: {
           }
           onNewChat={() => openNewChat(openTab)}
         />
-        <SharedThreadsSync />
+        <AgentProfileDialog />
       </Surface>
     </>
   );

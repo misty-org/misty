@@ -2448,6 +2448,27 @@
  },
  {
   "_meta": {
+   "misty/layer": "private",
+   "misty/locality": "server",
+   "misty/risk": "write"
+  },
+  "annotations": {
+   "readOnlyHint": false
+  },
+  "description": "Join the call the person who asked you is in right now, on their computer, when they ask you to come into the call. You hear everyone there and answer when someone says your name.",
+  "inputSchema": {
+   "additionalProperties": false,
+   "properties": {},
+   "required": [],
+   "type": "object"
+  },
+  "name": "space.call.join",
+  "outputSchema": {
+   "type": "object"
+  }
+ },
+ {
+  "_meta": {
    "misty/layer": "public",
    "misty/locality": "server",
    "misty/risk": "write"

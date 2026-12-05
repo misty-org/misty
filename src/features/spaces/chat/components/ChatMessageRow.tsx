@@ -21,6 +21,8 @@ import type { SpaceMessage } from "@/features/spaces/api/dto/entities";
 import type { SpaceChatMessagesProps } from "./ChatMessages";
 import { MessageAttachments } from "./MessageAttachments";
 import { ChatAgentAvatar, ChatAvatar } from "./ChatAvatar";
+import { AgentReplySteps } from "./AgentReplySteps";
+import { usePersonalAgentsStore } from "@/features/agents";
 import { usePinTool } from "./pin_tool";
 import { isAgentAuthoredMessage, spansToText } from "./message_text";
 import { useChatSidePanel } from "@/features/spaces/chat/chat_side_panel_store";
@@ -66,6 +68,14 @@ const rowFields = [
   "myRoleIds",
 ] as const satisfies readonly (keyof SpaceChatMessagesProps)[];
 
+function useAgentGone(message: SpaceMessage): boolean {
+  const agentId = message.agent?.agent_id ?? "";
+  const known = usePersonalAgentsStore((state) =>
+    state.agents.length ? state.agents.some((item) => item.id === agentId) : true,
+  );
+  return Boolean(agentId) && !message.conversation_id && !known;
+}
+
 export const MessageRow = memo(MessageRowView, (previous, next) => {
   if (
     previous.message !== next.message ||
@@ -105,6 +115,7 @@ function MessageRowView({
   const [contextOpen, setContextOpen] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
   const agent = isAgentAuthoredMessage(message);
+  const agentGone = useAgentGone(message);
   const color = agent ? undefined : props.memberColors?.get(message.sender_user_id);
   const mentionsMe =
     message.sender_user_id !== props.currentUserId &&
@@ -217,12 +228,17 @@ function MessageRowView({
   const row = (
     <ChannelMessage
       id={`message-${message.id}`}
-      name={message.sender_name}
+      name={agentGone ? `${message.sender_name} (no longer here)` : message.sender_name}
       color={color}
       grouped={grouped}
       avatar={
         agent ? (
-          <ChatAgentAvatar agentId={message.sender_agent_id} name={message.sender_name} size="lg" />
+          <ChatAgentAvatar
+            agentId={message.agent?.agent_id ?? message.sender_agent_id}
+            name={message.agent?.name ?? message.sender_name}
+            avatar={message.agent?.avatar}
+            size="lg"
+          />
         ) : (
           <ChatAvatar
             id={message.sender_user_id || message.sender_name}
@@ -308,19 +324,24 @@ function MessageRowView({
           onError={props.onError}
         />
       ) : (
-        <ChannelMessageText
-          jumbo={jumbo}
-          failed={failed}
-          edited={
-            message.edited_at
-              ? `Edited ${fullDateTime.format(new Date(message.edited_at))}`
-              : undefined
-          }
-        >
-          {message.content.map((span, index) => (
-            <Span key={index} span={span} plainMentions={agent} />
-          ))}
-        </ChannelMessageText>
+        <>
+          {message.agent ? (
+            <AgentReplySteps steps={message.agent.steps} model={message.agent.model} />
+          ) : null}
+          <ChannelMessageText
+            jumbo={jumbo}
+            failed={failed}
+            edited={
+              message.edited_at
+                ? `Edited ${fullDateTime.format(new Date(message.edited_at))}`
+                : undefined
+            }
+          >
+            {message.content.map((span, index) => (
+              <Span key={index} span={span} plainMentions={agent && !message.agent} />
+            ))}
+          </ChannelMessageText>
+        </>
       )}
     </ChannelMessage>
   );

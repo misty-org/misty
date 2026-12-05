@@ -5,7 +5,7 @@ use std::{net::TcpListener, path::Path};
 use agent_runs::{InProcessPageReader, PageReader};
 use serde::Deserialize;
 
-use super::super::ConfinedPageReader;
+use super::ConfinedPageReader;
 use super::*;
 
 async fn answer(input: &[u8]) -> String {
@@ -98,36 +98,8 @@ async fn a_page_over_the_limit_fails_plainly() {
 
 #[tokio::test]
 async fn a_failing_worker_is_an_error_and_not_a_second_try_here() {
-    use std::os::unix::fs::PermissionsExt;
     let refused = answer(b"no settings line").await;
     assert!(refused.contains("refused"), "{refused}");
-    let folder = tempfile::tempdir().unwrap();
-    let failing = folder.path().join("worker");
-    std::fs::write(&failing, b"#!/bin/sh\nexit 3\n").unwrap();
-    std::fs::set_permissions(&failing, std::fs::Permissions::from_mode(0o500)).unwrap();
-    let broken = stage(std::fs::canonicalize(&failing).unwrap()).unwrap();
-    assert!(run_in(&broken, b"anything".to_vec()).await.is_err());
-}
-
-#[test]
-fn the_reader_runs_from_beside_the_app_in_a_private_folder() {
-    let worker = staged().unwrap();
-    assert_eq!(
-        worker.executable,
-        crate::app::workers::program("page-reader").unwrap()
-    );
-    assert!(worker.folder_path.is_dir());
-    assert!(std::fs::read_dir(&worker.folder_path)
-        .unwrap()
-        .next()
-        .is_none());
-}
-
-#[test]
-fn one_folder_lasts_across_reads() {
-    let first = staged().unwrap();
-    let again = staged().unwrap();
-    assert!(Arc::ptr_eq(&first, &again));
 }
 
 #[cfg(debug_assertions)]
@@ -159,18 +131,12 @@ mod confinement {
             probe("list", dirs::home_dir().unwrap().to_str().unwrap()).await,
             "refused"
         );
-        let own = staged().unwrap();
-        assert_eq!(probe("read", own.executable.to_str().unwrap()).await, "ok");
+        let own = crate::app::workers::program().unwrap();
+        assert_eq!(probe("read", own.to_str().unwrap()).await, "ok");
     }
 
     #[tokio::test]
     async fn it_cannot_write_anywhere() {
-        let own = staged().unwrap();
-        assert_eq!(
-            probe("write", own.folder_path.join("written").to_str().unwrap()).await,
-            "refused"
-        );
-        assert!(!own.folder_path.join("written").exists());
         let outside = tempfile::tempdir().unwrap();
         let target = outside.path().join("written");
         assert_eq!(probe("write", target.to_str().unwrap()).await, "refused");
@@ -190,19 +156,5 @@ mod confinement {
     #[tokio::test]
     async fn it_cannot_start_a_program() {
         assert_eq!(probe("run", "/usr/bin/true").await, "refused");
-    }
-
-    #[tokio::test]
-    async fn the_environment_carries_nothing() {
-        std::env::set_var("MISTY_TEST_SECRET", "1");
-        let worker = staged().unwrap();
-        let (spawned, _keep) = command(&worker).unwrap();
-        let environment: Vec<_> = spawned
-            .as_std()
-            .get_envs()
-            .map(|(name, _)| name.to_owned())
-            .collect();
-        assert!(!environment.iter().any(|name| name == "MISTY_TEST_SECRET"));
-        std::env::remove_var("MISTY_TEST_SECRET");
     }
 }

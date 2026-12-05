@@ -17,7 +17,12 @@ export {
   openAgentsPageEvent,
   type AgentsHubPage,
 } from "./hub/agents_hub_store";
-export { AgentPersonRows, NewAgentButton, useListedAgents } from "./hub/AgentPeople";
+export {
+  AgentPersonRows,
+  NewAgentDialogOpen,
+  useListedAgents,
+  useSpaceAgents,
+} from "./hub/AgentPeople";
 export type { MarketTab } from "./marketplace/ExplorePage";
 export const loadExplorePage = () => import("./marketplace/ExplorePage");
 
@@ -40,6 +45,8 @@ export {
 } from "./calls/agent_call_turn";
 export { useAgentScreen } from "./calls/agent_screen";
 export { agentCallsHost, type AgentCallsHost } from "./calls/agent_calls_host";
+export { setActiveCallAgents } from "./calls/active_call";
+export { useAgentCallDrag, useCallAgentDrop } from "./calls/call_drop";
 export { AgentExecutionSurface } from "./island/AgentExecutionSurface";
 export { agentAccountId } from "./personal/agent_account";
 export { desktopDeviceGrants } from "./personal/device_grants";
@@ -81,7 +88,7 @@ export {
 } from "./tutor/cursor/TutorSettings";
 
 export { spaceAgentsAPI, type SpaceAgent } from "./api/space_agents";
-export { copyAgent, removeAgent } from "./personal/save_agent";
+export { removeAgent } from "./personal/save_agent";
 export { spacesGateway } from "./spaces-gateway/spaces_gateway";
 export { findVocative, routeToAgent } from "./tutor/cursor/vocative_route";
 export { showAgentInApp } from "./tutor/cursor/agents_in_apps";
@@ -153,14 +160,12 @@ export { personColor, personTone } from "@/shared/lib/person_tone";
 export { useSpaceRuns } from "./activity/use_space_runs";
 export { AgentActivitySettings } from "./activity/AgentActivitySettings";
 
-export { askInNewChat, resumeInNewChat } from "./conversations/start_chat";
+export { askInNewChat } from "./conversations/start_chat";
 export { requestChatFind } from "./conversations/view/navigation/chat_find";
 export { messageSearchText } from "./conversations/view/navigation/timeline_search";
-export { searchEngineSessions } from "./conversations/view/engine/engine_history";
 export { defaultEngineAgent } from "./engines/default_engine";
 export { directAppsAPI } from "./connected-apps/direct_api";
 export { openFolderFile, searchFolderFiles } from "./context-panel/files/folder_file_search";
-export { memberFace } from "./threads/member_face";
 export {
   AgentBrowsingStatus,
   ApprovalsStatus,
@@ -187,8 +192,10 @@ export { provideExploreApps } from "./marketplace/explore_apps";
 export { filesPage } from "./methods/AgentWorkspaceFrame";
 export { openAgentThread } from "./tutor/cursor/tutor_handoff";
 export { startTaskThread } from "./threads/start_task_thread";
-export { SharedThreadsSync } from "./threads/SharedThreadsSync";
-export { useOthersThreads } from "./threads/agent_threads";
-export type { SharedThread } from "./threads/shared_threads";
+export { AgentProfileDialog } from "./personal/AgentProfileDialog";
 export { homeSpaceOf } from "./personal/agent_home_space";
 export { useAgentBrowser } from "./agent-browser/agent_browser_store";
+export { computerKit, kitOf, missingKit, missingKitLine, useComputerKit } from "./kit/agent_kit";
+export { getReady } from "./kit/AgentReadiness";
+export { fromSpace } from "./personal/agent_definition";
+export { toolParts } from "./progress/progress_timeline";

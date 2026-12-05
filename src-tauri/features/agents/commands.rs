@@ -38,7 +38,7 @@ pub async fn agents_prepare_scoped_document<R: tauri::Runtime>(
         ));
     }
     let target = state.agents.scoped_document_path(request).await?;
-    documents::prepare_document(target, crate::app::workers::program)
+    documents::prepare_document(target, crate::app::workers::read_document)
         .await
         .map_err(crate::app::error::APIError::Message)
 }
@@ -67,7 +67,8 @@ pub async fn tutor_pick_sources(webview: tauri::Webview) -> APIResult<Vec<Prepar
         if too_big {
             continue;
         }
-        if let Ok(document) = documents::prepare_document(path, crate::app::workers::program).await
+        if let Ok(document) =
+            documents::prepare_document(path, crate::app::workers::read_document).await
         {
             prepared.push(document);
         }

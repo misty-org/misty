@@ -256,7 +256,9 @@ describe("Explore, from the registry's index", () => {
   it("searches every kind at once", async () => {
     show("all");
     const word = (top("skills").items[0] as { name: string }).name.split(" ")[0];
-    fireEvent.change(screen.getByLabelText("Search Explore"), { target: { value: word } });
+    fireEvent.change(screen.getByLabelText("Search apps, skills and plugins"), {
+      target: { value: word },
+    });
     await waitFor(
       () => expect(calls.some((call) => call.command === "registry_search")).toBe(true),
       { timeout: 3000 },

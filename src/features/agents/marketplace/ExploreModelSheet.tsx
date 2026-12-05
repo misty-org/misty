@@ -54,9 +54,9 @@ function ModelDetails({ model, onClose }: { model: ModelView; onClose: () => voi
   ];
   const remove = () =>
     void confirm({
-      title: `Remove ${model.name}?`,
+      title: `Uninstall ${model.name}?`,
       what: `${model.name} is deleted from this computer. You can get it again here.`,
-      confirmLabel: "Remove",
+      confirmLabel: "Uninstall",
       onConfirm: () => useModelStore.getState().remove(model.id),
     });
   return (
@@ -67,6 +67,7 @@ function ModelDetails({ model, onClose }: { model: ModelView; onClose: () => voi
       title={model.name}
       maker={model.maker}
       action={<ActionButton action={action} size="md" label={model.name} />}
+      uninstall={model.installed ? { onSelect: remove } : undefined}
       menu={
         <MenuItem
           icon={ExternalLink}
@@ -111,13 +112,6 @@ function ModelDetails({ model, onClose }: { model: ModelView; onClose: () => voi
           ]}
         />
       </StoreSheetSection>
-      {model.installed ? (
-        <div>
-          <Button variant="danger" onClick={remove}>
-            Remove
-          </Button>
-        </div>
-      ) : null}
       {dialog}
     </StoreSheet>
   );

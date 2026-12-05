@@ -21,7 +21,7 @@ import { useAppTabWorkers } from "@/features/spaces";
 import { useWebTabWorkers } from "@/features/agents";
 import { usePlayingSources } from "./page_media_views";
 import { GroupMenu, TabMenu } from "./WorkspaceTabMenus";
-import { NewTabMenu } from "./NewTabMenu";
+import { NewTabButton } from "./NewTabButton";
 import { WorkspaceTabIcon } from "./WorkspaceTabIcon";
 import { preloadWorkspaceSurface } from "./workspace_surface_loaders";
 import { windowsCaptionSlotId } from "./WindowsTitlebarControls";
@@ -134,7 +134,7 @@ export function WorkspaceTabBar(props: {
         onDropOnTab={(id, target) => store().groupTabWith(id, target)}
         onDropOnGroup={(id, group) => store().addTabToGroup(id, group)}
         onMoveGroup={(group, before) => store().moveTabGroup(group, before)}
-        after={<NewTabMenu onOpen={props.onOpen} />}
+        after={<NewTabButton />}
         end={
           props.captionSlot ? (
             <div id={windowsCaptionSlotId} className="flex items-center" />

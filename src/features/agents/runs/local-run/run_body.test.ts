@@ -28,8 +28,7 @@ vi.mock("@/features/agents/engines/engines_api", () => ({
   modelNamed: (models: { id: string }[], id: string) => models.find((m) => m.id === id),
 }));
 vi.mock("@/features/agents/conversations/composer/controls/engine_options", () => ({
-  effectiveEffort: (input: { chosen: string; agentEffort?: string }) =>
-    input.chosen || input.agentEffort || "",
+  effectiveEffort: (input: { chosen: string }) => input.chosen || "",
 }));
 vi.mock("@/features/agents/engines/engine_run", () => ({
   defaultEngineId: vi.fn(async () => {
@@ -50,9 +49,6 @@ vi.mock("@/features/computer-use/computer_use_attachment", () => ({
 }));
 vi.mock("@/features/agents/multirun/multirun_folders", () => ({
   multirunFolderOf: vi.fn(async () => host.folder),
-}));
-vi.mock("@/features/agents/threads/continuation", () => ({
-  continuationNote: vi.fn(async () => "Continued from Ana's thread."),
 }));
 vi.mock("@/features/agents/shared-folders/chat_folder", () => ({
   chatProjectOf: () => "/projects/web",
@@ -131,8 +127,6 @@ beforeEach(() => {
     role: "Writer",
     instructions: " Be brief. ",
     engine: "codex",
-    engine_model: "sonnet",
-    reasoning_effort: "high",
   };
   host.signedIn = true;
   host.defaultEngine = "claude";
@@ -144,13 +138,13 @@ beforeEach(() => {
   host.apps = [];
   host.personas = "";
   host.invoked = [];
-  host.choices = { model: "", effort: "" };
+  host.choices = { model: "sonnet", effort: "high" };
   host.computer = undefined;
   host.browser = undefined;
 });
 
 describe("buildRunBody", () => {
-  it("sends the agent, its engine, model and effort with the chat's facts", async () => {
+  it("sends the agent, its engine, and the asker's model and effort with the chat's facts", async () => {
     host.receipts = [{ path: "a.md" }];
     host.apps = [{ id: "app" }];
     const { body, sources, permissionMode, collaborationMode } = await buildRunBody(
@@ -177,7 +171,7 @@ describe("buildRunBody", () => {
       agent: {
         name: "Ada",
         role: "Writer",
-        instructions: "Be brief.\n\nContinued from Ana's thread.",
+        instructions: "Be brief.",
       },
       agent_memory: { space_id: "home-space", by: "ana" },
       engine: {
@@ -186,7 +180,6 @@ describe("buildRunBody", () => {
         effort: "high",
         folder: "/projects/web",
         space: "space-1",
-        thread: { agent_id: "ada", agent: "Ada", title: "Launch prep" },
       },
       resolved_context: [{ kind: "note", title: "Plan", content: "Ship it" }],
       prior_write_receipts: JSON.stringify([{ path: "a.md" }]),
@@ -208,8 +201,8 @@ describe("buildRunBody", () => {
       id: "claude",
       model: "opus",
       effort: "low",
-      thread: undefined,
     });
+    expect(body.engine).not.toHaveProperty("thread");
   });
 
   it("leaves the engine out when there is none to run on", async () => {
@@ -242,7 +235,8 @@ describe("buildRunBody", () => {
   it("works in a multirun's folder with no Space thread", async () => {
     host.folder = "/tmp/multirun";
     const { body } = await buildRunBody(input({ spaceId: "space-1" }), "r", "conv");
-    expect(body.engine).toMatchObject({ folder: "/tmp/multirun", thread: undefined });
+    expect(body.engine).toMatchObject({ folder: "/tmp/multirun" });
+    expect(body.engine).not.toHaveProperty("thread");
   });
 
   it("adds named personas to an agentless run and passes attachments for the computer and browser", async () => {

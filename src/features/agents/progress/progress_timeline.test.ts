@@ -88,6 +88,7 @@ describe("progress timeline", () => {
         type: "tool",
         id: "a",
         name: "Edit",
+        startedAt: expect.any(Number),
         state: "completed",
         args: { file_path: "src/a.ts", old_string: "a", new_string: "b" },
         path: "src/a.ts",
@@ -165,7 +166,13 @@ describe("progress timeline", () => {
       content: "",
       progress: [
         { type: "note", text: "Let me check your tabs." },
-        { type: "tool", id: "a", name: "browser.tab.list", state: "running" },
+        {
+          type: "tool",
+          id: "a",
+          name: "browser.tab.list",
+          state: "running",
+          startedAt: expect.any(Number),
+        },
       ],
     });
     message = started;

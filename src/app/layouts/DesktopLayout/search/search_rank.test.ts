@@ -61,6 +61,20 @@ describe("search order", () => {
     const fresh = rank({ match: 6, updatedAt: "2026-11-11T10:00:00Z", now });
     const stale = rank({ match: 6, updatedAt: "2025-01-01T00:00:00Z", now });
     expect(fresh).toBeGreaterThan(stale);
-    expect(rank({ match: 6, uses: 8, now })).toBeGreaterThan(rank({ match: 6, now }));
+    expect(rank({ match: 6, use: { count: 8, last: now }, now })).toBeGreaterThan(
+      rank({ match: 6, now }),
+    );
+  });
+});
+
+describe("acronyms", () => {
+  it("matches a word's humps and initials", () => {
+    expect(matchScore("YouTube", "yt")).toBeGreaterThan(0);
+    expect(matchScore("Pull requests", "pr")).toBeGreaterThan(0);
+    expect(
+      markParts("YouTube", "yt")
+        .filter((part) => part.marked)
+        .map((part) => part.text),
+    ).toEqual(["Y", "T"]);
   });
 });

@@ -15,7 +15,6 @@ vi.mock("@/features/agents", () => ({
 
 const {
   agentChatRoute,
-  agentSharedThreadRoute,
   newChatRoute,
   openChatRoute,
   openNewChat,
@@ -40,7 +39,6 @@ describe("chat routes", () => {
     expect(openChatRoute("scout", "c1")).toBe("/agents?agent=scout&conversation=c1");
     expect(agentChatRoute("scout")).toBe("/agents?agent=scout");
     expect(query(agentChatRoute("scout", undefined, true)).get("new")).toMatch(/^\d+$/);
-    expect(agentSharedThreadRoute("scout", "t1")).toBe("/agents?agent=scout&thread=t1");
   });
 
   it("starts a new chat with the picked agent, else one with an engine, else the default", () => {

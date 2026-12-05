@@ -5,7 +5,32 @@ export function configureMistyBrowserLinkOpener(
 ): void {
   openInMistyBrowser = opener;
 }
+let openInMistyFiles: ((path: string) => void | Promise<void>) | null = null;
+export function configureMistyFileLinkOpener(
+  opener: ((path: string) => void | Promise<void>) | null,
+): void {
+  openInMistyFiles = opener;
+}
+export async function openFileLink(url: string): Promise<void> {
+  await showInMistyFiles(localPathOfFileUrl(url));
+}
+export async function showInMistyFiles(path: string): Promise<void> {
+  if (!path || !openInMistyFiles) return;
+  await openInMistyFiles(path);
+}
+export function localPathOfFileUrl(url: string): string {
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return "";
+  }
+  if (parsed.protocol !== "file:") return "";
+  const path = decodeURIComponent(parsed.pathname);
+  return /^\/[a-z]:\//i.test(path) ? path.slice(1) : path;
+}
 export async function openExternalLink(url: string): Promise<void> {
+  if (/^file:/i.test(url.trim())) return openFileLink(url.trim());
   const href = normalizeExternalUrl(url);
   if (!href) return;
   if (!isWebUrl(href)) {
@@ -39,6 +64,11 @@ export function installExternalLinkRouting(root: Document = document): () => voi
       return;
     }
     const rawHref = anchor.getAttribute("href")?.trim() ?? "";
+    if (/^file:/i.test(rawHref)) {
+      event.preventDefault();
+      void openFileLink(rawHref);
+      return;
+    }
     if (!/^(?:https?:|mailto:|\/\/)/i.test(rawHref)) {
       if (!isShellUrl(anchor.href)) event.preventDefault();
       return;

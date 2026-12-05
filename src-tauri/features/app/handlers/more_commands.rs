@@ -71,6 +71,8 @@ macro_rules! with_more_commands {
             crate::browser::commands::browser_webview_show,
             crate::browser::commands::browser_webview_held,
             #[cfg(desktop)]
+            crate::browser::commands::browser_webview_set_preview,
+            #[cfg(desktop)]
             crate::browser::commands::browser_webviews_set_overlay_active,
             #[cfg(desktop)]
             crate::browser::commands::browser_webviews_set_notice_rects,
@@ -179,7 +181,7 @@ macro_rules! with_more_commands {
             crate::app::settings_commands::settings_snapshot,
             crate::app::settings_commands::settings_session_state,
             crate::app::settings_commands::settings_session_commit,
-            crate::account::commands::server_host_resolves_public,
+            crate::account::commands::server_configured_url,
             crate::app::settings_commands::settings_save,
             crate::app::settings_commands::settings_launch_on_login_snapshot,
             crate::app::settings_commands::settings_apply_launch_on_login,
@@ -199,12 +201,6 @@ macro_rules! with_more_commands {
             crate::engines::concepts::engine_concepts,
             crate::engines::recall::agent_memory_list,
             crate::engines::recall::agent_memory_delete,
-            crate::engines::history_commands::engine_history_list,
-            crate::engines::history_commands::engine_history_rescan,
-            crate::engines::history_commands::engine_history_search,
-            crate::engines::history_commands::engine_chat_session,
-            crate::engines::history_commands::engine_history_messages,
-            crate::engines::history_commands::engine_history_rename,
             crate::engines::folder_grant::space_folder_grant,
             crate::engines::folder_grant::space_folder_grant_scope,
             crate::engines::multirun::multirun_check,

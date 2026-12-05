@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
-import { Ban, Hand, Trash2, Users } from "lucide-react";
+import { Ban, Trash2, Users } from "lucide-react";
 import {
   type AvatarSize,
   Button,
@@ -100,7 +100,7 @@ function WaveButton({ dmId, name }: { dmId: string; name: string }) {
       .finally(() => setSending(false));
   };
   return (
-    <Button icon={Hand} disabled={sending} onClick={wave}>
+    <Button disabled={sending} onClick={wave}>
       {`Wave to ${name}`}
     </Button>
   );

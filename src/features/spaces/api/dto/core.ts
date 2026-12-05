@@ -81,6 +81,14 @@ export interface SpaceMessage {
   sender_kind: "person" | "agent" | "system";
   sender_agent_id?: string;
   sender?: SpaceMessageSender;
+  agent?: {
+    agent_id: string;
+    name: string;
+    icon?: string;
+    avatar?: Record<string, unknown>;
+    steps: string[];
+    model?: string;
+  };
   content: MessageSpan[];
   artifacts?: SpaceMessageArtifact[];
   attachments?: MessageAttachment[];

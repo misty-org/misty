@@ -19,7 +19,6 @@ import AuthCard from "@/features/account/components/AuthCard";
 import AuthMessage from "@/features/account/components/AuthMessage";
 import AuthShell from "@/features/account/components/AuthShell";
 import SignInForm from "@/features/account/components/SignInForm";
-import { ServerStep, useNeedsServer } from "@/features/account/setup/ServerStep";
 import { useFinishSignIn } from "@/features/account/sign-in-sheet/use_finish_sign_in";
 import type { SavedAccountSession } from "@/features/account/sessions/account_vault";
 
@@ -39,7 +38,6 @@ export default function SignIn() {
       : routes.agents;
   const addingAccount = Boolean(routeState?.addingAccount);
   const finishSignIn = useFinishSignIn(from, !user);
-  const needsServer = useNeedsServer();
   const reauthenticateEmail = routeState?.reauthenticateEmail ?? "";
   const [mode, setMode] = useState<"chooser" | "login">(
     accounts.length > 0 && !reauthenticateEmail ? "chooser" : "login",
@@ -90,16 +88,6 @@ export default function SignIn() {
   }
 
   if (user && !addingAccount && !transitioning) return <Navigate to={from} replace />;
-
-  if (needsServer) {
-    return (
-      <AuthShell title="Sign in to Misty">
-        <AuthCard>
-          <ServerStep />
-        </AuthCard>
-      </AuthShell>
-    );
-  }
 
   if (mode === "chooser") {
     return (

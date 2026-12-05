@@ -1,7 +1,7 @@
 import { useSpeechSupport } from "@/features/voice";
 import type { Dispatch, ReactNode, RefObject, SetStateAction } from "react";
 import { useEffect } from "react";
-import { Download, Globe, History, LogIn, Mic, RefreshCw, Square } from "lucide-react";
+import { Download, Globe, LogIn, Mic, Square } from "lucide-react";
 import type { useAiVoiceRecorder } from "@/features/agents/runs/markdown/use_ai_voice_recorder";
 import { MistyComposer } from "@/features/agents/conversations/composer/MistyComposer";
 import type { useGlobalMistyAttachments } from "@/features/agents/conversations/composer/use_global_misty_attachments";
@@ -16,7 +16,7 @@ import {
   type ActionBarItem,
 } from "@misty/ui";
 import { ENGINE_NAMES, type EngineId } from "@/features/engine-config/channels";
-import { blocksAgent, useEngineReadiness } from "@/features/agents/engines/engine_readiness";
+import { GetReadyButton, useAgentReadiness } from "@/features/agents/kit/AgentReadiness";
 import { EngineNextStep } from "@/features/agents/engines/EngineNextStep";
 import { chooseEngineMode, type usePermissionMode } from "@/features/agents/plans/permission_mode";
 import { resolveEngineMode, useEngineModes } from "@/features/agents/engines/engine_modes";
@@ -52,13 +52,7 @@ import { usePromptHistoryNav } from "@/features/agents/conversations/composer/us
 const engineNames: Record<string, string> = {
   claude: "Claude Code",
   codex: "Codex",
-  gemini: "Gemini CLI",
-  qwen: "Qwen Code",
-  kimi: "Kimi CLI",
   grok: "Grok CLI",
-  minimax: "MiniMax Code",
-  qoder: "Qoder CLI",
-  "qoder-cn": "Qoder CLI (China)",
   agy: "Antigravity",
 };
 
@@ -76,8 +70,6 @@ export function AgentConversationComposer({
   send,
   reportError,
   status,
-  onOpenHistory,
-  onSync,
 }: {
   agent?: AgentProfile;
   accountId: string;
@@ -92,8 +84,6 @@ export function AgentConversationComposer({
   send: () => void;
   reportError: (message: string) => void;
   status?: ReactNode;
-  onOpenHistory?: () => void;
-  onSync?: () => void;
 }) {
   const draft = useMistyWhileShown((state) => state.query);
   const engine = agent?.engine && agent.engine !== mistyEngine ? agent.engine : "";
@@ -124,8 +114,8 @@ export function AgentConversationComposer({
     getText: () => textareaRef.current?.value ?? draft,
     setText: setDraft,
   });
-  const readiness = useEngineReadiness(engine);
-  const held = Boolean(engine) && blocksAgent(readiness.state);
+  const readiness = useAgentReadiness(agent);
+  const held = readiness.held;
   const engineName = ENGINE_NAMES[engine as EngineId] ?? engine;
   const disabled = !agent?.enabled || !accountId || held;
   const browserAttached = useBrowserAttached(conversationId);
@@ -166,8 +156,6 @@ export function AgentConversationComposer({
       engineName: engineNames[engine],
       models,
       choices,
-      agentModel: agent?.engine_model,
-      agentEffort: agent?.reasoning_effort,
       disabled,
     }),
     vimItem({ on: vimOn, mode: vimMode }),
@@ -192,7 +180,7 @@ export function AgentConversationComposer({
       <MistyComposer
         className="agent-toolbar-composer"
         status={
-          held ? (
+          readiness.engineHeld ? (
             <>
               <ComposerStatusRow
                 icon={readiness.state === "sign-in" ? LogIn : Download}
@@ -207,6 +195,16 @@ export function AgentConversationComposer({
                 {readiness.state === "sign-in"
                   ? `${engineName} isn't signed in`
                   : `${engineName} isn't installed`}
+              </ComposerStatusRow>
+              {status}
+            </>
+          ) : readiness.kitHeld ? (
+            <>
+              <ComposerStatusRow
+                icon={Download}
+                actions={<GetReadyButton missing={readiness.missing} engine={readiness.engine} />}
+              >
+                {readiness.kitLine}
               </ComposerStatusRow>
               {status}
             </>
@@ -238,22 +236,6 @@ export function AgentConversationComposer({
                 reason={browserAttached ? "Already attached to this message" : undefined}
                 onSelect={() => attachBrowser(true)}
               />
-              {onSync && conversationId ? (
-                <MenuItem
-                  icon={RefreshCw}
-                  label={`Sync from ${engineNames[engine] ?? "the engine"}`}
-                  disabled={working}
-                  onSelect={onSync}
-                />
-              ) : null}
-              {onOpenHistory ? (
-                <MenuItem
-                  icon={History}
-                  label="Continue an earlier chat"
-                  disabled={working}
-                  onSelect={onOpenHistory}
-                />
-              ) : null}
             </>
           ) : null
         }

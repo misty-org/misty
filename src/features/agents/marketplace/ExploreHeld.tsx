@@ -15,7 +15,8 @@ import { EngineCard } from "./ExploreEngines";
 import { HearingCard } from "./ExploreSpeech";
 import { useSpeech } from "./ExploreSpeechParts";
 import { useInstallRecords, useSkillsHere } from "./explore_installs";
-import { useExploreNav } from "./explore_view";
+import { matching } from "./explore_index";
+import { useExploreNav, useExploreQuery } from "./explore_view";
 import { ListingLogo } from "./ListingRows";
 import { MakerTile, pluginMaker } from "./PluginMaker";
 import { useFoundEntries } from "./explore_updates";
@@ -38,9 +39,9 @@ export function NothingYet() {
   );
 }
 
-const removeButton = (onClick: () => void) => (
-  <Button size="sm" widthOf={["Remove"]} onClick={onClick}>
-    Remove
+const uninstallButton = (onClick: () => void) => (
+  <Button size="sm" widthOf={["Uninstall"]} onClick={onClick}>
+    Uninstall
   </Button>
 );
 
@@ -55,9 +56,14 @@ function groupSkills(rows: SkillRow[]): SkillRow[][] {
 
 export function HeldSkills() {
   const nav = useExploreNav();
+  const query = useExploreQuery();
   const skills = useSkillsHere();
   const { confirm, dialog } = useConfirmDelete();
-  const groups = groupSkills(skills.rows ?? []);
+  const groups = matching(groupSkills(skills.rows ?? []), query, (group) => [
+    group[0].name,
+    group[0].description,
+    group[0].repoOwner,
+  ]);
   const entries = useFoundEntries(
     "skills",
     (skills.rows ?? []).flatMap((row) => (row.registryId ? [row.registryId] : [])),
@@ -65,9 +71,9 @@ export function HeldSkills() {
   if (!groups.length) return null;
   const remove = (group: SkillRow[]) =>
     void confirm({
-      title: `Remove ${group[0].name}?`,
+      title: `Uninstall ${group[0].name}?`,
       what: `${group[0].name} leaves every engine on this computer. You can get it again here.`,
-      confirmLabel: "Remove",
+      confirmLabel: "Uninstall",
       onConfirm: async () => {
         for (const row of group.filter((one) => !one.readonly))
           await skillsHubAPI.uninstall(row.id);
@@ -88,7 +94,9 @@ export function HeldSkills() {
               line={row.description || undefined}
               maker={entry?.maker ?? row.repoOwner ?? undefined}
               action={
-                group.every((one) => one.readonly) ? undefined : removeButton(() => remove(group))
+                group.every((one) => one.readonly)
+                  ? undefined
+                  : uninstallButton(() => remove(group))
               }
               onOpen={() =>
                 nav.open(
@@ -108,9 +116,14 @@ export function HeldSkills() {
 
 export function HeldPlugins() {
   const nav = useExploreNav();
+  const query = useExploreQuery();
   const records = useInstallRecords();
   const { confirm, dialog } = useConfirmDelete();
-  const held = (records.data ?? []).filter((one) => one.kind === "plugins");
+  const held = matching(
+    (records.data ?? []).filter((one) => one.kind === "plugins"),
+    query,
+    (one) => [one.name],
+  );
   const entries = useFoundEntries(
     "plugins",
     held.map((one) => one.id),
@@ -118,9 +131,9 @@ export function HeldPlugins() {
   if (!held.length) return null;
   const remove = (id: string, name: string) =>
     void confirm({
-      title: `Remove ${name}?`,
+      title: `Uninstall ${name}?`,
       what: `${name} leaves every engine on this computer. You can get it again here.`,
-      confirmLabel: "Remove",
+      confirmLabel: "Uninstall",
       onConfirm: async () => {
         await registryInstalls.removePlugin(id);
         await records.reload();
@@ -144,7 +157,7 @@ export function HeldPlugins() {
               title={record.name}
               line={entry?.description || undefined}
               maker={entry?.maker}
-              action={removeButton(() => remove(record.id, record.name))}
+              action={uninstallButton(() => remove(record.id, record.name))}
               onOpen={entry ? () => nav.open({ kind: "plugins", entry }) : undefined}
             />
           );
@@ -158,7 +171,12 @@ export function HeldPlugins() {
 export function HeldEngines() {
   const engines = useRegistryEngines();
   const { statuses } = useCliStatuses(useRegistryEngineIds(), { probe: false });
-  const here = engines.filter((engine) => statuses[engine.id]?.installed);
+  const query = useExploreQuery();
+  const here = matching(
+    engines.filter((engine) => statuses[engine.id]?.installed),
+    query,
+    (engine) => [engine.name, engine.maker],
+  );
   if (!here.length) return null;
   return (
     <StoreSection title="Engines">
@@ -173,7 +191,12 @@ export function HeldEngines() {
 
 export function HeldSpeech() {
   const { catalog, settings } = useSpeech();
-  const held = (catalog?.hearing ?? []).filter((model) => model.installed);
+  const query = useExploreQuery();
+  const held = matching(
+    (catalog?.hearing ?? []).filter((model) => model.installed),
+    query,
+    (model) => [model.name, model.maker, model.description],
+  );
   if (!held.length) return null;
   return (
     <StoreSection title="Speech">

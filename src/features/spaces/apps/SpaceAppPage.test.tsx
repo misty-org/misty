@@ -129,9 +129,7 @@ describe("SpaceAppPage", () => {
   it("says the app isn't made for this computer", () => {
     state.runs = false;
     page();
-    expect(
-      screen.getByText("Sketch isn't made for this computer. It opens on the others it lists."),
-    ).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Not on this computer" })).toBeTruthy();
   });
 
   it("runs the installed app with its version, approvals and source, named in its tab", () => {

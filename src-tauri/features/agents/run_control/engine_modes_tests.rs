@@ -71,7 +71,7 @@ fn only_a_no_asking_mode_passes_an_engines_skip_permissions_flag() {
     }
 }
 
-const FOLDER_SANDBOXED: &[&str] = &["claude", "gemini", "qwen", "agy", "grok"];
+const FOLDER_SANDBOXED: &[&str] = &["claude", "agy", "grok"];
 
 #[test]
 fn only_an_engine_with_a_folder_sandbox_lists_a_no_asking_mode() {
@@ -89,7 +89,7 @@ fn only_an_engine_with_a_folder_sandbox_lists_a_no_asking_mode() {
     }
     let claude = engine_by_id("claude").unwrap();
     assert_eq!(claude.folder_sandbox(), cfg!(target_os = "macos"));
-    for id in ["gemini", "qwen"] {
+    for id in ["agy", "grok"] {
         let engine = engine_by_id(id).unwrap();
         assert_eq!(engine.folder_sandbox(), cfg!(target_os = "macos"), "{id}");
     }
@@ -97,24 +97,14 @@ fn only_an_engine_with_a_folder_sandbox_lists_a_no_asking_mode() {
 
 #[test]
 fn a_no_asking_mode_skips_asks_only_inside_the_engines_sandbox() {
-    for (id, mode, flags) in [
-        (
-            "claude",
-            "bypassPermissions",
-            &["--dangerously-skip-permissions", "--settings"][..],
-        ),
-        ("gemini", "yolo", &["--yolo", "--sandbox"][..]),
-        ("qwen", "yolo", &["--yolo", "--sandbox"][..]),
-    ] {
-        let engine = engine_by_id(id).unwrap();
-        let Ok(level) = launch(engine.as_ref(), mode) else {
-            assert!(!engine.folder_sandbox(), "{id}");
-            continue;
-        };
-        let args = argv(engine.as_ref(), level).unwrap();
-        for flag in flags {
-            assert!(args.contains(&flag.to_string()), "{id}: {args:?}");
-        }
+    let engine = engine_by_id("claude").unwrap();
+    let Ok(level) = launch(engine.as_ref(), "bypassPermissions") else {
+        assert!(!engine.folder_sandbox());
+        return;
+    };
+    let args = argv(engine.as_ref(), level).unwrap();
+    for flag in ["--dangerously-skip-permissions", "--settings"] {
+        assert!(args.contains(&flag.to_string()), "{args:?}");
     }
 }
 
@@ -123,9 +113,9 @@ fn a_mode_the_engine_does_not_list_is_refused() {
     let claude = engine_by_id("claude").unwrap();
     assert!(launch(claude.as_ref(), "yolo").is_err());
     assert!(launch(claude.as_ref(), "auto").is_err());
-    let kimi = engine_by_id("kimi").unwrap();
-    assert!(launch(kimi.as_ref(), "yolo").is_err());
-    assert_eq!(launch(kimi.as_ref(), "plan"), Ok("plan"));
+    let codex = engine_by_id("codex").unwrap();
+    assert!(launch(codex.as_ref(), "yolo").is_err());
+    assert_eq!(launch(codex.as_ref(), "plan"), Ok("plan"));
 }
 
 #[test]
@@ -149,9 +139,9 @@ fn an_old_request_maps_to_the_engines_closest_mode() {
             "auto"
         })
     );
-    let kimi = engine_by_id("kimi").unwrap();
+    let codex = engine_by_id("codex").unwrap();
     assert_eq!(
-        launch_for(kimi.as_ref(), &json!({ "permission_mode": "auto" })),
+        launch_for(codex.as_ref(), &json!({ "permission_mode": "auto" })),
         Ok("auto")
     );
     let agy = engine_by_id("agy").unwrap();
@@ -181,15 +171,6 @@ fn every_engine_offers_a_mode_with_one_kind_each_label() {
                 mode.label == mode.label.to_uppercase() || rest == rest.to_lowercase(),
                 "{id}: {}",
                 mode.label
-            );
-        }
-        if matches!(
-            engine.plan_approval(),
-            crate::engines::PlanApproval::Unavailable { .. }
-        ) {
-            assert!(
-                modes.iter().all(|mode| mode.kind != ModeKind::Plans),
-                "{id} lists a plan mode it can't review"
             );
         }
     }

@@ -1,4 +1,5 @@
-import { useCallback, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { openManageAgentsEvent } from "@/shared/lib/open_manage_agents";
 import type { Space } from "@/features/spaces/api/dto/entities";
 import { DropdownMenu, DropdownMenuContent, MenuTrigger } from "@misty/ui";
 import { spaceNavigationName } from "@/features/spaces/routes/default_space";
@@ -25,6 +26,11 @@ export function SpaceSelector({
   const close = useCallback(() => setDialog(null), []);
   const name = place === "personal" ? "Personal" : spaceNavigationName(space);
   const picture = useSpacePictureEditor(space);
+  useEffect(() => {
+    const open = () => setDialog("agents");
+    window.addEventListener(openManageAgentsEvent, open);
+    return () => window.removeEventListener(openManageAgentsEvent, open);
+  }, []);
   return (
     <div className="flex min-w-0 items-center">
       <DropdownMenu>

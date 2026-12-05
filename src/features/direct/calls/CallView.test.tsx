@@ -8,6 +8,7 @@ const agents = vi.hoisted(() => ({ screen: undefined as string | undefined }));
 vi.mock("@/features/agents", () => ({
   AgentAvatar: ({ agent }: { agent: { name: string } }) => <span>{`avatar of ${agent.name}`}</span>,
   useAgentScreen: () => agents.screen,
+  useCallAgentDrop: () => undefined,
 }));
 const settings = vi.hoisted(() => ({ openSettings: vi.fn() }));
 vi.mock("@/features/settings", () => settings);

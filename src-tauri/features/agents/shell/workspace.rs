@@ -19,7 +19,7 @@ fn root(misty_dir: &Path) -> PathBuf {
     misty_dir.join("agent-workspaces")
 }
 
-fn folder(misty_dir: &Path, key: &str) -> PathBuf {
+pub(super) fn folder(misty_dir: &Path, key: &str) -> PathBuf {
     root(misty_dir).join(hex::encode(Sha256::digest(key.as_bytes())))
 }
 

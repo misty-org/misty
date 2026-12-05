@@ -1,24 +1,19 @@
 use std::collections::BTreeMap;
-use std::io::{BufReader, Write};
+use std::io::{BufReader, Read, Write};
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
+
+use agents_link::{ChannelReader, ChannelWriter, Link, Priority, Service};
 
 use models_runtime::protocol::{
     bytes_to_floats, floats_to_bytes, read_frame, vectors_to_bytes, write_frame, Answer, Reply,
     Request,
 };
-use models_runtime::{reason, use_helper, ModelsClient, Recipe};
+use models_runtime::{reason, use_worker, ModelsClient, Recipe};
 
 const MARKER: &str = "fake-helper";
 
 fn main() {
-    let marked = std::env::current_dir()
-        .ok()
-        .map(|dir| dir.join(MARKER))
-        .and_then(|marker| std::fs::read_to_string(marker).ok());
-    if let Some(mode) = marked {
-        serve(mode.trim());
-        return;
-    }
     let tests: &[(&str, fn())] = &[
         (
             "before_the_helper_is_known_it_is_missing",
@@ -77,6 +72,10 @@ fn main() {
             "a_helper_that_says_nothing_is_a_model_error",
             a_helper_that_says_nothing_is_a_model_error,
         ),
+        (
+            "the_model_used_least_lately_closes_to_make_room",
+            the_model_used_least_lately_closes_to_make_room,
+        ),
     ];
     let filter: Vec<String> = std::env::args()
         .skip(1)
@@ -98,27 +97,31 @@ fn answer(output: &mut impl Write, answer: Result<Answer, String>, payload: &[u8
     write_frame(output, &Reply { answer }, payload).expect("the app reads the reply");
 }
 
-fn serve(mode: &str) {
-    let stdin = std::io::stdin();
-    let mut input = BufReader::new(stdin.lock());
-    let stdout = std::io::stdout();
-    let mut output = stdout.lock();
-    let here = std::env::current_dir().unwrap_or_default();
+fn serve(input: impl Read, mut output: impl Write) {
+    let mut input = BufReader::new(input);
+    let mut mode;
     let mut opened = false;
     while let Ok(Some((request, payload))) = read_frame::<Request>(&mut input) {
         match request {
-            Request::Open { recipe, dir, files } => match mode {
+            Request::Open { recipe, dir, files } => match {
+                mode = std::fs::read_to_string(dir.join(MARKER))
+                    .unwrap_or_default()
+                    .trim()
+                    .to_owned();
+                mode.as_str()
+            } {
                 "refuse" => answer(&mut output, Err("no such model".into()), &[]),
                 "wrong_open" => answer(&mut output, Ok(Answer::Vector { width: 1 }), &[]),
                 "silent" => return,
                 _ if opened => answer(&mut output, Err("opened twice".into()), &[]),
-                _ if dir != here => answer(&mut output, Err(format!("dir {dir:?}")), &[]),
                 _ if files.get("model").map(String::as_str) != Some("model.onnx") => {
                     answer(&mut output, Err("files".into()), &[])
                 }
                 _ if recipe.text.is_none() => answer(&mut output, Err("recipe".into()), &[]),
                 _ => {
                     opened = true;
+                    let opens = std::fs::read_to_string(dir.join("opens")).unwrap_or_default();
+                    std::fs::write(dir.join("opens"), format!("{opens}x")).unwrap();
                     answer(&mut output, Ok(Answer::Opened), &[])
                 }
             },
@@ -204,8 +207,24 @@ fn serve(mode: &str) {
     }
 }
 
-fn locate() -> Result<PathBuf, String> {
-    std::env::current_exe().map_err(|error| error.to_string())
+fn connect(priority: Priority) -> Result<(ChannelReader, ChannelWriter), String> {
+    static LINK: Mutex<Option<Arc<Link>>> = Mutex::new(None);
+    let mut link = LINK.lock().unwrap();
+    if link.is_none() {
+        let (worker_in, misty_in) = std::io::pipe().unwrap();
+        let (misty_out, worker_out) = std::io::pipe().unwrap();
+        std::thread::spawn(move || {
+            agents_link::serve(worker_in, worker_out, |service, _, reader, writer| {
+                assert_eq!(service, Service::Models);
+                serve(reader, writer);
+            });
+        });
+        *link = Some(Link::new(misty_in, misty_out, || {}).unwrap());
+    }
+    link.as_ref()
+        .unwrap()
+        .open(Service::Models, priority)
+        .map_err(|error| error.to_string())
 }
 
 struct Folder(PathBuf);
@@ -248,7 +267,7 @@ fn start(folder: &Folder) -> Result<ModelsClient, String> {
 fn before_the_helper_is_known_it_is_missing() {
     let folder = Folder::new("normal");
     assert_eq!(start(&folder).err(), Some(reason("missing")));
-    use_helper(locate);
+    use_worker(connect);
 }
 
 fn a_recipe_with_a_problem_never_starts_the_helper() {
@@ -407,4 +426,23 @@ fn an_open_answered_wrongly_is_a_model_error() {
 fn a_helper_that_says_nothing_is_a_model_error() {
     let folder = Folder::new("silent");
     assert_eq!(start(&folder).err(), Some(reason("model")));
+}
+
+fn the_model_used_least_lately_closes_to_make_room() {
+    use_worker(connect);
+    let folders: Vec<Folder> = (0..4).map(|n| Folder::new(&format!("room{n}"))).collect();
+    let opens = |folder: &Folder| {
+        std::fs::read_to_string(folder.0.join("opens"))
+            .unwrap_or_default()
+            .len()
+    };
+    let mut clients: Vec<ModelsClient> = folders
+        .iter()
+        .map(|folder| start(folder).unwrap())
+        .collect();
+    assert_eq!(folders.iter().map(opens).collect::<Vec<_>>(), [1, 1, 1, 1]);
+    assert!(clients[0].embed_text(&["again".to_string()], false).is_ok());
+    assert_eq!(opens(&folders[0]), 2);
+    assert!(clients[3].embed_text(&["kept".to_string()], false).is_ok());
+    assert_eq!(opens(&folders[3]), 1);
 }

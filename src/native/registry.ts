@@ -18,6 +18,13 @@ export interface RegistryCategory {
   name: string;
 }
 
+export interface RegistryPick {
+  id: string;
+  title: string;
+  detail?: string;
+  apps: string[];
+}
+
 export interface ShardRef {
   path: string;
   sha256: string;
@@ -96,6 +103,7 @@ export interface Shard<K extends ListingKind = ListingKind> {
 
 interface RegistryDocument {
   categories: RegistryCategory[];
+  picks: RegistryPick[] | null;
   apps: unknown[];
   engines: unknown[];
   speech: unknown;
@@ -106,6 +114,7 @@ interface RegistryDocument {
 
 const first: RegistryDocument = {
   categories: [],
+  picks: [],
   apps: [],
   engines: [],
   speech: null,

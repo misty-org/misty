@@ -120,5 +120,5 @@ fn most_tools_wait_behind_the_gateway_by_area() {
     assert_eq!(area_of("integration_execute"), Some("integrations"));
     assert_eq!(area_of("browser_snapshot"), None);
     assert_eq!(area_of("recall"), None);
-    assert!(is_misty_wire_name(MISTY_TOOLS) && is_misty_wire_name(MISTY_CALL));
+    assert!(tools::is_misty_wire_name(MISTY_TOOLS) && tools::is_misty_wire_name(MISTY_CALL));
 }

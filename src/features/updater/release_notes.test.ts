@@ -56,8 +56,8 @@ describe("what's new after an update", () => {
 
   it("shows a beta's notes after updating from an earlier beta", () => {
     takeReleaseNotes("0.1.0-beta.1");
-    rememberReleaseNotes({ version: "0.1.0-beta.2", body: "Gemini CLI at setup" });
-    expect(takeReleaseNotes("0.1.0-beta.2")).toMatchObject({ notes: "Gemini CLI at setup" });
+    rememberReleaseNotes({ version: "0.1.0-beta.2", body: "Grok CLI at setup" });
+    expect(takeReleaseNotes("0.1.0-beta.2")).toMatchObject({ notes: "Grok CLI at setup" });
     takeReleaseNotes("0.1.0-beta.10");
     expect(takeReleaseNotes("0.1.0-beta.2")).toBeNull();
   });

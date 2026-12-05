@@ -41,6 +41,7 @@ export { SpaceBarMenu, SpacePresence } from "./components/space-row/SpaceBarItem
 export { useSpaceGallery } from "./home/use_space_gallery";
 export { kindIcon } from "./home/GalleryPreview";
 export { searchSpaceText, type SpaceSearchHit } from "./search/space_search";
+export { MessageContextPreview } from "./search/MessageContextPreview";
 
 export { SpaceSelector } from "./components/space-row/SpaceSelector";
 export { GlobalCreateSpaceDialog } from "./create/GlobalCreateSpaceDialog";
@@ -48,7 +49,7 @@ export { useInstalledApps } from "./apps/use_installed_apps";
 export { useAppStandby } from "./apps/use_app_standby";
 export { appRoute } from "./apps/app_routes";
 export { useAppTabWorkers } from "./apps/AppTabWorkers";
-export { AppsLauncher, useAppLauncher } from "./apps/AppsLauncher";
+export { useLauncherApps, type LauncherApp } from "./apps/use_launcher_apps";
 export { registryApps, useRegistryApps, catalogLogoUrl } from "./apps/third_party_apps";
 export { useExploreInstalledApps } from "./apps/explore_installed_apps";
 export { useSpaceConversations } from "./chat/sidebar/use_space_conversations";
@@ -76,7 +77,8 @@ export { spaceArtifactsPath } from "./artifacts/artifacts_route";
 export type { Space } from "./api/dto/entities";
 
 export { LazyFilesPage as FilesPage } from "./file-manager/LazyFilesPage";
-export { startFilesReveal } from "./file-manager/files_reveal";
+export { openFilesPage, revealInFiles, startFilesReveal } from "./file-manager/files_reveal";
 
 provideReactionPicker(ChatEmojiPicker);
 export { isChatOnScreen } from "./chat/hooks/window_viewing";
+export { TaskPreview } from "./tasks/TaskPreview";

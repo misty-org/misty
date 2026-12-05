@@ -27,9 +27,6 @@ pub fn targets(engine: &str) -> Vec<Target> {
     match engine {
         "claude" => vec![target(support::claude_home().join("settings.json"))],
         "codex" => vec![target(support::codex_home().join("config.toml"))],
-        "kimi" => vec![target(
-            home(Some("KIMI_CODE_HOME"), ".kimi-code").join("config.toml"),
-        )],
         "grok" => vec![target(home(Some("GROK_HOME"), ".grok").join("config.toml"))],
         "agy" => vec![target(
             home(Some("ANTIGRAVITY_HOME"), ".gemini/antigravity-cli").join("settings.json"),
@@ -220,11 +217,6 @@ pub fn env_mapping(engine: &str) -> [(&'static str, &'static str); 3] {
             ("apiKey", "ANTHROPIC_AUTH_TOKEN"),
             ("model", "ANTHROPIC_MODEL"),
         ],
-        "kimi" => [
-            ("baseUrl", "KIMI_BASE_URL"),
-            ("apiKey", "KIMI_API_KEY"),
-            ("model", "KIMI_MODEL_NAME"),
-        ],
         "grok" => [
             ("baseUrl", "GROK_BASE_URL"),
             ("apiKey", "GROK_API_KEY"),
@@ -234,16 +226,6 @@ pub fn env_mapping(engine: &str) -> [(&'static str, &'static str); 3] {
             ("baseUrl", "OPENAI_BASE_URL"),
             ("apiKey", "OPENAI_API_KEY"),
             ("model", ""),
-        ],
-        "gemini" => [
-            ("baseUrl", "GOOGLE_GEMINI_BASE_URL"),
-            ("apiKey", "GEMINI_API_KEY"),
-            ("model", "GEMINI_MODEL"),
-        ],
-        "qwen" => [
-            ("baseUrl", "OPENAI_BASE_URL"),
-            ("apiKey", "OPENAI_API_KEY"),
-            ("model", "OPENAI_MODEL"),
         ],
         _ => [("baseUrl", ""), ("apiKey", ""), ("model", "")],
     }

@@ -236,34 +236,6 @@ async fn a_helper_the_agent_spawns_has_its_own_steps() {
 }
 
 #[tokio::test]
-async fn hermes_turns_set_the_model_and_mode_first() {
-    let Some(fake) = FakeAcp::new(json!({
-        "session/new": {"result": {"sessionId": "h"}},
-    })) else {
-        return;
-    };
-    let mut req = SendRequest::for_test(fake.workspace(), "hi");
-    req.model = Some("hermes-4".into());
-    run(&fake, "hermes", req).await;
-    assert_eq!(
-        fake.methods(),
-        [
-            "initialize",
-            "session/new",
-            "session/set_model",
-            "session/set_mode",
-            "session/prompt"
-        ]
-    );
-    assert_eq!(
-        fake.request("session/set_model").unwrap()["params"]["modelId"],
-        "hermes-4"
-    );
-    let mode = fake.request("session/set_mode").unwrap()["params"]["modeId"].clone();
-    assert!(mode == "accept_edits" || mode == "default", "{mode}");
-}
-
-#[tokio::test]
 async fn a_dead_handshake_reports_its_stderr_or_rpc_words() {
     let Some(fake) = FakeAcp::new(json!({
         "initialize": {"stderr": "login required", "exit": true, "silent": true},

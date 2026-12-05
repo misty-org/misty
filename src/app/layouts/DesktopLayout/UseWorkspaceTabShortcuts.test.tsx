@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { invokeShortcutCommand } from "@/features/shortcuts";
 import { allLayoutViews, workspaceSurfaceFromRoute } from "@/features/app-windows";
 import { useWorkspaceStore } from "@/features/app-windows/tabs/use_workspace_store";
+import { useSearchDialog } from "./search/search_store";
 
 vi.mock("@/features/agents", () => ({
   usePersonalAgentsStore: {
@@ -41,10 +42,11 @@ beforeEach(() => useWorkspaceStore.getState().reset());
 afterEach(cleanup);
 
 describe("tab shortcuts", () => {
-  it("opens a new chat tab with the person's agent", () => {
-    const { at } = setup();
+  it("opens Search for a new tab", () => {
+    useSearchDialog.getState().setOpen(false);
+    setup();
     act(() => void invokeShortcutCommand("workspace.new_tab"));
-    expect(at()).toMatch(/^\/agents\?agent=coder/);
+    expect(useSearchDialog.getState().open).toBe(true);
   });
 
   it("steps through tabs and jumps to one by number", () => {

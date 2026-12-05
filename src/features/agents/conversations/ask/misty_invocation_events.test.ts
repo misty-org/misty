@@ -58,7 +58,14 @@ describe("a turn's events on the reply", () => {
     expect(reply().content).toBe("");
     expect(reply().progress).toEqual([
       { type: "note", text: "Looking at the code." },
-      { type: "tool", id: "t1", name: "Read", state: "running", args: { file_path: "/a.ts" } },
+      {
+        type: "tool",
+        id: "t1",
+        name: "Read",
+        state: "running",
+        args: { file_path: "/a.ts" },
+        startedAt: expect.any(Number),
+      },
     ]);
     send({ type: "tool.completed", toolCallId: "t1", toolName: "Read", durationMs: 40 });
     send({ type: "tool.started", toolCallId: "t2", toolName: "Bash" });

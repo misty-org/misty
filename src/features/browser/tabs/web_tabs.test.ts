@@ -169,16 +169,23 @@ describe("waking a tab", () => {
     expect(calls("browser_webview_navigate")).toEqual([]);
   });
 
-  it("sends the kept page to the tab's own address", async () => {
+  it("hands the kept page to a tab opening on the home page", async () => {
+    tabs.prepareSparePage();
+    await settle();
+    const spare = calls("browser_webview_create")[0];
+    const id = tabs.webTabIdOfRoute(tabs.webTabRouteFor("https://www.google.com/"));
+    await tabs.wakeWebTab(id, "space-1");
+    expect(store.webTab(id)).toMatchObject({ viewId: spare.id });
+    expect(calls("browser_webview_navigate")).toEqual([]);
+  });
+
+  it("keeps the kept page for the home page when a tab opens elsewhere", async () => {
     tabs.prepareSparePage();
     await settle();
     const spare = calls("browser_webview_create")[0];
     const id = tabs.webTabIdOfRoute(tabs.webTabRouteFor("https://example.com/"));
     await tabs.wakeWebTab(id, "space-1");
-    expect(store.webTab(id)).toMatchObject({ viewId: spare.id, loading: true });
-    expect(calls("browser_webview_navigate")).toEqual([
-      { id: spare.id, url: "https://example.com/" },
-    ]);
+    expect(store.webTab(id)?.viewId).not.toBe(spare.id);
   });
 
   it("drops the kept page when it fails to load", async () => {

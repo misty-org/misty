@@ -32,17 +32,27 @@ export async function searchSpaceText(
   spaceId: string,
   query: string,
   signal?: AbortSignal,
+  options: { tasks?: boolean; limit?: number } = {},
 ): Promise<SpaceSearchHit[]> {
   const words = query.trim();
   if (!spaceId || !words) return [];
   const [said, tasks] = await Promise.allSettled([
     spaceRequest<{ messages: SpaceMessage[] }>(
-      `${base(spaceId)}/messages/search?${new URLSearchParams({ q: words, limit: "20" })}`,
+      `${base(spaceId)}/messages/search?${new URLSearchParams({
+        q: words,
+        limit: String(options.limit ?? 20),
+      })}`,
       { signal },
     ),
-    spaceRequest<{
-      hits: { task: { id: string; key: string; title: string }; excerpt: string; where: string }[];
-    }>(`${base(spaceId)}/tasks/search?${new URLSearchParams({ q: words })}`, { signal }),
+    options.tasks === false
+      ? Promise.resolve({ hits: [] })
+      : spaceRequest<{
+          hits: {
+            task: { id: string; key: string; title: string };
+            excerpt: string;
+            where: string;
+          }[];
+        }>(`${base(spaceId)}/tasks/search?${new URLSearchParams({ q: words })}`, { signal }),
   ]);
   const hits: SpaceSearchHit[] = [];
   if (said.status === "fulfilled")

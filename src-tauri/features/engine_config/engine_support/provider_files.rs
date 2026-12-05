@@ -57,11 +57,6 @@ fn env_mapping(engine: &str) -> [(&'static str, &'static str); 3] {
             ("apiKey", "ANTHROPIC_AUTH_TOKEN"),
             ("model", "ANTHROPIC_MODEL"),
         ],
-        "kimi" => [
-            ("baseUrl", "KIMI_BASE_URL"),
-            ("apiKey", "KIMI_API_KEY"),
-            ("model", "KIMI_MODEL_NAME"),
-        ],
         "grok" => [
             ("baseUrl", "GROK_BASE_URL"),
             ("apiKey", "GROK_API_KEY"),

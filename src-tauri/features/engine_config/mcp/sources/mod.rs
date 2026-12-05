@@ -21,7 +21,6 @@ pub(super) const SOURCE_CODEX_USER: &str = "codex_user";
 pub(super) const SOURCE_CODEX_PROJECT: &str = "codex_project";
 
 pub(super) const REASON_UNVERIFIED_WRITE: &str = "unverified_write";
-pub(super) const REASON_SHARED_PROJECT_FILE: &str = "shared_project_file";
 pub(super) const REASON_GROK_PROJECT: &str = "grok_project_toggle";
 pub(super) const REASON_JSONC_READONLY: &str = "jsonc_readonly";
 pub(super) const REASON_NEEDS_WORKSPACE: &str = "needs_workspace";
@@ -45,7 +44,6 @@ pub(super) struct Fields {
     pub(super) url_alt: &'static str,
     pub(super) headers: &'static str,
     pub(super) transport: &'static str,
-    pub(super) transport_alt: &'static str,
 }
 
 pub(super) const CLAUDE_FIELDS: Fields = Fields {
@@ -57,12 +55,6 @@ pub(super) const CLAUDE_FIELDS: Fields = Fields {
     url_alt: "",
     headers: "headers",
     transport: "type",
-    transport_alt: "",
-};
-pub(super) const KIMI_FIELDS: Fields = Fields {
-    transport: "transport",
-    transport_alt: "type",
-    ..CLAUDE_FIELDS
 };
 pub(super) const AGY_FIELDS: Fields = Fields {
     url: "serverUrl",
@@ -88,56 +80,7 @@ struct Source {
     readonly_reason_code: &'static str,
 }
 
-macro_rules! json_source {
-    ($id:literal, $engine:literal, $scope:literal, $toggle:expr, $writable:expr, $reason:expr) => {
-        Source {
-            id: $id,
-            engine: $engine,
-            scope: $scope,
-            format: "json",
-            servers_key: "mcpServers",
-            fields: CLAUDE_FIELDS,
-            toggle: $toggle,
-            writable: $writable,
-            readonly_reason_code: $reason,
-        }
-    };
-}
-
 const SOURCES: &[Source] = &[
-    Source {
-        id: "kimi_user",
-        engine: "kimi",
-        scope: "user",
-        format: "json",
-        servers_key: "mcpServers",
-        fields: KIMI_FIELDS,
-        toggle: Some(Toggle::Enabled),
-        writable: false,
-        readonly_reason_code: REASON_UNVERIFIED_WRITE,
-    },
-    Source {
-        id: "kimi_local",
-        engine: "kimi",
-        scope: "project",
-        format: "json",
-        servers_key: "mcpServers",
-        fields: KIMI_FIELDS,
-        toggle: Some(Toggle::Enabled),
-        writable: false,
-        readonly_reason_code: REASON_UNVERIFIED_WRITE,
-    },
-    Source {
-        id: "kimi_project",
-        engine: "kimi",
-        scope: "project",
-        format: "json",
-        servers_key: "mcpServers",
-        fields: KIMI_FIELDS,
-        toggle: Some(Toggle::Enabled),
-        writable: false,
-        readonly_reason_code: REASON_SHARED_PROJECT_FILE,
-    },
     Source {
         id: "grok_user",
         engine: "grok",
@@ -182,54 +125,6 @@ const SOURCES: &[Source] = &[
         writable: false,
         readonly_reason_code: REASON_UNVERIFIED_WRITE,
     },
-    json_source!(
-        "qoder_user",
-        "qoder",
-        "user",
-        Some(Toggle::Disabled),
-        false,
-        REASON_UNVERIFIED_WRITE
-    ),
-    json_source!(
-        "qoder_local",
-        "qoder",
-        "project",
-        Some(Toggle::Disabled),
-        false,
-        REASON_UNVERIFIED_WRITE
-    ),
-    json_source!(
-        "qoder_project",
-        "qoder",
-        "project",
-        Some(Toggle::Disabled),
-        false,
-        REASON_SHARED_PROJECT_FILE
-    ),
-    json_source!(
-        "qoder_cn_user",
-        "qoder-cn",
-        "user",
-        Some(Toggle::Disabled),
-        false,
-        REASON_UNVERIFIED_WRITE
-    ),
-    json_source!(
-        "qoder_cn_local",
-        "qoder-cn",
-        "project",
-        Some(Toggle::Disabled),
-        false,
-        REASON_UNVERIFIED_WRITE
-    ),
-    json_source!(
-        "qoder_cn_project",
-        "qoder-cn",
-        "project",
-        Some(Toggle::Disabled),
-        false,
-        REASON_SHARED_PROJECT_FILE
-    ),
 ];
 
 pub(super) fn source_spec(id: &str) -> Option<SourceSpec> {
@@ -325,36 +220,16 @@ pub(super) fn engine_source_infos(engine: &str, workspace: Option<&str>) -> Vec<
         .collect()
 }
 
-pub(super) fn engine_support(id: &str) -> &'static str {
-    match id {
-        "minimax" => "none",
-        _ => "native",
-    }
-}
-
-fn kimi_home() -> PathBuf {
-    crate::support::engine_home(Some("KIMI_CODE_HOME"), ".kimi-code")
-}
 fn grok_home() -> PathBuf {
     crate::support::engine_home(Some("GROK_HOME"), ".grok")
 }
 fn antigravity_home() -> PathBuf {
     crate::support::engine_home(Some("ANTIGRAVITY_HOME"), ".gemini/antigravity-cli")
 }
-fn qoder_home(cn: bool) -> PathBuf {
-    crate::support::engine_home(None, if cn { ".qoder-cn" } else { ".qoder" })
-}
 
 fn candidate_paths(id: &str, workspace: Option<&str>) -> Vec<PathBuf> {
     let workspace_path = workspace.map(PathBuf::from);
     match id {
-        "kimi_user" => vec![kimi_home().join("mcp.json")],
-        "kimi_local" => workspace_path
-            .map(|path| vec![path.join(".kimi-code").join("mcp.json")])
-            .unwrap_or_default(),
-        "kimi_project" | "qoder_project" | "qoder_cn_project" => workspace_path
-            .map(|path| vec![path.join(".mcp.json")])
-            .unwrap_or_default(),
         "grok_user" => vec![grok_home().join("config.toml")],
         "grok_project" => workspace_path
             .map(|path| vec![path.join(".grok").join("config.toml")])
@@ -368,14 +243,6 @@ fn candidate_paths(id: &str, workspace: Option<&str>) -> Vec<PathBuf> {
         }
         "agy_project" => workspace_path
             .map(|path| vec![path.join(".agents").join("mcp_config.json")])
-            .unwrap_or_default(),
-        "qoder_user" => vec![qoder_home(false).join("settings.json")],
-        "qoder_local" => workspace_path
-            .map(|path| vec![path.join(".qoder").join("settings.local.json")])
-            .unwrap_or_default(),
-        "qoder_cn_user" => vec![qoder_home(true).join("settings.json")],
-        "qoder_cn_local" => workspace_path
-            .map(|path| vec![path.join(".qoder-cn").join("settings.local.json")])
             .unwrap_or_default(),
         _ => Vec::new(),
     }

@@ -244,14 +244,14 @@ fn unreadable_memory_is_reported_after_the_hits() {
     let home = Home::new();
     let (_dir, store) = store();
     home.write(
-        ".gemini/GEMINI.md",
+        ".claude/CLAUDE.md",
         &"x".repeat(MAX_NOTE_BYTES as usize + 1),
     );
     said(&store, "acc", "a", "user", "2026-11-01", "hello there");
-    let found = search(&store, "acc", "a", "gemini", None, None, "hello", 0).unwrap();
+    let found = search(&store, "acc", "a", "claude", None, None, "hello", 0).unwrap();
     assert_eq!(
         found,
-        "[chat, you, 2026-11-01] hello there\n\nCouldn't read Gemini CLI's memory."
+        "[chat, you, 2026-11-01] hello there\n\nCouldn't read Claude Code's memory."
     );
 }
 
@@ -263,10 +263,6 @@ fn warnings_name_each_engines_memory() {
         "Couldn't read the project's instruction files."
     );
     assert_eq!(warning_for("Grok memory"), "Couldn't read Grok's memory.");
-    assert_eq!(
-        warning_for("Hermes memory"),
-        "Couldn't read Hermes's memory."
-    );
     assert_eq!(
         warning_for("Claude Code memory"),
         "Couldn't read Claude Code's memory."
@@ -329,10 +325,10 @@ fn markdown_trees_read_nested_notes_but_no_links_or_other_files() {
 
     let mut notes = MemoryNotes::default();
     let mut seen = BTreeSet::new();
-    add_markdown_tree(&root, "Hermes memory", &mut notes, &mut seen);
+    add_markdown_tree(&root, "Grok memory", &mut notes, &mut seen);
     add_markdown_tree(
         &dir.path().join("missing"),
-        "Hermes memory",
+        "Grok memory",
         &mut notes,
         &mut seen,
     );
@@ -349,7 +345,7 @@ fn project_instructions_are_read_from_the_folder_and_its_parents() {
     std::fs::create_dir_all(&inner).unwrap();
     std::fs::write(dir.path().join("repo/CLAUDE.md"), "repo rules").unwrap();
     std::fs::write(inner.join("AGENTS.md"), "app rules").unwrap();
-    std::fs::write(inner.join("GEMINI.md"), "gemini rules").unwrap();
+    std::fs::write(inner.join("GEMINI.md"), "antigravity rules").unwrap();
     let mut notes = MemoryNotes::default();
     let mut seen = BTreeSet::new();
     project_instructions(Some(&inner), &mut notes, &mut seen);
@@ -359,7 +355,7 @@ fn project_instructions_are_read_from_the_folder_and_its_parents() {
         .iter()
         .map(|note| note.content.as_str())
         .collect();
-    assert_eq!(contents, ["app rules", "gemini rules", "repo rules"]);
+    assert_eq!(contents, ["app rules", "antigravity rules", "repo rules"]);
 }
 
 #[test]
@@ -464,32 +460,21 @@ fn codex_memory_follows_codex_home_and_reports_a_broken_database() {
 }
 
 #[test]
-fn hermes_gemini_and_other_engines_read_their_own_files() {
+fn other_engines_read_the_shared_instruction_files() {
     let home = Home::new();
-    home.write(".hermes/SOUL.md", "soul");
-    home.write(".hermes/memories/people/ana.md", "Ana");
-    home.write(".gemini/GEMINI.md", "gemini global");
+    home.write(".gemini/GEMINI.md", "antigravity global");
     home.write(".agents/AGENTS.md", "agents global");
     home.write(".claude/CLAUDE.md", "claude global");
-    let folder = home.path().join("work");
-    std::fs::create_dir_all(&folder).unwrap();
-    std::fs::write(folder.join("GEMINI.md"), "gemini local").unwrap();
-
-    let contents = |engine: &str, folder: Option<&Path>| -> Vec<String> {
-        memory_notes(engine, folder)
-            .notes
-            .into_iter()
-            .map(|note| note.content)
-            .collect()
-    };
-    assert_eq!(contents("hermes", None), ["soul", "Ana"]);
-    let gemini = contents("gemini", Some(&folder));
-    assert!(gemini.contains(&"gemini global".to_string()));
-    assert!(gemini.contains(&"gemini local".to_string()));
-    assert_eq!(gemini.len(), 2);
-    let mut other = contents("opencode", None);
+    let mut other: Vec<String> = memory_notes("agy", None)
+        .notes
+        .into_iter()
+        .map(|note| note.content)
+        .collect();
     other.sort();
-    assert_eq!(other, ["agents global", "claude global", "gemini global"]);
+    assert_eq!(
+        other,
+        ["agents global", "antigravity global", "claude global"]
+    );
 }
 
 #[test]
@@ -519,18 +504,18 @@ fn grok_reads_global_topics_and_its_workspaces_topics() {
 #[test]
 fn deleting_a_file_note_removes_only_a_listed_file() {
     let home = Home::new();
-    let note = home.write(".gemini/GEMINI.md", "remember this");
+    let note = home.write(".claude/CLAUDE.md", "remember this");
     let stray = home.write("stray.md", "not listed");
     let id = format!("file:{}", note.display());
 
-    assert!(delete_memory_note("gemini", None, &format!("file:{}", stray.display())).is_err());
+    assert!(delete_memory_note("claude", None, &format!("file:{}", stray.display())).is_err());
     assert!(stray.exists());
-    assert!(delete_memory_note("gemini", None, "nonsense").is_err());
+    assert!(delete_memory_note("claude", None, "nonsense").is_err());
 
-    delete_memory_note("gemini", None, &id).unwrap();
+    delete_memory_note("claude", None, &id).unwrap();
     assert!(!note.exists());
     assert_eq!(
-        delete_memory_note("gemini", None, &id).unwrap_err(),
+        delete_memory_note("claude", None, &id).unwrap_err(),
         "This memory note is no longer available."
     );
 }

@@ -33,7 +33,7 @@ const MAX_SIGNATURE_BYTES: usize = 4 << 10;
 const SCHEMA: u64 = 3;
 const LISTINGS: &[&str] = &["plugins", "skills", "mcps"];
 const SECTIONS: &[&str] = &["categories", "apps", "engines", "speech", "ignore"];
-const OPTIONAL_SECTIONS: &[&str] = &["models", "tools"];
+const OPTIONAL_SECTIONS: &[&str] = &["models", "tools", "picks"];
 
 pub const REGISTRY_KEYS: &[(&str, &str)] = &[(
     "misty-registry-2",
@@ -509,6 +509,7 @@ async fn shard_value(app: &AppHandle, kind: &str, category: Option<&str>) -> Res
 #[derive(Serialize)]
 pub struct RegistryView {
     categories: Value,
+    picks: Value,
     apps: Value,
     engines: Value,
     speech: Value,
@@ -528,6 +529,7 @@ pub fn registry_get() -> RegistryView {
     let registry = current();
     RegistryView {
         categories: registry.section("categories"),
+        picks: registry.section("picks"),
         apps: registry.section("apps"),
         engines: registry.section("engines"),
         speech: registry.section("speech"),

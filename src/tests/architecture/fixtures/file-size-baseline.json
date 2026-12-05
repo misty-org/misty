@@ -1,11 +1,10 @@
 {
   "src-tauri/features/engines/claude.rs": 2139,
   "src-tauri/features/engines/codex_app.rs": 3663,
-  "src-tauri/features/engines/history/discovery.rs": 2518,
-  "src-tauri/features/engines/history/extract.rs": 3688,
-  "src-tauri/features/engines/history/scanner.rs": 2631,
-  "src-tauri/features/engines/history/search.rs": 1245,
   "src-tauri/features/engines/mod.rs": 3281,
   "src-tauri/features/engines/reader.rs": 2055,
-  "src/features/account/AuthContext.test.tsx": 715
+  "src/app/layouts/DesktopLayout/search/UseSearchHits.tsx": 516,
+  "src/app/layouts/DesktopLayout/search/WorkspaceSearch.tsx": 922,
+  "src/features/account/AuthContext.test.tsx": 715,
+  "src/features/spaces/chat/SpaceChat.tsx": 508
 }

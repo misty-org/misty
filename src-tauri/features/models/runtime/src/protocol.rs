@@ -1,4 +1,4 @@
-//! The frames between the app and `misty-models`, framed as the speech helper's are: a JSON header
+//! The frames on a model's channel between the app and the `misty-agents` worker, framed as hearing's are: a JSON header
 //! and a byte payload, each after its little-endian u32 length. A picture travels as the payload of
 //! its request, and vectors and spoken samples come back as the payload of their reply, as
 //! little-endian f32s.
@@ -56,9 +56,7 @@ pub struct Reply {
 pub fn encode(header: &impl Serialize, payload: &[u8]) -> io::Result<Vec<u8>> {
     let header = serde_json::to_vec(header).map_err(io::Error::other)?;
     if header.len() > MOST_FRAME_BYTES || payload.len() > MOST_FRAME_BYTES {
-        return Err(io::Error::other(
-            "the message is over the models helper's limit",
-        ));
+        return Err(io::Error::other("the message is over the worker's limit"));
     }
     let mut frame = Vec::with_capacity(8 + header.len() + payload.len());
     frame.extend_from_slice(&(header.len() as u32).to_le_bytes());
@@ -92,9 +90,7 @@ fn read_length(input: &mut impl Read) -> io::Result<Option<usize>> {
     }
     let length = u32::from_le_bytes(bytes) as usize;
     if length > MOST_FRAME_BYTES {
-        return Err(io::Error::other(
-            "the message is over the models helper's limit",
-        ));
+        return Err(io::Error::other("the message is over the worker's limit"));
     }
     Ok(Some(length))
 }

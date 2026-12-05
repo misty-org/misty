@@ -9,13 +9,13 @@ const agentsAPI = vi.hoisted(() => ({
   setChatsPinned: vi.fn(),
   renameConversation: vi.fn(),
   deleteConversation: vi.fn(async () => undefined),
-  others: [] as { id: string; title: string; owner_name: string; state?: string }[],
   projectChats: null as Record<string, string> | null,
   loadProjectChats: vi.fn(async () => undefined),
 }));
 
 vi.mock("@/features/agents", () => ({
   AgentAvatar: () => <span />,
+  useAgentCallDrag: () => () => undefined,
   forkChat: agentsAPI.forkChat,
   isChatUnread: (chat: { markedUnread?: boolean }) => Boolean(chat.markedUnread),
   setChatsArchived: agentsAPI.setChatsArchived,
@@ -30,7 +30,6 @@ vi.mock("@/features/agents", () => ({
       renameConversation: agentsAPI.renameConversation,
       deleteConversation: agentsAPI.deleteConversation,
     }),
-  useOthersThreads: () => ({ others: agentsAPI.others }),
 }));
 
 const { SidebarAgentThreads } = await import("./SidebarAgentThreads");
@@ -50,6 +49,7 @@ function show(
     here: { agent: string | null; conversation: string | null; thread: string | null };
     tabbed: string[];
     close: boolean;
+    profileOnly: boolean;
     children: string;
   }> = {},
 ) {
@@ -57,7 +57,6 @@ function show(
     onOpen: vi.fn(),
     onNewThread: vi.fn(),
     onOpenThread: vi.fn(),
-    onOpenShared: vi.fn(),
     onClose: vi.fn(),
   };
   render(
@@ -68,13 +67,11 @@ function show(
         statuses={(props.statuses ?? {}) as never}
         here={props.here ?? { agent: null, conversation: null, thread: null }}
         tabbed={props.tabbed}
-        spaceId="space-1"
-        accountId="me"
         onOpen={handlers.onOpen}
         onNewThread={handlers.onNewThread}
         onOpenThread={handlers.onOpenThread}
-        onOpenShared={handlers.onOpenShared}
         onClose={props.close ? handlers.onClose : undefined}
+        profileOnly={props.profileOnly}
       >
         {props.children}
       </SidebarAgentThreads>
@@ -95,7 +92,6 @@ function openActions(threadName: string | RegExp) {
 beforeEach(() => {
   for (const fn of Object.values(agentsAPI)) if (typeof fn === "function") fn.mockClear?.();
   agentsAPI.forkChat.mockReturnValue("forked");
-  agentsAPI.others = [];
   agentsAPI.projectChats = {};
 });
 afterEach(cleanup);
@@ -174,15 +170,11 @@ describe("an agent's threads", () => {
     expect(screen.queryByText("Thread g")).toBeNull();
   });
 
-  it("lists other people's threads with this agent and opens them", () => {
-    agentsAPI.others = [
-      { id: "t1", title: "Their plan", owner_name: "Ana", state: "working" },
-      { id: "t2", title: "", owner_name: "Bo", state: "needs-you" },
-    ];
-    const handlers = show({ here: { agent: "scout", conversation: null, thread: "t1" } });
-    fireEvent.click(row(/Their plan/));
-    expect(handlers.onOpenShared).toHaveBeenCalledWith(scout, "t1");
-    expect(screen.getByText("Thread")).toBeTruthy();
+  it("opens the profile of a shared Space's agent, with no threads under it", () => {
+    const handlers = show({ here, profileOnly: true, chats: [chat("a")] });
+    fireEvent.click(row(/Scout/));
+    expect(handlers.onOpen).toHaveBeenCalledWith(scout);
+    expect(screen.queryByText("Thread a")).toBeNull();
   });
 
   it("folds archived threads away until asked and unarchives one", () => {

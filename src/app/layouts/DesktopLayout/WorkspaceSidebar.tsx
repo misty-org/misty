@@ -26,7 +26,7 @@ function PlaceToggle() {
       options={[
         {
           value: "personal",
-          label: "Personal",
+          label: "Personal Space",
           icon: <User aria-hidden="true" />,
           waiting: counts.personal.state === "waiting",
         },

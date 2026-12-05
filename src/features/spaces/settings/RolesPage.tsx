@@ -169,7 +169,7 @@ export function RolesPage({ nav }: { nav: SpaceSettingsNav }) {
       title="Roles"
       actions={
         spaceCan(space, "roles.manage") ? (
-          <Button variant="primary" icon={Plus} onClick={create}>
+          <Button variant="primary" onClick={create}>
             New role
           </Button>
         ) : null
@@ -290,6 +290,10 @@ function RoleDetail(props: {
                 {editable ? (
                   <CustomColorSwatch
                     label="Any color"
+                    selected={
+                      Boolean(role.color) &&
+                      !roleColorPresets.some((color) => color === role.color.toLowerCase())
+                    }
                     value={role.color || roleColorPresets[0]}
                     onChange={(color) => props.onChange({ color })}
                   />

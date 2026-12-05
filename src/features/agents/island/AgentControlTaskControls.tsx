@@ -1,4 +1,4 @@
-import { Check, Hand, Play, Square } from "lucide-react";
+import { Hand, Square } from "lucide-react";
 import { formatShortcutLabel, detectShortcutPlatform } from "@/shared/shortcuts/bindings";
 import { Button, Text } from "@misty/ui";
 import {
@@ -36,11 +36,6 @@ export function AgentControlTaskControls({
       ) : (
         !finished && (
           <Button variant="primary" disabled={pending} onClick={resume}>
-            {execution.state === "waiting" ? (
-              <Check aria-hidden="true" />
-            ) : (
-              <Play aria-hidden="true" />
-            )}{" "}
             {execution.state === "waiting" ? "Done" : "Resume"}
           </Button>
         )
@@ -55,7 +50,7 @@ export function AgentControlTaskControls({
       )}
       {finished || stopped ? (
         <Button variant="primary" disabled={pending} onClick={() => act(finishLocalExecution)}>
-          <Check aria-hidden="true" /> Done
+          Done
         </Button>
       ) : (
         <Button disabled={pending} onClick={stop}>

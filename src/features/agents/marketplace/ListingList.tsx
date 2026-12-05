@@ -13,6 +13,7 @@ import { facetMatches } from "./ExploreKinds";
 import {
   failureText,
   kindNames,
+  matching,
   rankText,
   sorted,
   useCategoryShard,
@@ -31,6 +32,7 @@ export function ListingList({
   kind,
   category,
   query,
+  within = "",
   sort,
   facet,
   layout,
@@ -38,6 +40,7 @@ export function ListingList({
   kind: ListingKind;
   category: string | null;
   query?: string;
+  within?: string;
   sort: ExploreSort;
   facet: string;
   layout: "list" | "grid";
@@ -61,7 +64,11 @@ export function ListingList({
   const items = useMemo<CollectionItem[]>(
     () =>
       sorted(
-        (source ?? []).filter((entry) => facetMatches(kind, entry, facet)),
+        matching(
+          (source ?? []).filter((entry) => facetMatches(kind, entry, facet)),
+          within,
+          (entry) => [entry.name, entry.description, entry.maker],
+        ),
         sort,
       ).map((entry) => ({
         id: entry.id,
@@ -73,7 +80,7 @@ export function ListingList({
         sortValues: { maker: entry.maker, rank: entry.rank ?? 0 },
         onOpen: () => nav.open({ kind, entry } as ExploreItem),
       })),
-    [source, kind, facet, sort, nav],
+    [source, kind, facet, sort, within, nav],
   );
   const columns = useMemo<CollectionColumn[]>(
     () => [
@@ -125,8 +132,12 @@ export function ListingList({
       <div className="grid p-9">
         <EmptyState
           inline
-          title="Nothing matches these filters"
-          line="Reset the filters to see more."
+          title={within.trim() ? "No results" : "Nothing matches these filters"}
+          line={
+            within.trim()
+              ? `Nothing here matches “${within.trim()}”.`
+              : "Reset the filters to see more."
+          }
         />
       </div>
     );

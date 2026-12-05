@@ -1,8 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const saved = vi.hoisted(() => ({ state: null as unknown, revision: 0 }));
+const saved = vi.hoisted(() => ({
+  state: null as unknown,
+  revision: 0,
+  configured: null as string | null,
+  native: false,
+}));
+vi.mock("@/shared/platform/tauri", () => ({ hasTauriInternals: () => saved.native }));
 vi.mock("@/shared/platform/native_invoke", () => ({
   invoke: vi.fn(async (command: string, args: { revision?: number; document?: unknown }) => {
+    if (command === "server_configured_url") return saved.configured;
     if (command === "settings_session_state")
       return { revision: saved.revision, state: saved.state };
     if (command === "settings_session_commit") {
@@ -21,70 +28,40 @@ const choice = await import("@/api/deployment/server_choice");
 describe("hosted deployment routing", () => {
   beforeEach(() => localStorage.clear());
 
-  it("uses the loopback Go API for desktop development until a server is chosen", async () => {
-    expect(await deployment.resolveAPIBase()).toBe("http://127.0.0.1:8081/v1");
-    expect(choice.useServerChoice.getState()).toMatchObject({ loaded: true, choice: null });
-  });
-
-  it("uses the server this device chose, and none when browsing only", async () => {
-    await choice.saveServerChoice({ mode: "server", url: "https://misty.example.org/v1" });
-    expect(await deployment.resolveAPIBase()).toBe("https://misty.example.org/v1");
-    expect(deployment.resolveHostedAPIBase()).toBe("https://misty.example.org/v1");
+  it("uses Misty Cloud when this device names no server of its own, and remembers it", async () => {
+    expect(await deployment.resolveAPIBase()).toBe("https://dev-api.mistysys.com/v1");
+    expect(choice.useServerChoice.getState()).toMatchObject({
+      loaded: true,
+      choice: { mode: "server", url: "https://dev-api.mistysys.com/v1" },
+    });
     expect(saved.state).toEqual({
       version: 1,
-      choice: { mode: "server", url: "https://misty.example.org/v1" },
+      choice: { mode: "server", url: "https://dev-api.mistysys.com/v1" },
     });
-    await choice.saveServerChoice({ mode: "none" });
-    expect(await deployment.resolveAPIBase()).toBe("");
   });
 
-  it("forgets a saved server a release build can't use", async () => {
-    saved.state = { version: 1, choice: { mode: "server", url: "http://127.0.0.1:8081/v1" } };
-    vi.stubEnv("DEV", false);
+  it("uses the server this device is configured for", async () => {
+    saved.native = true;
+    saved.configured = "misty.example.org";
     vi.resetModules();
-    const release = await import("@/api/deployment/server_choice");
-    expect(await release.loadServerChoice()).toBeNull();
-    expect(release.currentAPIBase()).toBe("");
-    vi.unstubAllEnvs();
-  });
-
-  it("tries a read that failed again before counting it as no server chosen", async () => {
-    const chosen = { mode: "server", url: "https://misty.example.org/v1" };
-    saved.state = { version: 1, choice: chosen };
-    vi.resetModules();
-    const { invoke } = await import("@/native/invoke");
-    const fresh = await import("@/api/deployment/server_choice");
-    vi.useFakeTimers();
     try {
-      vi.mocked(invoke)
-        .mockRejectedValueOnce(new Error("busy"))
-        .mockRejectedValueOnce(new Error("busy"));
-      const loaded = fresh.loadServerChoice();
-      await vi.advanceTimersByTimeAsync(250 + 500);
-      expect(await loaded).toEqual(chosen);
-      expect(fresh.useServerChoice.getState()).toMatchObject({ loaded: true, choice: chosen });
+      const fresh = await import("@/api/deployment/server_choice");
+      expect(await fresh.loadServerChoice()).toEqual({
+        mode: "server",
+        url: "https://misty.example.org/v1",
+      });
+      expect(fresh.currentAPIBase()).toBe("https://misty.example.org/v1");
     } finally {
-      vi.useRealTimers();
+      saved.native = false;
+      saved.configured = null;
     }
   });
 
-  it("counts a read that keeps failing as no server chosen", async () => {
-    saved.state = { version: 1, choice: { mode: "server", url: "https://misty.example.org/v1" } };
-    vi.resetModules();
-    const { invoke } = await import("@/native/invoke");
-    const fresh = await import("@/api/deployment/server_choice");
-    vi.useFakeTimers();
-    try {
-      vi.mocked(invoke).mockClear();
-      for (let attempt = 0; attempt < 4; attempt++)
-        vi.mocked(invoke).mockRejectedValueOnce(new Error("busy"));
-      const loaded = fresh.loadServerChoice();
-      await vi.advanceTimersByTimeAsync(250 + 500 + 750);
-      expect(await loaded).toBeNull();
-      expect(vi.mocked(invoke)).toHaveBeenCalledTimes(4);
-    } finally {
-      vi.useRealTimers();
-    }
+  it("reads a configured address as a server's API base", () => {
+    expect(choice.configuredServerBase("misty.example.org")).toBe("https://misty.example.org/v1");
+    expect(choice.configuredServerBase("localhost:8081")).toBe("http://localhost:8081/v1");
+    expect(choice.configuredServerBase("")).toBe("");
+    expect(choice.configuredServerBase(null)).toBe("");
   });
 
   it("namespaces local state under the Hosted scope", () => {

@@ -5,10 +5,7 @@
 
 use serde_json::Value;
 
-pub const ENGINES: [&str; 11] = [
-    "claude", "kimi", "grok", "codex", "agy", "qoder", "qoder-cn", "minimax", "gemini", "qwen",
-    "hermes",
-];
+pub const ENGINES: [&str; 4] = ["claude", "grok", "codex", "agy"];
 
 pub fn ensure_engine_enabled(engine: &str) -> Result<(), String> {
     if ENGINES.contains(&engine) {

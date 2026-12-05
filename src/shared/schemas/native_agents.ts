@@ -17,6 +17,10 @@ export const agentDefinitionKeys = [
   "engine_model",
   "reasoning_effort",
   "origin",
+  "skills",
+  "plugins",
+  "mcp_servers",
+  "connectors",
 ] as const satisfies readonly (keyof AgentProfileInput)[];
 
 export type AgentDefinition = Pick<AgentProfileInput, (typeof agentDefinitionKeys)[number]>;

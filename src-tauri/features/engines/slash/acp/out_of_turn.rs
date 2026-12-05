@@ -81,53 +81,6 @@ impl OutOfTurn {
         result.map_err(|error| self.message(error))
     }
 
-    pub(super) async fn prompt(
-        &mut self,
-        session: &str,
-        text: &str,
-        limit: Duration,
-    ) -> Result<String, String> {
-        let folder = self.folder.clone();
-        let mut reply = String::new();
-        let mut router = |line: &AcpLine| {
-            if let AcpLine::Notification { method, params } = line {
-                if method == "session/update" && params["sessionId"].as_str() == Some(session) {
-                    let update = &params["update"];
-                    match update["sessionUpdate"].as_str() {
-                        Some("agent_message_chunk") => {
-                            if let Some(chunk) = update["content"]["text"].as_str() {
-                                reply.push_str(chunk);
-                            }
-                        }
-                        Some("tool_call") => reply.clear(),
-                        _ => {}
-                    }
-                }
-                return None;
-            }
-            answer(&folder, line)
-        };
-        let params = json!({ "sessionId": session, "prompt": [{ "type": "text", "text": text }] });
-        let result = self
-            .spawned
-            .acp
-            .routed(
-                "session/prompt",
-                params,
-                limit,
-                &self.killed,
-                Some(session),
-                &mut router,
-            )
-            .await;
-        let result = result.map_err(|error| self.message(error))?;
-        match result["stopReason"].as_str() {
-            Some("cancelled") => Err("The side question was cancelled.".into()),
-            Some("refusal") => Err("The engine refused to answer.".into()),
-            _ => Ok(reply.trim().to_string()),
-        }
-    }
-
     fn message(&self, raw: String) -> String {
         if let Some(message) = raw
             .strip_prefix("rpc:")
@@ -217,9 +170,6 @@ fn launch(context: &Context, folder: &Path) -> Result<BuiltCommand, String> {
         built.command.env(key, value);
     }
     let configured = match (engine_id, provider.as_ref()) {
-        ("kimi", Some(_)) => {
-            crate::engines::kimi::apply_channel(&mut built.command, &env, &request)
-        }
         ("grok", Some(provider)) => {
             crate::engines::grok::isolate_channel(&mut built, provider, &request)
         }

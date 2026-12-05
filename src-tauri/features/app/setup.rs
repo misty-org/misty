@@ -85,8 +85,11 @@ pub fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     #[cfg(any(target_os = "macos", windows))]
     app.manage(voice::CaptureState::default());
     app.manage(voice::ShareAudioState::default());
-    voice_speech::use_helper(voice::speech::helper_command);
-    models_runtime::use_helper(|| crate::app::workers::program("models"));
+    voice_speech::use_worker(crate::app::workers::connect_hearing);
+    models_runtime::use_worker(crate::app::workers::connect_models);
+    sources::text::set_reader(|name, bytes| {
+        Box::pin(crate::app::workers::document_text(name, bytes))
+    });
     app.manage(voice::speech::SpeechState::default());
     app.manage(voice::speech_models::SpeechModelsState::default());
     app.manage(crate::models::ModelsState::default());
@@ -111,12 +114,12 @@ pub fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
 
 #[cfg(target_os = "macos")]
 fn own_page_origins(app: &tauri::AppHandle) -> Vec<String> {
-    let mut origins = vec!["tauri://localhost".to_owned()];
+    let own = "tauri://localhost".to_owned();
     #[cfg(debug_assertions)]
     if let Some(url) = &app.config().build.dev_url {
-        origins.push(url.origin().ascii_serialization());
+        return vec![own, url.origin().ascii_serialization()];
     }
     #[cfg(not(debug_assertions))]
     let _ = app;
-    origins
+    vec![own]
 }

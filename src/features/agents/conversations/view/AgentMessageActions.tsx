@@ -8,7 +8,6 @@ import {
   ChannelReactions,
   IconButton,
   ReactionChip,
-  useConfirmDelete,
   MessageToolRows,
   MessageTools,
   notify,
@@ -41,6 +40,7 @@ import { spacesGateway } from "@/features/agents/spaces-gateway/spaces_gateway";
 import { reactionPicker } from "@/shared/lib/reaction_picker";
 import { deleteMessage, toggleMessagePin, toggleMessageReaction } from "./agent_message_marks";
 import { HandOffDialog } from "./HandOffDialog";
+import { useMessageDelete } from "./MessageDeleteHost";
 import { formatCost } from "@/features/agents/context-panel/chat_usage";
 import { formatTokens, tookText } from "./meta/format";
 import { createThreadFrom } from "./side_thread";
@@ -88,7 +88,7 @@ export function AgentMessageFrame({
     props.conversationId ? Boolean(store.moving[props.conversationId]) : false,
   );
   const concepts = useEngineConcepts(props.engine);
-  const { confirm, dialog } = useConfirmDelete();
+  const confirmDelete = useMessageDelete();
   const [pickerOpen, setPickerOpen] = useState(false);
   if (live || state === "pending" || state === "streaming") return render(undefined, false);
   const tools = agentMessageTools(props, {
@@ -99,7 +99,7 @@ export function AgentMessageFrame({
     handOff: space ? () => setHandOff(true) : undefined,
     react: () => setPickerOpen(true),
     remove: () =>
-      void confirm({
+      void confirmDelete?.({
         title: "Delete this message?",
         what: "It is removed from this chat and can't be brought back.",
         onConfirm: () => {
@@ -155,7 +155,6 @@ export function AgentMessageFrame({
           <MessageToolRows tools={tools} />
         </ContextMenuContent>
       </ContextMenu>
-      {dialog}
       {handOff && space ? (
         <HandOffDialog space={space} draft={props.text} onClose={() => setHandOff(false)} />
       ) : null}

@@ -823,7 +823,7 @@ mod tests {
             path: plugin["source"]["path"].as_str().unwrap().into(),
             bundle: file_of(&plugin),
             native: engines.clone(),
-            skill_targets: vec!["gemini".into()],
+            skill_targets: vec!["agy".into()],
             accept: None,
         };
         let (name, outcome) = place_plugin(&request).await.expect("the plugin installs");
@@ -858,7 +858,7 @@ mod tests {
             );
             let elsewhere = placed
                 .iter()
-                .find(|one| one.engine == "gemini")
+                .find(|one| one.engine == "agy")
                 .map(|one| one.skills.len())
                 .unwrap_or(0);
             assert_eq!(

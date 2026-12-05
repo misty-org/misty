@@ -60,8 +60,6 @@ describe("desktop dock store", () => {
   it("closes the last tab in the last virtual window, remembers it, and leaves no tabs", () => {
     const store = useWorkspaceStore.getState();
     const browser = store.addSurface(pageRequest);
-    const initialHome = dockTreeViews(store.layout.root).find((t) => t.id !== browser.id)!;
-    expect(store.closeView(initialHome.id)).toBe(true);
     expect(dockTreeViews(useWorkspaceStore.getState().layout.root)).toMatchObject([
       { id: browser.id, title: "Agents" },
     ]);
@@ -102,10 +100,8 @@ describe("desktop dock store", () => {
     expect(useWorkspaceStore.getState().layout.focusedPaneId).toBe(firstPane.id);
   });
 
-  it("starts the global workspace in Agents", () => {
-    expect(dockTreeViews(useWorkspaceStore.getState().layout.root)).toMatchObject([
-      { surfaceId: "agents", title: "Agents", route: "/agents", placeholder: true },
-    ]);
+  it("starts the global workspace with no tabs", () => {
+    expect(dockTreeViews(useWorkspaceStore.getState().layout.root)).toEqual([]);
   });
 
   it("lets a tool be opened in an empty workspace", () => {

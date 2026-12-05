@@ -1,5 +1,4 @@
 import {
-  Button,
   Mark,
   StoreSheet,
   StoreSheetSection,
@@ -23,9 +22,9 @@ export function InstalledSkillSheet({ ids, onClose }: { ids: string[]; onClose: 
   const removable = rows.filter((row) => !row.readonly);
   const remove = () =>
     void confirm({
-      title: `Remove ${first.name}?`,
+      title: `Uninstall ${first.name}?`,
       what: `${first.name} leaves every engine on this computer.`,
-      confirmLabel: "Remove",
+      confirmLabel: "Uninstall",
       onConfirm: async () => {
         for (const row of removable) await skillsHubAPI.uninstall(row.id);
         await skills.reload();
@@ -43,6 +42,7 @@ export function InstalledSkillSheet({ ids, onClose }: { ids: string[]; onClose: 
       logo={<SkillLogo skill={first} />}
       title={first.name}
       maker={first.repoOwner ?? undefined}
+      uninstall={removable.length ? { onSelect: remove } : undefined}
       facts={facts}
     >
       <Text as="p" size="body" wrap className="m-0">
@@ -59,13 +59,6 @@ export function InstalledSkillSheet({ ids, onClose }: { ids: string[]; onClose: 
         </StoreSheetSection>
       ) : null}
       <SkillInstructions directory={first.directory} />
-      {removable.length ? (
-        <div>
-          <Button variant="danger" onClick={remove}>
-            Remove
-          </Button>
-        </div>
-      ) : null}
       {dialog}
     </StoreSheet>
   );

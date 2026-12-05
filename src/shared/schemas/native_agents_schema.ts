@@ -16,6 +16,10 @@ export const AgentProfileInputSchema = z.strictObject({
   engine: z.optional(limited(40)),
   engine_model: z.optional(limited(200)),
   origin: z.optional(limited(200)),
+  skills: z.optional(z.array(limited(200))),
+  plugins: z.optional(z.array(limited(200))),
+  mcp_servers: z.optional(z.array(limited(200))),
+  connectors: z.optional(z.array(limited(200))),
 });
 
 export const AgentProfileSchema = z.extend(AgentProfileInputSchema, {

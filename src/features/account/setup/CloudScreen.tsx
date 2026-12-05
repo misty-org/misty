@@ -1,25 +1,18 @@
-import { accountAPI } from "@/features/account/api/api";
-import { probeServer } from "@/api/deployment/probe";
 import { currentAPIBase } from "@/api/deployment/server_choice";
 import { useAuth } from "@/features/account/sessions/auth_state";
 import AuthField from "@/features/account/components/AuthField";
 import AuthMessage from "@/features/account/components/AuthMessage";
-import {
-  accountFinishSetupKey,
-  accountRedeemSetupKey,
-} from "@/features/account/sessions/use_account_store";
+import { accountRedeemSetupKey } from "@/features/account/sessions/use_account_store";
 import { Button } from "@misty/ui";
 import { useEffect, useState, type FormEvent } from "react";
 import { isSetupKey, parseServerAddress, parseSetupLink } from "./server_address";
 import { takeSetupLink, useSetupLinkStore } from "./setup_link_store";
-import { useServerSwitch } from "./use_server_switch";
 
 export function CloudScreen(props: {
   onRedeemed: (hasPassword: boolean) => void;
   onBusy: (busy: boolean) => void;
 }) {
   const { authenticateAccount, transitioning } = useAuth();
-  const { moveTo } = useServerSwitch();
   const [opened] = useState(() => useSetupLinkStore.getState().link);
   useEffect(() => void takeSetupLink(), []);
   const [link, setLink] = useState(opened?.origin ?? "");
@@ -40,20 +33,13 @@ export function CloudScreen(props: {
     setBusy(true);
     props.onBusy(true);
     try {
-      if (!(await probeServer(target.apiBase))) {
-        setError("Misty couldn't reach that server. Check the link and your connection.");
+      if (currentAPIBase() !== target.apiBase) {
+        setError("That link is for a different Misty server.");
         return;
       }
-      const redeemed =
-        currentAPIBase() === target.apiBase
-          ? null
-          : await accountAPI.redeemSetupKeyOn(target.apiBase, target.setupKey);
-      await moveTo(target.apiBase);
       let provider: string | undefined;
       await authenticateAccount(async () => {
-        const user = await (redeemed
-          ? accountFinishSetupKey(redeemed)
-          : accountRedeemSetupKey(target.setupKey));
+        const user = await accountRedeemSetupKey(target.setupKey);
         provider = user.provider;
         return user;
       });

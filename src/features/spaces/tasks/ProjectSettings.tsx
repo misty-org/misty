@@ -425,7 +425,7 @@ export function ProjectSettings({
                 </Button>
               </SettingsRow>
               <SettingsRow label="Delete project">
-                <Button variant="danger" icon={Trash2} onClick={onDelete}>
+                <Button variant="danger" onClick={onDelete}>
                   Delete
                 </Button>
               </SettingsRow>

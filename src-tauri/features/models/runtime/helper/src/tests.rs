@@ -1,5 +1,7 @@
 pub(crate) mod onnx;
 
+use sherpa_onnx as _;
+
 use std::collections::BTreeMap;
 use std::io::Cursor;
 use std::path::{Path, PathBuf};

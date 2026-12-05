@@ -10,7 +10,7 @@ mod player;
 
 #[cfg(feature = "client")]
 pub use client::{
-    decode_file, recognize_file, recognize_samples, resample, use_helper, Hearing, Launch,
+    decode_file, recognize_file, recognize_samples, resample, use_worker, Connect, Hearing,
     Recognizer,
 };
 pub use model::{HearingFamily, HearingSpec, VadSpec};

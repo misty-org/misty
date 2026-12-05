@@ -28,5 +28,9 @@ export const spaceAgentSchema = z.object({
   updated_at: text(),
   updated_by_user_id: z.optional(z.string()),
   can_edit: z._default(z.boolean(), false),
+  skills: z._default(z.array(z.string()), []),
+  plugins: z._default(z.array(z.string()), []),
+  mcp_servers: z._default(z.array(z.string()), []),
+  connectors: z._default(z.array(z.string()), []),
 });
 export const agentsSchema = z.object({ agents: z.array(spaceAgentSchema) });

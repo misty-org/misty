@@ -18,7 +18,6 @@ import {
   agentsDeviceSnapshot,
   ensureAgentDevice,
   findVocative,
-  memberFace,
   openMisty,
   routeToAgent,
   spacesGateway,
@@ -38,7 +37,6 @@ import {
   catalogLogoUrl,
   FilesPage,
   handoffGateway,
-  MemberFace,
   appCallsHost,
   voiceChannelPage,
   resetSpacesAccountState,
@@ -69,7 +67,6 @@ deviceDataErasers.listen(async () => {
   await browserLibrary.clearWebsiteData({ kinds: ["cookies", "cache"], since: 0 });
 });
 
-memberFace.provide(MemberFace);
 agentCallsHost.provide({
   start: (input) => useAgentCall.getState().start(input),
   useBusy: useAnyCall,

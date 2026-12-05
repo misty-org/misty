@@ -17,13 +17,6 @@ import {
   useReplyFolder,
 } from "./open_chat_file";
 
-const revealLabel =
-  typeof navigator !== "undefined" && navigator.platform.includes("Mac")
-    ? "Reveal in Finder"
-    : typeof navigator !== "undefined" && navigator.platform.includes("Win")
-      ? "Show in Explorer"
-      : "Show in file manager";
-
 export function FileLink({
   href,
   path,
@@ -62,7 +55,7 @@ export function FileLink({
         />
         <MenuItem
           icon={FolderOpen}
-          label={revealLabel}
+          label="Show in Files"
           disabled={!resolved}
           onSelect={() => revealChatFilePath(path, folder)}
         />

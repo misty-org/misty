@@ -11,8 +11,7 @@ import { DEFAULT_PERMISSION_MODE } from "@/features/agents/plans/permission_mode
 import { personaInstructions } from "@/features/agents/personas/catalog_api";
 import { takeComputerUseAttachment } from "@/features/computer-use/computer_use_attachment";
 import { multirunFolderOf } from "@/features/agents/multirun/multirun_folders";
-import { continuationNote } from "@/features/agents/threads/continuation";
-import { chatProjectOf, isProjectChat } from "@/features/agents/shared-folders/chat_folder";
+import { chatProjectOf } from "@/features/agents/shared-folders/chat_folder";
 import { agentAccountId, isSignedIn } from "@/features/agents/personal/agent_account";
 import {
   blankConversationState,
@@ -22,6 +21,8 @@ import {
 import { computerName } from "@/features/agents/local_run";
 import { personalAgentFor } from "@/features/agents/personal/personal_agents_store";
 import { homeSpaceOf } from "@/features/agents/personal/agent_home_space";
+import { kitOf } from "@/features/agents/kit/agent_kit";
+import { rememberRunAgent } from "./run_agents";
 import { useUserStore } from "@/features/account/core";
 import { invoke } from "@/native/invoke";
 import { localAttachmentsForRun } from "@/features/agents/conversations/composer/local_attachments";
@@ -103,14 +104,14 @@ export async function buildRunBody(
     resolveContext(input.context, signedIn),
     deviceNames(input.deviceContexts),
     localAttachmentsForRun(account, input.attachmentIds ?? []),
-    personalAgentFor(account, agentId),
+    input.agentDefinition
+      ? Promise.resolve(input.agentDefinition)
+      : personalAgentFor(account, agentId),
     choicesForTurn(account, conversationId),
     personaInstructions(input.prompt).catch(() => ""),
   ]);
+  if (agent) rememberRunAgent(runId, agent);
   const multirunFolder = await multirunFolderOf(conversationId);
-  const continued = conversationId ? await continuationNote(conversationId).catch(() => "") : "";
-  const inProject =
-    Boolean(conversationId) && (multirunFolder !== undefined || isProjectChat(conversationId));
   const saved = input.permissionMode ?? (state.permissionMode || DEFAULT_PERMISSION_MODE);
   const chosenCollaboration = input.collaborationMode ?? (conversationId ? state.mode : undefined);
   const engineId =
@@ -119,17 +120,15 @@ export async function buildRunBody(
       : input.engineId || (await defaultEngineId().catch(() => "")) || undefined;
   const onEngine = Boolean(engineId);
   const listedModels = engineId ? await engineModels(engineId) : [];
-  const modelId = engineId
-    ? usablePick(engineId, listedModels, choices.model || agent?.engine_model || "")
-    : "";
+  const modelId = engineId ? usablePick(engineId, listedModels, choices.model || "") : "";
   const mode = resolveEngineMode(
     await engineModesFor(onEngine ? engineId : mistyEngine),
     saved,
     chosenCollaboration === "plan",
   );
   const permissionMode = mode?.id ?? saved;
-  const memorySpace = agent && !agent.system_managed ? homeSpaceOf(account, agent) : "";
-  const inThread = Boolean(conversationId && !inProject && engineId && input.spaceId);
+  const memorySpace =
+    input.memorySpaceId || (agent && !agent.system_managed ? homeSpaceOf(account, agent) : "");
   const collaborationMode: AiInvocationRequest["collaborationMode"] =
     chosenCollaboration === "teach" ? "teach" : mode?.kind === "plans" ? "plan" : "act";
   const body: Record<string, unknown> = {
@@ -148,19 +147,23 @@ export async function buildRunBody(
     device_names: names,
     collaboration: collaborationOf(state, now),
     conversation_title: chat.title,
+    agent_kit: agent ? kitOf(agent) : undefined,
     agent:
       agent || personas
         ? {
             name: agent?.name ?? "",
             role: agent?.role ?? "",
-            instructions: [agent?.instructions.trim() ?? "", personas, continued]
-              .filter(Boolean)
-              .join("\n\n"),
+            instructions: [agent?.instructions.trim() ?? "", personas].filter(Boolean).join("\n\n"),
           }
         : undefined,
     agent_memory:
       memorySpace && engineId && onEngine
-        ? { space_id: memorySpace, by: useUserStore.getState().me?.username?.trim() || "" }
+        ? {
+            space_id: memorySpace,
+            by: useUserStore.getState().me?.username?.trim() || "",
+            person: useUserStore.getState().me?.id || "",
+            conversation_id: input.memoryConversationId || undefined,
+          }
         : undefined,
     computer_use: input.computerUse || takeComputerUseAttachment(conversationId) || undefined,
     browser: takeBrowserAttachment(conversationId) || undefined,
@@ -174,17 +177,9 @@ export async function buildRunBody(
               modelId,
               model: modelNamed(listedModels, modelId),
               chosen: choices.effort,
-              agentEffort: agent?.reasoning_effort,
             }),
             folder: multirunFolder ?? chatProjectOf(conversationId),
             space: input.spaceId || undefined,
-            thread: inThread
-              ? {
-                  agent_id: agentId,
-                  agent: agent?.name ?? "",
-                  title: chat.title || input.prompt.slice(0, 48),
-                }
-              : undefined,
             teammates: teammateClaimsNote() || undefined,
           }
         : undefined,

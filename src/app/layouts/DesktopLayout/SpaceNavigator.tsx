@@ -32,8 +32,6 @@ import {
   useSpaceEveryoneUnread,
   channelLayout,
   ChannelCategoryList,
-  ChannelHeadingTools,
-  ChannelList,
   SpaceSelector,
   useSpacesStore,
   useSpaceConversations,
@@ -47,14 +45,13 @@ import {
   CountMark,
   EmptyState,
   ErrorState,
-  NavGroupHeading,
   NavRow,
   NavRowLabel,
+  Separator,
   Skeleton,
   spaceIcons,
   VoiceFaces,
 } from "@misty/ui";
-import { toggleSection, useCollapsedSections } from "./collapsed_sections";
 import { PersonalSections } from "./PersonalSections";
 import { SidebarPlaces } from "./SidebarPlaces";
 import {
@@ -71,7 +68,8 @@ import { SidebarRow as Row } from "./SidebarRow";
 import { useShortcutHandler } from "@/features/shortcuts";
 import { chatSectionClass, markSlotClass } from "./styles";
 import { useSearchDialog } from "./search/search_store";
-import { agentChatRoute, agentSharedThreadRoute, openWorkspaceRoute } from "./space_navigation";
+import { agentChatRoute, openWorkspaceRoute } from "./space_navigation";
+import { requestAgentProfile } from "@/shared/lib/open_agent_profile";
 
 const ChannelIcon = spaceIcons.channel;
 const VoiceIcon = spaceIcons.voice;
@@ -127,20 +125,16 @@ function SpaceSections({
 }) {
   const { user } = useAuth();
   const { conversations, categories, error, retry } = useSpaceConversations(space.id);
-  const collapsed = useCollapsedSections((state) => state.value);
-  const channelsOpen = !collapsed.includes("channels");
   const layout = useMemo(
     () => channelLayout(conversations, categories),
     [conversations, categories],
-  );
-  const orderedCategories = useMemo(
-    () => layout.categories.map((group) => group.category),
-    [layout],
   );
   const [path, query = ""] = route.split("?");
   const inChat = path.includes("/social/misty");
   const openConversation = inChat ? new URLSearchParams(query).get("conversation") : null;
   const open = (target: string) => openWorkspaceRoute(target, onOpen);
+  const openCreated = (created: { id: string; voice?: boolean }) =>
+    open(created.voice ? voicePath(space.id, created.id) : conversationPath(space.id, created));
   const notices = useMessageNotices((state) => state.value);
   const everyoneMuted = noticesMuted(notices, space.id, "");
   const everyoneCount = useSpaceEveryoneUnread(space.id);
@@ -231,68 +225,48 @@ function SpaceSections({
     );
   };
 
-  return (
-    <>
-      <section className={chatSectionClass} aria-label="Channels">
-        <NavGroupHeading
-          name="Channels"
-          collapsible={{ open: channelsOpen, onToggle: () => toggleSection("channels") }}
-          className="group/row"
-        >
-          <ChannelHeadingTools
-            spaceId={space.id}
-            categories={orderedCategories}
-            onCreated={(created) => open(conversationPath(space.id, created))}
-          />
-        </NavGroupHeading>
-        {!channelsOpen ? null : error && !conversations.length ? (
-          <ErrorState
-            inline
-            title="Channels couldn't load"
-            line={error}
-            action={{ label: "Try again", variant: "secondary", onClick: retry }}
-          />
-        ) : (
-          <>
-            <ChannelRowMenu spaceId={space.id}>
-              <NavRow
-                current={everyoneOpen}
-                muted={everyoneMuted}
-                onClick={() => open(spaceChatPath(space.id))}
-              >
-                <span className={markSlotClass}>
-                  <ChannelIcon aria-hidden="true" />
-                </span>
-                <NavRowLabel bright={everyoneUnread > 0} className="flex-1">
-                  everyone
-                </NavRowLabel>
-                <CountMark count={everyoneUnread} label={`${everyoneUnread} unread`} />
-              </NavRow>
-            </ChannelRowMenu>
-            <ChannelList
-              spaceId={space.id}
-              categoryId={null}
-              channels={layout.loose}
-              className={chatSectionClass}
-              row={conversationRow}
-            />
-          </>
-        )}
-        {channelsOpen ? agents : null}
-      </section>
-      <ChannelCategoryList
-        spaceId={space.id}
-        layout={layout}
-        keepShown={[
-          openConversation,
-          activeVoice?.spaceId === space.id ? activeVoice.channelId : null,
-        ]}
-        className="flex flex-none flex-col gap-4"
-        sectionClassName={chatSectionClass}
-        row={conversationRow}
-        onCreated={(created) => open(conversationPath(space.id, created))}
+  const everyoneRow = (
+    <ChannelRowMenu spaceId={space.id}>
+      <NavRow
+        current={everyoneOpen}
+        muted={everyoneMuted}
+        onClick={() => open(spaceChatPath(space.id))}
+      >
+        <span className={markSlotClass}>
+          <ChannelIcon aria-hidden="true" />
+        </span>
+        <NavRowLabel bright={everyoneUnread > 0} className="flex-1">
+          everyone
+        </NavRowLabel>
+        <CountMark count={everyoneUnread} label={`${everyoneUnread} unread`} />
+      </NavRow>
+    </ChannelRowMenu>
+  );
+
+  if (error && !conversations.length)
+    return (
+      <ErrorState
+        inline
+        title="Channels couldn't load"
+        line={error}
+        action={{ label: "Try again", variant: "secondary", onClick: retry }}
       />
-    </>
+    );
+
+  return (
+    <ChannelCategoryList
+      spaceId={space.id}
+      layout={layout}
+      keepShown={[
+        openConversation,
+        activeVoice?.spaceId === space.id ? activeVoice.channelId : null,
+      ]}
+      className="flex flex-none flex-col gap-4"
+      sectionClassName={chatSectionClass}
+      slots={(category) => (category.default ? { before: everyoneRow, after: agents } : {})}
+      row={conversationRow}
+      onCreated={openCreated}
+    />
   );
 }
 
@@ -365,12 +339,12 @@ export function SpaceNavigator({ onOpen }: { onOpen(view: WorkspaceView): void }
         statuses={statuses}
         here={agentPlace}
         tabbed={tabbedAgents}
-        spaceId={space.id}
-        accountId={accountId}
-        onOpen={(agent) => open(agentChatRoute(agent.id))}
+        profileOnly={place !== "personal"}
+        onOpen={(agent) =>
+          place === "personal" ? open(agentChatRoute(agent.id)) : requestAgentProfile(agent.id)
+        }
         onNewThread={(agent) => open(agentChatRoute(agent.id, undefined, true))}
         onOpenThread={(agent, conversationId) => open(agentChatRoute(agent.id, conversationId))}
-        onOpenShared={(agent, threadId) => open(agentSharedThreadRoute(agent.id, threadId))}
         onClose={onClose}
       />
     ) : null;
@@ -391,12 +365,12 @@ export function SpaceNavigator({ onOpen }: { onOpen(view: WorkspaceView): void }
       statuses={statuses}
       here={agentPlace}
       tabbed={tabbedAgents}
-      spaceId={space.id}
-      accountId={accountId}
-      onOpen={(agent) => open(agentChatRoute(agent.id))}
+      profileOnly={place !== "personal"}
+      onOpen={(agent) =>
+        place === "personal" ? open(agentChatRoute(agent.id)) : requestAgentProfile(agent.id)
+      }
       onNewThread={(agent) => open(agentChatRoute(agent.id, undefined, true))}
       onOpenThread={(agent, conversationId) => open(agentChatRoute(agent.id, conversationId))}
-      onOpenShared={(agent, threadId) => open(agentSharedThreadRoute(agent.id, threadId))}
     >
       {conversationsError && !conversations.length ? (
         <ErrorState
@@ -444,9 +418,19 @@ export function SpaceNavigator({ onOpen }: { onOpen(view: WorkspaceView): void }
     <>
       <nav
         className="mt-1.5 flex flex-none flex-col gap-1.5"
-        aria-label="Space"
+        aria-label="Places"
         data-misty-window-drag-block="true"
       >
+        <Row
+          label="Search"
+          icon={<Search aria-hidden="true" />}
+          command="workspace.new_tab"
+          onOpen={() => useSearchDialog.getState().setOpen(true)}
+        />
+        <SidebarPlaces onOpen={onOpen} />
+      </nav>
+      <Separator className="mt-3" />
+      <div className="mt-3 flex flex-none flex-col" data-misty-window-drag-block="true">
         {space ? (
           <SpaceSelector
             space={space}
@@ -457,16 +441,7 @@ export function SpaceNavigator({ onOpen }: { onOpen(view: WorkspaceView): void }
         ) : spacesPending ? (
           <Skeleton className="h-4 w-32" />
         ) : null}
-        <div className="flex flex-col gap-1.5">
-          <Row
-            label="Search"
-            icon={<Search aria-hidden="true" />}
-            command="app.command_palette"
-            onOpen={() => useSearchDialog.getState().setOpen(true)}
-          />
-          <SidebarPlaces onOpen={onOpen} />
-        </div>
-      </nav>
+      </div>
       <nav
         className="mt-1.5 flex min-h-0 flex-1 flex-col gap-4 overflow-x-hidden overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         aria-label="Space conversations"

@@ -1,4 +1,4 @@
-import { AudioLines, Pencil, Plus, Trash2 } from "lucide-react";
+import { AudioLines, Pencil, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { requestOpenRoute } from "@/shared/lib/open_route";
 import type { AgentProfile } from "@/shared/schemas";
@@ -27,7 +27,7 @@ import {
   Skeleton,
 } from "@misty/ui";
 import type { EngineId } from "@/features/engine-config/channels";
-import { blocksAgent, useEngineReadiness } from "@/features/agents/engines/engine_readiness";
+import { GetReadyButton, useAgentReadiness } from "@/features/agents/kit/AgentReadiness";
 import { EngineNextStep } from "@/features/agents/engines/EngineNextStep";
 import {
   mistyEngine,
@@ -39,6 +39,8 @@ import { personalAgentsAPI } from "@/features/agents/personal/personal_agents_ap
 import { AgentAvatar } from "@/features/agents/personal/AgentAvatar";
 import { freshAgentName } from "@/features/agents/personal/agent_names";
 import { usePersonalAgentsStore } from "@/features/agents/personal/personal_agents_store";
+import { useAgentAccountId } from "@/features/agents/personal/agent_account";
+import { homeSpaceOf } from "@/features/agents/personal/agent_home_space";
 import { saveAgent, updateAgent } from "@/features/agents/personal/save_agent";
 import { AgentVoicePicker } from "@/features/agents/personal/AgentVoicePicker";
 import { openAgentsHub } from "./agents_hub_store";
@@ -67,9 +69,11 @@ function engineIcon(engine: EngineInfo) {
 }
 
 function NewAgentDialog({
+  spaceId,
   onMade,
   onClose,
 }: {
+  spaceId: string;
   onMade(agent: AgentProfile): void;
   onClose(): void;
 }) {
@@ -90,18 +94,22 @@ function NewAgentDialog({
     setBusy(true);
     setError("");
     try {
-      const agent = await saveAgent({
-        name: name.trim() || suggested,
-        role: "",
-        description: "",
-        instructions: "",
-        icon: "",
-        avatar: {},
-        voice,
-        reasoning_effort: "",
-        enabled: true,
-        engine: picked.id,
-      });
+      const agent = await saveAgent(
+        {
+          name: name.trim() || suggested,
+          role: "",
+          description: "",
+          instructions: "",
+          icon: "",
+          avatar: {},
+          voice,
+          reasoning_effort: "",
+          enabled: true,
+          engine: picked.id,
+        },
+        undefined,
+        { spaceId },
+      );
       onMade(agent);
       onClose();
     } catch (failure) {
@@ -217,10 +225,18 @@ async function deleteAgent(agent: AgentProfile) {
   }));
 }
 
-function AgentPersonRow({ agent, engineName }: { agent: AgentProfile; engineName: string }) {
-  const engine = agent.engine && agent.engine !== mistyEngine ? agent.engine : "";
-  const { view, state } = useEngineReadiness(engine);
-  const held = blocksAgent(state);
+function AgentPersonRow({
+  agent,
+  engineName,
+  onOpen,
+}: {
+  agent: AgentProfile;
+  engineName: string;
+  onOpen?: () => void;
+}) {
+  const readiness = useAgentReadiness(agent);
+  const { engine, view, state } = readiness;
+  const held = readiness.engineHeld;
   const [renaming, setRenaming] = useState(false);
   const [voicing, setVoicing] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -235,12 +251,19 @@ function AgentPersonRow({ agent, engineName }: { agent: AgentProfile; engineName
         line={
           held
             ? `${engineName} isn't ${state === "sign-in" ? "signed in" : "installed"}`
-            : engineName
+            : readiness.kitHeld
+              ? readiness.kitLine
+              : engineName
         }
-        onOpen={() => requestOpenRoute(`/agents?${new URLSearchParams({ agent: agent.id })}`)}
+        onOpen={() => {
+          requestOpenRoute(`/agents?${new URLSearchParams({ agent: agent.id })}`);
+          onOpen?.();
+        }}
         actions={
           engine && held ? (
             <EngineNextStep engine={engine as EngineId} view={view} state={state} size="sm" />
+          ) : readiness.kitHeld ? (
+            <GetReadyButton missing={readiness.missing} engine={engine} size="sm" />
           ) : undefined
         }
         menu={
@@ -295,35 +318,68 @@ export function useListedAgents(query = ""): AgentProfile[] {
   );
 }
 
-export function AgentPersonRows({ agents }: { agents: AgentProfile[] }) {
+export function useSpaceAgents(spaceId: string): AgentProfile[] {
+  const account = useAgentAccountId();
+  const agents = usePersonalAgentsStore((state) => state.agents);
+  useEffect(() => {
+    if (account) void usePersonalAgentsStore.getState().load(account);
+  }, [account]);
+  return useMemo(
+    () =>
+      agents.filter(
+        (agent) =>
+          agent.enabled && !agent.system_managed && homeSpaceOf(account, agent) === spaceId,
+      ),
+    [agents, account, spaceId],
+  );
+}
+
+export function AgentPersonRows({
+  agents,
+  onOpen,
+}: {
+  agents: AgentProfile[];
+  onOpen?: () => void;
+}) {
   const engines = useEngines();
   const engineName = (id?: string) => engines?.find((item) => item.id === id)?.name ?? "";
   return (
     <>
       {agents.map((agent) => (
-        <AgentPersonRow key={agent.id} agent={agent} engineName={engineName(agent.engine)} />
+        <AgentPersonRow
+          key={agent.id}
+          agent={agent}
+          engineName={engineName(agent.engine)}
+          onOpen={onOpen}
+        />
       ))}
     </>
   );
 }
 
-export function NewAgentButton() {
-  const [making, setMaking] = useState(false);
+export function NewAgentDialogOpen({
+  open,
+  onOpenChange,
+  spaceId,
+  onMade,
+}: {
+  open: boolean;
+  onOpenChange(open: boolean): void;
+  spaceId: string;
+  onMade?: () => void;
+}) {
   return (
-    <>
-      <Button icon={Plus} onClick={() => setMaking(true)}>
-        New agent
-      </Button>
-      <Dialog open={making} onOpenChange={setMaking}>
-        {making ? (
-          <NewAgentDialog
-            onMade={(agent) =>
-              requestOpenRoute(`/agents?${new URLSearchParams({ agent: agent.id })}`)
-            }
-            onClose={() => setMaking(false)}
-          />
-        ) : null}
-      </Dialog>
-    </>
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      {open ? (
+        <NewAgentDialog
+          spaceId={spaceId}
+          onMade={(agent) => {
+            requestOpenRoute(`/agents?${new URLSearchParams({ agent: agent.id })}`);
+            onMade?.();
+          }}
+          onClose={() => onOpenChange(false)}
+        />
+      ) : null}
+    </Dialog>
   );
 }

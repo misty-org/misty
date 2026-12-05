@@ -16,3 +16,12 @@ export function fetchSuggestions(text: string): Promise<SearchSuggestion[]> {
     () => [],
   );
 }
+
+export type VisitedPage = { url: string; title: string };
+
+export function fetchHistory(text: string, limit = 8): Promise<VisitedPage[]> {
+  if (!text.trim()) return Promise.resolve([]);
+  return invoke<VisitedPage[]>("browser_history_suggest", {
+    request: { query: text, limit },
+  }).catch(() => []);
+}

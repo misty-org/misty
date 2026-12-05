@@ -1,7 +1,7 @@
 //! Everything Misty says aloud, spoken by the voice model the person got in Explore (Speech › Voices),
 //! a model entry in Misty's registry like the hearing and search models, run in the confined
-//! `misty-models` helper as its recipe says. Its voices are the recipe's, each under a key an agent
-//! keeps (`qwen-ryan`); a key the model doesn't have speaks in its first voice. One helper stays open
+//! `misty-agents` worker as its recipe says. Its voices are the recipe's, each under a key an agent
+//! keeps (`qwen-ryan`); a key the model doesn't have speaks in its first voice. One channel stays open
 //! for the model in use, and is opened again when the person picks another or removes it.
 
 use std::path::PathBuf;

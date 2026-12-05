@@ -347,6 +347,7 @@ async fn launch(app: &AppHandle, run_id: String, body: Value, warming: bool) -> 
         session.is_some(),
     );
     let prompt = with_agent(prompt, &body["agent"], session.is_some());
+    let prompt = super::run_prompt::with_kit(prompt, &body["agent_kit"], session.is_some());
     super::agent_memory::before_turn(app, &run_id, &body, &engine).await;
     let prompt = super::agent_memory::with_memory(prompt, &body, &engine, session.is_some()).await;
     let conversation_text = conversation.clone();

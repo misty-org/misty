@@ -1,5 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import { Globe, Hand, MousePointerClick, PictureInPicture2, Play, ScrollText } from "lucide-react";
+import { Globe, Hand, MousePointerClick, PictureInPicture2, ScrollText } from "lucide-react";
 import { useState } from "react";
 import { aiSurfaceAPI } from "@/features/agents/runs/invocations/api";
 import { BrowserNavigationButtons } from "@/features/browser";
@@ -103,7 +103,7 @@ export function AgentBrowser({ conversationId }: { conversationId?: string }) {
         </IconButton>
       )}
       {takenOver && (
-        <Button variant="primary" icon={Play} onClick={() => void hold(false)}>
+        <Button variant="primary" onClick={() => void hold(false)}>
           Resume
         </Button>
       )}

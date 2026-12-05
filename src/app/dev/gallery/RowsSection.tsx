@@ -120,10 +120,10 @@ function ConfirmDeleteRow() {
   };
   return (
     <GalleryRow label="ConfirmDeleteDialog">
-      <Button variant="danger" icon={Trash2} onClick={() => void ask(false)}>
+      <Button variant="danger" onClick={() => void ask(false)}>
         Delete
       </Button>
-      <Button variant="danger" icon={Trash2} onClick={() => void ask(true)}>
+      <Button variant="danger" onClick={() => void ask(true)}>
         Delete, failing
       </Button>
       <Button variant="secondary" onClick={() => setTypedOpen(true)}>

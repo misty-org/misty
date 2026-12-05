@@ -567,7 +567,7 @@ mod tests {
         assert_eq!(converted["baseUrl"], "https://c.example");
         assert_eq!(converted["apiKey"], "sk-y");
         assert!(claude[1].1["settingsConfig"].is_object());
-        let loaded = load_from_db(&path, &["kimi"]).unwrap();
+        let loaded = load_from_db(&path, &["agy"]).unwrap();
         assert!(loaded[0].1.is_none());
     }
 

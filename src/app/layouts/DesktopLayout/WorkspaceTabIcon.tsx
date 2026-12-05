@@ -35,7 +35,7 @@ function AgentTabFace({ agentId }: { agentId: string | null }) {
         state.agents.find((item) => item.engine && item.enabled) ??
         defaultAgentOf(state.agents)),
   );
-  return <AgentAvatar agent={agent} glyph />;
+  return <AgentAvatar agent={agent} size="xs" />;
 }
 
 function DmTabFace({ dmId }: { dmId: string }) {
@@ -44,14 +44,14 @@ function DmTabFace({ dmId }: { dmId: string }) {
   const dm = dms.data?.find((item) => item.id === dmId);
   const other = dm && dm.kind !== "group" ? dmOthers(dm, user?.id)[0] : undefined;
   const picture = useMemberPicture(other?.user_id ?? "", other?.avatar_version ?? 0);
-  if (dm?.kind === "group") return <GroupFace dm={dm} size="glyph" />;
+  if (dm?.kind === "group") return <GroupFace dm={dm} size="xs" />;
   if (!other) return null;
   return (
     <ChatAvatar
       id={other.user_id}
       name={other.username}
       src={picture ?? undefined}
-      size="glyph"
+      size="xs"
       outline={avatarOutline(other.avatar_decoration)}
     />
   );
@@ -64,8 +64,9 @@ function AppTabLogo({ appId }: { appId: string }) {
     <AppLogoImage
       src={catalogLogoUrl(entry) || undefined}
       name={entry.name}
-      size="glyph"
+      size="tab"
       render={entry.icon_render}
+      crop={entry.icon_crop}
     />
   );
 }
@@ -79,7 +80,7 @@ function WebTabIcon({ route }: { route: string }) {
     <SiteIcon
       url={url}
       icon={favicon}
-      className="size-4 shrink-0 select-none rounded-sm object-contain"
+      className="size-5 shrink-0 select-none rounded-sm object-contain"
     />
   );
 }

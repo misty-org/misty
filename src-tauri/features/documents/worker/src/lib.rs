@@ -43,7 +43,7 @@ pub struct Response {
     pub error: Option<String>,
 }
 
-pub fn process(work: &std::path::Path, request: Request) -> Response {
+pub fn process(request: Request, bytes: &[u8]) -> Response {
     let Operation::Document = request.operation;
     let result = (|| {
         if request.protocol != PROTOCOL_VERSION {
@@ -63,20 +63,7 @@ pub fn process(work: &std::path::Path, request: Request) -> Response {
         {
             return Err(APIError::Message("Invalid document description.".into()));
         }
-        let path = work.join(format!("input.{}", request.extension.to_ascii_lowercase()));
-        let metadata = std::fs::symlink_metadata(&path)
-            .map_err(|_| APIError::Message("The staged document is unavailable.".into()))?;
-        if !metadata.file_type().is_file() {
-            return Err(APIError::Message(
-                "The staged input must be a regular file.".into(),
-            ));
-        }
-        let mut document = processor::prepare_document_sync(
-            path.to_str()
-                .ok_or_else(|| APIError::Message("Invalid worker directory.".into()))?,
-        )?;
-        document.display_name = request.display_name;
-        Ok(document)
+        processor::prepare_document(bytes, &request.extension, &request.display_name)
     })();
     match result {
         Ok(document) => Response {
@@ -97,16 +84,14 @@ mod tests {
     use super::*;
     #[test]
     fn worker_preserves_document_sections_and_original_name() {
-        let work = tempfile::tempdir().unwrap();
-        std::fs::write(work.path().join("input.csv"), "name,total\nAlpha,10\n").unwrap();
         let response = process(
-            work.path(),
             Request {
                 operation: Operation::Document,
                 protocol: PROTOCOL_VERSION,
                 display_name: "Totals.csv".into(),
                 extension: "csv".into(),
             },
+            b"name,total\nAlpha,10\n",
         );
         let document = response.document.unwrap();
         assert_eq!(document.display_name, "Totals.csv");
@@ -115,16 +100,15 @@ mod tests {
     }
     #[test]
     fn worker_rejects_paths_and_unknown_protocols() {
-        let work = tempfile::tempdir().unwrap();
         for (protocol, extension) in [(3, "txt"), (1, "../txt"), (1, "txt/secret")] {
             assert!(process(
-                work.path(),
                 Request {
                     operation: Operation::Document,
                     protocol,
                     display_name: "Notes.txt".into(),
                     extension: extension.into()
-                }
+                },
+                b"notes"
             )
             .error
             .is_some());
@@ -160,15 +144,13 @@ mod pdf_tests {
         pdf.push_str(&format!(
             "trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n"
         ));
-        let work = tempfile::tempdir().unwrap();
-        std::fs::write(work.path().join("input.pdf"), pdf).unwrap();
         let request = |operation| Request {
             protocol: PROTOCOL_VERSION,
             display_name: "Original.pdf".into(),
             extension: "pdf".into(),
             operation,
         };
-        let document = process(work.path(), request(Operation::Document))
+        let document = process(request(Operation::Document), pdf.as_bytes())
             .document
             .unwrap();
         assert_eq!(document.display_name, "Original.pdf");

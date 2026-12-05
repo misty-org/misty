@@ -17,6 +17,7 @@ export function usePictureEditor({
   uploadPicture,
   saveOutline,
   showOutline,
+  removePicture,
 }: {
   title?: string;
   shape?: "circle" | "tile";
@@ -26,6 +27,7 @@ export function usePictureEditor({
   uploadPicture: (png: Blob, url: string) => Promise<void>;
   saveOutline: (outline: string | null) => Promise<void>;
   showOutline: (outline: string | null) => void;
+  removePicture?: () => Promise<void>;
 }) {
   const [open, setOpen] = useState(false);
   const save = async ({ picture, outline: next }: PictureEditorResult) => {
@@ -61,6 +63,7 @@ export function usePictureEditor({
       accept={PICTURE_TYPES}
       onChoose={() => pickFile({ title: "Choose a picture", accept: PICTURE_TYPES })}
       onSave={save}
+      onRemove={removePicture}
       onClose={() => setOpen(false)}
     />
   ) : null;

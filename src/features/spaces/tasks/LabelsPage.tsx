@@ -1,4 +1,4 @@
-import { Palette, Pencil, Plus, Trash2 } from "lucide-react";
+import { Palette, Pencil, Trash2 } from "lucide-react";
 import { useState } from "react";
 import {
   Button,
@@ -114,7 +114,7 @@ export function LabelsPage({
         }
       >
         {labels.length ? (
-          <Button variant="primary" icon={Plus} onClick={() => setMaking(true)}>
+          <Button variant="primary" onClick={() => setMaking(true)}>
             New label
           </Button>
         ) : null}

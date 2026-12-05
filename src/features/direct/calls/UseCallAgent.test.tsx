@@ -50,7 +50,14 @@ vi.mock("./call_agents", async () => {
   };
 });
 const agentsFeature = vi.hoisted(() => ({ profiles: [] as { id: string; name: string }[] }));
-vi.mock("@/features/agents", () => ({ callAgents: () => agentsFeature.profiles }));
+vi.mock("@/features/agents", () => ({
+  callAgents: () => agentsFeature.profiles,
+  setActiveCallAgents: () => undefined,
+  kitOf: () => ({ skills: [], plugins: [], mcp_servers: [], connectors: [] }),
+  missingKit: () => [],
+  missingKitLine: () => "",
+  useComputerKit: () => null,
+}));
 const speech = vi.hoisted(() => ({ support: { speaking: true, recognition: true } as unknown }));
 vi.mock("@/features/voice", () => ({ useSpeechSupport: () => speech.support }));
 

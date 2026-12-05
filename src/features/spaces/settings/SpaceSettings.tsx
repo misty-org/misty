@@ -1,6 +1,7 @@
 import { WorkspaceOverlay } from "@misty/ui";
 import type { Space } from "@/features/spaces/api/dto/entities";
 import { spaceNavigationName } from "@/features/spaces/routes/default_space";
+import { AgentsPage } from "./AgentsPage";
 import { OverviewPage } from "./OverviewPage";
 import { PeoplePage } from "./PeoplePage";
 import { RolesPage } from "./RolesPage";
@@ -34,5 +35,6 @@ export function SpaceSettings(props: {
 function SpaceSettingsPageView({ nav }: { nav: SpaceSettingsNav }) {
   if (nav.page === "overview") return <OverviewPage key={nav.space.id} nav={nav} />;
   if (nav.page === "people") return <PeoplePage key={nav.space.id} nav={nav} />;
+  if (nav.page === "agents") return <AgentsPage key={nav.space.id} nav={nav} />;
   return <RolesPage key={nav.space.id} nav={nav} />;
 }

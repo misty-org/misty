@@ -1,11 +1,9 @@
 use super::*;
 
 pub(super) fn prepare_docx_sections(
-    path: &Path,
+    bytes: &[u8],
 ) -> APIResult<(Vec<PreparedDocumentSection>, bool)> {
-    let file = fs::File::open(path)
-        .map_err(|error| APIError::Message(format!("Could not open document: {error}")))?;
-    let mut archive = ZipArchive::new(file)
+    let mut archive = ZipArchive::new(Cursor::new(bytes))
         .map_err(|error| APIError::Message(format!("Could not read document package: {error}")))?;
     let mut entry = archive
         .by_name("word/document.xml")
@@ -54,12 +52,10 @@ pub(super) fn prepare_docx_sections(
 }
 
 pub(super) fn prepare_zip_sections(
-    path: &Path,
+    bytes: &[u8],
     section_kind: &str,
 ) -> APIResult<(Vec<PreparedDocumentSection>, bool)> {
-    let file = fs::File::open(path)
-        .map_err(|error| APIError::Message(format!("Could not open document package: {error}")))?;
-    let mut archive = ZipArchive::new(file)
+    let mut archive = ZipArchive::new(Cursor::new(bytes))
         .map_err(|error| APIError::Message(format!("Could not read document package: {error}")))?;
     let mut candidates = Vec::new();
     for index in 0..archive.len() {
@@ -106,7 +102,7 @@ pub(super) fn prepare_zip_sections(
         });
     }
     if sections.is_empty() {
-        return prepare_text_sections(path);
+        return prepare_text_sections(bytes);
     }
     Ok((sections, truncated))
 }

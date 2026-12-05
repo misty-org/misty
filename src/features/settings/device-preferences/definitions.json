@@ -590,18 +590,6 @@
     "platforms": ["desktop"]
   },
   {
-    "id": "search.sources.agent_sessions",
-    "label": "Past agent sessions",
-    "keywords": ["search", "history", "sessions", "chats"],
-    "page": "search",
-    "section": "search",
-    "key": "agent_sessions",
-    "default": true,
-    "owner": "device",
-    "type": "boolean",
-    "platforms": ["desktop"]
-  },
-  {
     "id": "browser.searchSuggestions",
     "label": "Search suggestions",
     "keywords": ["google", "address", "autocomplete", "browser"],

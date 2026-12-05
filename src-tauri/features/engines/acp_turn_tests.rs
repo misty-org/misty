@@ -205,32 +205,6 @@ async fn grok_question_answers_through_the_registry_context() {
 }
 
 #[tokio::test]
-async fn kimi_form_parks_all_questions_with_reply_context() {
-    let (mut core, registry, emitter) = test_core();
-    core.engine_id = "kimi".into();
-    let mut state = TurnState::new(None);
-    let params = json!({"mode": "form", "toolCallId": "ask-1", "message": "选哪种？", "requestedSchema": {
-        "required": ["q0"], "properties": {"q0": {
-            "type": "string", "title": "选择", "oneOf": [{"const": "A"}, {"const": "B"}]
-        }}
-    }});
-    assert!(super::super::kimi_acp::park_question(&core, &mut state, &json!(8), &params).is_none());
-    let entry = registry.get("test-run").unwrap();
-    let parked = entry.questions.lock().unwrap()["8"].clone();
-    assert_eq!(parked["questions"][0]["allowOther"], false);
-    let frame =
-        super::super::kimi_acp::answer_frame(&parked["kimiAcp"], Some(&json!({"选哪种？": "B"})))
-            .unwrap();
-    assert_eq!(frame["result"]["content"], json!({"q0": "B"}));
-    core.sink.flush();
-    assert!(emitter.0.lock().unwrap().join(" ").contains("kimiAcp"));
-    let decline =
-        super::super::kimi_acp::park_question(&core, &mut state, &json!(9), &json!({})).unwrap();
-    assert_eq!(decline["result"]["action"], "decline");
-    assert_eq!(entry.questions.lock().unwrap().len(), 1);
-}
-
-#[tokio::test]
 async fn settle_parked_expires_plan_reviews_under_every_run_key() {
     let dir = std::env::temp_dir().join(format!(
         "ccgui-acp-turn-settle-{}-{}",

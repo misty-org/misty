@@ -3,7 +3,6 @@ import { useLocation } from "react-router-dom";
 import {
   Captions,
   CaptionsOff,
-  Eye,
   EyeOff,
   Hand,
   Headphones,
@@ -38,7 +37,7 @@ import {
   ToolbarDivider,
   ZoomControl,
 } from "@misty/ui";
-import { AgentAvatar, useAgentScreen } from "@/features/agents";
+import { AgentAvatar, useAgentScreen, useCallAgentDrop } from "@/features/agents";
 import { openSettings } from "@/features/settings";
 import { useMemberPicture, useSpaceCan } from "@/features/spaces";
 import { avatarOutline } from "@/shared/lib/avatar_decoration";
@@ -144,6 +143,8 @@ export function CallStageView() {
   const pickedNow = everyone.find((person) => person.id === pinned);
   const sharingNow = everyone.some((person) => !person.self && person.sharing);
   const ordered = useStableOrder(everyone, Boolean(pickedNow || sharingNow));
+  const stageRef = useRef<HTMLDivElement>(null);
+  useCallAgentDrop(stageRef);
   if (!controls) return null;
   const people = ordered;
   const { pin, setFullscreen, setDevicesOpen, setScreenZoom } = useCallSession.getState();
@@ -242,7 +243,7 @@ export function CallStageView() {
         <div className="grid justify-items-center gap-3">
           <Face person={sharer} name={label(sharer)} />
           <Text size="meta" tone="muted">{`${label(sharer)} is sharing their screen`}</Text>
-          <Button variant="primary" icon={Eye} onClick={() => controls.watch(sharer.id, true)}>
+          <Button variant="primary" onClick={() => controls.watch(sharer.id, true)}>
             Watch
           </Button>
         </div>
@@ -262,7 +263,7 @@ export function CallStageView() {
       : undefined;
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col p-3">
+    <div ref={stageRef} className="flex min-h-0 flex-1 flex-col p-3">
       <CallStage focus={focus} dimmed={controls.reconnecting}>
         {rest.map((person) => tile(person, false))}
         {(agent?.agents ?? []).map(agentTile)}

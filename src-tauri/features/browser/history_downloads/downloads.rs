@@ -11,6 +11,11 @@ pub(in crate::browser) fn handle_download_event(
     tab_id: &str,
     event: DownloadEvent<'_>,
 ) -> bool {
+    if webview_label(tab_id)
+        .is_ok_and(|label| crate::browser::pages::preview_pages::is_preview_label(&label))
+    {
+        return false;
+    }
     let Some(state) = app.try_state::<BrowserSessionState>() else {
         return false;
     };

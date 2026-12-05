@@ -1,18 +1,12 @@
 use std::{
     path::Path,
     process::Stdio,
-    sync::{
-        atomic::{AtomicBool, Ordering},
-        Arc,
-    },
-    time::{Duration, Instant},
+    sync::{atomic::AtomicBool, Arc},
+    time::Duration,
 };
 
-use tokio::{io::AsyncReadExt, process::Command};
-
 use super::{
-    exit_watcher::ExitWatcher, output::CappedOutput, process_tree::Tree, tools, ShellOutcome,
-    ShellRequest,
+    daemon, exit_watcher::ExitWatcher, process_tree::Tree, tools, ShellOutcome, ShellRequest,
 };
 
 const BASE_PROFILE: &str = r#"
@@ -108,37 +102,51 @@ fn mark_changed_files(root: &Path, since: std::time::SystemTime) {
 
 const MAX_MARKED_ENTRIES: usize = 200_000;
 
-pub(super) async fn run(
+struct Started {
+    child: std::process::Child,
+    watcher: Option<ExitWatcher>,
+}
+
+impl daemon::Running for Started {
+    fn pid(&self) -> Option<u32> {
+        Some(self.child.id())
+    }
+
+    fn end(mut self: Box<Self>) {
+        // SAFETY: the daemon leads its own process group; this only signals that group.
+        unsafe {
+            libc::kill(-(self.child.id() as i32), libc::SIGKILL);
+        }
+        let _ = self.child.wait();
+        drop(self.watcher.take());
+    }
+}
+
+fn start(
     workspace: &Path,
-    request: &ShellRequest,
-    timeout: Duration,
-    stop: Arc<AtomicBool>,
-) -> Result<ShellOutcome, String> {
-    let started_at = std::time::SystemTime::now() - Duration::from_secs(2);
-    let mut marked_folder = None;
+    folder: Option<&Path>,
+    writable: bool,
+) -> Result<daemon::Started, String> {
+    use std::os::unix::process::CommandExt;
     let max_processes = running_processes() + EXTRA_PROCESSES;
     let tools = tools::ready()?;
     let mut profile = BASE_PROFILE.to_owned();
-    let mut command = Command::new(sandbox::macos::SANDBOX_EXEC);
     let mut defines: Vec<(&str, &Path)> = Vec::new();
-    if let Some(folder) = &request.folder {
-        let root = file_access::fs::canonicalize(&folder.root)
-            .map_err(|_| "shell_folder_unavailable".to_owned())?;
-        profile.push_str(&folder_rules(folder.writable));
-        marked_folder = Some(root);
+    if folder.is_some() {
+        profile.push_str(&folder_rules(writable));
     }
     profile.push_str(SECRET_FILES);
-    if let Some(root) = &marked_folder {
+    if let Some(root) = folder {
         defines.push(("FOLDER", root));
     }
     defines.push(("WORKSPACE", workspace));
     defines.push(("TOOLS", &tools.folder));
     defines.push(("TOOL", &tools.program));
+    let mut command = std::process::Command::new(sandbox::macos::SANDBOX_EXEC);
     command
         .args(sandbox::macos::arguments(&profile, &defines))
-        .arg(tools.folder.join("sh"))
-        .arg("-c")
-        .arg(&request.command)
+        .arg(&tools.program)
+        .arg("shell")
         .current_dir(workspace)
         .env_clear()
         .env("PATH", &tools.folder)
@@ -146,10 +154,11 @@ pub(super) async fn run(
         .env("TMPDIR", workspace.join(".tmp"))
         .env("LANG", "en_US.UTF-8")
         .env("TERM", "dumb")
-        .stdin(Stdio::null())
+        .stdin(Stdio::piped())
         .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
+        .stderr(Stdio::null())
         .process_group(0);
+    // SAFETY: only fcntl, getrlimit and setrlimit run between fork and exec.
     unsafe {
         command.pre_exec(move || {
             let mut open_limit: libc::rlimit = std::mem::zeroed();
@@ -171,80 +180,71 @@ pub(super) async fn run(
     let mut child = command
         .spawn()
         .map_err(|_| "shell_start_failed".to_owned())?;
-    let pid = child.id().ok_or("shell_start_failed")? as i32;
-    let Ok(exit_watcher) = ExitWatcher::start(pid) else {
-        unsafe {
-            libc::kill(-pid, libc::SIGKILL);
-        }
-        let _ = child.wait().await;
+    let (Some(input), Some(output)) = (child.stdin.take(), child.stdout.take()) else {
+        Box::new(Started {
+            child,
+            watcher: None,
+        })
+        .end_now();
         return Err("shell_start_failed".to_owned());
     };
-    let tree = Tree::watch(child.id());
-    let stdout = read_capped(child.stdout.take());
-    let stderr = read_capped(child.stderr.take());
-    let started = Instant::now();
-    let mut timed_out = false;
-    let status = loop {
-        if stop.load(Ordering::Acquire) {
-            break None;
-        }
-        if started.elapsed() >= timeout {
-            timed_out = true;
-            break None;
-        }
-        tokio::select! {
-            status = child.wait() => break status.ok(),
-            _ = tokio::time::sleep(Duration::from_millis(50)) => {}
-        }
-    };
-    tree.kill_all();
-    unsafe {
-        libc::kill(-pid, libc::SIGKILL);
+    let watcher = ExitWatcher::start(child.id() as i32).ok();
+    if watcher.is_none() {
+        Box::new(Started { child, watcher }).end_now();
+        return Err("shell_start_failed".to_owned());
     }
-    let _ = child.wait().await;
-    exit_watcher.stop().await;
-    let (stdout, cut_out) = finished(stdout).await;
-    let (stderr, cut_err) = finished(stderr).await;
-    if let Some(root) = marked_folder {
+    Ok((
+        Box::new(Started { child, watcher }),
+        Box::new(input),
+        Box::new(output),
+    ))
+}
+
+impl Started {
+    fn end_now(self: Box<Self>) {
+        daemon::Running::end(self);
+    }
+}
+
+pub(super) async fn run(
+    workspace: &Path,
+    request: &ShellRequest,
+    timeout: Duration,
+    stop: Arc<AtomicBool>,
+) -> Result<ShellOutcome, String> {
+    let started_at = std::time::SystemTime::now() - Duration::from_secs(2);
+    let folder = match &request.folder {
+        Some(folder) => Some((
+            file_access::fs::canonicalize(&folder.root)
+                .map_err(|_| "shell_folder_unavailable".to_owned())?,
+            folder.writable,
+        )),
+        None => None,
+    };
+    let (link, pid) = daemon::get(workspace, folder.clone(), || {
+        start(
+            workspace,
+            folder.as_ref().map(|(root, _)| root.as_path()),
+            folder.as_ref().is_some_and(|(_, writable)| *writable),
+        )
+    })?;
+    let tree = Tree::watch(pid);
+    let finished = daemon::run(link, request.command.clone(), timeout, stop).await?;
+    if finished.interrupted {
+        tree.kill_all();
+        daemon::end(workspace);
+    } else {
+        tree.release();
+    }
+    if let Some((root, _)) = folder {
         let _ = tokio::task::spawn_blocking(move || mark_changed_files(&root, started_at)).await;
     }
     Ok(ShellOutcome {
-        exit_code: status.and_then(|status| status.code()),
-        stdout,
-        stderr,
-        timed_out,
-        truncated: cut_out || cut_err,
+        exit_code: finished.exit_code,
+        stdout: finished.stdout,
+        stderr: finished.stderr,
+        timed_out: finished.timed_out,
+        truncated: finished.truncated,
         shared_folder: None,
     })
-}
-
-fn read_capped<R>(pipe: Option<R>) -> tokio::task::JoinHandle<CappedOutput>
-where
-    R: tokio::io::AsyncRead + Unpin + Send + 'static,
-{
-    tokio::spawn(async move {
-        let mut output = CappedOutput::default();
-        let Some(mut pipe) = pipe else {
-            return output;
-        };
-        let mut buffer = [0u8; 8192];
-        while let Ok(read) = pipe.read(&mut buffer).await {
-            if read == 0 {
-                break;
-            }
-            output.push(&buffer[..read]);
-        }
-        output
-    })
-}
-
-async fn finished(reader: tokio::task::JoinHandle<CappedOutput>) -> (String, bool) {
-    let abort = reader.abort_handle();
-    match tokio::time::timeout(Duration::from_secs(2), reader).await {
-        Ok(Ok(output)) => output.finish(),
-        _ => {
-            abort.abort();
-            (String::new(), true)
-        }
-    }
 }

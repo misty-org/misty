@@ -52,10 +52,6 @@ export function SignInDialog({
 }
 
 const ENGINE_PAGES: Record<string, string> = {
-  gemini: "A Google page opens in your browser. Sign in there with your Google account",
-  kimi: "A Kimi page opens in your browser. Sign in there and allow access",
-  qoder: "A Qoder page opens in your browser. Sign in there with your Qoder account",
-  "qoder-cn": "A Qoder page opens in your browser. Sign in there with your Qoder account",
   grok: "An xAI page opens in your browser. Sign in there with your X or xAI account",
 };
 

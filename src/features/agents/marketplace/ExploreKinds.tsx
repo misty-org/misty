@@ -8,7 +8,7 @@ import {
   type McpEntry,
   type PluginEntry,
 } from "@/native/registry";
-import { AppsSection, FeaturedApps } from "./ExploreApps";
+import { AppsSection, FeaturedApps, PickedApps } from "./ExploreApps";
 import { exploreApps } from "./explore_apps";
 import {
   failureText,
@@ -87,6 +87,7 @@ export function AllPage({ spaceId }: { spaceId: string }) {
   return (
     <>
       <FeaturedApps spaceId={spaceId} />
+      <PickedApps spaceId={spaceId} />
       <AppsSection
         spaceId={spaceId}
         limit={APP_TILES}

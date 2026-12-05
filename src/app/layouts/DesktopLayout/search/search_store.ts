@@ -2,6 +2,7 @@ import { create } from "zustand";
 import { readDeviceState, updateDeviceState } from "@/features/agents";
 import { announceDeviceSetting, onDeviceSettingChange } from "@/shared/lib/device_setting";
 import type { SearchScope } from "@/shared/lib/scoped_search";
+import { fold, type Use } from "./search_rank";
 
 export const useSearchDialog = create<{
   open: boolean;
@@ -19,7 +20,7 @@ export const useSearchDialog = create<{
   clearScope: () => set({ scope: null }),
 }));
 
-type Uses = Record<string, { count: number; last: number }>;
+type Uses = Record<string, Use>;
 const scope = "search-uses";
 const kept = 300;
 
@@ -41,16 +42,28 @@ export const useSearchUses = create<{
   uses: Uses;
   loaded: boolean;
   load(): Promise<void>;
-  note(id: string): void;
+  note(id: string, typed?: string): void;
 }>((set, get) => ({
   uses: {},
   loaded: false,
   async load() {
     if (!get().loaded) await readUses();
   },
-  note(id) {
+  note(id, typed = "") {
+    const words = fold(typed.trim());
     const bump = (uses: Uses): Uses => {
-      const next = { ...uses, [id]: { count: (uses[id]?.count ?? 0) + 1, last: Date.now() } };
+      const earlier = uses[id]?.typed ?? [];
+      const recent = words
+        ? [words, ...earlier.filter((one) => one !== words)].slice(0, 6)
+        : earlier;
+      const next = {
+        ...uses,
+        [id]: {
+          count: (uses[id]?.count ?? 0) + 1,
+          last: Date.now(),
+          ...(recent.length ? { typed: recent } : {}),
+        },
+      };
       const ids = Object.keys(next);
       if (ids.length <= kept) return next;
       ids.sort((a, b) => next[b].last - next[a].last);

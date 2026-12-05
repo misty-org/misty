@@ -2,6 +2,7 @@ import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { invokeShortcutCommand } from "@/features/shortcuts";
 import { useWorkspaceStore } from "@/features/app-windows/tabs/use_workspace_store";
+import { workspaceSurfaceFromRoute } from "@/features/app-windows/tabs/route_surface";
 
 const host = vi.hoisted(() => ({
   bounds: [] as { id: string; x: number; y: number; width: number; height: number }[],
@@ -47,6 +48,12 @@ afterEach(cleanup);
 
 describe("pane shortcuts", () => {
   it("moves focus to the pane in a direction and opens its tab", () => {
+    useWorkspaceStore.getState().addSurface({
+      surfaceId: "agents",
+      groupKey: "tool:agents",
+      title: "Agents",
+      route: "/agents",
+    } as never);
     const { openTab } = setup();
     expect(invokeShortcutCommand("workspace.focus_pane_left")).toBe(false);
     host.toward = focused();
@@ -70,14 +77,8 @@ describe("pane shortcuts", () => {
   it("closes a pane only while there is more than one", () => {
     setup();
     expect(invokeShortcutCommand("workspace.close_pane")).toBe(false);
-    const paneId = focused();
-    const view = useWorkspaceStore.getState().addSurface({
-      surfaceId: "agents",
-      groupKey: "tool:agents",
-      title: "Agents",
-      route: "/agents",
-    } as never);
-    useWorkspaceStore.getState().dockView(view.id, paneId, "right");
+    useWorkspaceStore.getState().openSurface(workspaceSurfaceFromRoute("/friends")!);
+    useWorkspaceStore.getState().splitPane(focused(), "right");
     const before = useWorkspaceStore.getState().layout.root;
     expect(before.type).not.toBe("leaf");
     expect(invokeShortcutCommand("workspace.close_pane")).toBe(true);

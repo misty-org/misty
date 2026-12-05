@@ -15,7 +15,6 @@ export function SearchSettings(props: SettingsContentProps) {
     <>
       <Row label="Files in your projects">{toggle("project_files", include.files)}</Row>
       <Row label="Apps to connect">{toggle("apps", include.apps)}</Row>
-      <Row label="Past agent sessions">{toggle("agent_sessions", include.sessions)}</Row>
     </>
   );
 }

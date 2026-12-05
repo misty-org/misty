@@ -1,6 +1,6 @@
 // Layout adapted from OpenChamber (MIT, Copyright (c) 2025 Bohdan Triapitsyn).
 import { useEffect, useMemo, useState } from "react";
-import { Check, CircleHelp, Clock, X } from "lucide-react";
+import { CircleHelp, Clock, X } from "lucide-react";
 import { Button, CodeText, OverflowFadeText, QuestionPanel, Text, Tooltip } from "@misty/ui";
 import { useChatShown } from "@/features/agents/conversations/state/chat_shown";
 import { ErrorNotice } from "@/features/agents/conversations/ErrorNotice";
@@ -108,7 +108,7 @@ export function PermissionDock({ agentId }: { agentId?: string }) {
       actions={
         <>
           <Tooltip content="Allow once" shortcut="⌥↵">
-            <Button variant="primary" icon={Check} disabled={closed} onClick={() => answer(true)}>
+            <Button variant="primary" disabled={closed} onClick={() => answer(true)}>
               Allow once
             </Button>
           </Tooltip>

@@ -20,10 +20,7 @@ pub const LOCAL_PROVIDER_ID: &str = "__local_settings_json__";
 pub const LEGACY_LOCAL_CONFIG_TOML_ID: &str = "__local_config_toml__";
 pub const DISABLED_PROVIDER_ID: &str = "__disabled__";
 
-pub const ENGINES: [&str; 11] = [
-    "claude", "codex", "gemini", "qwen", "kimi", "grok", "minimax", "qoder", "qoder-cn", "agy",
-    "hermes",
-];
+pub const ENGINES: [&str; 4] = ["claude", "codex", "grok", "agy"];
 
 const STORE_KEY: &str = "channels";
 
@@ -976,10 +973,10 @@ mod tests {
     #[test]
     fn resolve_provider_env_disabled_errors() {
         let _scratch = Scratch::new();
-        seed_channel("kimi", "chan-a", Some(DISABLED_PROVIDER_ID), json!({}));
-        assert!(resolve_provider_env("kimi", Some(DISABLED_PROVIDER_ID)).is_err());
-        assert!(ensure_engine_enabled("kimi").is_err());
-        assert!(channel_env("kimi").is_empty());
+        seed_channel("grok", "chan-a", Some(DISABLED_PROVIDER_ID), json!({}));
+        assert!(resolve_provider_env("grok", Some(DISABLED_PROVIDER_ID)).is_err());
+        assert!(ensure_engine_enabled("grok").is_err());
+        assert!(channel_env("grok").is_empty());
     }
 
     #[test]

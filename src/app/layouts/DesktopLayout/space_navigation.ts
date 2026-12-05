@@ -15,7 +15,7 @@ export function openWorkspaceRoute(route: string, onOpen: (view: WorkspaceView) 
   onOpen({ ...view, route });
 }
 
-export type OpenPlace = "tab" | "right" | "down";
+export type OpenPlace = "tab" | "left" | "right" | "up" | "down";
 
 export function openWorkspaceRouteIn(
   route: string,
@@ -55,8 +55,10 @@ export function agentChatRoute(agentId: string, conversationId?: string, fresh =
   return `/agents?${params}`;
 }
 
-export function agentSharedThreadRoute(agentId: string, threadId: string) {
-  return `/agents?${new URLSearchParams({ agent: agentId, thread: threadId })}`;
+export function isPersonalAgentChatRoute(route: string): boolean {
+  if (!route.startsWith("/agents?")) return false;
+  const params = new URLSearchParams(route.slice("/agents?".length));
+  return params.has("agent") && !params.has("thread");
 }
 
 export function newChatRoute() {

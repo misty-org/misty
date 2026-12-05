@@ -1,4 +1,4 @@
-import { Crown, Link2, LogOut, ShieldCheck, UserPlus, XCircle } from "lucide-react";
+import { Crown, Link2, LogOut, ShieldCheck, XCircle } from "lucide-react";
 import { useEffect, useState } from "react";
 import {
   Button,
@@ -115,7 +115,7 @@ export function PeoplePage({ nav }: { nav: SpaceSettingsNav }) {
             onChange={(event) => setQuery(event.target.value)}
           />
           {canInvite ? (
-            <Button variant="primary" icon={UserPlus} onClick={() => setInviting(true)}>
+            <Button variant="primary" onClick={() => setInviting(true)}>
               Invite people
             </Button>
           ) : null}
@@ -282,7 +282,6 @@ function MemberPerson(props: {
         />
       }
       name={member.name}
-      owner={owner}
       line={memberLine(member, props.roles, me)}
       menu={menu}
     />

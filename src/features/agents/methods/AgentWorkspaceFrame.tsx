@@ -58,7 +58,6 @@ export function AgentWorkspaceFrame({
   header,
   children,
   onNewTask,
-  theirs,
 }: {
   agent: AgentProfile;
   accountId: string;
@@ -69,7 +68,6 @@ export function AgentWorkspaceFrame({
   header?: ReactNode;
   children: ReactNode;
   onNewTask(): void;
-  theirs?: ReactNode;
 }) {
   const chatPageRef = useRef<HTMLDivElement>(null);
   const sidePanel = useAgentChatSidePanel({
@@ -108,22 +106,17 @@ export function AgentWorkspaceFrame({
         autoSaveId="agent-chat"
         workMinWidth={CHAT_MIN_WIDTH}
         toolbar={page === "task" ? header : undefined}
-        end={page === "task" && !theirs ? sideThread : null}
+        end={page === "task" ? sideThread : null}
       >
         <div className="flex min-h-0 min-w-0 flex-1">
           <div className="relative isolate min-h-0 min-w-0 flex-1 overflow-hidden">
-            <div
-              ref={chatPageRef}
-              className="flex h-full min-w-0"
-              hidden={page !== "task" || Boolean(theirs)}
-            >
+            <div ref={chatPageRef} className="flex h-full min-w-0" hidden={page !== "task"}>
               {children}
             </div>
-            {page === "task" && theirs ? theirs : null}
-            {page === "task" && !theirs ? (
+            {page === "task" ? (
               <ChatSessionCard conversationId={conversationId} agent={agent} />
             ) : null}
-            {page === "task" && !theirs ? sidePanel : null}
+            {page === "task" ? sidePanel : null}
             {page === "files" ? <FilesPageSlot /> : null}
           </div>
           {page === "task" && railShown ? (

@@ -5,6 +5,7 @@ declare const __MISTY_APP_LIMIT__: number;
 declare const __WEB_API_HOST_SENDER__: () => ((message: string) => void) | null;
 declare const __MISTY_APP_SHORTCUTS__: { shortcut: string; allowInEditable?: boolean }[];
 declare const __MISTY_APP_FILE_BUTTONS__: boolean;
+declare const __MISTY_APP_SERVERS__: Record<string, Record<string, string>>;
 (() => {
   "use strict";
   if (window.top !== window) return;
@@ -639,8 +640,10 @@ declare const __MISTY_APP_FILE_BUTTONS__: boolean;
       restarts.delete(listener);
     };
   };
+  const servers: Record<string, Readonly<Record<string, string>>> = {};
+  for (const id of own.keys(__MISTY_APP_SERVERS__)) servers[id] = Object.freeze({ ...__MISTY_APP_SERVERS__[id] });
   own.define(window, "misty", {
-    value: Object.freeze({ connect: connectHub, onRestart: onHubRestart }),
+    value: Object.freeze({ connect: connectHub, onRestart: onHubRestart, servers: Object.freeze(servers) }),
     writable: false,
     configurable: false,
     enumerable: false,

@@ -14,6 +14,8 @@ fn place() -> Place {
         agent: "agent_a".into(),
         by: "Ana".into(),
         run: "run-7".into(),
+        person: "usr_ana".into(),
+        conversation: String::new(),
     }
 }
 
@@ -59,8 +61,42 @@ fn memory_paths_encode_every_segment() {
     );
     assert_eq!(
         memory_path(&place(), "deploy notes.md"),
-        "/spaces/space%201%2Fx/agents/agent_a/memory/deploy%20notes.md"
+        "/spaces/space%201%2Fx/agents/agent_a/memory/deploy%20notes.md?person=usr_ana"
     );
+    let in_dm = Place {
+        conversation: "conv-1".into(),
+        ..place()
+    };
+    assert_eq!(
+        memory_path(&in_dm, ""),
+        "/spaces/space%201%2Fx/agents/agent_a/memory?conversation=conv-1"
+    );
+}
+
+#[test]
+fn a_run_writes_only_its_askers_folder_and_reads_the_others_indexes() {
+    let mut mine = file("MEMORY.md", "- [Deploys](deploys.md)");
+    mine.person = "usr_ana".into();
+    let mut theirs = file("MEMORY.md", "- [Deploys](deploys.md) on Fridays");
+    theirs.person = "usr_bo".into();
+    theirs.person_name = "Bo".into();
+    let files = vec![mine.clone(), theirs];
+    assert_eq!(own(&place(), &files).len(), 1);
+    assert_eq!(own(&place(), &files)[0].person, "usr_ana");
+    let indexes = others_indexes(&place(), &files);
+    assert!(indexes.contains("Bo's folder"));
+    assert!(indexes.contains("on Fridays"));
+}
+
+#[test]
+fn a_run_names_its_asker_and_its_group_dm() {
+    let body = json!({
+        "agent_id": "a",
+        "agent_memory": { "space_id": "s", "person": "usr_ana", "conversation_id": "conv-1" },
+    });
+    let found = place_in("r", &body).unwrap();
+    assert_eq!(found.person, "usr_ana");
+    assert_eq!(found.conversation, "conv-1");
 }
 
 #[test]
@@ -183,7 +219,8 @@ async fn forgetting_from_the_view_refuses_notes_that_are_not_space_topics() {
     for note in [
         "file:/tmp/a.md",
         "space:../x.md",
-        "space:MEMORY.md",
+        "space:usr_ana/MEMORY.md",
+        "space:a.md",
         "space:",
     ] {
         assert_eq!(
@@ -191,7 +228,9 @@ async fn forgetting_from_the_view_refuses_notes_that_are_not_space_topics() {
             "This memory note is no longer available."
         );
     }
-    assert!(forget_from_view(&store, "bad/space", "a", "space:a.md")
-        .await
-        .is_err());
+    assert!(
+        forget_from_view(&store, "bad/space", "a", "space:usr_ana/a.md")
+            .await
+            .is_err()
+    );
 }

@@ -190,6 +190,7 @@ describe("the tool list", () => {
       "project.get",
       "project.list",
       "search.all",
+      "space.call.join",
       "space.list",
       "space.manage",
       "space.member.list",

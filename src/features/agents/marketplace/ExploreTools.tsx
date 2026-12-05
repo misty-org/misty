@@ -17,14 +17,15 @@ import {
   useConfirmDelete,
   type StoreFact,
 } from "@misty/ui";
-import type { BarAction } from "./explore_view";
+import { matching } from "./explore_index";
+import { useExploreQuery, type BarAction } from "./explore_view";
 import { useExploreNav } from "./explore_view";
 import { ActionButton } from "./ListingRows";
 import { MakerTile, pluginMaker, sourceLabel } from "./PluginMaker";
 
 const megabytes = (bytes: number) => `${Math.max(1, Math.round(bytes / 1_000_000))} MB`;
 
-function useExploreTools() {
+export function useExploreTools() {
   const tools = useToolStore((state) => state.tools);
   const progress = useToolStore((state) => state.progress);
   const failures = useToolStore((state) => state.failures);
@@ -91,8 +92,13 @@ function ToolCard({ tool }: { tool: ToolView }) {
 }
 
 export function ToolsSection() {
-  const { tools } = useExploreTools();
-  if (!tools?.length) return null;
+  const query = useExploreQuery();
+  const tools = matching(useExploreTools().tools ?? [], query, (tool) => [
+    tool.name,
+    tool.description,
+    tool.maker,
+  ]);
+  if (!tools.length) return null;
   return (
     <StoreSection title="Tools">
       <StoreCards label="Tools">
@@ -110,8 +116,13 @@ export function useHeldToolCount() {
 }
 
 export function HeldTools() {
+  const query = useExploreQuery();
   const { tools } = useExploreTools();
-  const held = (tools ?? []).filter((tool) => tool.installed);
+  const held = matching(
+    (tools ?? []).filter((tool) => tool.installed),
+    query,
+    (tool) => [tool.name, tool.description, tool.maker],
+  );
   if (!held.length) return null;
   return (
     <StoreSection title="Tools">
@@ -148,9 +159,9 @@ function ToolDetails({ tool, onClose }: { tool: ToolView; onClose: () => void })
   ];
   const remove = () =>
     void confirm({
-      title: `Remove ${tool.name}?`,
+      title: `Uninstall ${tool.name}?`,
       what: `${tool.name} is deleted from this computer. You can get it again here.`,
-      confirmLabel: "Remove",
+      confirmLabel: "Uninstall",
       onConfirm: () => useToolStore.getState().remove(tool.id),
     });
   return (
@@ -161,6 +172,7 @@ function ToolDetails({ tool, onClose }: { tool: ToolView; onClose: () => void })
       title={tool.name}
       maker={tool.maker}
       action={<ActionButton action={action} size="md" label={tool.name} />}
+      uninstall={tool.installed ? { onSelect: remove, disabled: downloading } : undefined}
       menu={
         <MenuItem
           icon={ExternalLink}
@@ -203,13 +215,6 @@ function ToolDetails({ tool, onClose }: { tool: ToolView; onClose: () => void })
           ]}
         />
       </StoreSheetSection>
-      {tool.installed ? (
-        <div>
-          <Button variant="danger" disabled={downloading} onClick={remove}>
-            Remove
-          </Button>
-        </div>
-      ) : null}
       {dialog}
     </StoreSheet>
   );

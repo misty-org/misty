@@ -54,8 +54,6 @@ function confirmation(name: string, args: string, engine: string): string | unde
   if (name === "archive") return "Archive this chat's engine session?";
   if (name === "memories" && first === "reset") return "Forget everything the engine remembered?";
   if (name === "move") return "Move the engine's session out of this chat's folder?";
-  if (name === "restore" && first === "enable")
-    return "Turn on checkpointing in your Gemini CLI settings?";
   const removes = /^(delete|remove|rm|drop|clear|reset|uninstall|unauth)$/.test(first);
   if (
     removes &&
@@ -141,15 +139,11 @@ async function follow(output: CommandOutput, scope: CommandScope): Promise<Ran> 
   }
 }
 
-function open(target: string, scope: CommandScope): Ran {
+function open(target: string, _scope: CommandScope): Ran {
   const [kind, ...rest] = target.split(":");
   const value = rest.join(":");
   if (kind === "settings") return settings(value as SettingsSection);
   if (kind === "panel") return showPanel(value as ContextPanelTab);
-  if (kind === "history") {
-    scope.openHistory();
-    return null;
-  }
   if (kind === "picker") return openControl(value === "mode" ? "mode" : "model");
   if (kind === "url") {
     void openExternalLink(value);

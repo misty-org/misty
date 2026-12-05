@@ -49,7 +49,7 @@ fn output_named(session: &Session, wanted: &str) -> Result<String, String> {
 }
 
 fn ran(error: impl std::fmt::Display) -> String {
-    eprintln!("misty-models: {error}");
+    eprintln!("worker: {error}");
     reason("failed")
 }
 

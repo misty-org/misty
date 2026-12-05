@@ -407,6 +407,12 @@ impl Engine for GrokEngine {
             cmd.arg("--effort");
             cmd.arg(effort);
         }
+        for rule in
+            super::transcripts::tool_read_rules(|path| path.to_string_lossy().replace('\\', "/"))
+        {
+            cmd.arg("--deny");
+            cmd.arg(rule);
+        }
         cmd.arg("stdio");
         cmd.env("GROK_DISABLE_AUTOUPDATER", "1");
         Ok(BuiltCommand {
@@ -447,6 +453,9 @@ impl Engine for GrokEngine {
     fn supports_mcp(&self) -> bool {
         true
     }
+    fn supports_web_search(&self) -> bool {
+        true
+    }
 
     fn plan_approval(&self) -> super::plan_review::PlanApproval {
         super::plan_review::PlanApproval::Typed {
@@ -480,6 +489,18 @@ mod tests {
         assert!(args.windows(2).any(|w| w == ["--effort", "high"]));
         let leader = args.iter().position(|a| a == "--no-leader");
         assert!(leader.is_some_and(|at| Some(at) < args.iter().position(|a| a == "stdio")));
+        let denied: Vec<_> = args
+            .windows(2)
+            .filter(|w| w[0] == "--deny")
+            .map(|w| w[1].clone())
+            .collect();
+        assert!(denied
+            .iter()
+            .any(|rule| rule.contains("/.grok/sessions/**")));
+        assert!(denied
+            .iter()
+            .all(|rule| rule.starts_with("Read(") && !rule.starts_with("Read(//")));
+        assert!(args.iter().rposition(|a| a == "--deny") < args.iter().position(|a| a == "stdio"));
         let sandboxed = built.command.as_std().get_envs().any(|(key, value)| {
             key == "GROK_SANDBOX" && value == Some(std::ffi::OsStr::new("workspace"))
         });

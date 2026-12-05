@@ -159,37 +159,43 @@ pub async fn apps_install(
     }
     let source =
         source.ok_or_else(|| "Misty's registry doesn't say where to get this app.".to_owned())?;
-    let progress = {
-        let (app, app_id) = (app.clone(), app_id.clone());
-        let mut shown = (0u64, std::time::Instant::now());
-        move |received: u64, total: u64| {
-            let step = (total / 100).max(256 << 10);
-            let done = total != 0 && received >= total;
-            if received != 0
-                && !done
-                && received - shown.0 < step
-                && shown.1.elapsed() < std::time::Duration::from_millis(250)
-            {
-                return;
-            }
-            shown = (received, std::time::Instant::now());
-            let _ = app.emit(
-                DOWNLOAD_EVENT,
-                DownloadProgress {
-                    app_id: &app_id,
-                    received,
-                    total,
-                },
-            );
+    let packages = super::servers::listed(&app_id);
+    let extra = super::servers::download_size(&packages);
+    let shown = std::sync::Mutex::new((0u64, std::time::Instant::now()));
+    let emit = |received: u64, total: u64| {
+        let Ok(mut last) = shown.lock() else {
+            return;
+        };
+        let step = (total / 100).max(256 << 10);
+        let done = total != 0 && received >= total;
+        if received != 0
+            && !done
+            && received.saturating_sub(last.0) < step
+            && last.1.elapsed() < std::time::Duration::from_millis(250)
+        {
+            return;
         }
+        *last = (received, std::time::Instant::now());
+        let _ = app.emit(
+            DOWNLOAD_EVENT,
+            DownloadProgress {
+                app_id: &app_id,
+                received,
+                total,
+            },
+        );
     };
+    let bundle_size = std::sync::atomic::AtomicU64::new(0);
     let manifest = install_bundle(
         app_id.clone(),
         version.clone(),
         source.url,
         source.sha256,
         source.wrap,
-        progress,
+        |received, total| {
+            bundle_size.store(total, std::sync::atomic::Ordering::Relaxed);
+            emit(received, total + extra);
+        },
     )
     .await?;
     let asked: HashSet<Permission> = manifest.permissions.iter().copied().collect();
@@ -202,6 +208,15 @@ pub async fn apps_install(
     let mut approved = permissions;
     approved.sort();
     approved.dedup();
+    if approved.contains(&Permission::Local) && !packages.is_empty() {
+        let base = bundle_size.load(std::sync::atomic::Ordering::Relaxed);
+        super::servers::install(&app_id, &packages, &|received, _| {
+            emit(base + received, base + extra)
+        })
+        .await?;
+    } else {
+        super::servers::remove(&app_id).await?;
+    }
     let installed = InstalledApp {
         installed_at: find(&app, &app_id)?.map_or_else(now, |known| known.installed_at),
         app_id,
@@ -227,6 +242,7 @@ pub async fn apps_remove(webview: Webview, app: AppHandle, app_id: String) -> Re
         return Err("That isn't an app id.".into());
     }
     forget(&app, &app_id)?;
+    super::servers::remove(&app_id).await?;
     let removed = {
         let app_id = app_id.clone();
         tauri::async_runtime::spawn_blocking(move || {

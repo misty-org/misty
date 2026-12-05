@@ -1,5 +1,7 @@
 mod workspace;
 
+#[cfg(any(target_os = "macos", windows))]
+pub(crate) mod daemon;
 #[cfg(target_os = "macos")]
 pub(crate) mod exit_watcher;
 #[cfg(target_os = "macos")]
@@ -30,7 +32,14 @@ use std::{
 
 use serde::Serialize;
 
-pub use workspace::forget as forget_workspace;
+pub fn forget_workspace(misty_dir: &Path, key: &str) -> Result<(), String> {
+    #[cfg(any(target_os = "macos", windows))]
+    {
+        let folder = workspace::folder(misty_dir, key);
+        daemon::end(&file_access::fs::canonicalize(&folder).unwrap_or(folder));
+    }
+    workspace::forget(misty_dir, key)
+}
 
 const DEFAULT_TIMEOUT: Duration = Duration::from_secs(120);
 const MAX_TIMEOUT: Duration = Duration::from_secs(600);

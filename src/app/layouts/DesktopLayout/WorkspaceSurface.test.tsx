@@ -90,8 +90,8 @@ it("does not reset workspace snapshots when retrying a failed module request", a
 
 it("shows a new tab idle, and keeps it idle when the empty pane is clicked", () => {
   const { container } = render(<WorkspaceSurface tab={{ ...agentsTab, placeholder: true }} />);
-  expect(screen.getByText("A little quiet here…")).toBeTruthy();
+  expect(container.querySelector(".misty-fly-area")).toBeTruthy();
   fireEvent.click(container.firstElementChild!);
-  expect(screen.getByText("A little quiet here…")).toBeTruthy();
+  expect(container.querySelector(".misty-fly-area")).toBeTruthy();
   expect(screen.queryByText("This tab could not be loaded")).toBeNull();
 });

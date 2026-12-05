@@ -63,9 +63,7 @@ function role(id: string, name: string, extra: Partial<SpaceRoleDef> = {}) {
 }
 
 function show(extra: Partial<Parameters<typeof ChatMemberList>[0]> = {}) {
-  return render(
-    <ChatMemberList space={space} spaceId="sp" ownerUserId="owner" currentUserId="me" {...extra} />,
-  );
+  return render(<ChatMemberList space={space} spaceId="sp" currentUserId="me" {...extra} />);
 }
 
 const loadMembers = vi.fn(async () => undefined);

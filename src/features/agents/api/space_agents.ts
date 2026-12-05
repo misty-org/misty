@@ -19,6 +19,10 @@ export interface SpaceAgentDefinition {
   reasoning_effort: string;
   origin: string;
   revision: number;
+  skills: string[];
+  plugins: string[];
+  mcp_servers: string[];
+  connectors: string[];
 }
 
 const spacePath = (spaceId: string, agentId = "") =>

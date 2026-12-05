@@ -36,7 +36,7 @@ import { useSpaceConversationChat } from "./hooks/use_space_conversation_chat";
 import { useSpaceChatAiAdapter } from "./hooks/use_space_chat_ai_adapter";
 import { useChatReadReceipts } from "./hooks/use_chat_read_receipts";
 import { ConversationLoadState, ConversationUnavailable } from "./components/ConversationStates";
-import { useBringMentionedAgents, useOwnMentionableAgents } from "./own_agents";
+import { useBringMentionedAgents, useMentionableAgents } from "./own_agents";
 import { ChatThreadColumn, ChatThreadHeader } from "./components/ChatThreadColumn";
 import { usePinnedMessagesSync } from "./components/ChatPinnedList";
 import { chatSideColumn, threadsColumn } from "./ChatSideColumn";
@@ -159,8 +159,17 @@ export function SpaceChat({
   const editing = useMessageEditing();
   const groupConversationId =
     conversation && isGroupDirectMessage(conversation, user?.id) ? conversationId : "";
-  const agents = useOwnMentionableAgents(user?.id, groupConversationId ? undefined : spaceId);
-  const bringMentionedAgents = useBringMentionedAgents(spaceId, agents, groupConversationId);
+  const agents = useMentionableAgents(
+    user?.id,
+    spaceId,
+    groupConversationId ? conversation : undefined,
+  );
+  const bringMentionedAgents = useBringMentionedAgents(
+    spaceId,
+    agents,
+    groupConversationId,
+    user?.id,
+  );
   const threadState = useSpaceThread({
     spaceId,
     conversationId,

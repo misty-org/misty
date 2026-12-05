@@ -72,7 +72,10 @@ describe("asking the window to open a place", () => {
     window.addEventListener(openRouteEvent, seen);
     requestOpenRoute("/settings");
     window.removeEventListener(openRouteEvent, seen);
-    expect((seen.mock.calls[0]![0] as CustomEvent).detail).toEqual({ route: "/settings" });
+    expect((seen.mock.calls[0]![0] as CustomEvent).detail).toEqual({
+      route: "/settings",
+      newTab: false,
+    });
   });
 
   it("counts each scoped search it opens", () => {

@@ -16,17 +16,22 @@ import { directAppsAPI, listenDirectApps } from "@/features/agents/connected-app
 const skillTargets: Partial<Record<string, SkillTargetId>> = {
   claude: "claude",
   codex: "codex",
-  gemini: "gemini",
-  kimi: "kimi",
   grok: "grok",
-  qoder: "qoder",
-  "qoder-cn": "qoder-cn",
   agy: "agy",
-  qwen: "qwen",
 };
 
 const mcpEngines = new Set(["claude", "codex"]);
 const pluginEngines = new Set(["claude", "codex"]);
+
+export function engineCapabilities(id: string, name = id, supportsMcp?: boolean) {
+  return {
+    id,
+    name,
+    skills: skillTargets[id],
+    mcp: mcpEngines.has(id) && supportsMcp !== false,
+    plugins: pluginEngines.has(id),
+  };
+}
 
 export function useReadyEngines() {
   const list = useEnginesList();

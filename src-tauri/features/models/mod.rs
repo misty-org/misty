@@ -4,7 +4,7 @@
 //! says aloud is spoken in. None comes with Misty: the person gets one in Explore, which
 //! downloads its pinned files from their makers' releases (or the registry's mirror) and checks each
 //! against its checksum, and turns it on for its kind. The choice is the device's (`settings_state`,
-//! `search:text-model`, `search:picture-model`, `search:captions-model` and `speech:voice-model`). They run in the `misty-models` helper
+//! `search:text-model`, `search:picture-model`, `search:captions-model` and `speech:voice-model`). They run in the `misty-agents` worker
 //! (`models_runtime`), confined, and never act or chat.
 use std::collections::{BTreeMap, HashMap};
 use std::path::PathBuf;

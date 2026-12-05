@@ -72,14 +72,10 @@ describe("skills utils", () => {
   });
 
   it("offers installed engines plus any engine holding a copy in the detail list", () => {
-    const targets = [target("claude", true), target("grok", true), target("hermes", false)];
-    const row = skill({ targetStates: { claude: "synced", hermes: "orphan" } });
-    expect(relevantTargets(row, targets).map((item) => item.id)).toEqual([
-      "claude",
-      "grok",
-      "hermes",
-    ]);
-    const other = skill({ targetStates: { claude: "off", hermes: "off" } });
+    const targets = [target("claude", true), target("grok", true), target("agy", false)];
+    const row = skill({ targetStates: { claude: "synced", agy: "orphan" } });
+    expect(relevantTargets(row, targets).map((item) => item.id)).toEqual(["claude", "grok", "agy"]);
+    const other = skill({ targetStates: { claude: "off", agy: "off" } });
     expect(relevantTargets(other, targets).map((item) => item.id)).toEqual(["claude", "grok"]);
   });
 

@@ -6,7 +6,7 @@ import {
   type SavedVoiceTurn,
 } from "./companion_conversation";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { openUrl } from "@tauri-apps/plugin-opener";
+import { openExternalLink } from "@/shared/platform/open_external_link";
 import { openSettings, type SettingsSection } from "@/features/settings";
 import { notify } from "@misty/ui";
 import { onCall, openReading, soundOn } from "@/features/voice";
@@ -284,7 +284,7 @@ export class CursorCompanionVoice {
         if (s.conversationVoice === session) s.notice("I didn't hear anything.", 2_500);
       },
       openPage: (url) => {
-        if (s.conversationVoice === session) void openUrl(url).catch(() => undefined);
+        if (s.conversationVoice === session) void openExternalLink(url).catch(() => undefined);
       },
       openSettingsPage: (page) => {
         if (s.conversationVoice !== session) return;

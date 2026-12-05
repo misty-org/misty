@@ -1,27 +1,25 @@
 [package]
 name = "misty-native"
-version = "0.1.0-beta.2"
+version = "0.1.0-beta.3"
 description = "Misty native application shell"
 authors = ["Misty Contributors"]
 edition = "2021"
 license = "AGPL-3.0-or-later"
 default-run = "misty-desktop"
 
-# One workspace for Misty's crates and its helper programs: one Cargo.lock and one target/, so a
-# dependency they share resolves to one version and compiles once. `cargo build` here still builds
-# only the app; the helpers are built by build.rs.
+# One workspace and one package for Misty and its misty-agents program: one Cargo.lock, one target/
+# and one feature resolution, so a dependency they share compiles once. `cargo build` builds the app;
+# `cargo build --bin misty-agents` (npm run tauri does it) builds the worker and shell beside it.
 [workspace]
 resolver = "2"
 members = [
     "features/agents/runs",
-    "features/agents/shell/worker",
+    "features/agents_link",
     "features/browser/page_text",
-    "features/browser/page_text/worker",
     "features/credential_store/keystore_plugin",
     "features/credential_store/store",
     "features/database",
     "features/documents",
-    "features/documents/worker",
     "features/engine_config",
     "features/file_access",
     "features/file_ops",
@@ -29,15 +27,14 @@ members = [
     "features/web_api",
     "features/misty_node",
     "features/models/runtime",
-    "features/models/runtime/helper",
     "features/permissions",
+    "features/readers",
     "features/sandbox",
     "features/settings",
     "features/sources",
     "features/sync/browser_data",
     "features/voice/capture",
     "features/voice/speech_recognition",
-    "features/voice/speech_recognition/helper",
 ]
 exclude = ["vendor"]
 
@@ -49,6 +46,10 @@ crate-type = ["lib"]
 [[bin]]
 name = "misty-desktop"
 path = "features/main.rs"
+
+[[bin]]
+name = "misty-agents"
+path = "features/misty_agents/main.rs"
 
 [[test]]
 name = "browser_native_input"
@@ -80,6 +81,11 @@ misty-credential-store = { path = "features/credential_store/store" }
 browser_data = { path = "features/sync/browser_data" }
 agent-runs = { path = "features/agents/runs" }
 page_text = { path = "features/browser/page_text" }
+agents_link = { path = "features/agents_link" }
+readers = { path = "features/readers" }
+models_helper = { path = "features/models/runtime/helper" }
+speech_helper = { path = "features/voice/speech_recognition/helper" }
+shell_worker = { path = "features/agents/shell/worker" }
 # The in-page agent runtime, from the browser harness in harness/.
 misty_page_runtime = { path = "../harness/crates/page-runtime" }
 web-api = { path = "features/web_api" }
@@ -207,7 +213,7 @@ winreg = "0.55"
 dunce = "1"
 # Confined helpers and agent commands (AppContainer and Job objects).
 webview2-com = "0.39"
-windows = { version = "0.62", features = ["ApplicationModel_DataTransfer", "Foundation", "Foundation_Collections", "Storage", "Storage_Streams", "Graphics", "Graphics_Capture", "Graphics_DirectX", "Graphics_DirectX_Direct3D11", "Win32_Foundation", "Win32_Graphics_Direct3D", "Win32_Graphics_Direct3D11", "Win32_Graphics_Dxgi", "Win32_Graphics_Dxgi_Common", "Win32_Graphics_Gdi", "Win32_Media_MediaFoundation", "Win32_Security", "Win32_Security_Cryptography", "Win32_Storage_FileSystem", "Win32_System_Com", "Win32_System_Com_StructuredStorage", "Win32_System_JobObjects", "Win32_System_Ole", "Win32_System_Threading", "Win32_System_Variant", "Win32_System_WinRT", "Win32_System_WinRT_Direct3D11", "Win32_System_WinRT_Graphics_Capture", "Win32_UI_Accessibility", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
+windows = { version = "0.62", features = ["ApplicationModel_DataTransfer", "Foundation", "Foundation_Collections", "Storage", "Storage_Streams", "Graphics", "Graphics_Capture", "Graphics_DirectX", "Graphics_DirectX_Direct3D11", "Win32_Foundation", "Win32_Graphics_Direct3D", "Win32_Graphics_Direct3D11", "Win32_Graphics_Dxgi", "Win32_Graphics_Dxgi_Common", "Win32_Graphics_Gdi", "Win32_Media_MediaFoundation", "Win32_Security", "Win32_Security_Cryptography", "Win32_Storage_FileSystem", "Win32_System_Com", "Win32_System_Console", "Win32_System_Com_StructuredStorage", "Win32_System_JobObjects", "Win32_System_Ole", "Win32_System_Threading", "Win32_System_Variant", "Win32_System_WinRT", "Win32_System_WinRT_Direct3D11", "Win32_System_WinRT_Graphics_Capture", "Win32_UI_Accessibility", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
 windows-collections = "0.3"
 windows-sys = { version = "0.59", features = ["Wdk_Storage_FileSystem", "Win32_Devices_DeviceAndDriverInstallation", "Win32_Foundation", "Win32_Graphics_Dwm", "Win32_Graphics_Gdi", "Win32_NetworkManagement_WNet", "Win32_Security", "Win32_Security_Isolation", "Win32_Storage_FileSystem", "Win32_System_Com", "Win32_System_DataExchange", "Win32_System_Diagnostics_Debug", "Win32_System_Diagnostics_ToolHelp", "Win32_System_IO", "Win32_System_Ioctl", "Win32_System_JobObjects", "Win32_System_LibraryLoader", "Win32_System_Memory", "Win32_System_Power", "Win32_System_Registry", "Win32_System_SystemInformation", "Win32_System_SystemServices", "Win32_System_Threading", "Win32_System_WindowsProgramming", "Win32_UI_Accessibility", "Win32_UI_HiDpi", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
 
@@ -288,27 +294,6 @@ opt-level = 3
 # profile. Each keeps what it had as a project of its own: small binaries that start and are
 # checked fast; the document worker and the page reader unwind (the worker catches pdf-extract's
 # panics), the others abort; the speech and models helpers run their models at opt-level 3.
-[profile.helper]
-inherits = "dev"
-incremental = false
-
-[profile.helper-abort]
-inherits = "helper"
-panic = "abort"
-
-[profile.helper-release]
-inherits = "release"
-codegen-units = 1
-lto = "fat"
-
-[profile.helper-release-abort]
-inherits = "helper-release"
-panic = "abort"
-
-[profile.helper-release-fast]
-inherits = "helper-release-abort"
-opt-level = 3
-
 # Optimize the shipped host independently of its optional app packages.
 # Keep unwinding: a failed agent run has to end its own task and leave the browser running, and
 # document processing still uses catch_unwind for recovery. agents/run_control refuses to build
@@ -388,6 +373,30 @@ opt-level = 3
 [profile.release.package.itoa]
 opt-level = 3
 [profile.release.package.blake3]
+opt-level = 3
+[profile.release.package.models_helper]
+opt-level = 3
+[profile.release.package.speech_helper]
+opt-level = 3
+[profile.release.package.tokenizers]
+opt-level = 3
+[profile.release.package.ndarray]
+opt-level = 3
+[profile.release.package.matrixmultiply]
+opt-level = 3
+[profile.release.package.symphonia-core]
+opt-level = 3
+[profile.release.package.symphonia-codec-pcm]
+opt-level = 3
+[profile.release.package.symphonia-codec-aac]
+opt-level = 3
+[profile.release.package.symphonia-codec-alac]
+opt-level = 3
+[profile.release.package.symphonia-codec-vorbis]
+opt-level = 3
+[profile.release.package.symphonia-bundle-mp3]
+opt-level = 3
+[profile.release.package.symphonia-bundle-flac]
 opt-level = 3
 
 [dev-dependencies]

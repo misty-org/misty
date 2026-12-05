@@ -21,7 +21,7 @@ import { useReadyEngines, useSkillsHere } from "./explore_installs";
 import { HowToUse, SkillInstructions } from "./HowToUse";
 import { kindNames, rankText, useCategories } from "./explore_index";
 import type { ExploreItem, ListingItem } from "./explore_view";
-import { ListingHere } from "./ListingHere";
+import { ListingHere, useListingUninstall } from "./ListingHere";
 import { ActionButton, ListingLogo, SourceMenu, sourceLink, useListingAction } from "./ListingRows";
 
 export function ExploreSheet({
@@ -74,6 +74,7 @@ function ListingSheet({ item, onClose }: { item: ListingItem; onClose: () => voi
   const categories = useCategories();
   const { entry, kind } = item;
   const { action } = useListingAction(item);
+  const { uninstall, dialog } = useListingUninstall(item);
   const engines = useReadyEngines();
   const skillHere = useSkillsHere().of(entry);
   const category = categories.find((one) => one.id === entry.category)?.name ?? entry.category;
@@ -108,6 +109,7 @@ function ListingSheet({ item, onClose }: { item: ListingItem; onClose: () => voi
       title={entry.name}
       maker={entry.maker}
       action={<ActionButton action={action} size="md" label={entry.name} />}
+      uninstall={uninstall}
       menu={sourceLink(entry) ? <SourceMenu entry={entry} /> : undefined}
       facts={facts}
     >
@@ -161,6 +163,7 @@ function ListingSheet({ item, onClose }: { item: ListingItem; onClose: () => voi
           ]}
         />
       </StoreSheetSection>
+      {dialog}
     </StoreSheet>
   );
 }

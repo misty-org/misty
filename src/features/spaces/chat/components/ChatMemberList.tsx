@@ -7,6 +7,7 @@ import {
   type MemberPresence,
 } from "@misty/ui";
 import { useMistyStore, usePersonalAgentsStore, useAgentsNow } from "@/features/agents";
+import { requestAgentProfile } from "@/shared/lib/open_agent_profile";
 import { useNow } from "@/shared/hooks/use_now";
 import { avatarOutline } from "@/shared/lib/avatar_decoration";
 import type { Space, SpaceMember, SpaceRoleDef } from "@/features/spaces/api/dto/entities";
@@ -57,7 +58,6 @@ function topHoisted(member: SpaceMember, roles: SpaceRoleDef[] | undefined) {
 export function ChatMemberList(props: {
   space: Space;
   spaceId: string;
-  ownerUserId: string;
   currentUserId?: string;
   visibleTo?: (member: SpaceMember) => boolean;
 }) {
@@ -213,6 +213,7 @@ export function ChatMemberList(props: {
                 name={item.name}
                 presence={item.presence}
                 line={item.line || undefined}
+                onOpen={() => requestAgentProfile(item.agentId)}
               />
             ) : (
               <MemberItem
@@ -222,7 +223,6 @@ export function ChatMemberList(props: {
                 presence={item.presence}
                 line={item.line}
                 color={memberColor(item.member, roles)}
-                owner={item.member.user_id === props.ownerUserId}
                 isMe={item.member.user_id === props.currentUserId}
               />
             ),
@@ -239,7 +239,6 @@ function MemberItem(props: {
   presence: MemberPresence;
   line: string;
   color?: string;
-  owner: boolean;
   isMe: boolean;
 }) {
   const picture = useMemberPicture(props.member.user_id, props.member.avatar_version);
@@ -257,7 +256,6 @@ function MemberItem(props: {
         }
         name={props.member.name}
         color={props.color}
-        owner={props.owner}
         presence={props.presence === "offline" && props.isMe ? "online" : props.presence}
         line={props.line || undefined}
       />

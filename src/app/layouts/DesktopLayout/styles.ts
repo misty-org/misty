@@ -11,7 +11,7 @@ export const markSlotClass = [
 
 export const faceSlotClass = "grid size-7 flex-none place-items-center";
 
-export const chatSectionClass = "flex flex-none flex-col gap-0.5";
+export const chatSectionClass = "flex flex-none flex-col gap-1.5";
 
 export const profileDockClass = [
   "group/profile relative grid size-12 shrink-0 place-items-center rounded-full border-0 bg-transparent p-0",

@@ -7,13 +7,13 @@ import { RollingStat } from "./RollingStat";
 
 export function LiveStatus({
   phrase,
-  startedAt,
+  since,
   tokens = 0,
   waiting = false,
   output,
 }: {
   phrase: string;
-  startedAt?: string;
+  since?: number;
   tokens?: number;
   waiting?: boolean;
   output?: ReactNode;
@@ -21,8 +21,7 @@ export function LiveStatus({
   const now = useNow("second");
   const [open, setOpen] = useState(false);
   const outputId = useId();
-  const started = Date.parse(startedAt ?? "");
-  const elapsed = Number.isFinite(started) ? Math.max(0, now - started) : 0;
+  const elapsed = since === undefined ? 0 : Math.max(0, now - since);
   return (
     <>
       <TurnStatus

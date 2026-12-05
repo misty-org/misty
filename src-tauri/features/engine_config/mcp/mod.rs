@@ -29,7 +29,7 @@ pub mod runtime;
 mod sources;
 
 use config::*;
-use sources::{engine_of_source, engine_support};
+use sources::engine_of_source;
 
 pub const MISTY_SERVER_NAME: &str = "misty";
 
@@ -257,7 +257,7 @@ fn inventory(workspace: Option<&str>) -> McpInventory {
         McpEngineInventory {
             id: engine.to_string(),
             available,
-            support: engine_support(engine).to_string(),
+            support: "native".to_string(),
             sources,
             config: section,
             runtime,

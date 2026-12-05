@@ -14,7 +14,7 @@ import {
   type AgentAtWork,
 } from "@misty/ui";
 import { listen } from "@tauri-apps/api/event";
-import { openUrl } from "@tauri-apps/plugin-opener";
+import { openExternalLink } from "@/shared/platform/open_external_link";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   browserRuntimeResumeEvent,
@@ -200,7 +200,7 @@ export function AppPageStage({
           action: {
             label: "Open",
             onSelect: () =>
-              void openUrl(address).catch((error: unknown) =>
+              void openExternalLink(address).catch((error: unknown) =>
                 notify({ message: `${place} didn't open: ${messageOf(error)}`, tone: "error" }),
               ),
           },

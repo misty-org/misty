@@ -1,6 +1,3 @@
-use std::fs::File;
-use std::path::Path;
-
 use sherpa_onnx::LinearResampler;
 use symphonia::core::audio::SampleBuffer;
 use symphonia::core::codecs::{DecoderOptions, CODEC_TYPE_NULL};
@@ -14,11 +11,10 @@ use voice_speech::{reason, SAMPLE_RATE};
 
 const MOST_SECONDS: usize = 3 * 60 * 60;
 
-pub fn decode_file(path: &Path) -> Result<Vec<f32>, String> {
-    let file = File::open(path).map_err(|_| reason("file"))?;
-    let stream = MediaSourceStream::new(Box::new(file), Default::default());
+pub fn decode_bytes(bytes: Vec<u8>, extension: Option<&str>) -> Result<Vec<f32>, String> {
+    let stream = MediaSourceStream::new(Box::new(std::io::Cursor::new(bytes)), Default::default());
     let mut hint = Hint::new();
-    if let Some(extension) = path.extension().and_then(|extension| extension.to_str()) {
+    if let Some(extension) = extension {
         hint.with_extension(extension);
     }
     let probed = symphonia::default::get_probe()

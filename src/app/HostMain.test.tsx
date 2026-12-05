@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 const host = vi.hoisted(() => ({
   tauri: false,
   opener: undefined as undefined | ((url: string) => Promise<void>),
-  openUrl: vi.fn(async (_url: string) => undefined),
+  openRoute: vi.fn((_route: string, _newTab?: boolean) => undefined),
   calls: [] as string[],
 }));
 
@@ -27,10 +27,14 @@ vi.mock("@/shared/platform/open_external_link", () => ({
   configureMistyBrowserLinkOpener: (opener: (url: string) => Promise<void>) => {
     host.opener = opener;
   },
+  configureMistyFileLinkOpener: () => undefined,
   installExternalLinkRouting: () => host.calls.push("links"),
 }));
 vi.mock("@/shared/platform/tauri", () => ({ hasTauriInternals: () => host.tauri }));
-vi.mock("@tauri-apps/plugin-opener", () => ({ openUrl: host.openUrl }));
+vi.mock("@/shared/lib/open_route", () => ({ requestOpenRoute: host.openRoute }));
+vi.mock("@/features/browser/tabs/web_tabs", () => ({
+  webTabRouteFor: (url: string) => `/browser?url=${url}`,
+}));
 vi.mock("@/features/settings", () => ({ applyCachedAppTheme: () => host.calls.push("theme") }));
 vi.mock("@/shared/lib/ui_storage", () => ({ installUiStorage: () => host.calls.push("storage") }));
 vi.mock("@/native/registry", () => ({ followRegistry: async () => host.calls.push("registry") }));
@@ -70,12 +74,12 @@ describe("starting the desktop app", () => {
     expect(root.textContent).toBe("Misty is here");
   });
 
-  it("opens links only from the desktop app", async () => {
+  it("opens links in a Misty tab, only from the desktop app", async () => {
     await expect(host.opener!("https://example.org")).rejects.toThrow(
       "Links open only from the desktop app.",
     );
     host.tauri = true;
     await host.opener!("https://example.org");
-    expect(host.openUrl).toHaveBeenCalledWith("https://example.org");
+    expect(host.openRoute).toHaveBeenCalledWith("/browser?url=https://example.org", true);
   });
 });

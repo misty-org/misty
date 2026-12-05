@@ -99,14 +99,6 @@ const shellCommands: ShortcutCommandDefinition[] = [
     windows: "Ctrl+Shift+B",
     allowInEditable: true,
   }),
-  command("app.open_apps", "Open Apps", {
-    description: "Open the apps on this computer.",
-    category: "Misty",
-    aliases: ["launcher", "applications"],
-    mac: "Cmd+Shift+A",
-    windows: "Ctrl+Shift+A",
-    allowInEditable: true,
-  }),
   command("app.switch_space", "All Spaces", {
     description: "Open every shared Space to switch to another.",
     category: "Misty",

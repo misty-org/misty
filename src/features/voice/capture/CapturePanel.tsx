@@ -1,4 +1,4 @@
-import { FileText, ListChecks, MessageSquare, Mic, MicOff, Square, X } from "lucide-react";
+import { ListChecks, MessageSquare, Mic, MicOff, Square, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import {
   Button,
@@ -106,7 +106,7 @@ export function CapturePanel() {
           {!listening && store.transcriptId && (
             <footer className="flex min-w-0 gap-2">
               <Button variant="primary" disabled={busy} onClick={() => make("notes")}>
-                <FileText /> {store.noteId ? "Redo notes" : "Turn into notes"}
+                {store.noteId ? "Redo notes" : "Turn into notes"}
               </Button>
               <Button variant="quiet" disabled={busy} onClick={() => make("summary")}>
                 Summarize

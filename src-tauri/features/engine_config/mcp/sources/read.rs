@@ -149,8 +149,7 @@ pub(super) fn build_entry(
     let url = string_field(spec_object, source.fields.url)
         .or_else(|| string_field(spec_object, source.fields.url_alt))
         .map(|url| redact_url(&url));
-    let transport = string_field(spec_object, source.fields.transport)
-        .or_else(|| string_field(spec_object, source.fields.transport_alt));
+    let transport = string_field(spec_object, source.fields.transport);
     let env_keys = object_keys(spec_object.get(source.fields.env));
     let header_keys = object_keys(spec_object.get(source.fields.headers));
     McpConfigEntry {
@@ -355,8 +354,7 @@ pub fn probe_target_from_json(object: &Map<String, Value>, fields: Fields) -> Pr
         cwd: string_field(object, fields.cwd),
         url: string_field(object, fields.url).or_else(|| string_field(object, fields.url_alt)),
         headers: string_map(object.get(fields.headers)),
-        transport: string_field(object, fields.transport)
-            .or_else(|| string_field(object, fields.transport_alt)),
+        transport: string_field(object, fields.transport),
         from_workspace: false,
     }
 }
@@ -407,7 +405,7 @@ pub fn probe_target_from_toml(table: &dyn toml_edit::TableLike, fields: Fields) 
         cwd: toml_string(fields.cwd),
         url: toml_string(fields.url).or_else(|| toml_string(fields.url_alt)),
         headers: toml_map(fields.headers),
-        transport: toml_string(fields.transport).or_else(|| toml_string(fields.transport_alt)),
+        transport: toml_string(fields.transport),
         from_workspace: false,
     }
 }

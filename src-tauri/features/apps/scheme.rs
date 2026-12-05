@@ -19,7 +19,7 @@ const OWN_SOURCES: &str = if cfg!(windows) {
 
 #[cfg(test)]
 fn policy(frame_parent: &str, inline_scripts: bool, hosts: &[String]) -> String {
-    scripts_policy(frame_parent, inline_scripts, false, hosts, None)
+    scripts_policy(frame_parent, inline_scripts, false, hosts, &[])
 }
 
 fn scripts_policy(
@@ -27,7 +27,7 @@ fn scripts_policy(
     inline_scripts: bool,
     eval_scripts: bool,
     hosts: &[String],
-    local_port: Option<u16>,
+    local_ports: &[u16],
 ) -> String {
     let inline = match (inline_scripts, eval_scripts) {
         (true, true) => " 'unsafe-inline' 'unsafe-eval'",
@@ -39,7 +39,7 @@ fn scripts_policy(
         .iter()
         .filter(|host| super::manifest::valid_host(host))
         .map(|host| format!(" https://{host} wss://{host}"))
-        .chain(local_port.into_iter().map(|port| {
+        .chain(local_ports.iter().map(|port| {
             format!(" http://127.0.0.1:{port} ws://127.0.0.1:{port} http://localhost:{port} ws://localhost:{port}")
         }))
         .collect();
@@ -101,18 +101,24 @@ async fn serve_page(
     let mount = frames::mount_of(label).ok_or(StatusCode::FORBIDDEN)?;
     match requested(request.uri()).ok_or(StatusCode::FORBIDDEN)? {
         Target::Bytes(reference) => page_bytes(request, mount, &reference),
-        Target::View if frames::serves(label, None) => serve(request, frame_parent, false).await,
+        Target::View if frames::serves(label, None) => serve(request, frame_parent, &[]).await,
         Target::App { id, version, .. } if frames::runs(mount, &id, &version) => {
             let app = app.clone();
+            let app_id = id.clone();
             let local_approved = tokio::task::spawn_blocking(move || {
-                super::installed::find(&app, &id)
+                super::installed::find(&app, &app_id)
                     .ok()
                     .flatten()
                     .is_some_and(|installed| installed.permissions.contains(&Permission::Local))
             })
             .await
             .unwrap_or(false);
-            serve(request, frame_parent, local_approved).await
+            let local_ports = if local_approved {
+                super::servers::running_ports(&id)
+            } else {
+                Vec::new()
+            };
+            serve(request, frame_parent, &local_ports).await
         }
         _ => Err(StatusCode::FORBIDDEN),
     }
@@ -242,7 +248,7 @@ pub(crate) fn mime_of(path: &str) -> &'static str {
 async fn serve(
     request: &Request<Vec<u8>>,
     frame_parent: &str,
-    local_approved: bool,
+    local_ports: &[u16],
 ) -> Result<Response<Cow<'static, [u8]>>, StatusCode> {
     let target = requested(request.uri()).ok_or(StatusCode::FORBIDDEN)?;
     let (id, version, requested_file) = match target {
@@ -250,7 +256,7 @@ async fn serve(
         Target::Bytes(_) => return Err(StatusCode::FORBIDDEN),
         Target::App { id, version, file } => (id, version, file),
     };
-    let (mime, body, scripts, hosts, local_port, views) = tokio::task::spawn_blocking(move || {
+    let (mime, body, scripts, hosts, views) = tokio::task::spawn_blocking(move || {
         let dir = bundle::locate(&id, &version).map_err(|_| StatusCode::NOT_FOUND)?;
         let manifest = bundle::manifest_in(&dir, &id, &version)
             .ok()
@@ -288,23 +294,17 @@ async fn serve(
             .iter()
             .map(|entry| entry.host.clone())
             .collect();
-        let local_port = manifest
-            .local_server
-            .as_ref()
-            .filter(|_| local_approved && manifest.permissions.contains(&Permission::Local))
-            .map(|server| server.port);
         Ok::<_, StatusCode>((
             mime_of(&file),
             body,
             (manifest.inline_scripts, manifest.eval_scripts),
             hosts,
-            local_port,
             manifest.mcp == Some(super::manifest::McpKind::McpApps),
         ))
     })
     .await
     .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)??;
-    let policy = scripts_policy(frame_parent, scripts.0, scripts.1, &hosts, local_port);
+    let policy = scripts_policy(frame_parent, scripts.0, scripts.1, &hosts, local_ports);
     let policy = if views {
         policy.replace("frame-src 'none'", &format!("frame-src {OWN_SOURCES}"))
     } else {

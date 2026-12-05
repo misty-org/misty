@@ -15,6 +15,7 @@ export interface SpaceMessageSender {
   kind: "person" | "agent" | "system";
   user_id?: string;
   agent_id?: string;
+  run_by_user_id?: string;
   display_name: string;
   avatar_version?: number;
   avatar_decoration?: AvatarDecoration;
@@ -41,6 +42,7 @@ export interface SpaceChannelCategory {
   id: string;
   space_id: string;
   name: string;
+  default: boolean;
   position: number;
   created_at: string;
   updated_at: string;

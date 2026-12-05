@@ -31,8 +31,12 @@ export interface WorkspaceWindowsState {
 
 type WorkspaceWindowsUpdate = Partial<WorkspaceWindowsState>;
 
+/**
+ * A window as it first opens: one empty pane with no tab, which draws the quiet pane. A blank new
+ * tab only appears when the person opens one.
+ */
 export function initialWorkspaceLayout(): WorkspaceLayout {
-  const pane = createDockLeaf([createDefaultWorkspaceView()]);
+  const pane = createDockLeaf();
   return { root: pane, focusedPaneId: pane.id };
 }
 

@@ -13,17 +13,6 @@ const FLUSH_BYTES: usize = 64 * 1024;
 
 pub const ENGINE_EVENT_NAME: &str = "engine://event";
 
-pub const SESSIONS_CHANGED_EVENT: &str = "sessions://changed";
-pub const SCAN_PROGRESS_EVENT: &str = "scan://progress";
-
-#[derive(serde::Serialize, Clone, Copy)]
-#[serde(rename_all = "camelCase")]
-pub struct ScanProgress {
-    pub done: usize,
-    pub total: usize,
-    pub finished: bool,
-}
-
 struct Pending {
     events: Vec<String>,
     bytes: usize,
@@ -112,14 +101,5 @@ impl EventSink {
         };
         let payload = format!("[{}]", events.join(","));
         self.emitter.emit_json(self.name, &payload);
-    }
-
-    pub fn emit_sessions_changed(&self) {
-        self.emitter.emit_json(SESSIONS_CHANGED_EVENT, "null");
-    }
-    pub fn emit_scan_progress(&self, progress: ScanProgress) {
-        if let Ok(json) = serde_json::to_string(&progress) {
-            self.emitter.emit_json(SCAN_PROGRESS_EVENT, &json);
-        }
     }
 }

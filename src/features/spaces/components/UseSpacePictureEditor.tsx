@@ -36,5 +36,11 @@ export function useSpacePictureEditor(space: Space) {
       const decoration: AvatarDecoration = outline ? { outline } : {};
       patchSpace(space.id, { avatar_decoration: decoration });
     },
+    removePicture: space.avatar_version
+      ? async () => {
+          await spacesAPI.removeSpacePicture(space.id);
+          await useSpacesStore.getState().load({ force: true });
+        }
+      : undefined,
   });
 }

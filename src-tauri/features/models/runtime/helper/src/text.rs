@@ -169,7 +169,7 @@ impl TextModel {
             inputs.push((name.clone(), tensor));
         }
         let outputs = self.session.run(inputs).map_err(|error| {
-            eprintln!("misty-models: {error}");
+            eprintln!("worker: {error}");
             reason("failed")
         })?;
         let value = outputs

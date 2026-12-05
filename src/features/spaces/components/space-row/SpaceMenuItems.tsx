@@ -1,7 +1,7 @@
 import { BellOff, LogOut, Plus, Settings, UserPlus, UsersRound } from "lucide-react";
 import type { Space } from "@/features/spaces/api/dto/entities";
 import { switchSpaceWindow } from "@/features/app-windows";
-import { DropdownMenuSeparator, MenuCheckItem, MenuItem } from "@misty/ui";
+import { DropdownMenuSeparator, MenuCheckItem, MenuItem, spaceIcons } from "@misty/ui";
 import { setMutedWithNotice, useMessageNotices } from "@/shared/lib/message_notices";
 import {
   canManageSpaceLifecycle,
@@ -82,7 +82,8 @@ export function SpaceSettingsItems(props: {
   const canInvite = !space.is_default && spaceCan(space, "space.invite");
   const canLeave =
     !space.is_default && space.role !== "owner" && canManageSpaceLifecycle(space, "leave");
-  const settings = pages.some((page) => page !== "people");
+  const settings = pages.some((page) => page !== "people" && page !== "agents");
+  const AgentsIcon = spaceIcons.agents;
   return (
     <>
       {canInvite ? (
@@ -92,6 +93,11 @@ export function SpaceSettingsItems(props: {
           onSelect={later(() => onDialog("invite"))}
         />
       ) : null}
+      <MenuItem
+        icon={<AgentsIcon />}
+        label="Manage agents"
+        onSelect={later(() => onDialog("agents"))}
+      />
       {settings ? (
         <MenuItem
           icon={<Settings />}
@@ -101,7 +107,7 @@ export function SpaceSettingsItems(props: {
       ) : pages.includes("people") ? (
         <MenuItem icon={<UsersRound />} label="People" onSelect={later(() => onDialog("people"))} />
       ) : null}
-      {canInvite || pages.length ? <DropdownMenuSeparator /> : null}
+      <DropdownMenuSeparator />
       <MenuCheckItem
         icon={<BellOff />}
         label="Mute notifications"

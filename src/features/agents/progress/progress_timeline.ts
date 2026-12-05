@@ -54,6 +54,7 @@ export function withToolEvent(
       id: event.toolCallId,
       name: event.toolName,
       state: "running",
+      startedAt: Date.now(),
       ...(event.args !== undefined ? { args: event.args } : {}),
       ...(event.path ? { path: event.path } : {}),
     });
@@ -391,6 +392,68 @@ export function stepTarget(step: ProgressTool): string {
   const subject = step.path || toolParts(step.name, false, stepArgs(step)).subject;
   if (subject) return subject;
   return typeof input?.toolSummary === "string" ? input.toolSummary : "";
+}
+
+export function stepSaid(step: ProgressTool): string {
+  if (toolKind(step.name) !== "command") return "";
+  const args = stepArgs(step);
+  if (!args || typeof args !== "object") return "";
+  const description = (args as { description?: unknown }).description;
+  return typeof description === "string" ? description.trim() : "";
+}
+
+const countWords: Partial<Record<ToolKind, [one: string, many: (count: number) => string]>> = {
+  command: ["ran a command", (count) => `ran ${count} commands`],
+  read: ["read a file", (count) => `read ${count} files`],
+  search: ["searched the code", (count) => `searched the code ${count} times`],
+  edit: ["edited a file", (count) => `edited ${count} files`],
+  browser: ["used the browser", (count) => `took ${count} steps in the browser`],
+  tasks: ["updated the tasks", () => "updated the tasks"],
+  agent: ["ran a sub-agent", (count) => `ran ${count} sub-agents`],
+  delete: ["deleted something", (count) => `deleted ${count} things`],
+  send: ["sent a message", (count) => `sent ${count} messages`],
+  other: ["used a tool", (count) => `used ${count} tools`],
+};
+
+const webWords = (name: string): [string, string, (count: number) => string] =>
+  /search/i.test(name)
+    ? ["web-search", "searched the web", (count) => `searched the web ${count} times`]
+    : ["web-read", "read a page", (count) => `read ${count} pages`];
+
+function stepFile(step: ProgressTool): string {
+  if (step.path) return step.path;
+  const args = stepArgs(step);
+  return args && typeof args === "object" ? (pathOf(args) ?? "") : "";
+}
+
+export function runSummary(steps: ProgressStep[]): string {
+  const counts = new Map<
+    string,
+    { words: [string, (count: number) => string]; seen: Set<string> }
+  >();
+  let failed = 0;
+  for (const step of steps) {
+    if (step.state === "failed") failed += 1;
+    const kind = toolKind(step.name);
+    if (kind === "finish") continue;
+    let key: string = kind;
+    let words = countWords[kind];
+    if (kind === "web") {
+      const [webKey, one, many] = webWords(step.name);
+      key = webKey;
+      words = [one, many];
+    }
+    if (!words) continue;
+    const entry = counts.get(key) ?? { words, seen: new Set<string>() };
+    entry.seen.add(kind === "edit" || kind === "read" ? stepFile(step) || step.id : step.id);
+    counts.set(key, entry);
+  }
+  const parts = [...counts.values()].map(({ words, seen }) =>
+    seen.size === 1 ? words[0] : words[1](seen.size),
+  );
+  if (failed) parts.push(`${failed} failed`);
+  const text = parts.join(", ") || (steps.length === 1 ? "1 step" : `${steps.length} steps`);
+  return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
 export function stepMeta(step: ProgressStep): string {

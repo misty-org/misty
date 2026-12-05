@@ -33,17 +33,18 @@ import {
 import type { ListingKind } from "@/native/registry";
 import { AllPage, KindPage, SearchPage } from "./ExploreKinds";
 import { ExploreSheet } from "./ExploreProducts";
-import { AppCategoryBar, AppCategoryPage, AppsPage } from "./ExploreApps";
+import { AppCategoryPage, AppsPage } from "./ExploreApps";
 import { EnginesPage } from "./ExploreEngines";
 import { SpeechPage } from "./ExploreSpeech";
 import { ModelsPage } from "./ExploreModels";
 import { InstalledPage } from "./ExploreUpdates";
-import { InstalledBar } from "./InstalledBar";
+import { RefreshCatalogButton } from "./RefreshCatalogButton";
 import { useInstalledCount } from "./explore_updates";
 import { ListingList } from "./ListingList";
 import { kindNames, useCategories, useListing, type ExploreSort } from "./explore_index";
 import {
   ExploreNavContext,
+  ExploreQueryContext,
   itemKey,
   pageOf,
   type ExploreItem,
@@ -97,6 +98,23 @@ const facets: Partial<
   },
 };
 
+const appSorts = [
+  { value: "popular", label: "Default", icon: ArrowDownWideNarrow },
+  { value: "name", label: "Name", icon: ArrowDownAZ },
+  { value: "maker", label: "Maker", icon: UserRound },
+] as const;
+
+const placeholders: Partial<Record<Page, string>> = {
+  all: "Search apps, skills and plugins",
+  apps: "Search apps",
+  engines: "Search engines and tools",
+  speech: "Search speech",
+  models: "Search models",
+  mine: "Search what's installed",
+};
+
+const pageSearches = new Set<string>(["engines", "speech", "models", "mine"]);
+
 const listingPages = new Set<string>(["skills", "plugins", "mcps"]);
 const searchPages = new Set<string>(["all", "apps", ...listingPages]);
 
@@ -125,7 +143,7 @@ export function ExplorePage({ spaceId }: ExplorePageProps) {
   const params = new URLSearchParams(location.search);
   const page = pageOf(params.get("tab"));
   const linkedApp = params.get("app");
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(() => params.get("q") ?? "");
   const [stack, setStack] = useState<Stack>(() => ({
     page,
     query: "",
@@ -200,6 +218,8 @@ export function ExplorePage({ spaceId }: ExplorePageProps) {
   }, [goTab]);
 
   const viewKey = JSON.stringify(view);
+  const [inner, setInner] = useState({ key: "", query: "" });
+  const innerQuery = inner.key === viewKey ? inner.query : "";
   useLayoutEffect(() => {
     if (restore.current === null || !scroller.current) return;
     scroller.current.scrollTop = restore.current;
@@ -236,30 +256,25 @@ export function ExplorePage({ spaceId }: ExplorePageProps) {
     </nav>
   );
 
-  const header =
-    view.at === "apps" ? (
-      <AppCategoryBar spaceId={spaceId} category={view.category} onBack={nav.back} />
-    ) : view.at === "page" && view.page === "mine" ? (
-      <InstalledBar onChecked={() => setChecks((count) => count + 1)} />
-    ) : (
-      (view.at === "list" || searchPages.has(page)) && (
-        <ExploreBar
-          view={view}
-          page={page}
-          query={query}
-          onQuery={setQuery}
-          sort={sort}
-          onSort={setSort}
-          category={category}
-          onCategory={setCategory}
-          facet={facet}
-          onFacet={setFacet}
-          layout={layout}
-          onLayout={setLayout}
-          onBack={nav.back}
-        />
-      )
-    );
+  const inList = view.at === "list" || view.at === "apps";
+  const header = (
+    <ExploreBar
+      view={view}
+      page={page}
+      query={inList ? innerQuery : query}
+      onQuery={inList ? (next) => setInner({ key: viewKey, query: next }) : setQuery}
+      sort={sort}
+      onSort={setSort}
+      category={category}
+      onCategory={setCategory}
+      facet={facet}
+      onFacet={setFacet}
+      layout={layout}
+      onLayout={setLayout}
+      onBack={nav.back}
+      onRefreshed={() => setChecks((count) => count + 1)}
+    />
+  );
 
   let body: ReactNode;
   if (view.at === "list")
@@ -269,13 +284,22 @@ export function ExplorePage({ spaceId }: ExplorePageProps) {
         kind={view.kind}
         category={view.category}
         query={view.query}
+        within={innerQuery}
         sort={sort}
         facet={facet}
         layout={layout}
       />
     );
   else if (view.at === "apps")
-    body = <AppCategoryPage key={viewKey} spaceId={spaceId} category={view.category} />;
+    body = (
+      <AppCategoryPage
+        key={viewKey}
+        spaceId={spaceId}
+        category={view.category}
+        query={innerQuery}
+        sort={sort}
+      />
+    );
   else if (view.at === "search")
     body = (
       <SearchPage
@@ -286,7 +310,7 @@ export function ExplorePage({ spaceId }: ExplorePageProps) {
       />
     );
   else if (view.page === "all") body = <AllPage spaceId={spaceId} />;
-  else if (view.page === "apps") body = <AppsPage spaceId={spaceId} />;
+  else if (view.page === "apps") body = <AppsPage spaceId={spaceId} sort={sort} />;
   else if (view.page === "engines") body = <EnginesPage />;
   else if (view.page === "speech") body = <SpeechPage />;
   else if (view.page === "models") body = <ModelsPage />;
@@ -298,7 +322,7 @@ export function ExplorePage({ spaceId }: ExplorePageProps) {
     <ExploreNavContext.Provider value={nav}>
       <FramedPage
         autoSaveId="explore"
-        header={header || undefined}
+        header={header}
         start={{
           id: "explore-rail",
           label: "Resize the rail",
@@ -309,14 +333,21 @@ export function ExplorePage({ spaceId }: ExplorePageProps) {
           content: railColumn,
         }}
       >
-        <main ref={scroller} className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto">
-          {flush ? (
-            body
-          ) : (
-            <div className="mx-auto grid w-full max-w-6xl content-start gap-9 px-9 pt-6 pb-16">
-              {body}
-            </div>
-          )}
+        <main
+          ref={scroller}
+          className="misty-scrollbar-stable flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto"
+        >
+          <ExploreQueryContext.Provider
+            value={view.at === "page" && pageSearches.has(page) ? query : ""}
+          >
+            {flush ? (
+              body
+            ) : (
+              <div className="mx-auto grid w-full max-w-6xl content-start gap-9 px-3 pt-6 pb-16">
+                {body}
+              </div>
+            )}
+          </ExploreQueryContext.Provider>
         </main>
       </FramedPage>
       {sheet ? (
@@ -345,6 +376,7 @@ function ExploreBar({
   layout,
   onLayout,
   onBack,
+  onRefreshed,
 }: {
   view: ExploreView;
   page: Page;
@@ -359,14 +391,17 @@ function ExploreBar({
   layout: "list" | "grid";
   onLayout: (layout: "list" | "grid") => void;
   onBack: () => void;
+  onRefreshed: () => void;
 }) {
   const categories = useCategories();
-  const kind: ListingKind | null = view.at === "list" ? view.kind : listingOf(page);
+  const kind: ListingKind | null =
+    view.at === "list" ? view.kind : view.at === "apps" ? null : listingOf(page);
   const listing = useListing(kind ?? "skills");
+  const forApps = view.at === "apps" || (view.at === "page" && page === "apps");
   const sortMenu = (
     <CollectionSortMenu
       value={sort}
-      options={view.at === "list" ? sorts : sorts.slice(0, 2)}
+      options={forApps ? appSorts : view.at === "list" ? sorts : sorts.slice(0, 2)}
       onChange={(next) => onSort(next)}
     />
   );
@@ -402,68 +437,56 @@ function ExploreBar({
       }}
     />
   ) : null;
-  if (view.at === "list") {
-    const name = view.category
-      ? (categories.find((one) => one.id === view.category)?.name ?? view.category)
-      : `“${view.query ?? ""}”`;
-    const count = view.category ? listing?.categories[view.category]?.count : undefined;
-    return (
-      <FramedBar
-        start={
-          <>
-            <BackButton onClick={onBack} />
-            <Text size="control" tone="bright" weight="semibold">
-              {name}
-            </Text>
-            <Text size="meta" tone="muted">
-              {count !== undefined
-                ? `${count.toLocaleString()} ${kindNames[view.kind].counted}`
-                : kindNames[view.kind].many}
-            </Text>
-          </>
-        }
-      >
+  const nameOf = (id: string) => categories.find((one) => one.id === id)?.name ?? id;
+  const placeholder =
+    view.at === "list"
+      ? view.category
+        ? `Search ${nameOf(view.category)} ${kindNames[view.kind].counted}`
+        : `Search these ${kindNames[view.kind].counted}`
+      : view.at === "apps"
+        ? `Search ${nameOf(view.category)} apps`
+        : (placeholders[page] ??
+          (kind && listing
+            ? `Search ${listing.count.toLocaleString()} ${kindNames[kind].counted}`
+            : `Search ${kind ? kindNames[kind].counted : ""}`));
+  let controls: ReactNode = null;
+  if (view.at === "list")
+    controls = (
+      <>
         {filter}
         {sortMenu}
         <ToolbarDivider />
         <CollectionViewToggle value={layout} onChange={onLayout} />
-      </FramedBar>
+      </>
     );
-  }
-  const placeholder =
-    page === "all"
-      ? "Search apps, skills and plugins"
-      : page === "apps"
-        ? "Search apps"
-        : kind && listing
-          ? `Search ${listing.count.toLocaleString()} ${kindNames[kind].counted}`
-          : `Search ${kind ? kindNames[kind].counted : ""}`;
+  else if (view.at === "apps") controls = sortMenu;
+  else if (view.at === "search") controls = page === "apps" ? null : sortMenu;
+  else if (kind)
+    controls = (
+      <>
+        {filter}
+        {sortMenu}
+      </>
+    );
+  else if (page === "apps") controls = sortMenu;
   return (
     <FramedBar
       start={
-        <SearchField
-          aria-label={
-            page === "all"
-              ? "Search Explore"
-              : `Search ${page === "apps" ? "apps" : kind ? kindNames[kind].counted : ""}`
-          }
-          placeholder={placeholder}
-          value={query}
-          onChange={(event) => onQuery(event.target.value)}
-          onClear={() => onQuery("")}
-        />
+        <>
+          {view.at === "list" || view.at === "apps" ? <BackButton onClick={onBack} /> : null}
+          <SearchField
+            aria-label={placeholder}
+            placeholder={placeholder}
+            value={query}
+            onChange={(event) => onQuery(event.target.value)}
+            onClear={() => onQuery("")}
+          />
+        </>
       }
     >
-      {view.at === "search" ? (
-        page === "apps" ? null : (
-          sortMenu
-        )
-      ) : kind ? (
-        <>
-          {filter}
-          {sortMenu}
-        </>
-      ) : null}
+      {controls}
+      {controls ? <ToolbarDivider /> : null}
+      <RefreshCatalogButton onRefreshed={onRefreshed} />
     </FramedBar>
   );
 }

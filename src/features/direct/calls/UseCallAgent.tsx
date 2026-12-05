@@ -10,7 +10,15 @@ import {
   IconButton,
   MenuCheckItem,
 } from "@misty/ui";
-import { callAgents } from "@/features/agents";
+import {
+  callAgents,
+  kitOf,
+  missingKit,
+  missingKitLine,
+  setActiveCallAgents,
+  useComputerKit,
+} from "@/features/agents";
+import { useSpaceWindowStore } from "@/features/app-windows";
 import { useSpeechSupport } from "@/features/voice";
 import { CallAgents, type CallAgentView } from "./call_agents";
 import type { ActiveCall } from "./call_store";
@@ -69,10 +77,29 @@ export function useCallAgent({
     session?.subscribe ?? noSubscribe,
     session?.agents ?? (() => none),
   );
+  const live = call.state === "live";
+  useEffect(() => {
+    if (!session || !live) return;
+    const handle = {
+      bring: (profile: Parameters<CallAgents["bring"]>[0]) => session.bring(profile),
+      has: (agentId: string) =>
+        session.agents().some((agent) => agent.mine && agent.profile?.id === agentId),
+    };
+    setActiveCallAgents(handle);
+    return () => setActiveCallAgents(null);
+  }, [session, live]);
+  const personal = useSpaceWindowStore((state) => state.personalSpaceId);
+  const placeSpace = call.place.kind === "voice" ? call.place.spaceId : personal;
 
   const speech = useSpeechSupport();
-  const profiles = speech?.speaking && speech.recognition ? callAgents() : [];
+  const profiles =
+    speech?.speaking && speech.recognition
+      ? callAgents().filter((profile) => !placeSpace || profile.space_id === placeSpace)
+      : [];
   const AgentsIcon = appIcons.agents;
+  const here = useComputerKit();
+  const notReady = (profile: (typeof profiles)[number]) =>
+    here ? missingKitLine(missingKit(kitOf(profile), profile.engine ?? "", here), here) : "";
   const busy = agents.filter(
     (agent) => agent.mine && (agent.state === "thinking" || agent.state === "working"),
   );
@@ -109,6 +136,8 @@ export function useCallAgent({
           <MenuCheckItem
             key={profile.id}
             label={profile.name}
+            disabled={Boolean(notReady(profile))}
+            reason={notReady(profile) || undefined}
             checked={agents.some((agent) => agent.mine && agent.profile?.id === profile.id)}
             onCheckedChange={() => session?.toggle(profile)}
           />

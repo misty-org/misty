@@ -174,9 +174,10 @@ describe("modelEffortItem", () => {
   });
 
   it("keeps a chosen model the engine didn't list, and says Default model with none", () => {
-    expect(modelEffortItem({ ...base, models, agentModel: "claude-custom-1" })!.label).toMatch(
-      /custom/i,
-    );
+    expect(
+      modelEffortItem({ ...base, models, choices: { model: "claude-custom-1", effort: "" } })!
+        .label,
+    ).toMatch(/custom/i);
     expect(modelEffortItem({ ...base, models: [] })!.label).toBe("Default model");
   });
 

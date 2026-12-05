@@ -16,6 +16,7 @@ import {
   type PageBox,
 } from "./page_prewarm";
 import { webAddress, webHomeUrl } from "./web_address";
+import { isPreviewTab } from "./web_preview_ids";
 import { addPermissionAsk, answerPermission, type WebPermissionAsk } from "./web_permissions";
 import {
   dropWebTab,
@@ -126,7 +127,7 @@ function followPages() {
             ...(url && { url }),
             ...(payload.phase === "finished" && { loading: false }),
           });
-        if (payload.phase === "finished" && url)
+        if (payload.phase === "finished" && url && !isPreviewTab(tab.id))
           void invoke("browser_history_record", {
             request: { url, title: webTab(tab.id)?.title ?? "", typed: false },
           }).catch(() => undefined);
@@ -164,7 +165,7 @@ function followPages() {
       if (waiting && title) waiting.title = title;
       if (!tab || !title) return;
       updateWebTab(tab.id, { title });
-      if (web(tab.url))
+      if (web(tab.url) && !isPreviewTab(tab.id))
         void invoke("browser_history_set_title", { request: { url: tab.url, title } }).catch(
           () => undefined,
         );
@@ -232,10 +233,9 @@ export function wakeWebTab(
       if (!current) return false;
       if (current.viewId) return true;
       const url = current.url || browserHomeUrl();
-      const page = takeSparePage();
+      const page = url === webHomeUrl ? takeSparePage() : null;
       prepareSparePage();
-      if (page && (await adoptSparePage(page, id, current.scopeId, url, spaceId, host)))
-        return true;
+      if (page && (await adoptSparePage(page, id, current.scopeId, spaceId, host))) return true;
       const viewId = `page-${crypto.randomUUID()}`;
       if (
         !(await openPage(viewId, current.scopeId, url, spaceId, shownPageBox(host), host ?? null))
@@ -255,25 +255,21 @@ async function adoptSparePage(
   page: SparePage,
   id: string,
   scopeId: string,
-  url: string,
   spaceId: string,
   host?: HTMLElement | null,
 ) {
-  if (!(await openPage(page.viewId, scopeId, url, spaceId, shownPageBox(host), host ?? null)))
+  if (
+    !(await openPage(page.viewId, scopeId, webHomeUrl, spaceId, shownPageBox(host), host ?? null))
+  )
     return false;
-  const home = url === webHomeUrl;
   updateWebTab(id, {
     viewId: page.viewId,
     spaceId,
     zoom: 1,
-    loading: home ? page.loading : true,
-    ...(home && page.title && { title: page.title }),
-    ...(home && page.faviconUrl && { faviconUrl: page.faviconUrl }),
+    loading: page.loading,
+    ...(page.title && { title: page.title }),
+    ...(page.faviconUrl && { faviconUrl: page.faviconUrl }),
   });
-  if (!home)
-    await invoke("browser_webview_navigate", { request: { id: page.viewId, url } }).catch(() =>
-      updateWebTab(id, { loading: false }),
-    );
   return true;
 }
 
@@ -358,13 +354,14 @@ function watchClosedTabs() {
         .map((view) => webTabIdOfRoute(view.route))
         .filter(Boolean),
     );
-    for (const id of Object.keys(useWebTabs.getState().tabs)) if (!open.has(id)) closeWebTab(id);
+    for (const id of Object.keys(useWebTabs.getState().tabs))
+      if (!open.has(id) && !isPreviewTab(id)) closeWebTab(id);
   });
 }
 
 export function openWebTabs(): { scopeId: string; url: string; title: string }[] {
   return Object.values(useWebTabs.getState().tabs)
-    .filter((tab) => web(tab.url))
+    .filter((tab) => web(tab.url) && !isPreviewTab(tab.id))
     .map((tab) => ({ scopeId: tab.scopeId, url: tab.url, title: tab.title }));
 }
 

@@ -57,8 +57,10 @@ pub(crate) fn threads() -> usize {
 }
 
 pub(crate) fn session(path: &Path) -> Result<Session, String> {
+    static RUNTIME: std::sync::Once = std::sync::Once::new();
+    RUNTIME.call_once(crate::use_linked_runtime);
     let failed = |error: &dyn std::fmt::Display| {
-        eprintln!("misty-models: {error}");
+        eprintln!("worker: {error}");
         reason("model")
     };
     Session::builder()

@@ -37,20 +37,59 @@ export function ListingHere({ item }: { item: ListingItem }) {
   return <McpHere entry={item.entry} />;
 }
 
-function RemoveButton({ onClick }: { onClick: () => void }) {
-  return (
-    <div>
-      <Button variant="danger" onClick={onClick}>
-        Remove
-      </Button>
-    </div>
-  );
+export function useListingUninstall(item: ListingItem) {
+  const skills = useSkillsHere();
+  const records = useInstallRecords();
+  const mcp = useMcpHere();
+  const engines = useReadyEngines();
+  const { confirm, dialog } = useConfirmDelete();
+  const { entry } = item;
+  const ask = (onConfirm: () => Promise<void>, keys = false) =>
+    void confirm({
+      title: `Uninstall ${entry.name}?`,
+      what: `${entry.name} leaves every engine on this computer${keys ? ", with any keys it was given" : ""}. You can get it again here.`,
+      confirmLabel: "Uninstall",
+      onConfirm,
+    });
+  let onSelect: (() => void) | null = null;
+  if (item.kind === "skills") {
+    const row = skills.of(item.entry);
+    if (row)
+      onSelect = () =>
+        ask(async () => {
+          await skillsHubAPI.uninstall(row.id);
+          await skills.reload();
+        });
+  } else if (item.kind === "plugins") {
+    const placed = records.data?.some((one) => one.kind === "plugins" && one.id === entry.id);
+    if (placed)
+      onSelect = () =>
+        ask(async () => {
+          await registryInstalls.removePlugin(entry.id);
+          await records.reload();
+        });
+  } else {
+    const here = mcp.of(item.entry);
+    const removable = [
+      ...new Set(
+        here.configured
+          .filter((one) => engines.some((engine) => engine.id === one.engine && engine.mcp))
+          .map((one) => one.engine),
+      ),
+    ];
+    if (!here.connection && removable.length)
+      onSelect = () =>
+        ask(async () => {
+          await removePackage(item.entry, removable);
+          mcp.reload();
+        }, true);
+  }
+  return { uninstall: onSelect ? { onSelect } : undefined, dialog };
 }
 
 function SkillHere({ entry }: { entry: ListingEntry }) {
   const skills = useSkillsHere();
   const engines = useReadyEngines().filter((engine) => engine.skills);
-  const { confirm, dialog } = useConfirmDelete();
   const row = skills.of(entry);
   if (!row) return null;
   const setTargets = async (targets: SkillTargetId[]) => {
@@ -61,109 +100,64 @@ function SkillHere({ entry }: { entry: ListingEntry }) {
       notify({ message: failureText(reason, `${entry.name} couldn't be changed.`), tone: "error" });
     }
   };
-  return (
-    <>
-      {engines.length ? (
-        <SettingsSection title="On your engines">
-          {engines.map((engine) => {
-            const target = engine.skills as SkillTargetId;
-            const on = row.targets.includes(target);
-            return (
-              <SettingsRow
-                key={engine.id}
-                label={engine.name}
-                leading={<Mark of={`engine:${engine.id}`} label={engine.name} size={18} />}
-              >
-                <Switch
-                  checked={on}
-                  aria-label={`${entry.name} in ${engine.name}`}
-                  onCheckedChange={(next) =>
-                    void setTargets(
-                      next ? [...row.targets, target] : row.targets.filter((one) => one !== target),
-                    )
-                  }
-                />
-              </SettingsRow>
-            );
-          })}
-        </SettingsSection>
-      ) : null}
-      <RemoveButton
-        onClick={() =>
-          void confirm({
-            title: `Remove ${entry.name}?`,
-            what: `${entry.name} leaves every engine on this computer. You can get it again here.`,
-            confirmLabel: "Remove",
-            onConfirm: async () => {
-              await skillsHubAPI.uninstall(row.id);
-              await skills.reload();
-            },
-          })
-        }
-      />
-      {dialog}
-    </>
-  );
+  return engines.length ? (
+    <SettingsSection title="On your engines">
+      {engines.map((engine) => {
+        const target = engine.skills as SkillTargetId;
+        const on = row.targets.includes(target);
+        return (
+          <SettingsRow
+            key={engine.id}
+            label={engine.name}
+            leading={<Mark of={`engine:${engine.id}`} label={engine.name} size={18} />}
+          >
+            <Switch
+              checked={on}
+              aria-label={`${entry.name} in ${engine.name}`}
+              onCheckedChange={(next) =>
+                void setTargets(
+                  next ? [...row.targets, target] : row.targets.filter((one) => one !== target),
+                )
+              }
+            />
+          </SettingsRow>
+        );
+      })}
+    </SettingsSection>
+  ) : null;
 }
 
 function PluginHere({ entry }: { entry: PluginEntry }) {
   const records = useInstallRecords();
   const engines = useReadyEngines();
-  const { confirm, dialog } = useConfirmDelete();
   const record = records.data?.find((one) => one.kind === "plugins" && one.id === entry.id);
   if (!record) return null;
   const nameOf = (id: string) =>
     engines.find((engine) => engine.id === id || engine.skills === id)?.name ?? id;
-  return (
-    <>
-      {record.placed.length ? (
-        <SettingsSection title="On your engines">
-          {record.placed.map((one) => (
-            <SettingsRow
-              key={`${one.engine}:${one.how}`}
-              label={nameOf(one.engine)}
-              leading={<Mark of={`engine:${one.engine}`} label={nameOf(one.engine)} size={18} />}
-              description={
-                one.how === "plugin"
-                  ? "Installed as the engine's own plugin"
-                  : one.skills.length === 1
-                    ? "Its skill, in the engine's skills"
-                    : `Its ${one.skills.length} skills, in the engine's skills`
-              }
-            />
-          ))}
-        </SettingsSection>
-      ) : null}
-      <RemoveButton
-        onClick={() =>
-          void confirm({
-            title: `Remove ${entry.name}?`,
-            what: `${entry.name} leaves every engine on this computer. You can get it again here.`,
-            confirmLabel: "Remove",
-            onConfirm: async () => {
-              await registryInstalls.removePlugin(entry.id);
-              await records.reload();
-            },
-          })
-        }
-      />
-      {dialog}
-    </>
-  );
+  return record.placed.length ? (
+    <SettingsSection title="On your engines">
+      {record.placed.map((one) => (
+        <SettingsRow
+          key={`${one.engine}:${one.how}`}
+          label={nameOf(one.engine)}
+          leading={<Mark of={`engine:${one.engine}`} label={nameOf(one.engine)} size={18} />}
+          description={
+            one.how === "plugin"
+              ? "Installed as the engine's own plugin"
+              : one.skills.length === 1
+                ? "Its skill, in the engine's skills"
+                : `Its ${one.skills.length} skills, in the engine's skills`
+          }
+        />
+      ))}
+    </SettingsSection>
+  ) : null;
 }
 
 function McpHere({ entry }: { entry: McpEntry }) {
   const mcp = useMcpHere();
   const engines = useReadyEngines().filter((engine) => engine.mcp);
-  const { confirm, dialog } = useConfirmDelete();
   const here = mcp.of(entry);
-  const removable = [
-    ...new Set(
-      here.configured
-        .filter((one) => engines.some((engine) => engine.id === one.engine))
-        .map((one) => one.engine),
-    ),
-  ];
   if (here.connection)
     return (
       <SettingsSection title="Account">
@@ -190,52 +184,34 @@ function McpHere({ entry }: { entry: McpEntry }) {
     );
   if (here.configured.length)
     return (
-      <>
-        <SettingsSection title="On your engines">
-          {here.configured.map((one) => {
-            const engine = engines.find((each) => each.id === one.engine);
-            return (
-              <SettingsRow
-                key={one.id}
-                label={engine?.name ?? one.engine}
-                leading={
-                  <Mark of={`engine:${one.engine}`} label={engine?.name ?? one.engine} size={18} />
+      <SettingsSection title="On your engines">
+        {here.configured.map((one) => {
+          const engine = engines.find((each) => each.id === one.engine);
+          return (
+            <SettingsRow
+              key={one.id}
+              label={engine?.name ?? one.engine}
+              leading={
+                <Mark of={`engine:${one.engine}`} label={engine?.name ?? one.engine} size={18} />
+              }
+            >
+              <Switch
+                checked={one.enabled}
+                disabled={!one.writable}
+                aria-label={`${entry.name} in ${engine?.name ?? one.engine}`}
+                onCheckedChange={(next) =>
+                  void mcp.setEnabled(one, next).catch((reason: unknown) =>
+                    notify({
+                      message: failureText(reason, `${entry.name} couldn't be changed.`),
+                      tone: "error",
+                    }),
+                  )
                 }
-              >
-                <Switch
-                  checked={one.enabled}
-                  disabled={!one.writable}
-                  aria-label={`${entry.name} in ${engine?.name ?? one.engine}`}
-                  onCheckedChange={(next) =>
-                    void mcp.setEnabled(one, next).catch((reason: unknown) =>
-                      notify({
-                        message: failureText(reason, `${entry.name} couldn't be changed.`),
-                        tone: "error",
-                      }),
-                    )
-                  }
-                />
-              </SettingsRow>
-            );
-          })}
-        </SettingsSection>
-        {removable.length ? (
-          <RemoveButton
-            onClick={() =>
-              void confirm({
-                title: `Remove ${entry.name}?`,
-                what: `${entry.name} leaves every engine on this computer, with any keys it was given. You can get it again here.`,
-                confirmLabel: "Remove",
-                onConfirm: async () => {
-                  await removePackage(entry, removable);
-                  mcp.reload();
-                },
-              })
-            }
-          />
-        ) : null}
-        {dialog}
-      </>
+              />
+            </SettingsRow>
+          );
+        })}
+      </SettingsSection>
     );
   if (entry.remote || !runsHere(entry) || !entry.env?.length) return null;
   return (

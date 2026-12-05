@@ -15,6 +15,8 @@ import { useEffect, useState } from "react";
 import { AgentFacePicker } from "./AgentFacePicker";
 import { AgentSpaceRow, useAgentHomeSpace } from "./AgentSpaceField";
 import { AgentVoiceRow } from "./AgentVoicePicker";
+import { AgentKitRows } from "@/features/agents/kit/AgentKitRows";
+import { kitOf } from "@/features/agents/kit/agent_kit";
 
 const emptyProfile: AgentProfileInput = {
   name: "",
@@ -39,8 +41,11 @@ function draftOf(profile: AgentProfileInput): AgentProfileInput {
     reasoning_effort: profile.reasoning_effort,
     enabled: profile.enabled,
     engine: profile.engine,
-    engine_model: profile.engine_model,
     origin: profile.origin,
+    skills: profile.skills ?? [],
+    plugins: profile.plugins ?? [],
+    mcp_servers: profile.mcp_servers ?? [],
+    connectors: profile.connectors ?? [],
   };
 }
 
@@ -141,14 +146,20 @@ export function AgentEditor({
           <SettingsSection title="Engine">
             <AgentEngineRows
               engine={draft.engine ?? ""}
-              model={draft.engine_model ?? ""}
               locked={managed || readOnly}
-              onEngine={(engine) =>
-                setDraft((current) => ({ ...current, engine, engine_model: "" }))
-              }
-              onModel={(model) => update("engine_model", model)}
+              onEngine={(engine) => update("engine", engine)}
             />
           </SettingsSection>
+          {managed ? null : (
+            <SettingsSection title="Kit">
+              <AgentKitRows
+                engine={draft.engine ?? ""}
+                kit={kitOf(draft)}
+                locked={busy || readOnly}
+                onChange={(kit) => setDraft((current) => ({ ...current, ...kit }))}
+              />
+            </SettingsSection>
+          )}
           {managed ? null : (
             <SettingsSection title="Voice">
               <AgentVoiceRow

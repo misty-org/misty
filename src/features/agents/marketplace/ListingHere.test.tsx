@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { NoticeViewport, TooltipProvider } from "@misty/ui";
+import { Button, NoticeViewport, TooltipProvider } from "@misty/ui";
 
 const here = vi.hoisted(() => ({
   engines: [] as Array<{ id: string; name: string; skills?: string; mcp?: boolean }>,
@@ -41,20 +41,31 @@ vi.mock("@/features/engine-config/skills", () => ({
 }));
 vi.mock("@/native/registry", () => ({ registryInstalls: { removePlugin: here.removePlugin } }));
 
-import { ListingHere } from "./ListingHere";
+import { ListingHere, useListingUninstall } from "./ListingHere";
 import type { ListingItem } from "./explore_view";
+
+function Uninstall({ item }: { item: ListingItem }) {
+  const { uninstall, dialog } = useListingUninstall(item);
+  return (
+    <>
+      {uninstall ? <Button onClick={uninstall.onSelect}>Uninstall</Button> : null}
+      {dialog}
+    </>
+  );
+}
 
 const show = (item: unknown) =>
   render(
     <TooltipProvider>
       <ListingHere item={item as ListingItem} />
+      <Uninstall item={item as ListingItem} />
       <NoticeViewport />
     </TooltipProvider>,
   );
 
-const confirmRemove = async () => {
-  fireEvent.click(screen.getByRole("button", { name: "Remove" }));
-  const buttons = await screen.findAllByRole("button", { name: "Remove" });
+const confirmUninstall = async () => {
+  fireEvent.click(screen.getByRole("button", { name: "Uninstall" }));
+  const buttons = await screen.findAllByRole("button", { name: "Uninstall" });
   fireEvent.click(buttons[buttons.length - 1]!);
 };
 
@@ -79,10 +90,10 @@ const mcp = (entry: Record<string, unknown> = {}) => ({
 
 it("shows nothing for a skill that isn't on this computer", () => {
   show(skill);
-  expect(screen.queryByRole("button", { name: "Remove" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Uninstall" })).toBeNull();
 });
 
-it("turns a skill on or off for each engine and removes it after asking", async () => {
+it("turns a skill on or off for each engine and uninstalls it after asking", async () => {
   here.skillRow = { id: "row-1", targets: ["claude"] };
   show(skill);
   const claude = screen.getByRole("switch", { name: "Writer in Claude Code" });
@@ -92,7 +103,7 @@ it("turns a skill on or off for each engine and removes it after asking", async 
   fireEvent.click(claude);
   await waitFor(() => expect(here.setTargets).toHaveBeenLastCalledWith("row-1", []));
   expect(here.skillsReload).toHaveBeenCalled();
-  await confirmRemove();
+  await confirmUninstall();
   await waitFor(() => expect(here.uninstall).toHaveBeenCalledWith("row-1"));
 });
 
@@ -104,7 +115,7 @@ it("says when a skill couldn't be changed", async () => {
   await waitFor(() => expect(document.body.textContent).toMatch(/disk full|couldn't be changed/));
 });
 
-it("lists where a plugin went and removes it after asking", async () => {
+it("lists where a plugin went and uninstalls it after asking", async () => {
   here.records = [
     {
       kind: "plugins",
@@ -112,7 +123,7 @@ it("lists where a plugin went and removes it after asking", async () => {
       placed: [
         { engine: "claude", how: "plugin", skills: [] },
         { engine: "codex", how: "skills", skills: ["a"] },
-        { engine: "gemini", how: "skills", skills: ["a", "b"] },
+        { engine: "grok", how: "skills", skills: ["a", "b"] },
       ],
     },
   ];
@@ -120,8 +131,8 @@ it("lists where a plugin went and removes it after asking", async () => {
   expect(screen.getByText("Installed as the engine's own plugin")).toBeTruthy();
   expect(screen.getByText("Its skill, in the engine's skills")).toBeTruthy();
   expect(screen.getByText("Its 2 skills, in the engine's skills")).toBeTruthy();
-  expect(screen.getByText("gemini")).toBeTruthy();
-  await confirmRemove();
+  expect(screen.getByText("grok")).toBeTruthy();
+  await confirmUninstall();
   await waitFor(() => expect(here.removePlugin).toHaveBeenCalledWith("p1"));
   expect(here.recordsReload).toHaveBeenCalled();
 });
@@ -143,7 +154,7 @@ it("signs out of a connected server, and says when that fails", async () => {
   await waitFor(() => expect(document.body.textContent).toMatch(/offline|couldn't be signed out/));
 });
 
-it("switches a configured server per engine and removes it from the engines it is on", async () => {
+it("switches a configured server per engine and uninstalls it from the engines it is on", async () => {
   here.mcp = {
     configured: [
       { id: "c1", engine: "claude", enabled: true, writable: true },
@@ -158,7 +169,7 @@ it("switches a configured server per engine and removes it from the engines it i
   fireEvent.click(screen.getByRole("switch", { name: "Search in Claude Code" }));
   await waitFor(() => expect(here.setEnabled).toHaveBeenCalled());
   await waitFor(() => expect(document.body.textContent).toMatch(/locked|couldn't be changed/));
-  await confirmRemove();
+  await confirmUninstall();
   await waitFor(() =>
     expect(here.remove).toHaveBeenCalledWith(expect.objectContaining({ id: "m1" }), ["claude"]),
   );

@@ -66,7 +66,7 @@ export function AgentStudioBar({
   return (
     <>
       <ChannelHeader
-        leading={<AgentAvatar agent={agent} face />}
+        leading={<AgentAvatar agent={agent} face size="xs" />}
         name={agent?.name ?? "Agent"}
         thread={threadName(conversation?.title, agent?.name)}
         actions={[

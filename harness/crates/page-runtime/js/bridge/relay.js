@@ -671,8 +671,11 @@
             restarts.delete(listener);
         };
     };
+    const servers = {};
+    for (const id of own.keys(__MISTY_APP_SERVERS__))
+        servers[id] = Object.freeze({ ...__MISTY_APP_SERVERS__[id] });
     own.define(window, "misty", {
-        value: Object.freeze({ connect: connectHub, onRestart: onHubRestart }),
+        value: Object.freeze({ connect: connectHub, onRestart: onHubRestart, servers: Object.freeze(servers) }),
         writable: false,
         configurable: false,
         enumerable: false,

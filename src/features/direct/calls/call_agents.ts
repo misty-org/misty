@@ -21,6 +21,7 @@ import {
 import type { AgentProfile } from "@/shared/schemas";
 import { tapVoice } from "./agent_hearing";
 import { AgentVoice } from "./agent_voice";
+import { AGENT_VOICE_PREFIX } from "./use_live_kit_call";
 import { decoder, encoder, readMessage, topic, type Message } from "./call_agent_messages";
 import { playCallSound } from "./call_sounds";
 
@@ -37,6 +38,12 @@ export interface CallAgentView {
 }
 
 const FOLLOW_UP_MS = 8_000;
+const MOST_AGENT_REPLIES = 3;
+const VOICE_KEY = "#";
+
+const voiceKey = (identity: string, agentId: string) => `${identity}${VOICE_KEY}${agentId}`;
+const agentOfVoice = (name: string | undefined) =>
+  name?.startsWith(AGENT_VOICE_PREFIX) ? name.slice(AGENT_VOICE_PREFIX.length) : "";
 const END_OF_TURN_MS = 500;
 const INTERRUPTION_MS = 500;
 
@@ -84,6 +91,7 @@ export class CallAgents {
   >();
   private speech = new Map<string, Speech>();
   private lastSpoke?: { id: string; asker: string; until: number };
+  private agentReplies = 0;
   private cipher: Promise<CryptoKey>;
   private listeners = new Set<() => void>();
   private snapshot: CallAgentView[] = [];
@@ -236,6 +244,16 @@ export class CallAgents {
       const track = participant.getTrackPublication(Track.Source.Microphone)?.track
         ?.mediaStreamTrack;
       if (track) this.hear(participant.identity, track);
+      for (const publication of participant.trackPublications.values()) {
+        const agentId = agentOfVoice(publication.trackName);
+        const voice = publication.track?.mediaStreamTrack;
+        if (agentId && voice) this.hear(voiceKey(participant.identity, agentId), voice);
+      }
+    }
+    for (const publication of me.trackPublications.values()) {
+      const agentId = agentOfVoice(publication.trackName);
+      const voice = publication.track?.mediaStreamTrack;
+      if (agentId && voice) this.hear(voiceKey(me.identity, agentId), voice);
     }
   }
 
@@ -318,6 +336,9 @@ export class CallAgents {
   }
 
   private micChanged = (publication: LocalTrackPublication) => {
+    const agentId = agentOfVoice(publication.trackName);
+    const voice = publication.track?.mediaStreamTrack;
+    if (agentId && voice) this.hear(voiceKey(this.room.localParticipant.identity, agentId), voice);
     if (publication.source !== Track.Source.Microphone) return;
     this.watchMic(publication.track);
     const track = publication.track?.mediaStreamTrack;
@@ -331,6 +352,8 @@ export class CallAgents {
   ) => {
     if (publication.source === Track.Source.Microphone)
       this.hear(participant.identity, track.mediaStreamTrack);
+    const agentId = agentOfVoice(publication.trackName);
+    if (agentId) this.hear(voiceKey(participant.identity, agentId), track.mediaStreamTrack);
   };
 
   private trackUnsubscribed = (
@@ -339,6 +362,8 @@ export class CallAgents {
     participant: RemoteParticipant,
   ) => {
     if (publication.source === Track.Source.Microphone) this.stopHearing(participant.identity);
+    const agentId = agentOfVoice(publication.trackName);
+    if (agentId) this.stopHearing(voiceKey(participant.identity, agentId));
   };
 
   private interrupted(speaker: string) {
@@ -348,14 +373,21 @@ export class CallAgents {
 
   private said(text: string, speaker: string) {
     const me = this.room.localParticipant.identity;
-    const free = [...this.own.values()].filter(this.free);
+    const fromAgent = speaker.includes(VOICE_KEY) ? speaker.split(VOICE_KEY).pop() : undefined;
+    if (!fromAgent) this.agentReplies = 0;
+    const free = [...this.own.values()]
+      .filter(this.free)
+      .filter((own) => own.profile.id !== fromAgent);
     const profiles = free.map((own) => own.profile);
     const named = matchVocative(text, profiles) ?? matchVocative(`hey ${text}`, profiles);
     if (named) {
+      if (fromAgent && this.agentReplies >= MOST_AGENT_REPLIES) return;
+      if (fromAgent) this.agentReplies += 1;
       const own = this.own.get(named.agent.id);
       if (own) this.answer(own, named.message, speaker);
       return;
     }
+    if (fromAgent) return;
     const last = this.lastSpoke && this.own.get(this.lastSpoke.id);
     if (!last || !this.free(last)) return;
     const followUp = this.lastSpoke?.asker === speaker && Date.now() < (this.lastSpoke?.until ?? 0);
@@ -384,10 +416,18 @@ export class CallAgents {
     const turnId = crypto.randomUUID();
     this.setState(own.profile.id, "thinking");
     const call = agentCallTurn(own.profile, said, {
-      asker: asker === me ? undefined : this.nameOf(asker),
+      asker: asker === me ? undefined : this.speakerName(asker),
       onSentence: (sentence) => this.speak(own, turnId, sentence),
     });
     this.follow(own, turnId, call, asker, false);
+  }
+
+  private speakerName(speaker: string) {
+    if (!speaker.includes(VOICE_KEY)) return this.nameOf(speaker);
+    const [identity, agentId] = speaker.split(VOICE_KEY);
+    const own = this.own.get(agentId ?? "");
+    if (own && identity === this.room.localParticipant.identity) return own.profile.name;
+    return this.remote.get(`${identity}:${agentId}`)?.name ?? "Another agent";
   }
 
   private follow(own: Own, turnId: string, call: CallTurn, asker: string, greeting: boolean) {
@@ -533,6 +573,8 @@ export class CallAgents {
 
   private departed = (participant: RemoteParticipant) => {
     this.stopHearing(participant.identity);
+    for (const key of [...this.taps.keys()])
+      if (key.startsWith(`${participant.identity}${VOICE_KEY}`)) this.stopHearing(key);
     let gone = false;
     for (const [key, remote] of this.remote) {
       if (remote.owner !== participant.identity) continue;

@@ -38,7 +38,10 @@ export const permissionGroups: { title: string; permissions: PermissionInfo[] }[
   },
   {
     title: "Agents",
-    permissions: [{ permission: "ask.run", label: "Ask the Space's agents" }],
+    permissions: [
+      { permission: "ask.run", label: "Ask the Space's agents" },
+      { permission: "agents.make", label: "Make agents" },
+    ],
   },
   {
     title: "Artifacts",

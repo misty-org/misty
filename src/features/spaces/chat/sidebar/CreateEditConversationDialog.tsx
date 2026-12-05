@@ -3,19 +3,21 @@ import { SystemErrorNotice } from "@/shared/platform/system_errors";
 import type { SpaceConversation } from "@/features/spaces/api/dto/entities";
 import {
   Button,
-  ChoiceGroup,
   Dialog,
   DialogContent,
   DialogFooter,
   DialogHeader,
   DialogTitle,
   ChoiceList,
+  Field,
   Input,
   OptionSelect,
+  SettingsRow,
+  SettingsSection,
   Switch,
   Text,
 } from "@misty/ui";
-import { Hash, Lock, Volume2 } from "lucide-react";
+import { Hash, Volume2 } from "lucide-react";
 import { useSpaceRoles } from "@/features/spaces/roles/use_space_roles";
 import { allowedRoleIds, withPrivacy } from "@/features/spaces/roles/channel_privacy";
 import { isPrivateChannel } from "./conversation_groups";
@@ -42,6 +44,7 @@ export function CreateEditConversationDialog({
   const [kind, setKind] = useState<"text" | "voice">("text");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [nameError, setNameError] = useState("");
   const roles = useSpaceRoles(spaceId);
   const defaultRoleId = roles?.find((role) => role.is_default)?.id ?? "";
   const pickable = (roles ?? []).filter((role) => !role.is_default);
@@ -53,6 +56,7 @@ export function CreateEditConversationDialog({
   useEffect(() => {
     if (!open) return;
     setError("");
+    setNameError("");
     setTitle(conversation?.title ?? "");
     setKind("text");
     setPrivate(Boolean(conversation && isPrivateChannel(conversation, defaultRoleId)));
@@ -60,7 +64,7 @@ export function CreateEditConversationDialog({
     setCategory((conversation ? conversation.category_id : startCategory) ?? "");
   }, [open, conversation, defaultRoleId, startCategory]);
 
-  const canSave = Boolean(title.trim()) && !saving;
+  const canSave = !saving;
 
   const close = () => {
     if (saving) return;
@@ -70,6 +74,10 @@ export function CreateEditConversationDialog({
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (!canSave) return;
+    if (!title.trim()) {
+      setNameError("Give the channel a name.");
+      return;
+    }
     setSaving(true);
     setError("");
     try {
@@ -119,34 +127,29 @@ export function CreateEditConversationDialog({
           <DialogHeader>
             <DialogTitle>{conversation ? "Edit channel" : "New channel"}</DialogTitle>
           </DialogHeader>
+          <Field label="Name" error={nameError} className="mt-5">
+            <Input
+              autoFocus
+              maxLength={80}
+              value={title}
+              onChange={(event) => {
+                setTitle(event.target.value);
+                setNameError("");
+              }}
+            />
+          </Field>
           {conversation ? null : (
-            <ChoiceGroup
+            <ChoiceList
               className="mt-5"
               label="Channel type"
-              fill
-              value={kind}
-              onChange={setKind}
+              selected={[kind]}
+              onSelect={(value) => setKind(value as "text" | "voice")}
               options={[
                 { value: "text", label: "Text", icon: Hash },
                 { value: "voice", label: "Voice", icon: Volume2 },
               ]}
             />
           )}
-          <Text
-            bare
-            as="label"
-            size="meta"
-            tone="muted"
-            weight="medium"
-            className="mt-5 grid gap-2"
-          >
-            Name
-            <Input
-              maxLength={80}
-              value={title}
-              onChange={(event) => setTitle(event.target.value)}
-            />
-          </Text>
           {categories.length ? (
             <Text
               bare
@@ -168,19 +171,15 @@ export function CreateEditConversationDialog({
             </Text>
           ) : null}
           {defaultRoleId ? (
-            <Text
-              bare
-              as="label"
-              tone="default"
-              weight="medium"
-              className="mt-5 flex items-center justify-between gap-3 text-control"
-            >
-              <span className="flex items-center gap-2">
-                <Lock aria-hidden="true" />
-                Private channel
-              </span>
-              <Switch checked={isPrivate} onCheckedChange={setPrivate} />
-            </Text>
+            <SettingsSection className="mt-5">
+              <SettingsRow label="Private channel">
+                <Switch
+                  aria-label="Private channel"
+                  checked={isPrivate}
+                  onCheckedChange={setPrivate}
+                />
+              </SettingsRow>
+            </SettingsSection>
           ) : null}
           {isPrivate && pickable.length ? (
             <ChoiceList

@@ -305,9 +305,9 @@ describe("Explore's Installed page", () => {
     state.skillUpdates = { sk1: { sha: "new" } };
     show("mine");
     const held = await screen.findByRole("region", { name: "Skills" }, { timeout: 4000 });
-    fireEvent.click(within(held).getByRole("button", { name: "Remove" }));
-    const ask = await screen.findByRole("alertdialog", { name: "Remove Tester?" });
-    fireEvent.click(within(ask).getByRole("button", { name: "Remove" }));
+    fireEvent.click(within(held).getByRole("button", { name: "Uninstall" }));
+    const ask = await screen.findByRole("alertdialog", { name: "Uninstall Tester?" });
+    fireEvent.click(within(ask).getByRole("button", { name: "Uninstall" }));
     await waitFor(() =>
       expect(calls).toContainEqual({
         command: "engine_skills_mutate",
@@ -425,7 +425,7 @@ describe("Explore's apps", () => {
     expect(within(sheet).getByText("Version 0.0.1")).toBeTruthy();
     expect(within(sheet).getByText(`${app.version} is out`)).toBeTruthy();
     expect(within(sheet).getByRole("region", { name: "Information" })).toBeTruthy();
-    fireEvent.click(within(sheet).getByRole("button", { name: /^(Remove|Uninstall)/ }));
+    fireEvent.click(within(sheet).getByRole("button", { name: /^Uninstall/ }));
     expect(await screen.findByRole("alertdialog")).toBeTruthy();
   });
 });

@@ -22,6 +22,7 @@ fn a_stamp_changes_with_the_save_time_or_the_length() {
         content: "hello".into(),
         updated_at: "2026-11-30T10:00:00Z".into(),
         updated_by: "Ana".into(),
+        ..Default::default()
     };
     assert_eq!(stamp_of(&file), "2026-11-30T10:00:00Z:5");
     let longer = super::super::MemoryFile {
@@ -40,9 +41,9 @@ fn saved_topics_are_listed_as_deletable_notes_of_that_agent_only() {
         "agent-a",
         &[],
         &[
-            topic("zebra.md", "Zebra facts", "stripes", "s1"),
-            topic("apple.md", "apple notes", "red fruit", "s2"),
-            topic(INDEX, "Memory", "- [Zebra](zebra.md)", "s3"),
+            topic("usr_ana/zebra.md", "Zebra facts", "stripes", "s1"),
+            topic("usr_ana/apple.md", "apple notes", "red fruit", "s2"),
+            topic("usr_ana/MEMORY.md", "Memory", "- [Zebra](zebra.md)", "s3"),
         ],
     )
     .unwrap();
@@ -51,14 +52,14 @@ fn saved_topics_are_listed_as_deletable_notes_of_that_agent_only() {
         "space-1",
         "agent-b",
         &[],
-        &[topic("other.md", "Other", "not mine", "s4")],
+        &[topic("usr_ana/other.md", "Other", "not mine", "s4")],
     )
     .unwrap();
 
     let listed = notes(&store, "space-1", "agent-a").unwrap();
     let titles: Vec<&str> = listed.iter().map(|note| note.title.as_str()).collect();
     assert_eq!(titles, ["apple notes", "Zebra facts"]);
-    assert_eq!(listed[0].id, "space:apple.md");
+    assert_eq!(listed[0].id, "space:usr_ana/apple.md");
     assert_eq!(listed[0].source, SOURCE);
     assert_eq!(listed[0].content, "red fruit");
     assert!(listed.iter().all(|note| note.deletable));

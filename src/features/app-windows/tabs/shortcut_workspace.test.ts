@@ -10,7 +10,6 @@ describe("workspace shortcut actions", () => {
 
   it("cycles window tabs and wraps", () => {
     const store = useWorkspaceStore.getState();
-    const defaultTab = findDockLeaf(store.layout.root, store.layout.focusedPaneId)?.views[0];
     const first = store.addSurface({
       surfaceId: "agents",
       groupKey: "tool:agents",
@@ -18,7 +17,7 @@ describe("workspace shortcut actions", () => {
       route: "/agents",
       instancePolicy: "single",
     });
-    store.addSurface({
+    const second = store.addSurface({
       surfaceId: "agents",
       groupKey: "tool:agents",
       title: "Code",
@@ -26,9 +25,9 @@ describe("workspace shortcut actions", () => {
       instancePolicy: "multiple",
       forceNew: true,
     });
-    expect(useWorkspaceStore.getState().cycleView(1)?.id).toBe(defaultTab?.id);
     expect(useWorkspaceStore.getState().cycleView(1)?.id).toBe(first.id);
-    expect(useWorkspaceStore.getState().cycleView(-1)?.id).toBe(defaultTab?.id);
+    expect(useWorkspaceStore.getState().cycleView(1)?.id).toBe(second.id);
+    expect(useWorkspaceStore.getState().cycleView(-1)?.id).toBe(first.id);
   });
 
   it("selects the last tab for slot nine", () => {

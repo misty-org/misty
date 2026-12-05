@@ -1,7 +1,7 @@
 [package]
 name = "voice_speech"
 version = "0.1.0"
-description = "Speech on this computer through open models, run in Misty's speech helper: hearing with voice activity detection, recorded files, and speaking in a voice. No key, nothing sent anywhere."
+description = "Speech on this computer through open models, run in Misty's misty-agents worker: hearing with voice activity detection, recorded files, and speaking in a voice. No key, nothing sent anywhere."
 edition = "2021"
 license = "AGPL-3.0-or-later"
 publish = false
@@ -12,12 +12,16 @@ name = "voice_speech"
 
 [features]
 default = ["client"]
-client = ["dep:cpal"]
+client = ["dep:cpal", "dep:agents_link"]
 
 [dependencies]
+agents_link = { path = "../../agents_link", optional = true }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 cpal = { version = "0.15.3", optional = true }
+
+[dev-dependencies]
+agents_link = { path = "../../agents_link" }
 
 [[test]]
 name = "fake_helper"

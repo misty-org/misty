@@ -73,18 +73,12 @@ pub fn set_traffic_lights_visible<R: Runtime>(
                 let rest_y = TRAFFIC_LIGHT_DEFAULT_Y + offset_y;
                 let key = &TRAFFIC_LIGHT_CONSTRAINTS_ASSOCIATION_KEY as *const u8 as *const c_void;
                 let constraints = objc_getAssociatedObject(ns_window, key);
-                let _: () = msg_send![class!(NSAnimationContext), beginGrouping];
-                let context: id = msg_send![class!(NSAnimationContext), currentContext];
-                let _: () = msg_send![context, setDuration: seconds];
                 let curve = if rise > 0.0 {
                     "linear"
                 } else {
                     "easeInEaseOut"
                 };
-                let curve = NSString::alloc(cocoa::base::nil).init_str(curve);
-                let timing: id = msg_send![class!(CAMediaTimingFunction), functionWithName: curve];
-                let _: () = msg_send![context, setTimingFunction: timing];
-                let _: () = msg_send![context, setAllowsImplicitAnimation: cocoa::base::YES];
+                let mut moves: Vec<(id, f64, f64)> = Vec::with_capacity(3);
                 for kind in 0..3_i64 {
                     let button: id = msg_send![ns_window, standardWindowButton: kind];
                     if button.is_null() {
@@ -93,23 +87,40 @@ pub fn set_traffic_lights_visible<R: Runtime>(
                     if placed.is_some() {
                         let _: () = msg_send![button, setHidden: cocoa::base::NO];
                     }
-                    if !constraints.is_null() {
-                        let leading: id =
-                            msg_send![constraints, objectAtIndex: (kind as usize) * 4];
-                        let rest = rest_x + TRAFFIC_LIGHT_SPACING * kind as f64;
-                        let target = if visible { rest } else { rest - distance };
-                        let constraint: id = msg_send![leading, animator];
-                        let _: () = msg_send![constraint, setConstant: target];
-                        let top: id =
-                            msg_send![constraints, objectAtIndex: (kind as usize) * 4 + 1];
-                        let frame: NSRect = msg_send![button, frame];
-                        let rest = rest_y - frame.size.height / 2.0;
-                        let target = if visible { rest } else { rest - rise };
-                        let constraint: id = msg_send![top, animator];
-                        let _: () = msg_send![constraint, setConstant: target];
+                    if constraints.is_null() {
+                        continue;
+                    }
+                    let _: () = msg_send![button, setWantsLayer: cocoa::base::YES];
+                    let (shown_x, shown_y) = in_flight(button);
+                    let leading: id = msg_send![constraints, objectAtIndex: (kind as usize) * 4];
+                    let rest = rest_x + TRAFFIC_LIGHT_SPACING * kind as f64;
+                    let target_x = if visible { rest } else { rest - distance };
+                    let from_x: f64 = msg_send![leading, constant];
+                    let _: () = msg_send![leading, setConstant: target_x];
+                    let top: id = msg_send![constraints, objectAtIndex: (kind as usize) * 4 + 1];
+                    let frame: NSRect = msg_send![button, frame];
+                    let rest = rest_y - frame.size.height / 2.0;
+                    let target_y = if visible { rest } else { rest - rise };
+                    let from_y: f64 = msg_send![top, constant];
+                    let _: () = msg_send![top, setConstant: target_y];
+                    let holder: id = msg_send![button, superview];
+                    let flipped: bool = !holder.is_null() && msg_send![holder, isFlipped];
+                    let drop = from_y - target_y;
+                    let delta_y = if flipped { drop } else { -drop };
+                    moves.push((button, from_x + shown_x - target_x, delta_y + shown_y));
+                }
+                let content_view: id = msg_send![ns_window, contentView];
+                if !content_view.is_null() {
+                    let root: id = msg_send![content_view, superview];
+                    if !root.is_null() {
+                        let _: () = msg_send![root, layoutSubtreeIfNeeded];
                     }
                 }
-                let _: () = msg_send![class!(NSAnimationContext), endGrouping];
+                let curve = NSString::alloc(cocoa::base::nil).init_str(curve);
+                let timing: id = msg_send![class!(CAMediaTimingFunction), functionWithName: curve];
+                for (button, delta_x, delta_y) in moves {
+                    slide_layer(button, delta_x, delta_y, seconds, timing);
+                }
             })
             .map_err(|e| e.to_string())
     }
@@ -118,6 +129,61 @@ pub fn set_traffic_lights_visible<R: Runtime>(
     {
         let _ = (window, visible, distance, rise, duration_ms);
         Ok(())
+    }
+}
+
+#[cfg(target_os = "macos")]
+const SLIDE_KEYS: [&str; 2] = ["misty-lights-x", "misty-lights-y"];
+
+#[cfg(target_os = "macos")]
+const SLIDE_PATHS: [&str; 2] = ["transform.translation.x", "transform.translation.y"];
+
+#[cfg(target_os = "macos")]
+unsafe fn in_flight(button: id) -> (f64, f64) {
+    use cocoa::foundation::NSString;
+    let layer: id = msg_send![button, layer];
+    if layer.is_null() {
+        return (0.0, 0.0);
+    }
+    let presentation: id = msg_send![layer, presentationLayer];
+    if presentation.is_null() {
+        return (0.0, 0.0);
+    }
+    let read = |path: &str| -> f64 {
+        let path = NSString::alloc(cocoa::base::nil).init_str(path);
+        let value: id = msg_send![presentation, valueForKeyPath: path];
+        if value.is_null() {
+            0.0
+        } else {
+            msg_send![value, doubleValue]
+        }
+    };
+    (read(SLIDE_PATHS[0]), read(SLIDE_PATHS[1]))
+}
+
+#[cfg(target_os = "macos")]
+unsafe fn slide_layer(button: id, delta_x: f64, delta_y: f64, seconds: f64, timing: id) {
+    use cocoa::foundation::NSString;
+    let layer: id = msg_send![button, layer];
+    if layer.is_null() {
+        return;
+    }
+    for (index, delta) in [delta_x, delta_y].into_iter().enumerate() {
+        let key = NSString::alloc(cocoa::base::nil).init_str(SLIDE_KEYS[index]);
+        let _: () = msg_send![layer, removeAnimationForKey: key];
+        if seconds <= 0.0 || delta.abs() < 0.5 {
+            continue;
+        }
+        let path = NSString::alloc(cocoa::base::nil).init_str(SLIDE_PATHS[index]);
+        let animation: id = msg_send![class!(CABasicAnimation), animationWithKeyPath: path];
+        let from: id = msg_send![class!(NSNumber), numberWithDouble: delta];
+        let to: id = msg_send![class!(NSNumber), numberWithDouble: 0.0_f64];
+        let _: () = msg_send![animation, setFromValue: from];
+        let _: () = msg_send![animation, setToValue: to];
+        let _: () = msg_send![animation, setAdditive: cocoa::base::YES];
+        let _: () = msg_send![animation, setDuration: seconds];
+        let _: () = msg_send![animation, setTimingFunction: timing];
+        let _: () = msg_send![layer, addAnimation: animation forKey: key];
     }
 }
 

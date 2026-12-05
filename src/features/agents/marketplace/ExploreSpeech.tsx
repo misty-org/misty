@@ -3,7 +3,9 @@ import { personLanguages, rankHearing, type HearingModelView } from "@/features/
 import { Button, StoreCard, StoreCards, StoreSection, StoreSkeleton, Text } from "@misty/ui";
 import { inUseFirst, useExploreModels } from "./explore_models";
 import { ModelCard } from "./ExploreModels";
-import { useExploreNav } from "./explore_view";
+import { matching } from "./explore_index";
+import { useExploreNav, useExploreQuery } from "./explore_view";
+import { NoMatches } from "./NoMatches";
 import { ActionButton } from "./ListingRows";
 import { MakerTile, pluginMaker } from "./PluginMaker";
 import {
@@ -49,9 +51,14 @@ export function HearingCard({ model, current }: { model: HearingModelView; curre
 }
 
 function Voices() {
+  const query = useExploreQuery();
   const { models } = useExploreModels();
   if (!models) return <StoreSkeleton label="Voices" look="cards" items={1} />;
-  const listed = inUseFirst(models.filter((model) => model.group === "voice"));
+  const listed = matching(
+    inUseFirst(models.filter((model) => model.group === "voice")),
+    query,
+    (model) => [model.name, model.maker, model.description],
+  );
   if (!listed.length) return null;
   return (
     <StoreSection title="Voices">
@@ -65,6 +72,8 @@ function Voices() {
 }
 
 export function SpeechPage() {
+  const query = useExploreQuery();
+  const { models } = useExploreModels();
   const { catalog, error, settings } = useSpeech();
   if (!catalog)
     return error ? (
@@ -80,25 +89,37 @@ export function SpeechPage() {
       (model) => model.id !== current?.id,
     ),
   ];
-  const hearing = [...ranked, ...catalog.hearing.filter((model) => !ranked.includes(model))];
+  const hearing = matching(
+    [...ranked, ...catalog.hearing.filter((model) => !ranked.includes(model))],
+    query,
+    (model) => [model.name, model.maker, model.description],
+  );
+  const voices = matching(
+    (models ?? []).filter((model) => model.group === "voice"),
+    query,
+    (model) => [model.name, model.maker, model.description],
+  );
+  if (query.trim() && !hearing.length && !voices.length) return <NoMatches query={query} />;
   const said = languages.map(languageName).join(" and ");
   return (
     <>
-      <StoreSection
-        title="Hearing"
-        detail={said ? `Picked for ${said}` : undefined}
-        action={
-          <Button size="sm" onClick={() => openSettings("voice")}>
-            Languages
-          </Button>
-        }
-      >
-        <StoreCards label="Hearing models">
-          {hearing.map((model) => (
-            <HearingCard key={model.id} model={model} current={settings.hearingModel} />
-          ))}
-        </StoreCards>
-      </StoreSection>
+      {hearing.length ? (
+        <StoreSection
+          title="Hearing"
+          detail={said ? `Picked for ${said}` : undefined}
+          action={
+            <Button size="sm" onClick={() => openSettings("voice")}>
+              Languages
+            </Button>
+          }
+        >
+          <StoreCards label="Hearing models">
+            {hearing.map((model) => (
+              <HearingCard key={model.id} model={model} current={settings.hearingModel} />
+            ))}
+          </StoreCards>
+        </StoreSection>
+      ) : null}
       <Voices />
       <Text as="p" size="meta" tone="muted" wrap className="m-0">
         Speech runs on this computer. Nothing you say leaves it.

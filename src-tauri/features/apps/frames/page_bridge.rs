@@ -1,6 +1,12 @@
 use super::*;
 
-pub fn relay_script(token: &str, shortcuts: &str, sender: &str, file_buttons: bool) -> String {
+pub fn relay_script(
+    token: &str,
+    shortcuts: &str,
+    sender: &str,
+    file_buttons: bool,
+    servers: &serde_json::Value,
+) -> String {
     RELAY
         .replace(
             "__MISTY_APP_TOKEN__",
@@ -21,6 +27,7 @@ pub fn relay_script(token: &str, shortcuts: &str, sender: &str, file_buttons: bo
             "__MISTY_APP_FILE_BUTTONS__",
             if file_buttons { "true" } else { "false" },
         )
+        .replace("__MISTY_APP_SERVERS__", &servers.to_string())
 }
 
 fn owned_page(webview: &Webview, mount: &str) -> Result<Webview, String> {

@@ -1,7 +1,6 @@
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeSet, HashMap, VecDeque};
 use std::io::{BufReader, Write};
 use std::path::Path;
-use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc::{channel, Sender};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
@@ -9,17 +8,21 @@ use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 use crate::protocol::{self, bytes_to_samples, samples_to_bytes, Answer, Call, Message, Request};
 use crate::{reason, HearingEvent, HearingSpec, Phrase, VadSpec, SAMPLE_RATE};
 
-pub type Launch = fn() -> Result<Command, String>;
+use agents_link::{ChannelReader, ChannelWriter, Priority};
+
+pub type Connect = fn(Priority) -> Result<(ChannelReader, ChannelWriter), String>;
+
+const REPLAY_SECONDS: usize = 10;
 
 type Reply = (Result<Answer, String>, Vec<u8>);
 type Notify = Arc<dyn Fn(HearingEvent) + Send + Sync>;
 
-static LAUNCH: OnceLock<Launch> = OnceLock::new();
+static CONNECT: OnceLock<Connect> = OnceLock::new();
 static CURRENT: Mutex<Option<Arc<Connection>>> = Mutex::new(None);
 static CALLS: AtomicU64 = AtomicU64::new(1);
 
-pub fn use_helper(launch: Launch) {
-    let _ = LAUNCH.set(launch);
+pub fn use_worker(connect: Connect) {
+    let _ = CONNECT.set(connect);
 }
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -32,7 +35,7 @@ struct Route {
 }
 
 struct Connection {
-    input: Mutex<ChildStdin>,
+    input: Mutex<ChannelWriter>,
     waiting: Mutex<HashMap<u64, Sender<Reply>>>,
     routes: Mutex<HashMap<u64, Route>>,
     alive: AtomicBool,
@@ -130,7 +133,7 @@ impl Connection {
         }
     }
 
-    fn read(&self, output: ChildStdout, mut child: Child) {
+    fn read(&self, output: ChannelReader) {
         let mut output = BufReader::new(output);
         while let Ok(Some((message, payload))) = protocol::read_frame::<Message>(&mut output) {
             match message {
@@ -142,8 +145,6 @@ impl Connection {
                 Message::Event { hearing, event } => self.route(hearing, event),
             }
         }
-        let _ = child.kill();
-        let _ = child.wait();
         self.fail();
     }
 }
@@ -153,18 +154,8 @@ fn connection() -> Result<Arc<Connection>, String> {
     if let Some(open) = current.as_ref().filter(|open| open.alive()) {
         return Ok(open.clone());
     }
-    let launch = LAUNCH.get().ok_or_else(|| reason("failed"))?;
-    let mut command = launch()?;
-    command
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::inherit());
-    let mut child = command.spawn().map_err(|_| reason("failed"))?;
-    let (Some(input), Some(output)) = (child.stdin.take(), child.stdout.take()) else {
-        let _ = child.kill();
-        let _ = child.wait();
-        return Err(reason("failed"));
-    };
+    let connect = CONNECT.get().ok_or_else(|| reason("failed"))?;
+    let (output, input) = connect(Priority::Interactive)?;
     let opened = Arc::new(Connection {
         input: Mutex::new(input),
         waiting: Mutex::default(),
@@ -173,8 +164,8 @@ fn connection() -> Result<Arc<Connection>, String> {
     });
     let reader = opened.clone();
     std::thread::Builder::new()
-        .name("misty-speech".into())
-        .spawn(move || reader.read(output, child))
+        .name("hearing".into())
+        .spawn(move || reader.read(output))
         .map_err(|_| reason("failed"))?;
     *current = Some(opened.clone());
     Ok(opened)
@@ -262,19 +253,37 @@ fn phrases(answer: (Answer, Vec<u8>)) -> Result<Vec<crate::Phrase>, String> {
     }
 }
 
+#[allow(
+    clippy::disallowed_methods,
+    reason = "the caller checks the recording against what's granted before handing its path here"
+)]
+fn recording(path: &Path) -> Result<(Vec<u8>, Option<String>), String> {
+    let size = std::fs::metadata(path).map_err(|_| reason("file"))?.len();
+    if size == 0 || size > protocol::MOST_FRAME_BYTES as u64 {
+        return Err(reason("file"));
+    }
+    let bytes = std::fs::read(path).map_err(|_| reason("file"))?;
+    let extension = path
+        .extension()
+        .and_then(|extension| extension.to_str())
+        .map(str::to_ascii_lowercase);
+    Ok((bytes, extension))
+}
+
 pub fn recognize_file(
     recognizer: &Recognizer,
     vad: &VadSpec,
     path: &Path,
 ) -> Result<Vec<Phrase>, String> {
+    let (bytes, extension) = recording(path)?;
     let (connection, handle) = recognizer.handle()?;
     phrases(connection.call(
         Request::RecognizeFile {
             recognizer: handle,
             vad: vad.clone(),
-            path: path.to_path_buf(),
+            extension,
         },
-        &[],
+        &bytes,
     )?)
 }
 
@@ -294,12 +303,8 @@ pub fn recognize_samples(
 }
 
 pub fn decode_file(path: &Path) -> Result<Vec<f32>, String> {
-    let (answer, bytes) = connection()?.call(
-        Request::DecodeFile {
-            path: path.to_path_buf(),
-        },
-        &[],
-    )?;
+    let (recording, extension) = recording(path)?;
+    let (answer, bytes) = connection()?.call(Request::DecodeFile { extension }, &recording)?;
     match answer {
         Answer::Samples => Ok(bytes_to_samples(&bytes)),
         _ => Err(reason("file")),
@@ -325,6 +330,8 @@ pub struct Hearing {
     notify: Notify,
     slot: Mutex<Option<(Arc<Connection>, u64)>>,
     inputs: Mutex<BTreeSet<String>>,
+    recent: Mutex<HashMap<String, VecDeque<f32>>>,
+    opened_once: AtomicBool,
     closed: AtomicBool,
 }
 
@@ -340,14 +347,16 @@ impl Hearing {
             notify: Arc::new(notify),
             slot: Mutex::new(None),
             inputs: Mutex::default(),
+            recent: Mutex::default(),
+            opened_once: AtomicBool::new(false),
             closed: AtomicBool::new(false),
         }
     }
 
-    fn held(&self) -> Result<(Arc<Connection>, u64), String> {
+    fn held(&self) -> Result<(Arc<Connection>, u64, bool), String> {
         let mut slot = lock(&self.slot);
         if let Some((connection, hearing)) = slot.as_ref().filter(|(open, _)| open.alive()) {
-            return Ok((connection.clone(), *hearing));
+            return Ok((connection.clone(), *hearing, false));
         }
         let (connection, recognizer) = self.recognizer.handle()?;
         let Answer::Opened { handle } = connection
@@ -364,7 +373,47 @@ impl Hearing {
         };
         connection.follow(handle, self.notify.clone());
         *slot = Some((connection.clone(), handle));
-        Ok((connection, handle))
+        let reopened = self.opened_once.swap(true, Ordering::SeqCst);
+        Ok((connection, handle, reopened))
+    }
+
+    fn remember(&self, input: &str, samples: &[f32]) {
+        let most = REPLAY_SECONDS * SAMPLE_RATE as usize;
+        let mut recent = lock(&self.recent);
+        let kept = recent.entry(input.to_string()).or_default();
+        kept.extend(samples.iter().copied());
+        let extra = kept.len().saturating_sub(most);
+        kept.drain(..extra);
+    }
+
+    fn replay(&self, connection: &Connection, hearing: u64) -> Result<(), String> {
+        let recent: Vec<(String, Vec<f32>)> = lock(&self.recent)
+            .iter()
+            .map(|(input, samples)| (input.clone(), samples.iter().copied().collect()))
+            .collect();
+        for (input, samples) in recent {
+            connection.call(
+                Request::Push { hearing, input },
+                &samples_to_bytes(&samples),
+            )?;
+        }
+        Ok(())
+    }
+
+    fn send(&self, input: &str, samples: &[f32]) -> Result<(), String> {
+        let (connection, hearing, reopened) = self.held()?;
+        if reopened {
+            return self.replay(&connection, hearing);
+        }
+        connection
+            .call(
+                Request::Push {
+                    hearing,
+                    input: input.to_string(),
+                },
+                &samples_to_bytes(samples),
+            )
+            .map(drop)
     }
 
     fn open_now(&self) -> Option<(Arc<Connection>, u64)> {
@@ -378,14 +427,10 @@ impl Hearing {
         if self.closed.load(Ordering::SeqCst) {
             return Ok(());
         }
-        let (connection, hearing) = self.held()?;
-        connection.call(
-            Request::Push {
-                hearing,
-                input: input.to_string(),
-            },
-            &samples_to_bytes(samples),
-        )?;
+        self.remember(input, samples);
+        if self.send(input, samples).is_err() {
+            self.send(input, samples)?;
+        }
         lock(&self.inputs).insert(input.to_string());
         Ok(())
     }
@@ -398,6 +443,7 @@ impl Hearing {
     }
 
     pub fn reset(&self, input: &str) {
+        lock(&self.recent).remove(input);
         if let Some((connection, hearing)) = self.open_now() {
             let input = input.to_string();
             let _ = connection.call(Request::Reset { hearing, input }, &[]);
@@ -406,6 +452,7 @@ impl Hearing {
 
     pub fn remove(&self, input: &str) {
         lock(&self.inputs).remove(input);
+        lock(&self.recent).remove(input);
         if let Some((connection, hearing)) = self.open_now() {
             let input = input.to_string();
             let _ = connection.call(Request::Remove { hearing, input }, &[]);
@@ -421,6 +468,7 @@ impl Hearing {
             return;
         }
         lock(&self.inputs).clear();
+        lock(&self.recent).clear();
         let open = lock(&self.slot).take().filter(|(open, _)| open.alive());
         match open {
             Some((connection, hearing)) => {

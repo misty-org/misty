@@ -1,4 +1,3 @@
-import { Check } from "lucide-react";
 import { Button, Text } from "@misty/ui";
 import type { AppRequest, AppRequestDecision } from "./api";
 
@@ -25,7 +24,7 @@ export function ApprovalActions({
           Deny
         </Button>
         <Button variant="primary" disabled={busy} onClick={() => onDecide("continue")}>
-          <Check aria-hidden="true" /> Accept and continue
+          Accept and continue
         </Button>
         {remember ? (
           <Button disabled={busy} onClick={() => onDecide("remember")}>

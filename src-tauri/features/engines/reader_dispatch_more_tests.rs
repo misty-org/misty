@@ -170,7 +170,7 @@ async fn a_question_is_held_on_the_run_until_it_settles() {
 
 #[tokio::test]
 async fn an_attempt_error_settles_the_turn_as_that_error_and_nothing_follows() {
-    let (core, _registry, collect) = core("gemini", "run-e");
+    let (core, _registry, collect) = core("agy", "run-e");
     let mut state = TurnState::new(None);
     core.dispatch_event(
         &mut state,

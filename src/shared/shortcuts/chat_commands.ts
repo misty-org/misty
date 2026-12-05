@@ -2,11 +2,11 @@ import { command } from "./factory";
 
 export const chatCommands = [
   command("app.command_palette", "Search", {
-    description: "Find chats, Space content, apps and settings, or run a command.",
+    description: "Open anything in Misty, find it, or type an address.",
     category: "Misty",
-    aliases: ["commands", "palette", "run command", "find", "search"],
-    mac: "Cmd+K",
-    windows: "Ctrl+K",
+    aliases: ["commands", "palette", "run command", "find", "search", "apps", "launcher"],
+    mac: null,
+    windows: null,
     allowInEditable: true,
     allowShadowing: true,
   }),

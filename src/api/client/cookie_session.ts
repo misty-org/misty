@@ -206,12 +206,6 @@ export async function cookieSessionFetch(
   return send();
 }
 
-export async function otherServerFetch(url: string, init: RequestInit): Promise<Response> {
-  const headers = new Headers(init.headers);
-  headers.set("X-Misty-CSRF", "1");
-  return accountFetch(url, { credentials: "include", ...init, headers });
-}
-
 async function accountFetch(input: RequestInfo | URL, init: RequestInit): Promise<Response> {
   const usesAccountCookies =
     init.credentials !== "omit" && !new Headers(init.headers).has("Authorization");

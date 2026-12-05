@@ -2,7 +2,6 @@ import { RefreshCw } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import {
   AppLogoImage,
-  BackButton,
   Button,
   Dialog,
   DialogBody,
@@ -14,7 +13,6 @@ import {
   ErrorState,
   FeatureCard,
   FeatureRow,
-  FramedBar,
   notify,
   SettingsRow,
   SettingsSection,
@@ -30,7 +28,15 @@ import {
   useConfirmDelete,
 } from "@misty/ui";
 import { exploreApps, type ExploreCatalogApp, type ExploreInstalledApps } from "./explore_apps";
-import { failureText, useCategories, wordsMatch } from "./explore_index";
+import {
+  failureText,
+  matching,
+  sortedApps,
+  useCategories,
+  usePicks,
+  wordsMatch,
+  type ExploreSort,
+} from "./explore_index";
 import { useExploreNav, type BarAction } from "./explore_view";
 import { ActionButton, SeeAll } from "./ListingRows";
 
@@ -218,6 +224,29 @@ export function FeaturedApps({ spaceId }: { spaceId: string }) {
   );
 }
 
+export function PickedApps({ spaceId }: { spaceId: string }) {
+  const apps = exploreApps().useExploreInstalledApps(spaceId);
+  const picks = usePicks() ?? [];
+  if (!apps.loaded) return null;
+  return (
+    <>
+      {picks.map((pick) => {
+        const shown = pick.apps.flatMap((id) => apps.listed.filter((app) => app.id === id));
+        if (!shown.length) return null;
+        return (
+          <StoreSection key={pick.id} title={pick.title} detail={pick.detail}>
+            <StoreTiles label={pick.title}>
+              {shown.map((app) => (
+                <AppItem key={app.id} apps={apps} app={app} />
+              ))}
+            </StoreTiles>
+          </StoreSection>
+        );
+      })}
+    </>
+  );
+}
+
 export function AppsSection({
   spaceId,
   query = "",
@@ -284,10 +313,10 @@ function AppsFailed({ apps }: { apps: ExploreInstalledApps }) {
   );
 }
 
-export function AppsPage({ spaceId }: { spaceId: string }) {
+export function AppsPage({ spaceId, sort }: { spaceId: string; sort: ExploreSort }) {
   const nav = useExploreNav();
   const apps = exploreApps().useExploreInstalledApps(spaceId);
-  const groups = useAppCategories(apps.listed);
+  const groups = useAppCategories(sortedApps(apps.listed, sort));
   if (apps.error) return <AppsFailed apps={apps} />;
   if (!apps.loaded) return <StoreSkeleton label="Apps" look="tiles" items={4} />;
   if (!apps.listed.length)
@@ -316,9 +345,19 @@ export function AppsPage({ spaceId }: { spaceId: string }) {
   );
 }
 
-export function AppCategoryPage({ spaceId, category }: { spaceId: string; category: string }) {
+export function AppCategoryPage({
+  spaceId,
+  category,
+  query,
+  sort,
+}: {
+  spaceId: string;
+  category: string;
+  query: string;
+  sort: ExploreSort;
+}) {
   const apps = exploreApps().useExploreInstalledApps(spaceId);
-  const group = useAppCategories(apps.listed).find((one) => one.id === category);
+  const group = useAppCategories(sortedApps(apps.listed, sort)).find((one) => one.id === category);
   if (apps.error) return <AppsFailed apps={apps} />;
   if (!apps.loaded) return <StoreSkeleton label="Apps" look="tiles" items={8} />;
   if (!group)
@@ -329,9 +368,14 @@ export function AppCategoryPage({ spaceId, category }: { spaceId: string; catego
         line="Misty's registry lists none in this category."
       />
     );
+  const shown = matching(group.apps, query, (app) => [app.name, app.description, app.maker]);
+  if (!shown.length)
+    return (
+      <EmptyState inline title="No results" line={`Nothing here matches “${query.trim()}”.`} />
+    );
   return (
     <StoreTiles label={group.name}>
-      {group.apps.map((app) => (
+      {shown.map((app) => (
         <AppItem key={app.id} apps={apps} app={app} />
       ))}
     </StoreTiles>
@@ -373,6 +417,21 @@ function AppSheetBody({
       title={app.name}
       maker={app.maker}
       action={<ActionButton action={action} size="md" label={app.name} />}
+      uninstall={
+        here !== undefined
+          ? {
+              onSelect: () =>
+                void confirm({
+                  title: `Uninstall ${app.name}?`,
+                  what: `${app.name} is taken off this computer. What it saved stays in each Space's Files.`,
+                  confirmLabel: "Uninstall",
+                  onConfirm: async () => {
+                    await apps.remove(app.id);
+                  },
+                }),
+            }
+          : undefined
+      }
       facts={[
         { label: "Version", value: here ?? app.version },
         { label: "Size", value: megabytes(app.size) },
@@ -416,59 +475,8 @@ function AppSheetBody({
           ]}
         />
       </StoreSheetSection>
-      {here !== undefined ? (
-        <div>
-          <Button
-            variant="danger"
-            onClick={() =>
-              void confirm({
-                title: `Remove ${app.name}?`,
-                what: `${app.name} is removed from this computer. What it saved stays in each Space's Files.`,
-                confirmLabel: "Remove",
-                onConfirm: async () => {
-                  await apps.remove(app.id);
-                },
-              })
-            }
-          >
-            Remove
-          </Button>
-        </div>
-      ) : null}
       {dialog}
       {confirmDialog}
     </StoreSheet>
-  );
-}
-
-export function AppCategoryBar({
-  spaceId,
-  category,
-  onBack,
-}: {
-  spaceId: string;
-  category: string;
-  onBack: () => void;
-}) {
-  const apps = exploreApps().useExploreInstalledApps(spaceId);
-  const categories = useCategories();
-  const group = useAppCategories(apps.listed).find((one) => one.id === category);
-  const name = categories.find((one) => one.id === category)?.name ?? category;
-  return (
-    <FramedBar
-      start={
-        <>
-          <BackButton onClick={onBack} />
-          <Text size="control" tone="bright" weight="semibold">
-            {name}
-          </Text>
-          {group ? (
-            <Text size="meta" tone="muted">
-              {group.apps.length === 1 ? "1 app" : `${group.apps.length.toLocaleString()} apps`}
-            </Text>
-          ) : null}
-        </>
-      }
-    />
   );
 }

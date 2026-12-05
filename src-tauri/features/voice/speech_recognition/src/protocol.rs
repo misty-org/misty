@@ -1,5 +1,4 @@
 use std::io::{self, Read, Write};
-use std::path::PathBuf;
 
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
 
@@ -25,10 +24,10 @@ pub enum Request {
     RecognizeFile {
         recognizer: u64,
         vad: VadSpec,
-        path: PathBuf,
+        extension: Option<String>,
     },
     DecodeFile {
-        path: PathBuf,
+        extension: Option<String>,
     },
     Resample {
         rate: i32,

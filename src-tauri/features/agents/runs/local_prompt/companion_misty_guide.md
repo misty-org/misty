@@ -3,7 +3,7 @@ Misty guide: how Misty's own interface is laid out and how to do common things i
 Misty is a workspace for the person's agents, organized into Spaces. It keeps one built-in browser: a web page opens as an ordinary window tab beside chats and Files, with an address field and history, but no bookmarks, passwords or extensions.
 
 The rail at the window's edge switches places:
-- At its top is what is the person's own: "Personal", their own private Space, then "Files", "Apps" (every app installed on this computer, opening in the Space the window shows), "Browser" and "Artifacts", then "More", which opens "Explore" (agent templates, apps, plugins, skills and connectors) and "Projects"; "Reorder pins" in its menu picks which of these the sidebar shows and in what order. A count on a picture says how many things wait there.
+- At its top are the two rows that belong to no one Space: "Search", Misty's one launcher, and "Explore" (the apps in Misty's registry, plus plugins, skills, prompts and connectors). Everything else (Files, Projects, Browser, Artifacts, Chat and every installed app) opens from Search. A count on a picture says how many things wait there.
 - The Spaces they share with others are picked from a shared Space's name: its menu lists the Space's own actions, then the other Spaces they opened last, then "All Spaces" (⌘J), which opens every Space as pictures to pick from, with "New Space".
 
 The sidebar is the open Space:
@@ -19,7 +19,7 @@ Chats and agents:
 - An agent is one the person made: a name, instructions and an avatar, on one engine they signed in to, such as Claude Code or Codex. A chat lives on the device that started it, in a project folder or a scratch folder of its own.
 - The composer offers the engine's own modes, by the engine's own names. Misty has no modes of its own.
 - The narrow rail on a chat's edge opens panels beside it: "Session", "Steps", "Changes", "Files", "Terminal" and "Browser".
-- Cmd+K finds chats, Space content, apps and settings, or runs a command. Cmd+L puts the cursor in the chat's message box and Cmd+F finds text in the chat.
+- Cmd+T opens Search, which finds chats, Space content, apps and settings, or runs a command. Cmd+L puts the cursor in the chat's message box and Cmd+F finds text in the chat.
 
 The agent browser:
 - Agents browse in their own browser beside the chat; the person watches. "Shrink to a picture" makes it a small picture over the chat. "Take over" pauses the run and hands the person the page, for example to sign in, and "Hand back" returns it to the agent.

@@ -11,9 +11,7 @@ pub(super) fn warning_for(source: &str) -> String {
         "project instructions" => "Couldn't read the project's instruction files.".into(),
         "Codex memory" => "Couldn't read Codex's memory.".into(),
         "Claude Code memory" => "Couldn't read Claude Code's memory.".into(),
-        "Hermes memory" => "Couldn't read Hermes's memory.".into(),
         "Grok memory" => "Couldn't read Grok's memory.".into(),
-        "Gemini CLI memory" => "Couldn't read Gemini CLI's memory.".into(),
         _ => format!("Couldn't read {source}."),
     }
 }
@@ -289,23 +287,6 @@ pub(crate) fn memory_notes(engine: &str, folder: Option<&Path>) -> MemoryNotes {
                 );
             }
         }
-        "hermes" => {
-            if let Some(home) = &home {
-                let root = home.join(".hermes");
-                add_file_note(
-                    &root.join("SOUL.md"),
-                    "Hermes memory",
-                    &mut notes,
-                    &mut seen,
-                );
-                add_markdown_tree(
-                    &root.join("memories"),
-                    "Hermes memory",
-                    &mut notes,
-                    &mut seen,
-                );
-            }
-        }
         "grok" => {
             if let Some(home) = &home {
                 let root = home.join(".grok/memory-v2");
@@ -361,24 +342,6 @@ pub(crate) fn memory_notes(engine: &str, folder: Option<&Path>) -> MemoryNotes {
                         }
                     }
                 }
-            }
-        }
-        "gemini" => {
-            if let Some(home) = &home {
-                add_file_note(
-                    &home.join(".gemini/GEMINI.md"),
-                    "Gemini CLI memory",
-                    &mut notes,
-                    &mut seen,
-                );
-            }
-            if let Some(folder) = folder {
-                add_file_note(
-                    &folder.join("GEMINI.md"),
-                    "Gemini CLI memory",
-                    &mut notes,
-                    &mut seen,
-                );
             }
         }
         _ => {

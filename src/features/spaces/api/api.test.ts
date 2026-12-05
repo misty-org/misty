@@ -254,11 +254,11 @@ describe("spaceRequest account isolation", () => {
     );
 
     expect(fetchMock.mock.calls[0]?.[0]).toBe(
-      "http://127.0.0.1:8081/v1/spaces/space-a/messages/message-a/reactions/%F0%9F%91%8D",
+      "https://dev-api.mistysys.com/v1/spaces/space-a/messages/message-a/reactions/%F0%9F%91%8D",
     );
     expect((fetchMock.mock.calls[0]?.[1] as RequestInit).method).toBe("PUT");
     expect(fetchMock.mock.calls[1]?.[0]).toBe(
-      "http://127.0.0.1:8081/v1/spaces/space-a/conversations/conversation-a/messages/message-a/reactions/%E2%9D%A4%EF%B8%8F",
+      "https://dev-api.mistysys.com/v1/spaces/space-a/conversations/conversation-a/messages/message-a/reactions/%E2%9D%A4%EF%B8%8F",
     );
     expect((fetchMock.mock.calls[1]?.[1] as RequestInit).method).toBe("DELETE");
   });

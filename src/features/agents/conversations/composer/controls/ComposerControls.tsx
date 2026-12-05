@@ -192,13 +192,11 @@ export function modelEffortItem(props: {
   engineName?: string;
   models?: EngineModel[];
   choices: ComposerChoices;
-  agentModel?: string;
-  agentEffort?: string;
   disabled?: boolean;
 }): ActionBarItem | null {
   const engine = props.engine;
   if (!engine || engine === mistyEngine) return null;
-  const currentId = usablePick(engine, props.models, props.choices.model || props.agentModel || "");
+  const currentId = usablePick(engine, props.models, props.choices.model || "");
   const current = modelNamed(props.models, currentId);
   const list = [...(props.models ?? [])];
   if (currentId && !current)
@@ -216,7 +214,6 @@ export function modelEffortItem(props: {
       modelId: id,
       model: byId.get(id),
       chosen: id === value ? props.choices.effort : undefined,
-      agentEffort: props.agentEffort,
     });
   const efforts = modelEfforts(engine, current);
   const effort = efforts.length ? effortFor(value) : "";

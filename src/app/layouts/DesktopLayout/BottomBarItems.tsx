@@ -198,7 +198,7 @@ export const bottomBarItems: Record<BottomBarItemId, BarItem> = {
   },
   search: {
     label: "Search",
-    description: "Opens search, the same as ⌘K.",
+    description: "Opens search, the same as ⌘T.",
     icon: Search,
     side: "end",
     Item: SearchButton,

@@ -118,38 +118,6 @@ fn no_catalog_leaves_the_items_alone() {
 }
 
 #[test]
-fn installed_gemini_extensions_are_read_from_its_folder() {
-    let dir = tempfile::Builder::new().prefix("misty-").tempdir().unwrap();
-    let gemini = dir.path().join("gemini");
-    let _env = Env::set(&[("GEMINI_CLI_HOME", &gemini)]);
-    write(
-        &gemini.join("extensions/one/gemini-extension.json"),
-        r#"{"name": "one", "description": "First"}"#,
-    );
-    write(
-        &gemini.join("extensions/one/.gemini-extension-install.json"),
-        r#"{"source": "https://github.com/a/one"}"#,
-    );
-    write(
-        &gemini.join("extensions/bad/gemini-extension.json"),
-        r#"{"name": "../bad"}"#,
-    );
-    write(&gemini.join("extensions/broken/gemini-extension.json"), "{");
-    let found = installed_extensions("gemini");
-    assert_eq!(found.len(), 1);
-    assert_eq!(
-        (
-            found[0].name.as_str(),
-            found[0].description.as_str(),
-            found[0].source.as_deref()
-        ),
-        ("one", "First", Some("https://github.com/a/one"))
-    );
-    std::fs::remove_dir_all(&gemini).unwrap();
-    assert!(installed_extensions("gemini").is_empty());
-}
-
-#[test]
 fn repositories_and_folders_must_be_plain() {
     assert!(valid_repo("org/name.js"));
     for bad in ["org", "org/name/x", "/name", "org/na me", ""] {

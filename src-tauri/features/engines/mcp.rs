@@ -31,8 +31,8 @@ use crate::agents::run_control::local_tools::AppToolHost;
 #[path = "mcp_tools.rs"]
 mod tools;
 
+pub(crate) use tools::names_misty_tool;
 use tools::*;
-pub(crate) use tools::{is_misty_wire_name, names_misty_tool};
 pub(super) use tools::{result_content, tool_error};
 
 const CATALOG: &str = include_str!("../agents/runs/local_prompt/catalog.json");

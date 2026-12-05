@@ -29,12 +29,10 @@ export function effectiveEffort(input: {
   modelId: string;
   model?: EngineModel;
   chosen?: string;
-  agentEffort?: string;
 }): string {
   return pickEffort(modelEfforts(input.engine, input.model), [
     input.chosen,
     rememberedEffort(input.engine, input.model?.id ?? input.modelId),
-    input.agentEffort,
     input.model?.defaultEffort,
   ]);
 }

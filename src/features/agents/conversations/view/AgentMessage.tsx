@@ -234,7 +234,7 @@ function AgentMessageView(props: AgentMessageProps) {
               <LiveStatus
                 phrase={status.phrase}
                 waiting={status.waiting}
-                startedAt={message.createdAt}
+                since={status.since}
                 tokens={message.usage?.output}
                 output={runningOutput(progress)}
               />

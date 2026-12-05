@@ -233,9 +233,9 @@ function DmChat({ tab, dm }: { tab: WorkspaceView; dm: DirectConversation }) {
           group,
           readOnly: dm.read_only,
           face: group ? (
-            <GroupFace dm={dm} />
+            <GroupFace dm={dm} size="xs" />
           ) : other ? (
-            <DmFace person={other} size="sm" />
+            <DmFace person={other} size="xs" />
           ) : undefined,
           welcome: <DmWelcome dm={dm} name={name} other={other} />,
           members: other ? (

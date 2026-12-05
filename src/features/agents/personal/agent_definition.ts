@@ -16,9 +16,13 @@ export function definitionOf(agent: AgentProfileInput): Omit<SpaceAgentDefinitio
     avatar: agent.avatar ?? {},
     voice_id: agent.voice ?? "",
     engine_id: agent.engine ?? "",
-    engine_model: agent.engine_model ?? "",
-    reasoning_effort: agent.reasoning_effort ?? "",
+    engine_model: "",
+    reasoning_effort: "",
     origin: agent.origin ?? "",
+    skills: agent.skills ?? [],
+    plugins: agent.plugins ?? [],
+    mcp_servers: agent.mcp_servers ?? [],
+    connectors: agent.connectors ?? [],
   };
 }
 
@@ -42,9 +46,13 @@ function definitionFromSpace(server: SpaceAgent): AgentDefinition {
     avatar: server.avatar as AgentProfile["avatar"],
     voice: optional(server.voice_id),
     engine: optional(server.engine_id),
-    engine_model: optional(server.engine_model),
-    reasoning_effort: server.reasoning_effort,
+    engine_model: undefined,
+    reasoning_effort: "",
     origin: optional(server.origin),
+    skills: server.skills,
+    plugins: server.plugins,
+    mcp_servers: server.mcp_servers,
+    connectors: server.connectors,
   };
 }
 

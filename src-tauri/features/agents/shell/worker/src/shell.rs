@@ -100,3 +100,45 @@ pub fn run(args: &[OsString]) -> i32 {
         }
     }
 }
+
+fn null_input() -> std::io::Result<std::fs::File> {
+    std::fs::File::open(if cfg!(windows) { "NUL" } else { "/dev/null" })
+}
+
+async fn run_with(
+    command: String,
+    stdout: std::io::PipeWriter,
+    stderr: std::io::PipeWriter,
+) -> Result<i32, brush_core::Error> {
+    let mut shell = Shell::builder()
+        .default_builtins(BuiltinSet::BashMode)
+        .profile(ProfileLoadBehavior::Skip)
+        .rc(RcLoadBehavior::Skip)
+        .shell_name("sh".to_owned())
+        .command_string_mode(true)
+        .build()
+        .await?;
+    let files = shell.open_files_mut();
+    files.set_fd(0, null_input()?.into());
+    files.set_fd(1, stdout.into());
+    files.set_fd(2, stderr.into());
+    let result = shell.run_dash_c_command(command).await?;
+    Ok(i32::from(u8::from(result.exit_code)))
+}
+
+pub fn run_command(
+    command: String,
+    stdout: std::io::PipeWriter,
+    stderr: std::io::PipeWriter,
+) -> i32 {
+    let runtime = match tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+    {
+        Ok(runtime) => runtime,
+        Err(_) => return 1,
+    };
+    runtime
+        .block_on(run_with(command, stdout, stderr))
+        .unwrap_or(1)
+}

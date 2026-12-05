@@ -1,7 +1,9 @@
 import { RefreshCw } from "lucide-react";
 import { useModelStore, type ModelView } from "@/features/models";
 import { ErrorState, StoreCard, StoreCards, StoreSection, StoreSkeleton, Text } from "@misty/ui";
-import { useExploreNav } from "./explore_view";
+import { matching } from "./explore_index";
+import { useExploreNav, useExploreQuery } from "./explore_view";
+import { NoMatches } from "./NoMatches";
 import {
   inUseFirst,
   modelAction,
@@ -56,13 +58,18 @@ function ModelsFailed({ error }: { error: string }) {
 }
 
 export function ModelsPage() {
-  const { models, error } = useExploreModels();
+  const query = useExploreQuery();
+  const { models: all, error } = useExploreModels();
+  const models = all
+    ? matching(all, query, (model) => [model.name, model.maker, model.description])
+    : null;
   if (!models)
     return error ? (
       <ModelsFailed error={error} />
     ) : (
       <StoreSkeleton label="Models" look="cards" items={2} />
     );
+  if (query.trim() && !models.length) return <NoMatches query={query} />;
   return (
     <>
       {modelGroups.map(({ group, title }) => {
@@ -86,8 +93,13 @@ export function ModelsPage() {
 }
 
 export function HeldModels() {
+  const query = useExploreQuery();
   const { models } = useExploreModels();
-  const held = inUseFirst((models ?? []).filter((model) => model.installed));
+  const held = matching(
+    inUseFirst((models ?? []).filter((model) => model.installed)),
+    query,
+    (model) => [model.name, model.maker, model.description],
+  );
   if (!held.length) return null;
   return (
     <StoreSection title="Models">

@@ -68,15 +68,7 @@ impl InstallRoot {
 
     pub fn program_dirs(&self, engine: &str) -> Vec<PathBuf> {
         let dir = self.engine_dir(engine);
-        let mut dirs = vec![dir.join("bin"), dir.join("node_modules").join(".bin")];
-        if engine == "hermes" {
-            dirs.push(self.checkout_dir(engine).join(".hermes").join("bin"));
-        }
-        dirs
-    }
-
-    pub fn checkout_dir(&self, engine: &str) -> PathBuf {
-        self.engine_dir(engine).join(format!("{engine}-agent"))
+        vec![dir.join("bin"), dir.join("node_modules").join(".bin")]
     }
 
     pub fn node_dir(&self) -> PathBuf {

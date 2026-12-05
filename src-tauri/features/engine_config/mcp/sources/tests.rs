@@ -58,15 +58,12 @@ fn every_declared_source_is_registered_and_consistent() {
 
 #[test]
 fn json_entries_read_transport_state_and_redact_url() {
-    let cases = [
-        ("kimi", "mcp.json", "kimi_user", r#""enabled":false"#),
-        (
-            "agy-user",
-            "mcp_config.json",
-            "agy_user",
-            r#""disabled":true"#,
-        ),
-    ];
+    let cases = [(
+        "agy-user",
+        "mcp_config.json",
+        "agy_user",
+        r#""disabled":true"#,
+    )];
     for (tag, file, id, off) in cases {
         let scratch = Scratch::new(tag);
         let path = scratch.path().join(file);
@@ -201,8 +198,6 @@ fn grok_toggle_updates_field_and_keeps_comments() {
 
 #[test]
 fn readonly_sources_refuse_writes() {
-    let error = write_enabled("kimi_user", "alpha", false, "", None).unwrap_err();
-    assert_eq!(error.code, "readonly");
     let error = write_enabled("agy_user", "alpha", false, "", None).unwrap_err();
     assert_eq!(error.code, "readonly");
     let error = write_enabled("agy_project", "alpha", false, "", None).unwrap_err();
@@ -245,7 +240,6 @@ fn malformed_files_surface_a_source_error_not_a_panic() {
     let json_path = scratch.path().join("mcp.json");
     std::fs::write(&json_path, "{not json").unwrap();
     assert!(read_json_source(source("agy_user"), &json_path).is_err());
-    assert!(read_json_source(source("kimi_user"), &json_path).is_err());
 }
 
 #[test]
@@ -263,13 +257,6 @@ fn candidate_paths_follow_cli_homes() {
             .join("mcp_config.json")
     );
     std::env::remove_var("ANTIGRAVITY_HOME");
-    std::env::set_var("KIMI_CODE_HOME", scratch.path().join("kimi"));
-    let kimi = candidate_paths("kimi_user", None);
-    assert_eq!(kimi[0], scratch.path().join("kimi").join("mcp.json"));
-    std::env::remove_var("KIMI_CODE_HOME");
-    let local = candidate_paths("kimi_local", Some("/ws"));
-    assert_eq!(local[0], Path::new("/ws/.kimi-code/mcp.json"));
-    assert!(candidate_paths("kimi_local", None).is_empty());
     let project = candidate_paths("agy_project", Some("/ws"));
     assert_eq!(project[0], Path::new("/ws/.agents/mcp_config.json"));
     assert!(candidate_paths("agy_project", None).is_empty());

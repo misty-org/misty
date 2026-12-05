@@ -56,6 +56,7 @@ pub use menus::menu_commands::*;
 pub(crate) use pages::account_views::*;
 pub use pages::create::*;
 use pages::create_probes::*;
+pub use pages::preview_pages::*;
 use pages::title_probe::*;
 pub use pages::view_close::*;
 pub use pages::view_ops::*;

@@ -73,6 +73,9 @@ impl Engine for AgyEngine {
     fn supports_mcp(&self) -> bool {
         true
     }
+    fn supports_web_search(&self) -> bool {
+        true
+    }
 
     fn modes(&self) -> &'static [super::modes::EngineMode] {
         use super::modes::{mode, ModeKind::*};

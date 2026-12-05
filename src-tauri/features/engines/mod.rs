@@ -1,6 +1,6 @@
 // Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong), src-tauri/src/engine/mod.rs.
-//! Outside agent engines: Claude Code, Codex, and Antigravity, Kimi, Grok, MiniMax, Qoder,
-//! Hermes, Gemini CLI and Qwen Code over the Agent Client Protocol. Each is a program the person
+//! Outside agent engines: Claude Code, Codex, and Antigravity and Grok over the Agent Client
+//! Protocol. Each is a program the person
 //! installed and signed in to; Misty starts it in a linked folder and turns what it reports into
 //! the same run events Misty's own agent produces, so one chat shows them all. Misty holds none of
 //! their keys and never reads or reuses their sign-in.
@@ -39,28 +39,18 @@ mod events;
 mod fake_acp;
 pub mod folder_grant;
 pub(crate) mod gate;
-pub mod gemini;
 pub mod grok;
 mod grok_plan;
-pub mod hermes;
-pub mod history;
-pub mod history_commands;
 pub mod images;
 #[cfg(windows)]
 pub(crate) mod job;
-pub mod kimi;
-mod kimi_acp;
 pub(crate) mod mcp;
-pub mod minimax;
-mod minimax_acp;
 pub mod models;
 pub mod modes;
 pub mod multirun;
 pub mod open_in_code;
 pub mod plan_review;
 pub mod project_clones;
-pub mod qoder;
-mod qoder_session;
 mod reader;
 pub(crate) mod recall;
 mod registry;
@@ -74,6 +64,7 @@ pub mod support;
 #[cfg(all(test, unix))]
 mod test_support;
 pub mod thread_turns;
+pub(crate) mod transcripts;
 pub mod turn;
 mod warm;
 pub(crate) mod warm_up;
@@ -266,18 +257,7 @@ pub fn engine_by_id(id: &str) -> Option<Box<dyn Engine>> {
         "claude" => Some(Box::new(claude::ClaudeEngine::new())),
         "codex" => Some(Box::new(codex::CodexEngine)),
         "agy" => Some(Box::new(agy::AgyEngine)),
-        "kimi" => Some(Box::new(kimi::KimiEngine)),
-        "hermes" => Some(Box::new(hermes::HermesEngine)),
-        "minimax" => Some(Box::new(minimax::MiniMaxEngine)),
         "grok" => Some(Box::new(grok::GrokEngine)),
-        "qoder" => Some(Box::new(qoder::QoderEngine::new(
-            qoder::QoderDistribution::Global,
-        ))),
-        "qoder-cn" => Some(Box::new(qoder::QoderEngine::new(
-            qoder::QoderDistribution::Cn,
-        ))),
-        "gemini" => Some(Box::new(gemini::gemini())),
-        "qwen" => Some(Box::new(gemini::qwen())),
         _ => None,
     }
 }
@@ -363,12 +343,7 @@ fn codex_bin_from_home(
         .then(|| resolve::resolve_launchable_cli_binary(&candidate.to_string_lossy()))
 }
 pub(crate) fn cli_binary_name(engine_id: &str) -> &str {
-    match engine_id {
-        "qoder" => qoder::QoderDistribution::Global.cli_name(),
-        "qoder-cn" => qoder::QoderDistribution::Cn.cli_name(),
-        "minimax" => "mcode",
-        _ => engine_id,
-    }
+    engine_id
 }
 #[allow(
     clippy::disallowed_methods,
@@ -502,14 +477,7 @@ pub fn engine_name(id: &str) -> &'static str {
         "claude" => "Claude Code",
         "codex" => "Codex",
         "agy" => "Antigravity",
-        "gemini" => "Gemini CLI",
-        "qwen" => "Qwen Code",
-        "kimi" => "Kimi CLI",
         "grok" => "Grok CLI",
-        "minimax" => "MiniMax Code",
-        "qoder" => "Qoder CLI",
-        "qoder-cn" => "Qoder CLI (China)",
-        "hermes" => "Hermes Agent",
         _ => "Engine",
     }
 }
@@ -597,33 +565,14 @@ pub fn start(app: &tauri::App) {
             return;
         }
     };
-    tauri::Manager::manage(app, state.clone());
-    let store = tauri::Manager::state::<crate::app::runtime::MistyRuntime>(app)
-        .environment
-        .store();
+    tauri::Manager::manage(app, state);
     crate::app::first_draw::after_first_draw(move || {
         tauri::async_runtime::spawn_blocking(move || {
             sweep_staging_dirs();
             images::sweep_pasted_images();
             run_prompt::sweep_attached_files();
-            for folder in store::all_folders(&store).unwrap_or_default() {
-                folder_linked(&folder.to_string_lossy());
-            }
-            history::scanner::spawn_scan(Arc::clone(&state.db), Arc::clone(&state.sink));
         });
     });
-}
-
-#[allow(
-    clippy::disallowed_methods,
-    reason = "checks the person's project folder, which may not be granted yet when Misty starts"
-)]
-pub fn folder_linked(folder: &str) {
-    if let Some(state) = support::state() {
-        if std::path::Path::new(folder).is_dir() {
-            let _ = history::reader::add_workspace_inner(&state.db, &state.sink, folder);
-        }
-    }
 }
 
 pub async fn shutdown() {
@@ -635,21 +584,6 @@ pub async fn shutdown() {
 }
 
 const MAX_CONCURRENT_RUNS: usize = 64;
-fn ensure_plan_approval(
-    engine: &str,
-    engine_impl: &dyn Engine,
-    permission: Option<&str>,
-) -> Result<(), String> {
-    if permission == Some("plan") {
-        if let PlanApproval::Unavailable { reason } = engine_impl.plan_approval() {
-            return Err(format!(
-                "engine {engine} cannot run a human-approved plan: {reason}"
-            ));
-        }
-    }
-    Ok(())
-}
-
 struct Launch {
     comparison_model: Option<Option<String>>,
     channel: u64,
@@ -676,7 +610,6 @@ fn prepare_launch(
 ) -> Result<Launch, String> {
     let engine_impl = engine_by_id(engine).ok_or_else(|| format!("unknown engine: {engine}"))?;
     crate::engines::support::config::ensure_engine_enabled(engine)?;
-    ensure_plan_approval(engine, engine_impl.as_ref(), permission.as_deref())?;
     if permission.as_deref() == Some("bypass")
         && !engine_impl.supported_permissions().contains(&"bypass")
     {
@@ -788,7 +721,6 @@ fn prepare_launch(
         ("codex", Some(provider)) => {
             codex::apply_channel(&mut built.command, provider, &channel_env, &req)
         }
-        ("kimi", Some(_)) => kimi::apply_channel(&mut built.command, &channel_env, &req),
         ("grok", Some(provider)) => grok::isolate_channel(&mut built, provider, &req),
         _ => Ok(()),
     };
@@ -1276,13 +1208,7 @@ async fn send_host_stream(
     };
     let resume_session_id = launch.req.session_id.clone();
     let task = match engine.as_str() {
-        "qoder" | "qoder-cn" => tokio::spawn(qoder_session::run_acp_turn(
-            core, launch.req, launch.bin, killed, pid,
-        )),
-        "grok" | "kimi" | "gemini" | "qwen" | "hermes" | "agy" => tokio::spawn(
-            acp_turn::run_acp_turn(core, launch.req, launch.built, killed, pid),
-        ),
-        "minimax" => tokio::spawn(minimax_acp::run_acp_turn(
+        "grok" | "agy" => tokio::spawn(acp_turn::run_acp_turn(
             core,
             launch.req,
             launch.built,
@@ -1322,17 +1248,6 @@ pub async fn answer_question(
         .get(&request_id)
         .cloned()
         .ok_or_else(|| "question is no longer pending".to_string())?;
-    if let Some(context) = input.get("kimiAcp") {
-        let frame = kimi_acp::answer_frame(context, answers.as_ref())?;
-        state
-            .processes
-            .write_line(&session_id, frame.to_string())
-            .await?;
-        if let Ok(mut questions) = entry.questions.lock() {
-            questions.remove(&request_id);
-        }
-        return Ok(());
-    }
     if let Some(acp) = input.get("acp") {
         let frame = acp_turn::answer_frame(acp, answers.as_ref())?;
         state
@@ -1643,7 +1558,7 @@ mod permission_tests {
     #[test]
     fn tool_constraint_support_is_explicit() {
         assert!(engine_by_id("claude").unwrap().supports_tool_constraints());
-        for id in ["codex", "agy", "grok", "kimi"] {
+        for id in ["codex", "agy", "grok"] {
             assert!(
                 !engine_by_id(id).unwrap().supports_tool_constraints(),
                 "{id}"
@@ -1736,36 +1651,6 @@ mod permission_tests {
                 engine.supported_permissions().contains(&"plan"),
                 "{id} picker must offer plan"
             );
-            assert!(
-                ensure_plan_approval(&id, engine.as_ref(), Some("plan")).is_ok(),
-                "{id} plan request must pass the gate"
-            );
-            assert!(ensure_plan_approval(&id, engine.as_ref(), Some("auto")).is_ok());
-        }
-
-        let unavailable: Vec<Box<dyn Engine>> = vec![
-            Box::new(qoder::QoderEngine::new(qoder::QoderDistribution::Global)),
-            Box::new(qoder::QoderEngine::new(qoder::QoderDistribution::Cn)),
-        ];
-        for engine in unavailable {
-            let id = engine.id().to_string();
-            assert!(
-                matches!(engine.plan_approval(), PlanApproval::Unavailable { .. }),
-                "{id} must stay fail-closed until its adapter is proven"
-            );
-            assert!(
-                !engine.supported_permissions().contains(&"plan"),
-                "{id} picker must not offer plan"
-            );
-            let refusal = ensure_plan_approval(&id, engine.as_ref(), Some("plan"));
-            let Err(message) = refusal else {
-                panic!("{id} plan request must be refused before spawn");
-            };
-            assert!(
-                message.contains("cannot run a human-approved plan"),
-                "{message}"
-            );
-            assert!(ensure_plan_approval(&id, engine.as_ref(), Some("auto")).is_ok());
         }
     }
 
@@ -2403,7 +2288,7 @@ mod plain_choice_tests {
         for name in [
             "gemini-2.5-pro",
             "claude-opus-4[1m]",
-            "qwen3-coder:30b",
+            "grok-code-fast-1:beta",
             "openai/gpt-5",
             "high",
         ] {

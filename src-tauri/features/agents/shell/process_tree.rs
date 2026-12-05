@@ -83,6 +83,12 @@ impl Tree {
         Self { seen, task }
     }
 
+    pub fn release(self) {
+        if let Ok(mut seen) = self.seen.lock() {
+            seen.clear();
+        }
+    }
+
     pub fn kill_all(&self) {
         let seen: Vec<(i32, (u64, u64))> = self
             .seen

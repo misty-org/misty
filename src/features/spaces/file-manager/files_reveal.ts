@@ -17,14 +17,17 @@ export function openFilesPage() {
   if (view.route !== FILES_ROUTE) workspace.updateViewRoute(view.id, FILES_ROUTE, true);
 }
 
+export function revealInFiles(path: string) {
+  useFilesReveal.setState({ path, at: Date.now() });
+  openFilesPage();
+}
+
 let stop: (() => void) | null = null;
 
 export function startFilesReveal(): () => void {
   stop?.();
   stop = onFilesEvent<{ path: string }>(fileEvents.reveal, ({ path }) => {
-    if (!path) return;
-    useFilesReveal.setState({ path, at: Date.now() });
-    openFilesPage();
+    if (path) revealInFiles(path);
   });
   return () => {
     stop?.();

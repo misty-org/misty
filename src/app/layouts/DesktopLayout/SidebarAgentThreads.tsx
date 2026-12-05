@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
+import type { ComponentPropsWithRef } from "react";
 import { foldAgentThreads, openAgentThreads, useOpenAgentThreads } from "./open_agent_threads";
 import {
   Archive,
@@ -18,10 +19,9 @@ import {
   setChatsArchived,
   setChatsPinned,
   useChatFolders,
+  useAgentCallDrag,
   useMistyStore,
-  useOthersThreads,
   type ChatStatus,
-  type SharedThread,
 } from "@/features/agents";
 import type { AgentProfile } from "@/shared/schemas";
 import {
@@ -39,11 +39,11 @@ import {
   RowActions,
   RowTools,
   StateMark,
-  Tooltip,
   useConfirmDelete,
 } from "@misty/ui";
 import { attentionByAgent } from "./attention";
 import { faceSlotClass } from "./styles";
+import { useThreadSelection } from "./thread_selection";
 import type { SidebarChat } from "./sidebar_types";
 
 const rank: Record<string, number> = { working: 3, "needs-you": 2, failed: 1 };
@@ -59,9 +59,6 @@ const stateLabel = (status: ChatStatus | undefined) =>
       : status === "failed"
         ? "Failed"
         : "";
-
-const sharedStatus = (state: SharedThread["state"]): ChatStatus | undefined =>
-  state === "working" ? "working" : state === "needs-you" ? "needs-you" : undefined;
 
 function ThreadMark({ status, unread }: { status?: ChatStatus; unread?: boolean }) {
   const label = stateLabel(status);
@@ -100,13 +97,11 @@ export function SidebarAgentThreads({
   statuses,
   here,
   tabbed = [],
-  spaceId,
-  accountId,
   onOpen,
   onNewThread,
   onOpenThread,
-  onOpenShared,
   onClose,
+  profileOnly = false,
   children,
 }: {
   agents: AgentProfile[];
@@ -114,13 +109,11 @@ export function SidebarAgentThreads({
   statuses: Record<string, ChatStatus>;
   here: SidebarAgentPlace;
   tabbed?: string[];
-  spaceId: string;
-  accountId: string;
   onOpen(agent: AgentProfile): void;
   onNewThread(agent: AgentProfile): void;
   onOpenThread(agent: AgentProfile, conversationId: string): void;
-  onOpenShared(agent: AgentProfile, threadId: string): void;
   onClose?(agent: AgentProfile): void;
+  profileOnly?: boolean;
   children?: ReactNode;
 }) {
   const rows = useMemo(() => {
@@ -154,17 +147,18 @@ export function SidebarAgentThreads({
       {rows.map(({ agent, status, attention }) => {
         const isHere = here.agent === agent.id;
         const onThread = isHere && Boolean(here.conversation || here.thread);
-        const expanded = open.includes(agent.id);
+        const expanded = !profileOnly && open.includes(agent.id);
         return (
-          <div key={agent.id} className="flex flex-col gap-0.5">
+          <div key={agent.id} className="flex flex-col">
             <AgentRowMenu onClose={onClose ? () => onClose(agent) : undefined}>
-              <div className="group/row relative">
+              <AgentDragRow agent={agent}>
                 <NavRow
                   face
                   current={isHere && !onThread}
                   aria-expanded={expanded}
                   aria-busy={status === "working" || undefined}
                   onClick={() => {
+                    if (profileOnly) return onOpen(agent);
                     if (expanded) return foldAgentThreads(agent.id);
                     openAgentThreads(agent.id);
                     onOpen(agent);
@@ -189,16 +183,18 @@ export function SidebarAgentThreads({
                   )}
                 </NavRow>
                 <RowTools reveal="cover" ground="chrome">
-                  <IconButton label="New thread" onClick={() => onNewThread(agent)}>
-                    <SquarePen />
-                  </IconButton>
+                  {profileOnly ? null : (
+                    <IconButton label="New thread" onClick={() => onNewThread(agent)}>
+                      <SquarePen />
+                    </IconButton>
+                  )}
                   {onClose ? (
                     <IconButton label="Close conversation" onClick={() => onClose(agent)}>
                       <X />
                     </IconButton>
                   ) : null}
                 </RowTools>
-              </div>
+              </AgentDragRow>
             </AgentRowMenu>
             {expanded ? (
               <AgentThreadRows
@@ -206,11 +202,8 @@ export function SidebarAgentThreads({
                 chats={chats}
                 statuses={statuses}
                 here={here}
-                spaceId={spaceId}
-                accountId={accountId}
                 onOpenAgent={onOpen}
                 onOpenThread={onOpenThread}
-                onOpenShared={onOpenShared}
               />
             ) : null}
           </div>
@@ -220,34 +213,47 @@ export function SidebarAgentThreads({
   );
 }
 
+function AgentDragRow({
+  agent,
+  onPointerDown,
+  ...rest
+}: { agent: AgentProfile } & ComponentPropsWithRef<"div">) {
+  const drag = useAgentCallDrag(agent.id, agent.name);
+  return (
+    <div
+      {...rest}
+      className="group/row relative"
+      onPointerDown={(event) => {
+        onPointerDown?.(event);
+        drag(event);
+      }}
+    />
+  );
+}
+
 function AgentThreadRows({
   agent,
   chats,
   statuses,
   here,
-  spaceId,
-  accountId,
   onOpenAgent,
   onOpenThread,
-  onOpenShared,
 }: {
   agent: AgentProfile;
   chats: SidebarChat[];
   statuses: Record<string, ChatStatus>;
   here: SidebarAgentPlace;
-  spaceId: string;
-  accountId: string;
   onOpenAgent(agent: AgentProfile): void;
   onOpenThread(agent: AgentProfile, conversationId: string): void;
-  onOpenShared(agent: AgentProfile, threadId: string): void;
 }) {
   const [all, setAll] = useState(false);
   const [renaming, setRenaming] = useState<SidebarChat | null>(null);
   const renameConversation = useMistyStore((state) => state.renameConversation);
   const deleteConversation = useMistyStore((state) => state.deleteConversation);
   const { confirm, dialog } = useConfirmDelete();
-  const [selected, setSelected] = useState<string[]>([]);
-  const anchor = useRef<string | null>(null);
+  const selected = useThreadSelection((state) => state.selected);
+  const select = useThreadSelection((state) => state.select);
+  const drop = useThreadSelection((state) => state.drop);
   const openThread = !here.thread ? here.conversation : null;
   const remove = (targets: SidebarChat[]) =>
     void confirm({
@@ -267,12 +273,11 @@ function AgentThreadRows({
             gone.push(chat.id);
           }
         } finally {
-          setSelected((known) => known.filter((id) => !gone.includes(id)));
+          drop(gone);
           if (openThread && gone.includes(openThread)) onOpenAgent(agent);
         }
       },
     });
-  const others = useOthersThreads(spaceId, agent.id, accountId);
   const projectChats = useChatFolders((state) => state.projectChats);
   useEffect(() => {
     if (!projectChats)
@@ -306,9 +311,8 @@ function AgentThreadRows({
       })),
     ];
   }, [own, projectChats]);
-  const theirs = others.others ?? [];
   const mineCount = groups.reduce((sum, group) => sum + group.chats.length, 0);
-  const count = mineCount + theirs.length;
+  const count = mineCount;
   const cut = !all && count > firstThreads;
   let room = cut ? firstThreads : Infinity;
   const shownGroups = groups
@@ -318,25 +322,36 @@ function AgentThreadRows({
       return { ...group, chats: shown };
     })
     .filter((group) => group.chats.length);
-  const shownTheirs = cut ? theirs.slice(0, Math.max(0, room)) : theirs;
   const shown = [
     ...shownGroups.flatMap((group) => group.chats.map((chat) => chat.id)),
     ...(showArchived ? archived.map((chat) => chat.id) : []),
   ];
-  const picks = selected.filter((id) => shown.includes(id));
+  const hidden = own.filter((chat) => !shown.includes(chat.id)).map((chat) => chat.id);
+  const hiddenKey = hidden.join(",");
+  useEffect(() => {
+    if (hiddenKey) drop(hiddenKey.split(","));
+  }, [hiddenKey, drop]);
+  const ownKey = own.map((chat) => chat.id).join(",");
+  const ownIds = useRef(ownKey);
+  useEffect(() => {
+    ownIds.current = ownKey;
+  }, [ownKey]);
+  useEffect(() => () => drop(ownIds.current.split(",")), [drop]);
+  const picks = selected.filter((id) => chats.some((chat) => chat.id === id));
   const statusOf = (chat: SidebarChat): ChatStatus | undefined => statuses[chat.id];
   const pick = (id: string, event: MouseEvent) => {
     if (event.shiftKey) {
-      const from = shown.indexOf(anchor.current ?? openThread ?? id);
+      const anchor = useThreadSelection.getState().anchor;
+      const from = shown.indexOf(anchor ?? openThread ?? id);
       const to = shown.indexOf(id);
       if (from >= 0 && to >= 0) {
-        setSelected(shown.slice(Math.min(from, to), Math.max(from, to) + 1));
+        const range = shown.slice(Math.min(from, to), Math.max(from, to) + 1);
+        select([...picks.filter((known) => !shown.includes(known)), ...range]);
         return;
       }
     }
-    anchor.current = id;
     const start = picks.length ? picks : openThread && openThread !== id ? [openThread] : [];
-    setSelected(start.includes(id) ? start.filter((known) => known !== id) : [...start, id]);
+    select(start.includes(id) ? start.filter((known) => known !== id) : [...start, id], id);
   };
   const threadRow = (chat: SidebarChat) => {
     const picked = openThread === chat.id;
@@ -344,7 +359,7 @@ function AgentThreadRows({
     const unread = isChatUnread(chat);
     const ids = picks.includes(chat.id) && picks.length > 1 ? picks : [chat.id];
     const many = ids.length > 1;
-    const targets = own.filter((item) => ids.includes(item.id));
+    const targets = chats.filter((item) => ids.includes(item.id));
     const working = targets.some((item) => statusOf(item) === "working");
     const allPinned = targets.every((item) => item.pinnedAt);
     const count = many ? ` ${ids.length} threads` : "";
@@ -360,8 +375,7 @@ function AgentThreadRows({
               pick(chat.id, event);
               return;
             }
-            setSelected([]);
-            anchor.current = chat.id;
+            select([], chat.id);
             onOpenThread(agent, chat.id);
           }}
         >
@@ -380,7 +394,7 @@ function AgentThreadRows({
                     label={`Unarchive${count}`}
                     onSelect={() => {
                       setChatsArchived(ids, false);
-                      setSelected([]);
+                      select([]);
                     }}
                   />
                 ) : (
@@ -413,7 +427,7 @@ function AgentThreadRows({
                     reason="Stop the reply first"
                     onSelect={() => {
                       setChatsArchived(ids, true);
-                      setSelected([]);
+                      select([]);
                     }}
                   />
                 )}
@@ -437,33 +451,15 @@ function AgentThreadRows({
       <NavBranch
         under="face"
         onKeyDown={(event) => {
-          if (event.key === "Escape" && picks.length) setSelected([]);
+          if (event.key === "Escape" && picks.length) select([]);
         }}
       >
         {shownGroups.map((group) => (
-          <div key={group.key} className="flex flex-col gap-0.5">
+          <div key={group.key} className="flex flex-col gap-1.5">
             {group.name ? <NavGroupHeading name={group.name} className="pl-10" /> : null}
             {group.chats.map(threadRow)}
           </div>
         ))}
-        {shownTheirs.map((thread) => {
-          const picked = here.thread === thread.id;
-          return (
-            <Tooltip key={thread.id} content={`${thread.owner_name}'s thread`}>
-              <NavRow
-                nested="face"
-                hover="fill"
-                current={picked}
-                onClick={() => onOpenShared(agent, thread.id)}
-              >
-                <NavRowLabel bright={picked} className="min-w-0 flex-1">
-                  {thread.title || "Thread"}
-                </NavRowLabel>
-                <ThreadMark status={sharedStatus(thread.state)} />
-              </NavRow>
-            </Tooltip>
-          );
-        })}
         {count > firstThreads ? (
           <div key="more" className="pl-10">
             <DisclosureButton open={all} onClick={() => setAll((value) => !value)}>
@@ -472,7 +468,7 @@ function AgentThreadRows({
           </div>
         ) : null}
         {archived.length ? (
-          <div key="archived" className="flex flex-col gap-0.5">
+          <div key="archived" className="flex flex-col gap-1.5">
             <NavGroupHeading
               name={`${archived.length} archived`}
               collapsible={{ open: showArchived, onToggle: () => setShowArchived((open) => !open) }}

@@ -198,7 +198,7 @@ export function ProjectsHome({
               {greeting(now)}
             </Text>
           </span>
-          <Button variant="primary" icon={Plus} onClick={live.length ? onNewTask : onNewProject}>
+          <Button variant="primary" onClick={live.length ? onNewTask : onNewProject}>
             {live.length ? "New task" : "New project"}
           </Button>
         </header>

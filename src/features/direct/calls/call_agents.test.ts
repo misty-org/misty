@@ -62,6 +62,10 @@ vi.mock("@/features/voice", async () => ({
   renderSpeech: voice.renderSpeech,
   warmVoiceModel: voice.warmVoiceModel,
   matchVocative: (await import("@/features/voice/vocative")).matchVocative,
+  useSavedInputDevice: Object.assign(
+    (select: (state: { value: string }) => unknown) => select({ value: "" }),
+    { getState: () => ({ value: "" }) },
+  ),
 }));
 
 const hearing = vi.hoisted(() => ({
@@ -114,12 +118,17 @@ class FakeRoom extends EventEmitter {
   peers: FakeRoom[] = [];
   remoteParticipants = new Map<
     string,
-    { identity: string; getTrackPublication(source: Track.Source): unknown }
+    {
+      identity: string;
+      getTrackPublication(source: Track.Source): unknown;
+      trackPublications: Map<string, unknown>;
+    }
   >();
   mic?: FakeTrack;
   localParticipant: {
     identity: string;
     getTrackPublication(source: Track.Source): { track?: FakeTrack } | undefined;
+    trackPublications: Map<string, unknown>;
     publishData: ReturnType<typeof vi.fn>;
   };
 
@@ -129,6 +138,7 @@ class FakeRoom extends EventEmitter {
       identity,
       getTrackPublication: (source) =>
         source === Track.Source.Microphone && this.mic ? { track: this.mic } : undefined,
+      trackPublications: new Map(),
       publishData: vi.fn(
         async (
           payload: Uint8Array,
@@ -150,6 +160,7 @@ class FakeRoom extends EventEmitter {
       identity,
       getTrackPublication: (source: Track.Source) =>
         source === Track.Source.Microphone && mic ? { track: mic } : undefined,
+      trackPublications: new Map<string, unknown>(),
     };
     this.remoteParticipants.set(identity, person);
     return person;
@@ -646,4 +657,18 @@ it("lets everything go when the call ends", async () => {
   await settle();
   expect(theirs.agents()).toEqual([]);
   expect(mia.listenerCount(RoomEvent.DataReceived)).toBe(0);
+});
+
+it("hears another agent's voice, and answers it only when it says the agent's name", async () => {
+  const { mia, ours } = pair();
+  ours.bring(scout);
+  await settle();
+  mia.emit(
+    RoomEvent.TrackSubscribed,
+    { mediaStreamTrack: { id: "wren-voice" } },
+    { source: Track.Source.Unknown, trackName: "agent-voice:ag_wren" },
+    { identity: "ben" },
+  );
+  await settle();
+  expect(hearing.taps.map((tap) => tap.track)).toContainEqual({ id: "wren-voice" });
 });

@@ -1,6 +1,6 @@
 // Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong).
 import { useEffect, useState } from "react";
-import { Check, FolderLock, RotateCcw, X } from "lucide-react";
+import { FolderLock, RotateCcw, X } from "lucide-react";
 import { Button, QuestionPanel, Surface, Text } from "@misty/ui";
 import type {
   FolderGrant,
@@ -78,7 +78,6 @@ function GrantCard({
           <>
             {grant.path ? (
               <Button variant="primary" disabled={busy} onClick={() => void allow()}>
-                <Check aria-hidden="true" />
                 Allow folder
               </Button>
             ) : null}

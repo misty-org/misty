@@ -22,5 +22,11 @@ export function useAccountPictureEditor() {
     },
     showOutline: (outline) =>
       useUserStore.getState().patchMe({ avatar_decoration: outline ? { outline } : {} }),
+    removePicture: me?.avatar_version
+      ? async () => {
+          const { avatar_version } = await accountAPI.removeAvatar();
+          useUserStore.getState().patchMe({ avatar_version });
+        }
+      : undefined,
   });
 }

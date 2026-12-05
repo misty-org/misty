@@ -5,7 +5,6 @@ import { useAuth } from "@/features/account/AuthContext";
 import AuthCard from "@/features/account/components/AuthCard";
 import AuthShell from "@/features/account/components/AuthShell";
 import RegisterForm from "@/features/account/components/RegisterForm";
-import { ServerStep, useNeedsServer } from "@/features/account/setup/ServerStep";
 import { useFinishSignIn } from "@/features/account/sign-in-sheet/use_finish_sign_in";
 
 export default function RegisterPage() {
@@ -20,17 +19,6 @@ export default function RegisterPage() {
       : routes.agents;
   const addingAccount = Boolean(routeState?.addingAccount || user);
   const finishSignIn = useFinishSignIn(from, !user);
-  const needsServer = useNeedsServer();
-
-  if (needsServer) {
-    return (
-      <AuthShell title="Create a Misty account">
-        <AuthCard>
-          <ServerStep />
-        </AuthCard>
-      </AuthShell>
-    );
-  }
 
   return (
     <AuthShell title={user ? "Create another account" : "Create an account"}>

@@ -1,7 +1,8 @@
 //! Open models on this computer: embeddings for text and for pictures and the words that find them,
-//! a picture's caption, and a voice that speaks text, run in `misty-models`, a helper confined to its model folder with no network. Each model comes
-//! with its [`Recipe`] from the registry, so any model that fits one runs without a new Misty. The
-//! app talks to the helper through [`ModelsClient`]; the helper reads [`protocol`] frames.
+//! a picture's caption, and a voice that speaks text, run in the `misty-agents` worker, confined to
+//! Misty's models folder with no network. Each model comes with its [`Recipe`] from the registry, so
+//! any model that fits one runs without a new Misty. The app talks to the worker through
+//! [`ModelsClient`], one channel per loaded model; the worker reads [`protocol`] frames.
 
 pub mod protocol;
 pub mod recipe;
@@ -12,17 +13,17 @@ pub use recipe::{CaptionRecipe, PictureRecipe, Pooling, Recipe, SpeechRecipe, Te
 mod client;
 
 #[cfg(feature = "client")]
-pub use client::{use_helper, Locate, ModelsClient};
+pub use client::{use_worker, Connect, ModelsClient};
 
 pub fn reason(code: &str) -> String {
     match code {
-        "missing" => "The models helper isn't installed with this copy of Misty.".into(),
+        "missing" => "Misty's worker isn't installed with this copy of Misty.".into(),
         "model" => "The model couldn't be opened. Download it again in Explore.".into(),
-        "not_open" => "No model is open in the models helper.".into(),
+        "not_open" => "No model is open in Misty's worker.".into(),
         "picture" => "That picture couldn't be read.".into(),
         "text" => "That text couldn't be read by the model.".into(),
         "voice" => "That isn't one of this voice model's voices.".into(),
         "kind" => "This model can't do that.".into(),
-        _ => "The models helper stopped before it finished.".into(),
+        _ => "Misty's worker stopped before it finished.".into(),
     }
 }

@@ -209,9 +209,7 @@ pub(super) async fn adopt(
         account.to_string(),
         real.to_string_lossy().into_owned(),
     );
-    let kept = text.clone();
-    blocking(move || store::add_project(&db, &account, &kept)).await?;
-    super::folder_linked(&text);
+    blocking(move || store::add_project(&db, &account, &text)).await?;
     Ok(real)
 }
 

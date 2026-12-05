@@ -6,13 +6,6 @@ vi.mock("react-router-dom", async (original) => ({
   ...(await original<object>()),
   useNavigate: () => navigate,
 }));
-vi.mock("@/features/agents", async (original) => ({
-  ...(await original<object>()),
-  AgentPersonRows: ({ agents }: { agents: { id: string; name: string }[] }) =>
-    agents.map((agent) => <div key={agent.id}>{agent.name}</div>),
-  NewAgentButton: () => null,
-  useListedAgents: () => [],
-}));
 vi.mock("@/features/spaces", async (original) => ({
   ...(await original<object>()),
   watchVoicePresence: () => () => undefined,

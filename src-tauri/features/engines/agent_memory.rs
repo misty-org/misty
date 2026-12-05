@@ -36,12 +36,15 @@ pub(crate) const WIRE_NAMES: [&str; 5] = [
     SPACE_CLAIMS,
 ];
 
-const MEMORY_INSTRUCTIONS: &str = "This agent keeps its memory on its Space's server, shared with \
-everyone in that Space who uses the agent: MEMORY.md is its index, one line per topic, and each topic \
-is a small Markdown file. Remember what will matter in later chats (decisions, preferences, facts \
+const MEMORY_INSTRUCTIONS: &str = "This agent keeps its memory on its Space's server, one folder \
+for each person who talks to it: in each, MEMORY.md is the index, one line per topic, and each topic \
+is a small Markdown file. You read every person's folder, and you write only into the folder of the \
+person who asked you now. Remember what will matter in later chats (decisions, preferences, facts \
 about the work and the people) with memory_write, change a topic with memory_edit, drop what is wrong \
-or stale with memory_forget, and read a topic in full with memory_read. Keep one topic per subject, \
-update a topic rather than adding a near copy, and never put secrets, keys or passwords in memory.";
+or stale with memory_forget, and read a topic in full with memory_read. When two people's memories \
+disagree, ask the person in front of you which holds instead of picking one. Keep one topic per \
+subject, update a topic rather than adding a near copy, and never put secrets, keys or passwords in \
+memory.";
 
 const CLAIMS_INSTRUCTIONS: &str =
     "space_claims lists the files other members' agents are changing \
@@ -53,10 +56,18 @@ pub(crate) struct Place {
     pub(crate) agent: String,
     pub(crate) by: String,
     pub(crate) run: String,
+    pub(crate) person: String,
+    pub(crate) conversation: String,
 }
 
 #[derive(Clone, Debug, Default, Deserialize, Serialize)]
 pub(crate) struct MemoryFile {
+    #[serde(default)]
+    pub person: String,
+    #[serde(default)]
+    pub person_name: String,
+    #[serde(default)]
+    pub version: i64,
     pub name: String,
     #[serde(default)]
     pub content: String,
@@ -98,11 +109,20 @@ pub(crate) fn place_in(run_id: &str, body: &Value) -> Option<Place> {
         .map(|name| topics::one_line(name, 80))
         .filter(|name| !name.is_empty())
         .unwrap_or_else(|| "Someone".into());
+    let id_of = |key: &str| {
+        body["agent_memory"][key]
+            .as_str()
+            .filter(|id| safe_id(id))
+            .unwrap_or("")
+            .to_string()
+    };
     Some(Place {
         space: space.to_string(),
         agent: agent.to_string(),
         by,
         run: run_id.to_string(),
+        person: id_of("person"),
+        conversation: id_of("conversation_id"),
     })
 }
 
@@ -120,8 +140,19 @@ fn in_space(run_id: &str) -> bool {
 }
 
 fn mirror_dir(place: &Place) -> Option<PathBuf> {
-    file_access::paths::misty_home_dir()
-        .map(|home| home.join(MIRROR).join(&place.space).join(&place.agent))
+    file_access::paths::misty_home_dir().map(|home| {
+        let dir = home.join(MIRROR).join(&place.space).join(&place.agent);
+        let dir = if place.conversation.is_empty() {
+            dir
+        } else {
+            dir.join(&place.conversation)
+        };
+        if place.person.is_empty() {
+            dir
+        } else {
+            dir.join(&place.person)
+        }
+    })
 }
 
 pub(crate) fn instructions(run_id: &str) -> Option<String> {
@@ -231,10 +262,78 @@ fn memory_path(place: &Place, name: &str) -> String {
         segment(&place.space),
         segment(&place.agent)
     );
-    if name.is_empty() {
+    let path = if name.is_empty() {
         base
     } else {
         format!("{base}/{}", segment(name))
+    };
+    let mut query = Vec::new();
+    if !place.conversation.is_empty() {
+        query.push(format!("conversation={}", segment(&place.conversation)));
+    }
+    if !name.is_empty() && !place.person.is_empty() {
+        query.push(format!("person={}", segment(&place.person)));
+    }
+    if query.is_empty() {
+        path
+    } else {
+        format!("{path}?{}", query.join("&"))
+    }
+}
+
+fn own(place: &Place, files: &[MemoryFile]) -> Vec<MemoryFile> {
+    files
+        .iter()
+        .filter(|file| place.person.is_empty() || file.person == place.person)
+        .cloned()
+        .collect()
+}
+
+fn others(place: &Place, files: &[MemoryFile]) -> Vec<MemoryFile> {
+    if place.person.is_empty() {
+        return Vec::new();
+    }
+    files
+        .iter()
+        .filter(|file| file.person != place.person)
+        .cloned()
+        .collect()
+}
+
+fn others_indexes(place: &Place, files: &[MemoryFile]) -> String {
+    let mut parts = Vec::new();
+    for file in others(place, files) {
+        if file.name != INDEX || file.content.trim().is_empty() {
+            continue;
+        }
+        let name = if file.person_name.trim().is_empty() {
+            "Someone"
+        } else {
+            file.person_name.trim()
+        };
+        parts.push(format!(
+            "## {name}'s folder\n\n{}",
+            topics::capped(&file.content)
+        ));
+    }
+    parts.join("\n\n")
+}
+
+const WRITE_ATTEMPTS: usize = 3;
+
+enum PutError {
+    Stale,
+    Failed(String),
+}
+
+impl From<PutError> for String {
+    fn from(error: PutError) -> Self {
+        match error {
+            PutError::Stale => {
+                "Someone else changed this memory at the same moment. Try again.".into()
+            }
+            PutError::Failed(message) => message,
+        }
     }
 }
 
@@ -254,16 +353,31 @@ pub(crate) async fn files_of(place: &Place) -> Result<Vec<MemoryFile>, String> {
         .collect())
 }
 
-async fn put(place: &Place, name: &str, content: &str) -> Result<(), String> {
-    let server = crate::server_api::active()?;
-    let _: Value = server
-        .json(
+async fn put(
+    place: &Place,
+    files: &[MemoryFile],
+    name: &str,
+    content: &str,
+) -> Result<(), PutError> {
+    let server =
+        crate::server_api::active().map_err(|error| PutError::Failed(error.to_string()))?;
+    let base_version = own(place, files)
+        .iter()
+        .find(|file| file.name == name)
+        .map(|file| file.version)
+        .unwrap_or(0);
+    match server
+        .json::<Value>(
             Method::PUT,
             &memory_path(place, name),
-            Some(json!({ "content": content })),
+            Some(json!({ "content": content, "base_version": base_version })),
         )
-        .await?;
-    Ok(())
+        .await
+    {
+        Ok(_) => Ok(()),
+        Err(error) if error.status == 409 => Err(PutError::Stale),
+        Err(error) => Err(PutError::Failed(error.message)),
+    }
 }
 
 async fn remove(place: &Place, name: &str) -> Result<(), String> {
@@ -349,28 +463,34 @@ pub(crate) async fn call(
 
 async fn read(place: &Place, input: &Value) -> Result<Value, String> {
     let files = files_of(place).await?;
-    let index_text = index_text(&files);
+    let mine = own(place, &files);
+    let index_text = index_text(&mine);
     let topic = text_arg(input, "topic").unwrap_or("").trim();
     if topic.is_empty() {
-        let names: Vec<String> = files
+        let names: Vec<String> = mine
             .iter()
             .filter(|file| file.name != INDEX)
             .map(|file| file.name.clone())
             .collect();
         let shown = if index_text.trim().is_empty() {
-            "This agent has no memory yet.".to_string()
+            "The folder of the person asking has no memory yet.".to_string()
         } else {
             index_text
         };
-        return Ok(json!({ "index": shown, "topics": names }));
+        let theirs = others_indexes(place, &files);
+        return Ok(json!({ "index": shown, "topics": names, "others": theirs }));
     }
     let file = topics::topic_file(topic, &index_text)?;
-    match found(&files, &file) {
-        Some(found) => Ok(json!({ "topic": file, "text": found.content })),
-        None => Err(format!(
-            "There's no topic {file} in this agent's memory. memory_read without a topic lists them."
-        )),
+    if let Some(found) = found(&mine, &file) {
+        return Ok(json!({ "topic": file, "text": found.content }));
     }
+    let theirs = others(place, &files);
+    if let Some(found) = theirs.iter().find(|candidate| candidate.name == file) {
+        return Ok(json!({ "topic": file, "person": found.person_name, "text": found.content }));
+    }
+    Err(format!(
+        "There's no topic {file} in this agent's memory. memory_read without a topic lists them."
+    ))
 }
 
 async fn write(place: &Place, input: &Value) -> Result<Value, String> {
@@ -379,113 +499,154 @@ async fn write(place: &Place, input: &Value) -> Result<Value, String> {
     if title.is_empty() || body.is_empty() {
         return Err("memory_write needs a title and a body. Nothing was saved.".into());
     }
-    let files = files_of(place).await?;
-    let index_text = index_text(&files);
-    let file = topics::topic_file(&title, &index_text)?;
-    let text = topics::written(&title, &now(), &signed(place), &tags_arg(input), &body);
-    topics::topic_fits(&text)?;
-    let hook = text_arg(input, "hook")
-        .map(|hook| topics::one_line(hook, 150))
-        .filter(|hook| !hook.is_empty())
-        .unwrap_or_else(|| topics::hook_of(&body));
-    let next_index = topics::with_line(
-        &index_text,
-        &file,
-        &topics::index_line(&title, &file, &hook),
-    );
-    topics::index_fits(&next_index)?;
-    let replaced = found(&files, &file).is_some();
-    put(place, &file, &text).await?;
-    if next_index != index_text {
-        put(place, INDEX, &next_index).await?;
+    for attempt in 0..WRITE_ATTEMPTS {
+        let files = files_of(place).await?;
+        let mine = own(place, &files);
+        let index_text = index_text(&mine);
+        let file = topics::topic_file(&title, &index_text)?;
+        let text = topics::written(&title, &now(), &signed(place), &tags_arg(input), &body);
+        topics::topic_fits(&text)?;
+        let hook = text_arg(input, "hook")
+            .map(|hook| topics::one_line(hook, 150))
+            .filter(|hook| !hook.is_empty())
+            .unwrap_or_else(|| topics::hook_of(&body));
+        let next_index = topics::with_line(
+            &index_text,
+            &file,
+            &topics::index_line(&title, &file, &hook),
+        );
+        topics::index_fits(&next_index)?;
+        let replaced = found(&mine, &file).is_some();
+        let done = async {
+            put(place, &files, &file, &text).await?;
+            if next_index != index_text {
+                put(place, &files, INDEX, &next_index).await?;
+            }
+            Ok::<(), PutError>(())
+        }
+        .await;
+        match done {
+            Ok(()) => return Ok(json!({ "ok": true, "topic": file, "replaced": replaced })),
+            Err(PutError::Stale) if attempt + 1 < WRITE_ATTEMPTS => continue,
+            Err(error) => return Err(error.into()),
+        }
     }
-    Ok(json!({ "ok": true, "topic": file, "replaced": replaced }))
+    Err(PutError::Stale.into())
 }
 
 async fn edit(place: &Place, input: &Value) -> Result<Value, String> {
-    let files = files_of(place).await?;
-    let index_text = index_text(&files);
-    let file = topics::topic_file(text_arg(input, "topic").unwrap_or(""), &index_text)?;
-    let Some(text) = found(&files, &file).map(|found| found.content.clone()) else {
-        return Err(format!(
-            "There's no topic {file} in this agent's memory. memory_write makes a new one."
-        ));
-    };
-    let topic = topics::split(&text);
-    let body = match (text_arg(input, "body"), text_arg(input, "find")) {
-        (Some(_), Some(_)) => {
-            return Err(
-                "Give either body or find and replace, not both. Nothing was changed.".into(),
-            )
-        }
-        (Some(body), None) => body.trim().to_string(),
-        (None, Some(find)) => {
-            let replace = text_arg(input, "replace").unwrap_or("");
-            match topic.body.matches(find).count() {
-                0 => {
-                    return Err(format!(
-                        "{file} doesn't contain that passage. Read it with memory_read first. Nothing was changed."
-                    ))
-                }
-                1 => topic.body.replacen(find, replace, 1),
-                many => {
-                    return Err(format!(
-                        "That passage appears {many} times in {file}; give more of it so it appears once. Nothing was changed."
-                    ))
-                }
-            }
-        }
-        (None, None) => {
-            if text_arg(input, "hook").is_none() {
+    for attempt in 0..WRITE_ATTEMPTS {
+        let files = files_of(place).await?;
+        let mine = own(place, &files);
+        let index_text = index_text(&mine);
+        let file = topics::topic_file(text_arg(input, "topic").unwrap_or(""), &index_text)?;
+        let Some(text) = found(&mine, &file).map(|found| found.content.clone()) else {
+            return Err(format!(
+                "There's no topic {file} in the asking person's folder. memory_write makes a new one."
+            ));
+        };
+        let topic = topics::split(&text);
+        let body = match (text_arg(input, "body"), text_arg(input, "find")) {
+            (Some(_), Some(_)) => {
                 return Err(
-                    "Say what to change: find and replace, body, or hook. Nothing was changed."
-                        .into(),
-                );
+                    "Give either body or find and replace, not both. Nothing was changed.".into(),
+                )
             }
-            topic.body.clone()
+            (Some(body), None) => body.trim().to_string(),
+            (None, Some(find)) => {
+                let replace = text_arg(input, "replace").unwrap_or("");
+                match topic.body.matches(find).count() {
+                    0 => {
+                        return Err(format!(
+                            "{file} doesn't contain that passage. Read it with memory_read first. Nothing was changed."
+                        ))
+                    }
+                    1 => topic.body.replacen(find, replace, 1),
+                    many => {
+                        return Err(format!(
+                            "That passage appears {many} times in {file}; give more of it so it appears once. Nothing was changed."
+                        ))
+                    }
+                }
+            }
+            (None, None) => {
+                if text_arg(input, "hook").is_none() {
+                    return Err(
+                        "Say what to change: find and replace, body, or hook. Nothing was changed."
+                            .into(),
+                    );
+                }
+                topic.body.clone()
+            }
+        };
+        if body.trim().is_empty() {
+            return Err(
+                "A topic can't be empty; forget it with memory_forget instead. Nothing was changed."
+                    .into(),
+            );
         }
-    };
-    if body.trim().is_empty() {
-        return Err(
-            "A topic can't be empty; forget it with memory_forget instead. Nothing was changed."
-                .into(),
-        );
-    }
-    let next = topics::restamped(&topic, &file, &now(), &signed(place), &body);
-    topics::topic_fits(&next)?;
-    let mut next_index = None;
-    if let Some(hook) = text_arg(input, "hook") {
-        let title = topics::title_of(&topics::split(&next).front, &file);
-        let changed =
-            topics::with_line(&index_text, &file, &topics::index_line(&title, &file, hook));
-        topics::index_fits(&changed)?;
-        if changed != index_text {
-            next_index = Some(changed);
+        let next = topics::restamped(&topic, &file, &now(), &signed(place), &body);
+        topics::topic_fits(&next)?;
+        let mut next_index = None;
+        if let Some(hook) = text_arg(input, "hook") {
+            let title = topics::title_of(&topics::split(&next).front, &file);
+            let changed =
+                topics::with_line(&index_text, &file, &topics::index_line(&title, &file, hook));
+            topics::index_fits(&changed)?;
+            if changed != index_text {
+                next_index = Some(changed);
+            }
+        }
+        let done = async {
+            put(place, &files, &file, &next).await?;
+            if let Some(next_index) = &next_index {
+                put(place, &files, INDEX, next_index).await?;
+            }
+            Ok::<(), PutError>(())
+        }
+        .await;
+        match done {
+            Ok(()) => return Ok(json!({ "ok": true, "topic": file })),
+            Err(PutError::Stale) if attempt + 1 < WRITE_ATTEMPTS => continue,
+            Err(error) => return Err(error.into()),
         }
     }
-    put(place, &file, &next).await?;
-    if let Some(next_index) = next_index {
-        put(place, INDEX, &next_index).await?;
-    }
-    Ok(json!({ "ok": true, "topic": file }))
+    Err(PutError::Stale.into())
 }
 
 async fn forget(place: &Place, topic: &str) -> Result<Value, String> {
-    let files = files_of(place).await?;
-    let index_text = index_text(&files);
-    let file = topics::topic_file(topic, &index_text)?;
-    let exists = found(&files, &file).is_some();
-    let listed = topics::listed(&index_text, &file);
-    if !exists && !listed {
-        return Err(format!("There's no topic {file} in this agent's memory."));
+    for attempt in 0..WRITE_ATTEMPTS {
+        let files = files_of(place).await?;
+        let mine = own(place, &files);
+        let index_text = index_text(&mine);
+        let file = topics::topic_file(topic, &index_text)?;
+        let exists = found(&mine, &file).is_some();
+        let listed = topics::listed(&index_text, &file);
+        if !exists && !listed {
+            return Err(format!(
+                "There's no topic {file} in the asking person's folder."
+            ));
+        }
+        if exists {
+            remove(place, &file).await?;
+        }
+        if !listed {
+            return Ok(json!({ "ok": true, "forgot": file }));
+        }
+        match put(
+            place,
+            &files,
+            INDEX,
+            &topics::without_line(&index_text, &file),
+        )
+        .await
+        {
+            Ok(()) => return Ok(json!({ "ok": true, "forgot": file })),
+            Err(PutError::Stale) if attempt + 1 < WRITE_ATTEMPTS => continue,
+            Err(error) => return Err(error.into()),
+        }
     }
-    if exists {
-        remove(place, &file).await?;
-    }
-    if listed {
-        put(place, INDEX, &topics::without_line(&index_text, &file)).await?;
-    }
-    Ok(json!({ "ok": true, "forgot": file }))
+    Err(PutError::Stale.into())
 }
 
 pub(crate) async fn forget_from_view(
@@ -494,18 +655,19 @@ pub(crate) async fn forget_from_view(
     agent: &str,
     note_id: &str,
 ) -> Result<(), String> {
-    let file = note_id
-        .strip_prefix(index::NOTE_PREFIX)
-        .filter(|file| topics::good_file(file))
-        .ok_or_else(|| "This memory note is no longer available.".to_string())?;
-    if !safe_id(space) || !safe_id(agent) {
-        return Err("This memory note is no longer available.".into());
+    let gone = || "This memory note is no longer available.".to_string();
+    let rest = note_id.strip_prefix(index::NOTE_PREFIX).ok_or_else(gone)?;
+    let (person, file) = rest.split_once('/').ok_or_else(gone)?;
+    if !topics::good_file(file) || !safe_id(person) || !safe_id(space) || !safe_id(agent) {
+        return Err(gone());
     }
     let place = Place {
         space: space.to_string(),
         agent: agent.to_string(),
         by: String::new(),
         run: String::new(),
+        person: person.to_string(),
+        conversation: String::new(),
     };
     forget(&place, file).await?;
     index::refresh(store, space, agent).await
@@ -517,7 +679,7 @@ pub(crate) async fn with_memory(
     engine: &str,
     resumed: bool,
 ) -> String {
-    if resumed || engine == "claude" {
+    if resumed {
         return prompt;
     }
     let Some(place) = place_in("", body) else {
@@ -526,14 +688,28 @@ pub(crate) async fn with_memory(
     let Ok(Ok(files)) = tokio::time::timeout(PROMPT_WAIT, files_of(&place)).await else {
         return prompt;
     };
-    let capped = topics::capped(&index_text(&files));
-    if capped.trim().is_empty() {
+    let mut parts = Vec::new();
+    if engine != "claude" {
+        let capped = topics::capped(&index_text(&own(&place, &files)));
+        if !capped.trim().is_empty() {
+            parts.push(format!(
+                "# Your memory\nThis is MEMORY.md, the index of what you remember from the person \
+asking you now, on the Space's server. Read a topic in full with memory_read before relying on its line.\n\n{capped}"
+            ));
+        }
+    }
+    let theirs = others_indexes(&place, &files);
+    if !theirs.trim().is_empty() {
+        parts.push(format!(
+            "# What you remember from others here\nThese are the indexes of the other people's \
+folders in your memory. Read a topic with memory_read; when it disagrees with the person asking, ask \
+them which holds.\n\n{theirs}"
+        ));
+    }
+    if parts.is_empty() {
         return prompt;
     }
-    format!(
-        "{prompt}\n\n# Your memory\nThis is MEMORY.md, the index of your memory on the Space's \
-server. Read a topic in full with memory_read before relying on its line.\n\n{capped}"
-    )
+    format!("{prompt}\n\n{}", parts.join("\n\n"))
 }
 
 fn sha_of(content: &[u8]) -> String {
@@ -603,7 +779,7 @@ pub(crate) async fn before_turn(app: &AppHandle, run_id: &str, body: &Value, eng
         return;
     };
     if let Ok(Ok(files)) = tokio::time::timeout(PROMPT_WAIT, files_of(&place)).await {
-        let (dir, files) = (dir.clone(), files);
+        let (dir, files) = (dir.clone(), own(&place, &files));
         let _ = tokio::task::spawn_blocking(move || fill_mirror(&dir, &files)).await;
     } else {
         let _ = file_access::fs::create_dir_all(&dir);
@@ -638,6 +814,7 @@ pub(crate) fn after_turn(run_id: &str) {
         };
         let mut next = known.clone();
         let mut changed = false;
+        let current = files_of(&mirrored.place).await.unwrap_or_default();
         for (name, bytes) in &local {
             let sha = sha_of(bytes);
             if known.get(name) == Some(&sha) {
@@ -646,7 +823,7 @@ pub(crate) fn after_turn(run_id: &str) {
             let Ok(content) = String::from_utf8(bytes.clone()) else {
                 continue;
             };
-            if put(&mirrored.place, name, &content).await.is_ok() {
+            if put(&mirrored.place, &current, name, &content).await.is_ok() {
                 next.insert(name.clone(), sha);
                 changed = true;
             }

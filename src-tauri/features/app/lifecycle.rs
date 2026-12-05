@@ -52,7 +52,11 @@ pub fn run_event(app: &AppHandle, event: RunEvent) {
     if matches!(event, RunEvent::Exit) {
         crate::agents::run_control::stop();
         crate::project::terminal::close_all();
+        crate::app::workers::shutdown();
+        #[cfg(any(target_os = "macos", windows))]
+        crate::agents::shell::daemon::end_all();
         tauri::async_runtime::block_on(crate::engines::shutdown());
+        tauri::async_runtime::block_on(crate::apps::servers::shutdown());
         crate::engine_config::shutdown();
         crate::background::shutdown();
         crate::server_api::shutdown();

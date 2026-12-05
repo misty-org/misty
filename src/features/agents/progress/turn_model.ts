@@ -1,7 +1,7 @@
 import type { AiProgressItem } from "@/features/agents/runs/invocations/invocation_types";
 import type { EngineTurn } from "@/features/agents/conversations/view/engine/engine_turn_store";
 import { countEditLines, parseEditArgs } from "./payload/edit_line_stats";
-import { stepArgs, stepTarget, toolKind, toolParts } from "./progress_timeline";
+import { stepArgs, stepSaid, stepTarget, toolKind, toolParts } from "./progress_timeline";
 
 export type TurnChangeFile = { path: string; added: number; removed: number };
 
@@ -26,7 +26,7 @@ export function turnPhrase(props: {
   engine: EngineTurn | undefined;
   writing: boolean;
   waitingOnApp?: boolean;
-}): { phrase: string; waiting: boolean; talking: boolean } {
+}): { phrase: string; waiting: boolean; talking: boolean; since?: number } {
   const { engine } = props;
   if (props.waitingOnApp || engine?.asks.some((ask) => !ask.settled))
     return { phrase: "Waiting for you", waiting: true, talking: false };
@@ -44,9 +44,15 @@ export function turnPhrase(props: {
     .reverse()
     .find((item) => item.type === "tool" && item.state === "running");
   if (running?.type === "tool") {
+    const said = stepSaid(running);
     const { verb, subject } = toolParts(running.name, true, stepArgs(running));
     const target = stepTarget(running) || subject;
-    return { phrase: target ? `${verb} ${target}` : verb, waiting: false, talking: false };
+    return {
+      phrase: said || (target ? `${verb} ${target}` : verb),
+      waiting: false,
+      talking: false,
+      since: running.startedAt,
+    };
   }
   if (engine?.background)
     return {

@@ -52,11 +52,65 @@ function looseMeets(word: string, token: string): boolean {
   return within(word, token, limit) || within(word, token.slice(0, word.length), limit);
 }
 
-function wordScore(text: string, words: { word: string; at: number }[], word: string): number {
+const wordChar = /[\p{L}\p{N}]/u;
+
+function humpStarts(text: string): number[] {
+  const starts: number[] = [];
+  for (let i = 0; i < text.length; i++) {
+    if (!wordChar.test(text[i])) continue;
+    const before = text[i - 1];
+    if (!before || !wordChar.test(before) || (/\p{Ll}/u.test(before) && /\p{Lu}/u.test(text[i])))
+      starts.push(i);
+  }
+  return starts;
+}
+
+export function initials(text: string): string {
+  return fold(
+    humpStarts(text)
+      .map((at) => text[at])
+      .join(""),
+  );
+}
+
+function inOrder(word: string, text: string, starts: number[]): boolean {
+  if (word.length < 2 || !starts.length) return false;
+  for (const start of starts) {
+    if (text[start] !== word[0]) continue;
+    let at = start + 1;
+    let found = true;
+    for (const char of word.slice(1)) {
+      const next = text.indexOf(char, at);
+      if (next < 0 || next - at > 6) {
+        found = false;
+        break;
+      }
+      at = next + 1;
+    }
+    if (found) return true;
+  }
+  return false;
+}
+
+function wordScore(
+  text: string,
+  words: { word: string; at: number }[],
+  word: string,
+  acronym: string,
+): number {
   if (text.startsWith(word)) return 10;
   if (words.some((token) => token.word === word)) return 8;
+  if (word.length >= 2 && acronym.startsWith(word)) return 7;
   if (words.some((token) => token.word.startsWith(word))) return 6;
   if (text.includes(word)) return 4;
+  if (
+    inOrder(
+      word,
+      text,
+      words.map((token) => token.at),
+    )
+  )
+    return 3;
   if (words.some((token) => looseMeets(word, token.word))) return 2;
   return 0;
 }
@@ -66,9 +120,10 @@ export function matchScore(text: string, query: string): number {
   if (!words.length) return 1;
   const folded = fold(text);
   const found = tokens(folded);
+  const acronym = initials(text);
   let total = 0;
   for (const word of words) {
-    const score = wordScore(folded, found, word);
+    const score = wordScore(folded, found, word, acronym);
     if (!score) return 0;
     total += score;
   }
@@ -95,6 +150,11 @@ function ranges(text: string, query: string): [number, number][] {
       from = folded.indexOf(word, from + word.length);
     }
     if (hit) continue;
+    const heads = humpStarts(text);
+    if (word.length >= 2 && initials(text).startsWith(word)) {
+      for (const at of heads.slice(0, word.length)) found.push([at, at + 1]);
+      continue;
+    }
     for (const token of tokens(folded))
       if (looseMeets(word, token.word)) {
         found.push([token.at, token.at + token.word.length]);
@@ -137,17 +197,41 @@ export function excerpt(text: string, query: string, size = 120): Part[] {
   return markParts(cut, query);
 }
 
+export interface Use {
+  count: number;
+  last: number;
+  typed?: string[];
+}
+
+export function frecency(use: Use | undefined, now = Date.now()): number {
+  if (!use) return 0;
+  const days = Math.max(0, (now - use.last) / 86_400_000);
+  return Math.log2(1 + use.count) * 2 * (0.4 + 0.6 / (1 + days / 7));
+}
+
+export function learned(use: Use | undefined, query: string): number {
+  const typed = fold(query.trim());
+  if (!use?.typed?.length || !typed) return 0;
+  if (use.typed.includes(typed)) return 8;
+  return use.typed.some((earlier) => earlier.startsWith(typed)) ? 5 : 0;
+}
+
 export function rank(input: {
   match: number;
   weight?: number;
   updatedAt?: string;
-  uses?: number;
+  use?: Use;
+  query?: string;
   now?: number;
 }): number {
   const now = input.now ?? Date.now();
   const at = input.updatedAt ? Date.parse(input.updatedAt) : NaN;
   const days = Number.isNaN(at) ? Infinity : Math.max(0, (now - at) / 86_400_000);
   const recent = days === Infinity ? 0 : 3 / (1 + days / 7);
-  const used = Math.log2(1 + (input.uses ?? 0)) * 2;
-  return input.match * (input.weight ?? 1) + recent + used;
+  return (
+    input.match * (input.weight ?? 1) +
+    recent +
+    frecency(input.use, now) +
+    learned(input.use, input.query ?? "")
+  );
 }

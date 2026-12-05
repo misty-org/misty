@@ -55,9 +55,7 @@ mod tests {
         let codex = of("codex").unwrap();
         assert_eq!(codex.fork_at_turn, Support::Native);
         assert_eq!(codex.helpers, Support::Native);
-        for engine in [
-            "agy", "grok", "kimi", "gemini", "qwen", "hermes", "minimax", "qoder",
-        ] {
+        for engine in ["agy", "grok"] {
             assert_eq!(of(engine).unwrap().task_list, Support::Native, "{engine}");
         }
         assert_eq!(of("grok").unwrap().helpers, Support::Native);

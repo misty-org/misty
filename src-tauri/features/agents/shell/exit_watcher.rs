@@ -4,7 +4,9 @@ use tokio::process::{Child, Command};
 
 const WATCH_SCRIPT: &str = r#"read -r _line; kill -9 -- "-$1""#;
 
-pub(crate) struct ExitWatcher(Child);
+pub(crate) struct ExitWatcher {
+    _child: Child,
+}
 
 impl ExitWatcher {
     pub(crate) fn start(group: i32) -> std::io::Result<Self> {
@@ -17,10 +19,11 @@ impl ExitWatcher {
             .stderr(Stdio::null())
             .process_group(0)
             .spawn()
-            .map(Self)
+            .map(|child| Self { _child: child })
     }
 
+    #[cfg(test)]
     pub(crate) async fn stop(mut self) {
-        let _ = self.0.kill().await;
+        let _ = self._child.kill().await;
     }
 }

@@ -173,6 +173,7 @@ fn offered(
         "plan.propose" => request.planning(),
         "plan.update" => request.approved_plan().is_some(),
         "agent.delegate" | "agent.wait" => request.delegated_from.is_empty(),
+        "space.call.join" => request.surface_id == "space.chat",
         _ => true,
     };
     registered && physically_possible(name, request)

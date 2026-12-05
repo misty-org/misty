@@ -12,6 +12,7 @@ import { act, cleanup, fireEvent, render, waitFor } from "@testing-library/react
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter, useLocation, useNavigate } from "react-router-dom";
 import { WorkspaceCanvas } from "./WorkspaceCanvas";
+import { useSearchDialog } from "./search/search_store";
 
 vi.mock("./WorkspaceDockTree", () => ({
   WorkspaceDockTree: (props: {
@@ -53,6 +54,7 @@ describe("WorkspaceCanvas virtual window shortcuts", () => {
     Object.defineProperty(navigator, "platform", { configurable: true, value: "MacIntel" });
     useWorkspaceStore.persist.clearStorage();
     useWorkspaceStore.getState().reset();
+    useSearchDialog.getState().setOpen(false);
   });
   afterEach(() => {
     cleanup();
@@ -61,7 +63,8 @@ describe("WorkspaceCanvas virtual window shortcuts", () => {
     Object.defineProperty(navigator, "platform", { configurable: true, value: "Linux x86_64" });
   });
 
-  it("does not add shell history when the tab bar opens a new tab", () => {
+  it("opens Search from the tab strip's +, adding no tab or shell history", () => {
+    useSearchDialog.getState().setOpen(false);
     const ui = render(
       <MemoryRouter initialEntries={["/before", "/browser"]} initialIndex={1}>
         <WorkspaceCanvas />
@@ -69,62 +72,36 @@ describe("WorkspaceCanvas virtual window shortcuts", () => {
       </MemoryRouter>,
     );
     fireEvent.click(ui.getByRole("button", { name: "New tab" }));
-    expect(ui.getByTestId("location").textContent).toBe("/agents");
+    expect(useSearchDialog.getState().open).toBe(true);
+    expect(allLayoutViews(useWorkspaceStore.getState().layout)).toEqual([]);
+    expect(ui.getByTestId("location").textContent).toBe("/browser");
+    act(() => useSearchDialog.getState().setOpen(false));
     fireEvent.click(ui.getByRole("button", { name: "Go back in shell" }));
     expect(ui.getByTestId("location").textContent).toBe("/before");
   });
 
-  it("leaves the final tab closed until the new-tab command runs", async () => {
-    useWorkspaceStore.getState().reset();
+  it("leaves the final tab closed, and the new-tab command opens Search", async () => {
+    useSearchDialog.getState().setOpen(false);
+    const initial = useWorkspaceStore.getState().openSurface(workspaceSurfaceFromRoute("/agents")!);
     render(
       <MemoryRouter initialEntries={["/agents"]}>
         <ShortcutRuntime />
         <WorkspaceCanvas />
       </MemoryRouter>,
     );
-    const initial = allLayoutViews(useWorkspaceStore.getState().layout)[0];
     act(() => {
       expect(useWorkspaceStore.getState().closeView(initial.id)).toBe(true);
     });
     await waitFor(() => expect(allLayoutViews(useWorkspaceStore.getState().layout)).toEqual([]));
     act(() => void invokeShortcutCommand("workspace.new_tab"));
-    const reopened = allLayoutViews(useWorkspaceStore.getState().layout);
-    expect(reopened).toMatchObject([{ surfaceId: "agents", route: "/agents" }]);
-    expect(reopened[0].id).not.toBe(initial.id);
-  });
-
-  it("creates an independent new tab and lets the previous tab close", () => {
-    useWorkspaceStore.getState().reset();
-    render(
-      <MemoryRouter initialEntries={["/agents"]}>
-        <ShortcutRuntime />
-        <WorkspaceCanvas />
-      </MemoryRouter>,
-    );
-    const initial = allLayoutViews(useWorkspaceStore.getState().layout)[0];
-    act(() => void invokeShortcutCommand("workspace.new_tab"));
-    const views = allLayoutViews(useWorkspaceStore.getState().layout);
-    expect(views).toHaveLength(2);
-    expect(new Set(views.map((tab) => tab.instanceKey)).size).toBe(2);
-    expect(views.every((tab) => tab.surfaceId === "agents")).toBe(true);
-    expect(views.find((tab) => tab.id !== initial.id)).toMatchObject({
-      placeholder: true,
-      route: "/agents",
-    });
-    act(() => {
-      expect(useWorkspaceStore.getState().closeView(initial.id)).toBe(true);
-    });
-    const remaining = allLayoutViews(useWorkspaceStore.getState().layout);
-    expect(remaining).toHaveLength(1);
-    expect(remaining[0].id).not.toBe(initial.id);
+    expect(allLayoutViews(useWorkspaceStore.getState().layout)).toEqual([]);
+    expect(useSearchDialog.getState().open).toBe(true);
   });
 
   it("opens a new Agents page in a split while preserving the Agents panel", async () => {
-    const initial = dockTreeViews(useWorkspaceStore.getState().layout.root)[0];
     const request = workspaceSurfaceFromRoute("/agents");
     if (!request) throw new Error("Expected Agents surface");
     const agents = useWorkspaceStore.getState().openSurface(request);
-    useWorkspaceStore.getState().closeView(initial.id);
     const view = render(
       <MemoryRouter initialEntries={[agents.route]}>
         <LocationProbe />
@@ -152,7 +129,7 @@ describe("WorkspaceCanvas virtual window shortcuts", () => {
 
   it("lists open pages as tabs that select and reorder", () => {
     useWorkspaceStore.getState().reset();
-    const first = allLayoutViews(useWorkspaceStore.getState().layout)[0];
+    const first = useWorkspaceStore.getState().openSurface(workspaceSurfaceFromRoute("/friends")!);
     const second = useWorkspaceStore.getState().newTab();
     const view = render(
       <MemoryRouter initialEntries={["/agents"]}>

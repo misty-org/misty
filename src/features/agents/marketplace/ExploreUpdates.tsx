@@ -29,7 +29,7 @@ import { HeldModels, ModelLogo } from "./ExploreModels";
 import { HeldTools, useHeldToolCount } from "./ExploreTools";
 import { modelKind } from "./explore_models";
 import type { ExploreCatalogApp } from "./explore_apps";
-import { failureText } from "./explore_index";
+import { failureText, matching } from "./explore_index";
 import { useReadyEngines } from "./explore_installs";
 import { clearBackgroundUpdate, inBackground, useBackgroundUpdates } from "./background_updates";
 import {
@@ -39,7 +39,7 @@ import {
   updateSkillNow,
   updateSpeechNow,
 } from "./update_actions";
-import { useExploreNav } from "./explore_view";
+import { useExploreNav, useExploreQuery } from "./explore_view";
 import { askToRun, ListingLogo } from "./ListingRows";
 import { MakerTile, pluginMaker } from "./PluginMaker";
 import {
@@ -73,7 +73,8 @@ function engineLine(status: CliVersionStatus, update: CliUpdateState | undefined
 
 export function InstalledPage({ spaceId }: { spaceId: string }) {
   const nav = useExploreNav();
-  const { apps, rows: appRows } = useAppUpdates(spaceId);
+  const query = useExploreQuery();
+  const { apps, rows: allAppRows } = useAppUpdates(spaceId);
   const downloads = useDownloads(spaceId);
   const heldTools = useHeldToolCount();
   const skills = useSkillUpdates();
@@ -148,10 +149,13 @@ export function InstalledPage({ spaceId }: { spaceId: string }) {
       `${entry.name} couldn't be updated`,
     );
 
-  const skillRows = skills.rows ?? [];
-  const pluginRows = plugins.rows;
-  const engineRows = engines.rows;
-  const speechRows = speech ?? [];
+  const named = <T,>(items: readonly T[], name: (item: T) => (string | null | undefined)[]) =>
+    matching(items, query, name);
+  const appRows = named(allAppRows, ({ app }) => [app.name, app.maker]);
+  const skillRows = named(skills.rows ?? [], (skill) => [skill.name, skill.description]);
+  const pluginRows = named(plugins.rows, (entry) => [entry.name, entry.maker]);
+  const engineRows = named(engines.rows, ({ engine }) => [engine.name, engine.maker]);
+  const speechRows = named(speech ?? [], (entry) => [entry.name, entry.maker]);
   const count =
     appRows.length + skillRows.length + pluginRows.length + engineRows.length + speechRows.length;
   const updateAll = () => {
@@ -204,8 +208,11 @@ export function InstalledPage({ spaceId }: { spaceId: string }) {
       </>
     );
   const downloading = new Set(downloads.apps.map((app) => app.id));
-  const updating = new Set(appRows.map(({ app }) => app.id));
-  const here = apps.listed.filter(
+  const downloadingApps = named(downloads.apps, (app) => [app.name, app.maker]);
+  const downloadingSpeech = named(downloads.speech, (entry) => [entry.name, entry.maker]);
+  const downloadingModels = named(downloads.models, (model) => [model.name, model.maker]);
+  const updating = new Set(allAppRows.map(({ app }) => app.id));
+  const here = named(apps.listed, (app) => [app.name, app.maker]).filter(
     (app) =>
       apps.versionOf(app.id) !== undefined && !downloading.has(app.id) && !updating.has(app.id),
   );
@@ -229,10 +236,10 @@ export function InstalledPage({ spaceId }: { spaceId: string }) {
     );
   return (
     <>
-      {downloads.apps.length || downloads.speech.length || downloads.models.length ? (
+      {downloadingApps.length || downloadingSpeech.length || downloadingModels.length ? (
         <StoreSection title="Downloading">
           <StoreCards label="Downloading">
-            {downloads.apps.map((app) => (
+            {downloadingApps.map((app) => (
               <StoreCard
                 key={`app:${app.id}`}
                 logo={<AppLogo app={app} size="item" />}
@@ -249,7 +256,7 @@ export function InstalledPage({ spaceId }: { spaceId: string }) {
                 onOpen={() => nav.open({ kind: "apps", id: app.id })}
               />
             ))}
-            {downloads.speech.map((entry) => (
+            {downloadingSpeech.map((entry) => (
               <StoreCard
                 key={`speech:${entry.id}`}
                 logo={
@@ -271,7 +278,7 @@ export function InstalledPage({ spaceId }: { spaceId: string }) {
                 onOpen={() => nav.open({ kind: "hearing", id: entry.id })}
               />
             ))}
-            {downloads.models.map((model) => (
+            {downloadingModels.map((model) => (
               <StoreCard
                 key={`model:${model.id}`}
                 logo={<ModelLogo model={model} />}
@@ -416,7 +423,8 @@ export function InstalledPage({ spaceId }: { spaceId: string }) {
       <HeldTools />
       <HeldSpeech />
       <HeldModels />
-      {!count &&
+      {!query.trim() &&
+      !count &&
       !downloads.apps.length &&
       !downloads.speech.length &&
       !downloads.models.length &&
