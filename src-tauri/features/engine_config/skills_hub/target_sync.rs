@@ -32,14 +32,14 @@ pub(super) fn classify_target_skill(directory: &str, target_id: &str) -> &'stati
     let Some(target) = target_by_id(target_id) else {
         return "off";
     };
-    classify_in_dirs(directory, &target_dirs(target))
+    classify_in_dirs(directory, &target_read_dirs(target))
 }
 
 pub(super) fn scan_target_skill(directory: &str, target_id: &str) -> bool {
     let Some(target) = target_by_id(target_id) else {
         return false;
     };
-    target_dirs(target).iter().any(|base_dir| {
+    target_read_dirs(target).iter().any(|base_dir| {
         target_skill_path(base_dir, directory)
             .map(|candidate| fs::exists(&candidate) || is_symlink(&candidate))
             .unwrap_or(false)
@@ -92,7 +92,7 @@ pub(super) fn remove_skill_from_target(directory: &str, target_id: &str) {
         return;
     };
     let preserved = preserved_source_for(directory);
-    for base_dir in target_dirs(target) {
+    for base_dir in target_read_dirs(target) {
         let Some(target_path) = target_skill_path(&base_dir, directory) else {
             continue;
         };
@@ -124,13 +124,25 @@ pub(super) fn sync_targets_with_results(
     (all_ok, results)
 }
 
+pub(super) fn shares_folder_with(target_id: &str, selected: &[String]) -> bool {
+    let Some(target) = target_by_id(target_id) else {
+        return false;
+    };
+    let dirs = target_dirs(target);
+    selected
+        .iter()
+        .filter(|id| id.as_str() != target_id)
+        .filter_map(|id| target_by_id(id))
+        .any(|other| target_dirs(other).iter().any(|dir| dirs.contains(dir)))
+}
+
 pub(super) fn remove_targets_with_results(directory: &str, target_ids: &[String]) -> Vec<Value> {
     let preserved = preserved_source_for(directory);
     let mut results = Vec::new();
     for target_id in target_ids {
         let keep_preserved = preserved.as_deref().is_some_and(|path| {
             target_by_id(target_id).is_some_and(|target| {
-                target_dirs(target)
+                target_read_dirs(target)
                     .iter()
                     .any(|base_dir| target_skill_path(base_dir, directory).as_deref() == Some(path))
             })
@@ -223,7 +235,7 @@ pub(super) fn list_installed_skills() -> Vec<Value> {
 
     let mut roots: Vec<(PathBuf, Option<&'static Target>, Option<&'static str>)> = Vec::new();
     for target in TARGETS.iter() {
-        for base_dir in target_dirs(target) {
+        for base_dir in target_read_dirs(target) {
             roots.push((base_dir, Some(target), None));
         }
     }
@@ -330,7 +342,7 @@ pub(super) fn read_skill_content(directory: &str) -> SkillResult<Value> {
         candidates.push(managed);
     }
     for target in TARGETS.iter() {
-        for base_dir in target_dirs(target) {
+        for base_dir in target_read_dirs(target) {
             if let Some(path) = target_skill_path(&base_dir, &safe) {
                 candidates.push(path);
             }
@@ -365,15 +377,52 @@ pub(super) fn read_skill_content(directory: &str) -> SkillResult<Value> {
     ))
 }
 
-pub(super) fn repoint_links_from_other_folders() {
-    use file_access::paths::{self, Profile};
-    let (Some(root), Some(own)) = (paths::misty_root_dir(), paths::misty_home_dir()) else {
-        return;
-    };
-    let release = matches!(paths::profile(), Profile::Release { .. });
+fn move_links_off_old_folders() {
     let managed = ssot_dir();
     for target in TARGETS.iter() {
-        for base_dir in target_dirs(target) {
+        let primary = target_primary_dir(target);
+        for old in target_legacy_dirs(target) {
+            let Ok(entries) = fs::read_dir(&old) else {
+                continue;
+            };
+            for entry in entries.flatten() {
+                let link = entry.path();
+                let Ok(points_at) = fs::read_link(&link) else {
+                    continue;
+                };
+                let Some(name) = points_at
+                    .strip_prefix(&managed)
+                    .ok()
+                    .and_then(|rest| rest.components().next())
+                    .map(|part| part.as_os_str().to_owned())
+                else {
+                    continue;
+                };
+                let moved = primary.join(&name);
+                if !fs::exists(&moved) && !is_symlink(&moved) {
+                    if ensure_dir(&primary).is_err() {
+                        continue;
+                    }
+                    if symlink_dir(&points_at, &moved).is_err()
+                        && copy_dir(&points_at, &moved).is_err()
+                    {
+                        continue;
+                    }
+                }
+                remove_path(&link);
+            }
+        }
+    }
+}
+
+pub(super) fn repoint_links_from_other_folders() {
+    move_links_off_old_folders();
+    let Some(root) = file_access::paths::misty_root_dir() else {
+        return;
+    };
+    let managed = ssot_dir();
+    for target in TARGETS.iter() {
+        for base_dir in target_read_dirs(target) {
             let Ok(entries) = fs::read_dir(&base_dir) else {
                 continue;
             };
@@ -382,7 +431,7 @@ pub(super) fn repoint_links_from_other_folders() {
                 let Ok(points_at) = fs::read_link(&link) else {
                     continue;
                 };
-                let Some(skill) = skill_in_other_folder(&points_at, &root, &own, release) else {
+                let Some(skill) = skill_in_other_folder(&points_at, &root, &managed) else {
                     continue;
                 };
                 let ours = managed.join(&skill);
@@ -398,13 +447,8 @@ pub(super) fn repoint_links_from_other_folders() {
     }
 }
 
-fn skill_in_other_folder(
-    points_at: &Path,
-    root: &Path,
-    own: &Path,
-    release: bool,
-) -> Option<String> {
-    if points_at.starts_with(own) {
+fn skill_in_other_folder(points_at: &Path, root: &Path, managed: &Path) -> Option<String> {
+    if points_at.starts_with(managed) {
         return None;
     }
     let rest = points_at.strip_prefix(root).ok()?;
@@ -413,16 +457,6 @@ fn skill_in_other_folder(
         .map(|part| part.as_os_str().to_string_lossy().into_owned())
         .collect();
     let hub = ["engine-config", "skills-hub", "managed"];
-    let after = if parts.len() == 4 && parts[..3] == hub {
-        &parts[3..]
-    } else if release
-        && parts.len() == 6
-        && parts[2..5] == hub
-        && parts[0] == file_access::paths::RELEASE_FOLDER
-    {
-        &parts[5..]
-    } else {
-        return None;
-    };
-    after.first().cloned()
+    let at = parts.windows(3).position(|window| window == hub)?;
+    (parts.len() == at + 4).then(|| parts[at + 3].clone())
 }

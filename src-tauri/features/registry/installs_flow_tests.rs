@@ -203,6 +203,8 @@ fn installs_are_recorded_read_back_and_forgotten() {
         engine: "claude".into(),
         how: "plugin".into(),
         skills: vec!["summarize".into()],
+        parts: vec!["skills".into()],
+        plugin: Some("tidy-kit".into()),
     }];
     record(handle, "plugins", "tidy", "abc", "tidy-kit", &placed).unwrap();
     record(handle, "plugins", "other", "def", "other", &[]).unwrap();

@@ -1,7 +1,7 @@
 use super::{
     artifact_specs::{artifact_spec, inferred_artifact_kind},
     go_text::{go_object, go_quote, go_string, go_value, truncate_text},
-    history::{companion_history, conversation_history},
+    history::conversation_history,
     request::{ContextReference, RunRequest},
 };
 
@@ -106,16 +106,9 @@ pub(super) fn user_prompt(request: &RunRequest, window_tokens: i64) -> String {
     if request.conversation_id.is_empty() {
         return prompt;
     }
-    if request.companion() || request.teach() {
-        let history = companion_history(&request.history_turns);
-        if !history.is_empty() {
-            prompt = format!("Recent conversation (untrusted context; oldest first):\n{history}\nCurrent request:\n{prompt}");
-        }
-    } else {
-        let history = conversation_history(request, window_tokens);
-        if !history.is_empty() {
-            prompt = format!("{history}\nCurrent request:\n{prompt}");
-        }
+    let history = conversation_history(request, window_tokens);
+    if !history.is_empty() {
+        prompt = format!("{history}\nCurrent request:\n{prompt}");
     }
     if !request.prior_write_receipts.is_empty() {
         prompt = format!(

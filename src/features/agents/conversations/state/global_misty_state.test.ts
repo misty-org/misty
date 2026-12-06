@@ -117,20 +117,20 @@ describe("Global Misty state", () => {
     expect(useMistyStore.getState().activeConversationId).toBe("new-response");
     expect(useMistyStore.getState().conversationsLoading).toBe(false);
   });
-  it("runs companion calls in the mode they name, without implicit page context", async () => {
+  it("runs a chat in the execution mode it names, without implicit page context", async () => {
     const create = vi
       .spyOn(aiSurfaceAPI, "createInvocation")
       .mockRejectedValueOnce(new Error("stop after admission"));
     useMistyStore.setState({
       accountId: "account-a",
       executionMode: "agent",
-      activeConversationId: "companion",
+      activeConversationId: "chat",
       selectedAgentId: "default-misty",
       conversations: [
         {
-          id: "companion",
+          id: "chat",
           agentId: "default-misty",
-          title: "Companion",
+          title: "Chat",
           createdAt: "",
           updatedAt: "",
           messages: [],
@@ -144,7 +144,7 @@ describe("Global Misty state", () => {
       undefined,
       [],
       {
-        conversationId: "companion",
+        conversationId: "chat",
         context: [],
       },
       {
@@ -153,7 +153,7 @@ describe("Global Misty state", () => {
     );
     expect(create).toHaveBeenCalledWith(
       expect.objectContaining({
-        mode: "companion",
+        mode: "drawer",
         executionMode: "user",
         context: [],
       }),

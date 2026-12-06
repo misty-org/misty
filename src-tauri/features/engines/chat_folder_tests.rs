@@ -10,21 +10,14 @@ fn ids_never_climb_out() {
 }
 
 #[test]
-fn scratch_lives_beside_the_database() {
+fn scratch_roots_live_beside_the_database() {
     let db = Store::at("/tmp/misty-home/data/misty.db");
-    assert_eq!(
-        scratch_for(&db, "chat1").unwrap(),
-        PathBuf::from("/tmp/misty-home/threads/chat1/work")
-    );
     assert!(is_scratch(
         &db,
         Path::new("/tmp/misty-home/threads/chat1/work/src")
     ));
-    assert!(is_scratch(
-        &db,
-        Path::new("/tmp/misty-home/worktrees/prj_1/chat1")
-    ));
     assert!(is_scratch(&db, Path::new("/tmp/misty-home/runs/run1")));
+    assert!(!is_scratch(&db, Path::new("/tmp/misty-home/worktrees/prj_1/chat1")));
     assert!(!is_scratch(&db, Path::new("/tmp/misty-home/threads")));
     assert!(!is_scratch(&db, Path::new("/tmp/misty-home/data")));
 }
@@ -36,25 +29,48 @@ fn data_store() -> (tempfile::TempDir, PathBuf, Store) {
     (dir, root, db)
 }
 
-fn project(repo: &str) -> super::super::project_clones::ChatProject {
-    super::super::project_clones::ChatProject {
-        space_id: "space".into(),
-        project_id: "prj_1".into(),
-        repo: repo.into(),
-        key: "WEB".into(),
-        name: "Website".into(),
-        task: "WEB-1".into(),
-    }
+fn repo_on(folder: &Path, branch: &str) {
+    let repo = git2::Repository::init(folder).unwrap();
+    let signature = git2::Signature::now("Ana", "ana@example.com").unwrap();
+    let tree = repo.find_tree(repo.index().unwrap().write_tree().unwrap()).unwrap();
+    let commit = repo
+        .commit(Some("HEAD"), &signature, &signature, "start", &tree, &[])
+        .unwrap();
+    let commit = repo.find_commit(commit).unwrap();
+    repo.branch(branch, &commit, true).unwrap();
+    repo.set_head(&format!("refs/heads/{branch}")).unwrap();
+}
+
+fn record_branch(db: &Store, conversation: &str, folder: &Path) {
+    db.connect()
+        .unwrap()
+        .execute(
+            "INSERT INTO project_chat_branches (account, conversation, project_id, branch, mode, folder)
+             VALUES ('ana', ?1, 'p1', 'ana/b1', 'direct', ?2)",
+            params![conversation, folder.to_string_lossy()],
+        )
+        .unwrap();
+}
+
+fn record_chat(db: &Store, conversation: &str, agent: &str, updated: i64) {
+    db.connect()
+        .unwrap()
+        .execute(
+            "INSERT INTO agent_chats (account, kind, id, document, updated_at)
+             VALUES ('ana', 'conversation', ?1, json_object('agentId', ?2), ?3)",
+            params![conversation, agent, updated],
+        )
+        .unwrap();
 }
 
 #[test]
 fn a_run_with_no_chat_gets_a_folder_of_its_own_that_ends_with_it() {
     let (_dir, root, db) = data_store();
-    let folder = for_run(&db, "ana", "", "run_1", "").unwrap();
+    let folder = for_run(&db, "ana", "", "", "run_1").unwrap();
     assert_eq!(folder, root.join("runs/run_1"));
     assert!(folder.is_dir());
     assert!(is_scratch(&db, &folder));
-    assert!(for_run(&db, "ana", "", "../escape", "").is_err());
+    assert!(for_run(&db, "ana", "", "", "../escape").is_err());
     end_run(&db, "run_1");
     assert!(!folder.exists());
     end_run(&db, "../escape");
@@ -62,95 +78,76 @@ fn a_run_with_no_chat_gets_a_folder_of_its_own_that_ends_with_it() {
 }
 
 #[test]
-fn a_chat_without_a_project_works_in_its_scratch_folder() {
-    let (_dir, root, db) = data_store();
+fn a_chat_without_a_branch_is_asked_to_pick_one() {
+    let (_dir, _root, db) = data_store();
     assert_eq!(current(&db, "ana", "chat1"), None);
-    let folder = for_run(&db, "ana", "chat1", "run_1", "").unwrap();
-    assert_eq!(folder, root.join("threads/chat1/work"));
-    assert!(folder.is_dir());
-    assert_eq!(
-        store::chat_folder(&db, "ana", "chat1"),
-        Some((folder.to_string_lossy().into_owned(), SCRATCH.to_string()))
-    );
-    assert_eq!(current(&db, "ana", "chat1"), Some(folder.clone()));
-    let waiting = waiting_folder(&db, "chat1");
-    assert_eq!(waiting.kind, SCRATCH);
-    assert_eq!(waiting.path, folder.to_string_lossy());
-    assert_eq!(waiting_folder(&db, "other").path, "");
-    assert!(for_run(&db, "ana", "bad id", "run", "").is_err());
+    let error = for_run(&db, "ana", "chat1", "", "run_1").unwrap_err();
+    assert_eq!(error, NO_BRANCH);
 }
 
 #[test]
-fn a_linked_project_folder_is_used_and_remembered() {
+fn a_chat_works_in_its_branch_folder() {
     let (_dir, root, db) = data_store();
-    let work = root.join("work/app");
-    std::fs::create_dir_all(&work).unwrap();
-    let named = work.to_string_lossy().into_owned();
-    let unlinked = for_run(&db, "ana", "chat2", "run", &named).unwrap();
-    assert_eq!(unlinked, root.join("threads/chat2/work"));
-
-    store::add_project(&db, "ana", &named).unwrap();
-    store::forget_chat(&db, "ana", "chat2").unwrap();
-    assert_eq!(for_run(&db, "ana", "chat2", "run", &named).unwrap(), work);
-    assert_eq!(
-        store::chat_folder(&db, "ana", "chat2"),
-        Some((named.clone(), PROJECT.to_string()))
-    );
-    assert_eq!(for_run(&db, "ana", "chat2", "run", "").unwrap(), work);
-    assert_eq!(current(&db, "ana", "chat2"), Some(work.clone()));
-    assert!(usable_project(&db, "ana", &work));
-    assert!(!usable_project(&db, "lee", &work));
-    assert!(!usable_project(
-        &db,
-        "ana",
-        &root.join("threads/chat2/work")
-    ));
-
-    std::fs::remove_dir_all(&work).unwrap();
-    assert_eq!(
-        for_run(&db, "ana", "chat2", "run", "").unwrap(),
-        root.join("threads/chat2/work")
-    );
+    let clone = root.join("clones/p1");
+    std::fs::create_dir_all(&clone).unwrap();
+    repo_on(&clone, "ana/b1");
+    record_branch(&db, "chat2", &clone);
+    assert_eq!(current(&db, "ana", "chat2"), Some(clone.clone()));
+    assert_eq!(for_run(&db, "ana", "chat2", "", "run").unwrap(), clone);
+    assert_eq!(current(&db, "lee", "chat2"), None);
 }
 
 #[test]
-fn a_project_chat_waits_for_its_worktree() {
+fn a_side_thread_shares_its_chats_branch() {
     let (_dir, root, db) = data_store();
-    super::super::project_clones::set_chat_project(&db, "ana", "chat3", &project("org/site"))
-        .unwrap();
-    let error = for_run(&db, "ana", "chat3", "run", "").unwrap_err();
-    assert!(error.contains("no worktree yet"), "{error}");
-    assert_eq!(current(&db, "ana", "chat3"), None);
-    let pending = repo_folder(&db, "ana", "chat3").unwrap();
-    assert_eq!((pending.path.as_str(), pending.kind.as_str()), ("", REPO));
-    let worktree = root.join("worktrees/prj_1/chat3");
-    std::fs::create_dir_all(&worktree).unwrap();
-    assert_eq!(current(&db, "ana", "chat3"), Some(worktree.clone()));
+    let clone = root.join("clones/p1");
+    std::fs::create_dir_all(&clone).unwrap();
+    record_branch(&db, "chat3", &clone);
+    assert!(share_branch(&db, "ana", "chat3", "thread3").unwrap());
+    assert_eq!(current(&db, "ana", "thread3"), Some(clone));
+    assert!(!share_branch(&db, "ana", "nobody", "thread4").unwrap());
+    assert!(share_branch(&db, "ana", "chat3", "../x").is_err());
+}
+
+#[test]
+fn an_agents_run_with_no_chat_uses_its_last_branch_with_the_asker() {
+    let (_dir, root, db) = data_store();
+    let old = root.join("clones/old");
+    let new = root.join("clones/new");
+    for folder in [&old, &new] {
+        std::fs::create_dir_all(folder).unwrap();
+        repo_on(folder, "ana/b1");
+    }
+    record_chat(&db, "chat_old", "juno", 1);
+    record_chat(&db, "chat_new", "juno", 2);
+    record_branch(&db, "chat_old", &old);
+    record_branch(&db, "chat_new", &new);
+    assert_eq!(for_run(&db, "ana", "", "juno", "run_a").unwrap(), new);
     assert_eq!(
-        repo_folder(&db, "ana", "chat3").unwrap().path,
-        worktree.to_string_lossy()
+        for_run(&db, "ana", "", "milo", "run_b").unwrap(),
+        root.join("runs/run_b")
     );
-    assert!(repo_folder(&db, "ana", "chat4").is_none());
 }
 
 #[tokio::test]
 async fn forgetting_a_chat_clears_its_folders_and_rows() {
     let (_dir, root, db) = data_store();
-    let scratch = for_run(&db, "ana", "chat5", "run", "").unwrap();
-    std::fs::write(scratch.join("notes.txt"), "x").unwrap();
+    let thread = root.join("threads/chat5/turns");
+    std::fs::create_dir_all(&thread).unwrap();
     let old = root.join("chats/chat5");
     std::fs::create_dir_all(&old).unwrap();
+    record_branch(&db, "chat5", &root.join("clones/p1"));
     forget_chat(&db, "ana", "chat5").unwrap();
     assert!(!root.join("threads/chat5").exists());
     assert!(!old.exists());
-    assert_eq!(store::chat_folder(&db, "ana", "chat5"), None);
+    assert!(crate::project_repo::branches::chat_branch(&db, "ana", "chat5").is_none());
     assert!(forget_chat(&db, "ana", "../x").is_err());
 }
 
 #[test]
 fn scratch_usage_counts_every_byte_under_the_scratch_roots() {
     let (_dir, root, db) = data_store();
-    let one = for_run(&db, "ana", "chat6", "run", "").unwrap();
+    let one = root.join("threads/chat6/work");
     std::fs::create_dir_all(one.join("deep/er")).unwrap();
     std::fs::write(one.join("a.txt"), "12345").unwrap();
     std::fs::write(one.join("deep/er/b.txt"), "123").unwrap();

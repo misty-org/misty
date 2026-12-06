@@ -10,7 +10,7 @@ use super::{
     web_search::{provider::SearchProviderId, search_step::DeviceSearch},
 };
 
-const PROVIDERS: [ProviderId; 11] = [
+const PROVIDERS: [ProviderId; 9] = [
     ProviderId::Openai,
     ProviderId::Anthropic,
     ProviderId::Google,
@@ -20,10 +20,8 @@ const PROVIDERS: [ProviderId; 11] = [
     ProviderId::Ollama,
     ProviderId::OllamaCloud,
     ProviderId::OpenaiCompatible,
-    ProviderId::Elevenlabs,
-    ProviderId::Soniox,
 ];
-const ROLES: [&str; 5] = ["agent", "fast", "embedding", "transcription", "speech"];
+const ROLES: [&str; 3] = ["agent", "fast", "embedding"];
 const REASONING: [&str; 6] = ["none", "minimal", "low", "medium", "high", "xhigh"];
 
 fn role_name(role: DeviceRole) -> &'static str {
@@ -31,8 +29,6 @@ fn role_name(role: DeviceRole) -> &'static str {
         DeviceRole::Agent => "agent",
         DeviceRole::Fast => "fast",
         DeviceRole::Embedding => "embedding",
-        DeviceRole::Transcription => "transcription",
-        DeviceRole::Speech => "speech",
     }
 }
 
@@ -49,7 +45,6 @@ struct Saved {
     models: Vec<(String, String)>,
     reasoning: Option<String>,
     search: Option<DeviceSearch>,
-    speech_voice: Option<String>,
 }
 
 #[derive(Default)]
@@ -126,26 +121,11 @@ fn parse_saved(value: &Value) -> Option<Saved> {
         None => None,
         Some(value) => Some(parse_search(value)?),
     };
-    let speech_voice = match fields.get("speechVoice") {
-        None => None,
-        Some(value) => Some(
-            value
-                .as_str()
-                .filter(|voice| {
-                    voice.len() <= 64
-                        && voice
-                            .chars()
-                            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_'))
-                })?
-                .to_owned(),
-        ),
-    };
     Some(Saved {
         providers,
         models,
         reasoning,
         search,
-        speech_voice,
     })
 }
 
@@ -167,12 +147,6 @@ impl DeviceModels for DeviceModelStore {
                 None
             }
         })
-    }
-
-    fn speech_voice(&self) -> Option<String> {
-        self.saved()
-            .as_ref()
-            .and_then(|saved| saved.speech_voice.clone())
     }
 
     fn route(&self, model_id: &str) -> Result<ModelRoute, ModelError> {
@@ -338,23 +312,5 @@ mod tests {
         let device = DeviceModelStore::default();
         device.set(&models());
         assert_eq!(device.scrubbed("bad sk-or-device-key!"), "bad [redacted]!");
-    }
-
-    #[test]
-    fn a_voice_id_is_kept_and_anything_that_could_change_an_address_is_refused() {
-        let store = DeviceModelStore::default();
-        let document = |voice: &str| json!({ "version": 1, "providers": {}, "models": {}, "speechVoice": voice });
-        assert!(store.set(&document("AbC-12_x")));
-        assert_eq!(store.speech_voice().as_deref(), Some("AbC-12_x"));
-        for hostile in ["../../v1/user", "a/b", "a?b=c", "a b", &"x".repeat(65)] {
-            assert!(!store.set(&document(hostile)), "{hostile}");
-        }
-        assert_eq!(
-            store.speech_voice().as_deref(),
-            Some("AbC-12_x"),
-            "a refused document changes nothing"
-        );
-        assert!(store.set(&json!({ "version": 1, "providers": {}, "models": {} })));
-        assert_eq!(store.speech_voice(), None);
     }
 }

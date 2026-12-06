@@ -1,0 +1,106 @@
+import { useEffect, useSyncExternalStore } from "react";
+import { artifactsAPI } from "@/features/spaces/api/artifacts";
+import { onArtifactChange } from "./artifact_events";
+import type { Artifact } from "./artifact_types";
+
+export interface SpaceArtifactsState {
+  artifacts: Artifact[];
+  loaded: boolean;
+  error: string;
+}
+
+interface Entry {
+  state: SpaceArtifactsState;
+  listeners: Set<() => void>;
+  loading: Promise<void> | null;
+  stop: (() => void) | null;
+}
+
+const empty: SpaceArtifactsState = { artifacts: [], loaded: false, error: "" };
+const entries = new Map<string, Entry>();
+
+const newestFirst = (a: Artifact, b: Artifact) => b.updated_at.localeCompare(a.updated_at);
+
+function entryOf(spaceId: string): Entry {
+  let entry = entries.get(spaceId);
+  if (!entry) {
+    entry = { state: empty, listeners: new Set(), loading: null, stop: null };
+    entries.set(spaceId, entry);
+  }
+  return entry;
+}
+
+function set(spaceId: string, state: SpaceArtifactsState) {
+  const entry = entryOf(spaceId);
+  entry.state = state;
+  for (const listener of entry.listeners) listener();
+}
+
+function follow(spaceId: string, entry: Entry) {
+  if (entry.stop) return;
+  entry.stop = onArtifactChange((change) => {
+    if (change.spaceId !== spaceId) return;
+    const current = entry.state;
+    if (change.kind === "deleted") {
+      set(spaceId, {
+        ...current,
+        artifacts: current.artifacts.filter((artifact) => artifact.id !== change.id),
+      });
+      return;
+    }
+    const others = current.artifacts.filter((artifact) => artifact.id !== change.artifact.id);
+    set(spaceId, { ...current, artifacts: [change.artifact, ...others].sort(newestFirst) });
+  });
+}
+
+export function loadSpaceArtifacts(spaceId: string, force = false): Promise<void> {
+  const entry = entryOf(spaceId);
+  follow(spaceId, entry);
+  if (entry.loading) return entry.loading;
+  if (entry.state.loaded && !force) return Promise.resolve();
+  entry.loading = artifactsAPI
+    .list(spaceId)
+    .then(
+      (artifacts) => set(spaceId, { artifacts: artifacts.sort(newestFirst), loaded: true, error: "" }),
+      (cause: unknown) =>
+        set(spaceId, {
+          ...entry.state,
+          error: cause instanceof Error && cause.message ? cause.message : "The artifacts couldn't load.",
+        }),
+    )
+    .finally(() => {
+      entry.loading = null;
+    });
+  return entry.loading;
+}
+
+export function spaceArtifactsNow(spaceId: string): SpaceArtifactsState {
+  return entries.get(spaceId)?.state ?? empty;
+}
+
+export function useSpaceArtifacts(spaceId: string): SpaceArtifactsState & { retry(): void } {
+  const state = useSyncExternalStore(
+    (listener) => {
+      const entry = entryOf(spaceId);
+      entry.listeners.add(listener);
+      return () => entry.listeners.delete(listener);
+    },
+    () => spaceArtifactsNow(spaceId),
+    () => spaceArtifactsNow(spaceId),
+  );
+  useEffect(() => {
+    if (spaceId) void loadSpaceArtifacts(spaceId);
+  }, [spaceId]);
+  return {
+    ...state,
+    retry: () => {
+      set(spaceId, { ...spaceArtifactsNow(spaceId), error: "" });
+      void loadSpaceArtifacts(spaceId, true);
+    },
+  };
+}
+
+export function resetSpaceArtifacts() {
+  for (const entry of entries.values()) entry.stop?.();
+  entries.clear();
+}

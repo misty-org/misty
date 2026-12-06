@@ -4,20 +4,14 @@ import { afterEach, expect, it, vi } from "vitest";
 vi.mock("@/shared/platform/native_invoke", () => ({
   invoke: vi.fn(() => new Promise(() => undefined)),
 }));
-const native = vi.hoisted(() => ({ invoke: vi.fn(() => Promise.resolve()) }));
-vi.mock("@/native/invoke", () => native);
-const tauri = vi.hoisted(() => ({ on: true }));
-vi.mock("@/shared/platform/tauri", () => ({ hasTauriInternals: () => tauri.on }));
 vi.mock("@/shared/platform/desktop_os", () => ({ microphoneSettingsHint: () => "Allow it." }));
 
 import {
   canPickSpeaker,
   microphoneFailure,
   rememberSpeaker,
-  savedSpeakerName,
   useCallDevices,
   useSavedSpeaker,
-  watchSpeakerForSpeech,
 } from "./call_devices";
 
 const device = (kind: MediaDeviceKind, deviceId: string, label = "") =>
@@ -39,9 +33,6 @@ function media(lists: MediaDeviceInfo[][]) {
 afterEach(() => {
   Object.defineProperty(navigator, "mediaDevices", { configurable: true, value: undefined });
   useSavedSpeaker.setState({ value: "" });
-  savedSpeakerName.setState({ value: "" });
-  native.invoke.mockClear();
-  tauri.on = true;
   vi.spyOn(console, "warn").mockImplementation(() => undefined);
 });
 
@@ -91,38 +82,9 @@ it("lists nothing without media devices", () => {
   expect(result.current).toEqual([]);
 });
 
-it("remembers a speaker with its name", async () => {
-  media([[device("audiooutput", "spk-1", " Desk speakers ")]]);
+it("remembers a speaker", async () => {
   await rememberSpeaker("spk-1");
   expect(useSavedSpeaker.getState().value).toBe("spk-1");
-  expect(savedSpeakerName.getState().value).toBe("Desk speakers");
-  await rememberSpeaker("");
-  expect(savedSpeakerName.getState().value).toBe("");
-});
-
-it("remembers a speaker without a name when devices can't be read", async () => {
-  const { mediaDevices } = media([[]]);
-  mediaDevices.enumerateDevices.mockRejectedValueOnce(new Error("no"));
-  await rememberSpeaker("spk-2");
-  expect(useSavedSpeaker.getState().value).toBe("spk-2");
-  expect(savedSpeakerName.getState().value).toBe("");
-});
-
-it("tells speech which speaker to use, and again when it changes", () => {
-  savedSpeakerName.setState({ value: "Desk" });
-  const stop = watchSpeakerForSpeech();
-  expect(native.invoke).toHaveBeenCalledWith("speech_output_device", { name: "Desk" });
-  savedSpeakerName.setState({ value: "" });
-  expect(native.invoke).toHaveBeenLastCalledWith("speech_output_device", { name: null });
-  stop();
-  savedSpeakerName.setState({ value: "Other" });
-  expect(native.invoke).toHaveBeenCalledTimes(2);
-});
-
-it("doesn't watch the speaker outside the app", () => {
-  tauri.on = false;
-  watchSpeakerForSpeech()();
-  expect(native.invoke).not.toHaveBeenCalled();
 });
 
 it("explains why the microphone failed", () => {

@@ -13,7 +13,7 @@ use objc2_foundation::{NSCharacterSet, NSObjectProtocol, NSPoint, NSRect, NSSize
 use serde_json::{json, Value};
 
 use super::control;
-use crate::agents::cursor::macos::support::main_display_height;
+use crate::agents::macos_screen::support::main_display_height;
 
 struct Island {
     status: Retained<NSTextField>,

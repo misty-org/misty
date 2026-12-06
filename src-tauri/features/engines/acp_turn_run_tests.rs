@@ -295,6 +295,45 @@ async fn a_grok_plan_request_becomes_a_plan_review() {
     assert!(all.contains("1. Do it"), "{all}");
 }
 
+#[tokio::test]
+async fn grok_takes_mistys_context_as_session_rules_and_the_turn_as_typed() {
+    for (engine, session) in [("grok", None), ("grok", Some("g")), ("acp-test", None)] {
+        let Some(fake) = FakeAcp::new(json!({
+            "session/new": {"result": {"sessionId": "g"}},
+            "session/load": {"result": {}},
+            "session/prompt": {"result": {"stopReason": "end_turn"}},
+        })) else {
+            return;
+        };
+        let req = SendRequest {
+            session_id: session.map(str::to_string),
+            system: Some("# Who you are\nYou are Juno.".into()),
+            ..SendRequest::for_test(fake.workspace(), "/compact")
+        };
+        run(&fake, engine, req).await;
+        let opened = fake.request("session/new");
+        let rules = opened.as_ref().and_then(|line| {
+            line["params"]["_meta"]["rules"]
+                .as_str()
+                .map(str::to_string)
+        });
+        match (engine, session) {
+            ("grok", None) => {
+                assert_eq!(rules.as_deref(), Some("# Who you are\nYou are Juno."))
+            }
+            ("grok", Some(_)) => assert!(opened.is_none(), "a loaded session keeps its rules"),
+            _ => assert_eq!(rules, None),
+        }
+        let load = fake.request("session/load");
+        assert!(load.is_none_or(|line| line["params"].get("_meta").is_none()));
+        let prompt = fake.request("session/prompt").unwrap();
+        assert_eq!(
+            prompt["params"]["prompt"],
+            json!([{"type": "text", "text": "/compact"}])
+        );
+    }
+}
+
 #[test]
 fn usage_comes_from_the_result_or_its_meta() {
     assert_eq!(prompt_usage(&json!({})), None);

@@ -25,14 +25,25 @@ export function SidebarPlaces(props: { onOpen(view: WorkspaceView): void }) {
   useShortcutHandler("app.open_explore", openExplore, Boolean(space));
   useShortcutHandler("space.open_tasks", openProjects, Boolean(space));
 
+  const projects = space ? spaceTasksPath(space.id) : "";
   return (
-    <SidebarRow
-      label="Explore"
-      command="app.open_explore"
-      icon={<spaceIcons.explore aria-hidden="true" />}
-      current={Boolean(explore) && route === explore}
-      disabled={!explore}
-      onOpen={openExplore}
-    />
+    <>
+      <SidebarRow
+        label="Explore"
+        command="app.open_explore"
+        icon={<spaceIcons.explore aria-hidden="true" />}
+        current={Boolean(explore) && route === explore}
+        disabled={!explore}
+        onOpen={openExplore}
+      />
+      <SidebarRow
+        label="Projects"
+        command="space.open_tasks"
+        icon={<spaceIcons.projects aria-hidden="true" />}
+        current={Boolean(projects) && route.startsWith(projects)}
+        disabled={!projects}
+        onOpen={openProjects}
+      />
+    </>
   );
 }

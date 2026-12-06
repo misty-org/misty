@@ -1,7 +1,6 @@
 import {
   AppWindow,
   Archive,
-  AudioLines,
   ChartPie,
   ClipboardCopy,
   Copy,
@@ -43,11 +42,10 @@ import {
   MenuItem,
   MenuSeparator,
   MenuSubmenu,
-  notify,
   TagDot,
   tagToneName,
 } from "@misty/ui";
-import { sourcesAPI, type FinderTag } from "@/features/files";
+import { type FinderTag } from "@/features/files";
 import { desktopOs } from "@/shared/platform/desktop_os";
 import type { FileActions } from "./file_actions";
 import { useFilesChoices } from "./files_choices";
@@ -74,7 +72,6 @@ export interface MenuContext {
 
 const NO_COMPUTERS: { device: string; name: string; online: boolean }[] = [];
 
-const SPEAKS = /\.(mp4|m4v|mov|mp3|m4a|aac|flac|ogg|oga|opus|wav|aif|aiff)$/i;
 
 function TagRows({ items, ctx }: { items: FileItem[]; ctx: MenuContext }) {
   const choices = ctx.tags.length ? ctx.tags : FINDER_COLORS;
@@ -229,24 +226,6 @@ export function ItemMenu({ items, ctx }: { items: FileItem[]; ctx: MenuContext }
           <MenuSubmenu icon={Tag} label="Tags">
             <TagRows items={items} ctx={ctx} />
           </MenuSubmenu>
-          {one && item.source.kind === "source" && SPEAKS.test(item.name) ? (
-            <MenuItem
-              icon={AudioLines}
-              label="Transcribe"
-              onSelect={() => {
-                if (item.source.kind !== "source") return;
-                void sourcesAPI
-                  .transcribe(item.source.source, item.source.stat.path)
-                  .catch((cause: unknown) =>
-                    notify({
-                      message:
-                        cause instanceof Error ? cause.message : "It couldn't be transcribed.",
-                      tone: "error",
-                    }),
-                  );
-              }}
-            />
-          ) : null}
         </>
       ) : null}
       {onDisk ? (

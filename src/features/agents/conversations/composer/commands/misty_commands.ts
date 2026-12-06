@@ -252,12 +252,6 @@ export const mistyCommands: readonly MistyCommand[] = [
     },
   },
   {
-    name: "diff",
-    description: "Show the changes in this chat's folder",
-    on: "all",
-    run: () => showPanel("changes"),
-  },
-  {
     name: "copy",
     description: "Copy the latest reply, or the Nth latest",
     hint: "[n]",
@@ -405,12 +399,5 @@ export const mistyCommands: readonly MistyCommand[] = [
       vim.toggle(on);
       return done(on ? "Vim keys on: Esc for normal mode, i to type" : "Vim keys off");
     },
-  },
-  {
-    name: "voice",
-    description: "Set up talking to the agent",
-    on: "all",
-    wins: "always",
-    run: () => settings("voice"),
   },
 ];

@@ -1,7 +1,3 @@
-import {
-  initialCompanionPresentation,
-  useCompanionState,
-} from "@/features/agents/tutor/cursor/companion_state";
 import { beforeEach, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   invoke: vi.fn(),
@@ -58,7 +54,6 @@ import {
 } from "./workspace_autopilot";
 beforeEach(() => {
   vi.clearAllMocks();
-  useCompanionState.setState({ presentation: initialCompanionPresentation });
   mocks.state.accountId = "account";
   mocks.state.spaceId = "";
   mocks.watch = [];
@@ -85,15 +80,14 @@ it("binds explicit control to a task and stops on an account change", async () =
   expect(stop).toHaveBeenCalledOnce();
   dispose();
 });
-it("preserves desktop ownership and Ask across live context updates", async () => {
-  useCompanionState.setState({ presentation: { ...initialCompanionPresentation, ask: true } });
+it("preserves desktop ownership across live context updates", async () => {
   await startWorkspaceAutopilot("desktop", "account", "", true);
   const dispose = watchWorkspaceAutopilot("desktop", "account", "", vi.fn(), true);
   await vi.waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(2));
   for (const [, args] of mocks.invoke.mock.calls) {
     expect(args).toMatchObject({
       taskId: "desktop",
-      context: { desktopControl: true, askBeforeControl: true },
+      context: { desktopControl: true },
     });
   }
   dispose();

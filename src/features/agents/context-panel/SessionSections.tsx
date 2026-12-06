@@ -2,13 +2,8 @@
 import {
   Brain,
   ChartNoAxesColumn,
-  CircleDot,
   Coins,
   Clock,
-  GitMerge,
-  GitPullRequest,
-  GitPullRequestClosed,
-  GitPullRequestDraft,
   Hourglass,
   Library,
   MessagesSquare,
@@ -17,21 +12,17 @@ import {
   Receipt,
   ScrollText,
   TimerReset,
-  type LucideIcon,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import { useCachedResource } from "@/api/cache/cached_resource";
 import { useWorkspaceViewId } from "@/features/app-windows";
 import { readonlyReasonText, useMcpInventory } from "@/features/engine-config/mcp";
 import { useInstalledSkills } from "@/features/engine-config/skills";
-import { openExternalLink } from "@/shared/platform/open_external_link";
 import { Switch, Tooltip } from "@misty/ui";
 import { formatTokens, tookText } from "@/features/agents/conversations/view/meta/format";
 import { openAgentsHub } from "@/features/agents/hub/agents_hub_store";
 import { useMistyStore } from "@/features/agents/conversations/state/use_misty_store";
 import { mistyEngine } from "@/features/agents/engines/engines_api";
 import { formatCost, turnStats } from "./chat_usage";
-import { gitAPI, type BranchPullRequest } from "./git/git_api";
 import { useLaunchScripts } from "./launch-script/launch_scripts";
 import { runLaunchScript } from "./launch-script/run_launch_script";
 import { Row, Section } from "./SessionRows";
@@ -59,21 +50,6 @@ export function StartCommandRows(props: { conversationId: string; folder: string
   ));
 }
 
-function pullRequestStatus(pr: BranchPullRequest): string {
-  if (pr.state === "MERGED") return "Merged";
-  if (pr.state === "CLOSED") return "Closed";
-  if (pr.checks === "failing") return "Checks failing";
-  if (pr.checks === "pending") return "Checks running";
-  if (pr.checks === "passing") return "Checks passing";
-  return pr.draft ? "Draft" : "Open";
-}
-
-function pullRequestIcon(pr: BranchPullRequest): LucideIcon {
-  if (pr.state === "MERGED") return GitMerge;
-  if (pr.state === "CLOSED") return GitPullRequestClosed;
-  return pr.draft ? GitPullRequestDraft : GitPullRequest;
-}
-
 function useEngineSkills(engine: string): number | null {
   const skills = useInstalledSkills(engine !== mistyEngine);
   return useMemo(() => {
@@ -84,50 +60,21 @@ function useEngineSkills(engine: string): number | null {
 
 export function ContextSources(props: { engine: string; folder: string; branch?: string }) {
   const [open, setOpen] = useState(true);
-  const prKey =
-    props.folder && props.branch ? `agents/branch-pr:${props.folder}:${props.branch}` : null;
-  const pr = useCachedResource(prKey, () => gitAPI.pullRequest(props.folder)).data ?? null;
   const skills = useEngineSkills(props.engine);
-  if (!pr && skills === null) return null;
-  const subject = [
-    pr?.issues.length ? (pr.issues.length === 1 ? "1 issue" : `${pr.issues.length} issues`) : null,
-    pr ? "1 PR" : null,
-  ]
-    .filter(Boolean)
-    .join(" and ");
+  if (skills === null) return null;
   return (
     <Section
       title="Context sources"
       icon={Library}
-      subject={subject || undefined}
       open={open}
       onToggle={() => setOpen((value) => !value)}
     >
-      {pr?.issues.map((issue) => (
-        <Row
-          key={issue.number}
-          icon={CircleDot}
-          label={issue.title ? `#${issue.number} ${issue.title}` : `Issue #${issue.number}`}
-          value={issue.state ? (issue.state === "OPEN" ? "Open" : "Closed") : undefined}
-          onOpen={issue.url ? () => void openExternalLink(issue.url!) : undefined}
-        />
-      ))}
-      {pr ? (
-        <Row
-          icon={pullRequestIcon(pr)}
-          label={`#${pr.number} ${pr.title}`}
-          value={pullRequestStatus(pr)}
-          onOpen={() => void openExternalLink(pr.url)}
-        />
-      ) : null}
-      {skills === null ? null : (
-        <Row
-          icon={ScrollText}
-          label="Skills"
-          value={String(skills)}
-          onOpen={() => openAgentsHub("skills")}
-        />
-      )}
+      <Row
+        icon={ScrollText}
+        label="Skills"
+        value={String(skills)}
+        onOpen={() => openAgentsHub("skills")}
+      />
     </Section>
   );
 }

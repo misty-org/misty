@@ -235,9 +235,11 @@ export const fileOp = <K extends keyof FileOps>(
   opId?: string,
 ) => invoke<FileOps[K]["output"]>("files_op", { name, input, opId: opId ?? null });
 
+export type DiskAccess = "off" | "system" | "on";
+
 export const disk = {
-  granted: () => invoke<boolean>("files_grant_status"),
-  grant: () => invoke<boolean>("files_grant"),
+  granted: () => invoke<DiskAccess>("files_grant_status"),
+  grant: () => invoke<DiskAccess>("files_grant"),
   revokeGrant: () => invoke<void>("files_grant_revoke"),
 
   places: () => invoke<Places>("files_places"),

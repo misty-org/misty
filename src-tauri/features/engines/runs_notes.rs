@@ -14,10 +14,7 @@ pub(super) fn note(run_id: &str, note: RunNote) {
 fn noted(run_id: &str, note: RunNote) {
     match note {
         RunNote::Session(session) => {
-            let companion = |run: &LiveRun| {
-                run.body["mode"].as_str() == Some("companion") && !tutor_voice(&run.body)
-            };
-            let Some(run) = live().get(run_id).filter(|run| !companion(run)).map(|run| {
+            let Some(run) = live().get(run_id).map(|run| {
                 (
                     run.account.clone(),
                     run.conversation.clone(),

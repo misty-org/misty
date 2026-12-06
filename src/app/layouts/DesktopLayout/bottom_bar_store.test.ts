@@ -107,9 +107,9 @@ describe("the bottom bar's layout", () => {
   });
 
   it("reloads when another window changes the bar", async () => {
-    device.read.mockResolvedValue({ start: ["tutor"], end: [], known: [...bottomBarItemIds] });
+    device.read.mockResolvedValue({ start: ["unread"], end: [], known: [...bottomBarItemIds] });
     device.listeners.get("bottom-bar")!();
     await flush();
-    expect(useBottomBar.getState().start).toEqual(["tutor"]);
+    expect(useBottomBar.getState().start).toEqual(["unread"]);
   });
 });

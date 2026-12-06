@@ -98,7 +98,22 @@ pub(super) fn skills_root() -> PathBuf {
             return PathBuf::from(override_dir);
         }
     }
-    crate::support::app_home().join("skills-hub")
+    let own = crate::support::app_home().join("skills-hub");
+    if std::env::var_os("MISTY_TEST_ENGINE_HOME").is_some_and(|value| !value.is_empty()) {
+        return own;
+    }
+    let Some(shared) = file_access::paths::misty_shared_dir("skills-hub") else {
+        return own;
+    };
+    if !fs::exists(&shared) && is_dir(&own) {
+        if let Some(parent) = shared.parent() {
+            let _ = fs::create_dir_all(parent);
+        }
+        if fs::rename(&own, &shared).is_err() {
+            let _ = super::fsutil::copy_dir_recursive(&own, &shared);
+        }
+    }
+    shared
 }
 
 pub(super) fn registry_path() -> PathBuf {
@@ -135,15 +150,15 @@ pub(super) fn is_dir(path: &Path) -> bool {
         .unwrap_or(false)
 }
 
-fn antigravity_homes() -> Vec<PathBuf> {
-    let mut homes = vec![crate::support::engine_home(
-        Some("ANTIGRAVITY_HOME"),
+fn antigravity_old_skills() -> Vec<PathBuf> {
+    [
         ".gemini/antigravity-cli",
-    )];
-    for home in [".gemini/antigravity", ".gemini/antigravity-ide"] {
-        homes.push(crate::support::engine_home(None, home));
-    }
-    homes
+        ".gemini/antigravity",
+        ".gemini/antigravity-ide",
+    ]
+    .into_iter()
+    .map(|home| crate::support::engine_home(None, home).join("skills"))
+    .collect()
 }
 
 pub(super) enum TargetKind {
@@ -204,9 +219,9 @@ pub(super) fn target_home_dirs(target: &Target) -> Vec<PathBuf> {
             Some("CLAUDE_CONFIG_DIR"),
             ".claude",
         )],
-        TargetKind::Codex => vec![crate::support::codex_home()],
+        TargetKind::Codex => vec![crate::support::engine_home(None, ".agents")],
         TargetKind::Grok => vec![crate::support::engine_home(Some("GROK_HOME"), ".grok")],
-        TargetKind::Agy => antigravity_homes(),
+        TargetKind::Agy => vec![crate::support::engine_home(None, ".gemini/config")],
         TargetKind::Agents => vec![crate::support::engine_home(None, ".agents")],
     }
 }
@@ -218,12 +233,26 @@ pub(super) fn target_dirs(target: &Target) -> Vec<PathBuf> {
         .collect()
 }
 
+pub(super) fn target_legacy_dirs(target: &Target) -> Vec<PathBuf> {
+    match target.kind {
+        TargetKind::Codex => vec![crate::support::codex_home().join("skills")],
+        TargetKind::Agy => antigravity_old_skills(),
+        _ => Vec::new(),
+    }
+}
+
+pub(super) fn target_read_dirs(target: &Target) -> Vec<PathBuf> {
+    let mut dirs = target_dirs(target);
+    dirs.extend(target_legacy_dirs(target));
+    dirs
+}
+
 pub(super) fn target_primary_dir(target: &Target) -> PathBuf {
     target_dirs(target).into_iter().next().unwrap_or_default()
 }
 
 fn target_available(target: &Target) -> bool {
-    target_dirs(target)
+    target_read_dirs(target)
         .iter()
         .any(|dir| is_dir(dir) || dir.parent().is_some_and(is_dir))
 }

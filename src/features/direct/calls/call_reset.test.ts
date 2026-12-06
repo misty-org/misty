@@ -17,14 +17,11 @@ const store = vi.hoisted(() => {
   };
 });
 vi.mock("./call_store", () => ({ useCallStore: store.useCallStore }));
-const agent = vi.hoisted(() => ({ end: vi.fn() }));
-vi.mock("./agent_call_store", () => ({ useAgentCall: { getState: () => agent } }));
 
 import { endCallsForAccountReset } from "./call_reset";
 
 it("ends every call and forgets this account's published call key", () => {
   endCallsForAccountReset();
-  expect(agent.end).toHaveBeenCalled();
   expect(store.state.leave).toHaveBeenCalled();
   expect(store.state.active).toBeNull();
   expect(store.state.incoming).toBeNull();

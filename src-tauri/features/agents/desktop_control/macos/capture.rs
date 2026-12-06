@@ -23,7 +23,7 @@ use objc2_screen_capture_kit::{
 };
 use serde_json::{json, Value};
 
-use crate::agents::cursor::macos::{
+use crate::agents::macos_screen::{
     ring::RING_TITLE,
     screen_capture::{display_for, error_text, own_windows},
     support::{error_json, jpeg, macos_at_least},

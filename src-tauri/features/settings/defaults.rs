@@ -50,21 +50,6 @@ pub(super) fn normalize_settings_document(document: &mut Value) -> bool {
     }
     changed |= ensure_section_defaults(
         root,
-        "voice",
-        &[
-            ("dictation_enabled", json!(true)),
-            ("dictation_shortcut", json!("")),
-            ("dictation_hands_free", json!(true)),
-            ("dictation_cleanup", json!(true)),
-            ("dictation_style", json!("plain")),
-            ("language", json!("auto")),
-            ("dictionary", json!("")),
-            ("agent_handoff", json!(true)),
-            ("capture_sources", json!("mic-system")),
-        ],
-    );
-    changed |= ensure_section_defaults(
-        root,
         "advanced",
         &[("frame_pacing_overlay_enabled", json!(false))],
     );

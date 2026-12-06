@@ -33,7 +33,7 @@ export function AgentMemoryPage(props: {
   agentName: string;
   engine?: string;
   conversationId?: string;
-  spaceId?: string;
+  projectId?: string;
 }) {
   const [result, setResult] = useState<AgentMemoryNotes>({ notes: [], errors: [] });
   const [loading, setLoading] = useState(true);
@@ -51,7 +51,7 @@ export function AgentMemoryPage(props: {
         agentId: props.agentId,
         engine: props.engine ?? "",
         conversationId: props.conversationId,
-        spaceId: props.spaceId,
+        projectId: props.projectId,
       });
       setResult(next);
     } catch (reason) {
@@ -59,7 +59,7 @@ export function AgentMemoryPage(props: {
     } finally {
       setLoading(false);
     }
-  }, [props.accountId, props.agentId, props.engine, props.conversationId, props.spaceId]);
+  }, [props.accountId, props.agentId, props.engine, props.conversationId, props.projectId]);
 
   useEffect(() => {
     void reload();
@@ -77,7 +77,7 @@ export function AgentMemoryPage(props: {
           agentId: props.agentId,
           engine: props.engine ?? "",
           conversationId: props.conversationId,
-          spaceId: props.spaceId,
+          projectId: props.projectId,
         },
         note.id,
       );
@@ -98,9 +98,9 @@ export function AgentMemoryPage(props: {
       className="flex h-full min-h-0 min-w-0 flex-col"
       aria-label={`${props.agentName} memory`}
     >
-      {props.spaceId ? (
+      {props.projectId ? (
         <div className="px-3 py-2">
-          <MemoryFolders place={{ spaceId: props.spaceId, agentId: props.agentId }} />
+          <MemoryFolders place={{ projectId: props.projectId, agentId: props.agentId }} />
         </div>
       ) : null}
       {loading ? <ListRowSkeleton label="Agent memory" rows={7} lines={2} /> : null}

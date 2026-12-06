@@ -204,17 +204,6 @@ pub(crate) fn call(name: &str, input: &Value) -> Result<Value, String> {
                 let _ = sources::index::index_now(&source);
                 Ok(json!({ "trashed": uri, "heldAt": format!("{}/{held}", source.uri()) }))
             }
-            "files.transcript" => {
-                let name = sources::store::name_of(&path).to_owned();
-                if !sources::media::speaks(&name) {
-                    return Err("Only videos and recordings say anything to transcribe.".into());
-                }
-                let phrases = match super::transcribe::kept(&source.id, &path)? {
-                    Some(phrases) => phrases,
-                    None => super::transcribe::hear(&source, &path, &name).await?,
-                };
-                Ok(super::transcribe::as_json(&uri, &phrases))
-            }
             other => Err(format!("{other} works on this computer's own files only.")),
         }
     })

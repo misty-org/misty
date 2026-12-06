@@ -1,9 +1,12 @@
 use crate::browser::*;
 use file_access::{self, fs};
 
+pub(crate) mod control;
 #[cfg(target_os = "macos")]
 pub(crate) mod macos;
 mod settings;
+#[cfg(windows)]
+pub(crate) mod webview2_operations;
 pub(in crate::browser) use settings::browser_download_directory;
 
 pub(in crate::browser) fn handle_download_event(
@@ -66,6 +69,7 @@ pub(in crate::browser) fn handle_download_event(
             let record = requested_download(&state, tab_id, &url, &path);
             if record.initiator == "human" {
                 super::library::download_started(&record.download_id, &record.url, &path, "");
+                control::begin(app, &record);
             }
             let _ = app.emit_to(
                 browser_owner_label(app, tab_id),
@@ -75,27 +79,47 @@ pub(in crate::browser) fn handle_download_event(
             true
         }
         DownloadEvent::Finished { url, path, success } => {
-            let record = finish_download(&state, tab_id, &url, path.as_deref(), success);
-            if record.initiator == "human" {
-                super::library::download_finished(
-                    &record.download_id,
-                    &record.path,
-                    record.success,
-                    record.error.as_deref(),
-                );
-            }
-            if record.success {
-                let _ = app.asset_protocol_scope().allow_file(&record.path);
-            }
-            let _ = app.emit_to(
-                browser_owner_label(app, tab_id),
-                "misty://browser-download",
-                record,
-            );
+            download_ended(app, &state, tab_id, &url, path.as_deref(), success);
             true
         }
         _ => true,
     }
+}
+
+pub(in crate::browser) fn download_ended(
+    app: &AppHandle,
+    state: &BrowserSessionState,
+    tab_id: &str,
+    url: &Url,
+    path: Option<&Path>,
+    success: bool,
+) {
+    let stopped = match control::settle(tab_id, url.as_str(), success) {
+        control::Settled::Held => return,
+        control::Settled::Stopped => true,
+        control::Settled::Ended => false,
+    };
+    let mut record = finish_download(state, tab_id, url, path, success);
+    if stopped {
+        record.state = "stopped".to_owned();
+        record.error = None;
+    }
+    if record.initiator == "human" && !stopped {
+        super::library::download_finished(
+            &record.download_id,
+            &record.path,
+            record.success,
+            record.error.as_deref(),
+        );
+    }
+    if record.success {
+        let _ = app.asset_protocol_scope().allow_file(&record.path);
+    }
+    let _ = app.emit_to(
+        browser_owner_label(app, tab_id),
+        "misty://browser-download",
+        record,
+    );
 }
 
 const DOWNLOADS_NOT_ALLOWED: &str =

@@ -11,7 +11,7 @@ const mocks = vi.hoisted(() => ({
   bridge: undefined as undefined | Record<string, unknown>,
   bridgeSubscribe: vi.fn(() => () => {}),
   agentsChanged: vi.fn(),
-  fileDeps: undefined as undefined | Record<string, unknown>,
+  sealed: vi.fn(),
   openClient: vi.fn((options: unknown) => ({ client: options })),
   links: [] as {
     request: Record<string, unknown>;
@@ -34,21 +34,19 @@ vi.mock("@misty/sdk", async (original) => ({
       agentsChanged: mocks.agentsChanged,
     };
   },
-  fileRoomOpener: (deps: Record<string, unknown>) => {
-    mocks.fileDeps = deps;
-    return { open: vi.fn() };
-  },
   openRoomClient: mocks.openClient,
   bridgeRoomOf: (client: unknown) => ({ bridged: client }),
 }));
 vi.mock("@misty/ui", async (original) => ({ ...(await original<object>()), notify: mocks.notify }));
 vi.mock("./room_transport", () => ({ roomTransport: mocks.transport }));
-vi.mock("./artifact_file_store", () => ({
-  artifactFileStore: () => ({}),
-  liveTextName: () => null,
+vi.mock("./sealed_rooms", () => ({
+  sealedFileOpener: (...args: unknown[]) => {
+    mocks.sealed(...args);
+    return "sealed opener";
+  },
 }));
 
-import { FILE_TEXT, type Identity } from "@misty/sdk";
+import type { Identity } from "@misty/sdk";
 import { createSpaceRooms } from "./space_rooms";
 
 const SPACE = "space-1";
@@ -115,27 +113,12 @@ describe("the room bridge", () => {
     await expect(source("x".repeat(300), {})).rejects.toThrow("That room key is too long.");
   });
 
-  it("opens a file's live document under the file's own key", async () => {
+  it("opens an artifact as a live document only through a sealed room", () => {
     rooms();
-    const deps = mocks.fileDeps as {
-      open(opened: Record<string, unknown>): Promise<unknown>;
-      notice(message: string): void;
-    };
-    await deps.open({ key: "art_1", file: "art_1", text: FILE_TEXT });
-    expect(mocks.openClient).toHaveBeenLastCalledWith(
-      expect.objectContaining({
-        key: "art_1",
-        options: { file: "art_1", text: FILE_TEXT, gc: false },
-      }),
-    );
-    await deps.open({ key: "draft", file: "art_2", history: false, gc: true });
-    expect(mocks.openClient).toHaveBeenLastCalledWith(
-      expect.objectContaining({
-        key: "app:sketch:draft",
-        options: { file: "art_2", history: false },
-      }),
-    );
-    deps.notice("Saved a copy");
+    expect((mocks.bridge as { files?: unknown }).files).toBe("sealed opener");
+    const [space, , said] = mocks.sealed.mock.lastCall as [string, string, { notice(message: string): void }];
+    expect(space).toBe(SPACE);
+    said.notice("Saved a copy");
     expect(mocks.notify).toHaveBeenCalledWith({ message: "Saved a copy" });
   });
 

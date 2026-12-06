@@ -16,10 +16,10 @@ pub use engine_config;
 pub mod engines;
 pub mod files;
 pub use engine_config::known_names;
-pub mod models;
 #[cfg(desktop)]
 pub mod pets;
 pub mod project;
+pub mod project_repo;
 pub mod registry;
 pub mod server_api;
 pub mod sources_app;

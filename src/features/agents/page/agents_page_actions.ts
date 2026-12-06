@@ -11,7 +11,6 @@ export function createAgentsPageActions(state: AgentsPageState) {
     setParams,
     setChatRevision,
     setSelected,
-    setVoiceState,
     setWorkspacePage,
     setDraftSeed,
     setSettingsModalOpen,
@@ -32,7 +31,6 @@ export function createAgentsPageActions(state: AgentsPageState) {
     change(() => {
       setChatRevision((n) => n + 1);
       setSelected(id);
-      setVoiceState({ recording: false, busy: false });
       setWorkspacePage("task");
       setDraftSeed({ agentId: id, text: prompt });
       setSettingsModalOpen(false);
@@ -60,7 +58,7 @@ export function createAgentsPageActions(state: AgentsPageState) {
       setSettingsModalOpen(true);
     });
   const closeSettings = () => change(() => setSettingsModalOpen(false), false);
-  const saveProfile = async (id: string, companion = false) => {
+  const saveProfile = async (id: string) => {
     await load(user.id);
     setSelected(id);
     if (settingsModalMode === "create") {
@@ -73,8 +71,8 @@ export function createAgentsPageActions(state: AgentsPageState) {
       });
     }
     setSettingsModalMode("edit");
-    setSettingsModalTab(companion ? "companion" : "settings");
-    setSettingsModalOpen(companion);
+    setSettingsModalTab("settings");
+    setSettingsModalOpen(false);
     guard.cancel();
   };
   const removeProfile = async () => {

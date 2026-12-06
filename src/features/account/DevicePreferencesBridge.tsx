@@ -4,34 +4,11 @@ import { useSettingsStore } from "@/features/settings";
 import { useDevicePreferences } from "@/features/settings";
 import { mutateState } from "@/features/settings";
 import { useDockingLayoutStore } from "@/app/shell/docking_layout";
-import { writeDevicePreference } from "@/features/settings/preference_access";
 
 const scope = "hosted";
 
-function importLegacyCompanion(accountId: string) {
-  const key = `misty.cursor-companion:${accountId}`;
-  let saved: Record<string, unknown> | null = null;
-  try {
-    const raw = localStorage.getItem(key);
-    if (raw === null) return;
-    saved = JSON.parse(raw);
-  } catch {}
-  const values = useDevicePreferences.getState().state?.values;
-  const legacy = [
-    ["agents.companion.size", saved?.size, "number"],
-    ["agents.companion.ask", saved?.ask, "boolean"],
-    ["agents.companion.teach", saved?.teach, "boolean"],
-  ] as const;
-  const writes = legacy
-    .filter(([id, value, type]) => typeof value === type && values?.[id] === undefined)
-    .map(([id, value]) => writeDevicePreference(id, value as number | boolean));
-  void Promise.all(writes)
-    .then(() => localStorage.removeItem(key))
-    .catch(() => undefined);
-}
-
 export function DevicePreferencesBridge() {
-  const { user, transitioning } = useAuth();
+  const { transitioning } = useAuth();
   const [retry, setRetry] = useState(0);
   const loaded = useSettingsStore((s) => s.loaded);
   const available = useSettingsStore((s) => s.settings !== null);
@@ -90,10 +67,5 @@ export function DevicePreferencesBridge() {
       useDevicePreferences.getState().disconnect();
     };
   }, [loaded, available, transitioning, retry]);
-  const accountId = user?.id;
-  const ready = useDevicePreferences((s) => s.ready);
-  useEffect(() => {
-    if (accountId && ready) importLegacyCompanion(accountId);
-  }, [accountId, ready]);
   return null;
 }

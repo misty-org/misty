@@ -46,18 +46,17 @@ async function moveForegroundAside(set: MistySet, get: MistyGet, target: string 
 }
 
 export function createSubmitAnswer(set: MistySet, get: MistyGet): MistyState["submitAnswer"] {
-  return async (prompt, attachments = [], selection, deviceContexts = [], origin, companion) => {
+  return async (prompt, attachments = [], selection, deviceContexts = [], origin, options) => {
     const preparationStarted = performance.now();
     const markPreparation = (stage: string) => {
-      if (companion && clientDebugEnabled())
+      if (options && clientDebugEnabled())
         console.debug(
-          "[companion preparation]",
+          "[turn preparation]",
           stage,
           Math.round(performance.now() - preparationStarted),
         );
     };
     const normalized = prompt.trim();
-    const shown = companion?.shown?.trim() || normalized;
     if (!normalized && !attachments.length) return;
     const aside = get().working
       ? await moveForegroundAside(set, get, origin?.conversationId)
@@ -82,11 +81,11 @@ export function createSubmitAnswer(set: MistySet, get: MistyGet): MistyState["su
       return;
     }
     const epoch = advanceSubmissionEpoch();
-    const executionMode = companion?.executionMode ?? "user";
+    const executionMode = options?.executionMode ?? "user";
     const echo = echoPrompt(set, get, {
-      prompt: shown,
+      prompt: normalized,
       attachments,
-      echoed: !(companion?.idempotencyKey?.startsWith("voice-") || companion?.continuation),
+      echoed: !options?.continuation,
       conversationId: origin?.conversationId,
     });
     const { userMessage, assistantMessage, isEcho, unshow } = echo;
@@ -105,7 +104,7 @@ export function createSubmitAnswer(set: MistySet, get: MistyGet): MistyState["su
           activeConversationId: origin.conversationId,
         }
       : get();
-    const handoff = companion && get().handoff?.surfaceId !== "files" ? undefined : get().handoff;
+    const handoff = options && get().handoff?.surfaceId !== "files" ? undefined : get().handoff;
     let requestedThinking = thinkingMode(
       requestState.conversations.find((item) => item.id === requestState.activeConversationId)
         ?.reasoningEffort || thinkingEffort(requestState.thinkingMode ?? "normal"),
@@ -117,7 +116,7 @@ export function createSubmitAnswer(set: MistySet, get: MistyGet): MistyState["su
       spaceId,
       origin,
       handoff,
-      companion,
+      options,
       requestAgentId: requestState.selectedAgentId,
       selection,
       deviceContexts,
@@ -134,7 +133,7 @@ export function createSubmitAnswer(set: MistySet, get: MistyGet): MistyState["su
         accountId,
         epoch,
         requestAgentId,
-        companion,
+        options,
         requestContext,
       });
       if (!execution) return unshow();
@@ -181,19 +180,19 @@ export function createSubmitAnswer(set: MistySet, get: MistyGet): MistyState["su
       ?.messages.some((message) => !isEcho(message));
     if (!startsConversation) await loadLocalModes(accountId, conversationId).catch(() => undefined);
     const modes = turnModes(conversationId, startsConversation);
-    const permissionMode = companion?.permissionMode ?? modes.permissionMode;
-    const collaborationMode = companion?.collaborationMode ?? modes.collaborationMode;
+    const permissionMode = options?.permissionMode ?? modes.permissionMode;
+    const collaborationMode = options?.collaborationMode ?? modes.collaborationMode;
     echo.settle(conversationId);
-    if (startsConversation && !companion?.continuation)
-      awaitConversationTitle(conversationId, shown, shown.slice(0, 56));
+    if (startsConversation && !options?.continuation)
+      awaitConversationTitle(conversationId, normalized, normalized.slice(0, 56));
     updateConversation(set, get, conversationId, (conversation) =>
       openTurn(conversation, {
-        prompt: shown,
+        prompt: normalized,
         userMessage,
         assistantMessage,
         isEcho,
         echoed: echo.echoed,
-        continuation: Boolean(companion?.continuation),
+        continuation: Boolean(options?.continuation),
         reasoningEffort: thinkingEffort(requestedThinking),
       }),
     );
@@ -212,7 +211,7 @@ export function createSubmitAnswer(set: MistySet, get: MistyGet): MistyState["su
       normalized,
       attachments,
       selection,
-      companion,
+      options,
       requestAgentId,
       handoff,
       executionMode,

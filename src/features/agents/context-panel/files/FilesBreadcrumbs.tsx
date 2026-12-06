@@ -1,5 +1,5 @@
 import { ChevronRight, Folder, MoreHorizontal } from "lucide-react";
-import { Fragment, type ReactNode } from "react";
+import { Fragment } from "react";
 import {
   Button,
   DropdownMenu,
@@ -30,7 +30,7 @@ function Between() {
   );
 }
 
-export function FilesBreadcrumbs(props: { folder: string; picker: ReactNode }) {
+export function FilesBreadcrumbs(props: { folder: string }) {
   const root = useFilesStore((state) => state.root);
   const active = useFilesStore((state) => state.activeFilePath);
   const selected = useFilesStore((state) => state.selectedPath);
@@ -46,7 +46,17 @@ export function FilesBreadcrumbs(props: { folder: string; picker: ReactNode }) {
 
   return (
     <nav aria-label="Folder path" className="flex min-w-0 flex-1 items-center gap-0.5">
-      <SidePanelLead>{props.picker}</SidePanelLead>
+      <SidePanelLead>
+        <Button
+          variant="quiet"
+          size="sm"
+          shrink
+          aria-current={here === null || here === root ? "location" : undefined}
+          onClick={() => goTo(props.folder)}
+        >
+          <OverflowFadeText full>{fileName(props.folder)}</OverflowFadeText>
+        </Button>
+      </SidePanelLead>
       {folded.length > 0 ? (
         <>
           <Between />

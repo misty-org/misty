@@ -42,8 +42,8 @@ pub fn stop(task: &str) {
     }
     #[cfg(target_os = "macos")]
     {
-        crate::agents::cursor::macos::ring_views::window_ring(std::ptr::null_mut(), false);
-        crate::agents::cursor::macos::ring_views::mist_waiting(false);
+        crate::agents::macos_screen::ring_views::window_ring(std::ptr::null_mut(), false);
+        crate::agents::macos_screen::ring_views::mist_waiting(false);
         hide_cursor();
         crate::agents::desktop_control::macos::stop(task);
     }

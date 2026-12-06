@@ -96,6 +96,8 @@ fn engine_label(engine: &str) -> &'static str {
     match engine {
         "claude" => "Claude Code",
         "codex" => "Codex",
+        "grok" => "Grok",
+        "agy" => "Antigravity",
         _ => "The engine",
     }
 }
@@ -332,6 +334,14 @@ async fn remove_source(engine: &'static str, name: &str) -> Result<(), String> {
         _ => &["plugin", "marketplace", "remove", "--", &name],
     };
     run_ok(engine, args, CHANGE_LIMIT).await.map(drop)
+}
+
+pub async fn claude_account_connectors() -> Result<Vec<Connector>, String> {
+    let output = run_ok("claude", &["mcp", "list"], CONNECTORS_LIMIT).await?;
+    Ok(claude_connectors(&output)
+        .into_iter()
+        .filter(|connector| connector.origin == "account")
+        .collect())
 }
 
 #[tauri::command]

@@ -1,9 +1,8 @@
 //! Misty's one worker: `misty-agents worker`, started the first time something needs it and kept for
-//! the session, confined to Misty's models folder with no network. Every model, every hearing and
-//! every page or document Misty reads is a channel of its own to it (`agents_link`). If the worker
-//! stops, Misty starts a fresh one at once; models open again on their next call and hearing plays
-//! back its last seconds. A read that runs past its time ends the worker the same way, since a
-//! parser stuck in a loop can't be stopped in place.
+//! the session, confined with no files of the person's and no network. Every page or document Misty
+//! reads is a channel of its own to it (`agents_link`). If the worker stops, Misty starts a fresh one
+//! at once. A read that runs past its time ends the worker the same way, since a parser stuck in a
+//! loop can't be stopped in place.
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -68,13 +67,6 @@ fn development_build(folder: &Path) -> Option<PathBuf> {
     (apps.file_name()? == "misty-dev-apps").then(|| apps.parent().map(Path::to_path_buf))?
 }
 
-fn models_folder() -> Result<PathBuf, String> {
-    let folder = file_access::paths::misty_shared_dir("models")
-        .ok_or_else(|| "Misty has no models folder.".to_owned())?;
-    file_access::fs::create_dir_all(&folder).map_err(|error| error.to_string())?;
-    file_access::fs::canonicalize(&folder).map_err(|error| error.to_string())
-}
-
 struct Running {
     link: Arc<Link>,
     process: platform::Process,
@@ -89,8 +81,7 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 
 fn started() -> Result<Running, String> {
     let program = program()?;
-    let models = models_folder()?;
-    let (process, input, output) = platform::start(&program, &models)?;
+    let (process, input, output) = platform::start(&program)?;
     let link = Link::new(input, output, || {
         if !STOPPING.load(Ordering::SeqCst) {
             let _ = std::thread::Builder::new()
@@ -128,15 +119,6 @@ pub(crate) fn open(
         .map_err(|_| "Misty's worker stopped before it finished.".to_owned())
 }
 
-pub(crate) fn connect_models(priority: Priority) -> Result<(ChannelReader, ChannelWriter), String> {
-    open(Service::Models, priority)
-}
-
-pub(crate) fn connect_hearing(
-    priority: Priority,
-) -> Result<(ChannelReader, ChannelWriter), String> {
-    open(Service::Hearing, priority)
-}
 
 pub(crate) fn restart() {
     if let Some(old) = lock(&CURRENT).take() {
@@ -227,7 +209,7 @@ mod platform {
 (version 1)
 (deny default)
 (allow process-exec (literal (param "TOOL")))
-(allow file-read* (literal (param "TOOL")) (subpath (param "MODELS"))
+(allow file-read* (literal (param "TOOL"))
   (subpath "/System/Library") (subpath "/usr/lib")
   (subpath "/System/Volumes/Preboot/Cryptexes/OS/System/Library")
   (subpath "/System/Volumes/Preboot/Cryptexes/OS/usr/lib")
@@ -250,22 +232,19 @@ mod platform {
         }
     }
 
-    pub(super) fn start(
-        program: &Path,
-        models: &Path,
-    ) -> Result<(Process, ChildStdin, ChildStdout), String> {
+    pub(super) fn start(program: &Path) -> Result<(Process, ChildStdin, ChildStdout), String> {
         use std::os::unix::process::CommandExt;
         let mut command = Command::new(sandbox::macos::SANDBOX_EXEC);
         command
             .args(sandbox::macos::arguments(
                 PROFILE,
-                &[("TOOL", program), ("MODELS", models)],
+                &[("TOOL", program)],
             ))
             .arg(program)
             .arg("worker")
             .env_clear()
             .env("LANG", "C")
-            .current_dir(models)
+            .current_dir("/")
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::inherit())
@@ -328,14 +307,13 @@ mod platform {
         Ok(staged)
     }
 
-    pub(super) fn start(program: &Path, models: &Path) -> Result<(Process, File, File), String> {
+    pub(super) fn start(program: &Path) -> Result<(Process, File, File), String> {
         let container = Container::open(CONTAINER)?;
         let folder = tempfile::Builder::new()
             .prefix("misty-worker-")
             .tempdir()
             .map_err(|_| "Misty's worker didn't start.".to_owned())?;
         container.grant(folder.path(), Access::ReadExecute)?;
-        container.grant(models, Access::ReadExecute)?;
         let executable = stage(program, folder.path())?;
         let (child_input, input) = pipe().map_err(|_| "Misty's worker didn't start.".to_owned())?;
         let (output, child_output) =
@@ -351,7 +329,7 @@ mod platform {
             application: &executable,
             command_line: OsStr::new("misty-agents.exe worker"),
             environment: &environment_block(system_variables()),
-            directory: models,
+            directory: folder.path(),
             stdin: Some(&child_input),
             stdout: &child_output,
             stderr: &errors,
@@ -385,7 +363,6 @@ mod platform {
 
     pub(super) fn start(
         _program: &Path,
-        _models: &Path,
     ) -> Result<(Process, std::io::Empty, std::io::Empty), String> {
         Err("Misty's worker isn't built for this system.".to_owned())
     }

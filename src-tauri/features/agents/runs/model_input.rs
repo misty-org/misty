@@ -1,17 +1,27 @@
+use serde::Deserialize;
+
 use crate::model_calls::{FileData, Message, UserPart};
 
 use super::{
-    companion_images::{companion_image_parts, DisplayCapture, TaskFile},
     js_json::number_text,
     tool_transport::{object, string},
 };
+
+#[derive(Clone, Debug, Deserialize)]
+pub(crate) struct TaskFile {
+    pub(crate) id: String,
+    pub(crate) name: String,
+    pub(crate) mime_type: String,
+    pub(crate) data_url: String,
+    pub(crate) width: f64,
+    pub(crate) height: f64,
+}
 
 #[derive(Clone, Copy, Debug, Default)]
 pub(crate) struct TaskInput<'a> {
     pub(crate) prompt: &'a str,
     pub(crate) attachments: &'a [TaskFile],
     pub(crate) capture: Option<&'a TaskFile>,
-    pub(crate) display_captures: &'a [DisplayCapture],
 }
 
 fn decode_base64(text: &str) -> Vec<u8> {
@@ -55,7 +65,7 @@ fn file_part(data_url: &str, media_type: &str) -> UserPart {
 
 pub(crate) fn initial_messages(input: &TaskInput<'_>) -> Vec<Message> {
     let files = input.attachments.iter().chain(input.capture);
-    if files.clone().next().is_none() && input.display_captures.is_empty() {
+    if files.clone().next().is_none() {
         return vec![Message::User {
             content: vec![UserPart::Text {
                 text: input.prompt.to_owned(),
@@ -82,7 +92,6 @@ pub(crate) fn initial_messages(input: &TaskInput<'_>) -> Vec<Message> {
             input.prompt
         ),
     }];
-    content.extend(companion_image_parts(input.display_captures));
     for file in files {
         match file.mime_type.as_str() {
             "text/plain" => {
@@ -124,7 +133,6 @@ mod tests {
             data_url: data_url.to_owned(),
             width: 4.0,
             height: 3.0,
-            content_hash: "h".to_owned(),
         }
     }
 
@@ -169,7 +177,6 @@ mod tests {
             prompt: "Go",
             attachments: &attachments,
             capture: Some(&capture),
-            display_captures: &[],
         }));
         assert_eq!(
             serde_json::to_value(&parts).unwrap(),

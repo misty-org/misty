@@ -63,7 +63,6 @@ vi.mock("@/features/agents", () => {
     useChatStatuses: () => ({}),
     useAgentAccountId: () => "me",
     useChatSectionsStore: loadable({}),
-    useLessonStore: loadable({ lessons: {} }),
     useMistyStore: chatsStore,
     usePersonalAgentsStore: Object.assign(
       (select: (state: Record<string, unknown>) => unknown) => select({ agents: world.agents }),
@@ -168,15 +167,6 @@ vi.mock("./place_store", () => ({
 }));
 vi.mock("./JoinWithLink", () => ({ JoinWithLink: () => <span>Join with a link</span> }));
 vi.mock("./SpaceInvitations", () => ({ SpaceInvitations: () => null }));
-vi.mock("./SidebarAgentThreads", () => ({
-  SidebarAgentThreads: ({
-    agents,
-    children,
-  }: {
-    agents: { id: string; name: string }[];
-    children?: ReactNode;
-  }) => <div data-testid="agents">{children ?? agents.map((agent) => agent.name).join(",")}</div>,
-}));
 vi.mock("./space_navigation", () => ({
   agentChatRoute: (agent: string) => `/agents?agent=${agent}`,
   openWorkspaceRoute: (route: string) => world.opened.push(route),
@@ -276,14 +266,12 @@ describe("a shared Space in the sidebar", () => {
     expect(world.retry).toHaveBeenCalled();
   });
 
-  it("lists the Space's own agents under its channels", () => {
-    world.agents = [
-      { id: "scout", name: "Scout", enabled: true, home: "team" },
-      { id: "quill", name: "Quill", enabled: true },
-    ];
+  it("keeps agents out of the sidebar, since they live on the Projects page", () => {
+    world.agents = [{ id: "scout", name: "Scout", enabled: true, home: "team" }];
     world.chats = [{ id: "x", agentId: "scout", messages: [{}], updatedAt: "2026-11-30" }];
     show();
-    expect(screen.getByTestId("agents").textContent).toBe("Scout");
+    expect(screen.queryByTestId("agents")).toBeNull();
+    expect(screen.queryByText("Scout")).toBeNull();
   });
 
   it("opens Search from its row", () => {
@@ -309,21 +297,12 @@ describe("the rest of the sidebar", () => {
     expect(world.create).toHaveBeenCalled();
   });
 
-  it("shows Personal's direct messages, with agent rows while their chats load", () => {
+  it("shows Personal's direct messages without agent rows", () => {
     world.place = "personal";
-    world.chatsLoading = true;
+    world.agents = [{ id: "scout", name: "Scout", enabled: true }];
     show();
     expect(screen.getByRole("region", { name: "Direct Messages" })).toBeTruthy();
-    expect(screen.getByTestId("agents").querySelector('[aria-hidden="true"]')).toBeTruthy();
-  });
-
-  it("offers to retry agent chats that couldn't load", async () => {
-    world.place = "personal";
-    world.chatsError = "Database locked";
-    show();
-    await act(async () => undefined);
-    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
-    expect(world.loadChats).toHaveBeenCalledTimes(2);
+    expect(screen.queryByTestId("agents")).toBeNull();
   });
 
   it("holds the Space's place while the Spaces load", () => {

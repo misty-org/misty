@@ -10,7 +10,6 @@ const MARKED: &[&str] = &[
     "files.list",
     "files.read",
     "files.search",
-    "files.transcript",
     "integration.execute",
     "message.search",
     "search.all",

@@ -147,6 +147,8 @@ pub async fn browser_webview_create(
     crate::browser::menus::engine_menu::install(&webview, false);
     #[cfg(target_os = "macos")]
     crate::browser::history_downloads::downloads::macos::install(&webview)?;
+    #[cfg(windows)]
+    crate::browser::history_downloads::downloads::webview2_operations::install(&webview)?;
     configure_browser_frame_rate(&webview)?;
     apply_macos_webview_theme(&webview)?;
     configure_browser_webview(&webview, request.native_live_resize)?;

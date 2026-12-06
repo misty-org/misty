@@ -31,7 +31,6 @@ export interface RunEntry {
   permissionMode: string;
   collaborationMode: string;
   account: string;
-  voice?: boolean;
   parentRunId?: string;
   notebookKey?: string;
   captureAttached: boolean;
@@ -88,7 +87,7 @@ export function asContext(context: AiInvocationDeviceContext, now: number): RunD
   };
 }
 
-type RunOwnership = Pick<RunEntry, "account" | "voice" | "parentRunId" | "notebookKey">;
+type RunOwnership = Pick<RunEntry, "account" | "parentRunId" | "notebookKey">;
 
 export async function rememberRun(
   runId: string,
@@ -114,7 +113,7 @@ export async function rememberRun(
       executionMode: request.executionMode ?? "",
       permissionMode: request.permissionMode || "ask",
       collaborationMode: request.collaborationMode ?? "",
-      captureAttached: Boolean(request.capture || request.displayCaptures?.length),
+      captureAttached: Boolean(request.capture),
       attachments: (request.attachmentIds ?? []).map((id) => ({
         id,
         name: request.attachmentNames?.[id] ?? "attachment",
@@ -130,7 +129,6 @@ export async function rememberRun(
 export interface RunContextOfChat {
   account: string;
   conversationId: string;
-  voice?: boolean;
   parentRunId?: string;
   notebookKey?: string;
 }
@@ -177,7 +175,6 @@ export async function runContext(
       const context: RunContextOfChat = {
         account: entry.account,
         conversationId: entry.conversationId,
-        voice: entry.voice,
         parentRunId: entry.parentRunId,
         notebookKey: entry.notebookKey,
       };

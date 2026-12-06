@@ -22,7 +22,7 @@ use objc2_foundation::{
 use serde_json::{json, Value};
 
 use super::{ask::AskPanel, capture::capture_stop, island};
-use crate::agents::cursor::macos::{
+use crate::agents::macos_screen::{
     accessibility, pointer::pointer_hide, pointer_actions::AGENT_EVENT_TAG, ring,
     ring_views::mist_waiting, support::on_main,
 };

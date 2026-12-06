@@ -2,16 +2,15 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/features/agents/memory/AgentMemoryPage", () => ({
-  AgentMemoryPage: (props: { agentName: string; spaceId?: string }) => (
+  AgentMemoryPage: (props: { agentName: string; projectId?: string }) => (
     <div>
-      Memory of {props.agentName} in {props.spaceId ?? "none"}
+      Memory of {props.agentName} in {props.projectId ?? "none"}
     </div>
   ),
 }));
 vi.mock("@/features/agents/goals/SessionGoalPanel", () => ({
   SessionGoalPanel: () => <div>Goal panel</div>,
 }));
-vi.mock("@/features/agents/personal/agent_home_space", () => ({ homeSpaceOf: () => "space-1" }));
 vi.mock("./AgentProfileCard", () => ({ AgentProfileCard: () => <div>Profile card</div> }));
 vi.mock("./AgentContextPanel", () => ({
   AgentContextPanel: (props: { tab: string }) => <div>Context {props.tab}</div>,
@@ -28,7 +27,7 @@ import { useContextPanel } from "./context_panel_store";
 import { useAgentBrowser } from "@/features/agents/agent-browser/agent_browser_store";
 import { useBrowserLog } from "@/features/agents/browser-log/browser_log_store";
 
-const agent = { id: "a1", name: "Scout", engine: "claude" } as never;
+const agent = { id: "a1", name: "Scout", engine: "claude", project_id: "proj-1" } as never;
 
 function Panel(props: { active?: boolean; conversationId?: string }) {
   const node = useAgentChatSidePanel({
@@ -87,7 +86,7 @@ describe("chat side panels", () => {
     const view = render(<Panel />);
     expect(screen.getByText("Goal panel")).toBeTruthy();
     act(() => useContextPanel.setState({ tab: "memory" }));
-    expect(screen.getByText("Memory of Scout in space-1")).toBeTruthy();
+    expect(screen.getByText("Memory of Scout in proj-1")).toBeTruthy();
     act(() => useContextPanel.setState({ tab: "profile" }));
     expect(screen.getByText("Profile card")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /Close/ }));
@@ -101,7 +100,7 @@ describe("chat side panels", () => {
     act(() => openBrowser());
     expect(useContextPanel.getState().tab).toBeNull();
     expect(await screen.findByText("Browser for c1")).toBeTruthy();
-    act(() => useContextPanel.setState({ tab: "changes" }));
+    act(() => useContextPanel.setState({ tab: "terminal" }));
     expect(useAgentBrowser.getState().chats.c1!.expanded).toBe(false);
   });
 

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { SpaceEvent } from "@/features/spaces/api/dto/core";
 import {
+  peekSpaceResource,
   refreshSpaceResource,
   setSpaceResource,
   useSpaceResource,
@@ -213,3 +214,14 @@ export function useTasksData(spaceId: string) {
 }
 
 export type TasksData = ReturnType<typeof useTasksData>;
+
+export async function projectNameIn(spaceId: string, projectId: string): Promise<string> {
+  if (!spaceId || !projectId) return "";
+  const known = peekSpaceResource<SpaceProject[]>(projectsKey(spaceId));
+  const projects =
+    known ??
+    (await refreshSpaceResource(projectsKey(spaceId), () =>
+      tasksAPI.projects(spaceId).then((result) => result.projects),
+    ).catch(() => noProjects));
+  return projects.find((project) => project.id === projectId)?.name ?? "";
+}

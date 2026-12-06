@@ -1,68 +1,57 @@
-import { MessagesSquare, Wrench } from "lucide-react";
-import type { ReactNode } from "react";
+import { Share2, Wrench } from "lucide-react";
+import { useState, type ReactNode } from "react";
 import type { AgentProfile } from "@/shared/schemas";
-import { useSpeechSupport } from "@/features/voice";
-import { ChannelHeader, cn, FramedBar, profileIcons, windowToolbarClass } from "@misty/ui";
-import { chatCallItems, chatMoreItem } from "@/shared/hooks/ChatBarItems";
-import { agentCallsHost } from "@/features/agents/calls/agent_calls_host";
-import { startAgentCall } from "@/features/agents/calls/start_agent_call";
-import { useEnginesList } from "@/features/agents/engines/engines_api";
-import { mistyEngine } from "@/features/agents/engines/misty_engine";
+import {
+  ChannelHeader,
+  cn,
+  FramedBar,
+  MenuItem,
+  MenuSeparator,
+  profileIcons,
+  windowToolbarClass,
+} from "@misty/ui";
+import { chatMoreItem } from "@/shared/hooks/ChatBarItems";
 import { AgentConversationActions } from "@/features/agents/conversations/view/AgentConversationActions";
 import { useConversationActions } from "@/features/agents/conversations/view/UseConversationActions";
 import { AgentAvatar } from "@/features/agents/personal/AgentAvatar";
 import { AgentIdentity } from "@/features/agents/personal/AgentIdentity";
 import { useContextPanel } from "@/features/agents/context-panel/context_panel_store";
 import { useRailShown } from "@/features/agents/context-panel/rail_layout_store";
-
-const notBusy = () => false;
+import { ShareChatDialog } from "@/features/agents/snapshots/ShareChatDialog";
 
 function threadName(title: string | undefined, agentName: string | undefined) {
   const name = title?.trim();
   return name && name !== agentName?.trim() ? name : undefined;
-}
-const noTranscript = () => ({ inCall: false, shown: false, toggle: () => undefined });
-
-function useAgentSees(agent?: AgentProfile): boolean {
-  const engines = useEnginesList().data;
-  if (!agent) return false;
-  if (!agent.engine || agent.engine === mistyEngine) return true;
-  return Boolean(engines?.find((engine) => engine.id === agent.engine)?.supportsImages);
 }
 
 export function AgentStudioBar({
   agent,
   conversation,
   disabled = false,
-  callable = false,
 }: {
   agent?: AgentProfile;
   conversation?: { id: string; title?: string };
   disabled?: boolean;
-  callable?: boolean;
 }) {
   const profileOpen = useContextPanel((state) => state.tab === "profile");
   const railShown = useRailShown((state) => state.value);
-  const useBusy = agentCallsHost.maybe()?.useBusy ?? notBusy;
-  const busy = useBusy();
-  const useTranscript = agentCallsHost.maybe()?.useTranscript ?? noTranscript;
-  const transcript = useTranscript(conversation?.id);
-  const sees = useAgentSees(agent);
-  const speech = useSpeechSupport();
-  const talks = Boolean(speech?.speaking && speech.recognition);
   const conversationActions = useConversationActions({
     conversation: conversation ?? { id: "" },
     disabled,
   });
-  const calls =
-    callable && talks && agent && agentCallsHost.maybe()
-      ? {
-          disabled: busy,
-          videoDisabled: !sees,
-          start: (video: boolean) =>
-            startAgentCall({ agent, conversationId: conversation?.id, video, sees }),
-        }
-      : undefined;
+  const [sharing, setSharing] = useState(false);
+  const shareable = Boolean(conversation?.id && agent?.project_id);
+  const rows = conversation ? (
+    <>
+      {shareable ? (
+        <>
+          <MenuItem icon={Share2} label="Share in project" onSelect={() => setSharing(true)} />
+          <MenuSeparator />
+        </>
+      ) : null}
+      {conversationActions.rows}
+    </>
+  ) : undefined;
   return (
     <>
       <ChannelHeader
@@ -70,19 +59,6 @@ export function AgentStudioBar({
         name={agent?.name ?? "Agent"}
         thread={threadName(conversation?.title, agent?.name)}
         actions={[
-          ...chatCallItems(calls),
-          ...(transcript.inCall
-            ? [
-                {
-                  id: "threads",
-                  icon: MessagesSquare,
-                  label: "Thread",
-                  priority: 9,
-                  pressed: transcript.shown,
-                  onSelect: transcript.toggle,
-                },
-              ]
-            : []),
           {
             id: "tools",
             icon: Wrench,
@@ -99,10 +75,18 @@ export function AgentStudioBar({
             pressed: profileOpen,
             onSelect: () => useContextPanel.getState().toggle("profile"),
           },
-          ...chatMoreItem(conversation ? conversationActions.rows : undefined),
+          ...chatMoreItem(rows),
         ]}
       />
       {conversation ? conversationActions.dialogs : null}
+      {conversation && shareable ? (
+        <ShareChatDialog
+          open={sharing}
+          conversationId={conversation.id}
+          agentName={agent?.name ?? ""}
+          onClose={() => setSharing(false)}
+        />
+      ) : null}
     </>
   );
 }

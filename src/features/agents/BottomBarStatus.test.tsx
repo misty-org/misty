@@ -2,20 +2,13 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TooltipProvider } from "@misty/ui";
 import type { AgentBrowserChat, AgentViewStatus } from "./agent-browser/agent_browser_store";
-import type { Lesson } from "./tutor/lessons/lesson_types";
 
 const mocks = vi.hoisted(() => ({
   activity: vi.fn(),
   runEvents: [] as Array<() => void>,
   setBrowserExpanded: vi.fn(),
-  companionOn: true as boolean | undefined,
-  setCompanionOn: vi.fn(),
-  folder: { folder: "", kind: "scratch", project: undefined } as {
-    folder: string;
-    kind: string;
-    project?: { name: string; repo: string };
-  },
-  refresh: vi.fn(),
+  folder: { folder: "", kind: "none" } as { folder: string; kind: string },
+  loadBranch: vi.fn(async () => undefined),
   runs: null as Array<{ conversationId: string; state: string; startedAt: number }> | null,
   usage: undefined as unknown,
   model: "",
@@ -58,35 +51,21 @@ vi.mock("./personal/personal_agents_store", async () => {
     })),
   };
 });
-vi.mock("./context-panel/git/store", async () => {
+vi.mock("./branches/chat_branch", async () => {
   const { create } = await import("zustand");
   return {
-    useGitStore: Object.assign(
-      create(() => ({ statusByWorkspace: {} as Record<string, unknown> })),
-      {},
-    ),
+    useChatBranches: create(() => ({
+      byConversation: {} as Record<string, unknown>,
+      load: mocks.loadBranch,
+    })),
   };
 });
-vi.mock("./context-panel/git/LineCounts", () => ({ LineCounts: () => <span>+3 -1</span> }));
 vi.mock("./shared-folders/chat_folder", () => ({ useChatFolder: () => mocks.folder }));
-vi.mock("./tutor/cursor/companion_on", () => ({
-  useCompanionOn: () => mocks.companionOn,
-  setCompanionOn: mocks.setCompanionOn,
-}));
-vi.mock("./tutor/cursor/companion_state", async () => {
-  const { create } = await import("zustand");
-  return { useCompanionState: create(() => ({ presentation: { phase: "listening" } })) };
-});
-vi.mock("./tutor/lessons/lesson_store", async () => {
-  const { create } = await import("zustand");
-  return { useLessonStore: create(() => ({ lessons: {} as Record<string, unknown> })) };
-});
 vi.mock("./engines/engines_api", () => ({ mistyEngine: "misty" }));
 
 const { useMistyStore } = await import("./conversations/state/use_misty_store");
 const { useAgentBrowser } = await import("./agent-browser/agent_browser_store");
-const { useGitStore } = await import("./context-panel/git/store");
-const { useLessonStore } = await import("./tutor/lessons/lesson_store");
+const { useChatBranches } = await import("./branches/chat_branch");
 const { useContextPanel } = await import("./context-panel/context_panel_store");
 const {
   AgentBrowsingStatus,
@@ -97,7 +76,6 @@ const {
   CostStatus,
   FolderStatus,
   RunTimeStatus,
-  TutorStatus,
   UnreadStatus,
 } = await import("./BottomBarStatus");
 
@@ -116,18 +94,6 @@ const browserChat = (id: string, statuses: AgentViewStatus[]): AgentBrowserChat 
   expanded: false,
 });
 
-const lesson = (id: string): Lesson => ({
-  id,
-  title: id,
-  objectives: [],
-  answerPolicy: "hints",
-  hintLevel: "nudge",
-  status: "active",
-  appliedRuns: [],
-  createdAt: "2026-11-30T00:00:00Z",
-  updatedAt: "2026-11-30T00:00:00Z",
-});
-
 const chat = (id: string, over: Record<string, unknown> = {}) => ({
   id,
   title: id,
@@ -142,15 +108,13 @@ const ui = (node: React.ReactNode) => render(<TooltipProvider>{node}</TooltipPro
 beforeEach(() => {
   mocks.runEvents.length = 0;
   mocks.activity.mockResolvedValue({ entries: [] });
-  mocks.companionOn = true;
-  mocks.folder = { folder: "", kind: "scratch" };
+  mocks.folder = { folder: "", kind: "none" };
   mocks.runs = null;
   mocks.usage = undefined;
   mocks.model = "";
   useMistyStore.setState({ conversations: [] });
   useAgentBrowser.setState({ chats: {} });
-  useGitStore.setState({ statusByWorkspace: {}, refresh: mocks.refresh } as never);
-  useLessonStore.setState({ lessons: {} });
+  useChatBranches.setState({ byConversation: {}, load: mocks.loadBranch } as never);
   useContextPanel.setState({ tab: null, session: false });
 });
 afterEach(cleanup);
@@ -212,31 +176,19 @@ describe("bottom bar statuses", () => {
     expect(screen.getByRole("button", { name: "2 agents browsing" })).toBeTruthy();
   });
 
-  it("counts unread chats, leaving out lessons and empty chats, and opens the newest", () => {
+  it("counts unread chats, leaving out empty chats, and opens the newest", () => {
     useMistyStore.setState({
       conversations: [
         chat("old", { markedUnread: true, updatedAt: "2026-11-29T00:00:00Z" }),
         chat("new", { agentId: "scout", lastReadAt: "2026-11-30T09:00:00Z" }),
         chat("read", { lastReadAt: "2026-11-30T11:00:00Z" }),
-        chat("lesson", { markedUnread: true }),
         chat("empty", { markedUnread: true, messages: [] }),
       ],
     } as never);
-    useLessonStore.setState({ lessons: { lesson: lesson("lesson") } });
     const open = vi.fn();
     ui(<UnreadStatus onOpenChat={open} />);
     fireEvent.click(screen.getByRole("button", { name: "2 unread" }));
     expect(open).toHaveBeenCalledWith("scout", "new");
-  });
-
-  it("names what the tutor is doing and turns it off", () => {
-    ui(<TutorStatus />);
-    fireEvent.click(screen.getByRole("button", { name: "Cursor listening" }));
-    expect(mocks.setCompanionOn).toHaveBeenCalledWith(false);
-    cleanup();
-    mocks.companionOn = false;
-    ui(<TutorStatus />);
-    expect(screen.queryByRole("button")).toBeNull();
   });
 
   it("shows the chat's model, or the default", () => {
@@ -305,30 +257,23 @@ describe("bottom bar statuses", () => {
     fireEvent.click(screen.getByRole("button", { name: "Scratch" }));
     expect(useContextPanel.getState().tab).toBe("files");
     cleanup();
-    mocks.folder = { folder: "/w/web", kind: "repo", project: { name: "", repo: "acme/web-app" } };
-    ui(<FolderStatus conversationId="c1" />);
-    expect(screen.getByRole("button", { name: "web-app" })).toBeTruthy();
-    cleanup();
-    mocks.folder = { folder: "/Users/ana/code/site/", kind: "local" };
+    mocks.folder = { folder: "/Users/ana/code/site/", kind: "branch" };
     ui(<FolderStatus conversationId="c1" />);
     expect(screen.getByRole("button", { name: "site" })).toBeTruthy();
   });
 
-  it("shows the folder's branch with its line counts and opens Changes", () => {
-    mocks.folder = { folder: "/w/web", kind: "local" };
+  it("shows the chat's branch once it is known", () => {
     ui(<BranchStatus conversationId="c1" />);
-    expect(mocks.refresh).toHaveBeenCalledWith("/w/web");
-    expect(screen.queryByRole("button")).toBeNull();
+    expect(mocks.loadBranch).toHaveBeenCalledWith("c1");
+    expect(screen.queryByText("matt/login")).toBeNull();
     act(() =>
-      useGitStore.setState({
-        statusByWorkspace: {
-          "/w/web": { branch: "main", staged: [], unstaged: [], untracked: [] },
+      useChatBranches.setState({
+        byConversation: {
+          c1: { project_id: "p", branch: "matt/login", mode: "direct", folder: "/w/web" },
         },
-      }),
+      } as never),
     );
-    fireEvent.click(screen.getByRole("button", { name: /main/ }));
-    expect(screen.getByText("+3 -1")).toBeTruthy();
-    expect(useContextPanel.getState().tab).toBe("changes");
+    expect(screen.getByText("matt/login")).toBeTruthy();
   });
 
   it("counts the running run's time", () => {

@@ -1,7 +1,6 @@
 import { agentAccountId } from "@/features/agents/personal/agent_account";
 import { desktopDeviceGrants } from "@/features/agents/personal/device_grants";
 import { aiSurfaceAPI, subscribeToAiInvocation } from "@/features/agents/runs/invocations/api";
-import { warmLocalRun } from "@/features/agents/runs/local-run/start_run";
 import type { AiInvocationRequest } from "@/features/agents/runs/invocations/invocation_types";
 import { followAddress } from "@/features/agents/runs/local-run/local_run_parts";
 import { defaultEngineAgent, resolveDefaultEngine } from "./default_engine";
@@ -15,7 +14,6 @@ export interface EngineRunInput {
   session?: string;
   spaceId?: string;
   history?: { prompt: string; reply?: string; at: string }[];
-  companion?: Pick<AiInvocationRequest, "companionMode" | "displayCaptures">;
   agent?: { id: string; engine: string };
   conversationId?: string;
   images?: { mimeType: string; dataUrl: string }[];
@@ -49,17 +47,13 @@ export async function runOnEngine(input: EngineRunInput): Promise<EngineRunResul
   return followEngineRun(created.invocationId, input);
 }
 
-export async function warmEngine(input: Omit<EngineRunInput, "prompt">): Promise<void> {
-  await warmLocalRun(await engineRequest({ ...input, prompt: "" }));
-}
-
 async function engineRequest(input: EngineRunInput): Promise<AiInvocationRequest> {
   const engineId =
     input.agent?.engine && input.agent.engine !== mistyEngine
       ? input.agent.engine
       : await defaultEngineId();
   return {
-    mode: input.companion ? "companion" : "quick",
+    mode: "quick",
     surfaceId: "global",
     trigger: "message",
     prompt: input.prompt,
@@ -70,7 +64,6 @@ async function engineRequest(input: EngineRunInput): Promise<AiInvocationRequest
     conversationId:
       input.conversationId ??
       `misty_${(input.session ?? input.key).replace(/[^A-Za-z0-9_-]/g, "_")}`,
-    cursor: input.agent && input.companion ? true : undefined,
     executionMode: "user",
     collaborationMode: "act",
     permissionMode: "auto",
@@ -82,7 +75,6 @@ async function engineRequest(input: EngineRunInput): Promise<AiInvocationRequest
     })),
     deviceContexts: await desktopDeviceGrants().catch(() => []),
     idempotencyKey: `misty:${input.key}:${agentAccountId()}`,
-    ...input.companion,
   };
 }
 

@@ -1,10 +1,7 @@
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const m = vi.hoisted(() => ({
-  say: vi.fn(),
-  stopSaying: vi.fn(),
-  speaking: true,
   space: undefined as undefined | { id: string; name: string },
   createThread: vi.fn(),
   rewind: vi.fn(),
@@ -12,18 +9,10 @@ const m = vi.hoisted(() => ({
   offered: ["fork_at_turn", "rewind"],
 }));
 
-vi.mock("@/features/voice", () => ({
-  say: m.say,
-  stopSaying: m.stopSaying,
-  useSpeechSupport: () => ({ speaking: m.speaking }),
-}));
 vi.mock("@/features/agents/conversations/state/use_misty_store", async () => {
   const { create } = await import("zustand");
   return { useMistyStore: create(() => ({ conversations: [] as unknown[] })) };
 });
-vi.mock("@/features/agents/personal/personal_agents_store", () => ({
-  usePersonalAgentsStore: { getState: () => ({ agents: [{ id: "a1", voice: "nova" }] }) },
-}));
 vi.mock("@/features/app-windows", () => ({ useSpaceWindowStore: () => "key" }));
 vi.mock("@/features/agents/spaces-gateway/spaces_gateway", () => ({
   spacesGateway: { maybe: () => ({ sharedWindowSpace: () => m.space }) },
@@ -89,9 +78,6 @@ const pick = async (name: RegExp | string) =>
   fireEvent.click(await screen.findByRole("menuitem", { name }));
 
 beforeEach(() => {
-  m.say.mockReset().mockResolvedValue(undefined);
-  m.stopSaying.mockReset().mockResolvedValue(undefined);
-  m.speaking = true;
   m.space = undefined;
   m.createThread.mockReset().mockResolvedValue(undefined);
   m.rewind.mockReset().mockResolvedValue(undefined);
@@ -128,33 +114,6 @@ describe("AgentMessageFrame", () => {
       (useMistyStore.getState() as { conversations: { messages: { rating?: string }[] }[] })
         .conversations[0]!.messages[0]!.rating;
     expect(rating()).toBe("good");
-  });
-
-  it("reads a reply aloud in the agent's voice and stops it", async () => {
-    let finish: () => void = () => undefined;
-    m.say.mockReturnValue(new Promise<void>((resolve) => (finish = resolve)));
-    view();
-    openMenu();
-    await pick("Read aloud");
-    expect(m.say).toHaveBeenCalledWith("Done with code", "nova");
-    openMenu();
-    await pick("Stop reading");
-    expect(m.stopSaying).toHaveBeenCalled();
-    await act(async () => finish());
-  });
-
-  it("says when reading aloud fails, and offers no reading without speech", async () => {
-    m.say.mockRejectedValue("No voice installed");
-    view();
-    openMenu();
-    await pick("Read aloud");
-    expect(await screen.findByText("No voice installed")).toBeTruthy();
-    cleanup();
-    m.speaking = false;
-    view();
-    openMenu();
-    await screen.findByRole("menuitem", { name: "Copy text" });
-    expect(screen.queryByRole("menuitem", { name: "Read aloud" })).toBeNull();
   });
 
   it("rewinds to an earlier turn and forwards to a later one", async () => {

@@ -28,6 +28,7 @@ pub(crate) struct AgentCaller {
     pub(crate) account: String,
     pub(crate) agent: String,
     pub(crate) chat: String,
+    pub(crate) run: String,
     pub(crate) op: String,
 }
 
@@ -159,8 +160,12 @@ fn chat_folder(caller: &AgentCaller) -> Option<PathBuf> {
         .app
         .try_state::<crate::app::runtime::MistyRuntime>()?;
     let store = runtime.environment.store();
-    crate::engines::chat_folder::current(&store, &caller.account, &caller.chat)
-        .and_then(|folder| crate::agents::canonical(folder).ok())
+    let folder = if caller.chat.is_empty() {
+        crate::engines::chat_folder::run_branch_folder(&store, &caller.account, &caller.agent, &caller.run)
+    } else {
+        crate::engines::chat_folder::current(&store, &caller.account, &caller.chat)
+    };
+    folder.and_then(|folder| crate::agents::canonical(folder).ok())
 }
 
 pub(crate) struct Decision {

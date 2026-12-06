@@ -5,16 +5,11 @@ mod capabilities;
 mod catalog;
 mod catalog_schemas;
 mod collaboration;
-mod companion;
-pub use companion::{companion_engine_note, screens_note};
-pub use teach::engine_teach_note;
 mod go_text;
 mod history;
-pub use history::without_cursor_tags;
 mod request;
 mod request_parts;
 mod system;
-mod teach;
 mod user_prompt;
 
 #[cfg(test)]
@@ -30,7 +25,6 @@ pub(crate) use request::{AgentIdentity, PlanState, ResolvedContext, RunRequest};
 use go_text::single_spaced;
 use history::summary_request;
 use system::invocation_system;
-use teach::{teach_lesson_context, teach_system_prompt, teach_tool_budget};
 use user_prompt::user_prompt;
 
 const DEFAULT_CONTEXT_WINDOW: i64 = 128_000;
@@ -47,8 +41,6 @@ pub(crate) struct BuiltPrompt {
     pub(crate) summary_request: Option<(String, String)>,
     pub(crate) model_turn_limit: Option<i64>,
     pub(crate) context_window_tokens: Option<i64>,
-    pub(crate) teach: bool,
-    pub(crate) teach_tool_budget: f64,
 }
 
 fn opening_title(prompt: &str) -> String {
@@ -98,26 +90,16 @@ pub(crate) fn build_prompt(
     tools: &[String],
     now_rfc3339: &str,
 ) -> BuiltPrompt {
-    let teach = request.teach();
-    let mut prompt = user_prompt(request, DEFAULT_CONTEXT_WINDOW);
-    let system = if teach {
-        prompt = format!("{}{prompt}", teach_lesson_context(request));
-        teach_system_prompt(request, now_rfc3339)
-    } else {
-        format!(
+    BuiltPrompt {
+        system: format!(
             "{}{}",
             invocation_system(request, tools, now_rfc3339),
             collaboration::collaboration_instructions(request)
-        )
-    };
-    BuiltPrompt {
-        system,
-        prompt,
+        ),
+        prompt: user_prompt(request, DEFAULT_CONTEXT_WINDOW),
         title_prompt: title_prompt(request),
         summary_request: summary_request(request, DEFAULT_CONTEXT_WINDOW),
         model_turn_limit: Some(turn_limit(request)),
         context_window_tokens: Some(DEFAULT_CONTEXT_WINDOW),
-        teach,
-        teach_tool_budget: teach_tool_budget(request),
     }
 }

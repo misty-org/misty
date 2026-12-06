@@ -104,12 +104,11 @@ describe("engineModeItem", () => {
       conversationId: "c1",
       modes,
       current: modes[0],
-      teaching: true,
     })!;
     render(<>{item.render!("full")}</>);
     openTrigger(/Mode/);
     fireEvent.click(await screen.findByRole("menuitemradio", { name: "Auto" }));
-    expect(m.chooseMode).toHaveBeenCalledWith("c1", modes[1], true);
+    expect(m.chooseMode).toHaveBeenCalledWith("c1", modes[1]);
   });
 
   it("shows as an icon when the bar is short of room", () => {

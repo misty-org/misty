@@ -17,7 +17,6 @@ use super::transfer::{TransferJob, TransferResult};
 pub fn register(kinds: &mut Kinds) {
     kinds.add::<TransferJob>();
     kinds.add::<crate::sources_app::transfer::SourceTransferJob>();
-    kinds.add::<crate::sources_app::transcribe::TranscribeJob>();
     kinds.add::<crate::sources_app::archives::ExportJob>();
 }
 

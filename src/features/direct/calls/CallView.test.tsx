@@ -4,12 +4,6 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 const ui = vi.hoisted(() => ({ notify: vi.fn() }));
 vi.mock("@misty/ui", async (original) => ({ ...(await original<object>()), notify: ui.notify }));
-const agents = vi.hoisted(() => ({ screen: undefined as string | undefined }));
-vi.mock("@/features/agents", () => ({
-  AgentAvatar: ({ agent }: { agent: { name: string } }) => <span>{`avatar of ${agent.name}`}</span>,
-  useAgentScreen: () => agents.screen,
-  useCallAgentDrop: () => undefined,
-}));
 const settings = vi.hoisted(() => ({ openSettings: vi.fn() }));
 vi.mock("@/features/settings", () => settings);
 const spaces = vi.hoisted(() => ({ can: false }));
@@ -30,7 +24,6 @@ vi.mock("./call_devices", async (original) => ({
 
 import { CallFullscreen, CallMiniPlayer, CallStageView } from "./CallView";
 import { useCallSession, type CallWhere } from "./call_session_store";
-import type { CallAgentPart } from "./UseCallAgent";
 import type { CallControls, CallPerson, CallVideo } from "./use_live_kit_call";
 
 const video = () =>
@@ -68,12 +61,9 @@ function controlsWith(people: CallPerson[], extra: Partial<CallControls> = {}): 
     handUp: false,
     noiseReduction: true,
     silentMic: false,
-    captionsOn: false,
-    captions: [],
     offerLowerHand: false,
     toggleDeafen: vi.fn(),
     toggleHand: vi.fn(),
-    toggleCaptions: vi.fn(),
     lowerHandOf: vi.fn(),
     moderate: vi.fn(),
     react: vi.fn(),
@@ -102,15 +92,10 @@ const where = (extra: Partial<CallWhere> = {}): CallWhere => ({
 
 const names: Record<string, string> = { me: "me-id", ana: "Ana", ben: "Ben" };
 
-function publish(
-  w: CallWhere | null,
-  controls: CallControls | null,
-  agent: CallAgentPart | null = null,
-) {
+function publish(w: CallWhere | null, controls: CallControls | null) {
   useCallSession.getState().publish({
     where: w,
     controls,
-    agent,
     nameOf: (id) => names[id] ?? id,
     faceOf: () => undefined,
   });
@@ -119,7 +104,6 @@ function publish(
 beforeEach(() => {
   useCallSession.getState().clear();
   spaces.can = false;
-  agents.screen = undefined;
 });
 
 afterEach(() => {
@@ -161,14 +145,12 @@ it("drives the call from its bar", () => {
   fireEvent.click(screen.getByRole("button", { name: "Turn camera on" }));
   fireEvent.click(screen.getByRole("button", { name: "Share screen" }));
   fireEvent.click(screen.getByRole("button", { name: "Raise hand" }));
-  fireEvent.click(screen.getByRole("button", { name: "Turn captions on" }));
   fireEvent.click(screen.getByRole("button", { name: "Leave" }));
   expect(controls.toggleMic).toHaveBeenCalled();
   expect(controls.toggleDeafen).toHaveBeenCalled();
   expect(controls.toggleCamera).toHaveBeenCalled();
   expect(controls.toggleScreen).toHaveBeenCalled();
   expect(controls.toggleHand).toHaveBeenCalled();
-  expect(controls.toggleCaptions).toHaveBeenCalled();
   expect(controls.leave).toHaveBeenCalled();
 });
 
@@ -190,11 +172,6 @@ it("says what each control does now while it is on", () => {
       cameraOn: true,
       screenOn: true,
       handUp: true,
-      captionsOn: true,
-      captions: [
-        { key: "1", person: "me", text: "hello" },
-        { key: "2", person: "ana", text: "hi" },
-      ] as never,
     }),
   );
   render(<CallStageView />);
@@ -204,19 +181,14 @@ it("says what each control does now while it is on", () => {
     "Turn camera off",
     "Stop sharing",
     "Lower hand",
-    "Turn captions off",
   ])
     expect(screen.getByRole("button", { name })).toBeTruthy();
-  expect(screen.getByText("hello")).toBeTruthy();
-  expect(screen.getByText("hi")).toBeTruthy();
 });
 
-it("leaves out sharing for a call that can't show, and the people tools for an agent call", () => {
-  publish(where({ kind: "agent", canShow: false }), controlsWith([person("me", { self: true })]));
+it("leaves out sharing for a call that can't show", () => {
+  publish(where({ canShow: false }), controlsWith([person("me", { self: true })]));
   render(<CallStageView />);
   expect(screen.queryByRole("button", { name: "Share screen" })).toBeNull();
-  expect(screen.queryByRole("button", { name: "Raise hand" })).toBeNull();
-  expect(screen.queryByRole("button", { name: "Turn captions on" })).toBeNull();
 });
 
 it("offers to watch someone's shared screen, then zooms it and stops watching", () => {
@@ -291,43 +263,6 @@ it("keeps the microphone's menu away when the system picks the microphone", () =
   expect(screen.getByRole("button", { name: "Sound settings" })).toBeTruthy();
 });
 
-it("shows the agents in the call, their screen while they work, and sends one away", () => {
-  agents.screen = "data:image/png;base64,AA";
-  const remove = vi.fn();
-  const agent = {
-    agents: [
-      {
-        key: "a1",
-        name: "Scout",
-        state: "working",
-        mine: true,
-        owner: "me",
-        conversationId: "c1",
-        profile: { id: "ag_1", name: "Scout" },
-      },
-      {
-        key: "a2",
-        name: "Atlas",
-        state: "speaking",
-        mine: false,
-        owner: "ana",
-        conversationId: "c2",
-      },
-    ],
-    remove,
-    rows: <p>agent rows</p>,
-    trigger: <p>agent trigger</p>,
-  } as unknown as CallAgentPart;
-  publish(where(), controlsWith([person("me", { self: true })]), agent);
-  render(<CallStageView />);
-  expect(screen.getByLabelText("Scout’s screen")).toBeTruthy();
-  expect(screen.getByLabelText("Atlas, Ana’s agent, speaking")).toBeTruthy();
-  expect(screen.getByText("agent rows")).toBeTruthy();
-  expect(screen.getByText("agent trigger")).toBeTruthy();
-  fireEvent.click(screen.getByRole("button", { name: "Send Scout away" }));
-  expect(remove).toHaveBeenCalledWith("ag_1");
-});
-
 it("plays the featured video in picture in picture where the system allows", async () => {
   const camera = video();
   Object.defineProperty(document, "pictureInPictureEnabled", { configurable: true, value: true });
@@ -399,28 +334,7 @@ it("hides the small player on the call's own page and while full screen", () => 
   expect(second.container.textContent).toBe("");
 });
 
-it("shows an agent's face in the small player when no one else is there, or your own", () => {
-  const agent = {
-    agents: [
-      {
-        key: "a1",
-        name: "Scout",
-        state: "listening",
-        mine: true,
-        owner: "me",
-        profile: { id: "ag_1", name: "Scout" },
-      },
-    ],
-  } as unknown as CallAgentPart;
-  publish(where(), controlsWith([person("me", { self: true })], { micOn: false }), agent);
-  render(
-    <MemoryRouter>
-      <CallMiniPlayer />
-    </MemoryRouter>,
-  );
-  expect(screen.getByText("avatar of Scout")).toBeTruthy();
-  expect(screen.getByRole("button", { name: "Unmute" })).toBeTruthy();
-  cleanup();
+it("offers to go back to the call from the small player", () => {
   publish(where(), controlsWith([person("me", { self: true })]));
   render(
     <MemoryRouter>
@@ -429,3 +343,4 @@ it("shows an agent's face in the small player when no one else is there, or your
   );
   expect(screen.getByRole("button", { name: "Go back to the call" })).toBeTruthy();
 });
+

@@ -33,8 +33,3 @@ export const albumsAPI = {
   items: (id: string) => invoke<ShownItem[]>("albums_items", { id }),
   located: () => invoke<LocatedItem[]>("photos_on_map"),
 };
-
-export const captionsAPI = {
-  caption: (path: string, source?: string) =>
-    invoke<string | null>("picture_caption", { path, source: source ?? null }),
-};

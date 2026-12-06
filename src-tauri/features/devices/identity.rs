@@ -44,6 +44,31 @@ impl DeviceIdentity {
     }
 }
 
+const BINARY_DOMAINS: [&str; 2] = [
+    crate::project_repo::record::UPDATE_DOMAIN,
+    crate::project_repo::record::APPROVAL_DOMAIN,
+];
+
+impl DeviceIdentity {
+    pub fn public_key_bytes(&self) -> [u8; 32] {
+        self.signing.verifying_key().to_bytes()
+    }
+
+    pub fn sign_project_record(&self, payload: &[u8]) -> APIResult<Vec<u8>> {
+        let allowed = BINARY_DOMAINS.iter().any(|domain| {
+            let mut prefix = (domain.len() as u32).to_be_bytes().to_vec();
+            prefix.extend_from_slice(domain.as_bytes());
+            payload.starts_with(&prefix)
+        });
+        if !allowed || payload.len() > 65536 {
+            return Err(APIError::Message(
+                "This device does not sign that record.".to_owned(),
+            ));
+        }
+        Ok(self.signing.sign(payload).to_bytes().to_vec())
+    }
+}
+
 pub fn verify_device_signature(public_key: &str, payload: &[u8], signature: &str) -> bool {
     let (Ok(key), Ok(signature)) = (STANDARD.decode(public_key), STANDARD.decode(signature)) else {
         return false;
@@ -86,5 +111,24 @@ mod tests {
             let payload = serde_json::to_vec(&(domain, "acct")).unwrap();
             assert!(identity.sign_record(&payload).is_err());
         }
+    }
+
+    #[test]
+    fn signs_project_records_and_nothing_dressed_as_one() {
+        let identity = DeviceIdentity {
+            signing: SigningKey::from_bytes(&[3; 32]),
+        };
+        let update = crate::project_repo::record::Update {
+            project_id: "prj_a".into(),
+            branch: "matt/x".into(),
+            seq: 1,
+            ..Default::default()
+        };
+        assert!(identity.sign_project_record(&update.signed_bytes()).is_ok());
+        let grant = serde_json::to_vec(&(RUN_GRANT_DOMAIN, "acct", 1)).unwrap();
+        assert!(identity.sign_project_record(&grant).is_err());
+        assert!(identity
+            .sign_project_record(b"misty.project.branch-update.v1")
+            .is_err());
     }
 }

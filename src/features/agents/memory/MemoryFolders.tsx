@@ -16,14 +16,14 @@ import {
 } from "@misty/ui";
 import {
   foldersOf,
-  spaceMemoryAPI,
-  type SpaceMemoryFile,
-  type SpaceMemoryPlace,
-} from "./space_memory_api";
+  projectMemoryAPI,
+  type ProjectMemoryFile,
+  type ProjectMemoryPlace,
+} from "./project_memory_api";
 
 const message = (reason: unknown) => (reason instanceof Error ? reason.message : String(reason));
 
-function titleOf(file: SpaceMemoryFile) {
+function titleOf(file: ProjectMemoryFile) {
   if (file.name === "MEMORY.md") return "Index";
   const heading = file.content.match(/^#\s+(.+)$/m)?.[1]?.trim();
   return heading || file.name.replace(/\.md$/, "").replace(/-/g, " ");
@@ -35,9 +35,9 @@ function MemoryFileDialog({
   onSaved,
   onClose,
 }: {
-  place: SpaceMemoryPlace;
-  file: SpaceMemoryFile;
-  onSaved(file: SpaceMemoryFile): void;
+  place: ProjectMemoryPlace;
+  file: ProjectMemoryFile;
+  onSaved(file: ProjectMemoryFile): void;
   onClose(): void;
 }) {
   const [text, setText] = useState(file.content);
@@ -47,12 +47,12 @@ function MemoryFileDialog({
     setBusy(true);
     setError("");
     try {
-      onSaved(await spaceMemoryAPI.save(place, file, text));
+      onSaved(await projectMemoryAPI.save(place, file, text));
       onClose();
     } catch (reason) {
       const text = message(reason);
       setError(
-        /conflict|409/i.test(text)
+        /conflict|409|same moment/i.test(text)
           ? "Someone changed this at the same time. Close it and open it again to see their change."
           : text,
       );
@@ -91,21 +91,21 @@ function MemoryFileDialog({
   );
 }
 
-export function MemoryFolders({ place }: { place: SpaceMemoryPlace }) {
-  const [files, setFiles] = useState<SpaceMemoryFile[] | null>(null);
+export function MemoryFolders({ place }: { place: ProjectMemoryPlace }) {
+  const [files, setFiles] = useState<ProjectMemoryFile[] | null>(null);
   const [error, setError] = useState("");
-  const [opened, setOpened] = useState<SpaceMemoryFile>();
-  const { spaceId, agentId, conversationId } = place;
+  const [opened, setOpened] = useState<ProjectMemoryFile>();
+  const { projectId, agentId } = place;
   const load = useCallback(() => {
     setError("");
-    void spaceMemoryAPI
-      .list({ spaceId, agentId, conversationId })
+    void projectMemoryAPI
+      .list({ projectId, agentId })
       .then(setFiles)
       .catch((reason) => {
         setFiles([]);
         setError(message(reason));
       });
-  }, [spaceId, agentId, conversationId]);
+  }, [projectId, agentId]);
   useEffect(load, [load]);
   if (files === null) return <SkeletonList label="Memory folders" rows={3} lines={2} />;
   const folders = foldersOf(files);

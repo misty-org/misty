@@ -5,7 +5,6 @@ import {
   type MistyGet,
   type MistySet,
 } from "@/features/agents/conversations/state/misty_store_updates";
-import { useCompanionState } from "@/features/agents/tutor/cursor/companion_state";
 
 function findRequest(get: MistyGet, conversationId: string, messageId: string) {
   return get()
@@ -59,18 +58,6 @@ export async function openScreenAndContinue(
       !(await import("@/features/agents/runs/jobs/workspace_autopilot")).visibleAutopilotAvailable()
     )
       throw new Error("Using other apps needs the Misty app on macOS or Windows.");
-    const companion = useCompanionState.getState();
-    if (look && companion.submit && companion.accountId === get().accountId) {
-      await companion.submit({
-        prompt: "Continue the request above. The user's screen is attached as an image.",
-        conversationId,
-        look: true,
-        continuation: true,
-      });
-      const error = get().error;
-      patch(error ? { state: "failed", error } : { state: "opened" });
-      return;
-    }
     const capture = look
       ? (await (await import("./screen_context")).captureMistyScreen()).capture
       : undefined;

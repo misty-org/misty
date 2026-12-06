@@ -134,18 +134,6 @@ it("keeps every agent the person made, even two alike on one engine", async () =
   ).toHaveLength(2);
 });
 
-it("keeps a copy that is named elsewhere", async () => {
-  engines.list.mockResolvedValue([{ id: "codex", name: "Codex", installed: true, version: "1" }]);
-  const own = handMade("personal_own", "2026-01-01T00:00:00.000Z");
-  const copy = handMade("personal_engine_codex", "2026-02-01T00:00:00.000Z");
-  rows.set(key("agent", own.id), JSON.stringify(own));
-  rows.set(key("agent", copy.id), JSON.stringify(copy));
-  rows.set(key("tutor_job", "j1"), JSON.stringify({ kind: "brief", agentId: copy.id }));
-  expect(
-    (await listPersonalAgents("acct")).filter((agent) => agent.engine === "codex"),
-  ).toHaveLength(2);
-});
-
 it("keeps Misty's own agent from before, hidden from new work, so its old chats keep it", async () => {
   const misty = { ...handMade("personal_misty", "2025-01-01T00:00:00.000Z"), name: "Misty" };
   rows.set(

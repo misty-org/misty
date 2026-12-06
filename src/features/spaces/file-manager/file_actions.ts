@@ -195,7 +195,6 @@ export function createFileActions(deps: ActionDeps) {
       const inside = placeInside(item, here());
       if (inside) return store.getState().go(inside);
       if (deps.pick) return deps.pick([item]);
-      if (item.found?.atMs !== undefined) return store.getState().setQuick(item);
       const source = item.source;
       if (source.kind === "disk") {
         const path = source.entry.path;

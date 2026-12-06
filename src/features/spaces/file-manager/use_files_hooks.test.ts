@@ -31,7 +31,6 @@ import { createAlbum, useAlbums } from "./use_albums";
 import { useDiskGrant } from "./use_disk_grant";
 import { refreshPlaces, useFreeSpace, useLoadPlaces, usePlacesStore } from "./use_files_places";
 import { useIndexSearch, useIndexStatus } from "./use_listing";
-import { useTranscribed } from "./use_transcribed";
 
 const entry = (path: string, more: Partial<FileEntry> = {}): FileEntry => ({
   name: path.split("/").pop() ?? path,
@@ -58,15 +57,15 @@ beforeEach(() => {
 
 describe("useDiskGrant", () => {
   it("checks access, asks for it, and says when checking fails", async () => {
-    answer("files_grant_status", false);
+    answer("files_grant_status", "off");
     const { result } = renderHook(() => useDiskGrant());
     expect(result.current.grant.status).toBe("checking");
     await waitFor(() => expect(result.current.grant.status).toBe("off"));
-    answer("files_grant", true);
+    answer("files_grant", "on");
     act(() => result.current.ask());
     await waitFor(() => expect(result.current.grant.status).toBe("on"));
     expect(result.current.asking).toBe(false);
-    answer("files_grant", false);
+    answer("files_grant", "off");
     act(() => result.current.ask());
     await waitFor(() => expect(result.current.grant.status).toBe("declined"));
     refuse("files_grant", "x");
@@ -82,24 +81,19 @@ describe("useDiskGrant", () => {
       }),
     );
   });
-});
 
-describe("useTranscribed", () => {
-  it("asks which local recordings were heard, only while on", async () => {
-    answer("sources_transcribed", ["/a/talk.m4a"]);
-    const items = [diskItem(entry("/a/talk.m4a")), sourceItem("s", stat("x"), false)];
-    const { result, rerender } = renderHook(({ on }) => useTranscribed(items, on), {
-      initialProps: { on: true },
-    });
-    await waitFor(() => expect([...(result.current ?? [])]).toEqual(["/a/talk.m4a"]));
-    expect(sent("sources_transcribed")).toEqual([{ paths: ["/a/talk.m4a"] }]);
-    rerender({ on: false });
-    expect(result.current).toBeNull();
-    refuse("sources_transcribed", "x");
-    const failing = renderHook(() => useTranscribed([], true));
-    await flush();
-    expect(failing.result.current?.size).toBe(0);
+  it("waits for Full Disk Access in System Settings and checks again when Misty comes back", async () => {
+    answer("files_grant_status", "off");
+    const { result } = renderHook(() => useDiskGrant());
+    await waitFor(() => expect(result.current.grant.status).toBe("off"));
+    answer("files_grant", "system");
+    act(() => result.current.ask());
+    await waitFor(() => expect(result.current.grant.status).toBe("system"));
+    answer("files_grant_status", "on");
+    act(() => void window.dispatchEvent(new Event("focus")));
+    await waitFor(() => expect(result.current.grant.status).toBe("on"));
   });
+
 });
 
 describe("albums", () => {
@@ -301,12 +295,9 @@ describe("search", () => {
         score: 1,
       },
     ]);
-    answer("sources_meaning_search", [
-      { item: { kind: "disk", entry: entry("/a/plan.md") }, snippet: "close", score: 2, atMs: 4 },
-    ]);
     const ready = { state: "ready" as const, files: 1 };
     const { result } = renderHook(() =>
-      useIndexSearch({ kind: "disk", path: "/a" }, " plan ", ready, false, true),
+      useIndexSearch({ kind: "disk", path: "/a" }, " plan ", ready, false),
     );
     expect(result.current).toEqual({ status: "loading" });
     await waitFor(() => expect(result.current?.status).toBe("ready"), { timeout: 2000 });
@@ -330,7 +321,7 @@ describe("search", () => {
     answer("sources_search", []);
     const ready = { state: "ready" as const, files: 1 };
     const everywhere = renderHook(() =>
-      useIndexSearch({ kind: "recent" }, "x", ready, true, false, { folders: true }),
+      useIndexSearch({ kind: "recent" }, "x", ready, true, { folders: true }),
     );
     await waitFor(() => expect(everywhere.result.current?.status).toBe("ready"));
     expect(sent("files_search")[0]).toEqual({

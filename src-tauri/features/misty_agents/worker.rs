@@ -12,8 +12,6 @@ pub fn run() -> i32 {
     agents_link::serve(io::stdin(), output, |service, priority, reader, writer| {
         take_priority(priority);
         match service {
-            Service::Models => models_helper::serve(reader, writer),
-            Service::Hearing => speech_helper::serve(reader, writer),
             Service::ReadPage => read_page(reader, writer),
             Service::ReadDocument => read_document(reader, writer),
             Service::DocumentText => document_text(reader, writer),

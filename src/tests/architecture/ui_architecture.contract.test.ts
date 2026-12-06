@@ -19,14 +19,9 @@ const customPropertyDefinitionOwners = new Set([
   "src/app/layouts/DesktopLayout/docking_geometry.ts",
   "src/app/layouts/DesktopLayout/MistyTabGroups.tsx",
   "src/features/settings/preferences/app_theme.ts",
-  "src/features/agents/tutor/cursor/CursorOverlayMarkup.tsx",
   "src/features/agents/panel/MistyPanelDock.tsx",
   "src/features/agents/methods/AgentWorkspaceFrame.tsx",
   "src/features/agents/connected-apps/app_host_theme.ts",
-]);
-const pointerFollowingFiles = new Set([
-  "src/features/agents/tutor/cursor/cursor_overlay_loop.ts",
-  "src/features/agents/tutor/cursor/CursorOverlayMarkup.tsx",
 ]);
 const allowedSourceRoots = new Set([
   "api",
@@ -115,7 +110,7 @@ describe("UI architecture contract", () => {
     const failures: string[] = [];
     for (const path of walk("src", new Set([...extensions, ".css"]))) {
       const relative = repositoryPath(path);
-      if (/\.test\.tsx?$/.test(relative) || pointerFollowingFiles.has(relative)) continue;
+      if (/\.test\.tsx?$/.test(relative)) continue;
       if (/translate-[xy]-1\/2|translate[XY]?\(\s*-?50%/.test(readFileSync(path, "utf8"))) {
         failures.push(`${relative}: center with inset + auto margins instead of translate 50%`);
       }

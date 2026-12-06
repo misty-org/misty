@@ -28,8 +28,6 @@ pub enum ProviderId {
     Ollama,
     OllamaCloud,
     OpenaiCompatible,
-    Elevenlabs,
-    Soniox,
 }
 
 impl ProviderId {
@@ -44,8 +42,6 @@ impl ProviderId {
             Self::Ollama => "ollama",
             Self::OllamaCloud => "ollama-cloud",
             Self::OpenaiCompatible => "openai-compatible",
-            Self::Elevenlabs => "elevenlabs",
-            Self::Soniox => "soniox",
         }
     }
 
@@ -60,8 +56,6 @@ impl ProviderId {
             "ollama" => Self::Ollama,
             "ollama-cloud" => Self::OllamaCloud,
             "openai-compatible" => Self::OpenaiCompatible,
-            "elevenlabs" => Self::Elevenlabs,
-            "soniox" => Self::Soniox,
             _ => return None,
         })
     }
@@ -292,9 +286,6 @@ pub fn resolve_model(
                 options,
             ))
         }
-        ProviderId::Elevenlabs | ProviderId::Soniox => Err(ModelError::unsupported_model(
-            "This provider has no language models.",
-        )),
         ProviderId::Google => {
             without_gateway_options(&mut options);
             let base = base_url.as_deref().unwrap_or(google::DEFAULT_BASE_URL);

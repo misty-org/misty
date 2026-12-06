@@ -2,68 +2,44 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { NoticeViewport, TooltipProvider } from "@misty/ui";
 
-const s = vi.hoisted(() => {
-  const speechState = {
-    error: "" as string,
-    progress: {} as Record<string, unknown>,
-    failures: {} as Record<string, string>,
-    install: vi.fn(async (_id: string) => undefined),
-  };
-  const modelState = { models: [] as unknown[] | null, error: "" };
-  return {
-    speechState,
-    modelState,
-    apps: {} as Record<string, unknown>,
-    appRows: [] as Array<{ app: Record<string, unknown>; from: string }>,
-    downloads: { apps: [], speech: [], models: [] } as Record<string, unknown[]>,
-    skills: { rows: [] as unknown[] | null, error: "", reload: vi.fn() },
-    plugins: { rows: [] as unknown[], reload: vi.fn() },
-    engines: { rows: [] as unknown[], settled: true },
-    speech: [] as unknown[] | null,
-    heldTools: 0,
-    open: vi.fn(),
-    installSkill: vi.fn(async () => undefined),
-    installPlugin: vi.fn(async () => undefined),
-    hubInstall: vi.fn(async () => undefined),
-    updateEnginesWhenIdle: vi.fn(async () => undefined),
-  };
-});
+const s = vi.hoisted(() => ({
+  apps: {} as Record<string, unknown>,
+  appRows: [] as Array<{ app: Record<string, unknown>; from: string }>,
+  downloads: { apps: [] } as Record<string, unknown[]>,
+  skills: { rows: [] as unknown[] | null, error: "", reload: vi.fn() },
+  plugins: { rows: [] as unknown[], reload: vi.fn() },
+  engines: { rows: [] as unknown[], settled: true },
+  heldTools: 0,
+  open: vi.fn(),
+  installSkill: vi.fn(async () => undefined),
+  installPlugin: vi.fn(async () => undefined),
+  hubInstall: vi.fn(async () => undefined),
+  updateEnginesWhenIdle: vi.fn(async () => undefined),
+}));
 
 vi.mock("./explore_updates", () => ({
   appProgress: (download: unknown) => (download ? { value: 0.5 } : undefined),
   useAppUpdates: () => ({ apps: s.apps, rows: s.appRows }),
-  useDownloads: () => ({
-    ...s.downloads,
-    stateOf: () => ({ coming: undefined }),
-    modelStateOf: () => ({ coming: undefined }),
-  }),
+  useDownloads: () => s.downloads,
   useEngineUpdates: () => s.engines,
   usePluginUpdates: () => s.plugins,
   useSkillUpdates: () => s.skills,
-  useSpeechUpdates: () => s.speech,
 }));
 vi.mock("./ExploreHeld", () => ({
   HeldEngines: () => null,
   HeldSkills: () => null,
   HeldPlugins: () => null,
-  HeldSpeech: () => null,
+  HeldMcp: () => null,
   NothingYet: () => <p>Nothing here yet</p>,
   SkillLogo: () => null,
 }));
 vi.mock("./ExploreTools", () => ({ HeldTools: () => null, useHeldToolCount: () => s.heldTools }));
-vi.mock("./ExploreModels", () => ({ HeldModels: () => null, ModelLogo: () => null }));
-vi.mock("./explore_models", () => ({ modelKind: (group: string) => `Model for ${group}` }));
 vi.mock("./ExploreApps", () => ({
   AppItem: ({ app }: { app: { name: string } }) => <p>{`Tile ${app.name}`}</p>,
   AppLogo: () => null,
 }));
 vi.mock("./ExploreEngines", () => ({ EngineTile: () => null }));
-vi.mock("./ExploreSpeechParts", () => ({
-  pillProgress: (coming: unknown, downloading: boolean) =>
-    coming ? { value: 0.3 } : downloading ? { value: 0 } : undefined,
-}));
 vi.mock("./ListingRows", () => ({ askToRun: vi.fn(), ListingLogo: () => null }));
-vi.mock("./PluginMaker", () => ({ MakerTile: () => null, pluginMaker: () => ({}) }));
 vi.mock("./explore_installs", () => ({
   installSkill: s.installSkill,
   installPlugin: s.installPlugin,
@@ -79,15 +55,6 @@ vi.mock("@/features/engine-config/clis", () => ({
   versionText: (version: string) => `v${version}`,
 }));
 vi.mock("@/features/engine-config/skills", () => ({ skillsHubAPI: { install: s.hubInstall } }));
-vi.mock("@/features/models", () => ({
-  useModelStore: (select: (state: typeof s.modelState) => unknown) => select(s.modelState),
-}));
-vi.mock("@/features/voice", () => ({
-  useSpeechModels: Object.assign(
-    (select: (state: typeof s.speechState) => unknown) => select(s.speechState),
-    { getState: () => s.speechState },
-  ),
-}));
 
 import { InstalledPage } from "./ExploreUpdates";
 
@@ -123,17 +90,11 @@ beforeEach(() => {
   vi.clearAllMocks();
   s.apps = installedApps();
   s.appRows = [];
-  s.downloads = { apps: [], speech: [], models: [] };
+  s.downloads = { apps: [] };
   s.skills = { rows: [], error: "", reload: vi.fn() };
   s.plugins = { rows: [], reload: vi.fn() };
   s.engines = { rows: [], settled: true };
-  s.speech = [];
   s.heldTools = 0;
-  s.speechState.error = "";
-  s.speechState.failures = {};
-  s.speechState.progress = {};
-  s.modelState.models = [];
-  s.modelState.error = "";
 });
 afterEach(cleanup);
 
@@ -156,20 +117,11 @@ it("shows a skeleton while things load and offers to try again when both lists f
 });
 
 it("lists what is downloading and opens each one", () => {
-  s.downloads = {
-    apps: [app("dl", { name: "Drawer" })],
-    speech: [{ id: "whisper", name: "Whisper", packageKey: "w" }],
-    models: [{ id: "clip", name: "Clip", group: "pictures" }],
-  };
+  s.downloads = { apps: [app("dl", { name: "Drawer" })] };
   show();
   expect(screen.getByText("Downloading")).toBeTruthy();
-  expect(screen.getByText("Model for pictures")).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Drawer" }));
   expect(s.open).toHaveBeenCalledWith({ kind: "apps", id: "dl" });
-  fireEvent.click(screen.getByRole("button", { name: "Whisper" }));
-  expect(s.open).toHaveBeenCalledWith({ kind: "hearing", id: "whisper" });
-  fireEvent.click(screen.getByRole("button", { name: "Clip" }));
-  expect(s.open).toHaveBeenCalledWith({ kind: "model", id: "clip" });
 });
 
 it("updates each kind of thing and says when it is done or failed", async () => {
@@ -206,16 +158,12 @@ it("updates each kind of thing and says when it is done or failed", async () => 
     },
   ];
   s.plugins.rows = [{ id: "p1", name: "Toolkit" }];
-  s.speech = [{ id: "whisper", name: "Whisper", packageKey: "w" }];
   show();
-  expect(screen.getByText("6 ready")).toBeTruthy();
+  expect(screen.getByText("5 ready")).toBeTruthy();
   expect(screen.getByText("Tile App kept")).toBeTruthy();
   expect(screen.getByText("From v1 to v2")).toBeTruthy();
   expect(screen.getByText("From acme/skills")).toBeTruthy();
   s.installPlugin.mockRejectedValueOnce(Object.assign(new Error("x"), { code: "conflict" }));
-  s.speechState.install.mockImplementationOnce(async () => {
-    s.speechState.failures = { whisper: "Checksum mismatch" };
-  });
   fireEvent.click(screen.getByRole("button", { name: "Update all" }));
   await waitFor(() => expect(install).toHaveBeenCalledWith("a", "2.0", []));
   await waitFor(() => expect(s.updateEnginesWhenIdle).toHaveBeenCalledWith(["claude"]));
@@ -230,7 +178,6 @@ it("updates each kind of thing and says when it is done or failed", async () => 
       "ToolkitCouldn't update: it has changes of its own",
     ),
   );
-  await waitFor(() => expect(document.body.textContent).toContain("Checksum mismatch"));
 });
 
 it("opens an app's page to approve new permissions instead of updating it", () => {

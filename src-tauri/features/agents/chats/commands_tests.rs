@@ -133,13 +133,7 @@ async fn a_profile_window_keeps_and_swaps_chat_documents() {
             document.into(),
         )
     };
-    put("scout", r#"{"id":"scout","voice":"qwen-ryan"}"#)
-        .await
-        .unwrap();
-    assert_eq!(
-        put("bad", r#"{"voice":"Not A Voice"}"#).await.unwrap_err(),
-        "invalid_agent_voice"
-    );
+    put("scout", r#"{"id":"scout"}"#).await.unwrap();
     assert_eq!(
         put("bad", "not json").await.unwrap_err(),
         "invalid_agent_chat"
@@ -155,7 +149,7 @@ async fn a_profile_window_keeps_and_swaps_chat_documents() {
     .unwrap();
     assert_eq!(
         read.as_deref(),
-        Some(r#"{"id":"scout","voice":"qwen-ryan"}"#)
+        Some(r#"{"id":"scout"}"#)
     );
     let listed = agent_chats_list(
         window.clone(),
@@ -191,7 +185,7 @@ async fn a_profile_window_keeps_and_swaps_chat_documents() {
         .await
         .unwrap());
     assert!(swap(
-        Some(r#"{"id":"scout","voice":"qwen-ryan"}"#),
+        Some(r#"{"id":"scout"}"#),
         r#"{"id":"scout","v":2}"#
     )
     .await

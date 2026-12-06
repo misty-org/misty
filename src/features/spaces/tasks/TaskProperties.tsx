@@ -86,11 +86,7 @@ export function seesProject(
   setup: ProjectSetup | undefined,
   member: { user_id: string; role: string },
 ) {
-  return (
-    setup?.access !== "picked" ||
-    member.role === "owner" ||
-    (setup.members ?? []).includes(member.user_id)
-  );
+  return Boolean(member.user_id) || Boolean(setup);
 }
 
 export function assigneeOptions(people: TaskPeople, setup?: ProjectSetup) {

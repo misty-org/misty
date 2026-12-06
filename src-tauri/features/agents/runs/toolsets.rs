@@ -83,10 +83,9 @@ enum Group {
     Family(Family),
 }
 
-const MISTY_DATA: [&str; 11] = [
+const MISTY_DATA: [&str; 10] = [
     "thread.",
     "file.",
-    "voice.",
     "message.",
     "space.",
     "item.",
@@ -99,7 +98,7 @@ const MISTY_DATA: [&str; 11] = [
 
 static MISTY_REQUEST: LazyLock<Regex> = LazyLock::new(|| {
     js_regex(
-        r"\b(my|our|this|the person's) (own )?(notes?|notebook|drawings?|whiteboards?|decks?|slides|presentations?|workbooks?|spreadsheets?|sketch(es)?|files?|documents in misty|chats?|threads?|messages in misty|spaces?|memory|memories|preferences|recordings?|voice notes?|schedules?|agents?)\b|\b(in|on|from|to) misty\b|\bmisty('s)? (notes?|files?|chat|spaces?|drawings?|whiteboards?|decks?|slides|workbooks?|data)\b|\bremember (that|this|my|me)\b|\bweather\b|\b(a|the|this) space\b",
+        r"\b(my|our|this|the person's) (own )?(notes?|notebook|drawings?|whiteboards?|decks?|slides|presentations?|workbooks?|spreadsheets?|sketch(es)?|files?|documents in misty|chats?|threads?|messages in misty|spaces?|memory|memories|preferences|recordings?|schedules?|agents?)\b|\b(in|on|from|to) misty\b|\bmisty('s)? (notes?|files?|chat|spaces?|drawings?|whiteboards?|decks?|slides|workbooks?|data)\b|\bremember (that|this|my|me)\b|\bweather\b|\b(a|the|this) space\b",
         true,
     )
 });

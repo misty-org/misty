@@ -943,8 +943,22 @@ fn approval_for(permission: Option<&str>) -> &'static str {
     }
 }
 
+fn skill_inputs(text: &str, workspace: &std::path::Path) -> Vec<Value> {
+    let Some(home) = dirs::home_dir() else {
+        return Vec::new();
+    };
+    let project = (!workspace.as_os_str().is_empty()).then_some(workspace);
+    super::catalog::codex_skills_named(text, &home, project)
+        .into_iter()
+        .map(
+            |(name, path)| json!({ "type": "skill", "name": name, "path": path.to_string_lossy() }),
+        )
+        .collect()
+}
+
 fn turn_input(req: &SendRequest) -> Vec<Value> {
     let mut input = vec![json!({ "type": "text", "text": req.prompt })];
+    input.extend(skill_inputs(&req.prompt, &req.workspace));
     for raw in &req.images {
         if let Some(path) = images::absolutize_image_path(raw, &req.workspace) {
             input.push(json!({ "type": "localImage", "path": path.to_string_lossy() }));
@@ -1207,7 +1221,6 @@ async fn drive(
             }
             WARM.park(
                 super::warm::key(&core.engine_id, &thread_id),
-                req.workspace.clone(),
                 fingerprint,
                 warm,
             );
@@ -1251,10 +1264,6 @@ static WARM: super::warm::Pool<WarmCodex> = super::warm::Pool::new();
 
 pub(super) fn kill_warm() {
     WARM.kill_all();
-}
-
-pub(super) fn retire_warm_in(folder: &Path) {
-    WARM.retire_in(folder);
 }
 
 async fn handshake_and_turn(
@@ -1399,6 +1408,9 @@ async fn open_thread(
         };
     let (method, mut params) = thread_open_request(req.session_id.as_deref());
     params["cwd"] = json!(req.workspace.to_string_lossy());
+    if let Some(system) = req.system.as_deref().filter(|_| req.session_id.is_none()) {
+        params["developerInstructions"] = json!(system);
+    }
     params["approvalPolicy"] = json!(approval_for(req.permission.as_deref()));
     if let Some(config) = permission_profile(req) {
         params["config"] = config;
@@ -1540,7 +1552,11 @@ async fn start_on_thread(
         }
     }
     let input = match prompt_text {
-        Some(text) => vec![json!({ "type": "text", "text": text })],
+        Some(text) => {
+            let mut input = vec![json!({ "type": "text", "text": text })];
+            input.extend(skill_inputs(&text, &req.workspace));
+            input
+        }
         None => turn_input(req),
     };
     let mut turn_params = json!({ "threadId": thread_id, "input": input });
@@ -1714,6 +1730,7 @@ pub(crate) async fn run_plan_decision(
         provider_id: None,
         mcp_servers: None,
         allowed_tools: None,
+        system: None,
     };
     let mut built = super::codex::CodexEngine.host_command(&req, &bin)?;
     built.command.current_dir(&req.workspace);
@@ -2286,6 +2303,7 @@ require('node:readline').createInterface({input: process.stdin}).on('line', line
     assert.equal(params.excludeTurns, resumed ? true : undefined);
     assert.equal(params.threadId, resumed ? 'thread-123' : undefined);
     assert.equal(params.history, undefined);
+    assert.equal(params.developerInstructions, resumed ? undefined : '# Who you are\nYou are Juno.');
     result = {thread: {id: 'thread-123', turns: []}, model: 'test-model', reasoningEffort: 'high'};
   } else if (method === 'thread/turns/list') {
     assert.equal(params.threadId, 'thread-123');
@@ -2293,6 +2311,7 @@ require('node:readline').createInterface({input: process.stdin}).on('line', line
     result = {data: [{id: 'plan-turn', items: [{id: 'plan-1', type: 'plan', text: '# Plan'}]}]};
   } else {
     assert.equal(params.threadId, 'thread-123');
+    assert.equal(params.input.length, 1);
     assert.equal(params.input[0].text, 'Continue the conversation');
     assert.equal(params.history, undefined);
     if (resumed) {
@@ -2322,6 +2341,7 @@ require('node:readline').createInterface({input: process.stdin}).on('line', line
             let req = SendRequest {
                 session_id: (mode != "new").then(|| "thread-123".into()),
                 permission: Some("auto".into()),
+                system: Some("# Who you are\nYou are Juno.".into()),
                 ..SendRequest::for_test(std::env::temp_dir(), "Continue the conversation")
             };
             let decision = (mode == "decision").then(|| DecisionCheck {

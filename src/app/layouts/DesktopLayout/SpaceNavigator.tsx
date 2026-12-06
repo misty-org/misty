@@ -1,12 +1,9 @@
 import { Search } from "lucide-react";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo } from "react";
 import { useAuth } from "@/features/account";
 import {
-  homeSpaceOf,
-  useChatStatuses,
   useAgentAccountId,
   useChatSectionsStore,
-  useLessonStore,
   useMistyStore,
   usePersonalAgentsStore,
 } from "@/features/agents";
@@ -22,7 +19,6 @@ import { personInitials } from "@/shared/lib/person_initials";
 import { avatarOutline } from "@/shared/lib/avatar_decoration";
 import { noticesMuted, useMessageNotices } from "@/shared/lib/message_notices";
 import type { Space } from "@/features/spaces";
-import type { AgentProfile } from "@/shared/schemas";
 import {
   ChannelRowMenu,
   conversationName,
@@ -47,7 +43,6 @@ import {
   ErrorState,
   NavRow,
   NavRowLabel,
-  Separator,
   Skeleton,
   spaceIcons,
   VoiceFaces,
@@ -62,14 +57,12 @@ import {
 } from "./SpaceSwitcher";
 import { usePlace, useSharedSpaces } from "./place_store";
 import { JoinWithLink } from "./JoinWithLink";
-import { SidebarAgentThreads } from "./SidebarAgentThreads";
 import { SpaceInvitations } from "./SpaceInvitations";
 import { SidebarRow as Row } from "./SidebarRow";
 import { useShortcutHandler } from "@/features/shortcuts";
 import { chatSectionClass, markSlotClass } from "./styles";
 import { useSearchDialog } from "./search/search_store";
-import { agentChatRoute, openWorkspaceRoute } from "./space_navigation";
-import { requestAgentProfile } from "@/shared/lib/open_agent_profile";
+import { openWorkspaceRoute } from "./space_navigation";
 
 const ChannelIcon = spaceIcons.channel;
 const VoiceIcon = spaceIcons.voice;
@@ -83,7 +76,7 @@ export function useFocusedRoute(): string {
   });
 }
 
-function useTabbedAgents(): string[] {
+export function useTabbedAgents(): string[] {
   const joined = useWorkspaceStore((state) => {
     const ids = new Set<string>();
     for (const leaf of dockLeaves(state.layout.root))
@@ -116,12 +109,10 @@ function SpaceSections({
   space,
   route,
   onOpen,
-  agents,
 }: {
   space: Space;
   route: string;
   onOpen(view: WorkspaceView): void;
-  agents?: ReactNode;
 }) {
   const { user } = useAuth();
   const { conversations, categories, error, retry } = useSpaceConversations(space.id);
@@ -263,7 +254,7 @@ function SpaceSections({
       ]}
       className="flex flex-none flex-col gap-4"
       sectionClassName={chatSectionClass}
-      slots={(category) => (category.default ? { before: everyoneRow, after: agents } : {})}
+      slots={(category) => (category.default ? { before: everyoneRow } : {})}
       row={conversationRow}
       onCreated={openCreated}
     />
@@ -278,116 +269,20 @@ export function SpaceNavigator({ onOpen }: { onOpen(view: WorkspaceView): void }
   const allSpaces = useSpacesStore((state) => state.spaces);
   const { sessionExpired } = useAuth();
   const spacesPending = useSpacesStore((state) => !sessionExpired && state.loading && !state.error);
-  const agents = usePersonalAgentsStore((state) => state.agents);
-  const conversations = useMistyStore((state) => state.conversations);
-  const conversationsLoading = useMistyStore((state) => state.conversationsLoading);
-  const conversationsError = useMistyStore((state) => state.conversationsError);
-  const [chatsReadFor, setChatsReadFor] = useState<string | null>(null);
-  const lessons = useLessonStore((state) => state.lessons);
   const route = useFocusedRoute();
   const othersMark = useOtherSpacesMark();
-  const tabbedAgents = useTabbedAgents();
-  const statuses = useChatStatuses();
   useEffect(() => {
     void usePersonalAgentsStore.getState().load(accountId);
-    void useLessonStore.getState().load(accountId);
     void useChatSectionsStore
       .getState()
       .load(accountId)
       .catch(() => undefined);
     const chats = useMistyStore.getState();
     chats.setAccount(accountId);
-    void chats
-      .loadConversations()
-      .catch(() => undefined)
-      .finally(() => setChatsReadFor(accountId));
+    void chats.loadConversations().catch(() => undefined);
   }, [accountId]);
-  const chatsPending =
-    !conversations.length && (conversationsLoading || chatsReadFor !== accountId);
-
-  const chats = useMemo(() => {
-    return conversations
-      .filter((chat) => chat.messages.length > 0 && !chat.place && !lessons[chat.id])
-      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
-  }, [conversations, lessons]);
-  const [path, query = ""] = route.split("?");
-  const params = new URLSearchParams(query);
-  const view = path === "/agents" ? params.get("view") : null;
-  const openAgent = path === "/agents" && !view ? params.get("agent") : null;
-  const shownConversation = useMistyStore((state) => state.activeConversationId);
-  const agentPlace = {
-    agent: openAgent,
-    conversation:
-      !openAgent || params.get("new")
-        ? null
-        : (params.get("conversation") ?? (shownConversation || null)),
-    thread: openAgent ? params.get("thread") : null,
-  };
-  const spaceAgents = useMemo(
-    () => (space ? agents.filter((agent) => homeSpaceOf(accountId, agent) === space.id) : []),
-    [agents, accountId, space],
-  );
   const open = (target: string) => openWorkspaceRoute(target, onOpen);
   useShortcutHandler("app.open_friends", () => open(friendsRoute), Boolean(space));
-
-  const agentThreads = (shown: AgentProfile[], onClose?: () => void) =>
-    space ? (
-      <SidebarAgentThreads
-        key={shown.length === 1 ? shown[0].id : undefined}
-        agents={shown}
-        chats={chats}
-        statuses={statuses}
-        here={agentPlace}
-        tabbed={tabbedAgents}
-        profileOnly={place !== "personal"}
-        onOpen={(agent) =>
-          place === "personal" ? open(agentChatRoute(agent.id)) : requestAgentProfile(agent.id)
-        }
-        onNewThread={(agent) => open(agentChatRoute(agent.id, undefined, true))}
-        onOpenThread={(agent, conversationId) => open(agentChatRoute(agent.id, conversationId))}
-        onClose={onClose}
-      />
-    ) : null;
-  const agentsByRecency = useMemo(() => {
-    const last = new Map<string, string>();
-    for (const chat of chats)
-      if (chat.agentId && !last.has(chat.agentId)) last.set(chat.agentId, chat.updatedAt);
-    return spaceAgents
-      .filter((agent) => agent.enabled && !agent.system_managed)
-      .map((agent) => ({ agent, at: last.get(agent.id) ?? "" }));
-  }, [chats, spaceAgents]);
-  const agentsLoading = Boolean((conversationsError && !conversations.length) || chatsPending);
-
-  const agentRows = space ? (
-    <SidebarAgentThreads
-      agents={spaceAgents}
-      chats={chats}
-      statuses={statuses}
-      here={agentPlace}
-      tabbed={tabbedAgents}
-      profileOnly={place !== "personal"}
-      onOpen={(agent) =>
-        place === "personal" ? open(agentChatRoute(agent.id)) : requestAgentProfile(agent.id)
-      }
-      onNewThread={(agent) => open(agentChatRoute(agent.id, undefined, true))}
-      onOpenThread={(agent, conversationId) => open(agentChatRoute(agent.id, conversationId))}
-    >
-      {conversationsError && !conversations.length ? (
-        <ErrorState
-          inline
-          title="Agent chats couldn't load"
-          line={conversationsError}
-          action={{
-            label: "Try again",
-            variant: "secondary",
-            onClick: () => void useMistyStore.getState().loadConversations(),
-          }}
-        />
-      ) : chatsPending ? (
-        <RowSkeletons count={3} />
-      ) : undefined}
-    </SidebarAgentThreads>
-  ) : null;
 
   if (place === "spaces" && allSpaces.length > 0 && !sharedSpaces.length)
     return (
@@ -416,6 +311,18 @@ export function SpaceNavigator({ onOpen }: { onOpen(view: WorkspaceView): void }
 
   return (
     <>
+      <div className="mt-1.5 flex flex-none flex-col" data-misty-window-drag-block="true">
+        {space ? (
+          <SpaceSelector
+            space={space}
+            place={place}
+            spaces={place === "spaces" ? <SpaceSwitchItems /> : undefined}
+            pictureMark={place === "spaces" ? <SpacePictureMark mark={othersMark} /> : undefined}
+          />
+        ) : spacesPending ? (
+          <Skeleton className="h-4 w-32" />
+        ) : null}
+      </div>
       <nav
         className="mt-1.5 flex flex-none flex-col gap-1.5"
         aria-label="Places"
@@ -429,19 +336,6 @@ export function SpaceNavigator({ onOpen }: { onOpen(view: WorkspaceView): void }
         />
         <SidebarPlaces onOpen={onOpen} />
       </nav>
-      <Separator className="mt-3" />
-      <div className="mt-3 flex flex-none flex-col" data-misty-window-drag-block="true">
-        {space ? (
-          <SpaceSelector
-            space={space}
-            place={place}
-            spaces={place === "spaces" ? <SpaceSwitchItems /> : undefined}
-            pictureMark={place === "spaces" ? <SpacePictureMark mark={othersMark} /> : undefined}
-          />
-        ) : spacesPending ? (
-          <Skeleton className="h-4 w-32" />
-        ) : null}
-      </div>
       <nav
         className="mt-1.5 flex min-h-0 flex-1 flex-col gap-4 overflow-x-hidden overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         aria-label="Space conversations"
@@ -451,14 +345,11 @@ export function SpaceNavigator({ onOpen }: { onOpen(view: WorkspaceView): void }
           <PersonalSections
             route={route}
             onOpen={onOpen}
-            agents={agentsLoading ? agentRows : null}
-            mixedAgents={agentsLoading ? [] : agentsByRecency}
-            renderAgent={(agent, close) => agentThreads([agent], close)}
           />
         ) : (
           <>
             <SpaceInvitations />
-            <SpaceSections space={space} route={route} onOpen={onOpen} agents={agentRows} />
+            <SpaceSections space={space} route={route} onOpen={onOpen} />
           </>
         )}
         {!space && spacesPending ? <RowSkeletons count={6} /> : null}

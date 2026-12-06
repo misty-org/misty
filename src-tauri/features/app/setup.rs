@@ -52,7 +52,6 @@ pub fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     crate::sources_app::open(app.handle());
     crate::background::start(app.handle());
     crate::sources_app::start();
-    crate::engines::chat_folder::retire_agent_folders(app.handle());
     crate::server_api::init(app.handle());
     {
         let retiring = app.handle().clone();
@@ -76,23 +75,10 @@ pub fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     #[cfg(desktop)]
     app.manage(BrowserSessionState::default());
     app.manage(crate::agents::task_scopes::AgentWorkspaceState::default());
-    #[cfg(any(target_os = "macos", windows))]
-    app.manage(std::sync::Arc::new(
-        crate::agents::cursor::CursorCompanionState::default(),
-    ));
-    #[cfg(any(target_os = "macos", windows))]
-    app.manage(voice::DictationState::default());
-    #[cfg(any(target_os = "macos", windows))]
-    app.manage(voice::CaptureState::default());
     app.manage(voice::ShareAudioState::default());
-    voice_speech::use_worker(crate::app::workers::connect_hearing);
-    models_runtime::use_worker(crate::app::workers::connect_models);
     sources::text::set_reader(|name, bytes| {
         Box::pin(crate::app::workers::document_text(name, bytes))
     });
-    app.manage(voice::speech::SpeechState::default());
-    app.manage(voice::speech_models::SpeechModelsState::default());
-    app.manage(crate::models::ModelsState::default());
     #[cfg(desktop)]
     app.manage(BrowserExecutionState::default());
     #[cfg(desktop)]

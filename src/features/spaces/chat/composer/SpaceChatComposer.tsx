@@ -267,7 +267,7 @@ export function SpaceChatComposer(props: {
                   <ComposerAttachment
                     key={artifact.id}
                     icon={File}
-                    name={artifact.name}
+                    name={artifact.name ?? "Artifact"}
                     onRemove={() => draft.removeArtifact(artifact.id)}
                   />
                 ))}

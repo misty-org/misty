@@ -1,16 +1,18 @@
 use std::collections::HashMap;
+use std::path::Path;
 use std::sync::{LazyLock, Mutex};
 
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Named {
     pub name: String,
     pub description: String,
     pub argument_hint: Option<String>,
 }
 
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct Report {
     pub commands: Option<Vec<Named>>,
     pub skills: Option<Vec<Named>>,
@@ -26,7 +28,77 @@ pub fn report_of(engine: &str) -> Report {
         .unwrap_or_default()
 }
 
-fn store(engine: &str, commands: Option<Vec<Named>>, skills: Option<Vec<Named>>) {
+static FOLDERS: LazyLock<Mutex<Option<HashMap<String, Report>>>> = LazyLock::new(Default::default);
+
+const MOST_FOLDERS: usize = 200;
+
+fn folders_file() -> Option<std::path::PathBuf> {
+    file_access::paths::misty_home_dir().map(|home| home.join("engine-reports.json"))
+}
+
+fn folder_key(engine: &str, folder: &Path) -> String {
+    format!("{engine}\u{0}{}", folder.to_string_lossy())
+}
+
+fn with_folders<T>(work: impl FnOnce(&mut HashMap<String, Report>) -> T) -> Option<T> {
+    let mut held = FOLDERS.lock().ok()?;
+    let folders = held.get_or_insert_with(|| {
+        folders_file()
+            .and_then(|file| file_access::fs::read_to_string(file).ok())
+            .and_then(|text| serde_json::from_str(&text).ok())
+            .unwrap_or_default()
+    });
+    Some(work(folders))
+}
+
+pub fn report_in(engine: &str, folder: Option<&Path>) -> Report {
+    let kept = folder.and_then(|folder| {
+        with_folders(|folders| folders.get(&folder_key(engine, folder)).cloned()).flatten()
+    });
+    let latest = report_of(engine);
+    match kept {
+        Some(kept) => Report {
+            commands: kept.commands.or(latest.commands),
+            skills: kept.skills.or(latest.skills),
+        },
+        None => latest,
+    }
+}
+
+fn keep_for_folder(
+    engine: &str,
+    folder: &Path,
+    commands: &Option<Vec<Named>>,
+    skills: &Option<Vec<Named>>,
+) {
+    let written = with_folders(|folders| {
+        if folders.len() >= MOST_FOLDERS {
+            folders.clear();
+        }
+        let report = folders.entry(folder_key(engine, folder)).or_default();
+        if commands.is_some() {
+            report.commands = commands.clone();
+        }
+        if skills.is_some() {
+            report.skills = skills.clone();
+        }
+        serde_json::to_vec(folders).ok()
+    })
+    .flatten();
+    if let (Some(bytes), Some(file)) = (written, folders_file()) {
+        let _ = file_access::fs::write(file, bytes);
+    }
+}
+
+fn store_in(
+    engine: &str,
+    folder: Option<&Path>,
+    commands: Option<Vec<Named>>,
+    skills: Option<Vec<Named>>,
+) {
+    if let Some(folder) = folder.filter(|folder| folder.is_absolute()) {
+        keep_for_folder(engine, folder, &commands, &skills);
+    }
     let Ok(mut reports) = REPORTS.lock() else {
         return;
     };
@@ -94,10 +166,15 @@ pub fn claude_init(engine: &str, init: &Value) {
             .filter(|command| !skill_names.contains(&command.name.as_str()))
             .collect()
     });
-    store(engine, commands, skills);
+    let folder = init.get("cwd").and_then(Value::as_str).map(Path::new);
+    store_in(engine, folder, commands, skills);
 }
 
 pub fn acp_update(engine: &str, params: &Value) {
+    acp_update_in(engine, None, params);
+}
+
+pub fn acp_update_in(engine: &str, folder: Option<&Path>, params: &Value) {
     let update = params.get("update").unwrap_or(params);
     if update.get("sessionUpdate").and_then(Value::as_str) != Some("available_commands_update") {
         return;
@@ -167,7 +244,7 @@ pub fn acp_update(engine: &str, params: &Value) {
             })
             .collect()
     });
-    store(engine, commands, skills);
+    store_in(engine, folder, commands, skills);
 }
 
 const MOST_CHOICES: usize = 160;

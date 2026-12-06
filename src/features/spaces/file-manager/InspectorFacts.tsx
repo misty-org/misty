@@ -1,8 +1,8 @@
 // Adapted from Kura (MIT, Copyright (c) 2026 Kura contributors). See NOTICE.
 import { useEffect, useState } from "react";
 import { InlineLink, type PropertyListItem } from "@misty/ui";
-import { captionsAPI, disk, sourcesAPI, type Media, type SourceCopy } from "@/features/files";
-import { countText, formatDate, isPictured } from "./format";
+import { disk, sourcesAPI, type Media, type SourceCopy } from "@/features/files";
+import { countText, formatDate } from "./format";
 import { openExternalLink } from "@/shared/platform/open_external_link";
 import { type FileItem } from "./model";
 
@@ -74,81 +74,6 @@ export function useCopies(item: FileItem, settled: boolean) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, settled, item.folder]);
   return copies;
-}
-
-export function useLabels(item: FileItem, settled: boolean) {
-  const [labels, setLabels] = useState<string[]>([]);
-  const source = item.source;
-  const pictured = isPictured(item.name);
-  const key =
-    source.kind === "disk"
-      ? source.entry.path
-      : source.kind === "source"
-        ? `${source.source}:${source.stat.path}`
-        : "";
-  useEffect(() => {
-    setLabels([]);
-    if (!settled || item.folder || !pictured || !key) return;
-    let live = true;
-    const asked =
-      source.kind === "disk"
-        ? sourcesAPI.pictureLabels(source.entry.path)
-        : source.kind === "source"
-          ? sourcesAPI.pictureLabels(source.stat.path, source.source)
-          : null;
-    void asked?.then(
-      (found) => live && setLabels(found),
-      () => undefined,
-    );
-    return () => {
-      live = false;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, settled, item.folder, pictured]);
-  return labels;
-}
-
-export function useCaption(item: FileItem, settled: boolean) {
-  const [caption, setCaption] = useState<string | null>(null);
-  const source = item.source;
-  const pictured = isPictured(item.name);
-  const key =
-    source.kind === "disk"
-      ? source.entry.path
-      : source.kind === "source"
-        ? `${source.source}:${source.stat.path}`
-        : "";
-  useEffect(() => {
-    setCaption(null);
-    if (!settled || item.folder || !pictured || !key) return;
-    let live = true;
-    const asked =
-      source.kind === "disk"
-        ? captionsAPI.caption(source.entry.path)
-        : source.kind === "source"
-          ? captionsAPI.caption(source.stat.path, source.source)
-          : null;
-    void asked?.then(
-      (found) => live && setCaption(found),
-      () => undefined,
-    );
-    return () => {
-      live = false;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, settled, item.folder, pictured]);
-  return caption;
-}
-
-export function captionRows(caption: string | null): PropertyListItem[] {
-  if (!caption) return [];
-  return [{ label: "Description", value: caption[0].toUpperCase() + caption.slice(1) }];
-}
-
-export function labelRows(labels: string[]): PropertyListItem[] {
-  if (!labels.length) return [];
-  const [first, ...rest] = labels;
-  return [{ label: "Shows", value: [first[0].toUpperCase() + first.slice(1), ...rest].join(", ") }];
 }
 
 export function copyRows(copies: SourceCopy[]): PropertyListItem[] {

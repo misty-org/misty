@@ -3,12 +3,11 @@ import type { PipCorner } from "@misty/ui";
 import { dmPath } from "@/features/direct/direct_data";
 import type { ActiveCall } from "./call_store";
 import type { CallControls } from "./use_live_kit_call";
-import type { CallAgentPart } from "./UseCallAgent";
 
 export type CallFace = { avatar_version?: number; avatar_decoration?: unknown };
 
 export interface CallWhere {
-  kind: "people" | "agent";
+  kind: "people";
   title: string;
   live: boolean;
   canShow: boolean;
@@ -20,7 +19,6 @@ export interface CallWhere {
 interface CallSessionState {
   where: CallWhere | null;
   controls: CallControls | null;
-  agent: CallAgentPart | null;
   nameOf: (userId: string) => string;
   faceOf: (userId: string) => CallFace | undefined;
   fullscreen: boolean;
@@ -31,7 +29,7 @@ interface CallSessionState {
   setScreenZoom(zoom: number): void;
   setDevicesOpen(which: "audio" | "sound" | "camera" | null): void;
   publish(
-    session: Pick<CallSessionState, "where" | "controls" | "agent" | "nameOf" | "faceOf">,
+    session: Pick<CallSessionState, "where" | "controls" | "nameOf" | "faceOf">,
   ): void;
   clear(): void;
   setFullscreen(on: boolean): void;
@@ -42,7 +40,6 @@ interface CallSessionState {
 export const useCallSession = create<CallSessionState>((set) => ({
   where: null,
   controls: null,
-  agent: null,
   nameOf: (userId) => userId,
   faceOf: () => undefined,
   fullscreen: false,
@@ -57,7 +54,6 @@ export const useCallSession = create<CallSessionState>((set) => ({
     set({
       where: null,
       controls: null,
-      agent: null,
       fullscreen: false,
       pinned: null,
       devicesOpen: null,

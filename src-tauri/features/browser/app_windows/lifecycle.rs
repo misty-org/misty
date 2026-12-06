@@ -1,4 +1,5 @@
 use super::*;
+use crate::browser::site_data::app_store::OwnStore;
 use std::sync::atomic::Ordering;
 
 mod profiles;
@@ -35,6 +36,7 @@ fn build_window<R: Runtime>(
     });
     tauri::WebviewWindowBuilder::from_config(app, &config)
         .map_err(|error| error.to_string())?
+        .own_store()
         .initialization_script(format!("window.__MISTY_WINDOW__ = {opening};"))
         .on_page_load(|window, payload| {
             if matches!(payload.event(), tauri::webview::PageLoadEvent::Started) {
@@ -180,7 +182,6 @@ pub fn window_event(window: &Window, event: &tauri::WindowEvent) {
             crate::browser::forget_closed_pages(window.app_handle());
             crate::agents::run_control::local_tools::window_closed(label);
             crate::project::terminal::close_window(label);
-            crate::voice::speech::close_window(window.app_handle(), label);
             crate::voice::close_share_audio_window(window.app_handle(), label);
             if QUITTING.load(Ordering::SeqCst) {
                 return;

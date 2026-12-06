@@ -14,7 +14,7 @@ interface FilesAccess {
 
 async function readAccess(): Promise<FilesAccess> {
   const [granted, agentDelete] = await Promise.all([disk.granted(), disk.agentDeleteOn()]);
-  return { disk: granted, agentDelete };
+  return { disk: granted === "on", agentDelete };
 }
 
 const diskLine =

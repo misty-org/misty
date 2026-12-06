@@ -9,6 +9,7 @@ import {
   dayDate,
   dayString,
 } from "@misty/ui";
+import { ProjectStarters } from "./ProjectStarters";
 import { TaskBoardView } from "./TaskBoardView";
 import { TaskList } from "./TaskList";
 import { filterCount } from "./task_view";
@@ -30,6 +31,7 @@ export function TasksBody({
   menu(task: SpaceTask): React.ReactNode;
 }) {
   const {
+    spaceId,
     data,
     people,
     scope,
@@ -75,10 +77,10 @@ export function TasksBody({
     );
   if (!projects.length)
     return (
-      <EmptyState
-        title="No projects yet"
-        line="A project holds its tasks, and may be linked to a GitHub repository."
-        action={{ label: "New project", onClick: () => setMakingProject(true) }}
+      <ProjectStarters
+        spaceId={spaceId}
+        title="Start your first project"
+        onNewProject={() => setMakingProject(true)}
       />
     );
   if (layout === "board")

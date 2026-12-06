@@ -8,9 +8,6 @@ vi.mock("@/features/agents/runs/markdown/MistyMarkdown", () => ({
 vi.mock("@/features/agents/runs/invocations/api", () => ({
   aiSurfaceAPI: { cancelInvocation: m.cancel },
 }));
-vi.mock("@/features/agents/tutor/cursor/companion_state", () => ({
-  useCompanionState: { getState: () => ({ presentation: "shown" }) },
-}));
 vi.mock("@/features/agents/conversations/state/use_misty_store", async () => {
   const { create } = await import("zustand");
   return { useMistyStore: create(() => ({ conversations: [] as unknown[] })) };
@@ -186,12 +183,12 @@ describe("useAgentSideColumn", () => {
     fireEvent.change(field, { target: { value: "  and the API?  " } });
     fireEvent.keyDown(field, { key: "Enter" });
     await vi.waitFor(() =>
-      expect(m.submit).toHaveBeenCalledWith("and the API?", [], "t1", false, "shown"),
+      expect(m.submit).toHaveBeenCalledWith("and the API?", [], "t1", false),
     );
     expect((field as HTMLTextAreaElement).value).toBe("");
     fireEvent.click(screen.getByRole("button", { name: "Retry turn" }));
     await vi.waitFor(() =>
-      expect(m.submit).toHaveBeenCalledWith("again please", [], "t1", false, "shown"),
+      expect(m.submit).toHaveBeenCalledWith("again please", [], "t1", false),
     );
   });
 

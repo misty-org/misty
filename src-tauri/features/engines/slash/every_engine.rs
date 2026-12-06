@@ -203,3 +203,109 @@ async fn every_engine_builds_the_chess_site() {
         failed.join(", ")
     );
 }
+
+const INSTRUCTION_FILES: &[&str] = &["CLAUDE.md", "AGENTS.md", "GROK.md", "GEMINI.md"];
+
+async fn init_as_an_agent(id: String, root: PathBuf) -> Outcome {
+    use crate::engines::run_prompt::{agent_note, system_text, turn_text, BROWSER_NOTE};
+    let folder = root.join(format!("{id}-init"));
+    std::fs::create_dir_all(&folder).unwrap();
+    std::fs::write(folder.join("main.py"), "print('hello')\n").unwrap();
+    let folder = folder.canonicalize().unwrap();
+    let started = std::time::Instant::now();
+    let juno = serde_json::json!({ "name": "Juno", "instructions": "Answer with lots of emojis." });
+    let turn = turn_text("/init", &[], &serde_json::json!("Ana is editing main.py."));
+    assert_eq!(turn, "/init", "a slash command reaches the engine as typed");
+    let sent = crate::engines::send_message_inner(
+        crate::engines::support::state().expect("engines() first"),
+        id.clone(),
+        folder.to_string_lossy().into_owned(),
+        None,
+        turn,
+        Vec::new(),
+        None,
+        None,
+        None,
+        Some(edits_mode(&id)),
+        None,
+        None,
+        None,
+        None,
+        crate::engines::LaunchExtras {
+            system: system_text([agent_note(&juno), Some(BROWSER_NOTE.to_string())]),
+            ..Default::default()
+        },
+    )
+    .await;
+    let run = match sent {
+        Ok(sent) => sent.run_id,
+        Err(error) => {
+            return Outcome {
+                engine: id,
+                folder,
+                error: Some(format!("didn't start: {error}")),
+                files: Vec::new(),
+                kinds: String::new(),
+                reply: String::new(),
+                seconds: 0,
+            }
+        }
+    };
+    let events = live_turn::wait_for(&run, LIMIT, "the /init turn", live_turn::settled).await;
+    live_turn::print(&run);
+    Outcome {
+        error: failure(&events),
+        files: files_in(&folder),
+        kinds: String::new(),
+        reply: reply(&events),
+        seconds: started.elapsed().as_secs(),
+        engine: id,
+        folder,
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "runs /init as a real turn on every installed engine, as an agent made in Misty"]
+async fn every_engine_runs_a_slash_command_sent_to_an_agent() {
+    use_real_home();
+    let _ = rustls::crypto::ring::default_provider().install_default();
+    live_turn::engines(true);
+    let root = tempfile::tempdir().expect("a scratch folder").keep();
+    let only: Option<Vec<String>> = std::env::var("MISTY_ENGINE_TEST_ONLY")
+        .ok()
+        .map(|list| list.split(',').map(|id| id.trim().to_string()).collect());
+    let installed: Vec<String> = crate::engines::list_engines_blocking()
+        .into_iter()
+        .filter(|(info, _)| info.installed)
+        .map(|(info, _)| info.id)
+        .filter(|id| only.as_ref().is_none_or(|only| only.contains(id)))
+        .collect();
+    assert!(!installed.is_empty(), "no engine is installed");
+    let outcomes = futures_util::future::join_all(
+        installed
+            .into_iter()
+            .map(|id| init_as_an_agent(id, root.clone())),
+    )
+    .await;
+    let mut failed = Vec::new();
+    for outcome in &outcomes {
+        println!(
+            "\n=== {} ({}s): {}",
+            outcome.engine,
+            outcome.seconds,
+            outcome.files.join(", ")
+        );
+        let ran = outcome
+            .files
+            .iter()
+            .any(|file| INSTRUCTION_FILES.contains(&file.as_str()));
+        if outcome.error.is_some() || !ran {
+            failed.push(outcome.engine.clone());
+        }
+    }
+    assert!(
+        failed.is_empty(),
+        "/init didn't run as a command on: {}",
+        failed.join(", ")
+    );
+}

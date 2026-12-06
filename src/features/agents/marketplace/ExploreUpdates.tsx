@@ -7,8 +7,6 @@ import {
   type CliUpdateState,
   type CliVersionStatus,
 } from "@/features/engine-config/clis";
-import { useModelStore } from "@/features/models";
-import { useSpeechModels } from "@/features/voice";
 import {
   Button,
   ErrorState,
@@ -24,10 +22,8 @@ import { type ListingEntry, type PluginEntry } from "@/native/registry";
 import { type CatalogEngine } from "./engine_catalog";
 import { AppItem, AppLogo } from "./ExploreApps";
 import { EngineTile } from "./ExploreEngines";
-import { pillProgress } from "./ExploreSpeechParts";
-import { HeldModels, ModelLogo } from "./ExploreModels";
+import { DownloadControls } from "./DownloadControls";
 import { HeldTools, useHeldToolCount } from "./ExploreTools";
-import { modelKind } from "./explore_models";
 import type { ExploreCatalogApp } from "./explore_apps";
 import { failureText, matching } from "./explore_index";
 import { useReadyEngines } from "./explore_installs";
@@ -37,16 +33,14 @@ import {
   updateAppNow,
   updatePluginNow,
   updateSkillNow,
-  updateSpeechNow,
 } from "./update_actions";
 import { useExploreNav, useExploreQuery } from "./explore_view";
 import { askToRun, ListingLogo } from "./ListingRows";
-import { MakerTile, pluginMaker } from "./PluginMaker";
 import {
   HeldEngines,
+  HeldMcp,
   HeldPlugins,
   HeldSkills,
-  HeldSpeech,
   NothingYet,
   SkillLogo,
 } from "./ExploreHeld";
@@ -57,9 +51,7 @@ import {
   useEngineUpdates,
   usePluginUpdates,
   useSkillUpdates,
-  useSpeechUpdates,
   type SkillUpdate,
-  type SpeechEntry,
 } from "./explore_updates";
 
 function engineLine(status: CliVersionStatus, update: CliUpdateState | undefined) {
@@ -82,11 +74,6 @@ export function InstalledPage({ spaceId }: { spaceId: string }) {
   const readyEngines = useReadyEngines();
   const engines = useEngineUpdates();
   const engineUpdates = useCliUpdateStates();
-  const speech = useSpeechUpdates();
-  const speechError = useSpeechModels((state) => state.error);
-  const speechProgress = useSpeechModels((state) => state.progress);
-  const models = useModelStore((state) => state.models);
-  const modelsError = useModelStore((state) => state.error);
   const background = useBackgroundUpdates();
   const busy = (key: string) => background[key]?.updating === true;
   const lineFor = (key: string, line: string | undefined) => {
@@ -141,13 +128,6 @@ export function InstalledPage({ spaceId }: { spaceId: string }) {
       `${entry.name} is up to date.`,
       `${entry.name} couldn't be updated`,
     );
-  const updateSpeech = (entry: SpeechEntry) =>
-    run(
-      `speech:${entry.id}`,
-      () => updateSpeechNow(entry),
-      `${entry.name} is up to date.`,
-      `${entry.name} couldn't be updated`,
-    );
 
   const named = <T,>(items: readonly T[], name: (item: T) => (string | null | undefined)[]) =>
     matching(items, query, name);
@@ -155,9 +135,7 @@ export function InstalledPage({ spaceId }: { spaceId: string }) {
   const skillRows = named(skills.rows ?? [], (skill) => [skill.name, skill.description]);
   const pluginRows = named(plugins.rows, (entry) => [entry.name, entry.maker]);
   const engineRows = named(engines.rows, ({ engine }) => [engine.name, engine.maker]);
-  const speechRows = named(speech ?? [], (entry) => [entry.name, entry.maker]);
-  const count =
-    appRows.length + skillRows.length + pluginRows.length + engineRows.length + speechRows.length;
+  const count = appRows.length + skillRows.length + pluginRows.length + engineRows.length;
   const updateAll = () => {
     for (const { app } of appRows) if (!asksMore(apps, app)) void updateApp(app);
     for (const skill of skillRows) void updateSkill(skill);
@@ -169,19 +147,11 @@ export function InstalledPage({ spaceId }: { spaceId: string }) {
         )
         .map(({ engine }) => engine.id),
     );
-    const packages = new Set<string>();
-    for (const entry of speechRows) {
-      if (packages.has(entry.packageKey)) continue;
-      packages.add(entry.packageKey);
-      void updateSpeech(entry);
-    }
   };
 
   const loading =
     !apps.loaded ||
     skills.rows === null ||
-    (speech === null && !speechError) ||
-    (models === null && !modelsError) ||
     (!engines.settled && !engines.rows.length);
   if (apps.error && skills.error)
     return (
@@ -209,8 +179,6 @@ export function InstalledPage({ spaceId }: { spaceId: string }) {
     );
   const downloading = new Set(downloads.apps.map((app) => app.id));
   const downloadingApps = named(downloads.apps, (app) => [app.name, app.maker]);
-  const downloadingSpeech = named(downloads.speech, (entry) => [entry.name, entry.maker]);
-  const downloadingModels = named(downloads.models, (model) => [model.name, model.maker]);
   const updating = new Set(allAppRows.map(({ app }) => app.id));
   const here = named(apps.listed, (app) => [app.name, app.maker]).filter(
     (app) =>
@@ -236,7 +204,7 @@ export function InstalledPage({ spaceId }: { spaceId: string }) {
     );
   return (
     <>
-      {downloadingApps.length || downloadingSpeech.length || downloadingModels.length ? (
+      {downloadingApps.length ? (
         <StoreSection title="Downloading">
           <StoreCards label="Downloading">
             {downloadingApps.map((app) => (
@@ -246,53 +214,16 @@ export function InstalledPage({ spaceId }: { spaceId: string }) {
                 title={app.name}
                 line={apps.versionOf(app.id) === undefined ? "App" : `App, to ${app.version}`}
                 action={
-                  <ProgressPill
+                  <DownloadControls
+                    name={app.name}
                     value={appProgress(apps.downloadOf(app.id))?.value}
-                    label={`Downloading ${app.name}`}
-                    size="sm"
-                    widthOf={["Get", "Update"]}
+                    paused={Boolean(apps.downloadOf(app.id)?.paused)}
+                    onPause={() => apps.pause(app.id)}
+                    onResume={() => apps.resume(app.id)}
+                    onStop={() => apps.stop(app.id)}
                   />
                 }
                 onOpen={() => nav.open({ kind: "apps", id: app.id })}
-              />
-            ))}
-            {downloadingSpeech.map((entry) => (
-              <StoreCard
-                key={`speech:${entry.id}`}
-                logo={
-                  <MakerTile
-                    maker={pluginMaker({ author: entry.maker, link: entry.source })}
-                    name={entry.name}
-                  />
-                }
-                title={entry.name}
-                line="Hearing model"
-                action={
-                  <ProgressPill
-                    value={pillProgress(downloads.stateOf(entry).coming, true)?.value}
-                    label={`Downloading ${entry.name}`}
-                    size="sm"
-                    widthOf={["Get", "Update"]}
-                  />
-                }
-                onOpen={() => nav.open({ kind: "hearing", id: entry.id })}
-              />
-            ))}
-            {downloadingModels.map((model) => (
-              <StoreCard
-                key={`model:${model.id}`}
-                logo={<ModelLogo model={model} />}
-                title={model.name}
-                line={modelKind(model.group)}
-                action={
-                  <ProgressPill
-                    value={pillProgress(downloads.modelStateOf(model).coming, true)?.value}
-                    label={`Downloading ${model.name}`}
-                    size="sm"
-                    widthOf={["Get", "Update"]}
-                  />
-                }
-                onOpen={() => nav.open({ kind: "model", id: model.id })}
               />
             ))}
           </StoreCards>
@@ -385,26 +316,6 @@ export function InstalledPage({ spaceId }: { spaceId: string }) {
                 onOpen={() => nav.open({ kind: "plugins", entry })}
               />
             ))}
-            {speechRows.map((entry) => (
-              <StoreCard
-                key={`speech:${entry.id}`}
-                logo={
-                  <MakerTile
-                    maker={pluginMaker({ author: entry.maker, link: entry.source })}
-                    name={entry.name}
-                  />
-                }
-                title={entry.name}
-                line={lineFor(`speech:${entry.id}`, "A newer version")}
-                action={updateButton(
-                  `speech:${entry.id}`,
-                  () => void updateSpeech(entry),
-                  pillProgress(speechProgress[entry.id] ?? speechProgress[entry.packageKey], false),
-                  entry.name,
-                )}
-                onOpen={() => nav.open({ kind: "hearing", id: entry.id })}
-              />
-            ))}
           </StoreCards>
         </StoreSection>
       ) : null}
@@ -419,15 +330,12 @@ export function InstalledPage({ spaceId }: { spaceId: string }) {
       ) : null}
       <HeldSkills />
       <HeldPlugins />
+      <HeldMcp />
       <HeldEngines />
       <HeldTools />
-      <HeldSpeech />
-      <HeldModels />
       {!query.trim() &&
       !count &&
       !downloads.apps.length &&
-      !downloads.speech.length &&
-      !downloads.models.length &&
       !heldTools &&
       !here.length ? (
         <NothingYet />

@@ -18,15 +18,15 @@ export interface AgentMemoryScope {
   agentId: string;
   engine: string;
   conversationId?: string;
-  spaceId?: string;
+  projectId?: string;
 }
 
-const scope = ({ accountId, agentId, engine, conversationId, spaceId }: AgentMemoryScope) => ({
+const scope = ({ accountId, agentId, engine, conversationId, projectId }: AgentMemoryScope) => ({
   account: accountId,
   agentId,
   engine,
   conversationId: conversationId || null,
-  spaceId: spaceId || null,
+  projectId: projectId || null,
 });
 
 export const agentMemoryAPI = {

@@ -1,20 +1,17 @@
 import {
   BRIDGE_CALLS,
   BRIDGE_TOPICS,
-  FILE_TEXT,
   MistyError,
   bridgeRoomOf,
   createRoomBridge,
-  fileRoomOpener,
   openRoomClient,
-  type FileRoomClientOptions,
   type Identity,
   type RoomWireOptions,
   type TransportConnection,
 } from "@misty/sdk";
 import { notify } from "@misty/ui";
-import { artifactFileStore, liveTextName } from "./artifact_file_store";
 import { roomTransport } from "./room_transport";
+import { sealedFileOpener } from "./sealed_rooms";
 
 export const ROOM_CALLS = [...BRIDGE_CALLS, "room.frame", "room.read", "room.change"] as const;
 
@@ -87,8 +84,6 @@ export function createSpaceRooms(spaceId: string, appId: string, options: SpaceR
       options: wire,
       identity,
     });
-  const fileKey = (opened: FileRoomClientOptions) =>
-    opened.key === opened.file && opened.text === FILE_TEXT ? opened.file : keyed(opened.key);
 
   const bridge = createRoomBridge({
     identity: () => ({
@@ -105,18 +100,7 @@ export function createSpaceRooms(spaceId: string, appId: string, options: SpaceR
           ...(history === undefined ? {} : { history }),
         }),
       ),
-    files: fileRoomOpener({
-      store: artifactFileStore(spaceId),
-      open: (opened) =>
-        opening(fileKey(opened), {
-          file: opened.file,
-          ...(opened.text === undefined ? {} : { text: opened.text }),
-          ...(opened.history === undefined ? {} : { history: opened.history }),
-          ...(opened.gc ? {} : { gc: false }),
-        }),
-      text: liveTextName,
-      notice: (message) => notify({ message }),
-    }),
+    files: sealedFileOpener(spaceId, appId, { notice: (message) => notify({ message }) }),
   });
 
   const relays = new Map<string, FrameRelay>();

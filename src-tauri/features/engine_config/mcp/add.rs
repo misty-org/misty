@@ -6,7 +6,7 @@ use crate::marketplace::run_ok;
 
 const ADD_LIMIT: Duration = Duration::from_secs(60);
 
-const ENGINES: &[&str] = &["claude", "codex"];
+const ENGINES: &[&str] = &["claude", "codex", "grok", "agy"];
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase", tag = "transport")]
@@ -75,7 +75,7 @@ fn add_command(request: &McpAddRequest) -> Result<(&'static str, Vec<String>), M
         .iter()
         .copied()
         .find(|known| *known == request.engine.trim())
-        .ok_or_else(|| McpError::invalid("This agent can't add servers from Misty."))?;
+        .ok_or_else(|| McpError::invalid("This engine can't add servers from Misty."))?;
     let name = request.name.trim();
     if !valid_name(name) {
         return Err(McpError::invalid(
@@ -147,6 +147,42 @@ fn add_command(request: &McpAddRequest) -> Result<(&'static str, Vec<String>), M
                 }
             }
         }
+        ("grok" | "agy", target) => {
+            if engine == "grok" {
+                args.extend(["--scope".into(), "user".into()]);
+            }
+            for pair in &env {
+                args.extend(["--env".into(), pair.clone()]);
+            }
+            match target {
+                McpAddTarget::Stdio {
+                    command,
+                    args: rest,
+                } => {
+                    if command.trim().is_empty() {
+                        return Err(McpError::invalid("The server needs a command."));
+                    }
+                    args.push(name.into());
+                    args.push("--".into());
+                    args.push(command.trim().into());
+                    args.extend(rest.iter().cloned());
+                }
+                McpAddTarget::Http { url } => {
+                    if !(url.starts_with("https://") || url.starts_with("http://")) {
+                        return Err(McpError::invalid("The address must start with https://."));
+                    }
+                    for header in &headers {
+                        args.extend(["--header".into(), header.clone()]);
+                    }
+                    let kind = if engine == "grok" {
+                        "--transport"
+                    } else {
+                        "--type"
+                    };
+                    args.extend([kind.into(), "http".into(), name.into(), url.clone()]);
+                }
+            }
+        }
         (
             _,
             McpAddTarget::Stdio {
@@ -206,7 +242,7 @@ fn remove_command<'a>(
         .iter()
         .copied()
         .find(|known| *known == engine.trim())
-        .ok_or_else(|| McpError::invalid("This agent can't remove servers from Misty."))?;
+        .ok_or_else(|| McpError::invalid("This engine can't remove servers from Misty."))?;
     let name = name.trim();
     if !valid_name(name) {
         return Err(McpError::invalid("That isn't a server Misty added."));
@@ -216,6 +252,7 @@ fn remove_command<'a>(
     }
     let args: Vec<&str> = match engine {
         "claude" => vec!["mcp", "remove", "--scope", "user", name],
+        "grok" => vec!["mcp", "remove", "--scope", "user", name],
         _ => vec!["mcp", "remove", name],
     };
     Ok((engine, args))

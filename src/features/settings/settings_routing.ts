@@ -9,18 +9,6 @@ const preferenceRowSection: Readonly<Record<string, SettingsSection>> = {
   "app.shortcuts.hints": "display",
   "browser.linkPreviews": "display",
   "app.diagnostics.framePacing": "diagnostics",
-  "voice.language": "speech",
-  "voice.hearing_model": "speech",
-  "voice.dictionary": "speech",
-  "voice.speaking_voice": "speaking",
-  "voice.speaking_rate": "speaking",
-  "voice.capture_sources": "listening",
-  "agents.companion.size": "tutor-behavior",
-  "agents.companion.ask": "tutor-behavior",
-  "agents.companion.teach": "tutor-behavior",
-  "agents.companion.tint": "tutor-behavior",
-  "agents.companion.sprite": "tutor-behavior",
-  "agents.companion.captions": "tutor-talking",
 };
 
 export function preferenceSection(id: string, page: string): SettingsSection {

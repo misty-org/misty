@@ -32,7 +32,7 @@ fn library() -> Result<MutexGuard<'static, Connection>, String> {
         connection
             .execute(
                 "UPDATE browser_downloads SET state = 'interrupted', finished_at = ?1
-                 WHERE state = 'in_progress'",
+                 WHERE state IN ('in_progress', 'paused')",
                 params![now_ms()],
             )
             .map_err(|error| error.to_string())?;
@@ -280,7 +280,7 @@ pub(crate) fn download_finished(id: &str, path: &str, success: bool, error: Opti
         "UPDATE browser_downloads
          SET state = ?2, error = ?3, finished_at = ?4,
              path = CASE WHEN ?5 = '' THEN path ELSE ?5 END
-         WHERE id = ?1",
+         WHERE id = ?1 AND state IN ('in_progress', 'paused')",
         params![
             id,
             if success { "finished" } else { "failed" },
@@ -288,6 +288,24 @@ pub(crate) fn download_finished(id: &str, path: &str, success: bool, error: Opti
             now_ms(),
             path
         ],
+    );
+}
+
+pub(crate) fn download_paused(id: &str, paused: bool) {
+    let Ok(connection) = library() else { return };
+    let _ = connection.execute(
+        "UPDATE browser_downloads SET state = ?2
+         WHERE id = ?1 AND state IN ('in_progress', 'paused')",
+        params![id, if paused { "paused" } else { "in_progress" }],
+    );
+}
+
+pub(crate) fn download_stopped(id: &str) {
+    let Ok(connection) = library() else { return };
+    let _ = connection.execute(
+        "UPDATE browser_downloads SET state = 'stopped', error = NULL, finished_at = ?2
+         WHERE id = ?1 AND state IN ('in_progress', 'paused')",
+        params![id, now_ms()],
     );
 }
 
@@ -304,6 +322,8 @@ pub struct BrowserDownloadEntry {
     started_at: i64,
     finished_at: Option<i64>,
     exists: bool,
+    received: Option<u64>,
+    total: Option<u64>,
 }
 
 #[tauri::command]
@@ -317,10 +337,14 @@ pub fn browser_downloads_list() -> Result<Vec<BrowserDownloadEntry>, String> {
         .map_err(|error| error.to_string())?;
     let rows = statement
         .query_map([], |row| {
+            let id: String = row.get(0)?;
             let path: String = row.get(2)?;
             let state: String = row.get(4)?;
+            let progress = super::downloads::control::progress_of(&id);
             Ok(BrowserDownloadEntry {
-                id: row.get(0)?,
+                received: progress.map(|(received, _)| received),
+                total: progress.and_then(|(_, total)| total),
+                id,
                 url: row.get(1)?,
                 file_name: Path::new(&path)
                     .file_name()
@@ -373,7 +397,7 @@ pub fn browser_download_open(
 pub fn browser_downloads_clear() -> Result<(), String> {
     library()?
         .execute(
-            "DELETE FROM browser_downloads WHERE state != 'in_progress'",
+            "DELETE FROM browser_downloads WHERE state NOT IN ('in_progress', 'paused')",
             [],
         )
         .map_err(|error| error.to_string())?;

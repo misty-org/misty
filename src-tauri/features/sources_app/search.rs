@@ -1,5 +1,5 @@
-//! Searching places: what files say (the content index, transcripts included), names, and meaning,
-//! for Files and for agents, each hit with the place item it names.
+//! Searching places: what files say (the content index) and names, for Files and for agents, each
+//! hit with the place item it names.
 use super::*;
 
 pub(crate) fn search_content(
@@ -45,19 +45,6 @@ pub(crate) fn with_full(all: &[Source], hits: Vec<Hit>) -> Vec<(Hit, String)> {
         .collect()
 }
 
-pub(crate) fn search_meaning(query: &str, limit: usize) -> Result<Vec<(Hit, String)>, String> {
-    let app = meaning::app().ok_or("Search by meaning isn't set up.")?;
-    let hits = meaning::hits(app, query, None, limit)?;
-    if hits.is_empty() && !crate::models::in_use_any(app) {
-        return Err(
-            "Search by meaning needs a text or picture model; the person gets one in Explore, under Models."
-                .into(),
-        );
-    }
-    let all = sources()?.list().map_err(text)?;
-    Ok(with_full(&all, hits))
-}
-
 pub(crate) fn agent_search_content(input: &Value) -> Result<Value, String> {
     let query = input["query"]
         .as_str()
@@ -76,11 +63,7 @@ pub(crate) fn agent_search_content(input: &Value) -> Result<Value, String> {
     };
     let limit = input["limit"].as_u64().unwrap_or(20).clamp(1, 50) as usize;
     let caller = crate::files::agent_authorize::caller();
-    let found = if input["meaning"].as_bool() == Some(true) {
-        search_meaning(query, limit * 2)?
-    } else {
-        search_content(query, folder.as_deref(), limit * 2)?
-    };
+    let found = search_content(query, folder.as_deref(), limit * 2)?;
     let mut results = Vec::new();
     for (hit, full) in found {
         if let Some(caller) = &caller {
@@ -97,7 +80,6 @@ pub(crate) fn agent_search_content(input: &Value) -> Result<Value, String> {
             "name": hit.name,
             "score": hit.score,
             "snippet": hit.snippet,
-            "atSeconds": hit.at_ms.map(|ms| ms as f64 / 1000.0),
         }));
         if results.len() >= limit {
             break;
@@ -106,38 +88,6 @@ pub(crate) fn agent_search_content(input: &Value) -> Result<Value, String> {
     Ok(json!({ "query": query, "results": results }))
 }
 
-#[tauri::command]
-pub async fn sources_transcribed(
-    webview: tauri::Webview,
-    paths: Vec<String>,
-) -> Result<Vec<String>, String> {
-    crate::project::person_window(&webview)?;
-    crate::files::blocking(move || {
-        let sources = sources()?;
-        let all = sources.list().map_err(text)?;
-        let mut heard = Vec::new();
-        for path in paths {
-            let full = std::path::PathBuf::from(&path);
-            let found = all.iter().find_map(|source| {
-                let root = source.local_root()?;
-                let relative = sources::store::relative(root, &full)?;
-                Some((source.id.clone(), relative))
-            });
-            let Some((id, relative)) = found else {
-                continue;
-            };
-            let kept = sources
-                .store(&id)
-                .ok()
-                .and_then(|store| store.transcript(&relative).ok().flatten());
-            if kept.is_some() {
-                heard.push(path);
-            }
-        }
-        Ok(heard)
-    })
-    .await
-}
 
 #[tauri::command]
 pub async fn sources_search(
@@ -204,7 +154,6 @@ pub async fn sources_search(
                     name: record.name,
                     score: 0.0,
                     snippet: String::new(),
-                    at_ms: None,
                 };
                 if let Some(item) = found_item(sources, &all, hit) {
                     found.push(item);
@@ -248,7 +197,6 @@ pub(crate) fn found_item(sources: &Sources, all: &[Source], hit: Hit) -> Option<
     Some(json!({
         "item": item,
         "snippet": hit.snippet,
-        "atMs": hit.at_ms,
         "score": hit.score,
     }))
 }

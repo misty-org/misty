@@ -4,7 +4,6 @@ use std::sync::{LazyLock, Mutex};
 use std::time::Duration;
 
 use database::store::Store;
-use reqwest::Method;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
@@ -20,6 +19,8 @@ use topics::INDEX;
 const READ_WAIT: Duration = Duration::from_secs(20);
 const PROMPT_WAIT: Duration = Duration::from_secs(5);
 const MIRROR: &str = "agent-memory";
+const PROJECT_MIRROR: &str = "project";
+const PROJECT_SCOPE: &str = "project";
 const KNOWN: &str = ".misty-known.json";
 
 pub(crate) const MEMORY_READ: &str = "memory_read";
@@ -36,7 +37,7 @@ pub(crate) const WIRE_NAMES: [&str; 5] = [
     SPACE_CLAIMS,
 ];
 
-const MEMORY_INSTRUCTIONS: &str = "This agent keeps its memory on its Space's server, one folder \
+const MEMORY_INSTRUCTIONS: &str = "This agent keeps its memory in its Project, encrypted on the Space's server, one folder \
 for each person who talks to it: in each, MEMORY.md is the index, one line per topic, and each topic \
 is a small Markdown file. You read every person's folder, and you write only into the folder of the \
 person who asked you now. Remember what will matter in later chats (decisions, preferences, facts \
@@ -44,7 +45,10 @@ about the work and the people) with memory_write, change a topic with memory_edi
 or stale with memory_forget, and read a topic in full with memory_read. When two people's memories \
 disagree, ask the person in front of you which holds instead of picking one. Keep one topic per \
 subject, update a topic rather than adding a near copy, and never put secrets, keys or passwords in \
-memory.";
+memory. The Project keeps a memory of its own beside yours, gathered from every member, one folder per \
+person in the same shape: pass scope \"project\" to any memory tool to read it or to write into the asking \
+person's folder there. Keep what is about the Project itself (how it builds and ships, its decisions and \
+conventions) in the Project's memory, and what is about your own work with these people in yours.";
 
 const CLAIMS_INSTRUCTIONS: &str =
     "space_claims lists the files other members' agents are changing \
@@ -52,12 +56,34 @@ in this Space right now; check it before changing files others may be working on
 
 #[derive(Clone)]
 pub(crate) struct Place {
+    pub(crate) project: String,
     pub(crate) space: String,
     pub(crate) agent: String,
     pub(crate) by: String,
     pub(crate) run: String,
     pub(crate) person: String,
     pub(crate) conversation: String,
+}
+
+impl Place {
+    pub(crate) fn for_project(&self) -> Place {
+        Place {
+            agent: String::new(),
+            ..self.clone()
+        }
+    }
+
+    fn is_project(&self) -> bool {
+        self.agent.is_empty()
+    }
+
+    fn what(&self) -> &'static str {
+        if self.is_project() {
+            "the Project's memory"
+        } else {
+            "this agent's memory"
+        }
+    }
 }
 
 #[derive(Clone, Debug, Default, Deserialize, Serialize)]
@@ -75,17 +101,14 @@ pub(crate) struct MemoryFile {
     pub updated_at: String,
     #[serde(default)]
     pub updated_by: String,
-}
-
-#[derive(Deserialize)]
-struct Files {
-    #[serde(default)]
-    files: Vec<MemoryFile>,
+    #[serde(skip)]
+    pub slot: String,
 }
 
 struct Mirrored {
     place: Place,
     dir: PathBuf,
+    project_dir: PathBuf,
     store: Store,
 }
 
@@ -100,7 +123,7 @@ fn safe_id(id: &str) -> bool {
 }
 
 pub(crate) fn place_in(run_id: &str, body: &Value) -> Option<Place> {
-    let space = body["agent_memory"]["space_id"]
+    let project = body["agent_memory"]["project_id"]
         .as_str()
         .filter(|id| safe_id(id))?;
     let agent = body["agent_id"].as_str().filter(|id| safe_id(id))?;
@@ -117,7 +140,8 @@ pub(crate) fn place_in(run_id: &str, body: &Value) -> Option<Place> {
             .to_string()
     };
     Some(Place {
-        space: space.to_string(),
+        project: project.to_string(),
+        space: id_of("space_id"),
         agent: agent.to_string(),
         by,
         run: run_id.to_string(),
@@ -141,7 +165,7 @@ fn in_space(run_id: &str) -> bool {
 
 fn mirror_dir(place: &Place) -> Option<PathBuf> {
     file_access::paths::misty_home_dir().map(|home| {
-        let dir = home.join(MIRROR).join(&place.space).join(&place.agent);
+        let dir = home.join(MIRROR).join(&place.project).join(&place.agent);
         let dir = if place.conversation.is_empty() {
             dir
         } else {
@@ -183,24 +207,33 @@ fn topic_schema(description: &str) -> Value {
     json!({ "type": "string", "minLength": 1, "maxLength": 200, "description": description })
 }
 
+fn scope_schema() -> Value {
+    json!({
+        "type": "string",
+        "enum": ["agent", PROJECT_SCOPE],
+        "description": "\"agent\" (the default) for this agent's own memory, \"project\" for the Project's memory, which every member's agents read.",
+    })
+}
+
 pub(crate) fn offered(run_id: &str) -> Vec<Value> {
     let mut tools = Vec::new();
     if place_of(run_id).is_some() {
         tools.push(json!({
             "name": MEMORY_READ,
-            "description": "Read this agent's memory: without a topic, MEMORY.md (the index, one line per topic) and the topic files; with one, that topic in full.",
+            "description": "Read this agent's memory, or with scope \"project\" the Project's: without a topic, MEMORY.md (the index, one line per topic) and the topic files; with one, that topic in full.",
             "inputSchema": {
                 "type": "object",
                 "additionalProperties": false,
                 "properties": {
                     "topic": topic_schema("The topic's file name, such as \"deploy-notes.md\", or its title."),
+                    "scope": scope_schema(),
                 },
             },
             "annotations": { "readOnlyHint": true },
         }));
         tools.push(json!({
             "name": MEMORY_WRITE,
-            "description": "Save a topic to this agent's memory, shared with everyone in its Space who uses the agent. A title that is already a topic replaces it. Keeps MEMORY.md's line for the topic current.",
+            "description": "Save a topic to this agent's memory, shared with everyone in its Project who uses the agent, or with scope \"project\" to the Project's memory, which every member's agents read. It goes into the asking person's folder. A title that is already a topic replaces it. Keeps MEMORY.md's line for the topic current.",
             "inputSchema": {
                 "type": "object",
                 "additionalProperties": false,
@@ -214,12 +247,13 @@ pub(crate) fn offered(run_id: &str) -> Vec<Value> {
                         "maxItems": 10,
                         "items": { "type": "string", "minLength": 1, "maxLength": 40 },
                     },
+                    "scope": scope_schema(),
                 },
             },
         }));
         tools.push(json!({
             "name": MEMORY_EDIT,
-            "description": "Change a topic in this agent's memory: replace one passage (find, which must appear exactly once, and replace) or the whole body. hook changes its line in MEMORY.md.",
+            "description": "Change a topic in this agent's memory (or with scope \"project\" the Project's): replace one passage (find, which must appear exactly once, and replace) or the whole body. hook changes its line in MEMORY.md.",
             "inputSchema": {
                 "type": "object",
                 "additionalProperties": false,
@@ -230,17 +264,21 @@ pub(crate) fn offered(run_id: &str) -> Vec<Value> {
                     "replace": { "type": "string", "maxLength": 60000 },
                     "body": { "type": "string", "minLength": 1, "maxLength": 60000, "description": "The topic's whole new body, in place of find and replace." },
                     "hook": { "type": "string", "maxLength": 200 },
+                    "scope": scope_schema(),
                 },
             },
         }));
         tools.push(json!({
             "name": MEMORY_FORGET,
-            "description": "Forget a topic: its file leaves this agent's memory and its line leaves MEMORY.md.",
+            "description": "Forget a topic: its file leaves this agent's memory (or with scope \"project\" the Project's) and its line leaves MEMORY.md.",
             "inputSchema": {
                 "type": "object",
                 "additionalProperties": false,
                 "required": ["topic"],
-                "properties": { "topic": topic_schema("The topic's file name or title.") },
+                "properties": {
+                    "topic": topic_schema("The topic's file name or title."),
+                    "scope": scope_schema(),
+                },
             },
         }));
     }
@@ -253,32 +291,6 @@ pub(crate) fn offered(run_id: &str) -> Vec<Value> {
         }));
     }
     tools
-}
-
-fn memory_path(place: &Place, name: &str) -> String {
-    let segment = crate::server_api::segment;
-    let base = format!(
-        "/spaces/{}/agents/{}/memory",
-        segment(&place.space),
-        segment(&place.agent)
-    );
-    let path = if name.is_empty() {
-        base
-    } else {
-        format!("{base}/{}", segment(name))
-    };
-    let mut query = Vec::new();
-    if !place.conversation.is_empty() {
-        query.push(format!("conversation={}", segment(&place.conversation)));
-    }
-    if !name.is_empty() && !place.person.is_empty() {
-        query.push(format!("person={}", segment(&place.person)));
-    }
-    if query.is_empty() {
-        path
-    } else {
-        format!("{path}?{}", query.join("&"))
-    }
 }
 
 fn own(place: &Place, files: &[MemoryFile]) -> Vec<MemoryFile> {
@@ -338,19 +350,33 @@ impl From<PutError> for String {
 }
 
 pub(crate) async fn files_of(place: &Place) -> Result<Vec<MemoryFile>, String> {
-    let server = crate::server_api::active()?;
-    let listed: Files = tokio::time::timeout(
+    let opened = tokio::time::timeout(
         READ_WAIT,
-        server.json(Method::GET, &memory_path(place, ""), None),
+        crate::project_repo::memory::list(&place.project, &place.agent),
     )
     .await
-    .map_err(|_| "Misty couldn't fetch this agent's memory in time. Try again in a moment.")?
-    .map_err(String::from)?;
-    Ok(listed
-        .files
+    .map_err(|_| format!("Misty couldn't fetch {} in time. Try again in a moment.", place.what()))??;
+    Ok(opened
         .into_iter()
-        .filter(|file| file.name == INDEX || topics::good_file(&file.name))
+        .filter(|file| file.topic == INDEX || topics::good_file(&file.topic))
+        .map(|file| MemoryFile {
+            person: file.person,
+            person_name: file.person_name,
+            version: file.version,
+            name: file.topic,
+            content: file.content,
+            updated_at: file.updated_at,
+            updated_by: file.updated_by,
+            slot: file.slot,
+        })
         .collect())
+}
+
+fn asker(place: &Place) -> Result<String, String> {
+    if !place.person.is_empty() {
+        return Ok(place.person.clone());
+    }
+    Ok(crate::server_api::active()?.account().to_owned())
 }
 
 async fn put(
@@ -359,36 +385,54 @@ async fn put(
     name: &str,
     content: &str,
 ) -> Result<(), PutError> {
-    let server =
-        crate::server_api::active().map_err(|error| PutError::Failed(error.to_string()))?;
-    let base_version = own(place, files)
+    let person = asker(place).map_err(PutError::Failed)?;
+    let existing = files
         .iter()
-        .find(|file| file.name == name)
-        .map(|file| file.version)
-        .unwrap_or(0);
-    match server
-        .json::<Value>(
-            Method::PUT,
-            &memory_path(place, name),
-            Some(json!({ "content": content, "base_version": base_version })),
-        )
-        .await
+        .find(|file| file.person == person && file.name == name);
+    let (slot, base_version) = match existing {
+        Some(file) => (file.slot.clone(), file.version),
+        None => (crate::project_repo::memory::new_slot(), 0),
+    };
+    match crate::project_repo::memory::put(
+        &place.project,
+        &place.agent,
+        &person,
+        &slot,
+        name,
+        content,
+        &place.by,
+        base_version,
+    )
+    .await
     {
-        Ok(_) => Ok(()),
-        Err(error) if error.status == 409 => Err(PutError::Stale),
-        Err(error) => Err(PutError::Failed(error.message)),
+        Ok(()) => Ok(()),
+        Err(crate::project_repo::memory::MemoryError::Stale) => Err(PutError::Stale),
+        Err(crate::project_repo::memory::MemoryError::Failed(message)) => {
+            Err(PutError::Failed(message))
+        }
     }
 }
 
-async fn remove(place: &Place, name: &str) -> Result<(), String> {
-    let server = crate::server_api::active()?;
-    match server
-        .send(Method::DELETE, &memory_path(place, name), None)
-        .await
+async fn remove(place: &Place, files: &[MemoryFile], name: &str) -> Result<(), String> {
+    let person = asker(place)?;
+    let Some(file) = files
+        .iter()
+        .find(|file| file.person == person && file.name == name)
+    else {
+        return Ok(());
+    };
+    match crate::project_repo::memory::remove(
+        &place.project,
+        &place.agent,
+        &person,
+        &file.slot,
+        file.version,
+    )
+    .await
     {
         Ok(()) => Ok(()),
-        Err(error) if error.status == 404 => Ok(()),
-        Err(error) => Err(error.message),
+        Err(crate::project_repo::memory::MemoryError::Stale) => Err(PutError::Stale.into()),
+        Err(crate::project_repo::memory::MemoryError::Failed(message)) => Err(message),
     }
 }
 
@@ -445,8 +489,18 @@ pub(crate) async fn call(
     let Some(place) = place_of(&facts.run_id) else {
         return Err(refused(
             "memory_unavailable",
-            "This run keeps no agent memory: only an agent's own chats in a Space do.",
+            "This run keeps no agent memory: only an agent's own chats in its Project do.",
         ));
+    };
+    let place = match input["scope"].as_str() {
+        None | Some("") | Some("agent") => place,
+        Some(PROJECT_SCOPE) => place.for_project(),
+        Some(_) => {
+            return Err(refused(
+                "memory_refused",
+                "scope is \"agent\" or \"project\". Nothing was changed.",
+            ))
+        }
     };
     let done = match name {
         "memory.read" => read(&place, &input).await,
@@ -456,7 +510,7 @@ pub(crate) async fn call(
         _ => Err(format!("There is no tool named {name}.")),
     };
     if name != "memory.read" && done.is_ok() {
-        index::refresh_soon(store_of(app), &place.space, &place.agent);
+        index::refresh_soon(store_of(app), &place.project, &place.agent);
     }
     done.map_err(|message| refused("memory_refused", message))
 }
@@ -473,7 +527,7 @@ async fn read(place: &Place, input: &Value) -> Result<Value, String> {
             .map(|file| file.name.clone())
             .collect();
         let shown = if index_text.trim().is_empty() {
-            "The folder of the person asking has no memory yet.".to_string()
+            format!("The folder of the person asking has nothing in {} yet.", place.what())
         } else {
             index_text
         };
@@ -489,7 +543,8 @@ async fn read(place: &Place, input: &Value) -> Result<Value, String> {
         return Ok(json!({ "topic": file, "person": found.person_name, "text": found.content }));
     }
     Err(format!(
-        "There's no topic {file} in this agent's memory. memory_read without a topic lists them."
+        "There's no topic {file} in {}. memory_read without a topic lists them.",
+        place.what()
     ))
 }
 
@@ -628,7 +683,7 @@ async fn forget(place: &Place, topic: &str) -> Result<Value, String> {
             ));
         }
         if exists {
-            remove(place, &file).await?;
+            remove(place, &files, &file).await?;
         }
         if !listed {
             return Ok(json!({ "ok": true, "forgot": file }));
@@ -651,18 +706,19 @@ async fn forget(place: &Place, topic: &str) -> Result<Value, String> {
 
 pub(crate) async fn forget_from_view(
     store: &Store,
-    space: &str,
+    project: &str,
     agent: &str,
     note_id: &str,
 ) -> Result<(), String> {
     let gone = || "This memory note is no longer available.".to_string();
     let rest = note_id.strip_prefix(index::NOTE_PREFIX).ok_or_else(gone)?;
     let (person, file) = rest.split_once('/').ok_or_else(gone)?;
-    if !topics::good_file(file) || !safe_id(person) || !safe_id(space) || !safe_id(agent) {
+    if !topics::good_file(file) || !safe_id(person) || !safe_id(project) || !safe_id(agent) {
         return Err(gone());
     }
     let place = Place {
-        space: space.to_string(),
+        project: project.to_string(),
+        space: String::new(),
         agent: agent.to_string(),
         by: String::new(),
         run: String::new(),
@@ -670,23 +726,16 @@ pub(crate) async fn forget_from_view(
         conversation: String::new(),
     };
     forget(&place, file).await?;
-    index::refresh(store, space, agent).await
+    index::refresh(store, project, agent).await
 }
 
-pub(crate) async fn with_memory(
-    prompt: String,
-    body: &Value,
-    engine: &str,
-    resumed: bool,
-) -> String {
+pub(crate) async fn memory_note(body: &Value, engine: &str, resumed: bool) -> Option<String> {
     if resumed {
-        return prompt;
+        return None;
     }
-    let Some(place) = place_in("", body) else {
-        return prompt;
-    };
+    let place = place_in("", body)?;
     let Ok(Ok(files)) = tokio::time::timeout(PROMPT_WAIT, files_of(&place)).await else {
-        return prompt;
+        return None;
     };
     let mut parts = Vec::new();
     if engine != "claude" {
@@ -694,7 +743,7 @@ pub(crate) async fn with_memory(
         if !capped.trim().is_empty() {
             parts.push(format!(
                 "# Your memory\nThis is MEMORY.md, the index of what you remember from the person \
-asking you now, on the Space's server. Read a topic in full with memory_read before relying on its line.\n\n{capped}"
+asking you now, in the Project. Read a topic in full with memory_read before relying on its line.\n\n{capped}"
             ));
         }
     }
@@ -706,10 +755,38 @@ folders in your memory. Read a topic with memory_read; when it disagrees with th
 them which holds.\n\n{theirs}"
         ));
     }
-    if parts.is_empty() {
-        return prompt;
+    if let Some(project) = project_note(&place).await {
+        parts.push(project);
     }
-    format!("{prompt}\n\n{}", parts.join("\n\n"))
+    (!parts.is_empty()).then(|| parts.join("\n\n"))
+}
+
+async fn project_note(place: &Place) -> Option<String> {
+    let project = place.for_project();
+    let Ok(Ok(files)) = tokio::time::timeout(PROMPT_WAIT, files_of(&project)).await else {
+        return None;
+    };
+    project_indexes(&project, &files)
+}
+
+pub(crate) fn project_indexes(project: &Place, files: &[MemoryFile]) -> Option<String> {
+    let mine = topics::capped(&index_text(&own(project, files)));
+    let theirs = others_indexes(project, files);
+    if mine.trim().is_empty() && theirs.trim().is_empty() {
+        return None;
+    }
+    let mut text = String::from(
+        "# The Project's memory\nWhat every member's agents keep about this Project, one folder per \
+person. Read a topic in full with memory_read and scope \"project\" before relying on its line; when \
+folders disagree, ask the person in front of you which holds.",
+    );
+    if !mine.trim().is_empty() {
+        text.push_str(&format!("\n\n## The asking person's folder\n\n{mine}"));
+    }
+    if !theirs.trim().is_empty() {
+        text.push_str(&format!("\n\n{theirs}"));
+    }
+    Some(text)
 }
 
 fn sha_of(content: &[u8]) -> String {
@@ -784,6 +861,14 @@ pub(crate) async fn before_turn(app: &AppHandle, run_id: &str, body: &Value, eng
     } else {
         let _ = file_access::fs::create_dir_all(&dir);
     }
+    let project = place.for_project();
+    let project_dir = dir.join(PROJECT_MIRROR);
+    if let Ok(Ok(files)) = tokio::time::timeout(PROMPT_WAIT, files_of(&project)).await {
+        let (project_dir, files) = (project_dir.clone(), own(&project, &files));
+        let _ = tokio::task::spawn_blocking(move || fill_mirror(&project_dir, &files)).await;
+    } else {
+        let _ = file_access::fs::create_dir_all(&project_dir);
+    }
     MIRRORED
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner())
@@ -792,6 +877,7 @@ pub(crate) async fn before_turn(app: &AppHandle, run_id: &str, body: &Value, eng
             Mirrored {
                 place,
                 dir,
+                project_dir,
                 store: store_of(app),
             },
         );
@@ -806,44 +892,45 @@ pub(crate) fn after_turn(run_id: &str) {
         return;
     };
     tauri::async_runtime::spawn(async move {
-        let dir = mirrored.dir.clone();
-        let Ok((known, local)) =
-            tokio::task::spawn_blocking(move || (read_known(&dir), local_files(&dir))).await
-        else {
-            return;
-        };
-        let mut next = known.clone();
-        let mut changed = false;
-        let current = files_of(&mirrored.place).await.unwrap_or_default();
-        for (name, bytes) in &local {
-            let sha = sha_of(bytes);
-            if known.get(name) == Some(&sha) {
-                continue;
-            }
-            let Ok(content) = String::from_utf8(bytes.clone()) else {
-                continue;
-            };
-            if put(&mirrored.place, &current, name, &content).await.is_ok() {
-                next.insert(name.clone(), sha);
-                changed = true;
-            }
-        }
-        for name in known.keys() {
-            if !local.contains_key(name) && remove(&mirrored.place, name).await.is_ok() {
-                next.remove(name);
-                changed = true;
-            }
-        }
-        if changed {
-            let dir = mirrored.dir.clone();
-            let _ = tokio::task::spawn_blocking(move || write_known(&dir, &next)).await;
-            index::refresh_soon(
-                mirrored.store.clone(),
-                &mirrored.place.space,
-                &mirrored.place.agent,
-            );
-        }
+        let project = mirrored.place.for_project();
+        push_back(&mirrored.place, mirrored.dir.clone(), &mirrored.store).await;
+        push_back(&project, mirrored.project_dir.clone(), &mirrored.store).await;
     });
+}
+
+async fn push_back(place: &Place, dir: PathBuf, store: &Store) {
+    let read_dir = dir.clone();
+    let Ok((known, local)) =
+        tokio::task::spawn_blocking(move || (read_known(&read_dir), local_files(&read_dir))).await
+    else {
+        return;
+    };
+    let mut next = known.clone();
+    let mut changed = false;
+    let current = files_of(place).await.unwrap_or_default();
+    for (name, bytes) in &local {
+        let sha = sha_of(bytes);
+        if known.get(name) == Some(&sha) {
+            continue;
+        }
+        let Ok(content) = String::from_utf8(bytes.clone()) else {
+            continue;
+        };
+        if put(place, &current, name, &content).await.is_ok() {
+            next.insert(name.clone(), sha);
+            changed = true;
+        }
+    }
+    for name in known.keys() {
+        if !local.contains_key(name) && remove(place, &current, name).await.is_ok() {
+            next.remove(name);
+            changed = true;
+        }
+    }
+    if changed {
+        let _ = tokio::task::spawn_blocking(move || write_known(&dir, &next)).await;
+        index::refresh_soon(store.clone(), &place.project, &place.agent);
+    }
 }
 
 pub(crate) fn claude_memory_dir(req: &super::SendRequest) -> Option<String> {

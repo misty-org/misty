@@ -45,7 +45,7 @@ it("continues the open chat and starts new work", async () => {
     undefined,
     [],
     expect.objectContaining({ conversationId: "private" }),
-    { executionMode: "user", interactionMode: "auto" },
+    { executionMode: "user" },
   );
   await waitFor(() => expect(composer().value).toBe(""));
   fireEvent.click(screen.getByRole("button", { name: "New task" }));
@@ -60,7 +60,7 @@ it("continues the open chat and starts new work", async () => {
     undefined,
     [],
     { conversationId: "", context: [] },
-    { executionMode: "user", interactionMode: "auto" },
+    { executionMode: "user" },
   );
   expect(useMistyStore.getState().selectedSpaceId).toBe("");
 });

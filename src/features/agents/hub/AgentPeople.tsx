@@ -1,4 +1,4 @@
-import { AudioLines, Pencil, Trash2 } from "lucide-react";
+import { Pencil, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { requestOpenRoute } from "@/shared/lib/open_route";
 import type { AgentProfile } from "@/shared/schemas";
@@ -42,7 +42,6 @@ import { usePersonalAgentsStore } from "@/features/agents/personal/personal_agen
 import { useAgentAccountId } from "@/features/agents/personal/agent_account";
 import { homeSpaceOf } from "@/features/agents/personal/agent_home_space";
 import { saveAgent, updateAgent } from "@/features/agents/personal/save_agent";
-import { AgentVoicePicker } from "@/features/agents/personal/AgentVoicePicker";
 import { openAgentsHub } from "./agents_hub_store";
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
@@ -70,10 +69,12 @@ function engineIcon(engine: EngineInfo) {
 
 function NewAgentDialog({
   spaceId,
+  projectId,
   onMade,
   onClose,
 }: {
   spaceId: string;
+  projectId?: string;
   onMade(agent: AgentProfile): void;
   onClose(): void;
 }) {
@@ -82,7 +83,6 @@ function NewAgentDialog({
   const suggested = useMemo(() => freshAgentName(agents.map((agent) => agent.name)), [agents]);
   const [engine, setEngine] = useState("");
   const [name, setName] = useState("");
-  const [voice, setVoice] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   useEffect(() => {
@@ -102,10 +102,10 @@ function NewAgentDialog({
           instructions: "",
           icon: "",
           avatar: {},
-          voice,
           reasoning_effort: "",
           enabled: true,
           engine: picked.id,
+          ...(projectId ? { project_id: projectId } : {}),
         },
         undefined,
         { spaceId },
@@ -160,14 +160,6 @@ function NewAgentDialog({
             }}
           />
         </Field>
-        <Field label="Voice">
-          <AgentVoicePicker
-            name={name.trim() || suggested}
-            voice={voice}
-            disabled={busy}
-            onChange={setVoice}
-          />
-        </Field>
         <FieldError message={error} />
       </DialogBody>
       <DialogFooter>
@@ -181,33 +173,6 @@ function NewAgentDialog({
           onClick={() => void create()}
         >
           Create agent
-        </Button>
-      </DialogFooter>
-    </DialogContent>
-  );
-}
-
-function AgentVoiceDialog({ agent, onClose }: { agent: AgentProfile; onClose(): void }) {
-  const [error, setError] = useState("");
-  return (
-    <DialogContent size="sm">
-      <DialogHeader>
-        <DialogTitle>{`${agent.name}’s voice`}</DialogTitle>
-      </DialogHeader>
-      <DialogBody>
-        <AgentVoicePicker
-          name={agent.name}
-          voice={agent.voice}
-          onChange={(voice) => {
-            setError("");
-            void updateAgent(agent, { voice }).catch((failure) => setError(message(failure)));
-          }}
-        />
-        <FieldError message={error} />
-      </DialogBody>
-      <DialogFooter>
-        <Button size="lg" variant="primary" onClick={onClose}>
-          Done
         </Button>
       </DialogFooter>
     </DialogContent>
@@ -238,7 +203,6 @@ function AgentPersonRow({
   const { engine, view, state } = readiness;
   const held = readiness.engineHeld;
   const [renaming, setRenaming] = useState(false);
-  const [voicing, setVoicing] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const chatCount = useMistyStore(
     (state) => state.conversations.filter((chat) => chat.agentId === agent.id).length,
@@ -270,7 +234,6 @@ function AgentPersonRow({
           agent.can_edit === false ? undefined : (
             <>
               <MenuItem icon={Pencil} label="Rename" onSelect={() => setRenaming(true)} />
-              <MenuItem icon={AudioLines} label="Voice" onSelect={() => setVoicing(true)} />
               <MenuItem icon={Trash2} label="Delete" danger onSelect={() => setDeleting(true)} />
             </>
           )
@@ -285,9 +248,6 @@ function AgentPersonRow({
           onClose={() => setRenaming(false)}
         />
       ) : null}
-      <Dialog open={voicing} onOpenChange={setVoicing}>
-        {voicing ? <AgentVoiceDialog agent={agent} onClose={() => setVoicing(false)} /> : null}
-      </Dialog>
       <ConfirmDeleteDialog
         open={deleting}
         onOpenChange={setDeleting}
@@ -361,11 +321,13 @@ export function NewAgentDialogOpen({
   open,
   onOpenChange,
   spaceId,
+  projectId,
   onMade,
 }: {
   open: boolean;
   onOpenChange(open: boolean): void;
   spaceId: string;
+  projectId?: string;
   onMade?: () => void;
 }) {
   return (
@@ -373,6 +335,7 @@ export function NewAgentDialogOpen({
       {open ? (
         <NewAgentDialog
           spaceId={spaceId}
+          projectId={projectId}
           onMade={(agent) => {
             requestOpenRoute(`/agents?${new URLSearchParams({ agent: agent.id })}`);
             onMade?.();

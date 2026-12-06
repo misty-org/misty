@@ -287,7 +287,6 @@ export const personalAgentsAPI = {
     let next: AgentProfile = {
       ...current,
       ...profile,
-      voice: profile.voice === undefined ? current.voice : profile.voice,
       ...(current.system_managed ? { name: current.name, enabled: true } : {}),
       ...(current.can_edit === false ? definitionFields(current) : {}),
       space_id: current.space_id,

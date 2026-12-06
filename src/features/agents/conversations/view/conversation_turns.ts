@@ -1,6 +1,5 @@
 import type { GlobalAiMessage } from "@/features/agents/conversations/state/conversation_types";
 import { splitLedger } from "@/features/agents/checkpoints/ledger";
-import { companionReply } from "@/features/agents/tutor/cursor/companion_reply";
 
 type Turn = {
   key: string;
@@ -42,7 +41,7 @@ export function conversationTurns(messages: GlobalAiMessage[]): Turn[] {
 }
 
 export function visibleConversationContent(value: string, role: GlobalAiMessage["role"]) {
-  let content = role === "assistant" ? companionReply(value).text : value.trim();
+  let content = value.trim();
   if (role === "assistant") content = splitLedger(content).text;
   if (content.startsWith("User request:\n")) content = content.slice("User request:\n".length);
   const privateMarkers = [

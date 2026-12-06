@@ -253,12 +253,3 @@ describe("progress timeline", () => {
     expect(toolLabel("mcp__claude_ai_Gmail__send_email", false)).toBe("Sent email in Gmail");
   });
 });
-
-describe("progress notes", () => {
-  it("leaves pointing tags out of narration", () => {
-    expect(
-      groupProgress([{ type: "note", text: "i'm checking the member list. [POINT:none]" }]),
-    ).toEqual([{ type: "note", key: "note:0", text: "i'm checking the member list." }]);
-    expect(groupProgress([{ type: "note", text: "[POINT:none]" }])).toEqual([]);
-  });
-});

@@ -6,20 +6,13 @@ import { hasTauriInternals } from "@/shared/platform/tauri";
 type Kind =
   | "conversation"
   | "folder"
-  | "lesson"
-  | "course"
   | "collaboration"
   | "notebook"
   | "run"
   | "agent"
   | "attachment"
   | "artifact"
-  | "composer"
-  | "tutor_notebook"
-  | "tutor_deck"
-  | "tutor_guide"
-  | "tutor_job"
-  | "tutor_index";
+  | "composer";
 
 async function list<T>(account: string, kind: Kind): Promise<T[]> {
   if (!hasTauriInternals() || !account) return [];
@@ -251,21 +244,7 @@ export const localChats = {
   saveFolder: (account: string, folder: AgentConversationFolder) =>
     put(account, "folder", folder.id, folder),
   deleteFolder: (account: string, id: string) => remove(account, "folder", id),
-  lessons: <T>(account: string) => list<T>(account, "lesson"),
-  saveLesson: (account: string, lesson: { id: string }) =>
-    put(account, "lesson", lesson.id, lesson),
-  deleteLesson: (account: string, id: string) => remove(account, "lesson", id),
-  courses: <T>(account: string) => list<T>(account, "course"),
-  saveCourse: (account: string, course: { id: string }) =>
-    put(account, "course", course.id, course),
-  tutor: <T>(account: string, kind: TutorKind) => list<T>(account, kind),
-  saveTutor: (account: string, kind: TutorKind, item: { id: string }) =>
-    put(account, kind, item.id, item),
-  deleteTutor: (account: string, kind: TutorKind, id: string) => remove(account, kind, id),
 };
-
-export type TutorKind =
-  "tutor_notebook" | "tutor_deck" | "tutor_guide" | "tutor_job" | "tutor_index";
 
 const historyTurnLimit = 120;
 const historyCharacterLimit = 400_000;

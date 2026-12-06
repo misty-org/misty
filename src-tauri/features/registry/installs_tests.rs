@@ -129,7 +129,8 @@ fn skills_are_found_a_few_folders_down_but_not_in_hidden_ones() {
         .collect();
     assert_eq!(found, vec!["a", "x/y/b"]);
     assert_eq!(engine_name("claude"), Some("claude"));
-    assert_eq!(engine_name("agy"), None);
+    assert_eq!(engine_name("agy"), Some("agy"));
+    assert_eq!(engine_name("cursor"), None);
 }
 
 #[cfg(unix)]

@@ -66,7 +66,10 @@ function answer(command: string, args?: Record<string, unknown>): unknown {
     case "registry_bundle_text":
       return "---\nname: Tester\ndescription: Checks things\n---\nYou check things.\n";
     case "registry_mcp_keys":
-      return "/home/test/.misty/dev/default/.env/client/mcp/server.env";
+      return {
+        command: "/Applications/Misty.app/Contents/MacOS/misty-agents",
+        args: ["env", "/home/test/.misty/.env/client/mcp/server.env"],
+      };
     case "engine_mcp_add":
       return null;
     default:
@@ -100,7 +103,6 @@ beforeAll(() => {
     categories: section("categories"),
     apps: section("apps"),
     engines: section("engines"),
-    speech: section("speech"),
     ignore: section("ignore"),
     listings: root.listings,
     published_at: "",
@@ -117,6 +119,9 @@ beforeAll(() => {
       downloadOf: () => undefined,
       install: async (appId: string) => calls.push({ command: "app_install", args: { appId } }),
       remove: async () => undefined,
+      pause: async () => undefined,
+      resume: async () => undefined,
+      stop: async () => undefined,
       open: () => undefined,
       permissionLine: (permission: string) => permission,
     }),
@@ -166,12 +171,14 @@ describe("Explore, from the registry's index", () => {
     }
   });
 
-  it("installs a skill from its bundle into each ready engine", async () => {
+  it("asks which engines, then installs a skill from its bundle into them", async () => {
     const skill = firstWithBundle("skills");
     expect(skill, "the bundled top shard holds a bundled skill").toBeTruthy();
     show("skills");
     const row = (await screen.findAllByText(skill!.name))[0].closest("li") as HTMLElement;
     fireEvent.click(within(row).getByRole("button", { name: "Get" }));
+    const choice = await screen.findByRole("dialog", { name: `Get ${skill!.name}` });
+    fireEvent.click(within(choice).getByRole("button", { name: "Get" }));
     await waitFor(() =>
       expect(calls.some((call) => call.command === "engine_skills_mutate")).toBe(true),
     );
@@ -184,12 +191,15 @@ describe("Explore, from the registry's index", () => {
     expect(sent.targets.sort()).toEqual(["claude", "codex", "grok"]);
   });
 
-  it("installs a plugin natively in Claude Code and Codex and as skills elsewhere", async () => {
+  it("installs a plugin natively in every engine picked", async () => {
     const plugin = firstWithBundle("plugins");
     expect(plugin).toBeTruthy();
     show("plugins");
     const row = (await screen.findAllByText(plugin!.name))[0].closest("li") as HTMLElement;
     fireEvent.click(within(row).getByRole("button", { name: "Get" }));
+    const choice = await screen.findByRole("dialog", { name: `Get ${plugin!.name}` });
+    fireEvent.click(within(choice).getByRole("checkbox", { name: "Grok CLI" }));
+    fireEvent.click(within(choice).getByRole("button", { name: "Get" }));
     await waitFor(() =>
       expect(calls.some((call) => call.command === "registry_plugin_install")).toBe(true),
     );
@@ -201,7 +211,7 @@ describe("Explore, from the registry's index", () => {
     };
     expect(request.id).toBe(plugin!.id);
     expect(request.native.sort()).toEqual(["claude", "codex"]);
-    expect(request.skillTargets).toEqual(["grok"]);
+    expect(request.skillTargets).toEqual([]);
   });
 
   it("asks an MCP server's keys in its details sheet and runs it with them", async () => {
@@ -220,7 +230,7 @@ describe("Explore, from the registry's index", () => {
       });
     fireEvent.click(within(panel).getByRole("button", { name: /Add to your engine/ }));
     await waitFor(() =>
-      expect(calls.filter((call) => call.command === "engine_mcp_add").length).toBe(2),
+      expect(calls.filter((call) => call.command === "engine_mcp_add").length).toBe(3),
     );
     const keys = calls.find((call) => call.command === "registry_mcp_keys")?.args as {
       server: string;
@@ -230,8 +240,11 @@ describe("Explore, from the registry's index", () => {
       target: { command: string; args: string[] };
       env: unknown[];
     };
-    expect(added.target.command).toBe("/bin/sh");
-    expect(added.target.args).toContain("/home/test/.misty/dev/default/.env/client/mcp/server.env");
+    expect(added.target.command).toBe("/Applications/Misty.app/Contents/MacOS/misty-agents");
+    expect(added.target.args.slice(0, 2)).toEqual([
+      "env",
+      "/home/test/.misty/.env/client/mcp/server.env",
+    ]);
     expect(added.env).toEqual([]);
   });
 

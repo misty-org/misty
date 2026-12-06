@@ -2,13 +2,14 @@
 useDefault = true
 
 [allowlist]
-description = "Vendored upstream fixtures, and keyboard shortcuts named for assistive technology"
+description = "Vendored upstream fixtures, keyboard shortcuts named for assistive technology, and crate names in Cargo.lock's dependency lists"
 paths = [
   '''^vendor/''',
 ]
 regexTarget = "line"
 regexes = [
   '''aria-keyshortcuts="[A-Za-z+ ]+"''',
+  '''(?m)^\+? "[a-z0-9_-]+( [0-9]+\.[0-9]+\.[0-9]+[0-9A-Za-z.+-]*)?",$''',
 ]
 
 [[rules]]
@@ -16,3 +17,4 @@ id = "google-service-account-bound-api-key"
 description = "Google API key bound to a service account"
 regex = '''\bAQ\.[A-Za-z0-9_-]{40,}\b'''
 keywords = ["AQ."]
+

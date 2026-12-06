@@ -3,8 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   spaceRequest: vi.fn(),
   device: vi.fn(),
-  blob: vi.fn(),
-  download: vi.fn(),
+  native: vi.fn(),
 }));
 
 vi.mock("./api", async (original) => ({
@@ -14,10 +13,7 @@ vi.mock("./api", async (original) => ({
 }));
 vi.mock("@/shared/platform/tauri", () => ({ hasTauriInternals: () => true }));
 vi.mock("@/shared/platform/native_invoke", () => ({ invoke: mocks.device }));
-vi.mock("./protected_download", () => ({
-  fetchProtectedBlob: mocks.blob,
-  downloadProtectedFile: mocks.download,
-}));
+vi.mock("@tauri-apps/api/core", () => ({ invoke: mocks.native }));
 
 import { artifactsAPI } from "./artifacts";
 
@@ -36,8 +32,8 @@ const sent = () =>
 beforeEach(() => {
   mocks.spaceRequest.mockReset();
   mocks.spaceRequest.mockResolvedValue({});
-  mocks.blob.mockReset();
-  mocks.download.mockReset();
+  mocks.native.mockReset();
+  mocks.native.mockResolvedValue({ id: "art/1", name: "Plan.md", mime: "text/markdown" });
 });
 
 describe("an artifact's versions", () => {
@@ -62,23 +58,30 @@ describe("an artifact's versions", () => {
       },
       { path: "/spaces/space-1/artifacts/art%2F1/versions/2", method: "DELETE", body: undefined },
       { path: "/spaces/space-1/artifacts/art%2F1/versions/clear", method: "POST", body: undefined },
-      { path: "/spaces/space-1/artifacts/art%2F1", method: "PATCH", body: { name: "Plan.md" } },
       { path: "/spaces/space-1/artifacts/art%2F1", method: "DELETE", body: undefined },
     ]);
     const headers = sent()[0]!.headers;
     expect(headers.get("X-Misty-Device")).toBe("dev-1");
     expect(headers.get("X-Misty-Device-Name")).toBe(encodeURIComponent("Ana's Mac"));
     expect(mocks.device).toHaveBeenCalledTimes(1);
+    expect(mocks.native).toHaveBeenCalledWith(
+      "project_artifact_rename",
+      { spaceId: SPACE, artifactId: "art/1", name: "Plan.md" },
+    );
   });
 
-  it("opens and downloads a version's content", async () => {
-    mocks.blob.mockResolvedValue(new Blob(["v2"]));
-    await artifactsAPI.content(SPACE, "art_1", 2);
-    expect(mocks.blob).toHaveBeenCalledWith("/spaces/space-1/artifacts/art_1/content?version=2");
-    await artifactsAPI.download(SPACE, { id: "art_1", name: "plan.md" });
-    expect(mocks.download).toHaveBeenCalledWith(
-      "/spaces/space-1/artifacts/art_1/content",
-      "plan.md",
+  it("opens a version's content on this computer", async () => {
+    mocks.native.mockImplementation(async (command: string) =>
+      command === "project_artifact_content"
+        ? new TextEncoder().encode("v2").buffer
+        : { id: "art_1", name: "plan.md", mime: "text/markdown" },
     );
+    const blob = await artifactsAPI.content(SPACE, "art_1", 2);
+    expect(await blob.text()).toBe("v2");
+    expect(mocks.native).toHaveBeenCalledWith(
+      "project_artifact_content",
+      { spaceId: SPACE, artifactId: "art_1", version: 2 },
+    );
+    expect(mocks.spaceRequest).not.toHaveBeenCalled();
   });
 });

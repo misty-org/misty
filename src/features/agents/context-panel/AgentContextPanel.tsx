@@ -7,13 +7,10 @@ import type { ContextPanelSurface } from "./context_panel_store";
 import { FilesBreadcrumbs } from "./files/FilesBreadcrumbs";
 import { FilesPanel } from "./files/FilesPanel";
 import { useChatFolder } from "@/features/agents/shared-folders/chat_folder";
-import { ChatFolderPicker } from "./ChatFolderPicker";
-import { ChangesPanel } from "./git/ChangesPanel";
 import { LaunchScriptButton } from "./launch-script/LaunchScriptActions";
 import { OpenInMenu } from "./open-app/OpenInMenu";
 import { ContextPanelSkeleton } from "./PanelSkeletons";
 import { StepsPanel } from "@/features/agents/activity/StepsPanel";
-import { WorktreesButton } from "./worktree/WorktreesButton";
 import { terminalChatKey } from "./terminal/terminal_store";
 import "./code_views.css";
 
@@ -32,15 +29,9 @@ export function AgentContextPanel(props: {
       {folder ? (
         <SidePanelHeader>
           {props.tab === "files" ? (
-            <FilesBreadcrumbs
-              folder={folder}
-              picker={
-                <ChatFolderPicker conversationId={props.conversationId} agent={props.agent} />
-              }
-            />
+            <FilesBreadcrumbs folder={folder} />
           ) : null}
           <div className="flex flex-none items-center gap-0.5" data-side-panel-trailing="">
-            <WorktreesButton folder={folder} conversationId={props.conversationId} />
             <LaunchScriptButton chat={chat} folder={folder} />
             <OpenInMenu folder={folder} />
           </div>
@@ -55,11 +46,9 @@ export function AgentContextPanel(props: {
       ) : !loaded ? (
         <ContextPanelSkeleton tab={props.tab} />
       ) : !folder ? (
-        <FolderMissing line="This chat gets its own folder when it starts." />
+        <FolderMissing line="This chat works once it has a branch." />
       ) : props.tab === "files" ? (
         <FilesPanel folder={folder} />
-      ) : props.tab === "changes" ? (
-        <ChangesPanel folder={folder} />
       ) : (
         <ToolSuspense label="Loading the terminal" what="the terminal">
           <TerminalPanel chat={chat} folder={folder} />

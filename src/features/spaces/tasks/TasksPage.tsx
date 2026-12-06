@@ -1,12 +1,14 @@
+import { useEffect } from "react";
 import { ErrorState, FramedPage, PaneLoading, notify } from "@misty/ui";
 import type { Space } from "@/features/spaces/api/dto/core";
 import { NewProjectDialog } from "./NewProjectDialog";
+import { ProjectStarters } from "./ProjectStarters";
 import { ProjectSettings } from "./ProjectSettings";
 import { LabelsPage } from "./LabelsPage";
-import { ProjectsHome } from "./ProjectsHome";
 import { NewTaskDialog } from "./NewTaskDialog";
 import { TaskPage, TaskPanel } from "./TaskPanel";
-import { TasksRail, scopeKey } from "./TasksRail";
+import { TasksRail, rememberedProject, scopeKey } from "./TasksRail";
+import { projectArtifacts, projectBranches, projectMemory, projectSharedChats } from "./project_ports";
 import { TaskMenuItems } from "./TaskMenus";
 import { ProjectJumpDialog, TaskShortcutsDialog } from "./TaskShortcuts";
 import { tasksAPI } from "./tasks_api";
@@ -57,7 +59,6 @@ export function TasksPage({ spaceId }: { spaceId: string; space: Space }) {
     openTask,
     pageTask,
     candidates,
-    startTask,
   } = s;
   const {
     giveToAgent,
@@ -112,6 +113,23 @@ export function TasksPage({ spaceId }: { spaceId: string; space: Space }) {
     onLabelMade: () => void data.reloadLabels(),
     menu,
   });
+
+  useEffect(() => {
+    if (scope.kind !== "home" && scope.kind !== "mine") return;
+    const id = rememberedProject(spaceId, data.projects);
+    if (id) setScope({ kind: "project", id });
+  }, [scope.kind, spaceId, data.projects, setScope]);
+  const tool = scope.kind === "tool" ? scope : null;
+  const Tool = tool
+    ? {
+        branches: projectBranches,
+        artifacts: projectArtifacts,
+        memory: projectMemory,
+        shared: projectSharedChats,
+      }[
+        tool.tool
+      ].maybe()
+    : undefined;
 
   return (
     <div ref={root} className="contents" onKeyDown={onPageKeyDown}>
@@ -191,19 +209,16 @@ export function TasksPage({ spaceId }: { spaceId: string; space: Space }) {
           ) : scope.kind === "home" && (!data.tasksReady || !data.projectsReady) ? (
             <PaneLoading label="Loading projects" />
           ) : scope.kind === "home" ? (
-            <ProjectsHome
+            <ProjectStarters
               spaceId={spaceId}
-              me={me}
-              tasks={data.tasks}
-              projects={data.projects}
-              setups={data.setups}
-              people={people}
-              labels={data.labels}
-              onOpenTask={openById}
-              onOpenProject={(id) => setScope({ kind: "project", id })}
-              onMine={() => setScope({ kind: "mine" })}
-              onNewTask={() => startTask()}
+              title="Start your first project"
               onNewProject={() => setMakingProject(true)}
+            />
+          ) : tool && Tool ? (
+            <Tool
+              spaceId={spaceId}
+              projectId={tool.id}
+              role={data.projects.find((item) => item.id === tool.id)?.role}
             />
           ) : scope.kind === "labels" ? (
             <LabelsPage

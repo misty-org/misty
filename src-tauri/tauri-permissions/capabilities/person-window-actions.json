@@ -17,7 +17,7 @@
     "action-auth",
     "action-browser",
     "action-browser-recovery",
-    "action-cursor-companion",
+    "action-tray",
     "action-devices",
     "action-engine-config",
     "action-files",
@@ -30,7 +30,6 @@
     "action-voice",
     "action-workspace",
     "action-agent-extras",
-    "action-pets",
-    "action-models"
+    "action-pets"
   ]
 }

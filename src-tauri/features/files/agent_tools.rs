@@ -67,6 +67,7 @@ pub(crate) async fn call(
     account: &str,
     agent_id: &str,
     chat_id: &str,
+    run_id: &str,
     name: &str,
     input: Value,
 ) -> Result<Value, Refused> {
@@ -91,6 +92,7 @@ Nothing was deleted."
         account: account.to_owned(),
         agent: agent_id.to_owned(),
         chat: chat_id.to_owned(),
+        run: run_id.to_owned(),
         op: name.to_owned(),
     };
     let name = name.to_owned();
@@ -147,7 +149,6 @@ agent_op!(AgentMove, "files.move", Action);
 agent_op!(AgentCopy, "files.copy", Action);
 agent_op!(AgentTrash, "files.trash", Action);
 agent_op!(AgentTag, "files.tag", Action);
-agent_op!(AgentTranscript, "files.transcript", Query);
 agent_op!(AgentZip, "files.zip", Action);
 agent_op!(AgentExtract, "files.extract", Action);
 agent_op!(AgentDelete, DELETE, Action);
@@ -176,10 +177,6 @@ fn run(app: &AppHandle, name: &str, input: &Value) -> Result<Value, String> {
         "files.copy" => changes::transfer(input, true),
         "files.trash" => changes::trash(app, input),
         "files.tag" => changes::tag(input),
-        "files.transcript" => {
-            let path = admit(text(input, "path")?, file_access::Access::Read)?;
-            crate::sources_app::transcribe::for_local_path(&path)
-        }
         "files.zip" => archive::zip(input),
         "files.extract" => archive::extract(input),
         DELETE => changes::delete(input),

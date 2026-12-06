@@ -539,7 +539,7 @@ fn deleting_a_codex_note_removes_its_thread_row() {
 
 #[test]
 fn an_agents_folder_comes_from_its_own_chat_only() {
-    let (_dir, store) = store();
+    let (dir, store) = store();
     let connection = store.connect().unwrap();
     for (id, agent) in [("c1", "agent-1"), ("c2", "agent-2")] {
         connection
@@ -550,7 +550,15 @@ fn an_agents_folder_comes_from_its_own_chat_only() {
             )
             .unwrap();
     }
-    crate::engines::store::set_chat_folder(&store, "acc", "c1", "/work/app", "project").unwrap();
+    let app = dir.path().join("app");
+    std::fs::create_dir_all(&app).unwrap();
+    connection
+        .execute(
+            "INSERT INTO project_chat_branches (account, conversation, project_id, branch, mode, folder)
+             VALUES ('acc', 'c1', 'p1', 'acc/b1', 'direct', ?1)",
+            [app.to_string_lossy()],
+        )
+        .unwrap();
 
     assert!(resolve_agent_folder(&store, "", "agent-1", None).is_err());
     assert_eq!(
@@ -563,7 +571,7 @@ fn an_agents_folder_comes_from_its_own_chat_only() {
     );
     assert_eq!(
         resolve_agent_folder(&store, "acc", "agent-1", Some("c1")),
-        Ok(Some(PathBuf::from("/work/app")))
+        Ok(Some(app.clone()))
     );
     assert_eq!(
         resolve_agent_folder(&store, "acc", "agent-1", Some("c2")).unwrap_err(),

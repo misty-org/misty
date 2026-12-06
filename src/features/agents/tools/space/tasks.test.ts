@@ -20,15 +20,8 @@ vi.mock("@/features/agents/tools/run_contexts", async (original) => ({
 const tool = (name: string) => spaceTools[name]!;
 const refusal = (error: unknown) => (error as LocalToolRejected).message;
 
-const WEB = {
-  id: "p1",
-  name: "Website",
-  key: "WEB",
-  github_repo: "misty-org/web",
-  task_count: 5,
-  done_count: 2,
-};
-const OPS = { id: "p2", name: "Ops", key: "OPS", github_repo: "", task_count: 1, done_count: 0 };
+const WEB = { id: "p1", name: "Website", key: "WEB", task_count: 5, done_count: 2 };
+const OPS = { id: "p2", name: "Ops", key: "OPS", task_count: 1, done_count: 0 };
 const OLD = { ...OPS, id: "p3", key: "OLD", name: "Old", archived_at: "2026-01-01" };
 
 function task(key: string, extra: Record<string, unknown> = {}) {
@@ -43,7 +36,6 @@ function task(key: string, extra: Record<string, unknown> = {}) {
     label_ids: [],
     subtask_count: 0,
     subtasks_done: 0,
-    pull_requests: [],
     revision: 3,
     updated_at: "2026-11-30",
     ...extra,
@@ -64,7 +56,7 @@ describe("project.list", () => {
     serve({ ...SPACES, ...projects });
     await expect(call(tool("project.list"), {})).resolves.toEqual({
       projects: [
-        { key: "WEB", name: "Website", repository: "misty-org/web", open: 3, done: 2 },
+        { key: "WEB", name: "Website", open: 3, done: 2 },
         { key: "OPS", name: "Ops", open: 1, done: 0 },
       ],
     });
@@ -72,7 +64,7 @@ describe("project.list", () => {
 });
 
 describe("task.list", () => {
-  it("lists open tasks, briefly, with who has them and their pull requests", async () => {
+  it("lists open tasks, briefly, with who has them", async () => {
     serve({
       ...SPACES,
       ...projects,
@@ -82,7 +74,6 @@ describe("task.list", () => {
             assignee_agent_id: "ag1",
             subtask_count: 4,
             subtasks_done: 2,
-            pull_requests: [{ number: 12, url: "u", title: "t", state: "open" }],
           }),
           task("OPS-1", { project_id: "p2", assignee_user_id: "u1" }),
         ],
@@ -96,7 +87,6 @@ describe("task.list", () => {
         project: "WEB",
         assignee: { agent_id: "ag1" },
         subtasks: "2/4",
-        pull_requests: [{ number: 12, state: "open", url: "u" }],
       }),
       expect.objectContaining({ key: "OPS-1", project: "OPS", assignee: { user_id: "u1" } }),
     ]);
@@ -158,7 +148,7 @@ describe("task.get", () => {
           { author_agent_id: "ag1", body: "Started", created_at: "a" },
           { author_user_id: "u1", body: "Thanks", created_at: "b" },
         ],
-        activity: [{ kind: "status", actor_github: "octo", data: {}, created_at: "c" }],
+        activity: [{ kind: "status", actor_user_id: "u2", data: {}, created_at: "c" }],
         relations: [
           {
             id: "r1",
@@ -227,7 +217,7 @@ describe("task.get", () => {
       { by: { user_id: "u1" }, text: "Thanks", at: "b" },
     ]);
     expect(result.activity).toEqual([
-      { kind: "status", by: { github: "octo" }, data: {}, at: "c" },
+      { kind: "status", by: { user_id: "u2" }, data: {}, at: "c" },
     ]);
     expect(result.time_logged_minutes).toBe(30);
     expect(result.subtasks).toHaveLength(1);
@@ -422,42 +412,7 @@ describe("task.update", () => {
   });
 });
 
-describe("task.link_pr and task.comment", () => {
-  it("links a GitHub pull request to a task in a project with a repository", async () => {
-    const calls = serve({
-      ...SPACES,
-      ...projects,
-      ...agents,
-      ...openWeb([task("WEB-3")]),
-      "POST /spaces/s1/tasks/id-WEB-3/pull-requests": task("WEB-3", { status: "in_review" }),
-    });
-    await expect(
-      call(tool("task.link_pr"), {
-        task: "WEB-3",
-        url: "https://github.com/misty-org/web/pull/44",
-      }),
-    ).resolves.toEqual({ task: { key: "WEB-3", status: "in_review" } });
-    expect(calls.at(-1)!.body).toEqual({
-      url: "https://github.com/misty-org/web/pull/44",
-      as_agent: "ag1",
-    });
-  });
-
-  it("refuses an address that isn't a pull request, and a project with no repository", async () => {
-    serve({
-      ...SPACES,
-      ...projects,
-      "GET /spaces/s1/tasks?project=p2": { tasks: [task("OPS-1", { project_id: "p2" })] },
-      ...openWeb([task("WEB-3")]),
-    });
-    await expect(
-      call(tool("task.link_pr"), { task: "WEB-3", url: "https://gitlab.com/a/b/merge/1" }),
-    ).rejects.toSatisfy((error) => refusal(error).includes("pull request's GitHub address"));
-    await expect(
-      call(tool("task.link_pr"), { task: "OPS-1", url: "https://github.com/a/b/pull/1" }),
-    ).rejects.toSatisfy((error) => refusal(error).includes("has no GitHub repository"));
-  });
-
+describe("task.comment", () => {
   it("comments on a task as the agent", async () => {
     const calls = serve({
       ...SPACES,
@@ -495,16 +450,16 @@ describe("the rest of a task's tools", () => {
                 default_value: "",
               },
             ],
-            rules: [{ event: "pr_merged", column_id: "c1" }],
+            rules: [{ event: "branch_merged", column_id: "c1" }],
           },
         ],
       },
     });
     await expect(call(tool("project.get"), { project: "WEB" })).resolves.toEqual({
-      project: { key: "WEB", name: "Website", repository: "misty-org/web" },
+      project: { key: "WEB", name: "Website" },
       columns: [{ name: "Shipped", state: "done" }],
       fields: [{ name: "Size", type: "select", options: ["S", "M"], required: true }],
-      automations: [{ when: "pull request merged", move_to: "Shipped" }],
+      automations: [{ when: "branch merged", move_to: "Shipped" }],
     });
   });
 

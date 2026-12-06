@@ -81,10 +81,6 @@ pub(crate) fn root(db: &Store) -> Option<PathBuf> {
     data_dir(db).map(|data| data.join(ROOT))
 }
 
-pub(crate) fn work_folder(db: &Store, conversation: &str) -> Result<PathBuf, String> {
-    Ok(thread_dir(db, conversation)?.join("work"))
-}
-
 fn thread_dir(db: &Store, conversation: &str) -> Result<PathBuf, String> {
     let root = root(db).ok_or("Misty couldn't find its data folder.")?;
     Ok(root.join(super::chat_folder::folder_name(conversation)?))
@@ -265,6 +261,7 @@ fn record_changes(root: &Path, record: &mut TurnRecord, turn_dir: &Path) -> Resu
 }
 
 pub(crate) fn end(app: &AppHandle, run_id: &str) {
+    crate::project_repo::turns::end(run_id);
     let Some(open) = OPEN
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner())

@@ -8,7 +8,6 @@ import { useUserStore } from "@/features/account/core";
 import { agentAccountId } from "@/features/agents/personal/agent_account";
 import { isAPISessionTransitioning } from "@/api/client/session";
 import { desktopOs } from "@/shared/platform/desktop_os";
-import { useCompanionState } from "@/features/agents/tutor/cursor/companion_state";
 
 export function autopilotStopShortcut(): string {
   return desktopOs() === "macos" ? "Cmd+Shift+Escape" : "Ctrl+Alt+Escape";
@@ -26,7 +25,6 @@ export function workspaceAutopilotContext(
   return {
     accountId,
     desktopControl,
-    askBeforeControl: desktopControl && useCompanionState.getState().presentation.ask === true,
     spaceId,
     spaceName: "",
     activeWindowId: state.activeWindowId,

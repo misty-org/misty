@@ -4,7 +4,6 @@ import {
   BackButton,
   Button,
   ChoiceGroup,
-  ChoiceList,
   Field,
   Input,
   Text,
@@ -14,14 +13,12 @@ import {
 import { useEffect, useRef, useState } from "react";
 import { AgentAvatar } from "./AgentAvatar";
 import { AgentAccess, type AgentAccessState } from "./AgentAccess";
-import { hasTauriInternals } from "@/shared/platform/tauri";
-import { AgentVoicePicker } from "./AgentVoicePicker";
 
 export function AgentSetup(props: {
   access: AgentAccessState;
   onConnections(): void;
   onStatusChange(status: { dirty: boolean; busy: boolean }): void;
-  onSaved(id: string, companion?: boolean): Promise<void>;
+  onSaved(id: string): Promise<void>;
 }) {
   const [step, setStep] = useState(0);
   const [draft, setDraft] = useState<AgentProfileInput>({
@@ -34,7 +31,6 @@ export function AgentSetup(props: {
     reasoning_effort: "",
     enabled: true,
   });
-  const [companion, setCompanion] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const createdId = useRef<string | undefined>(undefined);
@@ -47,7 +43,7 @@ export function AgentSetup(props: {
     };
   }, []);
   const { onStatusChange } = props;
-  const dirty = Boolean(draft.name || draft.voice || draft.instructions || step);
+  const dirty = Boolean(draft.name || draft.instructions || step);
   useEffect(() => {
     onStatusChange({ dirty, busy });
     return () => onStatusChange({ dirty: false, busy: false });
@@ -55,7 +51,6 @@ export function AgentSetup(props: {
   useEffect(() => {
     headingRef.current?.focus();
   }, [step]);
-  const desktop = hasTauriInternals() && /Mac|Win/.test(navigator.platform);
   const finish = async () => {
     if (busy || !draft.name.trim()) return;
     setBusy(true);
@@ -63,7 +58,7 @@ export function AgentSetup(props: {
     try {
       const id = createdId.current ?? (await personalAgentsAPI.save(draft)).id;
       createdId.current = id;
-      if (live.current) await props.onSaved(id, companion);
+      if (live.current) await props.onSaved(id);
     } catch (reason) {
       if (live.current)
         setError(reason instanceof Error ? reason.message : "Agent setup couldn’t finish.");
@@ -71,7 +66,7 @@ export function AgentSetup(props: {
       if (live.current) setBusy(false);
     }
   };
-  const titles = ["Meet your agent", "Give it context", "Choose where to begin"];
+  const titles = ["Meet your agent", "Give it context"];
   useNotice(Boolean(error), { message: error, tone: "error", onDismiss: () => setError("") });
   return (
     <form
@@ -79,7 +74,7 @@ export function AgentSetup(props: {
       onSubmit={(event) => {
         event.preventDefault();
         if (!draft.name.trim()) return;
-        if (step < 2) setStep(step + 1);
+        if (step < 1) setStep(step + 1);
         else void finish();
       }}
     >
@@ -103,7 +98,7 @@ export function AgentSetup(props: {
         className="justify-self-center"
         value={String(step)}
         onChange={(next) => setStep(Number(next))}
-        options={["Identity", "Context", "Start"].map((label, index) => ({
+        options={["Identity", "Context"].map((label, index) => ({
           value: String(index),
           label,
           disabled: busy || (index > 0 && !draft.name.trim()),
@@ -122,14 +117,6 @@ export function AgentSetup(props: {
                 onChange={(e) => setDraft({ ...draft, name: e.target.value })}
               />
             </Field>
-            <Field label="Voice">
-              <AgentVoicePicker
-                name={draft.name}
-                voice={draft.voice}
-                disabled={busy}
-                onChange={(voice) => setDraft({ ...draft, voice })}
-              />
-            </Field>
             <Field label="Instructions">
               <Textarea
                 maxLength={100000}
@@ -141,39 +128,11 @@ export function AgentSetup(props: {
           </>
         )}
         {step === 1 && <AgentAccess access={props.access} onConnections={props.onConnections} />}
-        {step === 2 && (
-          <>
-            <ChoiceList
-              label="Start with"
-              options={[
-                {
-                  value: "chat",
-                  label: "Chat in Misty",
-                  description: "Start a conversation with your new agent.",
-                },
-                {
-                  value: "companion",
-                  label: "Desktop companion",
-                  description: desktop
-                    ? "Open voice and computer controls after setup."
-                    : "Available in Misty for macOS and Windows.",
-                  disabled: !desktop,
-                },
-              ]}
-              selected={[companion ? "companion" : "chat"]}
-              onSelect={(value) => setCompanion(value === "companion")}
-            />
-            <Text size="meta" bare as="p" tone="muted">
-              Your agent uses your account’s existing access. You can change companion settings
-              anytime.
-            </Text>
-          </>
-        )}
       </fieldset>
       <div className="flex items-center justify-between gap-3">
         {step > 0 ? <BackButton disabled={busy} onClick={() => setStep(step - 1)} /> : <span />}
         <Button type="submit" variant="primary" size="lg" disabled={!draft.name.trim() || busy}>
-          {step === 2 ? "Create agent" : "Continue"}
+          {step === 1 ? "Create agent" : "Continue"}
         </Button>
       </div>
     </form>

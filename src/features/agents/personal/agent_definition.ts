@@ -8,13 +8,13 @@ import type { SpaceAgent, SpaceAgentDefinition } from "@/features/agents/api/spa
 
 export function definitionOf(agent: AgentProfileInput): Omit<SpaceAgentDefinition, "revision"> {
   return {
+    project_id: agent.project_id ?? "",
     name: agent.name.trim(),
     role: agent.role ?? "",
     description: agent.description ?? "",
     instructions: agent.instructions ?? "",
     icon: agent.icon ?? "",
     avatar: agent.avatar ?? {},
-    voice_id: agent.voice ?? "",
     engine_id: agent.engine ?? "",
     engine_model: "",
     reasoning_effort: "",
@@ -44,7 +44,6 @@ function definitionFromSpace(server: SpaceAgent): AgentDefinition {
     instructions: server.instructions,
     icon: server.icon,
     avatar: server.avatar as AgentProfile["avatar"],
-    voice: optional(server.voice_id),
     engine: optional(server.engine_id),
     engine_model: undefined,
     reasoning_effort: "",
@@ -53,6 +52,7 @@ function definitionFromSpace(server: SpaceAgent): AgentDefinition {
     plugins: server.plugins,
     mcp_servers: server.mcp_servers,
     connectors: server.connectors,
+    project_id: optional(server.project_id),
   };
 }
 

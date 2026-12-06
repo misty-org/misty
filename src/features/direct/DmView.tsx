@@ -21,7 +21,6 @@ import { DmFace, DmProfile, DmWelcome, profileIcon } from "./DmPeople";
 import { directAPI, type DirectConversation, type Person } from "./api";
 import { AddPeopleDialog } from "./AddPeopleDialog";
 import { reopenDm, useDmNames } from "./dm_local";
-import { useAnyCall } from "./calls/agent_call_store";
 import { dmOf, useCallStore, useCallsAvailable } from "./calls/call_store";
 import { CallStageView } from "./calls/CallView";
 import { useMissedCalls } from "./calls/missed_calls";
@@ -93,7 +92,7 @@ function DmChat({ tab, dm }: { tab: WorkspaceView; dm: DirectConversation }) {
   useWorkspaceViewTitle(tab.id, name);
   const missed = useMissedCalls((state) => state.byDm[dm.id]);
   const inCall = useCallStore((state) => dmOf(state.active) === dm.id);
-  const anyCall = useAnyCall();
+  const anyCall = useCallStore((state) => Boolean(state.active));
   useEffect(() => useCallStore.getState().loadConfig(), []);
 
   useEffect(() => {

@@ -1,9 +1,8 @@
 import { IconButton, Sheet, SheetContent, SheetDescription, SheetTitle } from "@misty/ui";
 import { X } from "lucide-react";
 import { useRef } from "react";
-import { AgentCompanionPanel } from "@/features/agents/tutor/cursor/AgentCompanionPanel";
 
-export type AgentSettingsTab = "settings" | "companion";
+export type AgentSettingsTab = "settings";
 
 export function AgentSettingsModal(props: {
   open: boolean;
@@ -14,12 +13,7 @@ export function AgentSettingsModal(props: {
 }) {
   const triggerRef = useRef<HTMLElement | null>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
-  const title =
-    props.mode === "create"
-      ? "Create new agent"
-      : props.activeTab === "companion"
-        ? "Companion"
-        : "Agent settings";
+  const title = props.mode === "create" ? "Create new agent" : "Agent settings";
   return (
     <Sheet open={props.open} onOpenChange={props.onOpenChange} modal={false}>
       <SheetContent
@@ -54,7 +48,7 @@ export function AgentSettingsModal(props: {
         </header>
         <SheetDescription className="sr-only">Configure your agent.</SheetDescription>
         <div className="misty-transient-scrollbar min-h-0 flex-1 overflow-auto px-5 pt-3 pb-16">
-          {props.activeTab === "companion" ? <AgentCompanionPanel /> : props.children}
+          {props.children}
         </div>
       </SheetContent>
     </Sheet>

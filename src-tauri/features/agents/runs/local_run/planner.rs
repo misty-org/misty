@@ -68,8 +68,6 @@ impl RunPlanner for PromptPlanner {
             "system": built.system,
             "prompt": built.prompt,
             "title_prompt": built.title_prompt,
-            "teach": built.teach,
-            "teach_tool_budget": built.teach_tool_budget,
             "allowed_tools": tools,
         });
         if let Some((previous, turns)) = built.summary_request {
@@ -81,7 +79,7 @@ impl RunPlanner for PromptPlanner {
         if let Some(window) = built.context_window_tokens {
             context["context_window_tokens"] = json!(window);
         }
-        for name in ["capture", "display_captures", "attachments"] {
+        for name in ["capture", "attachments"] {
             if let Some(value) = request.get(name).filter(|value| !value.is_null()) {
                 context[name] = value.clone();
             }

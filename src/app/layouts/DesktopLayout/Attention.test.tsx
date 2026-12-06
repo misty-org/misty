@@ -18,16 +18,13 @@ vi.mock("@/features/agents", async () => {
   const { create } = await import("zustand");
   const misty = create(() => ({ conversations: [] as unknown[] }));
   const agents = create(() => ({ agents: [] as unknown[] }));
-  const lessons = create(() => ({ lessons: {} as Record<string, unknown> }));
   mocks.stores.misty = misty as never;
   mocks.stores.agents = agents as never;
-  mocks.stores.lessons = lessons as never;
   return {
     homeSpaceOf: (_account: string, agent: { home?: string }) => agent.home,
     isChatUnread: (chat: { markedUnread?: boolean }) => Boolean(chat.markedUnread),
     useAgentAccountId: () => "me",
     useChatStatuses: () => mocks.statuses,
-    useLessonStore: lessons,
     useMistyStore: misty,
     usePersonalAgentsStore: agents,
   };
@@ -90,7 +87,6 @@ beforeEach(() => {
   mocks.invoke.mockClear();
   store("misty").setState({ conversations: [] });
   store("agents").setState({ agents: [] });
-  store("lessons").setState({ lessons: {} });
   store("windows").setState({ identity: { spaceId: "" }, personalSpaceId: "personal" });
   store("spaces").setState({ spaces: [], invitations: [] });
   useSpaceMentions.setState({ bySpace: {} });

@@ -83,7 +83,6 @@ export async function draftPickUp(
     agentId: conversation.agentId,
     title: conversation.title,
     prompt: pickUpPrompt,
-    mode: "act",
     background: false,
     stay: true,
     conversationId,

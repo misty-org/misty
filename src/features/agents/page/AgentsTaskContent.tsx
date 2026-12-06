@@ -9,8 +9,6 @@ import type { AgentsPageState } from "./use_agents_page_state";
 import { AgentBrowserPip } from "@/features/agents/agent-browser/AgentBrowserPip";
 import { setBrowserExpanded } from "@/features/agents/agent-browser/agent_browser_store";
 import { chatKey } from "@/features/agents/conversations/state/draft_chat";
-import { agentCallsHost } from "@/features/agents/calls/agent_calls_host";
-import { conversationClass } from "@/features/agents/conversations/view/conversation_class";
 import { ChatShownContext } from "@/features/agents/conversations/state/chat_shown";
 import { useMistyStore } from "@/features/agents/conversations/state/use_misty_store";
 import type { AgentProfile } from "@/shared/schemas";
@@ -103,7 +101,6 @@ export function AgentsTaskHeader({
       agent={state.profile}
       conversation={state.conversation}
       disabled={view.disabled}
-      callable
     />
   );
 }
@@ -119,8 +116,6 @@ export function AgentsTaskContent({ state, actions }: AgentsTaskContentProps) {
     error,
     load,
     profile,
-    voiceRef,
-    setVoiceState,
     chatRevision,
     activeConversationId,
     conversationSpaceId,
@@ -128,7 +123,6 @@ export function AgentsTaskContent({ state, actions }: AgentsTaskContentProps) {
     guard,
   } = state;
   const { create } = actions;
-  const CallSplit = agentCallsHost.maybe()?.Split;
   const { activeKey, target, hidden } = useKeptChats(
     profile,
     chatRevision,
@@ -157,8 +151,6 @@ export function AgentsTaskContent({ state, actions }: AgentsTaskContentProps) {
               ? draftSeed.text
               : ""
           }
-          voiceControlRef={chat.shown ? voiceRef : undefined}
-          onVoiceStateChange={chat.shown ? setVoiceState : undefined}
           onDraftStateChange={chat.shown ? guard.setConversationStatus : undefined}
           emptyContent={chat.agent ? <ChatStart agent={chat.agent} /> : undefined}
           onCreate={create}
@@ -183,13 +175,7 @@ export function AgentsTaskContent({ state, actions }: AgentsTaskContentProps) {
             conversationId={chatKey(activeConversationId)}
             onDock={() => setBrowserExpanded(chatKey(activeConversationId), true)}
           />
-          {CallSplit ? (
-            <div className={conversationClass}>
-              <CallSplit conversationId={activeConversationId}>{conversation}</CallSplit>
-            </div>
-          ) : (
-            conversation
-          )}
+          {conversation}
         </div>
       </div>
     </div>

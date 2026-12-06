@@ -200,9 +200,7 @@ describe("Misty's own commands in the composer", () => {
     expect(rows).toContainEqual({ label: "Folder", value: "None linked" });
   });
 
-  it("opens the right panel for diff and tasks", async () => {
-    await runComposerCommand("/diff", scope());
-    expect(useContextPanel.getState().tab).toBe("changes");
+  it("opens the steps panel for tasks", async () => {
     await runComposerCommand("/todos", scope());
     expect(useContextPanel.getState().tab).toBe("steps");
   });

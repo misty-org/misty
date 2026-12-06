@@ -3,15 +3,6 @@ import { NoticeViewport, resetNotices } from "@misty/ui";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 const save = vi.hoisted(() => vi.fn());
 vi.mock("@/features/agents/personal/personal_agents_api", () => ({ personalAgentsAPI: { save } }));
-vi.mock("@/features/voice", () => ({
-  previewVoice: async () => {},
-  useVoiceModel: () => ({ runsHere: true, installed: true }),
-  useVoices: () => ({
-    voices: [{ key: "qwen-ryan", name: "Ryan", gender: "male", language: "en" }],
-    error: null,
-    retry: () => {},
-  }),
-}));
 import { AgentSetup } from "./AgentSetup";
 const access = {
   accountId: "owner",
@@ -41,7 +32,6 @@ const start = (onSaved = vi.fn(async () => {})) => {
   );
   fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Research partner" } });
   fireEvent.change(screen.getByLabelText("Instructions"), { target: { value: "Compare sources" } });
-  fireEvent.click(screen.getByRole("button", { name: "Ryan" }));
   fireEvent.click(screen.getByRole("button", { name: "Continue" }));
   return onSaved;
 };
@@ -55,17 +45,12 @@ it("preserves identity across steps and saves an account-wide profile without in
   fireEvent.click(screen.getByRole("button", { name: "Back" }));
   expect((screen.getByLabelText("Name") as HTMLInputElement).value).toBe("Research partner");
   fireEvent.click(screen.getByRole("button", { name: "Continue" }));
-  fireEvent.click(screen.getByRole("button", { name: "Continue" }));
-  expect(screen.getByRole("radio", { name: /Desktop companion/ }).hasAttribute("disabled")).toBe(
-    true,
-  );
   fireEvent.click(screen.getByRole("button", { name: "Create agent" }));
-  await waitFor(() => expect(done).toHaveBeenCalledWith("created", false));
+  await waitFor(() => expect(done).toHaveBeenCalledWith("created"));
   expect(save).toHaveBeenCalledOnce();
   expect(save.mock.calls[0][0]).toMatchObject({
     name: "Research partner",
     instructions: "Compare sources",
-    voice: "qwen-ryan",
     enabled: true,
   });
   expect(save.mock.calls[0][0]).not.toHaveProperty("app_ids");
@@ -78,7 +63,6 @@ it("retries completion without creating a duplicate after a successful save", as
     .mockRejectedValueOnce(new Error("Refresh failed"))
     .mockResolvedValue(undefined);
   start(done);
-  fireEvent.click(screen.getByRole("button", { name: "Continue" }));
   fireEvent.click(screen.getByRole("button", { name: "Create agent" }));
   await waitFor(() => expect(screen.getByRole("alert").textContent).toBe("Refresh failed"));
   fireEvent.click(screen.getByRole("button", { name: "Create agent" }));

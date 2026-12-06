@@ -2,7 +2,6 @@ use tauri::test::MockRuntime;
 use tauri::Manager;
 
 use super::*;
-use crate::engines::store;
 
 struct Chat {
     app: tauri::App<MockRuntime>,
@@ -38,8 +37,14 @@ impl Chat {
     fn link(&self) {
         let db = self.app.state::<MistyRuntime>().environment.store();
         let folder = self.folder.to_string_lossy();
-        store::add_project(&db, "acct", &folder).unwrap();
-        store::set_chat_folder(&db, "acct", "chat", &folder, "project").unwrap();
+        db.connect()
+            .unwrap()
+            .execute(
+                "INSERT INTO project_chat_branches (account, conversation, project_id, branch, mode, folder)
+                 VALUES ('acct', 'chat', 'p1', 'acct/b1', 'direct', ?1)",
+                [folder.as_ref()],
+            )
+            .unwrap();
     }
 
     async fn load(&self, path: &str) -> Result<tauri::ipc::Response, String> {

@@ -142,9 +142,9 @@ describe("adding an account", () => {
     const current = fakeWindow("window-main");
     const other = fakeWindow("window-2");
     const hiddenAlready = fakeWindow("window-3", { visible: false });
-    const companion = fakeWindow("companion");
+    const pet = fakeWindow("pet");
     native.current = current;
-    native.all = [current, other, hiddenAlready, companion];
+    native.all = [current, other, hiddenAlready, pet];
     const { rerender } = renderHook(
       ({ adding }) => useOtherWindowsHiddenWhileAddingAccount(adding),
       {
@@ -154,7 +154,7 @@ describe("adding an account", () => {
     await settle();
     expect(names(other)).toContain("hide");
     expect(names(hiddenAlready)).not.toContain("hide");
-    expect(names(companion)).toEqual([]);
+    expect(names(pet)).toEqual([]);
     expect(names(current)).not.toContain("hide");
     rerender({ adding: false });
     await settle();

@@ -7,7 +7,6 @@ import {
   Globe,
   Gauge,
   MessageSquareDot,
-  MousePointer2,
   ShieldCheck,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
@@ -26,15 +25,11 @@ import { resolveContextMax } from "./conversations/view/meta/context_window_memo
 import { usageBreakdown } from "./conversations/view/meta/usage_breakdown";
 import { chatUsage, formatCost } from "./context-panel/chat_usage";
 import { useContextPanel } from "./context-panel/context_panel_store";
-import { LineCounts } from "./context-panel/git/LineCounts";
-import { useGitStore } from "./context-panel/git/store";
 import { mistyEngine } from "./engines/engines_api";
 import { usePersonalAgentsStore } from "./personal/personal_agents_store";
 import { watchAllRunEvents } from "./runs/local-run/local_run_events";
 import { useChatFolder } from "./shared-folders/chat_folder";
-import { setCompanionOn, useCompanionOn } from "./tutor/cursor/companion_on";
-import { useCompanionState } from "./tutor/cursor/companion_state";
-import { useLessonStore } from "./tutor/lessons/lesson_store";
+import { useChatBranches } from "./branches/chat_branch";
 
 type OpenChat = (agentId: string, conversationId: string) => void;
 type FocusedChat = { conversationId: string };
@@ -124,12 +119,11 @@ export function AgentBrowsingStatus({ onOpenChat }: { onOpenChat: OpenChat }) {
 
 export function UnreadStatus({ onOpenChat }: { onOpenChat: OpenChat }) {
   const conversations = useMistyStore((state) => state.conversations);
-  const lessons = useLessonStore((state) => state.lessons);
   const unread = useMemo(() => {
     return conversations
-      .filter((chat) => chat.messages.length > 0 && !lessons[chat.id] && isChatUnread(chat))
+      .filter((chat) => chat.messages.length > 0 && isChatUnread(chat))
       .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
-  }, [conversations, lessons]);
+  }, [conversations]);
   if (!unread.length) return null;
   return (
     <Button
@@ -139,26 +133,6 @@ export function UnreadStatus({ onOpenChat }: { onOpenChat: OpenChat }) {
     >
       {`${unread.length} unread`}
     </Button>
-  );
-}
-
-const tutorWords = {
-  idle: "Cursor on",
-  listening: "Cursor listening",
-  processing: "Cursor thinking",
-  responding: "Cursor speaking",
-} as const;
-
-export function TutorStatus() {
-  const on = useCompanionOn();
-  const phase = useCompanionState((state) => state.presentation.phase);
-  if (!on) return null;
-  return (
-    <Tooltip content="Turn the cursor off">
-      <Button variant="quiet" icon={MousePointer2} onClick={() => void setCompanionOn(false)}>
-        {tutorWords[phase as keyof typeof tutorWords] ?? "Cursor on"}
-      </Button>
-    </Tooltip>
   );
 }
 
@@ -228,7 +202,7 @@ export function CostStatus({ conversationId }: FocusedChat) {
 }
 
 export function FolderStatus({ conversationId }: FocusedChat) {
-  const { folder, kind, project } = useChatFolder(conversationId);
+  const { folder, kind } = useChatFolder(conversationId);
   if (!folder) return null;
   return (
     <Tooltip content={folder}>
@@ -237,34 +211,25 @@ export function FolderStatus({ conversationId }: FocusedChat) {
         icon={FolderOpen}
         onClick={() => useContextPanel.getState().toggle("files")}
       >
-        {kind === "scratch"
-          ? "Scratch"
-          : kind === "repo" && project && (project.name || project.repo)
-            ? project.name || project.repo.split("/").pop() || project.repo
-            : (folder.split(/[\\/]/).filter(Boolean).pop() ?? folder)}
+        {kind === "scratch" ? "Scratch" : (folder.split(/[\\/]/).filter(Boolean).pop() ?? folder)}
       </Button>
     </Tooltip>
   );
 }
 
 export function BranchStatus({ conversationId }: FocusedChat) {
-  const { folder } = useChatFolder(conversationId);
-  const status = useGitStore((state) => (folder ? state.statusByWorkspace[folder] : undefined));
+  const branch = useChatBranches((state) => state.byConversation[conversationId]);
   useEffect(() => {
-    if (folder) void useGitStore.getState().refresh(folder);
-  }, [folder]);
-  if (!status?.branch) return null;
+    if (branch === undefined) void useChatBranches.getState().load(conversationId).catch(() => undefined);
+  }, [branch, conversationId]);
+  if (!branch?.branch) return null;
   return (
-    <Button
-      variant="quiet"
-      icon={GitBranch}
-      onClick={() => useContextPanel.getState().toggle("changes")}
-    >
-      <span className="flex items-center gap-1.5">
-        {status.branch}
-        <LineCounts git={status} />
-      </span>
-    </Button>
+    <Tooltip content="This chat's branch">
+      <Text bare size="control" tone="muted" className="flex h-8 items-center gap-1.5 px-2">
+        <GitBranch aria-hidden="true" />
+        {branch.branch}
+      </Text>
+    </Tooltip>
   );
 }
 

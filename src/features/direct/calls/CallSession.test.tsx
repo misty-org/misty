@@ -28,13 +28,6 @@ vi.mock("./call_store", () => ({
 }));
 const live = vi.hoisted(() => ({ controls: {} as Record<string, unknown> }));
 vi.mock("./use_live_kit_call", () => ({ useLiveKitCall: () => live.controls }));
-const agent = vi.hoisted(() => ({ args: [] as { others: number; nameOf(id: string): string }[] }));
-vi.mock("./UseCallAgent", () => ({
-  useCallAgent: (args: { others: number; nameOf(id: string): string }) => {
-    agent.args.push(args);
-    return { rows: null, trigger: null, agents: [] };
-  },
-}));
 const shortcuts = vi.hoisted(() => ({ live: [] as boolean[] }));
 vi.mock("./use_call_shortcuts", () => ({
   useCallShortcuts: (_c: unknown, on: boolean) => shortcuts.live.push(on),
@@ -107,7 +100,6 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   notices.seen.length = 0;
-  agent.args.length = 0;
   shortcuts.live.length = 0;
 });
 
@@ -145,7 +137,6 @@ it("publishes a direct call named for the people in it, opening its conversation
   expect(session.where?.isHome({ pathname: "/dms/dm_1", search: "" })).toBe(true);
   expect(session.where?.isHome({ pathname: "/dms/dm_1/thread", search: "" })).toBe(true);
   expect(session.where?.isHome({ pathname: "/dms/dm_2", search: "" })).toBe(false);
-  expect(agent.args.at(-1)?.others).toBe(1);
   expect(shortcuts.live.at(-1)).toBe(true);
   act(() => session.where?.open());
   expect(document.querySelector("[data-testid=where]")?.textContent).toBe("/dms/dm_1");

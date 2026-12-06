@@ -1,10 +1,4 @@
 import type { AgentProfile } from "@/shared/schemas";
-import type { DisplayCapture } from "@/features/agents/tutor/cursor/protocol";
-import type {
-  LessonPayload,
-  LessonSummaryPayload,
-} from "@/features/agents/tutor/lessons/lesson_types";
-
 import type { AiInvocationState } from "./invocation_event_types";
 
 export interface ScreenRequest {
@@ -19,7 +13,7 @@ export interface ScreenRequest {
 export const AI_ARTIFACT_SCHEMA_VERSION = 1 as const;
 export type AiSurfaceId =
   "global" | "space.chat" | "browser" | "extensions" | "files" | "agents" | "settings";
-type AiInvocationMode = "quick" | "drawer" | "companion";
+type AiInvocationMode = "quick" | "drawer";
 type AiTrigger =
   "message" | "selection" | "object" | "event" | "handoff" | "continuation" | "delegated";
 type AiPrivacyClass = "shared" | "private" | "device" | "provider";
@@ -158,12 +152,8 @@ export interface AiInvocationRequest {
   originDeviceId?: string;
   historyTurns?: { invocation_id?: string; prompt: string; reply?: string; created_at: string }[];
   historyNotes?: unknown;
-  companionMode?: "team" | "auto";
-  displayCaptures?: DisplayCapture[];
-  cursor?: boolean;
   agentId?: string;
   agentDefinition?: AgentProfile;
-  memorySpaceId?: string;
   memoryConversationId?: string;
   taskId?: string;
   executionMode?: "user" | "agent";
@@ -184,13 +174,11 @@ export interface AiInvocationRequest {
   reasoningEffort?: "" | "low" | "medium" | "high" | "xhigh";
   requestedArtifactKind?: AiArtifactKind;
   conversationId?: string;
-  collaborationMode?: "act" | "plan" | "teach";
+  collaborationMode?: "act" | "plan";
   parentRunId?: string;
   notebookKey?: string;
   delegatedFrom?: string;
   evalTurnLimit?: number;
-  lesson?: LessonPayload;
-  lessonIndex?: LessonSummaryPayload[];
   permissionMode?: string;
   computerUse?: boolean;
   idempotencyKey: string;

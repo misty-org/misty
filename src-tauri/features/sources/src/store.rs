@@ -49,7 +49,7 @@ const MIGRATIONS: &[&str] = &["CREATE TABLE record (
         content_id TEXT,
         phrases TEXT NOT NULL,
         at INTEGER NOT NULL
-    ) WITHOUT ROWID;", "ALTER TABLE record ADD COLUMN placeholder INTEGER NOT NULL DEFAULT 0;"];
+    ) WITHOUT ROWID;", "ALTER TABLE record ADD COLUMN placeholder INTEGER NOT NULL DEFAULT 0;", "DROP TABLE transcript;"];
 
 pub const FOLDER: i64 = 1;
 pub const FILE: i64 = 2;
@@ -540,43 +540,10 @@ impl Store {
         Ok(())
     }
 
-    pub fn transcripts(&self) -> SourceResult<Vec<(String, String)>> {
-        let connection = self.lock();
-        let mut statement = connection.prepare("SELECT path, phrases FROM transcript")?;
-        let rows = statement.query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?;
-        Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
-    }
-
     pub fn forget_text(&self) -> SourceResult<()> {
         self.lock()
             .execute("UPDATE record SET text_state = 0", [])?;
         Ok(())
-    }
-
-    pub fn set_transcript(
-        &self,
-        path: &str,
-        content_id: Option<&str>,
-        phrases: &str,
-    ) -> SourceResult<()> {
-        self.lock().execute(
-            "INSERT INTO transcript (path, content_id, phrases, at) VALUES (?1, ?2, ?3, ?4)
-             ON CONFLICT (path) DO UPDATE SET content_id = excluded.content_id,
-                 phrases = excluded.phrases, at = excluded.at",
-            params![path, content_id, phrases, now_ms()],
-        )?;
-        Ok(())
-    }
-
-    pub fn transcript(&self, path: &str) -> SourceResult<Option<(Option<String>, String)>> {
-        Ok(self
-            .lock()
-            .query_row(
-                "SELECT content_id, phrases FROM transcript WHERE path = ?1",
-                params![path],
-                |row| Ok((row.get(0)?, row.get(1)?)),
-            )
-            .optional()?)
     }
 
     pub fn note(&self, path: &str) -> SourceResult<Option<String>> {

@@ -21,6 +21,14 @@ pub(crate) use crate::browser::history_downloads::library::{
 };
 
 #[cfg(desktop)]
+pub(crate) use crate::browser::history_downloads::downloads::control::{
+    __cmd__browser_download_pause, __cmd__browser_download_resume, __cmd__browser_download_stop,
+    __tauri_command_name_browser_download_pause, __tauri_command_name_browser_download_resume,
+    __tauri_command_name_browser_download_stop, browser_download_pause, browser_download_resume,
+    browser_download_stop,
+};
+
+#[cfg(desktop)]
 pub(crate) use crate::browser::web_tabs::{
     __cmd__browser_search_suggest, __cmd__browser_site_permission_answer,
     __cmd__browser_site_permission_set, __cmd__browser_site_permissions,

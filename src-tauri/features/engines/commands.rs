@@ -55,12 +55,6 @@ pub fn allow_linked_folders(db: &database::store::Store) {
     for folder in store::all_folders(db).unwrap_or_default() {
         file_access::allow_linked_folder(&folder);
     }
-    for folder in super::multirun::worktree_folders(db) {
-        file_access::allow_linked_folder(&folder);
-    }
-    for folder in super::project_clones::all_clones(db) {
-        file_access::allow_linked_folder(&folder);
-    }
 }
 
 #[tauri::command]
@@ -90,6 +84,72 @@ pub async fn engine_catalog<R: tauri::Runtime>(
         ))
     })
     .await
+}
+
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NativeConnector {
+    engine: &'static str,
+    id: String,
+    name: String,
+    on: bool,
+}
+
+async fn codex_apps() -> Result<Vec<NativeConnector>, String> {
+    let command = super::codex_rpc::chat_command(None)
+        .await
+        .map_err(|error| error.to_string())?;
+    let mut rpc =
+        super::codex_rpc::Session::start(command, true, std::time::Duration::from_secs(60))
+            .await
+            .map_err(|error| error.to_string())?;
+    let installed = rpc
+        .call("app/installed", serde_json::json!({}))
+        .await
+        .map_err(|error| error.to_string());
+    rpc.stop().await;
+    Ok(installed?["apps"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|app| {
+            let id = app["id"].as_str()?.to_owned();
+            let name = app["runtimeName"]
+                .as_str()
+                .filter(|name| !name.trim().is_empty())
+                .unwrap_or(&id)
+                .to_owned();
+            Some(NativeConnector {
+                engine: "codex",
+                id: format!("codex:{id}"),
+                name,
+                on: app["enabled"].as_bool().unwrap_or(true),
+            })
+        })
+        .collect())
+}
+
+#[tauri::command]
+pub async fn engine_native_connectors<R: tauri::Runtime>(
+    webview: tauri::Webview<R>,
+) -> Result<Vec<NativeConnector>, String> {
+    person_window(&webview)?;
+    let (claude, codex) = tokio::join!(
+        crate::engine_config::marketplace::claude_account_connectors(),
+        codex_apps(),
+    );
+    let mut found: Vec<NativeConnector> = claude
+        .unwrap_or_default()
+        .into_iter()
+        .map(|connector| NativeConnector {
+            engine: "claude",
+            id: format!("claude:{}", connector.name),
+            on: connector.state != "off",
+            name: connector.name,
+        })
+        .collect();
+    found.extend(codex.unwrap_or_default());
+    Ok(found)
 }
 
 #[tauri::command]
@@ -263,12 +323,8 @@ pub async fn engine_chat_resume<R: tauri::Runtime>(
     let db = state.environment.store();
     blocking(move || {
         let path = std::path::Path::new(&folder);
-        if !store::is_linked(&db, &account, path)? || !file_access::fs::is_dir(path) {
+        if super::chat_folder::current(&db, &account, &conversation).as_deref() != Some(path) {
             return Ok(());
-        }
-        if !super::chat_folder::is_scratch(&db, path) {
-            store::set_chat_folder(&db, &account, &conversation, &folder, "project")?;
-            store::add_project(&db, &account, &folder)?;
         }
         store::keep_session(&db, &account, &conversation, &engine, &folder, &session_id)
     })
@@ -295,14 +351,14 @@ pub async fn thread_branch<R: tauri::Runtime>(
     }
     let db = state.environment.store();
     let found = {
-        let (db, account, conversation) = (db.clone(), account.clone(), conversation.clone());
+        let (db, account, conversation, thread) =
+            (db.clone(), account.clone(), conversation.clone(), thread.clone());
         blocking(move || {
-            let Some((folder, kind)) = store::chat_folder(&db, &account, &conversation) else {
+            super::chat_folder::share_branch(&db, &account, &conversation, &thread)?;
+            let Some(folder) = super::chat_folder::current(&db, &account, &conversation) else {
                 return Ok(None);
             };
-            if kind != "project" {
-                return Ok(None);
-            }
+            let folder = folder.to_string_lossy().into_owned();
             Ok(
                 store::session(&db, &account, &conversation, "codex", &folder)
                     .map(|session| (folder, session)),
@@ -319,7 +375,6 @@ pub async fn thread_branch<R: tauri::Runtime>(
         return Ok(ThreadBranch { native: false });
     };
     blocking(move || {
-        store::set_chat_folder(&db, &account, &thread, &folder, "project")?;
         store::keep_session(&db, &account, &thread, "codex", &folder, &forked)
     })
     .await?;

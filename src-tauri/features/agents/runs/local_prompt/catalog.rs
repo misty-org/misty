@@ -173,7 +173,6 @@ fn offered(
         "plan.propose" => request.planning(),
         "plan.update" => request.approved_plan().is_some(),
         "agent.delegate" | "agent.wait" => request.delegated_from.is_empty(),
-        "space.call.join" => request.surface_id == "space.chat",
         _ => true,
     };
     registered && physically_possible(name, request)
@@ -286,9 +285,6 @@ fn catalog_tool(name: &str, value: &JsValue) -> CatalogTool {
 }
 
 pub(crate) fn run_catalog(request: &RunRequest, inputs: &CatalogInputs) -> Vec<CatalogTool> {
-    if request.teach() {
-        return with_device_tools(Vec::new(), inputs.search);
-    }
     let grants = browser_grants(&request.device_contexts);
     let tools = rows()
         .iter()

@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { hasCliUpdate, useCliStatuses, type CliVersionStatus } from "@/features/engine-config/clis";
 import { skillsHubAPI, type SkillRow } from "@/features/engine-config/skills";
-import { useSpeechModels, type HearingModelView } from "@/features/voice";
 import {
   registryShards,
   useRegistry,
@@ -11,13 +10,9 @@ import {
   type PluginEntry,
 } from "@/native/registry";
 import { useRegistryEngineIds, useRegistryEngines } from "./engine_catalog";
-import { useSpeech } from "./ExploreSpeechParts";
-import { useExploreModels } from "./explore_models";
 import { exploreApps } from "./explore_apps";
 import { failureText } from "./explore_index";
 import { useInstallRecords } from "./explore_installs";
-
-export type SpeechEntry = HearingModelView;
 
 export type SkillUpdate = SkillRow & { entry?: ListingEntry };
 
@@ -80,15 +75,6 @@ export function useEngineUpdates(options: { probe?: boolean } = {}) {
   return { rows, settled };
 }
 
-export function useSpeechUpdates(): SpeechEntry[] | null {
-  const catalog = useSpeechModels((state) => state.catalog);
-  useEffect(() => {
-    if (!useSpeechModels.getState().catalog) void useSpeechModels.getState().load();
-  }, []);
-  if (!catalog) return null;
-  return catalog.hearing.filter((entry) => entry.outdated);
-}
-
 export const appProgress = (download: { received: number; total: number } | undefined) =>
   download
     ? {
@@ -102,22 +88,7 @@ export const appProgress = (download: { received: number; total: number } | unde
 
 export function useDownloads(spaceId: string) {
   const apps = exploreApps().useExploreInstalledApps(spaceId);
-  const { catalog, stateOf } = useSpeech();
-  const { models: modelList, stateOf: modelStateOf } = useExploreModels();
-  const packages = new Set<string>();
-  const speech = (catalog?.hearing ?? []).filter((entry) => {
-    if (!stateOf(entry).downloading || packages.has(entry.packageKey)) return false;
-    packages.add(entry.packageKey);
-    return true;
-  });
-  const models = (modelList ?? []).filter((model) => modelStateOf(model).downloading);
-  return {
-    apps: apps.listed.filter((app) => apps.downloadOf(app.id)),
-    speech,
-    models,
-    stateOf,
-    modelStateOf,
-  };
+  return { apps: apps.listed.filter((app) => apps.downloadOf(app.id)) };
 }
 
 export function useAppUpdates(spaceId: string) {
@@ -164,18 +135,8 @@ export function useInstalledCount(spaceId: string) {
   const apps = useAppUpdates(spaceId).rows.length;
   const skills = useSkillUpdates().rows?.length ?? 0;
   const engines = useEngineUpdates({ probe: false }).rows.length;
-  const speech = useSpeechUpdates()?.length ?? 0;
   const plugins = usePluginUpdates().rows.length;
-  return (
-    downloads.apps.length +
-    downloads.speech.length +
-    downloads.models.length +
-    apps +
-    skills +
-    engines +
-    speech +
-    plugins
-  );
+  return downloads.apps.length + apps + skills + engines + plugins;
 }
 
 export function useFoundEntries<K extends ListingKind>(kind: K, ids: readonly string[]) {

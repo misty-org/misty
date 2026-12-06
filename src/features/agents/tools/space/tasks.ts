@@ -22,17 +22,9 @@ interface Project {
   id: string;
   name: string;
   key: string;
-  github_repo: string;
   task_count: number;
   done_count: number;
   archived_at?: string;
-}
-
-interface PullRequest {
-  number: number;
-  url: string;
-  title: string;
-  state: string;
 }
 
 interface Task {
@@ -55,7 +47,6 @@ interface Task {
   label_ids: string[];
   subtask_count: number;
   subtasks_done: number;
-  pull_requests: PullRequest[];
   revision: number;
   updated_at: string;
 }
@@ -101,7 +92,6 @@ interface Detail {
     kind: string;
     actor_user_id?: string;
     actor_agent_id?: string;
-    actor_github?: string;
     data: unknown;
     created_at: string;
   }[];
@@ -200,11 +190,6 @@ function brief(task: Task, projectKeys: Map<string, string>) {
     due_on: task.due_on ?? null,
     ...(task.recurrence ? { repeats: task.recurrence } : {}),
     subtasks: task.subtask_count ? `${task.subtasks_done}/${task.subtask_count}` : undefined,
-    pull_requests: task.pull_requests.map((pr) => ({
-      number: pr.number,
-      state: pr.state,
-      url: pr.url,
-    })),
   };
 }
 
@@ -272,7 +257,6 @@ const projectList = routedTool("read", async (request, space) => {
       .map((project) => ({
         key: project.key,
         name: project.name,
-        ...(project.github_repo ? { repository: project.github_repo } : {}),
         open: project.task_count - project.done_count,
         done: project.done_count,
       })),
@@ -379,9 +363,7 @@ const taskGet = routedTool("read", async (request, space) => {
       kind: entry.kind,
       by: entry.actor_agent_id
         ? { agent_id: entry.actor_agent_id }
-        : entry.actor_github
-          ? { github: entry.actor_github }
-          : { user_id: entry.actor_user_id },
+        : { user_id: entry.actor_user_id },
       data: entry.data,
       at: entry.created_at,
     })),
@@ -605,37 +587,6 @@ const taskComment = routedTool("change", async (request, space) => {
   return { commented: found.key };
 });
 
-const taskLinkPullRequest = routedTool("change", async (request, space) => {
-  onlyFields(request.input, ["task", "url", "space"]);
-  const found = await taskNamed(
-    request,
-    space,
-    text(request.input, "task", { required: true, min: 1, max: 200 }),
-  );
-  const url = text(request.input, "url", { required: true, min: 20, max: 300 }).trim();
-  if (!/^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/\d+\/?$/.test(url)) {
-    throw refuse("pass the pull request's GitHub address, https://github.com/owner/repo/pull/123");
-  }
-  const owner = (await projects(request, space)).find((project) => project.id === found.project_id);
-  if (owner && !owner.github_repo) {
-    throw refuse("this task's project has no GitHub repository, so it can't link a pull request");
-  }
-  const updated = await rewordRefusal(
-    async () =>
-      writeRoute<Task>(
-        request,
-        spacePath(space.id, `/tasks/${segment(found.id)}/pull-requests`),
-        "POST",
-        {
-          url,
-          ...(await asAgent(request, space)),
-        },
-      ),
-    refusedChange,
-  );
-  return { task: { key: updated.key, status: updated.status } };
-});
-
 const projectGet = routedTool("read", async (request, space) => {
   onlyFields(request.input, ["project", "space"]);
   const project = await projectNamed(
@@ -645,11 +596,7 @@ const projectGet = routedTool("read", async (request, space) => {
   );
   const setup = await setupOf(request, space, project.id);
   return {
-    project: {
-      key: project.key,
-      name: project.name,
-      ...(project.github_repo ? { repository: project.github_repo } : {}),
-    },
+    project: { key: project.key, name: project.name },
     columns: (setup?.columns ?? []).map((column) => ({ name: column.name, state: column.kind })),
     fields: (setup?.fields ?? []).map((field) => ({
       name: field.name,
@@ -660,7 +607,7 @@ const projectGet = routedTool("read", async (request, space) => {
       required: field.required,
     })),
     automations: (setup?.rules ?? []).map((rule) => ({
-      when: rule.event === "pr_opened" ? "pull request opened" : "pull request merged",
+      when: rule.event === "branch_opened" ? "branch opened" : "branch merged",
       move_to: setup?.columns.find((column) => column.id === rule.column_id)?.name ?? "",
     })),
   };
@@ -845,5 +792,4 @@ export const taskTools: Record<string, LocalToolHandler> = {
   "task.create": taskCreate,
   "task.update": taskUpdate,
   "task.comment": taskComment,
-  "task.link_pr": taskLinkPullRequest,
 };

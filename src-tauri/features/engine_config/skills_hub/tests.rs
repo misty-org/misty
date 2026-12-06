@@ -634,7 +634,7 @@ fn sync_target_results_report_partial_failure() {
 fn remove_reports_a_kept_user_copy_instead_of_claiming_removal() {
     let sandbox = Sandbox::new("kept");
     let claude_skills = sandbox.home.path().join(".claude").join("skills");
-    let codex_skills = sandbox.home.path().join(".codex").join("skills");
+    let codex_skills = sandbox.home.path().join(".agents").join("skills");
     write_skill(&claude_skills, "demo", "demo");
     let skill =
         import_local_skill("demo", &["claude".to_string(), "codex".to_string()]).expect("import");

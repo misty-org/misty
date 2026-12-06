@@ -24,7 +24,7 @@ const note = (id: string, over: Record<string, unknown> = {}) => ({
 const ui = () =>
   render(
     <TooltipProvider>
-      <AgentMemoryPage accountId="acc" agentId="a1" agentName="Scout" spaceId="s1" />
+      <AgentMemoryPage accountId="acc" agentId="a1" agentName="Scout" projectId="s1" />
     </TooltipProvider>,
   );
 
@@ -48,7 +48,7 @@ describe("AgentMemoryPage", () => {
       agentId: "a1",
       engine: "",
       conversationId: undefined,
-      spaceId: "s1",
+      projectId: "s1",
     });
     expect(screen.queryByRole("button", { name: "Delete Note n3" })).toBeNull();
   });

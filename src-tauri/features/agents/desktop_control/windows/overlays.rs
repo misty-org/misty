@@ -1,3 +1,4 @@
+use crate::browser::site_data::app_store::OwnStore;
 use std::sync::Mutex;
 
 use serde_json::{json, Value};
@@ -30,6 +31,7 @@ fn window(app: &AppHandle, label: &str, focusable: bool) -> Result<WebviewWindow
         return Ok(window);
     }
     let window = WebviewWindowBuilder::new(app, label, WebviewUrl::App("desktop.html".into()))
+        .own_store()
         .title(if label == ISLAND {
             "Misty desktop control"
         } else {
@@ -76,7 +78,24 @@ fn place(window: &WebviewWindow, frame: Frame) {
         frame.width.max(1) as u32,
         frame.height.max(1) as u32,
     ));
-    crate::agents::cursor::show_overlay(window);
+    let _ = window.show();
+    if let Ok(hwnd) = window.hwnd() {
+        use windows_sys::Win32::UI::WindowsAndMessaging::{
+            SetWindowPos, HWND_TOPMOST, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
+        };
+        // SAFETY: a live window handle; only its z-order changes.
+        unsafe {
+            SetWindowPos(
+                hwnd.0 as _,
+                HWND_TOPMOST,
+                0,
+                0,
+                0,
+                0,
+                SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE,
+            )
+        };
+    }
 }
 
 fn work_area(frame: Frame) -> Frame {

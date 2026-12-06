@@ -186,8 +186,6 @@ impl DeviceModels for Device {
             DeviceRole::Agent => "agent",
             DeviceRole::Fast => "fast",
             DeviceRole::Embedding => "embedding",
-            DeviceRole::Transcription => "transcription",
-            DeviceRole::Speech => "speech",
         };
         self.models.get(name).cloned().or_else(|| {
             (name == "fast")

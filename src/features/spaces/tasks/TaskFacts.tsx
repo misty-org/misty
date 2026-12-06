@@ -1,12 +1,10 @@
 import {
-  PullRequestMark,
   SearchablePicker,
   TaskChip,
   TaskStatusMark,
   type TaskControls,
   type TaskFacts,
 } from "@misty/ui";
-import { openExternalLink } from "@/shared/platform/open_external_link";
 import { TaskFace, type TaskPeople } from "./TaskFace";
 import { assigneeChange, assigneeValue } from "./TaskMenus";
 import { assigneeOptions, priorityOptions } from "./TaskProperties";
@@ -109,7 +107,6 @@ export function taskFacts(
   } = {},
 ): TaskFacts {
   const hidden = new Set(options.hidden ?? []);
-  const pullRequest = task.pull_requests[0];
   const open = taskIsOpen(task);
   const tone = dueState(task.due_on, !open);
   return {
@@ -136,22 +133,6 @@ export function taskFacts(
           .map((id) => labels.find((label) => label.id === id))
           .filter((label): label is TaskLabel => Boolean(label))
           .map((label) => ({ name: label.name, color: label.tone })),
-    pullRequest: pullRequest
-      ? {
-          number: pullRequest.number,
-          state: pullRequest.state,
-          label:
-            task.pull_requests.length > 1
-              ? `${task.pull_requests.length} pull requests`
-              : pullRequest.title || undefined,
-          items: task.pull_requests.map((item) => ({
-            id: `${item.repo}#${item.number}`,
-            mark: <PullRequestMark number={item.number} state={item.state} bare />,
-            label: item.title || `Pull request ${item.number}`,
-            onSelect: () => void openExternalLink(item.url),
-          })),
-        }
-      : undefined,
     assignee: hidden.has("assignee") ? undefined : <TaskFace task={task} people={people} />,
     due: hidden.has("due") ? undefined : shortDue(task.due_on, !open),
     dueTone: tone === "overdue" ? "overdue" : tone === "soon" ? "soon" : undefined,

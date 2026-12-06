@@ -106,7 +106,6 @@ interface RegistryDocument {
   picks: RegistryPick[] | null;
   apps: unknown[];
   engines: unknown[];
-  speech: unknown;
   ignore: IgnoreTemplate[];
   listings: Partial<Record<ListingKind, Listing>>;
   published_at: string;
@@ -117,7 +116,6 @@ const first: RegistryDocument = {
   picks: [],
   apps: [],
   engines: [],
-  speech: null,
   ignore: [],
   listings: {},
   published_at: "",
@@ -150,6 +148,13 @@ export interface InstallPlaced {
   engine: string;
   how: "plugin" | "skills";
   skills: string[];
+  parts?: string[];
+  plugin?: string | null;
+}
+
+export interface KeyedLaunch {
+  command: string;
+  args: string[];
 }
 
 export interface InstallRecord {
@@ -192,7 +197,7 @@ export const registryInstalls = {
     invoke<string>("registry_bundle_text", { bundle, path: path ?? null }),
   sample: (file: RegistryFile) => invoke<ArrayBuffer>("registry_sample", { file }),
   mcpKeys: (server: string, values: [string, string][]) =>
-    invoke<string>("registry_mcp_keys", { server, values }),
+    invoke<KeyedLaunch | null>("registry_mcp_keys", { server, values }),
 };
 
 export const registryShards = {

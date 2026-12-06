@@ -61,3 +61,22 @@ fn a_folder_s_owner_is_the_github_account_its_origin_belongs_to() {
         ]
     );
 }
+
+#[test]
+fn owner_repo_parses_all_remote_shapes() {
+    assert_eq!(
+        github_owner_repo("https://github.com/owner/repo.git").as_deref(),
+        Some("owner/repo")
+    );
+    assert_eq!(
+        github_owner_repo("git@github.com:owner/repo.git").as_deref(),
+        Some("owner/repo")
+    );
+    assert_eq!(
+        github_owner_repo("ssh://git@github.com/owner/repo").as_deref(),
+        Some("owner/repo")
+    );
+    assert_eq!(github_owner_repo("https://gitlab.com/owner/repo.git"), None);
+    assert_eq!(github_owner_repo("https://github.com/owner"), None);
+    assert_eq!(github_owner_repo("https://github.com/a/b/c"), None);
+}

@@ -1,6 +1,5 @@
 import {
   FolderTree,
-  GitCompareArrows,
   GaugeCircle,
   Globe,
   BookOpenText,
@@ -29,7 +28,6 @@ const panels: [ContextPanelTab, string, LucideIcon][] = [
   ["goal", "Goal", Target],
   ["session", "Session", GaugeCircle],
   ["steps", "Steps", ListOrdered],
-  ["changes", "Changes", GitCompareArrows],
   ["files", "Files", FolderTree],
   ["terminal", "Terminal", SquareTerminal],
   ["memory", "Memory", BookOpenText],

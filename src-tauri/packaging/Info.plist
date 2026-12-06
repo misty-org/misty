@@ -3,9 +3,9 @@
 <plist version="1.0">
 <dict>
   <key>NSMicrophoneUsageDescription</key>
-  <string>Misty uses your microphone only while you dictate, talk to an agent, or capture something you started. It stops when you let go of the shortcut, stop the capture, or mute.</string>
+  <string>Misty uses your microphone only while you're in a call, or while a site you allowed uses it. It stops when you leave the call or mute.</string>
   <key>NSAudioCaptureUsageDescription</key>
-  <string>Misty hears other apps' sound only during a capture or screen recording you started, to turn it into notes. Misty's own sound is never included.</string>
+  <string>Misty hears other apps' sound only while you share your screen in a call, to send it with your screen. Misty's own sound is never included.</string>
   <key>NSCameraUsageDescription</key>
   <string>Misty uses your camera only after you approve a camera action, and stops capture when that action finishes.</string>
   <!-- Declares the misty: deep link (also configured for the deep-link plugin). -->

@@ -52,7 +52,7 @@ fn database() -> Connection {
 #[test]
 fn off_until_answered_and_a_no_stays_off() {
     let connection = database();
-    let scope = Permission::ScreenCapture.scope();
+    let scope = Permission::DesktopControl.scope();
     assert!(!read_answer(&connection, scope).unwrap());
     write_answer(&connection, scope, false).unwrap();
     assert!(!read_answer(&connection, scope).unwrap());

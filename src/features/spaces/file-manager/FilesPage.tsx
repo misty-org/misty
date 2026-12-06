@@ -23,6 +23,13 @@ export function FilesPage() {
         action={{ label: "Allow access", onClick: ask, disabled: asking }}
       />
     );
+  if (grant.status === "system")
+    return (
+      <EmptyState
+        title="Turn on Full Disk Access for Misty"
+        action={{ label: "Open System Settings", onClick: ask, disabled: asking }}
+      />
+    );
   const start: FilesPlace = { kind: "recent" };
   return <FilesBrowser granted start={start} />;
 }

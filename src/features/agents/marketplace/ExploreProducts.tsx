@@ -13,11 +13,9 @@ import type { McpEntry, PluginEntry } from "@/native/registry";
 
 import { AppSheet } from "./ExploreApps";
 import { EngineSheet } from "./ExploreEngines";
-import { SpeechSheet } from "./ExploreSpeechProducts";
-import { ModelSheet } from "./ExploreModelSheet";
 import { ToolSheet } from "./ExploreTools";
 import { InstalledSkillSheet } from "./InstalledSkillSheet";
-import { useReadyEngines, useSkillsHere } from "./explore_installs";
+import { engineNames, pluginWorksWith, supportedEngines, useSkillsHere } from "./explore_installs";
 import { HowToUse, SkillInstructions } from "./HowToUse";
 import { kindNames, rankText, useCategories } from "./explore_index";
 import type { ExploreItem, ListingItem } from "./explore_view";
@@ -35,8 +33,6 @@ export function ExploreSheet({
 }) {
   if (item.kind === "apps") return <AppSheet spaceId={spaceId} id={item.id} onClose={onClose} />;
   if (item.kind === "engines") return <EngineSheet id={item.id} onClose={onClose} />;
-  if (item.kind === "hearing") return <SpeechSheet id={item.id} onClose={onClose} />;
-  if (item.kind === "model") return <ModelSheet id={item.id} onClose={onClose} />;
   if (item.kind === "tool") return <ToolSheet id={item.id} onClose={onClose} />;
   if (item.kind === "skill-here") return <InstalledSkillSheet ids={item.ids} onClose={onClose} />;
   return <ListingSheet item={item as ListingItem} onClose={onClose} />;
@@ -73,22 +69,17 @@ function insideOf(plugin: PluginEntry | null) {
 function ListingSheet({ item, onClose }: { item: ListingItem; onClose: () => void }) {
   const categories = useCategories();
   const { entry, kind } = item;
-  const { action } = useListingAction(item);
+  const { action, dialog: choice } = useListingAction(item);
   const { uninstall, dialog } = useListingUninstall(item);
-  const engines = useReadyEngines();
   const skillHere = useSkillsHere().of(entry);
   const category = categories.find((one) => one.id === entry.category)?.name ?? entry.category;
   const server = kind === "mcps" ? (entry as McpEntry) : null;
   const plugin = kind === "plugins" ? (entry as PluginEntry) : null;
   const inside = insideOf(plugin);
-  const marks =
-    kind === "skills"
-      ? engines.filter((engine) => engine.skills)
-      : kind === "mcps"
-        ? engines.filter((engine) => engine.mcp)
-        : kind === "plugins"
-          ? engines.filter((engine) => engine.plugins || engine.skills)
-          : [];
+  const marks = (plugin ? pluginWorksWith(plugin.includes) : supportedEngines).map((id) => ({
+    id,
+    name: engineNames[id],
+  }));
   const version = server?.package?.version ?? entry.source?.commit.slice(0, 7);
   const facts: StoreFact[] = [
     ...(version ? [{ label: "Version", value: version }] : []),
@@ -116,7 +107,19 @@ function ListingSheet({ item, onClose }: { item: ListingItem; onClose: () => voi
       <Text as="p" size="body" wrap className="m-0">
         {entry.description || `A ${kindNames[kind].one} by ${entry.maker}.`}
       </Text>
-      {kind === "skills" || kind === "plugins" ? <HowToUse kind={kind} name={entry.name} /> : null}
+      {kind === "skills" || kind === "plugins" ? (
+        <HowToUse
+          kind={kind}
+          name={
+            skillHere?.directory ??
+            (entry.source && entry.source.path !== "."
+              ? entry.source.path.split("/").filter(Boolean).pop()
+              : undefined) ??
+            entry.name
+          }
+          engines={marks}
+        />
+      ) : null}
       {inside.length ? (
         <StoreSheetSection title="What's inside">
           <CatalogNames names={inside} />
@@ -164,6 +167,7 @@ function ListingSheet({ item, onClose }: { item: ListingItem; onClose: () => voi
         />
       </StoreSheetSection>
       {dialog}
+      {choice}
     </StoreSheet>
   );
 }

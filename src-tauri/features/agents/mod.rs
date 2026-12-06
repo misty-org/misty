@@ -293,12 +293,12 @@ pub(crate) fn validation_error(message: &str) -> rusqlite::Error {
 }
 
 pub mod connected_apps;
-#[cfg(desktop)]
-pub mod cursor;
 pub mod desktop_control;
 #[cfg(desktop)]
 pub mod keep_awake;
 pub mod live_pages_memory;
+#[cfg(target_os = "macos")]
+pub(crate) mod macos_screen;
 pub mod models;
 pub mod run_control;
 pub mod screen_context;
@@ -306,5 +306,4 @@ pub mod shell;
 #[cfg(test)]
 #[allow(clippy::disallowed_methods, clippy::disallowed_types)]
 mod tests;
-pub mod tutor_links;
 pub mod window_control;

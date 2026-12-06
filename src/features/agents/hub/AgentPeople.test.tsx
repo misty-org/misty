@@ -55,13 +55,6 @@ vi.mock("@/features/agents/personal/save_agent", () => ({
   saveAgent: mocks.save,
   updateAgent: mocks.update,
 }));
-vi.mock("@/features/agents/personal/AgentVoicePicker", () => ({
-  AgentVoicePicker: ({ onChange }: { onChange: (voice: string) => void }) => (
-    <button type="button" onClick={() => onChange("qwen-ryan")}>
-      Ryan
-    </button>
-  ),
-}));
 vi.mock("./agents_hub_store", () => ({ openAgentsHub: mocks.openHub, openAgentsPage: vi.fn() }));
 vi.mock("@/shared/lib/open_route", () => ({ requestOpenRoute: mocks.openRoute }));
 
@@ -90,7 +83,6 @@ const agent = (over: Record<string, unknown>) =>
     name: "Scout",
     engine: "claude",
     enabled: true,
-    voice: "",
     ...over,
   }) as never;
 
@@ -162,18 +154,6 @@ describe("agent people", () => {
     );
   });
 
-  it("changes an agent's voice and says when that fails", async () => {
-    mocks.update.mockRejectedValueOnce(new Error("Voice not found"));
-    ui(<AgentPersonRows agents={[agent({})]} />);
-    fireEvent.contextMenu(screen.getByText("Scout"));
-    fireEvent.click(await screen.findByRole("menuitem", { name: "Voice" }));
-    const dialog = await screen.findByRole("dialog", { name: "Scout’s voice" });
-    fireEvent.click(within(dialog).getByRole("button", { name: "Ryan" }));
-    expect(await within(dialog).findByText("Voice not found")).toBeTruthy();
-    fireEvent.click(within(dialog).getByRole("button", { name: "Done" }));
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-  });
-
   it("deletes an agent with its chats after asking", async () => {
     useMistyStore.setState({
       conversations: [
@@ -206,12 +186,10 @@ describe("agent people", () => {
     expect(within(dialog).getByRole("combobox", { name: "Engine" }).textContent).toContain(
       "Claude Code",
     );
-    fireEvent.click(within(dialog).getByRole("button", { name: "Ryan" }));
     fireEvent.click(within(dialog).getByRole("button", { name: "Create agent" }));
     await waitFor(() => expect(mocks.save).toHaveBeenCalled());
-    const input = mocks.save.mock.calls[0]![0] as { name: string; engine: string; voice: string };
+    const input = mocks.save.mock.calls[0]![0] as { name: string; engine: string };
     expect(input.engine).toBe("claude");
-    expect(input.voice).toBe("qwen-ryan");
     expect(input.name.length).toBeGreaterThan(0);
     expect(mocks.save.mock.calls[0]![2]).toEqual({ spaceId: "s1" });
     expect(mocks.openRoute).toHaveBeenCalledWith("/agents?agent=made");

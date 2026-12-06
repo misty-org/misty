@@ -58,13 +58,6 @@ vi.mock("@/shared/platform/native_invoke", () => ({
         };
       case "direct_apps_list":
         return [];
-      case "speech_catalog":
-        return {
-          hearing: [],
-          supportInstalled: false,
-          machine: { memoryMb: 16_000, cores: 8, appleSilicon: true, diskFreeMb: null },
-          installing: [],
-        };
       case "engines_list":
         return ["claude", "codex", "grok", "agy"].map((id) => ({
           id,

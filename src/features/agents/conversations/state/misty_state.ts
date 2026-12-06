@@ -1,4 +1,3 @@
-import type { DisplayCapture } from "@/features/agents/tutor/cursor/protocol";
 import type { ThinkingMode } from "@/features/agents/runs/jobs/thinking_mode";
 import type {
   AiInvocationDeviceContext,
@@ -65,20 +64,14 @@ export interface MistyState {
       conversationId: string;
       context: GlobalAiContextRef[];
     },
-    companion?: {
+    options?: {
       executionMode: "user" | "agent";
-      turn?: number;
-      interactionMode?: "team" | "auto";
-      cursor?: boolean;
       idempotencyKey?: string;
       permissionMode?: "ask" | "auto" | "bypass";
-      displayCaptures?: DisplayCapture[];
       capture?: AiCaptureAttachment;
       continuation?: boolean;
-      collaborationMode?: "teach" | "act";
-      spaceId?: string;
+      collaborationMode?: "act";
       openScreen?: boolean;
-      shown?: string;
     },
   ) => Promise<void>;
 }

@@ -29,7 +29,6 @@ if (window === window.top) {
     context.fillRect(0, 0, 1, 1);
     const stack = document.elementsFromPoint(Math.max(0, innerWidth - 24), innerHeight / 2);
     for (const element of stack.reverse()) {
-      if (element.closest('#misty-native-companion')) continue;
       context.fillStyle = getComputedStyle(element).backgroundColor;
       context.fillRect(0, 0, 1, 1);
     }

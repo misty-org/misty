@@ -186,3 +186,56 @@ fn migration_20_removes_only_the_coding_preferences() {
         (3, r#"{not json "coding_default_tool""#.into())
     );
 }
+
+#[test]
+fn the_fresh_start_drops_chats_with_no_branch_and_the_old_folder_tables() {
+    let at = MIGRATIONS
+        .iter()
+        .position(|sql| sql.contains("CREATE TEMP TABLE old_chats"))
+        .unwrap();
+    let mut connection = Connection::open_in_memory().unwrap();
+    for sql in &MIGRATIONS[..at] {
+        connection.execute_batch(sql).unwrap();
+    }
+    connection
+        .execute_batch(&format!(
+            "PRAGMA user_version = {at};
+             INSERT INTO agent_chats (account, kind, id, document, updated_at) VALUES
+                 ('ana', 'conversation', 'old', '{{}}', 0),
+                 ('ana', 'conversation', 'new', '{{}}', 0),
+                 ('ana', 'agent', 'juno', '{{}}', 0);
+             INSERT INTO agent_chat_messages (account, conversation, seq, id, document) VALUES
+                 ('ana', 'old', 1, 'm1', '{{}}'), ('ana', 'new', 1, 'm2', '{{}}');
+             INSERT INTO project_chat_branches (account, conversation, project_id, branch, mode, folder)
+                 VALUES ('ana', 'new', 'p1', 'ana/b1', 'direct', '/work/p1');"
+        ))
+        .unwrap();
+    migrate(&mut connection).unwrap();
+    let ids = |sql: &str| -> Vec<String> {
+        connection
+            .prepare(sql)
+            .unwrap()
+            .query_map([], |row| row.get(0))
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap()
+    };
+    assert_eq!(
+        ids("SELECT id FROM agent_chats ORDER BY id"),
+        ["juno", "new"]
+    );
+    assert_eq!(ids("SELECT id FROM agent_chat_messages"), ["m2"]);
+    for table in [
+        "chat_folders",
+        "agent_folders",
+        "project_clones",
+        "chat_projects",
+        "multirun_worktrees",
+    ] {
+        assert!(connection
+            .prepare(&format!("SELECT 1 FROM {table}"))
+            .is_err());
+    }
+    assert!(connection.prepare("SELECT 1 FROM project_folders").is_ok());
+    assert!(connection.prepare("SELECT 1 FROM projects_home").is_ok());
+}

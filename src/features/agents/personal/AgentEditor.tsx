@@ -14,7 +14,8 @@ import {
 import { useEffect, useState } from "react";
 import { AgentFacePicker } from "./AgentFacePicker";
 import { AgentSpaceRow, useAgentHomeSpace } from "./AgentSpaceField";
-import { AgentVoiceRow } from "./AgentVoicePicker";
+import { AgentWakeRow } from "./AgentWakeRow";
+import { useUserStore } from "@/features/account/core";
 import { AgentKitRows } from "@/features/agents/kit/AgentKitRows";
 import { kitOf } from "@/features/agents/kit/agent_kit";
 
@@ -37,7 +38,6 @@ function draftOf(profile: AgentProfileInput): AgentProfileInput {
     instructions: profile.instructions,
     icon: profile.icon,
     avatar: profile.avatar,
-    voice: profile.voice,
     reasoning_effort: profile.reasoning_effort,
     enabled: profile.enabled,
     engine: profile.engine,
@@ -67,6 +67,8 @@ export function AgentEditor({
   const { confirm, dialog } = useConfirmDelete();
   const home = useAgentHomeSpace(profile);
   const readOnly = profile?.can_edit === false;
+  const me = useUserStore((state) => state.me?.id ?? "");
+  const wakes = Boolean(profile?.project_id && profile.space_id && profile.revision && me && profile.owner_user_id === me);
   const managed = Boolean(profile?.system_managed);
   const sharedSpace = home?.space && !home.personal ? home.space.name : "";
   const dirty = JSON.stringify(draft) !== JSON.stringify(baseline);
@@ -160,19 +162,14 @@ export function AgentEditor({
               />
             </SettingsSection>
           )}
-          {managed ? null : (
-            <SettingsSection title="Voice">
-              <AgentVoiceRow
-                name={draft.name}
-                voice={draft.voice}
-                disabled={busy || readOnly}
-                onChange={(voice) => update("voice", voice)}
-              />
-            </SettingsSection>
-          )}
           {profile ? (
             <SettingsSection title="Space">
               <AgentSpaceRow agent={profile} />
+            </SettingsSection>
+          ) : null}
+          {profile && wakes ? (
+            <SettingsSection title="Inbox">
+              <AgentWakeRow agent={profile} />
             </SettingsSection>
           ) : null}
         </RowGroupStack>

@@ -108,7 +108,6 @@ export type ContentHit = {
     | { kind: "disk"; entry: FileEntry }
     | { kind: "source"; source: string; writable: boolean; stat: SourceStat };
   snippet: string;
-  atMs?: number;
   score: number;
 };
 
@@ -232,12 +231,6 @@ export const sourcesAPI = {
     ),
   media: (id: string, path: string) => invoke<Media | null>("sources_media", { id, path }),
   byDate: (id: string) => invoke<SourceStat[]>("sources_by_date", { id }),
-  transcribe: (id: string, path: string) => invoke<void>("sources_transcribe", { id, path }),
-  transcript: (id: string, path: string) =>
-    invoke<{ start: number; end: number; text: string }[] | null>("sources_transcript", {
-      id,
-      path,
-    }),
   setTags: (id: string, paths: string[], tags: FinderTag[]) =>
     invoke<void>("sources_set_tags", { id, paths, tags }),
   tagged: (name: string) => invoke<TaggedSourceItem[]>("sources_tagged", { name }),
@@ -262,11 +255,6 @@ export const sourcesAPI = {
     ),
   trash: (id: string, paths: string[]) =>
     invoke<{ path: string; error: string }[]>("sources_trash", { id, paths }),
-  transcribed: (paths: string[]) => invoke<string[]>("sources_transcribed", { paths }),
-  pictureLabels: (path: string, source?: string) =>
-    invoke<string[]>("sources_picture_labels", { path, source: source ?? null }),
-  meaning: (query: string, source: string | null, limit = 30) =>
-    invoke<ContentHit[]>("sources_meaning_search", { query, source, limit }),
   search: (query: string, where: { folder?: string; source?: string; path?: string }, limit = 50) =>
     invoke<ContentHit[]>("sources_search", {
       query,

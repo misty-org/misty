@@ -1,5 +1,4 @@
 import {
-  GraduationCap,
   MessagesSquare,
   Galaxy,
   Plus,
@@ -23,7 +22,6 @@ import {
   askInNewChat,
   messageSearchText,
   requestChatFind,
-  useLessonStore,
   useMistyStore,
   defaultAgentOf,
   usePersonalAgentsStore,
@@ -94,7 +92,6 @@ export function useSearchHits(context: SearchContext): SearchResults {
   const base = spaceId ? `/spaces/${encodeURIComponent(spaceId)}` : "";
   const agents = usePersonalAgentsStore((state) => state.agents);
   const conversations = useMistyStore((state) => state.conversations);
-  const lessons = useLessonStore((state) => state.lessons);
   const gallery = useSpaceGallery(spaceId, user?.id ?? "");
   const commands = useCommands();
   const uses = useSearchUses((state) => state.uses);
@@ -205,7 +202,6 @@ export function useSearchHits(context: SearchContext): SearchResults {
 
     for (const chat of conversations) {
       if (!chat.messages.length || chat.place) continue;
-      if (lessons[chat.id]) continue;
       const agent = agentOf(chat.agentId);
       if (!agent) continue;
       const title = chat.title || "New conversation";
@@ -282,25 +278,6 @@ export function useSearchHits(context: SearchContext): SearchResults {
         });
       }
 
-    for (const lesson of Object.values(lessons)) {
-      const chat = conversations.find((c) => c.id === lesson.id);
-      const agent = agentOf(lesson.agentId ?? chat?.agentId);
-      if (!chat || !agent) continue;
-      const match = typed ? fieldScore(words, lesson.title, lesson.goal) : 0;
-      if (typed && !match) continue;
-      hits.push({
-        id: `lesson:${lesson.id}`,
-        kind: "learn",
-        group: "Lessons",
-        title: lesson.title,
-        detail: "Lesson",
-        icon: icon(GraduationCap),
-        updatedAt: lesson.updatedAt,
-        match,
-        open: () => openRoute(agentChatRoute(agent.id, lesson.id)),
-      });
-    }
-
     for (const item of gallery.items) {
       const match = typed ? fieldScore(words, item.title, item.excerpt) : 0;
       if (typed && !match) continue;
@@ -359,7 +336,6 @@ export function useSearchHits(context: SearchContext): SearchResults {
     openIn,
     commands,
     conversations,
-    lessons,
     gallery.items,
     agents,
     agentOf,

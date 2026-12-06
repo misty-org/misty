@@ -1,6 +1,6 @@
 //! The one link between Misty and its `misty-agents` worker: numbered channels over the worker's
 //! stdin and stdout, each a byte stream of its own in both directions. Misty opens a channel for
-//! each model it loads, for hearing and for each page or document it reads, and the worker serves
+//! each page or document it reads, and the worker serves
 //! each on a thread of its own. A channel lasts while both ends hold it: dropping one end closes it
 //! for the other, and the worker ending closes every channel.
 //!
@@ -22,8 +22,6 @@ const CLOSE: u8 = 4;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Service {
-    Models,
-    Hearing,
     ReadPage,
     ReadDocument,
     DocumentText,
@@ -33,8 +31,6 @@ pub enum Service {
 impl Service {
     fn code(self) -> u8 {
         match self {
-            Self::Models => 1,
-            Self::Hearing => 2,
             Self::ReadPage => 3,
             Self::ReadDocument => 4,
             Self::DocumentText => 5,
@@ -44,8 +40,6 @@ impl Service {
 
     fn from_code(code: u8) -> Option<Self> {
         Some(match code {
-            1 => Self::Models,
-            2 => Self::Hearing,
             3 => Self::ReadPage,
             4 => Self::ReadDocument,
             5 => Self::DocumentText,
@@ -400,7 +394,7 @@ mod tests {
         let (to_worker_misty, _to_worker_worker) = pair();
         let (from_worker_worker, from_worker_misty) = pair();
         let link = Link::new(to_worker_misty, from_worker_misty, || {}).unwrap();
-        let (mut reader, _writer) = link.open(Service::Models, Priority::Interactive).unwrap();
+        let (mut reader, _writer) = link.open(Service::ReadPage, Priority::Interactive).unwrap();
         drop(from_worker_worker);
         let mut rest = Vec::new();
         reader.read_to_end(&mut rest).unwrap();

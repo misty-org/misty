@@ -13,7 +13,6 @@ vi.mock("@/features/spaces", async (original) => ({
   useSpaceConversations: () => ({ conversations: [] }),
 }));
 vi.mock("./calls/voice_channels", () => ({ joinVoiceChannel: vi.fn() }));
-vi.mock("./calls/agent_call_store", () => ({ useAnyCall: () => false }));
 vi.mock("./calls/call_store", async (original) => ({
   ...(await original<object>()),
   useCallsAvailable: () => true,

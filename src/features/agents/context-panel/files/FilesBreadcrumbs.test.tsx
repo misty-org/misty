@@ -32,15 +32,14 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("FilesBreadcrumbs", () => {
-  it("shows only the picker at the folder's root", () => {
-    render(<FilesBreadcrumbs folder="/repo" picker={<span>Picker</span>} />);
-    expect(screen.getByText("Picker")).toBeTruthy();
-    expect(screen.queryAllByRole("button")).toHaveLength(0);
+  it("shows only the folder's name at its root", () => {
+    render(<FilesBreadcrumbs folder="/repo" />);
+    expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual(["repo"]);
   });
 
   it("shows the open file's folders, folding all but the nearest two", async () => {
     useFilesStore.setState({ activeFilePath: "/repo/a/b/c/d/file.ts" });
-    render(<FilesBreadcrumbs folder="/repo" picker={null} />);
+    render(<FilesBreadcrumbs folder="/repo" />);
     expect(screen.getByText("file.ts")).toBeTruthy();
     expect(screen.getByRole("button", { name: "c" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "d" }));
@@ -57,7 +56,7 @@ describe("FilesBreadcrumbs", () => {
 
   it("marks a picked folder as where you are", () => {
     useFilesStore.setState({ selectedPath: "/repo/src", selectedIsDir: true });
-    render(<FilesBreadcrumbs folder="/repo" picker={null} />);
+    render(<FilesBreadcrumbs folder="/repo" />);
     expect(screen.getByRole("button", { name: "src" }).getAttribute("aria-current")).toBe(
       "location",
     );
@@ -65,7 +64,7 @@ describe("FilesBreadcrumbs", () => {
 
   it("ignores a selection from another folder", () => {
     useFilesStore.setState({ root: "/other", selectedPath: "/other/x.ts" });
-    render(<FilesBreadcrumbs folder="/repo" picker={null} />);
+    render(<FilesBreadcrumbs folder="/repo" />);
     expect(screen.queryByText("x.ts")).toBeNull();
   });
 });

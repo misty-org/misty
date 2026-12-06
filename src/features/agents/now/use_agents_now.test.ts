@@ -5,7 +5,7 @@ const mocks = vi.hoisted(() => ({
   activity: vi.fn(),
   load: vi.fn(async () => undefined),
   runEvents: [] as Array<() => void>,
-  folders: [{ path: "/repo" }] as Array<{ path: string }> | undefined,
+  folders: { c1: { path: "/repo", kind: "branch" } } as Record<string, { path: string; kind: string }>,
 }));
 
 vi.mock("@/features/agents/agents_runtime", () => ({ runtimeAiAPI: { activity: mocks.activity } }));
@@ -27,7 +27,8 @@ vi.mock("@/features/agents/runs/local-run/local_run_events", () => ({
   },
 }));
 vi.mock("@/features/agents/shared-folders/chat_folder", () => ({
-  useProjectFolders: () => mocks.folders,
+  useChatFolders: (select: (state: { byConversation: typeof mocks.folders }) => unknown) =>
+    select({ byConversation: mocks.folders }),
 }));
 
 import { clearCachedResources } from "@/api/cache/cached_resource";
@@ -68,7 +69,7 @@ const entry = (over: Record<string, unknown>) => ({
 
 beforeEach(() => {
   mocks.runEvents.length = 0;
-  mocks.folders = [{ path: "/repo" }];
+  mocks.folders = { c1: { path: "/repo", kind: "branch" } };
   mocks.activity.mockReset();
   useRunWork.setState({ runs: {} });
   usePersonalAgentsStore.setState({

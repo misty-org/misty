@@ -161,7 +161,7 @@ async fn commands_for_an_engine_with_no_adapter_are_refused() {
 }
 
 #[tokio::test]
-async fn resuming_a_session_keeps_it_only_in_a_linked_folder_and_clearing_forgets_it() {
+async fn resuming_a_session_keeps_it_only_in_the_chats_branch_folder_and_clearing_forgets_it() {
     let fixture = Fixture::new();
     let db = fixture.db();
     let state = || fixture.app.state::<MistyRuntime>();
@@ -177,9 +177,9 @@ async fn resuming_a_session_keeps_it_only_in_a_linked_folder_and_clearing_forget
         )
     };
     resume(fixture.folder(), "s-1").await.unwrap();
-    assert_eq!(store::chat_session(&db, "acct", "chat"), None, "not linked");
+    assert_eq!(store::chat_session(&db, "acct", "chat"), None, "no branch");
 
-    store::add_project(&db, "acct", &fixture.folder()).unwrap();
+    record_branch(&db, "chat", &fixture.folder());
     let gone = fixture.folder.join("gone").to_string_lossy().into_owned();
     resume(gone, "s-0").await.unwrap();
     assert_eq!(store::chat_session(&db, "acct", "chat"), None, "no folder");
@@ -188,10 +188,6 @@ async fn resuming_a_session_keeps_it_only_in_a_linked_folder_and_clearing_forget
     assert_eq!(
         store::chat_session(&db, "acct", "chat"),
         Some(("codex".into(), "s-1".into()))
-    );
-    assert_eq!(
-        store::chat_folder(&db, "acct", "chat"),
-        Some((fixture.folder(), "project".into()))
     );
     assert_eq!(
         store::session(&db, "acct", "chat", "codex", &fixture.folder()).as_deref(),
@@ -210,7 +206,7 @@ async fn resuming_a_session_keeps_it_only_in_a_linked_folder_and_clearing_forget
 }
 
 #[tokio::test]
-async fn a_thread_branches_natively_only_from_a_project_chat_with_a_codex_session() {
+async fn a_thread_shares_its_chats_branch_and_forks_natively_only_with_a_codex_session() {
     let fixture = Fixture::new();
     let db = fixture.db();
     let state = || fixture.app.state::<MistyRuntime>();
@@ -229,16 +225,26 @@ async fn a_thread_branches_natively_only_from_a_project_chat_with_a_codex_sessio
         "A thread needs a conversation of its own."
     );
     assert!(branch("chat").await.is_err());
-    assert!(!branch("thread").await.unwrap().native, "no chat folder");
+    assert!(!branch("thread").await.unwrap().native, "no branch");
+    assert!(crate::engines::chat_folder::current(&db, "acct", "thread").is_none());
 
-    store::set_chat_folder(&db, "acct", "chat", &fixture.folder(), "scratch").unwrap();
-    store::keep_session(&db, "acct", "chat", "codex", &fixture.folder(), "s-1").unwrap();
-    assert!(!branch("thread").await.unwrap().native, "not a project");
-
-    store::set_chat_folder(&db, "acct", "chat", &fixture.folder(), "project").unwrap();
-    store::forget_session(&db, "acct", "chat").unwrap();
+    record_branch(&db, "chat", &fixture.folder());
     assert!(!branch("thread").await.unwrap().native, "no codex session");
-    assert_eq!(store::chat_folder(&db, "acct", "thread"), None);
+    assert_eq!(
+        crate::engines::chat_folder::current(&db, "acct", "thread"),
+        Some(std::path::PathBuf::from(fixture.folder()))
+    );
+}
+
+fn record_branch(db: &database::store::Store, conversation: &str, folder: &str) {
+    db.connect()
+        .unwrap()
+        .execute(
+            "INSERT INTO project_chat_branches (account, conversation, project_id, branch, mode, folder)
+             VALUES ('acct', ?1, 'p1', 'acct/b1', 'direct', ?2)",
+            [conversation, folder],
+        )
+        .unwrap();
 }
 
 #[tokio::test]

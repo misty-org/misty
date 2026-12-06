@@ -1,6 +1,6 @@
 // Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong).
 import { memo, useEffect, useMemo, useState, type ReactNode } from "react";
-import { ListChecks, Network, Pencil } from "lucide-react";
+import { ListChecks, Network } from "lucide-react";
 import {
   Pressable,
   StepDot,
@@ -15,30 +15,11 @@ import { useCollaborationStore } from "@/features/agents/plans/store";
 import type { ChecklistItem } from "@/features/agents/plans/plan_types";
 import type { AgentSubagent } from "@/features/agents/runs/invocations/invocation_types";
 import type { GlobalAiMessage } from "@/features/agents/conversations/state/conversation_types";
-import { RollingStat } from "./RollingStat";
-import { createEditedFilesBuilder, latestReply, type EditedFile } from "./run_status";
+import { latestReply } from "./run_status";
 
-type SectionId = "todo" | "subagent" | "files";
+type SectionId = "todo" | "subagent";
 
 const EMPTY: GlobalAiMessage[] = [];
-
-function baseName(path: string): string {
-  const trimmed = path.replace(/[/\\]+$/, "");
-  return trimmed.slice(Math.max(trimmed.lastIndexOf("/"), trimmed.lastIndexOf("\\")) + 1);
-}
-
-function LineStats({ additions, deletions }: { additions: number; deletions: number }) {
-  return (
-    <span className="inline-flex gap-1 tabular-nums">
-      <Text bare tone="added">
-        <RollingStat prefix="+" value={additions} />
-      </Text>
-      <Text bare tone="removed">
-        <RollingStat prefix="−" value={deletions} />
-      </Text>
-    </span>
-  );
-}
 
 function Pill(props: {
   selected: boolean;
@@ -144,25 +125,6 @@ function SubagentRows({ subagents }: { subagents: AgentSubagent[] }) {
   );
 }
 
-function FileRows({ files }: { files: EditedFile[] }) {
-  return (
-    <ul className={rowsClass}>
-      {files.map((file) => (
-        <Tooltip key={file.path} content={file.path}>
-          <li className={rowClass}>
-            <Text tone="default" className="flex-1">
-              {baseName(file.path)}
-            </Text>
-            {file.stat ? (
-              <LineStats additions={file.stat.additions} deletions={file.stat.deletions} />
-            ) : null}
-          </li>
-        </Tooltip>
-      ))}
-    </ul>
-  );
-}
-
 export const RunStatusStrip = memo(function RunStatusStrip({
   conversationId,
   messages = EMPTY,
@@ -172,8 +134,6 @@ export const RunStatusStrip = memo(function RunStatusStrip({
 }) {
   const reply = latestReply(messages);
   const live = reply?.state === "pending" || reply?.state === "streaming";
-  const buildFiles = useMemo(createEditedFilesBuilder, [conversationId]);
-  const { files, total } = useMemo(() => buildFiles(messages), [buildFiles, messages]);
   const collaboration = useCollaborationStore((state) =>
     conversationId ? state.byConversation[conversationId] : undefined,
   );
@@ -190,7 +150,6 @@ export const RunStatusStrip = memo(function RunStatusStrip({
   const sizes: Record<SectionId, number> = {
     todo: todos.length,
     subagent: subagents.length,
-    files: files.length,
   };
   if (section && sizes[section] === 0) setSection(null);
   useEffect(() => {
@@ -201,7 +160,7 @@ export const RunStatusStrip = memo(function RunStatusStrip({
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [section]);
-  if (!todos.length && !subagents.length && !files.length) return null;
+  if (!todos.length && !subagents.length) return null;
   const toggle = (id: SectionId) => setSection((current) => (current === id ? null : id));
   const todosDone = todos.filter((item) => item.status === "done" || item.status === "skipped");
   const childrenDone = subagents.filter((child) => child.state === "completed");
@@ -228,7 +187,6 @@ export const RunStatusStrip = memo(function RunStatusStrip({
             <Text bare as="div" size="meta">
               {section === "todo" && <TodoRows items={todos} live={live} />}
               {section === "subagent" && <SubagentRows subagents={subagents} />}
-              {section === "files" && <FileRows files={files} />}
             </Text>
           </Surface>
         </div>
@@ -260,17 +218,6 @@ export const RunStatusStrip = memo(function RunStatusStrip({
               count={`${childrenDone.length}/${subagents.length}`}
               icon={<Network aria-hidden="true" />}
               onClick={() => toggle("subagent")}
-            />
-          )}
-          {files.length > 0 && (
-            <Pill
-              selected={section === "files"}
-              label={files.length === 1 ? "1 file edited" : `${files.length} files edited`}
-              icon={<Pencil aria-hidden="true" />}
-              stats={
-                total ? <LineStats additions={total.additions} deletions={total.deletions} /> : null
-              }
-              onClick={() => toggle("files")}
             />
           )}
         </Text>

@@ -115,8 +115,8 @@ fn codex_puts_the_name_first_and_takes_no_headers() {
 #[test]
 fn a_bad_name_engine_command_address_or_key_is_refused() {
     assert_eq!(
-        refused(&request("grok", "x", stdio("a", &[]))),
-        "This agent can't add servers from Misty."
+        refused(&request("opencode", "x", stdio("a", &[]))),
+        "This engine can't add servers from Misty."
     );
     for name in ["", "-x", "has space", "dot.name", &"a".repeat(65)] {
         assert_eq!(
@@ -160,8 +160,8 @@ fn removing_names_the_scope_claude_needs() {
         ("codex", vec!["mcp", "remove", "files"])
     );
     assert_eq!(
-        remove_command("grok", "x").unwrap_err().message,
-        "This agent can't remove servers from Misty."
+        remove_command("opencode", "x").unwrap_err().message,
+        "This engine can't remove servers from Misty."
     );
     assert_eq!(
         remove_command("claude", "a/b").unwrap_err().message,
@@ -172,6 +172,39 @@ fn removing_names_the_scope_claude_needs() {
             .unwrap_err()
             .message,
         "Misty's own server is managed by Misty."
+    );
+}
+
+#[test]
+fn grok_and_antigravity_add_through_their_own_mcp_add() {
+    let mut local = request("grok", "files", stdio("npx", &["-y", "pkg"]));
+    local.env = vec![("KEY".into(), "1".into())];
+    assert_eq!(
+        add_command(&local).unwrap().1,
+        ["mcp", "add", "--scope", "user", "--env", "KEY=1", "files", "--", "npx", "-y", "pkg"]
+    );
+    let mut remote = request("agy", "docs", http("https://docs.test/mcp"));
+    remote.headers = vec![("Authorization".into(), "Bearer x".into())];
+    assert_eq!(
+        add_command(&remote).unwrap().1,
+        [
+            "mcp",
+            "add",
+            "--header",
+            "Authorization: Bearer x",
+            "--type",
+            "http",
+            "docs",
+            "https://docs.test/mcp"
+        ]
+    );
+    assert_eq!(
+        remove_command("grok", "files").unwrap(),
+        ("grok", vec!["mcp", "remove", "--scope", "user", "files"])
+    );
+    assert_eq!(
+        remove_command("agy", "docs").unwrap(),
+        ("agy", vec!["mcp", "remove", "docs"])
     );
 }
 

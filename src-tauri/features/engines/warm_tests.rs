@@ -61,13 +61,13 @@ fn warm(name: &'static str, log: &Log) -> Warm<Probe> {
 #[tokio::test]
 async fn a_parked_session_is_taken_back_only_with_the_same_settings() {
     let (pool, log) = (pool(), Log::default());
-    pool.park("k".into(), PathBuf::from("/w"), 7, warm("a", &log));
+    pool.park("k".into(), 7, warm("a", &log));
     let taken = pool.take("k", 7).expect("the same settings take it back");
     assert_eq!(taken.item.name, "a");
     assert!(pool.take("k", 7).is_none(), "taken once");
     assert!(log.said().is_empty());
 
-    pool.park("k".into(), PathBuf::from("/w"), 7, warm("b", &log));
+    pool.park("k".into(), 7, warm("b", &log));
     assert!(pool.take("k", 8).is_none(), "other settings start afresh");
     assert_eq!(log.said(), ["retire b 0"]);
     assert!(pool.take("k", 7).is_none(), "the mismatched one is gone");
@@ -77,8 +77,8 @@ async fn a_parked_session_is_taken_back_only_with_the_same_settings() {
 #[tokio::test]
 async fn parking_the_same_session_again_retires_the_older_one() {
     let (pool, log) = (pool(), Log::default());
-    pool.park("k".into(), PathBuf::from("/w"), 1, warm("old", &log));
-    pool.park("k".into(), PathBuf::from("/w"), 1, warm("new", &log));
+    pool.park("k".into(), 1, warm("old", &log));
+    pool.park("k".into(), 1, warm("new", &log));
     assert_eq!(log.said(), ["retire old 0"]);
     assert_eq!(pool.take("k", 1).unwrap().item.name, "new");
 }
@@ -88,7 +88,7 @@ async fn past_the_limit_the_oldest_is_retired_first() {
     let (pool, log) = (pool(), Log::default());
     let names = ["s0", "s1", "s2", "s3", "s4", "s5", "s6", "s7"];
     for name in names {
-        pool.park(name.into(), PathBuf::from("/w"), 1, warm(name, &log));
+        pool.park(name.into(), 1, warm(name, &log));
         tokio::time::advance(Duration::from_millis(5)).await;
     }
     let over = names.len() - WARM_MAX;
@@ -105,8 +105,8 @@ async fn past_the_limit_the_oldest_is_retired_first() {
 #[tokio::test(start_paused = true)]
 async fn an_idle_session_is_retired_after_the_idle_time_unless_taken() {
     let (pool, log) = (pool(), Log::default());
-    pool.park("idle".into(), PathBuf::from("/w"), 1, warm("idle", &log));
-    pool.park("used".into(), PathBuf::from("/w"), 1, warm("used", &log));
+    pool.park("idle".into(), 1, warm("idle", &log));
+    pool.park("used".into(), 1, warm("used", &log));
     run_timers().await;
     tokio::time::advance(WARM_IDLE - Duration::from_secs(1)).await;
     run_timers().await;
@@ -124,11 +124,11 @@ async fn an_idle_session_is_retired_after_the_idle_time_unless_taken() {
 #[tokio::test(start_paused = true)]
 async fn a_reparked_session_keeps_its_own_idle_clock() {
     let (pool, log) = (pool(), Log::default());
-    pool.park("k".into(), PathBuf::from("/w"), 1, warm("first", &log));
+    pool.park("k".into(), 1, warm("first", &log));
     run_timers().await;
     tokio::time::advance(WARM_IDLE / 2).await;
     let first = pool.take("k", 1).unwrap();
-    pool.park("k".into(), PathBuf::from("/w"), 1, first);
+    pool.park("k".into(), 1, first);
     run_timers().await;
     tokio::time::advance(WARM_IDLE / 2 + Duration::from_secs(1)).await;
     run_timers().await;
@@ -142,11 +142,11 @@ async fn a_reparked_session_keeps_its_own_idle_clock() {
 #[tokio::test(start_paused = true)]
 async fn a_reparked_session_is_retired_on_its_own_idle_time() {
     let (pool, log) = (pool(), Log::default());
-    pool.park("k".into(), PathBuf::from("/w"), 1, warm("again", &log));
+    pool.park("k".into(), 1, warm("again", &log));
     run_timers().await;
     tokio::time::advance(WARM_IDLE / 2).await;
     let again = pool.take("k", 1).unwrap();
-    pool.park("k".into(), PathBuf::from("/w"), 1, again);
+    pool.park("k".into(), 1, again);
     run_timers().await;
     tokio::time::advance(WARM_IDLE).await;
     run_timers().await;
@@ -154,26 +154,12 @@ async fn a_reparked_session_is_retired_on_its_own_idle_time() {
 }
 
 #[tokio::test]
-async fn retiring_a_folder_retires_only_the_sessions_working_there() {
-    let (pool, log) = (pool(), Log::default());
-    pool.park("a".into(), PathBuf::from("/one"), 1, warm("a", &log));
-    pool.park("b".into(), PathBuf::from("/two"), 1, warm("b", &log));
-    pool.park("c".into(), PathBuf::from("/one"), 1, warm("c", &log));
-    pool.retire_in(Path::new("/one"));
-    let mut said = log.said();
-    said.sort();
-    assert_eq!(said, ["retire a 0", "retire c 0"]);
-    assert!(pool.take("b", 1).is_some());
-    assert!(pool.take("a", 1).is_none());
-}
-
-#[tokio::test]
 async fn kill_all_kills_every_session_at_once_with_its_files() {
     let (pool, log) = (pool(), Log::default());
     let mut held = warm("a", &log);
     held.cleanup = vec![PathBuf::from("/x"), PathBuf::from("/y")];
-    pool.park("a".into(), PathBuf::from("/w"), 1, held);
-    pool.park("b".into(), PathBuf::from("/w"), 1, warm("b", &log));
+    pool.park("a".into(), 1, held);
+    pool.park("b".into(), 1, warm("b", &log));
     pool.kill_all();
     let mut said = log.said();
     said.sort();
@@ -329,19 +315,12 @@ async fn an_acp_session_after_an_unclean_turn_or_a_dead_child_is_retired() {
     assert!(!staged.exists(), "retiring removes its staged files");
     assert!(take_acp(&core, &req, Some(3)).is_none());
 
-    park_acp(&core, &req, Some(4), true, warm_acp(dir.path(), &session));
-    retire_in(dir.path());
-    assert!(
-        take_acp(&core, &req, Some(4)).is_none(),
-        "its folder was retired"
-    );
-
     park_acp(&core, &req, Some(5), true, warm_acp(dir.path(), &session));
     let key = key(&engine, &session);
     let mut parked = ACP.take(&key, 5).unwrap();
     parked.item.spawned.child.start_kill().unwrap();
     parked.item.spawned.child.wait().await.unwrap();
-    ACP.park(key, dir.path().to_path_buf(), 5, parked);
+    ACP.park(key, 5, parked);
     assert!(
         take_acp(&core, &req, Some(5)).is_none(),
         "a child that died while parked is not handed on"

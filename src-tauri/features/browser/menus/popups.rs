@@ -184,8 +184,9 @@ fn create_popup(
     #[cfg(target_os = "macos")]
     let attachment_downloads =
         crate::browser::history_downloads::downloads::macos::install(window.as_ref());
-    #[cfg(not(target_os = "macos"))]
-    let attachment_downloads: Result<(), String> = Ok(());
+    #[cfg(windows)]
+    let attachment_downloads =
+        crate::browser::history_downloads::downloads::webview2_operations::install(window.as_ref());
     if web_api::engine::deny_permission_requests(window.as_ref()).is_err()
         || attachment_downloads.is_err()
         || crate::browser::web_api_link::host_messages::install(window.as_ref()).is_err()

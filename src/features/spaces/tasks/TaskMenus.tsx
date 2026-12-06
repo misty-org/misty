@@ -317,13 +317,6 @@ export function TaskMenuItems({
         shortcut="⌘⌥C"
         onSelect={() => onCopy(taskMarkdown(task), "Markdown")}
       />
-      {task.pull_requests[0] ? (
-        <MenuItem
-          icon={Link2}
-          label={`Copy pull request #${task.pull_requests[0].number}`}
-          onSelect={() => onCopy(task.pull_requests[0].url, "Link")}
-        />
-      ) : null}
       <MenuSeparator />
       {onDuplicate ? <MenuItem icon={CopyPlus} label="Duplicate" onSelect={onDuplicate} /> : null}
       {onMove && others.length ? (

@@ -38,7 +38,7 @@ const entry = (path: string, more: Partial<FileEntry> = {}): FileEntry => ({
 
 beforeEach(() => {
   resetNative();
-  answer("files_grant_status", true);
+  answer("files_grant_status", "on");
   answer("files_places", { home: "/Users/me", drives: [] });
   answer("files_tags", []);
   answer("sources_tag_names", []);
@@ -46,7 +46,6 @@ beforeEach(() => {
   answer("sources_places", { sources: [], volumes: [], computers: [] });
   answer("files_index_status", { state: "off", files: 0 });
   answer("op:files.undo_state", {});
-  answer("models_list", []);
   answer("op:files.recent", [entry("/Users/me/notes.txt"), entry("/Users/me/plan.pdf")]);
   answer("files_watch_open", (args: Record<string, unknown>) => ({
     id: `w${args.path}`,
@@ -124,7 +123,7 @@ describe("FilePickDialog", () => {
   });
 
   it("asks for access to the disk first", async () => {
-    answer("files_grant_status", false);
+    answer("files_grant_status", "off");
     open({});
     expect(await screen.findByRole("button", { name: "Allow access" })).toBeTruthy();
   });

@@ -111,59 +111,12 @@ it("shows only the call's own reactions, briefly, and not faster than one at a t
   expect(ana.signals.current().reactions.has("ana")).toBe(false);
 });
 
-it("sends captions only to those who want them, keeping the last three lines a while", async () => {
-  const {
-    people: [ana, ben, cy],
-  } = call(["ana", "ben", "cy"]);
-  ana.signals.say("Nobody is listening");
-  expect(ana.room.sent).toHaveLength(0);
-
-  ben.signals.setCaptions(true);
-  await settle();
-  expect(ana.signals.current().captionsWanted.has("ben")).toBe(true);
-
-  for (const line of ["one", "two", "three", "  four  ", "   "]) {
-    ana.signals.say(line);
-    await settle();
-  }
-  expect(ben.signals.current().captions.map((line) => line.text)).toEqual(["two", "three", "four"]);
-  expect(ben.signals.current().captions.every((line) => line.person === "ana")).toBe(true);
-  expect(cy.signals.current().captions).toHaveLength(0);
-  expect(ana.room.sent.at(-1)?.options.destinationIdentities).toEqual(["ben"]);
-
-  ben.signals.setCaptions(true);
-  ben.signals.say("I hear myself");
-  await settle();
-  expect(ben.signals.current().captions.at(-1)).toMatchObject({
-    person: "ben",
-    text: "I hear myself",
-  });
-
-  ben.signals.setCaptions(false);
-  await settle();
-  expect(ana.signals.current().captionsWanted.has("ben")).toBe(false);
-});
-
-it("drops captions after a few seconds", async () => {
-  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-  const room = new FakeRoom("ana");
-  const heard = events();
-  const signals = new CallSignals(room as unknown as Room, newKey(), heard);
-  made.push(signals);
-  signals.setCaptions(true);
-  signals.say("Hello there");
-  expect(signals.current().captions).toHaveLength(1);
-  vi.advanceTimersByTime(7000);
-  expect(signals.current().captions).toHaveLength(0);
-});
-
-it("forgets someone's hand, deafness and captions when they leave the call", async () => {
+it("forgets someone's hand and deafness when they leave the call", async () => {
   const {
     people: [ana, ben],
   } = call(["ana", "ben"]);
   ana.signals.setHand(true);
   ana.signals.setDeaf(true);
-  ana.signals.setCaptions(true);
   ana.signals.react("👏");
   await settle();
   expect(ben.signals.current().hands.has("ana")).toBe(true);
@@ -171,18 +124,16 @@ it("forgets someone's hand, deafness and captions when they leave the call", asy
   const view = ben.signals.current();
   expect(view.hands.has("ana")).toBe(false);
   expect(view.deaf.has("ana")).toBe(false);
-  expect(view.captionsWanted.has("ana")).toBe(false);
   expect(view.reactions.has("ana")).toBe(false);
 });
 
-it("tells someone who joins late about a raised hand, deafness and captions", async () => {
+it("tells someone who joins late about a raised hand and deafness", async () => {
   const key = newKey();
   const ana = new FakeRoom("ana");
   const anaSignals = new CallSignals(ana as unknown as Room, key, events());
   made.push(anaSignals);
   anaSignals.setHand(true);
   anaSignals.setDeaf(true);
-  anaSignals.setCaptions(true);
   await settle();
 
   const ben = new FakeRoom("ben");
@@ -195,7 +146,6 @@ it("tells someone who joins late about a raised hand, deafness and captions", as
   const view = benSignals.current();
   expect(view.hands.has("ana")).toBe(true);
   expect(view.deaf.has("ana")).toBe(true);
-  expect(view.captionsWanted.has("ana")).toBe(true);
 });
 
 it("ignores data on other topics, from nobody, or that isn't a signal", async () => {
@@ -245,7 +195,6 @@ it("ignores data on other topics, from nobody, or that isn't a signal", async ()
     null,
     { t: "hand" },
     { t: "deaf", on: "yes" },
-    { t: "said", text: "   " },
     { t: "unknown" },
   ])
     ben.room.emit(

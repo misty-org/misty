@@ -26,7 +26,6 @@ members = [
     "features/jobs",
     "features/web_api",
     "features/misty_node",
-    "features/models/runtime",
     "features/permissions",
     "features/readers",
     "features/sandbox",
@@ -34,7 +33,6 @@ members = [
     "features/sources",
     "features/sync/browser_data",
     "features/voice/capture",
-    "features/voice/speech_recognition",
 ]
 exclude = ["vendor"]
 
@@ -83,8 +81,6 @@ agent-runs = { path = "features/agents/runs" }
 page_text = { path = "features/browser/page_text" }
 agents_link = { path = "features/agents_link" }
 readers = { path = "features/readers" }
-models_helper = { path = "features/models/runtime/helper" }
-speech_helper = { path = "features/voice/speech_recognition/helper" }
 shell_worker = { path = "features/agents/shell/worker" }
 # The in-page agent runtime, from the browser harness in harness/.
 misty_page_runtime = { path = "../harness/crates/page-runtime" }
@@ -121,14 +117,27 @@ uuid = { version = "1", features = ["v4"] }
 portable-pty = "0.8"
 # The panels beside a chat, adapted from desktop-cc-gui (MIT): libgit2 for reading a folder's
 # Git state and writing its index (MIT/Apache-2.0 bindings; libgit2 is GPL-2.0 with the linking
-# exception), ripgrep's walker for .gitignore-aware search (MIT/Unlicense) and the OS trash (MIT).
-git2 = { version = "0.20", default-features = false, features = ["vendored-libgit2"] }
+# exception; its HTTPS transport pushes a Project to its mirror), ripgrep's walker for .gitignore-aware search (MIT/Unlicense) and the OS trash (MIT).
+git2 = { version = "0.20", default-features = false, features = ["vendored-libgit2", "https"] }
 ignore = "0.4"
 trash = "5"
 zeroize = "1"
 url = "2"
 image = { version = "0.25.10", default-features = false, features = ["hdr", "png", "pnm", "jpeg", "webp"] }
 ed25519-dalek = "2"
+# Projects' end-to-end encryption: RustCrypto's XChaCha20-Poly1305 and HKDF (Apache-2.0/MIT), and OpenMLS for each
+# Project's key group, RFC 9420 (MIT).
+chacha20poly1305 = { version = "0.10", features = ["stream"] }
+hkdf = "0.12"
+openmls = "0.8"
+openmls_rust_crypto = "0.5"
+openmls_basic_credential = "0.5"
+openmls_traits = "0.5"
+openmls_memory_storage = "0.5"
+tls_codec = { version = "0.4", features = ["derive", "serde", "mls"] }
+# The recovery key: its 24 words (BIP-39, CC0-1.0) and sealed boxes to its public half (RustCrypto crypto_box, MIT/Apache-2.0).
+bip39 = "2"
+crypto_box = { version = "0.9", features = ["seal"] }
 # Devices: the control channel socket.
 futures-util = { version = "0.3", features = ["sink"] }
 tokio-tungstenite = { version = "0.30", default-features = false, features = ["connect", "rustls-tls-native-roots"] }
@@ -154,14 +163,13 @@ zip = { version = "4", default-features = false, features = ["deflate"] }
 tantivy = { version = "0.26.2", default-features = false, features = ["mmap", "lz4-compression", "columnar-zstd-compression"] }
 notify = { version = "6", default-features = false, features = ["macos_fsevent"] }
 walkdir = "2.5"
+yrs = "0.21"
 
 [target.'cfg(any(target_os = "macos", windows))'.dependencies]
 # Confined helpers: Seatbelt on macOS, an AppContainer and Job object on Windows.
 sandbox = { path = "features/sandbox" }
-# Microphone, system and per-process capture for dictation, live transcription and recording.
+# A call's shared screen audio: the system's or one app's sound while a screen is shared.
 voice_capture = { path = "features/voice/capture" }
-voice_speech = { path = "features/voice/speech_recognition" }
-models_runtime = { path = "features/models/runtime" }
 # Screen capture for computer use and captures.
 xcap = "0.9"
 # Computer use: mouse and keyboard input for an outside engine's screen control (MIT).
@@ -293,7 +301,7 @@ opt-level = 3
 # The helper programs, built by build.rs into a target folder of their own, one Cargo run per
 # profile. Each keeps what it had as a project of its own: small binaries that start and are
 # checked fast; the document worker and the page reader unwind (the worker catches pdf-extract's
-# panics), the others abort; the speech and models helpers run their models at opt-level 3.
+# panics), the others abort.
 # Optimize the shipped host independently of its optional app packages.
 # Keep unwinding: a failed agent run has to end its own task and leave the browser running, and
 # document processing still uses catch_unwind for recovery. agents/run_control refuses to build
@@ -373,30 +381,6 @@ opt-level = 3
 [profile.release.package.itoa]
 opt-level = 3
 [profile.release.package.blake3]
-opt-level = 3
-[profile.release.package.models_helper]
-opt-level = 3
-[profile.release.package.speech_helper]
-opt-level = 3
-[profile.release.package.tokenizers]
-opt-level = 3
-[profile.release.package.ndarray]
-opt-level = 3
-[profile.release.package.matrixmultiply]
-opt-level = 3
-[profile.release.package.symphonia-core]
-opt-level = 3
-[profile.release.package.symphonia-codec-pcm]
-opt-level = 3
-[profile.release.package.symphonia-codec-aac]
-opt-level = 3
-[profile.release.package.symphonia-codec-alac]
-opt-level = 3
-[profile.release.package.symphonia-codec-vorbis]
-opt-level = 3
-[profile.release.package.symphonia-bundle-mp3]
-opt-level = 3
-[profile.release.package.symphonia-bundle-flac]
 opt-level = 3
 
 [dev-dependencies]

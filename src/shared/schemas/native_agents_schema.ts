@@ -10,7 +10,6 @@ export const AgentProfileInputSchema = z.strictObject({
   instructions: z._default(limited(100000), ""),
   icon: z._default(limited(128), ""),
   avatar: z._default(z.record(z.string(), z.json()), {}),
-  voice: z.optional(z.string().check(z.maxLength(64), z.regex(/^[a-z0-9-]*$/))),
   reasoning_effort: z._default(limited(32), ""),
   enabled: z._default(z.boolean(), true),
   engine: z.optional(limited(40)),
@@ -20,6 +19,7 @@ export const AgentProfileInputSchema = z.strictObject({
   plugins: z.optional(z.array(limited(200))),
   mcp_servers: z.optional(z.array(limited(200))),
   connectors: z.optional(z.array(limited(200))),
+  project_id: z.optional(limited(128)),
 });
 
 export const AgentProfileSchema = z.extend(AgentProfileInputSchema, {

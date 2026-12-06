@@ -5,6 +5,7 @@ const text = () => z._default(z.string(), "");
 export const spaceAgentSchema = z.object({
   space_id: z.string(),
   space_name: z.string(),
+  project_id: text(),
   agent_id: z.string(),
   agent_name: z.string(),
   owner_user_id: z.string(),
@@ -19,7 +20,6 @@ export const spaceAgentSchema = z.object({
     z.nullish(z.record(z.string(), z.json())),
     z.transform((value) => value ?? {}),
   ),
-  voice_id: text(),
   engine_id: text(),
   engine_model: text(),
   reasoning_effort: text(),
@@ -28,6 +28,7 @@ export const spaceAgentSchema = z.object({
   updated_at: text(),
   updated_by_user_id: z.optional(z.string()),
   can_edit: z._default(z.boolean(), false),
+  allow_wake: z._default(z.boolean(), false),
   skills: z._default(z.array(z.string()), []),
   plugins: z._default(z.array(z.string()), []),
   mcp_servers: z._default(z.array(z.string()), []),

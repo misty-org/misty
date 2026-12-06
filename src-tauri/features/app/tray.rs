@@ -20,8 +20,6 @@ pub fn hidden() -> bool {
 const OPEN: &str = "tray_open";
 const RESTART: &str = "tray_restart";
 const QUIT: &str = "tray_quit";
-const TUTOR: &str = "tray_tutor";
-const TUTOR_SETTINGS: &str = "tray_tutor_settings";
 const PET: &str = "tray_pet";
 const PET_SETTINGS: &str = "tray_pet_settings";
 const NEW_CHAT: &str = "tray_new_chat";
@@ -31,8 +29,6 @@ const UPDATES: &str = "tray_updates";
 const SETTINGS: &str = "tray_settings";
 const CHAT_PREFIX: &str = "tray_chat:";
 
-const TUTOR_TOGGLE_EVENT: &str = "misty://tray-tutor-toggle";
-const TUTOR_SETTINGS_EVENT: &str = "misty://tray-tutor-settings";
 const PET_SETTINGS_EVENT: &str = "misty://tray-pet-settings";
 const OPEN_CHAT_EVENT: &str = "misty://tray-open-chat";
 const NEW_CHAT_EVENT: &str = "misty://tray-new-chat";
@@ -57,15 +53,8 @@ pub struct TrayChat {
     pub status: String,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
-struct TrayTutor {
-    on: bool,
-    ready: bool,
-}
-
 #[derive(Default)]
 struct TrayMenuState {
-    tutor: Option<TrayTutor>,
     chats: Vec<TrayChat>,
     update: Option<String>,
 }
@@ -78,7 +67,7 @@ use glyphs::{set_glyphs, Glyph};
 #[path = "tray_windows.rs"]
 mod windows;
 use windows::{open_chat, to_main_window};
-pub(crate) use windows::{show_main_window, tutor_settings, tutor_toggle};
+pub(crate) use windows::show_main_window;
 
 struct BuiltMenu {
     menu: Menu<Wry>,
@@ -200,21 +189,6 @@ fn build_menu(app: &AppHandle<Wry>, state: &TrayMenuState) -> Result<BuiltMenu, 
     }
 
     add(&separator()?, None)?;
-    let tutor_glyph = Some(Glyph::Symbol("cursorarrow.rays"));
-    if let Some(tutor) = state.tutor {
-        if tutor.ready {
-            add(&check(TUTOR, "Cursor", tutor.on)?, tutor_glyph)?;
-            add(
-                &item(TUTOR_SETTINGS, "Cursor settings", true, None)?,
-                Some(Glyph::Symbol("slider.horizontal.3")),
-            )?;
-        } else {
-            add(
-                &item(TUTOR_SETTINGS, "Set up the cursor", true, None)?,
-                tutor_glyph,
-            )?;
-        }
-    }
     let pet = crate::pets::read_settings(app);
     let pet_glyph = Some(Glyph::Symbol("pawprint"));
     if pet.pet_id.trim().is_empty() {
@@ -320,8 +294,6 @@ pub fn handle_menu_event(app: &AppHandle<Wry>, id: &str) {
         }
         RESTART => app.restart(),
         QUIT => app.exit(0),
-        TUTOR => tutor_toggle(app),
-        TUTOR_SETTINGS => tutor_settings(app),
         PET_SETTINGS => to_main_window(app, PET_SETTINGS_EVENT, ()),
         NEW_CHAT => to_main_window(app, NEW_CHAT_EVENT, ()),
         STOP_AGENTS => to_main_window(app, STOP_AGENTS_EVENT, ()),
@@ -338,25 +310,6 @@ pub fn handle_menu_event(app: &AppHandle<Wry>, id: &str) {
         }
         _ => {}
     }
-}
-
-#[tauri::command]
-pub fn cursor_companion_tray(
-    webview: tauri::Webview,
-    app: AppHandle<Wry>,
-    on: bool,
-    ready: bool,
-) -> Result<(), String> {
-    if !crate::browser::app_windows::is_person_window(webview.label()) {
-        return Err("Only Misty's own windows can change the menu bar.".into());
-    }
-    let tutor = Some(TrayTutor { on, ready });
-    update(&app, |state| {
-        let changed = state.tutor != tutor;
-        state.tutor = tutor;
-        changed
-    });
-    Ok(())
 }
 
 #[tauri::command]

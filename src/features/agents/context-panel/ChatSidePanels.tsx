@@ -2,7 +2,6 @@
 import {
   BookOpenText,
   FolderTree,
-  GitCompareArrows,
   Globe,
   ListOrdered,
   Pin,
@@ -17,7 +16,6 @@ import type { ReactNode } from "react";
 import { SideCard, SidePanel, lazyTool, profileIcons, ToolSuspense } from "@misty/ui";
 import { AgentMemoryPage } from "@/features/agents/memory/AgentMemoryPage";
 import { SessionGoalPanel } from "@/features/agents/goals/SessionGoalPanel";
-import { homeSpaceOf } from "@/features/agents/personal/agent_home_space";
 import {
   closeAgentBrowser,
   isBrowserOpen,
@@ -48,7 +46,6 @@ const surfaces: Record<ContextPanelSurface | "browser", [name: string, icon: Luc
   browser: ["Browser", Globe],
   goal: ["Goal", Target],
   steps: ["Steps", ListOrdered],
-  changes: ["Changes", GitCompareArrows],
   files: ["Files", FolderTree],
   terminal: ["Terminal", SquareTerminal],
   memory: ["Memory", BookOpenText],
@@ -151,9 +148,7 @@ export function useAgentChatSidePanel(props: {
           agentName={props.agent.name}
           engine={props.agent.engine}
           conversationId={props.conversationId}
-          spaceId={
-            props.agent.system_managed ? undefined : homeSpaceOf(props.accountId, props.agent)
-          }
+          projectId={props.agent.system_managed ? undefined : props.agent.project_id || undefined}
         />
       ) : (
         <ToolSuspense

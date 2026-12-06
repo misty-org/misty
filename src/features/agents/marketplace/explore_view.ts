@@ -8,8 +8,6 @@ export const explorePages = [
   "plugins",
   "mcps",
   "engines",
-  "speech",
-  "models",
   "mine",
 ] as const;
 export type ExplorePage = (typeof explorePages)[number];
@@ -34,8 +32,6 @@ export type ExploreItem =
   | { kind: "apps"; id: string }
   | { kind: "engines"; id: string }
   | { kind: "tool"; id: string }
-  | { kind: "hearing"; id: string }
-  | { kind: "model"; id: string }
   | { kind: "skill-here"; ids: string[] };
 
 export type ExploreView =

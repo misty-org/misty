@@ -22,6 +22,7 @@ const retiredKeys = [
   "model_mode",
   "model_id",
   "default_run_mode",
+  "voice",
 ];
 
 function current(value: Record<string, unknown>): AgentProfile {
@@ -70,18 +71,12 @@ export function forgetAgent(account: string, id: string) {
 const otherKinds = [
   "conversation",
   "folder",
-  "lesson",
-  "course",
   "collaboration",
   "notebook",
   "run",
   "attachment",
   "artifact",
   "composer",
-  "tutor_notebook",
-  "tutor_deck",
-  "tutor_guide",
-  "tutor_job",
 ] as const;
 
 export async function moveAgentChats(account: string, from: string, to: string) {

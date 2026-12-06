@@ -28,7 +28,7 @@ export async function removeAgent(id: string): Promise<void> {
 
 export function updateAgent(
   agent: AgentProfile,
-  change: { name?: string; role?: string; voice?: string },
+  change: { name?: string; role?: string },
 ): Promise<AgentProfile> {
   const {
     name,
@@ -37,7 +37,6 @@ export function updateAgent(
     instructions,
     icon,
     avatar,
-    voice,
     reasoning_effort,
     enabled,
     engine,
@@ -55,7 +54,6 @@ export function updateAgent(
       instructions,
       icon,
       avatar,
-      voice: change.voice ?? voice,
       reasoning_effort,
       enabled,
       engine,

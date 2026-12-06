@@ -161,12 +161,12 @@ mod tests {
         assert_eq!(
             model_call_failure(&CallError::call(
                 422,
-                "no_speech",
-                "No speech was detected."
+                "embedding_dimensions",
+                "The embedding model must give 8-number vectors."
             )),
             DeviceCallFailure {
                 status: 422,
-                body: json!({ "code": "no_speech", "message": "No speech was detected." })
+                body: json!({ "code": "embedding_dimensions", "message": "The embedding model must give 8-number vectors." })
             }
         );
     }

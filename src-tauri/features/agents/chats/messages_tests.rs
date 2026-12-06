@@ -208,20 +208,12 @@ async fn bad_messages_are_refused_before_anything_is_written() {
 }
 
 #[test]
-fn keys_documents_and_voices_are_checked() {
+fn keys_and_documents_are_checked() {
     assert!(valid_key("a"));
     assert!(!valid_key(""));
     assert!(!valid_key(&"k".repeat(257)));
     assert!(!valid_key("a\tb"));
-    assert!(check("a", "tutor_index", "x").is_ok());
+    assert!(check("a", "conversation", "x").is_ok());
     assert!(check("a", "unknown", "x").is_err());
-    assert!(check_kind_document("conversation", r#"{"voice": 5}"#).is_ok());
-    assert!(check_kind_document("agent", r#"{"voice": null}"#).is_ok());
-    assert!(check_kind_document("agent", r#"{"voice": "af-heart-2"}"#).is_ok());
-    assert_eq!(
-        check_kind_document("agent", r#"{"voice": "Af Heart"}"#).unwrap_err(),
-        "invalid_agent_voice"
-    );
-    assert!(check_kind_document("agent", &json!({ "voice": "v".repeat(65) }).to_string()).is_err());
     assert!(check_document("not json").is_err());
 }

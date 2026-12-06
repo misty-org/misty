@@ -9,9 +9,6 @@ import { isDoNotDisturb } from "@/features/direct/status_store";
 import { deviceCallKey } from "./call_keys";
 import { loopCallSound } from "./call_sounds";
 import { CallFullscreen, CallMiniPlayer } from "./CallView";
-import { AgentCallSession } from "./AgentCallSession";
-import { useAgentCall } from "./agent_call_store";
-import { watchSpeakerForSpeech } from "./call_devices";
 import { dmOf, useCallStore } from "./call_store";
 import { useMissedCalls } from "./missed_calls";
 
@@ -31,11 +28,9 @@ function readSealedKeys(value: unknown): Record<string, string> {
 }
 
 export function IncomingCallHost() {
-  useEffect(() => watchSpeakerForSpeech(), []);
   const myId = useDirectUserId();
   const incoming = useCallStore((state) => state.incoming);
   const active = useCallStore((state) => state.active);
-  const agentCall = useAgentCall((state) => state.call);
   const maxPeople = useCallStore((state) => state.config?.max_people ?? 8);
   const dms = useDms().data;
   const friends = useFriends().data;
@@ -136,10 +131,9 @@ export function IncomingCallHost() {
       "Someone")
     : "";
 
-  if (!incoming && !active && !agentCall) return null;
+  if (!incoming && !active) return null;
   return (
     <>
-      {agentCall && !active ? <AgentCallSession call={agentCall} /> : null}
       {active ? (
         <Suspense fallback={null}>
           <CallSession key={active.room} call={active} maxPeople={maxPeople} />

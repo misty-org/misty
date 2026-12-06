@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const m = vi.hoisted(() => ({ setMode: vi.fn(), submit: vi.fn() }));
+const m = vi.hoisted(() => ({ submit: vi.fn() }));
 vi.mock("./state/local_conversation", () => ({
   newLocalConversation: (title: string, _space: unknown, agentId: string) => ({
     id: "new-chat",
@@ -8,9 +8,6 @@ vi.mock("./state/local_conversation", () => ({
     agentId,
     messages: [],
   }),
-}));
-vi.mock("@/features/agents/plans/store", () => ({
-  useCollaborationStore: { getState: () => ({ setMode: m.setMode }) },
 }));
 vi.mock("./state/use_misty_store", async () => {
   const { create } = await import("zustand");
@@ -27,12 +24,10 @@ const input = {
   agentId: "a1",
   title: "Fix the build",
   prompt: "Fix it",
-  mode: "act" as const,
   background: false,
 };
 
 beforeEach(() => {
-  m.setMode.mockReset().mockResolvedValue(undefined);
   m.submit
     .mockReset()
     .mockImplementation(
@@ -71,12 +66,11 @@ describe("startRun", () => {
     expect(options.permissionMode).toBeUndefined();
   });
 
-  it("teaches in a new chat and runs in the background without moving the window", async () => {
-    const result = await startRun({ ...input, mode: "teach", background: true });
-    expect(m.setMode).toHaveBeenCalledWith("new-chat", "teach");
+  it("runs in the background without moving the window", async () => {
+    const result = await startRun({ ...input, background: true });
     expect(m.submit.mock.calls[0]![5]).toMatchObject({
       permissionMode: "auto",
-      collaborationMode: "teach",
+      collaborationMode: "act",
     });
     expect(store.getState()).toMatchObject({
       selectedAgentId: "old-agent",

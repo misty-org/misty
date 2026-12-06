@@ -28,7 +28,7 @@ import { blockIfUnsaved, setSettingsStaging, useDevicePreferences as store } fro
 import { resolveSetting } from "./setting_resolution";
 import { writeDevicePreference } from "./bridge";
 
-const key = "voice.dictionary";
+const key = "agents.default_engine";
 const saved = () => (mocks.disk.get("device") as DevicePreferencesState).values[key];
 const shown = () => resolveSetting(store.getState().state!, key).value;
 

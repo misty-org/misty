@@ -1,6 +1,5 @@
 import { create } from "zustand";
 import { useSpaceWindowStore } from "@/features/app-windows";
-import { invoke } from "@/native/invoke";
 import type { AgentProfile } from "@/shared/schemas";
 import { useSettingsStore } from "@/features/settings";
 import { listPersonalAgents, newEngineAgents, personalAgentsAPI } from "./personal_agents_api";
@@ -26,15 +25,11 @@ function keepIfSame(previous: AgentProfile[], next: AgentProfile[]): AgentProfil
     : next;
 }
 
-async function signedInStarter(fresh: AgentProfile[]): Promise<AgentProfile | undefined> {
-  const answers = await Promise.all(
-    fresh.map((agent) =>
-      invoke<{ signedIn: boolean | null }>("engine_cli_signed_in", { engine: agent.engine })
-        .then((status) => status.signedIn)
-        .catch(() => null),
-    ),
-  );
-  return fresh[answers.indexOf(true)] ?? fresh[answers.indexOf(null)];
+function starterOf(fresh: AgentProfile[]): AgentProfile | undefined {
+  const document = useSettingsStore.getState().settings?.document as
+    Record<string, Record<string, unknown> | undefined> | undefined;
+  const saved = document?.agent?.default_engine;
+  return fresh.find((agent) => agent.engine === saved) ?? fresh[0];
 }
 export const usePersonalAgentsStore = create<PersonalAgentsState>((set, get) => ({
   accountId: "",
@@ -60,10 +55,8 @@ export const usePersonalAgentsStore = create<PersonalAgentsState>((set, get) => 
         set({ agents: keepIfSame(get().agents, agents), loading: false, error: "" });
         const fresh = newEngineAgents;
         if (!get().selected.global && fresh.length) {
-          void signedInStarter(fresh).then((starter) => {
-            if (starter && get().accountId === accountId && !get().selected.global)
-              set({ selected: { global: starter.id } });
-          });
+          const starter = starterOf(fresh);
+          if (starter) set({ selected: { global: starter.id } });
         }
       }
     } catch (error) {

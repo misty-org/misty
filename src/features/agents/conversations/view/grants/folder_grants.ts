@@ -2,7 +2,6 @@
 import { invoke } from "@/native/invoke";
 import { agentAccountId } from "@/features/agents/personal/agent_account";
 import { currentSpaceKey } from "@/features/agents/engines/engines_api";
-import { useChatFolders } from "@/features/agents/shared-folders/chat_folder";
 import type { AiInvocationEvent } from "@/features/agents/runs/invocations/invocation_types";
 import type { FolderGrant } from "@/features/agents/conversations/state/conversation_types";
 import { useMistyStore } from "@/features/agents/conversations/state/use_misty_store";
@@ -70,10 +69,5 @@ export async function requestFolderGrant(path: string): Promise<string | null> {
     space,
     path,
   });
-  if (folder)
-    await useChatFolders
-      .getState()
-      .loadProjects()
-      .catch(() => undefined);
   return folder;
 }

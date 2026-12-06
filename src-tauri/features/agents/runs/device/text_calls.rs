@@ -5,7 +5,6 @@ use super::super::{
     text::js_trim,
 };
 use super::{
-    device_calls::clip,
     failure::CallError,
     model_calls::{asking, limited, routed_generate, user_text},
     models::DeviceRole,
@@ -13,6 +12,13 @@ use super::{
     DeviceCalls,
 };
 use crate::model_calls::{OutputObject, RawJson};
+
+fn clip(text: &str, limit: usize) -> &str {
+    match text.char_indices().nth(limit) {
+        Some((end, _)) => &text[..end],
+        None => text,
+    }
+}
 
 pub(super) async fn extract_call(calls: &DeviceCalls, body: &JsValue) -> Result<Value, CallError> {
     let (instruction, schema, url, title, markdown) = checked(|| {
@@ -100,3 +106,15 @@ Key facts: names, values, IDs, links, dates and numbers, quoted exactly.
 Changes made: everything Misty created, sent, moved or deleted, with its exact target.
 Open items: unanswered questions and unfinished work.
 Merge the existing notes with the new turns. Keep everything still relevant; drop only what was superseded. Be complete but brief and never invent anything."#;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn clip_counts_characters() {
+        assert_eq!(clip("a😀b", 2), "a😀");
+        assert_eq!(clip("abc", 9), "abc");
+        assert_eq!(clip("abc", 0), "");
+    }
+}

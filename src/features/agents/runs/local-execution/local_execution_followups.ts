@@ -10,7 +10,6 @@ import {
 } from "./local_execution_state";
 import { useMistyStore } from "@/features/agents/conversations/state/use_misty_store";
 import { replaceActiveGlobalInvocationStream } from "@/features/agents/conversations/state/misty_store_updates";
-import { useCompanionState } from "@/features/agents/tutor/cursor/companion_state";
 
 export async function steerLocalExecution(prompt: string) {
   const before = useMistyStore.getState();
@@ -23,16 +22,7 @@ export async function steerLocalExecution(prompt: string) {
     activeConversationId: conversationId,
     selectedSpaceId: useLocalExecution.getState().execution?.spaceId ?? before.selectedSpaceId,
   });
-  if (useLocalExecution.getState().execution?.desktopControl) {
-    const companion = useCompanionState.getState();
-    if (!companion.submit || companion.accountId !== before.accountId)
-      throw new Error(
-        "Fresh desktop context is unavailable in this window. Open the main Misty window and ask there. The task remains paused.",
-      );
-    await companion.submit({ prompt, conversationId });
-  } else {
-    await useMistyStore.getState().submitAnswer(prompt);
-  }
+  await useMistyStore.getState().submitAnswer(prompt);
 }
 
 export async function routeLocalFollowup(prompt: string): Promise<string> {

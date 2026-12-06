@@ -5,9 +5,7 @@ mod support;
 use std::{collections::BTreeMap, fs, path::PathBuf};
 
 use agent_runs::model_calls::{
-    embed_many, generate_speech, resolve_embedding_model, resolve_speech_model,
-    resolve_transcription_model, testing, transcribe, Credential, ModelError, ModelRoute,
-    ProviderId, SpeechRequest,
+    embed_many, resolve_embedding_model, Credential, ModelError, ModelRoute, ProviderId,
 };
 use base64::{engine::general_purpose::STANDARD, Engine};
 use serde::Deserialize;
@@ -217,80 +215,6 @@ async fn replay_embed(fixture: &Fixture, route: &ModelRoute, client: &reqwest::C
     }
 }
 
-async fn replay_speech(
-    fixture: &Fixture,
-    route: &ModelRoute,
-    client: &reqwest::Client,
-    server: &MockServer,
-) {
-    let model = if fixture.credential_provider == ProviderId::Elevenlabs {
-        let origin = server.base_url.trim_end_matches("/v1");
-        testing::elevenlabs_speech_model(
-            client,
-            origin,
-            "test-key-parity",
-            fixture.model_id.trim_start_matches("elevenlabs/"),
-        )
-    } else {
-        resolve_speech_model(&fixture.model_id, route, client).unwrap()
-    };
-    let text = |key: &str| {
-        fixture
-            .input
-            .get(key)
-            .and_then(Value::as_str)
-            .map(str::to_owned)
-    };
-    let request = SpeechRequest {
-        text: text("text").unwrap(),
-        voice: text("voice"),
-        output_format: text("outputFormat"),
-        instructions: text("instructions"),
-        speed: fixture.input.get("speed").and_then(Value::as_f64),
-        language: text("language"),
-        provider_options: options_of(&fixture.input),
-    };
-    match generate_speech(model.as_ref(), &request, Some(0)).await {
-        Ok(result) => check_result(
-            fixture,
-            json!({
-                "audioBase64": STANDARD.encode(&result.audio),
-                "mediaType": result.media_type,
-                "format": result.format,
-                "warnings": result.warnings,
-                "providerMetadata": result.provider_metadata.unwrap_or_else(|| json!({})),
-            }),
-        ),
-        Err(error) => check_failure(fixture, error),
-    }
-}
-
-async fn replay_transcribe(fixture: &Fixture, route: &ModelRoute, client: &reqwest::Client) {
-    let model = resolve_transcription_model(&fixture.model_id, route, client).unwrap();
-    let audio = STANDARD
-        .decode(fixture.input["audioBase64"].as_str().unwrap())
-        .unwrap();
-    let options = options_of(&fixture.input);
-    match transcribe(model.as_ref(), &audio, options.as_ref(), Some(0)).await {
-        Ok(result) => check_result(
-            fixture,
-            json!({
-                "text": result.text,
-                "segments": result.segments.iter().map(|segment| json!({
-                    "text": segment.text,
-                    "startSecond": segment.start_second,
-                    "endSecond": segment.end_second,
-                })).collect::<Vec<_>>(),
-                "language": result.language,
-                "durationInSeconds": result.duration_in_seconds,
-                "warnings": result.warnings,
-                "providerMetadata": result.provider_metadata.unwrap_or_else(|| json!({})),
-            }),
-        ),
-        Err(error) => check_failure(fixture, error),
-    }
-}
-
 async fn replay(path: &PathBuf) {
     let fixture: Fixture = serde_json::from_str(&fs::read_to_string(path).unwrap()).unwrap();
     let server = serve_replies(replies_of(&fixture)).await;
@@ -299,8 +223,6 @@ async fn replay(path: &PathBuf) {
     let client = reqwest::Client::new();
     match fixture.kind.as_str() {
         "embed" => replay_embed(&fixture, &route, &client).await,
-        "speech" => replay_speech(&fixture, &route, &client, &server).await,
-        "transcribe" => replay_transcribe(&fixture, &route, &client).await,
         other => panic!("{other}: an unknown kind of fixture"),
     }
     check_requests(&fixture, &server);
@@ -325,20 +247,6 @@ fn fixtures_with(prefix: &str) -> Vec<PathBuf> {
 #[tokio::test]
 async fn embeddings_match_the_sdk() {
     for path in fixtures_with("embed_") {
-        replay(&path).await;
-    }
-}
-
-#[tokio::test]
-async fn speech_matches_the_sdk() {
-    for path in fixtures_with("speech_") {
-        replay(&path).await;
-    }
-}
-
-#[tokio::test]
-async fn transcription_matches_the_sdk() {
-    for path in fixtures_with("transcribe_") {
         replay(&path).await;
     }
 }

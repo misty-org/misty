@@ -25,8 +25,7 @@ import {
   Undo2,
   type LucideIcon,
 } from "lucide-react";
-import { useEffect, type ReactNode, type RefObject } from "react";
-import { useModelStore } from "@/features/models";
+import { type ReactNode, type RefObject } from "react";
 import { usePlacesStore } from "./use_files_places";
 import {
   ActionBar,
@@ -56,7 +55,6 @@ import {
   kindOptions,
   noFilters,
   sizeOptions,
-  byOptions,
   whereOptions,
   type FilesFilters,
 } from "./search_filters";
@@ -86,19 +84,9 @@ export interface FilesNavBarProps {
   searchLabel: string;
   suggest?: SearchSuggest;
   onTransfers?: () => void;
-  videos?: boolean;
-}
-
-function useMeaningReady() {
-  const models = useModelStore((state) => state.models);
-  useEffect(() => {
-    if (useModelStore.getState().models === null) void useModelStore.getState().load();
-  }, []);
-  return Boolean(models?.some((model) => model.inUse));
 }
 
 export function FilesNavBar(props: FilesNavBarProps) {
-  const meaningReady = useMeaningReady();
   const tagNames = usePlacesStore((store) => store.tags).map((tag) => tag.name);
   return (
     <FramedBar
@@ -149,12 +137,7 @@ export function FilesNavBar(props: FilesNavBarProps) {
     >
       <CollectionFilterMenu
         label="Filter"
-        active={
-          filtering(props.filters) ||
-          Boolean(props.videos && props.filters.transcribed) ||
-          props.filters.where !== "here" ||
-          (meaningReady && props.filters.by === "meaning")
-        }
+        active={filtering(props.filters) || props.filters.where !== "here"}
         onReset={() => props.onFilters(noFilters)}
         groups={[
           {
@@ -200,31 +183,6 @@ export function FilesNavBar(props: FilesNavBarProps) {
                       tags: on ? [...now, name] : now.filter((tag) => tag !== name),
                     });
                   },
-                },
-              ]
-            : []),
-          ...(props.videos
-            ? [
-                {
-                  label: "Show",
-                  value: props.filters.transcribed ? "transcribed" : "all",
-                  options: [
-                    { value: "all", label: "Every video" },
-                    { value: "transcribed", label: "Transcribed" },
-                  ],
-                  onChange: (shown: string) =>
-                    props.onFilters({ ...props.filters, transcribed: shown === "transcribed" }),
-                },
-              ]
-            : []),
-          ...(meaningReady
-            ? [
-                {
-                  label: "Search by",
-                  value: props.filters.by,
-                  options: byOptions,
-                  onChange: (by: string) =>
-                    props.onFilters({ ...props.filters, by: by as FilesFilters["by"] }),
                 },
               ]
             : []),

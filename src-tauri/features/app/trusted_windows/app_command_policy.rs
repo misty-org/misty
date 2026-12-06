@@ -1,21 +1,10 @@
 use crate::browser::app_windows;
 
 pub fn allows(label: &str) -> bool {
-    app_windows::is_app_window(label)
-        || is_cursor_overlay(label)
-        || label == PET_WINDOW
-        || label == TUTOR_ASK_WINDOW
+    app_windows::is_app_window(label) || label == PET_WINDOW
 }
 
 const PET_WINDOW: &str = "misty-pet";
-const TUTOR_ASK_WINDOW: &str = "misty-tutor-ask";
-
-fn is_cursor_overlay(label: &str) -> bool {
-    label
-        .strip_prefix("misty-cursor-")
-        .and_then(|id| id.parse::<u32>().ok())
-        .is_some()
-}
 
 #[cfg(test)]
 mod tests {
@@ -29,15 +18,12 @@ mod tests {
         include_str!("../handlers.rs"),
         include_str!("../handlers/more_commands.rs"),
     ];
-    const CAPABILITIES: [&str; 8] = [
+    const CAPABILITIES: [&str; 5] = [
         include_str!("../../../tauri-permissions/capabilities/default.json"),
         include_str!("../../../tauri-permissions/capabilities/person-window-actions.json"),
-        include_str!("../../../tauri-permissions/capabilities/cursor-companion.json"),
         include_str!("../../../tauri-permissions/capabilities/desktop-control.json"),
-        include_str!("../../../tauri-permissions/capabilities/dictation-pill.json"),
         include_str!("../../../tauri-permissions/capabilities/web_api.json"),
         include_str!("../../../tauri-permissions/capabilities/pet-overlay.json"),
-        include_str!("../../../tauri-permissions/capabilities/tutor-ask.json"),
     ];
 
     fn capability(identifier: &str) -> serde_json::Value {
@@ -127,7 +113,7 @@ mod tests {
 
     #[test]
     fn labels_must_be_exact() {
-        for label in ["window-1", "misty-cursor-1", "misty-cursor-4294967295"] {
+        for label in ["window-1", "misty-pet"] {
             assert!(allows(label), "{label}");
         }
         for label in [
@@ -146,31 +132,6 @@ mod tests {
         ] {
             assert!(!allows(label), "{label}");
         }
-    }
-
-    #[test]
-    fn cursor_overlays_only_present_and_take_the_pointer_for_misty() {
-        let permissions = capability("cursor-companion")["permissions"].clone();
-        let app_commands: Vec<_> = permissions
-            .as_array()
-            .unwrap()
-            .iter()
-            .filter_map(|permission| permission.as_str())
-            .filter(|permission| {
-                permission.starts_with("allow-") || permission.starts_with("action-")
-            })
-            .collect();
-        assert_eq!(
-            app_commands,
-            [
-                "allow-cursor-companion-snapshot",
-                "allow-cursor-companion-hit",
-                "allow-cursor-companion-ask-open",
-                "allow-cursor-companion-ask-dismiss",
-                "allow-cursor-companion-ask-shot",
-                "allow-cursor-companion-ask-part"
-            ]
-        );
     }
 
     #[test]

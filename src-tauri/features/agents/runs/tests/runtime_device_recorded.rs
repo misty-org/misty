@@ -7,11 +7,8 @@ use std::sync::{
 };
 
 use agent_runs::{
-    model_calls::{Message, ProviderId},
-    {
-        device::{model_call_failure, DeviceCalls, DeviceModels},
-        voice::{DeviceVoiceModels, VoiceModels},
-    },
+    device::{model_call_failure, DeviceCalls, DeviceModels},
+    model_calls::ProviderId,
 };
 use serde_json::{json, Value};
 use support::{client, provider, Answer, Device, Seen};
@@ -58,7 +55,6 @@ async fn run(
     case: &Value,
     raw_input: &str,
     calls: &DeviceCalls,
-    voice: &DeviceVoiceModels,
 ) -> Result<Value, Value> {
     let input = &case["input"];
     let name = case["name"].as_str().unwrap();
@@ -78,33 +74,6 @@ async fn run(
             .await
             .map(Value::String)
             .map_err(failed),
-        "voice-reply" => {
-            let messages: Vec<Message> = input["history"]
-                .as_array()
-                .unwrap()
-                .iter()
-                .map(|message| {
-                    let content = message["content"].as_str().unwrap();
-                    serde_json::from_value(json!({ "role": message["role"], "content": [{ "type": "text", "text": content }] })).unwrap()
-                })
-                .collect();
-            let tools: Vec<String> = serde_json::from_value(input["tools"].clone()).unwrap();
-            let decision = voice
-                .reply(&text("system"), messages, &tools)
-                .await
-                .map_err(failed)?;
-            let mut reply = serde_json::Map::new();
-            for (key, value) in [
-                ("say", decision.say),
-                ("tool", decision.tool),
-                ("instruction", decision.instruction),
-            ] {
-                if let Some(value) = value {
-                    reply.insert(key.to_owned(), json!(value));
-                }
-            }
-            Ok(Value::Object(reply))
-        }
         _ => calls
             .device_call(name, raw_input)
             .await
@@ -148,9 +117,8 @@ async fn every_recorded_call_asks_and_answers_the_same() {
         })
         .await;
         let models: Arc<dyn DeviceModels> = Arc::new(device(case, &server.base_url));
-        let calls = DeviceCalls::new(models.clone(), client());
-        let voice = DeviceVoiceModels::new(models, client());
-        let result = run(case, &inputs[index], &calls, &voice).await;
+        let calls = DeviceCalls::new(models, client());
+        let result = run(case, &inputs[index], &calls).await;
         match (&result, case.get("error")) {
             (Err(failure), Some(expected)) => assert_eq!(failure, expected, "{label}"),
             (Ok(output), None) => assert_eq!(output, &case["output"], "{label}"),

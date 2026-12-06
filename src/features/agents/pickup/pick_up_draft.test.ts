@@ -40,7 +40,7 @@ describe("drafting a pick-up note", () => {
     const drafting = draftPickUp("c1", (text) => progress.push(text));
     await act(async () => undefined);
     expect(mocks.startRun).toHaveBeenCalledWith(
-      expect.objectContaining({ agentId: "a1", conversationId: "c1", mode: "act", stay: true }),
+      expect.objectContaining({ agentId: "a1", conversationId: "c1", stay: true }),
     );
     act(() => setChat([reply("old", "Earlier answer"), reply("new", " ## Done ", "running")]));
     act(() =>

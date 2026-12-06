@@ -7,7 +7,7 @@ import { newLocalConversation } from "@/features/agents/conversations/state/loca
 import type { MistyGet, MistySet } from "@/features/agents/conversations/state/misty_store_updates";
 import { updateMistyDraftAttachments } from "@/features/agents/conversations/composer/draft_attachments";
 import { localChats } from "@/features/agents/conversations/state/local_chats";
-import { useChatFolders } from "@/features/agents/shared-folders/chat_folder";
+import { useChatBranches } from "@/features/agents/branches/chat_branch";
 import { submissionEpoch } from "./misty_submission_epoch";
 
 import { createLoadConversations } from "@/features/agents/conversations/state/load_conversations";
@@ -49,7 +49,10 @@ export function createMistyConversationActions(
         context: [],
         error: null,
       });
-      useChatFolders.getState().adoptDraft(conversation.id);
+      await useChatBranches
+        .getState()
+        .adoptDraft(conversation.id)
+        .catch((reason: unknown) => set({ error: reason instanceof Error ? reason.message : String(reason) }));
       return conversation.id;
     },
     selectConversation: (activeConversationId) =>

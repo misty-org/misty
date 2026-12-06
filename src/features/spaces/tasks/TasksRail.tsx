@@ -1,63 +1,40 @@
+import { Archive, BookOpen, CircleDashed, Copy, GitBranch, ListTodo, Plus, Settings2, Tag, Trash2 } from "lucide-react";
 import {
-  Archive,
-  ArrowRightLeft,
-  CircleDashed,
-  CircleUserRound,
-  Copy,
-  GitBranch,
-  House,
-  ListTodo,
-  Plus,
-  Settings2,
-  Tag,
-  Trash2,
-} from "lucide-react";
-import { useEffect, useState } from "react";
-import {
-  Button,
-  Dialog,
-  DialogBody,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  Field,
-  Input,
+  DropdownMenu,
+  DropdownMenuContent,
   LetterTile,
   MenuItem,
+  MenuRadioGroup,
+  MenuRadioItem,
   MenuSeparator,
-  MenuSubmenu,
+  MenuTrigger,
   NavBranch,
   NavList,
   NavRow,
   OverflowFadeText,
-  RingMeter,
-  RowActions,
-  RowTools,
-  SectionHeading,
+  createUiMemory,
   notify,
   projectIcons,
-  createUiMemory,
-  usePointerReorder,
+  spaceIcons,
 } from "@misty/ui";
-import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
 import { tasksAPI } from "./tasks_api";
+import { projectAgents } from "./project_ports";
+import { ProjectPresenceMark } from "./ProjectPresence";
 import type { SpaceProject } from "./task_types";
 
-const railFolds = createUiMemory<boolean>({
-  scope: "tasks-rail-projects",
-  normalize: (stored) => (typeof stored === "boolean" ? stored : undefined),
-});
+
+export type ProjectTool = "branches" | "artifacts" | "memory" | "shared";
 
 export type TaskScope =
   | { kind: "mine" }
   | { kind: "labels" }
   | { kind: "home" }
   | { kind: "project"; id: string }
-  | { kind: "settings"; id: string };
+  | { kind: "settings"; id: string }
+  | { kind: "tool"; id: string; tool: ProjectTool };
 
 export function scopeKey(scope: TaskScope) {
-  return scope.kind === "project" || scope.kind === "settings" ? scope.id : scope.kind;
+  return scope.kind === "project" || scope.kind === "settings" || scope.kind === "tool" ? scope.id : scope.kind;
 }
 
 type Confirm = (options: {
@@ -66,71 +43,18 @@ type Confirm = (options: {
   onConfirm?: () => void | Promise<void>;
 }) => Promise<boolean>;
 
-function LinkRepositoryDialog({
-  spaceId,
-  project,
-  onClose,
-}: {
-  spaceId: string;
-  project: SpaceProject;
-  onClose(): void;
-}) {
-  const [repo, setRepo] = useState("");
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
-  const save = async () => {
-    const value = repo
-      .trim()
-      .replace(/^https?:\/\/github\.com\//i, "")
-      .replace(/\.git$/i, "")
-      .replace(/\/+$/, "");
-    if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(value)) {
-      setError("Write it as owner/name, such as misty-org/misty.");
-      return;
-    }
-    setBusy(true);
-    setError("");
-    try {
-      await tasksAPI.updateProject(spaceId, project.id, {
-        github_repo: value,
-        revision: project.revision,
-      });
-      onClose();
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "The repository couldn't be linked.");
-    } finally {
-      setBusy(false);
-    }
-  };
+const openProjects = createUiMemory<string>({
+  scope: "projects-open",
+  normalize: (stored) => (typeof stored === "string" ? stored : undefined),
+});
+
+export function rememberedProject(spaceId: string, projects: SpaceProject[]): string | undefined {
+  const live = projects.filter((project) => !project.archived_at);
+  const remembered = openProjects.get(spaceId);
   return (
-    <Dialog open onOpenChange={(open) => (open ? undefined : onClose())}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>{`Link a repository to ${project.name}`}</DialogTitle>
-        </DialogHeader>
-        <DialogBody>
-          <Field label="GitHub repository" error={error || undefined}>
-            <Input
-              autoFocus
-              value={repo}
-              placeholder="owner/name"
-              onChange={(event) => setRepo(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === "Enter") void save();
-              }}
-            />
-          </Field>
-        </DialogBody>
-        <DialogFooter>
-          <Button variant="quiet" onClick={onClose}>
-            Cancel
-          </Button>
-          <Button variant="primary" disabled={!repo.trim() || busy} onClick={() => void save()}>
-            Link repository
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+    live.find((project) => project.id === remembered)?.id ??
+    live.find((project) => project.is_default)?.id ??
+    live[0]?.id
   );
 }
 
@@ -155,215 +79,109 @@ export function TasksRail({
   onNewProject(): void;
   onConfirm: Confirm;
 }) {
-  const [linking, setLinking] = useState<SpaceProject | null>(null);
-  const [order, setOrder] = useState<string[] | null>(null);
-  const projectsOpen = railFolds.useEntry(spaceId) ?? true;
-  useEffect(() => setOrder(null), [projects]);
-  const otherSpaces = useSpacesStore((state) => state.spaces).filter((item) => item.id !== spaceId);
-  const setupIcon = (project: SpaceProject) => {
-    const Glyph = icons[project.id] ? projectIcons[icons[project.id]] : undefined;
-    return Glyph ? <Glyph /> : <LetterTile name={project.name} size="glyph" />;
-  };
   const shown = projects.filter((project) => !project.archived_at);
-  const live = order ? [...shown].sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id)) : shown;
-  const saveOrder = (ids: string[]) => {
-    setOrder(ids);
-    void tasksAPI.reorderProjects(spaceId, ids).catch((error: unknown) => {
-      setOrder(null);
-      failed("The projects couldn't be reordered.")(error);
-    });
+  const openId = scopeKey(scope);
+  const project = shown.find((item) => item.id === openId) ?? shown.find((item) => item.id === rememberedProject(spaceId, projects));
+  const Agents = projectAgents.maybe();
+  const glyphOf = (item: SpaceProject) => {
+    const Glyph = icons[item.id] ? projectIcons[icons[item.id]] : undefined;
+    return Glyph ? <Glyph /> : <LetterTile name={item.name} size="glyph" />;
   };
-  const reorder = usePointerReorder({
-    scope: `task-projects-${spaceId}`,
-    axis: "y",
-    getDrag: (id) => {
-      const project = live.find((item) => item.id === id);
-      return project ? { id, label: project.name } : null;
-    },
-    onDrop: (drag, targetId, after) => {
-      if (!targetId || targetId === drag.id) return;
-      const ids = live.map((item) => item.id).filter((id) => id !== drag.id);
-      const at = ids.indexOf(targetId) + (after ? 1 : 0);
-      ids.splice(at, 0, drag.id);
-      saveOrder(ids);
-    },
-    onKeyboardMove: (id, direction) => {
-      const ids = live.map((item) => item.id);
-      const at = ids.indexOf(id);
-      const to = at + direction;
-      if (at < 0 || to < 0 || to >= ids.length) return;
-      ids.splice(at, 1);
-      ids.splice(to, 0, id);
-      saveOrder(ids);
-    },
-  });
-  const moveTo = (project: SpaceProject, targetSpaceId: string, targetName: string) =>
-    void tasksAPI.moveProject(spaceId, project.id, targetSpaceId).then(() => {
-      notify({ message: `${project.name} moved to ${targetName}` });
-      if (scopeKey(scope) === project.id) onScope({ kind: "home" });
-    }, failed("The project couldn't be moved."));
   const failed = (fallback: string) => (error: unknown) =>
     notify({ message: error instanceof Error ? error.message : fallback, tone: "error" });
-  const archive = (project: SpaceProject) =>
-    void tasksAPI.updateProject(spaceId, project.id, { archived: true }).then(() => {
-      notify({ message: `${project.name} archived` });
-      if (scopeKey(scope) === project.id) onScope({ kind: "home" });
+  const pick = (id: string) => {
+    openProjects.set(spaceId, () => id);
+    onScope({ kind: "project", id });
+  };
+  const archive = (item: SpaceProject) =>
+    void tasksAPI.updateProject(spaceId, item.id, { archived: true }).then(() => {
+      notify({ message: `${item.name} archived` });
+      if (openId === item.id) onScope({ kind: "home" });
     }, failed("The project couldn't be archived."));
-  const remove = (project: SpaceProject) =>
+  const remove = (item: SpaceProject) =>
     void onConfirm({
-      title: `Delete ${project.name}?`,
-      what: "The project and every task in it go for good.",
+      title: `Delete ${item.name}?`,
+      what: "The project, its repository, its tasks, artifacts, memory and agents go for good.",
       onConfirm: async () => {
-        await tasksAPI.deleteProject(spaceId, project.id);
-        if (scopeKey(scope) === project.id) onScope({ kind: "home" });
+        await tasksAPI.deleteProject(spaceId, item.id);
+        if (openId === item.id) onScope({ kind: "home" });
       },
     });
+  const tool = scope.kind === "tool" ? scope.tool : null;
   return (
-    <nav
-      aria-label="Projects"
-      className="grid size-full content-start gap-3 overflow-y-auto px-3 py-4"
-    >
-      <NavList>
-        <NavRow current={scope.kind === "home"} onClick={() => onScope({ kind: "home" })}>
-          <House />
-          <OverflowFadeText>Home</OverflowFadeText>
-        </NavRow>
-        <NavRow current={scope.kind === "mine"} onClick={() => onScope({ kind: "mine" })}>
-          <CircleUserRound />
-          <OverflowFadeText>My tasks</OverflowFadeText>
-        </NavRow>
-        <NavRow current={scope.kind === "labels"} onClick={() => onScope({ kind: "labels" })}>
-          <Tag />
-          <OverflowFadeText>Labels</OverflowFadeText>
-        </NavRow>
-      </NavList>
-      <div className="flex flex-col">
-        <SectionHeading
-          title="Projects"
-          strong
-          open={projectsOpen}
-          onOpenChange={(next) => railFolds.set(spaceId, () => next)}
-          action={{ label: "New project", icon: Plus, onSelect: onNewProject }}
-        />
-        <div ref={reorder.ref} {...listPropsOf(reorder)} hidden={!projectsOpen}>
-          <NavList>
-            {live.map((project) => {
-              const share = project.task_count ? project.done_count / project.task_count : 0;
-              return (
-                <div key={project.id} data-reorder-item={project.id} data-reorder-handle>
-                  <div className="group/row relative">
-                    <NavRow
-                      current={scopeKey(scope) === project.id && scope.kind === "settings"}
-                      onClick={() => onScope({ kind: "project", id: project.id })}
-                    >
-                      {setupIcon(project)}
-                      <OverflowFadeText className="flex-1">{project.name}</OverflowFadeText>
-                      <RingMeter value={project.task_count ? share : undefined} high={0.75} />
-                    </NavRow>
-                    <span data-reorder-ignore="" className="contents">
-                      <RowTools reveal="cover">
-                        <RowActions label={`Actions for ${project.name}`}>
-                          <MenuItem
-                            icon={Settings2}
-                            label="Project settings"
-                            onSelect={() => onScope({ kind: "settings", id: project.id })}
-                          />
-                          <MenuItem
-                            icon={Copy}
-                            label="Copy key"
-                            onSelect={() => void navigator.clipboard.writeText(project.key)}
-                          />
-                          {!project.github_repo && project.can_manage ? (
-                            <MenuItem
-                              icon={GitBranch}
-                              label="Link repository"
-                              onSelect={() => setLinking(project)}
-                            />
-                          ) : null}
-                          {project.can_manage && otherSpaces.length ? (
-                            <MenuSubmenu icon={ArrowRightLeft} label="Move to Space">
-                              {otherSpaces.map((target) => {
-                                const name = target.is_default ? "Personal" : target.name;
-                                return (
-                                  <MenuItem
-                                    key={target.id}
-                                    label={name}
-                                    onSelect={() =>
-                                      void onConfirm({
-                                        title: `Move ${project.name} to ${name}?`,
-                                        what: "Its tasks go with it. People and agents who aren't in that Space come off them.",
-                                        onConfirm: () => moveTo(project, target.id, name),
-                                      })
-                                    }
-                                  />
-                                );
-                              })}
-                            </MenuSubmenu>
-                          ) : null}
-                          {project.can_manage ? (
-                            <>
-                              <MenuSeparator />
-                              <MenuItem
-                                icon={Archive}
-                                label="Archive project"
-                                onSelect={() => archive(project)}
-                              />
-                              <MenuItem
-                                icon={Trash2}
-                                label="Delete project"
-                                danger
-                                onSelect={() => remove(project)}
-                              />
-                            </>
-                          ) : null}
-                        </RowActions>
-                      </RowTools>
-                    </span>
-                  </div>
-                  {scopeKey(scope) === project.id ? (
-                    <NavBranch data-reorder-ignore="">
-                      <NavRow
-                        nested
-                        current={scope.kind === "project" && view === "tasks"}
-                        onClick={() => {
-                          onView("tasks");
-                          onScope({ kind: "project", id: project.id });
-                        }}
-                      >
-                        <ListTodo />
-                        <OverflowFadeText>Tasks</OverflowFadeText>
-                      </NavRow>
-                      <NavRow
-                        nested
-                        current={scope.kind === "project" && view === "backlog"}
-                        onClick={() => {
-                          onView("backlog");
-                          onScope({ kind: "project", id: project.id });
-                        }}
-                      >
-                        <CircleDashed />
-                        <OverflowFadeText>Backlog</OverflowFadeText>
-                      </NavRow>
-                    </NavBranch>
-                  ) : null}
-                </div>
-              );
-            })}
-          </NavList>
-        </div>
-      </div>
-      {linking ? (
-        <LinkRepositoryDialog
-          spaceId={spaceId}
-          project={linking}
-          onClose={() => setLinking(null)}
-        />
+    <nav aria-label="Project" className="grid size-full content-start gap-3 overflow-y-auto px-3 py-4">
+      <DropdownMenu>
+        <MenuTrigger heading label="Pick a project" value={project?.name ?? "Projects"} mark={project ? glyphOf(project) : undefined} />
+        <DropdownMenuContent align="start">
+          <MenuRadioGroup value={project?.id ?? ""} onValueChange={pick}>
+            {shown.map((item) => (
+              <MenuRadioItem key={item.id} value={item.id} label={item.name} />
+            ))}
+          </MenuRadioGroup>
+          <MenuSeparator />
+          <MenuItem icon={Plus} label="New project" onSelect={onNewProject} />
+          {project ? (
+            <>
+              <MenuItem icon={Settings2} label="Project settings" onSelect={() => onScope({ kind: "settings", id: project.id })} />
+              <MenuItem icon={Tag} label="Labels" onSelect={() => onScope({ kind: "labels" })} />
+              <MenuItem icon={Copy} label="Copy key" onSelect={() => void navigator.clipboard.writeText(project.key)} />
+              {project.can_manage && !project.is_default ? (
+                <>
+                  <MenuSeparator />
+                  <MenuItem icon={Archive} label="Archive project" onSelect={() => archive(project)} />
+                  <MenuItem icon={Trash2} label="Delete project" danger onSelect={() => remove(project)} />
+                </>
+              ) : null}
+            </>
+          ) : null}
+        </DropdownMenuContent>
+      </DropdownMenu>
+      {project ? (
+        <NavList>
+          <NavRow
+            current={scope.kind === "project" && view === "tasks"}
+            onClick={() => {
+              onView("tasks");
+              onScope({ kind: "project", id: project.id });
+            }}
+          >
+            <ListTodo />
+            <OverflowFadeText>Tasks</OverflowFadeText>
+          </NavRow>
+          <NavBranch>
+            <NavRow
+              nested
+              current={scope.kind === "project" && view === "backlog"}
+              onClick={() => {
+                onView("backlog");
+                onScope({ kind: "project", id: project.id });
+              }}
+            >
+              <CircleDashed />
+              <OverflowFadeText>Backlog</OverflowFadeText>
+            </NavRow>
+          </NavBranch>
+          <NavRow current={tool === "branches"} onClick={() => onScope({ kind: "tool", id: project.id, tool: "branches" })}>
+            <GitBranch />
+            <OverflowFadeText>Branches</OverflowFadeText>
+            <span className="flex-1" />
+            <ProjectPresenceMark projectId={project.id} />
+          </NavRow>
+          <NavRow current={tool === "artifacts"} onClick={() => onScope({ kind: "tool", id: project.id, tool: "artifacts" })}>
+            <spaceIcons.artifacts />
+            <OverflowFadeText>Artifacts</OverflowFadeText>
+          </NavRow>
+          <NavRow current={tool === "memory"} onClick={() => onScope({ kind: "tool", id: project.id, tool: "memory" })}>
+            <BookOpen />
+            <OverflowFadeText>Memory</OverflowFadeText>
+          </NavRow>
+          <NavRow current={tool === "shared"} onClick={() => onScope({ kind: "tool", id: project.id, tool: "shared" })}>
+            <spaceIcons.chat />
+            <OverflowFadeText>Shared chats</OverflowFadeText>
+          </NavRow>
+        </NavList>
       ) : null}
+      {project && Agents ? <Agents spaceId={spaceId} projectId={project.id} /> : null}
     </nav>
   );
-}
-
-function listPropsOf(reorder: ReturnType<typeof usePointerReorder>) {
-  const { ref: _ref, ...rest } = reorder;
-  return rest;
 }

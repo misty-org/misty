@@ -253,27 +253,25 @@ async fn bodies_are_limited_and_must_be_json() {
     let too_large = " ".repeat(MAX_DEVICE_BODY_BYTES + 1);
     assert_eq!(
         calls(device())
-            .cleanup(&too_large)
+            .extract(&too_large)
             .await
             .unwrap_err()
             .status,
         413
     );
     assert_eq!(
-        calls(device()).cleanup("{nope").await.unwrap_err().status,
+        calls(device()).extract("{nope").await.unwrap_err().status,
         400
     );
-    assert_eq!(calls(device()).cleanup("5").await.unwrap_err().status, 400);
-    assert_eq!(calls(device()).cleanup("").await.unwrap_err().status, 400);
+    assert_eq!(calls(device()).extract("5").await.unwrap_err().status, 400);
+    assert_eq!(calls(device()).extract("").await.unwrap_err().status, 400);
     assert_eq!(MAX_DEVICE_BODY_BYTES, 41_943_040);
 }
 
 #[tokio::test]
-async fn validation_comes_before_the_model_except_where_the_route_read_the_model_first() {
+async fn validation_comes_before_the_model() {
     let bad = "{}";
     for name in [
-        "cleanup",
-        "voice-transcription",
         "screen-model",
         "refine-point",
         "extract",
@@ -290,17 +288,6 @@ async fn validation_comes_before_the_model_except_where_the_route_read_the_model
             "{name}"
         );
     }
-    for name in ["voice-notes", "transcribe-diarized"] {
-        assert_eq!(
-            calls(Device::default())
-                .device_call(name, bad)
-                .await
-                .unwrap_err()
-                .status,
-            409,
-            "{name}"
-        );
-    }
 }
 
 #[tokio::test]
@@ -313,21 +300,14 @@ async fn structured_replies_send_their_schema_with_its_keys_in_order() {
             .with_model("fast", "openai/gpt")
             .with_key(ProviderId::Openai, "k", &server.base_url)
     };
-    let notes = r#"{"mode":"notes","turns":[{"speaker":"A","start":0,"end":1,"text":"x"}]}"#;
     let extract = r#"{"instruction":"Get","schema":{"type":"object","required":["z","a"],"properties":{"z":{"type":"string"},"a":{"type":"number"}}},"url":"u","title":"t","markdown":"m"}"#;
-    assert_eq!(
-        calls(device()).voice_notes(notes).await.unwrap_err().status,
-        502
-    );
     assert_eq!(
         calls(device()).extract(extract).await.unwrap_err().status,
         502
     );
     let sent = server.requests();
-    assert!(sent[0].text.contains(r##""properties":{"title":{"type":"string"},"markdown":{"type":"string"},"actionItems""##), "{}", sent[0].text);
-    assert!(sent[1].text.contains(r#""schema":{"type":"object","required":["z","a"],"properties":{"z":{"type":"string"},"a":{"type":"number"}}}"#), "{}", sent[1].text);
-    assert!(sent[0].text.contains(r#""name":"voice_notes""#));
-    assert!(sent[1].text.contains(r#""name":"extraction""#));
+    assert!(sent[0].text.contains(r#""schema":{"type":"object","required":["z","a"],"properties":{"z":{"type":"string"},"a":{"type":"number"}}}"#), "{}", sent[0].text);
+    assert!(sent[0].text.contains(r#""name":"extraction""#));
 }
 
 #[tokio::test]

@@ -50,7 +50,6 @@ vi.mock("@/features/spaces", async (original) => {
   };
 });
 vi.mock("./calls/CallView", () => ({ CallStageView: () => <div>Call stage</div> }));
-vi.mock("./calls/agent_call_store", () => ({ useAnyCall: () => false }));
 vi.mock("./calls/call_store", async (original) => ({
   ...(await original<object>()),
   useCallsAvailable: () => true,

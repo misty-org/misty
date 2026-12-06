@@ -44,18 +44,11 @@ vi.mock("./call_sounds", () => ({
   playCallSound: vi.fn(),
 }));
 vi.mock("./CallView", () => ({ CallFullscreen: () => null, CallMiniPlayer: () => null }));
-vi.mock("./AgentCallSession", () => ({ AgentCallSession: () => <p>agent call</p> }));
 vi.mock("./CallSession", () => ({
   CallSession: ({ call, maxPeople }: { call: { room: string }; maxPeople: number }) => (
     <p>{`session ${call.room} for ${maxPeople}`}</p>
   ),
 }));
-vi.mock("./agent_call_store", async () => {
-  const { create } = await import("zustand");
-  return { useAgentCall: create(() => ({ call: null as unknown })) };
-});
-const devices = vi.hoisted(() => ({ unwatch: vi.fn() }));
-vi.mock("./call_devices", () => ({ watchSpeakerForSpeech: () => devices.unwatch }));
 vi.mock("./call_support", () => ({ callEncryptionSupported: () => true }));
 const api = vi.hoisted(() => ({
   ringDm: vi.fn(() => Promise.resolve()),
@@ -64,8 +57,6 @@ const api = vi.hoisted(() => ({
 vi.mock("@/features/direct/api", () => ({ directAPI: api }));
 vi.mock("./call_room", () => ({ checkCallRoom: vi.fn() }));
 
-import { useAgentCall } from "./agent_call_store";
-import type { LocalAgentCall } from "./local_agent_call";
 import { useCallStore } from "./call_store";
 import { IncomingCallHost } from "./IncomingCallHost";
 import { useMissedCalls } from "./missed_calls";
@@ -112,19 +103,16 @@ afterEach(() => {
   cleanup();
   vi.useRealTimers();
   useCallStore.setState({ active: null, incoming: null });
-  useAgentCall.setState({ call: null });
   useMissedCalls.setState({ byDm: {} });
   vi.clearAllMocks();
 });
 
-it("loads the call settings, publishes this computer's call key and watches the speaker", async () => {
-  const { unmount } = host();
+it("loads the call settings and publishes this computer's call key", async () => {
+  host();
   await waitFor(() =>
     expect(useCallStore.getState().config).toEqual({ enabled: true, max_people: 6 }),
   );
   expect(keys.deviceCallKey).toHaveBeenCalled();
-  unmount();
-  expect(devices.unwatch).toHaveBeenCalled();
 });
 
 it("rings for an incoming call, names the caller and declines it", () => {
@@ -248,8 +236,3 @@ it("stops ringing and marks the call missed when nobody picks up", () => {
   expect(useMissedCalls.getState().byDm.dm_1).toMatchObject({ from: "ana" });
 });
 
-it("shows an agent call while no people call is on", () => {
-  useAgentCall.setState({ call: {} as unknown as LocalAgentCall });
-  host();
-  expect(screen.getByText("agent call")).toBeTruthy();
-});

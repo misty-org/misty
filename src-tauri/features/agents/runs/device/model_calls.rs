@@ -5,9 +5,9 @@ use serde_json::{json, Map, Value};
 use super::super::js_regex::js_regex;
 use super::{failure::CallError, zod::number_value};
 use crate::model_calls::{
-    embed_many, generate_speech, generate_text, resolve_embedding_model, resolve_model,
-    CallOptions, GenerateResult, GenerateSettings, Message, ModelError, ModelRoute, OutputObject,
-    ProviderOptions, SpeechModel, SpeechRequest, UserPart,
+    embed_many, generate_text, resolve_embedding_model, resolve_model, CallOptions,
+    GenerateResult, GenerateSettings, Message, ModelError, ModelRoute, OutputObject,
+    ProviderOptions, UserPart,
 };
 
 pub(crate) async fn routed_generate(
@@ -156,60 +156,6 @@ pub async fn embed_call(
     let model = resolve_embedding_model(call.model, call.route, client)?;
     let result = embed_many(model.as_ref(), call.values, Some(&options), Some(1)).await?;
     Ok(result.embeddings)
-}
-
-pub struct SpeechCall<'a> {
-    pub model: &'a str,
-    pub text: &'a str,
-    pub voice: Option<&'a str>,
-    pub previous_text: Option<&'a str>,
-    pub next_text: Option<&'a str>,
-}
-
-pub async fn speech_call(
-    model: &dyn SpeechModel,
-    call: SpeechCall<'_>,
-) -> Result<Vec<u8>, CallError> {
-    use super::super::text::js_len;
-    let text_length = js_len(call.text);
-    let valid_voice = call.voice.map_or(true, |voice| {
-        js_regex(r"^[A-Za-z0-9_-]{1,64}$", false).is_match(voice)
-    });
-    let valid_neighbour = |text: Option<&str>| text.map_or(true, |text| js_len(text) <= 4000);
-    if !valid_model_id(call.model)
-        || !(1..=8000).contains(&text_length)
-        || !valid_voice
-        || !valid_neighbour(call.previous_text)
-        || !valid_neighbour(call.next_text)
-    {
-        return Err(CallError::invalid());
-    }
-    let elevenlabs = call.model.starts_with("elevenlabs/");
-    let filled = |text: Option<&str>| text.is_some_and(|text| !text.is_empty());
-    let provider_options = (elevenlabs && (filled(call.previous_text) || filled(call.next_text)))
-        .then(|| {
-            let mut neighbours = Map::new();
-            if let Some(text) = call.previous_text {
-                neighbours.insert("previousText".to_owned(), json!(text));
-            }
-            if let Some(text) = call.next_text {
-                neighbours.insert("nextText".to_owned(), json!(text));
-            }
-            let mut options = ProviderOptions::new();
-            options.insert("elevenlabs".to_owned(), Value::Object(neighbours));
-            options
-        });
-    let request = SpeechRequest {
-        text: call.text.to_owned(),
-        voice: call
-            .voice
-            .map(str::to_owned)
-            .or_else(|| (!elevenlabs).then(|| "alloy".to_owned())),
-        output_format: Some(if elevenlabs { "pcm_24000" } else { "pcm" }.to_owned()),
-        provider_options,
-        ..SpeechRequest::default()
-    };
-    Ok(generate_speech(model, &request, Some(1)).await?.audio)
 }
 
 pub(super) fn token_count(count: Option<u64>) -> Value {

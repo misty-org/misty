@@ -2,7 +2,6 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const m = vi.hoisted(() => ({
-  pr: null as unknown,
   skills: { skills: [] as { targets: string[] }[], targets: [] as { id: string }[] },
   inventory: null as unknown,
   pendingId: undefined as string | undefined,
@@ -12,15 +11,8 @@ const m = vi.hoisted(() => ({
   runScript: vi.fn(),
   load: vi.fn(),
   scripts: {} as Record<string, { id: string; label: string; script: string }[]>,
-  pullRequest: vi.fn(),
 }));
 
-vi.mock("@/api/cache/cached_resource", () => ({
-  useCachedResource: (key: string | null, loader: () => unknown) => {
-    if (key) loader();
-    return { data: key ? m.pr : undefined };
-  },
-}));
 vi.mock("@/features/app-windows", () => ({ useWorkspaceViewId: () => "view-1" }));
 vi.mock("@/features/engine-config/mcp", () => ({
   readonlyReasonText: () => "Set by your company",
@@ -37,7 +29,6 @@ vi.mock("@/features/agents/conversations/state/use_misty_store", async () => {
   const { create } = await import("zustand");
   return { useMistyStore: create(() => ({ conversations: [] as unknown[] })) };
 });
-vi.mock("./git/git_api", () => ({ gitAPI: { pullRequest: m.pullRequest } }));
 vi.mock("./launch-script/launch_scripts", () => {
   const useLaunchScripts = (select: (s: { byFolder: typeof m.scripts }) => unknown) =>
     select({ byFolder: m.scripts });
@@ -55,12 +46,11 @@ const setChats = (chats: unknown[]) =>
   });
 
 beforeEach(() => {
-  m.pr = null;
   m.skills = { skills: [], targets: [] };
   m.inventory = null;
   m.pendingId = undefined;
   m.scripts = {};
-  for (const fn of [m.setEnabled, m.openLink, m.openHub, m.runScript, m.load, m.pullRequest])
+  for (const fn of [m.setEnabled, m.openLink, m.openHub, m.runScript, m.load])
     fn.mockReset().mockResolvedValue(undefined);
 });
 afterEach(cleanup);
@@ -82,56 +72,22 @@ describe("StartCommandRows", () => {
 });
 
 describe("ContextSources", () => {
-  it("shows nothing without a pull request or skills", () => {
+  it("shows nothing without skills", () => {
     const { container } = render(<ContextSources engine="misty" folder="/repo" branch="main" />);
     expect(container.textContent).toBe("");
   });
 
-  it("shows the branch's pull request, its issues and the engine's skills", () => {
-    m.pr = {
-      number: 12,
-      title: "Fix login",
-      state: "OPEN",
-      url: "https://github.com/o/r/pull/12",
-      draft: false,
-      checks: "failing",
-      issues: [
-        { number: 3, title: "Login broken", state: "OPEN", url: "https://github.com/o/r/issues/3" },
-        { number: 4, state: "CLOSED" },
-      ],
-    };
+  it("shows the engine's skills", () => {
     m.skills = {
       targets: [{ id: "claude" }],
       skills: [{ targets: ["claude"] }, { targets: ["codex"] }],
     };
     render(<ContextSources engine="claude" folder="/repo" branch="main" />);
-    expect(screen.getByText("2 issues and 1 PR")).toBeTruthy();
-    expect(screen.getByText("Checks failing")).toBeTruthy();
-    expect(screen.getByText("Issue #4")).toBeTruthy();
-    expect(screen.getByText("Closed")).toBeTruthy();
-    fireEvent.click(screen.getByText("#3 Login broken"));
-    expect(m.openLink).toHaveBeenCalledWith("https://github.com/o/r/issues/3");
-    fireEvent.click(screen.getByText("#12 Fix login"));
-    expect(m.openLink).toHaveBeenCalledWith("https://github.com/o/r/pull/12");
     fireEvent.click(screen.getByText("Skills"));
     expect(m.openHub).toHaveBeenCalledWith("skills");
     expect(screen.getByText("1")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /Context sources/ }));
     expect(screen.queryByText("Skills")).toBeNull();
-  });
-
-  it.each([
-    [{ state: "MERGED" }, "Merged"],
-    [{ state: "CLOSED" }, "Closed"],
-    [{ checks: "pending" }, "Checks running"],
-    [{ checks: "passing" }, "Checks passing"],
-    [{ draft: true }, "Draft"],
-    [{}, "Open"],
-  ])("says a pull request with %j is %s", (extra, words) => {
-    m.pr = { number: 1, title: "T", state: "OPEN", url: "u", draft: false, issues: [], ...extra };
-    render(<ContextSources engine="misty" folder="/repo" branch="b" />);
-    expect(screen.getByText("1 PR")).toBeTruthy();
-    expect(screen.getByText(words)).toBeTruthy();
   });
 });
 

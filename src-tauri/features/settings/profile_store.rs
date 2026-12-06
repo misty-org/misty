@@ -90,7 +90,7 @@ mod tests {
         let directory = tempfile::tempdir().unwrap();
         let store = Store::at(directory.path().join("misty.db"));
         let state = serde_json::json!({"on":true});
-        for scope in ["grant:downloads", "permission:screen-capture"] {
+        for scope in ["grant:downloads", "permission:desktop-control"] {
             assert!(profile_state(&store, scope, Some((0, state.clone()))).is_err());
             assert!(profile_state(&store, scope, None).is_err());
         }

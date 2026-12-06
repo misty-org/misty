@@ -3,7 +3,7 @@
 //! `misty-export.json` beside its files, saying each file's tags and modified time; Files'
 //! Extract reads that manifest back (`restore_manifest`). A backup is Misty's own data, never the
 //! person's files and never a secret: the places and their stores (`sources.db`, each place's
-//! `source.db` and `meaning.db`, albums and people), the version store when asked, and this
+//! `source.db`, albums and people), the version store when asked, and this
 //! device's settings rows, each database copied whole with `VACUUM INTO`. Restoring stages a
 //! backup and puts it in place the next time Misty starts, before anything opens those files.
 use std::{
@@ -370,7 +370,7 @@ fn databases_under(dir: &Path, prefix: &str, out: &mut Vec<(String, PathBuf)>) {
         let path = entry.path();
         let name = entry.file_name().to_string_lossy().into_owned();
         if path.is_dir() {
-            if name != "cache" && name != "content" && name != "meaning-staging" {
+            if name != "cache" && name != "content" {
                 databases_under(&path, &format!("{prefix}{name}/"), out);
             }
         } else if name.ends_with(".db") {

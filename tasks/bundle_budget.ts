@@ -12,7 +12,6 @@ const MB = 1024 * 1024;
 export const budgets = {
   windows: {
     main: 2.7 * MB,
-    companion: 0.85 * MB,
     desktop: 0.58 * MB,
     pet: 0.56 * MB,
   },
@@ -23,7 +22,6 @@ const windows: Record<keyof typeof budgets.windows, { html: string; eager: strin
     html: "index.html",
     eager: ["src/app/App.tsx", "src/app/layouts/DesktopLayout/index.tsx", "src/styles/styles.css"],
   },
-  companion: { html: "companion.html", eager: [] },
   desktop: { html: "desktop.html", eager: [] },
   pet: { html: "pet.html", eager: [] },
 };

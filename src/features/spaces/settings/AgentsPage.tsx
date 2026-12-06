@@ -1,5 +1,7 @@
 import { useState } from "react";
-import { Button, EmptyState, RowGroupSection, RowGroupStack } from "@misty/ui";
+import { Plus } from "lucide-react";
+import { appIcons, Button, EmptyState, RowGroupSection, RowGroupStack } from "@misty/ui";
+import { requestOpenExplore } from "@/shared/lib/open_explore";
 import { AgentPersonRows, NewAgentDialogOpen, useSpaceAgents } from "@/features/agents";
 import { spaceCan } from "@/features/spaces/roles/use_space_roles";
 import { SpaceSettingsFrame, type SpaceSettingsNav } from "./SpaceSettingsFrame";
@@ -28,8 +30,22 @@ export function AgentsPage({ nav }: { nav: SpaceSettingsNav }) {
         </RowGroupStack>
       ) : (
         <EmptyState
-          title="No agents yet"
-          action={canMake ? { label: "New agent", onClick: () => setMaking(true) } : undefined}
+          title={canMake ? "Make your first agent" : "No agents yet"}
+          starters={
+            canMake
+              ? [
+                  { label: "Make an agent", icon: Plus, onClick: () => setMaking(true) },
+                  {
+                    label: "Set up an engine",
+                    icon: appIcons.engines,
+                    onClick: () => {
+                      requestOpenExplore("engines");
+                      nav.onClose();
+                    },
+                  },
+                ]
+              : undefined
+          }
         />
       )}
       <NewAgentDialogOpen

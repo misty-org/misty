@@ -52,15 +52,6 @@ pub fn invoke_handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static 
             crate::browser::commands::link_preview_fetch,
             crate::browser::commands::browser_site_icon,
             crate::agents::commands::agents_prepare_scoped_document,
-            crate::agents::commands::tutor_pick_sources,
-            crate::agents::commands::tutor_transcribe_sources,
-            crate::agents::commands::tutor_overview_make,
-            crate::agents::commands::tutor_overview_audio,
-            crate::agents::commands::tutor_overview_delete,
-            crate::agents::tutor_links::tutor_read_link,
-            crate::agents::tutor_links::tutor_read_dropped,
-            crate::agents::tutor_links::tutor_picture,
-            crate::agents::tutor_links::tutor_save_export,
             #[cfg(desktop)]
             crate::devices::commands::jobs::device_sign_run_grants,
             #[cfg(desktop)]
@@ -86,90 +77,11 @@ pub fn invoke_handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static 
             crate::account::commands::sign_out_misty,
             #[cfg(desktop)]
             crate::browser::commands::browser_webview_create,
-            #[cfg(any(target_os = "macos", windows))]
-            crate::agents::commands::cursor_companion_configure,
-            crate::app::tray::cursor_companion_tray,
             crate::app::tray::tray_agents,
             crate::app::tray::tray_update,
             crate::app::badge::app_set_badge,
-            crate::voice::commands::speech_support,
-            crate::voice::voice_model::voice_model_state,
-            crate::voice::voice_model::voice_model_voices,
-            crate::voice::voice_model::voice_model_warm,
-            crate::voice::commands::speech_use,
-            crate::voice::commands::speech_catalog,
-            crate::voice::commands::speech_install,
-            crate::voice::commands::speech_remove,
-            crate::voice::commands::speech_measure,
-            crate::voice::commands::speech_hear_start,
-            crate::voice::commands::speech_hear_push,
-            crate::voice::commands::speech_hear_mic,
-            crate::voice::commands::speech_hear_reset,
-            crate::voice::commands::speech_hear_remove,
-            crate::voice::commands::speech_hear_stop,
-            crate::voice::commands::speech_recognize_file,
-            crate::voice::commands::speech_recognize_audio,
-            crate::voice::commands::speech_recognize_audio_words,
-            crate::voice::commands::speech_say,
-            crate::voice::commands::speech_preview,
-            crate::voice::commands::speech_render,
-            crate::voice::commands::speech_reading_start,
-            crate::voice::commands::speech_reading_add,
-            crate::voice::commands::speech_reading_end,
-            crate::voice::commands::speech_stop,
-            crate::voice::commands::speech_output_device,
-            crate::voice::commands::speech_output_muted,
-            crate::voice::commands::speech_output_private,
-            crate::voice::commands::speech_on_call,
-            crate::voice::commands::speech_copy_answer,
-            crate::voice::commands::speech_sound_on,
-            #[cfg(any(target_os = "macos", windows))]
-            crate::voice::commands::voice_dictation_configure,
-            #[cfg(any(target_os = "macos", windows))]
-            crate::voice::commands::voice_dictation_stop,
-            #[cfg(any(target_os = "macos", windows))]
-            crate::voice::commands::voice_dictation_insert,
-            #[cfg(any(target_os = "macos", windows))]
-            crate::voice::commands::voice_dictation_pill_hide,
-            #[cfg(any(target_os = "macos", windows))]
-            crate::voice::commands::voice_capture_start,
-            #[cfg(any(target_os = "macos", windows))]
-            crate::voice::commands::voice_capture_mute,
-            #[cfg(any(target_os = "macos", windows))]
-            crate::voice::commands::voice_capture_stop,
-            crate::voice::commands::voice_share_audio_start,
-            crate::voice::commands::voice_share_audio_stop,
-            #[cfg(any(target_os = "macos", windows))]
-            crate::agents::commands::cursor_companion_interrupt,
-            #[cfg(any(target_os = "macos", windows))]
-            crate::agents::commands::cursor_companion_present,
-            #[cfg(any(target_os = "macos", windows))]
-            crate::agents::commands::cursor_companion_capture,
-            #[cfg(any(target_os = "macos", windows))]
-            crate::agents::commands::cursor_companion_bind_task,
-            #[cfg(any(target_os = "macos", windows))]
-            crate::agents::commands::cursor_companion_snapshot,
-            #[cfg(any(target_os = "macos", windows))]
-            crate::agents::commands::cursor_companion_snap,
-            #[cfg(any(target_os = "macos", windows))]
-            crate::agents::commands::cursor_companion_capture_region,
-            #[cfg(any(target_os = "macos", windows))]
-            crate::agents::commands::cursor_companion_watch_clicks,
-            #[cfg(any(target_os = "macos", windows))]
-            crate::agents::commands::cursor_companion_trail,
-            #[cfg(any(target_os = "macos", windows))]
-            crate::agents::commands::cursor_companion_ask_close,
-            #[cfg(any(target_os = "macos", windows))]
-            crate::agents::commands::cursor_companion_ask_open,
-            #[cfg(any(target_os = "macos", windows))]
-            crate::agents::commands::cursor_companion_ask_dismiss,
-            #[cfg(any(target_os = "macos", windows))]
-            crate::agents::commands::cursor_companion_ask_shot,
-            #[cfg(any(target_os = "macos", windows))]
-            crate::agents::commands::cursor_companion_hit,
-            #[cfg(any(target_os = "macos", windows))]
-            crate::agents::commands::cursor_companion_ask_part,
-            crate::agents::commands::agent_run_warm_up,
+            crate::voice::share_audio::voice_share_audio_start,
+            crate::voice::share_audio::voice_share_audio_stop,
             crate::agents::commands::agent_foreground_queue,
             crate::agents::commands::agent_workspace_acquire,
             #[cfg(desktop)]

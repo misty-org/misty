@@ -489,19 +489,6 @@ pub(crate) fn expire_reviews(
     Ok(expired)
 }
 
-pub(crate) fn delete_reviews_for_session(
-    conn: &rusqlite::Connection,
-    engine: &str,
-    session_id: &str,
-) -> Result<(), String> {
-    conn.execute(
-        "DELETE FROM cli_plan_reviews WHERE engine=?1 AND session_id=?2",
-        rusqlite::params![engine, session_id],
-    )
-    .map_err(|e| e.to_string())?;
-    Ok(())
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -655,20 +642,6 @@ mod tests {
             get_review(&db, "p2", 1).unwrap().unwrap().status,
             PlanStatus::Approved
         );
-        std::fs::remove_dir_all(&dir).ok();
-    }
-
-    #[test]
-    fn delete_follows_session_lifecycle() {
-        let (db, dir) = temp_db("delete");
-        record_review(&db, &review("p1", "s1")).unwrap();
-        record_review(&db, &review("p2", "s2")).unwrap();
-        {
-            let conn = db.0.lock();
-            delete_reviews_for_session(&conn, "agy", "s1").unwrap();
-        }
-        assert!(get_review(&db, "p1", 1).unwrap().is_none());
-        assert!(get_review(&db, "p2", 1).unwrap().is_some());
         std::fs::remove_dir_all(&dir).ok();
     }
 

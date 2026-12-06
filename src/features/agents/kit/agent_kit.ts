@@ -2,9 +2,10 @@ import { useEffect, useMemo, useState } from "react";
 import type { AgentProfileInput } from "@/shared/schemas";
 import { skillsHubAPI } from "@/features/engine-config/skills";
 import { mcpAPI } from "@/features/engine-config/mcp";
-import { registryInstalls } from "@/native/registry";
+import { registryInstalls, registryShards } from "@/native/registry";
 import { directAppsAPI } from "@/features/agents/connected-apps/direct_api";
 import { hasTauriInternals } from "@/shared/platform/tauri";
+import { invoke } from "@/native/invoke";
 
 export const kitKinds = ["skills", "plugins", "mcp_servers", "connectors"] as const;
 export type KitKind = (typeof kitKinds)[number];
@@ -32,7 +33,22 @@ export interface KitItem {
   id: string;
   name: string;
   engines: string[];
+  from?: string;
 }
+
+interface NativeConnector {
+  engine: string;
+  id: string;
+  name: string;
+  on: boolean;
+}
+
+const engineNames: Record<string, string> = {
+  claude: "Claude Code",
+  codex: "Codex",
+  grok: "Grok",
+  agy: "Antigravity",
+};
 
 export type ComputerKit = Record<KitKind, KitItem[]>;
 
@@ -45,11 +61,12 @@ const emptyComputer = (): ComputerKit => ({
 
 async function readComputerKit(): Promise<ComputerKit> {
   if (!hasTauriInternals()) return emptyComputer();
-  const [skills, installs, mcp, apps] = await Promise.all([
+  const [skills, installs, mcp, apps, native] = await Promise.all([
     skillsHubAPI.installed().catch(() => null),
     registryInstalls.list().catch(() => []),
     mcpAPI.inventory(null).catch(() => null),
     directAppsAPI.list().catch(() => []),
+    invoke<NativeConnector[]>("engine_native_connectors").catch(() => []),
   ]);
   const servers = new Map<string, KitItem>();
   for (const engine of mcp?.engines ?? [])
@@ -73,7 +90,17 @@ async function readComputerKit(): Promise<ComputerKit> {
         engines: record.placed.map((placed) => placed.engine),
       })),
     mcp_servers: [...servers.values()],
-    connectors: apps.map((app) => ({ id: app.app, name: app.name, engines: [] })),
+    connectors: [
+      ...apps.map((app) => ({ id: app.app, name: app.name, engines: [...mistyServes] })),
+      ...native
+        .filter((connector) => connector.on)
+        .map((connector) => ({
+          id: connector.id,
+          name: connector.name,
+          engines: [connector.engine],
+          from: engineNames[connector.engine] ?? connector.engine,
+        })),
+    ],
   };
 }
 
@@ -103,29 +130,64 @@ export function useComputerKit(): ComputerKit | null {
   return kit;
 }
 
-const engineless: KitKind[] = ["connectors"];
+const mistyServes = ["claude", "codex", "grok", "agy"];
+
+const undetectable: KitKind[] = ["connectors"];
+
+const knownRemote = new Set<string>();
 
 export interface MissingKitItem {
   kind: KitKind;
   id: string;
 }
 
-export function missingKit(kit: AgentKit, engine: string, here: ComputerKit): MissingKitItem[] {
+export function missingKit(
+  kit: AgentKit,
+  engine: string,
+  here: ComputerKit,
+  remote: readonly string[] = [...knownRemote],
+): MissingKitItem[] {
   const missing: MissingKitItem[] = [];
-  for (const kind of kitKinds)
+  for (const kind of kitKinds) {
+    if (undetectable.includes(kind)) continue;
     for (const id of kit[kind]) {
+      if (kind === "mcp_servers" && remote.includes(id)) continue;
       const found = here[kind].find((item) => item.id === id);
-      const placed =
-        Boolean(found) &&
-        (engineless.includes(kind) || !engine || Boolean(found?.engines.includes(engine)));
+      const placed = Boolean(found) && (!engine || Boolean(found?.engines.includes(engine)));
       if (!placed) missing.push({ kind, id });
     }
+  }
   return missing;
+}
+
+function useRemoteServers(ids: string[]) {
+  const [remote, setRemote] = useState<string[]>([]);
+  const key = [...ids].sort().join(",");
+  useEffect(() => {
+    if (!key || !hasTauriInternals()) return;
+    let live = true;
+    registryShards.find("mcps", key.split(",")).then(
+      (entries) => {
+        const found = entries.filter((entry) => entry.remote).map((entry) => entry.id);
+        found.forEach((id) => knownRemote.add(id));
+        if (live) setRemote(found);
+      },
+      () => undefined,
+    );
+    return () => {
+      live = false;
+    };
+  }, [key]);
+  return remote;
 }
 
 export function useMissingKit(kit: AgentKit, engine: string) {
   const here = useComputerKit();
-  return useMemo(() => (here ? missingKit(kit, engine, here) : null), [here, kit, engine]);
+  const remote = useRemoteServers(kit.mcp_servers);
+  return useMemo(
+    () => (here ? missingKit(kit, engine, here, remote) : null),
+    [here, kit, engine, remote],
+  );
 }
 
 export function kitItemName(kind: KitKind, id: string, here: ComputerKit | null) {

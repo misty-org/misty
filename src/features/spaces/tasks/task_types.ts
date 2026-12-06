@@ -30,19 +30,6 @@ export const priorityNames: Record<TaskPriority, string> = {
   none: "No priority",
 };
 
-export interface TaskPullRequest {
-  repo: string;
-  number: number;
-  url: string;
-  title: string;
-  state: "open" | "merged" | "closed";
-  draft: boolean;
-  branch: string;
-  author_login: string;
-  closes: boolean;
-  merged_at?: string;
-}
-
 export interface SpaceTask {
   id: string;
   space_id: string;
@@ -68,7 +55,6 @@ export interface SpaceTask {
   label_ids: string[];
   subtask_count: number;
   subtasks_done: number;
-  pull_requests: TaskPullRequest[];
   can_manage: boolean;
   revision: number;
   completed_at?: string;
@@ -84,7 +70,8 @@ export interface SpaceProject {
   key: string;
   description: string;
   position: number;
-  github_repo: string;
+  is_default: boolean;
+  role: "admin" | "member";
   task_count: number;
   done_count: number;
   can_manage: boolean;
@@ -216,20 +203,14 @@ export interface ProjectField {
 }
 
 export interface ProjectRule {
-  event: "pr_opened" | "pr_merged";
+  event: "branch_opened" | "branch_merged";
   column_id: string;
 }
-
-export type ProjectAccess = "everyone" | "picked";
 
 export interface ProjectSetup {
   project_id: string;
   icon: string;
   include_subtasks: boolean;
-  issue_sync?: boolean;
-  issue_sync_since?: string;
-  access?: ProjectAccess;
-  members?: string[];
   columns: ProjectColumn[];
   fields: ProjectField[];
   rules: ProjectRule[];
@@ -289,4 +270,19 @@ export interface TaskFeedItem {
   data?: Record<string, unknown>;
   body?: string;
   created_at: string;
+}
+
+export type ProjectRole = "admin" | "member";
+
+export interface ProjectMember {
+  user_id: string;
+  role: ProjectRole;
+  created_at: string;
+}
+
+export interface ProjectRules {
+  approvals_required: number;
+  members_may_merge: boolean;
+  mirror_url: string;
+  revision: number;
 }

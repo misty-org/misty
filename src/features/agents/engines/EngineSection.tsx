@@ -29,7 +29,7 @@ export function EngineSection() {
   return (
     <Row
       label="Default engine"
-      description="Runs the cursor and everything else Misty does for you."
+      description="Runs everything Misty does for you."
     >
       <DropdownControl
         value={engine?.id ?? ""}

@@ -3,6 +3,7 @@
 //! the pet itself. A person's window says what their agents are doing (`pet_set_state`); this
 //! keeps that, watches where the cursor is so the pet can look at it, and tells the pet window.
 
+use crate::browser::site_data::app_store::OwnStore;
 use std::sync::{Mutex, OnceLock};
 
 use serde::{Deserialize, Serialize};
@@ -141,6 +142,7 @@ fn create_window(app: &AppHandle) -> Result<tauri::WebviewWindow, String> {
     let scale = render_scale(settings.scale);
     let window =
         tauri::WebviewWindowBuilder::new(app, LABEL, tauri::WebviewUrl::App("pet.html".into()))
+            .own_store()
             .title("Misty pet")
             .transparent(true)
             .decorations(false)

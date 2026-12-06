@@ -16,7 +16,7 @@
     ],
     "responseFormat": {
       "type": "json",
-      "name": "voice_turn",
+      "name": "answer",
       "schema": {
         "type": "object",
         "additionalProperties": false,

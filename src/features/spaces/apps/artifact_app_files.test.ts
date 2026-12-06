@@ -29,7 +29,6 @@ import {
   createArtifactFileCalls,
   type AppFileChange,
 } from "./artifact_app_files";
-import { artifactEntry, artifactFileStore, liveTextName } from "./artifact_file_store";
 import { HostError } from "./protocol";
 
 const SPACE = "space-1";
@@ -258,85 +257,3 @@ describe("watching files", () => {
   });
 });
 
-describe("artifact file store", () => {
-  it("names live text files by their extension", () => {
-    expect(liveTextName({ name: "README.MD" })).not.toBeNull();
-    expect(liveTextName({ name: "photo.png" })).toBeNull();
-    expect(liveTextName({ name: "Makefile" })).toBeNull();
-  });
-
-  it("describes an artifact as a file entry", () => {
-    expect(artifactEntry(artifact("a", "a.txt", { updated_at: "not a date" }))).toMatchObject({
-      id: "a",
-      path: "/a.txt",
-      mtime_ms: 0,
-      version: 1,
-    });
-  });
-
-  it("reads, writes and copies artifacts", async () => {
-    const store = artifactFileStore(SPACE);
-    mocks.api.get.mockResolvedValue(artifact("a", "a.png"));
-    const entry = (await store.entry("a"))!;
-    expect(entry.name).toBe("a.png");
-    mocks.api.content.mockResolvedValue(new Blob(["abc"]));
-    expect(new TextDecoder().decode(await store.read(entry))).toBe("abc");
-    mocks.api.saveVersion.mockResolvedValue(artifact("a", "a.png", { current_version: 3 }));
-    expect((await store.write(entry, new Uint8Array([1]), 1)).version).toBe(3);
-    mocks.api.create.mockResolvedValue(artifact("b", "copy.png"));
-    await store.copy(entry, "copy.png", new Uint8Array([1]));
-    expect(mocks.api.create).toHaveBeenCalledWith(SPACE, "copy.png", expect.anything(), {
-      mime: "image/png",
-    });
-    await expect(store.versions!("a")).resolves.toEqual({ version: 3, content_version: 3 });
-    expect(store.ref!(entry)).toMatchObject({ id: "a", mime: "image/png" });
-  });
-
-  it("finds nothing for a missing artifact and passes on other failures", async () => {
-    const store = artifactFileStore(SPACE);
-    mocks.api.get.mockRejectedValueOnce(new SpaceRequestError("gone", 404));
-    await expect(store.entry("x")).resolves.toBeNull();
-    mocks.api.get.mockRejectedValueOnce(new SpaceRequestError("no", 403));
-    await expect(store.entry("x")).rejects.toMatchObject({ code: "permission_denied" });
-    mocks.api.get.mockResolvedValueOnce(artifact("x", "x.txt", { current_version: 5 }));
-    await expect(store.versions!("x")).resolves.toEqual({ version: 5, content_version: 5 });
-  });
-
-  it("describes an entry it hasn't seen from the entry itself", () => {
-    const store = artifactFileStore(SPACE);
-    expect(
-      store.ref!({
-        id: "q",
-        path: "/q.bin",
-        name: "q.bin",
-        kind: "file",
-        size: 4,
-        mtime_ms: 0,
-        state: "downloaded",
-        version: 2,
-        content_version: 2,
-      }),
-    ).toEqual({
-      id: "q",
-      name: "q.bin",
-      mime: "application/octet-stream",
-      size: 4,
-      version: 2,
-      updated_at: new Date(0).toISOString(),
-    });
-  });
-
-  it("follows changes to the Space's artifacts", () => {
-    const store = artifactFileStore(SPACE);
-    const listener = vi.fn();
-    const stop = store.watch(listener);
-    announceArtifact(artifact("a", "a.txt"));
-    announceArtifact(artifact("b", "b.txt", { space_id: "space-2" }));
-    announceArtifactDeleted(SPACE, "a");
-    stop();
-    expect(listener.mock.calls).toEqual([
-      [{ items: [expect.objectContaining({ id: "a" })] }],
-      [{ items: [], removed: ["a"] }],
-    ]);
-  });
-});

@@ -21,7 +21,7 @@ use super::{
     agent_step::{run_turn_tools, step_ended, TurnOutcome},
     model_call::ModelReply,
     model_stream::{resume_outage, stream_turn},
-    run_start::{start_run, RunStart},
+    run_start::start_run,
     run_tools::{assemble_tools, RunTools},
     state::{saved_ledger, LoopState, SavedToolState, SavedUsage, Stage},
     store::StoredRun,
@@ -262,10 +262,7 @@ pub(crate) async fn run_space_task_agent(
     deps: Arc<super::deps::RunDeps>,
     mut stored: StoredRun,
 ) -> Result<RunResult, RuntimeError> {
-    let shared = match start_run(deps.clone(), &mut stored).await? {
-        RunStart::Done(result) => return Ok(result),
-        RunStart::Agent(shared) => shared,
-    };
+    let shared = start_run(deps.clone(), &mut stored).await?;
     let saved = stored.state.take();
     let fresh = saved.is_none();
     let remote: Vec<CatalogTool> = match &saved {

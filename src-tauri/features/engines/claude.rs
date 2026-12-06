@@ -263,6 +263,16 @@ impl Engine for ClaudeEngine {
                 cmd.arg(tool);
             }
         }
+        if let Some(system) = req.system.as_deref() {
+            let path = stage_private_text(
+                &crate::engines::support::paths::app_home().join("claude-staging"),
+                "system",
+                system,
+            )?;
+            cmd.arg("--append-system-prompt-file");
+            cmd.arg(&path);
+            cleanup_files.push(path);
+        }
         if let Some(model) = req.model.as_deref() {
             cmd.arg("--model");
             cmd.arg(model);
@@ -282,14 +292,9 @@ impl Engine for ClaudeEngine {
             cmd.arg("--add-dir");
             cmd.arg(dir);
         }
-        let mut warming = false;
         let mut preassigned = None;
         if let Some(session_id) = req.session_id.as_deref() {
-            if super::warm_up::unborn(session_id) || !saved_session(session_id) {
-                warming = super::warm_up::take_warming(session_id);
-                if !warming {
-                    super::warm_up::born(session_id);
-                }
+            if !saved_session(session_id) {
                 cmd.arg("--session-id");
                 preassigned = Some(session_id.to_string());
             } else {
@@ -297,15 +302,11 @@ impl Engine for ClaudeEngine {
             }
             cmd.arg(session_id);
         }
-        let stdin_payload = if warming {
-            None
-        } else {
-            Some(images::claude_stdin_message(
-                &req.prompt,
-                &req.images,
-                &req.workspace,
-            )?)
-        };
+        let stdin_payload = Some(images::claude_stdin_message(
+            &req.prompt,
+            &req.images,
+            &req.workspace,
+        )?);
         Ok(BuiltCommand {
             command: cmd,
             stdin_payload,
@@ -975,9 +976,35 @@ fn stage_private_json_with_writer(
 ) -> Result<std::path::PathBuf, String> {
     let content = serde_json::to_vec(value)
         .map_err(|_| format!("Cannot serialize Claude Code {prefix} settings"))?;
+    let name = format!("{prefix}-{}.json", uuid::Uuid::new_v4());
+    stage_private_bytes(directory, &name, &content, write)
+}
+
+fn stage_private_text(
+    directory: &std::path::Path,
+    prefix: &str,
+    text: &str,
+) -> Result<std::path::PathBuf, String> {
+    stage_private_bytes(
+        directory,
+        &format!("{prefix}-{}.md", uuid::Uuid::new_v4()),
+        text.as_bytes(),
+        |file, content| {
+            use std::io::Write;
+            file.write_all(content)
+        },
+    )
+}
+
+fn stage_private_bytes(
+    directory: &std::path::Path,
+    name: &str,
+    content: &[u8],
+    write: impl FnOnce(&mut file_access::fs::File, &[u8]) -> std::io::Result<()>,
+) -> Result<std::path::PathBuf, String> {
     file_access::fs::create_dir_all(directory)
         .map_err(|e| format!("create Claude Code staging directory: {e}"))?;
-    let path = directory.join(format!("{prefix}-{}.json", uuid::Uuid::new_v4()));
+    let path = directory.join(name);
     let mut options = file_access::fs::OpenOptions::new();
     options.write(true).create_new(true);
     #[cfg(unix)]
@@ -987,7 +1014,7 @@ fn stage_private_json_with_writer(
     let mut file = options
         .open(&path)
         .map_err(|e| format!("create private Claude Code settings: {e}"))?;
-    if let Err(error) = write(&mut file, &content) {
+    if let Err(error) = write(&mut file, content) {
         drop(file);
         let _ = file_access::fs::remove_file(&path);
         return Err(format!("write private Claude Code settings: {error}"));
@@ -1966,6 +1993,47 @@ mod tests {
             Some("/etc/hosts".to_string())
         );
         assert_eq!(extract_absolute_path("no path here"), None);
+    }
+
+    #[test]
+    fn misty_context_goes_to_the_system_prompt_and_the_turn_stays_as_typed() {
+        let _home = crate::engines::support::paths::HOME_ENV_LOCK.lock();
+        let engine = ClaudeEngine::new();
+        let request = SendRequest {
+            system: Some("# Who you are\nYou are Juno.".into()),
+            ..SendRequest::for_test("/tmp", "/compact")
+        };
+        let built = engine.build_command(&request, "claude").unwrap();
+        let args: Vec<String> = built
+            .command
+            .as_std()
+            .get_args()
+            .map(|a| a.to_string_lossy().to_string())
+            .collect();
+        let at = args
+            .iter()
+            .position(|a| a == "--append-system-prompt-file")
+            .expect("the system text is appended");
+        let file = std::path::PathBuf::from(&args[at + 1]);
+        assert_eq!(
+            file_access::fs::read(&file).unwrap(),
+            b"# Who you are\nYou are Juno."
+        );
+        assert!(built.cleanup_files.contains(&file));
+        let payload = built.stdin_payload.unwrap();
+        let line: Value = serde_json::from_str(&payload).unwrap();
+        assert_eq!(line["message"]["content"][0]["text"], "/compact");
+        assert!(!payload.contains("Juno"));
+        let _ = file_access::fs::remove_file(&file);
+
+        let plain = engine
+            .build_command(&SendRequest::for_test("/tmp", "hi"), "claude")
+            .unwrap();
+        assert!(!plain
+            .command
+            .as_std()
+            .get_args()
+            .any(|a| a.to_string_lossy().starts_with("--append-system-prompt")));
     }
 
     #[test]

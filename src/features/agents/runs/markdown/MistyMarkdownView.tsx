@@ -2,12 +2,10 @@ import {
   Button,
   CopyButton,
   Emoji,
-  lazyTool,
   Prose,
   ProseCallout,
   ProseCode,
   ProseTable,
-  ToolSuspense,
 } from "@misty/ui";
 import {
   CircleAlert,
@@ -47,12 +45,6 @@ import { rehypeEmoji } from "./rehype_emoji";
 import type { StreamReveal } from "./streaming/stream_reveal";
 import { useLiveReveal } from "./streaming/use_live_reveal";
 import { useMathPlugin } from "./use_math_plugin";
-
-const SketchBlock = lazyTool(() =>
-  import("@/features/agents/tutor/cursor/SketchBlock").then(({ SketchBlock }) => ({
-    default: SketchBlock,
-  })),
-);
 
 type HastPosition = { start: { offset?: number }; end: { offset?: number } };
 
@@ -113,16 +105,6 @@ const baseComponents: Components = {
       .map(String)
       .find((name) => name.startsWith("language-"))
       ?.slice("language-".length);
-    if (language === "misty-sketch")
-      return (
-        <ToolSuspense
-          label="Drawing the sketch"
-          what="the sketch"
-          frame={(state) => <div className="my-3 h-70">{state}</div>}
-        >
-          <SketchBlock source={hastText(code)} />
-        </ToolSuspense>
-      );
     const position = (node as unknown as { position?: HastPosition } | undefined)?.position;
     return (
       <CodeBlock

@@ -69,20 +69,20 @@ fn a_root_assembles_from_the_sections_it_names() {
     }
     assert_eq!(document["published_at"], "2026-11-30T00:00:00Z");
     assert!(document.get("extra").is_none());
-    assert!(document.get("models").is_none());
+    assert!(document.get("tools").is_none());
 }
 
 #[test]
 fn optional_sections_join_only_when_named() {
     let mut texts = bodies();
-    texts.insert("models", json!({ "data": { "text": [] } }).to_string());
+    texts.insert("tools", json!({ "data": { "git": [] } }).to_string());
     let root = root_with(&texts, "2026-11-30T00:00:00Z");
 
     let refs = section_refs(&root).unwrap();
-    assert!(refs.iter().any(|(name, _)| *name == "models"));
-    assert!(!refs.iter().any(|(name, _)| *name == "tools"));
+    assert!(refs.iter().any(|(name, _)| *name == "tools"));
+    assert!(!refs.iter().any(|(name, _)| *name == "picks"));
     let document = assembled(&root, by_path(&texts)).unwrap();
-    assert_eq!(document["models"], json!({ "text": [] }));
+    assert_eq!(document["tools"], json!({ "git": [] }));
 }
 
 #[test]

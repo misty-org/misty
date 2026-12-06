@@ -13,6 +13,7 @@
 
 mod acp_session;
 mod acp_turn;
+pub(crate) mod agent_mailbox;
 pub(crate) mod agent_memory;
 pub mod agy;
 mod app_gateway;
@@ -32,7 +33,6 @@ mod codex_read_only;
 pub(crate) mod codex_rpc;
 mod codex_usage;
 pub mod commands;
-mod companion;
 pub(crate) mod concepts;
 mod events;
 #[cfg(all(test, unix))]
@@ -47,10 +47,8 @@ pub(crate) mod job;
 pub(crate) mod mcp;
 pub mod models;
 pub mod modes;
-pub mod multirun;
 pub mod open_in_code;
 pub mod plan_review;
-pub mod project_clones;
 mod reader;
 pub(crate) mod recall;
 mod registry;
@@ -67,14 +65,12 @@ pub mod thread_turns;
 pub(crate) mod transcripts;
 pub mod turn;
 mod warm;
-pub(crate) mod warm_up;
 
 pub(crate) use resolve::command_for_binary;
 
 pub(crate) use events::{
-    assistant_message, parse_todo_args, parse_todo_result, parse_tool_args_value, push_session_id,
-    tool_call_message, tool_call_message_with_id, tool_call_patch_with_id, tool_path_arg,
-    tool_result_patch, tool_result_patch_with_id,
+    assistant_message, push_session_id, tool_call_message, tool_call_message_with_id,
+    tool_call_patch_with_id, tool_path_arg, tool_result_patch, tool_result_patch_with_id,
 };
 pub use events::{EngineEvent, TodosPayload};
 pub use plan_review::{PlanApproval, PlanReview, PlanReviewKind};
@@ -158,6 +154,7 @@ pub struct SendRequest {
     pub provider_id: Option<String>,
     pub mcp_servers: Option<Value>,
     pub allowed_tools: Option<Vec<String>>,
+    pub system: Option<String>,
 }
 
 #[cfg(test)]
@@ -177,6 +174,7 @@ impl SendRequest {
             provider_id: None,
             mcp_servers: None,
             allowed_tools: None,
+            system: None,
         }
     }
 }
@@ -607,6 +605,7 @@ fn prepare_launch(
     provider_id: Option<String>,
     mcp_servers: Option<Value>,
     allowed_tools: Option<Vec<String>>,
+    system: Option<String>,
 ) -> Result<Launch, String> {
     let engine_impl = engine_by_id(engine).ok_or_else(|| format!("unknown engine: {engine}"))?;
     crate::engines::support::config::ensure_engine_enabled(engine)?;
@@ -694,6 +693,7 @@ fn prepare_launch(
         provider_id,
         mcp_servers: mcp_servers.filter(|_| engine_impl.supports_mcp()),
         allowed_tools,
+        system: system.filter(|text| !text.trim().is_empty()),
     };
     let bin = engine_bin(&settings, engine);
     let mut built = if engine_impl.drives_own_transport() {
@@ -795,6 +795,7 @@ pub async fn send_message_inner(
 pub struct LaunchExtras {
     pub key: Vec<String>,
     pub warm: bool,
+    pub system: Option<String>,
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -909,6 +910,7 @@ async fn send_message_inner_with_sink(
         allowed_tools,
         followup,
         extras.warm.then_some(extras.key),
+        extras.system,
     )
     .await;
     if result.is_err() {
@@ -972,9 +974,6 @@ async fn deliver_to_idle_followup(
         bridge::redirect(&idle_run, next);
     }
     if registry.write_line(&idle_run, line).await.is_ok() {
-        if let Some(id) = session_id {
-            warm_up::born(id);
-        }
         return Ok(Some(idle_run));
     }
     bridge::unredirect(&idle_run);
@@ -1002,6 +1001,7 @@ async fn send_reserved(
     allowed_tools: Option<Vec<String>>,
     followup: Option<registry::FollowupPrefs>,
     warm: Option<Vec<String>>,
+    system: Option<String>,
 ) -> Result<SendResult, String> {
     let mut launch = prepare_launch(
         &engine,
@@ -1017,6 +1017,7 @@ async fn send_reserved(
         provider_id,
         mcp_servers,
         allowed_tools,
+        system,
     )?;
     if launch.engine_impl.drives_own_transport() {
         if engine == "codex" && !codex_read_only::requested(&launch.req) {
@@ -1024,12 +1025,6 @@ async fn send_reserved(
         }
         return send_host_stream(state, launch, engine, run_id, killed, reader_abort, warm).await;
     }
-    let warm_up = (engine == "claude"
-        && launch.built.stdin_payload.is_none()
-        && launch.built.keep_stdin_open)
-        .then(|| launch.built.preassigned_session_id.clone())
-        .flatten()
-        .zip(followup.clone());
     let mut command = launch.built.command;
     let cleanup_files = launch.built.cleanup_files;
     command
@@ -1147,13 +1142,6 @@ async fn send_reserved(
     };
     let reader = tokio::spawn(run_reader(stdout, ctx));
     let _ = reader_abort.set(reader.abort_handle());
-    if let Some((session, prefs)) = warm_up {
-        let (since, evicted) = state.processes.set_warm_followup(&session, &run_id, prefs);
-        for run in evicted {
-            state.processes.close_stdin(&run);
-        }
-        registry::reap_when_idle(Arc::clone(&state.processes), session, run_id.clone(), since);
-    }
 
     Ok(SendResult {
         run_id,

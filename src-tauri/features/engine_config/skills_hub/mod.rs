@@ -50,6 +50,11 @@ pub fn allow_skill_targets() {
         for home in target_home_dirs(target) {
             file_access::allow_engine_config_folder(&home);
         }
+        for dir in target_legacy_dirs(target) {
+            if let Some(home) = dir.parent() {
+                file_access::allow_engine_config_folder(home);
+            }
+        }
     }
 }
 

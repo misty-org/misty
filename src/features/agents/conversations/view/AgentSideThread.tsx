@@ -18,7 +18,6 @@ import {
 import type { AgentProfile } from "@/shared/schemas";
 import { MistyMarkdown } from "@/features/agents/runs/markdown/MistyMarkdown";
 import { aiSurfaceAPI } from "@/features/agents/runs/invocations/api";
-import { useCompanionState } from "@/features/agents/tutor/cursor/companion_state";
 import { useMistyStore } from "@/features/agents/conversations/state/use_misty_store";
 import { AgentConversationView } from "./AgentConversationView";
 import { submitWorkspaceMessage } from "./conversation_send";
@@ -144,13 +143,7 @@ function BranchThread({
     const prompt = typed.trim();
     if (!prompt || !sendable || !conversation) return;
     setText("");
-    await submitWorkspaceMessage(
-      prompt,
-      [],
-      conversation.id,
-      false,
-      useCompanionState.getState().presentation,
-    ).catch((error: unknown) =>
+    await submitWorkspaceMessage(prompt, [], conversation.id, false).catch((error: unknown) =>
       notify({ message: error instanceof Error ? error.message : String(error), tone: "error" }),
     );
   };

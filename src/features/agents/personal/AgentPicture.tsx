@@ -1,7 +1,7 @@
 import type { AgentProfile } from "@/shared/schemas";
 import { personTone } from "@/shared/lib/person_tone";
 import { personInitials } from "@/shared/lib/person_initials";
-import { AgentFace, cn, personaTone, type AvatarSize } from "@misty/ui";
+import { AgentFace, cn, hasMark, personaTone, type AvatarSize } from "@misty/ui";
 import { personaGlyph } from "@/features/agents/personas/persona_glyph";
 
 export function AgentAvatar({
@@ -46,6 +46,9 @@ export function AgentAvatar({
       </AgentFace>
     );
   }
+  const engineMark = agent.engine ? `engine:${agent.engine}` : "";
+  if (engineMark && hasMark(engineMark))
+    return <AgentFace size={size} mark={engineMark} className={faceClass} />;
   return (
     <AgentFace size={size} tone={tone} className={faceClass}>
       {personInitials(agent.name)}

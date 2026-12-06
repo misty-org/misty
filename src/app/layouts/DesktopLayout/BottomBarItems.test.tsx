@@ -39,7 +39,6 @@ vi.mock("@/features/agents", () => {
     FolderStatus: chat("Folder"),
     openAgentsHub: host.openHub,
     RunTimeStatus: chat("Run time"),
-    TutorStatus: () => null,
     UnreadStatus: opener("Unread"),
     useChatStatuses: () => host.statuses,
     useMistyPanelStore: Object.assign(() => false, {
@@ -55,7 +54,6 @@ vi.mock("@/features/spaces", () => ({
   useSpacesConnection: (select: (state: { state: string }) => unknown) =>
     select({ state: host.connection }),
 }));
-vi.mock("@/features/voice", () => ({ CaptureBarStatus: () => null }));
 vi.mock("@/features/settings", () => ({
   openSettings: host.openSettings,
   useAppThemeStore: () => "dark",

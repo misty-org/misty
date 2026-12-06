@@ -129,7 +129,6 @@ export const PaneToolbar = memo(function PaneToolbar({
         searchLabel={`Search ${title}`}
         suggest={suggest}
         onTransfers={onTransfers}
-        videos={place.kind === "videos"}
       />
       {!tools ? null : (
         <Portal container={tools}>

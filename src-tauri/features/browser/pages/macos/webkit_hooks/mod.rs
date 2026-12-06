@@ -9,6 +9,7 @@ use objc::runtime::Object;
 use objc::{msg_send, sel, sel_impl};
 use objc2::runtime::{AnyClass, Imp, Method, Sel};
 
+pub(crate) mod downloads;
 mod keys;
 mod media;
 mod navigation;
@@ -30,6 +31,7 @@ pub(crate) fn install() {
         keys::install();
         media::install();
         open_panel::install();
+        downloads::install();
     }
 }
 

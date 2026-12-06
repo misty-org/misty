@@ -11,6 +11,7 @@ const MOST_INDEXED_BYTES: usize = 256 * 1024;
 const FRESH_WAIT: Duration = Duration::from_secs(4);
 const SETTLE: Duration = Duration::from_millis(400);
 pub(crate) const SOURCE: &str = "Space memory";
+pub(crate) const PROJECT_SOURCE: &str = "Project memory";
 pub(crate) const NOTE_PREFIX: &str = "space:";
 
 static REFRESHING: LazyLock<tokio::sync::Mutex<()>> = LazyLock::new(|| tokio::sync::Mutex::new(()));
@@ -116,7 +117,8 @@ fn save(
 pub(crate) async fn refresh(store: &Store, space: &str, agent: &str) -> Result<(), String> {
     let _held = REFRESHING.lock().await;
     let place = super::Place {
-        space: space.to_string(),
+        project: space.to_string(),
+        space: String::new(),
         agent: agent.to_string(),
         by: String::new(),
         run: String::new(),

@@ -19,7 +19,6 @@ export async function startLocalRun(input: AiInvocationRequest): Promise<AiInvoc
   const remembered = { ...request, permissionMode, collaborationMode };
   await rememberRun(runId, conversationId, remembered, deviceContexts, {
     account,
-    voice: Boolean(input.idempotencyKey.startsWith("voice-")),
     parentRunId: input.parentRunId,
     notebookKey: input.notebookKey,
   });
@@ -40,11 +39,6 @@ export async function startLocalRun(input: AiInvocationRequest): Promise<AiInvoc
     state: "running",
     eventsUrl: followAddress(runId),
   };
-}
-
-export async function warmLocalRun(input: AiInvocationRequest): Promise<void> {
-  const { runId, built } = await prepare(input);
-  await invoke("agent_run_warm_up", { runId, body: built.body });
 }
 
 async function prepare(input: AiInvocationRequest) {

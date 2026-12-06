@@ -1,22 +1,17 @@
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
-use super::teach::{Lesson, LessonSummary};
-
 pub(super) use super::request_parts::MAX_NOTES_CHARS;
-use super::request_parts::{
-    cleaned_notes, cleaned_turn, has_usable_control, RawCapture, RawHistory,
-};
+use super::request_parts::{cleaned_notes, cleaned_turn, RawHistory};
 pub(crate) use super::request_parts::{
-    AgentIdentity, ContextReference, CurrentTab, DeviceContext, DisplayCapture, HistoryNotes,
-    HistoryTurn, PlanPayload, PlanState, PlanStep, ResolvedContext, Selection,
+    AgentIdentity, ContextReference, CurrentTab, DeviceContext, HistoryNotes, HistoryTurn,
+    PlanPayload, PlanState, PlanStep, ResolvedContext, Selection,
 };
 
 const MAX_HISTORY_TURNS: usize = 200;
 
 #[derive(Clone, Debug, Default)]
 pub(crate) struct RunRequest {
-    pub(crate) mode: String,
     pub(crate) surface_id: String,
     pub(crate) trigger: String,
     pub(crate) prompt: String,
@@ -33,10 +28,7 @@ pub(crate) struct RunRequest {
     pub(crate) delegated_from: String,
     pub(crate) eval_turn_limit: i64,
     pub(crate) current_tab: Option<CurrentTab>,
-    pub(crate) display_captures: Vec<DisplayCapture>,
     pub(crate) device_contexts: Vec<DeviceContext>,
-    pub(crate) lesson: Option<Lesson>,
-    pub(crate) lesson_index: Vec<LessonSummary>,
     pub(crate) history_turns: Vec<HistoryTurn>,
     pub(crate) history_notes: Option<HistoryNotes>,
     pub(crate) agent: AgentIdentity,
@@ -68,7 +60,6 @@ impl RunRequest {
                 .trim()
                 .to_owned()
         };
-        let mode = text("mode");
         let saved = body.get("collaboration").unwrap_or(&Value::Null);
         let collaboration_mode = match text("collaboration_mode") {
             mode if mode.is_empty() && !text("conversation_id").is_empty() => saved
@@ -79,16 +70,9 @@ impl RunRequest {
                 .to_owned(),
             mode => mode,
         };
-        let companion = mode == "companion";
-        let teach = collaboration_mode == "teach";
         let timezone = text("timezone");
         let raw_turns: Vec<RawHistory> = parsed(body, "history_turns").unwrap_or_default();
         let skip = raw_turns.len().saturating_sub(MAX_HISTORY_TURNS);
-        let captures: Vec<RawCapture> = if companion {
-            parsed(body, "display_captures").unwrap_or_default()
-        } else {
-            Vec::new()
-        };
         let mut context: Vec<ContextReference> = parsed(body, "context").unwrap_or_default();
         for reference in &mut context {
             reference.kind = reference.kind.trim().to_owned();
@@ -123,24 +107,7 @@ impl RunRequest {
                 .and_then(Value::as_i64)
                 .unwrap_or(0),
             current_tab: parsed(body, "current_tab").and_then(cleaned_tab),
-            display_captures: captures
-                .iter()
-                .map(|capture| DisplayCapture {
-                    screen: capture.screen.clone(),
-                    has_controls: has_usable_control(capture),
-                })
-                .collect(),
             device_contexts: parsed(body, "device_contexts").unwrap_or_default(),
-            lesson: if teach {
-                parsed(body, "lesson").and_then(Lesson::cleaned)
-            } else {
-                None
-            },
-            lesson_index: if teach {
-                LessonSummary::cleaned_list(parsed(body, "lesson_index").unwrap_or_default())
-            } else {
-                Vec::new()
-            },
             history_turns: raw_turns.into_iter().skip(skip).map(cleaned_turn).collect(),
             history_notes: parsed(body, "history_notes").and_then(cleaned_notes),
             agent: parsed(body, "agent").unwrap_or_default(),
@@ -152,17 +119,8 @@ impl RunRequest {
                 .unwrap_or("")
                 .to_owned(),
             conversation_title: parsed(body, "conversation_title"),
-            mode,
             collaboration_mode,
         }
-    }
-
-    pub(super) fn companion(&self) -> bool {
-        self.mode == "companion"
-    }
-
-    pub(super) fn teach(&self) -> bool {
-        self.collaboration_mode == "teach"
     }
 
     fn has_conversation(&self) -> bool {
@@ -174,8 +132,7 @@ impl RunRequest {
     }
 
     pub(super) fn can_ask(&self) -> bool {
-        let voice = self.companion() && self.idempotency_key.starts_with("voice-");
-        self.has_conversation() && !voice
+        self.has_conversation()
     }
 
     pub(super) fn approved_plan(&self) -> Option<&PlanState> {

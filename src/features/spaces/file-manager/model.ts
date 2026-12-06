@@ -43,7 +43,7 @@ export interface FileItem {
   hidden: boolean;
   tags: FinderTag[];
   source: FileSource;
-  found?: { snippet: string; atMs?: number };
+  found?: { snippet: string };
 }
 
 const separatorOf = (path: string) => (path.includes("\\") && !path.includes("/") ? "\\" : "/");

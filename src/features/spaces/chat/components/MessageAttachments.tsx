@@ -5,6 +5,7 @@ import { Paperclip } from "lucide-react";
 import { requestOpenRoute } from "@/shared/lib/open_route";
 import { FileNameIcon } from "@/features/files";
 import { spaceArtifactsPath } from "@/features/spaces/artifacts/artifacts_route";
+import { useSpaceArtifacts } from "@/features/spaces/artifacts/use_space_artifacts";
 
 interface MessageAttachmentsProps {
   message: SpaceMessage;
@@ -13,7 +14,11 @@ interface MessageAttachmentsProps {
 
 export function MessageAttachments(props: MessageAttachmentsProps) {
   const { message } = props;
-  const artifacts = message.artifacts ?? [];
+  const known = useSpaceArtifacts(props.spaceId).artifacts;
+  const artifacts = (message.artifacts ?? []).map((artifact) => ({
+    id: artifact.id,
+    name: artifact.name ?? known.find((each) => each.id === artifact.id)?.name ?? "Artifact",
+  }));
 
   return (
     <>

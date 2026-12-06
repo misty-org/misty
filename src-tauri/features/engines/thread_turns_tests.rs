@@ -68,10 +68,10 @@ fn threads_live_in_the_data_folder_by_their_id() {
     let db = Store::at(dir.path().join("misty/misty.db"));
     assert_eq!(root(&db), Some(dir.path().join("threads")));
     assert_eq!(
-        work_folder(&db, "chat-1").unwrap(),
-        dir.path().join("threads/chat-1/work")
+        thread_dir(&db, "chat-1").unwrap(),
+        dir.path().join("threads/chat-1")
     );
-    assert!(work_folder(&db, "../escape").is_err());
+    assert!(thread_dir(&db, "../escape").is_err());
 
     let turns = turns_dir(&db, "chat-1").unwrap();
     std::fs::create_dir_all(&turns).unwrap();

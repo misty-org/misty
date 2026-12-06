@@ -165,6 +165,7 @@ fn space_memory_chunks(
     store: &Store,
     space: &str,
     agent_id: &str,
+    source: &str,
     query: &str,
     into: &mut Vec<Chunk>,
 ) -> Result<(), String> {
@@ -178,11 +179,7 @@ fn space_memory_chunks(
     )?;
     for hit in hits {
         chunks(
-            &format!(
-                "note: {} · {}",
-                super::agent_memory::index::SOURCE,
-                hit.title
-            ),
+            &format!("note: {source} · {}", hit.title),
             &hit.text,
             into,
         );
@@ -215,8 +212,29 @@ pub(super) fn search(
     }
     let mut errors = notes.errors;
     if let Some(space) = memory_space.filter(|space| !space.is_empty()) {
-        if space_memory_chunks(store, space, agent_id, query, &mut all).is_err() {
+        if space_memory_chunks(
+            store,
+            space,
+            agent_id,
+            super::agent_memory::index::SOURCE,
+            query,
+            &mut all,
+        )
+        .is_err()
+        {
             errors.push("Couldn't search this agent's memory in its Space.".into());
+        }
+        if space_memory_chunks(
+            store,
+            space,
+            "",
+            super::agent_memory::index::PROJECT_SOURCE,
+            query,
+            &mut all,
+        )
+        .is_err()
+        {
+            errors.push("Couldn't search the Project's memory.".into());
         }
     }
     chat_chunks(store, account, agent_id, query, &mut all)?;
@@ -261,7 +279,7 @@ pub(crate) async fn agent_memory_list(
     agent_id: String,
     engine: String,
     conversation_id: Option<String>,
-    space_id: Option<String>,
+    project_id: Option<String>,
 ) -> Result<MemoryNotes, String> {
     if !crate::browser::app_windows::is_person_window(webview.label()) {
         return Err("Only a profile's window can read engine memory.".into());
@@ -272,7 +290,7 @@ pub(crate) async fn agent_memory_list(
         tauri::async_runtime::spawn_blocking(move || memory_notes(&engine, folder.as_deref()))
             .await
             .map_err(|error| error.to_string())?;
-    if let Some(space) = space_id.filter(|space| !space.is_empty()) {
+    if let Some(space) = project_id.filter(|space| !space.is_empty()) {
         super::agent_memory::index::fresh(&store, &space, &agent_id).await;
         let (store, agent) = (store.clone(), agent_id.clone());
         let listed = tauri::async_runtime::spawn_blocking(move || {
@@ -304,13 +322,13 @@ pub(crate) async fn agent_memory_delete(
     engine: String,
     conversation_id: Option<String>,
     note_id: String,
-    space_id: Option<String>,
+    project_id: Option<String>,
 ) -> Result<(), String> {
     if !crate::browser::app_windows::is_person_window(webview.label()) {
         return Err("Only a profile's window can delete engine memory.".into());
     }
     if note_id.starts_with(super::agent_memory::index::NOTE_PREFIX) {
-        let space = space_id
+        let space = project_id
             .filter(|space| !space.is_empty())
             .ok_or_else(|| "This memory note is no longer available.".to_string())?;
         return super::agent_memory::forget_from_view(
@@ -359,7 +377,6 @@ fn resolve_agent_folder(
     if chat["agentId"].as_str().unwrap_or("") != agent_id {
         return Err("This chat belongs to another agent.".into());
     }
-    let folder = crate::engines::store::chat_folder(store, account, conversation_id)
-        .map(|(path, _)| PathBuf::from(path));
+    let folder = crate::engines::chat_folder::current(store, account, conversation_id);
     Ok(folder)
 }

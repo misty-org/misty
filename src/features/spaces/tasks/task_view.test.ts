@@ -19,7 +19,6 @@ function task(fields: Partial<SpaceTask>): SpaceTask {
     fields: {},
     subtask_count: 0,
     subtasks_done: 0,
-    pull_requests: [],
     can_manage: true,
     revision: 1,
     created_at: "2028-01-01T00:00:00Z",

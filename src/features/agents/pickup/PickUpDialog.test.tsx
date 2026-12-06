@@ -5,7 +5,7 @@ import type * as PickUpModule from "./pick_up";
 const mocks = vi.hoisted(() => ({
   draft: vi.fn(),
   send: vi.fn(),
-  folder: { kind: "project", folder: "/w/site" } as { kind: string; folder: string },
+  folder: { kind: "branch", folder: "/w/site" } as { kind: string; folder: string },
 }));
 
 vi.mock("./pick_up", async (importOriginal) => ({
@@ -32,7 +32,7 @@ const props = {
 };
 
 beforeEach(() => {
-  mocks.folder = { kind: "project", folder: "/w/site" };
+  mocks.folder = { kind: "branch", folder: "/w/site" };
   mocks.draft
     .mockReset()
     .mockImplementation(async (_id: string, partial: (text: string) => void) => {

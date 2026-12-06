@@ -278,10 +278,6 @@ describe("opening", () => {
     const pick = vi.fn();
     setup(undefined, { pick }).actions.open(file("/a/x"));
     expect(pick).toHaveBeenCalledWith([file("/a/x")]);
-    const quick = setup();
-    const found = { ...file("/a/v.mp4"), found: { snippet: "hi", atMs: 30 } };
-    quick.actions.open(found);
-    expect(quick.store.getState().quick).toBe(found);
     const project = setup({ kind: "project", root: "/p", path: "/p" });
     const inProject = projectItem("/p", { name: "a.md", isDir: false, size: 1, mtimeMs: 1 });
     project.actions.open(inProject);

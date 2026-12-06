@@ -48,7 +48,11 @@ export function InstalledSkillSheet({ ids, onClose }: { ids: string[]; onClose: 
       <Text as="p" size="body" wrap className="m-0">
         {first.description || "A skill on your engines."}
       </Text>
-      <HowToUse kind="skills" name={first.name} />
+      <HowToUse
+        kind="skills"
+        name={first.directory}
+        engines={engines.map((id) => ({ id, name: label(id) }))}
+      />
       {engines.length ? (
         <StoreSheetSection title="On your engines">
           <div className="flex min-w-0 items-center gap-2">

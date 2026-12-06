@@ -67,7 +67,7 @@ fn link_click_interception_opens_modifier_and_middle_clicks_in_new_window() {
 }
 
 #[test]
-fn pointer_tracking_can_be_enabled_for_an_active_companion() {
+fn pointer_tracking_can_be_enabled() {
     let script = browser_viewport_script("token", true, &[]);
     assert!(script.contains("let pointerTrackingEnabled = true"));
     assert!(script.contains("window.__MISTY_SET_POINTER_TRACKING__"));

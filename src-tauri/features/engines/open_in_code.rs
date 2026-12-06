@@ -1,4 +1,3 @@
-use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use tauri::{Manager, State};
@@ -69,15 +68,4 @@ pub async fn project_parent_pick(
     };
     check_parent(&app, &folder)?;
     Ok(Some(folder.to_string_lossy().into_owned()))
-}
-
-#[tauri::command]
-pub async fn chat_folder_projects(
-    webview: tauri::Webview,
-    state: State<'_, MistyRuntime>,
-    account: String,
-) -> Result<HashMap<String, String>, String> {
-    person_window(&webview)?;
-    let db = state.environment.store();
-    blocking(move || Ok(store::project_chats(&db, &account)?.into_iter().collect())).await
 }

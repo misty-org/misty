@@ -21,19 +21,16 @@ use tauri::{AppHandle, Emitter, Manager};
 
 pub mod albums;
 pub mod archives;
-pub mod captions;
 pub mod changes;
 pub mod copies;
-pub mod meaning;
 pub mod oauth;
 pub mod peers;
 pub mod remote;
 pub mod search;
-pub mod transcribe;
 pub mod transfer;
 
 pub(crate) use peers::{heard, link_up, me, start_peers};
-pub(crate) use search::{agent_search_content, found_item};
+pub(crate) use search::agent_search_content;
 
 pub const EVENT: &str = "sources://changed";
 const SECRETS: &str = "com.misty.sources";
@@ -89,8 +86,6 @@ pub fn open(app: &AppHandle) {
     cloud::set_credentials(secrets_of);
     sources::sftp::set_known_hosts(dir.join("known_hosts"));
     archives::follow_daily(app.clone());
-    sources::media::set_transcriber(transcribe::ask);
-    meaning::start(app);
     crate::files::versions::load_limit(
         &app.state::<crate::app::runtime::MistyRuntime>()
             .environment

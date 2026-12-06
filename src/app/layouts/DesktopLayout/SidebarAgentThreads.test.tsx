@@ -9,22 +9,14 @@ const agentsAPI = vi.hoisted(() => ({
   setChatsPinned: vi.fn(),
   renameConversation: vi.fn(),
   deleteConversation: vi.fn(async () => undefined),
-  projectChats: null as Record<string, string> | null,
-  loadProjectChats: vi.fn(async () => undefined),
 }));
 
 vi.mock("@/features/agents", () => ({
   AgentAvatar: () => <span />,
-  useAgentCallDrag: () => () => undefined,
   forkChat: agentsAPI.forkChat,
   isChatUnread: (chat: { markedUnread?: boolean }) => Boolean(chat.markedUnread),
   setChatsArchived: agentsAPI.setChatsArchived,
   setChatsPinned: agentsAPI.setChatsPinned,
-  useChatFolders: Object.assign(
-    (select: (state: { projectChats: Record<string, string> | null }) => unknown) =>
-      select({ projectChats: agentsAPI.projectChats }),
-    { getState: () => ({ loadProjectChats: agentsAPI.loadProjectChats }) },
-  ),
   useMistyStore: (select: (state: Record<string, unknown>) => unknown) =>
     select({
       renameConversation: agentsAPI.renameConversation,
@@ -92,7 +84,6 @@ function openActions(threadName: string | RegExp) {
 beforeEach(() => {
   for (const fn of Object.values(agentsAPI)) if (typeof fn === "function") fn.mockClear?.();
   agentsAPI.forkChat.mockReturnValue("forked");
-  agentsAPI.projectChats = {};
 });
 afterEach(cleanup);
 
@@ -149,16 +140,6 @@ describe("an agent's threads", () => {
     expect(screen.getByText("Pinned")).toBeTruthy();
     fireEvent.click(row("Thread b"));
     expect(handlers.onOpenThread).toHaveBeenCalledWith(scout, "b");
-  });
-
-  it("groups threads by their project's folder and loads which chats are in projects", () => {
-    agentsAPI.projectChats = null;
-    show({ here, chats: [chat("a")] });
-    expect(agentsAPI.loadProjectChats).toHaveBeenCalled();
-    cleanup();
-    agentsAPI.projectChats = { b: "/Users/me/code/harbor/" };
-    show({ here, chats: [chat("a"), chat("b")] });
-    expect(screen.getByText("harbor")).toBeTruthy();
   });
 
   it("shows five threads, then all of them", () => {

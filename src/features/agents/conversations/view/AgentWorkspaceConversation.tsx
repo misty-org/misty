@@ -9,13 +9,11 @@ import {
   useLayoutEffect,
   useRef,
   useState,
-  type Ref,
   type ReactNode,
 } from "react";
 import { useStableCallback } from "@/shared/hooks/use_stable_callback";
 import { PaneLoading, cn, ComposerDock, composerScrollClass, Text } from "@misty/ui";
 import { useMistyWhileShown } from "@/features/agents/conversations/state/use_misty_while_shown";
-import { useCompanionState } from "@/features/agents/tutor/cursor/companion_state";
 import {
   AgentComposeError,
   AgentReplyTarget,
@@ -27,7 +25,6 @@ import { AgentTypingLine } from "./AgentTypingLine";
 import { steerRunningTask, submitWorkspaceMessage, untilIdle } from "./conversation_send";
 import { createThreadFrom } from "./side_thread";
 import { useConversationTurnActions } from "./use_conversation_turn_actions";
-import { useConversationVoice, type AgentVoiceControl } from "./use_conversation_voice";
 import { useDraftStatus } from "./use_draft_status";
 import { useFollowLatestMessage } from "./use_follow_latest_message";
 import { replyPrompt } from "./reply_quote";
@@ -48,7 +45,6 @@ import { CommandReportDialog } from "@/features/agents/conversations/composer/co
 import { EngineQueueChips } from "./engine/EngineQueueChips";
 import { useEngineQueue } from "./engine/engine_queue";
 import { localChats, markStoredChats } from "@/features/agents/conversations/state/local_chats";
-export type { AgentVoiceControl } from "./use_conversation_voice";
 import { conversationClass } from "./conversation_class";
 
 export function AgentWorkspaceConversation({
@@ -61,8 +57,6 @@ export function AgentWorkspaceConversation({
   onCreate,
   onNewChat,
   onDraftStateChange,
-  voiceControlRef,
-  onVoiceStateChange,
 }: {
   agent?: AgentProfile;
   conversationId?: string;
@@ -72,8 +66,6 @@ export function AgentWorkspaceConversation({
   accountId: string;
   onCreate: () => void;
   onNewChat?(): void;
-  voiceControlRef?: Ref<AgentVoiceControl>;
-  onVoiceStateChange?(state: { recording: boolean; busy: boolean }): void;
   onDraftStateChange?: (status: { dirty: boolean; busy: boolean }) => void;
 }) {
   const spaceId = "";
@@ -178,18 +170,6 @@ export function AgentWorkspaceConversation({
       setLoadingOlder(false);
     }
   }, [accountId, activeConversationId, reportError]);
-  const companion = useCompanionState((s) => s.presentation);
-  const voice = useConversationVoice({
-    contextKey: `${accountId}:${agent?.id}:${conversation?.id ?? ""}`,
-    available: Boolean(agent?.enabled && accountId && !shownWorking),
-    onTranscript: (text) => {
-      setDraft((previous) => (previous ? `${previous} ${text}` : text));
-      textareaRef.current?.focus();
-    },
-    onError: reportError,
-    controlRef: voiceControlRef,
-    onStateChange: onVoiceStateChange,
-  });
   useEffect(() => {
     const store = useMistyStore.getState();
     store.setAccount(accountId);
@@ -230,10 +210,7 @@ export function AgentWorkspaceConversation({
   });
   useDraftStatus(
     state.hasDraft || attachments.attachments.length > 0,
-    voice.recording ||
-      voice.requesting ||
-      voice.transcribing ||
-      attachments.attachments.some((a) => a.state === "uploading"),
+    attachments.attachments.some((a) => a.state === "uploading"),
     onDraftStateChange,
   );
   const collaboration = useCollaborationComposer({
@@ -330,7 +307,7 @@ export function AgentWorkspaceConversation({
     }
     prepare();
     try {
-      await submitWorkspaceMessage(prompt, attachments.attachments, targetId, resume, companion);
+      await submitWorkspaceMessage(prompt, attachments.attachments, targetId, resume);
     } catch (error) {
       reportError(error instanceof Error ? error.message : String(error));
       return;
@@ -449,11 +426,11 @@ export function AgentWorkspaceConversation({
           setDraft={setDraft}
           textareaRef={textareaRef}
           attachments={attachments}
-          voice={voice}
           collaboration={collaboration}
           permission={permission}
           working={shownWorking}
           send={() => void send()}
+          continueTurn={(prompt) => void send(prompt, "", undefined, true)}
           reportError={reportError}
           status={
             <>

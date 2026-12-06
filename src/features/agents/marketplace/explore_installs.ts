@@ -20,8 +20,36 @@ const skillTargets: Partial<Record<string, SkillTargetId>> = {
   agy: "agy",
 };
 
-const mcpEngines = new Set(["claude", "codex"]);
-const pluginEngines = new Set(["claude", "codex"]);
+const mcpEngines = new Set(["claude", "codex", "grok", "agy"]);
+const pluginEngines = new Set(["claude", "codex", "grok", "agy"]);
+
+export const engineNames: Record<string, string> = {
+  claude: "Claude Code",
+  codex: "Codex",
+  grok: "Grok",
+  agy: "Antigravity",
+};
+
+export const supportedEngines = Object.keys(engineNames);
+
+export type PluginPart = "skills" | "commands" | "agents" | "hooks" | "mcp";
+
+export const pluginPartsTaken: Record<string, readonly PluginPart[]> = {
+  claude: ["skills", "commands", "agents", "hooks", "mcp"],
+  codex: ["skills", "mcp", "hooks"],
+  grok: ["skills", "commands", "agents", "hooks", "mcp"],
+  agy: ["skills", "agents", "hooks", "mcp"],
+};
+
+export function pluginWorksWith(includes: Partial<Record<PluginPart, unknown>> | undefined) {
+  const parts = (Object.keys(includes ?? {}) as PluginPart[]).filter((part) => includes?.[part]);
+  return supportedEngines.filter(
+    (engine) => !parts.length || parts.some((part) => pluginPartsTaken[engine].includes(part)),
+  );
+}
+
+export const invocationOf = (engine: string, name: string) =>
+  engine === "codex" ? "$" + name : "/" + name;
 
 export function engineCapabilities(id: string, name = id, supportsMcp?: boolean) {
   return {
@@ -165,17 +193,12 @@ export async function removePackage(entry: McpEntry, engines: string[]) {
 export async function addPackage(entry: McpEntry, engines: string[], keys: [string, string][]) {
   const run = packageCommand(entry);
   if (!run) throw new Error(`${entry.name} doesn't run on this computer through Misty.`);
-  const target = keys.length
+  const launch = keys.length ? await registryInstalls.mcpKeys(entry.id, keys) : null;
+  const target = launch
     ? {
         transport: "stdio" as const,
-        command: "/bin/sh",
-        args: [
-          "-c",
-          'set -a; . "$0"; set +a; exec "$@"',
-          await registryInstalls.mcpKeys(entry.id, keys),
-          run.command,
-          ...run.args,
-        ],
+        command: launch.command,
+        args: [...launch.args, run.command, ...run.args],
       }
     : { transport: "stdio" as const, command: run.command, args: run.args };
   for (const engine of engines) {

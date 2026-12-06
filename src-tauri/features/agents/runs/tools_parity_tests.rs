@@ -5,9 +5,8 @@ use futures_util::future::BoxFuture;
 use crate::model_calls::{FileData, Message, RawJson, UserPart};
 
 use super::{
-    companion_images::{companion_image_parts, DisplayCapture, ScreenControl, TaskFile},
     js_json::JsValue,
-    model_input::{initial_messages, TaskInput},
+    model_input::{initial_messages, TaskFile, TaskInput},
     model_tools::{visual_tool_output, CatalogTool, ModelCatalog},
     proof_tabs::proof_tabs_refusal,
     runtime_errors::{classify_runtime_error, visible_error_message, RuntimeError},
@@ -137,7 +136,6 @@ fn file(
     data_url: &str,
     width: f64,
     height: f64,
-    hash: &str,
 ) -> TaskFile {
     TaskFile {
         id: id.to_owned(),
@@ -146,7 +144,6 @@ fn file(
         data_url: data_url.to_owned(),
         width,
         height,
-        content_hash: hash.to_owned(),
     }
 }
 
@@ -158,70 +155,7 @@ fn shot(name: &str) -> TaskFile {
         "data:image/png;base64,AA==",
         1280.0,
         800.5,
-        "abc",
     )
-}
-
-fn display(name: &str, screen: &str, primary: bool) -> DisplayCapture {
-    DisplayCapture {
-        file: shot(name),
-        screen: screen.to_owned(),
-        primary,
-        captured_at: None,
-        source: None,
-        controls: None,
-    }
-}
-
-#[test]
-fn companion_labels() {
-    let control =
-        |label: &str, role: &str, x: f64, y: f64, width: f64, height: f64, reveal: Option<&str>| {
-            ScreenControl {
-                label: label.to_owned(),
-                role: role.to_owned(),
-                x,
-                y,
-                width,
-                height,
-                reveal: reveal.map(str::to_owned),
-            }
-        };
-    let parts = companion_image_parts(&[
-        DisplayCapture {
-            captured_at: Some(1_790_470_923_004.0),
-            ..display(
-                "screen1 — primary (Code: main.rs) (1280 × 800)",
-                "screen1",
-                true,
-            )
-        },
-        display("screen2 (1280 × 800)", "screen2", false),
-        DisplayCapture {
-            source: Some("desktop-window".to_owned()),
-            ..display("window1 — Code: \"main\".rs (1280 × 800)", "window1", false)
-        },
-        display("plain", "focus1", true),
-        DisplayCapture {
-            controls: Some(vec![
-                control(
-                    "Back \"up\"",
-                    "button",
-                    10.0,
-                    20.5,
-                    30.0,
-                    40.0,
-                    Some("hover"),
-                ),
-                control("Go", "link", 1.0, 2.0, 3.0, 4.0, None),
-            ]),
-            ..display("screen3 — primary (cursor) (1 × 1)", "screen3", true)
-        },
-    ]);
-    assert_eq!(
-        serde_json::to_string(&parts).unwrap(),
-        recorded().get("companion").unwrap().stringify()
-    );
 }
 
 #[test]
@@ -234,7 +168,6 @@ fn the_first_turn() {
             "data:text/plain;base64,aMOpbGxvIPCfmIA=",
             4.0,
             3.0,
-            "h",
         ),
         file(
             "a2",
@@ -243,7 +176,6 @@ fn the_first_turn() {
             "data:application/pdf;base64,JVBERg==",
             4.0,
             3.0,
-            "h",
         ),
         file(
             "a3",
@@ -252,16 +184,13 @@ fn the_first_turn() {
             "data:image/png;base64,AAAA",
             4.0,
             3.0,
-            "h",
         ),
     ];
     let capture = shot("screen");
-    let display_captures = [display("screen1 (1 × 1)", "screen1", false)];
     let messages = initial_messages(&TaskInput {
         prompt: "Go",
         attachments: &attachments,
         capture: Some(&capture),
-        display_captures: &display_captures,
     });
     let Some(Message::User { content, .. }) = messages.first() else {
         panic!("expected a user message");

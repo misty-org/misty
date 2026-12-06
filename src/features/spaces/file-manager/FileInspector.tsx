@@ -21,16 +21,7 @@ import { FileVersions } from "./FileVersions";
 import { usePersonalAgentsStore } from "@/features/agents";
 import { disk, type AgentChange, type FileInfo, type FolderSize } from "@/features/files";
 import { FilePreview } from "./FilePreview";
-import {
-  captionRows,
-  copyRows,
-  labelRows,
-  mediaRows,
-  useCaption,
-  useCopies,
-  useLabels,
-  useMedia,
-} from "./InspectorFacts";
+import { copyRows, mediaRows, useCopies, useMedia } from "./InspectorFacts";
 import { countText, formatBytes, formatDate, kindOf, messageOf } from "./format";
 import { itemIcon } from "./FileItems";
 import { localPath, parentOf, placeInside, type FileItem, type FilesPlace } from "./model";
@@ -298,8 +289,6 @@ function ItemDetails({
   const change = useAgentChange(disked, settled);
   const media = useMedia(item, settled);
   const copies = useCopies(item, settled);
-  const labels = useLabels(item, settled);
-  const caption = useCaption(item, settled);
   const source = sourceOf(item);
   const previewed = !item.folder && !source.inTrash;
   const folderPreview = item.folder && placeInside(item, from) !== undefined;
@@ -324,8 +313,6 @@ function ItemDetails({
             items={withSelection([
               ...otherRows(item),
               ...mediaRows(media, false),
-              ...captionRows(caption),
-              ...labelRows(labels),
               ...copyRows(copies),
             ])}
           />
@@ -340,8 +327,6 @@ function ItemDetails({
             items={withSelection([
               ...diskRows(item, state.info, size, change),
               ...mediaRows(media, Boolean(state.info.dimensions)),
-              ...captionRows(caption),
-              ...labelRows(labels),
               ...copyRows(copies),
             ])}
           />

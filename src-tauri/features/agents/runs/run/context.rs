@@ -1,6 +1,5 @@
-use crate::companion_images::{DisplayCapture, TaskFile};
 use crate::js_json::JsValue;
-use crate::model_input::TaskInput;
+use crate::model_input::{TaskFile, TaskInput};
 use crate::web_search::provider::SearchProviderId;
 
 pub(crate) struct SpaceTaskContext {
@@ -8,9 +7,6 @@ pub(crate) struct SpaceTaskContext {
     pub(crate) reasoning_effort: String,
     pub(crate) system: String,
     pub(crate) prompt: String,
-    pub(crate) teach: bool,
-    pub(crate) teach_tool_budget: f64,
-    pub(crate) display_captures: Vec<DisplayCapture>,
     pub(crate) capture: Option<TaskFile>,
     pub(crate) attachments: Vec<TaskFile>,
     pub(crate) model_turn_limit: Option<JsValue>,
@@ -69,12 +65,6 @@ impl SpaceTaskContext {
             reasoning_effort: text("reasoning_effort"),
             system: text("system"),
             prompt: text("prompt"),
-            teach: !matches!(
-                raw.get("teach"),
-                None | Some(JsValue::Null | JsValue::Bool(false))
-            ),
-            teach_tool_budget: number("teach_tool_budget").unwrap_or(0.0),
-            display_captures: typed(raw.get("display_captures")).unwrap_or_default(),
             capture: typed(raw.get("capture")),
             attachments: typed(raw.get("attachments")).unwrap_or_default(),
             model_turn_limit: raw.get("model_turn_limit").cloned(),
@@ -91,7 +81,6 @@ impl SpaceTaskContext {
             prompt: &self.prompt,
             attachments: &self.attachments,
             capture: self.capture.as_ref(),
-            display_captures: &self.display_captures,
         }
     }
 }

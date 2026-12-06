@@ -1,8 +1,11 @@
 import { useCliStatuses } from "@/features/engine-config/clis";
 import { skillsHubAPI, type SkillRow } from "@/features/engine-config/skills";
+import { LayoutGrid, ScrollText } from "lucide-react";
 import {
+  appIcons,
   Button,
   EmptyState,
+  StoreCard,
   StoreCards,
   StoreList,
   StoreRow,
@@ -10,11 +13,17 @@ import {
   useConfirmDelete,
 } from "@misty/ui";
 import { registryInstalls } from "@/native/registry";
+import {
+  mcpAPI,
+  useMcpInventory,
+  type McpConfigEntry,
+  type McpInventory,
+  type McpProbeStatus,
+} from "@/features/engine-config/mcp";
+import { useEffect, useState } from "react";
 import { useRegistryEngineIds, useRegistryEngines } from "./engine_catalog";
 import { EngineCard } from "./ExploreEngines";
-import { HearingCard } from "./ExploreSpeech";
-import { useSpeech } from "./ExploreSpeechParts";
-import { useInstallRecords, useSkillsHere } from "./explore_installs";
+import { engineNames, useInstallRecords, useSkillsHere } from "./explore_installs";
 import { matching } from "./explore_index";
 import { useExploreNav, useExploreQuery } from "./explore_view";
 import { ListingLogo } from "./ListingRows";
@@ -33,9 +42,19 @@ export function SkillLogo({ skill }: { skill: SkillRow }) {
 export function NothingYet() {
   const skills = useSkillsHere();
   const records = useInstallRecords();
+  const nav = useExploreNav();
   if (skills.rows?.length || records.data?.some((one) => one.kind === "plugins")) return null;
+  const go = (page: "apps" | "skills" | "engines") => () => nav.go({ at: "page", page });
   return (
-    <EmptyState inline title="Nothing here yet" line="What you get in Explore shows up here." />
+    <EmptyState
+      inline
+      title="Get your first app"
+      starters={[
+        { label: "Browse apps", icon: LayoutGrid, onClick: go("apps") },
+        { label: "Add skills to your engines", icon: ScrollText, onClick: go("skills") },
+        { label: "Set up an engine", icon: appIcons.engines, onClick: go("engines") },
+      ]}
+    />
   );
 }
 
@@ -189,21 +208,73 @@ export function HeldEngines() {
   );
 }
 
-export function HeldSpeech() {
-  const { catalog, settings } = useSpeech();
+const probeWords: Record<McpProbeStatus, { line: string; state: "on" | "waiting" | "off" }> = {
+  connected: { line: "Connected", state: "on" },
+  needs_auth: { line: "Needs sign-in", state: "waiting" },
+  failed: { line: "Couldn't connect", state: "off" },
+  unsupported: { line: "Can't be checked here", state: "off" },
+};
+
+function serversOf(inventory: McpInventory | null) {
+  const byName = new Map<string, McpConfigEntry[]>();
+  for (const engine of inventory?.engines ?? [])
+    for (const entry of engine.config.entries)
+      if (entry.scope === "user" && entry.enabled)
+        byName.set(entry.name, [...(byName.get(entry.name) ?? []), entry]);
+  return [...byName.values()];
+}
+
+function useProbed(inventory: McpInventory | null) {
+  const [found, setFound] = useState<Record<string, McpProbeStatus>>({});
+  useEffect(() => {
+    let live = true;
+    for (const [entry] of serversOf(inventory)) {
+      void mcpAPI.probe(entry, null).then(
+        (result) => live && setFound((current) => ({ ...current, [entry.id]: result.status })),
+        () => live && setFound((current) => ({ ...current, [entry.id]: "failed" })),
+      );
+    }
+    return () => {
+      live = false;
+    };
+  }, [inventory]);
+  return found;
+}
+
+export function HeldMcp() {
   const query = useExploreQuery();
-  const held = matching(
-    (catalog?.hearing ?? []).filter((model) => model.installed),
-    query,
-    (model) => [model.name, model.maker, model.description],
+  const inventory = useMcpInventory(null).inventory;
+  const servers = matching(serversOf(inventory), query, (group) => [group[0].name]);
+  const probed = useProbed(inventory);
+  const entriesFound = useFoundEntries(
+    "mcps",
+    servers.map((group) => group[0].name),
   );
-  if (!held.length) return null;
+  if (!servers.length) return null;
   return (
-    <StoreSection title="Speech">
-      <StoreCards label="Speech on this computer">
-        {held.map((model) => (
-          <HearingCard key={model.id} model={model} current={settings.hearingModel} />
-        ))}
+    <StoreSection title="MCP servers" detail="On your engines">
+      <StoreCards label="MCP servers on your engines">
+        {servers.map((group) => {
+          const first = group[0];
+          const status = probed[first.id];
+          const entry = entriesFound.find((one) => one.id === first.name);
+          const on = group.map((one) => engineNames[one.engine] ?? one.engine).join(", ");
+          return (
+            <StoreCard
+              key={`mcp:${first.name}`}
+              logo={
+                entry ? (
+                  <ListingLogo entry={entry} />
+                ) : (
+                  <MakerTile maker={pluginMaker({ link: null })} name={first.name} />
+                )
+              }
+              title={entry?.name ?? first.name}
+              line={status ? `${probeWords[status].line}, on ${on}` : `On ${on}`}
+              state={status ? probeWords[status].state : undefined}
+            />
+          );
+        })}
       </StoreCards>
     </StoreSection>
   );

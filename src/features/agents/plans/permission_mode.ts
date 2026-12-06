@@ -16,13 +16,11 @@ export function effectivePermissionMode(
 export async function chooseEngineMode(
   conversationId: string | undefined,
   mode: EngineModeOption,
-  teaching = false,
 ) {
   await setPermissionMode(conversationId, mode.id);
-  if (!teaching)
-    await useCollaborationStore
-      .getState()
-      .setMode(conversationId, mode.kind === "plans" ? "plan" : "act");
+  await useCollaborationStore
+    .getState()
+    .setMode(conversationId, mode.kind === "plans" ? "plan" : "act");
 }
 
 export async function setPermissionMode(conversationId: string | undefined, mode: PermissionMode) {

@@ -4,10 +4,12 @@ use serde_json::Value;
 
 const HISTORY_SEED_LIMIT: usize = 60_000;
 
-pub(super) fn with_history(prompt: String, history: &Value) -> String {
-    let Some(turns) = history.as_array().filter(|turns| !turns.is_empty()) else {
-        return prompt;
-    };
+pub(super) fn is_command(typed: &str) -> bool {
+    typed.trim_start().starts_with('/')
+}
+
+pub(super) fn history_note(history: &Value) -> Option<String> {
+    let turns = history.as_array().filter(|turns| !turns.is_empty())?;
     let mut kept: Vec<String> = Vec::new();
     let mut size = 0;
     for turn in turns.iter().rev() {
@@ -15,12 +17,11 @@ pub(super) fn with_history(prompt: String, history: &Value) -> String {
         if asked.is_empty() {
             continue;
         }
-        let reply = agent_runs::without_cursor_tags(turn["reply"].as_str().unwrap_or(""));
-        let reply = reply.trim();
+        let reply = turn["reply"].as_str().unwrap_or("").trim();
         let text = if reply.is_empty() {
-            format!("Me: {asked}")
+            format!("The person: {asked}")
         } else {
-            format!("Me: {asked}\n\nYou: {reply}")
+            format!("The person: {asked}\n\nYou: {reply}")
         };
         size += text.len();
         if size > HISTORY_SEED_LIMIT && !kept.is_empty() {
@@ -29,82 +30,55 @@ pub(super) fn with_history(prompt: String, history: &Value) -> String {
         kept.push(text);
     }
     if kept.is_empty() {
-        return prompt;
+        return None;
     }
     kept.reverse();
-    format!(
-        "(This chat continues an earlier conversation. Here it is, oldest first:)\n\n{}\n\n---\n\n{prompt}",
+    Some(format!(
+        "# Earlier in this chat\nThis chat continues an earlier conversation with the person. Here it is, oldest first:\n\n{}",
         kept.join("\n\n")
-    )
+    ))
 }
 
-pub(super) fn with_project(
-    prompt: String,
-    project: Option<&super::project_clones::ChatProject>,
-    branch: Option<&str>,
-    resumed: bool,
-) -> String {
-    let Some(project) = project.filter(|_| !resumed) else {
-        return prompt;
+pub(super) fn project_note(
+    branch: Option<&crate::project_repo::branches::ChatBranch>,
+    project_name: &str,
+) -> Option<String> {
+    let branch = branch?;
+    let name = project_name.trim();
+    let named = if name.is_empty() {
+        "its Project".to_owned()
+    } else {
+        format!("the Project {name}")
     };
-    let name = project.name.trim();
-    let named = match (name.is_empty(), project.key.is_empty()) {
-        (false, false) => format!("{name} ({})", project.key),
-        (false, true) => name.to_owned(),
-        (true, false) => project.key.clone(),
-        (true, true) => "a Project".to_owned(),
+    let place = if branch.mode == "worktree" {
+        "a git worktree made for this chat from the person's own clone of the Project's repository"
+    } else {
+        "the person's own clone of the Project's repository"
     };
-    let mut lines = vec![format!(
-        "This thread works in {named}, a Project of this Space."
-    )];
-    lines.push(match (project.repo.is_empty(), branch) {
-        (false, Some(branch)) => format!(
-            "Its code is the GitHub repository {}, and this folder is your own git worktree of it on the branch {branch}.",
-            project.repo
-        ),
-        (false, None) => format!("Its code is the GitHub repository {}.", project.repo),
-        (true, Some(branch)) => format!(
-            "It has no GitHub repository. This folder is your own git worktree of the Project's folder on this computer, on the branch {branch}."
-        ),
-        (true, None) => {
-            "It has no GitHub repository. This folder is the Project's folder on this computer.".to_owned()
-        }
-    });
-    if !project.key.is_empty() {
-        lines.push(format!(
-            "Its tasks are read and changed with the task tools, naming the project {}.",
-            project.key
-        ));
-    }
-    if !project.task.is_empty() {
-        lines.push(format!(
-            "This thread is for the task {task}: read it in full with task_get {task}, through misty_call, and keep it current as you work.",
-            task = project.task
-        ));
-    }
-    format!("{prompt}\n\n# Your project\n{}", lines.join(" "))
+    Some(format!(
+        "# Your project\nThis chat works in {named}. This folder is {place}, on the person's branch {b}. Nobody works on main: commit only to {b}, or to new branches under the same name, never to main. Merging into main is the person's call.",
+        b = branch.branch
+    ))
 }
 
-pub(super) fn with_agent(prompt: String, agent: &Value, resumed: bool) -> String {
+pub(super) fn agent_note(agent: &Value) -> Option<String> {
     let name = agent["name"].as_str().unwrap_or("").trim();
     if name.is_empty() {
-        return prompt;
+        return None;
     }
     let who = format!(
-        "(You are {name}, an agent made in Misty. Always speak as {name}: never call \
-yourself Misty, the app, or the engine you run on, and don't sign your replies with your name."
+        "# Who you are\nIn this chat you are {name}, an agent the person made in Misty. Your name is \
+{name}: never call yourself Misty, the app, or the engine you run on, and don't sign your replies with your name."
     );
-    let instructions = agent["instructions"].as_str().unwrap_or("").trim();
-    if resumed || instructions.is_empty() {
-        return format!("{who})\n\n{prompt}");
+    match agent["instructions"].as_str().map(str::trim) {
+        Some(instructions) if !instructions.is_empty() => {
+            Some(format!("{who}\n\n# Your instructions\n{instructions}"))
+        }
+        _ => Some(who),
     }
-    format!("{who} Your instructions:)\n\n{instructions}\n\n---\n\n{prompt}")
 }
 
-pub(super) fn with_kit(prompt: String, kit: &Value, resumed: bool) -> String {
-    if resumed {
-        return prompt;
-    }
+pub(super) fn kit_note(kit: &Value) -> Option<String> {
     let kinds = [
         ("skills", "skills"),
         ("plugins", "plugins"),
@@ -127,25 +101,37 @@ pub(super) fn with_kit(prompt: String, kit: &Value, resumed: bool) -> String {
         })
         .collect();
     if named.is_empty() {
-        return prompt;
+        return None;
     }
-    format!(
-        "{prompt}\n\n(This agent's kit, the only skills, plugins, MCP servers and connectors it works with: \
-{}. Don't use any other skill, plugin, MCP server or connector you find on this computer for this agent's work.)",
+    Some(format!(
+        "# Your kit\nThese skills, plugins, MCP servers and connectors are part of how you work, so reach \
+for them when they fit: {}.",
         named.join("; ")
-    )
+    ))
 }
 
-const BROWSER_HINT: &str = "\n\n(Use Misty's browser for this, through the misty MCP server: open a tab with \
-screen_open, read it with browser_snapshot and act with browser_steps, or do several page steps in one \
-browser_run program. Save what a program collects with its saveAs option rather than copying it into \
-files yourself. I can watch it and take over.)";
+pub(super) const BROWSER_NOTE: &str = "# Misty's browser\nWhen Misty's browser tools are available \
+to you through the misty MCP server, use Misty's browser for web work: open a tab with screen_open, read \
+it with browser_snapshot and act with browser_steps, or do several page steps in one browser_run program. \
+Save what a program collects with its saveAs option rather than copying it into files yourself. The person \
+can watch it and take over.";
 
-pub(super) fn with_browser_hint(prompt: &str, browser: bool) -> String {
-    if !browser {
-        return prompt.to_string();
+pub(super) fn system_text(notes: impl IntoIterator<Item = Option<String>>) -> Option<String> {
+    let notes: Vec<String> = notes
+        .into_iter()
+        .flatten()
+        .map(|note| note.trim().to_string())
+        .filter(|note| !note.is_empty())
+        .collect();
+    (!notes.is_empty()).then(|| notes.join("\n\n"))
+}
+
+pub(super) fn turn_text(typed: &str, files: &[PathBuf], teammates: &Value) -> String {
+    if is_command(typed) {
+        return typed.to_string();
     }
-    format!("{prompt}{BROWSER_HINT}")
+    let prompt = with_attached_files(typed.to_string(), files);
+    with_teammates(prompt, teammates)
 }
 
 pub(super) fn save_images(attachments: &Value) -> Vec<PathBuf> {
@@ -321,30 +307,18 @@ mod tests {
     }
 
     #[test]
-    fn a_fresh_session_is_given_the_earlier_turns() {
+    fn a_fresh_session_is_given_the_earlier_turns_in_its_system_text() {
         let history = json!([
             { "prompt": "Name a fruit", "reply": "Mango", "created_at": "" },
             { "prompt": "  ", "reply": "skipped", "created_at": "" },
             { "prompt": "Another", "created_at": "" },
         ]);
-        let seeded = with_history("And now?".into(), &history);
-        assert!(seeded.starts_with("(This chat continues an earlier conversation."));
-        assert!(seeded.contains("Me: Name a fruit\n\nYou: Mango\n\nMe: Another"));
+        let seeded = history_note(&history).unwrap();
+        assert!(seeded.starts_with("# Earlier in this chat\n"));
+        assert!(seeded.contains("The person: Name a fruit\n\nYou: Mango\n\nThe person: Another"));
         assert!(!seeded.contains("skipped"));
-        assert!(seeded.ends_with("---\n\nAnd now?"));
-        assert_eq!(with_history("Hi".into(), &json!([])), "Hi");
-        assert_eq!(with_history("Hi".into(), &Value::Null), "Hi");
-    }
-
-    #[test]
-    fn earlier_replies_lose_the_cursor_companions_tags() {
-        let history = json!([
-            { "prompt": "Rock", "reply": "I pick paper. [POINT:none] [GUIDE:1/2]", "created_at": "" },
-        ]);
-        let seeded = with_history("Again".into(), &history);
-        assert!(seeded.contains("You: I pick paper."));
-        assert!(!seeded.contains("[POINT"));
-        assert!(!seeded.contains("[GUIDE"));
+        assert_eq!(history_note(&json!([])), None);
+        assert_eq!(history_note(&Value::Null), None);
     }
 
     #[test]
@@ -354,8 +328,74 @@ mod tests {
             { "prompt": old, "created_at": "" },
             { "prompt": "Newest", "created_at": "" },
         ]);
-        let seeded = with_history("Go".into(), &history);
-        assert!(seeded.contains("Me: Newest"));
+        let seeded = history_note(&history).unwrap();
+        assert!(seeded.contains("The person: Newest"));
         assert!(!seeded.contains(&old));
+    }
+
+    fn juno() -> Value {
+        json!({ "name": "Juno", "instructions": "Be brief." })
+    }
+
+    #[test]
+    fn a_slash_command_reaches_the_engine_exactly_as_typed() {
+        let _home = crate::engines::support::paths::HOME_ENV_LOCK.lock();
+        let files = [attached_files_dir("slash").join("report.pdf")];
+        let teammates = json!("Ana is editing app.rs.");
+        for typed in [
+            "/compact",
+            "/init",
+            "/review src/main.rs",
+            "/my-skill do the thing",
+            "/plugin:command arg",
+            "  /status",
+        ] {
+            assert_eq!(turn_text(typed, &files, &teammates), typed);
+        }
+    }
+
+    #[test]
+    fn the_persona_and_context_never_ride_in_the_persons_turn() {
+        let turn = turn_text("Hi there", &[], &Value::Null);
+        assert_eq!(turn, "Hi there");
+        let system = system_text([
+            agent_note(&juno()),
+            kit_note(&json!({ "skills": ["pdf"] })),
+            Some(BROWSER_NOTE.into()),
+        ])
+        .unwrap();
+        assert!(system.contains("you are Juno"));
+        assert!(system.contains("# Your instructions\nBe brief."));
+        assert!(system.contains("skills: pdf"));
+        assert!(!turn.contains("Juno"));
+        assert!(!turn.contains("Misty"));
+    }
+
+    #[test]
+    fn the_project_note_names_the_branch_and_keeps_off_main() {
+        let branch = crate::project_repo::branches::ChatBranch {
+            project_id: "p1".into(),
+            branch: "ana/login-fix".into(),
+            mode: "worktree".into(),
+            folder: "/work/p1".into(),
+        };
+        let note = project_note(Some(&branch), "Website").unwrap();
+        assert!(note.starts_with("# Your project\n"));
+        assert!(note.contains("the Project Website"));
+        assert!(note.contains("git worktree"));
+        assert!(note.contains("ana/login-fix"));
+        assert!(note.contains("never to main"));
+        assert!(!note.contains("GitHub"));
+    }
+
+    #[test]
+    fn the_system_text_drops_empty_notes() {
+        assert_eq!(system_text([None, Some("  ".into())]), None);
+        assert_eq!(agent_note(&json!({ "name": " " })), None);
+        assert_eq!(kit_note(&json!({ "skills": [] })), None);
+        assert_eq!(project_note(None, "Website"), None);
+        assert!(!agent_note(&json!({ "name": "Juno" }))
+            .unwrap()
+            .contains("# Your instructions"));
     }
 }

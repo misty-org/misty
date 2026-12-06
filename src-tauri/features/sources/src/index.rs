@@ -231,34 +231,10 @@ impl ContentJob {
                                 .content()
                                 .put(&self.source, &record.path, &record.name, &body)
                                 .map_err(failed)?;
-                            if crate::meaning::wants_text() {
-                                crate::meaning::hand(crate::meaning::Found {
-                                    source: &id,
-                                    path: &record.path,
-                                    name: &record.name,
-                                    content_id: content_id.as_deref(),
-                                    read: crate::meaning::Read::Text(&body),
-                                });
-                            }
                             read += 1;
                         }
                     }
                     text_state = 1;
-                }
-                if source.contents
-                    && crate::meaning::wants_pictures()
-                    && crate::media::kind_of(&record.name) == Some(crate::media::Kind::Picture)
-                    && record.size <= crate::meaning::MOST_PICTURE
-                {
-                    if let Ok(bytes) = provider.read_range(&record.path, 0, record.size).await {
-                        crate::meaning::hand(crate::meaning::Found {
-                            source: &id,
-                            path: &record.path,
-                            name: &record.name,
-                            content_id: content_id.as_deref(),
-                            read: crate::meaning::Read::Picture(&bytes),
-                        });
-                    }
                 }
                 if crate::media::kind_of(&record.name).is_some() {
                     let mut ranged =
@@ -268,14 +244,6 @@ impl ContentJob {
                     });
                     if let Some(media) = read {
                         let _ = store.set_media(&record.path, &media);
-                    }
-                    let heard = store
-                        .transcript(&record.path)
-                        .ok()
-                        .flatten()
-                        .is_some_and(|(kept, _)| kept.is_some() && kept == content_id);
-                    if source.contents && crate::media::speaks(&record.name) && !heard {
-                        crate::media::ask_transcript(&id, &record.path, &record.name);
                     }
                 }
                 store

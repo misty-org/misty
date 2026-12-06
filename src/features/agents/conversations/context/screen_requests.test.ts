@@ -4,17 +4,10 @@ import type { MistyState } from "@/features/agents/conversations/state/misty_sta
 const mocks = vi.hoisted(() => ({
   capture: vi.fn(async () => ({ capture: { id: "shot" }, label: "Window" })),
   desktop: true,
-  companion: {
-    accountId: "",
-    submit: undefined as undefined | ((request: unknown) => Promise<void>),
-  },
 }));
 vi.mock("./screen_context", () => ({ captureMistyScreen: mocks.capture }));
 vi.mock("@/features/agents/runs/jobs/workspace_autopilot", () => ({
   visibleAutopilotAvailable: () => mocks.desktop,
-}));
-vi.mock("@/features/agents/tutor/cursor/companion_state", () => ({
-  useCompanionState: { getState: () => mocks.companion },
 }));
 import {
   continueAfterScreenRequest,
@@ -58,7 +51,6 @@ const current = () => state.conversations[0].messages[0].screenRequest;
 beforeEach(() => {
   submitAnswer.mockClear();
   mocks.capture.mockClear();
-  mocks.companion = { accountId: "", submit: undefined };
 });
 
 it("follows the place the user named", async () => {
@@ -136,19 +128,7 @@ it("waits for the user's choice when the account asks each time", async () => {
   expect(current()?.state).toBe("declined");
 });
 
-it("looks through the companion when it runs, so the answer can point at the screen", async () => {
-  const submit = vi.fn(async () => {});
-  mocks.companion = { accountId: "owner", submit };
-  withRequest({ kind: "look", reason: "See the error", location: "ask", state: "pending" });
-  continueAfterScreenRequest(set, get, "chat", "reply");
-  await vi.waitFor(() => expect(current()?.state).toBe("opened"));
-  expect(submit).toHaveBeenCalledWith(
-    expect.objectContaining({ conversationId: "chat", look: true, continuation: true }),
-  );
-  expect(submitAnswer).not.toHaveBeenCalled();
-});
-
-it("attaches a window capture when the companion is not running", async () => {
+it("attaches a window capture when asked to look", async () => {
   withRequest({ kind: "look", reason: "See the error", location: "window", state: "pending" });
   continueAfterScreenRequest(set, get, "chat", "reply");
   await vi.waitFor(() => expect(current()?.state).toBe("opened"));

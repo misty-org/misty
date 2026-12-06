@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { AgentProfile, AgentProfileInput } from "@/shared/schemas";
-import { Button, FaceEdit } from "@misty/ui";
+import { Button, FaceEdit, hasMark } from "@misty/ui";
 import { reactionPicker } from "@/shared/lib/reaction_picker";
 import { AgentAvatar } from "./AgentAvatar";
 
@@ -25,6 +25,7 @@ export function AgentFacePicker({
   const [open, setOpen] = useState(false);
   const Picker = disabled ? null : reactionPicker();
   const chosen = Object.keys(avatar ?? {}).length > 0;
+  const engineLogo = Boolean(profile?.engine && hasMark(`engine:${profile.engine}`));
   const face = (
     <span className="relative inline-flex">
       <AgentAvatar agent={{ ...profile, name: name || "Agent", avatar } as AgentProfile} large />
@@ -48,7 +49,7 @@ export function AgentFacePicker({
       )}
       {Picker && chosen ? (
         <Button type="button" variant="quiet" size="sm" onClick={() => onChange({})}>
-          Use initials
+          {engineLogo ? "Use engine logo" : "Use initials"}
         </Button>
       ) : null}
     </div>

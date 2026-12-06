@@ -39,7 +39,13 @@ export async function searchFolderFiles(
   match: (name: string, rel: string) => number,
   limit = 8,
 ): Promise<FolderFileHit[]> {
-  const folders = (await useChatFolders.getState().loadProjects()).map((project) => project.path);
+  const folders = [
+    ...new Set(
+      Object.values(useChatFolders.getState().byConversation)
+        .filter((folder) => folder.kind === "branch")
+        .map((folder) => folder.path),
+    ),
+  ];
   const lists = await Promise.all(folders.map((folder) => entriesOf(folder, 2500)));
   const hits: FolderFileHit[] = [];
   lists.forEach((entries, index) => {

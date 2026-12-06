@@ -51,52 +51,6 @@ export function EditorSkeleton({ path }: { path: string }) {
   );
 }
 
-export function ChangesSkeleton({ rows = 6 }: { rows?: number }) {
-  return (
-    <div role="status" aria-label="Changes" aria-busy="true" className="grid">
-      <div className="flex h-8 items-center gap-1.5 px-3">
-        <Skeleton className="h-3 w-20 rounded-sm" />
-        <Skeleton className="h-3 w-6 rounded-sm" />
-        <Skeleton className="h-3 w-6 rounded-sm" />
-      </div>
-      <div className="flex h-8 items-center gap-1.5 pr-1.5 pl-1">
-        <Skeleton className="size-4 shrink-0 rounded-sm" />
-        <Skeleton className="size-4 shrink-0 rounded-sm" />
-        <div className="flex-1">
-          <Skeleton className="h-3 w-24 rounded-sm" />
-        </div>
-        <Skeleton className="h-3 w-14 shrink-0 rounded-sm" />
-      </div>
-      {Array.from({ length: rows }, (_, index) => (
-        <div key={index} className="flex h-8 items-center gap-1.5 pr-2 pl-3">
-          <Skeleton className="size-4 shrink-0 rounded-sm" />
-          <Skeleton className="h-3 w-3.5 shrink-0 rounded-sm" />
-          <div className="min-w-0 flex-1">
-            <Skeleton className={`h-3 rounded-sm ${nameWidths[index % nameWidths.length]}`} />
-          </div>
-          <Skeleton className="h-3 w-10 shrink-0 rounded-sm" />
-        </div>
-      ))}
-    </div>
-  );
-}
-
-function ChangesHeadSkeleton() {
-  return (
-    <SidePanelHeader>
-      <div className="flex min-w-0 flex-1 items-center gap-1" aria-hidden="true">
-        <Skeleton className="h-8 w-32 min-w-0 rounded-md" />
-        <div className="ml-auto flex items-center gap-0.5">
-          <SkeletonControl kind="icon" />
-          <SkeletonControl kind="icon" />
-          <SkeletonControl kind="icon" />
-          <SkeletonControl kind="icon" />
-        </div>
-      </div>
-    </SidePanelHeader>
-  );
-}
-
 function TerminalSkeleton() {
   return <PaneLoading label="Loading the terminal" what="the terminal" />;
 }
@@ -116,11 +70,6 @@ export function ContextPanelSkeleton({
         <div className="py-1">
           <FileTreeSkeleton />
         </div>
-      ) : tab === "changes" ? (
-        <>
-          <ChangesHeadSkeleton />
-          <ChangesSkeleton />
-        </>
       ) : (
         <TerminalSkeleton />
       )}

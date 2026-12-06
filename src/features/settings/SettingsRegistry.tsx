@@ -1,7 +1,7 @@
 import {
   Keyboard,
   Lock,
-  MousePointer2,
+  Mic,
   Palette,
   Server,
   ShieldCheck,
@@ -29,7 +29,6 @@ type SettingsArea =
   | "advanced"
   | "agents"
   | "permissions"
-  | "tutor"
   | "engines";
 
 interface SettingsAreaInfo {
@@ -44,19 +43,18 @@ export const settingsAreas: Record<SettingsArea, SettingsAreaInfo> = {
   general: { label: "General", icon: SlidersHorizontal },
   files: { label: "Files", icon: spaceIcons.files },
   interface: { label: "Interface", icon: Palette },
-  voice: { label: "Voice", icon: appIcons.speech },
+  voice: { label: "Voice", icon: Mic },
   shortcuts: { label: "Shortcuts", icon: Keyboard },
   advanced: { label: "Advanced", icon: Wrench },
   agents: { label: "Agents", icon: spaceIcons.agents },
   permissions: { label: "Permissions", icon: ShieldCheck },
-  tutor: { label: "Cursor", icon: MousePointer2 },
   engines: { label: "Engines", icon: appIcons.engines },
 };
 
 export const settingsGroups: readonly { label: string; areas: readonly SettingsArea[] }[] = [
   { label: "Account", areas: ["profile", "privacy", "server"] },
   { label: "App", areas: ["general", "files", "interface", "voice", "shortcuts", "advanced"] },
-  { label: "AI", areas: ["agents", "permissions", "tutor", "engines"] },
+  { label: "AI", areas: ["agents", "permissions", "engines"] },
 ];
 
 interface SettingsBlock {
@@ -90,6 +88,7 @@ const settingsBlocks: readonly SettingsBlock[] = [
   section("profile", "account", "Details", resource),
   section("profile", "status", "Status", resource),
   section("profile", "sessions", "Sessions", resource),
+  section("profile", "computers", "Computers", resource),
   section("profile", "account-removal", "Account removal", resource),
   section("privacy", "requests", "Friends", resource),
   section("privacy", "privacy", "This computer", { also: ["apps-data"] }),
@@ -108,11 +107,7 @@ const settingsBlocks: readonly SettingsBlock[] = [
   section("interface", "fonts", "Fonts"),
   section("interface", "bottom-bar", "Bottom bar"),
   section("interface", "pets", "Pet"),
-  section("voice", "voice", "Dictation"),
-  section("voice", "speech", "Speech"),
-  section("voice", "speaking", "Speaking"),
-  section("voice", "listening", "Listening", { also: ["devices"] }),
-  section("voice", "voice-models", "On this computer"),
+  section("voice", "voice", "Devices", { also: ["devices"] }),
   section("shortcuts", "shortcuts", undefined),
   section("advanced", "network", "Network", { also: ["advanced"] }),
   section("advanced", "performance", "Performance"),
@@ -126,9 +121,6 @@ const settingsBlocks: readonly SettingsBlock[] = [
   section("permissions", "agents-sandbox", "Sandbox"),
   section("permissions", "agents-disk", "Disk"),
   section("permissions", "agents-computer-use", "Computer use"),
-  section("tutor", "agents-companion", "Companion"),
-  section("tutor", "tutor-behavior", "Behavior"),
-  section("tutor", "tutor-talking", "Talking"),
   section("engines", "models", "Default"),
   section("engines", "engines-clis", "Installed", resource),
   section("engines", "engines-channels", undefined, resource),

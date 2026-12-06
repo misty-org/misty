@@ -22,7 +22,7 @@ pub(crate) use keys::parse_key_chord;
 pub(crate) fn accessibility_granted() -> bool {
     #[cfg(target_os = "macos")]
     {
-        crate::agents::cursor::macos::accessibility::trusted()
+        crate::agents::macos_screen::accessibility::trusted()
     }
     #[cfg(not(target_os = "macos"))]
     {

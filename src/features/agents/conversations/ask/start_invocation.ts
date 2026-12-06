@@ -3,8 +3,6 @@ import { hasTauriInternals } from "@/shared/platform/tauri";
 import { chatDeviceGrants } from "@/features/agents/personal/device_grants";
 import { useCollaborationStore } from "@/features/agents/plans/agent_collaboration";
 import { admitLocalTurn } from "@/features/agents/local_run";
-import { lessonTurnPayload } from "@/features/agents/tutor/lessons/lesson_router";
-import { useLessonStore } from "@/features/agents/tutor/lessons/lesson_store";
 import {
   runtimeAiAPI as aiSurfaceAPI,
   subscribeAgentsInvocation as subscribeToAiInvocation,
@@ -56,7 +54,7 @@ interface PreparedTurn {
   normalized: string;
   attachments: NonNullable<SubmitArgs[1]>;
   selection?: AiSelectionSnapshot;
-  companion: SubmitArgs[5];
+  options: SubmitArgs[5];
   requestAgentId: string;
   handoff: MistyState["handoff"];
   executionMode: AiInvocationRequest["executionMode"];
@@ -82,7 +80,7 @@ export async function startInvocation(set: MistySet, get: MistyGet, turn: Prepar
     normalized,
     attachments,
     selection,
-    companion,
+    options,
     requestAgentId,
     handoff,
     executionMode,
@@ -106,7 +104,7 @@ export async function startInvocation(set: MistySet, get: MistyGet, turn: Prepar
       attachments.map((a) => a.id),
     ]);
     const idempotencyKey =
-      companion?.idempotencyKey ??
+      options?.idempotencyKey ??
       uncertainAdmissions.get(admission) ??
       `global-answer-${globalMistyId()}`;
     uncertainAdmissions.set(admission, idempotencyKey);
@@ -120,12 +118,9 @@ export async function startInvocation(set: MistySet, get: MistyGet, turn: Prepar
       taskId: executionTaskId,
       executionMode: executionMode ?? "user",
       windowLabel: hasTauriInternals() ? getCurrentWindow().label : undefined,
-      mode: companion ? "companion" : "drawer",
-      companionMode: companion?.interactionMode,
-      cursor: companion?.cursor || undefined,
-      displayCaptures: companion?.displayCaptures,
+      mode: "drawer",
       surfaceId: handoff?.surfaceId ?? "global",
-      trigger: selection ? "selection" : companion?.continuation ? "continuation" : "message",
+      trigger: selection ? "selection" : options?.continuation ? "continuation" : "message",
       requestedArtifactKind: handoff?.requestedArtifactKind,
       prompt: normalized,
       historyTurns: historyTurns(
@@ -144,14 +139,6 @@ export async function startInvocation(set: MistySet, get: MistyGet, turn: Prepar
       ],
       thinkingMode: collaborationMode === "plan" && planDeepThinking() ? "deep" : requestedThinking,
       collaborationMode,
-      ...(collaborationMode === "teach"
-        ? lessonTurnPayload(
-            useLessonStore.getState().lessons,
-            conversationId,
-            Date.now(),
-            useLessonStore.getState().courses,
-          )
-        : {}),
       permissionMode,
       selection,
       capture,

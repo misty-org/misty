@@ -23,6 +23,7 @@ impl OutOfTurn {
             }
         };
         spawned.acp.reports_as = Some(context.engine.clone());
+        spawned.acp.reports_in = context.folder.clone();
         let mut live = Self {
             spawned,
             agent: Value::Null,
@@ -157,6 +158,7 @@ fn launch(context: &Context, folder: &Path) -> Result<BuiltCommand, String> {
         provider_id: None,
         mcp_servers: None,
         allowed_tools: None,
+        system: None,
     };
     let mut env = crate::engine_config::engine_env::env_for(engine_id)?;
     if let Some(provider) = provider.as_ref() {

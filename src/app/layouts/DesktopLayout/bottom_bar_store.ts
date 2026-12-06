@@ -11,8 +11,6 @@ export const bottomBarItemIds = [
   "approvals",
   "unread",
   "browsing",
-  "tutor",
-  "recording",
   "model",
   "context",
   "cost",

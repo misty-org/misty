@@ -3,13 +3,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const m = vi.hoisted(() => ({
   engines: [] as { id: string; name: string }[],
-  folder: { folder: "", kind: "scratch" as string },
+  folder: { folder: "", kind: "none" as string },
   home: null as unknown,
-  git: null as unknown,
   goal: undefined as unknown,
   live: undefined as unknown,
   usageLimits: vi.fn(),
-  gitStatus: vi.fn(),
+  loadBranch: vi.fn(async () => undefined),
 }));
 
 vi.mock("@/features/agents/engines/engines_api", () => ({
@@ -45,9 +44,15 @@ vi.mock("@/features/agents/plans/AgentFolderMenu", () => ({
   ChatFolderMenu: () => <span>Shared folders menu</span>,
 }));
 vi.mock("@/features/agents/shared-folders/chat_folder", () => ({ useChatFolder: () => m.folder }));
-vi.mock("./ChatFolderPicker", () => ({ ChatFolderPicker: () => <span>Folder picker</span> }));
-vi.mock("./git/git_api", () => ({ gitAPI: { status: m.gitStatus } }));
-vi.mock("./ThreadLaneRows", () => ({ ThreadLaneRows: () => <span>Thread lane</span> }));
+vi.mock("@/features/agents/branches/chat_branch", async () => {
+  const { create } = await import("zustand");
+  return {
+    useChatBranches: create(() => ({
+      byConversation: {} as Record<string, unknown>,
+      load: m.loadBranch,
+    })),
+  };
+});
 vi.mock("./SessionSections", () => ({
   ContextSources: (props: { branch?: string }) => <span>Sources {props.branch}</span>,
   McpServers: () => null,
@@ -58,7 +63,7 @@ vi.mock("./SessionSections", () => ({
 import { SessionPanel } from "./SessionPanel";
 import { useMistyStore } from "@/features/agents/conversations/state/use_misty_store";
 import { useEngineTurnStore } from "@/features/agents/conversations/view/engine/engine_turn_store";
-import { useContextPanel } from "./context_panel_store";
+import { useChatBranches } from "@/features/agents/branches/chat_branch";
 
 const setChat = (messages: unknown[], extra: Record<string, unknown> = {}) =>
   (useMistyStore as unknown as { setState: (s: object) => void }).setState({
@@ -76,12 +81,13 @@ const agent = (engine = "") =>
 
 beforeEach(() => {
   m.engines = [{ id: "claude", name: "Claude Code" }];
-  m.folder = { folder: "", kind: "scratch" };
+  m.folder = { folder: "", kind: "none" };
   m.home = null;
   m.goal = undefined;
   m.live = undefined;
   m.usageLimits.mockReset().mockResolvedValue({ providers: [] });
-  m.gitStatus.mockReset();
+  m.loadBranch.mockClear();
+  useChatBranches.setState({ byConversation: {} });
   setChat([]);
   setTurn({});
 });
@@ -188,44 +194,27 @@ describe("SessionPanel", () => {
     expect(screen.getByText("1.2k")).toBeTruthy();
   });
 
-  it("shows the folder's branch, how far it is from its remote and its changes", async () => {
-    m.folder = { folder: "/repo", kind: "project" };
+  it("shows the chat's branch and start commands", async () => {
+    m.folder = { folder: "/repo", kind: "branch" };
     m.home = { personal: false, space: null };
-    m.gitStatus.mockResolvedValue({
-      branch: "feature",
-      ahead: 2,
-      behind: 1,
-      staged: [{ path: "a", additions: 3, deletions: 1 }],
-      unstaged: [],
-      untracked: [{ path: "b" }],
+    useChatBranches.setState({
+      byConversation: {
+        c1: { project_id: "p", branch: "matt/feature", mode: "direct", folder: "/repo" },
+      },
     });
-    useContextPanel.setState({ tab: null });
     render(<SessionPanel conversationId="c1" agent={agent()} />);
     expect(screen.getByText("No Space")).toBeTruthy();
-    expect(screen.getByText("Thread lane")).toBeTruthy();
     expect(screen.getByText("Start commands")).toBeTruthy();
-    expect(await screen.findByText("feature")).toBeTruthy();
-    expect(screen.getByLabelText("Ahead")).toBeTruthy();
-    expect(screen.getByLabelText("Behind")).toBeTruthy();
-    expect(screen.getByText("Sources feature")).toBeTruthy();
-    fireEvent.click(screen.getByText("2 files changed"));
-    expect(useContextPanel.getState().tab).toBe("changes");
+    expect(screen.getByText("matt/feature")).toBeTruthy();
+    expect(screen.getByText("Sources matt/feature")).toBeTruthy();
   });
 
-  it("shows one changed file and a goal", async () => {
+  it("shows no branch until the chat has one, and a goal", async () => {
     m.folder = { folder: "/repo", kind: "scratch" };
     m.goal = { text: "Ship the beta", turns: 3 };
-    m.gitStatus.mockResolvedValue({
-      branch: "",
-      ahead: 0,
-      behind: 0,
-      staged: [],
-      unstaged: [{ path: "a" }],
-      untracked: [],
-    });
     render(<SessionPanel conversationId="c1" agent={agent()} />);
-    expect(await screen.findByText("No branch")).toBeTruthy();
-    expect(screen.getByText("1 file changed")).toBeTruthy();
+    expect(m.loadBranch).toHaveBeenCalledWith("c1");
+    expect(screen.queryByText("Branch")).toBeNull();
     expect(screen.getByText("Ship the beta")).toBeTruthy();
     expect(screen.getByText("3/8")).toBeTruthy();
   });

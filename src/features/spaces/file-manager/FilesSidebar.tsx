@@ -25,7 +25,6 @@ import {
   ContextMenu,
   ContextMenuContent,
   ContextMenuTrigger,
-  ListRowSkeleton,
   MenuItem,
   MenuSeparator,
   Meter,
@@ -37,7 +36,6 @@ import {
   Text,
   useCollectionDropPlaces,
 } from "@misty/ui";
-import { folderName, useProjectFolders } from "@/features/agents";
 import {
   disk,
   type Drive,
@@ -176,31 +174,6 @@ function DeviceRow({
   );
 }
 
-function ProjectRows({
-  current,
-  onGo,
-}: {
-  current: FilesPlace | null;
-  onGo(place: FilesPlace): void;
-}) {
-  const projects = useProjectFolders();
-  if (projects === null) return <ListRowSkeleton label="Projects" rows={3} />;
-  return (
-    <NavList>
-      {projects.map((project) => (
-        <PlaceRow
-          key={project.path}
-          place={{ kind: "project", root: project.path, path: project.path }}
-          current={current}
-          here={current?.kind === "project" && current.root === project.path}
-          label={folderName(project.path)}
-          onGo={onGo}
-        />
-      ))}
-    </NavList>
-  );
-}
-
 export function FilesSidebar({
   current,
   granted,
@@ -315,11 +288,7 @@ export function FilesSidebar({
             />
           </NavList>
         </Section>
-      ) : (
-        <Section id="projects" title="Projects" {...sectionProps}>
-          <ProjectRows current={current} onGo={onGo} />
-        </Section>
-      )}
+      ) : null}
       {granted && macos && tags.length ? (
         <Section id="tags" title="Tags" {...sectionProps}>
           <NavList>

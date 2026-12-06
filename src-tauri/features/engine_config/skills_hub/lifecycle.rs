@@ -406,7 +406,7 @@ pub(super) fn set_skill_targets(id: &str, target_ids: &[String]) -> SkillResult<
                 Ok(()) => json!({"target": target.id, "ok": true, "error": Value::Null}),
                 Err(error) => json!({"target": target.id, "ok": false, "error": error.to_string()}),
             });
-        } else {
+        } else if !shares_folder_with(target.id, &selected) {
             let removed = remove_targets_with_results(&directory, &[target.id.to_string()]);
             target_results.extend(removed);
         }
@@ -428,7 +428,7 @@ pub(super) fn set_skill_targets(id: &str, target_ids: &[String]) -> SkillResult<
 pub(super) fn find_local_skill_source(directory: &str) -> Option<(PathBuf, String)> {
     let source_dir = sanitize_local_skill_path(directory)?;
     for target in TARGETS.iter() {
-        for base_dir in target_dirs(target) {
+        for base_dir in target_read_dirs(target) {
             let Some(skill_path) = target_skill_path(&base_dir, &source_dir) else {
                 continue;
             };
@@ -537,7 +537,7 @@ pub(super) fn import_local_skill(directory: &str, target_ids: &[String]) -> Skil
                 Ok(()) => json!({"target": target.id, "ok": true, "error": Value::Null}),
                 Err(error) => json!({"target": target.id, "ok": false, "error": error.to_string()}),
             });
-        } else {
+        } else if !shares_folder_with(target.id, &selected) {
             let removed = remove_targets_with_results(&source_dir, &[target.id.to_string()]);
             target_results.extend(removed);
         }

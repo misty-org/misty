@@ -30,7 +30,6 @@ const controls = (micOn = false) =>
     toggleMic: vi.fn(),
     toggleCamera: vi.fn(),
     toggleHand: vi.fn(),
-    toggleCaptions: vi.fn(),
   }) as unknown as CallControls;
 
 const press = (id: string, key = " ") =>
@@ -47,11 +46,9 @@ it("turns the call's controls on and off from their shortcuts while live", () =>
   press("call.toggle_mic");
   press("call.toggle_camera");
   press("call.raise_hand");
-  press("call.toggle_captions");
   expect(live.toggleMic).toHaveBeenCalled();
   expect(live.toggleCamera).toHaveBeenCalled();
   expect(live.toggleHand).toHaveBeenCalled();
-  expect(live.toggleCaptions).toHaveBeenCalled();
   expect(shortcuts.handlers.get("call.toggle_mic")!.on).toBe(true);
 });
 

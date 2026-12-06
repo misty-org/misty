@@ -140,7 +140,6 @@ describe("a mention runs on the writer's computer", () => {
     expect(mocks.createInvocation.mock.calls[0]![0]).toMatchObject({
       agentId: "scout",
       spaceId: "s1",
-      memorySpaceId: "s1",
     });
   });
 

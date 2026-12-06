@@ -9,18 +9,12 @@ pub mod device;
 pub(crate) mod device_hooks;
 pub(crate) mod device_models;
 pub(crate) mod instance_model;
-pub mod live;
 pub(crate) mod local_prompt;
 pub mod local_run;
-pub mod voice;
-pub use local_prompt::{
-    companion_engine_note, engine_teach_note, screens_note, without_cursor_tags,
-};
 pub(crate) mod browser_reinspection;
 pub(crate) mod citation_check;
 pub(crate) mod closing_answer;
 pub(crate) mod compaction_model;
-pub(crate) mod companion_images;
 pub(crate) mod context;
 pub(crate) mod count_check;
 pub(crate) mod document_ids;
@@ -49,7 +43,6 @@ pub(crate) mod runtime_errors;
 pub(crate) mod screen_session;
 pub(crate) mod serial_tool_lifecycle;
 pub(crate) mod task_completion;
-pub(crate) mod teach_turn;
 pub(crate) mod text;
 pub(crate) mod time_budget;
 pub(crate) mod tool_calls;

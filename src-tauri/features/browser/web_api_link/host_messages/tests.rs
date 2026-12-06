@@ -22,7 +22,7 @@ fn navigate_messages_carry_only_host_navigations() {
             .is_some()
     );
     for raw in [
-        r#"{"navigate":"misty-companion:submit?token=t&prompt=hi"}"#,
+        r#"{"navigate":"misty-unknown:submit?token=t&prompt=hi"}"#,
         r#"{"navigate":"https://example.com/"}"#,
         r#"{"navigate":"misty-shortcut:event","token":"t"}"#,
         r#"{"navigate":7}"#,

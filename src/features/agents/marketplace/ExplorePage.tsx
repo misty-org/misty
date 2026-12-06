@@ -10,7 +10,6 @@ import {
   UserRound,
   type LucideIcon,
 } from "lucide-react";
-import { arch, platform } from "@/shared/platform/os";
 import { useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import {
@@ -35,8 +34,6 @@ import { AllPage, KindPage, SearchPage } from "./ExploreKinds";
 import { ExploreSheet } from "./ExploreProducts";
 import { AppCategoryPage, AppsPage } from "./ExploreApps";
 import { EnginesPage } from "./ExploreEngines";
-import { SpeechPage } from "./ExploreSpeech";
-import { ModelsPage } from "./ExploreModels";
 import { InstalledPage } from "./ExploreUpdates";
 import { RefreshCatalogButton } from "./RefreshCatalogButton";
 import { useInstalledCount } from "./explore_updates";
@@ -62,11 +59,7 @@ const rail: { value: Page; label: string; icon: LucideIcon }[] = [
   { value: "plugins", label: "Plugins", icon: Blocks },
   { value: "mcps", label: "MCP", icon: Cable },
   { value: "engines", label: "Engines", icon: appIcons.engines },
-  { value: "speech", label: "Speech", icon: appIcons.speech },
-  { value: "models", label: "Models", icon: appIcons.models },
 ];
-
-const modelsRunHere = !(platform() === "macos" && /x86_64|x64|intel/i.test(arch()));
 
 const sorts = [
   { value: "popular", label: "Most popular", icon: ArrowDownWideNarrow },
@@ -108,12 +101,10 @@ const placeholders: Partial<Record<Page, string>> = {
   all: "Search apps, skills and plugins",
   apps: "Search apps",
   engines: "Search engines and tools",
-  speech: "Search speech",
-  models: "Search models",
   mine: "Search what's installed",
 };
 
-const pageSearches = new Set<string>(["engines", "speech", "models", "mine"]);
+const pageSearches = new Set<string>(["engines", "mine"]);
 
 const listingPages = new Set<string>(["skills", "plugins", "mcps"]);
 const searchPages = new Set<string>(["all", "apps", ...listingPages]);
@@ -232,14 +223,12 @@ export function ExplorePage({ spaceId }: ExplorePageProps) {
       className="grid size-full content-start gap-3 overflow-y-auto px-3 py-4"
     >
       <NavList>
-        {rail
-          .filter(({ value }) => value !== "models" || modelsRunHere)
-          .map(({ value, label, icon: Icon }) => (
-            <NavRow key={value} current={page === value} onClick={() => goTab(value)}>
-              <Icon />
-              <OverflowFadeText>{label}</OverflowFadeText>
-            </NavRow>
-          ))}
+        {rail.map(({ value, label, icon: Icon }) => (
+          <NavRow key={value} current={page === value} onClick={() => goTab(value)}>
+            <Icon />
+            <OverflowFadeText>{label}</OverflowFadeText>
+          </NavRow>
+        ))}
       </NavList>
       <Separator />
       <NavList>
@@ -312,8 +301,6 @@ export function ExplorePage({ spaceId }: ExplorePageProps) {
   else if (view.page === "all") body = <AllPage spaceId={spaceId} />;
   else if (view.page === "apps") body = <AppsPage spaceId={spaceId} sort={sort} />;
   else if (view.page === "engines") body = <EnginesPage />;
-  else if (view.page === "speech") body = <SpeechPage />;
-  else if (view.page === "models") body = <ModelsPage />;
   else if (view.page === "mine") body = <InstalledPage key={checks} spaceId={spaceId} />;
   else body = <KindPage kind={view.page} sort={sort} category={category} facet={facet} />;
 

@@ -35,7 +35,7 @@ pub async fn space_app_bundle_install(
     wrap: Option<bundle::Wrap>,
 ) -> Result<AppManifest, String> {
     person_window(&webview)?;
-    install_bundle(app_id, version, url, sha256, wrap, |_, _| {}).await
+    install_bundle(app_id, version, url, sha256, wrap, |_, _| {}, None).await
 }
 
 pub(crate) async fn install_bundle(
@@ -45,6 +45,7 @@ pub(crate) async fn install_bundle(
     sha256: String,
     wrap: Option<bundle::Wrap>,
     progress: impl FnMut(u64, u64) + Send,
+    control: Option<&crate::registry::download::Control>,
 ) -> Result<AppManifest, String> {
     let mut wrap = wrap;
     if let Some(wrap) = wrap.as_mut() {
@@ -54,7 +55,13 @@ pub(crate) async fn install_bundle(
             }
         }
     }
-    let bytes = download_with(&url, MAX_DOWNLOAD_BYTES, progress).await?;
+    let bytes = match control {
+        Some(control) => {
+            let partial = partial_bundle(&app_id, &version)?;
+            download_kept(&url, MAX_DOWNLOAD_BYTES, &partial, progress, control).await?
+        }
+        None => download_with(&url, MAX_DOWNLOAD_BYTES, progress).await?,
+    };
     tauri::async_runtime::spawn_blocking(move || {
         let root = bundle::cache_root()?;
         match &wrap {
@@ -64,6 +71,84 @@ pub(crate) async fn install_bundle(
     })
     .await
     .map_err(|error| error.to_string())?
+}
+
+pub(crate) fn partial_bundle(app_id: &str, version: &str) -> Result<std::path::PathBuf, String> {
+    Ok(bundle::cache_root()?.join(format!("{app_id}@{version}.partial")))
+}
+
+async fn download_kept(
+    url: &str,
+    max: u64,
+    partial: &std::path::Path,
+    mut progress: impl FnMut(u64, u64) + Send,
+    control: &crate::registry::download::Control,
+) -> Result<Vec<u8>, String> {
+    use crate::registry::download::{PAUSED, STOPPED};
+    let parsed = url::Url::parse(url).map_err(|_| "That isn't an address.".to_owned())?;
+    #[cfg(debug_assertions)]
+    if parsed.scheme() == "file" {
+        return crate::registry::local::read_build(&parsed, max);
+    }
+    if parsed.scheme() != "https" {
+        return Err("Apps download only over https.".into());
+    }
+    let mut bytes = file_access::fs::read(partial).unwrap_or_default();
+    if bytes.len() as u64 >= max {
+        bytes.clear();
+    }
+    let client = reqwest::Client::builder()
+        .redirect(reqwest::redirect::Policy::limited(5))
+        .timeout(Duration::from_secs(600))
+        .build()
+        .map_err(|error| error.to_string())?;
+    let mut request = client.get(parsed);
+    if !bytes.is_empty() {
+        request = request.header(reqwest::header::RANGE, format!("bytes={}-", bytes.len()));
+    }
+    let response = request
+        .send()
+        .await
+        .and_then(|response| response.error_for_status())
+        .map_err(|_| {
+            "Couldn't download the app. Check your connection and try again.".to_owned()
+        })?;
+    if response.url().scheme() != "https" {
+        return Err("Apps download only over https.".into());
+    }
+    if response.status() != reqwest::StatusCode::PARTIAL_CONTENT {
+        bytes.clear();
+    }
+    let kept = bytes.len() as u64;
+    let total = response.content_length().map_or(0, |length| length + kept);
+    if total > max {
+        return Err("The app is larger than a bundle may be.".into());
+    }
+    let mut stream = response.bytes_stream();
+    progress(kept, total);
+    loop {
+        if control.wants_stop() {
+            let _ = file_access::fs::remove_file(partial);
+            return Err(STOPPED.into());
+        }
+        if control.wants_pause() {
+            file_access::fs::write(partial, &bytes).map_err(|error| error.to_string())?;
+            return Err(PAUSED.into());
+        }
+        let Some(chunk) = stream.next().await else {
+            break;
+        };
+        let chunk = chunk.map_err(|_| {
+            "Couldn't download the app. Check your connection and try again.".to_owned()
+        })?;
+        if (bytes.len() + chunk.len()) as u64 > max {
+            return Err("The app is larger than a bundle may be.".into());
+        }
+        bytes.extend_from_slice(&chunk);
+        progress(bytes.len() as u64, total);
+    }
+    let _ = file_access::fs::remove_file(partial);
+    Ok(bytes)
 }
 
 pub(crate) async fn download(url: &str, max: u64) -> Result<Vec<u8>, String> {

@@ -8,7 +8,6 @@ import {
   finishLocalExecution,
   useLocalExecution,
 } from "./local_execution_state";
-import { useCompanionState } from "@/features/agents/tutor/cursor/companion_state";
 beforeEach(async () => {
   await finishLocalExecution();
   vi.clearAllMocks();
@@ -27,7 +26,6 @@ beforeEach(async () => {
   mocks.state.accountId = "owner";
   mocks.state.activeConversationId = "conversation";
   mocks.state.submitAnswer.mockResolvedValue(undefined);
-  useCompanionState.setState({ accountId: "", submit: undefined });
 });
 describe("native task authority", () => {
   it("opens the built-in browser without installations, using the workspace native profile", async () => {
@@ -233,13 +231,10 @@ describe("native task authority", () => {
 describe("model-led follow-ups", () => {
   it("sends a screen follow-up to the task, which looks at the screen if it needs to", async () => {
     await startLocalExecution("owner", "agent");
-    const submit = vi.fn();
-    useCompanionState.setState({ accountId: "owner", submit });
     mocks.deviceCall.mockImplementation(async (name: string) =>
       name === "follow-up" ? { route: "steer" } : undefined,
     );
     await routeLocalFollowup("Explain this problem on my screen");
-    expect(submit).not.toHaveBeenCalled();
     expect(mocks.state.submitAnswer).toHaveBeenCalledWith("Explain this problem on my screen");
     expect(useLocalExecution.getState().execution?.state).toBe("paused");
   });

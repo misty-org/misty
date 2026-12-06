@@ -1,6 +1,7 @@
 #![allow(clippy::disallowed_methods, clippy::disallowed_types)]
 
 mod daemon;
+mod env;
 mod worker;
 
 use std::ffi::OsString;
@@ -14,9 +15,10 @@ fn main() {
         match args.get(1).and_then(|mode| mode.to_str()) {
             Some("worker") => worker::run(),
             Some("shell") => daemon::run(),
+            Some("env") => env::run(&args[2..]),
             _ => {
                 eprintln!(
-                    "misty-agents: run as `misty-agents worker`, `misty-agents shell` or as a tool"
+                    "misty-agents: run as `misty-agents worker`, `misty-agents shell`, `misty-agents env` or as a tool"
                 );
                 USAGE_ERROR
             }

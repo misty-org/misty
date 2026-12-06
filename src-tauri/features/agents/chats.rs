@@ -14,8 +14,6 @@ use database::store::Store;
 const KINDS: &[&str] = &[
     "conversation",
     "folder",
-    "lesson",
-    "course",
     "collaboration",
     "notebook",
     "run",
@@ -23,11 +21,6 @@ const KINDS: &[&str] = &[
     "attachment",
     "artifact",
     "composer",
-    "tutor_notebook",
-    "tutor_deck",
-    "tutor_guide",
-    "tutor_job",
-    "tutor_index",
 ];
 const MAX_DOCUMENT_BYTES: usize = 16 * 1024 * 1024;
 const CHAT_MESSAGE_PAGE_SIZE: usize = 50;
@@ -51,28 +44,6 @@ fn check_document(document: &str) -> Result<(), String> {
         return Err("invalid_agent_chat".into());
     }
     Ok(())
-}
-
-const MAX_VOICE_ID: usize = 64;
-
-fn valid_voice(voice: &str) -> bool {
-    voice.len() <= MAX_VOICE_ID
-        && voice
-            .bytes()
-            .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-')
-}
-
-fn check_kind_document(kind: &str, document: &str) -> Result<(), String> {
-    check_document(document)?;
-    if kind != "agent" {
-        return Ok(());
-    }
-    let parsed: Value = serde_json::from_str(document).map_err(|_| "invalid_agent_chat")?;
-    match parsed.get("voice") {
-        None | Some(Value::Null) => Ok(()),
-        Some(Value::String(voice)) if valid_voice(voice) => Ok(()),
-        Some(_) => Err("invalid_agent_voice".into()),
-    }
 }
 
 #[derive(Serialize)]
@@ -282,7 +253,7 @@ impl AgentChatsService {
         document: String,
     ) -> Result<bool, String> {
         check(&account, &kind, &id)?;
-        check_kind_document(&kind, &document)?;
+        check_document(&document)?;
         let store = self.store.clone();
         tokio::task::spawn_blocking(move || {
             let connection = store.connect().map_err(|e| e.to_string())?;
@@ -315,7 +286,7 @@ impl AgentChatsService {
         document: String,
     ) -> Result<(), String> {
         check(&account, &kind, &id)?;
-        check_kind_document(&kind, &document)?;
+        check_document(&document)?;
         let store = self.store.clone();
         tokio::task::spawn_blocking(move || {
             let connection = store.connect().map_err(|e| e.to_string())?;

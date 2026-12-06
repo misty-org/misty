@@ -5,6 +5,7 @@ import {
   AccountSection,
   ServerSection,
   SessionsSection,
+  ComputersSection,
 } from "@/features/account";
 import { RequestsSection, StatusSection } from "@/features/direct";
 import {
@@ -17,9 +18,6 @@ import {
   FilesAccessSection,
   SandboxPermissionsSection,
   ScreenLocationSection,
-  TutorBehaviorSection,
-  TutorSettings,
-  TutorTalkingSection,
 } from "@/features/agents";
 import {
   AccessibilitySection,
@@ -49,13 +47,7 @@ import {
 import { AppsSettingsSection } from "@/features/spaces/apps";
 import { ShortcutHintsRow, ShortcutsSection } from "@/features/shortcuts";
 import { UpdatesSection } from "@/features/updater";
-import {
-  ListeningSection,
-  SpeakingSection,
-  SpeechSection,
-  VoiceModelsSection,
-  VoiceSection,
-} from "@/features/voice";
+import { MicrophoneRow } from "@/features/voice";
 import { ComputerUseSection } from "@/features/computer-use";
 import { PetsSection } from "@/features/pets";
 import { agentsSettingsSections } from "./AgentsSettingsSections";
@@ -110,6 +102,7 @@ export const settingsSections = {
   account: AccountSection,
   status: StatusSection,
   sessions: SessionsSection,
+  computers: ComputersSection,
   "account-removal": AccountRemovalSection,
   requests: RequestsSection,
   privacy: PrivacyRows,
@@ -128,11 +121,7 @@ export const settingsSections = {
   fonts: FontsSection,
   "bottom-bar": BottomBarSettings,
   pets: PetsSection,
-  voice: VoiceSection,
-  speech: SpeechSection,
-  speaking: SpeakingSection,
-  listening: ListeningSection,
-  "voice-models": VoiceModelsSection,
+  voice: MicrophoneRow,
   shortcuts: ShortcutsSection,
   network: NetworkSection,
   performance: PerformanceSection,
@@ -146,9 +135,6 @@ export const settingsSections = {
   "agents-sandbox": SandboxPermissionsSection,
   "agents-disk": FilesAccessSection,
   "agents-computer-use": ComputerUseSection,
-  "agents-companion": TutorSettings,
-  "tutor-behavior": TutorBehaviorSection,
-  "tutor-talking": TutorTalkingSection,
   models: EngineSection,
   ...agentsSettingsSections,
 } satisfies Record<(typeof settingsSectionIds)[number], ComponentType<SettingsContentProps>>;

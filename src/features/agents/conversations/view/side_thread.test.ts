@@ -15,9 +15,6 @@ vi.mock("@/features/agents/conversations/state/use_misty_store", async () => {
   const { create: make } = await import("zustand");
   return { useMistyStore: make(() => ({ accountId: "acct", conversations: [] as unknown[] })) };
 });
-vi.mock("@/features/agents/tutor/cursor/companion_state", () => ({
-  useCompanionState: { getState: () => ({ presentation: "shown" }) },
-}));
 vi.mock("./conversation_send", () => ({ submitWorkspaceMessage: mocks.submit }));
 
 import { branchTurns, createThreadFrom, sideThreadKey, useSideThread } from "./side_thread";
@@ -127,7 +124,7 @@ describe("side threads", () => {
       conversationId: "c1",
       threadId: thread.id,
     });
-    expect(mocks.submit).toHaveBeenCalledWith("and then?", [], thread.id, false, "shown");
+    expect(mocks.submit).toHaveBeenCalledWith("and then?", [], thread.id, false);
   });
 
   it("asks a person's message again in a thread that stops before it", async () => {
@@ -142,7 +139,7 @@ describe("side threads", () => {
     await createThreadFrom("c1", "u2");
     const thread = chats()[0]!;
     expect(thread.messages.map((m) => m.id)).toEqual(["u1", "a1"]);
-    expect(mocks.submit).toHaveBeenCalledWith("try again", [], thread.id, false, "shown");
+    expect(mocks.submit).toHaveBeenCalledWith("try again", [], thread.id, false);
   });
 
   it("branches a reply without asking anything, and does nothing for an unknown chat or message", async () => {

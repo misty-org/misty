@@ -126,15 +126,6 @@ impl Sources {
                 continue;
             };
             let _ = store.forget_text();
-            for (path, phrases) in store.transcripts().unwrap_or_default() {
-                let spans = crate::content_index::spans_of(&phrases);
-                let _ = self.content.put_spans(
-                    &source.id.0,
-                    &path,
-                    crate::store::name_of(&path),
-                    &spans,
-                );
-            }
         }
         let _ = self.content.commit();
     }

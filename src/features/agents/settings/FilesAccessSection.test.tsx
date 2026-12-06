@@ -6,7 +6,7 @@ const mocks = vi.hoisted(() => ({
   native: true,
   granted: vi.fn(),
   deleteOn: vi.fn(),
-  grant: vi.fn(async () => true),
+  grant: vi.fn(async () => "on"),
   allow: vi.fn(async () => undefined),
   stop: vi.fn(async () => undefined),
   invoke: vi.fn(async () => undefined),
@@ -45,7 +45,7 @@ const toggle = (label: string) =>
 
 beforeEach(() => {
   mocks.native = true;
-  mocks.granted.mockReset().mockResolvedValue(false);
+  mocks.granted.mockReset().mockResolvedValue("off");
   mocks.deleteOn.mockReset().mockResolvedValue(false);
   mocks.grant.mockClear();
   mocks.invoke.mockClear();
@@ -71,7 +71,7 @@ describe("FilesAccessSection", () => {
     ui();
     await screen.findByRole("region", { name: "Files can open this computer" });
     expect(screen.queryByRole("region", { name: "Let agents delete files" })).toBeNull();
-    mocks.granted.mockResolvedValue(true);
+    mocks.granted.mockResolvedValue("on");
     fireEvent.click(toggle("Files can open this computer"));
     await waitFor(() => expect(mocks.grant).toHaveBeenCalled());
     await screen.findByRole("region", { name: "Let agents delete files" });
@@ -81,7 +81,7 @@ describe("FilesAccessSection", () => {
   });
 
   it("takes the disk grant back and stops agent deletes", async () => {
-    mocks.granted.mockResolvedValue(true);
+    mocks.granted.mockResolvedValue("on");
     mocks.deleteOn.mockResolvedValue(true);
     ui();
     await screen.findByRole("region", { name: "Let agents delete files" });
@@ -93,7 +93,7 @@ describe("FilesAccessSection", () => {
   });
 
   it("says when a change fails", async () => {
-    mocks.granted.mockResolvedValue(true);
+    mocks.granted.mockResolvedValue("on");
     mocks.stop.mockRejectedValue(new Error("denied"));
     mocks.deleteOn.mockResolvedValue(true);
     ui();

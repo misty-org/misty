@@ -35,12 +35,12 @@ beforeEach(async () => {
 afterEach(cleanup);
 
 it("asks the tab side, then where projects go, outside the desktop app", () => {
-  expect(renderHook(() => useSetupSteps()).result.current).toEqual(["tabs", "projects"]);
+  expect(renderHook(() => useSetupSteps()).result.current).toEqual(["tabs", "projects", "recovery"]);
 });
 
 it("asks the same in the desktop app", () => {
   mocks.native = true;
-  expect(renderHook(() => useSetupSteps()).result.current).toEqual(["tabs", "projects"]);
+  expect(renderHook(() => useSetupSteps()).result.current).toEqual(["tabs", "projects", "recovery"]);
 });
 
 it("keeps asking for the tab side after a restart until it has been asked", async () => {

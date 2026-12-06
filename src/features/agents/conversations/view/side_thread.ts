@@ -4,7 +4,6 @@ import { agentAccountId } from "@/features/agents/personal/agent_account";
 import type { GlobalAiConversation } from "@/features/agents/conversations/state/conversation_types";
 import { localChats } from "@/features/agents/conversations/state/local_chats";
 import { useMistyStore } from "@/features/agents/conversations/state/use_misty_store";
-import { useCompanionState } from "@/features/agents/tutor/cursor/companion_state";
 import { submitWorkspaceMessage } from "./conversation_send";
 
 export type SideThread =
@@ -92,11 +91,5 @@ export async function createThreadFrom(conversationId: string, messageId: string
   }).catch(() => undefined);
   useSideThread.getState().show({ kind: "thread", conversationId, threadId: thread.id });
   if (asked)
-    await submitWorkspaceMessage(
-      asked,
-      [],
-      thread.id,
-      false,
-      useCompanionState.getState().presentation,
-    );
+    await submitWorkspaceMessage(asked, [], thread.id, false);
 }

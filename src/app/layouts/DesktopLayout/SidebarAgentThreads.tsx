@@ -18,8 +18,6 @@ import {
   isChatUnread,
   setChatsArchived,
   setChatsPinned,
-  useChatFolders,
-  useAgentCallDrag,
   useMistyStore,
   type ChatStatus,
 } from "@/features/agents";
@@ -48,8 +46,6 @@ import type { SidebarChat } from "./sidebar_types";
 
 const rank: Record<string, number> = { working: 3, "needs-you": 2, failed: 1 };
 const firstThreads = 5;
-
-const folderName = (path: string) => path.split(/[\\/]/).filter(Boolean).pop() || path;
 
 const stateLabel = (status: ChatStatus | undefined) =>
   status === "working"
@@ -151,7 +147,7 @@ export function SidebarAgentThreads({
         return (
           <div key={agent.id} className="flex flex-col">
             <AgentRowMenu onClose={onClose ? () => onClose(agent) : undefined}>
-              <AgentDragRow agent={agent}>
+              <AgentDragRow>
                 <NavRow
                   face
                   current={isHere && !onThread}
@@ -213,22 +209,8 @@ export function SidebarAgentThreads({
   );
 }
 
-function AgentDragRow({
-  agent,
-  onPointerDown,
-  ...rest
-}: { agent: AgentProfile } & ComponentPropsWithRef<"div">) {
-  const drag = useAgentCallDrag(agent.id, agent.name);
-  return (
-    <div
-      {...rest}
-      className="group/row relative"
-      onPointerDown={(event) => {
-        onPointerDown?.(event);
-        drag(event);
-      }}
-    />
-  );
+function AgentDragRow(props: ComponentPropsWithRef<"div">) {
+  return <div {...props} className="group/row relative" />;
 }
 
 function AgentThreadRows({
@@ -278,14 +260,6 @@ function AgentThreadRows({
         }
       },
     });
-  const projectChats = useChatFolders((state) => state.projectChats);
-  useEffect(() => {
-    if (!projectChats)
-      void useChatFolders
-        .getState()
-        .loadProjectChats()
-        .catch(() => undefined);
-  }, [projectChats]);
   const [showArchived, setShowArchived] = useState(false);
   const own = useMemo(() => chats.filter((chat) => chat.agentId === agent.id), [chats, agent.id]);
   const archived = own.filter((chat) => chat.archivedAt);
@@ -295,22 +269,11 @@ function AgentThreadRows({
       .filter((chat) => chat.pinnedAt)
       .sort((a, b) => (b.pinnedAt ?? "").localeCompare(a.pinnedAt ?? ""));
     const rest = active.filter((chat) => !chat.pinnedAt);
-    const loose = rest.filter((chat) => !projectChats?.[chat.id]);
-    const byProject = new Map<string, SidebarChat[]>();
-    for (const chat of rest) {
-      const path = projectChats?.[chat.id];
-      if (path) byProject.set(path, [...(byProject.get(path) ?? []), chat]);
-    }
     return [
       ...(pinned.length ? [{ key: "pinned", name: "Pinned", chats: pinned }] : []),
-      { key: "loose", name: "", chats: loose },
-      ...[...byProject].map(([path, list]) => ({
-        key: `project:${path}`,
-        name: folderName(path),
-        chats: list,
-      })),
+      { key: "loose", name: "", chats: rest },
     ];
-  }, [own, projectChats]);
+  }, [own]);
   const mineCount = groups.reduce((sum, group) => sum + group.chats.length, 0);
   const count = mineCount;
   const cut = !all && count > firstThreads;

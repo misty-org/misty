@@ -22,7 +22,7 @@ import {
   onBrowserSettled,
   type BrowserBounds,
 } from "@/features/app-windows";
-import { AgentAvatar, personTone, showAgentInApp, usePersonalAgentsStore } from "@/features/agents";
+import { AgentAvatar, personTone, usePersonalAgentsStore } from "@/features/agents";
 import type { AgentProfile } from "@/shared/schemas";
 import { usePresentedPageHost, visibleBrowserBounds } from "@/features/browser";
 import { invoke } from "@/native";
@@ -162,11 +162,6 @@ export function AppPageStage({
   const held = useAppControl((state) => Boolean(state.held[instance]));
   const fast = useAppControl((state) => Boolean(state.fast[instance]));
   const lowered = Boolean(agent && !held);
-  const shownAgent = agent && presented ? agent.agentId : undefined;
-  useEffect(() => {
-    showAgentInApp(instance, shownAgent);
-    return () => showAgentInApp(instance, undefined);
-  }, [instance, shownAgent]);
   usePresentedPageHost(`app-page:${mount}`, presented);
 
   useEffect(() => {

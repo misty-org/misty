@@ -117,11 +117,7 @@ pub(super) fn summary_request(
     request: &RunRequest,
     window_tokens: i64,
 ) -> Option<(String, String)> {
-    if request.conversation_id.is_empty()
-        || request.companion()
-        || request.teach()
-        || request.history_turns.is_empty()
-    {
+    if request.conversation_id.is_empty() || request.history_turns.is_empty() {
         return None;
     }
     let notes = request.history_notes.as_ref();
@@ -169,93 +165,4 @@ pub(crate) fn kept_notes(request: &RunRequest, notes: &str, model_id: &str) -> O
         "summary": truncate_text(notes, MAX_NOTES_CHARS),
         "model": format!("device:{model_id}"),
     }))
-}
-
-fn tag_end(text: &str, greedy: bool) -> Option<usize> {
-    let line = &text[..text.find(['\r', '\n']).unwrap_or(text.len())];
-    if greedy {
-        return line.rfind(']').map(|at| at + 1);
-    }
-    line.find(']').map(|at| at + 1)
-}
-
-fn strip_tags(text: &str, tags: &[(&str, bool)]) -> String {
-    let mut out = String::with_capacity(text.len());
-    let mut rest = text;
-    'scan: while let Some(open) = rest.find('[') {
-        out.push_str(&rest[..open]);
-        rest = &rest[open..];
-        for (tag, greedy) in tags {
-            if let Some(end) = rest
-                .strip_prefix(tag)
-                .and_then(|after| tag_end(after, *greedy))
-            {
-                rest = &rest[tag.len() + end..];
-                continue 'scan;
-            }
-        }
-        out.push('[');
-        rest = &rest[1..];
-    }
-    out.push_str(rest);
-    out
-}
-
-fn without_speech_tags(reply: &str) -> String {
-    let lesson = strip_tags(
-        reply,
-        &[
-            ("[ROUTE:", false),
-            ("[FOCUS:", false),
-            ("[LESSON:", true),
-            ("[COURSE:", true),
-        ],
-    );
-    strip_tags(&lesson, &[("[POINT:", false)])
-}
-
-pub fn without_cursor_tags(reply: &str) -> String {
-    strip_tags(&without_speech_tags(reply), &[("[GUIDE:", false)])
-}
-
-pub(super) fn companion_history(turns: &[HistoryTurn]) -> String {
-    const KEPT_TURNS: usize = 10;
-    const MAX_CHARS: usize = 12_000;
-    const MAX_PROMPT_CHARS: usize = 1_200;
-    const MAX_REPLY_CHARS: usize = 2_400;
-    let retained: Vec<&HistoryTurn> = turns
-        .iter()
-        .filter(|turn| !turn.prompt.trim().is_empty())
-        .collect();
-    let retained = &retained[retained.len().saturating_sub(KEPT_TURNS)..];
-    let mut entries = Vec::with_capacity(retained.len());
-    let mut total = 0;
-    let mut omitted = false;
-    for turn in retained.iter().rev() {
-        let mut entry = format!(
-            "User: {}\n",
-            truncate_text(turn.prompt.trim(), MAX_PROMPT_CHARS)
-        );
-        let reply = without_speech_tags(&turn.reply);
-        let reply = reply.trim();
-        if !reply.is_empty() {
-            entry.push_str(&format!(
-                "Assistant: {}\n",
-                truncate_text(reply, MAX_REPLY_CHARS)
-            ));
-        }
-        let size = entry.chars().count();
-        if !entries.is_empty() && total + size > MAX_CHARS {
-            omitted = true;
-            break;
-        }
-        entries.push(entry);
-        total += size;
-    }
-    entries.reverse();
-    let history = entries.concat();
-    if omitted {
-        return format!("[Earlier turns omitted to keep this conversation within its context budget.]\n{history}");
-    }
-    history
 }

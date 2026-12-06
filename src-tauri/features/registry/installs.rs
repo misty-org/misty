@@ -11,7 +11,8 @@ use crate::app::runtime::MistyRuntime;
 use crate::engine_config::marketplace::{self, InstallOutcome};
 
 const MARKETPLACE: &str = "misty-registry";
-const NATIVE: &[&str] = &["claude", "codex"];
+const NATIVE: &[&str] = &["claude", "codex", "grok", "agy"];
+const BY_MARKETPLACE: &[&str] = &["claude", "codex"];
 const MAX_SAMPLE_BYTES: u64 = 4 << 20;
 const MAX_TEXT_BYTES: u64 = 512 << 10;
 
@@ -47,6 +48,10 @@ pub struct Placed {
     how: String,
     #[serde(default)]
     skills: Vec<String>,
+    #[serde(default)]
+    parts: Vec<String>,
+    #[serde(default)]
+    plugin: Option<String>,
 }
 
 #[derive(Debug, Serialize)]
@@ -148,14 +153,192 @@ pub fn registry_installs(app: AppHandle) -> Result<Vec<InstallRecord>, String> {
 }
 
 fn marketplace_dir() -> Result<PathBuf, String> {
-    Ok(home()?.join("registry-plugins"))
+    let own = home()?.join("registry-plugins");
+    let Some(shared) = file_access::paths::misty_shared_dir("registry-plugins") else {
+        return Ok(own);
+    };
+    if !file_access::fs::exists(&shared) && file_access::fs::is_dir(&own) {
+        if let Some(parent) = shared.parent() {
+            file_access::fs::create_dir_all(parent).map_err(|error| error.to_string())?;
+        }
+        if file_access::fs::rename(&own, &shared).is_err() {
+            copy_tree(&own, &shared).map_err(|error| error.to_string())?;
+        }
+        link_back(&shared, &own);
+    }
+    Ok(shared)
+}
+
+#[cfg(unix)]
+fn link_back(to: &Path, from: &Path) {
+    if !file_access::fs::exists(from) {
+        let _ = std::os::unix::fs::symlink(to, from);
+    }
+}
+
+#[cfg(windows)]
+fn link_back(to: &Path, from: &Path) {
+    if !file_access::fs::exists(from) {
+        let _ = std::os::windows::fs::symlink_dir(to, from);
+    }
+}
+
+const MANIFESTS: &[&[&str]] = &[
+    &[".claude-plugin", "plugin.json"],
+    &[".codex-plugin", "plugin.json"],
+    &[".antigravity-plugin", "plugin.json"],
+    &[".grok-plugin", "plugin.json"],
+    &["plugin.json"],
+];
+
+fn read_json(path: &Path) -> Option<Value> {
+    file_access::fs::read_to_string(path)
+        .ok()
+        .and_then(|text| serde_json::from_str::<Value>(&text).ok())
+        .filter(Value::is_object)
 }
 
 fn manifest_of(folder: &Path) -> Value {
-    file_access::fs::read_to_string(folder.join(".claude-plugin").join("plugin.json"))
-        .ok()
-        .and_then(|text| serde_json::from_str(&text).ok())
+    MANIFESTS
+        .iter()
+        .find_map(|parts| {
+            read_json(
+                &parts
+                    .iter()
+                    .fold(folder.to_path_buf(), |path, part| path.join(part)),
+            )
+        })
         .unwrap_or(Value::Null)
+}
+
+const ENGINE_PARTS: &[(&str, &[&str])] = &[
+    ("claude", &["skills", "commands", "agents", "hooks", "mcp"]),
+    ("codex", &["skills", "mcp", "apps", "hooks"]),
+    (
+        "grok",
+        &["skills", "commands", "agents", "hooks", "mcp", "lsp"],
+    ),
+    ("agy", &["skills", "agents", "rules", "mcp", "hooks"]),
+];
+
+fn parts_in(folder: &Path) -> Vec<&'static str> {
+    let has = |name: &str| file_access::fs::exists(folder.join(name));
+    let mut parts = Vec::new();
+    if has("skills") {
+        parts.push("skills");
+    }
+    if has("commands") {
+        parts.push("commands");
+    }
+    if has("agents") {
+        parts.push("agents");
+    }
+    if has("rules") {
+        parts.push("rules");
+    }
+    if has("hooks") || has("hooks.json") {
+        parts.push("hooks");
+    }
+    if has(".mcp.json") || has("mcp_config.json") {
+        parts.push("mcp");
+    }
+    if has(".app.json") {
+        parts.push("apps");
+    }
+    if has(".lsp.json") {
+        parts.push("lsp");
+    }
+    parts
+}
+
+fn parts_for(engine: &str, folder: &Path) -> Vec<String> {
+    let takes = ENGINE_PARTS
+        .iter()
+        .find(|(known, _)| *known == engine)
+        .map(|(_, parts)| *parts)
+        .unwrap_or(&[]);
+    parts_in(folder)
+        .into_iter()
+        .filter(|part| takes.contains(part))
+        .map(str::to_string)
+        .collect()
+}
+
+fn write_json(path: &Path, value: &Value) -> Result<(), String> {
+    if let Some(parent) = path.parent() {
+        file_access::fs::create_dir_all(parent).map_err(|error| error.to_string())?;
+    }
+    file_access::fs::write(
+        path,
+        serde_json::to_vec_pretty(value).map_err(|error| error.to_string())?,
+    )
+    .map_err(|error| error.to_string())
+}
+
+fn own_manifest(manifest: &Value, name: &str, extra: &[(&str, Value)]) -> Value {
+    let mut out = serde_json::Map::new();
+    out.insert("name".into(), json!(name));
+    for key in [
+        "version",
+        "description",
+        "author",
+        "homepage",
+        "repository",
+        "license",
+        "keywords",
+    ] {
+        if let Some(value) = manifest.get(key).filter(|value| !value.is_null()) {
+            out.insert(key.into(), value.clone());
+        }
+    }
+    for (key, value) in extra {
+        out.insert((*key).into(), value.clone());
+    }
+    Value::Object(out)
+}
+
+fn write_engine_manifests(mine: &Path, manifest: &Value, name: &str) -> Result<(), String> {
+    let codex = mine.join(".codex-plugin").join("plugin.json");
+    if !file_access::fs::exists(&codex) {
+        let mut extra = Vec::new();
+        if file_access::fs::is_dir(mine.join("skills")) {
+            extra.push(("skills", json!("./skills/")));
+        }
+        if file_access::fs::is_file(mine.join(".mcp.json")) {
+            extra.push(("mcpServers", json!("./.mcp.json")));
+        }
+        if file_access::fs::is_file(mine.join(".app.json")) {
+            extra.push(("apps", json!("./.app.json")));
+        }
+        write_json(&codex, &own_manifest(manifest, name, &extra))?;
+    }
+    let agy = mine.join(".antigravity-plugin").join("plugin.json");
+    if !file_access::fs::exists(&agy) && !file_access::fs::exists(mine.join("plugin.json")) {
+        write_json(&agy, &own_manifest(manifest, name, &[]))?;
+    }
+    let agy_mcp = mine.join("mcp_config.json");
+    if !file_access::fs::exists(&agy_mcp) {
+        if let Some(servers) = read_json(&mine.join(".mcp.json")).and_then(|mcp| {
+            mcp.get("mcpServers")
+                .cloned()
+                .or_else(|| Some(mcp.clone()))
+                .filter(Value::is_object)
+        }) {
+            let mut converted = serde_json::Map::new();
+            for (server, config) in servers.as_object().into_iter().flatten() {
+                let mut config = config.clone();
+                if let Some(fields) = config.as_object_mut() {
+                    if let Some(url) = fields.remove("url") {
+                        fields.insert("serverUrl".into(), url);
+                    }
+                    fields.remove("type");
+                }
+                converted.insert(server.clone(), config);
+            }
+            write_json(&agy_mcp, &json!({ "mcpServers": converted }))?;
+        }
+    }
+    Ok(())
 }
 
 fn write_marketplace(root: &Path) -> Result<(), String> {
@@ -442,39 +625,58 @@ async fn place_plugin(request: &PluginRequest) -> Result<(String, PluginOutcome)
         )
         .map_err(|error| error.to_string())?;
     }
+    write_engine_manifests(&mine, &manifest, &name)?;
     write_marketplace(&root)?;
     let source = root.to_string_lossy().into_owned();
     let qualified = format!("{name}@{MARKETPLACE}");
+    let folder_text = mine.to_string_lossy().into_owned();
     let mut placed = Vec::new();
     for engine in request
         .native
         .iter()
         .filter_map(|engine| engine_name(engine))
     {
-        if marketplace::add_source(engine, &source).await.is_err() && engine == "claude" {
-            let _ = marketplace::run_ok(
-                engine,
-                &["plugin", "marketplace", "update", MARKETPLACE],
-                std::time::Duration::from_secs(60),
-            )
-            .await;
-        }
-        match marketplace::install(engine, &qualified, request.accept.clone()).await? {
-            InstallOutcome::Installed => placed.push(Placed {
-                engine: engine.into(),
-                how: "plugin".into(),
-                skills: Vec::new(),
-            }),
-            InstallOutcome::ConfirmCommand { command } => {
-                return Ok((
-                    name,
-                    PluginOutcome::ConfirmCommand {
-                        engine: engine.into(),
-                        command,
-                    },
-                ));
+        let parts = parts_for(engine, &mine);
+        if BY_MARKETPLACE.contains(&engine) {
+            if marketplace::add_source(engine, &source).await.is_err() {
+                let refresh = if engine == "claude" {
+                    "update"
+                } else {
+                    "upgrade"
+                };
+                let _ = marketplace::run_ok(
+                    engine,
+                    &["plugin", "marketplace", refresh, MARKETPLACE],
+                    std::time::Duration::from_secs(60),
+                )
+                .await;
             }
+            match marketplace::install(engine, &qualified, request.accept.clone()).await? {
+                InstallOutcome::Installed => {}
+                InstallOutcome::ConfirmCommand { command } => {
+                    return Ok((
+                        name,
+                        PluginOutcome::ConfirmCommand {
+                            engine: engine.into(),
+                            command,
+                        },
+                    ));
+                }
+            }
+        } else {
+            let args: Vec<&str> = match engine {
+                "grok" => vec!["plugin", "install", "--trust", "--", folder_text.as_str()],
+                _ => vec!["plugin", "install", "--", folder_text.as_str()],
+            };
+            marketplace::run_ok(engine, &args, std::time::Duration::from_secs(300)).await?;
         }
+        placed.push(Placed {
+            engine: engine.into(),
+            how: "plugin".into(),
+            skills: Vec::new(),
+            parts,
+            plugin: Some(name.clone()),
+        });
     }
     if !request.skill_targets.is_empty() {
         let mut skills = Vec::new();
@@ -516,6 +718,8 @@ async fn place_plugin(request: &PluginRequest) -> Result<(String, PluginOutcome)
                 engine: target.clone(),
                 how: "skills".into(),
                 skills: skills.clone(),
+                parts: vec!["skills".into()],
+                plugin: None,
             });
         }
     }
@@ -545,7 +749,24 @@ async fn unplace_plugin(id: &str, name: &str, placed: &[Placed]) -> Result<(), S
     for one in placed {
         if one.how == "plugin" {
             if let Some(engine) = engine_name(&one.engine) {
-                let _ = marketplace::remove(engine, &qualified).await;
+                let own = one.plugin.as_deref().unwrap_or(name);
+                let _ = match engine {
+                    "grok" => marketplace::run_ok(
+                        engine,
+                        &["plugin", "uninstall", "--confirm", "--", own],
+                        std::time::Duration::from_secs(120),
+                    )
+                    .await
+                    .map(drop),
+                    "agy" => marketplace::run_ok(
+                        engine,
+                        &["plugin", "uninstall", "--", own],
+                        std::time::Duration::from_secs(120),
+                    )
+                    .await
+                    .map(drop),
+                    _ => marketplace::remove(engine, &qualified).await,
+                };
             }
         }
         skills.extend(one.skills.iter().cloned());
@@ -599,14 +820,29 @@ fn quoted(value: &str) -> String {
     format!("'{}'", value.replace('\'', "'\\''"))
 }
 
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct KeyedLaunch {
+    command: String,
+    args: Vec<String>,
+}
+
 #[tauri::command]
 pub fn registry_mcp_keys(
     webview: tauri::Webview,
     server: String,
     values: Vec<(String, String)>,
-) -> Result<String, String> {
+) -> Result<Option<KeyedLaunch>, String> {
     person_window(&webview)?;
-    write_mcp_keys(&server, &values)
+    let file = write_mcp_keys(&server, &values)?;
+    if file.is_empty() {
+        return Ok(None);
+    }
+    let program = crate::app::workers::program()?;
+    Ok(Some(KeyedLaunch {
+        command: program.to_string_lossy().into_owned(),
+        args: vec!["env".into(), file],
+    }))
 }
 
 fn write_mcp_keys(server: &str, values: &[(String, String)]) -> Result<String, String> {
@@ -617,7 +853,11 @@ fn write_mcp_keys(server: &str, values: &[(String, String)]) -> Result<String, S
     {
         return Err("Those keys can't be kept.".into());
     }
-    let folder = home()?.join(".env").join("client").join("mcp");
+    let folder = file_access::paths::misty_root_dir()
+        .ok_or_else(|| "Misty has no data folder.".to_owned())?
+        .join(".env")
+        .join("client")
+        .join("mcp");
     let file = folder.join(format!("{server}.env"));
     if values.is_empty() {
         if file_access::fs::exists(&file) {
@@ -650,296 +890,5 @@ mod installs_tests;
 mod installs_flow_tests;
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn picked(var: &str) -> Value {
-        serde_json::from_str(&std::env::var(var).unwrap_or_else(|_| panic!("set {var}")))
-            .expect("JSON entry")
-    }
-
-    fn file_of(entry: &Value) -> RegistryFile {
-        serde_json::from_value(entry["bundle"].clone()).expect("a bundle")
-    }
-
-    async fn engine_lists(engine: &str, name: &str) -> bool {
-        let qualified = format!("{name}@{MARKETPLACE}");
-        let out = marketplace::run_ok(
-            engine,
-            &["plugin", "list", "--json"],
-            std::time::Duration::from_secs(60),
-        )
-        .await
-        .unwrap_or_default();
-        eprintln!(
-            "{engine} plugin list: {}",
-            out.replace(char::is_whitespace, "")
-                .chars()
-                .take(500)
-                .collect::<String>()
-        );
-        out.contains(&qualified) || out.contains(&format!("\"{name}\""))
-    }
-
-    #[tokio::test]
-    #[ignore = "downloads an MCP server from npm and runs Claude Code and Codex in a throwaway HOME"]
-    async fn mcp_package_starts_with_its_key_from_the_root_env() {
-        use crate::engine_config::mcp::add::{add_server, McpAddRequest, McpAddTarget};
-        let _ = rustls::crypto::ring::default_provider().install_default();
-        file_access::paths::isolate_for_tests();
-        let home = PathBuf::from(std::env::var("HOME").unwrap());
-        let file = write_mcp_keys(
-            "brave-search",
-            &[("BRAVE_API_KEY".into(), "misty's test key".into())],
-        )
-        .unwrap();
-        assert!(
-            PathBuf::from(&file).starts_with(home.join(".misty")),
-            "the key stays under the root"
-        );
-        assert!(file.ends_with(".env/client/mcp/brave-search.env"));
-        let target = || McpAddTarget::Stdio {
-            command: "/bin/sh".into(),
-            args: vec![
-                "-c".into(),
-                "set -a; . \"$0\"; set +a; exec \"$@\"".into(),
-                file.clone(),
-                "npx".into(),
-                "-y".into(),
-                "@brave/brave-search-mcp-server@2.2.0".into(),
-            ],
-        };
-        for engine in ["claude", "codex"] {
-            add_server(McpAddRequest {
-                engine: engine.into(),
-                name: "brave-search".into(),
-                target: target(),
-                env: Vec::new(),
-                headers: Vec::new(),
-                scope: None,
-            })
-            .await
-            .unwrap_or_else(|error| panic!("{engine} adds the server: {error:?}"));
-        }
-        let claude = marketplace::run_ok(
-            "claude",
-            &["mcp", "list"],
-            std::time::Duration::from_secs(120),
-        )
-        .await
-        .unwrap();
-        eprintln!("claude mcp list: {claude}");
-        assert!(
-            claude.contains("brave-search") && claude.contains("Connected"),
-            "Claude Code starts the server with its key"
-        );
-        let codex = marketplace::run_ok(
-            "codex",
-            &["mcp", "list"],
-            std::time::Duration::from_secs(60),
-        )
-        .await
-        .unwrap();
-        eprintln!("codex mcp list: {codex}");
-        assert!(codex.contains("brave-search"), "Codex has the server");
-        let config = std::fs::read_to_string(home.join(".claude.json")).unwrap_or_default();
-        assert!(
-            !config.contains("misty's test key"),
-            "the key never sits in the engine's config"
-        );
-    }
-
-    #[tokio::test]
-    #[ignore = "reaches registry.mistysys.com and runs the installed engines in a throwaway HOME"]
-    async fn explore_installs_end_to_end() {
-        let _ = rustls::crypto::ring::default_provider().install_default();
-        file_access::paths::isolate_for_tests();
-        let home = PathBuf::from(std::env::var("HOME").unwrap());
-
-        let sample: RegistryFile = serde_json::from_value(picked("MISTY_E2E_SAMPLE")).unwrap();
-        let sound = blob(&sample, MAX_SAMPLE_BYTES)
-            .await
-            .expect("the sample downloads and matches");
-        assert_eq!(sound.len() as u64, sample.size);
-
-        let template = picked("MISTY_E2E_TEMPLATE");
-        let text = registry_bundle_text(file_of(&template), None)
-            .await
-            .expect("the template reads");
-        assert!(text.len() > 40, "the template has instructions");
-
-        let skill = picked("MISTY_E2E_SKILL");
-        let (owner, repo) = skill["source"]["repo"]
-            .as_str()
-            .unwrap()
-            .split_once('/')
-            .unwrap();
-        let installed = crate::engine_config::skills_hub::install_from_folder(
-            unpacked(&file_of(&skill)).await.expect("the skill unpacks"),
-            json!({
-                "name": skill["name"], "description": skill["description"],
-                "directory": skill["source"]["path"], "repoOwner": owner, "repoName": repo,
-                "repoBranch": skill["source"]["commit"],
-            }),
-            vec!["claude".into()],
-        )
-        .await
-        .expect("the skill installs");
-        let directory = installed
-            .pointer("/skill/directory")
-            .and_then(Value::as_str)
-            .unwrap()
-            .to_string();
-        assert!(
-            home.join(".claude/skills")
-                .join(&directory)
-                .join("SKILL.md")
-                .is_file(),
-            "Claude Code sees the skill"
-        );
-        crate::engine_config::skills_hub::uninstall(
-            installed
-                .pointer("/skill/id")
-                .and_then(Value::as_str)
-                .unwrap(),
-        )
-        .expect("the skill removes");
-        assert!(
-            !home.join(".claude/skills").join(&directory).exists(),
-            "the skill is gone from Claude Code"
-        );
-
-        let plugin = picked("MISTY_E2E_PLUGIN");
-        let engines: Vec<String> = std::env::var("MISTY_E2E_ENGINES")
-            .unwrap_or_else(|_| "claude,codex".into())
-            .split(',')
-            .map(str::to_string)
-            .collect();
-        let request = PluginRequest {
-            id: plugin["id"].as_str().unwrap().into(),
-            description: plugin["description"].as_str().unwrap_or("").into(),
-            repo: plugin["source"]["repo"].as_str().unwrap().into(),
-            commit: plugin["source"]["commit"].as_str().unwrap().into(),
-            path: plugin["source"]["path"].as_str().unwrap().into(),
-            bundle: file_of(&plugin),
-            native: engines.clone(),
-            skill_targets: vec!["agy".into()],
-            accept: None,
-        };
-        let (name, outcome) = place_plugin(&request).await.expect("the plugin installs");
-        let PluginOutcome::Installed { placed } = outcome else {
-            panic!("an engine asked to run a command for this plugin; pick one without");
-        };
-        for engine in &engines {
-            assert!(
-                placed
-                    .iter()
-                    .any(|one| &one.engine == engine && one.how == "plugin"),
-                "{engine} took the plugin"
-            );
-            assert!(engine_lists(engine, &name).await, "{engine} lists {name}");
-        }
-        if plugin["includes"]["skills"].as_u64().unwrap_or(0) > 0 {
-            let skills = marketplace_dir()
-                .unwrap()
-                .join("plugins")
-                .join(&request.id)
-                .join("skills");
-            let laid_out = std::fs::read_dir(&skills)
-                .into_iter()
-                .flatten()
-                .filter_map(Result::ok)
-                .filter(|entry| entry.path().join("SKILL.md").is_file())
-                .count();
-            eprintln!("{} skills laid out under {}", laid_out, skills.display());
-            assert!(
-                laid_out > 0,
-                "the plugin's skills sit where the engines find them"
-            );
-            let elsewhere = placed
-                .iter()
-                .find(|one| one.engine == "agy")
-                .map(|one| one.skills.len())
-                .unwrap_or(0);
-            assert_eq!(
-                elsewhere, laid_out,
-                "every skill reached the engine without plugins"
-            );
-        }
-        unplace_plugin(&request.id, &name, &placed)
-            .await
-            .expect("the plugin removes");
-        for engine in &engines {
-            assert!(
-                !engine_lists(engine, &name).await,
-                "{engine} no longer lists {name}"
-            );
-        }
-    }
-
-    #[test]
-    fn a_plugin_of_loose_skills_is_laid_out_where_engines_find_them() {
-        let scratch = std::env::temp_dir().join(format!("misty-gather-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&scratch);
-        let write = |path: &Path, text: &str| {
-            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-            std::fs::write(path, text).unwrap();
-        };
-
-        let root = scratch.join("root");
-        write(
-            &root.join("SKILL.md"),
-            "---\nname: beautiful-article\ndescription: x\n---\nBody",
-        );
-        write(&root.join("references/types.md"), "types");
-        write(&root.join("LICENSE"), "MIT");
-        let mut manifest = Value::Null;
-        assert!(gather_skills(&root, &mut manifest, "fallback").unwrap());
-        assert!(root.join("skills/beautiful-article/SKILL.md").is_file());
-        assert!(root
-            .join("skills/beautiful-article/references/types.md")
-            .is_file());
-        assert!(!root.join("SKILL.md").exists());
-
-        let loose = scratch.join("loose");
-        write(&loose.join("matlab-one/SKILL.md"), "one");
-        write(&loose.join("matlab-two/SKILL.md"), "two");
-        write(&loose.join("LICENSE"), "MIT");
-        let mut manifest = Value::Null;
-        assert!(gather_skills(&loose, &mut manifest, "fallback").unwrap());
-        assert!(loose.join("skills/matlab-one/SKILL.md").is_file());
-        assert!(loose.join("skills/matlab-two/SKILL.md").is_file());
-        assert!(loose.join("LICENSE").is_file());
-
-        let declared = scratch.join("declared");
-        write(&declared.join(".claude-plugin/plugin.json"), "{}");
-        write(&declared.join("remove-marks/SKILL.md"), "skill");
-        let mut manifest = json!({ "name": "remove-marks", "skills": "./" });
-        assert!(gather_skills(&declared, &mut manifest, "fallback").unwrap());
-        assert!(declared.join("skills/remove-marks/SKILL.md").is_file());
-        assert!(manifest.get("skills").is_none());
-
-        let nested = scratch.join("nested");
-        write(&nested.join(".claude-plugin/plugin.json"), "{}");
-        write(&nested.join(".claude/skills/mnemos/SKILL.md"), "skill");
-        let mut manifest = json!({ "name": "mnemos" });
-        assert!(gather_skills(&nested, &mut manifest, "fallback").unwrap());
-        assert!(nested.join("skills/mnemos/SKILL.md").is_file());
-
-        let standard = scratch.join("standard");
-        write(&standard.join("skills/a/SKILL.md"), "a");
-        let mut manifest = json!({ "name": "standard" });
-        assert!(!gather_skills(&standard, &mut manifest, "fallback").unwrap());
-        assert_eq!(manifest, json!({ "name": "standard" }));
-
-        let _ = std::fs::remove_dir_all(&scratch);
-    }
-
-    #[test]
-    fn keys_are_quoted_for_the_shell() {
-        assert_eq!(quoted("a'b c"), "'a'\\''b c'");
-        assert!(env_name("BRAVE_API_KEY"));
-        assert!(!env_name("brave"));
-        assert!(!env_name("A=B"));
-    }
-}
+#[path = "installs_registry_tests.rs"]
+mod tests;

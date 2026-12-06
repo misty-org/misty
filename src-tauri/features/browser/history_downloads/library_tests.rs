@@ -177,10 +177,20 @@ fn history_and_downloads_are_kept_on_this_computer() {
     assert_eq!(failed.file_name, "renamed.zip");
     assert!(!failed.exists);
 
+    download_paused("libtest-3", true);
+    assert_eq!(download("libtest-3").unwrap().state, "paused");
+    download_stopped("libtest-2");
+    assert_eq!(download("libtest-2").unwrap().state, "failed");
+
     browser_downloads_clear().unwrap();
     assert!(download("libtest-1").is_none());
     assert!(download("libtest-2").is_none());
-    assert_eq!(download("libtest-3").unwrap().state, "in_progress");
+    assert_eq!(download("libtest-3").unwrap().state, "paused");
+    download_paused("libtest-3", false);
+    download_stopped("libtest-3");
+    assert_eq!(download("libtest-3").unwrap().state, "stopped");
+    download_finished("libtest-3", "", false, Some("late"));
+    assert_eq!(download("libtest-3").unwrap().state, "stopped");
 
     browser_history_clear().unwrap();
     assert!(list("", None, None).is_empty());

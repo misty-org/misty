@@ -55,7 +55,6 @@ it("publishes who is in the call and how to name them", () => {
   useCallSession.getState().publish({
     where: null,
     controls: null,
-    agent: null,
     nameOf,
     faceOf: () => ({ avatar_version: 2 }),
   });

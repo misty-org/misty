@@ -133,7 +133,6 @@ const PLAN_REFUSES: &[&str] = &[
     "task.comment",
     "task.create",
     "task.duplicate",
-    "task.link_pr",
     "task.move",
     "task.relate",
     "task.time",
@@ -150,6 +149,7 @@ const FILES_DELETE: &str = "files.delete";
 
 const MEMORY_READS: &[&str] = &[
     "memory.read",
+    "mailbox.read",
     "space.claims",
     "artifacts.list",
     "artifacts.read",
@@ -157,6 +157,7 @@ const MEMORY_READS: &[&str] = &[
 
 const MEMORY_WRITES: &[&str] = &[
     "memory.write",
+    "mailbox.send",
     "memory.edit",
     "memory.forget",
     "artifacts.save",
@@ -226,6 +227,8 @@ fn allowed_by_list(facts: &RunFacts, name: &str) -> bool {
         "memory.write",
         "memory.edit",
         "memory.forget",
+        "mailbox.read",
+        "mailbox.send",
         "space.claims",
         "artifacts.list",
         "artifacts.read",

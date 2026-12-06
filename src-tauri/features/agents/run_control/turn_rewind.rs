@@ -61,15 +61,9 @@ pub(crate) fn snapshot_repository(root: &Path, folder: &Path) -> Result<git2::Re
 async fn folder_of<R: Runtime>(app: &AppHandle<R>, account: &str, body: &Value) -> Option<PathBuf> {
     let runtime = app.try_state::<MistyRuntime>()?;
     if crate::engines::runs::wants(body) {
-        let named = PathBuf::from(body["engine"]["folder"].as_str().unwrap_or(""));
         let conversation = body["conversation_id"].as_str().unwrap_or("").to_owned();
         let (db, account) = (runtime.environment.store(), account.to_owned());
         let folder = tokio::task::spawn_blocking(move || {
-            if !named.as_os_str().is_empty()
-                && crate::engines::multirun::is_worktree(&db, &account, &named)
-            {
-                return Some(named);
-            }
             if conversation.is_empty() {
                 return None;
             }

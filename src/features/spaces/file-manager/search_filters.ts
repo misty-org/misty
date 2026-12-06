@@ -6,16 +6,13 @@ export type KindFilter = "any" | "folder" | "document" | "picture" | "video" | "
 export type SizeFilter = "any" | "small" | "medium" | "large" | "huge";
 export type DateFilter = "any" | "today" | "week" | "month" | "year";
 export type WhereFilter = "here" | "everywhere";
-export type ByFilter = "words" | "meaning";
 
 export interface FilesFilters {
   kind: KindFilter;
   size: SizeFilter;
   modified: DateFilter;
   where: WhereFilter;
-  by: ByFilter;
   tags?: string[];
-  transcribed?: boolean;
 }
 
 export const noFilters: FilesFilters = {
@@ -23,7 +20,6 @@ export const noFilters: FilesFilters = {
   size: "any",
   modified: "any",
   where: "here",
-  by: "words",
 };
 
 export const kindOptions: { value: KindFilter; label: string }[] = [
@@ -50,11 +46,6 @@ export const dateOptions: { value: DateFilter; label: string }[] = [
   { value: "week", label: "Past 7 days" },
   { value: "month", label: "Past 30 days" },
   { value: "year", label: "Past year" },
-];
-
-export const byOptions: { value: ByFilter; label: string }[] = [
-  { value: "words", label: "Words" },
-  { value: "meaning", label: "Meaning" },
 ];
 
 export const whereOptions: { value: WhereFilter; label: string }[] = [

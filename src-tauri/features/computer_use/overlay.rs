@@ -4,6 +4,7 @@
 //! action's target arrives here directly; the cursor glides to it and hides once the run has been
 //! quiet for a while or screen control ends.
 
+use crate::browser::site_data::app_store::OwnStore;
 use std::sync::{LazyLock, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
@@ -77,6 +78,7 @@ fn ensure_window() -> Result<(), String> {
             LABEL,
             tauri::WebviewUrl::App("computer-cursor.html".into()),
         )
+        .own_store()
         .transparent(true)
         .decorations(false)
         .always_on_top(true)

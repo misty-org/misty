@@ -36,7 +36,7 @@ export function PickUpDialog(props: {
   const [attempt, setAttempt] = useState(0);
   const engines = useEnginesList();
   const chatFolder = useChatFolder(props.conversationId);
-  const project = chatFolder.kind === "project" ? chatFolder.folder : "";
+  const project = chatFolder.kind === "branch" ? chatFolder.folder : "";
 
   useEffect(() => {
     if (!props.open) return;

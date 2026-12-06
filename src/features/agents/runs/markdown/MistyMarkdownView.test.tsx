@@ -16,9 +16,6 @@ vi.mock("./streaming/shiki_tokens", () => ({
     host.tokens ? code.split("\n").map((line) => [{ content: line, color: "rgb(1, 2, 3)" }]) : null,
 }));
 vi.mock("./use_math_plugin", () => ({ useMathPlugin: () => null }));
-vi.mock("@/features/agents/tutor/cursor/SketchBlock", () => ({
-  SketchBlock: ({ source }: { source: string }) => <div data-testid="sketch">{source}</div>,
-}));
 
 import { MistyMarkdown } from "./MistyMarkdownView";
 
@@ -84,11 +81,6 @@ describe("MistyMarkdown", () => {
     );
     expect(screen.getByRole("button", { name: "Show image from images.example.com" })).toBeTruthy();
     expect(view.container.querySelectorAll("img")).toHaveLength(2);
-  });
-
-  it("draws a sketch block with the sketch view", async () => {
-    mount('```misty-sketch\n{"surface":"board"}\n```');
-    expect((await screen.findByTestId("sketch")).textContent).toContain('"surface":"board"');
   });
 
   it("shows a reply as it streams, then settled", () => {

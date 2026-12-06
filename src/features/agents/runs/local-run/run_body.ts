@@ -10,8 +10,6 @@ import { engineModesFor, resolveEngineMode } from "@/features/agents/engines/eng
 import { DEFAULT_PERMISSION_MODE } from "@/features/agents/plans/permission_mode";
 import { personaInstructions } from "@/features/agents/personas/catalog_api";
 import { takeComputerUseAttachment } from "@/features/computer-use/computer_use_attachment";
-import { multirunFolderOf } from "@/features/agents/multirun/multirun_folders";
-import { chatProjectOf } from "@/features/agents/shared-folders/chat_folder";
 import { agentAccountId, isSignedIn } from "@/features/agents/personal/agent_account";
 import {
   blankConversationState,
@@ -20,10 +18,10 @@ import {
 } from "@/features/agents/local_run";
 import { computerName } from "@/features/agents/local_run";
 import { personalAgentFor } from "@/features/agents/personal/personal_agents_store";
-import { homeSpaceOf } from "@/features/agents/personal/agent_home_space";
 import { kitOf } from "@/features/agents/kit/agent_kit";
 import { rememberRunAgent } from "./run_agents";
 import { useUserStore } from "@/features/account/core";
+import { homeSpaceOf } from "@/features/agents/personal/agent_home_space";
 import { invoke } from "@/native/invoke";
 import { localAttachmentsForRun } from "@/features/agents/conversations/composer/local_attachments";
 import {
@@ -40,8 +38,11 @@ import { resolveContext, type ResolvedSource } from "./resolved_context";
 import { goNow } from "./run_identity";
 import { teammateClaimsNote } from "@/features/agents/now/teammates";
 import { useMistyStore } from "@/features/agents/conversations/state/use_misty_store";
+import { projectNames, useChatBranches } from "@/features/agents/branches/chat_branch";
 
 const placeholderTitle = "New conversation";
+
+const noProjectName = async () => "";
 
 interface ChatFacts {
   title: string | null;
@@ -111,7 +112,6 @@ export async function buildRunBody(
     personaInstructions(input.prompt).catch(() => ""),
   ]);
   if (agent) rememberRunAgent(runId, agent);
-  const multirunFolder = await multirunFolderOf(conversationId);
   const saved = input.permissionMode ?? (state.permissionMode || DEFAULT_PERMISSION_MODE);
   const chosenCollaboration = input.collaborationMode ?? (conversationId ? state.mode : undefined);
   const engineId =
@@ -127,10 +127,17 @@ export async function buildRunBody(
     chosenCollaboration === "plan",
   );
   const permissionMode = mode?.id ?? saved;
-  const memorySpace =
-    input.memorySpaceId || (agent && !agent.system_managed ? homeSpaceOf(account, agent) : "");
+  const memoryProject = agent && !agent.system_managed ? agent.project_id || "" : "";
+  const memorySpace = agent && !agent.system_managed ? homeSpaceOf(account, agent) : "";
+  const chatProject = conversationId
+    ? useChatBranches.getState().byConversation[conversationId]?.project_id || memoryProject
+    : "";
+  const projectName = await (projectNames.maybe() ?? noProjectName)(
+    memorySpace || input.spaceId || "",
+    chatProject,
+  ).catch(() => "");
   const collaborationMode: AiInvocationRequest["collaborationMode"] =
-    chosenCollaboration === "teach" ? "teach" : mode?.kind === "plans" ? "plan" : "act";
+    mode?.kind === "plans" ? "plan" : "act";
   const body: Record<string, unknown> = {
     ...server,
     account,
@@ -140,13 +147,13 @@ export async function buildRunBody(
     collaboration_mode: collaborationMode,
     requested_artifact_kind: requestedKind || undefined,
     conversation_id: conversationId,
-    cursor: input.cursor || undefined,
     now: goNow(server.timezone, new Date(now)),
     signed_in: signedIn,
     apps_connected: await appsConnected(),
     device_names: names,
     collaboration: collaborationOf(state, now),
     conversation_title: chat.title,
+    project_name: projectName || undefined,
     agent_kit: agent ? kitOf(agent) : undefined,
     agent:
       agent || personas
@@ -157,9 +164,10 @@ export async function buildRunBody(
           }
         : undefined,
     agent_memory:
-      memorySpace && engineId && onEngine
+      memoryProject && engineId && onEngine
         ? {
             space_id: memorySpace,
+            project_id: memoryProject,
             by: useUserStore.getState().me?.username?.trim() || "",
             person: useUserStore.getState().me?.id || "",
             conversation_id: input.memoryConversationId || undefined,
@@ -178,7 +186,6 @@ export async function buildRunBody(
               model: modelNamed(listedModels, modelId),
               chosen: choices.effort,
             }),
-            folder: multirunFolder ?? chatProjectOf(conversationId),
             space: input.spaceId || undefined,
             teammates: teammateClaimsNote() || undefined,
           }

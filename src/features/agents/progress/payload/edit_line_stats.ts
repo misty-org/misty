@@ -180,12 +180,6 @@ export function countEditLines(args: unknown): EditLineStat | null {
   return { additions: newEnd - start, deletions: oldEnd - start };
 }
 
-export interface EditToolCall {
-  name: string;
-  path?: string;
-  args?: unknown;
-}
-
 export function isEditToolName(name: string): boolean {
   const last =
     name
@@ -214,40 +208,4 @@ export function isEditToolName(name: string): boolean {
     "replace_in_file",
     "filechange",
   ].includes(first);
-}
-
-export function editPath(call: EditToolCall): string | undefined {
-  return call.path || parseEditArgs(call.args)?.filePath;
-}
-
-export function createEditLineStatsBuilder() {
-  const cache = new WeakMap<EditToolCall, EditLineStat | null>();
-  let previous: EditToolCall[] = [];
-  let stats = new Map<string, EditLineStat>();
-  return (calls: EditToolCall[]): Map<string, EditLineStat> => {
-    const edits = calls.filter((call) => {
-      const path = editPath(call);
-      return isEditToolName(call.name) && path && !/^[a-z][a-z0-9+.-]*:\/\//i.test(path);
-    });
-    if (edits.length === previous.length && edits.every((call, index) => call === previous[index]))
-      return stats;
-    const next = new Map<string, EditLineStat>();
-    for (const call of edits) {
-      let stat = cache.get(call);
-      if (stat === undefined) {
-        stat = countEditLines(call.args);
-        cache.set(call, stat);
-      }
-      if (!stat) continue;
-      const path = editPath(call)!;
-      const accumulated = next.get(path);
-      next.set(path, {
-        additions: (accumulated?.additions ?? 0) + stat.additions,
-        deletions: (accumulated?.deletions ?? 0) + stat.deletions,
-      });
-    }
-    previous = edits;
-    stats = next;
-    return stats;
-  };
 }

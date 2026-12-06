@@ -83,7 +83,6 @@ const LOCAL_TOOLS: &[&str] = &[
     "files.search_content",
     "files.stat",
     "files.tag",
-    "files.transcript",
     "files.trash",
     "files.write",
     "files.zip",
@@ -100,6 +99,8 @@ const LOCAL_TOOLS: &[&str] = &[
     "log.work.checklist",
     "log.work.read",
     "log.work.write",
+    "mailbox.read",
+    "mailbox.send",
     "memory.edit",
     "memory.forget",
     "memory.read",
@@ -113,7 +114,6 @@ const LOCAL_TOOLS: &[&str] = &[
     "screen.open",
     "search.all",
     "shell.run",
-    "space.call.join",
     "space.claims",
     "space.list",
     "space.manage",
@@ -130,7 +130,6 @@ const LOCAL_TOOLS: &[&str] = &[
     "task.create",
     "task.update",
     "task.comment",
-    "task.link_pr",
     "project.get",
     "label.list",
     "task.relate",
@@ -167,6 +166,7 @@ pub(super) const READ_ONLY: &[&str] = &[
     "agent.list",
     "agent.wait",
     "memory.read",
+    "mailbox.read",
     "space.claims",
     "space.list",
     "space.member.list",
@@ -183,7 +183,6 @@ pub(super) const READ_ONLY: &[&str] = &[
     "files.search",
     "files.search_content",
     "files.stat",
-    "files.transcript",
     "message.search",
     "search.all",
     "thread.list",
@@ -600,6 +599,7 @@ impl LocalToolHost for AppToolHost {
             };
             let files = call.name.starts_with("files.");
             let memory = call.name.starts_with("memory.");
+            let mailbox = call.name.starts_with("mailbox.");
             let artifacts = call.name.starts_with("artifacts.");
             let answer = if artifacts {
                 Some(
@@ -611,6 +611,13 @@ impl LocalToolHost for AppToolHost {
                     )
                     .await
                     {
+                        Ok(result) => Answer::Done { result },
+                        Err((code, message)) => Answer::Failed { code, message },
+                    },
+                )
+            } else if mailbox {
+                Some(
+                    match crate::engines::agent_mailbox::call(&facts, &call.name, admitted.input.clone()).await {
                         Ok(result) => Answer::Done { result },
                         Err((code, message)) => Answer::Failed { code, message },
                     },
@@ -636,6 +643,7 @@ impl LocalToolHost for AppToolHost {
                         &facts.account,
                         &facts.agent_id,
                         &facts.conversation_id,
+                        &facts.run_id,
                         &call.name,
                         admitted.input.clone(),
                     )

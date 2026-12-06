@@ -49,7 +49,7 @@ pub(in crate::browser) fn sync_agent_ring(app: &AppHandle, id: &str, active: boo
     {
         let tint = super::agent_tone::agent_rgb(agent.as_deref());
         let _ = webview.with_webview(move |platform| {
-            crate::agents::cursor::macos::ring_views::page_ring(
+            crate::agents::macos_screen::ring_views::page_ring(
                 platform.inner().cast(),
                 active,
                 Some(tint),

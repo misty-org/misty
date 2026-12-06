@@ -1,16 +1,14 @@
-import { useSpeechSupport } from "@/features/voice";
 import type { Dispatch, ReactNode, RefObject, SetStateAction } from "react";
 import { useEffect } from "react";
-import { Download, Globe, LogIn, Mic, Square } from "lucide-react";
-import type { useAiVoiceRecorder } from "@/features/agents/runs/markdown/use_ai_voice_recorder";
+import { CloudOff, Download, GitBranch, Globe, LogIn, Pause, Square } from "lucide-react";
 import { MistyComposer } from "@/features/agents/conversations/composer/MistyComposer";
 import type { useGlobalMistyAttachments } from "@/features/agents/conversations/composer/use_global_misty_attachments";
 import { useMistyStore } from "@/features/agents/conversations/state/use_misty_store";
 import { useMistyWhileShown } from "@/features/agents/conversations/state/use_misty_while_shown";
 import type { AgentProfile } from "@/shared/schemas";
 import {
+  Button,
   ComposerStatusRow,
-  IconButton,
   MenuItem,
   MessageComposerAction,
   type ActionBarItem,
@@ -35,7 +33,10 @@ import {
   handleVimKey,
   useComposerVim,
 } from "@/features/agents/conversations/composer/controls/composer_vim";
-import { useChatFolder } from "@/features/agents/shared-folders/chat_folder";
+import { isDraftChat, useChatFolder } from "@/features/agents/shared-folders/chat_folder";
+import { useChatBranches, useSpaceServerOnline } from "@/features/agents/branches/chat_branch";
+import { ChatBranchPicker } from "@/features/agents/branches/ChatBranchPicker";
+import { usePausedTurn } from "@/features/agents/branches/project_turns";
 import {
   useBrowserAttached,
   useBrowserAttachment,
@@ -48,6 +49,9 @@ import {
   watchContextUsage,
 } from "@/features/agents/conversations/composer/controls/context_usage";
 import { usePromptHistoryNav } from "@/features/agents/conversations/composer/use_prompt_history_nav";
+
+const continuePrompt =
+  "The Space's server is back. Carry on with the turn that paused when it went away; your edits so far are still in the folder.";
 
 const engineNames: Record<string, string> = {
   claude: "Claude Code",
@@ -63,11 +67,11 @@ export function AgentConversationComposer({
   setDraft,
   textareaRef,
   attachments,
-  voice,
   collaboration,
   permission,
   working,
   send,
+  continueTurn,
   reportError,
   status,
 }: {
@@ -77,11 +81,11 @@ export function AgentConversationComposer({
   setDraft: Dispatch<SetStateAction<string>>;
   textareaRef: RefObject<HTMLTextAreaElement | null>;
   attachments: ReturnType<typeof useGlobalMistyAttachments>;
-  voice: ReturnType<typeof useAiVoiceRecorder>;
   collaboration: ReturnType<typeof useCollaborationComposer>;
   permission: ReturnType<typeof usePermissionMode>;
   working: boolean;
   send: () => void;
+  continueTurn: (prompt: string) => void;
   reportError: (message: string) => void;
   status?: ReactNode;
 }) {
@@ -90,8 +94,19 @@ export function AgentConversationComposer({
   const modes = useEngineModes(engine || mistyEngine);
   const mode = resolveEngineMode(modes, permission, collaboration.mode === "plan");
   const planning = mode?.kind === "plans";
-  const teaching = collaboration.mode === "teach";
-  const { folder } = useChatFolder(conversationId);
+  const chatFolder = useChatFolder(conversationId);
+  const projectId = agent?.project_id ?? "";
+  const branch = useChatBranches((state) =>
+    isDraftChat(conversationId) ? state.draft : conversationId ? state.byConversation[conversationId] : undefined,
+  );
+  useEffect(() => {
+    if (projectId && conversationId && !isDraftChat(conversationId))
+      void useChatBranches.getState().load(conversationId).catch(() => undefined);
+  }, [projectId, conversationId]);
+  const folder = projectId ? (branch && "folder" in branch ? branch.folder : "") : chatFolder.folder;
+  const needsBranch = Boolean(engine) && Boolean(projectId) && !branch && branch !== undefined;
+  const turn = usePausedTurn(projectId ? conversationId : undefined);
+  const serverAway = (!useSpaceServerOnline() || !turn.connected) && Boolean(projectId);
   useEffect(() => {
     watchContextUsage();
     if (conversationId) void useComposerChoices.getState().load(accountId, conversationId);
@@ -118,6 +133,10 @@ export function AgentConversationComposer({
   const held = readiness.held;
   const engineName = ENGINE_NAMES[engine as EngineId] ?? engine;
   const disabled = !agent?.enabled || !accountId || held;
+  const sendable = !disabled && !needsBranch && !serverAway;
+  const sendIfReady = () => {
+    if (sendable) send();
+  };
   const browserAttached = useBrowserAttached(conversationId);
   const attachBrowser = (attached: boolean) =>
     useBrowserAttachment.getState().set(conversationId, attached);
@@ -134,20 +153,9 @@ export function AgentConversationComposer({
   const vimMode = useComposerVim((s) => s.state.mode);
   const models = useEngineModels(engine);
 
-  const listening = voice.recording;
-  const speech = useSpeechSupport();
-  const voiceBusy = voice.requesting || voice.transcribing;
-
-  const voiceLabel = listening
-    ? "Stop recording"
-    : voiceBusy
-      ? "Transcribing"
-      : "Start voice input";
-  const voiceDisabled = disabled || working || voiceBusy;
-  const toggleVoice = () => (listening ? voice.stop() : void voice.start());
   const items = [
     mode && mode.id !== resolveEngineMode(modes, "")?.id
-      ? engineModeItem({ conversationId, modes, current: mode, teaching, disabled })
+      ? engineModeItem({ conversationId, modes, current: mode, disabled })
       : null,
     modelEffortItem({
       accountId,
@@ -208,6 +216,37 @@ export function AgentConversationComposer({
               </ComposerStatusRow>
               {status}
             </>
+          ) : serverAway ? (
+            <>
+              <ComposerStatusRow icon={CloudOff}>Waiting for the Space's server to come back</ComposerStatusRow>
+              {status}
+            </>
+          ) : turn.paused && !working ? (
+            <>
+              <ComposerStatusRow
+                icon={Pause}
+                actions={
+                  <Button variant="secondary" disabled={disabled} onClick={() => continueTurn(continuePrompt)}>
+                    Continue
+                  </Button>
+                }
+              >
+                Paused while the Space's server was away
+              </ComposerStatusRow>
+              {status}
+            </>
+          ) : needsBranch ? (
+            <>
+              <ComposerStatusRow
+                icon={GitBranch}
+                actions={
+                  <ChatBranchPicker projectId={projectId} conversationId={conversationId ?? "draft"} words={draft} />
+                }
+              >
+                Pick a branch for this chat
+              </ComposerStatusRow>
+              {status}
+            </>
           ) : (
             status
           )
@@ -219,7 +258,7 @@ export function AgentConversationComposer({
         maxAttachments={4}
         onAddFiles={attachments.addFiles}
         onRemoveAttachment={attachments.remove}
-        onSubmit={send}
+        onSubmit={sendIfReady}
         onError={reportError}
         onCapture={() => void capture()}
         popup={suggestions.popup}
@@ -250,35 +289,20 @@ export function AgentConversationComposer({
             e.preventDefault();
             if (modes.length > 1 && mode) {
               const next = modes[(modes.indexOf(mode) + 1) % modes.length];
-              void chooseEngineMode(conversationId, next, teaching);
+              void chooseEngineMode(conversationId, next);
             }
             return;
           }
           if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
             e.preventDefault();
             useComposerVim.getState().reset();
-            if (!attachments.attachments.some((a) => a.state !== "ready")) send();
+            if (!attachments.attachments.some((a) => a.state !== "ready")) sendIfReady();
           }
         }}
         placeholder={`${planning ? "Plan with" : "Message"} ${agent?.name || "Misty"}`}
         disabled={disabled}
         items={items}
-        end={
-          <>
-            <ContextMeter usage={usage} engine={engine || mistyEngine} />
-            {speech?.recognition ? (
-              <IconButton
-                variant="soft"
-                label={voiceLabel}
-                aria-pressed={listening || undefined}
-                disabled={voiceDisabled}
-                onClick={toggleVoice}
-              >
-                {listening ? <Square /> : <Mic />}
-              </IconButton>
-            ) : null}
-          </>
-        }
+        end={<ContextMeter usage={usage} engine={engine || mistyEngine} />}
         sendControl={stop}
       />
     </>

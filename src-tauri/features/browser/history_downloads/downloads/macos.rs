@@ -64,6 +64,7 @@ extern "C" fn load_failed(
 
 pub(in crate::browser) fn install(webview: &Webview) -> Result<(), String> {
     webview.with_webview(|native| unsafe {
+        crate::browser::pages::macos::webkit_hooks::install();
         let view = native.inner() as *mut objc::runtime::Object;
         let delegate: *mut objc::runtime::Object = msg_send![view, navigationDelegate];
         if delegate.is_null() || (*delegate).class().name() == DELEGATE_CLASS { return; }

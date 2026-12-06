@@ -72,8 +72,17 @@ export {
 } from "./chat/sidebar/conversation_groups";
 export { conversationPath, spaceChatPath } from "./chat/chat_route";
 export { spaceTasksPath } from "./tasks/tasks_route";
+export {
+  projectAgents,
+  projectArtifacts,
+  projectBranches,
+  projectMemory,
+  projectSharedChats,
+  type ProjectPartProps,
+} from "./tasks/project_ports";
 export { TaskNotifier } from "./tasks/TaskNotifier";
 export { spaceArtifactsPath } from "./artifacts/artifacts_route";
+export { ArtifactsPage } from "./artifacts/ArtifactsPage";
 export type { Space } from "./api/dto/entities";
 
 export { LazyFilesPage as FilesPage } from "./file-manager/LazyFilesPage";
@@ -82,3 +91,4 @@ export { openFilesPage, revealInFiles, startFilesReveal } from "./file-manager/f
 provideReactionPicker(ChatEmojiPicker);
 export { isChatOnScreen } from "./chat/hooks/window_viewing";
 export { TaskPreview } from "./tasks/TaskPreview";
+export { projectNameIn } from "./tasks/use_tasks";

@@ -1,7 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
 import { createDeviceSetting } from "@/shared/lib/device_setting";
-import { invoke } from "@/native/invoke";
-import { hasTauriInternals } from "@/shared/platform/tauri";
 import { useSavedInputDevice } from "@/features/voice";
 import { microphoneSettingsHint } from "@/shared/platform/desktop_os";
 
@@ -11,12 +9,6 @@ const normalize = (stored: unknown) => (typeof stored === "string" ? stored.trim
 
 export const useSavedSpeaker = createDeviceSetting<string>({
   scope: "call-audio-output-device",
-  defaults: "",
-  normalize,
-});
-
-export const savedSpeakerName = createDeviceSetting<string>({
-  scope: "call-audio-output-name",
   defaults: "",
   normalize,
 });
@@ -37,26 +29,6 @@ export const useSavedCallAudio = createDeviceSetting<CallAudio>({
 
 export async function rememberSpeaker(deviceId: string) {
   useSavedSpeaker.getState().set(deviceId);
-  let label = "";
-  try {
-    const found = (await navigator.mediaDevices?.enumerateDevices?.()) ?? [];
-    label =
-      found.find((device) => device.kind === "audiooutput" && device.deviceId === deviceId)
-        ?.label ?? "";
-  } catch {
-    label = "";
-  }
-  savedSpeakerName.getState().set(deviceId ? label.trim() : "");
-}
-
-export function watchSpeakerForSpeech(): () => void {
-  if (!hasTauriInternals()) return () => undefined;
-  const send = (name: string) =>
-    void invoke("speech_output_device", { name: name || null }).catch(() => undefined);
-  send(savedSpeakerName.getState().value);
-  return savedSpeakerName.subscribe((state, previous) => {
-    if (state.value !== previous.value) send(state.value);
-  });
 }
 
 export const useSavedCamera = createDeviceSetting<string>({

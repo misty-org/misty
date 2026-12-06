@@ -3,7 +3,6 @@ import type {
   AiProgressItem,
 } from "@/features/agents/runs/invocations/invocation_types";
 import { useRegistry } from "@/native/registry";
-import { companionReply } from "@/features/agents/tutor/cursor/companion_reply";
 
 export type ProgressTool = Extract<AiProgressItem, { type: "tool" }>;
 type ProgressGroup =
@@ -108,7 +107,7 @@ export function groupProgress(items: AiProgressItem[]): ProgressGroup[] {
   items.forEach((item, index) => {
     const last = groups[groups.length - 1];
     if (item.type === "note") {
-      const text = companionReply(item.text).text;
+      const text = item.text.trim();
       if (text) groups.push({ type: "note", key: `note:${index}`, text });
     } else if (last?.type === "tools") last.tools.push(item);
     else groups.push({ type: "tools", key: `tools:${item.id || index}`, tools: [item] });

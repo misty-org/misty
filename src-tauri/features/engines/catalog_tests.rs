@@ -100,6 +100,7 @@ fn project_shadows_user_on_name_collision() {
         insert: format!("/{name} "),
         argument_hint: None,
         runs: crate::engines::slash::Runs::Turn,
+        path: None,
     };
     let merged = unique(vec![item("Plan", "user"), item("plan", "project")]);
     assert_eq!(merged.len(), 1);
@@ -235,7 +236,7 @@ fn codex_reads_project_agents_codex_and_plugin_skills() {
         vec![
             ("agent-worker", "project"),
             ("codex-worker", "project"),
-            ("plugin-worker", "user"),
+            ("gsd:plugin-worker", "plugin"),
             ("shared-worker", "user"),
         ]
     );
@@ -250,37 +251,58 @@ fn codex_reads_project_agents_codex_and_plugin_skills() {
 }
 
 #[test]
-fn other_engines_read_the_shared_layouts() {
+fn antigravity_reads_its_own_skill_and_plugin_folders() {
     let _env = crate::engine_config::support::HOME_ENV_LOCK.lock();
-    let ws = scratch_dir("shared-layouts");
+    let ws = scratch_dir("agy-layouts");
     let home = ws.join("home");
     let project = ws.join("project");
     for dir in [
         project.join(".agents/skills/agent-worker"),
-        project.join(".skills/hidden-worker"),
-        project.join("skills/visible-worker"),
-        project.join(".agent/skills/pi-worker"),
+        project.join("skills/not-read"),
+        home.join(".gemini/config/skills/global-worker"),
+        home.join(".gemini/config/plugins/kit/skills/kit-worker"),
     ] {
         fs::create_dir_all(&dir).unwrap();
         fs::write(dir.join("SKILL.md"), "---\n---\n").unwrap();
     }
-    fs::create_dir_all(project.join(".agents/commands")).unwrap();
     fs::write(
-        project.join(".agents/commands/agent-deploy.md"),
-        "# Deploy\n",
+        home.join(".gemini/config/plugins/kit/plugin.json"),
+        r#"{"name":"kit"}"#,
     )
     .unwrap();
     let catalog = catalog_for("agy", &home, Some(&project));
-    let skills: Vec<&str> = catalog.skills.iter().map(|s| s.name.as_str()).collect();
+    let skills: Vec<(&str, &str)> = catalog
+        .skills
+        .iter()
+        .map(|s| (s.name.as_str(), s.source))
+        .collect();
     assert_eq!(
         skills,
         vec![
-            "agent-worker",
-            "hidden-worker",
-            "pi-worker",
-            "visible-worker"
+            ("agent-worker", "project"),
+            ("global-worker", "user"),
+            ("kit:kit-worker", "plugin"),
         ]
     );
-    assert!(catalog.skills.iter().all(|s| s.source == "project"));
-    assert_eq!(catalog.commands[0].name, "agent-deploy");
+    assert!(catalog.skills.iter().all(|s| s.insert.starts_with('/')));
+}
+
+#[test]
+fn grok_reads_its_own_and_claude_skill_folders() {
+    let _env = crate::engine_config::support::HOME_ENV_LOCK.lock();
+    let ws = scratch_dir("grok-layouts");
+    let home = ws.join("home");
+    for dir in [
+        home.join(".grok/skills/grok-worker"),
+        home.join(".claude/skills/claude-worker"),
+        home.join(".grok/installed-plugins/demo-5f1ae144/skills/hello"),
+    ] {
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(dir.join("SKILL.md"), "---\n---\n").unwrap();
+    }
+    let catalog = catalog_for("grok", &home, None);
+    let skills: Vec<&str> = catalog.skills.iter().map(|s| s.name.as_str()).collect();
+    assert!(skills.contains(&"grok-worker"));
+    assert!(skills.contains(&"claude-worker"));
+    assert!(skills.contains(&"demo:hello"));
 }

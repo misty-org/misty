@@ -7,7 +7,6 @@ import { searchTools } from "./space/search";
 import { threadTools } from "./space/threads";
 import { mediaTools } from "./space/media";
 import { taskTools } from "./space/tasks";
-import { callTools } from "./space/call";
 
 export const spaceTools: Record<string, LocalToolHandler> = {
   ...messageTools,
@@ -18,5 +17,4 @@ export const spaceTools: Record<string, LocalToolHandler> = {
   ...searchTools,
   ...mediaTools,
   ...taskTools,
-  ...callTools,
 };

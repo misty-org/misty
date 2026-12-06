@@ -135,14 +135,6 @@ fn prompts_match_the_server_byte_for_byte() {
                 built.context_window_tokens
             ));
         }
-        if built.teach != expected["teach"].as_bool().unwrap()
-            || Some(built.teach_tool_budget) != expected["teach_tool_budget"].as_f64()
-        {
-            failures.push(format!(
-                "{name}: teach {} budget {}",
-                built.teach, built.teach_tool_budget
-            ));
-        }
     }
     assert!(failures.is_empty(), "{}", failures.join("\n\n"));
 }

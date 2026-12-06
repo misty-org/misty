@@ -22,10 +22,10 @@ desktop-cc-gui (https://github.com/zhukunpenglinyutong/desktop-cc-gui)
   Adapted in src-tauri/features/engines and src-tauri/features/project: the agent engine adapters
   (Claude Code, Codex, and the Agent Client Protocol engines Antigravity and Grok, with the drivers
   they run on), program discovery, and the files, Git, Git-ignore,
-  worktree, terminal, open-in-app, HTML preview and clipboard backends (src-tauri/features/project)
+  terminal, open-in-app, HTML preview and clipboard backends (src-tauri/features/project)
   and window state (src-tauri/features/browser/app_windows). The panels beside a chat follow its
   file tree, editor, find and replace, Markdown and HTML preview, changes panel, terminal,
-  worktree, open-in and launch-script features and its workspace grouping
+  open-in and launch-script features and its workspace grouping
   (src/features/agents/context-panel, src/features/agents/engines/enginesApi.ts). The chat composer's `@` file, `/` command, `$` skill and `!` prompt menus and its
   engine command and skill catalog follow its composer
   (src/features/agents/conversations/composer/controls). The chat view adapts its streaming
@@ -75,14 +75,6 @@ lobe-icons (https://github.com/lobehub/lobe-icons)
   MIT License
 
   Copyright (c) 2023 LobeHub
-
-Clicky, by Farza
-  The cursor's screen capture (src-tauri/features/agents/cursor/macos/companion_capture.rs) is
-  adapted from its CompanionScreenCaptureUtility.swift.
-
-  MIT License
-
-  Copyright (c) 2026 Farza
 
 LiteLLM (https://github.com/BerriAI/litellm)
   Its model price table (model_prices_and_context_window.json) is bundled as
@@ -287,32 +279,6 @@ JetBrains Mono (https://www.jetbrains.com/lp/mono, https://github.com/JetBrains/
   Licensed under the SIL Open Font License, Version 1.1 (https://openfontlicense.org).
   Copyright 2020 The JetBrains Mono Project Authors.
 
-Excalidraw (https://github.com/excalidraw/excalidraw)
-  Draws Tutor's sketches, bundled through @excalidraw/excalidraw (src/features/agents/tutor/cursor).
-
-  MIT License
-
-  Copyright (c) 2020 Excalidraw
-
-  Permission is hereby granted, free of charge, to any person obtaining a copy of this software
-  and associated documentation files (the "Software"), to deal in the Software without
-  restriction, including without limitation the rights to use, copy, modify, merge, publish,
-  distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the
-  Software is furnished to do so, subject to the following conditions:
-
-  The above copyright notice and this permission notice shall be included in all copies or
-  substantial portions of the Software.
-
-  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING
-  BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
-  NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM,
-  DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
-
-wry and tao (https://github.com/tauri-apps/wry, https://github.com/tauri-apps/tao)
-  Dependencies of harness/crates/host, under Apache-2.0 or MIT. The host's window and event loop follow
-  wry's `simple` example.
-
 Playwright (https://github.com/microsoft/playwright)
   harness/crates/page-runtime/js/vendor_playwright_roles.js is Playwright's roleUtils.ts and what it
   imports (domUtils.ts, cssTokenizer.ts), bundled unchanged from microsoft/playwright@c2ebabaf by
@@ -460,24 +426,3 @@ mp4 (https://github.com/alfg/mp4-rust)
 drag (https://github.com/crabnebula-dev/drag-rs)
   Files dragged out of Misty's window into other apps are handed to the system's own drag with this
   library, under the MIT or Apache 2.0 licenses, Copyright CrabNebula Ltd.
-
-ONNX Runtime (https://github.com/microsoft/onnxruntime) and ort (https://github.com/pykeio/ort)
-  The models helper (src-tauri/features/models/runtime/helper) runs embedding models with
-  Microsoft's ONNX Runtime, under the MIT license, Copyright (c) Microsoft Corporation, linked
-  statically from pyke's prebuilt release through ort, used as a library under the MIT or Apache 2.0
-  licenses, Copyright pyke.io.
-
-Search models, downloaded only when the person gets them in Explore
-  multilingual-e5-small (https://huggingface.co/intfloat/multilingual-e5-small), Copyright Microsoft
-  Corporation, under the MIT license, and SigLIP Base (https://huggingface.co/google/siglip-base-patch16-224),
-  Copyright Google LLC, under the Apache License, Version 2.0, both in the ONNX conversions published
-  by Xenova (https://huggingface.co/Xenova). Neither is shipped with Misty.
-
-Caption model, downloaded only when the person gets it in Explore
-  vit-gpt2-image-captioning (https://huggingface.co/nlpconnect/vit-gpt2-image-captioning), under the
-  Apache License, Version 2.0, in the ONNX conversion published by Xenova. It isn't shipped with Misty.
-
-tokenizers (https://github.com/huggingface/tokenizers) and image (https://github.com/image-rs/image)
-  The models helper reads text into tokens with Hugging Face's tokenizers, used as a library under
-  the Apache License, Version 2.0, and decodes and resizes pictures with image, used as a library
-  under the MIT or Apache 2.0 licenses.

@@ -1,7 +1,5 @@
-import { useEffect, useMemo } from "react";
-import { addDays, dayString, notify, type ScheduledTask } from "@misty/ui";
-import { catchUpWithGitHub } from "./github_sync";
-import { syncIssues } from "./issue_sync";
+import { useEffect } from "react";
+import { addDays, dayString, type ScheduledTask } from "@misty/ui";
 import { type BoardColumn } from "./TaskBoardView";
 import { assigneeName } from "./TaskFace";
 import { type TaskListGroup } from "./TaskList";
@@ -21,7 +19,6 @@ export function useTaskPageGroups(s: TasksPageState) {
     people,
     scope,
     setCreating,
-    toldAboutGh,
     projects,
     project,
     scopeId,
@@ -37,7 +34,6 @@ export function useTaskPageGroups(s: TasksPageState) {
     startColumn,
     archiveAll,
     display,
-    spaceId,
   } = s;
   const setup = project ? data.setups.find((item) => item.project_id === project.id) : undefined;
   const columnList = setup?.columns ?? defaultColumns;
@@ -220,40 +216,6 @@ export function useTaskPageGroups(s: TasksPageState) {
       };
     });
 
-  const targets = useMemo(
-    () => (project ? [project] : projects).filter((item) => item.github_repo),
-    [project, projects],
-  );
-  const issueTargets = targets.filter(
-    (item) => data.setups.find((setup) => setup.project_id === item.id)?.issue_sync,
-  );
-  const issueKey = issueTargets.map((item) => item.id).join(",");
-  useEffect(() => {
-    if (!issueKey || !data.tasksReady) return;
-    const names = new Map(people.members.map((member) => [member.user_id, member.name]));
-    for (const item of issueTargets) {
-      void syncIssues(
-        spaceId,
-        item,
-        data.setups.find((setup) => setup.project_id === item.id),
-        data.tasks,
-        names,
-      ).catch(() => undefined);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [issueKey, spaceId, data.tasksReady]);
-  useEffect(() => {
-    if (!targets.length) return;
-    void Promise.all(
-      targets.map((item) => catchUpWithGitHub(spaceId, item).catch(() => "ok" as const)),
-    ).then((results) => {
-      if (results.includes("no_gh") && !toldAboutGh.current) {
-        toldAboutGh.current = true;
-        notify({ message: "Sign in to GitHub with gh to see pull requests on tasks." });
-      }
-    });
-  }, [spaceId, targets, toldAboutGh]);
-
   const loadClosed = data.loadClosed;
   const needsClosed =
     !backlog &&
@@ -287,9 +249,6 @@ export function useTaskPageGroups(s: TasksPageState) {
     groupedBy,
     ordered,
     scheduled,
-    targets,
-    issueTargets,
-    issueKey,
     loadClosed,
     needsClosed,
     loadArchived,

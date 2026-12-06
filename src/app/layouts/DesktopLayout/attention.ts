@@ -6,7 +6,6 @@ import {
   isChatUnread,
   useAgentAccountId,
   useChatStatuses,
-  useLessonStore,
   useMistyStore,
   usePersonalAgentsStore,
   type ChatStatus,
@@ -107,12 +106,11 @@ function useAgentAttentionBySpace(): {
   const accountId = useAgentAccountId();
   const agents = usePersonalAgentsStore((state) => state.agents);
   const conversations = useMistyStore((state) => state.conversations);
-  const lessons = useLessonStore((state) => state.lessons);
   const statuses = useChatStatuses();
   const personalSpace = useSpaceWindowStore((state) => state.personalSpaceId);
   return useMemo(() => {
     const chats = conversations.filter(
-      (chat) => chat.messages.length > 0 && !chat.place && !lessons[chat.id],
+      (chat) => chat.messages.length > 0 && !chat.place,
     );
     const byAgent = attentionByAgent(chats, statuses);
     const personal: AgentAttention = { count: 0, waiting: false };
@@ -131,7 +129,7 @@ function useAgentAttentionBySpace(): {
       if (held !== personal && home) bySpace.set(home, held);
     }
     return { personal, bySpace };
-  }, [accountId, agents, conversations, lessons, statuses, personalSpace]);
+  }, [accountId, agents, conversations, statuses, personalSpace]);
 }
 
 export function useAttentionCounts(): {

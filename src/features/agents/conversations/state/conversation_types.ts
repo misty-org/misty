@@ -62,8 +62,6 @@ export interface GlobalAiMessage {
   compactedAfter?: boolean;
   usage?: MessageUsage;
   model?: string;
-  tutorHandoff?: { agentId: string; conversationId: string };
-  tutorSeen?: string;
   durationMs?: number;
   folderGrants?: FolderGrant[];
   rating?: "good" | "bad";

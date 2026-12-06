@@ -31,12 +31,12 @@ function KitRow(props: {
   const chosen = props.kit[props.kind];
   const name = (id: string) => kitItemName(props.kind, id, here);
   const offered = (here?.[props.kind] ?? []).filter(
-    (item) =>
-      props.kind === "connectors" ||
-      !props.engine ||
-      !item.engines.length ||
-      item.engines.includes(props.engine),
+    (item) => !props.engine || !item.engines.length || item.engines.includes(props.engine),
   );
+  const label = (id: string) => {
+    const from = here?.[props.kind].find((item) => item.id === id)?.from;
+    return from ? `${name(id)}, from ${from}` : name(id);
+  };
   const ids = [...new Set([...chosen, ...offered.map((item) => item.id)])];
   const toggle = (id: string, on: boolean) =>
     props.onChange({
@@ -56,7 +56,7 @@ function KitRow(props: {
           {ids.map((id) => (
             <MenuCheckItem
               key={id}
-              label={name(id)}
+              label={label(id)}
               checked={chosen.includes(id)}
               onCheckedChange={(on) => toggle(id, on)}
             />

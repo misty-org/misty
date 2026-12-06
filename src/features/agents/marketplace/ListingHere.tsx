@@ -143,7 +143,9 @@ function PluginHere({ entry }: { entry: PluginEntry }) {
           leading={<Mark of={`engine:${one.engine}`} label={nameOf(one.engine)} size={18} />}
           description={
             one.how === "plugin"
-              ? "Installed as the engine's own plugin"
+              ? one.parts?.length
+                ? `Its ${listParts(one.parts)}, as the engine's own plugin`
+                : "Installed as the engine's own plugin"
               : one.skills.length === 1
                 ? "Its skill, in the engine's skills"
                 : `Its ${one.skills.length} skills, in the engine's skills`
@@ -152,6 +154,24 @@ function PluginHere({ entry }: { entry: PluginEntry }) {
       ))}
     </SettingsSection>
   ) : null;
+}
+
+const partNames: Record<string, string> = {
+  skills: "skills",
+  commands: "commands",
+  agents: "agents",
+  hooks: "hooks",
+  mcp: "MCP servers",
+  apps: "apps",
+  rules: "rules",
+  lsp: "language servers",
+};
+
+function listParts(parts: string[]) {
+  const names = parts.map((part) => partNames[part] ?? part);
+  return names.length > 1
+    ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`
+    : names[0];
 }
 
 function McpHere({ entry }: { entry: McpEntry }) {

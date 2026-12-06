@@ -34,11 +34,7 @@ const codeStylesheets = [
   /^src\/features\/spaces\/journal\/notes\/components\/note_tiptap_editor\.css$/,
 ] as const;
 
-const presentedMedia = [
-  /^src\/features\/agents\/tutor\/notebook\/tutorPresentation\.css$/,
-] as const;
-
-const contentStylesheets = [...codeStylesheets, ...presentedMedia] as const;
+const contentStylesheets = [...codeStylesheets] as const;
 
 const searchSiteRecognizers = [/^src\/features\/agents\/programs\/search_redirect\.ts$/] as const;
 
@@ -352,11 +348,9 @@ export const cssRules = {
   },
   "css-font-size": {
     pattern: /font-size:(?!\s*(?:var\(--text-|inherit\b|1em\b|100%))/g,
-    allow: presentedMedia,
     guidance: "use var(--text-<role>): micro, caption, meta, control, body, page, title, display",
   },
   "css-hex": {
-    allow: presentedMedia,
     count: (text) =>
       [...text.matchAll(/#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{3,4})(?![\w-])/g)].filter(
         (match) => {

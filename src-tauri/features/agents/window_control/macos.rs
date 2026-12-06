@@ -8,7 +8,7 @@ pub(crate) use autopilot::{capture as autopilot_capture, focus_reason, hide_curs
 pub(crate) fn autopilot_action(input: &Value) -> Value {
     match objc2::MainThreadMarker::new() {
         Some(mtm) => autopilot::action(mtm, input),
-        None => crate::agents::cursor::macos::support::error_json(
+        None => crate::agents::macos_screen::support::error_json(
             "Misty window control must run on the main thread",
         ),
     }

@@ -8,8 +8,9 @@ use std::{
 };
 
 pub use disk::{
-    agent_delete_on, allow_agent_delete, allow_agent_delete_async, disk_granted, ensure_disk_grant,
-    ensure_disk_grant_async, restore_disk_grant, revoke_disk_grant, stop_agent_delete,
+    agent_delete_on, allow_agent_delete, allow_agent_delete_async, disk_access, disk_granted,
+    ensure_disk_grant, ensure_disk_grant_async, restore_disk_grant, revoke_disk_grant,
+    stop_agent_delete, DiskAccess,
 };
 use downloads::restore_downloads_grant;
 pub use downloads::{
@@ -21,9 +22,7 @@ use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Permission {
-    ScreenCapture,
     DesktopControl,
-    DictationTyping,
 }
 
 pub(crate) struct Prompt {
@@ -32,17 +31,11 @@ pub(crate) struct Prompt {
 }
 
 impl Permission {
-    pub const ALL: [Permission; 3] = [
-        Permission::ScreenCapture,
-        Permission::DesktopControl,
-        Permission::DictationTyping,
-    ];
+    pub const ALL: [Permission; 1] = [Permission::DesktopControl];
 
     pub const fn id(self) -> &'static str {
         match self {
-            Permission::ScreenCapture => "permission-screen-capture",
             Permission::DesktopControl => "permission-desktop-control",
-            Permission::DictationTyping => "permission-dictation-typing",
         }
     }
 
@@ -54,44 +47,31 @@ impl Permission {
 
     pub(crate) const fn scope(self) -> &'static str {
         match self {
-            Permission::ScreenCapture => "permission:screen-capture",
             Permission::DesktopControl => "permission:desktop-control",
-            Permission::DictationTyping => "permission:dictation-typing",
         }
     }
 
     pub const fn label(self) -> &'static str {
         match self {
-            Permission::ScreenCapture => "See your screen",
             Permission::DesktopControl => "Control other apps",
-            Permission::DictationTyping => "Type dictation into other apps",
         }
     }
 
     const fn prompt(self) -> Prompt {
         match self {
-            Permission::ScreenCapture => Prompt {
-                title: "Let Misty see your screen?",
-                message: "Misty will take screenshots of your screen so the agent at your cursor can see what you're looking at.",
-            },
             Permission::DesktopControl => Prompt {
                 title: "Let Misty control other apps?",
                 message: "Agents will be able to see your screen, click and type in other apps on this computer while a task runs. You can stop them at any time with Escape or Stop.",
-            },
-            Permission::DictationTyping => Prompt {
-                title: "Let Misty type into other apps?",
-                message: "Misty will paste what you dictate into the app you're using.",
             },
         }
     }
 }
 
 #[cfg(test)]
-const PROCESS_PERMISSIONS: [&str; 4] = [
+const PROCESS_PERMISSIONS: [&str; 3] = [
     "permission-agent-shell",
     "permission-document-worker",
     "permission-page-reader",
-    "permission-speech-helper",
 ];
 
 pub fn is_on(app: &AppHandle, permission: Permission) -> bool {

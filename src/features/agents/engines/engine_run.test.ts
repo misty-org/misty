@@ -7,7 +7,6 @@ type Handlers = {
 
 const host = vi.hoisted(() => ({
   created: [] as Record<string, unknown>[],
-  warmed: [] as Record<string, unknown>[],
   canceled: [] as string[],
   handlers: undefined as Handlers | undefined,
   stopped: 0,
@@ -31,11 +30,6 @@ vi.mock("@/features/agents/runs/invocations/api", () => ({
     return () => {
       host.stopped++;
     };
-  }),
-}));
-vi.mock("@/features/agents/runs/local-run/start_run", () => ({
-  warmLocalRun: vi.fn(async (request: Record<string, unknown>) => {
-    host.warmed.push(request);
   }),
 }));
 vi.mock("@/features/agents/runs/local-run/local_run_parts", () => ({
@@ -67,7 +61,6 @@ const load = async () => {
 
 beforeEach(() => {
   host.created = [];
-  host.warmed = [];
   host.canceled = [];
   host.handlers = undefined;
   host.stopped = 0;
@@ -107,29 +100,25 @@ describe("runOnEngine", () => {
       deviceContexts: [],
       idempotencyKey: "misty:page:read/1:acct",
     });
-    expect(request.cursor).toBeUndefined();
   });
 
-  it("uses the agent's own engine, its conversation and companion details", async () => {
+  it("uses the agent's own engine and its conversation", async () => {
     const { runOnEngine } = await load();
     const result = runOnEngine({
       prompt: "Hi",
       key: "k",
       agent: { id: "ada", engine: "codex" },
       conversationId: "conv-9",
-      companion: { companionMode: "team", displayCaptures: [] },
       history: [{ prompt: "a", reply: "b", at: "2026-01-01" }],
     });
     await vi.waitFor(() => expect(host.handlers).toBeDefined());
     host.handlers!.onEvent({ type: "invocation.canceled" });
     await expect(result).resolves.toEqual({ runId: "run-1", text: "", error: "Stopped." });
     expect(host.created[0]).toMatchObject({
-      mode: "companion",
+      mode: "quick",
       engineId: "codex",
       agentId: "ada",
       conversationId: "conv-9",
-      cursor: true,
-      companionMode: "team",
       historyTurns: [{ prompt: "a", reply: "b", created_at: "2026-01-01" }],
     });
     expect(host.listCalls).toBe(0);
@@ -190,17 +179,7 @@ describe("followEngineRun", () => {
   });
 });
 
-describe("warmEngine and stopEngineRun", () => {
-  it("warms a local run with an empty prompt", async () => {
-    const { warmEngine } = await load();
-    await warmEngine({ key: "warm", session: "tutor:1" });
-    expect(host.warmed[0]).toMatchObject({
-      prompt: "",
-      engineId: "claude",
-      conversationId: "misty_tutor_1",
-    });
-  });
-
+describe("stopEngineRun", () => {
   it("cancels a run by its id", async () => {
     const { stopEngineRun } = await load();
     await stopEngineRun("r5");

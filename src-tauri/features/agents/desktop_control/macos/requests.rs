@@ -12,7 +12,7 @@ use super::{
     capture::capture_frame,
     control::{begin_control, epoch, is_current, state, stop_control, task, uptime},
 };
-use crate::agents::cursor::macos::{
+use crate::agents::macos_screen::{
     pointer_actions::desktop_action,
     support::{error_json, on_main, MainOnly},
 };

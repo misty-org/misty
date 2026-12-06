@@ -35,7 +35,7 @@ export const localCollaborationAPI = {
     return collaborationOf(await readConversationState(owner, conversationId), Date.now());
   },
   async setMode(conversationId: string, mode: ConversationMode) {
-    if (!["act", "plan", "teach"].includes(mode)) throw new RunStateError("invalid");
+    if (!["act", "plan"].includes(mode)) throw new RunStateError("invalid");
     await changeConversationState(account(), conversationId, (state) => ({
       next: { ...state, mode },
       result: undefined,

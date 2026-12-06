@@ -14,7 +14,6 @@ export const railItemIds = [
   "pinned",
   "session",
   "steps",
-  "changes",
   "files",
   "terminal",
   "browser",

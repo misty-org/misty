@@ -3,9 +3,7 @@
 //! processing does: a picture's size, when it was taken and on what camera (its EXIF), a video's or
 //! song's length and format. It reads only what it needs, through any `Read + Seek`: a file here,
 //! or `Ranged`, which asks a place's byte provider for the parts a reader seeks to, so a film in a
-//! bucket or on another computer isn't fetched whole to learn its length. What a video or song says
-//! is heard by the app's own hearing models; this crate only asks for it (`set_transcriber`) and
-//! keeps the timestamped result in the source's store.
+//! bucket or on another computer isn't fetched whole to learn its length.
 use std::{
     io::{self, BufReader, Cursor, Read, Seek, SeekFrom},
     sync::Arc,
@@ -14,24 +12,6 @@ use std::{
 use serde::{Deserialize, Serialize};
 
 use crate::bytes::ByteProvider;
-
-type Transcriber = dyn Fn(&crate::SourceId, &str, &str) + Send + Sync;
-
-static TRANSCRIBER: std::sync::OnceLock<Box<Transcriber>> = std::sync::OnceLock::new();
-
-pub fn set_transcriber(transcribe: impl Fn(&crate::SourceId, &str, &str) + Send + Sync + 'static) {
-    let _ = TRANSCRIBER.set(Box::new(transcribe));
-}
-
-pub fn ask_transcript(source: &crate::SourceId, path: &str, name: &str) {
-    if let Some(transcribe) = TRANSCRIBER.get() {
-        transcribe(source, path, name);
-    }
-}
-
-pub fn speaks(name: &str) -> bool {
-    matches!(kind_of(name), Some(Kind::Video | Kind::Audio))
-}
 
 const HEAD: u64 = 512 * 1024;
 const BLOCK: u64 = 256 * 1024;

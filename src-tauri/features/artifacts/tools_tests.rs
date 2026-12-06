@@ -12,6 +12,7 @@ fn scratch() -> tempfile::TempDir {
 fn place(folder: Option<PathBuf>) -> Place {
     Place {
         space: "sp".into(),
+        project: String::new(),
         agent: "scout".into(),
         thread: "th".into(),
         account: "ada".into(),
@@ -102,23 +103,36 @@ fn a_run_in_no_space_is_offered_no_artifact_tools() {
     assert_eq!(space_of(&json!({})), None);
 }
 
+use crate::artifacts::mod_tests::{keys, space_server};
+use crate::artifacts::{create, Keys, Source, Tags};
+
+async fn made(server: &crate::server_api::Server, keys: &Keys, name: &str, thread: &str, path: &str, body: &[u8]) -> crate::artifacts::Artifact {
+    let tags = Tags {
+        agent_id: "scout",
+        thread_id: thread,
+        project_id: "prj",
+        path,
+    };
+    create(server, keys, "sp", &Source::Bytes(std::sync::Arc::new(body.to_vec())), name, "", &tags)
+        .await
+        .unwrap()
+}
+
 #[tokio::test(flavor = "multi_thread")]
-async fn reading_fetches_the_asked_version_into_the_artifacts_folder() {
-    let fake = fake_server::start(|seen, _| match seen.decoded_path().as_str() {
-        "/v1/spaces/sp/artifacts/art_1" => Reply::json(
-            200,
-            json!({ "id": "art_1", "name": "../Q3: plan.md", "current_version": 4, "version_count": 4 }),
-        ),
-        "/v1/spaces/sp/artifacts/art_1/content?version=2" => Reply::bytes(200, b"second"),
-        "/v1/spaces/sp/artifacts/art_1/content" => Reply::bytes(200, b"fourth"),
-        _ => Reply::json(404, json!({ "error": "not_found" })),
-    })
-    .await;
+async fn reading_opens_the_asked_version_into_the_artifacts_folder() {
+    let (fake, _) = space_server(None).await;
     let server = fake.signed_in("ada");
+    let keys = keys();
+    let first = made(&server, &keys, "Q3: plan.md", "th", "", b"first").await;
+    for body in [b"second".as_slice(), b"third", b"fourth"] {
+        crate::artifacts::add_version(&server, &keys, "sp", &first.id, &Source::Bytes(std::sync::Arc::new(body.to_vec())), "", "")
+            .await
+            .unwrap();
+    }
     let root = scratch();
     let run = place(Some(root.path().to_path_buf()));
 
-    let read_back = read(&server, &run, &json!({ "id": "art_1", "version": 2 }))
+    let read_back = read(&server, &keys, &run, &json!({ "id": first.id, "version": 2 }))
         .await
         .unwrap();
     let landed = root.path().join("artifacts/Q3  plan.md");
@@ -127,77 +141,18 @@ async fn reading_fetches_the_asked_version_into_the_artifacts_folder() {
     assert_eq!(read_back["artifact"]["versions"], 4);
     assert_eq!(std::fs::read(&landed).unwrap(), b"second");
 
-    let newest = read(&server, &run, &json!({ "id": "art_1", "version": 0 }))
+    let newest = read(&server, &keys, &run, &json!({ "id": first.id, "version": 0 }))
         .await
         .unwrap();
     assert_eq!(newest["version"], 4);
     assert_eq!(std::fs::read(&landed).unwrap(), b"fourth");
 
-    assert_eq!(
-        read(&server, &run, &json!({ "id": " " }))
-            .await
-            .unwrap_err()
-            .0,
-        "bad_input"
-    );
-    assert_eq!(
-        read(&server, &place(None), &json!({ "id": "art_1" }))
-            .await
-            .unwrap_err()
-            .0,
-        "no_folder"
-    );
-    assert_eq!(
-        read(&server, &run, &json!({ "id": "art_9" }))
-            .await
-            .unwrap_err()
-            .0,
-        "not_found"
-    );
-}
-
-fn made(id: &str, version: u64, thread: &str, path: &str) -> Value {
-    json!({
-        "id": id,
-        "space_id": "sp",
-        "name": "chart.png",
-        "current_version": version,
-        "version_count": version,
-        "agent_id": "scout",
-        "thread_id": thread,
-        "path": path,
-    })
-}
-
-async fn space(listed: Value) -> fake_server::Fake {
-    fake_server::start(move |seen, _| {
-        let path = seen.decoded_path();
-        match (seen.method.as_str(), path.as_str()) {
-            ("GET", listing) if listing.starts_with("/v1/spaces/sp/artifacts?") => {
-                Reply::json(200, json!({ "artifacts": listed, "next_cursor": "" }))
-            }
-            ("POST", "/v1/spaces/sp/artifacts/uploads") => {
-                Reply::json(200, json!({ "upload_id": "up_1", "present": true }))
-            }
-            ("POST", "/v1/spaces/sp/artifacts/art_1/versions") => {
-                Reply::json(200, made("art_1", 3, "th", "out/chart.png"))
-            }
-            ("POST", "/v1/spaces/sp/artifacts") => {
-                let body = seen.json();
-                Reply::json(
-                    200,
-                    made(
-                        "art_new",
-                        1,
-                        body["thread_id"].as_str().unwrap_or(""),
-                        body["path"].as_str().unwrap_or(""),
-                    ),
-                )
-            }
-            _ => Reply::json(404, json!({ "error": "not_found" })),
-        }
-    })
-    .await
+    assert_eq!(read(&server, &keys, &run, &json!({ "id": " " })).await.unwrap_err().0, "bad_input");
+    assert_eq!(read(&server, &keys, &place(None), &json!({ "id": first.id })).await.unwrap_err().0, "no_folder");
+    assert_eq!(read(&server, &keys, &run, &json!({ "id": "art_9" })).await.unwrap_err().0, "not_found");
+    let mut elsewhere = place(Some(root.path().to_path_buf()));
+    elsewhere.project = "other".into();
+    assert_eq!(read(&server, &keys, &elsewhere, &json!({ "id": first.id })).await.unwrap_err().0, "not_found");
 }
 
 fn run_folder() -> tempfile::TempDir {
@@ -209,106 +164,88 @@ fn run_folder() -> tempfile::TempDir {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn saving_the_thread_s_own_file_again_makes_a_new_version() {
-    let fake = space(json!([
-        made("art_other", 5, "elsewhere", "out/chart.png"),
-        made("art_1", 2, "th", "out/chart.png"),
-    ]))
-    .await;
+    let (fake, storage) = space_server(None).await;
     let server = fake.signed_in("ada");
+    let keys = keys();
+    made(&server, &keys, "chart.png", "elsewhere", "out/chart.png", b"old").await;
+    let mine = made(&server, &keys, "chart.png", "th", "out/chart.png", b"old").await;
     let root = run_folder();
     let run = place(Some(root.path().to_path_buf()));
     let asked_project = std::sync::atomic::AtomicBool::new(false);
 
-    let (artifact, before) = save(
-        &server,
-        &run,
-        &json!({ "path": "out/chart.png" }),
-        || async {
-            asked_project.store(true, std::sync::atomic::Ordering::SeqCst);
-            "proj".to_owned()
-        },
-    )
+    let (artifact, before) = save(&server, &keys, &run, &json!({ "path": "out/chart.png" }), || async {
+        asked_project.store(true, std::sync::atomic::Ordering::SeqCst);
+        "prj".to_owned()
+    })
     .await
     .unwrap();
-    assert_eq!((artifact.id.as_str(), before), ("art_1", 2));
+    assert_eq!((artifact.id.as_str(), before), (mine.id.as_str(), 1));
     assert!(!asked_project.load(std::sync::atomic::Ordering::SeqCst));
     let answer = saved(&artifact, before);
     assert_eq!(answer["new_version"], true);
-    assert_eq!(answer["artifact"]["version"], 3);
+    assert_eq!(answer["artifact"]["version"], 2);
+    assert_eq!(storage.lock().unwrap().artifacts[&mine.id].versions.len(), 2);
 
     let seen = fake.seen();
-    assert!(seen[0].decoded_path().contains("thread_id=th"));
-    let version = seen
-        .iter()
-        .find(|one| one.path.ends_with("/versions"))
-        .unwrap();
-    assert_eq!(
-        version.json(),
-        json!({ "upload_id": "up_1", "agent_id": "scout", "thread_id": "th" })
-    );
-    assert!(!seen
-        .iter()
-        .any(|one| one.method == "POST" && one.decoded_path() == "/v1/spaces/sp/artifacts"));
+    assert!(seen.iter().any(|one| one.method == "GET" && one.decoded_path().contains("thread_id=th")));
+    let version = seen.iter().find(|one| one.path.ends_with("/versions")).unwrap().json();
+    assert_eq!(version["version"], 2);
+    assert_eq!(version["agent_id"], "scout");
+    assert_eq!(version["thread_id"], "th");
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn a_file_new_to_this_thread_becomes_an_artifact_tagged_with_its_project() {
-    let fake = space(json!([
-        made("art_other", 5, "elsewhere", "out/chart.png"),
-        made("art_1", 2, "th", "out/older.png"),
-    ]))
-    .await;
+async fn a_file_new_to_this_thread_becomes_a_sealed_artifact_of_its_project() {
+    let (fake, _) = space_server(None).await;
     let server = fake.signed_in("ada");
+    let keys = keys();
+    made(&server, &keys, "chart.png", "elsewhere", "out/chart.png", b"old").await;
+    made(&server, &keys, "older.png", "th", "out/older.png", b"old").await;
     let root = run_folder();
     let run = place(Some(root.path().to_path_buf()));
 
-    let (artifact, before) = save(
-        &server,
-        &run,
-        &json!({ "path": "out/chart.png", "name": "Q3: chart.png" }),
-        || async { "proj".to_owned() },
-    )
+    let (artifact, before) = save(&server, &keys, &run, &json!({ "path": "out/chart.png", "name": "Q3: chart.png" }), || async {
+        "prj".to_owned()
+    })
     .await
     .unwrap();
-    assert_eq!((artifact.id.as_str(), before), ("art_new", 0));
+    assert_eq!(before, 0);
+    assert_eq!(artifact.name, "Q3  chart.png");
+    assert_eq!(artifact.path, "out/chart.png");
+    assert_eq!(artifact.project_id, "prj");
     assert_eq!(saved(&artifact, before)["new_version"], false);
     let made_one = fake
         .seen()
         .into_iter()
-        .find(|one| one.method == "POST" && one.decoded_path() == "/v1/spaces/sp/artifacts")
+        .filter(|one| one.method == "POST" && one.decoded_path() == "/v1/spaces/sp/artifacts")
+        .last()
         .unwrap()
         .json();
-    assert_eq!(made_one["name"], "Q3  chart.png");
-    assert_eq!(made_one["upload_id"], "up_1");
-    assert_eq!(made_one["project_id"], "proj");
+    assert_eq!(made_one["project_id"], "prj");
     assert_eq!(made_one["agent_id"], "scout");
     assert_eq!(made_one["thread_id"], "th");
-    assert_eq!(made_one["path"], "out/chart.png");
+    assert!(made_one.get("name").is_none() && made_one.get("path").is_none());
 }
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_run_with_no_thread_always_makes_a_new_artifact() {
-    let fake = space(json!([made("art_1", 2, "", "out/chart.png")])).await;
+    let (fake, _) = space_server(None).await;
     let server = fake.signed_in("ada");
+    let keys = keys();
+    made(&server, &keys, "chart.png", "", "out/chart.png", b"old").await;
     let root = run_folder();
     let mut run = place(Some(root.path().to_path_buf()));
     run.thread.clear();
+    let before_save = fake.seen().len();
 
-    let (artifact, before) = save(
-        &server,
-        &run,
-        &json!({ "path": "out/chart.png" }),
-        || async { String::new() },
-    )
-    .await
-    .unwrap();
-    assert_eq!((artifact.id.as_str(), before), ("art_new", 0));
+    let (artifact, before) = save(&server, &keys, &run, &json!({ "path": "out/chart.png" }), || async { "prj".to_owned() })
+        .await
+        .unwrap();
+    assert_eq!(before, 0);
+    assert_eq!(artifact.name, "chart.png");
     let seen = fake.seen();
-    assert!(!seen.iter().any(|one| one.method == "GET"));
-    let made_one = seen.last().unwrap().json();
-    assert_eq!(made_one["name"], "chart.png");
-    assert!(made_one.get("thread_id").is_none());
-    assert!(made_one.get("project_id").is_none());
+    assert!(!seen[before_save..].iter().any(|one| one.method == "GET"));
+    assert!(seen.last().unwrap().json().get("thread_id").is_none());
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -322,71 +259,42 @@ async fn a_save_that_cannot_happen_says_why() {
     })
     .await;
     let server = fake.signed_in("ada");
+    let keys = keys();
     let root = run_folder();
     let none = || async { String::new() };
 
-    let code =
-        |result: Result<(crate::artifacts::Artifact, u64), (String, String)>| result.unwrap_err().0;
-    assert_eq!(
-        code(
-            save(
-                &server,
-                &place(None),
-                &json!({ "path": "out/chart.png" }),
-                none
-            )
-            .await
-        ),
-        "no_folder"
-    );
+    let code = |result: Result<(crate::artifacts::Artifact, u64), (String, String)>| result.unwrap_err().0;
+    assert_eq!(code(save(&server, &keys, &place(None), &json!({ "path": "out/chart.png" }), none).await), "no_folder");
     let run = place(Some(root.path().to_path_buf()));
-    assert_eq!(
-        code(save(&server, &run, &json!({ "path": "../x" }), none).await),
-        "bad_path"
-    );
-    assert_eq!(
-        code(save(&server, &run, &json!({ "path": "out/chart.png" }), none).await),
-        "not_a_member"
-    );
+    assert_eq!(code(save(&server, &keys, &run, &json!({ "path": "../x" }), none).await), "bad_path");
+    assert_eq!(code(save(&server, &keys, &run, &json!({ "path": "out/chart.png" }), none).await), "not_a_member");
     let mut threadless = place(Some(root.path().to_path_buf()));
     threadless.thread.clear();
-    assert_eq!(
-        code(
-            save(
-                &server,
-                &threadless,
-                &json!({ "path": "out/chart.png" }),
-                none
-            )
-            .await
-        ),
-        "artifacts_failed"
-    );
+    assert_eq!(code(save(&server, &keys, &threadless, &json!({ "path": "out/chart.png" }), none).await), "artifacts_failed");
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn listing_shows_the_space_s_artifacts_or_only_this_agent_s() {
-    let fake = space(json!([made("art_1", 2, "th", "out/chart.png")])).await;
+async fn listing_shows_the_project_s_artifacts_or_only_this_agent_s() {
+    let (fake, _) = space_server(None).await;
     let server = fake.signed_in("ada");
-    let run = place(None);
+    let keys = keys();
+    let one = made(&server, &keys, "chart.png", "th", "out/chart.png", b"png").await;
+    let mut run = place(None);
+    run.project = "prj".into();
 
-    let all = list(&server, &run, &json!({})).await.unwrap();
-    assert_eq!(
-        all["artifacts"],
-        json!([{
-            "id": "art_1",
-            "name": "chart.png",
-            "mime": "",
-            "size": 0,
-            "version": 2,
-            "versions": 2,
-            "agent_id": "scout",
-            "thread_id": "th",
-            "updated_at": "",
-        }])
-    );
-    list(&server, &run, &json!({ "mine": true })).await.unwrap();
-    let seen = fake.seen();
-    assert!(!seen[0].decoded_path().contains("agent_id"));
-    assert!(seen[1].decoded_path().contains("agent_id=scout"));
+    let all = list(&server, &keys, &run, &json!({})).await.unwrap();
+    assert_eq!(all["artifacts"][0]["id"], one.id);
+    assert_eq!(all["artifacts"][0]["name"], "chart.png");
+    assert_eq!(all["artifacts"][0]["mime"], "image/png");
+    assert_eq!(all["artifacts"][0]["size"], 3);
+    assert_eq!(all["artifacts"][0]["version"], 1);
+    list(&server, &keys, &run, &json!({ "mine": true })).await.unwrap();
+    let listed: Vec<String> = fake
+        .seen()
+        .into_iter()
+        .filter(|one| one.method == "GET")
+        .map(|one| one.decoded_path())
+        .collect();
+    assert!(listed[0].contains("project_id=prj") && !listed[0].contains("agent_id"));
+    assert!(listed.iter().any(|path| path.contains("agent_id=scout")));
 }

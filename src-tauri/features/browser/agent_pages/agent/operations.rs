@@ -10,19 +10,6 @@ pub(super) async fn visual_browser(
     if observed["target"]["authentication"] == "required" {
         return Ok(observed);
     }
-    if let Some(captures) = crate::agents::cursor::task_visual(
-        app,
-        request
-            .input
-            .get("__mistyTaskId")
-            .and_then(Value::as_str)
-            .unwrap_or(""),
-    )
-    .await?
-    {
-        observed["displayCaptures"] = json!(captures);
-        return Ok(observed);
-    }
     let view = app
         .get_webview(&webview_label(id)?)
         .ok_or("browser_context_closed")?;

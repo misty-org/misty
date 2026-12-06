@@ -1,6 +1,5 @@
 import {
   Activity,
-  AudioLines,
   Clock,
   Coins,
   Cpu,
@@ -10,7 +9,6 @@ import {
   Globe,
   Keyboard,
   MessageSquareDot,
-  MousePointer2,
   Orbit,
   PanelLeft,
   PanelRight,
@@ -37,12 +35,10 @@ import {
   FolderStatus,
   openAgentsHub,
   RunTimeStatus,
-  TutorStatus,
   UnreadStatus,
   useChatStatuses,
 } from "@/features/agents";
 import { SpaceBarMenu, SpacePresence } from "@/features/spaces";
-import { CaptureBarStatus } from "@/features/voice";
 import { Button, StateMark } from "@misty/ui";
 import {
   MistyPanelButton,
@@ -126,20 +122,6 @@ export const bottomBarItems: Record<BottomBarItemId, BarItem> = {
     side: "start",
     Item: Browsing,
   },
-  tutor: {
-    label: "Cursor",
-    description: "While the agent on the cursor is on: listening, thinking or speaking.",
-    icon: MousePointer2,
-    side: "start",
-    Item: TutorStatus,
-  },
-  recording: {
-    label: "Recording",
-    description: "While a capture records: its time, and a stop button.",
-    icon: AudioLines,
-    side: "start",
-    Item: CaptureBarStatus,
-  },
   model: {
     label: "Chat model",
     description: "The model the focused chat uses.",
@@ -163,7 +145,7 @@ export const bottomBarItems: Record<BottomBarItemId, BarItem> = {
   },
   branch: {
     label: "Branch",
-    description: "The branch of the focused chat, with its uncommitted lines.",
+    description: "The branch the focused chat works on.",
     icon: GitBranch,
     side: "end",
     Item: forChat(BranchStatus),

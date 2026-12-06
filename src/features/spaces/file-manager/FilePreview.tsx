@@ -66,7 +66,6 @@ export function FilePreview({ item, compact = false }: { item: FileItem; compact
       placeholder={placeholder}
       text={head.status === "ready" ? head.text : undefined}
       compact={compact}
-      startAt={item.found?.atMs ? item.found.atMs / 1000 : undefined}
     />
   );
 }

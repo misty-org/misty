@@ -11,8 +11,8 @@ use crate::app::runtime::MistyRuntime;
 
 use super::bridge;
 use super::run_prompt::{
-    save_files, save_images, with_agent, with_attached_files, with_browser_hint, with_history,
-    with_project, with_teammates,
+    agent_note, history_note, kit_note, project_note, save_files, save_images, system_text,
+    turn_text, BROWSER_NOTE,
 };
 use super::{store, support};
 
@@ -93,26 +93,6 @@ fn kill(run_id: &str) {
     }
 }
 
-pub(crate) fn live_in(folder: &std::path::Path) -> Vec<String> {
-    live()
-        .iter()
-        .filter(|(_, run)| !run.warm && std::path::Path::new(&run.folder) == folder)
-        .map(|(id, _)| id.clone())
-        .collect()
-}
-
-pub(crate) fn end_warm_in(folder: &std::path::Path) {
-    let warm: Vec<String> = live()
-        .iter()
-        .filter(|(_, run)| run.warm && std::path::Path::new(&run.folder) == folder)
-        .map(|(id, _)| id.clone())
-        .collect();
-    for run in warm {
-        kill(&run);
-    }
-    super::warm::retire_in(folder);
-}
-
 pub fn stop_all() {
     let runs: Vec<(String, bool)> = live()
         .iter()
@@ -141,65 +121,11 @@ pub(crate) fn install(app: &AppHandle) -> Result<support::EngineState, String> {
     Ok(state)
 }
 
-pub(super) fn on_cursor(body: &Value) -> bool {
-    body["mode"].as_str() == Some("companion") && body["cursor"].as_bool() == Some(true)
-}
-
-fn tutor_voice(body: &Value) -> bool {
-    on_cursor(body)
-        || body["mode"].as_str() == Some("companion")
-            && body["conversation_id"]
-                .as_str()
-                .is_some_and(|id| id.starts_with("misty_tutor"))
-}
-
 static APP: std::sync::OnceLock<AppHandle> = std::sync::OnceLock::new();
-
-async fn project_thread_folder(
-    app: &AppHandle,
-    db: &database::store::Store,
-    facts: &RunFacts,
-    body: &Value,
-    conversation: &str,
-    companion_turn: bool,
-    named: String,
-) -> String {
-    if named.is_empty() || conversation.is_empty() || companion_turn {
-        return named;
-    }
-    let project = PathBuf::from(&named);
-    let linked = {
-        let (db, account, project) = (db.clone(), facts.account.clone(), project.clone());
-        tokio::task::spawn_blocking(move || {
-            !super::multirun::is_worktree(&db, &account, &project)
-                && store::is_linked(&db, &account, &project).unwrap_or(false)
-                && !super::chat_folder::is_scratch(&db, &project)
-        })
-        .await
-        .unwrap_or(false)
-    };
-    if !linked {
-        return named;
-    }
-    let misty_root = app.state::<MistyRuntime>().environment.misty_root();
-    super::multirun::thread_lane(
-        db,
-        &misty_root,
-        &facts.account,
-        body["engine"]["space"].as_str().unwrap_or(""),
-        &facts.agent_id,
-        conversation,
-        &project,
-        body["conversation_title"].as_str().unwrap_or(""),
-    )
-    .await
-    .map(|path| path.to_string_lossy().into_owned())
-    .unwrap_or(named)
-}
 
 pub(crate) async fn start(app: &AppHandle, run_id: String, body: Value) -> Result<(), String> {
     let run = run_id.clone();
-    let started = launch(app, run_id, body, false).await;
+    let started = launch(app, run_id, body).await;
     if started.is_err() {
         super::thread_turns::end(app, &run);
         super::agent_memory::after_turn(&run);
@@ -207,11 +133,7 @@ pub(crate) async fn start(app: &AppHandle, run_id: String, body: Value) -> Resul
     started
 }
 
-pub(crate) async fn warm_up(app: &AppHandle, run_id: String, body: Value) -> Result<(), String> {
-    launch(app, run_id, body, true).await
-}
-
-async fn launch(app: &AppHandle, run_id: String, body: Value, warming: bool) -> Result<(), String> {
+async fn launch(app: &AppHandle, run_id: String, body: Value) -> Result<(), String> {
     let engine = body["engine"]["id"]
         .as_str()
         .filter(|id| super::is_engine(id))
@@ -223,29 +145,13 @@ async fn launch(app: &AppHandle, run_id: String, body: Value, warming: bool) -> 
         eprintln!("[engines] updating {engine} before the run failed: {error}");
     }
     let facts = RunFacts::of_request(&run_id, &body);
-    let named = body["engine"]["folder"].as_str().unwrap_or("").to_string();
     let db = app.state::<MistyRuntime>().environment.store();
     let conversation = body["conversation_id"].as_str().unwrap_or("").to_string();
     let fresh = body["engine"]["fresh"].as_bool() == Some(true);
-    let companion_turn = body["mode"].as_str() == Some("companion");
-    let tutor_voice = tutor_voice(&body);
-    if warming && !(tutor_voice && engine == "claude") {
-        return Ok(());
-    }
-    let named = project_thread_folder(
-        app,
-        &db,
-        &facts,
-        &body,
-        &conversation,
-        companion_turn,
-        named,
-    )
-    .await;
-    let thread_folder = if conversation.is_empty() {
-        None
+    let agent = if body["agent_memory"].is_object() {
+        facts.agent_id.clone()
     } else {
-        super::project_clones::thread_worktree(&db, &facts.account, &conversation).await?
+        String::new()
     };
     let (folder, session) = {
         let (db, account, conversation, engine, run) = (
@@ -256,14 +162,9 @@ async fn launch(app: &AppHandle, run_id: String, body: Value, warming: bool) -> 
             run_id.clone(),
         );
         tokio::task::spawn_blocking(move || -> Result<_, String> {
-            let folder = match thread_folder {
-                Some(folder) => folder,
-                None => super::chat_folder::for_run(&db, &account, &conversation, &run, &named)?,
-            };
+            let folder = super::chat_folder::for_run(&db, &account, &conversation, &agent, &run)?;
             let folder_text = folder.to_string_lossy().into_owned();
-            let session = if companion_turn && !tutor_voice {
-                None
-            } else if fresh {
+            let session = if fresh {
                 let _ = store::forget_session(&db, &account, &conversation);
                 None
             } else {
@@ -274,33 +175,19 @@ async fn launch(app: &AppHandle, run_id: String, body: Value, warming: bool) -> 
         .await
         .map_err(|error| error.to_string())??
     };
-    let session = if warming {
-        if session.is_some() {
-            return Ok(());
-        }
-        let named = uuid::Uuid::new_v4().to_string();
-        let (db, account, conversation, engine, folder_text, kept) = (
-            db.clone(),
-            facts.account.clone(),
-            conversation.clone(),
-            engine.clone(),
-            folder.to_string_lossy().into_owned(),
-            named.clone(),
-        );
-        tokio::task::spawn_blocking(move || {
-            store::keep_session(&db, &account, &conversation, &engine, &folder_text, &kept)
-        })
-        .await
-        .map_err(|error| error.to_string())?
-        .map_err(|error| error.to_string())?;
-        super::warm_up::begin(&named);
-        Some(named)
-    } else {
-        session
-    };
     let folder_text = folder.to_string_lossy().into_owned();
     if !file_access::fs::is_dir(&folder) {
-        return Err("That folder isn't one of your projects on this computer.".into());
+        return Err("This chat's folder is gone.".into());
+    }
+    if facts.parent_run_id.is_empty() {
+        crate::project_repo::turns::begin(
+            &facts.account,
+            &conversation,
+            &run_id,
+            &folder,
+            &facts.agent_id,
+            &body["agent"],
+        )?;
     }
     let engine_impl = super::engine_by_id(&engine).ok_or("That engine has no adapter.")?;
     let permission = engine_modes::launch_for(engine_impl.as_ref(), &body)?;
@@ -311,45 +198,32 @@ async fn launch(app: &AppHandle, run_id: String, body: Value, warming: bool) -> 
             .filter(|value| !value.is_empty())
             .map(str::to_string)
     };
-    let companion = super::companion::companion_turn(&body, engine_impl.supports_images());
-    let images = [companion.images, save_images(&body["attachments"])].concat();
-    let prompt = with_browser_hint(
-        body["prompt"].as_str().unwrap_or(""),
-        body["browser"].as_bool() == Some(true),
+    let images = save_images(&body["attachments"]);
+    let typed = body["prompt"].as_str().unwrap_or("");
+    let prompt = turn_text(
+        typed,
+        &save_files(&body["attachments"], &run_id),
+        &body["engine"]["teammates"],
     );
-    let prompt = match companion.note {
-        Some(note) => format!("{prompt}\n\n{note}"),
-        None => prompt,
-    };
-    let prompt = match agent_runs::engine_teach_note(&body) {
-        Some(note) => format!("{prompt}\n\n{note}"),
-        None => prompt,
-    };
-    let prompt = with_attached_files(prompt, &save_files(&body["attachments"], &run_id));
-    let prompt = with_teammates(prompt, &body["engine"]["teammates"]);
-    let prompt = match &session {
-        Some(_) => prompt,
-        None => with_history(prompt, &body["history_turns"]),
-    };
-    let project = if conversation.is_empty() {
+    let fresh = session.is_none();
+    let branch = if conversation.is_empty() {
         None
     } else {
-        super::project_clones::chat_project(&db, &facts.account, &conversation)
+        crate::project_repo::branches::chat_branch(&db, &facts.account, &conversation)
     };
-    let branch = project
-        .as_ref()
-        .filter(|_| super::project_clones::has_own_git(&folder))
-        .map(|_| format!("misty/{conversation}"));
-    let prompt = with_project(
-        prompt,
-        project.as_ref(),
-        branch.as_deref(),
-        session.is_some(),
-    );
-    let prompt = with_agent(prompt, &body["agent"], session.is_some());
-    let prompt = super::run_prompt::with_kit(prompt, &body["agent_kit"], session.is_some());
     super::agent_memory::before_turn(app, &run_id, &body, &engine).await;
-    let prompt = super::agent_memory::with_memory(prompt, &body, &engine, session.is_some()).await;
+    let system = system_text([
+        agent_note(&body["agent"]),
+        kit_note(&body["agent_kit"]),
+        project_note(branch.as_ref(), body["project_name"].as_str().unwrap_or("")),
+        Some(BROWSER_NOTE.to_string()),
+        super::agent_memory::memory_note(&body, &engine, !fresh).await,
+        if fresh {
+            history_note(&body["history_turns"])
+        } else {
+            None
+        },
+    ]);
     let conversation_text = conversation.clone();
     live().insert(
         run_id.clone(),
@@ -360,16 +234,13 @@ async fn launch(app: &AppHandle, run_id: String, body: Value, warming: bool) -> 
             conversation: conversation.clone(),
             folder: folder_text.clone(),
             images: images.clone(),
-            parked: warming,
-            warm: warming,
+            parked: false,
+            warm: false,
         },
     );
-    if !warming {
-        bridge::open(&run_id, engine == "claude");
-        if facts.parent_run_id.is_empty() && !conversation_text.is_empty() {
-            super::thread_turns::begin(app, &run_id, &facts.account, &conversation_text, &folder)
-                .await;
-        }
+    bridge::open(&run_id, engine == "claude");
+    if facts.parent_run_id.is_empty() && !conversation_text.is_empty() {
+        super::thread_turns::begin(app, &run_id, &facts.account, &conversation_text, &folder).await;
     }
     let mcp_servers = super::mcp::servers_for(app, &run_id).await;
     let key: Vec<String> = ["browser", "computer_use"]
@@ -399,15 +270,12 @@ async fn launch(app: &AppHandle, run_id: String, body: Value, warming: bool) -> 
         allowed_tools,
         super::LaunchExtras {
             key,
-            warm: !companion_turn || tutor_voice,
+            warm: true,
+            system,
         },
     )
     .await;
     if let Err(error) = sent {
-        if warming {
-            live().remove(&run_id);
-            return Err(error);
-        }
         bridge::fail(&run_id, &error);
     }
     Ok(())

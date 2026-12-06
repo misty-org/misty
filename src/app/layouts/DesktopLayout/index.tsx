@@ -16,7 +16,6 @@ import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Outlet } from "react-router-dom";
 import { isTopEdgeDragPress } from "./window_chrome_drag";
 import { useDockingTransition } from "./use_docking_transition";
-import { DeferUntilIdle } from "./DeferUntilIdle";
 import { FramePacingOverlay } from "./FramePacingOverlay";
 import { AccountIsland } from "./AccountIsland";
 import { AppNoticePublisher } from "./RouteNotices";
@@ -41,26 +40,6 @@ import { WorkspaceCanvas } from "./WorkspaceCanvas";
 import { useSidebarPlaceColor } from "./sidebar_place_color";
 import { withWindowChrome } from "./docking_geometry";
 
-const CursorCompanionController = lazy(() =>
-  import("@/features/agents/tutor/cursor/CursorCompanionController").then((module) => ({
-    default: module.CursorCompanionController,
-  })),
-);
-const TutorTraySync = lazy(() =>
-  import("@/features/agents/tutor/cursor/tutor_tray").then((module) => ({
-    default: module.TutorTraySync,
-  })),
-);
-const DictationController = lazy(() =>
-  import("@/features/voice/DictationController").then((module) => ({
-    default: module.DictationController,
-  })),
-);
-const CapturePanel = lazy(() =>
-  import("@/features/voice/capture/CapturePanel").then((module) => ({
-    default: module.CapturePanel,
-  })),
-);
 const CallDock = lazy(() =>
   import("@/features/direct/calls/CallDock").then((module) => ({ default: module.CallDock })),
 );
@@ -246,31 +225,19 @@ export function DesktopLayout(props: { getRouteId: (pathname: string) => AppTab 
       >
         {!isAuthRoute ? <AppNoticePublisher /> : null}
 
-        <>
-          {isAuthRoute ? (
+        {isAuthRoute ? (
+          <Outlet />
+        ) : standaloneRouteTitle ? (
+          <StandaloneRouteSurface title={standaloneRouteTitle}>
             <Outlet />
-          ) : standaloneRouteTitle ? (
-            <StandaloneRouteSurface title={standaloneRouteTitle}>
-              <Outlet />
-            </StandaloneRouteSurface>
-          ) : (
-            <WorkspaceCanvas
-              windowsTitlebarControls={shouldShowWindowsControls}
-              tabPosition={docking.tabs}
-              stripAccount={stripAccount}
-            />
-          )}
-          {!isAuthRoute && user?.id ? (
-            <DeferUntilIdle>
-              <Suspense fallback={null}>
-                <CursorCompanionController key={user.id} accountId={user.id} />
-                <TutorTraySync />
-                <DictationController key={`dictation-${user.id}`} />
-                <CapturePanel key={`capture-${user.id}`} />
-              </Suspense>
-            </DeferUntilIdle>
-          ) : null}
-        </>
+          </StandaloneRouteSurface>
+        ) : (
+          <WorkspaceCanvas
+            windowsTitlebarControls={shouldShowWindowsControls}
+            tabPosition={docking.tabs}
+            stripAccount={stripAccount}
+          />
+        )}
       </Surface>
 
       <FramePacingOverlay enabled={!isAuthRoute && framePacingOverlayEnabled} />

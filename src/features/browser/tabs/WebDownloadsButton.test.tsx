@@ -97,3 +97,32 @@ it("says the list couldn't load and tries again", async () => {
   fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
   expect(await screen.findByText("back.pdf")).toBeTruthy();
 });
+
+it("pauses, resumes and stops a download in progress", async () => {
+  listed = [
+    download("big.iso", { state: "in_progress", received: 50, total: 100 }),
+    download("half.zip", { state: "paused", received: 10, total: 100 }),
+  ];
+  useWebDownloads.setState({ items: listed, loaded: true });
+  button();
+  fireEvent.click(await screen.findByRole("button", { name: /^Downloads/ }));
+  expect(screen.getByRole("progressbar", { name: "Downloading big.iso" })).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Pause download" }));
+  await waitFor(() =>
+    expect(invoke).toHaveBeenCalledWith("browser_download_pause", {
+      request: { id: "big.iso" },
+    }),
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Resume" }));
+  await waitFor(() =>
+    expect(invoke).toHaveBeenCalledWith("browser_download_resume", {
+      request: { id: "half.zip" },
+    }),
+  );
+  fireEvent.click(screen.getAllByRole("button", { name: "Stop download" })[0]!);
+  await waitFor(() =>
+    expect(invoke).toHaveBeenCalledWith("browser_download_stop", {
+      request: { id: "big.iso" },
+    }),
+  );
+});

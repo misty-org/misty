@@ -38,7 +38,7 @@ test("dev servers on different ports do not rewrite each other's dependency cach
   assert.deepEqual(configuration(5173), first);
 });
 
-test("the app dependency scan succeeds before a sketch is opened", { timeout: 60000 }, async () => {
+test("the app dependency scan readies React before the first navigation", { timeout: 60000 }, async () => {
   const cacheDir = await mkdtemp(join(tmpdir(), "misty-app-entry-test-"));
   try {
     const config = await resolveConfig(
@@ -51,7 +51,7 @@ test("the app dependency scan succeeds before a sketch is opened", { timeout: 60
       "serve",
     );
     const metadata = await optimizeDeps(config, true, true);
-    for (const dependency of ["react", "react-dom/client", "@excalidraw/excalidraw"]) {
+    for (const dependency of ["react", "react-dom/client"]) {
       assert.ok(metadata.optimized[dependency], `${dependency} must be ready before navigation`);
     }
   } finally {

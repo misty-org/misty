@@ -1,4 +1,4 @@
-export type ConversationMode = "act" | "plan" | "teach";
+export type ConversationMode = "act" | "plan";
 
 export type PermissionMode = string;
 

@@ -1,13 +1,10 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { useLocation } from "react-router-dom";
 import {
-  Captions,
-  CaptionsOff,
   EyeOff,
   Hand,
   Headphones,
   HeadphoneOff,
-  LogOut,
   Maximize,
   Mic,
   MicOff,
@@ -23,7 +20,6 @@ import {
   AvatarImage,
   Button,
   CallBar,
-  CallCaptions,
   CallControl,
   CallLeave,
   CallReactions,
@@ -37,7 +33,6 @@ import {
   ToolbarDivider,
   ZoomControl,
 } from "@misty/ui";
-import { AgentAvatar, useAgentScreen, useCallAgentDrop } from "@/features/agents";
 import { openSettings } from "@/features/settings";
 import { useMemberPicture, useSpaceCan } from "@/features/spaces";
 import { avatarOutline } from "@/shared/lib/avatar_decoration";
@@ -45,7 +40,6 @@ import { personTone } from "@/shared/lib/person_tone";
 import { personInitials } from "@/shared/lib/person_initials";
 import { OwnCallFace, useOwnCallName } from "./OwnCallFace";
 import { useCallSession } from "./call_session_store";
-import type { CallAgentView } from "./call_agents";
 import type { CallPerson, CallVideo } from "./use_live_kit_call";
 import { CallFullscreenFrame } from "./CallFullscreenFrame";
 import { DeviceChoices } from "./DeviceChoices";
@@ -82,52 +76,11 @@ function Face({ person, name }: { person: CallPerson; name: string }) {
   );
 }
 
-function AgentTile({
-  agent,
-  name,
-  onRemove,
-}: {
-  agent: CallAgentView;
-  name: string;
-  onRemove?: () => void;
-}) {
-  const page = useAgentScreen(agent.conversationId);
-  const busy = agent.state === "thinking" || agent.state === "working";
-  const shown = busy && page ? page : undefined;
-  return (
-    <CallTile
-      name={shown ? `${name}’s screen` : name}
-      speaking={agent.state === "speaking"}
-      muted={agent.state === "working"}
-      deafened={agent.state === "working"}
-      fit="contain"
-      picture={shown ? <img src={shown} alt="" draggable={false} /> : undefined}
-      face={
-        agent.profile ? (
-          <AgentAvatar agent={agent.profile} large />
-        ) : (
-          <Avatar size="xl" tone={personTone(agent.key)}>
-            <AvatarFallback>{personInitials(agent.name)}</AvatarFallback>
-          </Avatar>
-        )
-      }
-      actions={
-        onRemove ? (
-          <IconButton label={`Send ${agent.name} away`} onClick={onRemove}>
-            <LogOut />
-          </IconButton>
-        ) : undefined
-      }
-    />
-  );
-}
-
 const zoomLevels = [1, 1.5, 2, 3];
 
 export function CallStageView() {
   const where = useCallSession((state) => state.where);
   const controls = useCallSession((state) => state.controls);
-  const agent = useCallSession((state) => state.agent);
   const nameOf = useCallSession((state) => state.nameOf);
   const pinned = useCallSession((state) => state.pinned);
   const fullscreen = useCallSession((state) => state.fullscreen);
@@ -135,7 +88,6 @@ export function CallStageView() {
   const screenZoom = useCallSession((state) => state.screenZoom);
   const ownName = useOwnCallName();
   const live = Boolean(where?.live);
-  const withPeople = where?.kind !== "agent";
   const canShow = where?.canShow ?? true;
   const voiceSpaceId = where?.voiceSpaceId;
   const moderator = useSpaceCan(voiceSpaceId ?? "", "members.remove");
@@ -143,8 +95,6 @@ export function CallStageView() {
   const pickedNow = everyone.find((person) => person.id === pinned);
   const sharingNow = everyone.some((person) => !person.self && person.sharing);
   const ordered = useStableOrder(everyone, Boolean(pickedNow || sharingNow));
-  const stageRef = useRef<HTMLDivElement>(null);
-  useCallAgentDrop(stageRef);
   if (!controls) return null;
   const people = ordered;
   const { pin, setFullscreen, setDevicesOpen, setScreenZoom } = useCallSession.getState();
@@ -184,19 +134,6 @@ export function CallStageView() {
       }
     />
   );
-
-  const remove = agent?.remove;
-  const agentTile = (agent: CallAgentView) => {
-    const profile = agent.profile;
-    return (
-      <AgentTile
-        key={agent.key}
-        agent={agent}
-        name={agent.mine ? agent.name : `${agent.name}, ${nameOf(agent.owner)}’s agent`}
-        onRemove={profile && remove ? () => remove(profile.id) : undefined}
-      />
-    );
-  };
 
   const sharer = people.find((person) => !person.self && person.sharing);
   const picked = people.find((person) => person.id === pinned);
@@ -263,24 +200,10 @@ export function CallStageView() {
       : undefined;
 
   return (
-    <div ref={stageRef} className="flex min-h-0 flex-1 flex-col p-3">
+    <div className="flex min-h-0 flex-1 flex-col p-3">
       <CallStage focus={focus} dimmed={controls.reconnecting}>
         {rest.map((person) => tile(person, false))}
-        {(agent?.agents ?? []).map(agentTile)}
       </CallStage>
-      {controls.captionsOn ? (
-        <CallCaptions
-          lines={controls.captions.map((line) => ({
-            key: line.key,
-            name:
-              line.person === people.find((person) => person.self)?.id
-                ? ownName || nameOf(line.person)
-                : nameOf(line.person),
-            text: line.text,
-          }))}
-        />
-      ) : null}
-      {agent?.rows}
       <CallBar>
         <CallControl
           label={controls.micOn ? "Mute" : "Unmute"}
@@ -341,30 +264,16 @@ export function CallStageView() {
             </IconButton>
           </>
         ) : null}
-        {withPeople ? (
-          <>
-            <IconButton
-              label={controls.handUp ? "Lower hand" : "Raise hand"}
-              variant="secondary"
-              aria-pressed={controls.handUp}
-              disabled={!live}
-              onClick={controls.toggleHand}
-            >
-              <Hand />
-            </IconButton>
-            <CallReactions reactions={callReactions} onPick={controls.react} disabled={!live} />
-            <IconButton
-              label={controls.captionsOn ? "Turn captions off" : "Turn captions on"}
-              variant="secondary"
-              aria-pressed={controls.captionsOn}
-              disabled={!live}
-              onClick={controls.toggleCaptions}
-            >
-              {controls.captionsOn ? <Captions /> : <CaptionsOff />}
-            </IconButton>
-          </>
-        ) : null}
-        {agent?.trigger}
+        <IconButton
+          label={controls.handUp ? "Lower hand" : "Raise hand"}
+          variant="secondary"
+          aria-pressed={controls.handUp}
+          disabled={!live}
+          onClick={controls.toggleHand}
+        >
+          <Hand />
+        </IconButton>
+        <CallReactions reactions={callReactions} onPick={controls.react} disabled={!live} />
         <ToolbarDivider />
         {pictureInPicture ? (
           <IconButton label="Picture in picture" onClick={pictureInPicture}>
@@ -400,7 +309,6 @@ export function CallFullscreen() {
 export function CallMiniPlayer() {
   const where = useCallSession((state) => state.where);
   const controls = useCallSession((state) => state.controls);
-  const agent = useCallSession((state) => state.agent);
   const pinned = useCallSession((state) => state.pinned);
   const fullscreen = useCallSession((state) => state.fullscreen);
   const corner = useCallSession((state) => state.pipCorner);
@@ -410,11 +318,9 @@ export function CallMiniPlayer() {
   const other =
     controls.people.find((person) => !person.self && person.speaking) ??
     controls.people.find((person) => !person.self);
-  const agentShown = agent?.agents.find((each) => each.profile);
   const self = controls.people.find((person) => person.self);
   let face: ReactNode = null;
   if (other) face = <Face person={other} name={other.name} />;
-  else if (agentShown?.profile) face = <AgentAvatar agent={agentShown.profile} />;
   else if (self) face = <Face person={self} name={self.name} />;
   const picture = video ? (
     <TrackVideo track={video} self={false} />

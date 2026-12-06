@@ -1030,6 +1030,84 @@ const MIGRATIONS: &[&str] = &[
             OR (kind = 'conversation'
                 AND COALESCE(json_extract(document, '$.place'), '') = 'studio');
      DROP TABLE studio_chats;",
+    "DELETE FROM agent_chats
+         WHERE kind IN ('lesson', 'course', 'tutor_notebook', 'tutor_deck', 'tutor_guide',
+                        'tutor_job', 'tutor_index');
+     DELETE FROM settings_state
+         WHERE scope IN ('search:text-model', 'search:picture-model', 'search:captions-model',
+                         'speech:voice-model', 'permission:screen-capture',
+                         'permission:dictation-typing');",
+    "CREATE TABLE IF NOT EXISTS project_key_groups (
+         account TEXT NOT NULL,
+         project_id TEXT NOT NULL,
+         state BLOB NOT NULL,
+         keys BLOB NOT NULL,
+         cursor INTEGER NOT NULL DEFAULT 0,
+         updated_at INTEGER NOT NULL,
+         PRIMARY KEY (account, project_id)
+     ) WITHOUT ROWID;
+     CREATE TABLE IF NOT EXISTS project_trust_pins (
+         account TEXT PRIMARY KEY,
+         pins BLOB NOT NULL
+     ) WITHOUT ROWID;
+     CREATE TABLE IF NOT EXISTS project_repo_clones (
+         account TEXT NOT NULL,
+         project_id TEXT NOT NULL,
+         path TEXT NOT NULL,
+         cursor TEXT NOT NULL DEFAULT '{}',
+         PRIMARY KEY (account, project_id)
+     ) WITHOUT ROWID;",
+    "CREATE TABLE IF NOT EXISTS project_chat_branches (
+         account TEXT NOT NULL,
+         conversation TEXT NOT NULL,
+         project_id TEXT NOT NULL,
+         branch TEXT NOT NULL,
+         mode TEXT NOT NULL CHECK (mode IN ('direct', 'worktree')),
+         folder TEXT NOT NULL,
+         PRIMARY KEY (account, conversation)
+     ) WITHOUT ROWID;",
+    "CREATE TEMP TABLE old_chats AS
+         SELECT account, id FROM agent_chats c
+         WHERE kind = 'conversation'
+           AND NOT EXISTS (SELECT 1 FROM project_chat_branches b
+                           WHERE b.account = c.account AND b.conversation = c.id);
+     DELETE FROM agent_chat_messages
+         WHERE EXISTS (SELECT 1 FROM old_chats o
+                       WHERE o.account = agent_chat_messages.account
+                         AND o.id = agent_chat_messages.conversation);
+     DELETE FROM chat_recall
+         WHERE EXISTS (SELECT 1 FROM old_chats o
+                       WHERE o.account = chat_recall.account AND o.id = chat_recall.conversation);
+     DELETE FROM chat_recall_seen
+         WHERE EXISTS (SELECT 1 FROM old_chats o
+                       WHERE o.account = chat_recall_seen.account
+                         AND o.id = chat_recall_seen.conversation);
+     DELETE FROM engine_sessions
+         WHERE EXISTS (SELECT 1 FROM old_chats o
+                       WHERE o.account = engine_sessions.account
+                         AND o.id = engine_sessions.conversation_id);
+     DELETE FROM agent_chats
+         WHERE kind = 'collaboration'
+           AND EXISTS (SELECT 1 FROM old_chats o
+                       WHERE o.account = agent_chats.account AND o.id = agent_chats.id);
+     DELETE FROM agent_chats
+         WHERE kind = 'notebook'
+           AND EXISTS (SELECT 1 FROM old_chats o
+                       WHERE o.account = agent_chats.account
+                         AND 'conversation:' || o.id = agent_chats.id);
+     DELETE FROM agent_chats
+         WHERE kind = 'conversation'
+           AND EXISTS (SELECT 1 FROM old_chats o
+                       WHERE o.account = agent_chats.account AND o.id = agent_chats.id);
+     DROP TABLE old_chats;
+     DROP TABLE IF EXISTS chat_folders;
+     DROP TABLE IF EXISTS agent_folders;
+     DROP TABLE IF EXISTS project_clones;
+     DROP TABLE IF EXISTS chat_projects;
+     DROP TABLE IF EXISTS thread_work;
+     DROP TABLE IF EXISTS thread_outputs;
+     DROP TABLE IF EXISTS space_folders;
+     DROP TABLE IF EXISTS multirun_worktrees;",
 ];
 
 #[derive(Debug, Clone)]

@@ -179,16 +179,14 @@ fn finder_colors_follow_finder_s_numbers() {
 }
 
 #[test]
-fn a_backup_gathers_databases_but_skips_caches_and_staging() {
+fn a_backup_gathers_databases_but_skips_caches() {
     let root = scratch();
     let dir = root.path();
     for path in [
         "sources.db",
         "src_1/source.db",
-        "src_1/meaning.db",
         "cache/thumbs.db",
         "content/index.db",
-        "meaning-staging/a.db",
         "src_1/notes.txt",
     ] {
         write(&dir.join(path), "x");
@@ -203,7 +201,6 @@ fn a_backup_gathers_databases_but_skips_caches_and_staging() {
         names,
         vec![
             "sources/sources.db",
-            "sources/src_1/meaning.db",
             "sources/src_1/source.db",
         ]
     );

@@ -2,13 +2,19 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   fileIndex: vi.fn(),
-  loadProjects: vi.fn(),
+  folders: [] as string[],
   openFile: vi.fn(),
 }));
 
 vi.mock("./files_api", () => ({ filesAPI: { fileIndex: mocks.fileIndex } }));
 vi.mock("@/features/agents/shared-folders/chat_folder", () => ({
-  useChatFolders: { getState: () => ({ loadProjects: mocks.loadProjects }) },
+  useChatFolders: {
+    getState: () => ({
+      byConversation: Object.fromEntries(
+        mocks.folders.map((path, index) => [`c${index}`, { path, kind: "branch" }]),
+      ),
+    }),
+  },
 }));
 vi.mock("./files_store", () => ({
   joinPath: (a: string, b: string) => `${a}/${b}`,
@@ -25,14 +31,14 @@ const byName = (query: string) => (name: string) =>
 beforeEach(() => {
   useFileIndex.setState({ byRoot: {} });
   mocks.fileIndex.mockReset();
-  mocks.loadProjects.mockReset();
+  mocks.folders = [];
   mocks.openFile.mockReset();
 });
 afterEach(() => vi.useRealTimers());
 
 describe("searchFolderFiles", () => {
   it("searches every lent folder's files, best match first, skipping folders", async () => {
-    mocks.loadProjects.mockResolvedValue([{ path: "/a" }, { path: "/b" }]);
+    mocks.folders = ["/a", "/b"];
     mocks.fileIndex.mockImplementation(async (root: string) =>
       root === "/a"
         ? [
@@ -48,7 +54,7 @@ describe("searchFolderFiles", () => {
   });
 
   it("keeps to the limit and uses an index that is already loaded", async () => {
-    mocks.loadProjects.mockResolvedValue([{ path: "/a" }]);
+    mocks.folders = ["/a"];
     useFileIndex.setState({
       byRoot: {
         "/a": {
@@ -72,7 +78,7 @@ describe("searchFolderFiles", () => {
 
   it("gives up waiting on a slow index with what it has", async () => {
     vi.useFakeTimers();
-    mocks.loadProjects.mockResolvedValue([{ path: "/slow" }]);
+    mocks.folders = ["/slow"];
     mocks.fileIndex.mockReturnValue(new Promise(() => undefined));
     const pending = searchFolderFiles(() => 1);
     await vi.advanceTimersByTimeAsync(2600);

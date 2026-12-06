@@ -6,21 +6,14 @@ use crate::document_ids::DocumentIds;
 use crate::js_json::JsValue;
 use crate::ledger::{ledger_from_prompt, Ledger};
 use crate::runtime_errors::{classify_runtime_error, RuntimeError};
-use crate::teach_turn::run_teach_turn;
 
 use super::{
     agent_run::{FinishState, RunShared},
     context::SpaceTaskContext,
     deps::RunDeps,
-    space_task_agent::RunResult,
     state::restored_ledger,
     store::{StoredRun, STORE_VERSION},
 };
-
-pub(crate) enum RunStart {
-    Agent(Arc<RunShared>),
-    Done(RunResult),
-}
 
 pub(crate) fn identity_of(stored: &StoredRun) -> RuntimeIdentity {
     RuntimeIdentity {
@@ -85,7 +78,7 @@ fn shared_of(
 pub(crate) async fn start_run(
     deps: Arc<RunDeps>,
     stored: &mut StoredRun,
-) -> Result<RunStart, RuntimeError> {
+) -> Result<Arc<RunShared>, RuntimeError> {
     let identity = identity_of(stored);
     let context = match stored.context.as_deref().and_then(JsValue::parse) {
         Some(saved) => saved,
@@ -121,30 +114,5 @@ pub(crate) async fn start_run(
         }
     };
     let context = SpaceTaskContext::from_json(context);
-    let shared = shared_of(deps, identity, context, stored)?;
-    if !shared.context.teach {
-        return Ok(RunStart::Agent(shared));
-    }
-    match run_teach_turn(&shared).await {
-        Ok(completion) => {
-            shared.finish_run(&completion).await?;
-            Ok(RunStart::Done(RunResult {
-                incomplete: completion.status != "success",
-                text: completion.text,
-                steps: 1,
-            }))
-        }
-        Err(error) => {
-            let failure = classify_runtime_error(&error);
-            shared
-                .finish_run(&HarnessCompletion::ended(
-                    "failed",
-                    "",
-                    failure.code,
-                    failure.message,
-                ))
-                .await?;
-            Err(RuntimeError::named("FatalError", failure.message))
-        }
-    }
+    shared_of(deps, identity, context, stored)
 }

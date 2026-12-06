@@ -188,6 +188,9 @@ impl Caller {
         if let Some(memory) = super::agent_memory::instructions(&self.run_id) {
             base = format!("{base} {memory}");
         }
+        if let Some(mail) = super::agent_mailbox::instructions(&self.run_id) {
+            base = format!("{base} {mail}");
+        }
         if let Some(artifacts) = crate::artifacts::tools::instructions(&self.run_id) {
             base = format!("{base} {artifacts}");
         }
@@ -261,9 +264,10 @@ async fn call_tool(app: &AppHandle, caller: &Caller, params: &Value) -> Value {
             .environment
             .store();
         let memory_space =
-            super::agent_memory::place_in(&caller.run_id, &body).map(|place| place.space);
+            super::agent_memory::place_in(&caller.run_id, &body).map(|place| place.project);
         if let Some(space) = &memory_space {
             super::agent_memory::index::fresh(&store, space, &agent).await;
+            super::agent_memory::index::fresh(&store, space, "").await;
         }
         let found = tokio::task::spawn_blocking(move || {
             super::recall::search(
@@ -340,6 +344,7 @@ async fn call_tool(app: &AppHandle, caller: &Caller, params: &Value) -> Value {
         super::bridge::note_mcp_call(wire, &format!("mcp__misty__{name}"), &params["arguments"]);
     }
     if let Some(internal) = super::agent_memory::internal_name(&caller.run_id, name)
+        .or_else(|| super::agent_mailbox::internal_name(&caller.run_id, name))
         .or_else(|| crate::artifacts::tools::internal_name(&caller.run_id, name))
     {
         let host = AppToolHost { app: app.clone() };
@@ -464,6 +469,7 @@ async fn tools_for(app: &AppHandle, caller: &Caller) -> Vec<Value> {
     }
     tools.push(super::recall::tool());
     tools.extend(super::agent_memory::offered(&caller.run_id));
+    tools.extend(super::agent_mailbox::offered(&caller.run_id));
     tools.extend(crate::artifacts::tools::offered(&caller.run_id));
     tools.extend(super::app_gateway::tools());
     tools

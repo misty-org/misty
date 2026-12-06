@@ -10,12 +10,9 @@
 // stays inside the repository.
 
 mod local;
-mod multirun;
-mod pull_request;
+mod program;
 mod remote;
 mod repo;
-mod repo_issues;
-mod repo_pull_requests;
 #[cfg(test)]
 mod tests_ported;
 mod tree;
@@ -23,12 +20,8 @@ mod tree;
 use std::path::{Path, PathBuf};
 
 pub use local::*;
-pub use multirun::FileChange;
-pub(crate) use multirun::{changes_since, run};
-pub use pull_request::*;
+pub(crate) use program::run;
 pub use remote::*;
-pub use repo_issues::*;
-pub use repo_pull_requests::*;
 
 use super::{linked_path, person_window};
 

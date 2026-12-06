@@ -15,17 +15,5 @@ identifier = "permission-page-reader"
 description = "The page it's handed, with no network or files. See browser/page_text/host/unix.rs."
 
 [[permission]]
-identifier = "permission-speech-helper"
-description = "Speech models and recordings on this computer, with no network or other programs. See voice/speech.rs."
-
-[[permission]]
-identifier = "permission-screen-capture"
-description = "Capture the screen for the cursor companion. Off until first use."
-
-[[permission]]
 identifier = "permission-desktop-control"
 description = "Control other apps on Windows. Off until first use."
-
-[[permission]]
-identifier = "permission-dictation-typing"
-description = "Type dictated text into other apps. Off until first use."

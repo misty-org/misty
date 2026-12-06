@@ -159,6 +159,7 @@ async fn turn_inner(
         None => {
             let mut spawned = spawn_piped_acp(command, &core.engine_id, &req.workspace)?;
             spawned.acp.reports_as = Some(core.engine_id.clone());
+            spawned.acp.reports_in = Some(req.workspace.clone());
             core.registry
                 .set_stdin(&core.run_id, Arc::clone(&spawned.acp.stdin));
             let (session_id, effort) = match handshake(&mut spawned.acp, core, req, killed).await {
@@ -225,7 +226,13 @@ async fn handshake(
     let servers = crate::engines::gate::acp_mcp_servers(req, &agent);
     let (session_id, effort) = match core.engine_id.as_str() {
         "agy" => super::agy::attach_session(acp, req, servers, killed).await?,
-        _ => (attach_session(acp, req, servers, killed).await?, None),
+        engine => {
+            let rules = req.system.as_deref().filter(|_| engine == "grok");
+            (
+                attach_session(acp, req, servers, rules, killed).await?,
+                None,
+            )
+        }
     };
     Ok((session_id, effort))
 }
@@ -371,6 +378,7 @@ async fn attach_session(
     acp: &mut AcpProcess,
     req: &SendRequest,
     servers: Value,
+    rules: Option<&str>,
     killed: &AtomicBool,
 ) -> Result<String, String> {
     let cwd = req.workspace.to_string_lossy().to_string();
@@ -398,9 +406,13 @@ async fn attach_session(
     let session_result = match loaded {
         Some(result) => result,
         None => {
+            let mut params = json!({ "cwd": cwd, "mcpServers": servers });
+            if let Some(rules) = rules {
+                params["_meta"] = json!({ "rules": rules });
+            }
             acp.routed(
                 "session/new",
-                json!({ "cwd": cwd, "mcpServers": servers }),
+                params,
                 SESSION_NEW_TIMEOUT,
                 killed,
                 None,

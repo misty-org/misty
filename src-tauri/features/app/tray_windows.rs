@@ -24,27 +24,6 @@ pub(super) fn to_main_window(app: &AppHandle<Wry>, event: &str, payload: impl Se
     }
 }
 
-pub(crate) fn tutor_toggle(app: &AppHandle<Wry>) {
-    tutor_to_main_window(app, TUTOR_TOGGLE_EVENT);
-}
-
-pub(crate) fn tutor_settings(app: &AppHandle<Wry>) {
-    let _ = show_main_window(app);
-    tutor_to_main_window(app, TUTOR_SETTINGS_EVENT);
-}
-
-pub(super) fn tutor_to_main_window(app: &AppHandle<Wry>, event: &str) {
-    let label = crate::browser::app_windows::primary_label(app);
-    match label {
-        Some(label) => {
-            let _ = app.emit_to(label.as_str(), event, ());
-        }
-        None => {
-            let _ = show_main_window(app);
-        }
-    }
-}
-
 pub(crate) fn show_main_window<R: Runtime>(app: &AppHandle<R>) -> Result<(), String> {
     if !crate::app::macos_window_effects::mac_rounded_corners::main_window_ready() {
         return Ok(());

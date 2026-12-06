@@ -43,39 +43,6 @@ pub async fn agents_prepare_scoped_document<R: tauri::Runtime>(
         .map_err(crate::app::error::APIError::Message)
 }
 
-#[tauri::command]
-pub async fn tutor_pick_sources(webview: tauri::Webview) -> APIResult<Vec<PreparedAgentDocument>> {
-    if !crate::browser::app_windows::is_person_window(webview.label()) {
-        return Err(crate::app::error::APIError::Message(
-            "Only Misty's own windows can add sources.".into(),
-        ));
-    }
-    let pick = crate::files::pick::Pick::file("Add sources")
-        .many()
-        .accept(&[
-            "pdf", "docx", "pptx", "xlsx", "txt", "md", "markdown", "csv", "json", "html",
-        ]);
-    let files = crate::files::pick::pick(&webview, pick)
-        .await
-        .map_err(crate::app::error::APIError::Message)?;
-    let mut prepared = Vec::new();
-    for path in files.into_iter().take(20) {
-        file_access::allow_picked_file(&path, file_access::Access::Read);
-        let too_big = file_access::fs::metadata(&path)
-            .map(|meta| meta.len() > documents::MAX_AGENT_DOCUMENT_BYTES)
-            .unwrap_or(true);
-        if too_big {
-            continue;
-        }
-        if let Ok(document) =
-            documents::prepare_document(path, crate::app::workers::read_document).await
-        {
-            prepared.push(document);
-        }
-    }
-    Ok(prepared)
-}
-
 #[cfg(test)]
 #[path = "commands_tests.rs"]
 mod tests;
@@ -117,32 +84,6 @@ pub(crate) use crate::agents::connected_apps::direct::views::{
     __tauri_command_name_apps_view_call, __tauri_command_name_apps_view_open,
     __tauri_command_name_apps_view_read, apps_view_call, apps_view_open, apps_view_read,
 };
-#[cfg(any(target_os = "macos", windows))]
-pub(crate) use crate::agents::cursor::{
-    __cmd__cursor_companion_ask_close, __cmd__cursor_companion_ask_dismiss,
-    __cmd__cursor_companion_ask_open, __cmd__cursor_companion_ask_part,
-    __cmd__cursor_companion_ask_shot, __cmd__cursor_companion_bind_task,
-    __cmd__cursor_companion_capture, __cmd__cursor_companion_capture_region,
-    __cmd__cursor_companion_configure, __cmd__cursor_companion_hit,
-    __cmd__cursor_companion_interrupt, __cmd__cursor_companion_present,
-    __cmd__cursor_companion_snap, __cmd__cursor_companion_snapshot, __cmd__cursor_companion_trail,
-    __cmd__cursor_companion_watch_clicks, __tauri_command_name_cursor_companion_ask_close,
-    __tauri_command_name_cursor_companion_ask_dismiss,
-    __tauri_command_name_cursor_companion_ask_open, __tauri_command_name_cursor_companion_ask_part,
-    __tauri_command_name_cursor_companion_ask_shot,
-    __tauri_command_name_cursor_companion_bind_task, __tauri_command_name_cursor_companion_capture,
-    __tauri_command_name_cursor_companion_capture_region,
-    __tauri_command_name_cursor_companion_configure, __tauri_command_name_cursor_companion_hit,
-    __tauri_command_name_cursor_companion_interrupt, __tauri_command_name_cursor_companion_present,
-    __tauri_command_name_cursor_companion_snap, __tauri_command_name_cursor_companion_snapshot,
-    __tauri_command_name_cursor_companion_trail,
-    __tauri_command_name_cursor_companion_watch_clicks, cursor_companion_ask_close,
-    cursor_companion_ask_dismiss, cursor_companion_ask_open, cursor_companion_ask_part,
-    cursor_companion_ask_shot, cursor_companion_bind_task, cursor_companion_capture,
-    cursor_companion_capture_region, cursor_companion_configure, cursor_companion_hit,
-    cursor_companion_interrupt, cursor_companion_present, cursor_companion_snap,
-    cursor_companion_snapshot, cursor_companion_trail, cursor_companion_watch_clicks,
-};
 #[cfg(windows)]
 pub(crate) use crate::agents::desktop_control::windows::overlays::{
     __cmd__agent_desktop_island_press, __cmd__agent_desktop_overlay_state,
@@ -164,13 +105,6 @@ pub(crate) use crate::agents::run_control::browser_log::{
     __tauri_command_name_agent_browser_log_record, agent_browser_log, agent_browser_log_picture,
     agent_browser_log_record,
 };
-pub(crate) use crate::agents::run_control::calls::{
-    __cmd__tutor_overview_audio, __cmd__tutor_overview_delete, __cmd__tutor_overview_make,
-    __cmd__tutor_transcribe_sources, __tauri_command_name_tutor_overview_audio,
-    __tauri_command_name_tutor_overview_delete, __tauri_command_name_tutor_overview_make,
-    __tauri_command_name_tutor_transcribe_sources, tutor_overview_audio, tutor_overview_delete,
-    tutor_overview_make, tutor_transcribe_sources,
-};
 pub(crate) use crate::agents::run_control::host_lookup::{
     __cmd__agent_host_missing, __tauri_command_name_agent_host_missing, agent_host_missing,
 };
@@ -178,14 +112,14 @@ pub(crate) use crate::agents::run_control::local_runs::{
     __cmd__agent_run_cancel, __cmd__agent_run_contexts, __cmd__agent_run_end_proposal,
     __cmd__agent_run_follow, __cmd__agent_run_pause, __cmd__agent_run_publish,
     __cmd__agent_run_receipts, __cmd__agent_run_start, __cmd__agent_run_steer,
-    __cmd__agent_run_warm_up, __tauri_command_name_agent_run_cancel,
+    __tauri_command_name_agent_run_cancel,
     __tauri_command_name_agent_run_contexts, __tauri_command_name_agent_run_end_proposal,
     __tauri_command_name_agent_run_follow, __tauri_command_name_agent_run_pause,
     __tauri_command_name_agent_run_publish, __tauri_command_name_agent_run_receipts,
     __tauri_command_name_agent_run_start, __tauri_command_name_agent_run_steer,
-    __tauri_command_name_agent_run_warm_up, agent_run_cancel, agent_run_contexts,
+    agent_run_cancel, agent_run_contexts,
     agent_run_end_proposal, agent_run_follow, agent_run_pause, agent_run_publish,
-    agent_run_receipts, agent_run_start, agent_run_steer, agent_run_warm_up,
+    agent_run_receipts, agent_run_start, agent_run_steer,
 };
 pub(crate) use crate::agents::run_control::local_tools::{
     __cmd__agent_tool_finish, __cmd__agent_tool_host_ready, __tauri_command_name_agent_tool_finish,

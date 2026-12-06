@@ -35,5 +35,3 @@ export const usePersonalAgentsStore = Object.assign(
 );
 
 export const useAgentAccountId = () => "acct";
-export const useProjectFolders = () => [{ path: "/Users/me/code/site" }];
-export const folderName = (path: string) => path.split("/").pop() ?? path;

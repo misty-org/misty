@@ -2,7 +2,6 @@ import { Archive, Download, Pencil, Plus, Trash2, Upload } from "lucide-react";
 import { useState } from "react";
 import {
   Button,
-  Checkbox,
   ChoiceTile,
   FramedBar,
   Input,
@@ -22,7 +21,7 @@ import {
 } from "@misty/ui";
 import { tasksAPI } from "./tasks_api";
 import { fieldIcons } from "./TaskFieldValue";
-import { PersonOrAgentFace, type TaskPeople } from "./TaskFace";
+import { type TaskPeople } from "./TaskFace";
 import {
   defaultColumns,
   type ColumnKind,
@@ -35,6 +34,7 @@ import { exportTasks, importTasks } from "./project_transfer";
 import { failed } from "./task_errors";
 import { FieldDialog, fieldKindNames } from "./ProjectFieldDialog";
 import { ProjectColumnsSection } from "./ProjectColumnsSection";
+import { ProjectMembersSection } from "./ProjectMembersSection";
 
 function SavedInput({
   label,
@@ -210,81 +210,9 @@ export function ProjectSettings({
                 }
               />
             </SettingsRow>
-            <SettingsRow label="GitHub repository">
-              <Text size="control" tone="muted">
-                {project.github_repo || "None"}
-              </Text>
-            </SettingsRow>
-            {project.github_repo ? (
-              <SettingsRow
-                label="Keep issues in step"
-                description="Issues become tasks and tasks become issues, with their titles, descriptions, labels, state and comments, through the gh of whoever has Projects open."
-              >
-                <Switch
-                  aria-label="Keep issues in step"
-                  disabled={!manage}
-                  checked={setup?.issue_sync ?? false}
-                  onCheckedChange={(issue_sync) =>
-                    void update({ issue_sync }).catch(() => undefined)
-                  }
-                />
-              </SettingsRow>
-            ) : null}
           </SettingsSection>
 
-          <SettingsSection title="Access">
-            <SettingsRow
-              label="Who can see it"
-              description="The Space's owner and whoever may manage tasks always can. Tasks come off anyone who can't."
-            >
-              <OptionSelect
-                value={setup?.access ?? "everyone"}
-                disabled={!manage}
-                onValueChange={(value) =>
-                  void update(
-                    value === "picked"
-                      ? { access: "picked", members: setup?.members?.length ? setup.members : [me] }
-                      : { access: "everyone" },
-                  ).catch(() => undefined)
-                }
-                options={[
-                  { value: "everyone", label: "Everyone in the Space" },
-                  { value: "picked", label: "Only people picked" },
-                ]}
-              />
-            </SettingsRow>
-            {setup?.access === "picked"
-              ? people.members.map((member) => {
-                  const picked = (setup.members ?? []).includes(member.user_id);
-                  return (
-                    <SettingsRow
-                      key={member.user_id}
-                      sub
-                      label={member.user_id === me ? `${member.name} (you)` : member.name}
-                    >
-                      <span className="flex items-center gap-3">
-                        <PersonOrAgentFace userId={member.user_id} people={people} size="xs" />
-                        <Checkbox
-                          aria-label={`${member.name} can see it`}
-                          checked={picked}
-                          disabled={!manage || member.user_id === me}
-                          onCheckedChange={(on) => {
-                            const now = setup.members ?? [];
-                            void update({
-                              access: "picked",
-                              members:
-                                on === true
-                                  ? [...now, member.user_id]
-                                  : now.filter((id) => id !== member.user_id),
-                            }).catch(() => undefined);
-                          }}
-                        />
-                      </span>
-                    </SettingsRow>
-                  );
-                })
-              : null}
-          </SettingsSection>
+          <ProjectMembersSection spaceId={spaceId} project={project} people={people} me={me} />
 
           <ProjectColumnsSection columns={columns} manage={manage} onSave={saveColumns} />
 
@@ -331,20 +259,19 @@ export function ProjectSettings({
           </SettingsSection>
 
           <SettingsSection title="Automations">
-            {(["pr_opened", "pr_merged"] as const).map((event) => (
+            {(["branch_opened", "branch_merged"] as const).map((event) => (
               <SettingsRow
                 key={event}
-                label={event === "pr_opened" ? "Pull request opened" : "Pull request merged"}
-                description={
-                  project.github_repo
-                    ? undefined
-                    : "Link a repository to move tasks with its pull requests."
+                label={
+                  event === "branch_opened"
+                    ? "A branch names the task"
+                    : "Its branch is merged into main"
                 }
-                disabled={!project.github_repo || !manage}
+                disabled={!manage}
               >
                 <OptionSelect
                   value={rules.find((rule) => rule.event === event)?.column_id ?? ""}
-                  disabled={!project.github_repo || !manage}
+                  disabled={!manage}
                   onValueChange={(picked) =>
                     void (async () => {
                       let columnId = picked;

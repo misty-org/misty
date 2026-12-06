@@ -184,13 +184,31 @@ pub async fn project_git_owners(
     blocking(move || Ok(folder_owners_blocking(checked))).await
 }
 
+pub(crate) fn github_owner_repo(url: &str) -> Option<String> {
+    let path = if let Some(rest) = url.strip_prefix("git@github.com:") {
+        rest
+    } else {
+        url.strip_prefix("https://github.com/")
+            .or_else(|| url.strip_prefix("http://github.com/"))
+            .or_else(|| url.strip_prefix("ssh://git@github.com/"))?
+    };
+    let path = path.trim_end_matches('/').trim_end_matches(".git");
+    let mut parts = path.split('/');
+    let owner = parts.next().filter(|s| !s.is_empty())?;
+    let repo = parts.next().filter(|s| !s.is_empty())?;
+    if parts.next().is_some() {
+        return None;
+    }
+    Some(format!("{owner}/{repo}"))
+}
+
 fn folder_owners_blocking(folders: Vec<(String, std::path::PathBuf)>) -> Vec<FolderOwner> {
     folders
         .into_iter()
         .filter_map(|(folder, path)| {
             let repo = git2::Repository::discover(&path).ok()?;
             let url = repo.find_remote("origin").ok()?.url()?.to_string();
-            let slug = crate::project::worktrees::github_owner_repo(&url)?;
+            let slug = github_owner_repo(&url)?;
             let login = slug.split('/').next()?.to_string();
             Some(FolderOwner {
                 path: folder,

@@ -46,7 +46,7 @@ impl ServerError {
         let parsed: Option<Value> = serde_json::from_slice(body).ok();
         let code = parsed
             .as_ref()
-            .and_then(|value| value["error"].as_str())
+            .and_then(|value| value["error"].as_str().or_else(|| value["code"].as_str()))
             .unwrap_or("")
             .to_owned();
         let message = match (status, code.as_str()) {
@@ -79,12 +79,18 @@ impl From<ServerError> for String {
     }
 }
 
+enum Outgoing {
+    Json(Value),
+    File(std::path::PathBuf, u64),
+}
+
 pub(crate) struct Answer {
     pub status: u16,
     pub location: Option<String>,
     pub body: Vec<u8>,
 }
 
+#[derive(Clone)]
 pub(crate) struct Server {
     base: url::Url,
     account: String,
@@ -112,6 +118,10 @@ impl Server {
         &self.base
     }
 
+    pub(crate) fn account(&self) -> &str {
+        &self.account
+    }
+
     fn url(&self, path: &str) -> Result<url::Url, ServerError> {
         let joined = format!("{}{}", self.base.as_str().trim_end_matches('/'), path);
         url::Url::parse(&joined).map_err(|_| ServerError::new(0, "bad_path", "A bad address."))
@@ -132,6 +142,31 @@ impl Server {
         method: Method,
         path: &str,
         body: Option<Value>,
+    ) -> Result<Answer, ServerError> {
+        self.request_with(method, path, body.map(Outgoing::Json)).await
+    }
+
+    pub(crate) async fn put_own_file(&self, path: &str, file: &Path) -> Result<(), ServerError> {
+        let length = file_access::fs::metadata(file).map_err(io_error)?.len();
+        let answer = self
+            .request_with(
+                Method::PUT,
+                path,
+                Some(Outgoing::File(file.to_path_buf(), length)),
+            )
+            .await?;
+        if (200..300).contains(&answer.status) {
+            Ok(())
+        } else {
+            Err(ServerError::of_answer(answer.status, &answer.body))
+        }
+    }
+
+    async fn request_with(
+        &self,
+        method: Method,
+        path: &str,
+        body: Option<Outgoing>,
     ) -> Result<Answer, ServerError> {
         let url = self.url(path)?;
         let client = session::current(&self.base).map_err(|_| ServerError::signed_out())?;
@@ -158,10 +193,23 @@ impl Server {
                 .header(session::TOKEN_TRANSPORT.0, session::TOKEN_TRANSPORT.1)
                 .header("X-Misty-CSRF", "1")
                 .header("X-Misty-App-Version", env!("CARGO_PKG_VERSION"));
-            if let Some(body) = &body {
-                builder = builder
-                    .header(CONTENT_TYPE, "application/json")
-                    .body(body.to_string());
+            match &body {
+                Some(Outgoing::Json(body)) => {
+                    builder = builder
+                        .header(CONTENT_TYPE, "application/json")
+                        .body(body.to_string());
+                }
+                Some(Outgoing::File(file, length)) => {
+                    builder = builder
+                        .header(CONTENT_TYPE, "application/octet-stream")
+                        .header(CONTENT_LENGTH, length.to_string())
+                        .body(reqwest::Body::wrap_stream(file_stream(
+                            file.clone(),
+                            0,
+                            *length,
+                        )));
+                }
+                None => {}
             }
             let response = builder.send().await.map_err(|_| ServerError::offline())?;
             match client.capture(&self.base, response.headers()) {

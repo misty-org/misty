@@ -7,7 +7,7 @@ import type { MistyActivityEntry } from "@/features/agents/conversations/state/a
 import { useAgentAccountId } from "@/features/agents/personal/agent_account";
 import { usePersonalAgentsStore } from "@/features/agents/personal/personal_agents_store";
 import { watchAllRunEvents } from "@/features/agents/runs/local-run/local_run_events";
-import { useProjectFolders } from "@/features/agents/shared-folders/chat_folder";
+import { useChatFolders } from "@/features/agents/shared-folders/chat_folder";
 import { doingOf, stepsOf, wordsOf } from "./doing";
 import { claimedFiles, followRunWork, type RunWork, useRunWork } from "./run_work";
 
@@ -103,8 +103,11 @@ export function useAgentsNow(): {
   const entries = activity.data ?? (activity.loading ? null : []);
   const { reload: reloadActivity } = activity;
   const runs = useRunWork((state) => state.runs);
-  const projects = useProjectFolders();
-  const folders = useMemo(() => projects?.map((project) => project.path), [projects]);
+  const chatFolders = useChatFolders((state) => state.byConversation);
+  const folders = useMemo(
+    () => [...new Set(Object.values(chatFolders).filter((folder) => folder.kind === "branch").map((folder) => folder.path))],
+    [chatFolders],
+  );
   const [minute, setMinute] = useState(0);
   useEffect(() => {
     const timer = window.setInterval(() => setMinute((value) => value + 1), 60_000);

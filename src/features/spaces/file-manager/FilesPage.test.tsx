@@ -46,7 +46,7 @@ const folders: Record<string, FileEntry[]> = {
 beforeEach(() => {
   resetNative();
   useTransfers.setState({ byId: {}, order: [], paused: false });
-  answer("files_grant_status", true);
+  answer("files_grant_status", "on");
   answer("files_places", { home: "/Users/me", downloads: "/Users/me/Downloads", drives: [] });
   answer("files_tags", [{ name: "Red", color: 6 }]);
   answer("sources_tag_names", []);
@@ -79,7 +79,6 @@ beforeEach(() => {
   answer("files_versions", []);
   answer("files_agent_changes", []);
   answer("files_apps_for", [{ name: "TextEdit", path: "/Apps/TextEdit.app", isDefault: true }]);
-  answer("models_list", []);
 });
 afterEach(cleanup);
 
@@ -105,12 +104,21 @@ async function openHome() {
 
 describe("FilesPage", () => {
   it("asks for access to the disk before showing it", async () => {
-    answer("files_grant_status", false);
-    answer("files_grant", true);
+    answer("files_grant_status", "off");
+    answer("files_grant", "on");
     page();
     fireEvent.click(await screen.findByRole("button", { name: "Allow access" }));
     await waitFor(() => expect(sent("files_grant")).toHaveLength(1));
     expect((await screen.findAllByText("notes.txt")).length).toBeGreaterThan(0);
+  });
+
+  it("sends the person to Full Disk Access when the system decides", async () => {
+    answer("files_grant_status", "system");
+    page();
+    expect(await screen.findByText("Turn on Full Disk Access for Misty")).toBeTruthy();
+    answer("files_grant", "system");
+    fireEvent.click(screen.getByRole("button", { name: "Open System Settings" }));
+    await waitFor(() => expect(sent("files_grant")).toHaveLength(1));
   });
 
   it("says when checking access fails", async () => {

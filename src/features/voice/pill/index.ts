@@ -1,1 +1,0 @@
-export { DictationPill } from "./DictationPill";

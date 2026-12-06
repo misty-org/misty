@@ -30,9 +30,8 @@ import {
   microphoneFailure,
   type CallDeviceKind,
 } from "./call_devices";
-import { CallSignals, type CallCaption, type CallReaction, type SignalsView } from "./call_signals";
+import { CallSignals, type CallReaction, type SignalsView } from "./call_signals";
 import { applyNoiseReduction } from "./noise_reduction";
-import { captionVoice } from "./call_captions";
 import { moderatesVoice, prepareVoiceModerators } from "./call_moderators";
 
 export interface CallVideo {
@@ -72,12 +71,9 @@ export interface CallControls {
   noiseReduction: boolean;
   silentMic: boolean;
   systemMic?: boolean;
-  captionsOn: boolean;
-  captions: readonly CallCaption[];
   offerLowerHand: boolean;
   toggleDeafen(): void;
   toggleHand(): void;
-  toggleCaptions(): void;
   lowerHandOf(personId: string): void;
   moderate(personId: string, action: "mute" | "remove"): void;
   react(emoji: string): void;
@@ -119,8 +115,6 @@ const noSignals: SignalsView = {
   hands: new Map(),
   deaf: new Set(),
   reactions: new Map(),
-  captionsWanted: new Set(),
-  captions: [],
 };
 
 function handPlaces(hands: ReadonlyMap<string, number>): Map<string, number> {
@@ -239,7 +233,7 @@ export function useLiveKitCall(call: ActiveCall, maxPeople: number): CallControl
   const micSettling = useRef(false);
   const deafWanted = useRef(false);
   const signalsRef = useRef<CallSignals | null>(null);
-  const carried = useRef<{ room: Room; hand: boolean; captions: boolean } | null>(null);
+  const carried = useRef<{ room: Room; hand: boolean } | null>(null);
   const [, setVersion] = useState(0);
   const bump = useCallback(() => setVersion((n) => n + 1), []);
   const { room: roomName, key, video } = call;
@@ -603,11 +597,10 @@ export function useLiveKitCall(call: ActiveCall, maxPeople: number): CallControl
     carried.current = null;
     if (deafWanted.current) made.setDeaf(true);
     if (before?.hand) made.setHand(true);
-    if (before?.captions) made.setCaptions(true);
     return () => {
       const view = made.current();
       const me = room.localParticipant.identity;
-      carried.current = { room, hand: view.hands.has(me), captions: view.captionsWanted.has(me) };
+      carried.current = { room, hand: view.hands.has(me) };
       made.dispose();
       if (signalsRef.current === made) signalsRef.current = null;
       setSignals(null);
@@ -624,7 +617,6 @@ export function useLiveKitCall(call: ActiveCall, maxPeople: number): CallControl
   const places = handPlaces(view.hands);
   const handUp = view.hands.has(self);
   const selfSpeaking = Boolean(room?.localParticipant.isSpeaking);
-  const captionsNeeded = view.captionsWanted.size > 0;
   const micTrack = room?.localParticipant.getTrackPublication(Track.Source.Microphone)?.track;
   const micLive = Boolean(room?.localParticipant.isMicrophoneEnabled);
   useEffect(() => {
@@ -653,11 +645,6 @@ export function useLiveKitCall(call: ActiveCall, maxPeople: number): CallControl
     const timer = setTimeout(() => setOfferLowerHand(true), LOWER_HAND_AFTER_MS);
     return () => clearTimeout(timer);
   }, [handUp, selfSpeaking]);
-  const micMedia = micLive ? micTrack?.mediaStreamTrack : undefined;
-  useEffect(() => {
-    if (!captionsNeeded || !micMedia || !signals) return;
-    return captionVoice(micMedia, (text) => signals.say(text));
-  }, [captionsNeeded, micMedia, signals]);
   const people: CallPerson[] = room
     ? [
         personOf(room.localParticipant, true, true, view, 1, places),
@@ -711,8 +698,6 @@ export function useLiveKitCall(call: ActiveCall, maxPeople: number): CallControl
     handUp,
     noiseReduction,
     silentMic,
-    captionsOn: view.captionsWanted.has(self),
-    captions: view.captions,
     offerLowerHand: offerLowerHand && handUp,
     toggleDeafen: () => {
       if (!room) return;
@@ -723,7 +708,6 @@ export function useLiveKitCall(call: ActiveCall, maxPeople: number): CallControl
       playCallSound(on ? "mute" : "unmute");
     },
     toggleHand: () => signals?.setHand(!handUp),
-    toggleCaptions: () => signals?.setCaptions(!view.captionsWanted.has(self)),
     lowerHandOf: (personId) => signals?.lowerHandOf(personId),
     moderate: (personId, action) => {
       void directAPI

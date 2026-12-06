@@ -117,7 +117,6 @@ export function engineModeItem(props: {
   conversationId?: string;
   modes: EngineModeOption[];
   current?: EngineModeOption;
-  teaching?: boolean;
   disabled?: boolean;
 }): ActionBarItem | null {
   const { modes, current } = props;
@@ -128,7 +127,7 @@ export function engineModeItem(props: {
         value={current.id}
         onValueChange={(id) => {
           const next = modes.find((mode) => mode.id === id);
-          if (next) void chooseEngineMode(props.conversationId, next, props.teaching);
+          if (next) void chooseEngineMode(props.conversationId, next);
         }}
       >
         {modes.map((mode) => (

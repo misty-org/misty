@@ -12,7 +12,6 @@ pub mod html_preview;
 pub mod open_app;
 pub mod reveal;
 pub mod terminal;
-pub mod worktrees;
 
 use std::path::PathBuf;
 

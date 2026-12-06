@@ -7,13 +7,13 @@ const schemas = () => import("./space_agents_schema");
 export type SpaceAgent = z.output<typeof spaceAgentSchema>;
 
 export interface SpaceAgentDefinition {
+  project_id?: string;
   name: string;
   role: string;
   description: string;
   instructions: string;
   icon: string;
   avatar: Record<string, unknown>;
-  voice_id: string;
   engine_id: string;
   engine_model: string;
   reasoning_effort: string;
@@ -55,5 +55,11 @@ export const spaceAgentsAPI = {
   },
   async remove(spaceId: string, agentId: string) {
     await apiRequest<unknown>(spacePath(spaceId, agentId), { method: "DELETE" });
+  },
+  async setWake(spaceId: string, agentId: string, allow: boolean) {
+    await apiRequest<unknown>(`${spacePath(spaceId, agentId)}/wake`, {
+      method: "PUT",
+      body: JSON.stringify({ allow }),
+    });
   },
 };

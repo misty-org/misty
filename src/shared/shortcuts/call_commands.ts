@@ -25,14 +25,6 @@ export const callCommands = [
     windows: "Ctrl+Shift+H",
     allowInEditable: true,
   }),
-  command("call.toggle_captions", "Turn captions on or off", {
-    description: "Show what people say in the call you're in as captions.",
-    category: "Calls",
-    aliases: ["subtitles", "transcript"],
-    mac: "Cmd+Shift+C",
-    windows: "Ctrl+Shift+C",
-    allowInEditable: true,
-  }),
   command("call.push_to_talk", "Hold to talk", {
     description: "Unmute while the keys are held, then mute again.",
     category: "Calls",

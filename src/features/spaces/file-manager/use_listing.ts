@@ -57,7 +57,7 @@ function hitItem(hit: ContentHit): FileItem {
     hit.item.kind === "disk"
       ? diskItem(hit.item.entry)
       : sourceItem(hit.item.source, hit.item.stat, hit.item.writable);
-  return { ...item, found: { snippet: hit.snippet, atMs: hit.atMs } };
+  return { ...item, found: { snippet: hit.snippet } };
 }
 
 function joined(names: FileItem[], said: FileItem[]): FileItem[] {
@@ -81,7 +81,6 @@ export function useIndexSearch(
   query: string,
   index: IndexStatus,
   everywhere = false,
-  meaning = false,
   narrow?: SearchNarrow,
 ): SearchState | null {
   const narrowKey = narrow ? JSON.stringify(narrow) : "";
@@ -113,17 +112,12 @@ export function useIndexSearch(
           SEARCH_LIMIT,
         )
         .catch(() => [] as ContentHit[]);
-      const meant = meaning
-        ? sourcesAPI
-            .meaning(needle, inPlace ? inPlace.source : null, SEARCH_LIMIT)
-            .catch(() => [] as ContentHit[])
-        : Promise.resolve([] as ContentHit[]);
-      void Promise.all([names, said, meant]).then(
-        ([entries, hits, close]) =>
+      void Promise.all([names, said]).then(
+        ([entries, hits]) =>
           live &&
           setState({
             status: "ready",
-            items: joined(entries.map(diskItem), [...close, ...hits].map(hitItem)),
+            items: joined(entries.map(diskItem), hits.map(hitItem)),
           }),
         (cause) =>
           live &&
@@ -136,6 +130,6 @@ export function useIndexSearch(
       clearTimeout(timer);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [usable, needle, scope, placeKey, everywhere, meaning, narrowKey]);
+  }, [usable, needle, scope, placeKey, everywhere, narrowKey]);
   return usable ? state : null;
 }

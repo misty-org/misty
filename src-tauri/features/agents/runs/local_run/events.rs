@@ -261,7 +261,7 @@ pub(crate) fn checkpoint_events(checkpoint: &Value) -> Vec<Value> {
             }
         }
     }
-    if (node.starts_with("model:") || node.starts_with("teach:")) && state == "completed" {
+    if node.starts_with("model:") && state == "completed" {
         if let Some(delta) = output
             .get("text_delta")
             .and_then(Value::as_str)
@@ -451,18 +451,12 @@ mod tests {
     }
 
     #[test]
-    fn model_and_lesson_text_stream_and_compaction_says_why() {
+    fn model_text_streams_and_compaction_says_why() {
         assert_eq!(
             checkpoint_events(
                 &json!({ "node_id": "model:1", "state": "completed", "output": { "text_delta": "Hi" } })
             )[0]["delta"],
             "Hi"
-        );
-        assert_eq!(
-            checkpoint_events(
-                &json!({ "node_id": "teach:1", "state": "completed", "output": { "text_delta": "Hi" } })
-            )[0]["type"],
-            "response.delta"
         );
         assert!(checkpoint_events(&json!({ "node_id": "model:1", "state": "running" })).is_empty());
         assert_eq!(

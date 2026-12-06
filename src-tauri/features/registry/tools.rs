@@ -5,7 +5,7 @@ use std::sync::{LazyLock, Mutex};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::models::install::{download_to, unpack};
+use crate::registry::download::{download_to, unpack};
 
 const COMPLETE: &str = ".complete";
 
@@ -262,7 +262,7 @@ pub(crate) async fn place(
     if file_access::fs::exists(&staging) {
         file_access::fs::remove_dir_all(&staging).map_err(|error| error.to_string())?;
     }
-    let hash = match download_to(&build.url, &download, build.size, progress).await {
+    let hash = match download_to(&build.url, &download, build.size, progress, None).await {
         Ok(hash) => hash,
         Err(error) => {
             let _ = file_access::fs::remove_file(&download);

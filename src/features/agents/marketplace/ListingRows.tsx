@@ -12,6 +12,7 @@ import {
 } from "@misty/ui";
 import { confirmAction } from "@/shared/lib/confirm_action";
 import type { EntryOf, ListingEntry, ListingKind, McpEntry, PluginEntry } from "@/native/registry";
+import type { SkillTargetId } from "@/features/engine-config/skills";
 import {
   addPackage,
   connectRemote,
@@ -24,6 +25,7 @@ import {
   useSkillsHere,
 } from "./explore_installs";
 import { failureText } from "./explore_index";
+import { useEngineChoice } from "./EngineChoice";
 import { useExploreNav, type BarAction, type ListingItem } from "./explore_view";
 import { MakerTile, pluginMaker } from "./PluginMaker";
 
@@ -45,6 +47,18 @@ export const sourceLink = (entry: ListingEntry) =>
     : (entry as McpEntry).homepage;
 
 export function useListingAction(item: ListingItem): {
+  action: BarAction | null;
+  has: boolean;
+  dialog: ReactNode;
+} {
+  const { choose, dialog } = useEngineChoice();
+  return { ...useListingActionOf(item, choose), dialog };
+}
+
+function useListingActionOf(
+  item: ListingItem,
+  choose: ReturnType<typeof useEngineChoice>["choose"],
+): {
   action: BarAction | null;
   has: boolean;
 } {
@@ -74,21 +88,30 @@ export function useListingAction(item: ListingItem): {
   const { entry } = item;
   if (item.kind === "skills") {
     if (skills.of(entry)) return { action: null, has: true };
-    const targets = engines.flatMap((engine) => (engine.skills ? [engine.skills] : []));
+    const able = engines.filter((engine) => engine.skills);
     return {
       has: false,
       action: get(() => {
-        if (!targets.length) {
+        if (!able.length) {
           notify({
             message: "Install an engine first: skills go into each engine's own folder.",
             tone: "error",
           });
           return;
         }
+        let targets: SkillTargetId[] = [];
         void run(
-          () => installSkill(entry, targets),
+          async () => {
+            const picked = await choose(`Get ${entry.name}`, able);
+            if (!picked) return;
+            targets = able.flatMap((engine) =>
+              picked.includes(engine.id) && engine.skills ? [engine.skills] : [],
+            );
+            await installSkill(entry, targets);
+          },
           `${entry.name} couldn't be added.`,
           () => {
+            if (!targets.length) return;
             void skills.reload();
             notify({
               message: `${entry.name} is in ${targets.length === 1 ? "your engine" : "your engines"}.`,
@@ -111,11 +134,11 @@ export function useListingAction(item: ListingItem): {
       };
     if (!runsHere(server)) return { action: null, has: false };
     if (server.env?.length) return { has: false, action: get(() => nav.open(item)) };
-    const targets = engines.filter((engine) => engine.mcp).map((engine) => engine.id);
+    const able = engines.filter((engine) => engine.mcp);
     return {
       has: false,
       action: get(() => {
-        if (!targets.length) {
+        if (!able.length) {
           notify({
             message: "Install an engine first: MCP servers go into each engine's own settings.",
             tone: "error",
@@ -123,7 +146,10 @@ export function useListingAction(item: ListingItem): {
           return;
         }
         void run(
-          () => addPackage(server, targets, []),
+          async () => {
+            const picked = await choose(`Get ${server.name}`, able);
+            if (picked) await addPackage(server, picked, []);
+          },
           `${server.name} couldn't be added.`,
           () => mcp.reload(),
         );
@@ -133,6 +159,7 @@ export function useListingAction(item: ListingItem): {
   if (item.kind === "plugins") {
     const plugin = item.entry as PluginEntry;
     const record = records.data?.find((one) => one.kind === "plugins" && one.id === plugin.id);
+    const able = engines.filter((engine) => engine.plugins);
     if (record && plugin.bundle && record.digest !== plugin.bundle.sha256)
       return {
         has: true,
@@ -142,7 +169,12 @@ export function useListingAction(item: ListingItem): {
           disabled: busy,
           onClick: () =>
             void run(
-              () => installPlugin(plugin, engines, askToRun),
+              () =>
+                installPlugin(
+                  plugin,
+                  able.filter((engine) => record.placed.some((one) => one.engine === engine.id)),
+                  askToRun,
+                ),
               `${plugin.name} couldn't be updated.`,
               () => void records.reload(),
             ),
@@ -155,7 +187,15 @@ export function useListingAction(item: ListingItem): {
       action: get(
         () =>
           void run(
-            () => installPlugin(plugin, engines, askToRun),
+            async () => {
+              const picked = await choose(`Get ${plugin.name}`, able);
+              if (picked)
+                await installPlugin(
+                  plugin,
+                  able.filter((engine) => picked.includes(engine.id)),
+                  askToRun,
+                );
+            },
             `${plugin.name} couldn't be added.`,
             () => void records.reload(),
           ),
@@ -229,17 +269,20 @@ export function ListingItem<K extends ListingKind>({
 }) {
   const nav = useExploreNav();
   const item = { kind, entry } as ListingItem;
-  const { action } = useListingAction(item);
+  const { action, dialog } = useListingAction(item);
   return (
-    <StoreRow
-      logo={<ListingLogo entry={entry} />}
-      title={entry.name}
-      line={entry.description || undefined}
-      maker={entry.maker}
-      action={<ActionButton action={action} label={entry.name} />}
-      menu={sourceLink(entry) ? <SourceMenu entry={entry} /> : undefined}
-      onOpen={() => nav.open(item)}
-    />
+    <>
+      <StoreRow
+        logo={<ListingLogo entry={entry} />}
+        title={entry.name}
+        line={entry.description || undefined}
+        maker={entry.maker}
+        action={<ActionButton action={action} label={entry.name} />}
+        menu={sourceLink(entry) ? <SourceMenu entry={entry} /> : undefined}
+        onOpen={() => nav.open(item)}
+      />
+      {dialog}
+    </>
   );
 }
 

@@ -1,36 +1,19 @@
+import type { ComponentType } from "react";
 import { accountResets, deviceDataErasers, setupFlow } from "@/features/account";
 import {
-  cleanupOnEngine,
   filesPage,
   MistyMarkdown,
   provideExploreApps,
   resetAiSurfaceAccountState,
-  runOnEngine,
-  useLinkedFolders,
   watchAllRunEvents,
 } from "@/features/agents";
 import { engineConfigHost } from "@/features/engine-config/host";
 import { dockLeaves, spacesDirectory, useWorkspaceStore } from "@/features/app-windows";
 import { shortcutScope } from "@/features/shortcuts";
 import type { ShortcutScope } from "@/shared/shortcuts/shortcut_types";
-import {
-  agentCallsHost,
-  agentsDeviceSnapshot,
-  ensureAgentDevice,
-  findVocative,
-  openMisty,
-  routeToAgent,
-  spacesGateway,
-} from "@/features/agents";
+import { projectNames, spaceServerOnline, spacesGateway } from "@/features/agents";
 import { browserLibrary } from "@/features/browser";
-import {
-  callsForApps,
-  endCallsForAccountReset,
-  useAgentCall,
-  useAgentCallTranscript,
-  useAnyCall,
-} from "@/features/direct";
-import { noteAsk, vocativeRouting, voiceCleanup, voiceDevice, voiceEngine } from "@/features/voice";
+import { callsForApps, endCallsForAccountReset } from "@/features/direct";
 import { setupStepCopy, useSetupStepDone, useSetupSteps } from "@/features/onboarding";
 import {
   artifactGateway,
@@ -44,11 +27,31 @@ import {
   startFilesReveal,
   useExploreInstalledApps,
   useSpacesStore,
+  projectAgents,
+  projectArtifacts,
+  projectBranches,
+  projectMemory,
+  projectSharedChats,
+  projectNameIn,
+  useSpacesConnection,
+  type ProjectPartProps,
 } from "@/features/spaces";
 import { lazyPart } from "./LazyPart";
+import { ProjectAgents } from "./layouts/DesktopLayout/ProjectAgents";
 
-const AgentCallSplit = lazyPart(() =>
-  import("@/features/direct/calls/AgentCallSplit").then((module) => module.AgentCallSplit),
+const ProjectArtifactsPage = lazyPart(() =>
+  import("@/features/spaces/artifacts/ArtifactsPage").then(
+    (module) => module.ArtifactsPage as ComponentType<ProjectPartProps>,
+  ),
+);
+const ProjectBranchesPage = lazyPart(() =>
+  import("@/features/spaces/tasks/ProjectBranches").then((module) => module.ProjectBranches),
+);
+const ProjectMemoryPage = lazyPart(() =>
+  import("@/features/agents/memory/ProjectMemory").then((module) => module.ProjectMemory),
+);
+const ProjectSharedChatsPage = lazyPart(() =>
+  import("@/features/agents/snapshots/SharedChats").then((module) => module.SharedChats),
 );
 const VoiceChannelPage = lazyPart(() =>
   import("@/features/direct/calls/VoiceChannelPage").then((module) => module.VoiceChannelPage),
@@ -67,13 +70,6 @@ deviceDataErasers.listen(async () => {
   await browserLibrary.clearWebsiteData({ kinds: ["cookies", "cache"], since: 0 });
 });
 
-agentCallsHost.provide({
-  start: (input) => useAgentCall.getState().start(input),
-  useBusy: useAnyCall,
-  useTranscript: useAgentCallTranscript,
-  Split: AgentCallSplit,
-});
-
 setupFlow.provide({
   stepCopy: setupStepCopy,
   useSteps: useSetupSteps,
@@ -84,6 +80,13 @@ setupFlow.provide({
 spacesDirectory.provide(useSpacesStore);
 
 filesPage.provide(FilesPage);
+projectAgents.provide(ProjectAgents);
+projectArtifacts.provide(ProjectArtifactsPage);
+projectBranches.provide(ProjectBranchesPage);
+projectMemory.provide(ProjectMemoryPage);
+projectSharedChats.provide(ProjectSharedChatsPage);
+projectNames.provide(projectNameIn);
+spaceServerOnline.provide(() => useSpacesConnection((state) => state.state === "connected"));
 startFilesReveal();
 
 appCallsHost.provide(callsForApps);
@@ -93,19 +96,6 @@ spacesGateway.provide({
   ...handoffGateway,
   ...artifactGateway,
   spaceRequest,
-});
-
-vocativeRouting.provide({ findVocative, routeToAgent });
-
-voiceEngine.provide({ run: (input) => runOnEngine(input) });
-
-voiceCleanup.provide(cleanupOnEngine);
-
-voiceDevice.provide(async () => {
-  const snapshot = await agentsDeviceSnapshot();
-  if (!snapshot.device || snapshot.device.status === "revoked")
-    throw new Error("Sign in on this computer to use voice.");
-  return (await ensureAgentDevice(snapshot.device)).id;
 });
 
 function focusedShortcutScope(): ShortcutScope {
@@ -123,11 +113,8 @@ function focusedShortcutScope(): ShortcutScope {
 shortcutScope.provide(focusedShortcutScope);
 
 engineConfigHost.provide({
-  useLinkedFolders,
   Markdown: MistyMarkdown,
   watchRunEvents: watchAllRunEvents,
 });
-
-noteAsk.provide((input) => openMisty(input));
 
 provideExploreApps({ useExploreInstalledApps, catalogLogoUrl });

@@ -203,20 +203,6 @@ pub async fn agent_run_start(
     started
 }
 
-#[tauri::command]
-pub async fn agent_run_warm_up(
-    app: AppHandle,
-    webview: Webview,
-    run_id: String,
-    body: Value,
-) -> Result<(), String> {
-    person_window(&webview)?;
-    if !crate::engines::runs::wants(&body) {
-        return Ok(());
-    }
-    crate::engines::runs::warm_up(&app, run_id, body).await
-}
-
 #[allow(dead_code)]
 async fn start_on_runtime(app: &AppHandle, run_id: String, body: Value) -> Result<(), String> {
     let running = super::ensure(app).await?;

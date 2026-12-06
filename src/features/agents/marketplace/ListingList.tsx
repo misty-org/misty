@@ -24,8 +24,13 @@ import { useExploreNav, type ExploreItem, type ListingItem } from "./explore_vie
 import { ActionButton, ListingLogo, useListingAction } from "./ListingRows";
 
 function RowAction({ kind, entry }: { kind: ListingKind; entry: ListingEntry }) {
-  const { action } = useListingAction({ kind, entry } as ListingItem);
-  return <ActionButton action={action} />;
+  const { action, dialog } = useListingAction({ kind, entry } as ListingItem);
+  return (
+    <>
+      <ActionButton action={action} />
+      {dialog}
+    </>
+  );
 }
 
 export function ListingList({

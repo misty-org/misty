@@ -7,7 +7,9 @@ import type {
   TaskDetail,
   ProjectField,
   ProjectRule,
-  ProjectAccess,
+  ProjectMember,
+  ProjectRole,
+  ProjectRules,
   ProjectSetup,
   TaskFeedItem,
   TaskLabel,
@@ -19,10 +21,35 @@ const task = (spaceId: string, taskId: string) =>
   `${space(spaceId)}/tasks/${encodeURIComponent(taskId)}`;
 const json = (method: string, body: unknown) => ({ method, body: JSON.stringify(body) });
 
+const projectPath = (spaceId: string, projectId: string) =>
+  `${space(spaceId)}/projects/${encodeURIComponent(projectId)}`;
+
 export const tasksAPI = {
+  projectMembers: (spaceId: string, projectId: string) =>
+    spaceRequest<{ members: ProjectMember[] }>(`${projectPath(spaceId, projectId)}/members`),
+  addProjectMember: (spaceId: string, projectId: string, userId: string, role: ProjectRole = "member") =>
+    spaceRequest<{ members: ProjectMember[] }>(
+      `${projectPath(spaceId, projectId)}/members`,
+      json("POST", { user_id: userId, role }),
+    ),
+  setProjectMemberRole: (spaceId: string, projectId: string, userId: string, role: ProjectRole) =>
+    spaceRequest<{ members: ProjectMember[] }>(
+      `${projectPath(spaceId, projectId)}/members/${encodeURIComponent(userId)}`,
+      json("PATCH", { role }),
+    ),
+  removeProjectMember: (spaceId: string, projectId: string, userId: string) =>
+    spaceRequest<void>(`${projectPath(spaceId, projectId)}/members/${encodeURIComponent(userId)}`, {
+      method: "DELETE",
+    }),
+  projectRules: (spaceId: string, projectId: string) =>
+    spaceRequest<ProjectRules>(`${projectPath(spaceId, projectId)}/rules`),
+  setProjectRules: (spaceId: string, projectId: string, rules: ProjectRules) =>
+    spaceRequest<ProjectRules>(`${projectPath(spaceId, projectId)}/rules`, json("PUT", rules)),
+  setProjectMirror: (spaceId: string, projectId: string, mirrorURL: string) =>
+    spaceRequest<ProjectRules>(`${projectPath(spaceId, projectId)}/mirror`, json("PUT", { mirror_url: mirrorURL })),
   projects: (spaceId: string) =>
     spaceRequest<{ projects: SpaceProject[] }>(`${space(spaceId)}/projects`),
-  createProject: (spaceId: string, input: { github_repo?: string; name?: string; key?: string }) =>
+  createProject: (spaceId: string, input: { name?: string; key?: string }) =>
     spaceRequest<SpaceProject>(`${space(spaceId)}/projects`, json("POST", input)),
   updateProject: (
     spaceId: string,
@@ -33,18 +60,12 @@ export const tasksAPI = {
       description?: string;
       archived?: boolean;
       position?: number;
-      github_repo?: string;
       revision?: number;
     },
   ) =>
     spaceRequest<SpaceProject>(
       `${space(spaceId)}/projects/${encodeURIComponent(projectId)}`,
       json("PATCH", input),
-    ),
-  moveProject: (spaceId: string, projectId: string, targetSpaceId: string) =>
-    spaceRequest<SpaceProject>(
-      `${space(spaceId)}/projects/${encodeURIComponent(projectId)}/move`,
-      json("POST", { space_id: targetSpaceId }),
     ),
   reorderProjects: (spaceId: string, projectIds: string[]) =>
     spaceRequest(`${space(spaceId)}/project-order`, json("PUT", { project_ids: projectIds })),
@@ -144,9 +165,6 @@ export const tasksAPI = {
     input: {
       icon?: string;
       include_subtasks?: boolean;
-      issue_sync?: boolean;
-      access?: ProjectAccess;
-      members?: string[];
       columns?: { id: string; name: string; kind: string }[];
       fields?: Omit<ProjectField, "position">[];
       rules?: ProjectRule[];

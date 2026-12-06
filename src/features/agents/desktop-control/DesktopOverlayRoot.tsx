@@ -11,13 +11,11 @@ import {
   Surface,
   ViewportLayer,
 } from "@misty/ui";
-import { DictationPill } from "@/features/voice/pill";
 import "@/styles/styles.css";
 
 export function DesktopOverlayRoot() {
   const label = getCurrentWebview().label;
   if (label === "misty-desktop-island") return <DesktopIsland />;
-  if (label === "misty-dictation-pill") return <DictationPill />;
   return <DesktopMist />;
 }
 

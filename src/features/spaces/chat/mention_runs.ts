@@ -239,7 +239,6 @@ async function answerOne(
       agentId: agent.id,
       agentDefinition: stored ? undefined : agent,
       spaceId: message.space_id,
-      memorySpaceId: message.space_id,
       memoryConversationId: isGroupDirect(message) ? message.conversation_id : undefined,
       executionMode: "user",
       deviceContexts: await desktopDeviceGrants().catch(() => []),

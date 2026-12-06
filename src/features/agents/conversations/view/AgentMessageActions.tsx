@@ -13,8 +13,6 @@ import {
   notify,
   type MessageTool,
 } from "@misty/ui";
-import { say, stopSaying, useSpeechSupport } from "@/features/voice";
-import { usePersonalAgentsStore } from "@/features/agents/personal/personal_agents_store";
 import {
   Copy,
   Forward,
@@ -27,14 +25,12 @@ import {
   Reply,
   RotateCcw,
   SmilePlus,
-  Square,
   ThumbsDown,
   Trash2,
   ThumbsUp,
   Undo2,
-  Volume2,
 } from "lucide-react";
-import { useEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
+import { useState, type ReactElement, type ReactNode } from "react";
 import { useSpaceWindowStore } from "@/features/app-windows";
 import { spacesGateway } from "@/features/agents/spaces-gateway/spaces_gateway";
 import { reactionPicker } from "@/shared/lib/reaction_picker";
@@ -74,13 +70,11 @@ export function AgentMessageFrame({
 }) {
   const { message } = props;
   const state = message.state ?? "completed";
-  const user = message.role === "user";
   const [handOff, setHandOff] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [contextOpen, setContextOpen] = useState(false);
   useSpaceWindowStore((store) => store.identity.key);
   const space = spacesGateway.maybe()?.sharedWindowSpace();
-  const speech = useReadAloud(props.text, user ? undefined : props.conversationId);
   const threadTurns = useThreadTurns((store) =>
     props.conversationId ? store.byThread[props.conversationId] : undefined,
   );
@@ -92,7 +86,6 @@ export function AgentMessageFrame({
   const [pickerOpen, setPickerOpen] = useState(false);
   if (live || state === "pending" || state === "streaming") return render(undefined, false);
   const tools = agentMessageTools(props, {
-    speech,
     threadTurns,
     moving,
     concepts,
@@ -165,7 +158,6 @@ export function AgentMessageFrame({
 function agentMessageTools(
   props: AgentMessageToolProps,
   extra: {
-    speech: ReturnType<typeof useReadAloud>;
     handOff?: () => void;
     react: () => void;
     remove: () => void;
@@ -226,13 +218,6 @@ function agentMessageTools(
       icon: Copy,
       label: "Copy text",
       onSelect: () => void navigator.clipboard.writeText(text),
-    });
-  if (text && extra.speech)
-    tools.push({
-      id: "read",
-      icon: extra.speech.speaking ? Square : Volume2,
-      label: extra.speech.speaking ? "Stop reading" : "Read aloud",
-      onSelect: extra.speech.toggle,
     });
   if (text && extra.handOff)
     tools.push({ id: "handoff", icon: Forward, label: "Hand off", onSelect: extra.handOff });
@@ -336,40 +321,6 @@ function selectedTextIn(messageId: string) {
   return message.contains(range.commonAncestorContainer) ? selection.toString().trim() : "";
 }
 
-function useReadAloud(text: string, conversationId?: string) {
-  const support = useSpeechSupport();
-  const voice = useMistyStore((state) => {
-    const agentId = state.conversations.find((chat) => chat.id === conversationId)?.agentId;
-    return usePersonalAgentsStore.getState().agents.find((agent) => agent.id === agentId)?.voice;
-  });
-  const [speaking, setSpeaking] = useState(false);
-  const reading = useRef(false);
-  useEffect(
-    () => () => {
-      if (reading.current) void stopSaying();
-    },
-    [],
-  );
-  if (!support?.speaking) return null;
-  return {
-    speaking,
-    toggle: () => {
-      if (speaking) {
-        void stopSaying();
-        return;
-      }
-      reading.current = true;
-      setSpeaking(true);
-      void say(plainText(text), voice || undefined)
-        .catch((reason: unknown) => notify({ message: String(reason), tone: "error" }))
-        .finally(() => {
-          reading.current = false;
-          setSpeaking(false);
-        });
-    },
-  };
-}
-
 export function replyDetails(message: GlobalAiMessage, when: string) {
   const usage = message.usage;
   const cost = usage?.costUsd;
@@ -392,13 +343,4 @@ function tokenBreakdown(usage: NonNullable<GlobalAiMessage["usage"]>) {
   ]
     .filter(Boolean)
     .join(", ");
-}
-
-function plainText(markdown: string) {
-  return markdown
-    .replace(/```[\s\S]*?```/g, " ")
-    .replace(/`([^`]*)`/g, "$1")
-    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
-    .replace(/^\s{0,3}(#{1,6}|>|[-*+]|\d+\.)\s+/gm, "")
-    .replace(/[*_~]{1,3}([^*_~]+)[*_~]{1,3}/g, "$1");
 }

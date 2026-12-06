@@ -173,7 +173,7 @@ fn tags_and_notes_are_what_people_added_and_survive_their_changes() {
 }
 
 #[test]
-fn pictures_carry_where_and_when_and_recordings_their_transcript() {
+fn pictures_carry_where_and_when() {
     let (_dir, store) = filled();
     let placed = Media {
         kind: "picture".into(),
@@ -238,25 +238,10 @@ fn pictures_carry_where_and_when_and_recordings_their_transcript() {
             ("Photos/clip.mov".to_owned(), None),
         ]
     );
-
-    assert_eq!(store.transcript("Photos/clip.mov").unwrap(), None);
-    store
-        .set_transcript("Photos/clip.mov", Some("c1"), "[0] hello there")
-        .unwrap();
-    store
-        .set_transcript("Photos/clip.mov", Some("c2"), "[0] hello again")
-        .unwrap();
-    assert_eq!(
-        store.transcript("Photos/clip.mov").unwrap(),
-        Some((Some("c2".into()), "[0] hello again".into()))
-    );
-    assert_eq!(store.transcripts().unwrap().len(), 1);
 }
 
 #[test]
 fn media_kinds_and_a_picture_s_size_are_read_from_its_bytes() {
-    assert!(media::speaks("talk.m4a") && media::speaks("clip.MP4"));
-    assert!(!media::speaks("photo.png") && !media::speaks("noextension"));
     assert_eq!(media::Kind::Video.as_str(), "video");
     assert_eq!(
         media::read("notes.txt", &mut std::io::Cursor::new(b"x")),

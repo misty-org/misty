@@ -26,6 +26,8 @@ pub struct CatalogItem {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub argument_hint: Option<String>,
     pub runs: super::slash::Runs,
+    #[serde(skip)]
+    pub path: Option<PathBuf>,
 }
 
 #[derive(Debug, Default, Serialize)]
@@ -220,6 +222,7 @@ struct Found {
     description: String,
     argument_hint: Option<String>,
     source: &'static str,
+    path: Option<PathBuf>,
 }
 
 fn discover_commands_in(dir: &Path, root: &Path, source: &'static str) -> Vec<Found> {
@@ -251,6 +254,7 @@ fn discover_commands_in(dir: &Path, root: &Path, source: &'static str) -> Vec<Fo
                         description: toml_description(&text),
                         argument_hint: None,
                         source,
+                        path: Some(path.clone()),
                     });
                 }
                 continue;
@@ -270,6 +274,7 @@ fn discover_commands_in(dir: &Path, root: &Path, source: &'static str) -> Vec<Fo
             description: description_of(&content),
             argument_hint,
             source,
+            path: Some(path.clone()),
         });
     }
     out.sort_by(|a, b| a.name.cmp(&b.name));
@@ -327,6 +332,7 @@ fn discover_skills_in_internal(
                     description: description_of(&content),
                     argument_hint: None,
                     source,
+                    path: Some(manifest.clone()),
                 });
             }
             None => discover_skills_in_internal(&path, source, depth + 1, out),
@@ -359,6 +365,114 @@ pub(crate) fn codex_plugin_skills_dirs(codex_home: &Path) -> Vec<(PathBuf, &'sta
     }
     out.sort();
     out
+}
+
+fn plugin_parts(root: &Path, leaf: &str, most_depth: usize) -> Vec<(PathBuf, String)> {
+    let mut out = Vec::new();
+    let mut stack = vec![(root.to_path_buf(), 0usize)];
+    while let Some((dir, depth)) = stack.pop() {
+        if depth > most_depth {
+            continue;
+        }
+        let Ok(entries) = file_access::fs::read_dir(&dir) else {
+            continue;
+        };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if !file_access::fs::is_dir(&path) {
+                continue;
+            }
+            if entry.file_name() == leaf {
+                if let Some(plugin) = plugin_name_of(&dir) {
+                    out.push((path, plugin));
+                }
+            } else if !entry.file_name().to_string_lossy().starts_with('.') {
+                stack.push((path, depth + 1));
+            }
+        }
+    }
+    out.sort();
+    out
+}
+
+fn plugin_name_of(folder: &Path) -> Option<String> {
+    for manifest in [
+        &[".claude-plugin", "plugin.json"][..],
+        &[".codex-plugin", "plugin.json"],
+        &[".grok-plugin", "plugin.json"],
+        &[".antigravity-plugin", "plugin.json"],
+        &["plugin.json"],
+    ] {
+        let text = read_head(&join(folder, manifest));
+        if let Some(name) = serde_json::from_str::<serde_json::Value>(&text)
+            .ok()
+            .and_then(|value| value.get("name")?.as_str().map(str::to_owned))
+            .filter(|name| !name.trim().is_empty())
+        {
+            return Some(name);
+        }
+    }
+    let mut parts = folder
+        .components()
+        .rev()
+        .filter_map(|part| part.as_os_str().to_str());
+    let last = parts.next()?;
+    let name = if last == "local" || last.chars().next().is_some_and(|c| c.is_ascii_digit()) {
+        parts.next()?
+    } else {
+        last
+    };
+    let name = name
+        .rsplit_once('-')
+        .filter(|(_, hash)| hash.len() == 8 && hash.chars().all(|c| c.is_ascii_hexdigit()))
+        .map(|(name, _)| name)
+        .unwrap_or(name);
+    Some(name.to_owned())
+}
+
+fn claude_plugin_folders(claude_home: &Path) -> Vec<PathBuf> {
+    let text = read_head(&claude_home.join("plugins").join("installed_plugins.json"));
+    let Ok(value) = serde_json::from_str::<serde_json::Value>(&text) else {
+        return Vec::new();
+    };
+    let Some(plugins) = value.get("plugins").and_then(serde_json::Value::as_object) else {
+        return Vec::new();
+    };
+    plugins
+        .values()
+        .filter_map(serde_json::Value::as_array)
+        .flatten()
+        .filter_map(|install| install.get("installPath")?.as_str().map(PathBuf::from))
+        .filter(|path| file_access::fs::is_dir(path))
+        .collect()
+}
+
+fn plugin_found(roots: &[(PathBuf, String)], skills: bool) -> Vec<Found> {
+    let mut out = Vec::new();
+    for (dir, plugin) in roots {
+        let found = if skills {
+            discover_skills_in(dir, "plugin")
+        } else {
+            discover_commands_in(dir, dir, "plugin")
+        };
+        out.extend(found.into_iter().map(|mut one| {
+            one.name = format!("{plugin}:{}", one.name);
+            one
+        }));
+    }
+    out
+}
+
+fn from_plugin_folders(folders: &[PathBuf], leaf: &str) -> Vec<(PathBuf, String)> {
+    folders
+        .iter()
+        .filter_map(|folder| {
+            let dir = folder.join(leaf);
+            file_access::fs::is_dir(&dir)
+                .then(|| plugin_name_of(folder).map(|plugin| (dir, plugin)))
+                .flatten()
+        })
+        .collect()
 }
 
 const SHARED_WORKSPACE_COMMAND_SUBPATHS: &[&[&str]] = &[
@@ -439,6 +553,7 @@ fn items(found: Vec<Found>, prefix: &str) -> Vec<CatalogItem> {
             source: found.source,
             argument_hint: found.argument_hint,
             runs: super::slash::Runs::Turn,
+            path: found.path,
         })
         .collect()
 }
@@ -453,6 +568,7 @@ fn builtin(names: &[(&str, &str)], prefix: &str) -> Vec<CatalogItem> {
             insert: format!("{prefix}{name} "),
             argument_hint: None,
             runs: super::slash::Runs::Turn,
+            path: None,
         })
         .collect()
 }
@@ -506,8 +622,16 @@ pub fn catalog_for(engine: &str, home: &Path, project: Option<&Path>) -> Catalog
             }
             commands.add(claude_home.join("commands"), "user");
             skills.add(claude_home.join("skills"), "user");
-            catalog.commands.extend(items(commands_from(commands), "/"));
-            catalog.skills.extend(items(skills_from(skills), "/"));
+            let plugins = claude_plugin_folders(&claude_home);
+            let mut found_commands = commands_from(commands);
+            found_commands.extend(plugin_found(
+                &from_plugin_folders(&plugins, "commands"),
+                false,
+            ));
+            let mut found_skills = skills_from(skills);
+            found_skills.extend(plugin_found(&from_plugin_folders(&plugins, "skills"), true));
+            catalog.commands.extend(items(found_commands, "/"));
+            catalog.skills.extend(items(found_skills, "/"));
         }
         "codex" => {
             let codex_home = env_home("CODEX_HOME", &[".codex"]);
@@ -534,11 +658,72 @@ pub fn catalog_for(engine: &str, home: &Path, project: Option<&Path>) -> Catalog
             commands.add(join(home, &[".agents", "commands"]), "user");
             skills.add(codex_home.join("skills"), "user");
             skills.add(join(home, &[".agents", "skills"]), "user");
-            for (dir, _) in codex_plugin_skills_dirs(&codex_home) {
-                skills.add(dir, "user");
-            }
+            let mut found_skills = skills_from(skills);
+            found_skills.extend(plugin_found(
+                &plugin_parts(&codex_home.join("plugins").join("cache"), "skills", 4),
+                true,
+            ));
             catalog.commands.extend(items(commands_from(commands), "/"));
-            catalog.skills.extend(items(skills_from(skills), "$"));
+            catalog.skills.extend(items(found_skills, "$"));
+        }
+        "grok" => {
+            let grok_home = env_home("GROK_HOME", &[".grok"]);
+            let claude_home = env_home("CLAUDE_CONFIG_DIR", &[".claude"]);
+            let mut commands = Folders::new();
+            let mut skills = Folders::new();
+            if let Some(project) = project {
+                commands.add_under(
+                    project,
+                    &[&[".claude", "commands"], &[".cursor", "commands"]],
+                    "project",
+                );
+                skills.add_under(
+                    project,
+                    &[
+                        &[".grok", "skills"],
+                        &[".claude", "skills"],
+                        &[".cursor", "skills"],
+                    ],
+                    "project",
+                );
+            }
+            commands.add(claude_home.join("commands"), "user");
+            commands.add(join(home, &[".cursor", "commands"]), "user");
+            skills.add(grok_home.join("skills"), "user");
+            skills.add(claude_home.join("skills"), "user");
+            skills.add(join(home, &[".cursor", "skills"]), "user");
+            let installed = grok_home.join("installed-plugins");
+            let mut found_commands = commands_from(commands);
+            found_commands.extend(plugin_found(
+                &plugin_parts(&installed, "commands", 1),
+                false,
+            ));
+            let mut found_skills = skills_from(skills);
+            found_skills.extend(plugin_found(&plugin_parts(&installed, "skills", 1), true));
+            catalog.commands.extend(items(found_commands, "/"));
+            catalog.skills.extend(items(found_skills, "/"));
+        }
+        "agy" => {
+            let gemini = join(home, &[".gemini"]);
+            let mut skills = Folders::new();
+            if let Some(project) = project {
+                skills.add(join(project, &[".agents", "skills"]), "project");
+            }
+            skills.add(join(&gemini, &["config", "skills"]), "user");
+            skills.add(join(&gemini, &["antigravity-cli", "skills"]), "user");
+            skills.add(join(&gemini, &["skills"]), "user");
+            let mut found_skills = skills_from(skills);
+            found_skills.extend(plugin_found(
+                &plugin_parts(&join(&gemini, &["config", "plugins"]), "skills", 1),
+                true,
+            ));
+            if let Some(project) = project {
+                found_skills.extend(plugin_found(
+                    &plugin_parts(&join(project, &[".agents", "plugins"]), "skills", 1),
+                    true,
+                ));
+            }
+            catalog.skills.extend(items(found_skills, "/"));
         }
         _ => {
             let mut commands = Folders::new();
@@ -552,7 +737,7 @@ pub fn catalog_for(engine: &str, home: &Path, project: Option<&Path>) -> Catalog
             catalog.skills.extend(items(skills_from(skills), "/"));
         }
     }
-    with_report(&mut catalog, engine);
+    with_report(&mut catalog, engine, project);
     with_ports(&mut catalog, engine);
     catalog.commands = unique(catalog.commands);
     catalog.skills = unique(catalog.skills);
@@ -580,6 +765,7 @@ fn with_ports(catalog: &mut Catalog, engine: &str) {
             insert: format!("/{} ", command.name),
             argument_hint: command.argument_hint.map(Into::into),
             runs: command.runs,
+            path: None,
         });
     }
 }
@@ -602,8 +788,8 @@ const KNOWN_DESCRIPTIONS: &[(&str, &str)] = &[
     ("recap", "Generate a one-line session recap now"),
 ];
 
-fn with_report(catalog: &mut Catalog, engine: &str) {
-    let report = super::reported::report_of(engine);
+fn with_report(catalog: &mut Catalog, engine: &str, project: Option<&Path>) {
+    let report = super::reported::report_in(engine, project);
     let from_report = |named: super::reported::Named, prefix: &str| CatalogItem {
         insert: format!("{prefix}{} ", named.name),
         description: if named.description.is_empty() {
@@ -619,6 +805,7 @@ fn with_report(catalog: &mut Catalog, engine: &str) {
         source: "builtin",
         argument_hint: named.argument_hint,
         runs: super::slash::Runs::Turn,
+        path: None,
     };
     if let Some(commands) = report.commands {
         catalog.commands.retain(|item| item.source != "builtin");
@@ -632,6 +819,38 @@ fn with_report(catalog: &mut Catalog, engine: &str) {
             .skills
             .extend(skills.into_iter().map(|named| from_report(named, prefix)));
     }
+}
+
+pub fn codex_skills_named(
+    prompt: &str,
+    home: &Path,
+    project: Option<&Path>,
+) -> Vec<(String, PathBuf)> {
+    let wanted: Vec<&str> = prompt
+        .split(|c: char| c.is_whitespace())
+        .filter_map(|word| word.strip_prefix('$'))
+        .map(|word| word.trim_end_matches(|c: char| matches!(c, ',' | '.' | ';' | ')' | '!' | '?')))
+        .filter(|word| !word.is_empty())
+        .collect();
+    if wanted.is_empty() {
+        return Vec::new();
+    }
+    let catalog = catalog_for("codex", home, project);
+    let mut out: Vec<(String, PathBuf)> = Vec::new();
+    for name in wanted {
+        let Some(path) = catalog
+            .skills
+            .iter()
+            .find(|skill| skill.name == name)
+            .and_then(|skill| skill.path.clone())
+        else {
+            continue;
+        };
+        if !out.iter().any(|(known, _)| known == name) {
+            out.push((name.to_owned(), path));
+        }
+    }
+    out
 }
 
 #[cfg(test)]

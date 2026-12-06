@@ -32,7 +32,7 @@ import {
   sourceThumbnailUrl,
   thumbnailUrl,
 } from "./disk";
-import { albumsAPI, captionsAPI } from "./albums";
+import { albumsAPI } from "./albums";
 import { sourcesAPI } from "./sources";
 
 beforeEach(() => {
@@ -299,8 +299,6 @@ describe("sources and albums", () => {
       ],
       [sourcesAPI.media("s", "p"), "sources_media", { id: "s", path: "p" }],
       [sourcesAPI.byDate("s"), "sources_by_date", { id: "s" }],
-      [sourcesAPI.transcribe("s", "p"), "sources_transcribe", { id: "s", path: "p" }],
-      [sourcesAPI.transcript("s", "p"), "sources_transcript", { id: "s", path: "p" }],
       [sourcesAPI.setTags("s", ["p"], []), "sources_set_tags", { id: "s", paths: ["p"], tags: [] }],
       [sourcesAPI.tagged("Red"), "sources_tagged", { name: "Red" }],
       [sourcesAPI.tagNames(), "sources_tag_names", {}],
@@ -322,13 +320,6 @@ describe("sources and albums", () => {
       [sourcesAPI.copiesOf("p"), "sources_copies_of", { id: null, path: "p" }],
       [sourcesAPI.sizeTree("s", "p"), "sources_size_tree", { id: "s", path: "p" }],
       [sourcesAPI.trash("s", ["p"]), "sources_trash", { id: "s", paths: ["p"] }],
-      [sourcesAPI.transcribed(["p"]), "sources_transcribed", { paths: ["p"] }],
-      [sourcesAPI.pictureLabels("p"), "sources_picture_labels", { path: "p", source: null }],
-      [
-        sourcesAPI.meaning("q", null),
-        "sources_meaning_search",
-        { query: "q", source: null, limit: 30 },
-      ],
       [
         sourcesAPI.search("q", { source: "s" }),
         "sources_search",
@@ -353,7 +344,6 @@ describe("sources and albums", () => {
       [albumsAPI.take("1", []), "albums_remove", { id: "1", items: [] }],
       [albumsAPI.items("1"), "albums_items", { id: "1" }],
       [albumsAPI.located(), "photos_on_map", {}],
-      [captionsAPI.caption("/a.png"), "picture_caption", { path: "/a.png", source: null }],
     ];
     await Promise.all(commands.map(([done]) => done));
     for (const [, command, args] of commands) expect(sent(command), command).toContainEqual(args);

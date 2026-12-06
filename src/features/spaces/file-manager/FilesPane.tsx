@@ -56,7 +56,6 @@ import { refreshUnwatched, useListing } from "./store/listing_cache";
 import { refreshPlaces, useLoadPlaces } from "./use_files_places";
 import { useIndexSearch, useIndexStatus } from "./use_listing";
 import { filtering, narrowOf, passes } from "./search_filters";
-import { useTranscribed } from "./use_transcribed";
 import { refreshUndo, runOperation } from "./use_operations";
 
 export interface PaneSlots {
@@ -180,7 +179,6 @@ function PaneBody({
     query,
     index,
     filters.where === "everywhere",
-    filters.by === "meaning",
     narrowOf(filters),
   );
   const found = searched
@@ -188,25 +186,15 @@ function PaneBody({
       ? searched.items
       : NO_ITEMS
     : (listing.items ?? NO_ITEMS);
-  const transcribed = useTranscribed(
-    found,
-    place.kind === "videos" && filters.transcribed === true,
-  );
   const [chosen, setChosen] = useState<ReadonlySet<string> | null>(null);
   const onMap = place.kind === "map";
   useEffect(() => setChosen(null), [onMap]);
   const base = useMemo(() => {
     const pinned = onMap && chosen ? found.filter((item) => chosen.has(item.id)) : found;
-    const heard = transcribed
-      ? pinned.filter((item) => {
-          const path = localPath(item);
-          return path !== undefined && transcribed.has(path);
-        })
-      : pinned;
-    if (!filtering(filters)) return heard;
+    if (!filtering(filters)) return pinned;
     const now = Date.now();
-    return heard.filter((item) => passes(item, filters, now));
-  }, [found, filters, transcribed, onMap, chosen]);
+    return pinned.filter((item) => passes(item, filters, now));
+  }, [found, filters, onMap, chosen]);
   const accept = pick?.accept;
   const foldersOnly = Boolean(pick?.folders);
   const accepted = useMemo(

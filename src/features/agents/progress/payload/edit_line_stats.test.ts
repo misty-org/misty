@@ -1,16 +1,6 @@
 // Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong).
 import { describe, expect, it, vi } from "vitest";
-import {
-  computeDiffLines,
-  countEditLines,
-  createEditLineStatsBuilder,
-  isEditToolName,
-  type EditToolCall,
-} from "./edit_line_stats";
-
-function editRow(_seq: number, path: string, args: unknown, name = "Edit"): EditToolCall {
-  return { name, path, args };
-}
+import { computeDiffLines, countEditLines, isEditToolName } from "./edit_line_stats";
 
 describe("countEditLines", () => {
   it("counts +/- rows of a unified patch", () => {
@@ -49,43 +39,6 @@ describe("countEditLines", () => {
     expect(countEditLines({ file_path: "src/a.ts", offset: 10 })).toBeNull();
     expect(countEditLines(undefined)).toBeNull();
     expect(countEditLines("edit src/a.ts")).toBeNull();
-  });
-});
-
-describe("deriveEditLineStats", () => {
-  it("reuses unchanged tool statistics and aggregate identity during streaming", () => {
-    const build = createEditLineStatsBuilder();
-    const readContent = vi.fn(() => "a\nb");
-    const tool = editRow(1, "src/a.ts", {
-      get content() {
-        return readContent();
-      },
-    });
-    const first = build([tool]);
-    const reads = readContent.mock.calls.length;
-    expect(reads).toBeGreaterThan(0);
-    expect(build([tool, { name: "Read", path: "src/a.ts" }])).toBe(first);
-    expect(readContent).toHaveBeenCalledTimes(reads);
-    expect(build([tool, editRow(3, "src/a.ts", { content: "c" })]).get("src/a.ts")).toEqual({
-      additions: 3,
-      deletions: 0,
-    });
-    expect(readContent).toHaveBeenCalledTimes(reads);
-    expect(first.get("src/a.ts")).toEqual({ additions: 2, deletions: 0 });
-  });
-
-  it("invalidates replaced messages, prepended history and removed tools without sharing sessions", () => {
-    const build = createEditLineStatsBuilder();
-    const tool = editRow(1, "a.ts", { content: "a" });
-    const first = build([tool]);
-    expect(build([{ ...tool, args: { content: "a\nb" } }]).get("a.ts")?.additions).toBe(2);
-    expect(build([editRow(0, "b.ts", { content: "old" }), tool]).size).toBe(2);
-    expect(build([]).size).toBe(0);
-    expect(
-      createEditLineStatsBuilder()([editRow(1, "a.ts", { content: "other\nsession" })]).get("a.ts")
-        ?.additions,
-    ).toBe(2);
-    expect(first.get("a.ts")?.additions).toBe(1);
   });
 });
 

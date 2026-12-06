@@ -82,7 +82,7 @@ async function startChild(
     taskId: entry.taskId || undefined,
     windowLabel: entry.windowLabel || undefined,
     collaborationMode: (entry.collaborationMode || undefined) as
-      "act" | "plan" | "teach" | undefined,
+      "act" | "plan" | undefined,
     permissionMode: entry.permissionMode || undefined,
     idempotencyKey: `delegate:${entry.runId}:${callId}:${index}`,
     delegatedFrom: entry.runId,

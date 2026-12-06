@@ -15,6 +15,7 @@ use tauri::{AppHandle, Emitter, Manager};
 use crate::app::runtime::MistyRuntime;
 
 pub mod bundles;
+pub(crate) mod download;
 pub mod files;
 pub mod installs;
 pub mod local;
@@ -32,8 +33,8 @@ const MAX_SHARD_BYTES: u64 = 6 << 20;
 const MAX_SIGNATURE_BYTES: usize = 4 << 10;
 const SCHEMA: u64 = 3;
 const LISTINGS: &[&str] = &["plugins", "skills", "mcps"];
-const SECTIONS: &[&str] = &["categories", "apps", "engines", "speech", "ignore"];
-const OPTIONAL_SECTIONS: &[&str] = &["models", "tools", "picks"];
+const SECTIONS: &[&str] = &["categories", "apps", "engines", "ignore"];
+const OPTIONAL_SECTIONS: &[&str] = &["tools", "picks"];
 
 pub const REGISTRY_KEYS: &[(&str, &str)] = &[(
     "misty-registry-2",
@@ -65,14 +66,6 @@ impl Registry {
 
     pub fn apps_json(&self) -> String {
         self.section("apps").to_string()
-    }
-
-    pub fn speech(&self) -> Value {
-        self.section("speech")
-    }
-
-    pub fn models(&self) -> Value {
-        self.section("models")
     }
 
     pub fn tools(&self) -> Value {
@@ -512,7 +505,6 @@ pub struct RegistryView {
     picks: Value,
     apps: Value,
     engines: Value,
-    speech: Value,
     ignore: Value,
     listings: Value,
     published_at: String,
@@ -532,7 +524,6 @@ pub fn registry_get() -> RegistryView {
         picks: registry.section("picks"),
         apps: registry.section("apps"),
         engines: registry.section("engines"),
-        speech: registry.section("speech"),
         ignore: registry.section("ignore"),
         listings: registry.section("listings"),
         published_at: registry.published_at().to_string(),
@@ -897,7 +888,6 @@ mod tests {
     fn the_bundled_copy_reads() {
         let registry = current();
         assert!(registry.section("apps").as_array().is_some());
-        assert!(registry.speech().get("hearing").is_some());
         assert!(registry.section("engines").as_array().is_some());
         assert!(registry.section("ignore").as_array().is_some());
         for kind in LISTINGS {

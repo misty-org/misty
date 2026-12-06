@@ -7,7 +7,6 @@ import { useSpacesStore } from "@/features/spaces";
 import { useDms } from "@/features/direct/direct_data";
 import { dmOf, type ActiveCall } from "./call_store";
 import { callPath, useCallSession } from "./call_session_store";
-import { useCallAgent } from "./UseCallAgent";
 import { useLiveKitCall } from "./use_live_kit_call";
 import { useCallShortcuts } from "./use_call_shortcuts";
 
@@ -40,14 +39,6 @@ export function CallSession({ call, maxPeople }: { call: ActiveCall; maxPeople: 
     dmMembers?.find((member) => member.user_id === userId) ??
     spaceMembers?.find((member) => member.user_id === userId) ??
     (me && me.id === userId ? me : undefined);
-  const others = controls.people.filter((person) => !person.self).length;
-  const agent = useCallAgent({
-    room: controls.room,
-    call,
-    key: controls.baseKey,
-    others,
-    nameOf,
-  });
   const live = call.state === "live";
   useCallShortcuts(controls, live);
   const navigate = useNavigate();
@@ -77,7 +68,6 @@ export function CallSession({ call, maxPeople }: { call: ActiveCall; maxPeople: 
         ...controls,
         people: controls.people.map((person) => ({ ...person, name: nameOf(person.id) })),
       },
-      agent,
       nameOf,
       faceOf,
     });

@@ -4,7 +4,6 @@ compile_error!(
 );
 
 pub(crate) mod browser_log;
-pub mod calls;
 pub mod engine_modes;
 pub mod host_lookup;
 pub mod local_runs;
@@ -15,7 +14,6 @@ pub mod run_notices;
 pub(crate) mod run_steps;
 pub(crate) mod run_taint;
 pub(crate) mod step_pictures;
-mod system_speech;
 pub(crate) mod take_over;
 pub(crate) mod tool_gate;
 pub(crate) mod tool_journal;

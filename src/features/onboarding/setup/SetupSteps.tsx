@@ -11,23 +11,27 @@ import { useState } from "react";
 import { PreviewChoice } from "./PreviewChoice";
 import { TabsPreview } from "./SetupPreviews";
 
-import type { SetupStep } from "@/features/account";
+import { RecoveryKeyStep, useRecoveryStepDone, type SetupStep } from "@/features/account";
 
 export const setupStepCopy: Record<SetupStep, string> = {
   tabs: "Where do you want the sidebar?",
   projects: "Where do your projects go?",
+  recovery: "Save your recovery key",
 };
 
 export function useSetupSteps(): SetupStep[] {
-  return ["tabs", "projects"];
+  return ["tabs", "projects", "recovery"];
 }
 
 export function useSetupStepDone(step: SetupStep | null): boolean {
   const projects = useProjectsHomePath();
+  const recovery = useRecoveryStepDone();
+  if (step === "recovery") return recovery;
   return step !== "projects" || Boolean(projects);
 }
 
 export function SetupStepBody(props: { step: SetupStep; onNext(): void }) {
+  if (props.step === "recovery") return <RecoveryKeyStep />;
   return props.step === "projects" ? <ProjectsStep /> : <TabsStep />;
 }
 

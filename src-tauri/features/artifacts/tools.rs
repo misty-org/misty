@@ -20,13 +20,14 @@ const MOST_READ: u64 = 4 * 1024 * 1024 * 1024;
 const READ_FOLDER: &str = "artifacts";
 
 const INSTRUCTIONS: &str =
-    "What you make for the Space (images, video, audio, documents, designs, \
+    "What you make for the Project (images, video, audio, documents, designs, \
 data, reports: anything but code) is saved as an artifact with artifacts_save, from a file in your \
-folder. Saving the same file again makes a new version of it. artifacts_list lists the Space's \
+folder. Saving the same file again makes a new version of it. artifacts_list lists the Project's \
 artifacts and artifacts_read fetches one into your folder.";
 
 struct Place {
     space: String,
+    project: String,
     agent: String,
     thread: String,
     account: String,
@@ -45,6 +46,7 @@ fn place_of(run_id: &str) -> Option<Place> {
     let body = crate::engines::runs::request_of(run_id)?;
     Some(Place {
         space: space_of(&body)?,
+        project: body["agent_memory"]["project_id"].as_str().unwrap_or("").to_owned(),
         agent: body["agent_id"].as_str().unwrap_or("").to_owned(),
         thread: body["conversation_id"].as_str().unwrap_or("").to_owned(),
         account: body["account"].as_str().unwrap_or("").to_owned(),
@@ -73,7 +75,7 @@ pub(crate) fn offered(run_id: &str) -> Vec<Value> {
     vec![
         json!({
             "name": ARTIFACTS_SAVE,
-            "description": "Save a file from your folder as an artifact of this Space, where everyone in it finds it. Saving the same path again from this thread makes a new version of that artifact; earlier versions are kept.",
+            "description": "Save a file from your folder as an artifact of this Project, sealed with its key, where every member finds it. Saving the same path again from this thread makes a new version of that artifact; earlier versions are kept.",
             "inputSchema": {
                 "type": "object",
                 "additionalProperties": false,
@@ -86,7 +88,7 @@ pub(crate) fn offered(run_id: &str) -> Vec<Value> {
         }),
         json!({
             "name": ARTIFACTS_LIST,
-            "description": "List this Space's artifacts: their ids, names, kinds, sizes, versions and which agent and thread made them.",
+            "description": "List this Project's artifacts: their ids, names, kinds, sizes, versions and which agent and thread made them.",
             "inputSchema": {
                 "type": "object",
                 "additionalProperties": false,
@@ -98,7 +100,7 @@ pub(crate) fn offered(run_id: &str) -> Vec<Value> {
         }),
         json!({
             "name": ARTIFACTS_READ,
-            "description": "Fetch an artifact of this Space into your folder (under artifacts/) and answer where it landed. The newest version unless a version is given.",
+            "description": "Fetch an artifact of this Project into your folder (under artifacts/) and answer where it landed. The newest version unless a version is given.",
             "inputSchema": {
                 "type": "object",
                 "additionalProperties": false,
@@ -210,10 +212,11 @@ pub(crate) async fn call(
         )
     })?;
     let server = crate::server_api::active().map_err(|message| refused("signed_out", message))?;
+    let keys = super::Keys::project();
     match name {
         SAVE => {
             let (artifact, before) =
-                save(&server, &place, &input, || project_of(app, &place)).await?;
+                save(&server, &keys, &place, &input, || project_of(app, &place)).await?;
             if !place.thread.is_empty() {
                 crate::engines::thread_turns::note_artifact(
                     app,
@@ -224,10 +227,14 @@ pub(crate) async fn call(
                     artifact.current_version,
                 );
             }
-            Ok(saved(&artifact, before))
+            let mut answer = saved(&artifact, before);
+            if let Some(pointer) = point_branch(app, &place, &artifact).await {
+                answer["pointer"] = Value::String(pointer);
+            }
+            Ok(answer)
         }
-        LIST => list(&server, &place, &input).await,
-        READ => read(&server, &place, &input).await,
+        LIST => list(&server, &keys, &place, &input).await,
+        READ => read(&server, &keys, &place, &input).await,
         _ => Err(refused(
             "unknown_tool",
             format!("There is no tool named {name}."),
@@ -237,34 +244,62 @@ pub(crate) async fn call(
 
 async fn list(
     server: &crate::server_api::Server,
+    keys: &super::Keys,
     place: &Place,
     input: &Value,
 ) -> Result<Value, (String, String)> {
     let mine = input["mine"].as_bool() == Some(true);
     let filter = super::Filter {
         agent_id: mine.then_some(place.agent.as_str()),
+        project_id: Some(place.project.as_str()).filter(|project| !project.is_empty()),
         ..Default::default()
     };
-    let found = super::list(server, &place.space, &filter)
+    let found = super::list(server, keys, &place.space, &filter)
         .await
         .map_err(server_refused)?;
     Ok(json!({ "artifacts": found.iter().map(shown).collect::<Vec<_>>() }))
 }
 
 async fn project_of(app: &AppHandle, place: &Place) -> String {
+    if !place.project.is_empty() {
+        return place.project.clone();
+    }
     if place.thread.is_empty() {
         return String::new();
     }
     let db = app.state::<MistyRuntime>().environment.store();
     let (account, thread) = (place.account.clone(), place.thread.clone());
     tokio::task::spawn_blocking(move || {
-        crate::engines::project_clones::chat_project(&db, &account, &thread)
-            .map(|project| project.project_id)
+        crate::project_repo::branches::chat_branch(&db, &account, &thread)
+            .map(|branch| branch.project_id)
     })
     .await
     .ok()
     .flatten()
     .unwrap_or_default()
+}
+
+async fn point_branch(app: &AppHandle, place: &Place, artifact: &super::Artifact) -> Option<String> {
+    if place.thread.is_empty() || artifact.current_version < 1 {
+        return None;
+    }
+    let db = app.state::<MistyRuntime>().environment.store();
+    let (account, thread) = (place.account.clone(), place.thread.clone());
+    let name = artifact.name.clone();
+    let pointer = crate::project_repo::review::Pointer {
+        id: artifact.id.clone(),
+        version: artifact.current_version,
+    };
+    let written = tokio::task::spawn_blocking(move || {
+        crate::project_repo::review::point_chat_branch(&db, &account, &thread, &name, &pointer)
+    })
+    .await
+    .ok()??;
+    let path = written.ok()?;
+    Some(match &place.folder {
+        Some(folder) => relative(folder, &path),
+        None => path.to_string_lossy().into_owned(),
+    })
 }
 
 fn saved(artifact: &super::Artifact, before: u64) -> Value {
@@ -277,6 +312,7 @@ fn saved(artifact: &super::Artifact, before: u64) -> Value {
 
 async fn save<F: std::future::Future<Output = String>>(
     server: &crate::server_api::Server,
+    keys: &super::Keys,
     place: &Place,
     input: &Value,
     project: impl FnOnce() -> F,
@@ -300,19 +336,21 @@ async fn save<F: std::future::Future<Output = String>>(
             thread_id: Some(&place.thread),
             ..Default::default()
         };
-        super::list(server, &place.space, &filter)
+        super::list(server, keys, &place.space, &filter)
             .await
             .map_err(server_refused)?
             .into_iter()
             .find(|artifact| artifact.path == path && artifact.thread_id == place.thread)
     };
+    let source = super::Source::File(file.clone());
     match earlier {
         Some(earlier) => {
             let saved = super::add_version(
                 server,
+                keys,
                 &place.space,
                 &earlier.id,
-                &file,
+                &source,
                 &place.agent,
                 &place.thread,
             )
@@ -328,7 +366,7 @@ async fn save<F: std::future::Future<Output = String>>(
                 project_id: &project,
                 path: &path,
             };
-            let saved = super::create(server, &place.space, &file, &name, &tags)
+            let saved = super::create(server, keys, &place.space, &source, &name, "", &tags)
                 .await
                 .map_err(failed)?;
             Ok((saved, 0))
@@ -338,6 +376,7 @@ async fn save<F: std::future::Future<Output = String>>(
 
 async fn read(
     server: &crate::server_api::Server,
+    keys: &super::Keys,
     place: &Place,
     input: &Value,
 ) -> Result<Value, (String, String)> {
@@ -349,14 +388,17 @@ async fn read(
         .folder
         .clone()
         .ok_or_else(|| refused("no_folder", "This run has no folder to fetch into."))?;
-    let artifact = super::get(server, &place.space, id)
+    let artifact = super::get(server, keys, &place.space, id)
         .await
         .map_err(server_refused)?;
+    if !place.project.is_empty() && artifact.project_id != place.project {
+        return Err(refused("not_found", "That artifact isn't in this agent's Project."));
+    }
     let into = folder.join(READ_FOLDER);
     file_access::fs::create_dir_all(&into).map_err(|error| refused("io", error.to_string()))?;
     let to = into.join(safe_name(&artifact.name));
     let version = input["version"].as_u64().filter(|version| *version > 0);
-    let size = super::download(server, &place.space, id, version, &to, MOST_READ)
+    let size = super::download(server, keys, &place.space, id, version, &to, MOST_READ)
         .await
         .map_err(server_refused)?;
     Ok(json!({

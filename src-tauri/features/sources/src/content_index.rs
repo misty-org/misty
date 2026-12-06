@@ -3,9 +3,7 @@
 //! `sources/content-index`, ranked by BM25. Every word of a search must appear; a phrase goes in
 //! double quotes and a word ending in `*` matches what starts with it. A hit carries its source, its
 //! path and a snippet around the best match. Only sources marked for contents (the folders lent to
-//! agents and the ones the person asks for) are read into it. A recording's transcript goes in one
-//! phrase at a time with its start (`put_spans`), so a hit on what was said carries the moment it was
-//! said; a file's phrases share its key, so the file's hits come back once, at its best phrase.
+//! agents and the ones the person asks for) are read into it.
 use std::{
     path::Path,
     sync::{Mutex, MutexGuard},
@@ -32,7 +30,6 @@ struct Fields {
     path: Field,
     name: Field,
     body: Field,
-    at: Field,
 }
 
 fn schema() -> (Schema, Fields) {
@@ -43,7 +40,6 @@ fn schema() -> (Schema, Fields) {
         path: builder.add_text_field("path", STRING | STORED),
         name: builder.add_text_field("name", TEXT | STORED),
         body: builder.add_text_field("body", TEXT | STORED),
-        at: builder.add_u64_field("at", STORED),
     };
     (builder.build(), fields)
 }
@@ -60,8 +56,6 @@ pub struct Hit {
     pub name: String,
     pub score: f32,
     pub snippet: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub at_ms: Option<u64>,
 }
 
 pub struct ContentIndex {
@@ -129,33 +123,6 @@ impl ContentIndex {
                 self.fields.body => body.to_owned(),
             ))
             .map_err(index_error)?;
-        Ok(())
-    }
-
-    pub fn put_spans(
-        &self,
-        source: &str,
-        path: &str,
-        name: &str,
-        spans: &[(u64, String)],
-    ) -> SourceResult<()> {
-        let writer = self.writer();
-        writer.delete_term(Term::from_field_text(
-            self.fields.key,
-            &key_of(source, path),
-        ));
-        for (at, text) in spans {
-            writer
-                .add_document(doc!(
-                    self.fields.key => key_of(source, path),
-                    self.fields.source => source.to_owned(),
-                    self.fields.path => path.to_owned(),
-                    self.fields.name => name.to_owned(),
-                    self.fields.body => text.to_owned(),
-                    self.fields.at => *at,
-                ))
-                .map_err(index_error)?;
-        }
         Ok(())
     }
 
@@ -298,9 +265,6 @@ impl ContentIndex {
                 path,
                 score,
                 snippet: snippet.fragment().trim().to_owned(),
-                at_ms: document
-                    .get_first(self.fields.at)
-                    .and_then(|value| value.as_u64()),
             });
             if hits.len() >= limit {
                 break;
@@ -308,20 +272,6 @@ impl ContentIndex {
         }
         Ok(hits)
     }
-}
-
-pub fn spans_of(phrases: &str) -> Vec<(u64, String)> {
-    #[derive(serde::Deserialize)]
-    struct Said {
-        start: f64,
-        text: String,
-    }
-    serde_json::from_str::<Vec<Said>>(phrases)
-        .unwrap_or_default()
-        .into_iter()
-        .filter(|said| !said.text.trim().is_empty())
-        .map(|said| ((said.start.max(0.0) * 1000.0) as u64, said.text))
-        .collect()
 }
 
 fn tokens(text: &str) -> Vec<String> {

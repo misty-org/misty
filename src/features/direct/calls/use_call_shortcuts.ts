@@ -10,7 +10,6 @@ export function useCallShortcuts(controls: CallControls, live: boolean) {
   useShortcutHandler("call.toggle_mic", () => current.current.toggleMic(), live);
   useShortcutHandler("call.toggle_camera", () => current.current.toggleCamera(), live);
   useShortcutHandler("call.raise_hand", () => current.current.toggleHand(), live);
-  useShortcutHandler("call.toggle_captions", () => current.current.toggleCaptions(), live);
   useShortcutHandler(
     "call.push_to_talk",
     ({ event }) => {

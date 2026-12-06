@@ -42,6 +42,28 @@ pub(crate) fn init(app: &AppHandle) {
     }
 }
 
+pub(crate) fn store() -> Option<database::store::Store> {
+    let app = APP.get()?;
+    Some(
+        app.state::<crate::app::runtime::MistyRuntime>()
+            .environment
+            .store(),
+    )
+}
+
+pub(crate) fn app() -> Option<AppHandle> {
+    APP.get().cloned()
+}
+
+pub(crate) fn data_dir() -> Option<std::path::PathBuf> {
+    let app = APP.get()?;
+    Some(
+        app.state::<crate::app::runtime::MistyRuntime>()
+            .environment
+            .cache_dir(),
+    )
+}
+
 pub(crate) fn device() -> Option<(String, String)> {
     DEVICE.get().cloned()
 }

@@ -127,9 +127,14 @@ pub(super) fn start(base: url::Url, account: String) {
     let task = tauri::async_runtime::spawn(async move {
         let mut wait = FIRST_WAIT;
         loop {
-            let up = crate::sources_app::link_up;
+            let up = || {
+                crate::sources_app::link_up();
+                crate::project_repo::turns::connection(true);
+            };
             let heard = crate::sources_app::heard;
-            if connect_once(&server, &link, &up, &heard).await {
+            let connected = connect_once(&server, &link, &up, &heard).await;
+            crate::project_repo::turns::connection(false);
+            if connected {
                 wait = FIRST_WAIT;
             }
             tokio::time::sleep(wait).await;

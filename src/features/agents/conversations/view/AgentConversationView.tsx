@@ -2,7 +2,6 @@ import { Fragment, memo, useEffect, useMemo } from "react";
 import { ChannelDivider, Text } from "@misty/ui";
 import type { GlobalAiConversation } from "@/features/agents/conversations/state/conversation_types";
 import type { LedgerRow } from "@/features/agents/checkpoints/ledger";
-import { LessonObjectives } from "@/features/agents/tutor/lessons/LessonObjectives";
 import { AgentMessage } from "./AgentMessage";
 import { AgentWelcome } from "./AgentWelcome";
 import type { AgentProfile } from "@/shared/schemas";
@@ -72,9 +71,6 @@ export const AgentConversationView = memo(function AgentConversationView(props: 
           />
         )}
         <div className="flex flex-col">
-          <div className="px-4 empty:hidden">
-            <LessonObjectives conversationId={props.conversation.id} />
-          </div>
           {turns.map((turn) => {
             const handlers = {
               conversationId: props.conversation?.id,

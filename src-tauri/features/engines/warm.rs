@@ -42,7 +42,6 @@ pub(crate) fn kill_child_now(child: &mut tokio::process::Child, cleanup: &[PathB
 
 struct Entry<T> {
     key: String,
-    folder: PathBuf,
     fingerprint: u64,
     since: Instant,
     warm: Warm<T>,
@@ -79,20 +78,6 @@ impl<T: Retire> Pool<T> {
         }
     }
 
-    pub(crate) fn retire_in(&self, folder: &std::path::Path) {
-        let gone: Vec<Entry<T>> = {
-            let mut held = self.held();
-            let (gone, kept) = std::mem::take(&mut *held)
-                .into_iter()
-                .partition(|entry| entry.folder == folder);
-            *held = kept;
-            gone
-        };
-        for entry in gone {
-            entry.warm.retire();
-        }
-    }
-
     pub(crate) fn kill_all(&self) {
         let held = std::mem::take(&mut *self.held());
         for entry in held {
@@ -100,13 +85,7 @@ impl<T: Retire> Pool<T> {
         }
     }
 
-    pub(crate) fn park(
-        &'static self,
-        key: String,
-        folder: PathBuf,
-        fingerprint: u64,
-        warm: Warm<T>,
-    ) {
+    pub(crate) fn park(&'static self, key: String, fingerprint: u64, warm: Warm<T>) {
         let since = Instant::now();
         let retired = {
             let mut held = self.held();
@@ -116,7 +95,6 @@ impl<T: Retire> Pool<T> {
             }
             held.push(Entry {
                 key: key.clone(),
-                folder,
                 fingerprint,
                 since,
                 warm,
@@ -231,11 +209,6 @@ pub(crate) fn shutdown() {
     super::codex_app::kill_warm();
 }
 
-pub(crate) fn retire_in(folder: &std::path::Path) {
-    ACP.retire_in(folder);
-    super::codex_app::retire_warm_in(folder);
-}
-
 pub(crate) fn take_acp(
     core: &super::TurnCore,
     req: &SendRequest,
@@ -272,7 +245,6 @@ pub(crate) fn park_acp(
     }
     ACP.park(
         key(&core.engine_id, &warm.item.session_id),
-        req.workspace.clone(),
         fingerprint,
         warm,
     );

@@ -1,25 +1,6 @@
 import type { AiProgressItem } from "@/features/agents/runs/invocations/invocation_types";
 import type { EngineTurn } from "@/features/agents/conversations/view/engine/engine_turn_store";
-import { countEditLines, parseEditArgs } from "./payload/edit_line_stats";
-import { stepArgs, stepSaid, stepTarget, toolKind, toolParts } from "./progress_timeline";
-
-export type TurnChangeFile = { path: string; added: number; removed: number };
-
-export function turnChanges(items: AiProgressItem[] | undefined): TurnChangeFile[] {
-  const files = new Map<string, TurnChangeFile>();
-  for (const item of items ?? []) {
-    if (item.type !== "tool" || item.state !== "completed" || toolKind(item.name) !== "edit")
-      continue;
-    const path = item.path ?? parseEditArgs(item.args)?.filePath;
-    if (!path) continue;
-    const lines = countEditLines(item.args);
-    const file = files.get(path) ?? { path, added: 0, removed: 0 };
-    file.added += lines?.additions ?? 0;
-    file.removed += lines?.deletions ?? 0;
-    files.set(path, file);
-  }
-  return [...files.values()];
-}
+import { stepArgs, stepSaid, stepTarget, toolParts } from "./progress_timeline";
 
 export function turnPhrase(props: {
   progress: AiProgressItem[] | undefined;

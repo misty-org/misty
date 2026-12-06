@@ -1,7 +1,5 @@
 import {
-  ArrowDown,
   ArrowDownUp,
-  ArrowUp,
   Bot,
   Check,
   Circle,
@@ -12,8 +10,6 @@ import {
   DatabaseZap,
   Gauge,
   ListChecks,
-  FilePen,
-  Folder,
   FolderOpen,
   GitBranch,
   House,
@@ -40,16 +36,12 @@ import {
 import { useMistyStore } from "@/features/agents/conversations/state/use_misty_store";
 import { useAgentHomeSpace } from "@/features/agents/personal/AgentSpaceField";
 import { ChatFolderMenu } from "@/features/agents/plans/AgentFolderMenu";
-import { useContextPanel } from "./context_panel_store";
 import { chatKey } from "@/features/agents/conversations/state/draft_chat";
 import { useChatFolder } from "@/features/agents/shared-folders/chat_folder";
-import { ChatFolderPicker } from "./ChatFolderPicker";
-import { gitAPI, type GitStatus } from "./git/git_api";
-import { LineCounts } from "./git/LineCounts";
+import { useChatBranches } from "@/features/agents/branches/chat_branch";
 import { chatUsage, formatCost, type ChatUsage } from "./chat_usage";
 import { formatTokens } from "@/features/agents/conversations/view/meta/format";
 import { Row, Section } from "./SessionRows";
-import { ThreadLaneRows } from "./ThreadLaneRows";
 import { ContextSources, McpServers, StartCommandRows, TurnStats } from "./SessionSections";
 import {
   endedState,
@@ -98,21 +90,12 @@ function Tasks({ todos }: { todos: EngineTodo[] }) {
   );
 }
 
-function useGitStatus(folder: string): GitStatus | null {
-  const [status, setStatus] = useState<GitStatus | null>(null);
+function useChatBranch(conversationId: string) {
+  const branch = useChatBranches((state) => state.byConversation[conversationId]);
   useEffect(() => {
-    setStatus(null);
-    if (!folder) return;
-    let current = true;
-    void gitAPI
-      .status(folder)
-      .then((next) => current && setStatus(next))
-      .catch(() => undefined);
-    return () => {
-      current = false;
-    };
-  }, [folder]);
-  return status;
+    if (branch === undefined) void useChatBranches.getState().load(conversationId).catch(() => undefined);
+  }, [branch, conversationId]);
+  return branch ?? null;
 }
 
 function useChatUsage(conversationId: string): ChatUsage {
@@ -188,17 +171,13 @@ export function SessionPanel(props: { conversationId: string; agent: AgentProfil
   const engineId = props.agent.engine || mistyEngine;
   const outside = engineId !== mistyEngine;
   const engine = useEngine(engineId);
-  const { folder, kind } = useChatFolder(props.conversationId);
+  const { folder } = useChatFolder(props.conversationId);
   const home = useAgentHomeSpace(props.agent);
-  const git = useGitStatus(folder);
+  const branch = useChatBranch(props.conversationId);
   const goal = useSessionGoals((state) => state.goals[chatKey(props.conversationId)]);
-  const show = useContextPanel((state) => state.show);
   const usage = useChatUsage(props.conversationId);
   const limits = useEngineLimits(outside ? engineId : "");
   const turn = useLatestTurn(props.conversationId);
-  const working = useMistyStore(
-    (state) => state.working && state.invocationConversationId === props.conversationId,
-  );
   const helpers = turn?.helpers.filter((helper) => !endedState(helper.state)).length ?? 0;
   const context = usage.used && usage.window ? Math.min(1, usage.used / usage.window) : null;
   const engineName = outside ? (engine?.name ?? engineId) : "Misty";
@@ -208,7 +187,6 @@ export function SessionPanel(props: { conversationId: string; agent: AgentProfil
         ? formatTokens(usage.used)
         : null
       : `${(context * 100).toFixed(context < 0.1 ? 1 : 0)}%`;
-  const changed = git ? git.staged.length + git.unstaged.length + git.untracked.length : 0;
   const plans = [...limits.windows].sort(
     (a, b) => Number(b.kind === "session") - Number(a.kind === "session"),
   );
@@ -308,13 +286,9 @@ export function SessionPanel(props: { conversationId: string; agent: AgentProfil
           home ? <OverflowFadeText>{home.space?.name ?? "No Space"}</OverflowFadeText> : null
         }
       >
-        <Row
-          icon={Folder}
-          label="Folder"
-          value={
-            <ChatFolderPicker conversationId={props.conversationId} agent={props.agent} compact />
-          }
-        />
+        {branch ? (
+          <Row icon={GitBranch} label="Branch" value={<OverflowFadeText>{branch.branch}</OverflowFadeText>} />
+        ) : null}
         {outside ? null : (
           <Row
             icon={FolderOpen}
@@ -322,47 +296,10 @@ export function SessionPanel(props: { conversationId: string; agent: AgentProfil
             value={<ChatFolderMenu conversationId={props.conversationId} />}
           />
         )}
-        {kind === "project" ? (
-          <ThreadLaneRows conversationId={props.conversationId} working={working} />
-        ) : null}
-        {!folder ? null : git ? (
-          <>
-            <Row
-              icon={GitBranch}
-              label={git.branch || "No branch"}
-              value={
-                git.ahead || git.behind ? (
-                  <span className="flex gap-1.5">
-                    {git.ahead ? (
-                      <span className="flex items-center gap-0.5">
-                        <ArrowUp aria-label="Ahead" />
-                        {git.ahead}
-                      </span>
-                    ) : null}
-                    {git.behind ? (
-                      <span className="flex items-center gap-0.5">
-                        <ArrowDown aria-label="Behind" />
-                        {git.behind}
-                      </span>
-                    ) : null}
-                  </span>
-                ) : undefined
-              }
-            />
-            {changed ? (
-              <Row
-                icon={FilePen}
-                label={changed === 1 ? "1 file changed" : `${changed} files changed`}
-                value={<LineCounts git={git} />}
-                onOpen={() => show("changes")}
-              />
-            ) : null}
-          </>
-        ) : null}
         {folder ? <StartCommandRows conversationId={props.conversationId} folder={folder} /> : null}
       </Section>
 
-      <ContextSources engine={engineId} folder={folder} branch={git?.branch} />
+      <ContextSources engine={engineId} folder={folder} branch={branch?.branch} />
 
       <McpServers engine={engineId} folder={folder} />
 

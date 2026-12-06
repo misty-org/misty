@@ -144,6 +144,48 @@ pub async fn apps_installed(webview: Webview, app: AppHandle) -> Result<Vec<Inst
     Ok(present)
 }
 
+fn download_key(app_id: &str) -> String {
+    format!("app:{app_id}")
+}
+
+#[tauri::command]
+pub fn apps_download_pause(webview: Webview, app_id: String) -> Result<(), String> {
+    person_window(&webview)?;
+    crate::registry::download::pause(&download_key(&app_id));
+    Ok(())
+}
+
+#[tauri::command]
+pub fn apps_download_stop(webview: Webview, app_id: String, version: String) -> Result<(), String> {
+    person_window(&webview)?;
+    if crate::registry::download::stop(&download_key(&app_id)) {
+        return Ok(());
+    }
+    if valid_id(&app_id) && valid_version(&version) {
+        let _ = file_access::fs::remove_file(super::commands::partial_bundle(&app_id, &version)?);
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub fn apps_download_paused(webview: Webview) -> Result<Vec<String>, String> {
+    person_window(&webview)?;
+    let root = bundle::cache_root()?;
+    Ok(file_access::fs::read_dir(&root)
+        .map(|entries| {
+            entries
+                .filter_map(Result::ok)
+                .filter_map(|entry| entry.file_name().into_string().ok())
+                .filter_map(|name| {
+                    let stem = name.strip_suffix(".partial")?;
+                    let (app_id, _) = stem.split_once('@')?;
+                    valid_id(app_id).then(|| app_id.to_owned())
+                })
+                .collect()
+        })
+        .unwrap_or_default())
+}
+
 #[tauri::command]
 pub async fn apps_install(
     webview: Webview,
@@ -186,6 +228,8 @@ pub async fn apps_install(
         );
     };
     let bundle_size = std::sync::atomic::AtomicU64::new(0);
+    let key = download_key(&app_id);
+    let control = crate::registry::download::begin(&key);
     let manifest = install_bundle(
         app_id.clone(),
         version.clone(),
@@ -196,8 +240,11 @@ pub async fn apps_install(
             bundle_size.store(total, std::sync::atomic::Ordering::Relaxed);
             emit(received, total + extra);
         },
+        Some(&control),
     )
-    .await?;
+    .await;
+    crate::registry::download::end(&key);
+    let manifest = manifest?;
     let asked: HashSet<Permission> = manifest.permissions.iter().copied().collect();
     if permissions
         .iter()

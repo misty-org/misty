@@ -1,6 +1,6 @@
 use serde_json::{Map, Value};
 
-pub(super) const SETTINGS_SCHEMA_VERSION: i64 = 15;
+pub(super) const SETTINGS_SCHEMA_VERSION: i64 = 16;
 
 const RETIRED_SECTIONS: &[&str] = &[
     "account",
@@ -13,6 +13,7 @@ const RETIRED_SECTIONS: &[&str] = &[
     "open_with",
     "screen_memory",
     "recall",
+    "voice",
 ];
 
 const RETIRED_KEYS: &[(&str, &str)] = &[

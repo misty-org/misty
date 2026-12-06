@@ -20,7 +20,7 @@ import { clearCachedResources } from "@/api/cache/cached_resource";
 import { SandboxPermissionsSection } from "./SandboxPermissionsSection";
 
 const rows = (downloads: boolean) => [
-  { id: "permission-screen-capture", label: "See your screen", on: false },
+  { id: "permission-desktop-control", label: "Use your apps", on: false },
   { id: "grant-downloads", label: "Downloads folder", on: downloads },
 ];
 
@@ -36,8 +36,8 @@ afterEach(() => {
 
 test("a switch turns a permission on", async () => {
   render(<SandboxPermissionsSection />);
-  fireEvent.click(await screen.findByRole("switch", { name: "See your screen" }));
-  await waitFor(() => expect(mocks.set).toHaveBeenCalledWith("permission-screen-capture", true));
+  fireEvent.click(await screen.findByRole("switch", { name: "Use your apps" }));
+  await waitFor(() => expect(mocks.set).toHaveBeenCalledWith("permission-desktop-control", true));
 });
 
 test("the Downloads grant can be revoked after confirming", async () => {
@@ -57,6 +57,6 @@ test("declining the confirmation keeps the Downloads grant", async () => {
 test("the Downloads row only shows once there's something to revoke", async () => {
   mocks.list.mockResolvedValue(rows(false));
   render(<SandboxPermissionsSection />);
-  await screen.findByRole("switch", { name: "See your screen" });
+  await screen.findByRole("switch", { name: "Use your apps" });
   await waitFor(() => expect(screen.queryByText("Downloads folder")).toBeNull());
 });

@@ -24,8 +24,11 @@ export interface ExploreInstalledApps {
   reload(): void;
   versionOf(appId: string): string | undefined;
   approvedOf(appId: string): string[];
-  downloadOf(appId: string): { received: number; total: number } | undefined;
+  downloadOf(appId: string): { received: number; total: number; paused?: boolean } | undefined;
   install(appId: string, version: string, permissions: string[]): Promise<unknown>;
+  pause(appId: string): Promise<unknown>;
+  resume(appId: string): Promise<unknown>;
+  stop(appId: string): Promise<unknown>;
   remove(appId: string): Promise<unknown>;
   open(appId: string): void;
   permissionLine(permission: string): string;

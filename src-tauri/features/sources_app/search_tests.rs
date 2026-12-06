@@ -106,7 +106,6 @@ fn a_hit_in_a_place_that_is_gone_is_dropped() {
         name: "a.txt".into(),
         score: 1.0,
         snippet: String::new(),
-        at_ms: None,
     }];
     assert!(with_full(&opened().list().unwrap(), hits.clone()).is_empty());
     assert!(found_item(opened(), &[], hits[0].clone()).is_none());
@@ -135,7 +134,6 @@ fn a_hit_on_another_computer_is_named_by_its_address() {
         name: "plan.txt".into(),
         score: 2.0,
         snippet: "the plan".into(),
-        at_ms: Some(1500),
     };
     let all = opened().list().unwrap();
     let full = with_full(&all, vec![hit.clone()]);
@@ -145,7 +143,6 @@ fn a_hit_on_another_computer_is_named_by_its_address() {
     assert_eq!(item["item"]["kind"], "source");
     assert_eq!(item["item"]["writable"], true);
     assert_eq!(item["item"]["stat"]["size"], 12);
-    assert_eq!(item["atMs"], 1500);
     assert_eq!(item["snippet"], "the plan");
 
     let missing = Hit {

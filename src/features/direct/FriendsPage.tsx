@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { MessageCircle, Phone, ShieldOff, Users, Video } from "lucide-react";
+import { Copy, MessageCircle, Phone, ShieldOff, UserPlus, Users, Video } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import {
   Button,
@@ -22,11 +22,11 @@ import {
 } from "@misty/ui";
 import { directAPI, type Person } from "./api";
 import { dmPath, reloadDms, reloadFriends, useFriends } from "./direct_data";
+import { useUserStore } from "@/features/account";
 import { AddPeopleDialog } from "./AddPeopleDialog";
 import { DmProfile } from "./DmPeople";
 import { Face, FriendNow, useActivities } from "./FriendsActivity";
 import { AddFriendForm, FriendRow, FriendSection } from "./FriendsRows";
-import { useAnyCall } from "./calls/agent_call_store";
 import { useCallStore, useCallsAvailable } from "./calls/call_store";
 import { useStatusStore } from "./status_store";
 
@@ -39,11 +39,12 @@ export function FriendsPage() {
   const friends = useFriends();
   const statuses = useStatusStore((state) => state.byUser);
   const [adding, setAdding] = useState(false);
+  const myName = useUserStore((state) => state.me?.username ?? "");
   const [query, setQuery] = useState("");
   const [picked, setPicked] = useState<string | null>(null);
   const [grouping, setGrouping] = useState<{ startWith?: string } | null>(null);
   const callsAvailable = useCallsAvailable();
-  const inCall = useAnyCall();
+  const inCall = useCallStore((state) => Boolean(state.active));
   const { confirm, dialog } = useConfirmDelete();
   const list = friends.data;
   const incoming = list?.incoming ?? [];
@@ -142,6 +143,29 @@ export function FriendsPage() {
         />
       );
     const pending = incoming.length + list.outgoing.length;
+    if (!query.trim() && !pending && !list.friends.length)
+      return (
+        <EmptyState
+          title="Find your first friend"
+          starters={[
+            { label: "Add a friend", icon: UserPlus, onClick: () => setAdding(true) },
+            ...(myName
+              ? [
+                  {
+                    label: "Copy your username",
+                    icon: Copy,
+                    onClick: () =>
+                      void navigator.clipboard.writeText(myName).then(
+                        () => notify({ message: "Username copied" }),
+                        () =>
+                          notify({ message: "The username couldn't be copied.", tone: "error" }),
+                      ),
+                  },
+                ]
+              : []),
+          ]}
+        />
+      );
     const shown = list.friends.filter(matches);
     if (query.trim() && !shown.length)
       return (

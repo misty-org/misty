@@ -13,11 +13,9 @@ vi.mock("./engine_run", () => ({
 }));
 
 import {
-  cleanupOnEngine,
   extractOnEngine,
   followUpOnEngine,
   objectIn,
-  refinePointOnEngine,
   screenModelOnEngine,
 } from "./misty_calls";
 
@@ -36,29 +34,6 @@ describe("Misty's one-off jobs on the default engine", () => {
     expect(objectIn('prefix {"b":[1,2]} suffix')).toEqual({ b: [1, 2] });
     expect(objectIn("[1,2]")).toBeUndefined();
     expect(objectIn("no json")).toBeUndefined();
-  });
-
-  it("reads where an element is in a picture, and only inside it", async () => {
-    const image = {
-      mimeType: "image/png",
-      dataUrl: "data:image/png;base64,A",
-      width: 200,
-      height: 100,
-    };
-    answer("It's at [POINT: 40, 60]");
-    await expect(
-      refinePointOnEngine({ image, label: "Save", hint: { x: 10.7, y: 20 } }),
-    ).resolves.toEqual({ found: true, x: 40, y: 60 });
-    expect(engine.runs[0]!.prompt).toContain("near (10, 20)");
-    expect(engine.runs[0]!.images).toEqual([image]);
-    answer("[POINT:none]");
-    expect((await refinePointOnEngine({ image, label: "x", hint: { x: 0, y: 0 } })).found).toBe(
-      false,
-    );
-    answer("[POINT:500,10]");
-    expect((await refinePointOnEngine({ image, label: "x", hint: { x: 0, y: 0 } })).found).toBe(
-      false,
-    );
   });
 
   it("fails a job whose engine run failed with nothing said", async () => {
@@ -97,28 +72,6 @@ describe("Misty's one-off jobs on the default engine", () => {
     expect((await followUpOnEngine({ conversation: [], new_message: "hmm" })).route).toBe("steer");
     answer("", "failed");
     expect((await followUpOnEngine({ conversation: [], new_message: "hmm" })).route).toBe("steer");
-  });
-
-  it("tidies dictation, keeping the words as spoken when the engine can't", async () => {
-    answer("<dictation>Hello, Ada.</dictation>");
-    await expect(
-      cleanupOnEngine({
-        text: " um hello ada ",
-        style: "weird",
-        dictionary: [" Ada ", ""],
-        language: "en",
-      }),
-    ).resolves.toEqual({ text: "Hello, Ada." });
-    expect(engine.runs[0]!.prompt).toContain("Style: plain");
-    expect(engine.runs[0]!.prompt).toContain("Dictionary: Ada");
-    answer("", "offline");
-    await expect(
-      cleanupOnEngine({ text: "keep me", style: "formal", dictionary: [], language: "" }),
-    ).resolves.toEqual({ text: "keep me" });
-    await expect(
-      cleanupOnEngine({ text: "  ", style: "plain", dictionary: [], language: "" }),
-    ).resolves.toEqual({ text: "" });
-    expect(engine.runs).toHaveLength(2);
   });
 
   it("answers a screen model's chat with the screenshots attached", async () => {

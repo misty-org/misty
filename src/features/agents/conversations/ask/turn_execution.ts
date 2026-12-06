@@ -1,4 +1,3 @@
-import { invoke } from "@tauri-apps/api/core";
 import { visibleAutopilotAvailable } from "@/features/agents/page/beta_modes";
 import {
   finishLocalExecution,
@@ -14,7 +13,7 @@ import type { MistyGet, MistySet } from "@/features/agents/conversations/state/m
 import { submissionEpoch } from "./misty_submission_epoch";
 import type { GlobalAiContextRef } from "@/features/agents/conversations/state/conversation_types";
 
-type Companion = Parameters<MistyState["submitAnswer"]>[5];
+type RunOptions = Parameters<MistyState["submitAnswer"]>[5];
 
 export async function startTurnExecution(
   set: MistySet,
@@ -23,7 +22,7 @@ export async function startTurnExecution(
     accountId: string;
     epoch: number;
     requestAgentId: string;
-    companion: Companion;
+    options: RunOptions;
     requestContext: GlobalAiContextRef[];
   },
 ): Promise<
@@ -34,17 +33,11 @@ export async function startTurnExecution(
     }
   | undefined
 > {
-  const { accountId, epoch, requestAgentId, companion, requestContext } = input;
+  const { accountId, epoch, requestAgentId, options, requestContext } = input;
   try {
     const execution = await startLocalExecution(accountId, requestAgentId, {
-      desktopControl: visibleAutopilotAvailable() && !companion?.openScreen ? true : undefined,
+      desktopControl: visibleAutopilotAvailable() && !options?.openScreen ? true : undefined,
     });
-    if (companion?.turn !== undefined) {
-      await invoke("cursor_companion_bind_task", {
-        turn: companion.turn,
-        taskId: execution.taskId,
-      });
-    }
     if (get().accountId !== accountId || epoch !== submissionEpoch()) {
       await settleLocalExecution("paused", execution.taskId);
       return undefined;

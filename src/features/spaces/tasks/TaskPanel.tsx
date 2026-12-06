@@ -21,14 +21,12 @@ import {
   TaskStatusMark,
   Button,
   PaneLoading,
-  PullRequestMark,
   SidePanel,
   SidePanelHeader,
   Text,
   notify,
 } from "@misty/ui";
 import { openAgentThread } from "@/features/agents";
-import { openExternalLink } from "@/shared/platform/open_external_link";
 import { tasksAPI } from "./tasks_api";
 import { assigneeName, PersonOrAgentFace, type TaskPeople } from "./TaskFace";
 import { TaskConversation } from "./TaskConversation";
@@ -103,7 +101,6 @@ function TaskWork({
   load(): void;
 }) {
   const { spaceId, people, labels, projects, me } = props;
-  const project = projects.find((item) => item.id === current.project_id);
   const editable = true;
   const change = (next: TaskChange) =>
     props.onUpdate(current, next).catch((error: unknown) => {
@@ -186,9 +183,7 @@ function TaskWork({
         }
         onChanged={load}
       />
-      {(current.assignee_agent_id && current.agent_thread_id) ||
-      current.pull_requests.length ||
-      project?.github_repo ? (
+      {current.assignee_agent_id && current.agent_thread_id ? (
         <section aria-label="Work" className="flex flex-col">
           {current.assignee_agent_id && current.agent_thread_id ? (
             <ListRow
@@ -201,17 +196,6 @@ function TaskWork({
               }
             />
           ) : null}
-          {project?.github_repo
-            ? current.pull_requests.map((pr) => (
-                <ListRow
-                  key={`${pr.repo}#${pr.number}`}
-                  label={pr.title || `Pull request ${pr.number}`}
-                  description={pr.branch || pr.repo}
-                  trailing={<PullRequestMark number={pr.number} state={pr.state} bare />}
-                  onOpen={() => void openExternalLink(pr.url)}
-                />
-              ))
-            : null}
         </section>
       ) : null}
       <TaskTime

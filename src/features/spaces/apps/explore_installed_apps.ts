@@ -6,7 +6,7 @@ import { useAppDownloads, useInstalledApps } from "./use_installed_apps";
 
 export function useExploreInstalledApps(spaceId: string) {
   const navigate = useNavigate();
-  const { apps, error, reload, install, remove } = useInstalledApps();
+  const { apps, error, reload, install, remove, pause, resume, stop } = useInstalledApps();
   const listed = useRegistryApps();
   const downloads = useAppDownloads();
   const here = new Map((apps ?? []).map((app) => [app.app_id, app] as const));
@@ -23,6 +23,9 @@ export function useExploreInstalledApps(spaceId: string) {
       return install(appId, version, permissions, entry ? catalogSource(entry) : undefined);
     },
     remove,
+    pause,
+    resume,
+    stop,
     open: (appId: string) => navigate(appRoute(spaceId, appId)),
     permissionLine: (permission: string) => permissionLines[permission] ?? permission,
   };

@@ -14,7 +14,6 @@ vi.mock("./rail_layout_store", async () => {
         "memory",
         "session",
         "steps",
-        "changes",
         "files",
         "terminal",
         "browser",

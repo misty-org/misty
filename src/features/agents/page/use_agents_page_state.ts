@@ -6,7 +6,6 @@ import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useAgentAccess } from "@/features/agents/personal/AgentAccess";
 import type { AgentSettingsTab } from "@/features/agents/personal/AgentSettingsModal";
-import type { AgentVoiceControl } from "@/features/agents/conversations/view/AgentWorkspaceConversation";
 import { useAgentFolderSync } from "@/features/agents/shared-folders/use_agent_folder_sync";
 import {
   defaultAgentOf,
@@ -21,8 +20,6 @@ import { useViewConversation, useViewTitle } from "./use_view_conversation";
 export function useAgentsPageState() {
   const accountId = useAgentAccountId();
   const spaceId = "";
-  const voiceRef = useRef<AgentVoiceControl>(null);
-  const [, setVoiceState] = useState({ recording: false, busy: false });
   const { agents, loading, error, load } = usePersonalAgentsStore(
     useShallow((state) => ({
       agents: state.agents,
@@ -167,8 +164,6 @@ export function useAgentsPageState() {
   return {
     user: { id: accountId },
     spaceId,
-    voiceRef,
-    setVoiceState,
     agents,
     loading,
     error,

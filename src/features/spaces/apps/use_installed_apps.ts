@@ -2,6 +2,7 @@ import { listen } from "@tauri-apps/api/event";
 import { useEffect, useSyncExternalStore } from "react";
 import { invoke } from "@/native";
 import { hasTauriInternals } from "@/shared/platform/tauri";
+import { downloadPaused, downloadStopped } from "@/shared/lib/download_interrupted";
 
 export interface InstalledApp {
   app_id: string;
@@ -24,7 +25,16 @@ interface Entry {
 export interface AppDownload {
   received: number;
   total: number;
+  paused?: boolean;
 }
+
+interface HeldRequest {
+  version: string;
+  permissions: string[];
+  source?: AppBundleSource;
+}
+
+const held: Record<string, HeldRequest> = {};
 
 const listeners = new Set<() => void>();
 let entry: Entry = { apps: null, error: "" };
@@ -96,8 +106,14 @@ const downloadSnapshot = () => downloads;
 
 export const installedApps = {
   reload: () => void load(),
-  async install(appId: string, version: string, permissions: string[], source?: AppBundleSource) {
-    if (!downloads[appId]) setDownload(appId, { received: 0, total: 0 });
+  async install(
+    appId: string,
+    version: string,
+    permissions: string[],
+    source?: AppBundleSource,
+  ): Promise<InstalledApp | null> {
+    const before = downloads[appId];
+    setDownload(appId, { received: before?.received ?? 0, total: before?.total ?? 0 });
     let saved: InstalledApp;
     try {
       saved = await invoke<InstalledApp>("apps_install", {
@@ -106,14 +122,41 @@ export const installedApps = {
         permissions,
         source: source ?? null,
       });
-    } finally {
+    } catch (reason) {
+      if (downloadPaused(reason)) {
+        held[appId] = { version, permissions, source };
+        const now = downloads[appId];
+        setDownload(appId, { received: now?.received ?? 0, total: now?.total ?? 0, paused: true });
+        return null;
+      }
+      delete held[appId];
       setDownload(appId, null);
+      if (downloadStopped(reason)) return null;
+      throw reason;
     }
+    delete held[appId];
+    setDownload(appId, null);
     write({
       apps: [...(entry.apps ?? []).filter((app) => app.app_id !== appId), saved],
       error: "",
     });
     return saved;
+  },
+  pause(appId: string) {
+    return invoke<void>("apps_download_pause", { appId });
+  },
+  resume(appId: string) {
+    const request = held[appId];
+    if (!request) return Promise.resolve(null);
+    return installedApps.install(appId, request.version, request.permissions, request.source);
+  },
+  async stop(appId: string) {
+    const request = held[appId];
+    await invoke<void>("apps_download_stop", { appId, version: request?.version ?? "" });
+    if (downloads[appId]?.paused) {
+      delete held[appId];
+      setDownload(appId, null);
+    }
   },
   async remove(appId: string) {
     await invoke("apps_remove", { appId });
@@ -141,6 +184,9 @@ export function useInstalledApps() {
     error: now.error,
     reload: installedApps.reload,
     install: installedApps.install,
+    pause: installedApps.pause,
+    resume: installedApps.resume,
+    stop: installedApps.stop,
     remove: installedApps.remove,
   };
 }

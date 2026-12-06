@@ -31,7 +31,6 @@ const publish = (w: CallWhere | null, c: CallControls | null) =>
   useCallSession.getState().publish({
     where: w,
     controls: c,
-    agent: null,
     nameOf: (id) => id,
     faceOf: () => undefined,
   });

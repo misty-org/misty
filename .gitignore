@@ -26,7 +26,7 @@
 **/dist-web/
 **/node_modules/
 **/target/
-artifacts/
+/artifacts/
 **/src-tauri/gen/*
 **/config/
 **/bin/

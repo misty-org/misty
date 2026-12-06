@@ -177,7 +177,6 @@ const signals = vi.hoisted(() => ({
     tellMuted: ReturnType<typeof vi.fn>;
     lowerHandOf: ReturnType<typeof vi.fn>;
     react: ReturnType<typeof vi.fn>;
-    say: ReturnType<typeof vi.fn>;
     dispose: ReturnType<typeof vi.fn>;
   }>,
 }));
@@ -187,13 +186,10 @@ vi.mock("./call_signals", () => ({
       hands: new Map<string, number>(),
       deaf: new Set<string>(),
       reactions: new Map(),
-      captionsWanted: new Set<string>(),
-      captions: [] as unknown[],
     };
     setKey = vi.fn();
     tellMuted = vi.fn();
     lowerHandOf = vi.fn();
-    say = vi.fn();
     dispose = vi.fn();
     react = vi.fn((emoji: string) => {
       this.view.reactions.set(this.me, { emoji, at: 1 });
@@ -218,11 +214,6 @@ vi.mock("./call_signals", () => ({
     setDeaf(on: boolean) {
       if (on) this.view.deaf.add(this.me);
       else this.view.deaf.delete(this.me);
-      this.events.changed();
-    }
-    setCaptions(on: boolean) {
-      if (on) this.view.captionsWanted.add(this.me);
-      else this.view.captionsWanted.delete(this.me);
       this.events.changed();
     }
   },
@@ -250,11 +241,6 @@ vi.mock("./screen_audio", () => screen);
 
 const noise = vi.hoisted(() => ({ applyNoiseReduction: vi.fn(async () => undefined) }));
 vi.mock("./noise_reduction", () => noise);
-
-const captions = vi.hoisted(() => ({
-  captionVoice: vi.fn((_track: unknown, _say: (text: string) => void) => vi.fn()),
-}));
-vi.mock("./call_captions", () => captions);
 
 const moderators = vi.hoisted(() => ({
   moderatesVoice: vi.fn(() => true),
@@ -792,17 +778,6 @@ describe("controls", () => {
     expect(result.current.offerLowerHand).toBe(true);
     act(() => result.current.toggleHand());
     expect(result.current.offerLowerHand).toBe(false);
-  });
-
-  it("captions this person's voice while anyone wants captions", async () => {
-    const { result } = await joined();
-    await waitFor(() => expect(result.current.micOn).toBe(true));
-    act(() => result.current.toggleCaptions());
-    expect(result.current.captionsOn).toBe(true);
-    expect(captions.captionVoice).toHaveBeenCalledWith({ id: "mic-media" }, expect.any(Function));
-    const say = captions.captionVoice.mock.calls[0][1];
-    say("hello");
-    expect(signals.made.at(-1)?.say).toHaveBeenCalledWith("hello");
   });
 
   it("notices a microphone that stays silent", async () => {

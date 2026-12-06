@@ -1,7 +1,6 @@
+import { invoke } from "@tauri-apps/api/core";
 import { readDeviceHeaders } from "@/api/client/device_headers";
-import { readAPISessionGeneration } from "@/api/client/session";
-import { assertStableSpaceAccount, spaceRequest, SpaceRequestError } from "./api";
-import { downloadProtectedFile, fetchProtectedBlob } from "./protected_download";
+import { spaceRequest, SpaceRequestError } from "./api";
 import type { SpaceRequestInit } from "./space_request_types";
 import type {
   Artifact,
@@ -9,21 +8,6 @@ import type {
   ArtifactTags,
   ArtifactVersion,
 } from "@/features/spaces/artifacts/artifact_types";
-
-interface UploadTarget {
-  url: string;
-  method?: string;
-  headers?: Record<string, string>;
-}
-
-interface UploadStart {
-  upload_id: string;
-  present?: boolean;
-  single?: UploadTarget;
-  multipart?: { part_size: number; parts: { number: number; url: string }[] };
-}
-
-const PAGE = 200;
 
 const spacePath = (spaceId: string) => `/spaces/${encodeURIComponent(spaceId)}/artifacts`;
 const artifactPath = (spaceId: string, id: string) =>
@@ -51,67 +35,33 @@ async function request<T>(path: string, init?: SpaceRequestInit): Promise<T> {
   }
 }
 
-const json = (method: string, body: unknown): SpaceRequestInit => ({
-  method,
-  body: JSON.stringify(body),
-  headers: { "Content-Type": "application/json" },
-});
+type InvokeArgs = Parameters<typeof invoke>[1];
+type InvokeOptions = Parameters<typeof invoke>[2];
 
-function blobOf(bytes: ArtifactBytes, mime = "application/octet-stream"): Blob {
-  if (bytes instanceof Blob) return bytes;
-  const view = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
-  return new Blob([view.slice().buffer as ArrayBuffer], { type: mime });
-}
-
-function hex(bytes: Uint8Array): string {
-  return Array.from(bytes, (value) => value.toString(16).padStart(2, "0")).join("");
-}
-
-async function put(target: UploadTarget, body: Blob, generation: number): Promise<string> {
-  assertStableSpaceAccount(generation);
-  const headers = new Headers();
-  for (const [name, value] of Object.entries(target.headers ?? {})) {
-    if (!value || /^(host|content-length|connection|origin)$/i.test(name)) continue;
-    headers.set(name, value);
+async function native<T>(command: string, args?: InvokeArgs, options?: InvokeOptions): Promise<T> {
+  try {
+    return await (options ? invoke<T>(command, args, options) : invoke<T>(command, args));
+  } catch (cause) {
+    const message = typeof cause === "string" ? cause : cause instanceof Error ? cause.message : "";
+    if (/no room left/.test(message))
+      throw new SpaceRequestError(knownFailures.storage_limit, 413, "storage_limit");
+    const missing = /isn't on the server any more/.test(message);
+    throw new SpaceRequestError(
+      message || "The artifact couldn't be reached.",
+      missing ? 404 : 0,
+      missing ? "not_found" : undefined,
+    );
   }
-  const response = await fetch(target.url, {
-    method: target.method || "PUT",
-    headers,
-    body,
-    credentials: "omit",
-  });
-  assertStableSpaceAccount(generation);
-  if (!response.ok)
-    throw new SpaceRequestError("The upload didn't go through. Try again.", response.status);
-  return (response.headers.get("ETag") ?? "").replace(/"/g, "");
 }
 
-async function upload(spaceId: string, blob: Blob): Promise<string> {
-  if (blob.size === 0) throw new SpaceRequestError("An empty file can't be saved.", 400, "empty");
-  const generation = readAPISessionGeneration();
-  const digest = await crypto.subtle.digest("SHA-256", await blob.arrayBuffer());
-  assertStableSpaceAccount(generation);
-  const started = await request<UploadStart>(
-    `${spacePath(spaceId)}/uploads`,
-    json("POST", { sha256: hex(new Uint8Array(digest)), size: blob.size }),
-  );
-  if (started.present) return started.upload_id;
-  const complete = `${spacePath(spaceId)}/uploads/${encodeURIComponent(started.upload_id)}/complete`;
-  if (started.multipart) {
-    const { part_size: size, parts } = started.multipart;
-    const done: { number: number; etag: string }[] = [];
-    for (const part of parts) {
-      const start = (part.number - 1) * size;
-      const etag = await put({ url: part.url }, blob.slice(start, start + size), generation);
-      done.push({ number: part.number, etag });
-    }
-    await request(complete, json("POST", { parts: done }));
-    return started.upload_id;
-  }
-  if (started.single) await put(started.single, blob, generation);
-  await request(complete, json("POST", {}));
-  return started.upload_id;
+async function bytesOf(bytes: ArtifactBytes): Promise<Uint8Array> {
+  if (bytes instanceof Blob) return new Uint8Array(await bytes.arrayBuffer());
+  return bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
 }
+
+const header = (value: string | undefined) => encodeURIComponent(value ?? "");
+
+const open = (artifact: unknown) => native<Artifact>("project_artifact_open", { artifact });
 
 export function newArtifactId(): string {
   return `art_${crypto.randomUUID()}`;
@@ -147,38 +97,37 @@ const mimeByExtension: Record<string, string> = {
 };
 
 export const artifactsAPI = {
-  async list(
+  list: (
     spaceId: string,
     filter: { agent_id?: string; thread_id?: string; project_id?: string } = {},
-  ): Promise<Artifact[]> {
-    const found: Artifact[] = [];
-    let cursor = "";
-    do {
-      const query = new URLSearchParams({ limit: String(PAGE) });
-      for (const [key, value] of Object.entries(filter)) if (value) query.set(key, value);
-      if (cursor) query.set("cursor", cursor);
-      const page = await request<{ artifacts: Artifact[]; next_cursor?: string }>(
-        `${spacePath(spaceId)}?${query}`,
-      );
-      found.push(...page.artifacts);
-      cursor = page.next_cursor ?? "";
-    } while (cursor);
-    return found;
-  },
-  get: (spaceId: string, id: string) => request<Artifact>(artifactPath(spaceId, id)),
+  ): Promise<Artifact[]> =>
+    native<Artifact[]>("project_artifacts_list", {
+      spaceId,
+      projectId: filter.project_id || null,
+      agentId: filter.agent_id || null,
+      threadId: filter.thread_id || null,
+    }),
+  get: (spaceId: string, id: string) =>
+    native<Artifact>("project_artifact_get", { spaceId, artifactId: id }),
+  open,
   async create(
     spaceId: string,
     name: string,
     bytes: ArtifactBytes,
-    options: ArtifactTags & { mime?: string; id?: string } = {},
+    options: ArtifactTags & { mime?: string } = {},
   ): Promise<Artifact> {
-    const { mime: givenMime, id, ...tags } = options;
-    const mime = givenMime || (bytes instanceof Blob && bytes.type) || mimeOfName(name);
-    const uploadId = await upload(spaceId, blobOf(bytes, mime));
-    return request<Artifact>(
-      spacePath(spaceId),
-      json("POST", { id: id ?? newArtifactId(), name, mime, upload_id: uploadId, ...tags }),
-    );
+    const mime = options.mime || (bytes instanceof Blob && bytes.type) || mimeOfName(name);
+    return native<Artifact>("project_artifact_create", await bytesOf(bytes), {
+      headers: {
+        "x-space": header(spaceId),
+        "x-project": header(options.project_id),
+        "x-agent": header(options.agent_id),
+        "x-thread": header(options.thread_id),
+        "x-path": header(options.path),
+        "x-name": header(name),
+        "x-mime": header(mime),
+      },
+    });
   },
   async saveVersion(
     spaceId: string,
@@ -186,31 +135,49 @@ export const artifactsAPI = {
     bytes: ArtifactBytes,
     tags: { agent_id?: string; thread_id?: string } = {},
   ): Promise<Artifact> {
-    const uploadId = await upload(spaceId, blobOf(bytes));
-    return request<Artifact>(
-      `${artifactPath(spaceId, id)}/versions`,
-      json("POST", { upload_id: uploadId, ...tags }),
-    );
+    return native<Artifact>("project_artifact_save_version", await bytesOf(bytes), {
+      headers: {
+        "x-space": header(spaceId),
+        "x-artifact": header(id),
+        "x-agent": header(tags.agent_id),
+        "x-thread": header(tags.thread_id),
+      },
+    });
   },
   rename: (spaceId: string, id: string, name: string) =>
-    request<Artifact>(artifactPath(spaceId, id), json("PATCH", { name })),
+    native<Artifact>("project_artifact_rename", { spaceId, artifactId: id, name }),
   remove: (spaceId: string, id: string) => request(artifactPath(spaceId, id), { method: "DELETE" }),
   versions: (spaceId: string, id: string) =>
     request<{ versions: ArtifactVersion[] }>(`${artifactPath(spaceId, id)}/versions`).then(
       (answer) => answer.versions,
     ),
   restoreVersion: (spaceId: string, id: string, version: number) =>
-    request<Artifact>(`${artifactPath(spaceId, id)}/versions/${version}/restore`, {
+    request<unknown>(`${artifactPath(spaceId, id)}/versions/${version}/restore`, {
       method: "POST",
-    }),
+    }).then(open),
   removeVersion: (spaceId: string, id: string, version: number) =>
     request(`${artifactPath(spaceId, id)}/versions/${version}`, { method: "DELETE" }),
   clearHistory: (spaceId: string, id: string) =>
-    request<Artifact>(`${artifactPath(spaceId, id)}/versions/clear`, { method: "POST" }),
-  contentPath: (spaceId: string, id: string, version?: number) =>
-    `${artifactPath(spaceId, id)}/content${version ? `?version=${version}` : ""}`,
-  content: (spaceId: string, id: string, version?: number) =>
-    fetchProtectedBlob(artifactsAPI.contentPath(spaceId, id, version)),
-  download: (spaceId: string, artifact: Pick<Artifact, "id" | "name">, version?: number) =>
-    downloadProtectedFile(artifactsAPI.contentPath(spaceId, artifact.id, version), artifact.name),
+    request<unknown>(`${artifactPath(spaceId, id)}/versions/clear`, { method: "POST" }).then(open),
+  async content(spaceId: string, id: string, version?: number): Promise<Blob> {
+    const [artifact, bytes] = await Promise.all([
+      artifactsAPI.get(spaceId, id),
+      native<ArrayBuffer>("project_artifact_content", {
+        spaceId,
+        artifactId: id,
+        version: version ?? null,
+      }),
+    ]);
+    return new Blob([bytes], { type: artifact.mime || "application/octet-stream" });
+  },
+  async download(spaceId: string, artifact: Pick<Artifact, "id" | "name">, version?: number) {
+    const blob = await artifactsAPI.content(spaceId, artifact.id, version);
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = artifact.name;
+    anchor.rel = "noopener";
+    anchor.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
+  },
 };

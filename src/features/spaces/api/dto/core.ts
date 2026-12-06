@@ -61,8 +61,10 @@ export interface SpaceInvitationPreview {
 
 export interface SpaceMessageArtifact {
   id: string;
-  name: string;
-  mime: string;
+  name?: string;
+  mime?: string;
+  project_id?: string;
+  meta?: string;
   size: number;
   current_version: number;
 }

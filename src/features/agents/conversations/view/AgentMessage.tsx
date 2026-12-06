@@ -27,7 +27,6 @@ import { EngineAsks, useEngineTurn } from "./engine/EngineTurnParts";
 import { EngineHelpers, mistyHelper } from "./engine/EngineHelpers";
 import { useSideThread } from "./side_thread";
 import { EngineTasks } from "./engine/EngineTodos";
-import { AgentTurnChanges } from "./AgentTurnChanges";
 import { turnPhrase } from "@/features/agents/progress/turn_model";
 import { LiveStatus } from "./status/LiveStatus";
 import { CollapsibleText, EarlierReply } from "./AgentTranscriptParts";
@@ -257,7 +256,6 @@ function AgentMessageView(props: AgentMessageProps) {
                 }
               />
             ) : null}
-            {live ? null : <AgentTurnChanges progress={progress} />}
             {message.citations?.length ? (
               <div className="mt-3 flex flex-wrap gap-1.5">
                 {message.citations.map((citation) => (

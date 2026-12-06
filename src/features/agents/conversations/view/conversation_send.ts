@@ -1,7 +1,6 @@
 import { releasePendingWait } from "@/features/agents/interventions/WaitingForYouCard";
 import type { MistyImageAttachment } from "@/features/agents/conversations/state/conversation_types";
 import { useMistyStore } from "@/features/agents/conversations/state/use_misty_store";
-import type { Presentation } from "@/features/agents/tutor/cursor/protocol";
 import { continuationScreen } from "@/features/agents/runs/jobs/execution_handoff";
 import { dropRewoundTurns } from "./thread_rewind";
 
@@ -20,7 +19,6 @@ export async function submitWorkspaceMessage(
   attachments: MistyImageAttachment[],
   conversationId: string,
   resume: boolean,
-  companion: Presentation,
 ) {
   await dropRewoundTurns(conversationId);
   const handoff = useMistyStore.getState().handoff;
@@ -32,7 +30,6 @@ export async function submitWorkspaceMessage(
     { conversationId, context: handoff?.context ?? [] },
     {
       executionMode: "user",
-      interactionMode: companion.mode,
       ...(resume ? { ...continuationScreen(conversationId), continuation: true } : {}),
     },
   );

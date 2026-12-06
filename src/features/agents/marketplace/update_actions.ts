@@ -1,9 +1,8 @@
 import { skillsHubAPI, type SkillTargetId } from "@/features/engine-config/skills";
-import { useSpeechModels } from "@/features/voice";
 import { type PluginEntry } from "@/native/registry";
 import type { ExploreCatalogApp, ExploreInstalledApps } from "./explore_apps";
 import { installPlugin, installSkill, type useReadyEngines } from "./explore_installs";
-import type { SkillUpdate, SpeechEntry } from "./explore_updates";
+import type { SkillUpdate } from "./explore_updates";
 
 export const asksMore = (apps: ExploreInstalledApps, app: ExploreCatalogApp) =>
   app.permissions.some((permission) => !apps.approvedOf(app.id).includes(permission));
@@ -38,9 +37,3 @@ export const updatePluginNow = (
   engines: ReturnType<typeof useReadyEngines>,
   ask: (engine: string, command: string) => Promise<boolean>,
 ) => installPlugin(entry, engines, ask);
-
-export async function updateSpeechNow(entry: SpeechEntry) {
-  await useSpeechModels.getState().install(entry.id);
-  const failure = useSpeechModels.getState().failures[entry.id];
-  if (failure) throw new Error(failure);
-}

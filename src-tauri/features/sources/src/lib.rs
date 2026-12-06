@@ -12,7 +12,6 @@ pub mod content_id;
 pub mod content_index;
 pub mod copies;
 pub mod index;
-pub mod meaning;
 pub mod media;
 pub mod model;
 pub mod peer;

@@ -5,8 +5,6 @@ const host = vi.hoisted(() => ({
   agent: undefined as Record<string, unknown> | undefined,
   signedIn: true,
   defaultEngine: "claude" as string | Error,
-  folder: undefined as string | undefined,
-  projectChat: false,
   modes: [] as unknown[],
   mode: { id: "bypass", kind: "acts" } as { id: string; kind: string } | undefined,
   state: { permissionMode: "", mode: "act" } as Record<string, unknown>,
@@ -47,13 +45,6 @@ vi.mock("@/features/agents/personas/catalog_api", () => ({
 vi.mock("@/features/computer-use/computer_use_attachment", () => ({
   takeComputerUseAttachment: () => host.computer,
 }));
-vi.mock("@/features/agents/multirun/multirun_folders", () => ({
-  multirunFolderOf: vi.fn(async () => host.folder),
-}));
-vi.mock("@/features/agents/shared-folders/chat_folder", () => ({
-  chatProjectOf: () => "/projects/web",
-  isProjectChat: () => host.projectChat,
-}));
 vi.mock("@/features/agents/personal/agent_account", () => ({
   agentAccountId: () => "acct",
   isSignedIn: () => host.signedIn,
@@ -92,6 +83,10 @@ vi.mock("./resolved_context", () => ({
   ]),
 }));
 vi.mock("@/features/agents/now/teammates", () => ({ teammateClaimsNote: () => "" }));
+vi.mock("@/features/agents/branches/chat_branch", () => ({
+  projectNames: { maybe: () => async () => "Launch" },
+  useChatBranches: { getState: () => ({ byConversation: {} }) },
+}));
 vi.mock("@/features/agents/conversations/state/use_misty_store", () => ({
   useMistyStore: { getState: () => ({ conversations: host.chats }) },
 }));
@@ -124,14 +119,13 @@ beforeEach(() => {
   ];
   host.agent = {
     name: "Ada",
+    project_id: "proj-1",
     role: "Writer",
     instructions: " Be brief. ",
     engine: "codex",
   };
   host.signedIn = true;
   host.defaultEngine = "claude";
-  host.folder = undefined;
-  host.projectChat = false;
   host.mode = { id: "bypass", kind: "acts" };
   host.state = { permissionMode: "", mode: "act" };
   host.receipts = [];
@@ -173,12 +167,11 @@ describe("buildRunBody", () => {
         role: "Writer",
         instructions: "Be brief.",
       },
-      agent_memory: { space_id: "home-space", by: "ana" },
+      agent_memory: { space_id: "home-space", project_id: "proj-1", by: "ana" },
       engine: {
         id: "codex",
         model: "sonnet",
         effort: "high",
-        folder: "/projects/web",
         space: "space-1",
       },
       resolved_context: [{ kind: "note", title: "Plan", content: "Ship it" }],
@@ -222,21 +215,9 @@ describe("buildRunBody", () => {
     expect((await buildRunBody(input(), "run-1", "conv")).body.conversation_title).toBeNull();
   });
 
-  it("plans in a plan mode and teaches when the chat teaches", async () => {
+  it("plans in a plan mode", async () => {
     host.mode = { id: "plan", kind: "plans" };
     expect((await buildRunBody(input(), "r", "conv")).collaborationMode).toBe("plan");
-    host.state = { permissionMode: "auto", mode: "teach" };
-    host.mode = undefined;
-    const taught = await buildRunBody(input(), "r", "conv");
-    expect(taught.collaborationMode).toBe("teach");
-    expect(taught.permissionMode).toBe("auto");
-  });
-
-  it("works in a multirun's folder with no Space thread", async () => {
-    host.folder = "/tmp/multirun";
-    const { body } = await buildRunBody(input({ spaceId: "space-1" }), "r", "conv");
-    expect(body.engine).toMatchObject({ folder: "/tmp/multirun" });
-    expect(body.engine).not.toHaveProperty("thread");
   });
 
   it("adds named personas to an agentless run and passes attachments for the computer and browser", async () => {

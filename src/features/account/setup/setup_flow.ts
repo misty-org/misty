@@ -1,7 +1,7 @@
 import type { ComponentType } from "react";
 import { createPort } from "@/shared/lib/seams";
 
-export type SetupStep = "tabs" | "projects";
+export type SetupStep = "tabs" | "projects" | "recovery";
 
 export const setupFlow = createPort<{
   stepCopy: Record<SetupStep, string>;

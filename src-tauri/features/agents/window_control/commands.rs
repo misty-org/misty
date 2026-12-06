@@ -47,7 +47,7 @@ pub fn agent_workspace_context(
         drop(state);
         #[cfg(target_os = "macos")]
         let _ = webview.with_webview(move |platform| {
-            crate::agents::cursor::macos::ring_views::window_ring(
+            crate::agents::macos_screen::ring_views::window_ring(
                 platform.inner().cast(),
                 !desktop,
             );
@@ -100,7 +100,7 @@ pub fn agent_control_yield(webview: Webview, task_id: String, yielded: bool) -> 
         } else if yielded {
             hide_cursor();
         }
-        crate::agents::cursor::macos::ring_views::mist_waiting(yielded);
+        crate::agents::macos_screen::ring_views::mist_waiting(yielded);
     }
     #[cfg(windows)]
     if let Some(app) = DESKTOP_APP.get() {

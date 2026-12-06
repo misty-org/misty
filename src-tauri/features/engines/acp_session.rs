@@ -18,7 +18,7 @@ use super::{EngineEvent, TurnCore, TurnState};
 mod framing;
 pub(crate) use framing::{
     encode_ndjson, jsonrpc_error_response, jsonrpc_id_key, jsonrpc_notification, jsonrpc_request,
-    jsonrpc_result_response, parse_acp_line, AcpLine, AcpRpcError, LineRouter,
+    jsonrpc_result_response, parse_acp_line, AcpLine, LineRouter,
 };
 
 const ACP_PROTOCOL_VERSION: u32 = 1;
@@ -534,6 +534,7 @@ pub(crate) struct AcpProcess {
     workspace_root: PathBuf,
     pub(crate) gate: Option<crate::engines::gate::AcpGate>,
     pub(crate) reports_as: Option<String>,
+    pub(crate) reports_in: Option<std::path::PathBuf>,
 }
 
 impl AcpProcess {
@@ -550,6 +551,7 @@ impl AcpProcess {
             workspace_root,
             gate: None,
             reports_as: None,
+            reports_in: None,
         }
     }
 
@@ -708,7 +710,7 @@ impl AcpProcess {
                 (&self.reports_as, &parsed)
             {
                 if method == "session/update" {
-                    super::reported::acp_update(engine, params);
+                    super::reported::acp_update_in(engine, self.reports_in.as_deref(), params);
                 }
             }
             match parsed {
@@ -767,7 +769,7 @@ impl AcpProcess {
             (&self.reports_as, &parsed)
         {
             if method == "session/update" {
-                super::reported::acp_update(engine, params);
+                super::reported::acp_update_in(engine, self.reports_in.as_deref(), params);
             }
         }
         if !matches!(parsed, AcpLine::Response { .. }) {

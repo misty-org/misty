@@ -68,7 +68,7 @@ fn answer_schema() -> OutputObject {
         )
         .unwrap(),
     )
-    .named("voice_turn")
+    .named("answer")
 }
 
 #[tokio::test]

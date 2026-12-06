@@ -119,7 +119,6 @@ vi.mock("@/features/agents", () => {
     searchFolderFiles: async () => [],
     shortAgo: () => "1d",
     updateDeviceState: async () => ({}),
-    useLessonStore: store({ lessons: {} }),
     useMistyStore: store({ conversations }),
     usePersonalAgentsStore: store({ agents }),
   };

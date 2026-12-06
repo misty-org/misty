@@ -53,11 +53,16 @@ fn validate_identity_scope(account_id: &str, device_id: &str) -> APIResult<()> {
         && account_id
             .chars()
             .all(|character| character.is_ascii_alphanumeric() || "_-".contains(character));
-    let valid_device = device_id.starts_with("device_")
-        && (14..=80).contains(&device_id.len())
-        && device_id[7..]
-            .chars()
-            .all(|character| character.is_ascii_hexdigit() || character == '-');
+    let rest = device_id
+        .strip_prefix("device_")
+        .or_else(|| device_id.strip_prefix("dev_"));
+    let valid_device = (14..=80).contains(&device_id.len())
+        && rest.is_some_and(|rest| {
+            !rest.is_empty()
+                && rest
+                    .chars()
+                    .all(|character| character.is_ascii_hexdigit() || character == '-')
+        });
     if valid_account && valid_device {
         Ok(())
     } else {
