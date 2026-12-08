@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { X } from "lucide-react";
 import { spacesAPI } from "@/features/spaces/api/api";
 import type { SpaceEvent, SpaceThread } from "@/features/spaces/api/dto/entities";
@@ -9,13 +9,13 @@ import {
   FramedBar,
   IconButton,
   ListRow,
-  ListRowSkeleton,
+  PaneLoading,
   Text,
 } from "@misty/ui";
 import { useChatSidePanel } from "@/features/spaces/chat/chat_side_panel_store";
 import { spansToText } from "./message_text";
 
-export function ChatThreadsHeader() {
+export function ChatThreadsHeader(props: { onClose?(): void; children?: ReactNode }) {
   return (
     <FramedBar
       start={
@@ -24,9 +24,10 @@ export function ChatThreadsHeader() {
         </Text>
       }
     >
+      {props.children}
       <IconButton
         label="Close threads"
-        onClick={() => useChatSidePanel.getState().closeThreadsList()}
+        onClick={props.onClose ?? (() => useChatSidePanel.getState().closeThreadsList())}
       >
         <X />
       </IconButton>
@@ -94,7 +95,7 @@ export function ChatThreadsList({
           }}
         />
       ) : !threads ? (
-        <ListRowSkeleton label="Threads" rows={4} lines={2} state />
+        <PaneLoading label="Threads" inline />
       ) : threads.length === 0 ? (
         <EmptyState inline title="No threads yet" line="Start one from a message." />
       ) : (

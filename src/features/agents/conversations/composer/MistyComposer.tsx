@@ -39,6 +39,7 @@ export function MistyComposer(props: {
   end?: ReactNode;
   sendControl?: ReactNode;
   disabled?: boolean;
+  sendBlocked?: boolean;
   busy?: boolean;
   placeholder?: string;
   popup?: ReactNode;
@@ -138,7 +139,8 @@ export function MistyComposer(props: {
             props.onKeyDown?.(event);
             if (!event.defaultPrevented && event.key === "Enter" && !event.shiftKey) {
               event.preventDefault();
-              if (!props.disabled && !props.busy && canSend && ready) props.onSubmit();
+              if (!props.disabled && !props.sendBlocked && !props.busy && canSend && ready)
+                props.onSubmit();
             }
           },
           disabled: props.disabled,
@@ -167,7 +169,7 @@ export function MistyComposer(props: {
             {props.sendControl ?? (
               <MessageComposerSend
                 label="Send message"
-                disabled={props.disabled || !canSend || !ready}
+                disabled={props.disabled || props.sendBlocked || !canSend || !ready}
                 busy={props.busy}
                 onClick={props.onSubmit}
               />

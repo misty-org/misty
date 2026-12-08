@@ -1,3 +1,5 @@
+#![allow(clippy::disallowed_methods, clippy::disallowed_types)]
+
 use super::*;
 
 #[derive(Default)]
@@ -131,40 +133,6 @@ async fn the_budget_keeps_one_deadline_and_says_what_the_loop_reads() {
     assert_eq!(first["deadline"], second["deadline"]);
     let parsed: crate::model_budget::ExecutionBudget = serde_json::from_value(first).unwrap();
     assert!(crate::model_budget::model_timeout(&parsed, now_ms()).is_ok());
-}
-
-#[tokio::test]
-async fn steering_hands_over_each_message_once_and_stops_when_closed() {
-    let run = fixture(false);
-    assert!(run.control.steer("run", "Use the blue ones").is_some());
-    let answer = run
-        .ask("steering", json!({ "boundary": "b", "close": false }))
-        .await
-        .unwrap();
-    assert_eq!(
-        answer["messages"],
-        json!([{ "text": "Use the blue ones", "sequence": "run:1" }])
-    );
-    assert_eq!(answer["paused"], false);
-    let again = run
-        .ask("steering", json!({ "boundary": "c", "close": true }))
-        .await
-        .unwrap();
-    assert_eq!(again["messages"], json!([]));
-    assert!(run.control.steer("run", "Too late").is_none());
-    assert_eq!(
-        run.kinds(),
-        ["user.steering", "steering.received", "steering.closed"]
-    );
-}
-
-#[tokio::test]
-async fn a_late_message_keeps_a_finishing_run_listening() {
-    let run = fixture(false);
-    assert!(run.control.steer("run", "One more thing").is_some());
-    let answer = run.ask("steering", json!({ "close": true })).await.unwrap();
-    assert_eq!(answer["messages"].as_array().unwrap().len(), 1);
-    assert!(run.control.steer("run", "And another").is_some());
 }
 
 #[tokio::test]

@@ -2,7 +2,7 @@
 // See NOTICE.
 
 import { openExternalLink } from "@/shared/platform/open_external_link";
-import { ArrowUp, BookOpen, Download, MoreHorizontal, RefreshCw, Trash2 } from "lucide-react";
+import { ArrowUp, BookOpen, Download, LogOut, MoreHorizontal, RefreshCw, Trash2 } from "lucide-react";
 import { Fragment, useState, type ReactNode } from "react";
 import { DesktopSettingsRow } from "@/features/settings";
 import {
@@ -106,7 +106,9 @@ function CliRow({ engine }: { engine: EngineId }) {
   const checking = status === null && !error;
   const canAct =
     status !== null && status.updateKind !== null && (!status.installed || status.updateAvailable);
-  const [signingIn, setSigningIn] = useState<{ provider?: string } | null>(null);
+  const [signingIn, setSigningIn] = useState<{ provider?: string; signOut?: boolean } | null>(
+    null,
+  );
   const [removing, setRemoving] = useState<{ open: boolean; kind: CliRemoveKind }>({
     open: false,
     kind: "misty",
@@ -166,6 +168,14 @@ function CliRow({ engine }: { engine: EngineId }) {
                 label={updateLabel}
                 disabled={loading}
                 onSelect={() => void flow.begin()}
+              />
+            ) : null}
+            {status?.installed && signIn?.signedIn ? (
+              <MenuItem
+                icon={LogOut}
+                label="Sign out"
+                disabled={updating}
+                onSelect={() => setSigningIn({ signOut: true })}
               />
             ) : null}
             <MenuItem

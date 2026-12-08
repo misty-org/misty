@@ -1,35 +1,18 @@
 import {
+  Bell,
   Keyboard,
-  Lock,
-  Mic,
   Palette,
-  Server,
-  ShieldCheck,
   SlidersHorizontal,
   UserCircle,
-  Wrench,
   type LucideIcon,
 } from "lucide-react";
 import { lazy, type ComponentType } from "react";
-import { appIcons, spaceIcons } from "@misty/ui";
+import { spaceIcons } from "@misty/ui";
 import type { SettingOwnership } from "./device-preferences/registry";
 import type { SettingsContentProps, SettingsSection } from "./settings_types";
 
-export { preferenceSection, preferencesWithoutRows } from "./settings_routing";
-
 type SettingsArea =
-  | "profile"
-  | "privacy"
-  | "server"
-  | "general"
-  | "files"
-  | "interface"
-  | "voice"
-  | "shortcuts"
-  | "advanced"
-  | "agents"
-  | "permissions"
-  | "engines";
+  "profile" | "general" | "notifications" | "appearance" | "shortcuts" | "apps" | "agents";
 
 interface SettingsAreaInfo {
   label: string;
@@ -38,23 +21,22 @@ interface SettingsAreaInfo {
 
 export const settingsAreas: Record<SettingsArea, SettingsAreaInfo> = {
   profile: { label: "Profile", icon: UserCircle },
-  privacy: { label: "Privacy", icon: Lock },
-  server: { label: "Server", icon: Server },
   general: { label: "General", icon: SlidersHorizontal },
-  files: { label: "Files", icon: spaceIcons.files },
-  interface: { label: "Interface", icon: Palette },
-  voice: { label: "Voice", icon: Mic },
+  notifications: { label: "Notifications", icon: Bell },
+  appearance: { label: "Appearance", icon: Palette },
   shortcuts: { label: "Shortcuts", icon: Keyboard },
-  advanced: { label: "Advanced", icon: Wrench },
+  apps: { label: "Apps", icon: spaceIcons.apps },
   agents: { label: "Agents", icon: spaceIcons.agents },
-  permissions: { label: "Permissions", icon: ShieldCheck },
-  engines: { label: "Engines", icon: appIcons.engines },
 };
 
-export const settingsGroups: readonly { label: string; areas: readonly SettingsArea[] }[] = [
-  { label: "Account", areas: ["profile", "privacy", "server"] },
-  { label: "App", areas: ["general", "files", "interface", "voice", "shortcuts", "advanced"] },
-  { label: "AI", areas: ["agents", "permissions", "engines"] },
+export const settingsAreaOrder: readonly SettingsArea[] = [
+  "profile",
+  "general",
+  "notifications",
+  "appearance",
+  "shortcuts",
+  "apps",
+  "agents",
 ];
 
 interface SettingsBlock {
@@ -87,47 +69,32 @@ const resource = { owner: "resource" } as const;
 const settingsBlocks: readonly SettingsBlock[] = [
   section("profile", "account", "Details", resource),
   section("profile", "status", "Status", resource),
-  section("profile", "sessions", "Sessions", resource),
   section("profile", "computers", "Computers", resource),
+  section("profile", "two-factor", "Security", resource),
+  section("profile", "blocked", "Blocked", resource),
   section("profile", "account-removal", "Account removal", resource),
-  section("privacy", "requests", "Friends", resource),
-  section("privacy", "privacy", "This computer", { also: ["apps-data"] }),
-  section("server", "server", "Connection"),
-  section("server", "drive", "Thumbnails", { also: ["thumbnails"] }),
   section("general", "general", "Startup", { also: ["menu-bar"] }),
-  section("general", "notifications", "Notifications"),
-  section("general", "search", "Search"),
-  section("general", "browser", "Browser"),
   section("general", "updates", "Updates"),
-  section("files", "files-versions", "Versions"),
-  section("files", "files-backups", "Backups"),
-  section("files", "files-providers", "Providers"),
-  section("interface", "appearance", "Theme"),
-  section("interface", "display", "Display", { also: ["accessibility"] }),
-  section("interface", "fonts", "Fonts"),
-  section("interface", "bottom-bar", "Bottom bar"),
-  section("interface", "pets", "Pet"),
-  section("voice", "voice", "Devices", { also: ["devices"] }),
+  section("general", "server", "Connection"),
+  section("general", "network", "Network"),
+  section("general", "diagnostics", "Diagnostics"),
+  section("notifications", "notifications", undefined),
+  section("appearance", "appearance", "Theme"),
+  section("appearance", "display", "Display", { also: ["accessibility"] }),
   section("shortcuts", "shortcuts", undefined),
-  section("advanced", "network", "Network", { also: ["advanced"] }),
-  section("advanced", "performance", "Performance"),
-  section("advanced", "diagnostics", "Diagnostics"),
-  section("agents", "agents-defaults", "Chats"),
-  section("agents", "agents-screens", "Screens"),
-  section("agents", "agent-activity", "Activity"),
-  section("permissions", "agents-permissions", "Limits", resource),
-  section("permissions", "agents-approvals", "Approvals", resource),
-  section("permissions", "agents-folders", "Shared folders", resource),
-  section("permissions", "agents-sandbox", "Sandbox"),
-  section("permissions", "agents-disk", "Disk"),
-  section("permissions", "agents-computer-use", "Computer use"),
-  section("engines", "models", "Default"),
-  section("engines", "engines-clis", "Installed", resource),
-  section("engines", "engines-channels", undefined, resource),
-  section("engines", "engines-environment", "Environment", resource),
-  section("engines", "engines-usage", "Usage", resource),
-  section("engines", "engines-limits", "Plan limits", resource),
-  section("engines", "engines-logs", "Logs", resource),
+  section("apps", "apps-data", "Access"),
+  section("agents", "models", "Engine"),
+  section("agents", "engines-clis", "Installed", resource),
+  section("agents", "engines-channels", "Channels", resource),
+  section("agents", "agents-permissions", "Limits", resource),
+  section("agents", "agents-approvals", "Approvals", resource),
+  section("agents", "agents-folders", "Folders", resource),
+  section("agents", "agents-lending", "Folders", resource),
+  section("agents", "agents-versions", "Versions"),
+  section("agents", "agents-sandbox", "Permissions", {
+    also: ["agents-disk", "agents-computer-use"],
+  }),
+  section("agents", "agents-screens", "Power"),
 ];
 
 export const settingsRegistry: SettingsRegistryEntry[] = [];

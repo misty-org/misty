@@ -37,11 +37,14 @@ vi.mock("@/shared/hooks/UsePictureEditor", () => ({
 
 import { TooltipProvider } from "@misty/ui";
 import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
-import { OverviewPage } from "./OverviewPage";
+import { X } from "lucide-react";
+import type { ReactNode } from "react";
+import { IconButton } from "@misty/ui";
+import { useSettingsDraftsHost } from "@/features/spaces/components/SettingsDrafts";
+import { SpaceDangerSection, SpaceGeneralSection } from "./OverviewPage";
 
 const team: Space = {
   id: "s1",
-  is_default: false,
   owner_user_id: "me",
   name: "Team",
   role: "owner",
@@ -52,11 +55,10 @@ const team: Space = {
   created_at: "",
   updated_at: "",
 };
-const personal: Space = {
+const other: Space = {
   ...team,
   id: "home",
-  name: "Personal",
-  is_default: true,
+  name: "Home",
   avatar_version: 0,
 };
 
@@ -64,18 +66,39 @@ const renameSpace = vi.fn();
 const deleteSpace = vi.fn();
 const load = vi.fn(async () => undefined);
 const clearError = vi.fn();
+const onClose = vi.fn();
+
+function Preferences({ children }: { children: ReactNode }) {
+  const drafts = useSettingsDraftsHost(onClose);
+  return drafts.provide(
+    <div>
+      <IconButton label="Close" onClick={drafts.close}>
+        <X />
+      </IconButton>
+      {children}
+      {drafts.bar}
+    </div>,
+  );
+}
 
 function Where() {
   return <span data-testid="where">{useLocation().pathname}</span>;
 }
 
 function show(space: Space = team) {
-  const nav = { space, page: "overview" as const, onPage: vi.fn(), onClose: vi.fn() };
   return render(
     <MemoryRouter initialEntries={["/spaces/s1/home"]}>
       <TooltipProvider>
         <Routes>
-          <Route path="*" element={<OverviewPage nav={nav} />} />
+          <Route
+            path="*"
+            element={
+              <Preferences>
+                <SpaceGeneralSection space={space} />
+                <SpaceDangerSection space={space} />
+              </Preferences>
+            }
+          />
         </Routes>
         <Where />
       </TooltipProvider>
@@ -90,10 +113,11 @@ beforeEach(() => {
   deleteSpace.mockReset();
   load.mockClear();
   clearError.mockClear();
+  onClose.mockClear();
   editor.open.mockClear();
   editor.options = null;
   useSpacesStore.setState({
-    spaces: [personal, team],
+    spaces: [other, team],
     error: "",
     renameSpace,
     deleteSpace,
@@ -105,39 +129,56 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("a Space's overview", () => {
-  it("renames the Space when the name field is left", async () => {
+  it("shows Save changes only once the name is edited, and renames on save", async () => {
     renameSpace.mockResolvedValue(team);
     show();
+    expect(screen.queryByRole("button", { name: "Save changes" })).toBeNull();
     const field = screen.getByRole("textbox", { name: "Space name" });
     fireEvent.change(field, { target: { value: "  Crew  " } });
-    fireEvent.keyDown(field, { key: "Enter" });
     fireEvent.blur(field);
-    expect(renameSpace).toHaveBeenCalledWith("s1", "Crew");
+    expect(renameSpace).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    await waitFor(() => expect(renameSpace).toHaveBeenCalledWith("s1", "Crew"));
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Save changes" })).toBeNull());
   });
 
-  it("puts the name back on Escape or when emptied", () => {
+  it("puts the name back on Cancel, and saves nothing when emptied", async () => {
     show();
     const field = screen.getByRole("textbox", { name: "Space name" }) as HTMLInputElement;
     fireEvent.change(field, { target: { value: "Other" } });
-    fireEvent.keyDown(field, { key: "Escape" });
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(field.value).toBe("Team");
     fireEvent.change(field, { target: { value: "  " } });
-    fireEvent.blur(field);
-    expect(field.value).toBe("Team");
+    fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    await waitFor(() => expect(field.value).toBe("Team"));
     expect(renameSpace).not.toHaveBeenCalled();
   });
 
-  it("puts the name back and says so when the rename fails", async () => {
+  it("keeps the edit and says so when the rename fails", async () => {
     renameSpace.mockRejectedValue(new Error("no"));
     show();
     const field = screen.getByRole("textbox", { name: "Space name" }) as HTMLInputElement;
     fireEvent.change(field, { target: { value: "Crew" } });
-    fireEvent.blur(field);
-    await waitFor(() => expect(field.value).toBe("Team"));
-    expect(notices.notify).toHaveBeenCalledWith({
-      message: "The name wasn't saved. Try again.",
-      tone: "error",
-    });
+    fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    await waitFor(() =>
+      expect(notices.notify).toHaveBeenCalledWith({
+        message: "Your changes weren't saved. Try again.",
+        tone: "error",
+      }),
+    );
+    expect(field.value).toBe("Crew");
+  });
+
+  it("closes from its close button, but not over unsaved changes", () => {
+    show();
+    const field = screen.getByRole("textbox", { name: "Space name" });
+    fireEvent.change(field, { target: { value: "Crew" } });
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(onClose).not.toHaveBeenCalled();
+    expect(screen.getByText("Save or cancel your changes before leaving.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(onClose).toHaveBeenCalled();
   });
 
   it("opens the picture editor, which removes the picture", async () => {
@@ -180,7 +221,7 @@ describe("a Space's overview", () => {
   it("deletes the Space once its name is typed, then opens Personal", async () => {
     deleteSpace.mockResolvedValue(undefined);
     show();
-    fireEvent.click(screen.getByRole("button", { name: "Delete Space" }));
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
     const dialog = await screen.findByRole("dialog", { name: "Delete Team?" });
     const remove = within(dialog).getByRole("button", { name: "Delete" }) as HTMLButtonElement;
     expect(remove.disabled).toBe(true);
@@ -197,7 +238,7 @@ describe("a Space's overview", () => {
       throw new Error("no");
     });
     show();
-    fireEvent.click(screen.getByRole("button", { name: "Delete Space" }));
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
     const dialog = await screen.findByRole("dialog", { name: "Delete Team?" });
     fireEvent.change(within(dialog).getByRole("textbox"), { target: { value: "Team" } });
     fireEvent.submit(within(dialog).getByRole("textbox").closest("form")!);
@@ -207,12 +248,9 @@ describe("a Space's overview", () => {
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Delete Team?" })).toBeNull());
   });
 
-  it("never offers to delete Personal or edit a Space the person can't", () => {
-    show(personal);
-    expect(screen.queryByRole("button", { name: "Delete Space" })).toBeNull();
-    cleanup();
+  it("never offers to edit or delete a Space the person can't", () => {
     show({ ...team, role: "member", permissions: ["messages.read"] });
     expect(screen.queryByRole("textbox", { name: "Space name" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Delete Space" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Delete" })).toBeNull();
   });
 });

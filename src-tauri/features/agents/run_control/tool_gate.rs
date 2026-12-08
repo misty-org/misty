@@ -301,7 +301,6 @@ pub(crate) fn agent_settings(store: &Store) -> AgentSettings {
     AgentSettings {
         app_actions_ask: settings["app_actions_ask"].as_bool().unwrap_or(false),
         site_blocks: Some(crate::browser::SiteBlocks {
-            sensitive: settings["agent_block_sensitive"].as_bool().unwrap_or(true),
             sites: settings["agent_blocked_sites"]
                 .as_array()
                 .into_iter()
@@ -330,30 +329,6 @@ fn agent_documents(store: &Store, account: &str) -> Vec<Value> {
             .collect())
     };
     read().unwrap_or_default()
-}
-
-pub(crate) fn account_site_granted(
-    store: &Store,
-    account: &str,
-    agent: &str,
-    origin: &str,
-) -> bool {
-    !account.is_empty()
-        && !agent.is_empty()
-        && origin.starts_with("https://")
-        && account_granted(&agent_documents(store, account), agent, origin)
-}
-
-fn account_granted(documents: &[Value], agent: &str, origin: &str) -> bool {
-    documents.iter().any(|row| {
-        row["id"]
-            .as_str()
-            .is_some_and(|id| id.starts_with("sitegrant_"))
-            && row["agent_id"] == agent
-            && row["action"] == "browser.account"
-            && row["scope_kind"] == "origin"
-            && row["scope_id"] == origin
-    })
 }
 
 fn site_grants(store: &Store, facts: &RunFacts) -> Vec<confirm::SiteGrant> {
@@ -457,28 +432,14 @@ mod tests {
             .unwrap()
             .execute(
                 "INSERT INTO settings_state(scope,revision,document) VALUES('device:agent-settings',1,?1)",
-                [json!({ "settings": { "app_actions_ask": true, "agent_block_sensitive": false, "agent_blocked_sites": ["a.example"] } }).to_string()],
+                [json!({ "settings": { "app_actions_ask": true, "agent_blocked_sites": ["a.example"] } }).to_string()],
             )
             .unwrap();
         let read = agent_settings(&store);
         assert!(read.app_actions_ask);
         let blocks = read.site_blocks.unwrap();
-        assert!(!blocks.sensitive);
         assert_eq!(blocks.sites, ["a.example"]);
         assert!(read.confirm_kinds.is_none());
-    }
-
-    #[test]
-    fn account_access_counts_only_for_this_agent_on_this_origin() {
-        let documents = [
-            json!({ "id": "sitegrant_a:account:https://mail.example", "agent_id": "a", "action": "browser.account", "scope_kind": "origin", "scope_id": "https://mail.example" }),
-            json!({ "id": "sitegrant_b:account:https://bank.example", "agent_id": "b", "action": "browser.account", "scope_kind": "origin", "scope_id": "https://bank.example" }),
-            json!({ "id": "sitegrant_a:send:https://shop.example", "agent_id": "a", "action": "browser.send", "scope_kind": "origin", "scope_id": "https://shop.example" }),
-        ];
-        assert!(account_granted(&documents, "a", "https://mail.example"));
-        assert!(!account_granted(&documents, "a", "https://bank.example"));
-        assert!(!account_granted(&documents, "a", "https://shop.example"));
-        assert!(!account_granted(&documents, "b", "https://mail.example"));
     }
 
     #[test]

@@ -17,7 +17,6 @@ import {
 const extensions = new Set([".ts", ".tsx"]);
 const customPropertyDefinitionOwners = new Set([
   "src/app/layouts/DesktopLayout/docking_geometry.ts",
-  "src/app/layouts/DesktopLayout/MistyTabGroups.tsx",
   "src/features/settings/preferences/app_theme.ts",
   "src/features/agents/panel/MistyPanelDock.tsx",
   "src/features/agents/methods/AgentWorkspaceFrame.tsx",
@@ -38,13 +37,10 @@ describe("UI architecture contract", () => {
     const pages = [
       "src/features/agents/methods/AgentWorkspaceFrame.tsx",
       "src/features/agents/marketplace/ExplorePage.tsx",
-      "src/features/direct/DmView.tsx",
-      "src/features/direct/FriendsPage.tsx",
       "src/features/direct/calls/VoiceChannelPage.tsx",
       "src/features/settings/components/DesktopSettingsUI.tsx",
       "src/features/spaces/apps/SpaceAppPage.tsx",
       "src/features/spaces/chat/SpaceChat.tsx",
-      "src/features/spaces/file-manager/FilesFrame.tsx",
       "src/features/spaces/tasks/TasksPage.tsx",
     ];
     const failures = pages
@@ -240,10 +236,10 @@ describe("UI rules", () => {
     expect(count(feature, `<code className="font-mono">{id}</code>`)).toEqual({
       "mono-outside-code": 1,
     });
-    const editor = "src/features/agents/context-panel/editor/Editor.tsx";
+    const editor = "src/features/agents/context-panel/editor/EditorPane.tsx";
     expect(count(editor, `<pre className="font-mono" />`)).toEqual({});
     expect(count(feature, `const font = "var(--font-mono)";`)).toEqual({});
-    const search = "src/features/agents/context-panel/search.ts";
+    const search = "src/features/agents/context-panel/browser_address.ts";
     expect(count(search, `const home = "https://duckduckgo.com/";`)).toEqual({ duckduckgo: 1 });
     const recognizer = "src/features/agents/programs/search_redirect.ts";
     expect(count(recognizer, `host.endsWith("duckduckgo.com")`)).toEqual({});
@@ -254,6 +250,14 @@ describe("UI rules", () => {
     expect(count(feature, `<p>Loading...</p>`)).toEqual({ "loading-text": 1 });
     expect(count(feature, `<span className="x">Saved</span>`)).toEqual({ "status-word": 1 });
     expect(count(feature, `<Button onClick={close}>Done</Button>`)).toEqual({});
+  });
+
+  it("finds skeleton loaders", () => {
+    expect(count(feature, `<ListRowSkeleton label="Chats" />`)).toEqual({ "skeleton-loader": 1 });
+    expect(count(feature, `import { Skeleton } from "@misty/ui";`)).toEqual({
+      "skeleton-loader": 1,
+    });
+    expect(count(feature, `<PaneLoading label="Loading chats" inline />`)).toEqual({});
   });
 
   it("finds one-off pixels, raw colors and leading row icons", () => {

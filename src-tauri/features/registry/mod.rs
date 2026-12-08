@@ -1,4 +1,3 @@
-use futures_util::StreamExt;
 use std::collections::HashMap;
 use std::sync::{Arc, LazyLock, RwLock};
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -14,13 +13,11 @@ use tauri::{AppHandle, Emitter, Manager};
 
 use crate::app::runtime::MistyRuntime;
 
-pub mod bundles;
+pub mod builds;
 pub(crate) mod download;
 pub mod files;
 pub mod installs;
 pub mod local;
-pub mod tool_commands;
-pub mod tools;
 
 const BUNDLED: &str = include_str!("../../../src/shared/registry/index.min.json");
 const BUNDLED_SHARDS: &str = include_str!("../../../src/shared/registry/shards.json");
@@ -31,10 +28,10 @@ const SCOPE: &str = "registry:feed";
 const MAX_ROOT_BYTES: usize = 1 << 20;
 const MAX_SHARD_BYTES: u64 = 6 << 20;
 const MAX_SIGNATURE_BYTES: usize = 4 << 10;
-const SCHEMA: u64 = 3;
-const LISTINGS: &[&str] = &["plugins", "skills", "mcps"];
-const SECTIONS: &[&str] = &["categories", "apps", "engines", "ignore"];
-const OPTIONAL_SECTIONS: &[&str] = &["tools", "picks"];
+const SCHEMA: u64 = 4;
+const LISTINGS: &[&str] = &["mcps"];
+const SECTIONS: &[&str] = &["categories", "apps", "engines"];
+const OPTIONAL_SECTIONS: &[&str] = &["picks"];
 
 pub const REGISTRY_KEYS: &[(&str, &str)] = &[(
     "misty-registry-2",
@@ -68,10 +65,6 @@ impl Registry {
         self.section("apps").to_string()
     }
 
-    pub fn tools(&self) -> Value {
-        self.section("tools")
-    }
-
     pub fn app(&self, id: &str) -> Option<Value> {
         let Value::Array(apps) = self.section("apps") else {
             return None;
@@ -80,6 +73,7 @@ impl Registry {
             .find(|entry| entry.get("id").and_then(Value::as_str) == Some(id))
     }
 
+    #[cfg(test)]
     fn shard_ref(&self, kind: &str, category: Option<&str>) -> Option<ShardRef> {
         let listing = self.document.get("listings")?.get(kind)?;
         let entry = match category {
@@ -305,7 +299,10 @@ async fn refresh(app: &AppHandle, mut cached: Cached) -> Result<(), String> {
     let root = verified(&root, &signature, REGISTRY_KEYS)?;
     if !usable(&root) {
         write_cached(app, &cached)?;
-        return Err("the registry is a schema this Misty doesn't read".into());
+        return match root.get("schema").and_then(Value::as_u64) {
+            Some(schema) if schema < SCHEMA => Ok(()),
+            _ => Err("Update Misty to see the newest apps.".into()),
+        };
     }
     if !newer_than_current(&root) {
         cached.etag = etag;
@@ -488,24 +485,12 @@ async fn shard_text(app: &AppHandle, shard: &ShardRef) -> Result<String, String>
     Ok(text)
 }
 
-async fn shard_value(app: &AppHandle, kind: &str, category: Option<&str>) -> Result<Value, String> {
-    if !LISTINGS.contains(&kind) {
-        return Err("The registry lists no such kind.".into());
-    }
-    let shard = current()
-        .shard_ref(kind, category)
-        .ok_or_else(|| "The registry has no such listing.".to_string())?;
-    let text = shard_text(app, &shard).await?;
-    serde_json::from_str(&text).map_err(|_| "A registry listing isn't JSON.".to_string())
-}
-
 #[derive(Serialize)]
 pub struct RegistryView {
     categories: Value,
     picks: Value,
     apps: Value,
     engines: Value,
-    ignore: Value,
     listings: Value,
     published_at: String,
 }
@@ -524,30 +509,13 @@ pub fn registry_get() -> RegistryView {
         picks: registry.section("picks"),
         apps: registry.section("apps"),
         engines: registry.section("engines"),
-        ignore: registry.section("ignore"),
         listings: registry.section("listings"),
         published_at: registry.published_at().to_string(),
     }
 }
 
-#[tauri::command]
-pub async fn registry_top(app: AppHandle, kind: String) -> Result<Value, String> {
-    shard_value(&app, &kind, None).await
-}
-
-#[tauri::command]
-pub async fn registry_category(
-    app: AppHandle,
-    kind: String,
-    category: String,
-) -> Result<Value, String> {
-    shard_value(&app, &kind, Some(&category)).await
-}
-
 static PARSED: LazyLock<std::sync::Mutex<HashMap<String, Arc<Vec<Value>>>>> =
     LazyLock::new(|| std::sync::Mutex::new(HashMap::new()));
-
-type ShardLoad = Result<Arc<Vec<Value>>, String>;
 
 async fn shard_items(app: &AppHandle, shard: &ShardRef) -> Result<Arc<Vec<Value>>, String> {
     if let Some(items) = PARSED
@@ -570,110 +538,6 @@ async fn shard_items(app: &AppHandle, shard: &ShardRef) -> Result<Arc<Vec<Value>
         held.insert(shard.sha256.clone(), items.clone());
     }
     Ok(items)
-}
-
-fn hit(item: &Value, words: &[String]) -> bool {
-    let field = |key: &str| {
-        item.get(key)
-            .and_then(Value::as_str)
-            .unwrap_or("")
-            .to_lowercase()
-    };
-    let text = format!(
-        "{} {} {}",
-        field("name"),
-        field("description"),
-        field("maker")
-    );
-    words.iter().all(|word| text.contains(word.as_str()))
-}
-
-fn rank(item: &Value) -> i64 {
-    item.get("rank").and_then(Value::as_i64).unwrap_or(0)
-}
-
-#[derive(Serialize)]
-pub struct SearchKind {
-    count: usize,
-    items: Vec<Value>,
-}
-
-#[tauri::command]
-pub async fn registry_search(
-    app: AppHandle,
-    query: String,
-    kind: Option<String>,
-    limit: usize,
-) -> Result<HashMap<String, SearchKind>, String> {
-    let words: Vec<String> = query
-        .to_lowercase()
-        .split_whitespace()
-        .map(str::to_string)
-        .collect();
-    let limit = limit.clamp(1, 2000);
-    let wanted: Vec<String> = LISTINGS
-        .iter()
-        .filter(|one| kind.as_deref().is_none_or(|asked| asked == **one))
-        .map(|one| (*one).to_string())
-        .collect();
-    let jobs: Vec<(String, ShardRef)> = {
-        let registry = current();
-        wanted
-            .iter()
-            .flat_map(|listing| {
-                registry
-                    .document
-                    .pointer(&format!("/listings/{listing}/categories"))
-                    .and_then(Value::as_object)
-                    .map(|categories| {
-                        categories
-                            .values()
-                            .filter_map(|entry| {
-                                serde_json::from_value::<ShardRef>(entry.clone()).ok()
-                            })
-                            .map(|shard| (listing.clone(), shard))
-                            .collect::<Vec<_>>()
-                    })
-                    .unwrap_or_default()
-            })
-            .collect()
-    };
-    let loaded: Vec<(String, ShardLoad)> =
-        futures_util::stream::iter(jobs.into_iter().map(|(listing, shard)| {
-            let app = app.clone();
-            async move { (listing, shard_items(&app, &shard).await) }
-        }))
-        .buffer_unordered(8)
-        .collect()
-        .await;
-    let mut hits: HashMap<String, Vec<Value>> = wanted
-        .iter()
-        .map(|listing| (listing.clone(), Vec::new()))
-        .collect();
-    for (listing, items) in loaded {
-        let items = items?;
-        hits.entry(listing)
-            .or_default()
-            .extend(items.iter().filter(|item| hit(item, &words)).cloned());
-    }
-    let mut found = HashMap::new();
-    for (listing, mut hits) in hits {
-        hits.sort_by(|a, b| {
-            rank(b).cmp(&rank(a)).then_with(|| {
-                let name = |item: &Value| {
-                    item.get("name")
-                        .and_then(Value::as_str)
-                        .unwrap_or("")
-                        .to_string()
-                };
-                name(a).cmp(&name(b))
-            })
-        });
-        let count = hits.len();
-        hits.truncate(limit);
-        found.insert(listing, SearchKind { count, items: hits });
-    }
-    Ok(found)
 }
 
 #[tauri::command]
@@ -717,57 +581,6 @@ pub async fn registry_find(
     Ok(found)
 }
 
-const MAX_SOURCE_BYTES: usize = 512 << 10;
-
-fn pinned_file_url(repo: &str, commit: &str, path: &str) -> Option<String> {
-    let mut parts = repo.split('/');
-    let (Some(owner), Some(name), None) = (parts.next(), parts.next(), parts.next()) else {
-        return None;
-    };
-    let named = |part: &str| {
-        !part.is_empty()
-            && part
-                .bytes()
-                .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.'))
-            && part != "."
-            && part != ".."
-    };
-    let pinned = commit.len() == 40 && commit.bytes().all(|byte| byte.is_ascii_hexdigit());
-    let inside = !path.is_empty()
-        && !path.starts_with('/')
-        && path
-            .split('/')
-            .all(|part| !part.is_empty() && part != "." && part != "..")
-        && !path.contains(['\\', '?', '#', '%']);
-    (named(owner) && named(name) && pinned && inside)
-        .then(|| format!("https://raw.githubusercontent.com/{owner}/{name}/{commit}/{path}"))
-}
-
-#[tauri::command]
-pub async fn registry_source_file(
-    repo: String,
-    commit: String,
-    path: String,
-) -> Result<String, String> {
-    let url = pinned_file_url(&repo, &commit, &path)
-        .ok_or_else(|| "The registry names a file Misty won't read.".to_string())?;
-    let client = crate::engine_config::support::http_client()?;
-    let response = client
-        .get(url)
-        .send()
-        .await
-        .and_then(|response| response.error_for_status())
-        .map_err(|_| "Couldn't reach GitHub. Check your connection and try again.".to_string())?;
-    let bytes = response
-        .bytes()
-        .await
-        .map_err(|_| "Couldn't reach GitHub. Check your connection and try again.".to_string())?;
-    if bytes.len() > MAX_SOURCE_BYTES {
-        return Err("The file is larger than Misty reads.".into());
-    }
-    String::from_utf8(bytes.to_vec()).map_err(|_| "The file isn't text.".to_string())
-}
-
 #[cfg(test)]
 mod mod_tests;
 
@@ -801,34 +614,8 @@ mod tests {
     }
 
     #[test]
-    fn pinned_files_come_only_from_a_repository_at_a_commit() {
-        let commit = "4adeee6732a12d1540f49a4d50a38ce8c97f9a53";
-        assert_eq!(
-            pinned_file_url("affaan-m/ECC", commit, "agents/a11y-architect.md").as_deref(),
-            Some("https://raw.githubusercontent.com/affaan-m/ECC/4adeee6732a12d1540f49a4d50a38ce8c97f9a53/agents/a11y-architect.md")
-        );
-        assert!(pinned_file_url("affaan-m/ECC", "HEAD", "a.md").is_none());
-        assert!(pinned_file_url("affaan-m/ECC", commit, "../a.md").is_none());
-        assert!(pinned_file_url("a/b/c", commit, "a.md").is_none());
-    }
-
-    #[test]
-    fn search_matches_every_word_in_any_field() {
-        let item = serde_json::json!({ "name": "PDF tools", "description": "Merge files", "maker": "Ana", "rank": 5 });
-        let words = |text: &str| {
-            text.split_whitespace()
-                .map(str::to_string)
-                .collect::<Vec<_>>()
-        };
-        assert!(hit(&item, &words("pdf merge ana")));
-        assert!(!hit(&item, &words("pdf video")));
-        assert_eq!(rank(&item), 5);
-        assert_eq!(rank(&serde_json::json!({})), 0);
-    }
-
-    #[test]
     fn shards_are_read_only_from_the_index_folder() {
-        assert!(safe_path("index/skills/top.004adc3dd1e3.json"));
+        assert!(safe_path("index/mcps/top.004adc3dd1e3.json"));
         assert!(!safe_path("index/../keys.json"));
         assert!(!safe_path("https://example.com/index/a.json"));
         assert!(!safe_path("apps/a.zip"));
@@ -889,7 +676,6 @@ mod tests {
         let registry = current();
         assert!(registry.section("apps").as_array().is_some());
         assert!(registry.section("engines").as_array().is_some());
-        assert!(registry.section("ignore").as_array().is_some());
         for kind in LISTINGS {
             let top = registry.shard_ref(kind, None).unwrap();
             let text = BUNDLED_SHARD_TEXT.get(&top.path).unwrap();

@@ -4,12 +4,11 @@ import { AccountDeleteDialog } from "@/features/account/export/AccountDeleteDial
 import { useAuth } from "@/features/account/sessions/auth_state";
 import { openSignInSheet } from "@/features/account/setup/server_setup";
 import { useUserStore } from "@/features/account/sessions/use_user_store";
-import { Button, Input, Text, useNotice } from "@misty/ui";
+import { Button, Input, PaneLoading, Text, useNotice } from "@misty/ui";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import {
   DesktopSettingsNotice,
   DesktopSettingsRow as Row,
-  DesktopSettingsRowSkeleton,
 } from "@/features/settings";
 import { AccountBannerRow } from "./AccountBannerRow";
 import { AccountPictureRow } from "./AccountPictureRow";
@@ -162,5 +161,5 @@ export function AccountSection() {
         Your account couldn't be loaded.
       </DesktopSettingsNotice>
     );
-  return <DesktopSettingsRowSkeleton label="Details" rows={6} control={["field", "button"]} />;
+  return <PaneLoading label="Details" inline />;
 }

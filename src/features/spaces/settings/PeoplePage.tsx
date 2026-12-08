@@ -1,4 +1,4 @@
-import { Crown, Link2, LogOut, ShieldCheck, XCircle } from "lucide-react";
+import { Crown, Link2, LogOut, ShieldCheck, UserPlus, XCircle } from "lucide-react";
 import { useEffect, useState } from "react";
 import {
   Button,
@@ -8,17 +8,14 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  EmptyState,
   MenuCheckItem,
   MenuItem,
   MenuSeparator,
   MenuSubmenu,
+  PaneLoading,
   PersonRow,
   RoleDot,
-  RowGroupSection,
-  RowGroupStack,
-  SearchField,
-  SkeletonList,
+  SettingsSection,
   Text,
   notify,
   useConfirmDelete,
@@ -33,12 +30,11 @@ import type {
   SpaceRoleDef,
 } from "@/features/spaces/api/dto/entities";
 import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
-import { canManageSpaceLifecycle } from "@/features/spaces/routes/default_space";
+import { canManageSpaceLifecycle } from "@/features/spaces/routes/space_lifecycle";
 import { spaceCan, useSpaceRoles } from "@/features/spaces/roles/use_space_roles";
 import { InviteDialog } from "./InviteDialog";
 import { avatarOutline } from "@/shared/lib/avatar_decoration";
 import { PersonFace } from "./PersonFace";
-import { SpaceSettingsFrame, type SpaceSettingsNav } from "./SpaceSettingsFrame";
 import {
   expiresLine,
   invitationName,
@@ -46,14 +42,12 @@ import {
   useSpaceInvitations,
 } from "./space_people";
 
-export function PeoplePage({ nav }: { nav: SpaceSettingsNav }) {
-  const { space } = nav;
+export function SpacePeopleSections({ space }: { space: Space }) {
   const { user } = useAuth();
   const members = useSpacesStore((state) => state.membersBySpace[space.id]);
   const roles = useSpaceRoles(space.id);
   const canInvite = spaceCan(space, "space.invite");
   const invitations = useSpaceInvitations(space.id, canInvite);
-  const [query, setQuery] = useState("");
   const [inviting, setInviting] = useState(false);
   const [transferTo, setTransferTo] = useState<SpaceMember | null>(null);
   const { confirm, dialog: confirmDialog } = useConfirmDelete();
@@ -67,13 +61,7 @@ export function PeoplePage({ nav }: { nav: SpaceSettingsNav }) {
         .catch(() => undefined);
   }, [members, space.id]);
 
-  const needle = query.trim().toLowerCase();
-  const shownMembers = (members ?? []).filter(
-    (member) => !needle || member.name.toLowerCase().includes(needle),
-  );
-  const shownInvitations = (invitations.data ?? []).filter(
-    (invitation) => !needle || invitationName(invitation).toLowerCase().includes(needle),
-  );
+  const shownInvitations = invitations.data ?? [];
 
   const remove = (member: SpaceMember) =>
     void confirm({
@@ -102,93 +90,71 @@ export function PeoplePage({ nav }: { nav: SpaceSettingsNav }) {
       .catch(() => notify({ message: "A new link couldn't be made. Try again.", tone: "error" }));
 
   return (
-    <SpaceSettingsFrame
-      nav={nav}
-      title="People"
-      actions={
-        <>
-          <SearchField
-            aria-label="Search people"
-            placeholder="Search"
-            containerClassName="w-56"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-          />
-          {canInvite ? (
-            <Button variant="primary" onClick={() => setInviting(true)}>
-              Invite people
-            </Button>
-          ) : null}
-        </>
-      }
-    >
-      <RowGroupStack>
-        {shownInvitations.length ? (
-          <RowGroupSection title="Invitations" count={shownInvitations.length}>
-            {shownInvitations.map((invitation) => (
-              <PersonRow
-                key={invitation.id}
-                face={
-                  <PersonFace
-                    id={invitation.invited_user_id ?? invitation.id}
-                    name={invitationName(invitation)}
-                    noPresence
-                  />
-                }
-                name={invitationName(invitation)}
-                line={expiresLine(invitation.expires_at, now)}
-                menu={
-                  <>
-                    {invitation.by_account ? null : (
-                      <MenuItem
-                        icon={Link2}
-                        label="Copy a new link"
-                        onSelect={() => copyNewLink(invitation)}
-                      />
-                    )}
-                    <MenuItem
-                      icon={XCircle}
-                      label="Cancel invitation"
-                      onSelect={() => cancelInvitation(invitation)}
-                    />
-                  </>
-                }
-              />
-            ))}
-          </RowGroupSection>
-        ) : null}
-        {!members ? (
-          <RowGroupSection title="Members">
-            <SkeletonList
-              label="Loading members"
-              rows={Math.min(Math.max(space.member_count ?? 4, 1), 8)}
-              leading="avatar"
-              lines={2}
+    <>
+      <SettingsSection
+        title="Members"
+        data-space-settings="people"
+        action={
+          canInvite
+            ? { label: "Invite people", icon: UserPlus, onSelect: () => setInviting(true) }
+            : undefined
+        }
+      >
+        {members ? (
+          members.map((member) => (
+            <MemberPerson
+              key={member.user_id}
+              space={space}
+              member={member}
+              myRoleIds={members.find((item) => item.user_id === user?.id)?.role_ids}
+              roles={roles ?? []}
+              me={member.user_id === user?.id}
+              onRemove={remove}
+              onTransfer={setTransferTo}
             />
-          </RowGroupSection>
-        ) : shownMembers.length ? (
-          <RowGroupSection title="Members" count={shownMembers.length}>
-            {shownMembers.map((member) => (
-              <MemberPerson
-                key={member.user_id}
-                space={space}
-                member={member}
-                myRoleIds={members.find((item) => item.user_id === user?.id)?.role_ids}
-                roles={roles ?? []}
-                me={member.user_id === user?.id}
-                onRemove={remove}
-                onTransfer={setTransferTo}
-              />
-            ))}
-          </RowGroupSection>
+          ))
         ) : (
-          <EmptyState inline title="Nobody by that name" line="Try another name." />
+          <PaneLoading label="Loading members" inline />
         )}
-      </RowGroupStack>
+      </SettingsSection>
+      {shownInvitations.length ? (
+        <SettingsSection title="Invitations">
+          {shownInvitations.map((invitation) => (
+            <PersonRow
+              key={invitation.id}
+              face={
+                <PersonFace
+                  id={invitation.invited_user_id ?? invitation.id}
+                  name={invitationName(invitation)}
+                  noPresence
+                />
+              }
+              name={invitationName(invitation)}
+              line={expiresLine(invitation.expires_at, now)}
+              menu={
+                <>
+                  {invitation.by_account ? null : (
+                    <MenuItem
+                      icon={Link2}
+                      label="Copy a new link"
+                      onSelect={() => copyNewLink(invitation)}
+                    />
+                  )}
+                  <MenuItem
+                    icon={XCircle}
+                    label="Cancel invitation"
+                    onSelect={() => cancelInvitation(invitation)}
+                  />
+                </>
+              }
+            />
+          ))}
+        </SettingsSection>
+      ) : null}
       {canInvite ? <InviteDialog space={space} open={inviting} onOpenChange={setInviting} /> : null}
       <TransferDialog space={space} member={transferTo} onClose={() => setTransferTo(null)} />
       {confirmDialog}
-    </SpaceSettingsFrame>
+    </>
   );
 }
 

@@ -1,3 +1,4 @@
+#![allow(clippy::disallowed_methods, clippy::disallowed_types)]
 #![cfg(target_os = "macos")]
 
 use std::os::unix::process::CommandExt;

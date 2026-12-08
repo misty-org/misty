@@ -44,7 +44,7 @@ describe("Chat panel width", () => {
   });
 
   it("follows the pointer: dragging toward the page widens the panel", async () => {
-    render(<MistyPanelDock views={["chat"]} side="right" chat={chat} />);
+    render(<MistyPanelDock views={["chat"]} chat={chat} />);
     await act(() => new Promise((resolve) => setTimeout(resolve, 300)));
     const edge = screen.getByRole("separator", { name: "Resize chat panel" });
     pointer(edge, "pointerdown", { clientX: 600 });
@@ -65,7 +65,7 @@ describe("Chat panel width", () => {
   });
 
   it("resizes from the panel's inner edge", () => {
-    render(<MistyPanelDock views={["chat"]} side="right" chat={chat} />);
+    render(<MistyPanelDock views={["chat"]} chat={chat} />);
     const edge = screen.getByRole("separator", { name: "Resize chat panel" });
     act(() => {
       fireEvent.keyDown(edge, { key: "ArrowLeft" });
@@ -104,7 +104,7 @@ describe("Chat panel width", () => {
 describe("Chat panel", () => {
   it("closes when its edge is pulled well past its narrowest", () => {
     useMistyPanelStore.setState({ chatOpen: true });
-    render(<MistyPanelDock views={["chat"]} side="right" chat={chat} />);
+    render(<MistyPanelDock views={["chat"]} chat={chat} />);
     const edge = screen.getByRole("separator", { name: "Resize chat panel" });
     pointer(edge, "pointerdown", { clientX: 600 });
     pointer(window, "pointermove", { clientX: 600 + MISTY_PANEL_WIDTH });

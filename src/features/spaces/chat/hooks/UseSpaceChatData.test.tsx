@@ -1,10 +1,16 @@
 import { cleanup, renderHook } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type {
   SpaceConversation,
   SpaceMember,
   SpaceMessage,
 } from "@/features/spaces/api/dto/entities";
+const blocks = vi.hoisted(() => ({ ids: new Set<string>() as ReadonlySet<string> }));
+vi.mock("@/features/spaces/members/blocks", async (original) => ({
+  ...(await original<object>()),
+  useBlockedIds: () => blocks.ids,
+}));
+
 import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
 import { useSpaceChatScope, useSpaceChatStore } from "./use_space_chat_data";
 
@@ -13,8 +19,11 @@ const members = [
   { user_id: "ana", name: "Ana" },
   { user_id: "bo", name: "Bo" },
 ] as SpaceMember[];
-const spaceMessages = [{ id: "m1" }] as SpaceMessage[];
-const conversationMessages = [{ id: "c1" }] as SpaceMessage[];
+const spaceMessages = [{ id: "m1", sender_user_id: "ana" }] as SpaceMessage[];
+const conversationMessages = [
+  { id: "c1", sender_user_id: "ana" },
+  { id: "c2", sender_user_id: "bo" },
+] as SpaceMessage[];
 
 function conversation(id: string, kind: string, people: string[]): SpaceConversation {
   return {
@@ -40,7 +49,10 @@ beforeEach(() => {
   } as never);
 });
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  blocks.ids = new Set();
+});
 
 function scope(conversationId: string, conversations: SpaceConversation[], spaceId = "s") {
   return renderHook(() => {
@@ -62,23 +74,19 @@ describe("a chat's scope", () => {
     expect(result.messages).toBe(spaceMessages);
     expect(result.members).toEqual(members);
     expect(result.nodes.map((node) => node.id)).toEqual(["n1"]);
-    expect(result.directRecipient).toBeUndefined();
   });
 
-  it("narrows a conversation to its people and names the other in a direct message", () => {
-    const result = scope("dm", [conversation("dm", "dm", ["me", "ana"])]);
+  it("narrows a conversation to its people", () => {
+    const result = scope("ch", [conversation("ch", "text", ["me", "ana"])]);
     expect(result.messages).toBe(conversationMessages);
     expect(result.members.map((member) => member.user_id)).toEqual(["me", "ana"]);
-    expect(result.directRecipient).toEqual({ userId: "ana", name: "ana" });
   });
 
-  it("has no single recipient in a group or a channel", () => {
-    expect(
-      scope("g", [conversation("g", "dm", ["me", "ana", "bo"])]).directRecipient,
-    ).toBeUndefined();
-    expect(
-      scope("ch", [conversation("ch", "channel", ["me", "ana"])]).directRecipient,
-    ).toBeUndefined();
+  it("leaves out what a blocked person said", () => {
+    blocks.ids = new Set(["bo"]);
+    const result = scope("ch", [conversation("ch", "text", ["me", "ana", "bo"])]);
+    expect(result.messages.map((message) => message.id)).toEqual(["c1"]);
+    expect(scope("", []).messages).toEqual(spaceMessages);
   });
 
   it("is empty for a Space it knows nothing of", () => {

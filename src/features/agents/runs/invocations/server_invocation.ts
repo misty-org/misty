@@ -27,7 +27,6 @@ export function toServerInvocation(input: AiInvocationRequest) {
     task_id: input.taskId,
     execution_mode: input.executionMode,
     window_label: input.windowLabel,
-    current_tab: input.currentTab,
     space_id: input.spaceId || undefined,
     profile: input.profile ?? currentProfile().id,
     origin_device_id: input.originDeviceId,

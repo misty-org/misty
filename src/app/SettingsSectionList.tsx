@@ -4,55 +4,41 @@ import {
   AccountRemovalSection,
   AccountSection,
   ServerSection,
-  SessionsSection,
   ComputersSection,
+  TwoFactorSection,
 } from "@/features/account";
-import { RequestsSection, StatusSection } from "@/features/direct";
+import { BlockedSection, StatusSection } from "@/features/direct";
 import {
-  AgentActivitySettings,
-  AgentDefaultsSection,
+  AgentDeleteSection,
   AgentFoldersSection,
   AgentGrantsSection,
   AgentPermissionsSection,
   EngineSection,
-  FilesAccessSection,
+  KeepAwakeSection,
+  FoldersSection,
+  VersionsSection,
   SandboxPermissionsSection,
-  ScreenLocationSection,
 } from "@/features/agents";
 import {
   AccessibilitySection,
   AppearanceSection,
-  FramePacingRow,
   LinkPreviewsRow,
   MenuBarSection,
-  PaneDisplayRows,
   WindowSection,
 } from "@/features/app-windows";
-import { BrowserSearchRows, PrivacySection } from "@/features/browser";
-import { FontsSection } from "@/features/engine-config/fonts";
 import { NetworkSection } from "@/features/engine-config/network";
-import { DiagnosticsSection, PerformanceSection } from "@/features/engine-config/performance";
+import { DiagnosticsSection } from "@/features/engine-config/performance";
 import {
   LaunchOnLoginRow,
   NotificationsSection,
   ReopenSessionRows,
   type SettingsContentProps,
 } from "@/features/settings";
-import {
-  FilesBackupsSection,
-  FilesProvidersSection,
-  FilesSettingsSection,
-  FilesVersionsSection,
-} from "@/features/spaces/file-manager";
 import { AppsSettingsSection } from "@/features/spaces/apps";
 import { ShortcutHintsRow, ShortcutsSection } from "@/features/shortcuts";
 import { UpdatesSection } from "@/features/updater";
-import { MicrophoneRow } from "@/features/voice";
 import { ComputerUseSection } from "@/features/computer-use";
-import { PetsSection } from "@/features/pets";
 import { agentsSettingsSections } from "./AgentsSettingsSections";
-import { BottomBarSettings } from "./layouts/DesktopLayout/BottomBarSettings";
-import { SearchSettings } from "./layouts/DesktopLayout/search/SearchSettings";
 
 function StartupRows(props: SettingsContentProps) {
   return (
@@ -64,24 +50,10 @@ function StartupRows(props: SettingsContentProps) {
   );
 }
 
-function PrivacyRows() {
-  return (
-    <>
-      <PrivacySection />
-      <AppsSettingsSection />
-    </>
-  );
-}
-
-function DriveRows(props: SettingsContentProps) {
-  return <FilesSettingsSection {...props} />;
-}
-
 function DisplayRows(props: SettingsContentProps) {
   return (
     <>
       <WindowSection {...props} />
-      <PaneDisplayRows {...props} />
       <AccessibilitySection {...props} />
       <LinkPreviewsRow {...props} />
       <ShortcutHintsRow {...props} />
@@ -89,11 +61,16 @@ function DisplayRows(props: SettingsContentProps) {
   );
 }
 
-function DiagnosticsRows(props: SettingsContentProps) {
+function FolderRows() {
+  return <AgentFoldersSection />;
+}
+
+function PermissionRows() {
   return (
     <>
-      <DiagnosticsSection />
-      <FramePacingRow {...props} />
+      <SandboxPermissionsSection />
+      <AgentDeleteSection />
+      <ComputerUseSection />
     </>
   );
 }
@@ -101,40 +78,27 @@ function DiagnosticsRows(props: SettingsContentProps) {
 export const settingsSections = {
   account: AccountSection,
   status: StatusSection,
-  sessions: SessionsSection,
   computers: ComputersSection,
+  "two-factor": TwoFactorSection,
+  blocked: BlockedSection,
   "account-removal": AccountRemovalSection,
-  requests: RequestsSection,
-  privacy: PrivacyRows,
-  server: ServerSection,
-  drive: DriveRows,
-  "files-versions": FilesVersionsSection,
-  "files-backups": FilesBackupsSection,
-  "files-providers": FilesProvidersSection,
   general: StartupRows,
-  notifications: NotificationsSection,
-  search: SearchSettings,
-  browser: BrowserSearchRows,
   updates: UpdatesSection,
+  server: ServerSection,
+  network: NetworkSection,
+  diagnostics: DiagnosticsSection,
+  notifications: NotificationsSection,
   appearance: AppearanceSection,
   display: DisplayRows,
-  fonts: FontsSection,
-  "bottom-bar": BottomBarSettings,
-  pets: PetsSection,
-  voice: MicrophoneRow,
   shortcuts: ShortcutsSection,
-  network: NetworkSection,
-  performance: PerformanceSection,
-  diagnostics: DiagnosticsRows,
-  "agents-defaults": AgentDefaultsSection,
-  "agents-screens": ScreenLocationSection,
-  "agent-activity": AgentActivitySettings,
+  "apps-data": AppsSettingsSection,
+  models: EngineSection,
   "agents-permissions": AgentPermissionsSection,
   "agents-approvals": AgentGrantsSection,
-  "agents-folders": AgentFoldersSection,
-  "agents-sandbox": SandboxPermissionsSection,
-  "agents-disk": FilesAccessSection,
-  "agents-computer-use": ComputerUseSection,
-  models: EngineSection,
+  "agents-folders": FolderRows,
+  "agents-lending": FoldersSection,
+  "agents-versions": VersionsSection,
+  "agents-sandbox": PermissionRows,
+  "agents-screens": KeepAwakeSection,
   ...agentsSettingsSections,
 } satisfies Record<(typeof settingsSectionIds)[number], ComponentType<SettingsContentProps>>;

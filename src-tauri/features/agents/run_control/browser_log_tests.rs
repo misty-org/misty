@@ -1,7 +1,7 @@
 use rusqlite::Connection;
 use serde_json::json;
 
-use super::{clear, record, rows, LogEntryIn};
+use super::{record, rows, LogEntryIn};
 
 fn database() -> Connection {
     let mut connection = Connection::open_in_memory().unwrap();
@@ -77,8 +77,7 @@ fn another_accounts_run_is_neither_logged_nor_read() {
     );
     record(&connection, "me", &click("r1", "toolu_a"), 5).unwrap();
     assert!(rows(&connection, "someone", "r1").unwrap().is_empty());
-    clear(&connection, "me").unwrap();
-    assert!(rows(&connection, "me", "r1").unwrap().is_empty());
+    assert_eq!(rows(&connection, "me", "r1").unwrap().len(), 1);
 }
 
 #[test]
@@ -123,7 +122,7 @@ fn a_picture_is_attached_to_its_row() {
 }
 
 #[test]
-fn old_rows_are_pruned_and_one_account_is_cleared_alone() {
+fn old_rows_are_pruned() {
     let connection = database();
     start(&connection, "old", "me", "");
     start(&connection, "new", "you", "");
@@ -132,10 +131,6 @@ fn old_rows_are_pruned_and_one_account_is_cleared_alone() {
     super::prune(&connection, 10).unwrap();
     assert!(rows(&connection, "me", "old").unwrap().is_empty());
     assert_eq!(rows(&connection, "you", "new").unwrap().len(), 1);
-    clear(&connection, "me").unwrap();
-    assert_eq!(rows(&connection, "you", "new").unwrap().len(), 1);
-    clear(&connection, "you").unwrap();
-    assert!(rows(&connection, "you", "new").unwrap().is_empty());
 }
 
 #[test]

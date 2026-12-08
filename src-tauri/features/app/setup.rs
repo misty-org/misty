@@ -37,6 +37,8 @@ pub fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         let environment = runtime.environment.clone();
         crate::app::first_draw::after_first_draw(move || {
             database::retired_coding_data::remove_once_in_background(&environment);
+            database::retired_project_git::remove_once_in_background(&environment);
+            database::retired_files::remove_once_in_background(&environment);
         });
     }
     crate::app::first_draw::after_first_draw(|| {
@@ -45,20 +47,17 @@ pub fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     #[cfg(desktop)]
     runtime.agents.restore_folder_grants();
     crate::engines::commands::allow_linked_folders(&runtime.environment.store());
+    crate::files::versions::load_limit(&runtime.environment.store());
     crate::engine_config::setup(app.handle());
     app.manage(permissions::Backing(runtime.environment.store()));
     app.manage(runtime);
     crate::registry::start(app.handle());
-    crate::sources_app::open(app.handle());
-    crate::background::start(app.handle());
-    crate::sources_app::start();
     crate::server_api::init(app.handle());
     {
         let retiring = app.handle().clone();
         std::thread::spawn(move || crate::files::agent_trash::retire(&retiring));
     }
     #[cfg(desktop)]
-    crate::pets::overlay::init(app.handle());
     crate::files::remember_app(app.handle());
     crate::engines::start(app);
     crate::agents::run_control::resume_at_launch(app.handle());
@@ -69,16 +68,13 @@ pub fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         let handle = app.handle().clone();
         crate::app::first_draw::after_first_draw(move || {
             crate::files::trash::attach(&handle);
-            crate::files::search::start_indexing(&handle);
+            crate::agents::file_grants::open_granted_folders(&handle);
         });
     }
     #[cfg(desktop)]
     app.manage(BrowserSessionState::default());
     app.manage(crate::agents::task_scopes::AgentWorkspaceState::default());
     app.manage(voice::ShareAudioState::default());
-    sources::text::set_reader(|name, bytes| {
-        Box::pin(crate::app::workers::document_text(name, bytes))
-    });
     #[cfg(desktop)]
     app.manage(BrowserExecutionState::default());
     #[cfg(desktop)]
@@ -89,8 +85,6 @@ pub fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     }
     #[cfg(target_os = "macos")]
     crate::app::app_menu::setup(app)?;
-    #[cfg(windows)]
-    crate::agents::screen_context::windows::start_foreground_watch();
     #[cfg(desktop)]
     {
         crate::browser::app_windows::restore(app.handle())?;

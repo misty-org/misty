@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import {
   Button,
   Dialog,
@@ -7,25 +7,15 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  ErrorState,
   FieldError,
   Input,
-  PersonRow,
   RowGroupLabel,
-  RowGroupSection,
-  SearchField,
-  SkeletonList,
   notify,
 } from "@misty/ui";
 import { spacesAPI } from "@/features/spaces/api/api";
 import type { Space } from "@/features/spaces/api/dto/entities";
-import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
-import { spaceNavigationName } from "@/features/spaces/routes/default_space";
-import { avatarOutline } from "@/shared/lib/avatar_decoration";
-import { PersonFace } from "./PersonFace";
-import { reloadSpaceInvitations, useFriendPeople, useSpaceInvitations } from "./space_people";
-
-const inviteLabels = ["Invite", "Sent"] as const;
+import { spaceNavigationName } from "@/features/spaces/routes/space_lifecycle";
+import { reloadSpaceInvitations } from "./space_people";
 
 export function InviteDialog(props: {
   space: Space;
@@ -49,66 +39,32 @@ export function InviteDialog(props: {
   );
 }
 
+function looksLikeEmail(value: string): boolean {
+  return /^[^\s@]+@[^\s@]+$/.test(value);
+}
+
 function InviteBody({ space }: { space: Space }) {
-  const friends = useFriendPeople();
-  const invitations = useSpaceInvitations(space.id, true);
-  const members = useSpacesStore((state) => state.membersBySpace[space.id]);
-  const [query, setQuery] = useState("");
-  const [sent, setSent] = useState<string[]>([]);
-  const [busy, setBusy] = useState("");
-  const [email, setEmail] = useState("");
-  const [emailError, setEmailError] = useState("");
+  const [who, setWho] = useState("");
+  const [error, setError] = useState("");
   const [sending, setSending] = useState(false);
 
-  useEffect(() => {
-    if (!members)
-      void useSpacesStore
-        .getState()
-        .loadMembers(space.id)
-        .catch(() => undefined);
-  }, [members, space.id]);
-
-  const here = new Set((members ?? []).map((member) => member.user_id));
-  const invited = new Set([
-    ...sent,
-    ...(invitations.data ?? []).flatMap((item) =>
-      item.invited_user_id ? [item.invited_user_id] : [],
-    ),
-  ]);
-  const needle = query.trim().toLowerCase();
-  const people = (friends.data?.friends ?? [])
-    .filter((person) => !here.has(person.user_id))
-    .filter((person) => !needle || person.username.toLowerCase().includes(needle));
-
-  const inviteFriend = async (userId: string, name: string) => {
-    setBusy(userId);
-    try {
-      await spacesAPI.inviteFriend(space.id, userId);
-      setSent((current) => [...current, userId]);
-      void reloadSpaceInvitations(space.id).catch(() => undefined);
-    } catch (cause) {
-      notify({
-        message: cause instanceof Error ? cause.message : `${name} couldn't be invited. Try again.`,
-        tone: "error",
-      });
-    } finally {
-      setBusy("");
-    }
-  };
-
-  const sendEmail = async (event: FormEvent) => {
+  const send = async (event: FormEvent) => {
     event.preventDefault();
-    const address = email.trim();
-    if (!address || sending) return;
+    const typed = who.trim();
+    if (!typed || sending) return;
+    const email = looksLikeEmail(typed);
+    const username = typed.replace(/^@/, "");
     setSending(true);
-    setEmailError("");
+    setError("");
     try {
-      const invite = await spacesAPI.invite(space.id, address);
-      setEmail("");
+      const invite = email
+        ? await spacesAPI.invite(space.id, typed)
+        : await spacesAPI.inviteByUsername(space.id, username);
+      setWho("");
       void reloadSpaceInvitations(space.id).catch(() => undefined);
       const link = invite.link;
       notify({
-        message: `Invitation sent to ${address}`,
+        message: `Invitation sent to ${email ? typed : username}`,
         action: link
           ? {
               label: "Copy link",
@@ -117,98 +73,35 @@ function InviteBody({ space }: { space: Space }) {
           : undefined,
       });
     } catch (cause) {
-      setEmailError(
-        cause instanceof Error ? cause.message : "The invitation wasn't sent. Try again.",
-      );
+      setError(cause instanceof Error ? cause.message : "The invitation wasn't sent. Try again.");
     } finally {
       setSending(false);
     }
   };
 
-  const friendList = () => {
-    if (!friends.data && friends.loading)
-      return (
-        <RowGroupSection title="Friends">
-          <SkeletonList label="Loading friends" rows={3} leading="avatar" trailing />
-        </RowGroupSection>
-      );
-    if (!friends.data)
-      return (
-        <ErrorState
-          inline
-          title="Your friends couldn't load"
-          action={{ label: "Try again", onClick: () => void friends.reload() }}
-        />
-      );
-    if (!friends.data.friends.some((person) => !here.has(person.user_id))) return null;
-    return (
-      <RowGroupSection title="Friends">
-        {people.map((person) => {
-          const done = invited.has(person.user_id);
-          return (
-            <PersonRow
-              key={person.user_id}
-              face={
-                <PersonFace
-                  id={person.user_id}
-                  name={person.username}
-                  pictureVersion={person.avatar_version}
-                  outline={avatarOutline(person.avatar_decoration)}
-                />
-              }
-              name={person.username}
-              actions={
-                <Button
-                  size="sm"
-                  widthOf={inviteLabels}
-                  disabled={done || busy === person.user_id}
-                  onClick={() => void inviteFriend(person.user_id, person.username)}
-                >
-                  {done ? "Sent" : "Invite"}
-                </Button>
-              }
-            />
-          );
-        })}
-      </RowGroupSection>
-    );
-  };
-
-  const hasFriends = (friends.data?.friends ?? []).some((person) => !here.has(person.user_id));
-
   return (
     <DialogBody className="grid gap-4">
-      {hasFriends ? (
-        <SearchField
-          aria-label="Search friends"
-          placeholder="Search friends"
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-        />
-      ) : null}
-      {friendList()}
-      <form className="grid gap-1.5" onSubmit={(event) => void sendEmail(event)}>
-        <RowGroupLabel title="Email" />
+      <form className="grid gap-1.5" onSubmit={(event) => void send(event)}>
+        <RowGroupLabel title="Email or username" />
         <div className="flex gap-2">
           <Input
-            type="email"
-            aria-label="Email"
-            aria-describedby={emailError ? "invite-email-error" : undefined}
-            aria-invalid={emailError ? true : undefined}
-            autoComplete="email"
-            placeholder="name@example.com"
+            aria-label="Email or username"
+            aria-describedby={error ? "invite-error" : undefined}
+            aria-invalid={error ? true : undefined}
+            autoComplete="off"
+            placeholder="name@example.com or username"
             className="min-w-0 flex-1"
-            value={email}
+            value={who}
             onChange={(event) => {
-              setEmail(event.target.value);
-              setEmailError("");
+              setWho(event.target.value);
+              setError("");
             }}
           />
-          <Button type="submit" disabled={sending || !email.trim()}>
+          <Button type="submit" disabled={sending || !who.trim()}>
             Send
           </Button>
         </div>
-        <FieldError id="invite-email-error" message={emailError || undefined} />
+        <FieldError id="invite-error" message={error || undefined} />
       </form>
     </DialogBody>
   );

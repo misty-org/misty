@@ -531,8 +531,6 @@ pub(crate) struct AcpProcess {
     reader: BufReader<ChildStdout>,
     line_buf: Vec<u8>,
     next_id: u64,
-    workspace_root: PathBuf,
-    pub(crate) gate: Option<crate::engines::gate::AcpGate>,
     pub(crate) reports_as: Option<String>,
     pub(crate) reports_in: Option<std::path::PathBuf>,
 }
@@ -541,15 +539,12 @@ impl AcpProcess {
     pub(crate) fn new(
         stdin: Arc<TokioMutex<Option<ChildStdin>>>,
         stdout: ChildStdout,
-        workspace_root: PathBuf,
     ) -> Self {
         Self {
             stdin,
             reader: BufReader::new(stdout),
             line_buf: Vec::new(),
             next_id: 1,
-            workspace_root,
-            gate: None,
             reports_as: None,
             reports_in: None,
         }
@@ -570,44 +565,6 @@ impl AcpProcess {
             .await
             .map_err(|error| format!("failed to flush ACP request: {error}"))?;
         Ok(())
-    }
-
-    pub(crate) async fn request(
-        &mut self,
-        method: &str,
-        params: Value,
-        timeout_dur: impl Into<Option<Duration>>,
-        killed: &AtomicBool,
-        cancel_session_id: Option<&str>,
-        on_update: &mut (dyn FnMut(&Value) + Send),
-    ) -> Result<Value, String> {
-        let workspace = self.workspace_root.clone();
-        let gate = self.gate.clone();
-        let mut router = |line: &AcpLine| match line {
-            AcpLine::Notification { method, params } if method == "session/update" => {
-                on_update(params);
-                None
-            }
-            AcpLine::AgentRequest { id, method, params } => {
-                crate::engines::gate::acp_agent_request(
-                    gate.as_ref(),
-                    &workspace,
-                    id,
-                    method,
-                    params,
-                )
-            }
-            _ => None,
-        };
-        self.routed(
-            method,
-            params,
-            timeout_dur,
-            killed,
-            cancel_session_id,
-            &mut router,
-        )
-        .await
     }
 
     pub(crate) async fn routed(
@@ -826,7 +783,6 @@ pub(crate) fn spawn_piped_acp(
         acp: AcpProcess::new(
             Arc::new(TokioMutex::new(Some(stdin))),
             stdout,
-            workspace.to_path_buf(),
         ),
         stderr_buf: super::spawn_stderr_capture(stderr),
         #[cfg(windows)]

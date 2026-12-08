@@ -2,6 +2,7 @@ use file_access::{self, fs};
 pub mod chats;
 pub mod commands;
 pub mod file_grants;
+pub mod lent_changes;
 pub mod shared_folders;
 pub mod task_scopes;
 pub mod web_fetch;

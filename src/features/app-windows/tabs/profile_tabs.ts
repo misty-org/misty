@@ -13,6 +13,7 @@ import {
   type TabFields,
 } from "./profile_tab_record";
 import { useWorkspaceStore, type WorkspaceStore } from "./use_workspace_store";
+import { isLegacyPersonalSide } from "./space_window";
 import { emptyAsideWorkspace, type AsideWorkspace, type WorkspaceSide } from "./workspace_sides";
 import { normalizeWorkspaceLayout } from "@/features/app-windows/profiles/windows";
 import { knownWorkspaceTab } from "@/features/app-windows/recovery/known_workspace_views";
@@ -129,7 +130,9 @@ export function startProfileTabs(): () => void {
   const apply = (result: TabsForWindow) => {
     const incoming = result.tabs.filter(
       (tab): tab is { id: string; fields: TabFields } =>
-        usableFields(tab.fields) && baseline.get(tab.id) !== encodedFields(tab.fields),
+        usableFields(tab.fields) &&
+        !isLegacyPersonalSide(tab.fields.side) &&
+        baseline.get(tab.id) !== encodedFields(tab.fields),
     );
     const removed = new Set(result.removed);
     for (const id of removed) baseline.delete(id);

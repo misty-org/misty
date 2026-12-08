@@ -154,14 +154,6 @@ pub(super) fn rows(
     rows.collect()
 }
 
-pub(super) fn clear(connection: &Connection, account: &str) -> rusqlite::Result<()> {
-    connection.execute(
-        "DELETE FROM agent_browser_log WHERE account = ?1",
-        params![account],
-    )?;
-    Ok(())
-}
-
 pub(super) fn prune(connection: &Connection, oldest: i64) -> rusqlite::Result<()> {
     connection.execute(
         "DELETE FROM agent_browser_log WHERE at < ?1",

@@ -21,13 +21,13 @@ import { WorkspaceTabPanels } from "./WorkspaceTabPanels";
 import { TopEdge } from "./TopEdge";
 import { WorkspaceTabBar } from "./WorkspaceTabBar";
 import { WorkspaceSearch } from "./search/WorkspaceSearch";
+import { openWorkspaceRoute, openWorkspaceRouteIn } from "./space_navigation";
 import {
-  openChatRoute,
-  openNewChat,
-  openWorkspaceRoute,
-  openWorkspaceRouteIn,
-} from "./space_navigation";
-import { AgentProfileDialog, openAgentsPageEvent, TrayAgentsSync } from "@/features/agents";
+  AgentSettingsDialog,
+  openAgentsPageEvent,
+  openAgentThread,
+  TrayAgentsSync,
+} from "@/features/agents";
 import { openRouteEvent } from "@/shared/lib/open_route";
 import { useAppStandby, useWindowSpace } from "@/features/spaces";
 import type { WorkspaceTab } from "@/features/app-windows";
@@ -216,11 +216,10 @@ export function WorkspaceCanvas(props: {
         <AppBadgeSync />
         <TrayAgentsSync
           onOpenChat={(agentId, chatId) =>
-            openWorkspaceRoute(openChatRoute(agentId, chatId), openTab)
+            openAgentThread(agentId, chatId, (route) => openWorkspaceRoute(route, openTab))
           }
-          onNewChat={() => openNewChat(openTab)}
         />
-        <AgentProfileDialog />
+        <AgentSettingsDialog />
       </Surface>
     </>
   );

@@ -33,7 +33,6 @@ mod codex_read_only;
 pub(crate) mod codex_rpc;
 mod codex_usage;
 pub mod commands;
-pub(crate) mod concepts;
 mod events;
 #[cfg(all(test, unix))]
 mod fake_acp;
@@ -47,7 +46,6 @@ pub(crate) mod job;
 pub(crate) mod mcp;
 pub mod models;
 pub mod modes;
-pub mod open_in_code;
 pub mod plan_review;
 mod reader;
 pub(crate) mod recall;
@@ -246,9 +244,6 @@ pub trait Engine: Send + Sync {
     fn plan_approval(&self) -> PlanApproval {
         PlanApproval::Legacy
     }
-    fn concepts(&self) -> concepts::Concepts {
-        concepts::Concepts::BASE
-    }
 }
 pub fn engine_by_id(id: &str) -> Option<Box<dyn Engine>> {
     match id {
@@ -378,9 +373,11 @@ pub(crate) fn engine_bin(
 }
 type BinaryMark = (u64, Option<std::time::SystemTime>);
 
-static PROBED: std::sync::LazyLock<Mutex<HashMap<String, (BinaryMark, Option<String>)>>> =
-    std::sync::LazyLock::new(Mutex::default);
+type Probed = HashMap<String, (BinaryMark, Option<String>)>;
 
+static PROBED: std::sync::LazyLock<Mutex<Probed>> = std::sync::LazyLock::new(Mutex::default);
+
+#[allow(clippy::disallowed_methods)]
 fn binary_mark(bin: &str) -> Option<BinaryMark> {
     let path = if Path::new(bin).is_absolute() {
         PathBuf::from(bin)
@@ -644,11 +641,6 @@ fn prepare_launch(
         None => HashMap::new(),
     };
     channel_env.extend(crate::engines::channels::env_for(engine));
-    let channel_env = {
-        let mut env = crate::engine_config::engine_env::env_for(engine)?;
-        env.extend(channel_env);
-        env
-    };
     let settings = crate::engines::support::settings::read_settings().unwrap_or_default();
     let model = model
         .filter(|m| !m.trim().is_empty())

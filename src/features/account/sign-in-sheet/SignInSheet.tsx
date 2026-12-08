@@ -91,11 +91,12 @@ export function SignInSheet() {
   }, [setupReason, initialEmail, linkRevision, firstSetupStep]);
 
   const finish = () => {
-    if (done.current && isSignedOutPath(location.pathname)) {
+    const leaving = done.current && isSignedOutPath(location.pathname);
+    close();
+    if (leaving) {
       const welcomed = useSetupStore.getState().welcomed;
       navigate(welcomed ? routes.agents : routes.setup, { replace: true });
     }
-    close();
   };
   const signedIn = () => {
     done.current = true;

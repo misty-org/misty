@@ -23,7 +23,6 @@ describe("which messages notify the person", () => {
   beforeEach(() => {
     ui.notify.mockReset();
     useMessageNotices.getState().set({
-      direct: true,
       spaces: "mentions",
       sound: true,
       badge: true,
@@ -84,7 +83,6 @@ describe("which messages notify the person", () => {
     vi.resetModules();
     const fresh = await import("./message_notices");
     expect(fresh.useMessageNotices.getState().value).toEqual({
-      direct: false,
       spaces: "mentions",
       sound: false,
       badge: true,

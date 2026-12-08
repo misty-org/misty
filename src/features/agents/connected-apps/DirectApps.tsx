@@ -9,10 +9,10 @@ import {
   ErrorState,
   LogoTile,
   MenuItem,
+  PaneLoading,
   SearchField,
   Shelf,
   ShelfItem,
-  ShelfSkeleton,
   useNotice,
   Text,
 } from "@misty/ui";
@@ -216,7 +216,7 @@ export function DirectApps({
           action={{ label: "Try again", variant: "secondary", onClick: retryLoad }}
         />
       ) : loading ? (
-        <ShelfSkeleton label={title} />
+        <PaneLoading label={title} inline />
       ) : (
         <Shelf title={title}>
           {pending

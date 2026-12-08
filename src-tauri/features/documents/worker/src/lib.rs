@@ -1,3 +1,5 @@
+#![allow(clippy::disallowed_methods, clippy::disallowed_types)]
+
 pub mod processor;
 
 #[derive(Debug)]

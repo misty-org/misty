@@ -27,7 +27,6 @@ pub(super) fn normalize_settings_document(document: &mut Value) -> bool {
             ("launch_on_login", json!(false)),
             ("auto_update_enabled", json!(true)),
             ("preferred_workspace_root", json!("")),
-            ("startup_view_index", json!(0)),
             ("reopen_last_session", json!(true)),
         ],
     );
@@ -36,7 +35,6 @@ pub(super) fn normalize_settings_document(document: &mut Value) -> bool {
         "appearance",
         &[
             ("theme_mode", json!("dark")),
-            ("compact_mode_enabled", json!(false)),
             ("app_zoom", json!(1.0)),
         ],
     );
@@ -48,11 +46,6 @@ pub(super) fn normalize_settings_document(document: &mut Value) -> bool {
     if let Some(shortcuts) = root.get_mut("shortcuts").and_then(Value::as_object_mut) {
         changed |= shortcuts.remove("custom_shortcuts_enabled").is_some();
     }
-    changed |= ensure_section_defaults(
-        root,
-        "advanced",
-        &[("frame_pacing_overlay_enabled", json!(false))],
-    );
     changed
 }
 

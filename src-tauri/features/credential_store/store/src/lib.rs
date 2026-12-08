@@ -3,6 +3,7 @@
 //! builds keep that key in the operating system's keychain under the service
 //! `com.misty.auth`; debug builds keep it in a private file, so rebuilding never asks
 //! the keychain for anything. Nothing else holds a credential on disk.
+#![allow(clippy::disallowed_methods, clippy::disallowed_types)]
 pub mod account;
 mod master_key;
 mod secrets;
@@ -14,7 +15,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-pub use secrets::{delete, load, store};
+pub use secrets::{delete, delete_service, load, store};
 
 /// The keychain service that holds the master key.
 pub const KEYCHAIN_SERVICE: &str = master_key::SERVICE;

@@ -81,6 +81,7 @@ mod imp {
         }
     }
 
+    #[allow(clippy::unnecessary_cast)]
     fn stat_from(raw: &libc::stat) -> Stat {
         let format = raw.st_mode & libc::S_IFMT;
         let kind = if format == libc::S_IFDIR {

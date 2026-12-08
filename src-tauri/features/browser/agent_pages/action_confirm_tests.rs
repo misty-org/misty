@@ -180,46 +180,6 @@ async fn first_question(asked: &Arc<Mutex<Vec<Value>>>, agent: &str) -> Value {
     }
 }
 
-fn request(agent: &str) -> BrowserAgentExecuteRequest {
-    BrowserAgentExecuteRequest {
-        scope_id: "web-1".into(),
-        grant_id: String::new(),
-        agent_id: agent.into(),
-        operation: "browser.snapshot".into(),
-        input: json!({ "__mistyTaskId": "task-9" }),
-        policy_call: None,
-        policy: Default::default(),
-    }
-}
-
-#[tokio::test]
-async fn using_an_account_can_be_remembered_only_on_a_secure_site() {
-    let app = mock_app();
-    crate::agents::run_control::windows::note_window("account-window", "ana-account");
-    let asked = heard(app.handle(), "misty://agent-action-confirm");
-
-    let secure = url::Url::parse("https://mail.example.com/inbox").unwrap();
-    let asking = request("secure-agent");
-    let (answer, question) = tokio::join!(
-        ask_account(app.handle(), "ana-account", &asking, &secure),
-        first_question(&asked, "secure-agent"),
-    );
-    assert!(matches!(answer, Answer::Refused));
-    assert_eq!(question["kind"], "account");
-    assert_eq!(question["site"], "mail.example.com");
-    assert_eq!(question["origin"], "https://mail.example.com");
-    assert_eq!(question["taskId"], "task-9");
-    assert_eq!(question["rememberable"], true);
-
-    let plain = url::Url::parse("http://mail.example.com/inbox").unwrap();
-    let asking = request("plain-agent");
-    let (_, question) = tokio::join!(
-        ask_account(app.handle(), "ana-account", &asking, &plain),
-        first_question(&asked, "plain-agent"),
-    );
-    assert_eq!(question["rememberable"], false);
-}
-
 #[tokio::test]
 async fn a_tools_question_is_never_remembered() {
     let app = mock_app();

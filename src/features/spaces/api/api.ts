@@ -121,8 +121,6 @@ export function spaceErrorMessage(code: string | undefined, fallback: string): s
     space_upload_limit_reached: accountLimitMessages.space_upload_limit_reached!,
     space_ownership_limit_reached:
       "You have reached this server’s owned Space limit. Delete an owned Space permanently before creating another.",
-    default_space_protected:
-      "Your default Space can’t be deleted or transferred. It keeps your account usable.",
     owner_storage_quota_exceeded: accountLimitMessages.owner_storage_quota_exceeded!,
     space_storage_quota_exceeded: accountLimitMessages.space_storage_quota_exceeded!,
     storage_limit_reached: accountLimitMessages.storage_limit_reached!,
@@ -145,6 +143,7 @@ export function spaceErrorMessage(code: string | undefined, fallback: string): s
     provider_not_configured:
       "This provider’s sign-in is not available on the current Misty server.",
     invite_expired: "That invitation has expired.",
+    user_not_found: "Nobody has that username.",
     library_previews_disabled: "Previews aren't turned on for this server.",
     preview_unavailable: "There's no preview for this file.",
     library_object_mismatch: "The uploaded file didn't match what was sent. Try again.",

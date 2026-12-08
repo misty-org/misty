@@ -415,6 +415,7 @@ impl Engine for GrokEngine {
         }
         cmd.arg("stdio");
         cmd.env("GROK_DISABLE_AUTOUPDATER", "1");
+        cmd.env("GROK_MEMORY", "0");
         Ok(BuiltCommand {
             command: cmd,
             stdin_payload: None,
@@ -442,13 +443,6 @@ impl Engine for GrokEngine {
     }
     fn folder_sandbox(&self) -> bool {
         cfg!(target_os = "macos")
-    }
-    fn concepts(&self) -> super::concepts::Concepts {
-        super::concepts::Concepts {
-            helpers: super::concepts::Support::Native,
-            plan: super::concepts::Support::Native,
-            ..super::concepts::Concepts::ACP
-        }
     }
     fn supports_mcp(&self) -> bool {
         true
@@ -487,6 +481,11 @@ mod tests {
             .map(|a| a.to_string_lossy().to_string())
             .collect();
         assert!(args.windows(2).any(|w| w == ["--effort", "high"]));
+        assert!(built
+            .command
+            .as_std()
+            .get_envs()
+            .any(|(key, value)| key == "GROK_MEMORY" && value == Some(std::ffi::OsStr::new("0"))));
         let leader = args.iter().position(|a| a == "--no-leader");
         assert!(leader.is_some_and(|at| Some(at) < args.iter().position(|a| a == "stdio")));
         let denied: Vec<_> = args

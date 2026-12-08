@@ -2,7 +2,6 @@ import { useState, type MouseEvent } from "react";
 import {
   Button,
   CollectionItems,
-  CollectionSkeleton,
   Dialog,
   DialogBody,
   DialogContent,
@@ -12,6 +11,7 @@ import {
   EmptyState,
   ErrorState,
   FramedBar,
+  PaneLoading,
   SearchField,
   Text,
   type CollectionItem,
@@ -90,7 +90,7 @@ export function ArtifactPickerDialog({
         action={{ label: "Try again", variant: "secondary", onClick: retry }}
       />
     ) : (
-      <CollectionSkeleton label="Loading artifacts" view="list" />
+      <PaneLoading label="Loading artifacts" inline />
     )
   ) : !artifacts.length ? (
     <EmptyState title="No artifacts yet" line="What this Space's agents make shows up here." />

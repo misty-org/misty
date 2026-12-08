@@ -38,7 +38,7 @@ describe("screen requests", () => {
     expect(seen).toEqual([
       expect.objectContaining({
         type: "screen.request",
-        screenRequest: { kind: "look", reason: "see this", location: "window" },
+        screenRequest: { kind: "look", reason: "see this" },
       }),
     ]);
   });
@@ -52,9 +52,8 @@ describe("screen requests", () => {
     expect(seen).toEqual([]);
   });
 
-  it("never works in the person's own tab, whatever the setting says", async () => {
+  it("never works in the person's own tab", async () => {
     await start({}, [tab()]);
-    mocks.apiRequest.mockResolvedValue({ settings: { screen_location: "current" } });
     const seen = events();
     await call("screen.open", { reason: "for the desktop", target: "desktop" });
     expect(seen).toEqual([
@@ -62,8 +61,6 @@ describe("screen requests", () => {
         screenRequest: {
           kind: "desktop",
           reason: "for the desktop",
-          location: "window",
-          chosen: true,
         },
       }),
     ]);

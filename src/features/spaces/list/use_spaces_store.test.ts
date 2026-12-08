@@ -331,7 +331,7 @@ describe("Spaces mutations", () => {
   });
 
   it("prunes the space from store state immediately upon deleteSpace", async () => {
-    const defaultSpace = spaceFixture({ id: "space-home", name: "Home", is_default: true });
+    const defaultSpace = spaceFixture({ id: "space-home", name: "Home" });
     const customSpace = spaceFixture({ id: "space-custom", name: "Custom Project" });
     useSpacesStore.setState({ spaces: [defaultSpace, customSpace] });
 
@@ -349,7 +349,7 @@ describe("Spaces mutations", () => {
   });
 
   it("prunes the space from store state immediately upon leaveSpace", async () => {
-    const defaultSpace = spaceFixture({ id: "space-home", name: "Home", is_default: true });
+    const defaultSpace = spaceFixture({ id: "space-home", name: "Home" });
     const customSpace = spaceFixture({ id: "space-custom", name: "Custom Project" });
     useSpacesStore.setState({ spaces: [defaultSpace, customSpace] });
 
@@ -382,7 +382,6 @@ describe("Spaces mutations", () => {
 function spaceFixture(patch: Partial<Space> = {}): Space {
   return {
     id: "space-default",
-    is_default: false,
     owner_user_id: "owner",
     name: "Default space",
     role: "owner",

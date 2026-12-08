@@ -1,3 +1,5 @@
+#![allow(clippy::disallowed_methods, clippy::disallowed_types)]
+
 use std::{collections::HashMap, fs, path::PathBuf};
 
 use serde_json::Value;
@@ -304,7 +306,7 @@ fn the_chats_plan_decides_its_tools_and_instructions() {
     let cases = [
         ("approved_plan", true, "The user approved this plan"),
         ("active_goal", false, ""),
-        ("personal_agent_goal", true, ""),
+        ("agent_goal", true, ""),
         ("settled_plan_and_paused_goal", false, ""),
         ("proposed_plan_while_acting", false, ""),
         (

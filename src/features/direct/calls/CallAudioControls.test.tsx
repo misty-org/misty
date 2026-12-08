@@ -44,7 +44,7 @@ afterEach(() => {
 });
 
 it("mutes and deafens the saved state when no call is on", () => {
-  render(<CallAudioControls onVoiceSettings={vi.fn()} />);
+  render(<CallAudioControls />);
   fireEvent.click(screen.getByRole("button", { name: "Mute" }));
   expect(useSavedCallAudio.getState().value.muted).toBe(true);
   expect(screen.getByRole("button", { name: "Unmute" })).toBeTruthy();
@@ -53,9 +53,8 @@ it("mutes and deafens the saved state when no call is on", () => {
   expect(screen.getByRole("button", { name: "Undeafen" })).toBeTruthy();
 });
 
-it("picks a microphone, turns off noise reduction and opens voice settings", async () => {
-  const onVoiceSettings = vi.fn();
-  render(<CallAudioControls onVoiceSettings={onVoiceSettings} />);
+it("picks a microphone and turns off noise reduction", async () => {
+  render(<CallAudioControls />);
   const trigger = () => screen.getByRole("button", { name: "Microphone settings", hidden: true });
   fireEvent.keyDown(trigger(), { key: "Enter" });
   expect(
@@ -66,15 +65,10 @@ it("picks a microphone, turns off noise reduction and opens voice settings", asy
   fireEvent.keyDown(trigger(), { key: "Enter" });
   fireEvent.click(screen.getByRole("menuitemcheckbox", { name: "Noise reduction" }));
   expect(useSavedNoiseReduction.getState().value).toBe(false);
-  cleanup();
-  render(<CallAudioControls onVoiceSettings={onVoiceSettings} />);
-  fireEvent.keyDown(trigger(), { key: "Enter" });
-  fireEvent.click(screen.getByRole("menuitem", { name: "Voice settings" }));
-  expect(onVoiceSettings).toHaveBeenCalled();
 });
 
 it("picks a speaker from the sound settings", async () => {
-  render(<CallAudioControls onVoiceSettings={vi.fn()} />);
+  render(<CallAudioControls />);
   fireEvent.keyDown(screen.getByRole("button", { name: "Sound settings" }), { key: "Enter" });
   fireEvent.click(await screen.findByRole("menuitemradio", { name: "Desk speakers" }));
   await waitFor(() => expect(useSavedSpeaker.getState().value).toBe("spk-1"));
@@ -92,7 +86,7 @@ it("drives the live call's audio while a call is on", () => {
     pickDevice: vi.fn(),
   };
   useCallStore.setState({ audio: live });
-  render(<CallAudioControls onVoiceSettings={vi.fn()} quiet />);
+  render(<CallAudioControls quiet />);
   fireEvent.click(screen.getByRole("button", { name: "Unmute" }));
   fireEvent.click(screen.getByRole("button", { name: "Undeafen" }));
   expect(live.toggleMic).toHaveBeenCalled();

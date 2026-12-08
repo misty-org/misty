@@ -16,7 +16,6 @@ const host = vi.hoisted(() => {
     openRoute: vi.fn(),
     cloud: false,
     transitioning: false,
-    incoming: [] as unknown[],
   };
 });
 
@@ -38,10 +37,6 @@ vi.mock("@/features/account", async (importOriginal) => ({
   }),
   useUserStore: (select: (state: { me: null }) => unknown) => select({ me: null }),
   useNativeSessionStore: (select: (state: { status: null }) => unknown) => select({ status: null }),
-}));
-vi.mock("@/features/direct", async (importOriginal) => ({
-  ...(await importOriginal<Record<string, unknown>>()),
-  useFriends: () => ({ data: { incoming: host.incoming } }),
 }));
 vi.mock("@/shared/lib/open_route", () => ({ requestOpenRoute: host.openRoute }));
 vi.mock("@/shared/platform/system_errors", () => ({ reportSystemError: host.report }));
@@ -91,7 +86,6 @@ function submenu(name: RegExp) {
 beforeEach(() => {
   host.cloud = false;
   host.transitioning = false;
-  host.incoming = [];
   for (const fn of [
     host.switchAccount,
     host.signIn,
@@ -107,13 +101,10 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("the account menu's actions", () => {
-  it("names the person from their email and counts friend requests on Friends", () => {
-    host.incoming = [{}, {}];
+  it("names the person from their email, with no Friends", () => {
     show();
     expect(screen.getByRole("menu", { name: "Account" }).textContent).toContain("me");
-    expect(screen.getByLabelText("2 friend requests")).toBeTruthy();
-    fireEvent.click(item(/Friends/));
-    expect(host.openRoute).toHaveBeenCalledWith("/friends");
+    expect(screen.queryByRole("menuitem", { name: /Friends/ })).toBeNull();
   });
 
   it("switches to another saved account", async () => {

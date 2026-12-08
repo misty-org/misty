@@ -3,21 +3,10 @@ import { readDeviceState, updateDeviceState } from "@/features/agents";
 import { announceDeviceSetting, onDeviceSettingChange } from "@/shared/lib/device_setting";
 
 export const bottomBarItemIds = [
-  "agents",
   "server",
   "connection",
   "space",
   "presence",
-  "approvals",
-  "unread",
-  "browsing",
-  "model",
-  "context",
-  "cost",
-  "branch",
-  "folder",
-  "runtime",
-  "newChat",
   "newTab",
   "search",
   "mistyPanel",
@@ -36,8 +25,8 @@ export interface BottomBarLayout {
 
 const scope = "bottom-bar";
 export const bottomBarDefaults: BottomBarLayout = {
-  start: ["agents", "server"],
-  end: ["branch", "zoom", "shortcuts"],
+  start: ["server"],
+  end: ["zoom", "shortcuts"],
   known: [...bottomBarItemIds],
 };
 

@@ -1,19 +1,23 @@
 // The terminal panel: the person's own shells in a linked folder, one real pseudo-terminal per tab.
-// A shell outlives the panel: it ends when its tab is closed, when the window that opened it
-// closes, or when the app quits.
+// On macOS each shell is `misty-agents terminal`, in the same sandbox as the agent's shell, reaching
+// only the chat's working folder and the folders lent to its agent. A shell outlives the panel: it
+// ends when its tab is closed, when the window that opened it closes, or when the app quits.
 //
 // Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong): terminal.rs and the
 // output batching of event_sink.rs. See NOTICE.
 
 use std::collections::HashMap;
 use std::io::{Read, Write};
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, LazyLock, Mutex, MutexGuard};
 use std::time::Duration;
 
-use portable_pty::{native_pty_system, Child, CommandBuilder, MasterPty, PtySize};
+use portable_pty::{native_pty_system, Child, MasterPty, PtyPair, PtySize};
 use serde::Serialize;
 use serde_json::json;
-use tauri::Emitter;
+use tauri::{Emitter, Manager};
+
+use crate::app::runtime::MistyRuntime;
 
 use super::{linked_path, person_window};
 
@@ -29,13 +33,28 @@ struct Session {
     writer: Mutex<Box<dyn Write + Send>>,
     child: Mutex<Box<dyn Child + Send + Sync>>,
     window: String,
+    group: Option<i32>,
 }
 
 impl Session {
     fn kill(&self) {
+        if let Some(group) = self.group {
+            end_group(group);
+        }
         let _ = lock(&self.child).kill();
     }
 }
+
+#[cfg(target_os = "macos")]
+fn end_group(group: i32) {
+    // SAFETY: the shell leads its own session and process group; this only signals that group.
+    unsafe {
+        libc::kill(-group, libc::SIGKILL);
+    }
+}
+
+#[cfg(not(target_os = "macos"))]
+fn end_group(_group: i32) {}
 
 static OPEN: LazyLock<Mutex<HashMap<String, Arc<Session>>>> =
     LazyLock::new(|| Mutex::new(HashMap::new()));
@@ -243,6 +262,66 @@ fn owned<R: tauri::Runtime>(
     Ok(Some(session))
 }
 
+fn lent_folders(db: &database::store::Store, account: &str, folder: &Path) -> Vec<(PathBuf, bool)> {
+    let Some(chat) = crate::engines::chat_folder::chat_of_folder(db, folder) else {
+        return Vec::new();
+    };
+    let agent = crate::agents::lent_changes::agent_of_chat(db, account, &chat);
+    if agent.is_empty() {
+        return Vec::new();
+    }
+    crate::agents::file_grants::live_in(db, &agent)
+        .unwrap_or_default()
+        .into_iter()
+        .filter_map(|grant| {
+            let root = file_access::fs::canonicalize(&grant.root).ok()?;
+            file_access::fs::is_dir(&root).then_some((root, grant.caps.writes()))
+        })
+        .collect()
+}
+
+type Started = (Box<dyn Child + Send + Sync>, Option<i32>);
+
+#[cfg(target_os = "macos")]
+fn start(pair: &PtyPair, folder: &Path, lent: &[(PathBuf, bool)]) -> Result<Started, String> {
+    let master = pair
+        .master
+        .as_raw_fd()
+        .ok_or("A terminal could not be opened.")?;
+    let mut command = crate::agents::shell::terminal_command(folder, lent, master)?;
+    command
+        .env("TERM", "xterm-256color")
+        .env("COLORTERM", "truecolor")
+        .env("TERM_PROGRAM", "Misty")
+        .env("LANG", locale());
+    let child = command
+        .spawn()
+        .map_err(|error| format!("The shell could not be started: {error}"))?;
+    let group = i32::try_from(child.id()).ok();
+    Ok((Box::new(child), group))
+}
+
+#[cfg(not(target_os = "macos"))]
+fn start(pair: &PtyPair, folder: &Path, _lent: &[(PathBuf, bool)]) -> Result<Started, String> {
+    let mut command = portable_pty::CommandBuilder::new(shell());
+    #[cfg(not(windows))]
+    {
+        command.arg("-l");
+        command.arg("-i");
+    }
+    command.cwd(folder);
+    command.env("PATH", crate::engines::resolve::search_path());
+    command.env("TERM", "xterm-256color");
+    command.env("COLORTERM", "truecolor");
+    command.env("TERM_PROGRAM", "Misty");
+    command.env("LANG", locale());
+    let child = pair
+        .slave
+        .spawn_command(command)
+        .map_err(|error| format!("The shell could not be started: {error}"))?;
+    Ok((child, None))
+}
+
 #[tauri::command]
 pub async fn project_terminal_open<R: tauri::Runtime>(
     app: tauri::AppHandle<R>,
@@ -273,25 +352,17 @@ pub async fn project_terminal_open<R: tauri::Runtime>(
             return Err("Close a terminal before opening another.".into());
         }
     }
+    let lent = {
+        let db = app.state::<MistyRuntime>().environment.store();
+        let folder = folder.clone();
+        tokio::task::spawn_blocking(move || lent_folders(&db, &account, &folder))
+            .await
+            .map_err(|error| error.to_string())?
+    };
     let pair = native_pty_system()
         .openpty(size(cols, rows))
         .map_err(|error| format!("A terminal could not be opened: {error}"))?;
-    let mut command = CommandBuilder::new(shell());
-    #[cfg(not(windows))]
-    {
-        command.arg("-l");
-        command.arg("-i");
-    }
-    command.cwd(&folder);
-    command.env("PATH", crate::engines::resolve::search_path());
-    command.env("TERM", "xterm-256color");
-    command.env("COLORTERM", "truecolor");
-    command.env("TERM_PROGRAM", "Misty");
-    command.env("LANG", locale());
-    let child = pair
-        .slave
-        .spawn_command(command)
-        .map_err(|error| format!("The shell could not be started: {error}"))?;
+    let (child, group) = start(&pair, &folder, &lent)?;
     drop(pair.slave);
     let reader = pair
         .master
@@ -306,6 +377,7 @@ pub async fn project_terminal_open<R: tauri::Runtime>(
         writer: Mutex::new(writer),
         child: Mutex::new(child),
         window: webview.label().to_string(),
+        group,
     });
     {
         let mut held = open();

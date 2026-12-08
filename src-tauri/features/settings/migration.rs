@@ -1,6 +1,6 @@
 use serde_json::{Map, Value};
 
-pub(super) const SETTINGS_SCHEMA_VERSION: i64 = 16;
+pub(super) const SETTINGS_SCHEMA_VERSION: i64 = 17;
 
 const RETIRED_SECTIONS: &[&str] = &[
     "account",
@@ -49,6 +49,19 @@ const RETIRED_KEYS: &[(&str, &str)] = &[
     ("privacy", "anonymous_error_reporting_enabled"),
     ("agent", "office_sounds"),
     ("agent", "studio_sounds"),
+    ("general", "startup_view_index"),
+    ("appearance", "night_light_mode"),
+    ("appearance", "night_light_start"),
+    ("appearance", "night_light_end"),
+    ("appearance", "night_light_warmth"),
+    ("appearance", "compact_mode_enabled"),
+    ("appearance", "dim_inactive_panes"),
+    ("appearance", "pane_dim_strength"),
+    ("appearance", "saved_layouts_json"),
+    ("advanced", "frame_pacing_overlay_enabled"),
+    ("agent", "default_collaboration_mode"),
+    ("agent", "plan_deep_thinking"),
+    ("agent", "panel_side"),
 ];
 
 const RENAMED_KEYS: &[(&str, &str, &str)] = &[];
@@ -124,13 +137,10 @@ mod tests {
         assert!(appearance.is_none_or(|appearance| !appearance.contains_key("theme_index")));
         assert!(!root.contains_key("shortcuts"));
         assert!(!root.contains_key("advanced"));
-        assert_eq!(
-            root.get("appearance")
-                .and_then(Value::as_object)
-                .and_then(|appearance| appearance.get("compact_mode_enabled"))
-                .and_then(Value::as_bool),
-            Some(true)
-        );
+        assert!(root
+            .get("appearance")
+            .and_then(Value::as_object)
+            .is_none_or(|appearance| !appearance.contains_key("compact_mode_enabled")));
         let privacy = root.get("privacy").and_then(Value::as_object).unwrap();
         assert!(!privacy.contains_key("anonymous_usage_analytics_enabled"));
         assert!(!privacy.contains_key("anonymous_error_reporting_enabled"));
@@ -149,10 +159,7 @@ mod tests {
         let agent = root.get("agent").and_then(Value::as_object).unwrap();
         assert!(!agent.contains_key("office_sounds"));
         assert!(!agent.contains_key("studio_sounds"));
-        assert_eq!(
-            agent.get("panel_side").and_then(Value::as_str),
-            Some("left")
-        );
+        assert!(!agent.contains_key("panel_side"));
     }
 
     #[test]

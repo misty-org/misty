@@ -1,5 +1,5 @@
 import { Archive, Plus } from "lucide-react";
-import { Button, SectionHeading, TaskRow, TaskStatusMark, Text } from "@misty/ui";
+import { Button, SectionHeading, TaskRow, TaskStatusMark } from "@misty/ui";
 import { taskFacts, type TaskChipContext } from "./TaskFacts";
 import type { TaskPeople } from "./TaskFace";
 import type { TaskShown } from "./task_display";
@@ -17,6 +17,7 @@ export interface TaskListGroup {
   more?: { onMore(): void };
   onOpenGroup?(): void;
   plain?: boolean;
+  loaded?: boolean;
 }
 
 export function TaskList({
@@ -95,13 +96,15 @@ export function TaskList({
   return (
     <div className="flex flex-col gap-2 px-2 pt-2 pb-10">
       {groups.map((group) => {
+        const known = group.loaded !== false;
+        if (known && !group.tasks.length) return null;
         const open = !folded.includes(group.key);
         return (
           <section key={group.key} className="flex flex-col" data-task-group={group.key}>
             <SectionHeading
               title={group.title}
               mark={group.plain ? undefined : <TaskStatusMark status={group.status} bare />}
-              count={group.tasks.length}
+              count={known ? group.tasks.length : undefined}
               as="h3"
               open={open}
               onOpenChange={(next) => {
@@ -116,14 +119,13 @@ export function TaskList({
                     : undefined
               }
             />
-            {open ? (
-              group.tasks.length ? (
-                group.tasks.map((task) => row(task, 0, "", !group.plain))
-              ) : (
-                <Text size="meta" tone="muted" className="px-2 py-1.5">
-                  No tasks
-                </Text>
-              )
+            {open ? group.tasks.map((task) => row(task, 0, "", !group.plain)) : null}
+            {open && group.onAdd ? (
+              <div className="px-2 py-1">
+                <Button variant="quiet" size="sm" icon={Plus} onClick={group.onAdd}>
+                  Add task
+                </Button>
+              </div>
             ) : null}
             {open && group.more ? (
               <div className="px-2 py-1">

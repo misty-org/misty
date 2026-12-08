@@ -1,10 +1,8 @@
 use crate::browser::app_windows;
 
 pub fn allows(label: &str) -> bool {
-    app_windows::is_app_window(label) || label == PET_WINDOW
+    app_windows::is_app_window(label)
 }
-
-const PET_WINDOW: &str = "misty-pet";
 
 #[cfg(test)]
 mod tests {
@@ -18,12 +16,11 @@ mod tests {
         include_str!("../handlers.rs"),
         include_str!("../handlers/more_commands.rs"),
     ];
-    const CAPABILITIES: [&str; 5] = [
+    const CAPABILITIES: [&str; 4] = [
         include_str!("../../../tauri-permissions/capabilities/default.json"),
         include_str!("../../../tauri-permissions/capabilities/person-window-actions.json"),
         include_str!("../../../tauri-permissions/capabilities/desktop-control.json"),
         include_str!("../../../tauri-permissions/capabilities/web_api.json"),
-        include_str!("../../../tauri-permissions/capabilities/pet-overlay.json"),
     ];
 
     fn capability(identifier: &str) -> serde_json::Value {
@@ -113,9 +110,7 @@ mod tests {
 
     #[test]
     fn labels_must_be_exact() {
-        for label in ["window-1", "misty-pet"] {
-            assert!(allows(label), "{label}");
-        }
+        assert!(allows("window-1"), "window-1");
         for label in [
             "window-1-spoof",
             "incognito-1",

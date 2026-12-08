@@ -80,6 +80,33 @@ pub async fn agent_chats_messages_upsert<R: tauri::Runtime>(
 }
 
 #[tauri::command]
+pub async fn agent_chats_recall_note<R: tauri::Runtime>(
+    webview: tauri::Webview<R>,
+    state: State<'_, MistyRuntime>,
+    account: String,
+    agent: String,
+    conversation: String,
+    messages: Vec<String>,
+) -> Result<(), String> {
+    require_person_window(&webview)?;
+    state
+        .agent_chats
+        .note_recall(account, agent, conversation, messages)
+        .await
+}
+
+#[tauri::command]
+pub async fn agent_chats_recall_forget<R: tauri::Runtime>(
+    webview: tauri::Webview<R>,
+    state: State<'_, MistyRuntime>,
+    account: String,
+    conversation: String,
+) -> Result<(), String> {
+    require_person_window(&webview)?;
+    state.agent_chats.forget_recall(account, conversation).await
+}
+
+#[tauri::command]
 pub async fn agent_chats_swap<R: tauri::Runtime>(
     webview: tauri::Webview<R>,
     state: State<'_, MistyRuntime>,

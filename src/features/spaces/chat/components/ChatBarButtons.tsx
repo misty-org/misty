@@ -7,6 +7,119 @@ import { useChatSidePanel } from "@/features/spaces/chat/chat_side_panel_store";
 import { useThreadsUnread } from "@/features/spaces/chat/hooks/use_threads_unread";
 import { useChatSidebarPreferences } from "@/features/spaces/chat/sidebar/chat_sidebar_preferences";
 
+export type ChatBarMute = ReturnType<typeof useMuted>;
+
+export function chatThreadsItem(props: {
+  unread: number;
+  open: boolean;
+  toggle(): void;
+}): ActionBarItem {
+  const label = props.unread > 0 ? `Threads, ${props.unread} unread` : "Threads";
+  return {
+    id: "threads",
+    icon: MessagesSquare,
+    label,
+    priority: 9,
+    pressed: props.open,
+    onSelect: props.toggle,
+    render: () => (
+      <span className="relative inline-flex">
+        <IconButton label={label} variant="quiet" aria-pressed={props.open} onClick={props.toggle}>
+          <MessagesSquare />
+        </IconButton>
+        {props.unread > 0 ? <IndicatorDot /> : null}
+      </span>
+    ),
+  };
+}
+
+export function chatMuteItem(mute: ChatBarMute): ActionBarItem {
+  return {
+    id: "mute",
+    icon: mute.muted ? BellOff : Bell,
+    label: mute.bySpace
+      ? "Muted with the Space"
+      : mute.muted
+        ? "Unmute notifications"
+        : "Mute notifications",
+    priority: 2,
+    pressed: mute.muted,
+    disabled: mute.bySpace,
+    onSelect: mute.toggle,
+  };
+}
+
+export function chatPinnedItem(props: { open: boolean; toggle(): void }): ActionBarItem {
+  return {
+    id: "pinned",
+    icon: Pin,
+    label: "Pinned",
+    priority: 3,
+    pressed: props.open,
+    onSelect: props.toggle,
+  };
+}
+
+export function chatMembersItem(props: {
+  open: boolean;
+  toggle(): void;
+  label?: string;
+  icon?: LucideIcon;
+}): ActionBarItem {
+  return {
+    id: "side",
+    icon: props.icon ?? Users,
+    label: props.label ?? "Members",
+    priority: 5,
+    pressed: props.open,
+    onSelect: props.toggle,
+  };
+}
+
+export function chatBarActions(parts: {
+  calls?: ChatBarCalls;
+  threads: ActionBarItem;
+  mute: ActionBarItem;
+  pinned: ActionBarItem;
+  members: ActionBarItem;
+  extra?: ActionBarItem[];
+  more?: ReactNode;
+}): ActionBarItem[] {
+  return [
+    ...chatCallItems(parts.calls),
+    parts.threads,
+    parts.mute,
+    parts.pinned,
+    parts.members,
+    ...(parts.extra ?? []),
+    ...chatMoreItem(parts.more),
+  ];
+}
+
+export function ChatSearchBox(props: {
+  value: string;
+  onChange(value: string): void;
+  onSearch(value: string): void;
+  onClear(): void;
+}) {
+  return (
+    <SearchField
+      containerClassName="w-56"
+      aria-label="Search messages"
+      placeholder="Search messages"
+      value={props.value}
+      onChange={(event) => props.onChange(event.target.value)}
+      onClear={props.onClear}
+      onKeyDown={(event) => {
+        if (event.key === "Enter") {
+          event.preventDefault();
+          props.onSearch(props.value.trim());
+        }
+      }}
+    />
+  );
+}
+
 export function useChatBar(props: {
   spaceId: string;
   conversationId?: string;
@@ -32,7 +145,6 @@ export function useChatBar(props: {
   const mute = useMuted(spaceId, muteId, "this chat");
 
   const threadsOpen = threadsListOpen || threadOpen;
-  const threadsLabel = threadsUnread > 0 ? `Threads, ${threadsUnread} unread` : "Threads";
   const toggleThreads = () => {
     closeSearch();
     const panel = useChatSidePanel.getState();
@@ -52,78 +164,29 @@ export function useChatBar(props: {
     saveMembers((current) => ({ ...current, hideMembers: sidePressed }));
   };
 
-  const actions: ActionBarItem[] = chatCallItems(props.calls);
-  actions.push(
-    {
-      id: "threads",
-      icon: MessagesSquare,
-      label: threadsLabel,
-      priority: 9,
-      pressed: threadsOpen,
-      onSelect: toggleThreads,
-      render: () => (
-        <span className="relative inline-flex">
-          <IconButton
-            label={threadsLabel}
-            variant="quiet"
-            aria-pressed={threadsOpen}
-            onClick={toggleThreads}
-          >
-            <MessagesSquare />
-          </IconButton>
-          {threadsUnread > 0 ? <IndicatorDot /> : null}
-        </span>
-      ),
-    },
-    {
-      id: "mute",
-      icon: mute.muted ? BellOff : Bell,
-      label: mute.bySpace
-        ? "Muted with the Space"
-        : mute.muted
-          ? "Unmute notifications"
-          : "Mute notifications",
-      priority: 2,
-      pressed: mute.muted,
-      disabled: mute.bySpace,
-      onSelect: mute.toggle,
-    },
-    {
-      id: "pinned",
-      icon: Pin,
-      label: "Pinned",
-      priority: 3,
-      pressed: pinnedOpen,
-      onSelect: togglePinned,
-    },
-    {
-      id: "side",
-      icon: props.side?.icon ?? Users,
-      label: props.side?.label ?? "Members",
-      priority: 5,
-      pressed: sidePressed,
-      onSelect: toggleSide,
-    },
-  );
-  actions.push(...chatMoreItem(props.more));
+  const actions = chatBarActions({
+    calls: props.calls,
+    threads: chatThreadsItem({ unread: threadsUnread, open: threadsOpen, toggle: toggleThreads }),
+    mute: chatMuteItem(mute),
+    pinned: chatPinnedItem({ open: pinnedOpen, toggle: togglePinned }),
+    members: chatMembersItem({
+      open: sidePressed,
+      toggle: toggleSide,
+      label: props.side?.label,
+      icon: props.side?.icon,
+    }),
+    more: props.more,
+  });
 
   const search = (
-    <SearchField
-      containerClassName="w-56"
-      aria-label="Search messages"
-      placeholder="Search messages"
+    <ChatSearchBox
       value={searchText}
-      onChange={(event) => {
-        setSearchText(event.target.value);
-        if (!event.target.value) setSearchedText("");
+      onChange={(value) => {
+        setSearchText(value);
+        if (!value) setSearchedText("");
       }}
+      onSearch={setSearchedText}
       onClear={closeSearch}
-      onKeyDown={(event) => {
-        if (event.key === "Enter") {
-          event.preventDefault();
-          setSearchedText(searchText.trim());
-        }
-      }}
     />
   );
 

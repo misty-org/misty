@@ -1,7 +1,6 @@
 import { type ReactNode } from "react";
 import { layoutTabs, tabLabel } from "@/features/app-windows";
 import type { WorkspaceLayout, WorkspaceTab } from "@/features/app-windows";
-import { useMistyPanelSide } from "@/features/agents";
 import { cn, PaneFrame } from "@misty/ui";
 import { WorkspaceMistyDock } from "./WorkspaceMistyDock";
 import { treeKeepsLayoutWhileHidden } from "./kept_tabs";
@@ -13,7 +12,6 @@ export function WorkspaceTabPanels(props: {
   gridColumn?: number;
 }) {
   const { layout } = props;
-  const mistySide = useMistyPanelSide();
 
   const shown = layoutTabs(layout).map((tab) => ({ tab, elsewhere: false }));
   const running = (props.away ?? []).flatMap((aside) =>
@@ -31,9 +29,7 @@ export function WorkspaceTabPanels(props: {
             ? cn(
                 "flex min-h-0 min-w-0",
                 active ? "z-[1]" : "invisible z-0",
-                mistySide === "left" && "flex-row-reverse",
                 "has-[>[data-misty-panel-dock=right]]:[&_[data-workspace-pane]]:rounded-r-xl",
-                "has-[>[data-misty-panel-dock=left]]:[&_[data-workspace-pane]]:rounded-l-xl",
               )
             : "hidden"
         }

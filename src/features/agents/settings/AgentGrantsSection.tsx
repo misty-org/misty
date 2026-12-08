@@ -2,12 +2,8 @@ import { useState } from "react";
 import { useCachedResource } from "@/api/cache/cached_resource";
 import { grantsAPI, groupGrants, lastUsedText } from "@/features/agents/grants/api";
 import { confirmAction } from "@/shared/lib/confirm_action";
-import { Button } from "@misty/ui";
-import {
-  DesktopSettingsNotice,
-  DesktopSettingsRow as Row,
-  DesktopSettingsRowSkeleton,
-} from "@/features/settings";
+import { Button, PaneLoading } from "@misty/ui";
+import { DesktopSettingsNotice, DesktopSettingsRow as Row } from "@/features/settings";
 
 export function AgentGrantsSection() {
   const listing = useCachedResource("agents/grants", () => grantsAPI.list(), { persist: "device" });
@@ -58,9 +54,7 @@ export function AgentGrantsSection() {
   return (
     <>
       {error ? <DesktopSettingsNotice>{error}</DesktopSettingsNotice> : null}
-      {listing.loading ? (
-        <DesktopSettingsRowSkeleton label="Approvals" rows={3} description control="button" />
-      ) : null}
+      {listing.loading ? <PaneLoading label="Approvals" inline /> : null}
       {grants !== null && !groups.length ? (
         <Row
           label="No remembered approvals"

@@ -1,39 +1,6 @@
 import "./presence_mirror";
 export { DirectRoot } from "./DirectRoot";
-export { DirectSurface } from "./DirectSurface";
-export { GroupFace } from "./GroupFace";
-export {
-  directAPI,
-  type AccountStatus,
-  type ChosenStatus,
-  type DirectConversation,
-  type FriendsList,
-  type Person,
-  type PresenceStatus,
-} from "./api";
-export {
-  agentDmClosed,
-  closeAgentDm,
-  closeDm,
-  dmClosed,
-  reopenAgentDm,
-  renameDm,
-  useDmLocal,
-  useDmNames,
-} from "./dm_local";
-export {
-  dmMembersName,
-  dmName,
-  dmOthers,
-  dmPath,
-  friendsRoute,
-  reloadDms,
-  reloadFriends,
-  renameGroupDm,
-  useDmListUpdates,
-  useDms,
-  useFriends,
-} from "./direct_data";
+export { directAPI, type AccountStatus, type ChosenStatus, type PresenceStatus } from "./api";
 export {
   isDoNotDisturb,
   useCustomStatus,
@@ -53,5 +20,5 @@ export { CallDock } from "./calls/CallDock";
 export { CallAudioControls } from "./calls/CallAudioControls";
 export { voicePath } from "./calls/call_session_store";
 export { endCallsForAccountReset } from "./calls/call_reset";
-export { RequestsSection } from "./settings/RequestsSection";
 export { StatusSection } from "./settings/StatusSection";
+export { BlockedSection } from "./settings/BlockedSection";

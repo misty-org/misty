@@ -8,7 +8,6 @@ pub(in crate::browser) fn position_macos_webview(
     use objc2_app_kit::{NSView, NSWindow, NSWindowOrderingMode};
     let own_renderer = renderer(webview.window().label());
     let lowered = crate::apps::frames::lowered(webview.label());
-    let preview = crate::browser::pages::preview_pages::is_preview_label(webview.label());
     webview
         .with_webview(move |platform_webview| unsafe {
             let view: &NSView = &*platform_webview.inner().cast();
@@ -21,9 +20,8 @@ pub(in crate::browser) fn position_macos_webview(
             });
             if let Some(parent) = parent {
                 let main_view = own_renderer.native;
-                let below_main = (browser_child_should_be_below_renderer(own_renderer.overlay)
-                    && !preview)
-                    || lowered;
+                let below_main =
+                    browser_child_should_be_below_renderer(own_renderer.overlay) || lowered;
                 if main_view == 0
                     || browser_stacking_is_correct(&parent, view, main_view, below_main)
                 {

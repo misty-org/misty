@@ -3,7 +3,6 @@ import { invoke } from "@/native/invoke";
 import type { AgentProfile } from "@/shared/schemas";
 import { spaceAgentsAPI, type SpaceAgent } from "@/features/agents/api/space_agents";
 import { agentAccountId, isSignedIn } from "./agent_account";
-import { ownSpaceOf } from "./agent_home_space";
 import { definitionOf, differsFromSpace, fromSpace, withSpace } from "./agent_definition";
 import {
   agentOrder,
@@ -26,9 +25,8 @@ const sharedEngineId = (id: string) => id.startsWith("personal_engine_");
 
 const freshAgentId = () => `agent_${crypto.randomUUID()}`;
 
-function knownById(listed: SpaceAgent[], personal: string, account: string) {
-  const rank = (agent: SpaceAgent) =>
-    (agent.space_id === personal ? 2 : 0) + (agent.owner_user_id === account ? 1 : 0);
+function knownById(listed: SpaceAgent[], account: string) {
+  const rank = (agent: SpaceAgent) => (agent.owner_user_id === account ? 1 : 0);
   const byId = new Map<string, SpaceAgent>();
   for (const agent of listed) {
     if (!agent.revision) continue;
@@ -78,13 +76,12 @@ export async function publishAgent(
   listed?: SpaceAgent[],
   strict = false,
 ): Promise<AgentProfile> {
-  const personal = ownSpaceOf(account);
   if (!isSignedIn() || stored.agent.system_managed || stored.agent.revision) return stored.agent;
   let current = stored;
-  let spaceId = current.agent.space_id || personal;
+  const spaceId = current.agent.space_id;
   if (!spaceId) return current.agent;
   let oldListing = "";
-  if (sharedEngineId(current.agent.id) && spaceId !== personal) {
+  if (sharedEngineId(current.agent.id)) {
     const there = (
       listed ?? (await spaceAgentsAPI.list(spaceId).catch(() => ({ agents: [] }))).agents
     ).find((agent) => agent.space_id === spaceId && agent.agent_id === current.agent.id);
@@ -122,10 +119,6 @@ export async function publishAgent(
         current = moved;
         continue;
       }
-      if ((status === 403 || status === 404) && personal && spaceId !== personal) {
-        spaceId = personal;
-        continue;
-      }
       if (strict && status >= 400 && status < 500) throw error;
       return current.agent;
     }
@@ -152,7 +145,6 @@ async function moveOldListings(
   } catch {
     return;
   }
-  const personal = ownSpaceOf(account);
   const old = listed.filter(
     (agent) =>
       !agent.revision &&
@@ -164,16 +156,14 @@ async function moveOldListings(
     const agent = agents.get(listing.agent_id);
     if (!agent) continue;
     try {
-      if (listing.space_id !== personal) {
-        const id = await copyIdFor(account, listing.agent_id, listing.space_id);
-        const copy = await spaceAgentsAPI
-          .put(listing.space_id, id, { ...definitionOf(agent), revision: 0 })
-          .catch((error: unknown) => {
-            if (!conflicted(error)) throw error;
-            return null;
-          });
-        if (copy) await writeAgent(account, fromSpace(copy), null).catch(() => false);
-      }
+      const id = await copyIdFor(account, listing.agent_id, listing.space_id);
+      const copy = await spaceAgentsAPI
+        .put(listing.space_id, id, { ...definitionOf(agent), revision: 0 })
+        .catch((error: unknown) => {
+          if (!conflicted(error)) throw error;
+          return null;
+        });
+      if (copy) await writeAgent(account, fromSpace(copy), null).catch(() => false);
       await spaceAgentsAPI.remove(listing.space_id, listing.agent_id).catch((error: unknown) => {
         if (statusOf(error) !== 404) throw error;
       });
@@ -195,15 +185,14 @@ async function reconcile(
   complete: boolean,
   inSpace?: string,
 ): Promise<AgentProfile[]> {
-  const personal = ownSpaceOf(account);
-  const byId = knownById(listed, personal, account);
+  const byId = knownById(listed, account);
   const local = await storedAgents(account);
   const homes = new Map<string, string>();
   const known = new Map<string, AgentProfile>();
   for (const stored of local) {
     const { agent } = stored;
     if (agent.system_managed) continue;
-    homes.set(agent.id, agent.space_id || personal);
+    homes.set(agent.id, agent.space_id);
     known.set(agent.id, agent);
     if (!agent.revision) {
       if (inSpace) continue;
@@ -232,9 +221,7 @@ async function reconcile(
 const syncing = new Map<string, Promise<AgentProfile[] | null>>();
 
 function ready(account: string) {
-  return (
-    Boolean(account) && isSignedIn() && account === agentAccountId() && Boolean(ownSpaceOf(account))
-  );
+  return Boolean(account) && isSignedIn() && account === agentAccountId();
 }
 
 export function syncSpaceAgents(account: string): Promise<AgentProfile[] | null> {

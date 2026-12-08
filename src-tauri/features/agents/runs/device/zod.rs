@@ -36,6 +36,7 @@ pub(super) fn integer(value: Option<&JsValue>, min: f64, max: f64) -> Option<f64
     })
 }
 
+#[cfg(test)]
 pub(super) fn optional<'a, T>(
     value: Option<&'a JsValue>,
     read: impl FnOnce(Option<&'a JsValue>) -> Option<T>,

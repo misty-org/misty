@@ -3,7 +3,12 @@ import { useWorkspaceRecoveryState } from "@/features/app-windows";
 import { useWorkspaceRecoveryRetry } from "@/features/app-windows";
 import { SpacesRealtimeBridge } from "@/features/spaces/SpacesRealtimeBridge";
 import { LoadingScreen } from "@misty/ui";
-import { AgentExecutionSurface, defaultChoices, useEnginesList } from "@/features/agents";
+import {
+  AgentControlQuestions,
+  ChannelThreadsBridge,
+  defaultChoices,
+  useEnginesList,
+} from "@/features/agents";
 import { SignedOutUpdateCheck, UpdateNotices } from "@/features/updater/UpdateNotices";
 import { EngineUpdatesPrompt } from "@/features/engine-config/clis";
 import { lazy, Suspense, useEffect, useState } from "react";
@@ -13,7 +18,7 @@ import { isAuthPath, isSignedOutPath, routes } from "@/app/shell";
 import { useSetupStore } from "@/features/account";
 import { desktopRouteIdFromPath } from "@/app/routing/navigation";
 import { UnsavedQuitGuard } from "@/features/app-windows";
-import { SpaceWindowBridge } from "@/features/spaces";
+import { NewSpaceRequests, SpaceWindowBridge } from "@/features/spaces";
 import { accountScopeFor } from "@/features/app-windows";
 
 const desktopLayoutPromise = import("@/app/layouts/DesktopLayout").then((layout) => ({
@@ -109,8 +114,10 @@ export function AppFrameLayout() {
         <DesktopLayout getRouteId={desktopRouteIdFromPath} />
       </Suspense>
       <SpacesRealtimeBridge />
+      <ChannelThreadsBridge />
       <SpaceWindowBridge />
-      <AgentExecutionSurface />
+      <NewSpaceRequests />
+      <AgentControlQuestions />
       <UpdateNotices accountScope={accountScope} />
       <EngineUpdatesPrompt accountScope={accountScope} />
       <UnsavedQuitGuard />

@@ -26,7 +26,6 @@ const space = (id: string, name: string): Space => ({
   name,
   owner_user_id: "one",
   role: "owner",
-  is_default: false,
   member_count: 1,
   pending_count: 0,
   is_shared: true,
@@ -53,7 +52,7 @@ function Harness() {
 }
 function mount() {
   return render(
-    <MemoryRouter initialEntries={["/spaces/family/files"]}>
+    <MemoryRouter initialEntries={["/spaces/family/tasks"]}>
       <Harness />
     </MemoryRouter>,
   );
@@ -68,7 +67,7 @@ beforeEach(() => {
     loadMembers: vi.fn(async () => {}),
   });
   preload.mockReset().mockResolvedValue(undefined);
-  open("/spaces/family/files");
+  open("/spaces/family/tasks");
 });
 afterEach(() => {
   cleanup();
@@ -88,13 +87,13 @@ it("opens the Space's chat in the owning tab after loading it", async () => {
   expect(activeLayoutView(useWorkspaceStore.getState().layout)?.id).toBe(before);
 });
 
-it("opens Files with the second section shortcut", async () => {
+it("opens Projects with the second section shortcut", async () => {
   mount();
   await press("space.section_1");
   await waitFor(() => expect(route()).toBe("/spaces/family/chat"));
   await press("space.section_2");
-  await waitFor(() => expect(route()).toBe("/spaces/family/files"));
-  expect(preload).toHaveBeenCalledWith("files");
+  await waitFor(() => expect(route()).toBe("/spaces/family/tasks"));
+  expect(preload).toHaveBeenCalledWith("tasks");
 });
 
 it("follows the focused Space", async () => {
@@ -108,7 +107,7 @@ it("keeps the current page on load failure and ignores loads after the pane rout
   mount();
   preload.mockRejectedValueOnce(new Error("offline"));
   await press("space.section_1");
-  expect(route()).toBe("/spaces/family/files");
+  expect(route()).toBe("/spaces/family/tasks");
   let finish!: () => void;
   preload.mockImplementationOnce(
     () =>

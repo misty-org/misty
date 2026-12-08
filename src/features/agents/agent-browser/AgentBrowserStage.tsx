@@ -84,7 +84,6 @@ export function AgentBrowserStage({
   return (
     <Surface
       tone="none"
-      radius="lg"
       className="min-h-0 min-w-0 flex-1 overflow-hidden"
       data-browser-corner-clip=""
     >
@@ -97,11 +96,7 @@ export function AgentBrowserStage({
         data-browser-page-presented={viewId && presented ? "" : undefined}
         data-agent-page-awaiting={presented ? undefined : ""}
       >
-        {presented ? null : blank && !viewId ? (
-          <Text bare as="p" size="meta" tone="muted" className={noteClass}>
-            Open a URL for the agent to use
-          </Text>
-        ) : ownPicture ? (
+        {presented || (blank && !viewId) ? null : ownPicture ? (
           <img
             className="block size-full object-cover object-top"
             src={ownPicture}

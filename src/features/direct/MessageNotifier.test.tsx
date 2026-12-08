@@ -8,28 +8,18 @@ const spaces = vi.hoisted(() => {
   const state = {
     membersBySpace: {} as Record<string, { user_id: string; role_ids?: string[] }[]>,
     spaces: [{ id: "sp_1", name: "Studio" }],
+    blocked: new Set<string>(),
   };
   return {
     state,
     useSpacesStore: { getState: () => state },
+    useBlockedIds: () => state.blocked,
     isChatOnScreen: vi.fn(() => false),
     conversationPath: (spaceId: string, chat: { id: string }) => `/spaces/${spaceId}/c/${chat.id}`,
     spaceChatPath: (spaceId: string) => `/spaces/${spaceId}`,
   };
 });
 vi.mock("@/features/spaces", () => spaces);
-const dms = vi.hoisted(() => ({
-  peekDm: vi.fn((id: string) =>
-    id === "dm_1"
-      ? { id, kind: "direct" }
-      : id === "group_1"
-        ? { id, kind: "group", name: "Crew" }
-        : undefined,
-  ),
-  dmName: (dm: { name?: string }) => dm.name ?? "Ana",
-  dmPath: (id: string) => `/dms/${id}`,
-}));
-vi.mock("./direct_data", () => dms);
 const sounds = vi.hoisted(() => ({ playCallSound: vi.fn() }));
 vi.mock("./calls/call_sounds", () => sounds);
 const status = vi.hoisted(() => ({ isDoNotDisturb: vi.fn(() => false) }));
@@ -67,8 +57,7 @@ beforeEach(() => {
   status.isDoNotDisturb.mockReturnValue(false);
   vi.spyOn(document, "hasFocus").mockReturnValue(false);
   useMessageNotices.getState().set({
-    direct: true,
-    spaces: "mentions",
+    spaces: "all",
     sound: true,
     badge: true,
     muted: [],
@@ -78,13 +67,14 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   spaces.state.membersBySpace = {};
+  spaces.state.blocked = new Set();
 });
 
 describe("message notifications", () => {
-  it("notifies a direct message with the sender as the title and plays the sound", () => {
+  it("notifies a Space's message with the sender and the Space as the title and plays the sound", () => {
     render(<MessageNotifier accountId="me" />);
     const messageId = id();
-    created("dm_1", {
+    created("sp_1", {
       id: messageId,
       sender_user_id: "ana",
       sender_name: "Ana",
@@ -93,47 +83,51 @@ describe("message notifications", () => {
     expect(sounds.playCallSound).toHaveBeenCalledWith("message");
     expect(notices().at(-1)).toEqual({
       messageId,
-      title: "Ana",
+      title: "Ana in Studio",
       body: "Hi there",
-      route: "/dms/dm_1",
+      route: "/spaces/sp_1",
     });
   });
 
-  it("names the group in a group message, and notifies each message only once", () => {
+  it("notifies each message only once", () => {
     render(<MessageNotifier accountId="me" />);
     const messageId = id();
     const payload = { id: messageId, sender_user_id: "ben", sender_name: "", content: text("yo") };
-    created("group_1", payload);
-    created("group_1", payload);
+    created("sp_1", payload);
+    created("sp_1", payload);
     expect(notices()).toHaveLength(1);
-    expect(notices().at(-1)).toEqual(expect.objectContaining({ title: "Someone in Crew" }));
+    expect(notices().at(-1)).toEqual(expect.objectContaining({ title: "Someone in Studio" }));
   });
 
   it("stays quiet for my own messages, system ones, quiet events and other event types", () => {
     render(<MessageNotifier accountId="me" />);
-    created("dm_1", { id: id(), sender_user_id: "me", content: text("mine") });
-    created("dm_1", { id: id(), sender_user_id: "sys", sender_kind: "system" });
-    created("dm_1", { id: id(), sender_user_id: "ana" }, { quiet: true });
-    created("dm_1", { id: id(), sender_user_id: 7 });
-    arrive({ spaceId: "dm_1", event: { type: "message.deleted", payload: { id: id() } } });
+    created("sp_1", { id: id(), sender_user_id: "me", content: text("mine") });
+    created("sp_1", { id: id(), sender_user_id: "sys", sender_kind: "system" });
+    created("sp_1", { id: id(), sender_user_id: "ana" }, { quiet: true });
+    created("sp_1", { id: id(), sender_user_id: 7 });
+    arrive({ spaceId: "sp_1", event: { type: "message.deleted", payload: { id: id() } } });
     arrive({ event: { type: "message.created", payload: { id: id() } } });
     expect(notices()).toHaveLength(0);
   });
 
-  it("stays quiet in Do not disturb, for muted DMs, or with direct notices off", () => {
+  it("stays quiet for someone I blocked, even when they mention me", () => {
+    spaces.state.blocked = new Set(["bo"]);
+    render(<MessageNotifier accountId="me" />);
+    created("sp_1", { id: id(), sender_user_id: "bo", sender_name: "Bo", content: mention("me") });
+    expect(notices()).toHaveLength(0);
+    expect(sounds.playCallSound).not.toHaveBeenCalled();
+  });
+
+  it("stays quiet in Do not disturb", () => {
     render(<MessageNotifier accountId="me" />);
     status.isDoNotDisturb.mockReturnValue(true);
-    created("dm_1", { id: id(), sender_user_id: "ana", content: text("a") });
-    status.isDoNotDisturb.mockReturnValue(false);
-    useMessageNotices.getState().set((current) => ({ ...current, muted: ["dm_1"] }));
-    created("dm_1", { id: id(), sender_user_id: "ana", content: text("b") });
-    useMessageNotices.getState().set((current) => ({ ...current, muted: [], direct: false }));
-    created("dm_1", { id: id(), sender_user_id: "ana", content: text("c") });
+    created("sp_1", { id: id(), sender_user_id: "ana", content: text("a") });
     expect(notices()).toHaveLength(0);
   });
 
-  it("in a Space, notifies only mentions by default, by name or by role", () => {
+  it("in a Space, notifies only mentions when set to, by name or by role", () => {
     spaces.state.membersBySpace = { sp_1: [{ user_id: "me", role_ids: ["mods"] }] };
+    useMessageNotices.getState().set((current) => ({ ...current, spaces: "mentions" }));
     render(<MessageNotifier accountId="me" />);
     created("sp_1", { id: id(), sender_user_id: "ana", sender_name: "Ana", content: text("x") });
     expect(notices()).toHaveLength(0);
@@ -186,7 +180,7 @@ describe("message notifications", () => {
     const messageId = id();
     const edit = (content: unknown) =>
       arrive({
-        spaceId: "dm_1",
+        spaceId: "sp_1",
         event: {
           type: "message.updated",
           payload: { message_id: messageId, sender_user_id: "ana", content },
@@ -201,18 +195,18 @@ describe("message notifications", () => {
   it("only plays the sound while the window has focus, and nothing while the chat is on screen", () => {
     render(<MessageNotifier accountId="me" />);
     vi.mocked(document.hasFocus).mockReturnValue(true);
-    created("dm_1", { id: id(), sender_user_id: "ana", content: text("x") });
+    created("sp_1", { id: id(), sender_user_id: "ana", content: text("x") });
     expect(sounds.playCallSound).toHaveBeenCalledTimes(1);
     expect(notices()).toHaveLength(0);
     spaces.isChatOnScreen.mockReturnValue(true);
-    created("dm_1", { id: id(), sender_user_id: "ana", content: text("y") });
+    created("sp_1", { id: id(), sender_user_id: "ana", content: text("y") });
     expect(sounds.playCallSound).toHaveBeenCalledTimes(1);
   });
 
   it("stops listening once unmounted", () => {
     const { unmount } = render(<MessageNotifier accountId="me" />);
     unmount();
-    created("dm_1", { id: id(), sender_user_id: "ana", content: text("x") });
+    created("sp_1", { id: id(), sender_user_id: "ana", content: text("x") });
     expect(notices()).toHaveLength(0);
   });
 });

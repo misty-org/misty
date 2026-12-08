@@ -27,7 +27,6 @@ const media = vi.hoisted(() => ({
   store: undefined as unknown as {
     setState(state: Record<string, unknown>): void;
   },
-  webTabs: {} as Record<string, { id: string; viewId: string; url: string; title: string }>,
   agentTabs: {} as Record<string, { viewId: string; url: string; title: string }>,
   chats: {} as Record<string, { conversationId: string; views: { tabs: string[] }[] }>,
   act: vi.fn(),
@@ -51,8 +50,6 @@ vi.mock("@/features/browser", async () => {
     setPageMuted: media.mute,
     usePageMedia: store,
     pageLabel: (url: string, title: string) => title || new URL(url).host,
-    useWebTabs: (select: (state: { tabs: typeof media.webTabs }) => unknown) =>
-      select({ tabs: media.webTabs }),
   };
 });
 vi.mock("@/features/agents", () => ({
@@ -90,7 +87,6 @@ function show() {
 
 beforeEach(() => {
   useWorkspaceStore.getState().reset();
-  media.webTabs = {};
   media.agentTabs = {};
   media.chats = {};
   media.store.setState({ pages: {}, muted: {}, closed: {} });
@@ -105,16 +101,12 @@ describe("now playing in the sidebar", () => {
     expect(media.follow).toHaveBeenCalled();
   });
 
-  it("shows a web tab's song and controls it", () => {
-    const view = open("/browser/web-aaaaaaaa");
-    media.webTabs = {
-      "web-aaaaaaaa": {
-        id: "web-aaaaaaaa",
-        viewId: "view-song",
-        url: "https://radio.example",
-        title: "",
-      },
+  it("shows a page's song and controls it", () => {
+    const view = open("/agents?agent=scout&conversation=c1");
+    media.agentTabs = {
+      "scope-song": { viewId: "view-song", url: "https://radio.example", title: "" },
     };
+    media.chats = { x: { conversationId: "c1", views: [{ tabs: ["scope-song"] }] } };
     media.store.setState({
       pages: {
         song: page("song", {

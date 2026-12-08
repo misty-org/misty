@@ -28,10 +28,10 @@ export function createSpaceMembersAPI(
         method: "POST",
         body: JSON.stringify({ email }),
       }),
-    inviteFriend: (spaceId: string, userId: string) =>
+    inviteByUsername: (spaceId: string, username: string) =>
       request<SpaceInvitation>(`/spaces/${encodeURIComponent(spaceId)}/invitations`, {
         method: "POST",
-        body: JSON.stringify({ user_id: userId }),
+        body: JSON.stringify({ username }),
       }),
     pendingInvitations: (spaceId: string) =>
       request<{ invitations: SpaceInvitation[] }>(

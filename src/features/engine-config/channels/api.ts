@@ -2,7 +2,6 @@
 // See NOTICE.
 
 import { invoke } from "@/native/invoke";
-import { pickPaths } from "@/shared/lib/file_pick";
 
 export interface ChannelView {
   id: string;
@@ -34,21 +33,6 @@ interface ProviderModelList {
   endpoint: string;
 }
 
-export interface CcSwitchStatus {
-  installed: boolean;
-  changed: boolean;
-  providers: number;
-  hash: string;
-  modifiedMs: number;
-}
-
-export interface CcSwitchImportResult {
-  added: number;
-  updated: number;
-  skipped: number;
-  removed: number;
-}
-
 export const channelsAPI = {
   list: () => invoke<EngineChannels[]>("engine_channels_list"),
   upsert: (engine: string, id: string, json: Record<string, unknown>) =>
@@ -72,17 +56,4 @@ export const channelsAPI = {
     invoke<OfficialConfigFile[]>("engine_channels_official_read", { engine }),
   officialWrite: (engine: string, files: OfficialConfigDraft[]) =>
     invoke<void>("engine_channels_official_write", { engine, files }),
-  ccSwitchCheck: () => invoke<CcSwitchStatus>("engine_cc_switch_check"),
-  ccSwitchDismiss: (hash: string) => invoke<void>("engine_cc_switch_dismiss", { hash }),
-  ccSwitchImport: (engine: string) =>
-    invoke<CcSwitchImportResult>("engine_cc_switch_import", { engine }),
-  ccSwitchImportFile: async (engine: string) => {
-    const [path] = await pickPaths({
-      title: "Choose a CC Switch export",
-      accept: ".db,.json,.sqlite",
-    });
-    return path
-      ? invoke<CcSwitchImportResult>("engine_cc_switch_import_file", { engine, path })
-      : null;
-  },
 };

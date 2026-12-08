@@ -17,8 +17,6 @@ interface Snapshot {
 const defaults: AiUserSettings = {
   app_actions_ask: false,
   payments_ask: true,
-  screen_location: "window",
-  agent_block_sensitive: true,
   agent_blocked_sites: [],
   keep_awake_for_agents: true,
 };

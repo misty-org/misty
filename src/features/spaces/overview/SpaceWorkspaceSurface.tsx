@@ -1,19 +1,17 @@
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "@/features/account";
 import { useWorkspaceViewFocused } from "@/features/app-windows";
 import type { WorkspaceView } from "@/features/app-windows/core";
-import { Button, EmptyState, Surface, Text, useNotice } from "@misty/ui";
-import { GlobalCreateSpaceDialog } from "@/features/spaces/create/GlobalCreateSpaceDialog";
+import { EmptyState, ErrorState, PaneLoading, Surface } from "@misty/ui";
+import { NoSpaces } from "@/features/spaces/create/NoSpaces";
 import { SpaceSectionView } from "./SpaceSectionView";
-import { preferredDefaultSpace, windowSpace } from "@/features/spaces/routes/default_space";
+import { windowSpace } from "@/features/app-windows";
 import { hasTauriInternals } from "@/shared/platform/tauri";
 import { defaultSpaceRoute } from "@/features/spaces/routes/default_space_route";
 import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
 import { renamedSectionPath, useSpaceRoute } from "@/features/spaces/routes/space_route";
-import { SpacePageLoadingPlaceholder } from "@/features/spaces/components/SpacePageLoadingPlaceholder";
 import { SpacePageShortcuts } from "@/features/spaces/components/SpacePageShortcuts";
-import { SpaceInvitationsNotice } from "@/features/spaces/create/SpaceInvitationsNotice";
 export function SpaceWorkspaceSurface({ tab }: { tab: WorkspaceView }) {
   const { user } = useAuth();
   const navigate = useNavigate();
@@ -24,16 +22,8 @@ export function SpaceWorkspaceSurface({ tab }: { tab: WorkspaceView }) {
   const ready = useSpacesStore((state) => state.snapshotReady);
   const error = useSpacesStore((state) => state.error);
   const load = useSpacesStore((state) => state.load);
-  const invitations = useSpacesStore((state) => state.invitations);
-  const respondInvite = useSpacesStore((state) => state.respondInvite);
   const space = spaces.find((item) => item.id === route.activeSpaceId);
-  const fallback = hasTauriInternals() ? windowSpace(spaces) : preferredDefaultSpace(spaces);
-  const [inviteError, setInviteError] = useState("");
-  useNotice(Boolean(inviteError), {
-    message: inviteError,
-    tone: "error",
-    onDismiss: () => setInviteError(""),
-  });
+  const fallback = hasTauriInternals() ? windowSpace(spaces) : spaces[0];
   useEffect(() => {
     if (!route.activeSpaceId && ready && fallback) {
       navigate(defaultSpaceRoute(fallback.id), { replace: true });
@@ -55,41 +45,17 @@ export function SpaceWorkspaceSurface({ tab }: { tab: WorkspaceView }) {
     return (
       <Surface tone="page" className="flex h-full min-h-0 flex-col overflow-hidden">
         {error ? (
-          <SpacePageLoadingPlaceholder onRetry={() => void load({ force: true })} />
+          <ErrorState
+            title="Spaces could not be loaded"
+            action={{ label: "Try again", onClick: () => void load({ force: true }) }}
+          />
         ) : (
-          <SpacePageLoadingPlaceholder shape={{ section: route.section || "home" }} />
+          <PaneLoading label="Loading Space" />
         )}
       </Surface>
     );
 
-  if (!route.activeSpaceId)
-    return (
-      <GlobalCreateSpaceDialog>
-        {(create) => (
-          <div className="grid h-full place-content-center gap-4 p-6 text-center">
-            <Text as="h1" size="display" tone="bright" weight="semibold" wrap className="m-0">
-              Your project Spaces
-            </Text>
-            <Text as="p" size="page" tone="muted" wrap className="m-0">
-              Chat, plan, and keep project materials together.
-            </Text>
-            <SpaceInvitationsNotice
-              invitations={invitations}
-              onRespond={(id, accept) => {
-                void respondInvite(id, accept).catch((reason: unknown) =>
-                  setInviteError(
-                    reason instanceof Error ? reason.message : "Could not respond to invitation.",
-                  ),
-                );
-              }}
-            />
-            <Button variant="primary" size="lg" onClick={create}>
-              Create Space
-            </Button>
-          </div>
-        )}
-      </GlobalCreateSpaceDialog>
-    );
+  if (!route.activeSpaceId) return fallback ? null : <NoSpaces />;
 
   if (!space) return <EmptyState title="This Space is unavailable" />;
   return (

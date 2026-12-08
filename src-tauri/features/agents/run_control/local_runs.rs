@@ -212,23 +212,6 @@ async fn start_on_runtime(app: &AppHandle, run_id: String, body: Value) -> Resul
 }
 
 #[tauri::command]
-pub async fn agent_run_steer(
-    app: AppHandle,
-    webview: Webview,
-    run_id: String,
-    text: String,
-) -> Result<Option<String>, String> {
-    window_of_run(&webview, &run_id)?;
-    if crate::engines::runs::is_live(&run_id) {
-        return Ok(None);
-    }
-    Ok(super::ensure(&app)
-        .await?
-        .runtime
-        .steer_local(&run_id, &text))
-}
-
-#[tauri::command]
 pub async fn agent_run_pause(
     app: AppHandle,
     webview: Webview,

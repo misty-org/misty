@@ -191,7 +191,6 @@ export default defineConfig(({ command, mode }) => {
       rollupOptions: {
         input: {
           main: resolve(process.cwd(), "src/app/index.html"),
-          pet: resolve(process.cwd(), "src/app/pet.html"),
           "computer-cursor": resolve(process.cwd(), "src/app/computer-cursor.html"),
           desktop: resolve(process.cwd(), "src/app/desktop.html"),
         },

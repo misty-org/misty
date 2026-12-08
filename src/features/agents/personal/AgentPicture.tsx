@@ -22,7 +22,7 @@ export function AgentAvatar({
   className?: string;
 }) {
   const size: AvatarSize =
-    fixedSize ?? (large ? "xl" : glyph ? "glyph" : face ? "sm" : compact ? "xs" : "lg");
+    fixedSize ?? (large ? "xl" : glyph ? "glyph" : face ? "xs" : compact ? "xs" : "lg");
   const faceClass = cn("agent-avatar", className);
   if (!agent) return <AgentFace size={size} mark="misty" className={faceClass} />;
   const tone = personTone(agent.id);

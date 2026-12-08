@@ -30,3 +30,17 @@ export function ConversationUnavailable(props: { onBack: () => void }) {
     </Surface>
   );
 }
+
+export function AgentChannelClosed(props: { projectName?: string }) {
+  return (
+    <Surface tone="page" className="h-full">
+      <EmptyState
+        title={
+          props.projectName
+            ? `Only members of ${props.projectName} can read this`
+            : "Only members of its Project can read this"
+        }
+      />
+    </Surface>
+  );
+}

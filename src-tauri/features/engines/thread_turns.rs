@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::{Component, Path, PathBuf};
 use std::sync::{Arc, LazyLock, Mutex};
 
@@ -40,6 +40,10 @@ struct TurnRecord {
     before: Option<String>,
     after: Option<String>,
     files: Vec<FileRecord>,
+    #[serde(default)]
+    started_ms: i64,
+    #[serde(default)]
+    ended_ms: i64,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -116,6 +120,13 @@ fn plain(path: &str) -> Option<PathBuf> {
     fine.then(|| path.to_path_buf())
 }
 
+fn now_ms() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|elapsed| elapsed.as_millis() as i64)
+        .unwrap_or(0)
+}
+
 fn progress(dir: &Path) -> Progress {
     read_json(&dir.join(STATE))
 }
@@ -165,6 +176,7 @@ pub(crate) async fn begin(
                 account,
                 folder,
                 before,
+                started_ms: now_ms(),
                 ..TurnRecord::default()
             },
         )?;
@@ -261,7 +273,6 @@ fn record_changes(root: &Path, record: &mut TurnRecord, turn_dir: &Path) -> Resu
 }
 
 pub(crate) fn end(app: &AppHandle, run_id: &str) {
-    crate::project_repo::turns::end(run_id);
     let Some(open) = OPEN
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner())
@@ -285,6 +296,7 @@ pub(crate) fn end(app: &AppHandle, run_id: &str) {
                 return Ok(());
             }
             let folder = PathBuf::from(&record.folder);
+            record.ended_ms = now_ms();
             if let Ok((root, after)) = turn_rewind::snapshot_of(&handle, &folder) {
                 record.after = Some(after.to_string());
                 record_changes(&root, &mut record, &turn_dir)?;
@@ -341,28 +353,6 @@ pub(crate) fn forget(db: &Store, conversation: &str) {
     }
 }
 
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct TurnView {
-    n: u64,
-    run_id: String,
-    files: Vec<String>,
-    artifacts: usize,
-}
-
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct ThreadTurns {
-    current: u64,
-    turns: Vec<TurnView>,
-}
-
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct TurnMoved {
-    current: u64,
-}
-
 fn window_account(webview: &Webview) -> Result<String, String> {
     if !crate::browser::app_windows::is_person_window(webview.label()) {
         return Err("Only a profile's window can rewind a chat.".into());
@@ -370,58 +360,11 @@ fn window_account(webview: &Webview) -> Result<String, String> {
     account_of_window(webview.label()).ok_or_else(|| "This window has no account.".into())
 }
 
-fn turns_of(dir: &Path) -> ThreadTurns {
-    let state = progress(dir);
-    let turns = (1..=state.last)
-        .map(|n| {
-            let turn_dir = dir.join(n.to_string());
-            let record: TurnRecord = read_json(&turn_dir.join(TURN));
-            let artifacts: Vec<ArtifactRecord> = read_json(&turn_dir.join(ARTIFACTS));
-            TurnView {
-                n,
-                run_id: record.run_id,
-                files: record.files.into_iter().map(|file| file.path).collect(),
-                artifacts: artifacts.len(),
-            }
-        })
-        .collect();
-    ThreadTurns {
-        current: state.current,
-        turns,
-    }
-}
-
 fn owned_by(dir: &Path, account: &str, last: u64) -> bool {
     (1..=last).all(|n| {
         let record: TurnRecord = read_json(&dir.join(n.to_string()).join(TURN));
         record.account.is_empty() || record.account == account
     })
-}
-
-fn put_files(turn_dir: &Path, record: &TurnRecord, forward: bool) -> Result<(), String> {
-    let folder = PathBuf::from(&record.folder);
-    if record.files.is_empty() {
-        return Ok(());
-    }
-    file_access::check(&folder, file_access::Access::Write).map_err(text)?;
-    let side = if forward { AFTER } else { BEFORE };
-    for file in &record.files {
-        let Some(relative) = plain(&file.path) else {
-            continue;
-        };
-        let target = folder.join(&relative);
-        let present = if forward { file.after } else { file.before };
-        if present {
-            let bytes = file_access::fs::read(turn_dir.join(side).join(&relative)).map_err(text)?;
-            if let Some(parent) = target.parent() {
-                file_access::fs::create_dir_all(parent).map_err(text)?;
-            }
-            file_access::fs::write(&target, bytes).map_err(text)?;
-        } else if file_access::fs::is_file(&target) {
-            file_access::fs::remove_file(&target).map_err(text)?;
-        }
-    }
-    Ok(())
 }
 
 async fn put_artifacts(records: Vec<ArtifactRecord>, forward: bool) -> Result<(), String> {
@@ -439,105 +382,294 @@ async fn put_artifacts(records: Vec<ArtifactRecord>, forward: bool) -> Result<()
     Ok(())
 }
 
-async fn step(
-    app: &AppHandle,
-    webview: &Webview,
-    conversation: &str,
-    to_turn: u64,
+fn relink(db: &Store, account: &str, conversation: &str, records: &[ArtifactRecord], forward: bool) {
+    for record in records {
+        let version = if forward { record.after } else { record.before };
+        if version == 0 {
+            continue;
+        }
+        let Some(path) = crate::artifacts::outputs::path_of(db, account, conversation, &record.id) else {
+            continue;
+        };
+        let link = crate::artifacts::outputs::Link {
+            space: record.space.clone(),
+            id: record.id.clone(),
+            version,
+        };
+        let _ = crate::artifacts::outputs::remember(db, account, conversation, &path, &link);
+    }
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TurnArtifactsMoved {
+    moved: usize,
+    elsewhere: Vec<String>,
+}
+
+#[tauri::command]
+pub async fn thread_turn_artifacts(
+    app: AppHandle,
+    webview: Webview,
+    conversation_id: String,
+    run_ids: Vec<String>,
     forward: bool,
-) -> Result<TurnMoved, String> {
-    let account = window_account(webview)?;
+) -> Result<TurnArtifactsMoved, String> {
+    let account = window_account(&webview)?;
     let db = app.state::<MistyRuntime>().environment.store();
-    let dir = turns_dir(&db, conversation)?;
-    let lock = thread_lock(conversation);
+    let dir = turns_dir(&db, &conversation_id)?;
+    let lock = thread_lock(&conversation_id);
     let _held = lock.lock().await;
-    if OPEN_BY_THREAD
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner())
-        .contains_key(conversation)
-    {
-        return Err("This thread is in the middle of a turn. Wait for it to end.".into());
-    }
-    let mut state = progress(&dir);
-    if !owned_by(&dir, &account, state.last) {
-        return Err("This thread isn't yours to rewind.".into());
-    }
-    let turns: Vec<u64> = if forward {
-        if to_turn <= state.current || to_turn > state.last {
-            return Ok(TurnMoved {
-                current: state.current,
-            });
-        }
-        (state.current + 1..=to_turn).collect()
+    let wanted: HashSet<String> = run_ids.iter().filter(|id| !id.is_empty()).cloned().collect();
+    let owner = account.clone();
+    let mut found = tokio::task::spawn_blocking(move || {
+        let state = progress(&dir);
+        (1..=state.last)
+            .filter_map(|n| {
+                let turn_dir = dir.join(n.to_string());
+                let record: TurnRecord = read_json(&turn_dir.join(TURN));
+                if !wanted.contains(&record.run_id) || (!record.account.is_empty() && record.account != owner) {
+                    return None;
+                }
+                let artifacts: Vec<ArtifactRecord> = read_json(&turn_dir.join(ARTIFACTS));
+                Some((n, record.run_id, artifacts))
+            })
+            .collect::<Vec<_>>()
+    })
+    .await
+    .map_err(text)?;
+    if forward {
+        found.sort_by_key(|(n, _, _)| *n);
     } else {
-        if to_turn >= state.current {
-            return Ok(TurnMoved {
-                current: state.current,
-            });
+        found.sort_by_key(|(n, _, _)| std::cmp::Reverse(*n));
+    }
+    let here: HashSet<&str> = found.iter().map(|(_, run, _)| run.as_str()).collect();
+    let elsewhere = run_ids
+        .iter()
+        .filter(|id| !id.is_empty() && !here.contains(id.as_str()))
+        .cloned()
+        .collect();
+    let mut moved = 0;
+    for (_, _, artifacts) in &found {
+        put_artifacts(artifacts.clone(), forward).await?;
+        relink(&db, &account, &conversation_id, artifacts, forward);
+        moved += artifacts.iter().filter(|record| (if forward { record.after } else { record.before }) != 0).count();
+    }
+    Ok(TurnArtifactsMoved { moved, elsewhere })
+}
+
+const MOST_SHOWN: usize = 256 * 1024;
+const MOST_COUNTED: usize = 4 * 1024 * 1024;
+const MOST_FILES: usize = 200;
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FileChange {
+    path: String,
+    relative: String,
+    before: Option<String>,
+    after: Option<String>,
+    added: usize,
+    removed: usize,
+    binary: bool,
+    large: bool,
+    created: bool,
+    deleted: bool,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PlaceChanges {
+    kind: &'static str,
+    root: String,
+    files: Vec<FileChange>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TurnScope {
+    n: u64,
+    run_id: String,
+    files: usize,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ChatChanges {
+    current: u64,
+    turns: Vec<TurnScope>,
+    places: Vec<PlaceChanges>,
+    large: bool,
+}
+
+pub(crate) fn file_change(path: &Path, relative: String, was: Option<Vec<u8>>, is: Option<Vec<u8>>) -> Option<FileChange> {
+    if was == is {
+        return None;
+    }
+    let binary = [&was, &is]
+        .into_iter()
+        .flatten()
+        .any(|bytes| bytes.contains(&0) || std::str::from_utf8(bytes).is_err());
+    let size = was.as_ref().map_or(0, Vec::len).max(is.as_ref().map_or(0, Vec::len));
+    let (mut added, mut removed) = (0, 0);
+    if !binary && size <= MOST_COUNTED {
+        let old = was.as_deref().unwrap_or_default();
+        let new = is.as_deref().unwrap_or_default();
+        if let Ok(patch) = git2::Patch::from_buffers(old, None, new, None, None) {
+            if let Ok((_, adds, dels)) = patch.line_stats() {
+                added = adds;
+                removed = dels;
+            }
         }
-        (to_turn + 1..=state.current).rev().collect()
+    }
+    let large = !binary && size > MOST_SHOWN;
+    let text = |bytes: &Option<Vec<u8>>| {
+        if binary || large {
+            None
+        } else {
+            bytes.as_ref().map(|bytes| String::from_utf8_lossy(bytes).into_owned())
+        }
     };
-    for n in turns {
+    Some(FileChange {
+        path: path.to_string_lossy().into_owned(),
+        relative,
+        before: text(&was),
+        after: text(&is),
+        added,
+        removed,
+        binary,
+        large,
+        created: was.is_none(),
+        deleted: is.is_none(),
+    })
+}
+
+fn kept(turn_dir: &Path, side: &str, path: &str) -> Option<Vec<u8>> {
+    file_access::fs::read(turn_dir.join(side).join(plain(path)?)).ok()
+}
+
+fn working_changes(dir: &Path, turn: Option<u64>) -> (String, Vec<FileChange>) {
+    let state = progress(dir);
+    let range: Vec<u64> = match turn {
+        Some(n) if n >= 1 && n <= state.current => vec![n],
+        Some(_) => Vec::new(),
+        None => (1..=state.current).collect(),
+    };
+    let mut folder = String::new();
+    let mut order: Vec<String> = Vec::new();
+    let mut first: HashMap<String, Option<Vec<u8>>> = HashMap::new();
+    let mut last: HashMap<String, Option<Vec<u8>>> = HashMap::new();
+    for n in range {
         let turn_dir = dir.join(n.to_string());
         let record: TurnRecord = read_json(&turn_dir.join(TURN));
-        let artifacts: Vec<ArtifactRecord> = read_json(&turn_dir.join(ARTIFACTS));
-        let placed = {
-            let turn_dir = turn_dir.clone();
-            tokio::task::spawn_blocking(move || put_files(&turn_dir, &record, forward))
-                .await
-                .map_err(text)?
-        };
-        placed?;
-        put_artifacts(artifacts, forward).await?;
-        state.current = if forward { n } else { n - 1 };
-        write_json(&dir.join(STATE), &state)?;
+        if !record.folder.is_empty() {
+            folder = record.folder.clone();
+        }
+        for file in &record.files {
+            if !first.contains_key(&file.path) {
+                order.push(file.path.clone());
+                first.insert(
+                    file.path.clone(),
+                    file.before.then(|| kept(&turn_dir, BEFORE, &file.path)).flatten(),
+                );
+            }
+            last.insert(
+                file.path.clone(),
+                file.after.then(|| kept(&turn_dir, AFTER, &file.path)).flatten(),
+            );
+        }
     }
-    let (db, account, conversation) = (db.clone(), account, conversation.to_owned());
-    tokio::task::spawn_blocking(move || super::store::forget_session(&db, &account, &conversation))
-        .await
-        .map_err(text)??;
-    Ok(TurnMoved {
-        current: state.current,
+    let root = PathBuf::from(&folder);
+    let files = order
+        .into_iter()
+        .filter_map(|path| {
+            let was = first.remove(&path).flatten();
+            let is = last.remove(&path).flatten();
+            file_change(&root.join(&path), path, was, is)
+        })
+        .collect();
+    (folder, files)
+}
+
+fn turn_window(dir: &Path, turn: Option<u64>) -> Option<(i64, i64)> {
+    let n = turn?;
+    let record: TurnRecord = read_json(&dir.join(n.to_string()).join(TURN));
+    (record.started_ms > 0).then(|| {
+        (
+            record.started_ms,
+            if record.ended_ms > 0 { record.ended_ms } else { i64::MAX },
+        )
     })
 }
 
 #[tauri::command]
-pub async fn thread_turns(
+pub async fn chat_changes(
+    app: AppHandle,
     webview: Webview,
     state: State<'_, MistyRuntime>,
     conversation_id: String,
-) -> Result<ThreadTurns, String> {
+    turn: Option<u64>,
+) -> Result<ChatChanges, String> {
     let account = window_account(&webview)?;
-    let dir = turns_dir(&state.environment.store(), &conversation_id)?;
+    let db = state.environment.store();
+    let dir = turns_dir(&db, &conversation_id)?;
     tokio::task::spawn_blocking(move || {
         let state = progress(&dir);
         if !owned_by(&dir, &account, state.last) {
             return Err("This thread isn't yours.".to_string());
         }
-        Ok(turns_of(&dir))
+        let turns = (1..=state.current)
+            .map(|n| {
+                let record: TurnRecord = read_json(&dir.join(n.to_string()).join(TURN));
+                TurnScope {
+                    n,
+                    run_id: record.run_id,
+                    files: record.files.len(),
+                }
+            })
+            .collect();
+        let (folder, files) = working_changes(&dir, turn);
+        let mut places = Vec::new();
+        if !files.is_empty() {
+            places.push(PlaceChanges {
+                kind: "chat",
+                root: folder,
+                files,
+            });
+        }
+        let window = match turn {
+            Some(_) => turn_window(&dir, turn),
+            None => Some((0, i64::MAX)),
+        };
+        if let Some((from, until)) = window {
+            for (root, files) in crate::agents::lent_changes::changes(&app, &db, &account, &conversation_id, from, until) {
+                places.push(PlaceChanges { kind: "lent", root, files });
+            }
+        }
+        let total: usize = places.iter().map(|place| place.files.len()).sum();
+        let large = total > MOST_FILES
+            || places
+                .iter()
+                .flat_map(|place| &place.files)
+                .any(|file| file.large);
+        if total > MOST_FILES {
+            for place in &mut places {
+                for file in &mut place.files {
+                    file.before = None;
+                    file.after = None;
+                    file.large = true;
+                }
+            }
+        }
+        Ok(ChatChanges {
+            current: state.current,
+            turns,
+            places,
+            large,
+        })
     })
     .await
     .map_err(text)?
-}
-
-#[tauri::command]
-pub async fn thread_rewind(
-    app: AppHandle,
-    webview: Webview,
-    conversation_id: String,
-    to_turn: u64,
-) -> Result<TurnMoved, String> {
-    step(&app, &webview, &conversation_id, to_turn, false).await
-}
-
-#[tauri::command]
-pub async fn thread_forward(
-    app: AppHandle,
-    webview: Webview,
-    conversation_id: String,
-    to_turn: u64,
-) -> Result<TurnMoved, String> {
-    step(&app, &webview, &conversation_id, to_turn, true).await
 }
 
 #[cfg(test)]

@@ -14,13 +14,10 @@ const mocks = vi.hoisted(() => ({
     removeAvatar: vi.fn(),
     removeBanner: vi.fn(),
   },
-  sessions: vi.fn(),
-  signOutSession: vi.fn(),
+  invoke: vi.fn(),
   pickFile: vi.fn(),
   banner: vi.fn(),
   signIn: vi.fn(),
-  signOutSheet: vi.fn(),
-  run: 0,
 }));
 
 vi.mock("@misty/ui", async (original) => ({
@@ -31,9 +28,10 @@ vi.mock("@misty/ui", async (original) => ({
   },
 }));
 vi.mock("@/features/account/api/api", () => ({ accountAPI: mocks.api }));
-vi.mock("@/features/account/devices/device_sign_in_api", () => ({
-  deviceSignInAPI: { sessions: mocks.sessions, signOutSession: mocks.signOutSession },
-  sessionsKey: (id: string) => `test-sessions/${id}/${mocks.run}`,
+vi.mock("@/native/invoke", () => ({ invoke: mocks.invoke }));
+vi.mock("@/features/account/devices/RecoveryKey", () => ({
+  NewRecoveryKeyDialog: () => null,
+  RestoreRecoveryDialog: () => null,
 }));
 vi.mock("@/shared/lib/file_pick", () => ({ pickFile: mocks.pickFile }));
 vi.mock("@/features/account/hooks/use_account_avatar_url", () => ({
@@ -45,9 +43,6 @@ vi.mock("@/features/account/sessions/use_account_store", () => ({
   accountFetchAvatar: () => new Promise(() => undefined),
 }));
 vi.mock("@/features/account/setup/server_setup", () => ({ openSignInSheet: mocks.signIn }));
-vi.mock("@/features/account/sign-in-sheet/SignOutSheet", () => ({
-  openSignOutSheet: mocks.signOutSheet,
-}));
 vi.mock("@/features/account/profile/BannerDialog", () => ({
   BannerDialog: ({ file }: { file: File | null }) =>
     file ? <div role="dialog" aria-label={`Banner ${file.name}`} /> : null,
@@ -58,7 +53,7 @@ import type { AuthContextValue } from "@/features/account/sessions/auth_session"
 import { useUserStore } from "@/features/account/sessions/use_user_store";
 import { useDeviceApprovalStore } from "@/features/account/devices/device_approval_store";
 import { AccountRemovalSection, AccountSection } from "./AccountSection";
-import { SessionsSection } from "./SessionsSection";
+import { ComputersSection } from "./ComputersSection";
 
 const account = {
   id: "u1",
@@ -86,10 +81,8 @@ beforeEach(() => {
   mocks.notices = [];
   for (const fn of Object.values(mocks.api)) fn.mockReset();
   mocks.notify.mockReset();
-  mocks.sessions.mockReset();
-  mocks.sessions.mockResolvedValue([]);
-  mocks.run += 1;
-  mocks.signOutSession.mockReset();
+  mocks.invoke.mockReset();
+  mocks.invoke.mockResolvedValue([]);
   mocks.pickFile.mockReset();
   mocks.banner.mockReset();
   mocks.banner.mockResolvedValue(new Blob(["b"]));
@@ -217,67 +210,11 @@ describe("the account's settings", () => {
   });
 });
 
-describe("the account's signed-in sessions", () => {
-  const sessions = [
-    { id: "s1", name: "This Mac", created_at: "2025-01-01T00:00:00Z", current: true },
-    {
-      id: "s2",
-      name: "",
-      created_at: "2025-01-01T00:00:00Z",
-      last_used_at: "2025-02-01T00:00:00Z",
-      current: false,
-    },
-  ];
-
-  it("lists each session, signs another one out and signs this one out through the sheet", async () => {
-    mocks.sessions.mockResolvedValueOnce(sessions);
-    render(signedIn(<SessionsSection />));
-    await flush();
-    expect(screen.getByText("This Mac")).toBeTruthy();
-    expect(screen.getByText("Unnamed device")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Sign out…" }));
-    expect(mocks.signOutSheet).toHaveBeenCalled();
-    mocks.signOutSession.mockResolvedValueOnce({});
-    fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
-    await flush();
-    expect(mocks.signOutSession).toHaveBeenCalledWith("s2");
-    expect(screen.queryByText("Unnamed device")).toBeNull();
-  });
-
-  it("says when a session couldn't be signed out", async () => {
-    mocks.sessions.mockResolvedValueOnce(sessions);
-    render(signedIn(<SessionsSection />));
-    await flush();
-    mocks.signOutSession.mockRejectedValueOnce(new Error("x"));
-    fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
-    await flush();
-    expect(mocks.notify).toHaveBeenCalledWith({
-      message: "Unnamed device couldn't be signed out. Try again.",
-      tone: "error",
-    });
-    expect(screen.getByText("Unnamed device")).toBeTruthy();
-  });
-
+describe("the account's computers", () => {
   it("opens device approval from Enter code", async () => {
-    mocks.sessions.mockResolvedValueOnce([]);
-    render(signedIn(<SessionsSection />));
+    render(signedIn(<ComputersSection />));
     await flush();
     fireEvent.click(screen.getByRole("button", { name: "Enter code" }));
     expect(useDeviceApprovalStore.getState().open).toBe(true);
-  });
-
-  it("offers to try again when the sessions can't load", async () => {
-    mocks.sessions.mockRejectedValueOnce(new Error("offline"));
-    render(signedIn(<SessionsSection />));
-    await flush();
-    mocks.sessions.mockResolvedValueOnce(sessions);
-    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
-    await flush();
-    expect(screen.getByText("This Mac")).toBeTruthy();
-  });
-
-  it("shows nothing while signed out", () => {
-    const { container } = render(signedIn(<SessionsSection />, null));
-    expect(container.textContent).toBe("");
   });
 });

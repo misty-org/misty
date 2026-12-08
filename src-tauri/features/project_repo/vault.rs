@@ -41,7 +41,7 @@ impl EpochKeys {
     }
 
     fn from_bytes(raw: &[u8]) -> Result<Self, KeyError> {
-        if raw.len() % 40 != 0 {
+        if !raw.len().is_multiple_of(40) {
             return Err(KeyError::Damaged);
         }
         let mut keys = BTreeMap::new();
@@ -59,6 +59,10 @@ impl EpochKeys {
 
     pub fn newest(&self) -> Option<ProjectKey> {
         self.0.iter().next_back().map(|(epoch, secret)| ProjectKey::new(*epoch, **secret))
+    }
+
+    pub fn oldest(&self) -> Option<ProjectKey> {
+        self.0.iter().next().map(|(epoch, secret)| ProjectKey::new(*epoch, **secret))
     }
 }
 

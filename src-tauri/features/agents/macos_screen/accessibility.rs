@@ -2,6 +2,7 @@ use std::{ffi::c_void, ptr::NonNull};
 
 use objc2_application_services::{AXError, AXIsProcessTrusted, AXUIElement, AXValue, AXValueType};
 use objc2_core_foundation::{CFArray, CFBoolean, CFIndex, CFRange, CFRetained, CFString, CFType};
+#[cfg(test)]
 use objc2_foundation::{NSPoint, NSRect, NSSize};
 
 pub(crate) fn trusted() -> bool {
@@ -18,6 +19,7 @@ impl Element {
         Self(unsafe { AXUIElement::new_system_wide() })
     }
 
+    #[cfg(test)]
     pub(crate) fn application(pid: i32) -> Self {
         // SAFETY: returns a new application element.
         Self(unsafe { AXUIElement::new_application(pid) })
@@ -66,41 +68,13 @@ impl Element {
             .unwrap_or_default()
     }
 
-    pub(crate) fn url(&self, name: &str) -> String {
-        #[link(name = "CoreFoundation", kind = "framework")]
-        extern "C" {
-            fn CFURLGetString(url: *const c_void) -> *const CFString;
-        }
-        let Some(value) = self.attribute(name) else {
-            return String::new();
-        };
-        let value = match value.downcast::<CFString>() {
-            Ok(text) => return text.to_string(),
-            Err(value) => value,
-        };
-        let Ok(url) = value.downcast::<objc2_core_foundation::CFURL>() else {
-            return String::new();
-        };
-        // SAFETY: a live CFURL; the string follows the get rule and lives as long as the URL.
-        let text = unsafe { CFURLGetString((&*url as *const objc2_core_foundation::CFURL).cast()) };
-        // SAFETY: null or a CFString owned by `url`, which is alive here.
-        unsafe { text.as_ref() }
-            .map(|text| text.to_string())
-            .unwrap_or_default()
-    }
-
-    pub(crate) fn focused_element(&self) -> Option<Element> {
-        self.attribute("AXFocusedUIElement")
-            .and_then(|value| value.downcast::<AXUIElement>().ok())
-            .map(Element)
-    }
-
     pub(crate) fn parent(&self) -> Option<Element> {
         self.attribute("AXParent")
             .and_then(|value| value.downcast::<AXUIElement>().ok())
             .map(Element)
     }
 
+    #[cfg(test)]
     pub(crate) fn children(&self) -> Vec<Element> {
         self.attribute("AXChildren")
             .and_then(|value| value.downcast::<CFArray>().ok())
@@ -113,19 +87,6 @@ impl Element {
         self.attribute("AXWindows")
             .and_then(|value| value.downcast::<CFArray>().ok())
             .map(|list| elements(&list))
-            .unwrap_or_default()
-    }
-
-    pub(crate) fn focused_window(&self) -> Option<Element> {
-        self.attribute("AXFocusedWindow")
-            .and_then(|value| value.downcast::<AXUIElement>().ok())
-            .map(Element)
-    }
-
-    pub(crate) fn window_title(&self) -> String {
-        self.attribute("AXWindow")
-            .and_then(|value| value.downcast::<AXUIElement>().ok())
-            .map(|window| Element(window).string("AXTitle"))
             .unwrap_or_default()
     }
 
@@ -190,11 +151,7 @@ impl Element {
         unsafe { self.0.perform_action(&CFString::from_str(action)) == AXError::Success }
     }
 
-    pub(crate) fn set_timeout(&self, seconds: f32) {
-        // SAFETY: a live element.
-        unsafe { self.0.set_messaging_timeout(seconds) };
-    }
-
+    #[cfg(test)]
     pub(crate) fn frame(&self) -> Option<NSRect> {
         let position = self.attribute("AXPosition")?.downcast::<AXValue>().ok()?;
         let size = self.attribute("AXSize")?.downcast::<AXValue>().ok()?;
@@ -208,11 +165,9 @@ impl Element {
         ok.then(|| NSRect::new(origin, extent))
     }
 
-    pub(crate) fn same(&self, other: &Element) -> bool {
-        self.0 == other.0
-    }
 }
 
+#[cfg(test)]
 fn elements(list: &CFArray) -> Vec<Element> {
     (0..list.len())
         .filter_map(|index| {

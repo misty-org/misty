@@ -6,8 +6,7 @@ import { EditorSelection, type Extension } from "@codemirror/state";
 import { EditorView, keymap } from "@codemirror/view";
 import CodeMirror from "@uiw/react-codemirror";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Button, Text } from "@misty/ui";
-import { EditorSkeleton } from "@/features/agents/context-panel/PanelSkeletons";
+import { Button, PaneLoading, Text } from "@misty/ui";
 import { errorText } from "@/features/agents/context-panel/project_api";
 import type { FileContent } from "@/features/agents/context-panel/files/files_api";
 import { fileName, useFilesStore } from "@/features/agents/context-panel/files/files_store";
@@ -63,7 +62,7 @@ export default function EditorPane({ path }: { path: string }) {
       </Text>
     );
   }
-  if (!entry?.content) return <EditorSkeleton path={path} />;
+  if (!entry?.content) return <PaneLoading label={`Loading ${fileName(path)}`} />;
   return (
     <FileEditor
       key={`${path}:${entry.loadNonce}`}

@@ -1,49 +1,16 @@
-import { User, Users } from "lucide-react";
 import type { TabSide } from "@/app/shell/docking_layout";
 import type { WorkspaceView } from "@/features/app-windows";
 import { platform } from "@/shared/platform/os";
-import { cn, inwardSide, OverlaySideProvider, PlaceSwitch, Surface } from "@misty/ui";
-import { useAttentionCounts, useSpaceMentionCounting } from "./attention";
-import { choosePlace, usePlace, useSharedSpaces, useSpacesSideFollowsSpaces } from "./place_store";
+import { cn, inwardSide, OverlaySideProvider, Surface } from "@misty/ui";
+import { useSpaceMentionCounting } from "./attention";
 import { SidebarNav } from "./SidebarNav";
 import { SidebarToggleButton } from "./SidebarToggleButton";
 import { SpaceNavigator } from "./SpaceNavigator";
 
-function PlaceToggle() {
-  const place = usePlace();
-  const counts = useAttentionCounts();
-  const shared = useSharedSpaces();
-  useSpacesSideFollowsSpaces();
-  useSpaceMentionCounting();
-  const sharedWaiting = [...counts.bySpace.entries()].some(
-    ([id, mark]) => mark.state === "waiting" && shared.some((space) => space.id === id),
-  );
-  return (
-    <PlaceSwitch
-      label="Personal or shared Spaces"
-      value={place}
-      onChange={choosePlace}
-      options={[
-        {
-          value: "personal",
-          label: "Personal Space",
-          icon: <User aria-hidden="true" />,
-          waiting: counts.personal.state === "waiting",
-        },
-        {
-          value: "spaces",
-          label: "Shared Spaces",
-          icon: <Users aria-hidden="true" />,
-          waiting: sharedWaiting,
-        },
-      ]}
-    />
-  );
-}
-
 export function WorkspaceSidebar(props: { position?: TabSide; onOpen(view: WorkspaceView): void }) {
   const position = props.position ?? "left";
   const clearsLights = position === "left" && platform() === "macos";
+  useSpaceMentionCounting();
   return (
     <OverlaySideProvider value={inwardSide[position]}>
       <header
@@ -65,9 +32,6 @@ export function WorkspaceSidebar(props: { position?: TabSide; onOpen(view: Works
             <SidebarToggleButton side={position} />
             <div className="flex items-center [&_[data-browser-toolbar]]:gap-1">
               <SidebarNav />
-            </div>
-            <div className="ml-auto flex items-center" data-misty-window-drag-block="true">
-              <PlaceToggle />
             </div>
           </div>
           <div className="flex min-h-0 min-w-0 flex-1 flex-col px-3 pb-2">

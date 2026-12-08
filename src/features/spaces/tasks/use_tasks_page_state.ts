@@ -10,7 +10,7 @@ import { filterTasks, sortTasks, type TaskFilter } from "./task_view";
 import { useTasksData } from "./use_tasks";
 import { type SpaceTask, type TaskStatus } from "./task_types";
 
-export type View = "tasks" | "backlog";
+export type View = "tasks" | "backlog" | "schedule";
 
 export function useTasksPageState(spaceId: string) {
   const { user } = useAuth();
@@ -41,6 +41,7 @@ export function useTasksPageState(spaceId: string) {
   const [fetched, setFetched] = useState<Record<string, SpaceTask>>({});
   const [creating, setCreating] = useState<NewTaskStart | null>(null);
   const [makingProject, setMakingProject] = useState(false);
+  const [guided, setGuided] = useState(false);
   const [displayOpen, setDisplayOpen] = useState(false);
   const [archiving, setArchiving] = useState<SpaceTask[] | null>(null);
   const [showingKeys, setShowingKeys] = useState(false);
@@ -75,7 +76,14 @@ export function useTasksPageState(spaceId: string) {
     : { ...chosenDisplay, includeSubtasks: projectSetup?.include_subtasks ?? true };
   const closedPage = data.closed[scopeId];
   const archivedList = data.archived[scopeId];
-  const layout: TaskLayout = view === "backlog" ? "list" : display.layout;
+  const layout: TaskLayout =
+    view === "schedule"
+      ? display.scheduleLayout === "timeline"
+        ? "timeline"
+        : "calendar"
+      : view === "tasks" && display.layout === "board"
+        ? "board"
+        : "list";
   const backlog = view === "backlog";
 
   const inScope = (task: SpaceTask) =>
@@ -160,6 +168,8 @@ export function useTasksPageState(spaceId: string) {
     setCreating,
     makingProject,
     setMakingProject,
+    guided,
+    setGuided,
     displayOpen,
     setDisplayOpen,
     archiving,

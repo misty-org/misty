@@ -40,6 +40,7 @@ async fn answer<T: Send + 'static>(
 }
 
 #[cfg(any(target_os = "macos", windows))]
+#[allow(clippy::type_complexity)]
 pub(crate) fn reply<T: Send + 'static>() -> (
     impl FnOnce(Result<T, String>) + Send + 'static,
     tokio::sync::oneshot::Receiver<Result<T, String>>,

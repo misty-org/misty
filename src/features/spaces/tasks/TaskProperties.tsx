@@ -42,6 +42,7 @@ function PropertyButton({
   icon,
   value,
   disabled,
+  chip,
   ...rest
 }: {
   label: string;
@@ -49,10 +50,11 @@ function PropertyButton({
   icon?: React.ReactElement;
   value: React.ReactNode;
   disabled?: boolean;
+  chip?: boolean;
 } & Omit<React.ComponentProps<typeof Button>, "children" | "icon" | "value">) {
   return (
     <Button
-      variant="quiet"
+      variant={chip ? "secondary" : "quiet"}
       size="sm"
       justify="start"
       icon={icon}
@@ -107,18 +109,7 @@ export function assigneeOptions(people: TaskPeople, setup?: ProjectSetup) {
   ];
 }
 
-export function TaskProperties({
-  spaceId,
-  task,
-  projects,
-  setup,
-  people,
-  labels,
-  onChange,
-  onMove,
-  onLabelMade,
-  layout = "rail",
-}: {
+type TaskPropertyArgs = {
   spaceId: string;
   task: SpaceTask;
   projects: SpaceProject[];
@@ -128,18 +119,30 @@ export function TaskProperties({
   onChange(change: TaskChange): void;
   onMove(projectId: string): void;
   onLabelMade(): void;
-  layout?: "side" | "stacked" | "rail";
-}) {
+};
+
+const chipLabels = ["Status", "Priority", "Assignee", "Due date"];
+
+function propertyItems(
+  {
+    spaceId,
+    task,
+    projects,
+    setup,
+    people,
+    labels,
+    onChange,
+    onMove,
+    onLabelMade,
+  }: TaskPropertyArgs,
+  chip: boolean,
+): React.ComponentProps<typeof PropertyList>["items"] {
   const project = projects.find((item) => item.id === task.project_id);
   const taskLabels = task.label_ids
     .map((id) => labels.find((label) => label.id === id))
     .filter((label): label is TaskLabel => Boolean(label));
   const others = projects.filter((item) => !item.archived_at && item.id !== task.project_id);
-  return (
-    <PropertyList
-      label="Properties"
-      layout={layout}
-      items={[
+  return [
         {
           label: "Status",
           value: (
@@ -158,6 +161,7 @@ export function TaskProperties({
                 <PropertyButton
                   label="Status"
                   field="status"
+                  chip={chip}
                   icon={<TaskStatusMark status={task.status} bare />}
                   value={statusChoiceName(task, setup)}
                 />
@@ -179,6 +183,7 @@ export function TaskProperties({
                 <PropertyButton
                   label="Priority"
                   field="priority"
+                  chip={chip}
                   icon={<PriorityMark priority={task.priority} bare />}
                   value={taskPriorityName(task.priority)}
                 />
@@ -200,6 +205,7 @@ export function TaskProperties({
                 <PropertyButton
                   label="Assignee"
                   field="assignee"
+                  chip={chip}
                   icon={
                     <PersonOrAgentFace
                       userId={task.assignee_user_id}
@@ -285,6 +291,7 @@ export function TaskProperties({
                 <PropertyButton
                   label="Due date"
                   field="due"
+                  chip={chip}
                   icon={<CalendarDays />}
                   value={task.due_on ? dueWords(task.due_on, !taskIsOpen(task)) : "Set due date"}
                 />
@@ -358,7 +365,36 @@ export function TaskProperties({
             />
           ),
         },
-      ]}
+  ];
+}
+
+export function TaskProperties({
+  layout = "rail",
+  ...args
+}: TaskPropertyArgs & { layout?: "side" | "stacked" | "rail" }) {
+  return <PropertyList label="Properties" layout={layout} items={propertyItems(args, false)} />;
+}
+
+export function TaskChips(args: TaskPropertyArgs) {
+  return (
+    <div role="group" aria-label="Properties" className="grid grid-cols-2 gap-2">
+      {propertyItems(args, true)
+        .filter((item) => chipLabels.includes(item.label))
+        .map((item) => (
+          <div key={item.label} className="flex min-w-0 [&>*]:w-full [&>*]:min-w-0">
+            {item.value}
+          </div>
+        ))}
+    </div>
+  );
+}
+
+export function TaskDetails(args: TaskPropertyArgs) {
+  return (
+    <PropertyList
+      label="Details"
+      layout="grouped"
+      items={propertyItems(args, true).filter((item) => !chipLabels.includes(item.label))}
     />
   );
 }

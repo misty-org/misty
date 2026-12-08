@@ -1,56 +1,32 @@
 import { describe, expect, it } from "vitest";
-import type { ListingEntry, McpEntry, PluginEntry } from "@/native/registry";
-import { facetMatches } from "./ExploreKinds";
-import { rankText, sorted, wordsMatch } from "./explore_index";
+import { matching, sortedApps, wordsMatch } from "./explore_index";
+import { pageOf } from "./explore_view";
 
-const entry = (id: string, name: string, maker: string, rank?: number): ListingEntry => ({
-  id,
-  name,
-  maker,
-  rank,
-  description: "",
-  category: "development",
-});
+const app = (name: string, maker: string) => ({ name, maker });
 
 describe("explore index helpers", () => {
-  it("orders by rank, then name, maker or name alone", () => {
-    const items = [
-      entry("b", "Beta", "zed", 5),
-      entry("a", "Alpha", "amy", 50),
-      entry("c", "Gamma", "amy", 5),
-    ];
-    expect(sorted(items, "popular").map((one) => one.id)).toEqual(["a", "b", "c"]);
-    expect(sorted(items, "name").map((one) => one.id)).toEqual(["a", "b", "c"]);
-    expect(sorted(items, "maker").map((one) => one.id)).toEqual(["a", "c", "b"]);
+  it("orders apps by name or maker, and keeps the registry's order by default", () => {
+    const items = [app("Beta", "zed"), app("Alpha", "amy"), app("Gamma", "amy")];
+    const names = (sort: "popular" | "name" | "maker") =>
+      sortedApps(items, sort).map((one) => one.name);
+    expect(names("popular")).toEqual(["Beta", "Alpha", "Gamma"]);
+    expect(names("name")).toEqual(["Alpha", "Beta", "Gamma"]);
+    expect(names("maker")).toEqual(["Alpha", "Gamma", "Beta"]);
   });
 
   it("matches every word of a search, in any field", () => {
     expect(wordsMatch("pdf merge", "PDF tools", "Merge files")).toBe(true);
     expect(wordsMatch("pdf video", "PDF tools", "Merge files")).toBe(false);
     expect(wordsMatch("  ", "anything")).toBe(true);
+    const apps = [app("Krita", "KDE"), app("Penpot", "Kaleidos")];
+    expect(matching(apps, "kde", (one) => [one.maker])).toEqual([app("Krita", "KDE")]);
   });
 
-  it("shows stars the way the App Store shows counts", () => {
-    expect(rankText(undefined)).toBe("");
-    expect(rankText(950)).toBe("950");
-    expect(rankText(1500)).toBe("1.5k");
-    expect(rankText(119404)).toBe("119k");
-  });
-
-  it("filters plugins by what they add and MCP servers by how they connect", () => {
-    const plugin = {
-      ...entry("p", "P", "m"),
-      includes: { skills: 2, agents: 0, commands: 0, hooks: true, mcp: false },
-    } as PluginEntry;
-    expect(facetMatches("plugins", plugin, "skills")).toBe(true);
-    expect(facetMatches("plugins", plugin, "agents")).toBe(false);
-    expect(facetMatches("plugins", plugin, "hooks")).toBe(true);
-    const hosted = {
-      ...entry("m", "M", "m"),
-      remote: { url: "https://mcp.example.com" },
-    } as McpEntry;
-    expect(facetMatches("mcps", hosted, "remote")).toBe(true);
-    expect(facetMatches("mcps", hosted, "package")).toBe(false);
-    expect(facetMatches("skills", entry("s", "S", "m"), "all")).toBe(true);
+  it("opens the apps for any old tab, and Installed for its own", () => {
+    expect(pageOf(null)).toBe("apps");
+    expect(pageOf("skills")).toBe("apps");
+    expect(pageOf("engines")).toBe("apps");
+    expect(pageOf("updates")).toBe("mine");
+    expect(pageOf("mine")).toBe("mine");
   });
 });

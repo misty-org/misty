@@ -146,7 +146,7 @@ export const artifactsAPI = {
   },
   rename: (spaceId: string, id: string, name: string) =>
     native<Artifact>("project_artifact_rename", { spaceId, artifactId: id, name }),
-  remove: (spaceId: string, id: string) => request(artifactPath(spaceId, id), { method: "DELETE" }),
+  remove: (spaceId: string, id: string) => request<void>(artifactPath(spaceId, id), { method: "DELETE" }),
   versions: (spaceId: string, id: string) =>
     request<{ versions: ArtifactVersion[] }>(`${artifactPath(spaceId, id)}/versions`).then(
       (answer) => answer.versions,

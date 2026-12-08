@@ -45,26 +45,6 @@ export interface FileIndexEntry {
   isDir: boolean;
 }
 
-export interface RepositorySummary {
-  path: string;
-  branch: string;
-  changed: number;
-  untracked: number;
-}
-
-export type FileTreeColor = "modified" | "untracked" | "repository";
-
-interface GitTreeLevel {
-  path: string;
-  files: string[];
-  directories: string[];
-}
-
-interface GitTreeStatus {
-  repositories: RepositorySummary[];
-  fileColors: Record<string, Record<string, FileTreeColor>>;
-}
-
 const account = () => agentAccountId();
 
 export function imageFileUrl(path: string, version?: number): string {
@@ -103,8 +83,6 @@ export const filesAPI = {
     invoke<FileIndexEntry[]>("project_file_index", { account: account(), path }),
   htmlPreview: (path: string) =>
     invoke<string>("project_html_preview_open", { account: account(), path }),
-  gitTreeStatus: (levels: GitTreeLevel[]) =>
-    invoke<GitTreeStatus>("project_git_tree_status", { account: account(), levels }),
   reveal: (path: string) => invoke<void>("project_reveal", { account: account(), path }),
   openInBrowser: (path: string) =>
     invoke<void>("project_open_in_browser", { account: account(), path }),

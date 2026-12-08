@@ -31,8 +31,8 @@ export function serve(routes: Record<string, Answer>): Call[] {
   return calls;
 }
 
-export const WORK = { id: "s1", name: "Work", is_default: false, is_shared: true, role: "member" };
-export const HOME = { id: "s0", name: "Home", is_default: true, is_shared: false, role: "owner" };
+export const WORK = { id: "s1", name: "Work", is_shared: true, role: "member" };
+export const HOME = { id: "s0", name: "Home", is_shared: false, role: "owner" };
 export const SPACES = { "GET /spaces": { spaces: [WORK, HOME] } };
 
 export const call = (

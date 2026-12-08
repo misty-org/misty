@@ -138,9 +138,6 @@ async fn run_agy(context: &Context, args: &[String]) -> Result<String, String> {
     let mut command = crate::engines::command_for_binary(&bin);
     command.args(args);
     command.current_dir(context.folder.clone().unwrap_or_else(std::env::temp_dir));
-    for (key, value) in crate::engine_config::engine_env::env_for("agy").unwrap_or_default() {
-        command.env(key, value);
-    }
     command.stdin(std::process::Stdio::null());
     command.kill_on_drop(true);
     let output = tokio::time::timeout(LOCAL_TIMEOUT, command.output())

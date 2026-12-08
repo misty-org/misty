@@ -6,7 +6,6 @@ import {
   Field,
   Input,
   ListRow,
-  ListRowSkeleton,
   MenuItem,
   Text,
   useConfirmDelete,
@@ -70,9 +69,6 @@ export function RowsSection() {
             <ListRow label="Disabled row" disabled state={{ kind: "none" }} />
           </div>
         </div>
-      </GalleryRow>
-      <GalleryRow label="ListRowSkeleton">
-        <ListRowSkeleton label="Loading chats" rows={4} state className="w-72" />
       </GalleryRow>
       <GalleryRow label="EmptyState">
         <GalleryPane>

@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { useContextPanel } from "@/features/agents/context-panel/context_panel_store";
+import { useSidePanel } from "@/features/agents/context-panel/side_panel_store";
 
 export interface OpenBrowserLog {
   runId: string;
@@ -14,7 +14,7 @@ interface BrowserLogState {
 export const useBrowserLog = create<BrowserLogState>(() => ({ chats: {} }));
 
 export function openBrowserLog(conversationId: string, runId: string, callId?: string) {
-  useContextPanel.getState().close();
+  useSidePanel.getState().open("browser");
   useBrowserLog.setState((state) => ({
     chats: { ...state.chats, [conversationId]: { runId, callId, openedAt: Date.now() } },
   }));

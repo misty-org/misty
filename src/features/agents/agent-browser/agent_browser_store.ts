@@ -185,23 +185,6 @@ export function addPersonView(conversationId: string, tab: AgentBrowserTab) {
   }));
 }
 
-export function moveBrowserChat(from: string, to: string) {
-  set((state) => {
-    const chat = state.chats[from];
-    if (!chat || state.chats[to]) return state;
-    const rename = (id: string) => (id === `person-${from}` ? `person-${to}` : id);
-    const chats = { ...state.chats };
-    delete chats[from];
-    chats[to] = {
-      ...chat,
-      conversationId: to,
-      views: chat.views.map((view) => ({ ...view, id: rename(view.id) })),
-      shownView: rename(chat.shownView),
-    };
-    return { chats };
-  });
-}
-
 export const isBrowserOpen = (chat: AgentBrowserChat | undefined) =>
   Boolean(chat?.expanded && !chat.hidden && chat.views.length);
 

@@ -65,7 +65,6 @@ pub mod browser {
     pub const BACKGROUND: &str = include_str!("../js/browser/background.js");
     pub const CARET: &str = include_str!("../js/browser/caret.js");
     pub const CONTEXT_MENU: &str = include_str!("../js/browser/context_menu.js");
-    pub const FIND: &str = include_str!("../js/browser/find.js");
     pub const FULLSCREEN: &str = include_str!("../js/browser/fullscreen.js");
     pub const INSPECTION_CLICK: &str = include_str!("../js/browser/inspection_click.js");
     pub const INSPECTION_INTERACT: &str = include_str!("../js/browser/inspection_interact.js");
@@ -73,7 +72,6 @@ pub mod browser {
     pub const INSPECTION_TYPE: &str = include_str!("../js/browser/inspection_type.js");
     pub const INSPECTION_UPLOAD: &str = include_str!("../js/browser/inspection_upload.js");
     pub const PAGE_MEDIA: &str = include_str!("../js/browser/page_media.js");
-    pub const PAGE_PICKER: &str = include_str!("../js/browser/page_picker.js");
     pub const SEMANTIC_SNAPSHOT: &str = include_str!("../js/browser/semantic_snapshot.js");
     pub const STATUS: &str = include_str!("../js/browser/status.js");
     pub const VIEWPORT: &str = include_str!("../js/browser/viewport.js");

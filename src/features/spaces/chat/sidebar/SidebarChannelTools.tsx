@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, BellOff, Settings, Trash2, UserPlus } from "lucide-react";
+import { BellOff, Settings, ShieldCheck, Trash2, UserPlus } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import {
   ConfirmDeleteDialog,
@@ -20,9 +20,9 @@ import {
 } from "@/features/spaces/components/space-row/SpaceDialogs";
 import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
 import { spaceCan } from "@/features/spaces/roles/use_space_roles";
+import { useRolesView } from "@/features/spaces/settings/roles_view_store";
 import { CreateEditConversationDialog } from "./CreateEditConversationDialog";
 import { conversationName } from "./conversation_groups";
-import { channelLayout, moveTargets } from "./channel_layout";
 import { useSpaceConversations } from "./use_space_conversations";
 
 function useChannelRights(spaceId: string) {
@@ -45,42 +45,18 @@ export function ChannelRowMenu(props: {
 }) {
   const { user } = useAuth();
   const rights = useChannelRights(props.spaceId);
-  const { conversations, categories, upsert, remove, reload } = useSpaceConversations(
-    props.spaceId,
-  );
+  const { upsert, remove } = useSpaceConversations(props.spaceId);
   const [dialog, setDialog] = useState<SpaceDialog>(null);
   const [editing, setEditing] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const conversation = props.conversation;
   const canEdit = Boolean(conversation) && rights.manage;
-  const text = !conversation?.voice;
+  const text = conversation?.kind !== "voice";
   const mute = useMuted(
     props.spaceId,
     chatMuteId(props.spaceId, conversation?.id ?? ""),
     "this channel",
   );
-  const layout = channelLayout(conversations, categories);
-  const group = conversation
-    ? ([layout.loose, ...layout.categories.map((item) => item.channels)].find((channels) =>
-        channels.some((item) => item.id === conversation.id),
-      ) ?? [])
-    : [];
-  const moves = conversation && canEdit ? moveTargets(group, conversation.id) : null;
-  const move = (afterId: string | null) => {
-    if (!conversation) return;
-    void spacesAPI
-      .placeConversation(
-        props.spaceId,
-        conversation.id,
-        group === layout.loose ? null : (conversation.category_id ?? null),
-        afterId,
-      )
-      .then((saved) => {
-        upsert(saved);
-        return reload();
-      })
-      .catch(() => notify({ message: "The channel couldn't be moved. Try again.", tone: "error" }));
-  };
   if (!rights.invite && !canEdit && !text) return <>{props.children}</>;
   return (
     <>
@@ -105,11 +81,17 @@ export function ChannelRowMenu(props: {
             <>
               <MenuSeparator />
               <MenuItem icon={Settings} label="Edit channel" onSelect={() => setEditing(true)} />
-              {moves?.up !== undefined ? (
-                <MenuItem icon={ArrowUp} label="Move up" onSelect={() => move(moves.up!)} />
-              ) : null}
-              {moves?.down !== undefined ? (
-                <MenuItem icon={ArrowDown} label="Move down" onSelect={() => move(moves.down!)} />
+              {conversation && conversation.kind !== "agent" ? (
+                <MenuItem
+                  icon={ShieldCheck}
+                  label="Channel access"
+                  onSelect={() => {
+                    useRolesView
+                      .getState()
+                      .show(props.spaceId, { kind: "channel", id: conversation.id });
+                    setDialog("roles");
+                  }}
+                />
               ) : null}
               <MenuSeparator />
               <MenuItem
@@ -123,12 +105,7 @@ export function ChannelRowMenu(props: {
         </ContextMenuContent>
       </ContextMenu>
       {rights.space ? (
-        <SpaceDialogs
-          space={rights.space}
-          open={dialog}
-          onOpen={setDialog}
-          onClose={() => setDialog(null)}
-        />
+        <SpaceDialogs space={rights.space} open={dialog} onClose={() => setDialog(null)} />
       ) : null}
       {conversation && canEdit ? (
         <>

@@ -1,6 +1,4 @@
 import { useEffect, useMemo } from "react";
-import { create } from "zustand";
-import { spacesAPI } from "@/features/spaces/api/api";
 import type {
   Space,
   SpaceMember,
@@ -8,34 +6,9 @@ import type {
   SpaceRoleDef,
 } from "@/features/spaces/api/dto/entities";
 import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
+import { useSpaceRolesStore } from "./space_roles_store";
 
-interface SpaceRolesState {
-  bySpace: Record<string, SpaceRoleDef[]>;
-  load(spaceId: string): Promise<void>;
-  set(spaceId: string, roles: SpaceRoleDef[]): void;
-}
-
-const byPosition = (roles: SpaceRoleDef[]) =>
-  [...roles].sort((left, right) => right.position - left.position);
-
-const reads = new Map<string, Promise<void>>();
-
-export const useSpaceRolesStore = create<SpaceRolesState>((set, get) => ({
-  bySpace: {},
-  load(spaceId) {
-    const running = reads.get(spaceId);
-    if (running) return running;
-    const read = Promise.resolve()
-      .then(() => spacesAPI.roles(spaceId))
-      .then((roles) => get().set(spaceId, roles))
-      .finally(() => reads.delete(spaceId));
-    reads.set(spaceId, read);
-    return read;
-  },
-  set(spaceId, roles) {
-    set((state) => ({ bySpace: { ...state.bySpace, [spaceId]: byPosition(roles) } }));
-  },
-}));
+export { useSpaceRolesStore };
 
 export function useSpaceRoles(spaceId: string): SpaceRoleDef[] | undefined {
   const roles = useSpaceRolesStore((state) => state.bySpace[spaceId]);
@@ -52,7 +25,13 @@ export function useSpaceRoles(spaceId: string): SpaceRoleDef[] | undefined {
 const memberDefaults: SpacePermission[] = [
   "messages.read",
   "messages.write",
+  "messages.react",
+  "threads.create",
   "attachments.upload",
+  "voice.connect",
+  "voice.speak",
+  "voice.video",
+  "voice.screen",
   "storage.view_own_usage",
   "ask.run",
   "space.leave",

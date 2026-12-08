@@ -16,11 +16,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { spaceChatPath } from "./chat_route";
 import { DeleteMessageDialog } from "./components/ChatMessages";
-import {
-  conversationName,
-  isGroupDirectMessage,
-  isPrivateChannel,
-} from "./sidebar/conversation_groups";
+import { conversationName, isPrivateChannel } from "./sidebar/conversation_groups";
 import { SpaceChatThread } from "./components/SpaceChatThread";
 import { useChatScrollRestoration } from "./hooks/use_chat_scroll_restoration";
 import { useChatSuggestions } from "./hooks/use_chat_suggestions";
@@ -28,6 +24,7 @@ import { useComposerInput } from "./hooks/use_composer_input";
 import { useMessageDeleteTarget } from "./hooks/use_message_delete_target";
 import { useMessageEditing } from "./hooks/use_message_editing";
 import { useSpaceChatScope, useSpaceChatStore } from "./hooks/use_space_chat_data";
+import { withoutBlocked } from "@/features/spaces/members/blocks";
 import { useSpaceChatMessageActions } from "./hooks/use_space_chat_message_actions";
 import { useSpaceChatAccess } from "./hooks/use_space_chat_access";
 import { useSpaceChatTyping } from "./hooks/use_space_chat_typing";
@@ -36,7 +33,7 @@ import { useSpaceConversationChat } from "./hooks/use_space_conversation_chat";
 import { useSpaceChatAiAdapter } from "./hooks/use_space_chat_ai_adapter";
 import { useChatReadReceipts } from "./hooks/use_chat_read_receipts";
 import { ConversationLoadState, ConversationUnavailable } from "./components/ConversationStates";
-import { useBringMentionedAgents, useMentionableAgents } from "./own_agents";
+import { useMentionableAgents } from "./own_agents";
 import { ChatThreadColumn, ChatThreadHeader } from "./components/ChatThreadColumn";
 import { usePinnedMessagesSync } from "./components/ChatPinnedList";
 import { chatSideColumn, threadsColumn } from "./ChatSideColumn";
@@ -54,7 +51,6 @@ export function SpaceChat({
   onCloseSearch,
   actions: barActions,
   search: barEnd,
-  dm,
   stage,
   header: panelHeader,
 }: {
@@ -68,16 +64,6 @@ export function SpaceChat({
   onCloseSearch?: () => void;
   actions?: ReadonlyArray<ActionBarItem>;
   search?: ReactNode;
-  dm?: {
-    name: string;
-    group: boolean;
-    readOnly: boolean;
-    face?: ReactNode;
-    welcome?: ReactNode;
-    members?: ReactNode;
-    notice?: ReactNode;
-    footer?: ReactNode;
-  };
   stage?: ReactNode;
   header?: ReactNode;
 }) {
@@ -133,9 +119,7 @@ export function SpaceChat({
   const preferences = useChatSidebarPreferences((state) => state.value);
   const membersShown = !preferences.hideMembers;
   const conversation = scope.activeConversation;
-  const isDirect = Boolean(dm) || conversation?.kind === "dm";
-  const channelName =
-    dm?.name ?? (conversation ? conversationName(conversation, user?.id) : "everyone");
+  const channelName = conversation ? conversationName(conversation, user?.id) : "everyone";
   const defaultRoleId = roles?.find((role) => role.is_default)?.id;
   const privateChannel = Boolean(conversation && isPrivateChannel(conversation, defaultRoleId));
   const canManageMessages = conversation?.permissions
@@ -143,10 +127,7 @@ export function SpaceChat({
       spaceCan(space, "administrator") ||
       space?.role === "owner"
     : spaceCan(space, "messages.manage");
-  useWorkspaceViewTitle(
-    dm ? undefined : workspaceTabId,
-    isDirect ? `@${channelName}` : `#${channelName}`,
-  );
+  useWorkspaceViewTitle(workspaceTabId, channelName);
   const firstUnreadId = useFirstUnreadId({
     spaceId,
     conversationId,
@@ -157,19 +138,7 @@ export function SpaceChat({
   });
   const draft = useSpaceChatDraft(spaceId, conversationId);
   const editing = useMessageEditing();
-  const groupConversationId =
-    conversation && isGroupDirectMessage(conversation, user?.id) ? conversationId : "";
-  const agents = useMentionableAgents(
-    user?.id,
-    spaceId,
-    groupConversationId ? conversation : undefined,
-  );
-  const bringMentionedAgents = useBringMentionedAgents(
-    spaceId,
-    agents,
-    groupConversationId,
-    user?.id,
-  );
+  const agents = useMentionableAgents(user?.id, spaceId);
   const threadState = useSpaceThread({
     spaceId,
     conversationId,
@@ -178,7 +147,6 @@ export function SpaceChat({
     members: scope.members,
     agents,
     roles: mentionableRoles,
-    beforeSend: bringMentionedAgents,
   });
   const suggestions = useChatSuggestions({
     spaceId,
@@ -221,7 +189,6 @@ export function SpaceChat({
     members: scope.members,
     agents,
     roles: mentionableRoles,
-    beforeSend: bringMentionedAgents,
     draft,
     editing,
     setGroupMessages: conversationChat.setMessages,
@@ -301,7 +268,7 @@ export function SpaceChat({
     conversations: conversationChat.conversations,
     currentUserId: user?.id,
     memberColors,
-    dm: Boolean(dm),
+    blocked: scope.blocked,
     onClose: onCloseSearch,
   });
   useChatReadReceipts({
@@ -328,7 +295,7 @@ export function SpaceChat({
         onBack={() => (onBack ? onBack() : navigate(spaceChatPath(spaceId), { replace: true }))}
       />,
     );
-  const shownName = isDirect ? `@${channelName}` : `#${channelName}`;
+  const shownName = `#${channelName}`;
   const threadColumn: FramedPageColumn | null = threadRootId
     ? {
         id: "thread",
@@ -341,7 +308,7 @@ export function SpaceChat({
             spaceId={spaceId}
             threadId={threadRootId}
             root={scope.messages.find((message) => message.id === threadRootId) ?? threadSnapshot}
-            replies={threadState.replies}
+            replies={withoutBlocked(threadState.replies, scope.blocked)}
             loading={threadState.loading}
             loadingOlder={threadState.loadingOlder}
             hasOlder={threadState.hasOlder}
@@ -365,8 +332,7 @@ export function SpaceChat({
       : null;
   const chat = (
     <div ref={chatRootRef} className="flex min-h-0 min-w-0 flex-1 flex-col">
-      {dm?.notice ?? null}
-      {!conversationId && !dm ? (
+      {!conversationId ? (
         <SpaceSetupCards
           spaceId={spaceId}
           isOwner={access.isOwner}
@@ -397,8 +363,7 @@ export function SpaceChat({
           myRoleIds={myRoleIds}
           canManageMessages={canManageMessages}
           firstUnreadId={firstUnreadId}
-          channel={isDirect ? undefined : { name: channelName, private: privateChannel }}
-          welcome={dm?.welcome}
+          channel={{ name: channelName, private: privateChannel }}
           onOpenPicker={openPicker}
           onBeginMention={input.beginMention}
           onReply={(id) => {
@@ -413,43 +378,33 @@ export function SpaceChat({
         />
       </div>
 
-      {dm?.readOnly ? (
-        (dm.footer ?? null)
-      ) : (
-        <SpaceChatComposer
-          spaceId={spaceId}
-          canWrite={access.canWriteMessages}
-          isConversation={Boolean(conversationId)}
-          draft={draft}
-          suggestions={suggestions}
-          input={input}
-          typing={typing}
-          messages={scope.messages}
-          pickerOpen={pickerOpen}
-          pickerSource={pickerSource}
-          onOpenPicker={openPicker}
-          onClosePicker={() => setPickerOpen(false)}
-          onSubmit={(event) => void actions.submit(event)}
-          onEditLast={() => {
-            const mine = [...scope.messages]
-              .reverse()
-              .find(
-                (message) =>
-                  message.sender_kind === "person" &&
-                  message.sender_user_id === user?.id &&
-                  !message.local_delivery_state,
-              );
-            if (mine) editing.begin(mine);
-          }}
-          placeholder={
-            dm?.group
-              ? `Message ${channelName}`
-              : isDirect
-                ? `Message @${channelName}`
-                : `Message #${channelName}`
-          }
-        />
-      )}
+      <SpaceChatComposer
+        spaceId={spaceId}
+        canWrite={access.canWriteMessages}
+        isConversation={Boolean(conversationId)}
+        draft={draft}
+        suggestions={suggestions}
+        input={input}
+        typing={typing}
+        messages={scope.messages}
+        pickerOpen={pickerOpen}
+        pickerSource={pickerSource}
+        onOpenPicker={openPicker}
+        onClosePicker={() => setPickerOpen(false)}
+        onSubmit={(event) => void actions.submit(event)}
+        onEditLast={() => {
+          const mine = [...scope.messages]
+            .reverse()
+            .find(
+              (message) =>
+                message.sender_kind === "person" &&
+                message.sender_user_id === user?.id &&
+                !message.local_delivery_state,
+            );
+          if (mine) editing.begin(mine);
+        }}
+        placeholder={`Message #${channelName}`}
+      />
 
       <DeleteMessageDialog
         open={Boolean(messageToDelete)}
@@ -482,23 +437,14 @@ export function SpaceChat({
     space,
     conversation,
     currentUserId: user?.id,
-    restricted: isDirect || privateChannel,
+    restricted: privateChannel,
     membersShown,
-    dm,
     search: { open: Boolean(searchedText), header: search.header, content: search.content },
     thread: threadColumn,
     pinnedOpen,
   });
   const header = (
-    <SpaceChatHeader
-      direct={isDirect}
-      face={dm?.face}
-      group={dm ? dm.group : Boolean(conversation && isGroupDirectMessage(conversation, user?.id))}
-      locked={privateChannel}
-      name={dm?.name ?? channelName}
-      actions={barActions}
-      end={barEnd}
-    />
+    <SpaceChatHeader locked={privateChannel} name={channelName} actions={barActions} end={barEnd} />
   );
   return (
     <FramedPage toolbar={header} end={side} autoSaveId="space-chat">

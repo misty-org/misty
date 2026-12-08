@@ -2,7 +2,7 @@ use std::os::unix::fs::symlink;
 use std::path::{Path, PathBuf};
 
 use super::*;
-use crate::agents::file_grants::{Caps, Grant, GrantKind};
+use crate::agents::file_grants::{Caps, Grant};
 
 struct Lent {
     _dir: tempfile::TempDir,
@@ -33,10 +33,8 @@ fn grant(root: &Path) -> Grant {
         agent_id: "scout".into(),
         root: root.to_path_buf(),
         caps: Caps::ReadWrite,
-        kind: GrantKind::Task,
         label: String::new(),
         created_at: 0,
-        expires_at: i64::MAX,
         revoked_at: None,
     }
 }

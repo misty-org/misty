@@ -84,6 +84,7 @@ pub fn new_slot() -> String {
     hex::encode(bytes)
 }
 
+#[allow(clippy::too_many_arguments)]
 pub fn seal_file(key: &ProjectKey, project: &str, agent: &str, person: &str, slot: &str, topic: &str, content: &str, person_name: &str) -> Result<Vec<u8>, String> {
     let plain = serde_json::to_vec(&Plain { topic: topic.into(), content: content.into(), person_name: person_name.into() })
         .map_err(|error| error.to_string())?;
@@ -139,6 +140,7 @@ pub async fn list(project: &str, agent: &str) -> Result<Vec<OpenedFile>, String>
         .collect())
 }
 
+#[allow(clippy::too_many_arguments)]
 pub async fn put(project: &str, agent: &str, person: &str, slot: &str, topic: &str, content: &str, person_name: &str, base_version: i64) -> Result<(), MemoryError> {
     let server = crate::server_api::active().map_err(|error| MemoryError::Failed(error.to_string()))?;
     let keys = keys_for(project).await.map_err(MemoryError::Failed)?;
@@ -240,6 +242,41 @@ pub async fn project_memory_save(
         Err(MemoryError::Stale) => Err("Someone else changed this memory at the same moment. Open it again.".into()),
         Err(MemoryError::Failed(message)) => Err(message),
     }
+}
+
+#[tauri::command]
+pub async fn project_memory_delete(
+    webview: tauri::Webview,
+    project_id: String,
+    agent_id: Option<String>,
+    person: String,
+    slot: String,
+    version: i64,
+) -> Result<(), String> {
+    person_window(&webview)?;
+    let agent = agent_id.unwrap_or_default();
+    let good_slot = slot.len() == 64 && slot.chars().all(|c| c.is_ascii_hexdigit() && !c.is_ascii_uppercase());
+    if project_id.is_empty() || !safe(&project_id) || !safe(&agent) || person.is_empty() || !safe(&person) || !good_slot {
+        return Err("That memory isn't available.".into());
+    }
+    match remove(&project_id, &agent, &person, &slot, version).await {
+        Ok(()) => Ok(()),
+        Err(MemoryError::Stale) => Err("Someone else changed this memory at the same moment. Open it again.".into()),
+        Err(MemoryError::Failed(message)) => Err(message),
+    }
+}
+
+#[tauri::command]
+pub async fn project_memory_start(
+    webview: tauri::Webview,
+    state: tauri::State<'_, crate::app::runtime::MistyRuntime>,
+    project_id: String,
+    agent_id: Option<String>,
+    person_name: String,
+) -> Result<bool, String> {
+    person_window(&webview)?;
+    let agent = agent_id.unwrap_or_default();
+    crate::engines::agent_memory::start(state.environment.store(), &project_id, &agent, &person_name).await
 }
 
 #[cfg(test)]

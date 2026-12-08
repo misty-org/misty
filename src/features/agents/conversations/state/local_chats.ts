@@ -245,38 +245,3 @@ export const localChats = {
     put(account, "folder", folder.id, folder),
   deleteFolder: (account: string, id: string) => remove(account, "folder", id),
 };
-
-const historyTurnLimit = 120;
-const historyCharacterLimit = 400_000;
-
-export function historyTurns(
-  conversation: GlobalAiConversation | undefined,
-): { invocation_id?: string; prompt: string; reply?: string; created_at: string }[] {
-  if (!conversation) return [];
-  const turns: { invocation_id?: string; prompt: string; reply?: string; created_at: string }[] =
-    [];
-  const messages = conversation.messages;
-  for (let index = 0; index < messages.length; index++) {
-    const message = messages[index]!;
-    if (message.role !== "user" || message.source === "continuation") continue;
-    const reply = messages[index + 1]?.role === "assistant" ? messages[index + 1] : undefined;
-    if (!message.content.trim()) continue;
-    if (reply && (reply.state === "pending" || reply.state === "streaming")) continue;
-    turns.push({
-      invocation_id: reply?.invocationId,
-      prompt: message.content,
-      reply: reply?.content || undefined,
-      created_at: message.createdAt,
-    });
-  }
-  const recent = turns.slice(-historyTurnLimit);
-  let size = 0;
-  let start = recent.length;
-  while (start > 0) {
-    const turn = recent[start - 1]!;
-    size += turn.prompt.length + (turn.reply?.length ?? 0);
-    if (size > historyCharacterLimit) break;
-    start--;
-  }
-  return recent.slice(start);
-}

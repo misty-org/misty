@@ -16,6 +16,7 @@ import type { ClosedWorkspaceItem } from "./closed_workspace_items";
 import { currentWindowId } from "@/features/app-windows/profiles/profile_window";
 import { browserWorkspaceStoreVersion } from "@/features/app-windows/recovery/workspace_recovery_storage";
 import type { AsideWorkspace } from "./workspace_sides";
+import { isLegacyPersonalSide } from "./space_window";
 
 const knownLayout = (layout: WorkspaceLayout) =>
   normalizeWorkspaceLayout(withKnownWorkspaceViews(layout));
@@ -44,7 +45,10 @@ function knownClosedItems(value: unknown): ClosedWorkspaceItem[] {
 }
 
 const knownSideKey = (value: unknown): value is string =>
-  typeof value === "string" && /^[A-Za-z0-9_-]{1,100}$/.test(value);
+  typeof value === "string" &&
+  /^[A-Za-z0-9_-]{1,100}$/.test(value) &&
+  value !== "spaces" &&
+  !isLegacyPersonalSide(value);
 
 function knownAsides(value: unknown): Record<string, AsideWorkspace> | undefined {
   if (!value || typeof value !== "object") return undefined;
@@ -53,11 +57,6 @@ function knownAsides(value: unknown): Record<string, AsideWorkspace> | undefined
     return known ? [[key, known] as const] : [];
   });
   return asides.length ? Object.fromEntries(asides) : undefined;
-}
-
-function legacyAsides(state: { side?: unknown; aside?: unknown }) {
-  const aside = state.side === "spaces" ? knownAside(state.aside) : undefined;
-  return aside ? { personal: aside } : undefined;
 }
 
 function knownAside(value: unknown): AsideWorkspace | undefined {
@@ -83,15 +82,17 @@ export function migrateWorkspaceStore(persisted: unknown, version: number): Work
     };
     return fresh as WorkspaceStore;
   }
+  const legacyLayout = state.side === "spaces" || isLegacyPersonalSide(state.side);
   return {
     ...state,
-    layout: knownLayout(state.layout ?? initialWorkspaceLayout()),
+    layout: knownLayout(
+      legacyLayout ? initialWorkspaceLayout() : (state.layout ?? initialWorkspaceLayout()),
+    ),
+    lastUsedViewByGroup: legacyLayout ? {} : state.lastUsedViewByGroup,
     activeWindowId: currentWindowId(),
-    closedItems: knownClosedItems(state.closedItems),
-    side: state.side === "spaces" ? undefined : knownSideKey(state.side) ? state.side : undefined,
-    asides: knownSideKey(state.side)
-      ? (knownAsides(state.asides) ?? legacyAsides(state as { side?: unknown; aside?: unknown }))
-      : undefined,
+    closedItems: legacyLayout ? [] : knownClosedItems(state.closedItems),
+    side: knownSideKey(state.side) ? state.side : undefined,
+    asides: knownAsides(state.asides),
   } as WorkspaceStore;
 }
 

@@ -5,19 +5,11 @@ use std::pin::Pin;
 use std::sync::OnceLock;
 use std::time::Duration;
 
-use serde::Deserialize;
 use serde_json::Value;
 
 use crate::engine_support::settings::AppSettings;
 
 pub type Pending<T> = Pin<Box<dyn Future<Output = T> + Send>>;
-
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
-pub struct BundleFile {
-    pub url: String,
-    pub sha256: String,
-    pub size: u64,
-}
 
 pub enum AppServerError {
     NotInstalled,
@@ -28,7 +20,6 @@ pub enum AppServerError {
 pub struct Host {
     pub version: &'static str,
     pub is_person_window: fn(&str) -> bool,
-    pub read_picked: fn(&Path) -> Result<Vec<u8>, String>,
     pub find_program: fn(&str) -> Option<PathBuf>,
     pub search_path: fn() -> OsString,
     pub command_for: fn(&Path) -> tokio::process::Command,
@@ -36,8 +27,6 @@ pub struct Host {
     pub installed: fn(&str) -> bool,
     pub engine_busy: fn(&str) -> bool,
     pub codex_home: fn() -> PathBuf,
-    pub codex_plugin_skills_dirs: fn(&Path) -> Vec<(PathBuf, &'static str)>,
-    pub unpack_bundle: fn(BundleFile) -> Pending<Result<PathBuf, String>>,
     pub codex_app_server_call: fn(
         tokio::process::Command,
         &'static str,
@@ -70,13 +59,6 @@ pub(crate) fn version() -> &'static str {
     host().version
 }
 
-pub(crate) fn person_window(webview: &tauri::Webview) -> Result<(), String> {
-    if (host().is_person_window)(webview.label()) {
-        Ok(())
-    } else {
-        Err("Only a profile's window can do this.".into())
-    }
-}
 
 #[cfg(test)]
 #[allow(clippy::disallowed_methods, clippy::disallowed_types)]
@@ -103,32 +85,9 @@ mod tests {
             .join(default_dir)
     }
 
-    fn plugin_skills_dirs(codex_home: &Path) -> Vec<(PathBuf, &'static str)> {
-        let mut out = Vec::new();
-        let mut stack = vec![(codex_home.join("plugins").join("cache"), 0usize)];
-        while let Some((dir, depth)) = stack.pop() {
-            let Ok(entries) = std::fs::read_dir(&dir) else {
-                continue;
-            };
-            for path in entries.flatten().map(|entry| entry.path()) {
-                if !path.is_dir() {
-                    continue;
-                }
-                if path.file_name().is_some_and(|name| name == "skills") {
-                    out.push((path, "plugin"));
-                } else if depth < 8 {
-                    stack.push((path, depth + 1));
-                }
-            }
-        }
-        out.sort();
-        out
-    }
-
     pub(super) static BARE: Host = Host {
         version: "0.0.0-test",
         is_person_window,
-        read_picked: |path| std::fs::read(path).map_err(|error| error.to_string()),
         find_program: |name| which::which(name).ok(),
         search_path: || std::env::var_os("PATH").unwrap_or_default(),
         command_for: |path| tokio::process::Command::new(path),
@@ -136,8 +95,6 @@ mod tests {
         installed: |_| false,
         engine_busy: |_| false,
         codex_home: || home("CODEX_HOME", ".codex"),
-        codex_plugin_skills_dirs: plugin_skills_dirs,
-        unpack_bundle: |_| Box::pin(async { Err("No registry in tests.".to_string()) }),
         codex_app_server_call: |_, _, _| Box::pin(async { Err(AppServerError::NotInstalled) }),
     };
 }

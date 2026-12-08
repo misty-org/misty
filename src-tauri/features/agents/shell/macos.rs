@@ -1,5 +1,5 @@
 use std::{
-    path::Path,
+    path::{Path, PathBuf},
     process::Stdio,
     sync::{atomic::AtomicBool, Arc},
     time::Duration,
@@ -48,17 +48,21 @@ const SECRET_FILES: &str = r#"
   (regex #"\.(pem|key|p12|pfx|keystore|env)$"))
 "#;
 
-fn folder_rules(writable: bool) -> String {
-    let mut rules = String::from("(allow file-read* (subpath (param \"FOLDER\")))\n");
+fn folder_rules(param: &str, writable: bool) -> String {
+    let mut rules = format!("(allow file-read* (subpath (param \"{param}\")))\n");
     if writable {
-        rules.push_str(
-            "(allow file-write* (subpath (param \"FOLDER\")))\n\
-             (deny file-write-unlink file-link file-write-xattr (subpath (param \"FOLDER\")))\n\
-             (deny file-write* (require-all (subpath (param \"FOLDER\")) (regex #\"/\\.(git|githooks|husky|envrc)(/|$)\")))\n",
-        );
+        rules.push_str(&format!(
+            "(allow file-write* (subpath (param \"{param}\")))\n\
+             (deny file-write-unlink file-link file-write-xattr (subpath (param \"{param}\")))\n\
+             (deny file-write* (require-all (subpath (param \"{param}\")) (regex #\"/\\.(git|githooks|husky|envrc)(/|$)\")))\n",
+        ));
     }
     rules
 }
+
+const TERMINAL_RULES: &str = r#"
+(allow file-read* file-write-data file-ioctl (literal (param "TTY")))
+"#;
 
 const PROC_UID_ONLY: u32 = 4;
 
@@ -133,7 +137,7 @@ fn start(
     let mut profile = BASE_PROFILE.to_owned();
     let mut defines: Vec<(&str, &Path)> = Vec::new();
     if folder.is_some() {
-        profile.push_str(&folder_rules(writable));
+        profile.push_str(&folder_rules("FOLDER", writable));
     }
     profile.push_str(SECRET_FILES);
     if let Some(root) = folder {
@@ -204,6 +208,121 @@ impl Started {
     fn end_now(self: Box<Self>) {
         daemon::Running::end(self);
     }
+}
+
+fn tty_of(master: std::os::fd::RawFd) -> Result<PathBuf, String> {
+    use std::os::unix::ffi::OsStrExt;
+    let mut name = [0 as libc::c_char; 128];
+    // SAFETY: TIOCPTYGNAME writes the slave's name, at most 128 bytes with its nul, into the buffer.
+    if unsafe { libc::ioctl(master, libc::TIOCPTYGNAME as libc::c_ulong, name.as_mut_ptr()) } != 0 {
+        return Err("The terminal could not be opened.".into());
+    }
+    // SAFETY: the kernel ended the name with a nul inside the buffer.
+    let name = unsafe { std::ffi::CStr::from_ptr(name.as_ptr()) };
+    Ok(PathBuf::from(std::ffi::OsStr::from_bytes(name.to_bytes())))
+}
+
+fn open_tty(tty: &Path) -> Result<std::fs::File, String> {
+    use std::os::fd::FromRawFd;
+    use std::os::unix::ffi::OsStrExt;
+    let path = std::ffi::CString::new(tty.as_os_str().as_bytes())
+        .map_err(|_| "The terminal could not be opened.".to_owned())?;
+    // SAFETY: the path is a nul-terminated string that lives across the call.
+    let fd = unsafe {
+        libc::open(
+            path.as_ptr(),
+            libc::O_RDWR | libc::O_NOCTTY | libc::O_CLOEXEC,
+        )
+    };
+    if fd < 0 {
+        return Err("The terminal could not be opened.".into());
+    }
+    // SAFETY: open returned a descriptor that nothing else owns.
+    Ok(unsafe { std::fs::File::from_raw_fd(fd) })
+}
+
+pub(crate) fn terminal_command(
+    workspace: &Path,
+    folders: &[(PathBuf, bool)],
+    master: std::os::fd::RawFd,
+) -> Result<std::process::Command, String> {
+    use std::os::unix::process::CommandExt;
+    let max_processes = running_processes() + EXTRA_PROCESSES;
+    let tools = tools::ready()?;
+    let tty = tty_of(master)?;
+    let slave = open_tty(&tty)?;
+    let params: Vec<String> = (0..folders.len())
+        .map(|index| format!("FOLDER{index}"))
+        .collect();
+    let mut profile = BASE_PROFILE.to_owned();
+    for (param, (_, writable)) in params.iter().zip(folders) {
+        profile.push_str(&folder_rules(param, *writable));
+    }
+    profile.push_str(TERMINAL_RULES);
+    profile.push_str(SECRET_FILES);
+    let mut defines: Vec<(&str, &Path)> = params
+        .iter()
+        .zip(folders)
+        .map(|(param, (root, _))| (param.as_str(), root.as_path()))
+        .collect();
+    defines.push(("WORKSPACE", workspace));
+    defines.push(("TOOLS", &tools.folder));
+    defines.push(("TOOL", &tools.program));
+    defines.push(("TTY", &tty));
+    let input = slave
+        .try_clone()
+        .map_err(|_| "The terminal could not be opened.".to_owned())?;
+    let output = slave
+        .try_clone()
+        .map_err(|_| "The terminal could not be opened.".to_owned())?;
+    let mut command = std::process::Command::new(sandbox::macos::SANDBOX_EXEC);
+    command
+        .args(sandbox::macos::arguments(&profile, &defines))
+        .arg(&tools.program)
+        .arg("terminal")
+        .current_dir(workspace)
+        .env_clear()
+        .env("PATH", &tools.folder)
+        .env("HOME", workspace)
+        .env("TMPDIR", workspace)
+        .stdin(input)
+        .stdout(output)
+        .stderr(slave);
+    // SAFETY: only signal, setsid, ioctl, fcntl, getrlimit and setrlimit run between fork and exec.
+    unsafe {
+        command.pre_exec(move || {
+            for signal in [
+                libc::SIGCHLD,
+                libc::SIGHUP,
+                libc::SIGINT,
+                libc::SIGQUIT,
+                libc::SIGTERM,
+                libc::SIGALRM,
+            ] {
+                libc::signal(signal, libc::SIG_DFL);
+            }
+            if libc::setsid() == -1 {
+                return Err(std::io::Error::last_os_error());
+            }
+            if libc::ioctl(0, libc::TIOCSCTTY as libc::c_ulong, 0) == -1 {
+                return Err(std::io::Error::last_os_error());
+            }
+            let mut open_limit: libc::rlimit = std::mem::zeroed();
+            if libc::getrlimit(libc::RLIMIT_NOFILE, &mut open_limit) != 0 {
+                return Err(std::io::Error::last_os_error());
+            }
+            for file in 3..open_limit.rlim_cur.min(MAX_INHERITED_FILES) as libc::c_int {
+                libc::fcntl(file, libc::F_SETFD, libc::FD_CLOEXEC);
+            }
+            sandbox::macos::set_limits(&[
+                (libc::RLIMIT_FSIZE, 1024 * 1024 * 1024),
+                (libc::RLIMIT_NOFILE, 1024),
+                (libc::RLIMIT_CORE, 0),
+                (libc::RLIMIT_NPROC, max_processes),
+            ])
+        });
+    }
+    Ok(command)
 }
 
 pub(super) async fn run(

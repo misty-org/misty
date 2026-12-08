@@ -69,16 +69,14 @@ beforeEach(() => {
 });
 afterEach(() => vi.useRealTimers());
 
-it("keeps a new conversation's mode in the draft until it exists, then follows the account default", async () => {
+it("keeps a new conversation's mode in the draft until it exists, then starts the next draft in act", async () => {
   const store = useCollaborationStore.getState();
-  store.setDefaultMode("plan");
-  expect(useCollaborationStore.getState().draftMode).toBe("plan");
-  await store.setMode(undefined, "act");
-  store.setDefaultMode("plan");
-  expect(useCollaborationStore.getState().modeFor()).toBe("act");
+  expect(useCollaborationStore.getState().draftMode).toBe("act");
+  await store.setMode(undefined, "plan");
+  expect(useCollaborationStore.getState().modeFor()).toBe("plan");
   store.adoptDraftMode("c1");
-  expect(useCollaborationStore.getState().modeFor("c1")).toBe("act");
-  expect(useCollaborationStore.getState().draftMode).toBe("plan");
+  expect(useCollaborationStore.getState().modeFor("c1")).toBe("plan");
+  expect(useCollaborationStore.getState().draftMode).toBe("act");
 });
 
 it("rolls a mode change back when the server refuses it", async () => {

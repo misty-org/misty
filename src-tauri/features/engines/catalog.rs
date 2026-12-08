@@ -340,33 +340,6 @@ fn discover_skills_in_internal(
     }
 }
 
-pub(crate) fn codex_plugin_skills_dirs(codex_home: &Path) -> Vec<(PathBuf, &'static str)> {
-    let cache = codex_home.join("plugins").join("cache");
-    let mut out: Vec<(PathBuf, &'static str)> = Vec::new();
-    let mut stack = vec![(cache, 0usize)];
-    while let Some((dir, depth)) = stack.pop() {
-        if depth > 8 {
-            continue;
-        }
-        let Ok(entries) = file_access::fs::read_dir(&dir) else {
-            continue;
-        };
-        for entry in entries.flatten() {
-            let path = entry.path();
-            if !file_access::fs::is_dir(&path) {
-                continue;
-            }
-            if entry.file_name() == "skills" {
-                out.push((path, "plugin"));
-            } else {
-                stack.push((path, depth + 1));
-            }
-        }
-    }
-    out.sort();
-    out
-}
-
 fn plugin_parts(root: &Path, leaf: &str, most_depth: usize) -> Vec<(PathBuf, String)> {
     let mut out = Vec::new();
     let mut stack = vec![(root.to_path_buf(), 0usize)];
@@ -829,7 +802,7 @@ pub fn codex_skills_named(
     let wanted: Vec<&str> = prompt
         .split(|c: char| c.is_whitespace())
         .filter_map(|word| word.strip_prefix('$'))
-        .map(|word| word.trim_end_matches(|c: char| matches!(c, ',' | '.' | ';' | ')' | '!' | '?')))
+        .map(|word| word.trim_end_matches([',', '.', ';', ')', '!', '?']))
         .filter(|word| !word.is_empty())
         .collect();
     if wanted.is_empty() {

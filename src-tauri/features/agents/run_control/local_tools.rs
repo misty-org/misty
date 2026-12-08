@@ -27,6 +27,7 @@ const RECEIPT_LIMIT: Duration = Duration::from_secs(5);
 const LOCAL_TOOLS: &[&str] = &[
     "agent.configure",
     "artifacts.list",
+    "artifacts.open",
     "artifacts.read",
     "artifacts.save",
     "agent.delegate",
@@ -52,8 +53,6 @@ const LOCAL_TOOLS: &[&str] = &[
     "browser.emulate",
     "browser.pdf",
     "browser.page_tools",
-    "browser.tab.list",
-    "browser.tab.use",
     "browser.upload",
     "browser.visual",
     "browser.wait_for",
@@ -152,7 +151,6 @@ pub(super) const READ_ONLY: &[&str] = &[
     "browser.inspect",
     "browser.visual",
     "browser.downloads.list",
-    "browser.tab.list",
     "browser.workspace.visual",
     "folder.list",
     "folder.read",
@@ -640,7 +638,6 @@ impl LocalToolHost for AppToolHost {
                 Some(
                     match crate::files::agent_paths::tools::call(
                         &self.app,
-                        &facts.account,
                         &facts.agent_id,
                         &facts.conversation_id,
                         &facts.run_id,

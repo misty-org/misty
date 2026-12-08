@@ -148,14 +148,7 @@ describe("a channel's member list", () => {
     expect(screen.queryByText("Bo")).toBeNull();
   });
 
-  it("lists the Space's agents with what they are doing", () => {
-    agents.personal = [
-      { id: "a1", name: "Scout", space_id: "sp", enabled: true },
-      { id: "a2", name: "Quill", space_id: "sp", enabled: true },
-      { id: "a3", name: "Off", space_id: "sp", enabled: false },
-      { id: "a4", name: "Elsewhere", space_id: "other", enabled: true },
-      { id: "a5", name: "Rover", space_id: "sp", enabled: true },
-    ];
+  it("nests each person's agents at work under them, with what they are doing", () => {
     useMemberAgents.setState({
       bySpace: {
         sp: {
@@ -170,6 +163,7 @@ describe("a channel's member list", () => {
                 files: ["src/deep/page.tsx"],
               },
               { id: "a2", name: "Quill", state: "needs-you", doing: "" },
+              { id: "a3", name: "Idle", state: "resting", doing: "" },
             ],
           },
         },
@@ -197,8 +191,37 @@ describe("a channel's member list", () => {
     expect(screen.getByText("Editing page.tsx")).toBeTruthy();
     expect(screen.getByText("Waiting for its person")).toBeTruthy();
     expect(screen.getByText("Running a command")).toBeTruthy();
-    expect(screen.queryByText("Off")).toBeNull();
-    expect(screen.queryByText("Elsewhere")).toBeNull();
+    expect(screen.getByText("Rover")).toBeTruthy();
+    expect(screen.queryByText("Idle")).toBeNull();
+  });
+
+  it("shows my agents at work on my other computers, once each", () => {
+    useMemberAgents.setState({
+      bySpace: {
+        sp: {
+          me: {
+            at: Date.now(),
+            agents: [
+              { id: "a7", name: "Pike", state: "working", doing: "shell" },
+              { id: "a5", name: "Rover", state: "working", doing: "shell" },
+            ],
+          },
+        },
+      },
+    });
+    agents.mine = [
+      {
+        agent: { id: "a5", name: "Rover" },
+        state: "working",
+        doingCode: "shell",
+        files: [],
+        conversationId: "chat-1",
+      },
+    ];
+    agents.chats = [{ id: "chat-1", spaceId: "sp" }];
+    show();
+    expect(screen.getByText("Pike")).toBeTruthy();
+    expect(screen.getAllByText("Rover")).toHaveLength(1);
   });
 
   it("loads the members when none are known and offers Try again when that fails", async () => {

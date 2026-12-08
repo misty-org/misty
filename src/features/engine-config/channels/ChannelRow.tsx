@@ -2,13 +2,9 @@
 // See NOTICE.
 
 import { KeyRound, Pencil, Trash2 } from "lucide-react";
-import { useMemo, type DragEvent, type ReactNode } from "react";
-import { Badge, ListRow, MenuItem, Switch, Text, Tooltip } from "@misty/ui";
+import { useMemo, type DragEvent } from "react";
+import { ListRow, MenuItem, Switch, Text, Tooltip } from "@misty/ui";
 import type { ProviderEntry } from "./providers";
-
-export function Pill({ children }: { children: ReactNode }) {
-  return <Badge variant="outline">{children}</Badge>;
-}
 
 function hostOf(url: string): string {
   try {
@@ -40,7 +36,6 @@ export function ChannelRow({
     dragging: boolean;
   };
 }) {
-  const fromCcSwitch = (entry.raw as Record<string, unknown> | null)?.source === "cc-switch";
   const subtitle = useMemo(
     () =>
       [
@@ -52,9 +47,8 @@ export function ChannelRow({
     [entry.remark, entry.baseUrl, entry.model],
   );
   const badge =
-    fromCcSwitch || entry.hasKey ? (
+    entry.hasKey ? (
       <span className="flex items-center gap-1.5">
-        {fromCcSwitch ? <Pill>CC Switch</Pill> : null}
         {entry.hasKey ? (
           <Tooltip content="Key saved in the keychain">
             <Text bare tone="muted" className="flex">

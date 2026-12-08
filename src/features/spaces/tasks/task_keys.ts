@@ -51,7 +51,6 @@ export type TaskViewAction =
   | "copy_key"
   | "copy_link"
   | "copy_title"
-  | "copy_branch"
   | "copy_markdown"
   | "delete"
   | "next"
@@ -93,7 +92,6 @@ export function taskViewKey(
     if (lower === "m") return "project";
     if (lower === "o") return "subtask";
     if (lower === "p") return "set_parent";
-    if (key === "." || key === ">") return "copy_branch";
     if (key === "'" || key === '"') return "copy_title";
     if (key === "," || key === "<") return "copy_link";
     if (lower === "i" && event.ctrlKey) return "describe";

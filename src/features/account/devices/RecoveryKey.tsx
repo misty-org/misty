@@ -214,7 +214,7 @@ export function RecoveryKeyStep() {
           <DialogBody>
             <Text as="p" size="body" tone="muted" wrap className="m-0">
               Without it, a Project whose every computer is lost can't be read again, by you or anyone. You can
-              make one later in Settings › Computers.
+              make one later in Settings › Profile.
             </Text>
           </DialogBody>
           <DialogFooter>

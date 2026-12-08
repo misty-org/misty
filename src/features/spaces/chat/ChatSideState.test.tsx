@@ -1,6 +1,5 @@
 import { cleanup, renderHook } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
-import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Space, SpaceConversation } from "@/features/spaces/api/dto/entities";
 import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
@@ -18,6 +17,7 @@ const windows = vi.hoisted(() => ({
 const navigate = vi.hoisted(() => vi.fn());
 
 vi.mock("@/features/app-windows", () => ({
+  spaceWindow: () => ({ key: "none", spaceId: null }),
   workspaceSurfaceFromRoute: windows.fromRoute,
   useWorkspaceStore: { getState: () => ({ addSurface: windows.addSurface }) },
 }));
@@ -89,17 +89,6 @@ describe("the chat's side panel", () => {
     expect(chatSideColumn(base)).toBeNull();
     expect(chatSideColumn({ ...base, membersShown: true })).toBeNull();
     expect(chatSideColumn({ ...base, membersShown: true, space: space("s") })?.id).toBe("members");
-    expect(
-      chatSideColumn({
-        ...base,
-        membersShown: true,
-        dm: { group: false, members: "profile" as ReactNode },
-      })?.id,
-    ).toBe("profile");
-    expect(
-      chatSideColumn({ ...base, membersShown: true, dm: { group: true, members: "list" } })?.id,
-    ).toBe("members");
-    expect(chatSideColumn({ ...base, membersShown: true, dm: { group: true } })).toBeNull();
     expect(threadsColumn("s", "c").id).toBe("threads");
   });
 
@@ -125,20 +114,14 @@ describe("the chat's side panel", () => {
 });
 
 describe("the home chat", () => {
-  it("prefers the person's own Personal, then any Personal, then the first Space", () => {
+  it("prefers the Space the window shows, then the first Space", () => {
     expect(homeChatSpace([])).toBeUndefined();
-    expect(homeChatSpace([space("a"), space("p", { is_default: true })])?.id).toBe("p");
-    expect(
-      homeChatSpace([
-        space("p", { is_default: true }),
-        space("o", { is_default: true, role: "owner" }),
-      ])?.id,
-    ).toBe("o");
-    expect(homeChatSpace([space("a"), space("b")])?.id).toBe("a");
+    expect(homeChatSpace([space("a"), space("p")], "p")?.id).toBe("p");
+    expect(homeChatSpace([space("a"), space("b")], null)?.id).toBe("a");
   });
 
   it("opens the home chat or one of its conversations as a tab", () => {
-    useSpacesStore.setState({ spaces: [space("home", { is_default: true, role: "owner" })] });
+    useSpacesStore.setState({ spaces: [space("home", { role: "owner" })] });
     const { result } = renderHook(() => useOpenSpaceChat(), { wrapper: MemoryRouter });
     result.current();
     expect(navigate).toHaveBeenLastCalledWith("/spaces/home/social/misty", { replace: true });
@@ -152,7 +135,7 @@ describe("the home chat", () => {
     useSpacesStore.setState({ spaces: [] });
     const { result } = renderHook(() => useOpenSpaceChat(), { wrapper: MemoryRouter });
     result.current();
-    useSpacesStore.setState({ spaces: [space("bad", { is_default: true })] });
+    useSpacesStore.setState({ spaces: [space("bad")] });
     result.current();
     expect(navigate).not.toHaveBeenCalled();
   });

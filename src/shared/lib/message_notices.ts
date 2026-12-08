@@ -2,7 +2,6 @@ import { notify } from "@misty/ui";
 import { createDeviceSetting } from "@/shared/lib/device_setting";
 
 export interface MessageNoticePrefs {
-  direct: boolean;
   spaces: "mentions" | "all" | "off";
   sound: boolean;
   badge: boolean;
@@ -11,13 +10,12 @@ export interface MessageNoticePrefs {
 
 export const useMessageNotices = createDeviceSetting<MessageNoticePrefs>({
   scope: "message-notices",
-  defaults: { direct: true, spaces: "mentions", sound: true, badge: true, muted: [] },
+  defaults: { spaces: "mentions", sound: true, badge: true, muted: [] },
   normalize: (stored) => {
     const value = (
       stored && typeof stored === "object" ? stored : {}
     ) as Partial<MessageNoticePrefs>;
     return {
-      direct: value.direct !== false,
       spaces: value.spaces === "all" || value.spaces === "off" ? value.spaces : "mentions",
       sound: value.sound !== false,
       badge: value.badge !== false,

@@ -50,13 +50,15 @@ mod tests;
 pub(crate) use crate::agents::chats::commands::{
     __cmd__agent_chats_adopt, __cmd__agent_chats_delete, __cmd__agent_chats_get,
     __cmd__agent_chats_list, __cmd__agent_chats_messages_page, __cmd__agent_chats_messages_upsert,
-    __cmd__agent_chats_put, __cmd__agent_chats_swap, __tauri_command_name_agent_chats_adopt,
+    __cmd__agent_chats_put, __cmd__agent_chats_recall_forget, __cmd__agent_chats_recall_note,
+    __cmd__agent_chats_swap, __tauri_command_name_agent_chats_adopt,
     __tauri_command_name_agent_chats_delete, __tauri_command_name_agent_chats_get,
     __tauri_command_name_agent_chats_list, __tauri_command_name_agent_chats_messages_page,
     __tauri_command_name_agent_chats_messages_upsert, __tauri_command_name_agent_chats_put,
+    __tauri_command_name_agent_chats_recall_forget, __tauri_command_name_agent_chats_recall_note,
     __tauri_command_name_agent_chats_swap, agent_chats_adopt, agent_chats_delete, agent_chats_get,
     agent_chats_list, agent_chats_messages_page, agent_chats_messages_upsert, agent_chats_put,
-    agent_chats_swap,
+    agent_chats_recall_forget, agent_chats_recall_note, agent_chats_swap,
 };
 pub(crate) use crate::agents::connected_apps::commands::{
     __cmd__apps_grants_list, __cmd__apps_grants_revoke, __cmd__apps_request_decide,
@@ -111,15 +113,13 @@ pub(crate) use crate::agents::run_control::host_lookup::{
 pub(crate) use crate::agents::run_control::local_runs::{
     __cmd__agent_run_cancel, __cmd__agent_run_contexts, __cmd__agent_run_end_proposal,
     __cmd__agent_run_follow, __cmd__agent_run_pause, __cmd__agent_run_publish,
-    __cmd__agent_run_receipts, __cmd__agent_run_start, __cmd__agent_run_steer,
-    __tauri_command_name_agent_run_cancel,
+    __cmd__agent_run_receipts, __cmd__agent_run_start, __tauri_command_name_agent_run_cancel,
     __tauri_command_name_agent_run_contexts, __tauri_command_name_agent_run_end_proposal,
     __tauri_command_name_agent_run_follow, __tauri_command_name_agent_run_pause,
     __tauri_command_name_agent_run_publish, __tauri_command_name_agent_run_receipts,
-    __tauri_command_name_agent_run_start, __tauri_command_name_agent_run_steer,
-    agent_run_cancel, agent_run_contexts,
+    __tauri_command_name_agent_run_start, agent_run_cancel, agent_run_contexts,
     agent_run_end_proposal, agent_run_follow, agent_run_pause, agent_run_publish,
-    agent_run_receipts, agent_run_start, agent_run_steer,
+    agent_run_receipts, agent_run_start,
 };
 pub(crate) use crate::agents::run_control::local_tools::{
     __cmd__agent_tool_finish, __cmd__agent_tool_host_ready, __tauri_command_name_agent_tool_finish,
@@ -133,10 +133,9 @@ pub(crate) use crate::agents::run_control::run_notices::{
     __tauri_command_name_chat_message_notify, agent_run_notify, chat_message_notify,
 };
 pub(crate) use crate::agents::run_control::run_steps::{
-    __cmd__agent_run_latest_steps, __cmd__agent_run_steps, __cmd__agent_run_steps_clear,
+    __cmd__agent_run_latest_steps, __cmd__agent_run_steps,
     __tauri_command_name_agent_run_latest_steps, __tauri_command_name_agent_run_steps,
-    __tauri_command_name_agent_run_steps_clear, agent_run_latest_steps, agent_run_steps,
-    agent_run_steps_clear,
+    agent_run_latest_steps, agent_run_steps,
 };
 pub(crate) use crate::agents::run_control::step_pictures::{
     __cmd__agent_run_step_picture, __tauri_command_name_agent_run_step_picture,
@@ -147,12 +146,6 @@ pub(crate) use crate::agents::run_control::tool_gate::{
 };
 pub(crate) use crate::agents::run_control::windows::{
     __cmd__agent_window_account, __tauri_command_name_agent_window_account, agent_window_account,
-};
-pub(crate) use crate::agents::screen_context::{
-    __cmd__misty_screen_capture, __cmd__misty_screen_status, __cmd__misty_workspace_focused,
-    __tauri_command_name_misty_screen_capture, __tauri_command_name_misty_screen_status,
-    __tauri_command_name_misty_workspace_focused, misty_screen_capture, misty_screen_status,
-    misty_workspace_focused,
 };
 pub(crate) use crate::agents::shared_folders::commands::{
     __cmd__agents_adopt_folder_changes, __cmd__agents_allow_folder_changes,
@@ -171,16 +164,8 @@ pub(crate) use crate::agents::shell::commands::{
     device_shell_job,
 };
 pub(crate) use crate::agents::task_scopes::{
-    __cmd__agent_foreground_queue, __cmd__agent_workspace_acquire,
-    __cmd__agent_workspace_bind_scope, __cmd__agent_workspace_release,
-    __tauri_command_name_agent_foreground_queue, __tauri_command_name_agent_workspace_acquire,
+    __cmd__agent_workspace_acquire, __cmd__agent_workspace_bind_scope,
+    __cmd__agent_workspace_release, __tauri_command_name_agent_workspace_acquire,
     __tauri_command_name_agent_workspace_bind_scope, __tauri_command_name_agent_workspace_release,
-    agent_foreground_queue, agent_workspace_acquire, agent_workspace_bind_scope,
-    agent_workspace_release,
-};
-pub(crate) use crate::agents::window_control::{
-    __cmd__agent_control_island, __cmd__agent_control_yield, __cmd__agent_workspace_context,
-    __tauri_command_name_agent_control_island, __tauri_command_name_agent_control_yield,
-    __tauri_command_name_agent_workspace_context, agent_control_island, agent_control_yield,
-    agent_workspace_context,
+    agent_workspace_acquire, agent_workspace_bind_scope, agent_workspace_release,
 };

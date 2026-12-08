@@ -174,7 +174,6 @@ async fn turn_inner(
                     spawned,
                     session_id,
                     effort,
-                    known: Default::default(),
                 },
                 token: None,
                 cleanup: std::mem::take(cleanup_files),

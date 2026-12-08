@@ -1,6 +1,3 @@
-import type { FramePacingState } from "@/app/layouts/desktop-state";
-import type { SurfaceEdge } from "@misty/ui";
-
 export const navigatorMotionClass =
   "duration-[var(--shell-motion-duration,300ms)] ease-[var(--shell-motion-easing,ease-in-out)] motion-reduce:transition-none";
 
@@ -9,9 +6,9 @@ export const markSlotClass = [
   "[&>.agent-avatar]:!size-4 [&>.agent-avatar]:!text-caption",
 ].join(" ");
 
-export const faceSlotClass = "grid size-7 flex-none place-items-center";
+export const faceSlotClass = "-mx-0.5 grid size-5 flex-none place-items-center";
 
-export const chatSectionClass = "flex flex-none flex-col gap-1.5";
+export const chatSectionClass = "flex flex-none flex-col gap-0.5";
 
 export const profileDockClass = [
   "group/profile relative grid size-12 shrink-0 place-items-center rounded-full border-0 bg-transparent p-0",
@@ -54,14 +51,3 @@ export const windowsInlineCloseButtonClass = [
 ].join(" ");
 export const windowsSystemGlyphClass =
   "font-['Segoe_Fluent_Icons','Segoe_MDL2_Assets'] text-window-glyph leading-none font-normal";
-
-export const frameOverlayBaseClass = [
-  "pointer-events-none fixed right-3 top-10 z-[90] grid min-w-36 grid-cols-[minmax(0,1fr)_auto]",
-  "gap-x-3 gap-y-1 px-2.5 py-2 text-micro leading-tight",
-].join(" ");
-
-export const frameOverlayLevelEdge: Record<FramePacingState["level"], SurfaceEdge> = {
-  idle: "hairline",
-  light: "strong",
-  heavy: "strong",
-};

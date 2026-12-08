@@ -33,7 +33,6 @@ import {
   ToolbarDivider,
   ZoomControl,
 } from "@misty/ui";
-import { openSettings } from "@/features/settings";
 import { useMemberPicture, useSpaceCan } from "@/features/spaces";
 import { avatarOutline } from "@/shared/lib/avatar_decoration";
 import { personTone } from "@/shared/lib/person_tone";
@@ -100,10 +99,6 @@ export function CallStageView() {
   const { pin, setFullscreen, setDevicesOpen, setScreenZoom } = useCallSession.getState();
   const label = (person: CallPerson) =>
     person.self ? ownName || nameOf(person.id) : nameOf(person.id);
-  const voiceSettings = () => {
-    setFullscreen(false);
-    openSettings("voice");
-  };
 
   const tile = (person: CallPerson, focused: boolean) => (
     <CallTile
@@ -216,7 +211,7 @@ export function CallStageView() {
                 menuLabel: "Microphone settings",
                 menuOpen: devicesOpen === "audio",
                 onMenuOpenChange: (open: boolean) => setDevicesOpen(open ? "audio" : null),
-                menu: <MicrophoneMenu audio={controls} onVoiceSettings={voiceSettings} />,
+                menu: <MicrophoneMenu audio={controls} />,
               })}
         >
           {controls.micOn ? <Mic /> : <MicOff />}
@@ -229,7 +224,7 @@ export function CallStageView() {
           menuLabel="Sound settings"
           menuOpen={devicesOpen === "sound"}
           onMenuOpenChange={(open) => setDevicesOpen(open ? "sound" : null)}
-          menu={<SpeakerMenu audio={controls} onVoiceSettings={voiceSettings} />}
+          menu={<SpeakerMenu audio={controls} />}
         >
           {controls.deafened ? <HeadphoneOff /> : <Headphones />}
         </CallControl>

@@ -10,7 +10,7 @@ use tokio::io::{AsyncBufReadExt, AsyncRead, BufReader};
 use tokio::process::{Child, Command};
 
 use super::manifest::valid_id;
-use crate::registry::tools::{self, Build};
+use crate::registry::builds::{self as tools, Build};
 
 const READY_WITHIN: Duration = Duration::from_secs(45);
 #[cfg(unix)]

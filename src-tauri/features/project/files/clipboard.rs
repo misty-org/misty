@@ -58,25 +58,6 @@ pub(super) async fn set_files_on_main_thread(
         .map_err(|_| "The clipboard write was dropped.".to_string())
 }
 
-pub(crate) async fn write_checked_paths_on_main_thread(
-    app: &tauri::AppHandle,
-    paths: Vec<String>,
-) -> Result<Option<u64>, String> {
-    let (sender, receiver) = tokio::sync::oneshot::channel();
-    app.run_on_main_thread(move || {
-        let written = if paths.is_empty() {
-            Ok(())
-        } else {
-            platform::set_file_paths(&paths)
-        };
-        let _ = sender.send(written.map(|()| platform::change_count()));
-    })
-    .map_err(|error| format!("Couldn't reach the main thread: {error}"))?;
-    receiver
-        .await
-        .map_err(|_| "The clipboard write was dropped.".to_string())?
-}
-
 fn existing_paths(paths: Vec<PathBuf>) -> Vec<String> {
     paths
         .into_iter()

@@ -1,6 +1,5 @@
-use serde_json::Value;
 use std::{
-    collections::{HashMap, VecDeque},
+    collections::HashMap,
     sync::Mutex,
     time::{Duration, Instant},
 };
@@ -16,7 +15,6 @@ fn lease_diagnostic(reason: &str, task: &str, window: &str) {
 pub struct AgentWorkspaceState(Mutex<WorkspaceState>);
 #[derive(Default)]
 struct WorkspaceState {
-    foreground_pending: HashMap<String, VecDeque<Value>>,
     leases: HashMap<String, Lease>,
     scopes: HashMap<String, Scope>,
 }
@@ -32,37 +30,6 @@ struct Scope {
     account: String,
     window: String,
     task: String,
-}
-
-fn acknowledge(queue: &mut VecDeque<Value>, queue_id: &str) {
-    if let Some(index) = queue
-        .iter()
-        .position(|v| v.get("queueId").and_then(Value::as_str) == Some(queue_id))
-    {
-        queue.remove(index);
-    }
-}
-#[tauri::command]
-pub fn agent_foreground_queue<R: tauri::Runtime>(
-    webview: Webview<R>,
-    state: State<'_, AgentWorkspaceState>,
-    task: Option<Value>,
-    acknowledge_id: Option<String>,
-) -> Result<Option<Value>, String> {
-    let mut inner = state.0.lock().map_err(|_| "agent_workspace_unavailable")?;
-    let queue_key = format!("foreground:{}", webview.window().label());
-    let queue = inner.foreground_pending.entry(queue_key).or_default();
-    if let Some(mut task) = task {
-        if queue.len() >= 50 || !task.is_object() || task.to_string().len() > 1_000_000 {
-            return Err("agent_queue_full_or_invalid".into());
-        }
-        task["queueId"] = Value::String(uuid::Uuid::new_v4().to_string());
-        queue.push_back(task);
-    }
-    if let Some(id) = acknowledge_id {
-        acknowledge(queue, &id);
-    }
-    Ok(queue.front().cloned())
 }
 
 #[tauri::command]

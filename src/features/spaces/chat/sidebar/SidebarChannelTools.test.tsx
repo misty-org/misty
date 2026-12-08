@@ -37,7 +37,7 @@ import { ChannelRowMenu } from "./SidebarChannelTools";
 const channel = (id: string, patch: Partial<SpaceConversation> = {}) =>
   ({
     id,
-    kind: "channel",
+    kind: "text",
     title: id,
     category_id: null,
     created_at: "2026-01-01",
@@ -93,7 +93,7 @@ beforeEach(() => {
   ui.notify.mockReset();
   useSpaceRolesStore.setState({ bySpace: {} });
   useMessageNotices.setState({
-    value: { direct: true, spaces: "mentions", sound: true, badge: true, muted: [] },
+    value: { spaces: "mentions", sound: true, badge: true, muted: [] },
   });
   api.roles.mockResolvedValue([]);
   api.conversations.mockResolvedValue({
@@ -111,14 +111,14 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("a channel's right-click menu", () => {
-  it("offers inviting, muting and the owner's tools", async () => {
+  it("offers inviting, muting and the owner's tools, leaving moving to dragging", async () => {
     show(channel("random", { position: 1 }));
     await openMenu();
     expect(screen.getByRole("menuitem", { name: "Invite people" })).toBeTruthy();
     expect(screen.getByRole("menuitemcheckbox", { name: "Mute channel" })).toBeTruthy();
     expect(screen.getByRole("menuitem", { name: "Edit channel" })).toBeTruthy();
-    expect(screen.getByRole("menuitem", { name: "Move up" })).toBeTruthy();
-    expect(screen.getByRole("menuitem", { name: "Move down" })).toBeTruthy();
+    expect(screen.queryByRole("menuitem", { name: "Move up" })).toBeNull();
+    expect(screen.queryByRole("menuitem", { name: "Move down" })).toBeNull();
     expect(screen.getByRole("menuitem", { name: "Delete channel" })).toBeTruthy();
   });
 
@@ -134,41 +134,6 @@ describe("a channel's right-click menu", () => {
     await openMenu();
     fireEvent.click(screen.getByRole("menuitemcheckbox", { name: "Mute channel" }));
     expect(useMessageNotices.getState().value.muted).toContain(`${spaceId}/general`);
-  });
-
-  it("moves a channel down past the next one and shows the saved place", async () => {
-    api.placeConversation.mockResolvedValue(channel("random", { position: 2 }));
-    show(channel("random", { position: 1 }));
-    await openMenu();
-    fireEvent.click(screen.getByRole("menuitem", { name: "Move down" }));
-    await waitFor(() =>
-      expect(api.placeConversation).toHaveBeenCalledWith(spaceId, "random", null, "news"),
-    );
-    await waitFor(() => expect(api.conversations).toHaveBeenCalledTimes(2));
-  });
-
-  it("moves a channel in a category up to its top", async () => {
-    api.placeConversation.mockResolvedValue(channel("art", { category_id: "work" }));
-    show(channel("art", { category_id: "work", position: 1 }));
-    await openMenu();
-    expect(screen.queryByRole("menuitem", { name: "Move down" })).toBeNull();
-    fireEvent.click(screen.getByRole("menuitem", { name: "Move up" }));
-    await waitFor(() =>
-      expect(api.placeConversation).toHaveBeenCalledWith(spaceId, "art", "work", null),
-    );
-  });
-
-  it("says so when the channel couldn't be moved", async () => {
-    api.placeConversation.mockRejectedValue(new Error("down"));
-    show(channel("general"));
-    await openMenu();
-    fireEvent.click(screen.getByRole("menuitem", { name: "Move down" }));
-    await waitFor(() =>
-      expect(ui.notify).toHaveBeenCalledWith({
-        message: "The channel couldn't be moved. Try again.",
-        tone: "error",
-      }),
-    );
   });
 
   it("deletes the channel after asking, and drops it from the list", async () => {
@@ -219,7 +184,7 @@ describe("a channel's right-click menu", () => {
 
   it("can't mute one channel while the whole Space is muted", async () => {
     useMessageNotices.setState({
-      value: { direct: true, spaces: "mentions", sound: true, badge: true, muted: [spaceId] },
+      value: { spaces: "mentions", sound: true, badge: true, muted: [spaceId] },
     });
     show(channel("general"), { role: "member", permissions: [] });
     await openMenu();
@@ -229,7 +194,7 @@ describe("a channel's right-click menu", () => {
   });
 
   it("leaves a voice channel plain for someone who can do nothing with it", async () => {
-    show(channel("lounge", { voice: true }), { role: "member", permissions: [] });
+    show(channel("lounge", { kind: "voice" }), { role: "member", permissions: [] });
     await screen.findByText("general");
     fireEvent.contextMenu(screen.getByRole("button", { name: "Row" }));
     expect(screen.queryByRole("menu")).toBeNull();

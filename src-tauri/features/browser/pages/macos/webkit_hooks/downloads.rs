@@ -6,7 +6,6 @@ use std::{
     sync::{Mutex, OnceLock},
 };
 
-use block2::RcBlock;
 use objc::rc::StrongPtr;
 use objc::runtime::{Class, Object, Sel};
 use objc::{class, msg_send, sel, sel_impl};
@@ -33,14 +32,9 @@ type Fail = unsafe extern "C-unwind" fn(&Object, Sel, *mut Object, *mut Object, 
 
 struct Native {
     path: PathBuf,
-    delegate: StrongPtr,
-    webview: Option<StrongPtr>,
     download: Option<StrongPtr>,
     progress: Option<StrongPtr>,
-    resume: Option<StrongPtr>,
     retired: Vec<StrongPtr>,
-    pausing: bool,
-    stopping: bool,
     ended: bool,
 }
 
@@ -245,21 +239,11 @@ unsafe extern "C-unwind" fn did_fail(
 ) {
     match owner_of(download) {
         Some((id, true)) => {
-            let failed = with_native(&id, |native| {
-                if native.pausing || native.stopping {
-                    if native.pausing && !resume_data.is_null() && native.resume.is_none() {
-                        native.resume = Some(StrongPtr::retain(resume_data));
-                    }
-                    return false;
-                }
+            with_native(&id, |native| {
                 detach(native);
                 native.ended = true;
-                true
-            })
-            .unwrap_or(false);
-            if failed {
-                control::ended_natively(&id, false);
-            }
+            });
+            control::ended_natively(&id, false);
         }
         Some((_, false)) => {}
         None => {
@@ -282,144 +266,17 @@ pub(crate) fn claim(id: &str, path: &Path) {
     };
     unsafe {
         let delegate: *mut Object = msg_send![*download, delegate];
-        let webview: *mut Object = msg_send![*download, webView];
         if delegate.is_null() {
             return;
         }
         let mut native = Native {
             path: path.to_path_buf(),
-            delegate: StrongPtr::retain(delegate),
-            webview: (!webview.is_null()).then(|| StrongPtr::retain(webview)),
             download: None,
             progress: None,
-            resume: None,
             retired: Vec::new(),
-            pausing: false,
-            stopping: false,
             ended: false,
         };
         attach(id, &mut native, download);
         NATIVE.with(|natives| natives.borrow_mut().insert(id.to_owned(), native));
     }
-}
-
-fn running(id: &str) -> Result<StrongPtr, String> {
-    with_native(id, |native| {
-        native
-            .download
-            .clone()
-            .filter(|_| !native.ended && !native.pausing && !native.stopping)
-    })
-    .flatten()
-    .ok_or_else(|| "This download isn't running.".to_owned())
-}
-
-fn paused(id: &str, data: *mut Object) {
-    let lost = with_native(id, |native| unsafe {
-        if native.ended {
-            detach(native);
-            return false;
-        }
-        if !data.is_null() {
-            native.resume = Some(StrongPtr::retain(data));
-        }
-        detach(native);
-        if native.resume.is_none() {
-            native.ended = true;
-            return true;
-        }
-        false
-    })
-    .unwrap_or(false);
-    if lost {
-        let path = with_native(id, |native| native.path.clone());
-        if let Some(path) = path {
-            let _ = file_access::fs::remove_file(path);
-        }
-        control::fail_natively(id);
-    }
-}
-
-fn stopped(id: &str) {
-    let ended = with_native(id, |native| unsafe {
-        if native.ended {
-            return None;
-        }
-        detach(native);
-        native.ended = true;
-        Some(native.path.clone())
-    })
-    .flatten();
-    if let Some(path) = ended {
-        let _ = file_access::fs::remove_file(path);
-        control::ended_natively(id, false);
-    }
-}
-
-fn resumed(id: &str, download: *mut Object) {
-    if download.is_null() {
-        let lost = with_native(id, |native| {
-            native.ended = true;
-            native.path.clone()
-        });
-        if let Some(path) = lost {
-            let _ = file_access::fs::remove_file(path);
-        }
-        control::fail_natively(id);
-        return;
-    }
-    with_native(id, |native| unsafe {
-        let _: () = msg_send![download, setDelegate: *native.delegate];
-        native.pausing = false;
-        attach(id, native, StrongPtr::retain(download));
-    });
-}
-
-pub(crate) fn pause(id: &str) -> Result<(), String> {
-    let download = running(id)?;
-    with_native(id, |native| native.pausing = true);
-    let target = id.to_owned();
-    let done = RcBlock::new(move |data: *mut AnyObject| paused(&target, data.cast::<Object>()));
-    unsafe {
-        let _: () = msg_send![*download, cancel: RcBlock::as_ptr(&done).cast::<c_void>()];
-    }
-    Ok(())
-}
-
-pub(crate) fn resume(id: &str) -> Result<(), String> {
-    let (webview, data) = with_native(id, |native| {
-        if native.ended || !native.pausing {
-            return None;
-        }
-        Some((native.webview.clone()?, native.resume.take()?))
-    })
-    .flatten()
-    .ok_or_else(|| "This download can't carry on. Start it again.".to_owned())?;
-    let target = id.to_owned();
-    let done = RcBlock::new(move |download: *mut AnyObject| {
-        resumed(&target, download.cast::<Object>())
-    });
-    unsafe {
-        let _: () = msg_send![*webview, resumeDownloadFromResumeData: *data
-            completionHandler: RcBlock::as_ptr(&done).cast::<c_void>()];
-    }
-    Ok(())
-}
-
-pub(crate) fn stop(id: &str, paused: bool) -> Result<(), String> {
-    if paused {
-        with_native(id, |native| {
-            native.resume = None;
-            native.ended = true;
-        });
-        return Ok(());
-    }
-    let download = running(id)?;
-    with_native(id, |native| native.stopping = true);
-    let target = id.to_owned();
-    let done = RcBlock::new(move |_: *mut AnyObject| stopped(&target));
-    unsafe {
-        let _: () = msg_send![*download, cancel: RcBlock::as_ptr(&done).cast::<c_void>()];
-    }
-    Ok(())
 }

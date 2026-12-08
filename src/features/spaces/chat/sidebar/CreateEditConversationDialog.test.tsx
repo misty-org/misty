@@ -16,12 +16,33 @@ const api = vi.hoisted(() => ({
   setChannelOverwrites: vi.fn(),
 }));
 const ui = vi.hoisted(() => ({ notify: vi.fn() }));
+const agents = vi.hoisted(() => ({
+  list: [] as {
+    id: string;
+    name: string;
+    space_id: string;
+    project_id: string;
+    enabled: boolean;
+  }[],
+  made: null as null | ((agent: { id: string; name: string }) => void),
+}));
 
 vi.mock("@/features/spaces/api/api", async (original) => ({
   ...(await original<object>()),
   spacesAPI: api,
 }));
 vi.mock("@misty/ui", async (original) => ({ ...(await original<object>()), notify: ui.notify }));
+vi.mock("@/features/agents", () => ({
+  usePersonalAgentsStore: (select: (state: { agents: typeof agents.list }) => unknown) =>
+    select({ agents: agents.list }),
+  NewAgentDialogOpen: (props: {
+    open: boolean;
+    onMade?: (agent: { id: string; name: string }) => void;
+  }) => {
+    agents.made = props.open ? (props.onMade ?? null) : null;
+    return props.open ? <p>Making an agent</p> : null;
+  },
+}));
 
 import { useSpaceRolesStore } from "@/features/spaces/roles/use_space_roles";
 import { CreateEditConversationDialog } from "./CreateEditConversationDialog";
@@ -29,7 +50,7 @@ import { CreateEditConversationDialog } from "./CreateEditConversationDialog";
 const channel = (id: string, patch: Partial<SpaceConversation> = {}) =>
   ({
     id,
-    kind: "channel",
+    kind: "text",
     title: id,
     category_id: null,
     position: 0,
@@ -76,6 +97,8 @@ beforeEach(() => {
   n += 1;
   spaceId = `space-${n}`;
   Object.values(api).forEach((mock) => mock.mockReset());
+  agents.list = [];
+  agents.made = null;
   ui.notify.mockReset();
   api.conversations.mockResolvedValue({
     conversations: [channel("general"), channel("design", { category_id: "work" })],
@@ -89,7 +112,7 @@ afterEach(cleanup);
 
 describe("making a channel", () => {
   it("creates a voice channel with the name typed, trimmed, in the category it was opened from", async () => {
-    api.createConversation.mockResolvedValue(channel("new", { voice: true }));
+    api.createConversation.mockResolvedValue(channel("new", { kind: "voice" }));
     const { onSaved, onOpenChange } = show({ categoryId: "work" });
     expect(screen.getByRole("heading", { name: "New channel" })).toBeTruthy();
     const create = screen.getByRole("button", { name: "Create" });
@@ -100,13 +123,46 @@ describe("making a channel", () => {
     fireEvent.click(screen.getByRole("radio", { name: "Voice" }));
     fireEvent.change(nameField(), { target: { value: "  hangout  " } });
     fireEvent.click(create);
-    await waitFor(() => expect(onSaved).toHaveBeenCalledWith(channel("new", { voice: true })));
+    await waitFor(() => expect(onSaved).toHaveBeenCalledWith(channel("new", { kind: "voice" })));
     expect(api.createConversation).toHaveBeenCalledWith(spaceId, "hangout", {
-      voice: true,
+      kind: "voice",
       categoryId: "work",
     });
     expect(onOpenChange).toHaveBeenCalledWith(false);
     expect(api.setChannelOverwrites).not.toHaveBeenCalled();
+  });
+
+  it("makes an agent channel for an agent the person picks, named after it", async () => {
+    agents.list = [
+      { id: "scout", name: "Scout", space_id: spaceId, project_id: "p1", enabled: true },
+      { id: "far", name: "Far", space_id: "elsewhere", project_id: "p2", enabled: true },
+    ];
+    api.createConversation.mockResolvedValue(channel("scout-room", { kind: "agent" }));
+    const { onSaved } = show();
+    fireEvent.click(screen.getByRole("radio", { name: "Agent" }));
+    fireEvent.click(screen.getByRole("button", { name: "Create" }));
+    expect(await screen.findByText("Pick the channel's agent.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /Agent/ }));
+    expect(screen.queryByRole("option", { name: /Far/ })).toBeNull();
+    fireEvent.click(await screen.findByRole("option", { name: /Scout/ }));
+    expect((nameField() as HTMLInputElement).value).toBe("Scout");
+    fireEvent.click(screen.getByRole("button", { name: "Create" }));
+    await waitFor(() => expect(onSaved).toHaveBeenCalled());
+    expect(api.createConversation).toHaveBeenCalledWith(spaceId, "Scout", {
+      kind: "agent",
+      agentId: "scout",
+      categoryId: null,
+    });
+  });
+
+  it("offers New agent from the agent picker and picks the agent it makes", async () => {
+    show();
+    fireEvent.click(screen.getByRole("radio", { name: "Agent" }));
+    fireEvent.click(screen.getByRole("button", { name: /Agent/ }));
+    fireEvent.click(await screen.findByRole("option", { name: /New agent/ }));
+    expect(await screen.findByText("Making an agent")).toBeTruthy();
+    agents.made?.({ id: "quill", name: "Quill" });
+    await waitFor(() => expect((nameField() as HTMLInputElement).value).toBe("Quill"));
   });
 
   it("leaves a category it doesn't know out", async () => {
@@ -116,7 +172,7 @@ describe("making a channel", () => {
     fireEvent.click(screen.getByRole("button", { name: "Create" }));
     await waitFor(() =>
       expect(api.createConversation).toHaveBeenCalledWith(spaceId, "chat", {
-        voice: false,
+        kind: "text",
         categoryId: null,
       }),
     );

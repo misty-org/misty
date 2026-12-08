@@ -4,7 +4,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useCachedResource } from "@/api/cache/cached_resource";
 import { DesktopSettingsNotice, DesktopSettingsRow } from "@/features/settings";
-import { Button, ErrorState, Input, Skeleton, Switch } from "@misty/ui";
+import { Button, ErrorState, Input, PaneLoading, Switch } from "@misty/ui";
 import { proxyAPI, type ProxySettings } from "./api";
 
 const DEFAULT_PROXY_URL = "http://127.0.0.1:7890";
@@ -129,7 +129,7 @@ export function NetworkSection() {
                 onCheckedChange={onToggle}
               />
             ) : (
-              <Skeleton className="h-5 w-9 rounded-full" />
+              <PaneLoading label="Use a proxy" row />
             )}
           </DesktopSettingsRow>
           {enabledDraft ? (

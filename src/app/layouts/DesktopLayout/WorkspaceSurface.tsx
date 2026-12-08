@@ -6,17 +6,10 @@ import {
 } from "@/features/app-windows";
 import { RenderErrorBoundary } from "@/app/layouts/RenderErrorBoundary";
 import { QuietPane } from "@misty/ui";
-import {
-  loadAgentsSurface,
-  loadDirectSurface,
-  loadSpaceSurface,
-  loadWebSurface,
-} from "./workspace_surface_loaders";
+import { NoSpaces, useSpacesStore } from "@/features/spaces";
+import { loadSpaceSurface } from "./workspace_surface_loaders";
 
 const SpaceWorkspaceSurface = lazy(loadSpaceSurface);
-const AgentsPage = lazy(loadAgentsSurface);
-const DirectSurface = lazy(loadDirectSurface);
-const WebTabSurface = lazy(loadWebSurface);
 
 export function WorkspaceSurface({ tab }: { tab: WorkspaceView }) {
   if (tab.placeholder) return <EmptyWorkspacePane />;
@@ -31,12 +24,6 @@ export function WorkspaceSurface({ tab }: { tab: WorkspaceView }) {
           <Suspense fallback={null}>
             {tab.surfaceId === "space" ? (
               <SpaceWorkspaceSurface tab={tab} />
-            ) : tab.surfaceId === "agents" ? (
-              <AgentsPage />
-            ) : tab.surfaceId === "direct" ? (
-              <DirectSurface tab={tab} />
-            ) : tab.surfaceId === "browser" ? (
-              <WebTabSurface tab={tab} />
             ) : (
               <EmptyWorkspacePane />
             )}
@@ -48,5 +35,6 @@ export function WorkspaceSurface({ tab }: { tab: WorkspaceView }) {
 }
 
 export function EmptyWorkspacePane() {
-  return <QuietPane className="h-full" />;
+  const noSpace = useSpacesStore((state) => state.snapshotReady && !state.spaces.length);
+  return noSpace ? <NoSpaces /> : <QuietPane className="h-full" />;
 }

@@ -18,6 +18,7 @@ export interface AccountMeResponse {
   created_at: string;
   delete_at?: string | null;
   server_owner?: boolean;
+  second_factor?: boolean;
 }
 
 export interface ServerAlert {

@@ -4,16 +4,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const world = vi.hoisted(() => ({
   agents: [] as { id: string; name: string; enabled: boolean; engine?: string }[],
   selected: "",
-  dms: [] as {
-    id: string;
-    kind: "direct" | "group";
-    members: { user_id: string; username: string }[];
-  }[],
   apps: [] as { id: string; name: string }[],
-  webTabs: {} as Record<string, { url: string; faviconUrl?: string }>,
 }));
 
-vi.mock("@/features/account", () => ({ useAuth: () => ({ user: { id: "me" } }) }));
 vi.mock("@/features/agents", () => ({
   AgentAvatar: ({ agent }: { agent?: { name: string } }) => (
     <i data-icon="agent">{agent?.name ?? "none"}</i>
@@ -22,23 +15,9 @@ vi.mock("@/features/agents", () => ({
   usePersonalAgentsStore: (select: (state: Record<string, unknown>) => unknown) =>
     select({ agents: world.agents, selected: { global: world.selected } }),
 }));
-vi.mock("@/features/direct", () => ({
-  dmOthers: (dm: (typeof world.dms)[number], me: string) =>
-    dm.members.filter((member) => member.user_id !== me),
-  GroupFace: () => <i data-icon="group" />,
-  useDms: () => ({ data: world.dms }),
-}));
 vi.mock("@/features/spaces", () => ({
   catalogLogoUrl: () => "",
-  ChatAvatar: ({ name }: { name: string }) => <i data-icon="person">{name}</i>,
-  useMemberPicture: () => null,
   useRegistryApps: () => world.apps,
-}));
-vi.mock("@/features/browser", () => ({
-  SiteIcon: ({ url }: { url: string }) => <i data-icon="site">{url}</i>,
-  useWebTabs: (select: (state: { tabs: typeof world.webTabs }) => unknown) =>
-    select({ tabs: world.webTabs }),
-  webTabIdOfRoute: (route: string) => route.split("/").pop() ?? "",
 }));
 
 const { WorkspaceTabIcon } = await import("./WorkspaceTabIcon");
@@ -60,9 +39,7 @@ beforeEach(() => {
     { id: "coder", name: "Coder", enabled: true, engine: "claude" },
   ];
   world.selected = "";
-  world.dms = [];
   world.apps = [];
-  world.webTabs = {};
 });
 afterEach(cleanup);
 
@@ -82,43 +59,9 @@ describe("a tab's icon", () => {
   });
 
   it("wears an agent page's own glyph, or none for a page with no subject", () => {
-    expect(icon("agents", "/agents?view=files").kind).toBe("glyph");
-    cleanup();
     expect(icon("agents", "/agents?view=memory").kind).toBe("glyph");
     cleanup();
     expect(icon("agents", "/agents?view=hub").kind).toBeUndefined();
-  });
-
-  it("wears a web page's favicon once it has an address", () => {
-    world.webTabs = { "web-aaaaaaaa": { url: "https://example.org" } };
-    expect(icon("browser", "/browser/web-aaaaaaaa").kind).toBe("site");
-    cleanup();
-    world.webTabs = { "web-aaaaaaaa": { url: "about:blank" } };
-    expect(icon("browser", "/browser/web-aaaaaaaa").kind).toBe("glyph");
-  });
-
-  it("wears the other person's face in a DM, the group's picture, or Friends' glyph", () => {
-    world.dms = [
-      {
-        id: "d1",
-        kind: "direct",
-        members: [
-          { user_id: "me", username: "Me" },
-          { user_id: "ana", username: "Ana" },
-        ],
-      },
-      { id: "g1", kind: "group", members: [] },
-      { id: "solo", kind: "direct", members: [{ user_id: "me", username: "Me" }] },
-    ];
-    expect(icon("direct", "/dms/d1").text).toBe("Ana");
-    cleanup();
-    expect(icon("direct", "/dms/g1").kind).toBe("group");
-    cleanup();
-    expect(icon("direct", "/dms/solo").kind).toBeUndefined();
-    cleanup();
-    expect(icon("direct", "/dms/%E0%A4%A").kind).toBeUndefined();
-    cleanup();
-    expect(icon("direct", "/friends").kind).toBe("glyph");
   });
 
   it("wears a Space page's glyph, or an app's own logo", () => {
@@ -126,7 +69,6 @@ describe("a tab's icon", () => {
       "/spaces",
       "/spaces/team/voice/v1",
       "/spaces/team/explore",
-      "/spaces/team/files",
       "/spaces/team/tasks",
       "/spaces/team/artifacts",
       "/spaces/team/social/misty",

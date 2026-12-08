@@ -37,9 +37,9 @@ afterEach(cleanup);
 describe("the Settings overlay", () => {
   it("opens on request, at the section asked for, and tells the app it is open", () => {
     const { hook } = setup();
-    fire("misty:open-settings", { section: "voice", focus: "microphone" });
+    fire("misty:open-settings", { section: "shortcuts", focus: "shortcut hints" });
     expect(hook.result.current.settingsOpen).toBe(true);
-    expect(settings.setActiveSection).toHaveBeenCalledWith("voice", "microphone");
+    expect(settings.setActiveSection).toHaveBeenCalledWith("shortcuts", "shortcut hints");
     expect(settings.open.setState).toHaveBeenLastCalledWith({ open: true });
     fire("misty:open-settings", null);
     expect(settings.setActiveSection).toHaveBeenCalledTimes(1);

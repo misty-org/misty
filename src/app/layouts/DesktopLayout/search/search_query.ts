@@ -11,7 +11,6 @@ export const prefixes: Record<string, SearchKind> = {
   "#": "space",
   "!": "messages",
   "~": "files",
-  ">": "web",
 };
 
 export function readQuery(raw: string, agents: { id: string; name: string }[]): SearchQuery {

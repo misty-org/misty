@@ -11,7 +11,9 @@ const MOST_PLAIN: usize = 9 * 1024 * 1024;
 const MOST_ITEMS: usize = 5000;
 const MOST_ROOM: usize = 256;
 
-static RINGS: LazyLock<Mutex<HashMap<(String, String), Arc<EpochKeys>>>> = LazyLock::new(Default::default);
+type Rings = HashMap<(String, String), Arc<EpochKeys>>;
+
+static RINGS: LazyLock<Mutex<Rings>> = LazyLock::new(Default::default);
 
 #[derive(Deserialize)]
 pub struct SealedItem {
@@ -21,7 +23,7 @@ pub struct SealedItem {
     sealed: String,
 }
 
-fn safe(id: &str) -> bool {
+pub(super) fn safe(id: &str) -> bool {
     !id.is_empty() && id.len() <= 128 && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
 }
 
@@ -44,7 +46,7 @@ fn part_of(part: &str, covers: Option<u64>) -> Result<RoomPart, String> {
     }
 }
 
-fn ring(project_id: &str, fresh: bool) -> Result<Arc<EpochKeys>, String> {
+pub(super) fn ring(project_id: &str, fresh: bool) -> Result<Arc<EpochKeys>, String> {
     let account = crate::server_api::active()?.account().to_owned();
     let held = (account, project_id.to_owned());
     if !fresh {
@@ -95,7 +97,7 @@ pub async fn project_room_seal(
     plain: String,
     fresh: Option<bool>,
 ) -> Result<String, String> {
-    super::repo_commands::person_window(&webview)?;
+    super::service::person_window(&webview)?;
     checked(&project_id, &artifact_id, &room)?;
     let part = part_of(&part, covers)?;
     let plain = STANDARD.decode(plain).map_err(|_| "The room's change was damaged.".to_string())?;
@@ -115,7 +117,7 @@ pub async fn project_room_open(
     room: String,
     items: Vec<SealedItem>,
 ) -> Result<Vec<Option<String>>, String> {
-    super::repo_commands::person_window(&webview)?;
+    super::service::person_window(&webview)?;
     checked(&project_id, &artifact_id, &room)?;
     if items.len() > MOST_ITEMS {
         return Err("Too much arrived from the room at once.".into());

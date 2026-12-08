@@ -3,7 +3,6 @@ use std::path::PathBuf;
 use tauri::AppHandle;
 
 use super::{ask, store, Asking, Prompt};
-use file_access;
 
 const SCOPE: &str = "grant:downloads";
 

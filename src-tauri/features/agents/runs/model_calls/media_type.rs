@@ -154,6 +154,7 @@ fn by_signature(bytes: &[u8], signatures: &[Signature]) -> Option<&'static str> 
         .map(|(media_type, _)| *media_type)
 }
 
+#[cfg(test)]
 pub(crate) fn detect_in_bytes(bytes: &[u8], top_level: &str) -> Option<&'static str> {
     by_signature(bytes, table(top_level)?)
 }
@@ -185,6 +186,7 @@ pub(crate) fn is_full(media_type: &str) -> bool {
         .is_some_and(|(_, subtype)| !subtype.is_empty() && subtype != "*")
 }
 
+#[cfg(test)]
 pub(crate) fn extension(media_type: &str) -> String {
     let lower = media_type.to_lowercase();
     let subtype = lower.split('/').nth(1).unwrap_or("");

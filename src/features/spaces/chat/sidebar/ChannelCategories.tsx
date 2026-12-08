@@ -1,11 +1,10 @@
-import { ArrowDown, ArrowUp, FolderPlus, Plus, Settings, Trash2 } from "lucide-react";
+import { FolderPlus, Plus, Settings, Trash2 } from "lucide-react";
 import { useRef, useState, type ReactNode } from "react";
 import {
   IconButton,
   MenuItem,
   MenuSeparator,
   NavGroupHeading,
-  notify,
   RenameItemDialog,
   RowActions,
   RowTools,
@@ -22,7 +21,7 @@ import {
   dropChannel,
   neighbour,
 } from "./channel_drag";
-import { moveTargets, type ChannelCategoryGroup, type ChannelLayout } from "./channel_layout";
+import type { ChannelCategoryGroup, ChannelLayout } from "./channel_layout";
 import { toggleCategory, useCollapsedCategories } from "./collapsed_categories";
 import { CreateEditConversationDialog } from "./CreateEditConversationDialog";
 import { useCanManageChannels } from "./NewChannelButton";
@@ -42,18 +41,6 @@ export function ChannelHeadingTools(props: {
   const [creating, setCreating] = useState(false);
   const [dialog, setDialog] = useState<CategoryDialog>(null);
   const { confirm, dialog: confirmDialog } = useConfirmDelete();
-  const moves = category ? moveTargets(props.categories, category.id) : null;
-
-  const move = (afterId: string | null) => {
-    if (!category) return;
-    void spacesAPI
-      .updateCategory(props.spaceId, category.id, { afterId })
-      .then(() => reload())
-      .catch(() =>
-        notify({ message: "The category couldn't be moved. Try again.", tone: "error" }),
-      );
-  };
-
   const remove = () => {
     if (!category) return;
     void confirm({
@@ -80,34 +67,20 @@ export function ChannelHeadingTools(props: {
               <MenuItem icon={Plus} label="Create channel" onSelect={() => setCreating(true)} />
               {category ? (
                 <>
-                  {category.default ? null : (
+                  {category.default ? (
+                    <MenuItem
+                      icon={FolderPlus}
+                      label="Create category"
+                      onSelect={() => setDialog("create")}
+                    />
+                  ) : (
                     <MenuItem
                       icon={Settings}
                       label="Edit category"
                       onSelect={() => setDialog("edit")}
                     />
                   )}
-                  {moves?.up !== undefined || moves?.down !== undefined ? <MenuSeparator /> : null}
-                  {moves?.up !== undefined ? (
-                    <MenuItem icon={ArrowUp} label="Move up" onSelect={() => move(moves.up!)} />
-                  ) : null}
-                  {moves?.down !== undefined ? (
-                    <MenuItem
-                      icon={ArrowDown}
-                      label="Move down"
-                      onSelect={() => move(moves.down!)}
-                    />
-                  ) : null}
-                  {category.default ? (
-                    <>
-                      <MenuSeparator />
-                      <MenuItem
-                        icon={FolderPlus}
-                        label="Create category"
-                        onSelect={() => setDialog("create")}
-                      />
-                    </>
-                  ) : (
+                  {category.default ? null : (
                     <>
                       <MenuSeparator />
                       <MenuItem icon={Trash2} label="Delete category" danger onSelect={remove} />

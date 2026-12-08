@@ -10,6 +10,16 @@ vi.mock("@/features/spaces/api/api", async (original) => ({
   spacesAPI: api,
 }));
 vi.mock("@/features/account", () => ({ useAuth: () => ({ user: { id: "me" } }) }));
+const blocks = vi.hoisted(() => ({
+  blocked: [] as { user_id: string }[],
+  blockPerson: vi.fn(async () => undefined),
+  unblockPerson: vi.fn(async () => undefined),
+}));
+vi.mock("@/features/spaces/members/blocks", () => ({
+  useBlocked: () => ({ data: blocks.blocked }),
+  blockPerson: blocks.blockPerson,
+  unblockPerson: blocks.unblockPerson,
+}));
 vi.mock("@misty/ui", async (original) => ({
   ...(await original<object>()),
   useNotice: notices.useNotice,
@@ -101,9 +111,18 @@ describe("a member's roles menu", () => {
     expect(mods.getAttribute("aria-disabled") ?? mods.getAttribute("data-disabled")).not.toBeNull();
   });
 
-  it("is just the face for someone who can't manage roles", () => {
+  it("offers only Block to someone who can't manage roles, and Unblock once blocked", async () => {
     show({ id: "sp", role: "member", permissions: [] } as unknown as Space);
     open();
-    expect(screen.queryByRole("menu")).toBeNull();
+    expect(screen.queryByRole("menuitemcheckbox", { name: "Mods" })).toBeNull();
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Block" }));
+    await waitFor(() => expect(blocks.blockPerson).toHaveBeenCalledWith("bo"));
+    cleanup();
+    blocks.blocked = [{ user_id: "bo" }];
+    show({ id: "sp", role: "member", permissions: [] } as unknown as Space);
+    open();
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Unblock" }));
+    await waitFor(() => expect(blocks.unblockPerson).toHaveBeenCalledWith("bo"));
+    blocks.blocked = [];
   });
 });

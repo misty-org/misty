@@ -17,9 +17,7 @@ pub fn all_folders(store: &Store) -> Result<Vec<PathBuf>, String> {
     let connection = store.connect().map_err(text)?;
     let mut statement = connection
         .prepare(
-            "SELECT path FROM project_folders
-             UNION SELECT path FROM project_repo_clones
-             UNION SELECT folder FROM project_chat_branches",
+            "SELECT path FROM project_folders",
         )
         .map_err(text)?;
     let rows = statement
@@ -37,9 +35,7 @@ pub fn is_linked(store: &Store, account: &str, folder: &Path) -> Result<bool, St
     let connection = store.connect().map_err(text)?;
     let mut statement = connection
         .prepare(
-            "SELECT path FROM project_folders WHERE account = ?1
-             UNION SELECT path FROM project_repo_clones WHERE account = ?1
-             UNION SELECT folder FROM project_chat_branches WHERE account = ?1",
+            "SELECT path FROM project_folders WHERE account = ?1",
         )
         .map_err(text)?;
     let rows = statement
@@ -50,7 +46,20 @@ pub fn is_linked(store: &Store, account: &str, folder: &Path) -> Result<bool, St
             return Ok(true);
         }
     }
-    Ok(false)
+    Ok(is_lent(&connection, folder))
+}
+
+fn is_lent(connection: &rusqlite::Connection, folder: &Path) -> bool {
+    let Ok(mut statement) =
+        connection.prepare("SELECT root FROM agent_file_grants WHERE revoked_at IS NULL")
+    else {
+        return false;
+    };
+    let Ok(rows) = statement.query_map([], |row| row.get::<_, String>(0)) else {
+        return false;
+    };
+    let granted = rows.flatten().any(|root| within(folder, Path::new(&root)));
+    granted
 }
 
 pub(crate) fn within(path: &Path, root: &Path) -> bool {
@@ -106,53 +115,16 @@ pub fn remove_project(store: &Store, account: &str, path: &str) -> Result<bool, 
         .map_err(text)
 }
 
-pub fn projects_home(store: &Store, account: &str) -> Option<String> {
-    store
-        .connect()
-        .ok()?
-        .query_row(
-            "SELECT path FROM projects_home WHERE account = ?1",
-            [account],
-            |row| row.get::<_, String>(0),
-        )
-        .ok()
-}
-
-pub fn set_projects_home(store: &Store, account: &str, path: &str) -> Result<(), String> {
+pub fn forget_chat(store: &Store, account: &str, conversation: &str) -> Result<(), String> {
     store
         .connect()
         .map_err(text)?
         .execute(
-            "INSERT INTO projects_home (account, path, updated_at) VALUES (?1, ?2, ?3)
-             ON CONFLICT (account) DO UPDATE SET path = ?2, updated_at = ?3",
-            rusqlite::params![account, path, now()],
+            "DELETE FROM engine_sessions WHERE account = ?1 AND conversation_id = ?2",
+            [account, conversation],
         )
         .map(|_| ())
         .map_err(text)
-}
-
-pub fn forget_chat(store: &Store, account: &str, conversation: &str) -> Result<(), String> {
-    let connection = store.connect().map_err(text)?;
-    for statement in [
-        "DELETE FROM engine_sessions WHERE account = ?1 AND conversation_id = ?2",
-        "DELETE FROM project_chat_branches WHERE account = ?1 AND conversation = ?2",
-    ] {
-        connection
-            .execute(statement, [account, conversation])
-            .map_err(text)?;
-    }
-    Ok(())
-}
-
-pub fn all_chat_ids(store: &Store) -> Result<std::collections::HashSet<String>, String> {
-    let connection = store.connect().map_err(text)?;
-    let mut statement = connection
-        .prepare("SELECT id FROM agent_chats WHERE kind = 'conversation'")
-        .map_err(text)?;
-    let rows = statement
-        .query_map([], |row| row.get::<_, String>(0))
-        .map_err(text)?;
-    rows.collect::<Result<_, _>>().map_err(text)
 }
 
 pub fn session(

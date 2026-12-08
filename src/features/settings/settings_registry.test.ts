@@ -2,17 +2,16 @@ import "@/app/settings_sections";
 import { describe, expect, it } from "vitest";
 import { settingDefinitions } from "./device-preferences/registry";
 import {
-  preferenceSection,
-  preferencesWithoutRows,
   settingsAreaEntry,
   settingsAreas,
-  settingsGroups,
+  settingsAreaOrder,
   settingsPage,
   settingsRegistry,
 } from "./SettingsRegistry";
+import { preferencesWithoutRows } from "./settings_routing";
 import { settingsSections, type SettingsSection } from "./settings_types";
 
-const areas = settingsGroups.flatMap((group) => group.areas);
+const areas = settingsAreaOrder;
 const blockIds = new Set(settingsRegistry.map((entry) => entry.id));
 
 describe("settings registry", () => {
@@ -37,10 +36,9 @@ describe("settings routing", () => {
     const links: Record<string, [SettingsSection, string]> = {
       "update notice": ["updates", "general"],
       "menu bar": ["menu-bar", "general"],
-      microphone: ["devices", "voice"],
-      thumbnails: ["thumbnails", "server"],
-      "reduce motion": ["accessibility", "interface"],
-      "website data": ["apps-data", "privacy"],
+      "reduce motion": ["accessibility", "appearance"],
+      "app sign-ins": ["apps-data", "apps"],
+      "default engine": ["models", "agents"],
     };
     for (const [link, [section, area]] of Object.entries(links))
       expect(settingsPage(section)?.area, link).toBe(area);
@@ -49,10 +47,8 @@ describe("settings routing", () => {
   it("shows every searchable preference on a page that exists", () => {
     for (const definition of settingDefinitions) {
       if (preferencesWithoutRows.has(definition.id)) continue;
-      const section = preferenceSection(definition.id, definition.page);
-      expect(settingsPage(section), `${definition.id} → ${section}`).toBeDefined();
+      expect(settingsPage(definition.page as SettingsSection), definition.id).toBeDefined();
     }
-    expect(preferenceSection("app.appearance.compact_mode_enabled", "appearance")).toBe("display");
   });
 });
 
@@ -73,7 +69,6 @@ describe("settings titles", () => {
       if (owner && owner !== where) throw new Error(`"${title}" is used by ${owner} and ${where}`);
       seen.set(title, where);
     };
-    for (const group of settingsGroups) claim(group.label, "a sidebar group");
     for (const area of Object.values(settingsAreas)) claim(area.label, "a settings page");
     for (const entry of settingsRegistry)
       if (entry.title) claim(entry.title, `section ${entry.id}`);

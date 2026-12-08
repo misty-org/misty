@@ -29,28 +29,10 @@ export async function admitLocalTurn(
   showEnded(conversationId, ended);
 }
 
-export async function supersedeRunQuestions(
-  account: string,
-  conversationId: string,
-  runId: string,
-): Promise<void> {
-  const ended = await changeConversationState(account, conversationId, (state) => {
-    const closing = endOpenQuestionSets(state, "superseded", runId);
-    return { next: closing.state, result: closing.ended };
-  });
-  showEnded(conversationId, ended);
-}
-
 function showEnded(conversationId: string, ended: Parameters<typeof publicQuestionSet>[0][]) {
   for (const set of ended)
     useCollaborationStore.getState().applyEvent(conversationId, {
       type: "question.answered",
       questionSet: publicQuestionSet(set),
     });
-}
-
-export async function loadLocalModes(account: string, conversationId: string): Promise<void> {
-  const store = useCollaborationStore.getState();
-  store.setAccount(account);
-  await store.load(conversationId);
 }

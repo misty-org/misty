@@ -76,7 +76,6 @@ interface Setup {
     required: boolean;
     default_value: string;
   }[];
-  rules: { event: string; column_id: string }[];
 }
 
 interface Detail {
@@ -605,10 +604,6 @@ const projectGet = routedTool("read", async (request, space) => {
         ? { options: field.options.filter((option) => !field.hidden_options.includes(option)) }
         : {}),
       required: field.required,
-    })),
-    automations: (setup?.rules ?? []).map((rule) => ({
-      when: rule.event === "branch_opened" ? "branch opened" : "branch merged",
-      move_to: setup?.columns.find((column) => column.id === rule.column_id)?.name ?? "",
     })),
   };
 });

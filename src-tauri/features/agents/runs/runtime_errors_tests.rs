@@ -227,12 +227,12 @@ fn returns_correctable_validation_errors_to_the_model_without_workflow_internals
     assert_eq!(
         recoverable_tool_error(&control(
             422,
-            "invalid_tool_input: pass space for this change; available: \"Personal\" (space_1)",
+            "invalid_tool_input: pass space for this change; available: \"Studio\" (space_1)",
             Some("invalid_tool_input")
         )),
         Some(RecoverableToolError {
             code: "invalid_tool_input".to_owned(),
-            message: "pass space for this change; available: \"Personal\" (space_1)".to_owned()
+            message: "pass space for this change; available: \"Studio\" (space_1)".to_owned()
         })
     );
 }

@@ -1,4 +1,5 @@
 import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
+import { useBlockedIds, withoutBlocked } from "@/features/spaces/members/blocks";
 import type {
   SpaceConversation,
   SpaceMember,
@@ -45,9 +46,18 @@ export function useSpaceChatScope(options: {
   conversationMessages: SpaceMessage[];
   store: ReturnType<typeof useSpaceChatStore>;
 }) {
-  const { spaceId, conversationId, currentUserId, conversations, store } = options;
+  const { spaceId, conversationId, conversations, store } = options;
   const allMembers = store.membersBySpace[spaceId] ?? emptyMembers;
-  const defaultMessages = store.messagesBySpace[spaceId] ?? emptyMessages;
+  const blocked = useBlockedIds();
+  const storedMessages = store.messagesBySpace[spaceId] ?? emptyMessages;
+  const defaultMessages = useMemo(
+    () => withoutBlocked(storedMessages, blocked),
+    [storedMessages, blocked],
+  );
+  const conversationMessages = useMemo(
+    () => withoutBlocked(options.conversationMessages, blocked),
+    [options.conversationMessages, blocked],
+  );
 
   const activeConversation = conversations.find(
     (conversation) => conversation.id === conversationId,
@@ -61,21 +71,6 @@ export function useSpaceChatScope(options: {
       ),
     [activeConversation],
   );
-  const directRecipient = useMemo(() => {
-    if (
-      activeConversation?.kind !== "dm" ||
-      activeConversation.participants.filter((participant) => participant.kind === "person")
-        .length > 2
-    )
-      return undefined;
-    const other = activeConversation.participants.find(
-      (participant) =>
-        participant.kind === "person" &&
-        Boolean(participant.user_id) &&
-        participant.user_id !== currentUserId,
-    );
-    return other?.user_id ? { userId: other.user_id, name: other.name } : undefined;
-  }, [activeConversation, currentUserId]);
   const nodes = useMemo(
     () => (store.nodesBySpace[spaceId] ?? emptyNodes).filter((node) => node.kind === "link"),
     [store.nodesBySpace, spaceId],
@@ -93,9 +88,9 @@ export function useSpaceChatScope(options: {
     allMembers,
     defaultMessages,
     activeConversation,
-    directRecipient,
     nodes,
     members,
-    messages: conversationId ? options.conversationMessages : defaultMessages,
+    blocked,
+    messages: conversationId ? conversationMessages : defaultMessages,
   };
 }

@@ -2,11 +2,9 @@ import { readAPICache, writeAPICache } from "@/api/cache/api_cache";
 import { invoke } from "@/native/invoke";
 import { spaceForNewItems } from "@/features/app-windows";
 import type { AgentProfile, AgentProfileInput } from "@/shared/schemas";
-import { listEngines, mistyEngine, type EngineInfo } from "@/features/agents/engines/engines_api";
 import { ENGINE_NAMES, type EngineId } from "@/features/engine-config/channels";
 import { agentAccountId } from "./agent_account";
 import { freshAgentName } from "./agent_names";
-import { newAgentHomeSpace, ownSpaceOf, placeUnplacedAgents } from "./agent_home_space";
 import { definitionFields, sameDefinition } from "./agent_definition";
 import {
   agentOrder as order,
@@ -31,92 +29,6 @@ async function stored(account: string): Promise<AgentProfile[]> {
 
 const ownLocal = (account: string, agent: AgentProfile) =>
   !agent.revision && (!agent.owner_user_id || agent.owner_user_id === account);
-
-const offeredScope = (account: string) => `device:agent-engines-offered:${account || "local"}`;
-
-interface Offered {
-  revision: number;
-  engines: string[];
-}
-
-async function offeredEngines(account: string): Promise<Offered> {
-  const { revision, state } = await invoke<{
-    revision: number;
-    state: { engines?: unknown } | null;
-  }>("settings_session_state", { scope: offeredScope(account) });
-  const kept = Array.isArray(state?.engines) ? state.engines : [];
-  return { revision, engines: kept.filter((id): id is string => typeof id === "string") };
-}
-
-const engineAgent = (
-  account: string,
-  engine: EngineInfo,
-  now: string,
-  name: string,
-): AgentProfile => ({
-  id: `personal_engine_${engine.id}`,
-  owner_user_id: account,
-  name,
-  role: "Coding agent",
-  description: "",
-  instructions: "",
-  icon: "",
-  avatar: {},
-  reasoning_effort: "",
-  enabled: true,
-  engine: engine.id,
-  system_managed: false,
-  space_id: newAgentHomeSpace(account),
-  revision: 0,
-  can_edit: true,
-  version: 1,
-  created_at: now,
-  updated_at: now,
-});
-
-async function meetInstalledEngines(account: string, agents: AgentProfile[]) {
-  const made: AgentProfile[] = [];
-  let engines: EngineInfo[];
-  try {
-    engines = await listEngines();
-  } catch {
-    return made;
-  }
-  let known: Offered;
-  try {
-    known = await offeredEngines(account);
-  } catch {
-    return made;
-  }
-  const offered = new Set(known.engines);
-  const fresh = engines.filter(
-    (engine) => engine.installed && engine.id !== mistyEngine && !offered.has(engine.id),
-  );
-  if (!fresh.length) return made;
-  for (const engine of fresh) offered.add(engine.id);
-  try {
-    await invoke("settings_session_commit", {
-      scope: offeredScope(account),
-      revision: known.revision,
-      document: { engines: [...offered] },
-    });
-  } catch {
-    return made;
-  }
-  const now = new Date().toISOString();
-  const taken = agents.map((agent) => agent.name);
-  for (const engine of fresh) {
-    if (agents.some((agent) => agent.engine === engine.id && agent.owner_user_id === account))
-      continue;
-    const name = freshAgentName(taken);
-    taken.push(name);
-    const agent = engineAgent(account, engine, now, name);
-    if (await write(account, agent, null)) made.push(agent);
-  }
-  return made;
-}
-
-export let newEngineAgents: AgentProfile[] = [];
 
 async function mergeTwins(account: string, agents: AgentProfile[]) {
   const gone = new Set<string>();
@@ -190,16 +102,9 @@ async function giveOwnNames(account: string, agents: AgentProfile[]) {
 
 export async function listPersonalAgents(account: string): Promise<AgentProfile[]> {
   const agents = await stored(account);
-  newEngineAgents = await meetInstalledEngines(account, agents).catch(() => []);
-  const all = [...agents, ...newEngineAgents];
-  const twinless = await mergeTwins(account, all).catch(() => all);
-  newEngineAgents = newEngineAgents.filter((agent) => twinless.includes(agent));
-  const merged = await giveOwnNames(account, twinless).catch(() => twinless);
-  const placed = await placeUnplacedAgents(account, merged).catch(() => merged);
-  newEngineAgents = newEngineAgents.flatMap(
-    (made) => placed.find((agent) => agent.id === made.id) ?? [],
-  );
-  return placed.sort(order);
+  const twinless = await mergeTwins(account, agents).catch(() => agents);
+  const named = await giveOwnNames(account, twinless).catch(() => twinless);
+  return named.sort(order);
 }
 
 class AgentConflict extends Error {
@@ -221,10 +126,12 @@ async function savedAgents(account: string): Promise<AgentProfile[] | undefined>
   }
 }
 
-function newAgentSpace(account: string, spaceId?: string) {
-  if (spaceId) return spaceId;
-  const { spaceId: shown, personal } = spaceForNewItems();
-  return (personal ? ownSpaceOf(account) : shown) || newAgentHomeSpace(account);
+function newAgentSpace(spaceId?: string) {
+  return spaceId || spaceForNewItems() || "";
+}
+
+export function spaceForNewAgent(): string {
+  return newAgentSpace();
 }
 
 function gone(): Error {
@@ -264,7 +171,7 @@ export const personalAgentsAPI = {
         id: `personal_${crypto.randomUUID()}`,
         owner_user_id: account,
         system_managed: false,
-        space_id: newAgentSpace(account, options.spaceId),
+        space_id: newAgentSpace(options.spaceId),
         revision: 0,
         can_edit: true,
         version: 1,

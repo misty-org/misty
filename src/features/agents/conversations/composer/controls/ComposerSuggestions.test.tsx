@@ -4,8 +4,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const m = vi.hoisted(() => ({
   catalogFor: vi.fn(),
-  mistyCommandsFor: vi.fn(),
-  concepts: vi.fn(),
   mentionIndex: vi.fn(),
   matchMention: vi.fn(),
   prompts: vi.fn(),
@@ -20,9 +18,7 @@ vi.mock("@/features/agents/conversations/composer/commands/command_icons", async
 });
 vi.mock("@/features/agents/conversations/composer/commands/engine_commands", () => ({
   catalogFor: m.catalogFor,
-  mistyCommandsFor: m.mistyCommandsFor,
 }));
-vi.mock("@/features/agents/engines/engine_concepts", () => ({ engineConceptsFor: m.concepts }));
 vi.mock("./mention_files", () => ({
   mentionIndex: m.mentionIndex,
   matchMentionEntries: m.matchMention,
@@ -92,8 +88,6 @@ beforeEach(() => {
     ],
     skills: [{ name: "pdf", description: "Read PDFs", insert: "$pdf ", source: "user" }],
   });
-  m.mistyCommandsFor.mockReturnValue([{ name: "goal", description: "Keep going", hint: "[goal]" }]);
-  m.concepts.mockResolvedValue({});
   m.mentionIndex.mockResolvedValue([]);
   m.matchMention.mockReturnValue([
     { rel: "src", isDir: true },
@@ -127,16 +121,14 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("useComposerSuggestions", () => {
-  it("offers Misty's commands, the browser and the engine's own, and inserts a pick", async () => {
+  it("offers the browser and the engine's own commands, and inserts a pick", async () => {
     render(<Harness />);
     await type("/");
     const list = screen.getByRole("listbox", { name: "Commands" });
     expect(list.textContent).toContain("/browser");
     expect(list.textContent).toContain("/computer");
-    expect(list.textContent).toContain("/goal[goal]Keep going");
     expect(list.textContent).toContain("/review[pr]Review the diff");
     expect(list.textContent).toContain("Project");
-    expect(list.textContent).not.toContain("dup");
     await type("/rev");
     fireEvent.keyDown(field(), { key: "Enter" });
     expect(field().value).toBe("/review ");
@@ -194,7 +186,7 @@ describe("useComposerSuggestions", () => {
     expect(screen.getByText("Make designer")).toBeTruthy();
   });
 
-  it("says when nothing matches, and offers only Misty's commands on Misty", async () => {
+  it("says when nothing matches, and offers no engine commands on Misty", async () => {
     m.matchPrompts.mockReturnValue([]);
     render(<Harness engine="misty" />);
     await type("!zz");

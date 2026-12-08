@@ -269,11 +269,7 @@ fn command(folder: &Path, session: Option<&str>, fork: bool) -> Result<BuiltComm
         None => HashMap::new(),
     };
     channel_env.extend(crate::engines::channels::env_for("claude"));
-    let env = {
-        let mut env = crate::engine_config::engine_env::env_for("claude")?;
-        env.extend(channel_env);
-        env
-    };
+    let env = channel_env;
     let settings = crate::engines::support::settings::read_settings().unwrap_or_default();
     let model = settings
         .default_models

@@ -8,7 +8,6 @@ import {
   CommandInput,
   CommandItem,
   CommandList,
-  FileInput,
   Input,
   ListRow,
   MenuItem,
@@ -16,10 +15,12 @@ import {
   PopoverContent,
   PopoverTrigger,
   RingMeter,
+  RowGroup,
   SectionHeading,
   TaskRow,
   TaskStatusMark,
 } from "@misty/ui";
+import { pickFiles } from "@/shared/lib/file_pick";
 import { spaceAttachmentsAPI } from "@/features/spaces/api/attachments";
 import { failed } from "./task_errors";
 import { tasksAPI } from "./tasks_api";
@@ -100,19 +101,23 @@ export function TaskSubtasks({
             : undefined
         }
       />
-      <div ref={list} className="flex flex-col" onKeyDown={step}>
-        {counted ? <span className="sr-only">{`${done} of ${counted} done`}</span> : null}
-        {subtasks.map((task) => (
-          <TaskRow
-            key={task.id}
-            {...taskFacts(task, people, labels)}
-            status={task.status}
-            onOpen={() => onOpen(task)}
-            menu={() => menu(task)}
-            data-task-id={task.id}
-          />
-        ))}
-      </div>
+      {subtasks.length ? (
+        <RowGroup>
+          <div ref={list} className="flex flex-col" onKeyDown={step}>
+            {counted ? <span className="sr-only">{`${done} of ${counted} done`}</span> : null}
+            {subtasks.map((task) => (
+              <TaskRow
+                key={task.id}
+                {...taskFacts(task, people, labels)}
+                status={task.status}
+                onOpen={() => onOpen(task)}
+                menu={() => menu(task)}
+                data-task-id={task.id}
+              />
+            ))}
+          </div>
+        </RowGroup>
+      ) : null}
       {adding ? (
         <div className="flex items-center gap-2 px-2 pt-1">
           <TaskStatusMark status="todo" bare />
@@ -301,6 +306,7 @@ export function TaskRelations({
         return (
           <div key={group.kind} className="flex flex-col">
             <SectionHeading title={group.title} as="h3" kind="label" />
+            <RowGroup>
             {items.map((relation) => (
               <TaskRow
                 key={relation.id}
@@ -323,6 +329,7 @@ export function TaskRelations({
                 }
               />
             ))}
+            </RowGroup>
           </div>
         );
       })}
@@ -354,7 +361,6 @@ export function TaskFiles({
   onUpload(files: File[]): void;
   onChanged(): void;
 }) {
-  const picker = useRef<HTMLInputElement>(null);
   const remove = (file: TaskAttachment) =>
     void tasksAPI
       .detach(spaceId, task.id, file.id)
@@ -368,19 +374,16 @@ export function TaskFiles({
         count={attachments.length}
         action={
           editable
-            ? { label: "Attach files", icon: Paperclip, onSelect: () => picker.current?.click() }
+            ? { label: "Attach files", icon: Paperclip, onSelect: () =>
+                void pickFiles({ title: "Attach files", multiple: true }).then((list) => {
+                  if (list.length) onUpload(list);
+                }),
+            }
             : undefined
         }
       />
-      <FileInput
-        ref={picker}
-        multiple
-        onChange={(event) => {
-          const files = Array.from(event.target.files ?? []);
-          event.target.value = "";
-          if (files.length) onUpload(files);
-        }}
-      />
+      {attachments.length ? (
+        <RowGroup>
       {attachments.map((file) => (
         <ListRow
           key={file.id}
@@ -399,6 +402,8 @@ export function TaskFiles({
           }
         />
       ))}
+        </RowGroup>
+      ) : null}
     </section>
   );
 }

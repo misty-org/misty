@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { openExternalLink } from "@/shared/platform/open_external_link";
-import { Pressable, Skeleton, Surface, Text, Tooltip } from "@misty/ui";
+import { PaneLoading, Pressable, Text, Tooltip } from "@misty/ui";
 import { knownLinkPreview, loadLinkPreview, type LinkPreview } from "./api";
 import { extractLinks } from "./links";
 import { useLinkPreviewSetting } from "./settings";
@@ -39,7 +39,12 @@ function LinkPreviewCard({ url }: { url: string }) {
       live = false;
     };
   }, [url]);
-  if (preview === undefined) return <LinkPreviewSkeleton />;
+  if (preview === undefined)
+    return (
+      <div role="listitem" className="m-0 max-w-115">
+        <PaneLoading label="Loading link preview" inline />
+      </div>
+    );
   if (!preview) return null;
   return (
     <div role="listitem" className="m-0 max-w-115">
@@ -75,23 +80,5 @@ function LinkPreviewCard({ url }: { url: string }) {
         </Pressable>
       </Tooltip>
     </div>
-  );
-}
-
-function LinkPreviewSkeleton() {
-  return (
-    <Surface
-      tone="none"
-      edge="hairline"
-      radius="lg"
-      className="m-0 flex max-w-115 overflow-hidden"
-      aria-hidden="true"
-    >
-      <Skeleton className="aspect-video w-32 shrink-0 rounded-none" />
-      <span className="grid flex-1 content-center gap-2 p-3">
-        <Skeleton className="h-2.5 w-16" />
-        <Skeleton className="h-3 w-4/5" />
-      </span>
-    </Surface>
   );
 }

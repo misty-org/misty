@@ -175,8 +175,8 @@ export const uiRules = {
       "g",
     ),
     guidance:
-      "never loading text: first loads use a Skeleton shaped like the content (ListRowSkeleton, " +
-      "SkeletonList), or PaneLoading when its shape depends on the data, and work on a click disables its Button while progress shows where the work happens",
+      "never loading text: a first load shows PaneLoading's spinner (inline for part of a page, row " +
+      "for a setting's check), and work on a click disables its Button while progress shows where the work happens",
   },
   "status-word": {
     count: countStatusWords,
@@ -240,13 +240,18 @@ export const uiRules = {
       "never the sparkles star (it reads as AI filler): pick an icon for what the thing is, " +
       "such as Cpu for a model, Globe for web research or ScrollText for a skill",
   },
-  "skeleton-fallback": {
-    pattern: /fallback=\{\s*<(?:\w*Skeleton|PaneLoading)\b/g,
+  "suspense-fallback": {
+    pattern: /fallback=\{\s*<(?:PaneLoading|Spinner)\b/g,
     jsx: true,
     guidance:
       "load a tool's code with lazyTool inside ToolSuspense, which shows PaneLoading's spinner and " +
-      "offers Try again if the code can't be fetched; never a bare Suspense with a skeleton or spinner " +
-      "fallback",
+      "offers Try again if the code can't be fetched; never a bare Suspense with a spinner fallback",
+  },
+  "skeleton-loader": {
+    pattern: /\b\w*Skeletons?\w*\b|\bmisty-skeleton\b/g,
+    guidance:
+      "no skeletons: every load shows PaneLoading's spinner, filling the pane, inline for part of a " +
+      "loaded page, or row for a setting's check",
   },
   "popup-heading": {
     pattern: /<(?:CommandGroup|CommandPaletteGroup)\b[^>]*\bheading=/g,

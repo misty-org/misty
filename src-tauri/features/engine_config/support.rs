@@ -110,7 +110,6 @@ pub fn engine_config_locations() -> (Vec<PathBuf>, Vec<(PathBuf, &'static str)>)
         home.join(".gemini"),
         home.join(".agents"),
         home.join(".grok"),
-        home.join(".cc-switch"),
     ];
     let files = vec![
         (home.clone(), ".claude.json"),
@@ -296,6 +295,19 @@ pub fn set_app(app: &tauri::AppHandle) {
 
 pub fn app() -> Option<&'static tauri::AppHandle> {
     APP.get()
+}
+
+#[tauri::command]
+pub async fn engine_chat_export(path: String, content: String) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let path = PathBuf::from(path);
+        if !file_access::is_picked_file(&path) {
+            return Err("Choose where to save the chat first.".to_string());
+        }
+        file_access::fs::write(&path, content).map_err(|error| error.to_string())
+    })
+    .await
+    .map_err(|error| error.to_string())?
 }
 
 pub fn emit<T: Serialize + Clone>(name: &str, payload: T) {

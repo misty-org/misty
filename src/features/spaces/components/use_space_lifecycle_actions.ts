@@ -1,10 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useShallow } from "zustand/react/shallow";
-import {
-  canManageSpaceLifecycle,
-  preferredDefaultSpace,
-} from "@/features/spaces/routes/default_space";
+import { canManageSpaceLifecycle } from "@/features/spaces/routes/space_lifecycle";
 import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
 import { defaultSpaceRoute } from "@/features/spaces/routes/default_space_route";
 
@@ -27,7 +24,7 @@ export function useSpaceLifecycleActions(spaceId: string) {
   const canLeave = !isOwner && canManageSpaceLifecycle(space, "leave");
   const canDelete = isOwner && canManageSpaceLifecycle(space, "delete");
   const openFallbackSpace = () => {
-    const fallback = preferredDefaultSpace(useSpacesStore.getState().spaces);
+    const fallback = useSpacesStore.getState().spaces.find((item) => item.id !== spaceId);
     navigate(fallback ? defaultSpaceRoute(fallback.id) : "/spaces", {
       replace: true,
       state: {
@@ -40,8 +37,10 @@ export function useSpaceLifecycleActions(spaceId: string) {
     setDangerBusy(true);
     clearError();
     try {
-      await leaveSpace(spaceId);
-      openFallbackSpace();
+      await leaveSpace(spaceId, () => {
+        setLeaveOpen(false);
+        openFallbackSpace();
+      });
     } catch {
     } finally {
       setDangerBusy(false);
@@ -52,8 +51,11 @@ export function useSpaceLifecycleActions(spaceId: string) {
     setDangerBusy(true);
     clearError();
     try {
-      await deleteSpace(spaceId, deleteConfirmation);
-      openFallbackSpace();
+      await deleteSpace(spaceId, deleteConfirmation, () => {
+        setDeleteOpen(false);
+        setDeleteConfirmation("");
+        openFallbackSpace();
+      });
     } catch {
     } finally {
       setDangerBusy(false);

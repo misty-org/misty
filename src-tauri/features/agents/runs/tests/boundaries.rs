@@ -1,3 +1,5 @@
+#![allow(clippy::disallowed_methods, clippy::disallowed_types)]
+
 use std::{fs, path::Path};
 
 fn rust_files(folder: &Path, found: &mut Vec<std::path::PathBuf>) {

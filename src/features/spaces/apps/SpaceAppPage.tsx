@@ -9,7 +9,7 @@ import { ArtifactPickerDialog } from "@/features/spaces/artifacts/ArtifactPicker
 import { artifactFileRef } from "./artifact_app_files";
 import { useAuth } from "@/features/account";
 import { useWorkspaceViewTitle } from "@/features/app-windows";
-import { EmptyState, FramedPage, notify, Skeleton } from "@misty/ui";
+import { EmptyState, FramedPage, notify, PaneLoading } from "@misty/ui";
 import type { Space } from "@/features/spaces/api/dto/entities";
 import { SpaceAppFrame } from "./SpaceAppFrame";
 import type { AppFileRef } from "./space_app_files";
@@ -79,7 +79,7 @@ export function SpaceAppPage({
   if (!apps)
     return (
       <FramedPage>
-        <Skeleton className="m-4 h-8 w-48" />
+        <PaneLoading label="Loading apps" />
       </FramedPage>
     );
   if (!installed)

@@ -34,11 +34,10 @@ import { TooltipProvider } from "@misty/ui";
 import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
 import { SpaceSelector } from "./SpaceSelector";
 
-const personal: Space = {
+const home: Space = {
   id: "home",
-  is_default: true,
   owner_user_id: "me",
-  name: "Personal",
+  name: "Home",
   role: "owner",
   member_count: 1,
   pending_count: 0,
@@ -46,7 +45,7 @@ const personal: Space = {
   created_at: "",
   updated_at: "",
 };
-const team: Space = { ...personal, id: "team", name: "Team", is_default: false, is_shared: true };
+const team: Space = { ...home, id: "team", name: "Team", is_shared: true };
 const theirs: Space = {
   ...team,
   id: "theirs",
@@ -89,7 +88,7 @@ beforeEach(() => {
   leaveSpace.mockReset();
   loadMembers.mockClear();
   useSpacesStore.setState({
-    spaces: [personal, team, theirs],
+    spaces: [home, team, theirs],
     membersBySpace: { team: [], theirs: [] },
     error: "",
     leaveSpace,
@@ -100,7 +99,7 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("the Space's own menu", () => {
-  it("leaves a Space once confirmed and opens Personal", async () => {
+  it("leaves a Space once confirmed and opens the next one", async () => {
     leaveSpace.mockResolvedValue(undefined);
     show(theirs);
     await choose(theirs, "Leave Space");
@@ -125,31 +124,28 @@ describe("the Space's own menu", () => {
     expect(screen.getByTestId("where").textContent).toBe("/spaces/x/home");
   });
 
-  it("opens Preferences and moves between its pages", async () => {
+  it("opens Preferences on its overview, people and roles", async () => {
     show(team);
     await choose(team, "Preferences");
     const frame = await screen.findByRole(
-      "region",
+      "dialog",
       { name: "Team preferences" },
       { timeout: 10_000 },
     );
-    expect(within(frame).getByRole("heading", { name: "Overview" })).toBeTruthy();
-    fireEvent.click(within(frame).getByText("People"));
-    expect(await screen.findByRole("heading", { name: "People" })).toBeTruthy();
-    fireEvent.click(screen.getByText("Roles"));
-    expect(await screen.findByRole("heading", { name: "Roles" })).toBeTruthy();
+    for (const page of ["overview", "people", "roles"])
+      expect(frame.querySelector(`[data-space-settings="${page}"]`)).not.toBeNull();
   });
 
   it("opens People for a member who manages nothing", async () => {
     show(theirs);
     await choose(theirs, "People");
     const frame = await screen.findByRole(
-      "region",
+      "dialog",
       { name: "Theirs preferences" },
       { timeout: 10_000 },
     );
-    expect(within(frame).getByRole("heading", { name: "People" })).toBeTruthy();
-    expect(within(frame).queryByText("Overview")).toBeNull();
+    expect(frame.querySelector('[data-space-settings="people"]')).not.toBeNull();
+    expect(frame.querySelector('[data-space-settings="overview"]')).toBeNull();
   });
 
   it("opens the invite dialog", async () => {

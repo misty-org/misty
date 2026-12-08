@@ -3,7 +3,6 @@ import { useAuth } from "./sessions/auth_state";
 import { useSettingsStore } from "@/features/settings";
 import { useDevicePreferences } from "@/features/settings";
 import { mutateState } from "@/features/settings";
-import { useDockingLayoutStore } from "@/app/shell/docking_layout";
 
 const scope = "hosted";
 
@@ -27,19 +26,11 @@ export function DevicePreferencesBridge() {
       const seed = await mutateState<Record<string, unknown>>(
         `settings-baseline:${scope}`,
         () => {
-          const document = useSettingsStore.getState().settings?.document ?? {};
-          return {
-            ...document,
-            appearance: {
-              ...((document.appearance as Record<string, unknown>) ?? {}),
-              saved_layouts_json: JSON.stringify(useDockingLayoutStore.getState().savedLayouts),
-            },
-          };
+          return useSettingsStore.getState().settings?.document ?? {};
         },
         (s) => {
           const document = useSettingsStore.getState().settings?.document ?? {};
           const shortcuts = (s.shortcuts ?? {}) as Record<string, unknown>;
-          const appearance = (s.appearance ?? {}) as Record<string, unknown>;
           return {
             ...s,
             shortcuts: {
@@ -48,12 +39,6 @@ export function DevicePreferencesBridge() {
                 shortcuts.overrides_json ??
                 (document.shortcuts as Record<string, unknown> | undefined)?.overrides_json ??
                 "[]",
-            },
-            appearance: {
-              ...appearance,
-              saved_layouts_json:
-                appearance.saved_layouts_json ??
-                JSON.stringify(useDockingLayoutStore.getState().savedLayouts),
             },
           };
         },

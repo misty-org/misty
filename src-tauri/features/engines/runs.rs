@@ -11,8 +11,8 @@ use crate::app::runtime::MistyRuntime;
 
 use super::bridge;
 use super::run_prompt::{
-    agent_note, history_note, kit_note, project_note, save_files, save_images, system_text,
-    turn_text, BROWSER_NOTE,
+    agent_note, history_note, kit_note, save_files, save_images, system_text, turn_text,
+    work_note, BROWSER_NOTE,
 };
 use super::{store, support};
 
@@ -179,16 +179,6 @@ async fn launch(app: &AppHandle, run_id: String, body: Value) -> Result<(), Stri
     if !file_access::fs::is_dir(&folder) {
         return Err("This chat's folder is gone.".into());
     }
-    if facts.parent_run_id.is_empty() {
-        crate::project_repo::turns::begin(
-            &facts.account,
-            &conversation,
-            &run_id,
-            &folder,
-            &facts.agent_id,
-            &body["agent"],
-        )?;
-    }
     let engine_impl = super::engine_by_id(&engine).ok_or("That engine has no adapter.")?;
     let permission = engine_modes::launch_for(engine_impl.as_ref(), &body)?;
     let allowed_tools = engine_modes::engine_tools(engine_impl.as_ref(), &facts)?;
@@ -206,16 +196,27 @@ async fn launch(app: &AppHandle, run_id: String, body: Value) -> Result<(), Stri
         &body["engine"]["teammates"],
     );
     let fresh = session.is_none();
-    let branch = if conversation.is_empty() {
-        None
-    } else {
-        crate::project_repo::branches::chat_branch(&db, &facts.account, &conversation)
+    let project = {
+        let from_agent = body["agent_memory"]["project_id"].as_str().unwrap_or("").to_owned();
+        if from_agent.is_empty() && !conversation.is_empty() {
+            let (db, account, conversation) = (db.clone(), facts.account.clone(), conversation.clone());
+            tokio::task::spawn_blocking(move || super::chat_folder::project_of(&db, &account, &conversation))
+                .await
+                .ok()
+                .flatten()
+                .unwrap_or_default()
+        } else {
+            from_agent
+        }
     };
     super::agent_memory::before_turn(app, &run_id, &body, &engine).await;
     let system = system_text([
         agent_note(&body["agent"]),
         kit_note(&body["agent_kit"]),
-        project_note(branch.as_ref(), body["project_name"].as_str().unwrap_or("")),
+        Some(work_note(
+            body["project_name"].as_str().unwrap_or(""),
+            !project.is_empty(),
+        )),
         Some(BROWSER_NOTE.to_string()),
         super::agent_memory::memory_note(&body, &engine, !fresh).await,
         if fresh {

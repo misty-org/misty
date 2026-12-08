@@ -19,17 +19,27 @@ import type { TaskDisplay, TaskLayout, TaskShown } from "./task_display";
 import type { TaskSortField } from "./task_view";
 import type { ProjectField } from "./task_types";
 
-export const layoutChoices: {
-  value: TaskLayout;
-  label: string;
-  icon: typeof List;
-  shortcut?: string;
-}[] = [
+type LayoutChoice = { value: TaskLayout; label: string; icon: typeof List };
+
+const taskLayouts: LayoutChoice[] = [
   { value: "list", label: "List", icon: List },
   { value: "board", label: "Board", icon: Kanban },
+];
+
+const scheduleLayouts: LayoutChoice[] = [
   { value: "calendar", label: "Calendar", icon: CalendarDays },
   { value: "timeline", label: "Timeline", icon: ChartGantt },
 ];
+
+export function layoutChoices(layout: TaskLayout) {
+  return layout === "calendar" || layout === "timeline" ? scheduleLayouts : taskLayouts;
+}
+
+export function layoutChange(layout: TaskLayout): Partial<TaskDisplay> {
+  return layout === "calendar" || layout === "timeline"
+    ? { scheduleLayout: layout }
+    : { layout };
+}
 
 const sortFields: { value: TaskSortField; label: string }[] = [
   { value: "manual", label: "Manual" },
@@ -50,6 +60,7 @@ const shown: { value: TaskShown; label: string }[] = [
 
 export function TaskDisplayMenu({
   display,
+  layout,
   backlog,
   fields,
   open,
@@ -58,6 +69,7 @@ export function TaskDisplayMenu({
   onReset,
 }: {
   display: TaskDisplay;
+  layout: TaskLayout;
   backlog: boolean;
   fields: ProjectField[];
   open: boolean;
@@ -67,7 +79,7 @@ export function TaskDisplayMenu({
 }) {
   const sort = backlog ? display.backlogSort : display.sort;
   const setSort = (next: typeof sort) => onChange(backlog ? { backlogSort: next } : { sort: next });
-  const scheduled = !backlog && (display.layout === "calendar" || display.layout === "timeline");
+  const scheduled = layout === "calendar" || layout === "timeline";
   return (
     <Popover open={open} onOpenChange={onOpenChange}>
       <PopoverTrigger asChild>
@@ -83,9 +95,9 @@ export function TaskDisplayMenu({
               <ChoiceGroup
                 label="Layout"
                 fill
-                value={display.layout}
-                onChange={(layout) => onChange({ layout })}
-                options={layoutChoices.map((choice) => ({
+                value={layout}
+                onChange={(next) => onChange(layoutChange(next))}
+                options={layoutChoices(layout).map((choice) => ({
                   value: choice.value,
                   label: choice.label,
                   icon: choice.icon,
@@ -100,7 +112,7 @@ export function TaskDisplayMenu({
                   aria-label="Include subtasks"
                 />
               </SettingsRow>
-              {scheduled || backlog || display.layout !== "list" ? null : (
+              {backlog || layout !== "list" ? null : (
                 <SettingsRow label="Group by">
                   <OptionSelect
                     value={display.groupBy}
@@ -154,7 +166,7 @@ export function TaskDisplayMenu({
                   />
                 </SettingsRow>
               ) : null}
-              {!backlog && display.layout === "calendar" ? (
+              {layout === "calendar" ? (
                 <>
                   <SettingsRow label="Wrap task titles">
                     <Switch
@@ -175,7 +187,7 @@ export function TaskDisplayMenu({
             </SettingsSection>
             {scheduled ? null : (
               <SettingsSection
-                title={display.layout === "board" && !backlog ? "Show on cards" : "Show on rows"}
+                title={layout === "board" ? "Show on cards" : "Show on rows"}
               >
                 {shown.map((item) => (
                   <SettingsRow key={item.value} label={item.label}>

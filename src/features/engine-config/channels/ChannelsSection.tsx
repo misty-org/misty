@@ -1,12 +1,11 @@
 // Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong).
 // See NOTICE.
 
-import { Download, FileUp, Plus } from "lucide-react";
+import { Plus } from "lucide-react";
 import { useState, type DragEvent } from "react";
 import {
   DesktopSettingsNotice,
   DesktopSettingsRow,
-  DesktopSettingsRowSkeleton,
   DesktopSettingsSection,
 } from "@/features/settings";
 import {
@@ -19,7 +18,7 @@ import {
   AlertDialogTitle,
   Button,
   Mark,
-  MenuItem,
+  PaneLoading,
   Select,
   SelectContent,
   SelectItem,
@@ -32,7 +31,6 @@ import { EngineSetupSections } from "@/features/engine-config/engine-setup/Engin
 import { channelsAPI } from "./api";
 import { ChannelRow } from "./ChannelRow";
 import {
-  CC_SWITCH_ENGINES,
   OFFERED_ENGINES,
   ENGINE_NAMES,
   OFFICIAL_EDITABLE_ENGINES,
@@ -114,26 +112,7 @@ function useDragOrder(cli: CliConfigState) {
 function channelsAction(cli: CliConfigState): SectionHeadingAction | undefined {
   if (!cli.sections || !cli.enabled) return undefined;
   const base = { label: "Add channel", icon: Plus, showLabel: true, disabled: cli.busy };
-  if (!CC_SWITCH_ENGINES.includes(cli.engine))
-    return { ...base, onSelect: () => cli.setDialog({}) };
-  return {
-    ...base,
-    menu: (
-      <>
-        <MenuItem icon={Plus} label="New channel" onSelect={() => cli.setDialog({})} />
-        <MenuItem
-          icon={Download}
-          label="Import or update from CC Switch"
-          onSelect={() => void cli.syncCcSwitch(cli.engine)}
-        />
-        <MenuItem
-          icon={FileUp}
-          label="Choose a CC Switch file"
-          onSelect={() => void cli.importCcSwitchFile()}
-        />
-      </>
-    ),
-  };
+  return { ...base, onSelect: () => cli.setDialog({}) };
 }
 
 function ChannelsRows({ cli }: { cli: CliConfigState }) {
@@ -198,25 +177,7 @@ export function ChannelsSection() {
   const editing = cli.dialog?.entry;
   return (
     <>
-      {cli.ccStatus?.changed ? (
-        <DesktopSettingsNotice
-          action={
-            <Button
-              variant="primary"
-              disabled={cli.busy}
-              onClick={() => void cli.syncCcSwitch("all")}
-            >
-              Import
-            </Button>
-          }
-        >
-          {cli.ccStatus.providers === 1
-            ? "CC Switch changed: 1 channel to import"
-            : `CC Switch changed: ${cli.ccStatus.providers} channels to import`}
-        </DesktopSettingsNotice>
-      ) : null}
       {cli.error ? <DesktopSettingsNotice>{cli.error}</DesktopSettingsNotice> : null}
-      {cli.notice ? <DesktopSettingsNotice>{cli.notice}</DesktopSettingsNotice> : null}
       <DesktopSettingsSection
         title="Channels"
         section="engines-channels"
@@ -228,12 +189,7 @@ export function ChannelsSection() {
         {cli.sections ? (
           <ChannelsRows cli={cli} />
         ) : cli.error ? null : (
-          <DesktopSettingsRowSkeleton
-            label="Reading channels"
-            rows={2}
-            description
-            control="switch"
-          />
+          <PaneLoading label="Reading channels" inline />
         )}
       </DesktopSettingsSection>
       {cli.sections && cli.enabled ? <EngineSetupSections engine={engine} /> : null}

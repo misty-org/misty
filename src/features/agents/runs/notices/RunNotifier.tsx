@@ -11,7 +11,8 @@ import { useMistyStore } from "@/features/agents/conversations/state/use_misty_s
 import { useAgentAccountId } from "@/features/agents/personal/agent_account";
 import { usePersonalAgentsStore } from "@/features/agents/personal/personal_agents_store";
 import { watchAllRunEvents } from "@/features/agents/runs/local-run/local_run_events";
-import { RunNoticeTracker, noticeRoute, noticeTitle, type RunNotice } from "./run_notices";
+import { resolveAgentThreadRoute } from "@/features/agents/threads/open_agent_thread";
+import { RunNoticeTracker, noticeTitle, type RunNotice } from "./run_notices";
 
 const RUN_NOTICES_SETTING = "agents.run_notifications";
 const openEvent = "misty://agent-run-notice-open";
@@ -50,7 +51,10 @@ async function send(accountId: string, notice: RunNotice) {
     kind: notice.kind,
     title: noticeTitle(agentName(notice.agentId), notice.kind),
     body: await chatTitle(accountId, notice.conversationId),
-    route: noticeRoute(notice.agentId, notice.conversationId),
+    route:
+      (await resolveAgentThreadRoute(notice.agentId, notice.conversationId).catch(
+        () => undefined,
+      )) ?? "",
   });
 }
 
@@ -61,10 +65,7 @@ export function RunNotifier() {
   useEffect(() => {
     if (!hasTauriInternals()) return;
     const unlisten = getCurrentWebview().listen<{ route?: string }>(openEvent, ({ payload }) => {
-      if (
-        typeof payload.route === "string" &&
-        ["/agents?", "/spaces/", "/dms/"].some((prefix) => payload.route!.startsWith(prefix))
-      )
+      if (typeof payload.route === "string" && payload.route.startsWith("/spaces/"))
         void navigate(payload.route);
     });
     return () => void unlisten.then((stop) => stop());

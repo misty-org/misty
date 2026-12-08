@@ -1,4 +1,9 @@
-import type { SpaceChannelCategory, SpaceConversation, SpaceMessage } from "./dto/entities";
+import type {
+  ChannelKind,
+  SpaceChannelCategory,
+  SpaceConversation,
+  SpaceMessage,
+} from "./dto/entities";
 import type { MessageSpan } from "./dto/common";
 import type { SpaceRequest } from "./space_request_types";
 import { spaceMessagePageSize, spaceMessageSendTimeoutMs } from "./chat";
@@ -14,13 +19,14 @@ export function createSpaceConversationsAPI(request: SpaceRequest) {
     createConversation: (
       spaceId: string,
       title: string,
-      options: { voice?: boolean; categoryId?: string | null } = {},
+      options: { kind?: ChannelKind; agentId?: string; categoryId?: string | null } = {},
     ) =>
       request<SpaceConversation>(`/spaces/${encodeURIComponent(spaceId)}/conversations`, {
         method: "POST",
         body: JSON.stringify({
           title,
-          ...(options.voice ? { voice: true } : {}),
+          kind: options.kind ?? "text",
+          ...(options.kind === "agent" && options.agentId ? { agent_id: options.agentId } : {}),
           ...(options.categoryId ? { category_id: options.categoryId } : {}),
         }),
       }),
@@ -60,38 +66,6 @@ export function createSpaceConversationsAPI(request: SpaceRequest) {
     deleteCategory: (spaceId: string, categoryId: string) =>
       request(
         `/spaces/${encodeURIComponent(spaceId)}/categories/${encodeURIComponent(categoryId)}`,
-        { method: "DELETE" },
-      ),
-    openDirectMessage: (userId: string) =>
-      request<{ id: string }>("/dms", {
-        method: "POST",
-        body: JSON.stringify({ user_id: userId }),
-      }),
-    directMessages: () =>
-      request<{ dms: { id: string; kind: string; members: { user_id: string }[] }[] }>("/dms"),
-    addConversationMembers: (spaceId: string, conversationId: string, userIds: string[]) =>
-      request<SpaceConversation>(
-        `/spaces/${encodeURIComponent(spaceId)}/conversations/${encodeURIComponent(conversationId)}/members`,
-        { method: "POST", body: JSON.stringify({ user_ids: userIds }) },
-      ),
-    leaveConversation: (spaceId: string, conversationId: string) =>
-      request(
-        `/spaces/${encodeURIComponent(spaceId)}/conversations/${encodeURIComponent(conversationId)}/members/me`,
-        { method: "DELETE" },
-      ),
-    addConversationAgent: (
-      spaceId: string,
-      conversationId: string,
-      agentId: string,
-      name: string,
-    ) =>
-      request(
-        `/spaces/${encodeURIComponent(spaceId)}/conversations/${encodeURIComponent(conversationId)}/agents/${encodeURIComponent(agentId)}`,
-        { method: "PUT", body: JSON.stringify({ name }) },
-      ),
-    removeConversationAgent: (spaceId: string, conversationId: string, agentId: string) =>
-      request(
-        `/spaces/${encodeURIComponent(spaceId)}/conversations/${encodeURIComponent(conversationId)}/agents/${encodeURIComponent(agentId)}`,
         { method: "DELETE" },
       ),
     updateConversation: (spaceId: string, conversationId: string, title: string) =>

@@ -41,9 +41,6 @@ vi.mock("@/features/spaces/list/use_spaces_store", async () => {
   stores.spaces = store;
   return { useSpacesStore: store };
 });
-vi.mock("@/features/spaces/api/api", () => ({
-  spacesAPI: { directMessages: vi.fn(), members: vi.fn(), messages: vi.fn() },
-}));
 vi.mock("@/features/agents", async () => {
   const { create } = await import("zustand");
   const store = create(() => ({
@@ -60,14 +57,12 @@ vi.mock("@/features/agents", async () => {
 });
 
 import { draftRequestForAgent } from "@/features/agents";
-import { spacesAPI } from "@/features/spaces/api/api";
 import type { SpaceMessage } from "@/features/spaces/api/dto/entities";
 import { markHandoffHandled, useHandledHandoffs } from "./handled_handoffs";
 import { SpacePostCard } from "./SpacePostCard";
 import { handoffBody, readSpacePost } from "./space_posts";
 import { useIncomingHandoffs } from "./use_incoming_handoffs";
 
-const api = vi.mocked(spacesAPI);
 let next = 0;
 
 function message(text: string, more: Partial<SpaceMessage> = {}): SpaceMessage {
@@ -134,8 +129,14 @@ describe("handled handoffs", () => {
 });
 
 describe("useIncomingHandoffs", () => {
-  it("gathers handoffs for the person from direct messages and the Space's chat, newest first", async () => {
-    const direct = message(handoffBody("From a DM"), { created_at: "2026-11-05T00:00:00Z" });
+  it("gathers handoffs that mention the person in the Space's chat, newest first", () => {
+    const older = message("", {
+      content: [
+        { type: "text", text: "Handoff: Older " },
+        { type: "mention", user_id: "me", label: "Me" } as never,
+      ],
+      created_at: "2026-11-05T00:00:00Z",
+    });
     const mentioned = message("", {
       content: [
         { type: "text", text: "Handoff: For you " },
@@ -144,60 +145,14 @@ describe("useIncomingHandoffs", () => {
       created_at: "2026-11-06T00:00:00Z",
     });
     const notForMe = message(handoffBody("Someone else's"));
-    api.directMessages.mockResolvedValue({
-      dms: [
-        { id: "dm1", kind: "direct", members: [{ user_id: "me" }, { user_id: "ana" }] },
-        { id: "dm2", kind: "direct", members: [{ user_id: "me" }, { user_id: "stranger" }] },
-        { id: "g1", kind: "group", members: [{ user_id: "me" }, { user_id: "ana" }] },
-      ],
-    } as never);
-    api.members.mockResolvedValue({ members: [{ user_id: "me" }, { user_id: "ana" }] } as never);
-    api.messages.mockResolvedValue({ messages: [direct] } as never);
-    stores.spaces.setState({ messagesBySpace: { [spaceId]: [mentioned, notForMe] } });
+    stores.spaces.setState({ messagesBySpace: { [spaceId]: [older, mentioned, notForMe] } });
 
     const { result } = renderHook(() => useIncomingHandoffs(spaceId));
-    expect(result.current.handoffs).toBeUndefined();
-    await waitFor(() => expect(result.current.handoffs).toBeDefined());
-    expect(api.messages).toHaveBeenCalledTimes(1);
-    expect(api.messages).toHaveBeenCalledWith("dm1");
     expect(result.current.me).toBe("me");
-    expect(result.current.handoffs!.map((handoff) => handoff.text)).toEqual([
-      "For you @Me",
-      "From a DM",
-    ]);
+    expect(result.current.handoffs!.map((handoff) => handoff.text)).toEqual(["For you", "Older"]);
 
-    act(() => markHandoffHandled("me", spaceId, direct.id));
-    await waitFor(() => expect(result.current.handoffs).toHaveLength(1));
-  });
-
-  it("loads the direct messages again shortly after a message lands", async () => {
-    api.directMessages.mockResolvedValue({ dms: [] } as never);
-    api.members.mockResolvedValue({ members: [] } as never);
-    const { result } = renderHook(() => useIncomingHandoffs(spaceId));
-    await waitFor(() => expect(result.current.handoffs).toEqual([]));
-    expect(api.directMessages).toHaveBeenCalledTimes(1);
-    window.dispatchEvent(
-      new CustomEvent("misty:space-message-event", { detail: { space_id: "elsewhere" } }),
-    );
-    window.dispatchEvent(new CustomEvent("misty:space-message-event", { detail: { spaceId } }));
-    window.dispatchEvent(
-      new CustomEvent("misty:space-conversation-event", { detail: { space_id: spaceId } }),
-    );
-    await waitFor(() => expect(api.directMessages).toHaveBeenCalledTimes(2), { timeout: 2_000 });
-  });
-
-  it("still shows the Space chat's handoffs when direct messages fail", async () => {
-    api.directMessages.mockRejectedValue(new Error("offline"));
-    api.members.mockResolvedValue({ members: [] } as never);
-    const mentioned = message("", {
-      content: [
-        { type: "text", text: "Handoff: Ship it " },
-        { type: "mention", user_id: "me", label: "Me" } as never,
-      ],
-    });
-    stores.spaces.setState({ messagesBySpace: { [spaceId]: [mentioned] } });
-    const { result } = renderHook(() => useIncomingHandoffs(spaceId));
-    await waitFor(() => expect(result.current.handoffs).toHaveLength(1));
+    act(() => markHandoffHandled("me", spaceId, older.id));
+    return waitFor(() => expect(result.current.handoffs).toHaveLength(1));
   });
 
   it("has none for someone signed out or reading a Space for reference only", () => {
@@ -206,12 +161,17 @@ describe("useIncomingHandoffs", () => {
     stores.user.setState({ me: { id: "me" } });
     stores.spaces.setState({ referenceOnly: true });
     expect(renderHook(() => useIncomingHandoffs(spaceId)).result.current.handoffs).toEqual([]);
-    expect(api.directMessages).not.toHaveBeenCalled();
   });
 });
 
-function card(text: string, more: Partial<SpaceMessage> = {}, direct = true) {
-  const sent = message(text, more);
+function card(text: string, more: Partial<SpaceMessage> = {}, forMe = true) {
+  const base = message(text, more);
+  const sent = forMe
+    ? {
+        ...base,
+        content: [...base.content, { type: "mention", user_id: "me", label: "Me" } as never],
+      }
+    : base;
   const onError = vi.fn();
   render(
     <TooltipProvider>
@@ -219,7 +179,6 @@ function card(text: string, more: Partial<SpaceMessage> = {}, direct = true) {
         message={sent}
         post={readSpacePost(sent)!}
         spaceId={spaceId}
-        direct={direct}
         onError={onError}
       />
     </TooltipProvider>,

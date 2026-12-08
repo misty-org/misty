@@ -21,12 +21,11 @@ vi.mock("@/features/agents/conversations/state/local_chats", () => ({
     remove: async (_account: string, kind: string, id: string) => void rows.delete(key(kind, id)),
   },
 }));
-const engines = vi.hoisted(() => ({ list: vi.fn() }));
-vi.mock("@/features/agents/engines/engines_api", () => ({
-  listEngines: engines.list,
-  mistyEngine: "misty",
-}));
 vi.mock("./agent_account", () => ({ agentAccountId: () => "acct", isSignedIn: () => false }));
+vi.mock("@/features/app-windows", async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  spaceForNewItems: () => "space_one",
+}));
 const notes = new Map<string, { revision: number; state: unknown }>();
 vi.mock("@/shared/platform/native_invoke", () => ({
   invoke: async (
@@ -44,55 +43,11 @@ vi.mock("@/shared/platform/native_invoke", () => ({
   },
 }));
 
-import { listPersonalAgents, personalAgentsAPI } from "./personal_agents_api";
+import { listPersonalAgents } from "./personal_agents_api";
 
 beforeEach(() => {
   rows.clear();
   notes.clear();
-  engines.list.mockResolvedValue([
-    { id: "claude", name: "Claude Code", installed: true, version: "2" },
-    { id: "codex", name: "Codex", installed: false, version: null },
-  ]);
-});
-
-it("makes an agent for each engine found installed, once", async () => {
-  const first = await listPersonalAgents("acct");
-  expect(first.map((agent) => agent.name)).toEqual(["Juno"]);
-  expect(first[0]).toMatchObject({ engine: "claude" });
-  engines.list.mockResolvedValue([
-    { id: "claude", name: "Claude Code", installed: true, version: "2" },
-    { id: "codex", name: "Codex", installed: true, version: "1" },
-  ]);
-  const second = await listPersonalAgents("acct");
-  expect(second.map((agent) => agent.name)).toEqual(["Juno", "Milo"]);
-});
-
-it("does not bring back an engine's agent the person removed", async () => {
-  const [claude] = await listPersonalAgents("acct");
-  await personalAgentsAPI.remove(claude!.id);
-  expect(await listPersonalAgents("acct")).toEqual([]);
-});
-
-it("still lists the agents when the engines can't be asked", async () => {
-  engines.list.mockRejectedValue(new Error("no native side"));
-  rows.set(
-    key("agent", "personal_own"),
-    JSON.stringify(handMade("personal_own", "2026-01-01T00:00:00.000Z")),
-  );
-  expect((await listPersonalAgents("acct")).map((agent) => agent.engine)).toEqual(["codex"]);
-});
-
-it("makes one agent when two listings run at once", async () => {
-  await Promise.all([listPersonalAgents("acct"), listPersonalAgents("acct")]);
-  const agents = await listPersonalAgents("acct");
-  expect(agents.filter((agent) => agent.engine === "claude")).toHaveLength(1);
-});
-
-it("leaves the person's own agent on an engine as the only one, even after a reinstall", async () => {
-  await listPersonalAgents("acct");
-  expect(
-    (await listPersonalAgents("acct")).filter((agent) => agent.engine === "claude"),
-  ).toHaveLength(1);
 });
 
 const handMade = (id: string, created_at: string) => ({
@@ -109,7 +64,6 @@ const handMade = (id: string, created_at: string) => ({
 });
 
 it("merges the copy made when the engine was found into the person's own agent", async () => {
-  engines.list.mockResolvedValue([{ id: "codex", name: "Codex", installed: true, version: "1" }]);
   const own = handMade("personal_own", "2026-01-01T00:00:00.000Z");
   const copy = handMade("personal_engine_codex", "2026-02-01T00:00:00.000Z");
   rows.set(key("agent", own.id), JSON.stringify(own));
@@ -123,7 +77,6 @@ it("merges the copy made when the engine was found into the person's own agent",
 });
 
 it("keeps every agent the person made, even two alike on one engine", async () => {
-  engines.list.mockResolvedValue([{ id: "codex", name: "Codex", installed: true, version: "1" }]);
   for (const agent of [
     handMade("personal_a", "2026-01-01T00:00:00.000Z"),
     handMade("personal_b", "2026-02-01T00:00:00.000Z"),
@@ -146,13 +99,16 @@ it("keeps Misty's own agent from before, hidden from new work, so its old chats 
   });
 });
 
-it("doesn't make Misty's own agent for someone who never had one", async () => {
-  const agents = await listPersonalAgents("acct");
-  expect(agents.some((agent) => agent.system_managed)).toBe(false);
+it("makes no agent by itself, only lists the ones the person made", async () => {
+  expect(await listPersonalAgents("acct")).toEqual([]);
+  rows.set(
+    key("agent", "personal_own"),
+    JSON.stringify(handMade("personal_own", "2026-01-01T00:00:00.000Z")),
+  );
+  expect((await listPersonalAgents("acct")).map((agent) => agent.id)).toEqual(["personal_own"]);
 });
 
 it("renames an agent still called after its engine once, then leaves its name to the person", async () => {
-  engines.list.mockResolvedValue([{ id: "codex", name: "Codex", installed: true, version: "1" }]);
   const old = handMade("personal_engine_codex", "2026-01-01T00:00:00.000Z");
   rows.set(key("agent", old.id), JSON.stringify(old));
   const [renamed] = await listPersonalAgents("acct");

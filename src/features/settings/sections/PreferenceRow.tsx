@@ -1,7 +1,5 @@
-import {
-  DesktopSettingsRow as Row,
-  DesktopSettingsRowSkeleton,
-} from "@/features/settings/components/DesktopSettingsUI";
+import { PaneLoading } from "@misty/ui";
+import { DesktopSettingsRow as Row } from "@/features/settings/components/DesktopSettingsUI";
 import { definitionById, fromLegacy } from "@/features/settings/device-preferences/registry";
 import { useDevicePreferences } from "@/features/settings/device-preferences/store";
 import { ChoiceControl, SwitchControl, TextControl } from "@/features/settings/SettingsControls";
@@ -13,20 +11,13 @@ export function PreferenceRow({ id, description }: { id: string; description?: s
   const ready = useDevicePreferences((s) => s.ready);
   if (!store.settings)
     return (
-      <DesktopSettingsRowSkeleton
-        label={d.label}
-        description={Boolean(description)}
-        control={d.type === "boolean" ? "switch" : d.enum ? "select" : "field"}
-      />
+      <Row label={d.label} description={description}>
+        <PaneLoading label={d.label} row />
+      </Row>
     );
   const section = store.settings.document[d.section] as Record<string, unknown> | undefined;
   const value = fromLegacy(d, section?.[d.key]);
-  const update = (next: string | number | boolean) =>
-    store.updateSetting(
-      d.section,
-      d.key,
-      d.legacyValues ? d.legacyValues.indexOf(String(next)) : next,
-    );
+  const update = (next: string | number | boolean) => store.updateSetting(d.section, d.key, next);
   return (
     <Row label={d.label} description={description}>
       {d.type === "boolean" ? (

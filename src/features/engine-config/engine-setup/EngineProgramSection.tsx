@@ -6,7 +6,6 @@ import { pickPaths } from "@/shared/lib/file_pick";
 import { useState } from "react";
 import {
   DesktopSettingsRow,
-  DesktopSettingsRowSkeleton,
   DesktopSettingsSection as Section,
 } from "@/features/settings";
 import {
@@ -24,6 +23,7 @@ import {
   Input,
   IconButton,
   ListRow,
+  PaneLoading,
   RowGroup,
   RowTools,
   Text,
@@ -336,11 +336,7 @@ export function EngineProgramSection({ engine }: { engine: EngineId }) {
           action={{ label: "Try again", onClick: retry }}
         />
       ) : (
-        <DesktopSettingsRowSkeleton
-          label="Reading the engine's settings"
-          rows={2}
-          control="button"
-        />
+        <PaneLoading label="Reading the engine's settings" inline />
       )}
     </Section>
   );

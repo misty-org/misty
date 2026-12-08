@@ -8,7 +8,7 @@ use std::{
 use super::checked::CheckedDir;
 use super::place::{clone_or_copy_new, keep_both_names, rename_keep_both, rename_new};
 use super::walk::{copy_tree_checked, remove_tree_checked, tree_size_checked, WalkFor};
-use super::{allow_disk, grant_lock, normalize_asked, revoke_disk, sys};
+use super::{normalize_asked, sys};
 use crate::Access;
 
 fn scratch() -> (tempfile::TempDir, PathBuf) {
@@ -140,8 +140,6 @@ fn copying_a_tree_leaves_secrets_behind() {
         assert!(fs::symlink_metadata(copy.join("app/escape")).is_err());
     }
 
-    let _turn = grant_lock();
-    allow_disk();
     let agent = copy_tree_checked(
         &project,
         &root,
@@ -149,7 +147,6 @@ fn copying_a_tree_leaves_secrets_behind() {
         WalkFor::Agent,
         &mut |_, _| true,
     );
-    revoke_disk();
     let agent = agent.unwrap();
     assert!(root.join("agent-copy/app/main.rs").exists());
     assert!(!root.join("agent-copy/.ssh/id_ed25519").exists());

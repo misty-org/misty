@@ -1,8 +1,7 @@
 // Adapted from Spacedrive (Apache-2.0, Copyright 2026 Spacedrive Technology Inc.). See NOTICE.
 //! The one check every agent's file tool passes, for every path it names, after the disk gate's
 //! own: the path is spelled without `..`; it resolves, through every link, to where the agent is
-//! allowed (inside a folder lent to it with the access it needs, or its own chat folder, once it
-//! holds any grant); a write never touches the files that tell agents how to work (`AGENTS.md`,
+//! allowed (inside a folder lent to it with the access it needs, or its own chat folder); a write never touches the files that tell agents how to work (`AGENTS.md`,
 //! `CLAUDE.md`, `SKILL.md`, `GEMINI.md`, `.cursor/rules`, `.github/workflows`, alongside the
 //! secrets and `.git` the disk gate already closes), however the name is spelled; and the decision,
 //! allowed or not, is written to `agent_file_audit` before the tool answers. A tool call runs on one
@@ -25,7 +24,6 @@ use crate::agents::file_grants;
 #[derive(Clone)]
 pub(crate) struct AgentCaller {
     pub(crate) app: AppHandle,
-    pub(crate) account: String,
     pub(crate) agent: String,
     pub(crate) chat: String,
     pub(crate) run: String,
@@ -155,15 +153,15 @@ pub(crate) fn resolve(path: &Path) -> Result<PathBuf, String> {
     }
 }
 
-fn chat_folder(caller: &AgentCaller) -> Option<PathBuf> {
+pub(crate) fn chat_folder(caller: &AgentCaller) -> Option<PathBuf> {
     let runtime = caller
         .app
         .try_state::<crate::app::runtime::MistyRuntime>()?;
     let store = runtime.environment.store();
     let folder = if caller.chat.is_empty() {
-        crate::engines::chat_folder::run_branch_folder(&store, &caller.account, &caller.agent, &caller.run)
+        crate::engines::chat_folder::run_folder(&store, &caller.run)
     } else {
-        crate::engines::chat_folder::current(&store, &caller.account, &caller.chat)
+        crate::engines::chat_folder::current(&store, &caller.chat)
     };
     folder.and_then(|folder| crate::agents::canonical(folder).ok())
 }
@@ -185,13 +183,10 @@ pub(crate) fn decide(
             ));
         }
     }
-    let grants = file_grants::live_for(&caller.app, &caller.agent)?;
-    if grants.is_empty() {
-        return Ok(Decision { grant: None });
-    }
     if chat_folder(caller).is_some_and(|folder| inside(&resolved, &folder)) {
         return Ok(Decision { grant: None });
     }
+    let grants = file_grants::live_for(&caller.app, &caller.agent)?;
     let fitting = grants
         .iter()
         .filter(|grant| grant.holds(&resolved))
@@ -201,10 +196,10 @@ pub(crate) fn decide(
             grant: Some(grant.id.clone()),
         }),
         None if grants.iter().any(|grant| grant.holds(&resolved)) => Err(
-            "That folder is lent to you to read, not to change. Nothing was done.".into(),
+            "You may only read that folder, not change it. Nothing was done.".into(),
         ),
         None => Err(
-            "That folder isn't lent to you. The person lends a folder from Files with Lend to agent. Nothing was done."
+            "You can't reach that folder. The person adds folders for you in your chat's Activity or Settings › Agents › Folders. Nothing was done."
                 .into(),
         ),
     }

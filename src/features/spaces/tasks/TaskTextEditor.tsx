@@ -1,3 +1,4 @@
+import { pickFiles } from "@/shared/lib/file_pick";
 import { EditorContent, useEditor, type Editor } from "@tiptap/react";
 import { BubbleMenu } from "@tiptap/react/menus";
 import { AtSign } from "lucide-react";
@@ -8,7 +9,6 @@ import {
   DialogContent,
   DialogHeader,
   DialogTitle,
-  FileInput,
   Popover,
   PopoverAnchor,
   PopoverContent,
@@ -128,8 +128,13 @@ export function TaskTextEditor({
     top: number;
   } | null>(null);
   const [mentionAt, setMentionAt] = useState(0);
-  const filePicker = useRef<HTMLInputElement>(null);
-  const blocks = blockChoices(Boolean(onFiles), () => filePicker.current?.click());
+  const blocks = blockChoices(
+    Boolean(onFiles),
+    () =>
+      void pickFiles({ title: "Attach files", multiple: true }).then((list) => {
+        if (list.length && editorRef.current) upload(editorRef.current, list);
+      }),
+  );
   const found: Suggestion[] = mention
     ? mention.kind === "person"
       ? (mentions ?? [])
@@ -347,17 +352,6 @@ export function TaskTextEditor({
         >
           <BlockTools editor={editor} onViewImage={setViewing} />
         </BubbleMenu>
-      ) : null}
-      {onFiles ? (
-        <FileInput
-          ref={filePicker}
-          multiple
-          onChange={(event) => {
-            const files = Array.from(event.target.files ?? []);
-            event.target.value = "";
-            if (editorRef.current) upload(editorRef.current, files);
-          }}
-        />
       ) : null}
       {viewing ? (
         <Dialog open onOpenChange={(open) => (open ? undefined : setViewing(null))}>

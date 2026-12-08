@@ -2,7 +2,6 @@ import {
   ArrowLeft,
   ChevronDown,
   ChevronUp,
-  GitBranch,
   Maximize2,
   MoreHorizontal,
 } from "lucide-react";
@@ -29,13 +28,12 @@ import {
 import { openAgentThread } from "@/features/agents";
 import { tasksAPI } from "./tasks_api";
 import { assigneeName, PersonOrAgentFace, type TaskPeople } from "./TaskFace";
+import { TaskArtifacts } from "./TaskArtifacts";
 import { TaskConversation } from "./TaskConversation";
-import { branchName } from "./TaskMenus";
-import { TaskProperties } from "./TaskProperties";
+import { TaskChips, TaskDetails, TaskProperties } from "./TaskProperties";
 import { TaskFiles, TaskRelations, TaskSubtasks } from "./TaskSections";
 import { AddLinkDialog, TaskLinks } from "./TaskLinks";
 import { TaskDescription, TaskTitleField } from "./TaskWriting";
-import { TaskTime } from "./TaskTime";
 import { uploadTaskFiles } from "./task_files";
 import type { KnownTask } from "./task_editor_extensions";
 import type {
@@ -116,6 +114,17 @@ function TaskWork({
       return made;
     });
   const parent = detail.ancestors[detail.ancestors.length - 1];
+  const propertyProps = {
+    spaceId,
+    task: current,
+    projects,
+    setup: props.setups.find((item) => item.project_id === current.project_id),
+    people,
+    labels,
+    onChange: (next: TaskChange) => void change(next).catch(() => undefined),
+    onMove: (projectId: string) => props.onMove(current, projectId),
+    onLabelMade: props.onLabelMade,
+  };
   return (
     <div className="flex flex-col gap-6 px-6 pt-5 pb-12">
       <div className="flex flex-col gap-2">
@@ -134,19 +143,7 @@ function TaskWork({
           onSave={(next) => change({ title: next })}
         />
       </div>
-      {layout === "panel" ? (
-        <TaskProperties
-          spaceId={spaceId}
-          task={current}
-          projects={projects}
-          setup={props.setups.find((item) => item.project_id === current.project_id)}
-          people={people}
-          labels={labels}
-          onChange={(next) => void change(next).catch(() => undefined)}
-          onMove={(projectId) => props.onMove(current, projectId)}
-          onLabelMade={props.onLabelMade}
-        />
-      ) : null}
+      {layout === "panel" ? <TaskChips {...propertyProps} /> : null}
       <TaskDescription
         spaceId={spaceId}
         taskId={current.id}
@@ -157,6 +154,8 @@ function TaskWork({
         knownTasks={props.taskKeys}
         onOpenTask={(task) => props.onOpenTask(task.id)}
       />
+      {layout === "panel" ? <TaskDetails {...propertyProps} /> : null}
+      <div className="flex flex-col gap-2">
       <TaskSubtasks
         subtasks={detail.subtasks}
         people={people}
@@ -185,27 +184,18 @@ function TaskWork({
       />
       {current.assignee_agent_id && current.agent_thread_id ? (
         <section aria-label="Work" className="flex flex-col">
-          {current.assignee_agent_id && current.agent_thread_id ? (
-            <ListRow
-              leading={
-                <PersonOrAgentFace agentId={current.assignee_agent_id} people={people} size="xs" />
-              }
-              label={`${assigneeName(current, people)}'s thread`}
-              onOpen={() =>
-                openAgentThread(current.assignee_agent_id ?? "", current.agent_thread_id)
-              }
-            />
-          ) : null}
+          <ListRow
+            leading={
+              <PersonOrAgentFace agentId={current.assignee_agent_id} people={people} size="xs" />
+            }
+            label={`${assigneeName(current, people)}'s thread`}
+            onOpen={() =>
+              openAgentThread(current.assignee_agent_id ?? "", current.agent_thread_id)
+            }
+          />
+          <TaskArtifacts spaceId={spaceId} threadId={current.agent_thread_id} />
         </section>
       ) : null}
-      <TaskTime
-        spaceId={spaceId}
-        task={current}
-        entries={detail.time_entries}
-        people={people}
-        me={me}
-        onChanged={load}
-      />
       <TaskLinks
         spaceId={spaceId}
         task={current}
@@ -223,6 +213,7 @@ function TaskWork({
         onUpload={(list) => void files(list)}
         onChanged={load}
       />
+      </div>
       <TaskConversation
         spaceId={spaceId}
         task={current}
@@ -281,7 +272,6 @@ export function TaskPanel(props: TaskViewProps) {
             <ChevronDown />
           </IconButton>
           <CopyButton label="Copy key" value={current.key} />
-          <CopyButton label="Copy branch name" value={branchName(current)} icon={GitBranch} />
           {props.onOpenPage ? (
             <IconButton label="Open as page" onClick={() => props.onOpenPage?.(current)}>
               <Maximize2 />
@@ -298,6 +288,7 @@ export function TaskPanel(props: TaskViewProps) {
             onRetry={load}
           />
         ) : (
+          <div className="misty-scrollbar-rounded min-h-0 flex-1 overflow-y-auto">
           <TaskWork
             props={props}
             detail={detail}
@@ -312,6 +303,7 @@ export function TaskPanel(props: TaskViewProps) {
             setAddingSubtask={setAddingSubtask}
             load={load}
           />
+          </div>
         )}
       </div>
     </SidePanel>
@@ -386,7 +378,6 @@ export function TaskPage(props: TaskViewProps & { onBack(): void; header?: React
               <ChevronDown />
             </IconButton>
             <CopyButton label="Copy key" value={current.key} />
-            <CopyButton label="Copy branch name" value={branchName(current)} icon={GitBranch} />
             <TaskMore props={props} current={current} />
           </FramedBar>
         }

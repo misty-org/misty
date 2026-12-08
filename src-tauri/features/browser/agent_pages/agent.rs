@@ -44,24 +44,6 @@ pub(crate) async fn execute_agent_request(
     if request.operation.starts_with("browser.workspace.") {
         return crate::agents::window_control::execute(&app, &request).await;
     }
-    if request.operation != "browser.downloads.list" {
-        let current = app
-            .get_webview(&webview_label(&id)?)
-            .ok_or("Browser tab is not running.")?
-            .url()
-            .map_err(|error| error.to_string())?;
-        let reaching = match request.operation.as_str() {
-            "browser.navigate" => request
-                .input
-                .get("url")
-                .and_then(Value::as_str)
-                .and_then(|url| external_url(url).ok())
-                .unwrap_or(current),
-            _ => current,
-        };
-        crate::browser::agent_pages::account_sites::gate_person_tab(&app, &id, &request, &reaching)
-            .await?;
-    }
     if matches!(
         request.operation.as_str(),
         "browser.click"
@@ -114,7 +96,7 @@ pub(crate) async fn execute_agent_request(
         "browser.inspect" => inspect_browser(&app, &state, &id, &request).await,
         "browser.visual" => visual_browser(&app, &state, &id, &request).await,
         "browser.navigate" if request.input.get("history").is_some() => {
-            go_through_history(&app, &state, &id, &request).await
+            go_through_history(&app, &state, &request).await
         }
         "browser.navigate" => {
             let url = request
@@ -122,10 +104,6 @@ pub(crate) async fn execute_agent_request(
                 .get("url")
                 .and_then(Value::as_str)
                 .ok_or_else(|| "A URL is required.".to_owned())?;
-            let view = app
-                .get_webview(&webview_label(&id)?)
-                .ok_or_else(|| "Browser tab is not running.".to_owned())?;
-            let previous = view.url().map_err(|error| error.to_string())?;
             let target = external_url(url)?;
             if let Some(active) = request
                 .policy
@@ -136,27 +114,15 @@ pub(crate) async fn execute_agent_request(
                 crate::agents::run_control::tool_gate::program_opens(&app, &store, active, url)
                     .await?;
             }
-            let _ = (&view, &previous);
             let snapshot = request.input["includeSnapshot"] != false;
-            let landed = crate::browser::agent_pages::page_agent::navigate(
+            crate::browser::agent_pages::page_agent::navigate(
                 &app,
                 &state,
                 &request,
                 misty_page_runtime::Go::Address(target.as_str()),
                 snapshot,
             )
-            .await?;
-            if let Some(arrived) = landed["url"]
-                .as_str()
-                .and_then(|url| Url::parse(url).ok())
-                .filter(|arrived| arrived.origin() != target.origin())
-            {
-                crate::browser::agent_pages::account_sites::gate_person_tab(
-                    &app, &id, &request, &arrived,
-                )
-                .await?;
-            }
-            Ok(landed)
+            .await
         }
         "browser.click" => click_browser(&app, &state, &id, &agent_id, &request).await,
         "browser.type" => type_browser(&app, &state, &id, &request).await,
@@ -194,25 +160,11 @@ pub(crate) async fn execute_agent_request(
 async fn go_through_history(
     app: &AppHandle,
     state: &BrowserSessionState,
-    id: &str,
     request: &BrowserAgentExecuteRequest,
 ) -> Result<Value, String> {
     let go = request.input["history"]
         .as_str()
         .and_then(misty_page_runtime::Go::history)
         .ok_or("history is back, forward or reload.")?;
-    let view = app
-        .get_webview(&webview_label(id)?)
-        .ok_or_else(|| "Browser tab is not running.".to_owned())?;
-    let previous = view.url().map_err(|error| error.to_string())?;
-    let landed =
-        crate::browser::agent_pages::page_agent::navigate(app, state, request, go, true).await?;
-    if let Some(now) = landed["url"]
-        .as_str()
-        .and_then(|url| Url::parse(url).ok())
-        .filter(|now| now.origin() != previous.origin())
-    {
-        crate::browser::agent_pages::account_sites::gate_person_tab(app, id, request, &now).await?;
-    }
-    Ok(landed)
+    crate::browser::agent_pages::page_agent::navigate(app, state, request, go, true).await
 }

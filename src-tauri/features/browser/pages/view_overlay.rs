@@ -59,11 +59,8 @@ pub fn browser_webviews_set_overlay_active(
     }
     #[cfg(not(any(target_os = "macos", windows)))]
     {
-        if active {
-            browser_webviews_hide_all(caller, app)
-        } else {
-            Ok(())
-        }
+        let _ = (caller, app, active);
+        Ok(())
     }
 }
 

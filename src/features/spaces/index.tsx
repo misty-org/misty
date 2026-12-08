@@ -11,18 +11,41 @@ export { SpaceChatPanel } from "./chat/SpaceChatPanel";
 
 export { handoffGateway } from "./handoffs/handoff_gateway";
 export { artifactGateway } from "./artifacts/artifact_gateway";
-export { spaceRequest } from "./api/api";
+export { formatArtifactBytes } from "./artifacts/artifact_kinds";
+export { spaceRequest, spacesAPI, SpaceRequestError } from "./api/api";
+export { loadSpaceMembers } from "./chat/load_space_members";
+export { spaceNavigationName } from "./routes/space_lifecycle";
 export { fetchProtectedBlob } from "./api/protected_download";
-export { provideDirectSpaceCheck } from "./api/attachment_paths";
 export {
   peekSpaceResource,
   refreshSpaceResource,
   setSpaceResource,
   useSpaceResource,
 } from "./api/space_resource";
-export { onRealtimeMessage, onRealtimeOpen, sendRealtimeMessage } from "./list/realtime_extras";
+export {
+  onRealtimeConnection,
+  onRealtimeMessage,
+  onRealtimeOpen,
+  realtimeConnectionId,
+  sendRealtimeMessage,
+} from "./list/realtime_extras";
+export {
+  agentThreadOpen,
+  agentThreadSeal,
+  type AgentThreadPart,
+  type AgentThreadTarget,
+  type SealedAgentThreadPart,
+} from "./apps/agent_thread_sealing";
+export {
+  threadFolderPull,
+  threadFolderPush,
+  threadFolderRestore,
+  threadFolderVersions,
+  type ThreadFolderStayed,
+  type ThreadFolderTarget,
+} from "./apps/thread_folder";
 export { useVoicePresence, voiceChannelOf, watchVoicePresence } from "./list/voice_presence";
-export { memberCan, prepareMemberCan, useSpaceCan } from "./roles/use_space_roles";
+export { memberCan, prepareMemberCan, spaceCan, useSpaceCan } from "./roles/use_space_roles";
 export {
   doingLabel,
   memberAgentsIn,
@@ -30,7 +53,20 @@ export {
   type MemberAgentStatus,
 } from "./list/member_agents";
 export { SpaceChat } from "./chat/SpaceChat";
-export { useChatBar } from "./chat/components/ChatBarButtons";
+export {
+  ChatSearchBox,
+  chatBarActions,
+  chatMembersItem,
+  chatMuteItem,
+  chatPinnedItem,
+  chatThreadsItem,
+  useChatBar,
+} from "./chat/components/ChatBarButtons";
+export { ChatThreadsHeader } from "./chat/components/ChatThreadsList";
+export { PinnedHeaderBar } from "./chat/components/ChatPinnedList";
+export { ChatSearchHeader, Highlighted } from "./chat/components/ChatSearchResults";
+export { ChatMemberList } from "./chat/components/ChatMemberList";
+export { useSpaceChatTyping } from "./chat/hooks/use_space_chat_typing";
 export { appCallsHost, voiceChannelPage } from "./apps/app_calls";
 export { SpaceWorkspaceSurface } from "./overview/SpaceWorkspaceSurface";
 export { SpaceWindowBridge } from "./SpaceWindowBridge";
@@ -45,6 +81,9 @@ export { MessageContextPreview } from "./search/MessageContextPreview";
 
 export { SpaceSelector } from "./components/space-row/SpaceSelector";
 export { GlobalCreateSpaceDialog } from "./create/GlobalCreateSpaceDialog";
+export { NoSpaces } from "./create/NoSpaces";
+export { NewSpaceRequests } from "./create/NewSpaceRequests";
+export { inviteToken } from "./create/invite_token";
 export { useInstalledApps } from "./apps/use_installed_apps";
 export { useAppStandby } from "./apps/use_app_standby";
 export { appRoute } from "./apps/app_routes";
@@ -64,29 +103,31 @@ export { ChannelRowMenu } from "./chat/sidebar/SidebarChannelTools";
 export { useSpaceEveryoneUnread } from "./chat/space_conversations_resource";
 export { ChatAvatar } from "./chat/components/ChatAvatar";
 export { useMemberPicture } from "./members/member_pictures";
-export { MemberFace } from "./members/MemberFace";
 export {
-  conversationName,
-  groupConversations,
-  isGroupDirectMessage,
-} from "./chat/sidebar/conversation_groups";
+  blockPerson,
+  reloadBlocked,
+  unblockPerson,
+  useBlocked,
+  useBlockedIds,
+  type BlockedPerson,
+} from "./members/blocks";
+export { MemberFace } from "./members/MemberFace";
+export { conversationName } from "./chat/sidebar/conversation_groups";
 export { conversationPath, spaceChatPath } from "./chat/chat_route";
 export { spaceTasksPath } from "./tasks/tasks_route";
 export {
-  projectAgents,
   projectArtifacts,
-  projectBranches,
   projectMemory,
-  projectSharedChats,
   type ProjectPartProps,
 } from "./tasks/project_ports";
 export { TaskNotifier } from "./tasks/TaskNotifier";
 export { spaceArtifactsPath } from "./artifacts/artifacts_route";
 export { ArtifactsPage } from "./artifacts/ArtifactsPage";
-export type { Space } from "./api/dto/entities";
+export { useSearchableArtifacts, type FoundArtifact } from "./artifacts/artifact_search";
+export { useArtifactThumbs } from "./artifacts/use_artifact_content";
+export type { Artifact } from "./artifacts/artifact_types";
+export type { ChannelKind, Space, SpaceConversation, SpaceMember } from "./api/dto/entities";
 
-export { LazyFilesPage as FilesPage } from "./file-manager/LazyFilesPage";
-export { openFilesPage, revealInFiles, startFilesReveal } from "./file-manager/files_reveal";
 
 provideReactionPicker(ChatEmojiPicker);
 export { isChatOnScreen } from "./chat/hooks/window_viewing";

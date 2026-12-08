@@ -46,6 +46,7 @@ fn js_of(value: &Value) -> Result<JsValue, RuntimeError> {
     JsValue::parse(&value.to_string()).ok_or_else(|| RuntimeError::error("local_run_unreadable"))
 }
 
+#[allow(clippy::disallowed_methods, clippy::disallowed_types)]
 fn create_private_dir(folder: &std::path::Path) -> std::io::Result<()> {
     std::fs::create_dir_all(folder)?;
     #[cfg(unix)]
@@ -56,6 +57,7 @@ fn create_private_dir(folder: &std::path::Path) -> std::io::Result<()> {
     Ok(())
 }
 
+#[allow(clippy::disallowed_methods, clippy::disallowed_types)]
 fn write_private(path: &std::path::Path, text: &[u8]) -> std::io::Result<()> {
     #[cfg(unix)]
     {
@@ -70,10 +72,12 @@ fn write_private(path: &std::path::Path, text: &[u8]) -> std::io::Result<()> {
             .mode(0o600)
             .open(path)?;
         file.set_permissions(std::fs::Permissions::from_mode(0o600))?;
-        return file.write_all(text);
+        file.write_all(text)
     }
     #[cfg(not(unix))]
-    std::fs::write(path, text)
+    {
+        std::fs::write(path, text)
+    }
 }
 
 #[derive(Clone, Deserialize, Serialize)]
@@ -119,6 +123,7 @@ impl LocalControlPlane {
         self.saved(run_id).ok().map(|saved| saved.body)
     }
 
+    #[allow(clippy::disallowed_methods, clippy::disallowed_types)]
     pub(crate) fn saved_runs(&self) -> Vec<String> {
         let Ok(entries) = std::fs::read_dir(&self.folder) else {
             return Vec::new();
@@ -149,6 +154,7 @@ impl LocalControlPlane {
             .map_err(|_| RuntimeError::error("run_store_failed: the run could not be saved"))
     }
 
+    #[allow(clippy::disallowed_methods, clippy::disallowed_types)]
     fn saved(&self, run_id: &str) -> Result<SavedRequest, RuntimeError> {
         let text = std::fs::read(self.path(run_id))
             .map_err(|_| RuntimeError::error("local_run_missing"))?;
@@ -168,6 +174,7 @@ impl LocalControlPlane {
             .map_err(|_| RuntimeError::error("run_store_failed: the run could not be saved"))
     }
 
+    #[allow(clippy::disallowed_methods, clippy::disallowed_types)]
     fn forget(&self, run_id: &str) {
         let _ = std::fs::remove_file(self.path(run_id));
         locked(&self.live).remove(run_id);
@@ -185,19 +192,6 @@ impl LocalControlPlane {
         event["runId"] = json!(run_id);
         self.host.publish(run_id, event);
         id
-    }
-
-    pub(crate) fn steer(&self, run_id: &str, text: &str) -> Option<String> {
-        if locked(&self.live).get(run_id).is_some_and(|run| run.closed) {
-            return None;
-        }
-        let id = self.publish(run_id, json!({ "type": "user.steering", "text": text }));
-        locked(&self.live)
-            .entry(run_id.to_owned())
-            .or_default()
-            .steering
-            .push((text.to_owned(), id.clone()));
-        Some(id)
     }
 
     pub(crate) fn set_paused(&self, run_id: &str, paused: bool) {

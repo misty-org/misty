@@ -5,7 +5,7 @@ use std::sync::{
 
 use serde::{Deserialize, Serialize};
 use tauri::{
-    menu::{CheckMenuItem, IsMenuItem, Menu, MenuItem, PredefinedMenuItem},
+    menu::{IsMenuItem, Menu, MenuItem, PredefinedMenuItem},
     tray::{TrayIcon, TrayIconBuilder},
     AppHandle, Emitter, Manager, Runtime, Wry,
 };
@@ -20,18 +20,13 @@ pub fn hidden() -> bool {
 const OPEN: &str = "tray_open";
 const RESTART: &str = "tray_restart";
 const QUIT: &str = "tray_quit";
-const PET: &str = "tray_pet";
-const PET_SETTINGS: &str = "tray_pet_settings";
-const NEW_CHAT: &str = "tray_new_chat";
 const STOP_AGENTS: &str = "tray_stop_agents";
 const STOP_SCREEN: &str = "tray_stop_screen";
 const UPDATES: &str = "tray_updates";
 const SETTINGS: &str = "tray_settings";
 const CHAT_PREFIX: &str = "tray_chat:";
 
-const PET_SETTINGS_EVENT: &str = "misty://tray-pet-settings";
 const OPEN_CHAT_EVENT: &str = "misty://tray-open-chat";
-const NEW_CHAT_EVENT: &str = "misty://tray-new-chat";
 const STOP_AGENTS_EVENT: &str = "misty://tray-stop-agents";
 const CHECK_UPDATES_EVENT: &str = "misty://tray-check-updates";
 const SHORTCUT_EVENT: &str = "misty://shortcut-command";
@@ -132,18 +127,10 @@ fn build_menu(app: &AppHandle<Wry>, state: &TrayMenuState) -> Result<BuiltMenu, 
     let item = |id: &str, text: &str, enabled: bool, accelerator: Option<&str>| {
         MenuItem::with_id(app, id, text, enabled, accelerator).map_err(error)
     };
-    let check = |id: &str, text: &str, checked: bool| {
-        CheckMenuItem::with_id(app, id, text, true, checked, None::<&str>).map_err(error)
-    };
     let separator = || PredefinedMenuItem::separator(app).map_err(error);
 
     let version = format!("Misty {}", app.package_info().version);
     add(&item("tray_version", &version, false, None)?, None)?;
-    add(&separator()?, None)?;
-    add(
-        &item(NEW_CHAT, "New Chat", true, None)?,
-        Some(Glyph::Symbol("square.and.pencil")),
-    )?;
     add(&separator()?, None)?;
 
     add(&item("tray_agents", "Agents", false, None)?, None)?;
@@ -186,15 +173,6 @@ fn build_menu(app: &AppHandle<Wry>, state: &TrayMenuState) -> Result<BuiltMenu, 
             &item(STOP_SCREEN, "Computer use is on — Stop", true, None)?,
             Some(Glyph::Symbol("hand.raised")),
         )?;
-    }
-
-    add(&separator()?, None)?;
-    let pet = crate::pets::read_settings(app);
-    let pet_glyph = Some(Glyph::Symbol("pawprint"));
-    if pet.pet_id.trim().is_empty() {
-        add(&item(PET_SETTINGS, "Set up Pet", true, None)?, pet_glyph)?;
-    } else {
-        add(&check(PET, "Show Pet", pet.enabled)?, pet_glyph)?;
     }
 
     add(&separator()?, None)?;
@@ -294,20 +272,10 @@ pub fn handle_menu_event(app: &AppHandle<Wry>, id: &str) {
         }
         RESTART => app.restart(),
         QUIT => app.exit(0),
-        PET_SETTINGS => to_main_window(app, PET_SETTINGS_EVENT, ()),
-        NEW_CHAT => to_main_window(app, NEW_CHAT_EVENT, ()),
         STOP_AGENTS => to_main_window(app, STOP_AGENTS_EVENT, ()),
         STOP_SCREEN => crate::computer_use::computer_use_stop(app.clone()),
         UPDATES => to_main_window(app, CHECK_UPDATES_EVENT, ()),
         SETTINGS => to_main_window(app, SHORTCUT_EVENT, OPEN_SETTINGS_COMMAND),
-        PET => {
-            let visible = !crate::pets::read_settings(app).enabled;
-            let app = app.clone();
-            tauri::async_runtime::spawn(async move {
-                let _ = crate::pets::overlay::pet_set_visible(app.clone(), visible).await;
-                refresh(&app);
-            });
-        }
         _ => {}
     }
 }

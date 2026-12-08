@@ -70,7 +70,7 @@ export interface SpaceProject {
   key: string;
   description: string;
   position: number;
-  is_default: boolean;
+  owner_user_id: string;
   role: "admin" | "member";
   task_count: number;
   done_count: number;
@@ -162,15 +162,6 @@ export interface TaskDetail {
   links: TaskLink[];
   attachments: TaskAttachment[];
   ancestors: TaskSummary[];
-  time_entries: TaskTimeEntry[];
-}
-
-export interface TaskTimeEntry {
-  id: string;
-  user_id?: string;
-  started_at: string;
-  ended_at?: string;
-  note: string;
 }
 
 export interface TaskRecurrence {
@@ -202,18 +193,24 @@ export interface ProjectField {
   position: number;
 }
 
-export interface ProjectRule {
-  event: "branch_opened" | "branch_merged";
-  column_id: string;
-}
-
 export interface ProjectSetup {
   project_id: string;
   icon: string;
   include_subtasks: boolean;
   columns: ProjectColumn[];
   fields: ProjectField[];
-  rules: ProjectRule[];
+  templates?: TaskTemplate[];
+}
+
+export interface TaskTemplate {
+  id: string;
+  name: string;
+  title: string;
+  description: string;
+  priority: TaskPriority;
+  label_ids: string[];
+  fields: Record<string, string>;
+  position: number;
 }
 
 export const defaultColumns: ProjectColumn[] = [
@@ -278,11 +275,4 @@ export interface ProjectMember {
   user_id: string;
   role: ProjectRole;
   created_at: string;
-}
-
-export interface ProjectRules {
-  approvals_required: number;
-  members_may_merge: boolean;
-  mirror_url: string;
-  revision: number;
 }

@@ -152,7 +152,6 @@ pub async fn browser_webview_create(
     configure_browser_frame_rate(&webview)?;
     apply_macos_webview_theme(&webview)?;
     configure_browser_webview(&webview, request.native_live_resize)?;
-    crate::browser::web_tabs::install(&app, &webview, &request.id, &request.scope_id)?;
     apply_shortcuts(&webview, &state)?;
     set_webview_bounds_if_changed(&app, &webview, position, size)?;
     present_macos_webview(&webview)

@@ -11,7 +11,6 @@ export { useWindowDockingLayout } from "./panes/use_window_docking_layout";
 export * from "./tabs/use_workspace_store";
 export { useFocusedPaneHistory } from "./panes/use_focused_pane_history";
 export * from "./tabs/use_workspace_view_title";
-export * from "./tabs/WorkspaceAppIcon";
 export * from "./tabs/workspace_default_view";
 export * from "./tabs/workspace_view_operations";
 export * from "./tabs/WorkspaceViewRouteScope";
@@ -29,7 +28,6 @@ export {
   workspaceTabsById,
 } from "./panes/layout_tabs";
 export { liftPanePresentation } from "./panes/pane_drag_presentation";
-export { MAX_PANE_DIM, selectPaneFocusPreferences } from "./panes/pane_focus";
 export { panePlacement } from "./panes/pane_placement";
 export { usePaneSwapMode, type PaneSwapDirection } from "./panes/pane_swap_mode";
 export {
@@ -56,7 +54,6 @@ export { reserveMistyUpdate } from "./recovery/unsaved_changes";
 export { useWorkspaceRecoveryRetry } from "./recovery/use_workspace_recovery_retry";
 export { nativeWorkspaceRecoveryEnabled } from "./recovery/workspace_recovery_platform";
 
-export { workspaceAppIcon } from "./tabs/WorkspaceAppIcon";
 export {
   releaseWorkspaceViewRouteHistory,
   useWorkspaceViewFocused,
@@ -85,7 +82,7 @@ export {
 export { useWorkspaceStore } from "./tabs/use_workspace_store";
 export { startWorkspaceSides } from "./tabs/workspace_sides";
 
-export { FramePacingRow, LinkPreviewsRow, PaneDisplayRows } from "./settings/AdvancedSection";
+export { LinkPreviewsRow } from "./settings/LinkPreviewsRow";
 export { AccessibilitySection } from "./settings/AccessibilitySection";
 export { AppearanceSection, WindowSection } from "./settings/AppearanceSection";
 
@@ -131,7 +128,6 @@ export { startProfileWindow } from "./profiles/profile_window";
 
 export { browserHomeUrl } from "./addresses/browser_home";
 export {
-  preferredDefaultSpace,
   spacesDirectory,
   spacesSnapshot,
   useSpacesDirectory,

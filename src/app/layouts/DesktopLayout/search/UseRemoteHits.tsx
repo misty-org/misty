@@ -1,17 +1,8 @@
-import { Plug } from "lucide-react";
 import { useEffect, useState } from "react";
-import { directAppsAPI, openAgentsHub, openFolderFile, searchFolderFiles } from "@/features/agents";
-import { FileNameIcon, sourcesAPI } from "@/features/files";
-import {
-  openFilesPage,
-  revealInFiles,
-  searchSpaceText,
-  useSpacesStore,
-  type SpaceSearchHit,
-} from "@/features/spaces";
-import { useSettingsStore } from "@/features/settings";
-import { selectSearchSources } from "./search_sources";
-import { excerpt, fieldScore, markParts, matchScore, type Part } from "./search_rank";
+import { openFolderFile, searchFolderFiles } from "@/features/agents";
+import { FileNameIcon } from "@/features/files";
+import { searchSpaceText, useSpacesStore, type SpaceSearchHit } from "@/features/spaces";
+import { excerpt, fieldScore, markParts, type Part } from "./search_rank";
 import type { OpenIn, SearchHit } from "./search_types";
 import { icon, spaceGroups, spaceIcons } from "./SearchIcons";
 
@@ -35,15 +26,13 @@ export function useRemoteHits({
     hits: [],
     waiting: 0,
   });
-  const searchSettings = useSettingsStore((state) => state.settings?.document.search);
-  const include = selectSearchSources({ search: searchSettings });
   const spaces = useSpacesStore((state) => state.spaces);
   const others = spaces
     .filter((space) => space.id !== spaceId)
     .sort((a, b) => b.updated_at.localeCompare(a.updated_at))
     .slice(0, 16);
   const spacesKey = others.map((space) => space.id).join(",");
-  const remoteKey = `${spaceId}\n${spacesKey}\n${include.key}\n${asking ? "" : words}`;
+  const remoteKey = `${spaceId}\n${spacesKey}\n${asking ? "" : words}`;
   useEffect(() => {
     if (asking || words.length < 2) {
       setRemote({ key: remoteKey, hits: [], waiting: 0 });
@@ -98,77 +87,20 @@ export function useRemoteHits({
             spaceHit(hit, Math.max(fieldScore(words, hit.title, hit.text), 5 - index * 0.2), space),
         ),
       );
-    if (include.files)
-      sources.push(async () =>
-        (await sourcesAPI.search(words, {}, 12)).map((found) => {
-          const item = found.item.kind === "disk" ? found.item.entry : found.item.stat;
-          const path = item.path;
-          const folder = path.slice(0, Math.max(0, path.lastIndexOf("/"))) || "/";
-          const modified =
-            found.item.kind === "disk" ? found.item.entry.modifiedMs : found.item.stat.modified;
-          return {
-            id: `content:${found.item.kind === "disk" ? "" : found.item.source}:${path}`,
-            kind: "files" as const,
-            group: "Files",
-            title: item.name,
-            detail: folder.split("/").pop() || folder,
-            excerpt: found.snippet ? excerpt(found.snippet, words) : plain(folder),
-            icon: <FileNameIcon name={item.name} />,
-            match: Math.max(matchScore(item.name, words), 3),
-            link: found.item.kind === "disk" ? path : undefined,
-            preview: {
-              file:
-                found.item.kind === "disk"
-                  ? { path, name: item.name, modifiedMs: modified }
-                  : undefined,
-              quote: found.snippet ? markParts(found.snippet, words) : undefined,
-              facts: modified
-                ? [{ label: "Changed", value: new Date(modified).toLocaleString() }]
-                : [],
-            },
-            open: () => {
-              if (found.item.kind === "disk") revealInFiles(path);
-              else openFilesPage();
-            },
-          };
-        }),
-      );
-    if (include.files)
-      sources.push(async () =>
-        (await searchFolderFiles((name, rel) => fieldScore(words, name, rel))).map((file) => ({
-          id: `file:${file.path}`,
-          kind: "files" as const,
-          group: "Files",
-          title: file.name,
-          excerpt: plain(file.rel),
-          icon: <FileNameIcon name={file.name} />,
-          match: file.match,
-          open: () => {
-            openRoute(openFolderFile(file.path));
-          },
-        })),
-      );
-    if (include.apps)
-      sources.push(async () => {
-        const { apps } = await directAppsAPI.catalog(words, 0);
-        return apps.slice(0, 6).flatMap((app) => {
-          const match = fieldScore(words, app.name, app.description);
-          if (!match) return [];
-          return [
-            {
-              id: `app:${app.url}`,
-              kind: "apps" as const,
-              group: "Apps",
-              title: `Connect ${app.name}`,
-              detail: app.description ? undefined : "App",
-              excerpt: app.description ? plain(app.description) : undefined,
-              icon: icon(Plug),
-              match,
-              open: () => openAgentsHub("connections"),
-            },
-          ];
-        });
-      });
+    sources.push(async () =>
+      (await searchFolderFiles((name, rel) => fieldScore(words, name, rel))).map((file) => ({
+        id: `file:${file.path}`,
+        kind: "files" as const,
+        group: "Files",
+        title: file.name,
+        excerpt: plain(file.rel),
+        icon: <FileNameIcon name={file.name} />,
+        match: file.match,
+        open: () => {
+          openRoute(openFolderFile(file.path));
+        },
+      })),
+    );
     setRemote((current) => ({
       key: remoteKey,
       hits: current.key === remoteKey ? current.hits : [],

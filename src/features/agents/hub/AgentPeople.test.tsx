@@ -57,6 +57,10 @@ vi.mock("@/features/agents/personal/save_agent", () => ({
 }));
 vi.mock("./agents_hub_store", () => ({ openAgentsHub: mocks.openHub, openAgentsPage: vi.fn() }));
 vi.mock("@/shared/lib/open_route", () => ({ requestOpenRoute: mocks.openRoute }));
+vi.mock("@/features/agents/threads/open_agent_thread", () => ({
+  openAgentThread: (agent: string, _thread: string | undefined, open: (route: string) => void) =>
+    open(`/spaces/s1/chat?conversation=${agent}`),
+}));
 
 const conversation = (id: string, agentId: string): GlobalAiConversation => ({
   id,
@@ -74,7 +78,7 @@ const { AgentPersonRows, NewAgentDialogOpen, useListedAgents } = await import(".
 
 function Making() {
   const [open, setOpen] = useState(true);
-  return <NewAgentDialogOpen open={open} onOpenChange={setOpen} spaceId="s1" />;
+  return <NewAgentDialogOpen open={open} onOpenChange={setOpen} spaceId="s1" projectId="p1" />;
 }
 
 const agent = (over: Record<string, unknown>) =>
@@ -126,7 +130,7 @@ describe("agent people", () => {
     ui(<AgentPersonRows agents={[agent({})]} />);
     expect(screen.getByText("Claude Code")).toBeTruthy();
     fireEvent.click(screen.getAllByRole("button", { name: /Scout/ })[0]!);
-    expect(mocks.openRoute).toHaveBeenCalledWith("/agents?agent=a1");
+    expect(mocks.openRoute).toHaveBeenCalledWith("/spaces/s1/chat?conversation=a1");
   });
 
   it("says when an agent's engine isn't ready and offers the next step", () => {
@@ -188,11 +192,16 @@ describe("agent people", () => {
     );
     fireEvent.click(within(dialog).getByRole("button", { name: "Create agent" }));
     await waitFor(() => expect(mocks.save).toHaveBeenCalled());
-    const input = mocks.save.mock.calls[0]![0] as { name: string; engine: string };
+    const input = mocks.save.mock.calls[0]![0] as {
+      name: string;
+      engine: string;
+      project_id: string;
+    };
     expect(input.engine).toBe("claude");
+    expect(input.project_id).toBe("p1");
     expect(input.name.length).toBeGreaterThan(0);
     expect(mocks.save.mock.calls[0]![2]).toEqual({ spaceId: "s1" });
-    expect(mocks.openRoute).toHaveBeenCalledWith("/agents?agent=made");
+    expect(mocks.openRoute).toHaveBeenCalledWith("/spaces/s1/chat?conversation=made");
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 

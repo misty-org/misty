@@ -53,5 +53,8 @@ fn a_message_notice_opens_a_chat_once() {
     );
     assert!(message_notice_due(&app, &window, "notice-m1", "/spaces/s/c").unwrap());
     assert!(!message_notice_due(&app, &window, "notice-m1", "/spaces/s/c").unwrap());
-    assert!(message_notice_due(&app, &window, "notice-m2", "/dms/d").unwrap());
+    assert_eq!(
+        message_notice_due(&app, &window, "notice-m2", "/dms/d").unwrap_err(),
+        "A notice opens a chat."
+    );
 }

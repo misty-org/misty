@@ -124,7 +124,7 @@ fn message_notice_due<R: Runtime>(
     if !crate::browser::app_windows::is_person_window(webview.label()) {
         return Err("Only the main workspace can send notices".into());
     }
-    if !(route.starts_with("/spaces/") || route.starts_with("/dms/")) {
+    if !route.starts_with("/spaces/") {
         return Err("A notice opens a chat.".into());
     }
     let key = format!("{message_id}:message");

@@ -148,9 +148,12 @@ export function taskPageKeys(s: TasksPageState, g: TaskPageGroups, a: TaskPageAc
       return true;
     }
     if (first === "v") {
-      const pickedLayout = ({ l: "list", b: "board", c: "calendar", g: "timeline" } as const)[
-        second as "l"
-      ];
+      if (second === "c" || second === "g") {
+        setView("schedule");
+        updateDisplay({ scheduleLayout: second === "c" ? "calendar" : "timeline" });
+        return true;
+      }
+      const pickedLayout = ({ l: "list", b: "board" } as const)[second as "l"];
       if (!pickedLayout) return false;
       setView("tasks");
       updateDisplay({ layout: pickedLayout });
@@ -282,7 +285,8 @@ export function taskPageKeys(s: TasksPageState, g: TaskPageGroups, a: TaskPageAc
     }
     if (mod && key === "b") {
       done();
-      updateDisplay({ layout: display.layout === "board" ? "list" : "board" });
+      setView("tasks");
+      updateDisplay({ layout: layout === "board" ? "list" : "board" });
       return;
     }
     if (mod && event.key === "Backspace") {

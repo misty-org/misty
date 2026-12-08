@@ -1,47 +1,14 @@
 import { useEffect, useMemo } from "react";
 import { useAuth } from "@/features/account";
 import { create } from "zustand";
-import {
-  homeSpaceOf,
-  isChatUnread,
-  useAgentAccountId,
-  useChatStatuses,
-  useMistyStore,
-  usePersonalAgentsStore,
-  type ChatStatus,
-} from "@/features/agents";
+import { useThreadStore } from "@/features/agents";
 import { useSpaceWindowStore } from "@/features/app-windows";
-import { useDms, useFriends } from "@/features/direct";
 import { useSpacesStore } from "@/features/spaces";
 import { invoke } from "@/native/invoke";
-import { noticesMuted, useMessageNotices } from "@/shared/lib/message_notices";
+import { useMessageNotices } from "@/shared/lib/message_notices";
 import { hasTauriInternals } from "@/shared/platform/tauri";
 
 export type AgentAttention = { count: number; waiting: boolean };
-
-type AttentionChat = {
-  id: string;
-  agentId?: string;
-  archivedAt?: string;
-  markedUnread?: boolean;
-  lastReadAt?: string;
-  updatedAt: string;
-};
-
-export function attentionByAgent(
-  chats: AttentionChat[],
-  statuses: Record<string, ChatStatus>,
-): Map<string, AgentAttention> {
-  const byAgent = new Map<string, AgentAttention>();
-  for (const chat of chats) {
-    if (!chat.agentId || chat.archivedAt) continue;
-    const needsYou = statuses[chat.id] === "needs-you";
-    if (!needsYou && !isChatUnread(chat)) continue;
-    const known = byAgent.get(chat.agentId) ?? { count: 0, waiting: false };
-    byAgent.set(chat.agentId, { count: known.count + 1, waiting: known.waiting || needsYou });
-  }
-  return byAgent;
-}
 
 export type PlaceMark = {
   count: number;
@@ -85,7 +52,7 @@ export function useSpaceMentionCounting(): void {
       const payload = detail.event.payload ?? {};
       if (payload.sender_user_id === myId) return;
       const space = useSpacesStore.getState().spaces.find((item) => item.id === spaceId);
-      if (!space || space.is_default) return;
+      if (!space) return;
       const content = Array.isArray(payload.content)
         ? (payload.content as { user_id?: unknown }[])
         : [];
@@ -99,72 +66,41 @@ export function useSpaceMentionCounting(): void {
   }, [user?.id]);
 }
 
-function useAgentAttentionBySpace(): {
-  personal: AgentAttention;
-  bySpace: Map<string, AgentAttention>;
-} {
-  const accountId = useAgentAccountId();
-  const agents = usePersonalAgentsStore((state) => state.agents);
-  const conversations = useMistyStore((state) => state.conversations);
-  const statuses = useChatStatuses();
-  const personalSpace = useSpaceWindowStore((state) => state.personalSpaceId);
+function useAgentAttentionBySpace(): Map<string, AgentAttention> {
+  const channels = useThreadStore((state) => state.channels);
   return useMemo(() => {
-    const chats = conversations.filter(
-      (chat) => chat.messages.length > 0 && !chat.place,
-    );
-    const byAgent = attentionByAgent(chats, statuses);
-    const personal: AgentAttention = { count: 0, waiting: false };
     const bySpace = new Map<string, AgentAttention>();
-    for (const agent of agents) {
-      if (!agent.enabled || agent.system_managed) continue;
-      const attention = byAgent.get(agent.id);
-      if (!attention?.count) continue;
-      const home = homeSpaceOf(accountId, agent);
-      const held =
-        !home || home === personalSpace
-          ? personal
-          : (bySpace.get(home) ?? { count: 0, waiting: false });
-      held.count += attention.count;
-      held.waiting = held.waiting || attention.waiting;
-      if (held !== personal && home) bySpace.set(home, held);
+    for (const channel of Object.values(channels)) {
+      const unread = channel.threads.filter((thread) => thread.last_seq > thread.read_seq).length;
+      if (!unread) continue;
+      const held = bySpace.get(channel.place.spaceId) ?? { count: 0, waiting: false };
+      held.count += unread;
+      bySpace.set(channel.place.spaceId, held);
     }
-    return { personal, bySpace };
-  }, [accountId, agents, conversations, statuses, personalSpace]);
+    return bySpace;
+  }, [channels]);
 }
 
 export function useAttentionCounts(): {
-  personal: PlaceMark;
-  friendRequests: number;
   bySpace: Map<string, PlaceMark>;
   total: number;
 } {
-  const dms = useDms().data;
-  const friends = useFriends().data;
-  const notices = useMessageNotices((state) => state.value);
   const invitations = useSpacesStore((state) => state.invitations.length);
   const mentions = useSpaceMentions((state) => state.bySpace);
   const agents = useAgentAttentionBySpace();
-  const unreadDms = (dms ?? []).reduce(
-    (total, dm) =>
-      noticesMuted(notices, dm.id) ? total : total + Math.max(0, dm.unread_count ?? 0),
-    0,
-  );
-  const friendRequests = friends?.incoming.length ?? 0;
   const bySpace = new Map<string, PlaceMark>();
-  const ids = new Set([...agents.bySpace.keys(), ...Object.keys(mentions)]);
-  let agentThreads = agents.personal.count;
+  const ids = new Set([...agents.keys(), ...Object.keys(mentions)]);
+  let agentThreads = 0;
   let mentionTotal = 0;
   for (const id of ids) {
-    const attention = agents.bySpace.get(id);
+    const attention = agents.get(id);
     agentThreads += attention?.count ?? 0;
     mentionTotal += mentions[id] ?? 0;
     bySpace.set(id, { count: mentions[id] ?? 0, state: placeState(attention) });
   }
   return {
-    personal: { count: unreadDms, state: placeState(agents.personal) },
-    friendRequests,
     bySpace,
-    total: unreadDms + friendRequests + agentThreads + mentionTotal + invitations,
+    total: agentThreads + mentionTotal + invitations,
   };
 }
 

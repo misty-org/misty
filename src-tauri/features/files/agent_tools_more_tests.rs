@@ -3,7 +3,6 @@ use std::path::Path;
 use super::*;
 
 fn folder() -> tempfile::TempDir {
-    file_access::disk::allow_disk();
     tempfile::Builder::new()
         .prefix("misty-agent-tools-")
         .tempdir()

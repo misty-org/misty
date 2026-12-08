@@ -1,6 +1,5 @@
 import { create } from "zustand";
 import type { PipCorner } from "@misty/ui";
-import { dmPath } from "@/features/direct/direct_data";
 import type { ActiveCall } from "./call_store";
 import type { CallControls } from "./use_live_kit_call";
 
@@ -68,7 +67,5 @@ export const voicePath = (spaceId: string, channelId: string) =>
   `/spaces/${encodeURIComponent(spaceId)}/voice/${encodeURIComponent(channelId)}`;
 
 export function callPath(call: ActiveCall): string {
-  return call.place.kind === "voice"
-    ? voicePath(call.place.spaceId, call.place.channelId)
-    : dmPath(call.place.dmId);
+  return voicePath(call.place.spaceId, call.place.channelId);
 }

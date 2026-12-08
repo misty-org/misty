@@ -1,14 +1,12 @@
-use std::path::PathBuf;
 use std::time::Duration;
 
-use engine_config::host::{AppServerError, BundleFile, Host, Pending};
+use engine_config::host::{AppServerError, Host, Pending};
 use serde_json::Value;
 
 pub(crate) fn install() {
     engine_config::host::set(Host {
         version: env!("CARGO_PKG_VERSION"),
         is_person_window: crate::browser::app_windows::is_person_window,
-        read_picked: crate::files::info::read_picked,
         find_program: crate::engines::resolve::find_program,
         search_path: crate::engines::resolve::search_path,
         command_for: crate::engines::resolve::command_for,
@@ -16,21 +14,8 @@ pub(crate) fn install() {
         installed: crate::engines::installed,
         engine_busy: crate::engines::runs::engine_busy,
         codex_home: crate::engines::codex_home,
-        codex_plugin_skills_dirs: crate::engines::catalog::codex_plugin_skills_dirs,
-        unpack_bundle,
         codex_app_server_call,
     });
-}
-
-fn unpack_bundle(file: BundleFile) -> Pending<Result<PathBuf, String>> {
-    Box::pin(async move {
-        let file = crate::registry::files::RegistryFile {
-            url: file.url,
-            sha256: file.sha256,
-            size: file.size,
-        };
-        crate::registry::bundles::unpacked(&file).await
-    })
 }
 
 fn codex_app_server_call(

@@ -5,6 +5,22 @@ import { useDevicePreferences } from "@/features/settings/device-preferences/sto
 export function SettingsSaveBar() {
   const dirty = useDevicePreferences((s) => s.dirty);
   const attention = useDevicePreferences((s) => s.attention);
+  if (!dirty) return null;
+  return (
+    <SaveChangesBar
+      attention={attention}
+      onCancel={() => useDevicePreferences.getState().discardStaged()}
+      onSave={() => useDevicePreferences.getState().saveStaged()}
+    />
+  );
+}
+
+export function SaveChangesBar(props: {
+  attention: number;
+  onCancel(): Promise<unknown> | void;
+  onSave(): Promise<unknown>;
+}) {
+  const { attention } = props;
   const [saving, setSaving] = useState(false);
   const [nudge, setNudge] = useState(0);
   useEffect(() => {
@@ -13,7 +29,6 @@ export function SettingsSaveBar() {
     const timer = setTimeout(() => setNudge(0), 2200);
     return () => clearTimeout(timer);
   }, [attention]);
-  if (!dirty) return null;
   const warned = nudge > 0;
   return (
     <Surface
@@ -39,10 +54,9 @@ export function SettingsSaveBar() {
           variant="quiet"
           disabled={saving}
           onClick={() =>
-            void useDevicePreferences
-              .getState()
-              .discardStaged()
-              .catch(() => notify({ message: "Couldn't undo your changes.", tone: "error" }))
+            void Promise.resolve(props.onCancel()).catch(() =>
+              notify({ message: "Couldn't undo your changes.", tone: "error" }),
+            )
           }
         >
           Cancel
@@ -52,9 +66,8 @@ export function SettingsSaveBar() {
           disabled={saving}
           onClick={() => {
             setSaving(true);
-            void useDevicePreferences
-              .getState()
-              .saveStaged()
+            void props
+              .onSave()
               .catch(() =>
                 notify({ message: "Your changes weren't saved. Try again.", tone: "error" }),
               )

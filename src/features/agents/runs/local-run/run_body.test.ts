@@ -83,9 +83,8 @@ vi.mock("./resolved_context", () => ({
   ]),
 }));
 vi.mock("@/features/agents/now/teammates", () => ({ teammateClaimsNote: () => "" }));
-vi.mock("@/features/agents/branches/chat_branch", () => ({
+vi.mock("@/features/agents/personal/project_names", () => ({
   projectNames: { maybe: () => async () => "Launch" },
-  useChatBranches: { getState: () => ({ byConversation: {} }) },
 }));
 vi.mock("@/features/agents/conversations/state/use_misty_store", () => ({
   useMistyStore: { getState: () => ({ conversations: host.chats }) },

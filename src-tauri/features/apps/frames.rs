@@ -131,6 +131,10 @@ pub fn app_of(mount: &str) -> Option<String> {
     with_mount(mount, |entry| entry.app_id.clone())
 }
 
+pub fn version_of(mount: &str) -> Option<String> {
+    with_mount(mount, |entry| entry.version.clone())
+}
+
 pub fn page_of(app_id: &str, space: Option<&str>) -> Option<String> {
     let mounts = mounts().lock().ok()?;
     let mut found: Vec<(&String, &Mount)> = mounts

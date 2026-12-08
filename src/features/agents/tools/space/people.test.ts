@@ -59,42 +59,26 @@ describe("messages", () => {
     expect(calls[calls.length - 1].body).toEqual({ content: [{ type: "text", text: "Hello" }] });
   });
 
-  it("sends privately through the person's DM with a friend, with @names as mentions", async () => {
+  it("sends to the Space with the recipient's @name as a mention", async () => {
     const calls = serve({
       ...SPACES,
       ...people,
-      "POST /dms": { id: "dm" },
-      "POST /spaces/dm/messages": { message: { id: "m" } },
+      "POST /spaces/s1/messages": { message: { id: "m" } },
     });
     await expect(
       call(tool("message.send"), { space: "s1", message: "Hi @Bob Lee!", recipientUserId: "u2" }),
     ).resolves.toEqual({
       message_id: "m",
       space_id: "s1",
-      conversation_id: "dm",
-      audience: "private",
+      conversation_id: "",
+      audience: "space",
     });
-    expect(calls.find((request) => request.path === "/dms")?.body).toEqual({ user_id: "u2" });
     expect(calls[calls.length - 1].body).toEqual({
       content: [
         { type: "text", text: "Hi " },
         { type: "mention", user_id: "u2", label: "Bob Lee" },
         { type: "text", text: "!" },
       ],
-    });
-  });
-
-  it("finds the recipient the message names", async () => {
-    serve({
-      ...SPACES,
-      ...people,
-      "POST /dms": { id: "dm" },
-      "POST /spaces/dm/messages": { message: { id: "m" } },
-    });
-    await expect(
-      call(tool("message.send"), { space: "s1", message: "Thanks, bob lee." }),
-    ).resolves.toMatchObject({
-      audience: "private",
     });
   });
 
@@ -106,14 +90,11 @@ describe("messages", () => {
     await expect(send({ message: "x", recipientUserId: "u1" })).resolves.toBe(
       "recipientUserId must identify another member of this Space",
     );
-    await expect(send({ message: "x" })).resolves.toBe(
-      "choose audience private (with recipientUserId) or space; ask the user if their intent is unclear",
-    );
     await expect(send({ message: "x", audience: "private" })).resolves.toBe(
-      "a private message requires one resolved recipient",
+      "there are no private messages; send it to the Space, naming the recipient with recipientUserId",
     );
     await expect(send({ message: "x", audience: "team" })).resolves.toBe(
-      "audience must be auto, private, or space",
+      "audience must be auto or space",
     );
   });
 

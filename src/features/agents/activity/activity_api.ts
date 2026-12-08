@@ -38,5 +38,4 @@ export const activityAPI = {
     call<RunRow[]>("agent_run_timeline", { conversationIds, limit }, []),
   picture: (runId: string, picture: string) =>
     call<string>("agent_run_step_picture", { runId, picture }, ""),
-  clear: () => call<void>("agent_run_steps_clear", {}, undefined),
 };

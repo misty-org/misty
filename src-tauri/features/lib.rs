@@ -6,7 +6,6 @@ pub mod agents;
 mod app;
 pub mod apps;
 pub mod artifacts;
-pub mod background;
 #[cfg(desktop)]
 pub mod browser;
 #[cfg(any(target_os = "macos", windows))]
@@ -17,12 +16,10 @@ pub mod engines;
 pub mod files;
 pub use engine_config::known_names;
 #[cfg(desktop)]
-pub mod pets;
 pub mod project;
 pub mod project_repo;
 pub mod registry;
 pub mod server_api;
-pub mod sources_app;
 mod voice;
 
 pub fn run() {

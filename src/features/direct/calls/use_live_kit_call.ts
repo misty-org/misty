@@ -467,14 +467,11 @@ export function useLiveKitCall(call: ActiveCall, maxPeople: number): CallControl
               : "The call ended because no one else was in it.",
           });
         } else if (reason === DisconnectReason.PARTICIPANT_REMOVED) {
-          const why = removedFor(room);
           notify({
             message:
-              why === "space"
+              removedFor(room) === "space"
                 ? "You’re no longer in this Space’s call."
-                : why === "direct"
-                  ? "The call ended."
-                  : "A moderator removed you from the call.",
+                : "A moderator removed you from the call.",
           });
         }
         useCallStore.getState().leave();

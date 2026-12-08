@@ -11,19 +11,6 @@
     "platforms": ["desktop"]
   },
   {
-    "id": "app.startup.view",
-    "label": "Open on launch",
-    "page": "general",
-    "section": "general",
-    "key": "startup_view_index",
-    "default": "browser",
-    "owner": "device",
-    "type": "string",
-    "platforms": ["desktop"],
-    "enum": ["browser", "files", "agents"],
-    "legacyValues": ["browser", "files", "agents"]
-  },
-  {
     "id": "app.startup.login",
     "label": "Launch on login",
     "page": "general",
@@ -48,62 +35,9 @@
     "keywords": ["dark mode", "light mode", "color scheme"]
   },
   {
-    "id": "app.appearance.night_light",
-    "label": "Night light",
-    "keywords": ["eye saver", "blue light", "warm", "night shift", "schedule"],
-    "page": "appearance",
-    "section": "appearance",
-    "key": "night_light_mode",
-    "default": "off",
-    "owner": "device",
-    "type": "string",
-    "platforms": ["desktop"],
-    "enum": ["off", "on", "scheduled"]
-  },
-  {
-    "id": "app.appearance.night_light_start",
-    "label": "Turns on",
-    "keywords": ["night light", "schedule", "sunset", "evening"],
-    "page": "appearance",
-    "section": "appearance",
-    "key": "night_light_start",
-    "default": "21:00",
-    "owner": "device",
-    "type": "string",
-    "maxLength": 5,
-    "platforms": ["desktop"]
-  },
-  {
-    "id": "app.appearance.night_light_end",
-    "label": "Turns off",
-    "keywords": ["night light", "schedule", "sunrise", "morning"],
-    "page": "appearance",
-    "section": "appearance",
-    "key": "night_light_end",
-    "default": "07:00",
-    "owner": "device",
-    "type": "string",
-    "maxLength": 5,
-    "platforms": ["desktop"]
-  },
-  {
-    "id": "app.appearance.night_light_warmth",
-    "label": "Warmth",
-    "keywords": ["night light", "eye saver", "blue light", "strength"],
-    "page": "appearance",
-    "section": "appearance",
-    "key": "night_light_warmth",
-    "default": 0.5,
-    "owner": "device",
-    "type": "number",
-    "platforms": ["desktop"],
-    "min": 0.1,
-    "max": 1
-  },
-  {
     "id": "app.appearance.reduce_motion",
     "label": "Reduce motion",
-    "page": "accessibility",
+    "page": "display",
     "section": "appearance",
     "key": "reduce_motion",
     "default": false,
@@ -112,31 +46,9 @@
     "platforms": ["desktop"]
   },
   {
-    "id": "app.appearance.compact_mode_enabled",
-    "label": "Compact mode",
-    "page": "appearance",
-    "section": "appearance",
-    "key": "compact_mode_enabled",
-    "default": false,
-    "owner": "device",
-    "type": "boolean",
-    "platforms": ["desktop"]
-  },
-  {
-    "id": "app.appearance.dim_inactive_panes",
-    "label": "Dim inactive panes",
-    "page": "appearance",
-    "section": "appearance",
-    "key": "dim_inactive_panes",
-    "default": true,
-    "owner": "device",
-    "type": "boolean",
-    "platforms": ["desktop"]
-  },
-  {
     "id": "app.zoom",
     "label": "App zoom",
-    "page": "appearance",
+    "page": "display",
     "section": "appearance",
     "key": "app_zoom",
     "default": 1,
@@ -149,7 +61,7 @@
   {
     "id": "app.shortcuts.hints",
     "label": "Show shortcut hints",
-    "page": "shortcuts",
+    "page": "display",
     "section": "shortcuts",
     "key": "shortcut_hints_enabled",
     "default": true,
@@ -169,47 +81,13 @@
     "platforms": ["desktop"]
   },
   {
-    "id": "app.diagnostics.framePacing",
-    "label": "Frame pacing overlay",
-    "page": "advanced",
-    "section": "advanced",
-    "key": "frame_pacing_overlay_enabled",
-    "default": false,
-    "owner": "device",
-    "type": "boolean",
-    "platforms": ["desktop"]
-  },
-  {
     "id": "browser.linkPreviews",
     "label": "Link previews",
     "keywords": ["thumbnail", "unfurl", "embed", "link card", "images in chat"],
-    "page": "advanced",
+    "page": "display",
     "section": "general",
     "key": "browser_link_previews",
     "default": true,
-    "owner": "device",
-    "type": "boolean",
-    "platforms": ["desktop"]
-  },
-  {
-    "id": "agents.collaboration_mode",
-    "label": "Start new chats in Plan",
-    "page": "agents-defaults",
-    "section": "agent",
-    "key": "default_collaboration_mode",
-    "default": "act",
-    "owner": "device",
-    "type": "string",
-    "platforms": ["desktop"],
-    "enum": ["act", "plan"]
-  },
-  {
-    "id": "agents.plan_deep_thinking",
-    "label": "Think harder while planning",
-    "page": "agents-defaults",
-    "section": "agent",
-    "key": "plan_deep_thinking",
-    "default": false,
     "owner": "device",
     "type": "boolean",
     "platforms": ["desktop"]
@@ -228,18 +106,6 @@
     "maxLength": 40
   },
   {
-    "id": "agents.panel_side",
-    "label": "Misty panel side",
-    "page": "agents-defaults",
-    "section": "agent",
-    "key": "panel_side",
-    "default": "right",
-    "owner": "device",
-    "type": "string",
-    "platforms": ["desktop"],
-    "enum": ["left", "right"]
-  },
-  {
     "id": "agents.run_notifications",
     "label": "Notify when a chat finishes or needs you",
     "page": "notifications",
@@ -249,19 +115,6 @@
     "owner": "device",
     "type": "boolean",
     "platforms": ["desktop"]
-  },
-  {
-    "id": "app.appearance.pane_dim_strength",
-    "label": "Dimming strength",
-    "page": "appearance",
-    "section": "appearance",
-    "key": "pane_dim_strength",
-    "default": 0.15,
-    "owner": "device",
-    "type": "number",
-    "platforms": ["desktop"],
-    "min": 0,
-    "max": 0.5
   },
   {
     "id": "app.shortcuts.bindings",
@@ -276,54 +129,5 @@
     "platforms": ["desktop"],
     "maxLength": 65536,
     "format": "json"
-  },
-  {
-    "id": "app.layout.presets",
-    "label": "Saved layouts",
-    "page": "appearance",
-    "section": "appearance",
-    "key": "saved_layouts_json",
-    "default": "[]",
-    "type": "string",
-    "owner": "device",
-    "platforms": ["desktop"],
-    "maxLength": 65536,
-    "format": "json"
-  },
-  {
-    "id": "search.sources.project_files",
-    "label": "Files in your projects",
-    "keywords": ["search", "files", "folders", "code"],
-    "page": "search",
-    "section": "search",
-    "key": "project_files",
-    "default": true,
-    "owner": "device",
-    "type": "boolean",
-    "platforms": ["desktop"]
-  },
-  {
-    "id": "search.sources.apps",
-    "label": "Apps to connect",
-    "keywords": ["search", "apps", "connect"],
-    "page": "search",
-    "section": "search",
-    "key": "apps",
-    "default": true,
-    "owner": "device",
-    "type": "boolean",
-    "platforms": ["desktop"]
-  },
-  {
-    "id": "browser.searchSuggestions",
-    "label": "Search suggestions",
-    "keywords": ["google", "address", "autocomplete", "browser"],
-    "page": "browser",
-    "section": "general",
-    "key": "browser_search_suggestions",
-    "default": true,
-    "owner": "device",
-    "type": "boolean",
-    "platforms": ["desktop"]
   }
 ]

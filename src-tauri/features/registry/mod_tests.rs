@@ -69,20 +69,22 @@ fn a_root_assembles_from_the_sections_it_names() {
     }
     assert_eq!(document["published_at"], "2026-11-30T00:00:00Z");
     assert!(document.get("extra").is_none());
-    assert!(document.get("tools").is_none());
+    assert!(document.get("picks").is_none());
 }
 
 #[test]
 fn optional_sections_join_only_when_named() {
     let mut texts = bodies();
+    texts.insert("picks", json!({ "data": [{ "id": "everyday" }] }).to_string());
     texts.insert("tools", json!({ "data": { "git": [] } }).to_string());
     let root = root_with(&texts, "2026-11-30T00:00:00Z");
 
     let refs = section_refs(&root).unwrap();
-    assert!(refs.iter().any(|(name, _)| *name == "tools"));
-    assert!(!refs.iter().any(|(name, _)| *name == "picks"));
+    assert!(refs.iter().any(|(name, _)| *name == "picks"));
+    assert!(!refs.iter().any(|(name, _)| *name == "tools"));
     let document = assembled(&root, by_path(&texts)).unwrap();
-    assert_eq!(document["tools"], json!({ "git": [] }));
+    assert_eq!(document["picks"][0]["id"], "everyday");
+    assert!(document.get("tools").is_none());
 }
 
 #[test]
@@ -106,11 +108,11 @@ fn a_section_that_is_not_json_or_has_no_data_is_refused() {
         .contains("apps"));
 
     let mut texts = bodies();
-    texts.insert("ignore", json!({ "items": [] }).to_string());
+    texts.insert("engines", json!({ "items": [] }).to_string());
     let root = root_with(&texts, "2026-11-30T00:00:00Z");
     assert!(assembled(&root, by_path(&texts))
         .unwrap_err()
-        .contains("ignore"));
+        .contains("engines"));
 }
 
 #[test]
@@ -157,14 +159,14 @@ fn every_shard_a_document_names_is_kept() {
     let texts = bodies();
     let mut root = root_with(&texts, "2026-11-30T00:00:00Z");
     root["listings"] = json!({
-        "skills": {
-            "top": { "path": "index/skills/top.json", "sha256": "top-skills", "size": 1 },
+        "mcps": {
+            "top": { "path": "index/mcps/top.json", "sha256": "top-mcps", "size": 1 },
             "categories": {
-                "writing": { "path": "index/skills/writing.json", "sha256": "writing", "size": 1 },
+                "writing": { "path": "index/mcps/writing.json", "sha256": "writing", "size": 1 },
+                "dev": { "sha256": "dev" },
             },
         },
-        "plugins": { "categories": { "dev": { "sha256": "dev" } } },
-        "unknown": { "top": { "sha256": "never" } },
+        "skills": { "top": { "sha256": "never" } },
     });
 
     let named = named_shards(&root);
@@ -172,7 +174,7 @@ fn every_shard_a_document_names_is_kept() {
     for text in texts.values() {
         assert!(named.contains(&sha(text)));
     }
-    for sha in ["top-skills", "writing", "dev"] {
+    for sha in ["top-mcps", "writing", "dev"] {
         assert!(named.iter().any(|one| one == sha), "{sha} is kept");
     }
     assert!(!named.iter().any(|one| one == "never"));
@@ -183,10 +185,10 @@ fn a_listing_is_found_by_kind_and_category() {
     let registry = Registry {
         document: json!({
             "listings": {
-                "skills": {
-                    "top": { "path": "index/skills/top.json", "sha256": "a", "size": 1 },
+                "mcps": {
+                    "top": { "path": "index/mcps/top.json", "sha256": "a", "size": 1 },
                     "categories": {
-                        "writing": { "path": "index/skills/writing.json", "sha256": "b", "size": 2 },
+                        "writing": { "path": "index/mcps/writing.json", "sha256": "b", "size": 2 },
                     },
                 },
             },
@@ -195,15 +197,12 @@ fn a_listing_is_found_by_kind_and_category() {
     };
 
     assert_eq!(
-        registry.shard_ref("skills", None).unwrap().path,
-        "index/skills/top.json"
+        registry.shard_ref("mcps", None).unwrap().path,
+        "index/mcps/top.json"
     );
-    assert_eq!(
-        registry.shard_ref("skills", Some("writing")).unwrap().size,
-        2
-    );
-    assert!(registry.shard_ref("skills", Some("missing")).is_none());
-    assert!(registry.shard_ref("plugins", None).is_none());
+    assert_eq!(registry.shard_ref("mcps", Some("writing")).unwrap().size, 2);
+    assert!(registry.shard_ref("mcps", Some("missing")).is_none());
+    assert!(registry.shard_ref("skills", None).is_none());
     assert_eq!(registry.published_at(), "");
     assert!(registry.app("missing").is_none());
 }
@@ -253,30 +252,6 @@ fn shard_paths_refuse_odd_characters_and_doubled_slashes() {
     assert!(!safe_path("index/a.json?x=1"));
     assert!(!safe_path("index/a.txt"));
     assert!(safe_path("index/mcps/dev-tools_2.json"));
-}
-
-#[test]
-fn pinned_files_refuse_queries_escapes_and_odd_owners() {
-    let commit = "4adeee6732a12d1540f49a4d50a38ce8c97f9a53";
-    assert!(pinned_file_url("o/r", commit, "a.md?x=1").is_none());
-    assert!(pinned_file_url("o/r", commit, "a%2e%2e/b.md").is_none());
-    assert!(pinned_file_url("o/r", commit, "a\\b.md").is_none());
-    assert!(pinned_file_url("o/r", commit, "/a.md").is_none());
-    assert!(pinned_file_url("o/r", commit, "a//b.md").is_none());
-    assert!(pinned_file_url("o/r", commit, "").is_none());
-    assert!(pinned_file_url("o/..", commit, "a.md").is_none());
-    assert!(pinned_file_url("o r/x", commit, "a.md").is_none());
-    assert!(pinned_file_url("solo", commit, "a.md").is_none());
-    assert!(pinned_file_url("o/r", &commit.to_uppercase(), "a.md").is_some());
-    assert!(pinned_file_url("o/r", &commit[..39], "a.md").is_none());
-}
-
-#[test]
-fn search_reads_missing_fields_as_empty() {
-    let item = json!({ "name": "Notes" });
-    assert!(hit(&item, &[]));
-    assert!(hit(&item, &["note".into()]));
-    assert!(!hit(&item, &["maker".into()]));
 }
 
 #[test]

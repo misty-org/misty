@@ -80,10 +80,11 @@ export function createSpaceLifecycleActions(
       }
     },
 
-    leaveSpace: async (spaceId) => {
+    leaveSpace: async (spaceId, beforeDrop) => {
       set({ error: null });
       try {
         await spacesAPI.leave(spaceId);
+        beforeDrop?.();
         set((state) => ({
           spaces: state.spaces.filter((space) => space.id !== spaceId),
         }));
@@ -105,10 +106,11 @@ export function createSpaceLifecycleActions(
       }
     },
 
-    deleteSpace: async (spaceId, confirmation) => {
+    deleteSpace: async (spaceId, confirmation, beforeDrop) => {
       set({ error: null });
       try {
         await spacesAPI.delete(spaceId, confirmation);
+        beforeDrop?.();
         set((state) => {
           const spaces = state.spaces.filter((space) => space.id !== spaceId);
           const messagesBySpace = { ...state.messagesBySpace };

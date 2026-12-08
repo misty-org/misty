@@ -129,7 +129,9 @@ describe("WorkspaceCanvas virtual window shortcuts", () => {
 
   it("lists open pages as tabs that select and reorder", () => {
     useWorkspaceStore.getState().reset();
-    const first = useWorkspaceStore.getState().openSurface(workspaceSurfaceFromRoute("/friends")!);
+    const first = useWorkspaceStore
+      .getState()
+      .openSurface(workspaceSurfaceFromRoute("/spaces/s1/files")!);
     const second = useWorkspaceStore.getState().newTab();
     const view = render(
       <MemoryRouter initialEntries={["/agents"]}>

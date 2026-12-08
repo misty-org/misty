@@ -21,7 +21,6 @@ import { SpaceSwitcher } from "./SpaceSwitcher";
 
 const team: Space = {
   id: "team",
-  is_default: false,
   owner_user_id: "me",
   name: "Team",
   role: "owner",

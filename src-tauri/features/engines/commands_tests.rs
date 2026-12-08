@@ -69,8 +69,9 @@ impl Fixture {
 }
 
 #[test]
-fn a_space_key_is_trimmed_bounded_and_defaults_to_personal() {
-    assert_eq!(space_key("  ").unwrap(), "personal");
+fn a_space_key_is_trimmed_bounded_and_never_empty() {
+    assert!(space_key("  ").is_err());
+    assert!(space_key("").is_err());
     assert_eq!(space_key(" team ").unwrap(), "team");
     assert!(space_key("a\nb").is_err());
     assert!(space_key(&"x".repeat(201)).is_err());
@@ -128,90 +129,15 @@ async fn commands_for_an_engine_with_no_adapter_are_refused() {
         .unwrap(),
         refused
     );
-    assert_eq!(
-        engine_command_run(
-            fixture.webview(),
-            state(),
-            "a".into(),
-            "c".into(),
-            "nope".into(),
-            fixture.folder(),
-            "/help".into(),
-            String::new(),
-        )
-        .await
-        .err()
-        .unwrap(),
-        refused
-    );
-    assert_eq!(
-        engine_chat_resume(
-            fixture.webview(),
-            state(),
-            "a".into(),
-            "c".into(),
-            "nope".into(),
-            fixture.folder(),
-            "s".into(),
-        )
-        .await
-        .unwrap_err(),
-        refused
-    );
 }
 
 #[tokio::test]
-async fn resuming_a_session_keeps_it_only_in_the_chats_branch_folder_and_clearing_forgets_it() {
+async fn a_thread_starts_with_a_copy_of_its_chats_folder_and_forks_natively_only_with_a_codex_session() {
     let fixture = Fixture::new();
     let db = fixture.db();
     let state = || fixture.app.state::<MistyRuntime>();
-    let resume = |folder: String, session: &str| {
-        engine_chat_resume(
-            fixture.webview(),
-            state(),
-            "acct".into(),
-            "chat".into(),
-            "codex".into(),
-            folder,
-            session.into(),
-        )
-    };
-    resume(fixture.folder(), "s-1").await.unwrap();
-    assert_eq!(store::chat_session(&db, "acct", "chat"), None, "no branch");
-
-    record_branch(&db, "chat", &fixture.folder());
-    let gone = fixture.folder.join("gone").to_string_lossy().into_owned();
-    resume(gone, "s-0").await.unwrap();
-    assert_eq!(store::chat_session(&db, "acct", "chat"), None, "no folder");
-
-    resume(fixture.folder(), "s-1").await.unwrap();
-    assert_eq!(
-        store::chat_session(&db, "acct", "chat"),
-        Some(("codex".into(), "s-1".into()))
-    );
-    assert_eq!(
-        store::session(&db, "acct", "chat", "codex", &fixture.folder()).as_deref(),
-        Some("s-1")
-    );
-    assert_eq!(
-        store::chat_session(&db, "other", "chat"),
-        None,
-        "kept for its account"
-    );
-
-    engine_chat_clear(fixture.webview(), state(), "acct".into(), "chat".into())
-        .await
-        .unwrap();
-    assert_eq!(store::chat_session(&db, "acct", "chat"), None);
-}
-
-#[tokio::test]
-async fn a_thread_shares_its_chats_branch_and_forks_natively_only_with_a_codex_session() {
-    let fixture = Fixture::new();
-    let db = fixture.db();
-    let state = || fixture.app.state::<MistyRuntime>();
-    let branch = |thread: &str| {
-        thread_branch(
+    let start = |thread: &str| {
+        thread_folder(
             fixture.webview(),
             state(),
             "acct".into(),
@@ -221,30 +147,31 @@ async fn a_thread_shares_its_chats_branch_and_forks_natively_only_with_a_codex_s
         )
     };
     assert_eq!(
-        branch("  ").await.err().unwrap(),
+        start("  ").await.err().unwrap(),
         "A thread needs a conversation of its own."
     );
-    assert!(branch("chat").await.is_err());
-    assert!(!branch("thread").await.unwrap().native, "no branch");
-    assert!(crate::engines::chat_folder::current(&db, "acct", "thread").is_none());
+    assert!(start("chat").await.is_err());
+    assert!(!start("empty").await.unwrap().native, "no chat folder");
+    let empty = crate::engines::chat_folder::current(&db, "empty").unwrap();
+    assert!(empty.join("outputs").is_dir());
+    assert_eq!(std::fs::read_dir(empty.join("outputs")).unwrap().count(), 0);
 
-    record_branch(&db, "chat", &fixture.folder());
-    assert!(!branch("thread").await.unwrap().native, "no codex session");
+    let chat = crate::engines::chat_folder::working_folder(&db, "chat").unwrap();
+    std::fs::write(chat.join("outputs").join("notes.md"), "kept").unwrap();
+    assert!(!start("thread").await.unwrap().native, "no codex session");
+    let thread = crate::engines::chat_folder::current(&db, "thread").unwrap();
+    assert_ne!(thread, chat);
     assert_eq!(
-        crate::engines::chat_folder::current(&db, "acct", "thread"),
-        Some(std::path::PathBuf::from(fixture.folder()))
+        std::fs::read_to_string(thread.join("outputs").join("notes.md")).unwrap(),
+        "kept"
     );
-}
-
-fn record_branch(db: &database::store::Store, conversation: &str, folder: &str) {
-    db.connect()
-        .unwrap()
-        .execute(
-            "INSERT INTO project_chat_branches (account, conversation, project_id, branch, mode, folder)
-             VALUES ('acct', ?1, 'p1', 'acct/b1', 'direct', ?2)",
-            [conversation, folder],
-        )
-        .unwrap();
+    std::fs::write(chat.join("outputs").join("notes.md"), "changed").unwrap();
+    assert!(!start("thread").await.unwrap().native);
+    assert_eq!(
+        std::fs::read_to_string(thread.join("outputs").join("notes.md")).unwrap(),
+        "kept",
+        "a thread's folder is made once"
+    );
 }
 
 #[tokio::test]

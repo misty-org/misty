@@ -21,8 +21,8 @@ export { useNativeSessionStore } from "./native-session";
 
 export { AccountRemovalSection, AccountSection } from "./settings/AccountSection";
 export { ServerSection } from "./settings/ServerSection";
-export { SessionsSection } from "./settings/SessionsSection";
 export { ComputersSection } from "./settings/ComputersSection";
+export { TwoFactorSection } from "./settings/TwoFactorSection";
 export { RecoveryKeyStep, useRecoveryStepDone } from "./devices/RecoveryKey";
 export { DeviceApprovalDialog } from "./devices/DeviceApprovalDialog";
 export { openDeviceApproval } from "./devices/device_approval_store";

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Button, Text, Textarea } from "@misty/ui";
+import { Button, Surface, Text, Textarea } from "@misty/ui";
 import { TaskTextEditor, type TaskEditorHandle, type UploadedTaskFile } from "./TaskTextEditor";
 import type { KnownTask } from "./task_editor_extensions";
 
@@ -29,28 +29,35 @@ export function TaskTitleField({
     );
   };
   return (
-    <Textarea
-      ref={ref}
-      variant="title"
-      rows={1}
-      value={shown}
-      readOnly={!editable}
-      maxLength={240}
-      aria-label="Title"
-      data-task-field="title"
-      onChange={(event) => setDraft(event.target.value.replace(/\n/g, ""))}
-      onBlur={commit}
-      onKeyDown={(event) => {
-        if (event.key === "Enter") {
-          event.preventDefault();
-          event.currentTarget.blur();
-        } else if (event.key === "Escape") {
-          event.preventDefault();
-          setDraft(null);
-          event.currentTarget.blur();
-        }
-      }}
-    />
+    <Surface
+      tone="none"
+      edge={editable ? "field" : "none"}
+      radius="lg"
+      className={editable ? "px-2.5 py-1.5" : undefined}
+    >
+      <Textarea
+        ref={ref}
+        variant="title"
+        rows={1}
+        value={shown}
+        readOnly={!editable}
+        maxLength={240}
+        aria-label="Title"
+        data-task-field="title"
+        onChange={(event) => setDraft(event.target.value.replace(/\n/g, ""))}
+        onBlur={commit}
+        onKeyDown={(event) => {
+          if (event.key === "Enter") {
+            event.preventDefault();
+            event.currentTarget.blur();
+          } else if (event.key === "Escape") {
+            event.preventDefault();
+            setDraft(null);
+            event.currentTarget.blur();
+          }
+        }}
+      />
+    </Surface>
   );
 }
 
@@ -123,24 +130,31 @@ export function TaskDescription({
 
   return (
     <div className="flex flex-col gap-1" data-task-field="description">
-      <TaskTextEditor
-        ref={editor}
-        key={taskId}
-        spaceId={spaceId}
-        markdown={description}
-        editable={editable}
-        size="task"
-        label="Description"
-        placeholder={editable ? "Add a description…" : undefined}
-        onFiles={onFiles}
-        knownTasks={knownTasks}
-        onOpenTask={onOpenTask}
-        onChange={(markdown) => {
-          pending.current = markdown;
-          window.clearTimeout(timer.current);
-          timer.current = window.setTimeout(() => void flush.current(), saveDelay);
-        }}
-      />
+      <Surface
+        tone="none"
+        edge={editable ? "field" : "none"}
+        radius="lg"
+        className={editable ? "min-h-24 px-2.5 py-1.5" : undefined}
+      >
+        <TaskTextEditor
+          ref={editor}
+          key={taskId}
+          spaceId={spaceId}
+          markdown={description}
+          editable={editable}
+          size="task"
+          label="Description"
+          placeholder={editable ? "Add a description…" : undefined}
+          onFiles={onFiles}
+          knownTasks={knownTasks}
+          onOpenTask={onOpenTask}
+          onChange={(markdown) => {
+            pending.current = markdown;
+            window.clearTimeout(timer.current);
+            timer.current = window.setTimeout(() => void flush.current(), saveDelay);
+          }}
+        />
+      </Surface>
       {failed ? (
         <div className="flex items-center gap-2">
           <Text size="meta" tone="danger">

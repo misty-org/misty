@@ -471,8 +471,8 @@ fn matches_expected(state: &State, expect: &Value) -> bool {
     if hash.is_none() && revision.is_none() {
         return false;
     }
-    hash.map_or(true, |hash| state.content_hash.as_deref() == Some(hash))
-        && revision.map_or(true, |revision| state.revision == revision)
+    hash.is_none_or(|hash| state.content_hash.as_deref() == Some(hash))
+        && revision.is_none_or(|revision| state.revision == revision)
 }
 
 fn decode(input: &Value) -> Result<Vec<u8>, String> {
@@ -625,7 +625,6 @@ fn write_attaching(input: &Value, attach: impl FnOnce()) -> Result<Value, String
         return Err("Every name like this one is taken.".into());
     };
     file_access::quarantine::mark_from_agent(&landed);
-    crate::files::search::note_added(&landed);
     let after = state_of(&landed)?.ok_or("The written file went missing.")?;
     if let Some(caller) = agent_authorize::caller() {
         agent_authorize::record(

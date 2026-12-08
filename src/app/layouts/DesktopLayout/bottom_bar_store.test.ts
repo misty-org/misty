@@ -36,8 +36,8 @@ describe("the bottom bar's layout", () => {
   });
 
   it("starts with the default items", () => {
-    expect(useBottomBar.getState().start).toEqual(["agents", "server"]);
-    expect(useBottomBar.getState().end).toEqual(["branch", "zoom", "shortcuts"]);
+    expect(useBottomBar.getState().start).toEqual(["server"]);
+    expect(useBottomBar.getState().end).toEqual(["zoom", "shortcuts"]);
   });
 
   it("keeps the defaults when nothing is stored", async () => {
@@ -60,14 +60,14 @@ describe("the bottom bar's layout", () => {
 
   it("places a default item the person has never seen where it belongs", async () => {
     device.read.mockResolvedValue({
-      start: ["server"],
+      start: [],
       end: ["shortcuts"],
-      known: bottomBarItemIds.filter((id) => id !== "agents" && id !== "branch"),
+      known: bottomBarItemIds.filter((id) => id !== "server" && id !== "zoom"),
     });
     await useBottomBar.getState().load();
     const { start, end } = useBottomBar.getState();
-    expect(start).toEqual(["agents", "server"]);
-    expect(end).toEqual(["branch", "shortcuts"]);
+    expect(start).toEqual(["server"]);
+    expect(end).toEqual(["zoom", "shortcuts"]);
   });
 
   it("keeps the bar it has when reading fails", async () => {

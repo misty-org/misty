@@ -1,7 +1,6 @@
 import {
   ActionBar,
   Button,
-  Card,
   ChoiceList,
   Dialog,
   DialogBody,
@@ -23,7 +22,6 @@ import {
   ProseTable,
   QuestionPanel,
   SectionHeading,
-  SkeletonList,
   StateMark,
   Text,
   type DialogSize,
@@ -97,11 +95,11 @@ function SectionSample() {
         </div>
       ) : null}
       <SectionHeading
-        title="Direct messages"
+        title="Agents"
         action={{
-          label: "New message",
+          label: "New agent",
           icon: MessageSquarePlus,
-          menu: <MenuItem icon={MessageSquarePlus} label="Message a member" onSelect={() => {}} />,
+          menu: <MenuItem icon={MessageSquarePlus} label="New agent" onSelect={() => {}} />,
         }}
       />
       <SectionHeading
@@ -189,11 +187,6 @@ export function StructureSection() {
             action={{ label: "Learn more", icon: Info, onClick: () => {} }}
           />
         </div>
-      </GalleryRow>
-      <GalleryRow label="SkeletonList on a card">
-        <Card className="w-80 px-5 py-3">
-          <SkeletonList label="Approvals" rows={3} trailing />
-        </Card>
       </GalleryRow>
       <GalleryRow label="ChoiceList, QuestionPanel">
         <ChoiceSamples />

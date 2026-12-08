@@ -1,5 +1,5 @@
-import { Headphones, HeadphoneOff, Mic, MicOff, Settings2 } from "lucide-react";
-import { CallControl, MenuCheckItem, MenuItem, MenuSeparator } from "@misty/ui";
+import { Headphones, HeadphoneOff, Mic, MicOff } from "lucide-react";
+import { CallControl, MenuCheckItem, MenuSeparator } from "@misty/ui";
 import { DeviceChoices } from "./DeviceChoices";
 import {
   rememberSpeaker,
@@ -41,13 +41,7 @@ export function useCallAudio(): LiveCallAudio {
   };
 }
 
-export function MicrophoneMenu({
-  audio,
-  onVoiceSettings,
-}: {
-  audio: AudioDevices;
-  onVoiceSettings?: () => void;
-}) {
+export function MicrophoneMenu({ audio }: { audio: AudioDevices }) {
   return (
     <>
       <DeviceChoices
@@ -61,20 +55,11 @@ export function MicrophoneMenu({
         checked={audio.noiseReduction}
         onCheckedChange={audio.setNoiseReduction}
       />
-      {onVoiceSettings ? (
-        <MenuItem icon={Settings2} label="Voice settings" onSelect={onVoiceSettings} />
-      ) : null}
     </>
   );
 }
 
-export function SpeakerMenu({
-  audio,
-  onVoiceSettings,
-}: {
-  audio: AudioDevices;
-  onVoiceSettings?: () => void;
-}) {
+export function SpeakerMenu({ audio }: { audio: AudioDevices }) {
   return (
     <>
       <DeviceChoices
@@ -82,23 +67,11 @@ export function SpeakerMenu({
         value={audio.activeDevice("audiooutput")}
         onPick={(deviceId) => audio.pickDevice("audiooutput", deviceId)}
       />
-      {onVoiceSettings ? (
-        <>
-          <MenuSeparator />
-          <MenuItem icon={Settings2} label="Voice settings" onSelect={onVoiceSettings} />
-        </>
-      ) : null}
     </>
   );
 }
 
-export function CallAudioControls({
-  onVoiceSettings,
-  quiet,
-}: {
-  onVoiceSettings(): void;
-  quiet?: boolean;
-}) {
+export function CallAudioControls({ quiet }: { quiet?: boolean }) {
   const audio = useCallAudio();
   return (
     <>
@@ -108,7 +81,7 @@ export function CallAudioControls({
         quiet={quiet}
         onClick={audio.toggleMic}
         menuLabel="Microphone settings"
-        menu={<MicrophoneMenu audio={audio} onVoiceSettings={onVoiceSettings} />}
+        menu={<MicrophoneMenu audio={audio} />}
       >
         {audio.micOn ? <Mic /> : <MicOff />}
       </CallControl>
@@ -118,7 +91,7 @@ export function CallAudioControls({
         quiet={quiet}
         onClick={audio.toggleDeafen}
         menuLabel="Sound settings"
-        menu={<SpeakerMenu audio={audio} onVoiceSettings={onVoiceSettings} />}
+        menu={<SpeakerMenu audio={audio} />}
       >
         {audio.deafened ? <HeadphoneOff /> : <Headphones />}
       </CallControl>

@@ -1,29 +1,28 @@
 import { useEffect, useMemo, useState } from "react";
+import { Plus } from "lucide-react";
 import { create } from "zustand";
 import { switchSpaceWindow } from "@/features/app-windows";
 import {
   GlobalCreateSpaceDialog,
   SpaceAvatar,
+  useSpacesStore,
   useWindowSpace,
   type Space,
 } from "@/features/spaces";
-import { useShortcutHandler, useShortcutLabel } from "@/features/shortcuts";
+import { useShortcutHandler } from "@/features/shortcuts";
 import { createDeviceSetting } from "@/shared/lib/device_setting";
 import {
   AddAppTile,
   AppLauncher,
   CountMark,
-  DropdownMenuSeparator,
+  ProfileCardGroup,
   IndicatorDot,
+  MenuCheckItem,
   MenuItem,
-  spaceIcons,
   SpaceTile,
   StateMark,
 } from "@misty/ui";
 import { useAttentionCounts, type PlaceMark } from "./attention";
-import { useSharedSpaces } from "./place_store";
-
-const menuSpaces = 5;
 
 export const useSpaceSwitcher = create<{ open: boolean; setOpen(open: boolean): void }>((set) => ({
   open: false,
@@ -37,13 +36,12 @@ const useRecentSpaces = createDeviceSetting<string[]>({
     Array.isArray(stored) ? stored.filter((id): id is string => typeof id === "string") : [],
 });
 
-function useOpenSharedId(): string | undefined {
-  const space = useWindowSpace();
-  return space && !space.is_default ? space.id : undefined;
+function useOpenSpaceId(): string | undefined {
+  return useWindowSpace()?.id;
 }
 
 function useTrackRecentSpace() {
-  const openId = useOpenSharedId();
+  const openId = useOpenSpaceId();
   useEffect(() => void useRecentSpaces.getState().load(), []);
   useEffect(() => {
     if (!openId) return;
@@ -55,20 +53,20 @@ function useTrackRecentSpace() {
 }
 
 function useOtherSpaces(): Space[] {
-  const shared = useSharedSpaces();
-  const openId = useOpenSharedId();
+  const spaces = useSpacesStore((state) => state.spaces);
+  const openId = useOpenSpaceId();
   const recent = useRecentSpaces((state) => state.value);
   return useMemo(() => {
     const rank = (space: Space) => {
       const at = recent.indexOf(space.id);
       return at < 0 ? recent.length : at;
     };
-    return shared
+    return spaces
       .filter((space) => space.id !== openId)
       .map((space, index) => ({ space, index }))
       .sort((a, b) => rank(a.space) - rank(b.space) || a.index - b.index)
       .map(({ space }) => space);
-  }, [shared, openId, recent]);
+  }, [spaces, openId, recent]);
 }
 
 function combine(marks: (PlaceMark | undefined)[]): PlaceMark {
@@ -99,18 +97,20 @@ function RowMark({ mark }: { mark?: PlaceMark }) {
   return null;
 }
 
-export function SpaceSwitchItems() {
+export function SpaceSwitchItems({ onCreate }: { onCreate: () => void }) {
   const others = useOtherSpaces();
+  const spaces = useSpacesStore((state) => state.spaces);
+  const openId = useOpenSpaceId();
   const counts = useAttentionCounts();
-  const allKeys = useShortcutLabel("app.switch_space");
-  const shown = others.slice(0, menuSpaces);
-  const openAll = () => window.setTimeout(() => useSpaceSwitcher.getState().setOpen(true), 0);
+  const open = spaces.find((space) => space.id === openId);
+  const ordered = open ? [open, ...others] : others;
   return (
-    <>
-      <DropdownMenuSeparator />
-      {shown.map((space) => (
-        <MenuItem
+    <ProfileCardGroup scroll>
+      {ordered.map((space) => (
+        <MenuCheckItem
           key={space.id}
+          checked={space.id === openId}
+          closeOnSelect
           icon={
             <SpaceAvatar
               space={space}
@@ -120,37 +120,34 @@ export function SpaceSwitchItems() {
           }
           label={space.name}
           count={<RowMark mark={counts.bySpace.get(space.id)} />}
-          onSelect={() => switchSpaceWindow(space.id, false)}
+          onSelect={() => {
+            if (space.id !== openId) switchSpaceWindow(space.id);
+          }}
         />
       ))}
-      <MenuItem
-        icon={spaceIcons.space}
-        label="All Spaces"
-        shortcut={allKeys || undefined}
-        onSelect={openAll}
-      />
-    </>
+      <MenuItem icon={<Plus />} label="New Space" onSelect={() => window.setTimeout(onCreate, 0)} />
+    </ProfileCardGroup>
   );
 }
 
 export function SpaceSwitcher() {
   const open = useSpaceSwitcher((state) => state.open);
   const setOpen = useSpaceSwitcher((state) => state.setOpen);
-  const shared = useSharedSpaces();
-  const openId = useOpenSharedId();
+  const spaces = useSpacesStore((state) => state.spaces);
+  const openId = useOpenSpaceId();
   const counts = useAttentionCounts();
   const [query, setQuery] = useState("");
   useTrackRecentSpace();
   useShortcutHandler("app.switch_space", () => setOpen(!useSpaceSwitcher.getState().open));
   const words = query.trim().toLocaleLowerCase();
-  const tiles = shared.filter((space) => !words || space.name.toLocaleLowerCase().includes(words));
+  const tiles = spaces.filter((space) => !words || space.name.toLocaleLowerCase().includes(words));
   const close = () => {
     setOpen(false);
     setQuery("");
   };
   const pick = (space: Space) => {
     close();
-    if (space.id !== openId) switchSpaceWindow(space.id, false);
+    if (space.id !== openId) switchSpaceWindow(space.id);
   };
   return (
     <GlobalCreateSpaceDialog>

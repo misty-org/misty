@@ -4,7 +4,7 @@ import type { ActiveCall } from "./call_store";
 
 beforeEach(() => useCallSession.getState().clear());
 
-it("builds the address of a voice channel and of a direct message's call", () => {
+it("builds the address of a voice channel's call", () => {
   expect(voicePath("sp 1", "ch/2")).toBe("/spaces/sp%201/voice/ch%2F2");
   const base = {
     room: "r",
@@ -14,9 +14,6 @@ it("builds the address of a voice channel and of a direct message's call", () =>
     caller: false,
     answered: true,
   } as const;
-  expect(callPath({ ...base, place: { kind: "dm", dmId: "dm_1" } } as ActiveCall)).toBe(
-    "/dms/dm_1",
-  );
   expect(
     callPath({
       ...base,

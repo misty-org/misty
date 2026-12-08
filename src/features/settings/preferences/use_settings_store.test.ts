@@ -28,7 +28,6 @@ vi.mock("@/app/shell", async (importOriginal) => ({
 }));
 import { registerPreferenceWriter } from "@/features/settings/device-preferences/bridge";
 import { useSettingsStore as store } from "./use_settings_store";
-import { useDockingLayoutStore } from "@/app/shell/docking_layout";
 beforeEach(() => {
   vi.clearAllMocks();
   registerPreferenceWriter(native.writer);
@@ -47,19 +46,14 @@ describe("server preference runtime projection", () => {
     expect(native.writer).toHaveBeenCalledWith("app.startup.restore", false, { stage: true });
     expect(native.save).not.toHaveBeenCalled();
   });
-  it("applies received launch, shortcut, preset and Open With preferences", async () => {
+  it("applies received launch, shortcut and Open With preferences", async () => {
     const shortcuts = [{ commandId: "workspace.new_tab", primary: null, alternate: "Ctrl+N" }];
-    const layouts = [{ id: "one", name: "Writing", navigation: "right", tabs: "top" }];
     await store.getState().applyPreferenceValues({
       "app.startup.login": true,
       "app.shortcuts.bindings": JSON.stringify(shortcuts),
-      "app.layout.presets": JSON.stringify(layouts),
     });
     expect(native.login).toHaveBeenCalledWith(true);
     expect(native.shortcuts).toHaveBeenCalledWith(shortcuts);
-    expect(useDockingLayoutStore.getState().savedLayouts).toEqual([
-      { id: "one", name: "Writing", navigation: "right", tabs: "left" },
-    ]);
     expect(store.getState().settings?.document.general).toMatchObject({ launch_on_login: true });
   });
   it("reassigns shortcuts as one shared mutation, including the unbound conflict", async () => {

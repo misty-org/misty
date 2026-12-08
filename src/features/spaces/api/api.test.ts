@@ -70,12 +70,6 @@ describe("spaceErrorMessage", () => {
     expect(message).not.toContain("plan");
     expect(message).not.toContain("three Spaces");
   });
-
-  it("explains why the default Space cannot be removed", () => {
-    expect(spaceErrorMessage("default_space_protected", "fallback")).toBe(
-      "Your default Space can’t be deleted or transferred. It keeps your account usable.",
-    );
-  });
 });
 
 describe("spaceRequest account isolation", () => {

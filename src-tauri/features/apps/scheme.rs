@@ -45,7 +45,7 @@ fn scripts_policy(
         .collect();
     format!(
         "default-src 'none'; script-src {own} 'wasm-unsafe-eval'{inline}; style-src {own} 'unsafe-inline'; \
-         img-src {own} data: blob:{network}; font-src {own} data:; media-src {own} blob: data:{network}; \
+         img-src {own} data: blob:{network}; font-src {own} data:; manifest-src {own}; media-src {own} blob: data:{network}; \
          connect-src {own} data: blob:{network}; worker-src {own} blob:; child-src blob:; frame-src 'none'; \
          object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors {frame_parent}",
         own = OWN_SOURCES
@@ -99,10 +99,12 @@ async fn serve_page(
     frame_parent: &str,
 ) -> Result<Response<Cow<'static, [u8]>>, StatusCode> {
     let mount = frames::mount_of(label).ok_or(StatusCode::FORBIDDEN)?;
-    match requested(request.uri()).ok_or(StatusCode::FORBIDDEN)? {
+    match from_root(mount, requested(request.uri()).ok_or(StatusCode::FORBIDDEN)?) {
         Target::Bytes(reference) => page_bytes(request, mount, &reference),
-        Target::View if frames::serves(label, None) => serve(request, frame_parent, &[]).await,
-        Target::App { id, version, .. } if frames::runs(mount, &id, &version) => {
+        Target::View if frames::serves(label, None) => {
+            serve_target(request, Target::View, frame_parent, &[]).await
+        }
+        Target::App { id, version, file } if frames::runs(mount, &id, &version) => {
             let app = app.clone();
             let app_id = id.clone();
             let local_approved = tokio::task::spawn_blocking(move || {
@@ -118,9 +120,40 @@ async fn serve_page(
             } else {
                 Vec::new()
             };
-            serve(request, frame_parent, &local_ports).await
+            serve_target(
+                request,
+                Target::App { id, version, file },
+                frame_parent,
+                &local_ports,
+            )
+            .await
         }
         _ => Err(StatusCode::FORBIDDEN),
+    }
+}
+
+fn from_root(mount: &str, target: Target) -> Target {
+    let Target::App { id, version, file } = target else {
+        return target;
+    };
+    let running = frames::version_of(mount).filter(|running| {
+        *running != version && frames::app_of(mount).as_deref() == Some(id.as_str())
+    });
+    let Some(running) = running else {
+        return Target::App { id, version, file };
+    };
+    let Ok(first) = percent_encoding::percent_decode_str(&version).decode_utf8() else {
+        return Target::App { id, version, file };
+    };
+    let file = if file.is_empty() {
+        first.into_owned()
+    } else {
+        format!("{first}/{file}")
+    };
+    Target::App {
+        id,
+        version: running,
+        file,
     }
 }
 
@@ -245,12 +278,22 @@ pub(crate) fn mime_of(path: &str) -> &'static str {
     }
 }
 
+#[cfg(test)]
 async fn serve(
     request: &Request<Vec<u8>>,
     frame_parent: &str,
     local_ports: &[u16],
 ) -> Result<Response<Cow<'static, [u8]>>, StatusCode> {
     let target = requested(request.uri()).ok_or(StatusCode::FORBIDDEN)?;
+    serve_target(request, target, frame_parent, local_ports).await
+}
+
+async fn serve_target(
+    request: &Request<Vec<u8>>,
+    target: Target,
+    frame_parent: &str,
+    local_ports: &[u16],
+) -> Result<Response<Cow<'static, [u8]>>, StatusCode> {
     let (id, version, requested_file) = match target {
         Target::View => return view_page(request),
         Target::Bytes(_) => return Err(StatusCode::FORBIDDEN),

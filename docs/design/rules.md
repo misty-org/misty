@@ -29,7 +29,7 @@ baseline only shrinks. Write code that never trips one, rather than code that wa
 - `tooltip-off`: every icon button has a tooltip: drop tooltip={false}; IconButton's label is it
 - `ragged-wrap`: nothing wraps into ragged rows: put the controls in an ActionBar, which turns labels into icons, fades its shrink item, then folds low-priority items into ⋯
 - `mono-outside-code`: monospace only inside code itself (the editor, diffs, the terminal, code blocks), never for paths, IDs, URLs, model names or shortcuts: use Text or OverflowFadeText
-- `loading-text`: never loading text: first loads use a Skeleton shaped like the content (ListRowSkeleton, SkeletonList), or PaneLoading when its shape depends on the data, and work on a click disables its Button while progress shows where the work happens
+- `loading-text`: never loading text: a first load shows PaneLoading's spinner (inline for part of a page, row for a setting's check), and work on a click disables its Button while progress shows where the work happens
 - `status-word`: no loose status words: changes save themselves, and a failure shows next to what failed (FieldError, or notify with tone danger)
 - `middle-dot`: no middle dot between facts ("Sam made Harbor · just now"): give the time or state its own place at the row's end, say it in plain words ("3 replies from Ana"), split it into a label and a description, or use a comma; never another separator glyph
 - `legacy-button-variant`: Button and IconButton variants are primary, secondary, quiet and danger (IconButton also overlay; store actions get and get-filled): default and outline → secondary, ghost, toolbar and link → quiet, destructive → danger, chip → ChoiceGroup. An old variant's size sm is 32: make it md
@@ -39,7 +39,8 @@ baseline only shrinks. Write code that never trips one, rather than code that wa
 - `leading-icon-in-list-row`: list rows start with their text: use ListRow with label, state and menu, and no leading icon
 - `chip-row`: never a row of category chips or section buttons: stack a list's groups as Shelfs or under SectionHeadings, give a page's sections headed groups down the page, filter with CollectionFilterMenu, and put a bar's controls in CollectionControls (the app launcher's category chips are AppLauncher's own)
 - `sparkles-icon`: never the sparkles star (it reads as AI filler): pick an icon for what the thing is, such as Cpu for a model, Globe for web research or ScrollText for a skill
-- `skeleton-fallback`: load a tool's code with lazyTool inside ToolSuspense, which shows PaneLoading's spinner and offers Try again if the code can't be fetched; never a bare Suspense with a skeleton or spinner fallback
+- `suspense-fallback`: load a tool's code with lazyTool inside ToolSuspense, which shows PaneLoading's spinner and offers Try again if the code can't be fetched; never a bare Suspense with a spinner fallback
+- `skeleton-loader`: no skeletons: every load shows PaneLoading's spinner, filling the pane, inline for part of a loaded page, or row for a setting's check
 - `popup-heading`: a popup's list has no subheadings over its groups: order the rows so related ones sit together and part groups with a separator; a row that needs its group's name says it itself (New folder, Volume 50%)
 - `duckduckgo`: the agent browser opens on a blank page and searches with Google, never DuckDuckGo
 - `half-pixel-edge`: an edge is never 0.5px: use var(--hairline) or the hairline-outline utility (1px below 2x screens, 0.5px on them); a half pixel fades out on Windows' scaled displays and rounded corners look cut off

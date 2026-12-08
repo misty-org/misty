@@ -1,12 +1,10 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import type * as BrowserModule from "@/features/browser";
 const mocks = vi.hoisted(() => ({
   invoke: vi.fn(async (_command: string, _args?: unknown) => undefined as unknown),
   sign: vi.fn(async (grants: unknown[]) =>
     grants.map((_, index) => ({ payload: `p${index}`, signature: `s${index}` })),
   ),
   account: { id: "account-1" },
-  webTab: vi.fn((_scope: string) => undefined as undefined | { viewId: string }),
   appPage: vi.fn((_scope: string) => undefined as undefined | string),
 }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke: mocks.invoke }));
@@ -28,10 +26,6 @@ vi.mock("@/features/app-windows/addresses/browser_home", () => ({
 }));
 vi.mock("@/features/devices/api/native_devices", () => ({
   devicesNative: { signRunGrants: mocks.sign },
-}));
-vi.mock("@/features/browser", async (load) => ({
-  ...(await load<typeof BrowserModule>()),
-  webTabOfScope: mocks.webTab,
 }));
 vi.mock("@/features/agents/tabs/app_page_scopes", () => ({ appPageOfScope: mocks.appPage }));
 vi.mock("@/features/agents/personal/use_agents_store", () => ({
@@ -105,18 +99,16 @@ it("opens a second tab for a new page, reuses a tab already showing it, and clos
   await expect(start({ closeScope: child })).rejects.toThrow("unknown_tab");
 });
 
-it("hands the agent one of the person's open tabs it was given", async () => {
+it("hands the agent an app's page it was given", async () => {
   await start();
   await expect(start({ useScope: "nowhere" })).rejects.toThrow("unknown_tab");
-  mocks.webTab.mockReturnValue({ viewId: "view-9" });
-  const used = (await start({ useScope: "person-tab" })) as Signed;
-  expect(used.tabs[0]!.opaque_ref).toBe("person-tab");
+  mocks.appPage.mockReturnValue("app-view");
+  const used = (await start({ useScope: "app-scope" })) as Signed;
+  expect(used.tabs[0]!.opaque_ref).toBe("app-scope");
   expect(mocks.invoke).toHaveBeenCalledWith("agent_workspace_bind_scope", {
     taskId: session().taskId,
-    scopeId: "person-tab",
+    scopeId: "app-scope",
   });
-  mocks.webTab.mockReturnValue(undefined);
-  mocks.appPage.mockReturnValue("app-view");
   mocks.invoke.mockImplementation(async (command) => {
     if (command === "agent_workspace_bind_scope") throw new Error("bind failed");
     return undefined;

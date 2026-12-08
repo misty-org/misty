@@ -38,24 +38,6 @@ thread_local! {
     static TEXTS: RefCell<Texts> = RefCell::new(Texts::default());
 }
 
-pub(super) fn reset(notify: fn(Value)) {
-    TEXTS.with(|texts| {
-        *texts.borrow_mut() = Texts {
-            notify: Some(notify),
-            ..Texts::default()
-        }
-    });
-}
-
-pub(super) fn set_text(status: Option<String>, meta: Option<String>, waiting: Option<String>) {
-    TEXTS.with(|texts| {
-        let mut texts = texts.borrow_mut();
-        texts.status = status;
-        texts.meta = meta;
-        texts.waiting = waiting;
-    });
-}
-
 fn send_action(action: &str, text: Option<&str>) {
     let Some(task) = control::task().filter(|task| !task.is_empty()) else {
         return;

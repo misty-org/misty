@@ -9,10 +9,3 @@ export interface AgentInterventionWait {
   state: "pending";
   expiresAt: string;
 }
-export const interventionLabels: Record<AgentInterventionWait["action"], string> = {
-  sign_in: "Sign in so Misty can continue",
-  account_confirmation: "Check that the right account is signed in",
-  challenge: "Complete the verification on screen",
-  open_target: "Open what Misty needs on screen",
-  review: "Review the screen before Misty continues",
-};

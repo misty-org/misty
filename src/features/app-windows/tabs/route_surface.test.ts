@@ -13,6 +13,7 @@ describe("browser workspace deep links", () => {
     "/new",
     "/browser",
     "/browser?url=https%3A%2F%2Fexample.com",
+    "/browser/web-aaaaaaaa",
     "/apps/journal",
     "/discover",
   ])("opens nothing for %s, which once opened a web page for the person", (route) => {
@@ -38,14 +39,14 @@ describe("browser workspace deep links", () => {
 });
 
 it("restores Space tools as split-capable surfaces in the current global workspace", () => {
-  expect(workspaceSurfaceFromRoute("/spaces/family/files")).toMatchObject({
+  expect(workspaceSurfaceFromRoute("/spaces/family/tasks")).toMatchObject({
     surfaceId: "space",
-    groupKey: "space:family:files",
-    title: "Files",
-    route: "/spaces/family/files",
+    groupKey: "space:family:tasks",
+    title: "Projects",
+    route: "/spaces/family/tasks",
   });
-  for (const old of ["/spaces/family/library", "/spaces/family/media"])
-    expect(workspaceSurfaceFromRoute(old)).toMatchObject({ groupKey: "space:family:files" });
+  for (const old of ["/spaces/family/files", "/spaces/family/library", "/spaces/family/media"])
+    expect(workspaceSurfaceFromRoute(old)).toMatchObject({ groupKey: "space:family:space" });
   expect(workspaceSurfaceFromRoute("/spaces")).toMatchObject({ surfaceId: "space" });
 });
 

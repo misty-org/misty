@@ -1,19 +1,24 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ openUrl: vi.fn(async () => undefined) }));
+const mocks = vi.hoisted(() => ({
+  openUrl: vi.fn(async () => undefined),
+  reveal: vi.fn(async () => undefined),
+}));
 
-vi.mock("@tauri-apps/plugin-opener", () => ({ openUrl: mocks.openUrl }));
+vi.mock("@tauri-apps/plugin-opener", () => ({
+  openUrl: mocks.openUrl,
+  revealItemInDir: mocks.reveal,
+}));
 
 import {
-  configureMistyBrowserLinkOpener,
   installExternalLinkRouting,
   normalizeExternalUrl,
   openExternalLink,
   openSystemExternalLink,
+  revealInSystem,
 } from "@/shared/platform/open_external_link";
 
 afterEach(() => {
-  configureMistyBrowserLinkOpener(null);
   mocks.openUrl.mockClear();
   document.body.replaceChildren();
 });
@@ -38,63 +43,46 @@ describe("normalizeExternalUrl", () => {
   });
 });
 
+describe("revealInSystem", () => {
+  it("shows a file Misty mentions in Finder or Explorer", async () => {
+    await revealInSystem("/Users/ana/report.pdf");
+    expect(mocks.reveal).toHaveBeenCalledWith("/Users/ana/report.pdf");
+  });
+
+  it("shows a file link's file the same way", async () => {
+    mocks.reveal.mockClear();
+    await openExternalLink("file:///Users/ana/My%20notes.md");
+    expect(mocks.reveal).toHaveBeenCalledWith("/Users/ana/My notes.md");
+  });
+});
+
 describe("openExternalLink", () => {
-  it("never falls back to a hosted browser tab when the desktop browser is unavailable", async () => {
-    configureMistyBrowserLinkOpener(null);
-    const open = vi.spyOn(window, "open");
-    await expect(openExternalLink("https://example.com")).rejects.toThrow(
-      "Misty Browser is not ready",
-    );
-    expect(open).not.toHaveBeenCalled();
-  });
-  it("opens web destinations in Misty Browser by default", async () => {
-    const openInMisty = vi.fn();
-    configureMistyBrowserLinkOpener(openInMisty);
-
+  it("opens web destinations in the system browser", async () => {
     await openExternalLink("https://example.com/docs");
-
-    expect(openInMisty).toHaveBeenCalledWith("https://example.com/docs");
+    expect(mocks.openUrl).toHaveBeenCalledWith("https://example.com/docs");
   });
 
-  it("routes plain absolute anchors through Misty Browser", async () => {
-    const openInMisty = vi.fn();
-    configureMistyBrowserLinkOpener(openInMisty);
+  it("routes plain absolute anchors to the system browser", async () => {
     const uninstall = installExternalLinkRouting();
     document.body.innerHTML = '<a href="https://example.com/help" target="_blank">Help</a>';
-
     document.querySelector<HTMLAnchorElement>("a")?.click();
-
-    await vi.waitFor(() => expect(openInMisty).toHaveBeenCalledWith("https://example.com/help"));
+    await vi.waitFor(() =>
+      expect(mocks.openUrl).toHaveBeenCalledWith("https://example.com/help"),
+    );
     uninstall();
   });
 
-  it("routes legacy system-browser callers through Misty too", async () => {
-    const openInMisty = vi.fn();
-    configureMistyBrowserLinkOpener(openInMisty);
-    await openSystemExternalLink("https://example.com/system");
-    expect(openInMisty).toHaveBeenCalledWith("https://example.com/system");
-    expect(mocks.openUrl).not.toHaveBeenCalled();
-  });
-
-  it("does not escape to the system browser when Misty fails", async () => {
-    configureMistyBrowserLinkOpener(async () => {
-      throw new Error("view unavailable");
-    });
-    await expect(openSystemExternalLink("https://example.com")).rejects.toThrow("view unavailable");
-    expect(mocks.openUrl).not.toHaveBeenCalled();
-  });
-
-  it("routes middle-clicks and former system-link overrides into Misty", async () => {
-    const openInMisty = vi.fn();
-    configureMistyBrowserLinkOpener(openInMisty);
+  it("opens mail links and middle-clicks the same way", async () => {
+    await openSystemExternalLink("mailto:support@mistysys.com");
+    expect(mocks.openUrl).toHaveBeenCalledWith("mailto:support@mistysys.com");
     const uninstall = installExternalLinkRouting();
-    document.body.innerHTML =
-      '<a href="https://example.com/help" data-open-system-external="true">Help</a>';
+    document.body.innerHTML = '<a href="https://example.com/help">Help</a>';
     document
       .querySelector("a")!
       .dispatchEvent(new MouseEvent("auxclick", { button: 1, bubbles: true, cancelable: true }));
-    expect(openInMisty).toHaveBeenCalledWith("https://example.com/help");
-    expect(mocks.openUrl).not.toHaveBeenCalled();
+    await vi.waitFor(() =>
+      expect(mocks.openUrl).toHaveBeenCalledWith("https://example.com/help"),
+    );
     uninstall();
   });
 });

@@ -13,6 +13,7 @@ mod session;
 mod tasks;
 
 use about::{doctor, help, version};
+pub use dialogs::{ContextBreakdown, ContextCategory};
 use dialogs::{context_usage, hooks, memory, permissions, plan, sandbox, skills, status};
 use mcp::mcp;
 use session::{branch, feedback, rename};
@@ -214,6 +215,11 @@ pub async fn run(context: Context, name: &str) -> Result<Output, String> {
         )),
         _ => Err(format!("Misty doesn't run /{name} for Claude Code.")),
     }
+}
+
+pub async fn context_breakdown(context: &Context) -> Result<ContextBreakdown, String> {
+    let answer = ask(context, json!({ "subtype": "get_context_usage" })).await?;
+    Ok(dialogs::breakdown(&answer))
 }
 
 fn folder(context: &Context) -> PathBuf {

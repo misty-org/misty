@@ -1,17 +1,14 @@
 import { Reply, X } from "lucide-react";
 import type { GlobalAiConversation } from "@/features/agents/conversations/state/conversation_types";
-import { useMistyStore } from "@/features/agents/conversations/state/use_misty_store";
 import { needsDefaultEngine, openEngineSettings } from "@/features/agents/engines/engine_needed";
 import { IconButton, Surface, Text } from "@misty/ui";
 import { ErrorNotice } from "@/features/agents/conversations/ErrorNotice";
 
 export function AgentComposeError({
   error,
-  reconnect,
   dismiss,
 }: {
   error: string | null;
-  reconnect: boolean;
   dismiss: () => void;
 }) {
   return (
@@ -20,12 +17,7 @@ export function AgentComposeError({
       action={
         needsDefaultEngine(error)
           ? { label: "Open engine settings", onSelect: openEngineSettings }
-          : reconnect
-            ? {
-                label: "Reconnect to task",
-                onSelect: () => void useMistyStore.getState().loadConversations(true),
-              }
-            : undefined
+          : undefined
       }
       onDismiss={dismiss}
     />

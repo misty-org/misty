@@ -18,14 +18,6 @@ vi.mock("@/features/spaces", () => ({
   useSpacesStore: (select: (state: unknown) => unknown) =>
     select({ membersBySpace: { sp_1: [{ user_id: "ben", name: "Ben" }] } }),
 }));
-vi.mock("@/features/direct/direct_data", () => ({
-  useDms: () => ({ data: [{ id: "dm_1", members: [{ user_id: "ana", username: "Ana" }] }] }),
-  dmPath: (id: string) => `/dms/${id}`,
-}));
-vi.mock("./call_store", () => ({
-  dmOf: (call: { place: { kind: string; dmId?: string } }) =>
-    call.place.kind === "dm" ? call.place.dmId : undefined,
-}));
 const live = vi.hoisted(() => ({ controls: {} as Record<string, unknown> }));
 vi.mock("./use_live_kit_call", () => ({ useLiveKitCall: () => live.controls }));
 const shortcuts = vi.hoisted(() => ({ live: [] as boolean[] }));
@@ -67,9 +59,9 @@ function controls(extra: object = {}) {
   };
 }
 
-const dmCall = {
-  place: { kind: "dm", dmId: "dm_1" },
-  room: "dm:dm_1",
+const liveCall = {
+  place: { kind: "voice", spaceId: "sp_1", channelId: "ch_2", name: "Studio" },
+  room: "space:sp_1:voice:ch_2",
   state: "live",
 } as unknown as ActiveCall;
 const voiceCall = {
@@ -108,14 +100,14 @@ it("plays each other person's audio and lets it go when they leave", () => {
   live.controls = controls({
     people: [person("me", { self: true }), person("ana", { audio: [first] })],
   });
-  const { container, rerender } = show(dmCall);
+  const { container, rerender } = show(liveCall);
   const audio = container.querySelector("audio")!;
   expect(first.attach).toHaveBeenCalledWith(audio);
   expect(audio.muted).toBe(false);
   live.controls = controls({ people: [person("me", { self: true })] });
   rerender(
     <MemoryRouter>
-      <CallSession call={dmCall} maxPeople={8} />
+      <CallSession call={liveCall} maxPeople={8} />
     </MemoryRouter>,
   );
   expect(first.detach).toHaveBeenCalledWith(audio);
@@ -123,23 +115,21 @@ it("plays each other person's audio and lets it go when they leave", () => {
 
 it("silences everyone while deafened", () => {
   live.controls = controls({ deafened: true });
-  const { container } = show(dmCall);
+  const { container } = show(liveCall);
   expect(container.querySelector("audio")!.muted).toBe(true);
 });
 
-it("publishes a direct call named for the people in it, opening its conversation", () => {
-  show(dmCall);
+it("publishes a live call that opens its voice channel", () => {
+  show(liveCall);
   const session = useCallSession.getState();
-  expect(session.where).toMatchObject({ kind: "people", title: "Ana", live: true });
-  expect(session.controls?.people.map((p) => p.name)).toEqual(["Someone", "Ana"]);
-  expect(session.faceOf("ana")).toMatchObject({ username: "Ana" });
+  expect(session.where).toMatchObject({ kind: "people", title: "Studio", live: true });
   expect(session.faceOf("me")).toMatchObject({ username: "Mia" });
-  expect(session.where?.isHome({ pathname: "/dms/dm_1", search: "" })).toBe(true);
-  expect(session.where?.isHome({ pathname: "/dms/dm_1/thread", search: "" })).toBe(true);
-  expect(session.where?.isHome({ pathname: "/dms/dm_2", search: "" })).toBe(false);
+  const home = "/spaces/sp_1/voice/ch_2";
+  expect(session.where?.isHome({ pathname: home, search: "" })).toBe(true);
+  expect(session.where?.isHome({ pathname: "/spaces/sp_1/voice/ch_3", search: "" })).toBe(false);
   expect(shortcuts.live.at(-1)).toBe(true);
   act(() => session.where?.open());
-  expect(document.querySelector("[data-testid=where]")?.textContent).toBe("/dms/dm_1");
+  expect(document.querySelector("[data-testid=where]")?.textContent).toBe(home);
 });
 
 it("publishes a voice channel's call by its name, with its members' names", () => {
@@ -151,17 +141,16 @@ it("publishes a voice channel's call by its name, with its members' names", () =
   expect(session.faceOf("ben")).toMatchObject({ name: "Ben" });
 });
 
-it("calls a call alone just a call, and clears the session when it closes", () => {
+it("clears the session when the call closes", () => {
   live.controls = controls({ people: [person("me", { self: true })] });
-  const { unmount } = show(dmCall);
-  expect(useCallSession.getState().where?.title).toBe("Call");
+  const { unmount } = show(liveCall);
   unmount();
   expect(useCallSession.getState().where).toBeNull();
 });
 
 it("says when it is reconnecting, when your hand is up while talking, and when the microphone is silent", () => {
   live.controls = controls({ reconnecting: false, offerLowerHand: true, silentMic: true });
-  show(dmCall);
+  show(liveCall);
   const last = (message: RegExp) => notices.seen.filter((n) => message.test(n.message)).at(-1)!;
   expect(last(/Reconnecting/).show).toBe(false);
   const hand = last(/hand up/);

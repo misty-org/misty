@@ -12,7 +12,7 @@ import {
 } from "@misty/ui";
 import { BannerDialog, useAccountPictureEditor } from "@/features/account";
 import { CallAudioControls } from "@/features/direct";
-import { openSettings, preloadSettingsWorkspace } from "@/features/settings";
+import { preloadSettingsWorkspace } from "@/features/settings";
 import { pickFile } from "@/shared/lib/file_pick";
 import { PICTURE_TYPES } from "@/shared/lib/square_png";
 import { AccountNavButton } from "./NavRail";
@@ -118,7 +118,7 @@ export function AccountIsland(props: {
       {picture.dialog}
       <CustomStatusDialog open={statusOpen} onOpenChange={setStatusOpen} />
       <div className="ml-auto flex flex-none items-center gap-0.5">
-        {expired ? null : <CallAudioControls quiet onVoiceSettings={() => openSettings("voice")} />}
+        {expired ? null : <CallAudioControls quiet />}
         <IconButton
           label="Settings"
           aria-pressed={props.settingsOpen}

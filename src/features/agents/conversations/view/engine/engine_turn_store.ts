@@ -51,7 +51,7 @@ export interface EngineTurn {
   ended: boolean;
 }
 
-const blank = (): EngineTurn => ({
+export const blankEngineTurn = (): EngineTurn => ({
   thinking: "",
   answering: false,
   asks: [],
@@ -264,7 +264,7 @@ function upsertHelper(helpers: EngineHelper[], next: EngineHelper) {
     : [...helpers, next];
 }
 
-const engineEvent = (type: string) =>
+export const engineEvent = (type: string) =>
   type === "thinking.delta" ||
   type.startsWith("engine.") ||
   type.startsWith("helper.") ||
@@ -278,7 +278,7 @@ function apply(runId: string, event: AiInvocationEvent) {
     const current = state.byRun[runId];
     if (!current && (event.type === "response.delta" || event.type.startsWith("invocation.")))
       return state;
-    return { byRun: { ...state.byRun, [runId]: reduceEngineTurn(current ?? blank(), event) } };
+    return { byRun: { ...state.byRun, [runId]: reduceEngineTurn(current ?? blankEngineTurn(), event) } };
   });
 }
 
@@ -309,8 +309,16 @@ export async function restoreEngineTurn(runId: string) {
     )
   )
     return;
-  const turn = follow.events.reduce(reduceEngineTurn, blank());
+  const turn = follow.events.reduce(reduceEngineTurn, blankEngineTurn());
   useEngineTurnStore.setState((state) =>
     state.byRun[runId] ? state : { byRun: { ...state.byRun, [runId]: turn } },
+  );
+}
+
+export function seedEngineTurn(runId: string, turn: EngineTurn | undefined) {
+  if (!turn) return;
+  restored.add(runId);
+  useEngineTurnStore.setState((state) =>
+    state.byRun[runId] === turn ? state : { byRun: { ...state.byRun, [runId]: turn } },
   );
 }

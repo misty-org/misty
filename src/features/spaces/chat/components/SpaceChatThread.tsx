@@ -55,7 +55,6 @@ export function SpaceChatThread(props: SpaceChatThreadProps) {
       editSaving={editing.editSaving}
       nodes={scope.nodes}
       spaceId={spaceId}
-      directRecipient={scope.directRecipient}
       memberColors={props.memberColors}
       myRoleIds={props.myRoleIds}
       canManageMessages={props.canManageMessages}

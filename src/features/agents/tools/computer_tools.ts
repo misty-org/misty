@@ -1,4 +1,4 @@
-import { preferredDefaultSpace, spacesSnapshot } from "@/features/app-windows";
+import { spaceForNewItems } from "@/features/app-windows";
 import { agentsDeviceSnapshot } from "@/features/agents/personal/use_agents_store";
 import {
   argumentsInvalid,
@@ -75,7 +75,7 @@ export async function runFolderRead(request: LocalToolRequest, entry: RunEntry) 
 
 async function withDestination(entry: RunEntry): Promise<RunEntry> {
   if (entry.spaceId) return entry;
-  return { ...entry, spaceId: preferredDefaultSpace(spacesSnapshot().spaces)?.id ?? "" };
+  return { ...entry, spaceId: spaceForNewItems() ?? "" };
 }
 
 export async function runFolderSend(request: LocalToolRequest, entry: RunEntry) {

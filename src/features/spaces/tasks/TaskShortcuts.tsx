@@ -37,7 +37,7 @@ const shortcutGroups: { title: string; items: Shortcut[] }[] = [
       { label: "Home", keys: ["G then H"] },
       { label: "My tasks", keys: ["G then M"] },
       { label: "Labels", keys: ["G then L"] },
-      { label: "Project settings", keys: ["G then S"] },
+      { label: "Project preferences", keys: ["G then S"] },
       { label: "Tasks", keys: ["G then A"] },
       { label: "Backlog", keys: ["G then B"] },
       { label: "Project 1 to 9", keys: ["⌃⇧1–9"] },
@@ -108,7 +108,6 @@ const shortcutGroups: { title: string; items: Shortcut[] }[] = [
       { label: "Related to", keys: ["M then R"] },
       { label: "Copy key", keys: ["⌘."] },
       { label: "Copy link", keys: ["⌘⇧,"] },
-      { label: "Copy branch name", keys: ["⌘⇧."] },
       { label: "Copy title", keys: ["⌘⇧'"] },
       { label: "Copy as Markdown", keys: ["⌘⌥C"] },
       { label: "Delete", keys: ["⌘⌫"] },
@@ -208,8 +207,8 @@ export function ProjectJumpDialog({
                   key={project.id}
                   value={`${project.name} ${project.key}`}
                   onSelect={() => {
-                    onPick(project.id);
                     onClose();
+                    onPick(project.id);
                   }}
                 >
                   {Glyph ? <Glyph aria-hidden /> : null}

@@ -55,19 +55,17 @@ describe("readSpacePost", () => {
   });
 });
 
-describe("handoffs", () => {
-  it("is for me in a direct message from someone else", () => {
-    const sent = message("Handoff: review this");
-    expect(handoffIsFor(sent, "ben", true)).toBe(true);
-    expect(handoffIsFor(sent, "ana", true)).toBe(false);
-    expect(handoffIsFor(sent, "ben", false)).toBe(false);
-    expect(handoffIsFor(sent, "", true)).toBe(false);
-    expect(
-      handoffIsFor(message("Handoff: x", { local_delivery_state: "sending" }), "ben", true),
-    ).toBe(false);
+const toBen = (text: string, over: Partial<SpaceMessage> = {}) =>
+  message("", {
+    content: [
+      { type: "text", text },
+      { type: "mention", user_id: "ben", label: "Ben" },
+    ],
+    ...over,
   });
 
-  it("is for me outside a direct message only when it mentions me", () => {
+describe("handoffs", () => {
+  it("is for me only when it mentions me", () => {
     const mentioned = message("", {
       content: [
         { type: "text", text: "Handoff: " },
@@ -75,21 +73,26 @@ describe("handoffs", () => {
         { type: "text", text: " review this" },
       ],
     });
-    expect(handoffIsFor(mentioned, "ben", false)).toBe(true);
-    expect(handoffIsFor(mentioned, "cal", false)).toBe(false);
-    expect(incomingHandoffs([mentioned], "ben", false)[0]).toMatchObject({
+    expect(handoffIsFor(mentioned, "ben")).toBe(true);
+    expect(handoffIsFor(mentioned, "cal")).toBe(false);
+    expect(handoffIsFor(message("Handoff: review this"), "ben")).toBe(false);
+    expect(handoffIsFor(mentioned, "")).toBe(false);
+    expect(handoffIsFor(toBen("Handoff: x", { local_delivery_state: "sending" }), "ben")).toBe(
+      false,
+    );
+    expect(incomingHandoffs([mentioned], "ben")[0]).toMatchObject({
       fromUserId: "ana",
       fromName: "Ana",
-      text: "@Ben review this",
+      text: "review this",
       conversationId: "",
     });
   });
 
   it("keeps what is not handled, once each, newest first", () => {
-    const older = message("Handoff: one", { created_at: "2026-11-10T08:00:00Z" });
-    const newer = message("Handoff: two", { created_at: "2026-11-11T08:00:00Z" });
-    const done = message("Handoff: three");
-    const all = incomingHandoffs([older, message("hello"), newer, done, newer], "ben", true);
+    const older = toBen("Handoff: one\n", { created_at: "2026-11-10T08:00:00Z" });
+    const newer = toBen("Handoff: two\n", { created_at: "2026-11-11T08:00:00Z" });
+    const done = toBen("Handoff: three\n");
+    const all = incomingHandoffs([older, message("hello"), newer, done, newer], "ben");
     expect(pendingHandoffs(all, [done.id]).map((handoff) => handoff.text)).toEqual(["two", "one"]);
   });
 });

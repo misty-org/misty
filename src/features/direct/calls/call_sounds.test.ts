@@ -71,24 +71,3 @@ it("plays each note of a sound on one shared audio context", () => {
   expect(made.oscillators[0].start).toHaveBeenCalledWith(10.01);
   expect(sink.wake).toHaveBeenCalledTimes(2);
 });
-
-it("loops a ring until it is stopped", () => {
-  vi.useFakeTimers();
-  const stop = sounds.loopCallSound("ring");
-  expect(made.oscillators).toHaveLength(4);
-  vi.advanceTimersByTime(2_500);
-  expect(made.oscillators).toHaveLength(8);
-  stop();
-  vi.advanceTimersByTime(10_000);
-  expect(made.oscillators).toHaveLength(8);
-});
-
-it("loops a ringback more slowly", () => {
-  vi.useFakeTimers();
-  const stop = sounds.loopCallSound("ringback");
-  vi.advanceTimersByTime(2_999);
-  expect(made.oscillators).toHaveLength(1);
-  vi.advanceTimersByTime(1);
-  expect(made.oscillators).toHaveLength(2);
-  stop();
-});

@@ -30,10 +30,8 @@ vi.mock("@/features/account", () => ({
 }));
 vi.mock("@/features/settings", () => ({ useDocumentAppAppearance: () => undefined }));
 vi.mock("@/app/ShortcutRuntime", () => ({ ShortcutRuntime: () => null }));
-vi.mock("@/features/pets", () => ({ PetRuntime: () => null }));
 vi.mock("@/features/agents", () => ({ RunNotifier: () => null }));
 vi.mock("@/features/app-windows", () => ({ TrayVisibility: () => null }));
-vi.mock("@/features/spaces/file-pick", () => ({ FilePickHost: () => null }));
 vi.mock("@/shared/hooks/use_app_zoom", () => ({ useAppZoom: () => host.zoom }));
 vi.mock("@/shared/platform/tauri", () => ({ hasTauriInternals: () => host.tauri }));
 vi.mock("@/shared/platform/os", () => ({ platform: () => "macos" }));

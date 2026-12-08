@@ -1,6 +1,5 @@
 import {
   MistyPanelDock,
-  useMistyPanelSide,
   useMistyPanelStore,
   type MistyPanelView,
 } from "@/features/agents";
@@ -10,12 +9,11 @@ import { useMemo } from "react";
 
 export function WorkspaceMistyDock() {
   const views = useMistyPanelViews();
-  const side = useMistyPanelSide();
   const chat = useMemo(
-    () => <SpaceChatPanel side={side} onClose={() => useMistyPanelStore.getState().close()} />,
-    [side],
+    () => <SpaceChatPanel onClose={() => useMistyPanelStore.getState().close()} />,
+    [],
   );
-  return <MistyPanelDock views={views} side={side} chat={chat} />;
+  return <MistyPanelDock views={views} chat={chat} />;
 }
 
 function useMistyPanelViews(): MistyPanelView[] {

@@ -2,7 +2,7 @@ import { ArrowUpRight, X } from "lucide-react";
 import { useAuth } from "@/features/account";
 import { createDeviceSettingMap } from "@/shared/lib/device_setting_map";
 import { FramedBar, FramedPage, IconButton, Surface, lazyTool, ToolSuspense } from "@misty/ui";
-import { spaceNavigationName } from "@/features/spaces/routes/default_space";
+import { spaceNavigationName } from "@/features/spaces/routes/space_lifecycle";
 import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
 import { ChatPanelPicker } from "./ChatPanelPicker";
 import { ChatMessagesLoading } from "./components/ChatMessagesLoading";
@@ -19,9 +19,9 @@ const panelConversations = createDeviceSettingMap<string>({
   normalize: (stored) => (typeof stored === "string" ? stored : undefined),
 });
 
-const chatSkeleton = <ChatMessagesLoading framed />;
+const chatLoading = <ChatMessagesLoading framed />;
 
-export function SpaceChatPanel(props: { side: "left" | "right"; onClose: () => void }) {
+export function SpaceChatPanel(props: { onClose: () => void }) {
   const space = useSpacesStore((state) => homeChatSpace(state.spaces));
   const { user } = useAuth();
   const openFullChat = useOpenSpaceChat();
@@ -62,7 +62,7 @@ export function SpaceChatPanel(props: { side: "left" | "right"; onClose: () => v
       className="flex h-full shrink-0 flex-col overflow-hidden"
       style={{ width: "var(--misty-panel-width, calc(var(--spacing) * 100))" }}
       aria-label="Chat"
-      data-misty-panel={props.side}
+      data-misty-panel="right"
       onKeyDown={(event) => {
         if (event.key !== "Escape" || event.defaultPrevented) return;
         event.preventDefault();
@@ -85,7 +85,7 @@ export function SpaceChatPanel(props: { side: "left" | "right"; onClose: () => v
           />
         </ToolSuspense>
       ) : (
-        <FramedPage toolbar={bar}>{chatSkeleton}</FramedPage>
+        <FramedPage toolbar={bar}>{chatLoading}</FramedPage>
       )}
     </Surface>
   );

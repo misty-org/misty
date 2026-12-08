@@ -1,35 +1,24 @@
 // Adapted from Kura (MIT, Copyright (c) 2026 Kura contributors). See NOTICE.
-//! Compress and Extract, as Finder's Archive Utility does them: Compress makes a zip next to the
-//! items ("name.zip" for one, "Archive.zip" for several), Extract opens an archive into a new
-//! folder named after it. Zip and tar (plain or gzipped) are read here, written through open,
-//! checked folder handles, with caps on the bytes and items one archive may unpack to. tar.bz2 and
-//! tar.xz go to the system's own `tar`, and 7z and rar to `7z` or `unar` when one is installed:
-//! each unpacks into a hidden folder of its own beside the archive, with a time limit, and what it
-//! made is walked before the folder takes the archive's name, so links that lead outside and
-//! anything that isn't a file, a folder or a link are taken out. Links inside archives Files reads
-//! itself are left out.
+//! Zip archives for agents' files.zip and files.extract: a zip is written and read here through
+//! open, checked folder handles, with caps on the bytes and items one archive may unpack to. Links
+//! inside archives are left out.
 use std::{
     ffi::{OsStr, OsString},
     io::{self, Read, Write},
     path::{Component, Path, PathBuf},
-    process::Command,
-    sync::{mpsc, Arc, Mutex},
-    time::{Duration, SystemTime},
+    time::SystemTime,
 };
 
-use file_access::disk::{place, walk, CheckedDir, CheckedFile as File, ItemKind};
+use file_access::disk::{walk, CheckedDir, CheckedFile as File, ItemKind};
 use file_access::Access;
 use zip::{write::SimpleFileOptions, ZipArchive, ZipWriter};
 
-use super::listing::io_text;
-use super::progress::{Op, Stop};
-use super::undo::{record, Change};
-use super::{display_name, failed, gated};
+use super::gated;
+use super::progress::Stop;
 
 const ENTRIES_MOST: usize = 200_000;
 const BYTES_MOST: u64 = 50 << 30;
 const SPARE: u64 = 1 << 30;
-const TOOL_TIME: Duration = Duration::from_secs(30 * 60);
 const CHUNK: usize = 256 * 1024;
 
 pub(crate) fn free_name(dir: &Path, name: &str) -> PathBuf {
@@ -48,14 +37,47 @@ pub(crate) struct Limits {
 
 impl Limits {
     pub(crate) fn for_folder(folder: &Path) -> Self {
-        let room = super::places::free_space(folder)
-            .map(|space| space.free.saturating_sub(SPARE))
+        let room = free_space(folder)
+            .map(|free| free.saturating_sub(SPARE))
             .unwrap_or(BYTES_MOST);
         Self {
             bytes: room.min(BYTES_MOST),
             entries: ENTRIES_MOST,
         }
     }
+}
+
+#[cfg(unix)]
+fn free_space(path: &Path) -> io::Result<u64> {
+    use std::{ffi::CString, os::unix::ffi::OsStrExt};
+    let name = CString::new(path.as_os_str().as_bytes())
+        .map_err(|_| io::Error::other("The path holds a NUL byte."))?;
+    let mut stat = std::mem::MaybeUninit::<libc::statvfs>::uninit();
+    // SAFETY: `name` is NUL-terminated and outlives the call; `stat` is written on success.
+    if unsafe { libc::statvfs(name.as_ptr(), stat.as_mut_ptr()) } != 0 {
+        return Err(io::Error::last_os_error());
+    }
+    // SAFETY: statvfs returned 0, so it filled `stat`.
+    let stat = unsafe { stat.assume_init() };
+    #[allow(clippy::useless_conversion)]
+    let block = u64::from(stat.f_frsize);
+    #[allow(clippy::useless_conversion)]
+    let free = u64::from(stat.f_bavail);
+    Ok(free.saturating_mul(block))
+}
+
+#[cfg(windows)]
+fn free_space(path: &Path) -> io::Result<u64> {
+    let text = path.display().to_string().to_lowercase();
+    let text = text.trim_start_matches(r"\\?\");
+    let disks = sysinfo::Disks::new_with_refreshed_list();
+    disks
+        .list()
+        .iter()
+        .filter(|disk| text.starts_with(&disk.mount_point().display().to_string().to_lowercase()))
+        .max_by_key(|disk| disk.mount_point().as_os_str().len())
+        .map(|disk| disk.available_space())
+        .ok_or_else(|| io::Error::from(io::ErrorKind::NotFound))
 }
 
 #[derive(Debug, Default)]
@@ -257,326 +279,6 @@ pub(crate) fn unpack_zip(file: File, into: &mut Unpacker<'_>) -> io::Result<()> 
         }
     }
     Ok(())
-}
-
-fn unpack_tar(file: File, gzipped: bool, into: &mut Unpacker<'_>) -> io::Result<()> {
-    let reader: Box<dyn Read> = if gzipped {
-        Box::new(flate2::read::GzDecoder::new(file))
-    } else {
-        Box::new(file)
-    };
-    let mut tar = tar::Archive::new(reader);
-    for entry in tar.entries()? {
-        let mut entry = entry?;
-        let name = entry.path()?.to_string_lossy().into_owned();
-        let relative = safe_relative(&name).ok_or_else(outside)?;
-        let kind = entry.header().entry_type();
-        if kind.is_dir() {
-            into.dir(&relative)?;
-        } else if kind.is_file() {
-            let executable = entry.header().mode().is_ok_and(|mode| mode & 0o111 != 0);
-            into.file(&relative, &mut entry, executable)?;
-        } else {
-            into.skip()?;
-        }
-    }
-    Ok(())
-}
-
-#[derive(Clone, Copy, Debug, PartialEq)]
-enum Format {
-    Zip,
-    Tar,
-    TarGz,
-    OtherTar,
-    SevenZip,
-    Rar,
-}
-
-fn format_of(name: &str) -> Option<(Format, &str)> {
-    let lower = name.to_ascii_lowercase();
-    let formats: [(&str, Format); 12] = [
-        (".tar.gz", Format::TarGz),
-        (".tgz", Format::TarGz),
-        (".tar.bz2", Format::OtherTar),
-        (".tbz2", Format::OtherTar),
-        (".tbz", Format::OtherTar),
-        (".tar.xz", Format::OtherTar),
-        (".txz", Format::OtherTar),
-        (".tar", Format::Tar),
-        (".zip", Format::Zip),
-        (".7z", Format::SevenZip),
-        (".rar", Format::Rar),
-        (".cbz", Format::Zip),
-    ];
-    formats.iter().find_map(|(ending, format)| {
-        lower
-            .ends_with(ending)
-            .then(|| (*format, &name[..name.len() - ending.len()]))
-    })
-}
-
-fn installed(tools: &[&str]) -> Option<PathBuf> {
-    tools.iter().find_map(|tool| which::which(tool).ok())
-}
-
-#[cfg(unix)]
-fn kill_group(pid: u32) {
-    if let Ok(pid) = i32::try_from(pid) {
-        // SAFETY: kill takes a process group id and a signal and touches no memory; the group
-        // is the tool's own, started with process_group(0).
-        unsafe {
-            libc::kill(-pid, libc::SIGKILL);
-        }
-    }
-}
-
-#[cfg(not(unix))]
-fn kill_group(_pid: u32) {}
-
-fn run_tool(archive: &Path, mut command: Command, stop: &Stop) -> Result<(), String> {
-    #[cfg(unix)]
-    {
-        use std::os::unix::process::CommandExt;
-        command.process_group(0);
-    }
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt;
-        command.creation_flags(0x0800_0000);
-    }
-    let mut child = command
-        .stdin(std::process::Stdio::null())
-        .stdout(std::process::Stdio::null())
-        .stderr(std::process::Stdio::piped())
-        .spawn()
-        .map_err(|error| failed(archive, error))?;
-    let pid = child.id();
-    let (tell, heard) = mpsc::channel::<()>();
-    let ended: Arc<Mutex<Option<(io::Result<std::process::ExitStatus>, Vec<u8>)>>> = Arc::default();
-    let waiter = {
-        let (tell, ended) = (tell.clone(), ended.clone());
-        let stderr = child.stderr.take();
-        std::thread::spawn(move || {
-            let mut said = Vec::new();
-            if let Some(mut stderr) = stderr {
-                let _ = (&mut stderr).take(64 * 1024).read_to_end(&mut said);
-                let _ = io::copy(&mut stderr, &mut io::sink());
-            }
-            let status = child.wait();
-            *ended
-                .lock()
-                .unwrap_or_else(|poisoned| poisoned.into_inner()) = Some((status, said));
-            let _ = tell.send(());
-        })
-    };
-    stop.tell(tell);
-    let woke = heard.recv_timeout(TOOL_TIME);
-    let finished = ended
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner())
-        .take();
-    let Some((status, said)) = finished else {
-        kill_group(pid);
-        let _ = waiter.join();
-        return Err(match woke {
-            Ok(()) => failed(archive, "unpacking was stopped"),
-            Err(_) => failed(archive, "unpacking took too long"),
-        });
-    };
-    let _ = waiter.join();
-    let status = status.map_err(|error| failed(archive, error))?;
-    if status.success() {
-        return Ok(());
-    }
-    let said = String::from_utf8_lossy(&said);
-    let line = said
-        .lines()
-        .map(str::trim)
-        .find(|line| !line.is_empty())
-        .unwrap_or("it couldn't be opened");
-    Err(failed(archive, line))
-}
-
-fn tool_command(archive: &Path, folder: &Path, format: Format) -> Result<Command, String> {
-    let missing = |tool: &str| {
-        failed(
-            archive,
-            format!("opening it needs {tool}, which isn't installed"),
-        )
-    };
-    let mut command = match format {
-        Format::OtherTar => {
-            let tar = installed(&["tar"]).ok_or_else(|| missing("tar"))?;
-            let mut command = Command::new(tar);
-            command.arg("-xf").arg(archive).arg("-C").arg(folder);
-            return Ok(command);
-        }
-        Format::SevenZip | Format::Rar => {
-            let seven = installed(&["7z", "7zz", "7za"]);
-            let unar = installed(&["unar"]);
-            let (first, second) = if format == Format::Rar {
-                (unar, seven)
-            } else {
-                (seven, unar)
-            };
-            match first.or(second) {
-                Some(tool) if tool.file_stem().is_some_and(|stem| stem == "unar") => {
-                    let mut command = Command::new(tool);
-                    command
-                        .arg("-quiet")
-                        .arg("-no-directory")
-                        .arg("-output-directory")
-                        .arg(folder);
-                    command
-                }
-                Some(tool) => {
-                    let mut command = Command::new(tool);
-                    command
-                        .arg("x")
-                        .arg("-y")
-                        .arg(format!("-o{}", folder.display()));
-                    command
-                }
-                None => return Err(missing("7-Zip or The Unarchiver")),
-            }
-        }
-        Format::Zip | Format::Tar | Format::TarGz => {
-            return Err(failed(archive, "Files opens it itself"))
-        }
-    };
-    command.arg(archive);
-    Ok(command)
-}
-
-pub(crate) fn link_stays_inside(depth: usize, target: &Path) -> bool {
-    let mut level = depth;
-    for part in target.components() {
-        match part {
-            Component::Normal(_) => level += 1,
-            Component::CurDir => {}
-            Component::ParentDir => {
-                if level == 0 {
-                    return false;
-                }
-                level -= 1;
-            }
-            Component::RootDir | Component::Prefix(_) => return false,
-        }
-    }
-    true
-}
-
-fn tidy_tool_output(folder: &Path, limits: Limits, stop: &Stop) -> io::Result<()> {
-    let mut tally = Tally::default();
-    walk::walk(folder, Access::Write, walk::WalkFor::Person, &mut |step| {
-        if stop.stopped() {
-            return Err(gated::cancelled());
-        }
-        tally.entries += 1;
-        if tally.entries > limits.entries {
-            return Err(too_many());
-        }
-        match step.item.kind {
-            ItemKind::Link => {
-                let target = step.dir.read_link(&step.item.name)?;
-                if !link_stays_inside(step.depth, &target) {
-                    step.dir.remove_file(&step.item.name)?;
-                }
-            }
-            ItemKind::Other => step.dir.remove_file(&step.item.name)?,
-            ItemKind::File => {
-                tally.bytes = tally.bytes.saturating_add(step.item.len);
-                if tally.bytes > limits.bytes {
-                    return Err(too_big());
-                }
-            }
-            ItemKind::Dir => {}
-        }
-        Ok(walk::WalkFlow::Continue)
-    })
-}
-
-fn extract_with_tool(
-    archive: &Path,
-    parent: &CheckedDir,
-    stem: &str,
-    format: Format,
-    limits: Limits,
-    stop: &Stop,
-) -> Result<OsString, String> {
-    let held = format!(".misty-extract-{}", uuid::Uuid::new_v4().simple());
-    let held =
-        gated::make_folder_keep_both(parent, &held).map_err(|error| failed(archive, error))?;
-    let folder = parent.path().join(&held);
-    let made = tool_command(archive, &folder, format)
-        .and_then(|command| run_tool(archive, command, stop))
-        .and_then(|()| {
-            tidy_tool_output(&folder, limits, stop)
-                .map_err(|error| failed(archive, io_text(&error)))
-        })
-        .and_then(|()| {
-            place::rename_keep_both(parent, &held, parent, OsStr::new(stem))
-                .map_err(|error| failed(archive, io_text(&error)))
-        });
-    if made.is_err() {
-        let _ = walk::remove_tree_checked(&folder, walk::WalkFor::Person, &mut |_| true);
-    }
-    made
-}
-
-pub(crate) fn extract(window: &str, archive: &Path, op: &mut Op) -> Result<PathBuf, String> {
-    let name = display_name(archive);
-    let (format, stem) =
-        format_of(&name).ok_or_else(|| failed(archive, "it isn't an archive Files can open"))?;
-    let stem = if stem.trim().is_empty() {
-        "Archive"
-    } else {
-        stem
-    };
-    let (folder_path, _) = gated::split(archive).map_err(|error| failed(archive, error))?;
-    let parent = gated::dir(folder_path, Access::Write, walk::WalkFor::Person)
-        .map_err(|error| failed(archive, io_text(&error)))?;
-    let file = gated::open_read(archive).map_err(|error| failed(archive, io_text(&error)))?;
-    op.set_total(file.metadata().map(|meta| meta.len()).unwrap_or(0));
-    let limits = Limits::for_folder(parent.path());
-    let stop = op.stop();
-    let landed = match format {
-        Format::Zip | Format::Tar | Format::TarGz => {
-            let made = gated::make_folder_keep_both(&parent, stem)
-                .map_err(|error| failed(archive, io_text(&error)))?;
-            let made_path = parent.path().join(&made);
-            let unpacked = parent.child(&made, Access::Write).and_then(|root| {
-                let mut progress = |bytes: u64, item: &str| op.advance(bytes, item);
-                let mut into = Unpacker::new(&root, limits, &stop, &mut progress);
-                match format {
-                    Format::Zip => unpack_zip(file, &mut into),
-                    Format::Tar => unpack_tar(file, false, &mut into),
-                    _ => unpack_tar(file, true, &mut into),
-                }
-            });
-            match unpacked {
-                Ok(()) => made,
-                Err(error) => {
-                    let _ =
-                        walk::remove_tree_checked(&made_path, walk::WalkFor::Person, &mut |_| true);
-                    return Err(if gated::is_cancel(&error) {
-                        failed(archive, "unpacking was stopped")
-                    } else {
-                        failed(archive, io_text(&error))
-                    });
-                }
-            }
-        }
-        other => {
-            drop(file);
-            extract_with_tool(archive, &parent, stem, other, limits, &stop)?
-        }
-    };
-    let folder = folder_path.join(landed);
-    record(window, "Extract", Change::Created(folder.clone()));
-    super::search::note_added(&folder);
-    Ok(folder)
 }
 
 fn zip_time(modified: Option<SystemTime>) -> Option<zip::DateTime> {
@@ -802,46 +504,6 @@ pub(crate) fn pack(
     }
 }
 
-pub(crate) fn compress(window: &str, sources: &[PathBuf], op: &mut Op) -> Result<PathBuf, String> {
-    let first = sources
-        .first()
-        .ok_or_else(|| "Choose something to compress.".to_owned())?;
-    let (folder, _) = gated::split(first).map_err(|error| failed(first, error))?;
-    let dir = gated::dir(folder, Access::Write, walk::WalkFor::Person)
-        .map_err(|error| failed(first, io_text(&error)))?;
-    let name = match sources {
-        [one] => format!("{}.zip", display_name(one)),
-        _ => "Archive.zip".to_owned(),
-    };
-    let stop = op.stop();
-    let total = sources
-        .iter()
-        .filter_map(|source| {
-            walk::tree_size_checked(source, walk::WalkFor::Person, &|| stop.stopped()).ok()
-        })
-        .map(|(bytes, _)| bytes)
-        .sum();
-    op.set_total(total);
-    let mut progress = |bytes: u64, item: &str| op.advance(bytes, item);
-    let packed = pack(
-        sources,
-        &dir,
-        Naming::KeepBoth(&name),
-        walk::WalkFor::Person,
-        &stop,
-        &mut progress,
-    );
-    match packed {
-        Ok((target, _)) => {
-            record(window, "Compress", Change::Created(target.clone()));
-            super::search::note_added(&target);
-            Ok(target)
-        }
-        Err(error) if gated::is_cancel(&error) => Err(failed(first, "compressing was stopped")),
-        Err(error) => Err(failed(first, io_text(&error))),
-    }
-}
-
 #[cfg(test)]
 #[path = "archive_tests.rs"]
 mod archive_tests;
@@ -859,24 +521,6 @@ mod tests {
         assert_eq!(safe_relative("/etc/passwd"), None);
         assert_eq!(safe_relative("..\\evil"), None);
         assert_eq!(safe_relative(""), None);
-    }
-
-    #[test]
-    fn formats_are_told_by_their_ending() {
-        assert_eq!(format_of("Photos.zip"), Some((Format::Zip, "Photos")));
-        assert_eq!(format_of("src.tar.gz"), Some((Format::TarGz, "src")));
-        assert_eq!(format_of("src.TGZ"), Some((Format::TarGz, "src")));
-        assert_eq!(format_of("src.tar.xz"), Some((Format::OtherTar, "src")));
-        assert_eq!(format_of("old.rar"), Some((Format::Rar, "old")));
-        assert_eq!(format_of("notes.txt"), None);
-    }
-
-    #[test]
-    fn links_made_by_a_tool_stay_inside() {
-        assert!(link_stays_inside(0, Path::new("a/b")));
-        assert!(link_stays_inside(1, Path::new("../b")));
-        assert!(!link_stays_inside(0, Path::new("../b")));
-        assert!(!link_stays_inside(3, Path::new("/etc/passwd")));
     }
 
     fn zip_of(entries: &[(&str, &[u8])]) -> PathBuf {

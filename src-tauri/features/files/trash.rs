@@ -2,10 +2,9 @@
 //! Move to Trash and Put Back. Items go to the system's own Trash, the one Finder and Explorer
 //! show, and Misty keeps a ledger of where each one came from (`files_trash_ledger` in
 //! `misty.db`, and in memory), since the Trash itself can't be listed on macOS without Full Disk
-//! Access. The ledger drives Files' Trash view, Put Back and Undo. Put Back never replaces what is
-//! there now: the item comes back under the next free name. Deleting for good is two separate
-//! commands, only from the person's window after its confirm: what is in the Trash, by its ledger
-//! id, and live items, on the ops queue, never the disk, the home folder or Misty's own data.
+//! Access. The ledger drives undoing an agent's change. Put Back never replaces what is there now:
+//! the item comes back under the next free name. Never the disk, the home folder or Misty's own
+//! data.
 //!
 //! On macOS an item goes through NSFileManager's `trashItemAtURL`, which says where it landed;
 //! elsewhere through the `trash` crate, which finds it again in the system's list.
@@ -17,7 +16,7 @@ use std::{
     },
 };
 
-use file_access::disk::{fs_disk, walk};
+use file_access::disk::fs_disk;
 use file_access::Access;
 use serde::Serialize;
 use tauri::AppHandle;
@@ -25,20 +24,17 @@ use tauri::AppHandle;
 use super::entry::{entry_for, FileKind};
 use super::listing::io_text;
 use super::transfer::{Failure, TransferResult};
-use super::undo::{self, Change};
 use super::{display_name, gated};
 
-#[derive(Clone, Debug, Serialize, ts_rs::TS)]
+#[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TrashedItem {
     pub id: String,
     pub name: String,
     pub original_path: String,
     pub trashed_path: String,
-    #[ts(type = "number")]
     pub trashed_at: i64,
     pub kind: FileKind,
-    #[ts(type = "number")]
     pub size: u64,
 }
 
@@ -222,17 +218,6 @@ mod system {
         })
     }
 
-    pub(super) fn still_there(trashed: &str) -> Option<bool> {
-        if trashed.is_empty() {
-            return Some(false);
-        }
-        match file_access::disk::fs_disk::symlink_metadata(trashed) {
-            Ok(_) => Some(true),
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Some(false),
-            Err(_) => None,
-        }
-    }
-
     pub(super) fn put_back(trashed: &str, original: &Path) -> Result<PathBuf, String> {
         use file_access::disk::place;
         use file_access::Access;
@@ -241,15 +226,6 @@ mod system {
         let (folder, wanted) = super::gated::parent(original, Access::Write).map_err(text)?;
         let landed = place::rename_keep_both(&held, &name, &folder, &wanted).map_err(text)?;
         Ok(original.with_file_name(landed))
-    }
-
-    pub(super) fn delete(trashed: &str) -> Result<(), String> {
-        file_access::disk::walk::remove_tree_checked(
-            Path::new(trashed),
-            file_access::disk::walk::WalkFor::Person,
-            &mut |_| true,
-        )
-        .map_err(|error| super::io_text(&error))
     }
 }
 
@@ -278,27 +254,10 @@ mod system {
             .unwrap_or_default())
     }
 
-    pub(super) fn still_there(trashed: &str) -> Option<bool> {
-        if trashed.is_empty() {
-            return Some(false);
-        }
-        let items = trash::os_limited::list().ok()?;
-        Some(
-            items
-                .iter()
-                .any(|item| item.id.to_string_lossy() == trashed),
-        )
-    }
-
     pub(super) fn put_back(trashed: &str, original: &Path) -> Result<std::path::PathBuf, String> {
         let item = find(trashed).ok_or("It isn't in the Trash anymore.")?;
         trash::os_limited::restore_all([item]).map_err(|error| error.to_string())?;
         Ok(original.to_path_buf())
-    }
-
-    pub(super) fn delete(trashed: &str) -> Result<(), String> {
-        let item = find(trashed).ok_or("It isn't in the Trash anymore.")?;
-        trash::os_limited::purge_all([item]).map_err(|error| error.to_string())
     }
 }
 
@@ -334,7 +293,6 @@ pub fn trash_paths(paths: &[PathBuf]) -> (Vec<TrashedItem>, Vec<Failure>) {
                     kind: entry.kind,
                     size: entry.size,
                 });
-                super::search::note_removed(path);
             }
             Err(error) => failures.push(Failure::new(path, error)),
         }
@@ -366,7 +324,6 @@ pub fn put_back_ids(ids: &[String]) -> (TransferResult, Vec<String>) {
         }
         match system::put_back(&item.trashed_path, &original) {
             Ok(landed) => {
-                super::search::note_added(&landed);
                 result.created.push(landed.display().to_string());
                 done.push(item.id);
             }
@@ -380,83 +337,6 @@ pub fn put_back_ids(ids: &[String]) -> (TransferResult, Vec<String>) {
     (result, left)
 }
 
-pub(crate) fn trash_now(window: &str, paths: &[PathBuf]) -> Result<Vec<TrashedItem>, String> {
-    let (trashed, failures) = trash_paths(paths);
-    if !trashed.is_empty() {
-        let ids = trashed.iter().map(|item| item.id.clone()).collect();
-        undo::record(window, "Move to Trash", Change::Trashed(ids));
-    }
-    match (trashed.is_empty(), failures.into_iter().next()) {
-        (true, Some(failure)) => Err(failure.error),
-        _ => Ok(trashed),
-    }
-}
-
-pub(crate) fn trashed_now() -> Vec<TrashedItem> {
-    let items = ledger().clone();
-    let mut present = Vec::new();
-    let mut gone = Vec::new();
-    for item in items {
-        match system::still_there(&item.trashed_path) {
-            Some(true) => present.push(item),
-            Some(false) => gone.push(item.id),
-            None => {}
-        }
-    }
-    forget(&gone);
-    present.sort_by(|a, b| b.trashed_at.cmp(&a.trashed_at));
-    present
-}
-
-pub(crate) fn delete_now(paths: &[PathBuf], stopped: &dyn Fn() -> bool) -> (Vec<Failure>, bool) {
-    let mut failures = Vec::new();
-    for path in paths {
-        if stopped() {
-            return (failures, true);
-        }
-        if let Some(why) = protected(path) {
-            failures.push(Failure::new(path, why));
-            continue;
-        }
-        match walk::remove_tree_checked(path, walk::WalkFor::Person, &mut |_| !stopped()) {
-            Ok(()) => super::search::note_removed(path),
-            Err(error) if gated::is_cancel(&error) => {
-                super::search::note_removed(path);
-                return (failures, true);
-            }
-            Err(error) => failures.push(Failure::new(path, io_text(&error))),
-        }
-    }
-    (failures, false)
-}
-
-pub(crate) fn delete_trashed_now(ids: &[String]) -> Vec<Failure> {
-    let mut failures = Vec::new();
-    let mut emptied = Vec::new();
-    for id in ids {
-        let Some(item) = ledger().iter().find(|item| &item.id == id).cloned() else {
-            failures.push(Failure {
-                path: id.clone(),
-                error: "That item isn't in the Trash anymore.".into(),
-            });
-            continue;
-        };
-        let gone = match system::still_there(&item.trashed_path) {
-            Some(false) => Ok(()),
-            _ => system::delete(&item.trashed_path),
-        };
-        match gone {
-            Ok(()) => emptied.push(item.id),
-            Err(error) => failures.push(Failure {
-                path: item.original_path.clone(),
-                error: format!("{}: {error}", item.name),
-            }),
-        }
-    }
-    forget(&emptied);
-    failures
-}
-
 #[cfg(test)]
 #[path = "trash_tests.rs"]
 mod trash_tests;
@@ -464,36 +344,6 @@ mod trash_tests;
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn deleting_now_refuses_the_disk_the_home_folder_and_misty_s_data() {
-        let home = dirs::home_dir().expect("a home folder");
-        let mut asked = vec![PathBuf::from("/"), home.clone()];
-        if let Some(up) = home.parent() {
-            asked.push(up.to_path_buf());
-        }
-        if let Some(misty) = file_access::paths::misty_root_dir() {
-            asked.push(misty.join("dev"));
-        }
-        let (failures, stopped) = delete_now(&asked, &|| false);
-        assert!(!stopped);
-        assert_eq!(failures.len(), asked.len());
-        assert!(file_access::fs::exists(&home));
-        assert!(super::super::asked_path(&format!("{}/../x", home.display())).is_err());
-    }
-
-    #[test]
-    fn deleting_now_removes_a_folder_and_stops_when_asked() {
-        let root = tempfile::tempdir().expect("temp folder");
-        let folder = root.path().join("old");
-        file_access::fs::create_dir_all(folder.join("inner")).expect("folder");
-        file_access::fs::write(folder.join("inner/a.txt"), b"a").expect("write");
-        let (failures, stopped) = delete_now(&[folder.clone()], &|| false);
-        assert!(failures.is_empty() && !stopped, "{failures:?}");
-        assert!(!file_access::fs::exists(&folder));
-        let (_, stopped) = delete_now(&[root.path().join("x")], &|| true);
-        assert!(stopped);
-    }
 
     #[cfg(target_os = "macos")]
     #[test]

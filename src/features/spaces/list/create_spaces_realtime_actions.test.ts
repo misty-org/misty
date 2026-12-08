@@ -80,7 +80,6 @@ class FakeWebSocket {
 function space(id: string): Space {
   return {
     id,
-    is_default: false,
     owner_user_id: "owner",
     name: id,
     role: "owner",

@@ -9,8 +9,6 @@ import type { WorkspaceSurfaceId, WorkspaceView } from "@/features/app-windows";
 const surfaceLabels: Record<WorkspaceSurfaceId, string> = {
   space: "Space",
   agents: "Agents",
-  direct: "Direct messages",
-  browser: "Browser",
 };
 
 export function workspaceAiAdapter(tab: WorkspaceView | undefined): AiSurfaceAdapter | null {
@@ -28,12 +26,10 @@ export function workspaceAiAdapter(tab: WorkspaceView | undefined): AiSurfaceAda
 }
 
 function aiSurfaceForView(tab: WorkspaceView): AiSurfaceId {
-  if (tab.surfaceId === "direct") return "global";
   if (tab.surfaceId !== "space") return tab.surfaceId;
   const parts = tab.route.split("?")[0].split("/").filter(Boolean);
   const section = parts[2] ?? "";
   if (section === "social" || section === "chat") return "space.chat";
-  if (section === "files" || section === "media" || section === "library") return "files";
   return "settings";
 }
 
@@ -77,19 +73,6 @@ const workspaceAiActions: Partial<Record<AiSurfaceId, AiSuggestedAction[]>> = {
       "Identify action items and owners. Do not create tasks yet.",
     ),
   ],
-  browser: [
-    action(
-      "browser.summary",
-      "Summarize page",
-      "Summarize the attached browser page and cite its key sections.",
-    ),
-    action(
-      "browser.explain",
-      "Explain page",
-      "Explain the attached browser page in plain language.",
-    ),
-  ],
-  files: [action("files.synthesize", "Synthesize", "Synthesize the visible files with citations.")],
 };
 
 function safeRouteDecode(value: string) {

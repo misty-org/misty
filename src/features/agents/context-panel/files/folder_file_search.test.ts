@@ -11,7 +11,7 @@ vi.mock("@/features/agents/shared-folders/chat_folder", () => ({
   useChatFolders: {
     getState: () => ({
       byConversation: Object.fromEntries(
-        mocks.folders.map((path, index) => [`c${index}`, { path, kind: "branch" }]),
+        mocks.folders.map((path, index) => [`c${index}`, { path, kind: "chat" }]),
       ),
     }),
   },
@@ -23,7 +23,7 @@ vi.mock("./files_store", () => ({
 
 import { openFolderFile, searchFolderFiles } from "./folder_file_search";
 import { useFileIndex } from "./file_index";
-import { useContextPanel } from "@/features/agents/context-panel/context_panel_store";
+import { useSidePanel } from "@/features/agents/context-panel/side_panel_store";
 
 const byName = (query: string) => (name: string) =>
   name.includes(query) ? 10 - name.length / 10 : 0;
@@ -88,9 +88,9 @@ describe("searchFolderFiles", () => {
 
 describe("openFolderFile", () => {
   it("shows the files panel and opens the file", () => {
-    useContextPanel.setState({ tab: null });
+    useSidePanel.setState({ panes: [], active: null });
     expect(openFolderFile("/a/x.ts")).toBe("/agents");
-    expect(useContextPanel.getState().tab).toBe("files");
+    expect(useSidePanel.getState().active).toBe("files");
     expect(mocks.openFile).toHaveBeenCalledWith("/a/x.ts");
   });
 });

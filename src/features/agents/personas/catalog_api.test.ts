@@ -155,7 +155,10 @@ describe("persona instructions", () => {
 describe("makeAgentFromPersona", () => {
   it("saves an agent from the persona with its division and trimmed fields", async () => {
     const api = await load();
-    const agent = await api.makeAgentFromPersona("design/ui-designer");
+    const agent = await api.makeAgentFromPersona("design/ui-designer", {
+      spaceId: "s1",
+      projectId: "p1",
+    });
     expect(agent.id).toBe("new-agent");
     expect(native.saved[0]).toMatchObject({
       name: "UI designer",
@@ -163,13 +166,14 @@ describe("makeAgentFromPersona", () => {
       avatar: { kind: "persona", persona: "design/ui-designer", division: "design" },
       origin: "design/ui-designer",
       enabled: true,
+      project_id: "p1",
     });
     expect((native.saved[0]!.role as string).length).toBe(160);
   });
 
   it("uses no division for a persona missing from the listing", async () => {
     const api = await load();
-    await api.makeAgentFromPersona("other/x");
+    await api.makeAgentFromPersona("other/x", { spaceId: "s1", projectId: "p1" });
     expect(native.saved[0]).toMatchObject({ avatar: { division: "" } });
   });
 });

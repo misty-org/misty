@@ -1,11 +1,9 @@
 //! What Misty reads from outside, in one place: a web page's readable text for an agent
-//! (`read_page`), a document's sections for an agent (`read_document`) and a file's words for the
-//! content index (`text`). On the desktop these run in the `misty-agents` worker, never in Misty;
-//! `misty-node` runs them in its own process.
+//! (`read_page`) and a document's sections for an agent (`read_document`). They run in the
+//! `misty-agents` worker, never in Misty.
 
 #[cfg(debug_assertions)]
 pub mod probe;
-pub mod text;
 
 pub use documents_worker::{
     process as read_document, Operation as DocumentOperation, Request as DocumentRequest,

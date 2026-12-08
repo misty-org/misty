@@ -7,12 +7,6 @@ import {
 } from "@/shared/hooks/use_app_zoom";
 import { writeDevicePreference } from "@/features/settings/device-preferences/bridge";
 import { applyAppTheme } from "@/features/settings/preferences/app_theme";
-import {
-  applyNightLight,
-  msUntilNextNightLightSwitch,
-  nightLightActive,
-  nightLightTint,
-} from "@/features/settings/preferences/night_light";
 import { selectAppearancePreferences } from "@/features/settings/preferences/preferences";
 import { useSettingsStore } from "@/features/settings/preferences/use_settings_store";
 import { useEffect, useRef } from "react";
@@ -25,7 +19,6 @@ export function useDocumentAppAppearance() {
 
   useEffect(() => {
     const root = document.documentElement;
-    root.dataset.compactMode = String(appearance.compactModeEnabled);
     root.dataset.reduceMotion = String(appearance.reduceMotion);
   }, [appearance]);
 
@@ -54,32 +47,6 @@ export function useDocumentAppAppearance() {
     watch.observe(root, { attributes: true, attributeFilter: ["data-theme"] });
     return () => watch.disconnect();
   }, []);
-
-  const { nightLightMode, nightLightStart, nightLightEnd, nightLightWarmth } = appearance;
-  useEffect(() => {
-    const schedule = { startAt: nightLightStart, endAt: nightLightEnd };
-    const apply = () =>
-      applyNightLight(
-        nightLightActive(nightLightMode, schedule) ? nightLightTint(nightLightWarmth) : null,
-      );
-    apply();
-    if (nightLightMode !== "scheduled") return;
-    let timer = 0;
-    const arm = () => {
-      timer = window.setTimeout(() => {
-        apply();
-        arm();
-      }, msUntilNextNightLightSwitch(schedule));
-    };
-    arm();
-    window.addEventListener("focus", apply);
-    document.addEventListener("visibilitychange", apply);
-    return () => {
-      window.clearTimeout(timer);
-      window.removeEventListener("focus", apply);
-      document.removeEventListener("visibilitychange", apply);
-    };
-  }, [nightLightMode, nightLightStart, nightLightEnd, nightLightWarmth]);
 
   const loaded = settingsLoaded;
   const savedZoom = useRef(appearance.appZoom);

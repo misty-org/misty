@@ -44,9 +44,6 @@ vi.mock("@/features/spaces/apps/app_calls", () => ({
       ({ channelId }: { channelId: string }) => <div>Voice {channelId} in family</div>,
   },
 }));
-vi.mock("@/features/spaces/file-manager/FilesPage", () => ({
-  FilesPage: () => <div>Files in family</div>,
-}));
 vi.mock("@/features/spaces/chat/SpaceChatEntry", () => ({
   SpaceChatEntry: ({ spaceId }: { spaceId: string }) => <div>Chat in {spaceId}</div>,
 }));
@@ -64,7 +61,6 @@ it.each([
   ["home", "Chat"],
   ["settings", "Chat"],
   ["chat", "Chat"],
-  ["files", "Files"],
   ["social", "Chat"],
   ["tasks", "Projects"],
   ["artifacts", "Artifacts"],

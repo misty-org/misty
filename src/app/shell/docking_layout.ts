@@ -8,10 +8,6 @@ export interface DockingLayout {
   navigation: TabSide;
   tabs: TabSide;
 }
-export interface SavedDockingLayout extends DockingLayout {
-  id: string;
-  name: string;
-}
 export interface StoredDockingLayout {
   navigation: string;
   tabs: string;
@@ -31,17 +27,15 @@ export function validDockingLayout(value: unknown): value is StoredDockingLayout
 }
 interface DockingState {
   initialLayout: DockingLayout;
-  savedLayouts: SavedDockingLayout[];
 }
 export const useDockingLayoutStore = create<DockingState>()(
   persist(
     (): DockingState => ({
       initialLayout: defaultDockingLayout,
-      savedLayouts: [],
     }),
     {
       name: "misty:desktop-docking:v1",
-      partialize: ({ initialLayout, savedLayouts }) => ({ initialLayout, savedLayouts }),
+      partialize: ({ initialLayout }) => ({ initialLayout }),
       merge: (persisted, current) => {
         const saved = persisted as (Partial<DockingState> & { layout?: DockingLayout }) | null;
         const initialLayout = saved?.initialLayout ?? saved?.layout;
@@ -50,17 +44,6 @@ export const useDockingLayoutStore = create<DockingState>()(
           initialLayout: validDockingLayout(initialLayout)
             ? normalizeDockingLayout(initialLayout)
             : defaultDockingLayout,
-          savedLayouts: Array.isArray(saved?.savedLayouts)
-            ? saved.savedLayouts
-                .filter(
-                  (item) =>
-                    validDockingLayout(item) &&
-                    typeof item.id === "string" &&
-                    typeof item.name === "string" &&
-                    item.name.trim(),
-                )
-                .map((item) => ({ ...item, ...normalizeDockingLayout(item) }))
-            : [],
         };
       },
     },

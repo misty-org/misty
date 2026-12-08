@@ -3,16 +3,9 @@ import {
   usePersonalAgentsStore,
 } from "@/features/agents/personal/personal_agents_store";
 import { useMistyStore } from "@/features/agents/conversations/state/use_misty_store";
-import { workspaceSurfaceFromRoute } from "@/features/app-windows";
-import { useWorkspaceStore } from "@/features/app-windows";
-import {
-  readMistyDraftAttachments,
-  useMistyDraftAttachments,
-} from "@/features/agents/conversations/composer/draft_attachments";
+import { openAgentThread } from "@/features/agents/threads/open_agent_thread";
 import type {
-  AiCaptureAttachment,
   AiArtifactKind,
-  AiInvocationDeviceContext,
   AiSelectionSnapshot,
   AiSurfaceId,
 } from "@/features/agents/runs/invocations/invocation_types";
@@ -20,134 +13,26 @@ import type { GlobalAiContextRef } from "@/features/agents/conversations/state/c
 
 export interface MistyHandoff {
   agentId?: string;
-  capture?: AiCaptureAttachment;
-  requestId?: string;
-  notice?: string;
   prompt?: string;
-  spaceId?: string;
   accountId?: string;
   context?: GlobalAiContextRef[];
   selection?: AiSelectionSnapshot;
-  deviceContexts?: AiInvocationDeviceContext[];
   paneId?: string;
   surfaceId?: AiSurfaceId;
   requestedArtifactKind?: AiArtifactKind;
-  conversationId?: string;
-}
-let handoffRevision = 0;
-
-function currentConversationRoute() {
-  const { selectedAgentId, activeConversationId } = useMistyStore.getState();
-  const params = new URLSearchParams();
-  if (selectedAgentId) params.set("agent", selectedAgentId);
-  if (selectedAgentId && activeConversationId) params.set("conversation", activeConversationId);
-  const query = params.toString();
-  return `/agents${query ? `?${query}` : ""}`;
 }
 
-function showMistyConversation() {
-  const route = currentConversationRoute();
-  const surface = workspaceSurfaceFromRoute(route);
-  if (!surface) return;
-  const workspace = useWorkspaceStore.getState();
-  const view = workspace.openDestination(surface);
-  if (view.route !== route) workspace.updateViewRoute(view.id, route, true);
-}
-async function acceptMistyHandoff(input: MistyHandoff) {
-  const initial = useMistyStore.getState();
-  const accountId = initial.accountId;
-  const accountGeneration = useMistyDraftAttachments.getState().generation;
-  if (input.accountId && accountId !== input.accountId)
-    throw new Error("The Misty account changed.");
-  const revision = ++handoffRevision;
-  const assertCurrent = () => {
-    if (
-      useMistyStore.getState().accountId !== accountId ||
-      useMistyDraftAttachments.getState().generation !== accountGeneration
-    )
-      throw new Error("The Misty account changed.");
-    if (revision !== handoffRevision) throw new Error("A newer Misty request is open.");
-  };
-  const changesRequest = Object.keys(input).some(
-    (key) => !["accountId", "agentId", "conversationId"].includes(key),
-  );
-  if (initial.working) {
-    if (
-      changesRequest ||
-      (input.agentId && input.agentId !== initial.selectedAgentId) ||
-      (input.conversationId && input.conversationId !== initial.activeConversationId)
-    )
-      throw new Error("Wait for Misty's current response before changing its context.");
-    showMistyConversation();
-    return;
-  }
-  if (input.agentId) {
-    const agents = usePersonalAgentsStore.getState();
-    if (agents.accountId !== accountId || !agents.agents.length) await agents.load(accountId);
-    assertCurrent();
-    if (!usePersonalAgentsStore.getState().agents.some((a) => a.id === input.agentId && a.enabled))
-      throw new Error("This agent is unavailable.");
-  }
-  if (input.conversationId && !initial.conversations.some((c) => c.id === input.conversationId)) {
-    await initial.loadConversations();
-    assertCurrent();
-  }
+export async function openMisty(input: MistyHandoff = {}) {
   const state = useMistyStore.getState();
-  if (state.working) throw new Error("Misty started working. Open its current conversation again.");
-  const agentId = input.agentId ?? state.selectedAgentId;
-  const defaultId = defaultAgentOf(usePersonalAgentsStore.getState().agents)?.id;
-  const belongsToAgent = (c: (typeof state.conversations)[number]) =>
-    !agentId || c.agentId === agentId || (!c.agentId && agentId === defaultId);
-  let conversationId = state.activeConversationId;
-  if (input.conversationId) {
-    const conversation = state.conversations.find((c) => c.id === input.conversationId);
-    if (!conversation || (input.agentId && !belongsToAgent(conversation)))
-      throw new Error("This conversation is unavailable for the selected agent.");
-    conversationId = conversation.id;
-  } else if (input.agentId && input.agentId !== state.selectedAgentId) {
-    conversationId =
-      [...state.conversations]
-        .filter(belongsToAgent)
-        .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0]?.id ?? "";
-  }
-  const switching =
-    conversationId !== state.activeConversationId ||
-    (input.agentId && input.agentId !== state.selectedAgentId);
-  if (
-    switching &&
-    (state.query.trim() || readMistyDraftAttachments(accountId, state.activeConversationId).length)
-  )
-    throw new Error("Finish or clear the current draft before switching conversations.");
+  if (input.accountId && state.accountId !== input.accountId)
+    throw new Error("The Misty account changed.");
   if (input.prompt !== undefined && state.query.trim() && input.prompt !== state.query)
     throw new Error("Finish or clear the current draft before opening a different prompt.");
-  if (switching) {
-    if (conversationId) state.selectConversation(conversationId);
-    else
-      useMistyStore.setState({
-        activeConversationId: "",
-        query: "",
-        context: [],
-        handoff: undefined,
-      });
-  }
-  if (input.agentId) {
-    usePersonalAgentsStore.getState().select("", input.agentId);
-    useMistyStore.setState({ selectedAgentId: input.agentId });
-  }
-  if (changesRequest) {
-    const current = useMistyStore.getState();
-    useMistyStore.setState({
-      selectedSpaceId:
-        input.spaceId ??
-        input.context?.find((ref) => ref.spaceId)?.spaceId ??
-        current.selectedSpaceId,
-      query: input.prompt ?? current.query,
-      context: input.context ?? current.context,
-      handoff: input,
-    });
-  }
-  showMistyConversation();
-}
-export async function openMisty(input: MistyHandoff = {}) {
-  await acceptMistyHandoff(input);
+  if (input.prompt !== undefined) useMistyStore.setState({ query: input.prompt });
+  const agentId =
+    input.agentId ||
+    state.selectedAgentId ||
+    defaultAgentOf(usePersonalAgentsStore.getState().agents)?.id ||
+    "";
+  if (agentId) openAgentThread(agentId);
 }

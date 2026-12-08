@@ -4,7 +4,7 @@ export function isRetiredWebRoute(pathname: string): boolean {
   const path = pathname.split(/[?#]/)[0];
   return (
     ["/", "/new", "/browser", "/discover"].includes(path) ||
-    (path.startsWith("/browser/") && !webTabId(path)) ||
+    path.startsWith("/browser/") ||
     (path.startsWith("/apps") && path !== "/apps/agents")
   );
 }
@@ -65,12 +65,6 @@ export function workspaceSurfaceFromRoute(pathname: string): OpenWorkspaceSurfac
       "single",
     );
   }
-  const webTab = webTabId(path);
-  if (webTab) return request("browser", "tool:browser", "New tab", path, webTab, "multiple");
-  if (path === "/friends")
-    return request("direct", "tool:direct", "Friends", pathname, "direct", "single");
-  if (path.startsWith("/dms/") && path.split("/").filter(Boolean).length === 2)
-    return request("direct", "tool:direct", "Direct message", pathname, "direct", "single");
   if (path === "/agents" || path === "/apps/agents")
     return request(
       "agents",
@@ -83,19 +77,13 @@ export function workspaceSurfaceFromRoute(pathname: string): OpenWorkspaceSurfac
   return null;
 }
 
-function webTabId(path: string): string {
-  const match = /^\/browser\/(web-[\w-]{8,64})$/.exec(path);
-  return match ? match[1] : "";
-}
-
-type SpaceWorkspaceTool = "explore" | "social" | "files" | "tasks" | "artifacts" | "space";
+type SpaceWorkspaceTool = "explore" | "social" | "tasks" | "artifacts" | "space";
 
 const spaceToolTitles: Record<SpaceWorkspaceTool, string> = {
   explore: "Explore",
   tasks: "Projects",
   artifacts: "Artifacts",
   social: "Chat",
-  files: "Files",
   space: "Space",
 };
 
@@ -125,7 +113,6 @@ function request(
 function spaceToolFromSection(section: string | undefined): SpaceWorkspaceTool {
   if (section === "explore" || section === "agents") return "explore";
   if (section === "chat" || section === "social") return "social";
-  if (section === "files" || section === "media" || section === "library") return "files";
   if (section === "tasks") return "tasks";
   if (section === "artifacts") return "artifacts";
   return "space";

@@ -58,16 +58,16 @@ pub(crate) fn snapshot_repository(root: &Path, folder: &Path) -> Result<git2::Re
     snapshots::repository(root, folder)
 }
 
-async fn folder_of<R: Runtime>(app: &AppHandle<R>, account: &str, body: &Value) -> Option<PathBuf> {
+async fn folder_of<R: Runtime>(app: &AppHandle<R>, body: &Value) -> Option<PathBuf> {
     let runtime = app.try_state::<MistyRuntime>()?;
     if crate::engines::runs::wants(body) {
         let conversation = body["conversation_id"].as_str().unwrap_or("").to_owned();
-        let (db, account) = (runtime.environment.store(), account.to_owned());
+        let db = runtime.environment.store();
         let folder = tokio::task::spawn_blocking(move || {
             if conversation.is_empty() {
                 return None;
             }
-            crate::engines::chat_folder::current(&db, &account, &conversation)
+            crate::engines::chat_folder::working_folder(&db, &conversation).ok()
         })
         .await
         .ok()
@@ -91,7 +91,7 @@ pub(super) async fn before_run<R: Runtime>(app: &AppHandle<R>, run_id: &str, bod
         return;
     }
     let Some(root) = root(app) else { return };
-    let Some(folder) = folder_of(app, &facts.account, body).await else {
+    let Some(folder) = folder_of(app, body).await else {
         return;
     };
     let run_id = run_id.to_owned();

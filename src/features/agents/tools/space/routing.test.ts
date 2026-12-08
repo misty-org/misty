@@ -67,14 +67,12 @@ describe("the space argument", () => {
     });
   });
 
-  it("works in the person's own Space for an agent with no home Space yet", async () => {
+  it("reaches no Space for an agent with no Space", async () => {
     vi.mocked(runSpaceId).mockResolvedValueOnce("");
-    const calls = serve({
-      ...SPACES,
-      "POST /spaces/s0/conversations": { id: "t", title: "New" },
-    });
-    await call(tool("thread.create"), { title: "New", member_ids: ["u1"] });
-    expect(calls[1]).toMatchObject({ path: "/spaces/s0/conversations" });
+    serve(SPACES);
+    await expect(call(tool("thread.list"), {}).catch(refusal)).resolves.toBe(
+      "The Space I live in is gone: it was deleted, or the person left it. Ask them to copy me into a Space they're in.",
+    );
   });
 
   it("asks for a new home Space once the run's is gone", async () => {

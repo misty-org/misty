@@ -1,9 +1,14 @@
 import { invoke } from "@tauri-apps/api/core";
-import { useEffect } from "react";
-import { conversationPath, isChatOnScreen, spaceChatPath, useSpacesStore } from "@/features/spaces";
+import { useEffect, useRef } from "react";
+import {
+  conversationPath,
+  isChatOnScreen,
+  spaceChatPath,
+  useBlockedIds,
+  useSpacesStore,
+} from "@/features/spaces";
 import { noticesMuted, useMessageNotices } from "@/shared/lib/message_notices";
 import { hasTauriInternals } from "@/shared/platform/tauri";
-import { dmName, dmPath, peekDm } from "./direct_data";
 import { playCallSound } from "./calls/call_sounds";
 import { isDoNotDisturb } from "./status_store";
 
@@ -59,6 +64,11 @@ function remember(messageId: string) {
 }
 
 export function MessageNotifier({ accountId }: { accountId: string }) {
+  const blockedIds = useBlockedIds();
+  const blocked = useRef(blockedIds);
+  useEffect(() => {
+    blocked.current = blockedIds;
+  }, [blockedIds]);
   useEffect(() => {
     if (!hasTauriInternals()) return;
     const onMessage = (event: Event) => {
@@ -79,29 +89,21 @@ export function MessageNotifier({ accountId }: { accountId: string }) {
       if (typeof messageId !== "string" || noticed.has(messageId)) return;
       if (message.sender_user_id === accountId || message.sender_kind === "system") return;
       if (typeof message.sender_user_id !== "string") return;
+      if (blocked.current.has(message.sender_user_id)) return;
       const mentioned = mentions(message.content, accountId, myRoleIds(spaceId, accountId));
       if (type === "message.updated" && !mentioned) return;
       if (isDoNotDisturb()) return;
       const prefs = useMessageNotices.getState().value;
       const conversationId = detail.conversationId ?? "";
-      const dm = peekDm(spaceId);
       const sender = String(message.sender_name ?? "").trim() || "Someone";
-      let title: string;
-      let route: string;
-      if (dm) {
-        if (!prefs.direct || noticesMuted(prefs, spaceId)) return;
-        title = dm.kind === "group" ? `${sender} in ${dmName(dm, accountId)}` : sender;
-        route = dmPath(spaceId);
-      } else {
-        if (prefs.spaces === "off") return;
-        if (prefs.spaces === "mentions" && !mentioned) return;
-        if (!mentioned && noticesMuted(prefs, spaceId, conversationId)) return;
-        const space = useSpacesStore.getState().spaces.find((item) => item.id === spaceId);
-        title = space ? `${sender} in ${space.name}` : sender;
-        route = conversationId
-          ? conversationPath(spaceId, { id: conversationId })
-          : spaceChatPath(spaceId);
-      }
+      if (prefs.spaces === "off") return;
+      if (prefs.spaces === "mentions" && !mentioned) return;
+      if (!mentioned && noticesMuted(prefs, spaceId, conversationId)) return;
+      const space = useSpacesStore.getState().spaces.find((item) => item.id === spaceId);
+      const title = space ? `${sender} in ${space.name}` : sender;
+      const route = conversationId
+        ? conversationPath(spaceId, { id: conversationId })
+        : spaceChatPath(spaceId);
       if (isChatOnScreen(spaceId, conversationId)) return;
       remember(messageId);
       if (prefs.sound) playCallSound("message");

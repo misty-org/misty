@@ -120,7 +120,6 @@ describe("Spaces snapshot background refresh", () => {
 function spaceFixture(name: string): Space {
   return {
     id: "current",
-    is_default: false,
     name,
     owner_user_id: "owner",
     role: "owner",

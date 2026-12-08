@@ -31,9 +31,6 @@ fn a_file_s_tags_live_in_finder_s_own_attribute() {
         ["Red\n6", "Clients", "Later\n4"]
     );
 
-    let folder = DiskFolder::open(dir.path()).unwrap();
-    assert_eq!(read_tags_in(&folder, "plan.md", &file), tags);
-
     write_tags(&file, &[]).unwrap();
     assert!(read_attribute(&file).is_none());
     assert!(read_tags(&file).is_empty());
@@ -56,30 +53,6 @@ fn a_link_is_tagged_itself_never_what_it_points_to() {
 
 #[cfg(target_os = "macos")]
 #[test]
-fn setting_tags_on_many_carries_on_past_one_that_fails() {
-    let dir = scratch();
-    let first = dir.path().join("a.txt");
-    let missing = dir.path().join("gone.txt");
-    let last = dir.path().join("b.txt");
-    std::fs::write(&first, b"a").unwrap();
-    std::fs::write(&last, b"b").unwrap();
-
-    let error = set_tags(
-        &[first.clone(), missing.clone(), last.clone()],
-        &[tag("Green", 2)],
-    )
-    .unwrap_err();
-    assert!(error.starts_with("gone.txt: "), "{error}");
-    assert_eq!(read_tags(&first), [tag("Green", 2)]);
-    assert_eq!(read_tags(&last), [tag("Green", 2)]);
-    assert!(read_tags(&missing).is_empty());
-
-    set_tags(&[first.clone(), last.clone()], &[]).unwrap();
-    assert!(read_tags(&first).is_empty() && read_tags(&last).is_empty());
-}
-
-#[cfg(target_os = "macos")]
-#[test]
 fn a_damaged_attribute_reads_as_no_tags() {
     let dir = scratch();
     let file = dir.path().join("odd.txt");
@@ -92,10 +65,4 @@ fn a_damaged_attribute_reads_as_no_tags() {
 fn a_name_holding_nul_cannot_be_tagged() {
     let error = write_tags(Path::new("/tmp/misty-tags-\0bad"), &[tag("Red", 6)]).unwrap_err();
     assert_ne!(error.kind(), std::io::ErrorKind::NotFound);
-}
-
-#[test]
-fn nothing_is_searched_for_a_blank_tag() {
-    assert!(tagged("").is_empty());
-    assert!(tagged("   ").is_empty());
 }

@@ -44,7 +44,7 @@ describe("a window's native identity", () => {
     const window = await import("./profile_window");
     expect(window.currentProfile().id).toBe(window.firstProfileId);
     const space = await import("@/features/app-windows/tabs/space_window");
-    expect(space.spaceWindow()).toMatchObject({ key: "personal", personal: true, spaceId: null });
+    expect(space.spaceWindow()).toMatchObject({ key: "none", spaceId: null });
   });
 
   it("refuses a profile without an id and a name", async () => {
@@ -92,14 +92,14 @@ describe("a window's current Space", () => {
       await import("@/features/app-windows/tabs/space_window");
     const seen = vi.fn();
     onSpaceWindowSwitch(seen);
-    switchSpaceWindow("space_work", false);
+    switchSpaceWindow("space_work");
     expect(spaceWindow()).toMatchObject({ key: "space_work", spaceId: "space_work" });
     expect(seen).toHaveBeenCalledTimes(1);
     expect(native.invoke).toHaveBeenLastCalledWith("profile_window_set_space", {
       space: "space_work",
     });
-    switchSpaceWindow("space_personal", true);
-    expect(spaceWindow()).toMatchObject({ key: "personal", personal: true, spaceId: null });
+    switchSpaceWindow(null);
+    expect(spaceWindow()).toMatchObject({ key: "none", spaceId: null });
     expect(native.invoke).toHaveBeenLastCalledWith("profile_window_set_space", { space: null });
   });
 });

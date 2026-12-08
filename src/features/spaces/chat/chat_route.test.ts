@@ -1,14 +1,14 @@
 import { describe, expect, it } from "vitest";
 import type { SpaceConversation } from "@/features/spaces/api/dto/entities";
 import { conversationPath } from "./chat_route";
-import { conversationName, groupConversations } from "./sidebar/conversation_groups";
+import { conversationName } from "./sidebar/conversation_groups";
 
 const conversation = (patch: Partial<SpaceConversation>) =>
   ({
     id: "c",
     space_id: "home",
     title: "Launch",
-    kind: "standard",
+    kind: "text",
     participants: [],
     created_by_user_id: "me",
     created_at: "2026-10-16T00:00:00Z",
@@ -23,28 +23,7 @@ describe("one chat system", () => {
     );
   });
 
-  it("lists channels in the order they were made, and DMs apart, titled by the other person", () => {
-    const channel = conversation({
-      id: "channel_1",
-      title: "Trip plans",
-      created_at: "2026-10-15T00:00:00Z",
-      updated_at: "2026-10-15T02:00:00Z",
-    });
-    const dm = conversation({
-      id: "dm_1",
-      kind: "dm",
-      title: "me & Sam",
-      participants: [
-        { kind: "person", user_id: "me", name: "Me" },
-        { kind: "person", user_id: "sam", name: "Sam" },
-      ] as never,
-    });
-    const groups = groupConversations([conversation({ id: "c1" }), channel, dm]);
-    expect(groups.map((group) => group.conversations.map((item) => item.id))).toEqual([
-      ["channel_1", "c1"],
-      ["dm_1"],
-    ]);
-    expect(conversationName(channel, "me")).toBe("Trip plans");
-    expect(conversationName(dm, "me")).toBe("Sam");
+  it("names a channel by its title", () => {
+    expect(conversationName(conversation({ title: "Trip plans" }), "me")).toBe("Trip plans");
   });
 });

@@ -3,9 +3,8 @@ import {
   AvatarFallback,
   Badge,
   Button,
+  PaneLoading,
   Progress,
-  Skeleton,
-  SkeletonList,
   Spinner,
   notify,
   useNotice,
@@ -73,10 +72,8 @@ export function FeedbackSection() {
         <Spinner />
         <Spinner size="lg" />
       </GalleryRow>
-      <GalleryRow label="Skeleton">
-        <Skeleton className="h-4 w-40" />
-        <Skeleton className="size-8 rounded-full" />
-        <SkeletonList label="Loading pages" className="w-72" />
+      <GalleryRow label="PaneLoading">
+        <PaneLoading label="Loading pages" inline className="w-72" />
       </GalleryRow>
       <GalleryRow label="Avatars">
         <Avatar size="sm">

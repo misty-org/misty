@@ -1,43 +1,41 @@
 import { useAuth } from "@/features/account";
 import { useWorkspaceViewTitle } from "@/features/app-windows";
-import { EmptyState } from "@misty/ui";
-import { lazy, Suspense, useEffect } from "react";
+import { EmptyState, ErrorState, PaneLoading, ToolSuspense, lazyTool } from "@misty/ui";
+import { useEffect } from "react";
 import { useShallow } from "zustand/react/shallow";
-import { SpacePageLoadingPlaceholder } from "@/features/spaces/components/SpacePageLoadingPlaceholder";
 import { voiceChannelPage } from "@/features/spaces/apps/app_calls";
-import { LazyFilesPage } from "@/features/spaces/file-manager/LazyFilesPage";
 import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
 
 async function loadChat() {
   const { SpaceChatEntry } = await import("@/features/spaces/chat/SpaceChatEntry");
   return { default: SpaceChatEntry };
 }
-const Chat = lazy(loadChat);
+const Chat = lazyTool(loadChat);
 async function loadExplore() {
   const { loadExplorePage } = await import("@/features/agents");
   const { ExplorePage } = await loadExplorePage();
   return { default: ExplorePage };
 }
-const Explore = lazy(loadExplore);
+const Explore = lazyTool(loadExplore);
 async function loadTasks() {
   const { TasksPage } = await import("@/features/spaces/tasks/TasksPage");
   return { default: TasksPage };
 }
-const Tasks = lazy(loadTasks);
+const Tasks = lazyTool(loadTasks);
 async function loadArtifacts() {
   const { ArtifactsPage } = await import("@/features/spaces/artifacts/ArtifactsPage");
   return { default: ArtifactsPage };
 }
-const Artifacts = lazy(loadArtifacts);
+const Artifacts = lazyTool(loadArtifacts);
 async function loadApp() {
   const { SpaceAppPage } = await import("@/features/spaces/apps/SpaceAppPage");
   return { default: SpaceAppPage };
 }
-const App = lazy(loadApp);
+const App = lazyTool(loadApp);
 async function loadVoice() {
   return { default: voiceChannelPage.get() };
 }
-const Voice = lazy(loadVoice);
+const Voice = lazyTool(loadVoice);
 
 export async function preloadSpaceSection(section: string) {
   switch (section) {
@@ -98,23 +96,25 @@ export function SpaceSectionView(props: {
   }, [loadSpace, spaceId, user]);
   useWorkspaceViewTitle(props.workspaceTabId, sectionTabTitles[section] ?? "");
 
-  if (transitioning) return <SpacePageLoadingPlaceholder label="Switching accounts" />;
+  if (transitioning) return <PaneLoading label="Switching accounts" />;
 
   if (!snapshotReady && error) {
     return (
-      <SpacePageLoadingPlaceholder
-        label="Loading Space"
-        onRetry={() => {
-          void load({ force: true }).then(() => {
-            if (useSpacesStore.getState().snapshotReady) void loadSpace(spaceId);
-          });
+      <ErrorState
+        title="Spaces could not be loaded"
+        action={{
+          label: "Try again",
+          onClick: () => {
+            void load({ force: true }).then(() => {
+              if (useSpacesStore.getState().snapshotReady) void loadSpace(spaceId);
+            });
+          },
         }}
       />
     );
   }
 
-  const shape = { section };
-  if (!snapshotReady || (!space && loading)) return <SpacePageLoadingPlaceholder shape={shape} />;
+  if (!snapshotReady || (!space && loading)) return <PaneLoading label="Loading page" />;
 
   if (!space) {
     return (
@@ -127,10 +127,8 @@ export function SpaceSectionView(props: {
 
   return (
     <div className="relative h-full min-h-0 overflow-hidden">
-      <Suspense fallback={<SpacePageLoadingPlaceholder shape={shape} />}>
-        {section === "files" ? (
-          <LazyFilesPage />
-        ) : section === "explore" ? (
+      <ToolSuspense label="Loading page" what="the page">
+        {section === "explore" ? (
           <Explore spaceId={spaceId} />
         ) : section === "tasks" ? (
           <Tasks spaceId={spaceId} space={space} />
@@ -151,7 +149,7 @@ export function SpaceSectionView(props: {
             line="Choose a Space tool from the sidebar."
           />
         )}
-      </Suspense>
+      </ToolSuspense>
     </div>
   );
 }

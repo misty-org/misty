@@ -36,10 +36,10 @@ vi.mock("./SpaceChat", () => ({
   ),
 }));
 
-const home = { id: "home", name: "Home", is_default: true, role: "owner" } as Space;
+const home = { id: "home", name: "Home", role: "owner" } as Space;
 const design = {
   id: "design",
-  kind: "channel",
+  kind: "text",
   title: "design",
   updated_at: "2026-11-01",
   participants: [],
@@ -57,7 +57,7 @@ function panel() {
   const onClose = vi.fn();
   render(
     <TooltipProvider>
-      <SpaceChatPanel side="right" onClose={onClose} />
+      <SpaceChatPanel onClose={onClose} />
     </TooltipProvider>,
   );
   return onClose;

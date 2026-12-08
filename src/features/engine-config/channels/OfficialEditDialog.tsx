@@ -8,8 +8,7 @@ import {
   DialogContent,
   DialogHeader,
   DialogTitle,
-  Skeleton,
-  SkeletonControl,
+  PaneLoading,
   Text,
   Textarea,
   DialogFooter,
@@ -112,18 +111,7 @@ export function OfficialEditDialog({ cli }: { cli: CliConfigState }) {
             </Text>
           ) : null}
           {!files && !loadError ? (
-            <div
-              role="status"
-              aria-busy="true"
-              className="grid gap-2"
-              aria-label="Reading config files"
-            >
-              <div className="flex h-6 items-center justify-between gap-2">
-                <Skeleton className="h-3 w-2/3" />
-                <SkeletonControl kind="button-sm" />
-              </div>
-              <Skeleton className="h-67 w-full rounded-lg" />
-            </div>
+            <PaneLoading label="Reading config files" inline />
           ) : null}
           {files?.map((file) => {
             const draft = drafts[file.path] ?? "";

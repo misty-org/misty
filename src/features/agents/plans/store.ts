@@ -30,10 +30,7 @@ interface CollaborationStore {
   accountId: string;
   byConversation: Record<string, ConversationCollaboration>;
   draftMode: ConversationMode;
-  defaultMode: ConversationMode;
-  draftChosen: boolean;
   draftPermissionMode: PermissionMode | "";
-  setDefaultMode(mode: ConversationMode): void;
   error: string;
   setAccount(accountId: string): void;
   load(conversationId: string): Promise<ConversationCollaboration | undefined>;
@@ -70,14 +67,8 @@ export const useCollaborationStore = create<CollaborationStore>((set, get) => {
     accountId: "",
     byConversation: {},
     draftMode: "act",
-    defaultMode: "act",
-    draftChosen: false,
     draftPermissionMode: "",
     error: "",
-    setDefaultMode(mode) {
-      if (mode === get().defaultMode) return;
-      set({ defaultMode: mode, ...(get().draftChosen ? {} : { draftMode: mode }) });
-    },
     setAccount(accountId) {
       if (accountId === get().accountId) return;
       setRunStateAccount(accountId);
@@ -87,8 +78,7 @@ export const useCollaborationStore = create<CollaborationStore>((set, get) => {
       set({
         accountId,
         byConversation: {},
-        draftMode: get().defaultMode,
-        draftChosen: false,
+        draftMode: "act",
         draftPermissionMode: "",
         error: "",
       });
@@ -125,7 +115,7 @@ export const useCollaborationStore = create<CollaborationStore>((set, get) => {
     },
     async setMode(conversationId, mode) {
       if (!conversationId) {
-        set({ draftMode: mode, draftChosen: true });
+        set({ draftMode: mode });
         return;
       }
       const previous = get().modeFor(conversationId);
@@ -143,7 +133,7 @@ export const useCollaborationStore = create<CollaborationStore>((set, get) => {
         mode: get().draftMode,
         permissionMode: get().draftPermissionMode,
       }));
-      set({ draftMode: get().defaultMode, draftChosen: false, draftPermissionMode: "" });
+      set({ draftMode: "act", draftPermissionMode: "" });
     },
     applyEvent(conversationId, event) {
       if (!conversationId) return;

@@ -3,7 +3,6 @@
 
 import {
   useCallback,
-  useEffect,
   useMemo,
   useState,
   type Dispatch,
@@ -12,8 +11,6 @@ import {
 import { useCachedResource } from "@/api/cache/cached_resource";
 import {
   channelsAPI,
-  type CcSwitchImportResult,
-  type CcSwitchStatus,
   type EngineChannels,
   type OfficialConfigDraft,
 } from "./api";
@@ -32,14 +29,10 @@ type DialogState = { entry?: ProviderEntry } | null;
 
 const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
-const syncedText = (result: CcSwitchImportResult) =>
-  `Imported: ${result.added} added, ${result.updated} updated, ${result.removed} removed`;
-
 export interface CliConfigState {
   sections: EngineChannels[] | null;
   engine: EngineId;
   error: string | null;
-  notice: string | null;
   busy: boolean;
   dialog: DialogState;
   setDialog: Dispatch<SetStateAction<DialogState>>;
@@ -48,7 +41,6 @@ export interface CliConfigState {
   officialEditing: boolean;
   setOfficialEditing: Dispatch<SetStateAction<boolean>>;
   saveOfficialConfig: (files: OfficialConfigDraft[]) => Promise<string | null>;
-  ccStatus: CcSwitchStatus | null;
   currentId: string;
   enabled: boolean;
   entries: ProviderEntry[];
@@ -57,9 +49,6 @@ export interface CliConfigState {
   activate: (id: string) => void;
   saveProvider: (value: ProviderFormValue) => void;
   confirmDelete: () => void;
-  syncCcSwitch: (target: string) => Promise<void>;
-  importCcSwitchFile: () => Promise<void>;
-  dismissCcSwitch: () => void;
 }
 
 const CHANNELS_KEY = "engine-config/channels";
@@ -70,24 +59,10 @@ export function useCliConfig(engine: EngineId): CliConfigState {
   const setSections = channels.set;
   const [changeError, setError] = useState<string | null>(null);
   const error = changeError ?? (channels.error && !sections ? errorText(channels.error) : null);
-  const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [dialog, setDialog] = useState<DialogState>(null);
   const [pendingDelete, setPendingDelete] = useState<ProviderEntry | null>(null);
   const [officialEditing, setOfficialEditing] = useState(false);
-  const [ccStatus, setCcStatus] = useState<CcSwitchStatus | null>(null);
-  useEffect(() => {
-    let cancelled = false;
-    channelsAPI
-      .ccSwitchCheck()
-      .then((status) => {
-        if (!cancelled && status.installed) setCcStatus(status);
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, []);
 
   const mutate = useCallback(
     async <T>(fn: () => Promise<T>): Promise<T | undefined> => {
@@ -177,25 +152,6 @@ export function useCliConfig(engine: EngineId): CliConfigState {
     void mutate(() => channelsAPI.remove(engine, id));
   };
 
-  const syncCcSwitch = async (target: string) => {
-    const result = await mutate(() => channelsAPI.ccSwitchImport(target));
-    if (!result) return;
-    setCcStatus((status) => (status ? { ...status, changed: false } : status));
-    setNotice(syncedText(result));
-  };
-
-  const importCcSwitchFile = async () => {
-    const result = await mutate(() => channelsAPI.ccSwitchImportFile(engine));
-    if (!result) return;
-    setNotice(syncedText(result));
-  };
-
-  const dismissCcSwitch = () => {
-    if (!ccStatus) return;
-    void channelsAPI.ccSwitchDismiss(ccStatus.hash).catch(() => {});
-    setCcStatus({ ...ccStatus, changed: false });
-  };
-
   const officialActive = currentId === PSEUDO_LOCAL;
 
   const saveOfficialConfig = useCallback(
@@ -218,7 +174,6 @@ export function useCliConfig(engine: EngineId): CliConfigState {
     sections,
     engine,
     error,
-    notice,
     busy,
     dialog,
     setDialog,
@@ -227,7 +182,6 @@ export function useCliConfig(engine: EngineId): CliConfigState {
     officialEditing,
     setOfficialEditing,
     saveOfficialConfig,
-    ccStatus,
     currentId,
     enabled,
     entries,
@@ -236,8 +190,5 @@ export function useCliConfig(engine: EngineId): CliConfigState {
     activate,
     saveProvider,
     confirmDelete,
-    syncCcSwitch,
-    importCcSwitchFile,
-    dismissCcSwitch,
   };
 }

@@ -14,7 +14,6 @@ import {
   IconButton,
   iconBarItem,
   ListRow,
-  ListRowSkeleton,
   MenuItem,
   SuggestionItem,
   SuggestionList,
@@ -114,9 +113,6 @@ export function RichRowsSection() {
             menu={<MenuItem icon={Pencil} label="Rename" onSelect={() => {}} />}
           />
         </div>
-      </GalleryRow>
-      <GalleryRow label="ListRowSkeleton leading, 2 lines">
-        <ListRowSkeleton label="Loading skills" rows={3} leading lines={2} className="w-96" />
       </GalleryRow>
       <GalleryRow label="EmptyState title only">
         <GalleryPane>

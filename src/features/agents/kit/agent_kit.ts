@@ -1,27 +1,22 @@
 import { useEffect, useMemo, useState } from "react";
 import type { AgentProfileInput } from "@/shared/schemas";
-import { skillsHubAPI } from "@/features/engine-config/skills";
 import { mcpAPI } from "@/features/engine-config/mcp";
-import { registryInstalls, registryShards } from "@/native/registry";
+import { registryShards } from "@/native/registry";
 import { directAppsAPI } from "@/features/agents/connected-apps/direct_api";
 import { hasTauriInternals } from "@/shared/platform/tauri";
 import { invoke } from "@/native/invoke";
 
-export const kitKinds = ["skills", "plugins", "mcp_servers", "connectors"] as const;
+export const kitKinds = ["mcp_servers", "connectors"] as const;
 export type KitKind = (typeof kitKinds)[number];
 export type AgentKit = Record<KitKind, string[]>;
 
 export const kitKindNames: Record<KitKind, string> = {
-  skills: "Skills",
-  plugins: "Plugins",
   mcp_servers: "MCP servers",
   connectors: "Connectors",
 };
 
 export function kitOf(agent: Pick<AgentProfileInput, KitKind>): AgentKit {
   return {
-    skills: agent.skills ?? [],
-    plugins: agent.plugins ?? [],
     mcp_servers: agent.mcp_servers ?? [],
     connectors: agent.connectors ?? [],
   };
@@ -53,17 +48,13 @@ const engineNames: Record<string, string> = {
 export type ComputerKit = Record<KitKind, KitItem[]>;
 
 const emptyComputer = (): ComputerKit => ({
-  skills: [],
-  plugins: [],
   mcp_servers: [],
   connectors: [],
 });
 
 async function readComputerKit(): Promise<ComputerKit> {
   if (!hasTauriInternals()) return emptyComputer();
-  const [skills, installs, mcp, apps, native] = await Promise.all([
-    skillsHubAPI.installed().catch(() => null),
-    registryInstalls.list().catch(() => []),
+  const [mcp, apps, native] = await Promise.all([
     mcpAPI.inventory(null).catch(() => null),
     directAppsAPI.list().catch(() => []),
     invoke<NativeConnector[]>("engine_native_connectors").catch(() => []),
@@ -77,18 +68,6 @@ async function readComputerKit(): Promise<ComputerKit> {
       else servers.set(entry.name, { id: entry.name, name: entry.name, engines: [engine.id] });
     }
   return {
-    skills: (skills?.skills ?? []).map((row) => ({
-      id: row.registryId || row.id.toLowerCase(),
-      name: row.name,
-      engines: [...row.targets],
-    })),
-    plugins: installs
-      .filter((record) => record.kind === "plugins")
-      .map((record) => ({
-        id: record.id,
-        name: record.name,
-        engines: record.placed.map((placed) => placed.engine),
-      })),
     mcp_servers: [...servers.values()],
     connectors: [
       ...apps.map((app) => ({ id: app.app, name: app.name, engines: [...mistyServes] })),

@@ -63,7 +63,7 @@ export const voiceChannelPage =
 
 const voiceChannelsOf = async (spaceId: string) =>
   (await spacesAPI.conversations(spaceId)).conversations.filter(
-    (conversation) => conversation.voice,
+    (conversation) => conversation.kind === "voice",
   );
 
 export function createAppCalls(spaceId: string) {

@@ -25,7 +25,6 @@ vi.mock("@/shared/platform/tauri", () => ({
   safeTauriAssetUrl: (path: string) => `asset://${path}`,
 }));
 
-import { provideDirectSpaceCheck } from "./attachment_paths";
 import { spaceAttachmentsAPI } from "./attachments";
 import {
   discardUnsentAttachment,
@@ -129,7 +128,6 @@ beforeEach(() => {
   FakeRequest.made = [];
   FakeRequest.behavior = {};
   vi.stubGlobal("XMLHttpRequest", FakeRequest);
-  provideDirectSpaceCheck(() => false);
 });
 
 afterEach(() => {
@@ -183,13 +181,6 @@ describe("uploading an attachment", () => {
       "Content-Type": "text/plain",
       "X-Misty-Library-Upload-Token": "tok",
     });
-  });
-
-  it("sends a direct message's attachment to the direct message", async () => {
-    provideDirectSpaceCheck((spaceId) => spaceId === "dm-1");
-    await uploadLibraryBlob("dm-1", new Blob(["x"]), "x.bin");
-    expect(calls()[0]!.path).toBe("/dms/dm-1/attachments/uploads");
-    expect(calls()[0]!.body.mime_type).toBe("application/octet-stream");
   });
 
   it("refuses an empty file and one too large for chat", async () => {

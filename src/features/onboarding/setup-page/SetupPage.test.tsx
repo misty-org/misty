@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
@@ -78,6 +78,7 @@ vi.mock("@/shared/platform/native_invoke", () => ({
 import { useSetupStore } from "@/features/account";
 import { resetCliStatusForTests } from "@/features/engine-config/clis/use_cli_version_status";
 import { engineSetupState } from "@/features/agents";
+import { useSpacesStore } from "@/features/spaces";
 import { SetupPage } from "./SetupPage";
 
 function Where() {
@@ -100,6 +101,7 @@ beforeEach(() => {
   mocks.installed.clear();
   mocks.signedIn.clear();
   useSetupStore.setState({ welcomed: false, tabSidePending: false });
+  useSpacesStore.setState({ spaces: [{ id: "s1" }], snapshotReady: true, error: null } as never);
 });
 afterEach(cleanup);
 
@@ -199,4 +201,56 @@ it("ends the welcome with the default engine picked", async () => {
   await waitFor(() => expect(screen.getByTestId("where").textContent).toBe("/agents"));
   expect(useSetupStore.getState().welcomed).toBe(true);
   expect(useSetupStore.getState().tabSidePending).toBe(true);
+});
+
+it("asks someone with no Space to make one first, then picks the engine", async () => {
+  const createSpace = vi.fn(async () => ({ space: { id: "s1" } }));
+  useSpacesStore.setState({ spaces: [], snapshotReady: true, createSpace } as never);
+  renderSetup();
+  expect(screen.getByRole("heading", { name: "Make your Space" })).toBeTruthy();
+  fireEvent.change(screen.getByRole("textbox", { name: "Space name" }), {
+    target: { value: " Studio " },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Create Space" }));
+  await waitFor(() => expect(createSpace).toHaveBeenCalledWith({ name: "Studio" }));
+  expect(await screen.findByRole("heading", { name: "Pick your default engine" })).toBeTruthy();
+});
+
+it("joins a Space through an invite link instead", () => {
+  useSpacesStore.setState({ spaces: [], snapshotReady: true } as never);
+  renderSetup();
+  fireEvent.change(screen.getByRole("textbox", { name: "Or join with an invite link" }), {
+    target: { value: "misty://open/invite/abcdefghijklmnopqrstu" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Join" }));
+  expect(screen.getByTestId("where").textContent).toBe("/invite/abcdefghijklmnopqrstu");
+});
+
+it("skips the Space step once the account has one, and never brings it back", () => {
+  useSpacesStore.setState({ spaces: [{ id: "s1" }], snapshotReady: true } as never);
+  renderSetup();
+  expect(screen.queryByRole("heading", { name: "Make your Space" })).toBeNull();
+  act(() => useSpacesStore.setState({ spaces: [] } as never));
+  expect(screen.queryByRole("heading", { name: "Make your Space" })).toBeNull();
+  expect(screen.getByRole("heading", { name: "Pick your default engine" })).toBeTruthy();
+});
+
+it("waits for the Spaces before deciding, then asks for one", () => {
+  const load = vi.fn(async () => undefined);
+  useSpacesStore.setState({ spaces: [], snapshotReady: false, load } as never);
+  renderSetup();
+  expect(load).toHaveBeenCalled();
+  expect(screen.queryByRole("heading", { name: "Pick your default engine" })).toBeNull();
+  expect(screen.queryByRole("heading", { name: "Make your Space" })).toBeNull();
+  act(() => useSpacesStore.setState({ snapshotReady: true } as never));
+  expect(screen.getByRole("heading", { name: "Make your Space" })).toBeTruthy();
+});
+
+it("offers Try again when the Spaces can't load, rather than skipping the step", () => {
+  const load = vi.fn(async () => undefined);
+  useSpacesStore.setState({ spaces: [], snapshotReady: false, error: "Offline", load } as never);
+  renderSetup();
+  expect(screen.queryByRole("heading", { name: "Pick your default engine" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+  expect(load).toHaveBeenCalledWith({ force: true });
 });

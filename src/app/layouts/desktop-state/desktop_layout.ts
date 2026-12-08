@@ -19,10 +19,3 @@ export type AppNoticeSource = "app" | "settings";
 export type AppNoticeKind = "error" | "message";
 
 export type AppNoticeEntry = readonly [AppNoticeSource, AppNoticeKind, string | null];
-
-export type FramePacingState = {
-  fps: number;
-  frameMs: number;
-  slowFramePercent: number;
-  level: "idle" | "light" | "heavy";
-};

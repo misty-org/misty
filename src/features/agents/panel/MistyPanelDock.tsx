@@ -11,7 +11,6 @@ import {
 import { setBrowserWebviewsSuspended } from "@/features/app-windows";
 import { cn, Surface } from "@misty/ui";
 import { designPx, remCss } from "@misty/ui";
-import type { MistyPanelSide } from "./misty_panel_side";
 import {
   MISTY_PANEL_MAX_WIDTH,
   MISTY_PANEL_MIN_WIDTH,
@@ -67,11 +66,9 @@ function useEdgeDrag(reason: string) {
 
 export function MistyPanelDock({
   views,
-  side,
   chat,
 }: {
   views: MistyPanelView[];
-  side: MistyPanelSide;
   chat?: ReactNode;
 }) {
   const open = views.length > 0;
@@ -106,7 +103,7 @@ export function MistyPanelDock({
     geometryChanged();
     const timer = window.setTimeout(geometryChanged, slideMs + 20);
     return () => window.clearTimeout(timer);
-  }, [expanded, mounted, side, key]);
+  }, [expanded, mounted, key]);
   if (!mounted) return null;
   const list = open ? views : shown;
   return (
@@ -121,17 +118,12 @@ export function MistyPanelDock({
         ...(sliding ? { transitionDuration: `${slideMs}ms` } : {}),
       }}
       inert={!open}
-      data-misty-panel-dock={side}
+      data-misty-panel-dock="right"
     >
       <Surface
         tone="chrome"
-        className={cn(
-          "flex h-full w-full overflow-hidden",
-          side === "left" ? "justify-end" : "justify-start",
-        )}
-        style={
-          side === "left" ? { paddingRight: remCss(panelGap) } : { paddingLeft: remCss(panelGap) }
-        }
+        className="flex h-full w-full justify-start overflow-hidden"
+        style={{ paddingLeft: remCss(panelGap) }}
       >
         <div
           className="flex h-full min-h-0 shrink-0 flex-col"
@@ -142,10 +134,7 @@ export function MistyPanelDock({
             <Fragment key={view}>
               {index > 0 ? <div className="shrink-0" style={{ height: remCss(panelGap) }} /> : null}
               <div
-                className={cn(
-                  "relative flex min-h-0 basis-0",
-                  side === "left" ? "justify-start" : "justify-end",
-                )}
+                className="relative flex min-h-0 basis-0 justify-end"
                 style={
                   {
                     flexGrow: 1,
@@ -155,7 +144,7 @@ export function MistyPanelDock({
                 data-misty-panel-card={view}
               >
                 {chat}
-                {open ? <MistyPanelResizer side={side} width={column} /> : null}
+                {open ? <MistyPanelResizer width={column} /> : null}
               </div>
             </Fragment>
           ))}
@@ -165,14 +154,13 @@ export function MistyPanelDock({
   );
 }
 
-function MistyPanelResizer({ side, width }: { side: MistyPanelSide; width: number }) {
+function MistyPanelResizer({ width }: { width: number }) {
   const { dragging, start } = useEdgeDrag("misty-panel-resize");
   const setWidth = (next: number) => useMistyPanelStore.getState().setWidth(next);
-  const direction = side === "right" ? -1 : 1;
   const down = (event: PointerEvent<HTMLDivElement>) => {
     const origin = { x: event.clientX, width };
     start(event, (next, end) => {
-      const dragged = origin.width + direction * designPx(next.clientX - origin.x);
+      const dragged = origin.width - designPx(next.clientX - origin.x);
       if (dragged < MISTY_PANEL_MIN_WIDTH - closeDistance) {
         end();
         useMistyPanelStore.getState().close();
@@ -183,8 +171,8 @@ function MistyPanelResizer({ side, width }: { side: MistyPanelSide; width: numbe
   };
   const key = (event: KeyboardEvent<HTMLDivElement>) => {
     const step = event.shiftKey ? 64 : 16;
-    if (event.key === "ArrowLeft") setWidth(width - direction * step);
-    else if (event.key === "ArrowRight") setWidth(width + direction * step);
+    if (event.key === "ArrowLeft") setWidth(width + step);
+    else if (event.key === "ArrowRight") setWidth(width - step);
     else if (event.key === "Home") setWidth(MISTY_PANEL_MIN_WIDTH);
     else if (event.key === "End") setWidth(MISTY_PANEL_MAX_WIDTH);
     else return;
@@ -201,9 +189,8 @@ function MistyPanelResizer({ side, width }: { side: MistyPanelSide; width: numbe
       aria-valuemax={MISTY_PANEL_MAX_WIDTH}
       tabIndex={0}
       className="absolute inset-y-0 z-[var(--stack-above-2)] w-3 cursor-col-resize touch-none outline-none"
-      data-side={side}
       data-dragging={dragging || undefined}
-      style={side === "right" ? { right: remCss(width - 6) } : { left: remCss(width - 6) }}
+      style={{ right: remCss(width - 6) }}
       onPointerDown={down}
       onDoubleClick={() => {
         setWidth(MISTY_PANEL_WIDTH);

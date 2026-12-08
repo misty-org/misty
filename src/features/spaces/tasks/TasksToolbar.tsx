@@ -1,28 +1,22 @@
-import { CalendarDays, ChartGantt, Kanban, List } from "lucide-react";
+import type { ReactNode } from "react";
 import { Button, ChoiceGroup, FramedBar, SearchField, ToolbarDivider, notify } from "@misty/ui";
 import { TaskBulkBar } from "./TaskBulkBar";
-import { TaskDisplayMenu } from "./TaskDisplayMenu";
+import { TaskDisplayMenu, layoutChange, layoutChoices } from "./TaskDisplayMenu";
 import { TaskFilterMenu } from "./TaskFilters";
-import { type TaskLayout } from "./task_display";
 import type { TasksPageState } from "./use_tasks_page_state";
 import type { TaskPageGroups } from "./use_task_page_groups";
 import type { TaskPageActions } from "./use_task_page_actions";
-
-const layoutIcons: { value: TaskLayout; label: string; icon: typeof List }[] = [
-  { value: "list", label: "List", icon: List },
-  { value: "board", label: "Board", icon: Kanban },
-  { value: "calendar", label: "Calendar", icon: CalendarDays },
-  { value: "timeline", label: "Timeline", icon: ChartGantt },
-];
 
 export function TasksToolbar({
   s,
   g,
   a,
+  lead,
 }: {
   s: TasksPageState;
   g: TaskPageGroups;
   a: TaskPageActions;
+  lead?: ReactNode;
 }) {
   const {
     me,
@@ -43,8 +37,10 @@ export function TasksToolbar({
     updateDisplay,
     resetDisplay,
     display,
+    view,
+    layout,
   } = s;
-  const { setup } = g;
+  const { setup, backlogEmpty } = g;
   const { change, pickedTasks, bulk, bulkDelete, scopeFields } = a;
   return pickedTasks.length ? (
     <TaskBulkBar
@@ -68,34 +64,39 @@ export function TasksToolbar({
       onDelete={bulkDelete}
       onClear={() => setPicked([])}
     />
+  ) : backlog && backlogEmpty ? (
+    <FramedBar start={lead} />
   ) : (
     <FramedBar
       start={
-        backlog ? null : (
-          <ChoiceGroup
-            label="View"
-            track="bare"
-            value={display.layout}
-            onChange={(layout) => updateDisplay({ layout })}
-            options={layoutIcons.map((item) => ({
-              value: item.value,
-              label: item.label,
-              icon: item.icon,
-            }))}
-          />
-        )
+        <>
+          {lead}
+          {view === "backlog" ? null : (
+            <ChoiceGroup
+              label="View"
+              track="bare"
+              value={layout}
+              onChange={(next) => updateDisplay(layoutChange(next))}
+              options={layoutChoices(layout).map((item) => ({
+                value: item.value,
+                label: item.label,
+                icon: item.icon,
+              }))}
+            />
+          )}
+          <div className="ml-auto w-80 min-w-0 shrink">
+            <SearchField
+              ref={search}
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder="Search tasks"
+              aria-label="Search tasks"
+              maxLength={256}
+            />
+          </div>
+        </>
       }
     >
-      <div className="w-80 min-w-0 shrink">
-        <SearchField
-          ref={search}
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          placeholder="Search tasks"
-          aria-label="Search tasks"
-          maxLength={256}
-        />
-      </div>
       <TaskFilterMenu
         filter={filter}
         tasks={data.tasks.filter(inScope)}
@@ -108,6 +109,7 @@ export function TasksToolbar({
       />
       <TaskDisplayMenu
         display={display}
+        layout={layout}
         backlog={backlog}
         fields={setup?.fields ?? []}
         open={displayOpen}

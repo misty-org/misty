@@ -2,8 +2,8 @@ import { useState } from "react";
 import { useCachedResource } from "@/api/cache/cached_resource";
 import { downloadsGrantId, sandboxPermissionSet, sandboxPermissionsList } from "@/native/sandbox";
 import { confirmAction } from "@/shared/lib/confirm_action";
-import { Button, ErrorState, useNotice } from "@misty/ui";
-import { DesktopSettingsRow as Row, DesktopSettingsRowSkeleton } from "@/features/settings";
+import { Button, ErrorState, PaneLoading, useNotice } from "@misty/ui";
+import { DesktopSettingsRow as Row } from "@/features/settings";
 import { hasTauriInternals } from "@/shared/platform/tauri";
 import { SwitchControl } from "@/features/settings/SettingsControls";
 
@@ -51,8 +51,7 @@ export function SandboxPermissionsSection() {
         action={{ label: "Try again", onClick: () => void refresh() }}
       />
     );
-  if (rows === null)
-    return <DesktopSettingsRowSkeleton label="Sandbox" rows={3} control="switch" />;
+  if (rows === null) return <PaneLoading label="Sandbox" inline />;
   return (
     <>
       {rows

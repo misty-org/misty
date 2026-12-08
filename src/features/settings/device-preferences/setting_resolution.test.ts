@@ -21,23 +21,23 @@ describe("device settings", () => {
     expect(
       portableValues({
         general: {
-          startup_view_index: 2,
           launch_on_login: true,
         },
+        appearance: { theme_mode: "light" },
         ai: { api_key: "secret" },
         custom: { value: true },
       }),
     ).toEqual({
-      "app.startup.view": "agents",
+      "app.appearance.theme": "light",
       "app.startup.login": true,
     });
   });
   it("projects shared settings and preserves unknown namespaces", () => {
     const next = projectPreferences(
-      { general: { startup_view_index: 0 }, plugin: { future: true } },
-      { "app.startup.view": "agents", "app.zoom": 2 },
+      { appearance: { theme_mode: "dark" }, plugin: { future: true } },
+      { "app.appearance.theme": "light", "app.zoom": 2 },
     );
-    expect(next.general).toMatchObject({ startup_view_index: 2 });
+    expect(next.appearance).toMatchObject({ theme_mode: "light" });
     expect(next.plugin).toEqual({ future: true });
     expect(next.appearance).toMatchObject({ app_zoom: 2 });
   });
@@ -46,13 +46,13 @@ describe("device settings", () => {
       {
         version: 1,
         selectedProfileId: "work",
-        profiles: { work: { values: { "app.startup.view": "files" } } },
+        profiles: { work: { values: { "app.appearance.theme": "light" } } },
         overrides: { work: { "app.startup.login": true } },
       },
       { appearance: { app_zoom: 1.25 } },
     );
     expect(migrated.values).toMatchObject({
-      "app.startup.view": "files",
+      "app.appearance.theme": "light",
       "app.startup.login": true,
       "app.zoom": 1.25,
     });
@@ -79,7 +79,7 @@ describe("device settings", () => {
       migratePreferencesState(
         {
           version: 3,
-          values: { "app.zoom": 1.5, "app.zoom.future": 1, "app.startup.view": "x" },
+          values: { "app.zoom": 1.5, "app.zoom.future": 1, "app.appearance.theme": "x" },
         },
         {},
       ),

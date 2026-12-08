@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import type { Artifact } from "@/features/spaces";
 import type { Part } from "./search_rank";
 
 export type OpenIn = "tab" | "left" | "right" | "up" | "down";
@@ -11,8 +12,7 @@ export type SearchKind =
   | "settings"
   | "commands"
   | "files"
-  | "messages"
-  | "web";
+  | "messages";
 
 export const searchKinds: { id: SearchKind; label: string; placeholder: string }[] = [
   { id: "all", label: "All", placeholder: "Search" },
@@ -23,7 +23,6 @@ export const searchKinds: { id: SearchKind; label: string; placeholder: string }
   { id: "commands", label: "Commands", placeholder: "Search commands" },
   { id: "messages", label: "Messages", placeholder: "Search messages in every Space" },
   { id: "files", label: "Files", placeholder: "Search files" },
-  { id: "web", label: "Web", placeholder: "Search the web, tabs and history" },
 ];
 
 export interface SearchHit {
@@ -47,10 +46,7 @@ export interface SearchHit {
 export interface SearchPreview {
   quote?: Part[];
   facts?: { label: string; value: string }[];
-  page?: string;
-  live?: boolean;
-  muted?: boolean;
   message?: { spaceId: string; id: string };
   task?: { spaceId: string; id: string };
-  file?: { path: string; name: string; modifiedMs: number };
+  artifact?: Artifact;
 }

@@ -7,21 +7,17 @@ const mocks = vi.hoisted(() => ({
   lookup: vi.fn(),
   approve: vi.fn(),
   refuse: vi.fn(),
-  refresh: vi.fn(),
   notify: vi.fn(),
 }));
 
 vi.mock("./device_sign_in_api", () => ({
   deviceSignInAPI: { lookup: mocks.lookup, approve: mocks.approve, refuse: mocks.refuse },
-  refreshSessions: mocks.refresh,
 }));
 vi.mock("@misty/ui", async (original) => ({
   ...(await original<typeof UiModule>()),
   notify: mocks.notify,
 }));
 
-import { AuthContext } from "@/features/account/sessions/auth_state";
-import type { AuthContextValue } from "@/features/account/sessions/auth_session";
 import { DeviceApprovalDialog } from "./DeviceApprovalDialog";
 import { openDeviceApproval, useDeviceApprovalStore } from "./device_approval_store";
 
@@ -30,11 +26,7 @@ const flush = async () => {
 };
 
 function show() {
-  render(
-    <AuthContext.Provider value={{ user: { id: "u1" } } as unknown as AuthContextValue}>
-      <DeviceApprovalDialog />
-    </AuthContext.Provider>,
-  );
+  render(<DeviceApprovalDialog />);
 }
 
 const device = { name: "Studio Mac", created_at: "", expires_at: "" };
@@ -43,7 +35,6 @@ describe("signing in another device with its code", () => {
   beforeEach(() => {
     for (const fn of Object.values(mocks)) fn.mockReset();
     mocks.refuse.mockResolvedValue({});
-    mocks.refresh.mockResolvedValue([]);
     useDeviceApprovalStore.setState({ open: false, code: "", request: 0 });
   });
   afterEach(cleanup);
@@ -67,7 +58,6 @@ describe("signing in another device with its code", () => {
     await flush();
     expect(mocks.approve).toHaveBeenCalledWith("BCDF-GHJK");
     expect(mocks.notify).toHaveBeenCalledWith({ message: "Studio Mac is signed in" });
-    expect(mocks.refresh).toHaveBeenCalledWith("u1");
     expect(useDeviceApprovalStore.getState().open).toBe(false);
   });
 

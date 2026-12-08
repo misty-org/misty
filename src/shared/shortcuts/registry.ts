@@ -5,7 +5,6 @@ import type {
 } from "./shortcut_types";
 import { callCommands } from "./call_commands";
 import { chatCommands } from "./chat_commands";
-import { codeCommands } from "./code_commands";
 import { command } from "./factory";
 import { workspaceCommands } from "./workspace_commands";
 export type * from "./shortcut_types";
@@ -52,19 +51,11 @@ const shellCommands: ShortcutCommandDefinition[] = [
     allowInEditable: true,
   }),
   command("app.open_explore", "Open Explore", {
-    description: "Open Explore: agent templates, apps, engines and more.",
+    description: "Open Explore, the store of apps.",
     category: "Misty",
     aliases: ["store", "catalog", "registry"],
     mac: "Cmd+Shift+E",
     windows: "Ctrl+Shift+E",
-    allowInEditable: true,
-  }),
-  command("app.open_files", "Open Files", {
-    description: "Open the Space's Files.",
-    category: "Misty",
-    aliases: ["drive", "documents", "folders"],
-    mac: "Cmd+Shift+D",
-    windows: "Ctrl+Shift+D",
     allowInEditable: true,
   }),
   command("space.open_tasks", "Open Projects", {
@@ -91,28 +82,12 @@ const shellCommands: ShortcutCommandDefinition[] = [
     mac: null,
     windows: null,
   }),
-  command("app.open_browser", "Open Browser", {
-    description: "Open a new browser tab.",
-    category: "Misty",
-    aliases: ["web", "internet", "new web tab"],
-    mac: "Cmd+Shift+B",
-    windows: "Ctrl+Shift+B",
-    allowInEditable: true,
-  }),
   command("app.switch_space", "All Spaces", {
-    description: "Open every shared Space to switch to another.",
+    description: "Open every Space to switch to another.",
     category: "Misty",
     aliases: ["switch space", "spaces", "change space"],
     mac: "Cmd+J",
     windows: "Ctrl+J",
-    allowInEditable: true,
-  }),
-  command("app.open_friends", "Open Friends", {
-    description: "Open Friends and friend requests.",
-    category: "Misty",
-    aliases: ["people", "contacts", "friend requests"],
-    mac: "Cmd+Shift+U",
-    windows: "Ctrl+Shift+U",
     allowInEditable: true,
   }),
   command("app.zoom_in", "Scale app up", {
@@ -149,7 +124,7 @@ const shellCommands: ShortcutCommandDefinition[] = [
   }),
 ];
 
-const spaceSections = ["Chat", "Files"] as const;
+const spaceSections = ["Chat", "Projects"] as const;
 
 const tabAndToolCommands = [
   ...spaceSections.map((label, index) =>
@@ -189,7 +164,6 @@ export const shortcutCommandRegistry: ShortcutCommandDefinition[] = [
   ...tabAndToolCommands,
   ...chatCommands,
   ...callCommands,
-  ...codeCommands,
 ];
 
 export const shortcutCommandsById = new Map(

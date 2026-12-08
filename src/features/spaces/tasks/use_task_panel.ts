@@ -2,7 +2,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { notify } from "@misty/ui";
 import { tasksAPI } from "./tasks_api";
 import { useTaskEvents } from "./use_tasks";
-import { branchName } from "./TaskMenus";
 import { taskViewKey, type TaskViewAction } from "./task_keys";
 import type { SpaceTask, TaskChange, TaskDetail, TaskRelationKind } from "./task_types";
 import type { TaskViewProps } from "./TaskPanel";
@@ -111,9 +110,6 @@ export function useTaskKeys(
         break;
       case "copy_title":
         props.onCopy(current.title, "Title");
-        break;
-      case "copy_branch":
-        props.onCopy(branchName(current), "Branch name");
         break;
       case "copy_markdown":
         props.onCopy(

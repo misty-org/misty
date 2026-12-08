@@ -26,10 +26,6 @@ use crate::agents::macos_screen::{
     support::{error_json, jpeg, macos_at_least, on_main_queued},
 };
 
-pub(crate) fn supported() -> bool {
-    macos_at_least(14, 4)
-}
-
 pub(crate) fn focus_reason() -> Value {
     let name = NSWorkspace::sharedWorkspace()
         .frontmostApplication()

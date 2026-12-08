@@ -319,13 +319,6 @@ impl AgentRuntime {
         Ok(())
     }
 
-    pub fn steer_local(&self, run_id: &str, text: &str) -> Option<String> {
-        if !self.inner.live(run_id) {
-            return None;
-        }
-        self.inner.local.steer(run_id, text)
-    }
-
     pub fn pause_local(&self, run_id: &str, paused: bool) -> bool {
         let live = self.inner.live(run_id);
         if live {

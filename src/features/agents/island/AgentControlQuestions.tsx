@@ -1,8 +1,17 @@
-import { Surface } from "@misty/ui";
+import { useEffect } from "react";
+import { cn, Surface } from "@misty/ui";
 import { AgentActionQuestions } from "./AgentActionQuestions";
-import { islandClass } from "./agent_control_status";
+import { listenForActionQuestions, useIslandQuestions } from "./action_questions";
+
+const islandClass = cn(
+  "pointer-events-auto fixed inset-x-0 bottom-4 layer-workspace-overlay mx-auto flex flex-col gap-2",
+  "w-[min(--spacing(140),calc(100dvw-var(--spacing)*8))] rounded-2xl p-2",
+);
 
 export function AgentControlQuestions() {
+  const questions = useIslandQuestions().length;
+  useEffect(() => listenForActionQuestions(), []);
+  if (!questions) return null;
   return (
     <Surface
       as="aside"

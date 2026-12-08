@@ -6,7 +6,7 @@ import {
   createRoomBridge,
   openRoomClient,
   type Identity,
-  type RoomWireOptions,
+  type PlainRoomWireOptions,
   type TransportConnection,
 } from "@misty/sdk";
 import { notify } from "@misty/ui";
@@ -44,7 +44,7 @@ const bytes = (value: unknown, what: string): Uint8Array => {
   throw new MistyError("invalid", `${what} is missing.`);
 };
 
-function plainOptions(value: unknown): RoomWireOptions {
+function plainOptions(value: unknown): PlainRoomWireOptions {
   if (value === undefined || value === null) return {};
   const said = record(value, "The room's options");
   if (said.file !== undefined || said.text !== undefined)
@@ -76,7 +76,7 @@ export function createSpaceRooms(spaceId: string, appId: string, options: SpaceR
       throw new MistyError("invalid", "That room key is too long.");
     return full;
   };
-  const opening = async (key: string, wire: RoomWireOptions) =>
+  const opening = async (key: string, wire: PlainRoomWireOptions) =>
     openRoomClient({
       transport: await roomTransport(),
       space: spaceId,

@@ -8,7 +8,7 @@ import {
   type FileRoomOpener,
   type FileRoomSession,
   type RoomEvent,
-  type RoomWireOptions,
+  type SealedRoomWireOptions,
   type TransportConnection,
 } from "@misty/sdk";
 import * as decoding from "lib0/decoding";
@@ -64,6 +64,14 @@ const toBase64 = (bytes: Uint8Array) => {
 };
 
 const fromBase64 = (text: string) => Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
+
+export {
+  agentThreadOpen,
+  agentThreadSeal,
+  type AgentThreadPart,
+  type AgentThreadTarget,
+  type SealedAgentThreadPart,
+} from "./agent_thread_sealing";
 
 type Part = "update" | "awareness" | "snapshot";
 
@@ -131,7 +139,9 @@ const sameBytes = (a: Uint8Array | null, b: Uint8Array) =>
 const closedError = (code: number) =>
   code === CLOSE_CODES.not_found || code === CLOSE_CODES.gone
     ? new MistyError("not_found", "That file isn't in the Project's artifacts any more.")
-    : new MistyError("permission_denied", "You don't have access to this file's live room.");
+    : code === CLOSE_CODES.bad_open
+      ? new MistyError("invalid", "The server refused how this file's live room was opened.")
+      : new MistyError("permission_denied", "You don't have access to this file's live room.");
 
 export interface SealedFileRoomsOptions {
   notice?(message: string): void;
@@ -521,7 +531,7 @@ export function sealedFileOpener(
       if (closed || at !== generation) return;
       const url = movedTo;
       movedTo = undefined;
-      const wire = { file: fileId, project, sealed: true } as unknown as RoomWireOptions;
+      const wire: SealedRoomWireOptions = { file: fileId, project, sealed: true };
       link = transport.open(
         { space: spaceId, key: room, options: wire, ...(url === undefined ? {} : { url }) },
         {

@@ -10,10 +10,8 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import type * as SettingsStoreModule from "./preferences/use_settings_store";
 
 import SettingsWorkspace from "./SettingsPage";
-import { preloadSettingsSections, settingsAreaEntry, settingsGroups } from "./SettingsRegistry";
-const PAGES: SettingsSection[] = settingsGroups.flatMap((group) =>
-  group.areas.map((area) => settingsAreaEntry(area)!.id),
-);
+import { preloadSettingsSections, settingsAreaEntry, settingsAreaOrder } from "./SettingsRegistry";
+const PAGES: SettingsSection[] = settingsAreaOrder.map((area) => settingsAreaEntry(area)!.id);
 const fromEngines = new Set<SettingsSection>(["engines-channels"]);
 const mocks = vi.hoisted(() => {
   const settingsState = {
@@ -152,9 +150,9 @@ describe("SettingsWorkspace", () => {
   it("selects a page from the sidebar", async () => {
     await render();
     await act(async () =>
-      (container.querySelector('[data-settings-nav-entry="network"]') as HTMLElement).click(),
+      (container.querySelector('[data-settings-nav-entry="notifications"]') as HTMLElement).click(),
     );
-    expect(mocks.settingsState.setActiveSection).toHaveBeenCalledWith("network", undefined);
+    expect(mocks.settingsState.setActiveSection).toHaveBeenCalledWith("notifications", undefined);
   });
 
   it("searches preferences and opens the page that shows the row", async () => {

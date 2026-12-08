@@ -6,15 +6,13 @@ import {
   useAuth,
   useUserStore,
 } from "@/features/account";
-import { friendsRoute, useFriends, useStatusStore } from "@/features/direct";
-import { requestOpenRoute } from "@/shared/lib/open_route";
+import { useStatusStore } from "@/features/direct";
 import { reportSystemError } from "@/shared/platform/system_errors";
 import { isMistyCloud, useServerChoice } from "@/api/deployment/server_choice";
 import { openOnWebsite } from "@/features/account";
 import { routes } from "@/app/shell";
 import { useNativeSessionStore } from "@/features/account";
 import {
-  CountMark,
   DropdownMenuContent,
   DropdownMenuSeparator,
   MenuItem,
@@ -25,7 +23,6 @@ import {
   ProfileCardHeader,
   ProfileCardName,
   ProfileCardStatus,
-  spaceIcons,
   Spinner,
   Surface,
   Text,
@@ -77,7 +74,6 @@ function AccountMenuItems(props: AccountMenuProps) {
     })),
   );
   const presence = useMyShownPresence();
-  const friendRequests = useFriends().data?.incoming.length ?? 0;
   const status = useStatusStore((state) => state.mine);
   const [switchingAccountId, setSwitchingAccountId] = useState("");
   const account = user ?? currentUser;
@@ -149,13 +145,6 @@ function AccountMenuItems(props: AccountMenuProps) {
         }
       />
       <ProfileCardGroup>
-        <MenuItem
-          icon={spaceIcons.friends}
-          label="Friends"
-          shortcut={<ShortcutText commandId="app.open_friends" />}
-          count={<CountMark count={friendRequests} label={`${friendRequests} friend requests`} />}
-          onSelect={() => requestOpenRoute(friendsRoute)}
-        />
         <MenuItem
           icon={<UserCircle />}
           label="Account settings"

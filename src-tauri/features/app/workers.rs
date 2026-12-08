@@ -178,28 +178,6 @@ pub(crate) async fn read_document(input: Vec<u8>) -> Result<Vec<u8>, String> {
     .await
 }
 
-pub(crate) async fn document_text(name: String, bytes: Vec<u8>) -> Option<String> {
-    let name = name.as_bytes();
-    if name.len() > 1024 {
-        return None;
-    }
-    let mut input = Vec::with_capacity(2 + name.len() + bytes.len());
-    input.extend_from_slice(&(name.len() as u16).to_le_bytes());
-    input.extend_from_slice(name);
-    input.extend_from_slice(&bytes);
-    let answer = exchange(
-        Service::DocumentText,
-        Priority::Background,
-        input,
-        4 * 1024 * 1024,
-        std::time::Duration::from_secs(60),
-    )
-    .await
-    .ok()?;
-    let text = String::from_utf8(answer).ok()?;
-    (!text.is_empty()).then_some(text)
-}
-
 #[cfg(target_os = "macos")]
 mod platform {
     use std::path::Path;

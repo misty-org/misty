@@ -1,12 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { AiInvocationEvent } from "@/features/agents/runs/invocations/invocation_types";
-import {
-  RunNoticeTracker,
-  noticeKindOf,
-  noticeRoute,
-  noticeTitle,
-  type NoticeRun,
-} from "./run_notices";
+import { RunNoticeTracker, noticeKindOf, noticeTitle, type NoticeRun } from "./run_notices";
 
 const since = Date.parse("2026-11-11T10:00:00Z");
 
@@ -161,10 +155,5 @@ describe("notice text", () => {
     expect(noticeTitle("Codex", "finished")).toBe("Codex finished");
     expect(noticeTitle("Codex", "failed")).toBe("Codex failed");
     expect(noticeTitle(" ", "needs-you")).toBe("Your agent needs you");
-  });
-
-  it("opens the chat", () => {
-    expect(noticeRoute("a1", "c1")).toBe("/agents?agent=a1&conversation=c1");
-    expect(noticeRoute("", "c1")).toBe("/agents?conversation=c1");
   });
 });

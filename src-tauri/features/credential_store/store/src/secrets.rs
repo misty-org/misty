@@ -130,6 +130,17 @@ pub fn delete(service: &str, account: &str) -> io::Result<()> {
     delete_in(&connection, &super::profile(), service, account)
 }
 
+pub fn delete_service(service: &str) -> io::Result<()> {
+    let connection = open_database()?;
+    connection
+        .execute(
+            "DELETE FROM secrets WHERE profile = ?1 AND service = ?2",
+            params![super::profile(), service],
+        )
+        .map_err(other)?;
+    Ok(())
+}
+
 fn load_in(
     connection: &Connection,
     key: &[u8; 32],

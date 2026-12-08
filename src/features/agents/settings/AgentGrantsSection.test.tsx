@@ -27,7 +27,7 @@ const push = {
   use_count: 0,
 };
 
-it("shows a skeleton first, then grants by agent, and revokes one", async () => {
+it("shows a spinner first, then grants by agent, and revokes one", async () => {
   let resolve!: (value: { grants: (typeof push)[] }) => void;
   mocks.list.mockReturnValueOnce(new Promise((done) => (resolve = done)));
   render(<AgentGrantsSection />);

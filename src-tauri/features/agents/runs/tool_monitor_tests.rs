@@ -401,7 +401,7 @@ async fn plans_around_an_own_tab_that_did_not_open_twice_but_not_the_persons_tab
     assert!(setup.stopped());
     let person = self::setup(&[]);
     person
-        .ran("d", "screen_open", r#"{"target":"current_tab"}"#, UNCERTAIN)
+        .ran("d", "screen_open", r#"{"target":"desktop"}"#, UNCERTAIN)
         .await;
     assert!(person.stopped());
     assert_eq!(setup.monitor.failures().len(), 1);

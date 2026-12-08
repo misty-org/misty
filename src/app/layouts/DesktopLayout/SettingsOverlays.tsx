@@ -6,7 +6,7 @@ type OverlayProps = {
 };
 export function SettingsOverlay(props: OverlayProps) {
   return (
-    <WorkspaceOverlay {...props} ariaLabel="Settings">
+    <WorkspaceOverlay {...props} ariaLabel="Settings" size="compact">
       <SettingsWorkspace presentation="overlay" onClose={props.onClose} />
     </WorkspaceOverlay>
   );

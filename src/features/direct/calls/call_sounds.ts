@@ -23,13 +23,6 @@ const sounds = {
   ],
   mute: [{ hz: 392, at: 0, length: 0.12, volume: 0.55 }],
   unmute: [{ hz: 587.33, at: 0, length: 0.12, volume: 0.55 }],
-  ring: [
-    { hz: 880, at: 0, length: 0.16 },
-    { hz: 1046.5, at: 0.18, length: 0.16 },
-    { hz: 880, at: 0.5, length: 0.16 },
-    { hz: 1046.5, at: 0.68, length: 0.16 },
-  ],
-  ringback: [{ hz: 440, at: 0, length: 0.9, volume: 0.35 }],
   message: [
     { hz: 987.77, at: 0, length: 0.14, volume: 0.6 },
     { hz: 1318.51, at: 0.08, length: 0.4, volume: 0.6 },
@@ -72,10 +65,4 @@ export function playCallSound(sound: CallSound) {
     oscillator.start(at);
     oscillator.stop(at + note.length + 0.02);
   }
-}
-
-export function loopCallSound(sound: "ring" | "ringback"): () => void {
-  playCallSound(sound);
-  const timer = window.setInterval(() => playCallSound(sound), sound === "ring" ? 2_500 : 3_000);
-  return () => window.clearInterval(timer);
 }

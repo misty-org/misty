@@ -155,18 +155,26 @@ export async function personaInstructions(prompt: string): Promise<string> {
   return texts.filter(Boolean).join("\n\n");
 }
 
-export async function makeAgentFromPersona(id: string): Promise<AgentProfile> {
+export async function makeAgentFromPersona(
+  id: string,
+  home: { spaceId: string; projectId: string },
+): Promise<AgentProfile> {
   const [persona, catalog] = await Promise.all([personaPrompt(id), personaCatalog()]);
   const division = catalog.agents.find((agent) => agent.id === id)?.divisionId ?? "";
-  return personalAgentsAPI.save({
-    name: persona.name.slice(0, 80),
-    role: persona.description.slice(0, 160),
-    description: persona.description.slice(0, 2000),
-    instructions: persona.prompt.slice(0, 100000),
-    icon: "",
-    avatar: { kind: "persona", persona: id, division },
-    reasoning_effort: "",
-    enabled: true,
-    origin: persona.id,
-  });
+  return personalAgentsAPI.save(
+    {
+      name: persona.name.slice(0, 80),
+      role: persona.description.slice(0, 160),
+      description: persona.description.slice(0, 2000),
+      instructions: persona.prompt.slice(0, 100000),
+      icon: "",
+      avatar: { kind: "persona", persona: id, division },
+      reasoning_effort: "",
+      enabled: true,
+      origin: persona.id,
+      project_id: home.projectId,
+    },
+    undefined,
+    { spaceId: home.spaceId },
+  );
 }

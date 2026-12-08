@@ -11,7 +11,13 @@ export type SpacePresenceViewer = {
 };
 
 export type RealtimeEnvelope =
-  | { type: "replay"; events: SpaceEvent[]; resync_required: boolean; newest_event_id?: number }
+  | {
+      type: "replay";
+      events: SpaceEvent[];
+      resync_required: boolean;
+      newest_event_id?: number;
+      connection_id?: string;
+    }
   | { type: "event"; event: SpaceEvent }
   | {
       type: "control";
@@ -26,10 +32,15 @@ export type SpaceTypingEnvelope = {
   type: "typing";
   space_id: string;
   conversation_id: string;
+  thread_id?: string;
   user_id: string;
   active: boolean;
 };
 
-export function spaceTypingScopeKey(spaceId: string, conversationId: string): string {
-  return JSON.stringify([spaceId, conversationId]);
+export function spaceTypingScopeKey(
+  spaceId: string,
+  conversationId: string,
+  threadId?: string,
+): string {
+  return JSON.stringify(threadId ? [spaceId, conversationId, threadId] : [spaceId, conversationId]);
 }

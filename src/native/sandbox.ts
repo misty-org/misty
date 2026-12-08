@@ -15,11 +15,3 @@ export function sandboxPermissionsList(): Promise<SandboxPermission[]> {
 export function sandboxPermissionSet(id: string, on: boolean): Promise<void> {
   return invoke("sandbox_permission_set", { id, on });
 }
-
-export function pickSaveFile(request: {
-  title?: string;
-  defaultName: string;
-  filters: { name: string; extensions: string[] }[];
-}): Promise<string | null> {
-  return invoke("sandbox_pick_save_file", request);
-}

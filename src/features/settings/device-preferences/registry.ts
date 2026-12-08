@@ -15,7 +15,6 @@ interface SettingDefinition {
   platforms: SettingsPlatform[];
   keywords?: string[];
   enum?: string[];
-  legacyValues?: string[];
   min?: number;
   max?: number;
   maxLength?: number;
@@ -27,7 +26,7 @@ type SettingSearchEntry = Pick<
   "id" | "label" | "page" | "owner" | "platforms" | "keywords"
 >;
 export const settingSearchEntries: SettingSearchEntry[] = [
-  ...settingDefinitions.filter((definition) => !definition.id.startsWith("collections.tabs.")),
+  ...settingDefinitions,
   {
     id: "agents.payments.ask",
     label: "Ask before paying",
@@ -55,21 +54,10 @@ export function validPreference(d: SettingDefinition, value: unknown): value is 
     (value.length > (d.maxLength ?? 4096) || (d.enum && !d.enum.includes(value)))
   )
     return false;
-  if (
-    (d.id === "app.appearance.night_light_start" || d.id === "app.appearance.night_light_end") &&
-    !/^([01]\d|2[0-3]):[0-5]\d$/.test(String(value))
-  )
-    return false;
   if (d.format === "json") {
     try {
       const parsed: unknown = JSON.parse(String(value));
       if (!Array.isArray(parsed)) return false;
-      if (d.id.startsWith("collections.tabs."))
-        return (
-          parsed.length <= 40 &&
-          new Set(parsed).size === parsed.length &&
-          parsed.every((id) => typeof id === "string" && /^[a-z][a-z0-9-]{0,63}$/.test(id))
-        );
       if (d.id === "app.shortcuts.bindings")
         return parsed.every(
           (entry) =>
@@ -79,15 +67,6 @@ export function validPreference(d: SettingDefinition, value: unknown): value is 
               (slot) => slot === undefined || slot === null || typeof slot === "string",
             ),
         );
-      if (d.id === "app.layout.presets")
-        return parsed.every(
-          (entry) =>
-            entry &&
-            typeof entry.id === "string" &&
-            typeof entry.name === "string" &&
-            ["left", "right", "top", "bottom"].includes(entry.navigation) &&
-            ["left", "right", "top", "bottom"].includes(entry.tabs),
-        );
     } catch {
       return false;
     }
@@ -95,8 +74,7 @@ export function validPreference(d: SettingDefinition, value: unknown): value is 
   return true;
 }
 export function fromLegacy(d: SettingDefinition, value: unknown): PreferenceValue {
-  const converted = d.legacyValues && typeof value === "number" ? d.legacyValues[value] : value;
-  return validPreference(d, converted) ? converted : d.default;
+  return validPreference(d, value) ? value : d.default;
 }
 export function portableValues(document: Record<string, unknown>): PreferenceValues {
   const values: PreferenceValues = {};
@@ -121,7 +99,7 @@ const runtimeAdapters = new Map<string, SettingRuntimeAdapter>(
         const section = document[d.section];
         document[d.section] = {
           ...(section && typeof section === "object" ? section : {}),
-          [d.key]: d.legacyValues ? d.legacyValues.indexOf(String(value)) : value,
+          [d.key]: value,
         };
       },
     },

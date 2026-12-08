@@ -188,33 +188,6 @@ async fn wait_for_answer<R: Runtime>(
     }
 }
 
-pub(in crate::browser) async fn ask_account<R: Runtime>(
-    app: &AppHandle<R>,
-    account: &str,
-    request: &BrowserAgentExecuteRequest,
-    url: &url::Url,
-) -> Answer {
-    let id = uuid::Uuid::new_v4().to_string();
-    let site = url.host_str().unwrap_or("").to_owned();
-    let origin = origin_of(url);
-    wait_for_answer(
-        app,
-        account,
-        Question {
-            id: &id,
-            kind: "account",
-            control: "",
-            reason: "",
-            site: &site,
-            origin: &origin,
-            rememberable: origin.starts_with("https://"),
-            agent_id: &request.agent_id,
-            task_id: request.input["__mistyTaskId"].as_str().unwrap_or(""),
-        },
-    )
-    .await
-}
-
 pub(crate) struct ToolAsk<'a> {
     pub(crate) account: &'a str,
     pub(crate) kind: &'a str,

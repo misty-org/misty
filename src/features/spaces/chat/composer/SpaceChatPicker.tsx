@@ -1,8 +1,10 @@
+import { notify } from "@misty/ui";
+import { useEffect, useRef } from "react";
 import type { MistyPickerSource } from "@/features/files";
-import { FilePickDialog, type FileItem } from "@/features/spaces/file-manager";
-import { localPath } from "@/features/spaces/file-manager/model";
 import type { SpaceMessageArtifact } from "@/features/spaces/api/dto/entities";
 import { ArtifactPickerDialog } from "@/features/spaces/artifacts/ArtifactPickerDialog";
+import { pickPaths } from "@/shared/lib/file_pick";
+import { errorText } from "@/shared/lib/format";
 import { MAX_CHAT_ATTACHMENTS } from "./chat_draft_constants";
 
 export function SpaceChatPicker({
@@ -47,27 +49,48 @@ export function SpaceChatPicker({
         onCancel={onClose}
       />
     );
-  const choose = (items: FileItem[]) => {
-    if (items.length > room)
-      throw new Error(
-        room
-          ? `Add up to ${room} more file${room === 1 ? "" : "s"} here.`
-          : "This message is full.",
-      );
-    const paths: string[] = [];
-    for (const item of items) {
-      const path = localPath(item);
-      if (!path) throw new Error(`${item.name} isn't on this computer.`);
-      paths.push(path);
-    }
-    onClose();
-    if (canUploadAttachments && paths.length) onChooseFiles(paths);
-  };
   return (
-    <FilePickDialog
-      choice={{ title: "Add to this chat", multiple: true }}
-      onPick={choose}
-      onCancel={onClose}
+    <SystemFilePick
+      room={room}
+      canUploadAttachments={canUploadAttachments}
+      onClose={onClose}
+      onChooseFiles={onChooseFiles}
     />
   );
+}
+
+function roomMessage(room: number) {
+  return room ? `Add up to ${room} more file${room === 1 ? "" : "s"} here.` : "This message is full.";
+}
+
+function SystemFilePick({
+  room,
+  canUploadAttachments,
+  onClose,
+  onChooseFiles,
+}: {
+  room: number;
+  canUploadAttachments: boolean;
+  onClose: () => void;
+  onChooseFiles: (paths: string[]) => void;
+}) {
+  const asked = useRef(false);
+  useEffect(() => {
+    if (asked.current) return;
+    asked.current = true;
+    void pickPaths({ title: "Add to this chat", multiple: true })
+      .then((paths) => {
+        onClose();
+        if (paths.length > room) {
+          notify({ message: roomMessage(room), tone: "error" });
+          return;
+        }
+        if (canUploadAttachments && paths.length) onChooseFiles(paths);
+      })
+      .catch((cause: unknown) => {
+        onClose();
+        notify({ message: errorText(cause), tone: "error" });
+      });
+  }, [room, canUploadAttachments, onClose, onChooseFiles]);
+  return null;
 }

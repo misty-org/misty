@@ -1,30 +1,17 @@
-import {
-  MessagesSquare,
-  Galaxy,
-  Plus,
-  Settings,
-  TerminalSquare,
-  type LucideIcon,
-} from "lucide-react";
+import { MessagesSquare, Galaxy, Settings, TerminalSquare, type LucideIcon } from "lucide-react";
 import { AppLogoImage } from "@misty/ui";
-import {
-  looksLikeAddress,
-  searchAddress,
-  shownAddress,
-  SiteIcon,
-  webAddress,
-  webTabRouteFor,
-} from "@/features/browser";
 import { useMemo } from "react";
 import { useAuth } from "@/features/account";
 import {
   AgentAvatar,
-  askInNewChat,
+  agentThreadPath,
+  askAgentInThread,
   messageSearchText,
+  openAgentThread,
   requestChatFind,
-  useMistyStore,
   defaultAgentOf,
   usePersonalAgentsStore,
+  useThreadStore,
 } from "@/features/agents";
 import { useCommands } from "@/features/commands";
 import { openSettings, searchSettings } from "@/features/settings";
@@ -32,16 +19,16 @@ import {
   appRoute,
   kindIcon,
   useLauncherApps,
+  useSearchableArtifacts,
   useSpaceGallery,
   useWindowSpace,
 } from "@/features/spaces";
+import { FileNameIcon } from "@/features/files";
 import { itemToneClass, spaceIcons } from "@misty/ui";
-import { agentChatRoute } from "@/app/layouts/DesktopLayout/space_navigation";
 import { excerpt, fieldScore, matchScore, rank } from "./search_rank";
 import { useSearchUses } from "./search_store";
 import { icon } from "./SearchIcons";
 import { useRemoteHits } from "./UseRemoteHits";
-import { useWebHits } from "./UseWebHits";
 import type { SearchQuery } from "./search_query";
 import { exploreRoute, type SearchPlace } from "./search_places";
 import type { OpenIn, SearchHit, SearchKind } from "./search_types";
@@ -54,12 +41,12 @@ const pages: { label: string; icon: LucideIcon; route(base: string): string; spa
 const weights: Record<string, number> = {
   Actions: 3,
   Open: 1.5,
-  Web: 1.1,
   "Go to": 1.3,
   Chats: 1.2,
   Agents: 1.1,
   Space: 1,
   Files: 0.9,
+  Artifacts: 0.95,
   Settings: 0.9,
   Commands: 0.9,
   Notebooks: 1,
@@ -74,7 +61,6 @@ interface SearchContext {
   openRoute(route: string): void;
   openTab(route: string): void;
   openIn(route: string, place: OpenIn): void;
-  onNewChat(): void;
   places: SearchPlace[];
 }
 
@@ -91,11 +77,13 @@ export function useSearchHits(context: SearchContext): SearchResults {
   const spaceId = space?.id ?? "";
   const base = spaceId ? `/spaces/${encodeURIComponent(spaceId)}` : "";
   const agents = usePersonalAgentsStore((state) => state.agents);
-  const conversations = useMistyStore((state) => state.conversations);
+  const channels = useThreadStore((state) => state.channels);
+  const opened = useThreadStore((state) => state.threads);
   const gallery = useSpaceGallery(spaceId, user?.id ?? "");
   const commands = useCommands();
   const uses = useSearchUses((state) => state.uses);
   const apps = useLauncherApps();
+  const found = useSearchableArtifacts(spaceId);
 
   const agentOf = useMemo(
     () => (agentId?: string) =>
@@ -200,66 +188,77 @@ export function useSearchHits(context: SearchContext): SearchResults {
       });
     }
 
-    for (const chat of conversations) {
-      if (!chat.messages.length || chat.place) continue;
-      const agent = agentOf(chat.agentId);
+    for (const channel of Object.values(channels)) {
+      const agent = agentOf(channel.place.agentId);
       if (!agent) continue;
-      const title = chat.title || "New conversation";
-      const go = () => openRoute(agentChatRoute(agent.id, chat.id));
-      if (!typed) {
+      for (const thread of channel.threads) {
+        const entry = opened[thread.id];
+        if (!entry?.messages.length && !channel.titles[thread.id]) continue;
+        const title = channel.titles[thread.id] || (thread.main ? agent.name : "New thread");
+        const route = agentThreadPath(
+          channel.place.spaceId,
+          channel.place.channelId,
+          thread.main ? undefined : thread.id,
+        );
+        const go = () => openRoute(route);
+        const updatedAt = thread.updated_at;
+        if (!typed) {
+          hits.push({
+            id: `chat:${thread.id}`,
+            kind: "chats",
+            group: "Chats",
+            title,
+            detail: agent.name,
+            icon: <AgentAvatar agent={agent} glyph />,
+            updatedAt,
+            match: 0,
+            openIn: (place) => openIn(route, place),
+            open: go,
+          });
+          continue;
+        }
+        const head = matchScore(title, words);
+        let body = 0;
+        let said = "";
+        for (const message of entry?.messages ?? []) {
+          const text = message.turn
+            ? messageSearchText({ ...message.turn.message, id: message.nonce })
+            : (message.text ?? "");
+          const score = matchScore(text, words);
+          if (score > body) {
+            body = score;
+            said = text;
+          }
+        }
+        const match = Math.max(head, body * 0.7);
+        if (!match) continue;
+        const inside = body * 0.7 > head;
         hits.push({
-          id: `chat:${chat.id}`,
+          id: `chat:${thread.id}`,
           kind: "chats",
           group: "Chats",
           title,
           detail: agent.name,
+          excerpt: inside ? excerpt(said, words) : undefined,
           icon: <AgentAvatar agent={agent} glyph />,
-          updatedAt: chat.updatedAt,
-          match: 0,
-          openIn: (place) => openIn(agentChatRoute(agent.id, chat.id), place),
-          open: go,
+          updatedAt,
+          match,
+          preview: {
+            quote: inside ? excerpt(said, words, 400) : undefined,
+            facts: [
+              ...(entry ? [{ label: "Messages", value: String(entry.messages.length) }] : []),
+              ...(updatedAt
+                ? [{ label: "Changed", value: new Date(updatedAt).toLocaleString() }]
+                : []),
+            ],
+          },
+          openIn: (place) => openIn(route, place),
+          open: () => {
+            if (inside) requestChatFind(thread.id, words);
+            go();
+          },
         });
-        continue;
       }
-      const head = matchScore(title, words);
-      let body = 0;
-      let said = "";
-      for (const message of chat.messages) {
-        const text = messageSearchText(message);
-        const score = matchScore(text, words);
-        if (score > body) {
-          body = score;
-          said = text;
-        }
-      }
-      const match = Math.max(head, body * 0.7);
-      if (!match) continue;
-      const inside = body * 0.7 > head;
-      hits.push({
-        id: `chat:${chat.id}`,
-        kind: "chats",
-        group: "Chats",
-        title,
-        detail: agent.name,
-        excerpt: inside ? excerpt(said, words) : undefined,
-        icon: <AgentAvatar agent={agent} glyph />,
-        updatedAt: chat.updatedAt,
-        match,
-        preview: {
-          quote: inside ? excerpt(said, words, 400) : undefined,
-          facts: [
-            { label: "Messages", value: String(chat.messages.length) },
-            ...(chat.updatedAt
-              ? [{ label: "Changed", value: new Date(chat.updatedAt).toLocaleString() }]
-              : []),
-          ],
-        },
-        openIn: (place) => openIn(agentChatRoute(agent.id, chat.id), place),
-        open: () => {
-          if (inside) requestChatFind(chat.id, words);
-          go();
-        },
-      });
     }
 
     if (typed)
@@ -274,7 +273,7 @@ export function useSearchHits(context: SearchContext): SearchResults {
           title: `Chat with ${agent.name}`,
           icon: <AgentAvatar agent={agent} glyph />,
           match,
-          open: () => openRoute(agentChatRoute(agent.id, undefined, true)),
+          open: () => openAgentThread(agent.id, undefined, openRoute),
         });
       }
 
@@ -312,6 +311,43 @@ export function useSearchHits(context: SearchContext): SearchResults {
     }
 
     if (typed)
+      for (const item of found.artifacts) {
+        const { artifact } = item;
+        const match = fieldScore(words, artifact.name, artifact.path, item.kind, item.project);
+        if (!match) continue;
+        const pathMatch = artifact.path && !matchScore(artifact.name, words);
+        hits.push({
+          id: `artifact:${artifact.id}`,
+          kind: "space",
+          also: ["files"],
+          group: "Artifacts",
+          title: artifact.name,
+          detail: item.kind,
+          excerpt: pathMatch ? excerpt(artifact.path, words) : undefined,
+          icon: <FileNameIcon name={artifact.name} />,
+          updatedAt: artifact.updated_at,
+          match,
+          preview: {
+            artifact,
+            facts: [
+              { label: "Kind", value: item.kind },
+              { label: "Project", value: item.project },
+              { label: "Path", value: artifact.path },
+              { label: "Size", value: item.size },
+              { label: "Versions", value: String(artifact.version_count) },
+              { label: "Opens in", value: item.app },
+              {
+                label: "Changed",
+                value: artifact.updated_at ? new Date(artifact.updated_at).toLocaleString() : "",
+              },
+            ],
+          },
+          open: () => openRoute(item.route),
+          openIn: (place) => openIn(item.route, place),
+        });
+      }
+
+    if (typed)
       for (const setting of searchSettings(words)) {
         hits.push({
           id: `setting:${setting.key}`,
@@ -335,8 +371,10 @@ export function useSearchHits(context: SearchContext): SearchResults {
     openTab,
     openIn,
     commands,
-    conversations,
+    channels,
+    opened,
     gallery.items,
+    found.artifacts,
     agents,
     agentOf,
     openRoute,
@@ -350,21 +388,14 @@ export function useSearchHits(context: SearchContext): SearchResults {
     openRoute,
     openIn,
   });
-  const webHits = useWebHits({
-    words,
-    off: asking || Boolean(query.kind && query.kind !== "web"),
-    openRoute,
-    openTab,
-    openIn,
-  });
 
   const actions = useMemo(() => {
     const hits: SearchHit[] = [];
     const { ask } = query;
     const askAgent = ask ? agents.find((agent) => agent.id === ask.agentId) : undefined;
     const send = (agentId: string, prompt: string) => async () => {
-      const id = await askInNewChat(agentId, prompt);
-      openRoute(agentChatRoute(agentId, id));
+      const place = await askAgentInThread(agentId, prompt, spaceId || undefined);
+      openRoute(agentThreadPath(place.spaceId, place.channelId, place.threadId));
     };
     if (askAgent) {
       hits.push({
@@ -376,37 +407,11 @@ export function useSearchHits(context: SearchContext): SearchResults {
         match: 10,
         open: ask!.prompt
           ? send(askAgent.id, ask!.prompt)
-          : () => openRoute(agentChatRoute(askAgent.id, undefined, true)),
+          : () => openAgentThread(askAgent.id, undefined, openRoute),
       });
       return hits;
     }
-    if (!words) {
-      hits.push({
-        id: "action:new-chat",
-        kind: "chats",
-        group: "Actions",
-        title: "New chat",
-        icon: icon(Plus),
-        match: 1,
-        open: context.onNewChat,
-      });
-      return hits;
-    }
-    if (query.kind && query.kind !== "web") return hits;
-    const address = looksLikeAddress(words);
-    if (address)
-      hits.push({
-        id: "action:address",
-        kind: "web",
-        group: "Actions",
-        title: `Open ${words}`,
-        icon: <SiteIcon url={webAddress(words) ?? searchAddress(words)} />,
-        match: 10,
-        link: webAddress(words) ?? undefined,
-        preview: { page: webAddress(words) ?? searchAddress(words), live: true },
-        open: () => openTab(webTabRouteFor(webAddress(words) ?? searchAddress(words))),
-        openIn: (place) => openIn(webTabRouteFor(webAddress(words) ?? searchAddress(words)), place),
-      });
+    if (!words) return hits;
     if (defaultAgent && !query.kind)
       hits.push({
         id: "action:ask",
@@ -414,27 +419,15 @@ export function useSearchHits(context: SearchContext): SearchResults {
         group: "Actions",
         title: `Ask ${defaultAgent.name}: ${words}`,
         icon: <AgentAvatar agent={defaultAgent} glyph />,
-        match: address ? 0.4 : 0.6,
+        match: 0.6,
         open: send(defaultAgent.id, words),
       });
-    hits.push({
-      id: "action:web-search",
-      kind: "web",
-      group: "Actions",
-      title: `Search Google for “${words}”`,
-      icon: <SiteIcon url="https://www.google.com/" />,
-      match: 0.5,
-      link: searchAddress(words),
-      preview: { page: searchAddress(words), live: true },
-      open: () => openTab(webTabRouteFor(searchAddress(words))),
-      openIn: (place) => openIn(webTabRouteFor(searchAddress(words)), place),
-    });
     return hits;
-  }, [query, words, agents, defaultAgent, openRoute, openTab, openIn, context.onNewChat]);
+  }, [query, words, agents, defaultAgent, openRoute, spaceId]);
 
   const hits = useMemo(() => {
     const now = Date.now();
-    const found = [...local, ...webHits, ...(remote.key === remoteKey ? remote.hits : [])];
+    const found = [...local, ...(remote.key === remoteKey ? remote.hits : [])];
     const best = new Map<string, SearchHit>();
     for (const hit of found) {
       const known = best.get(hit.id);
@@ -465,28 +458,20 @@ export function useSearchHits(context: SearchContext): SearchResults {
       .map((hit) => ({ hit, score: score(hit) }))
       .sort((a, b) => b.score - a.score)
       .map(({ hit }) => hit);
-    const typedHost = shownAddress(webAddress(words) ?? "").host.toLowerCase();
-    const visited = (hit: SearchHit) =>
-      Boolean(typedHost) &&
-      hit.kind === "web" &&
-      Boolean(hit.link) &&
-      shownAddress(hit.link!).host.toLowerCase() === typedHost;
-    const known = ranked.some(visited);
-    const doing = actions.filter(
-      (hit) => (fits(hit) || hit.match >= 10) && !(known && hit.id === "action:address"),
-    );
+    const doing = actions.filter((hit) => fits(hit) || hit.match >= 10);
     return [
       ...doing.filter((hit) => hit.match >= 10),
       ...ranked,
       ...doing.filter((hit) => hit.match < 10),
     ];
-  }, [local, webHits, remote, remoteKey, kind, uses, words, actions, context.here]);
+  }, [local, remote, remoteKey, kind, uses, words, actions, context.here]);
 
   return {
     hits,
     waiting:
       (!asking && remote.key !== remoteKey && words.length >= 2) ||
       remote.waiting > 0 ||
-      gallery.loading,
+      gallery.loading ||
+      (words.length > 0 && found.loading),
   };
 }

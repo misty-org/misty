@@ -8,7 +8,7 @@ export function MenuBarSection(props: SettingsContentProps) {
   return (
     <SettingsRow
       label="Show the menu bar icon"
-      description="Without it, closing the last window quits Misty and the Space drives stop syncing."
+      description="Without it, closing the last window quits Misty."
     >
       <SwitchControl
         checked={!hidden}

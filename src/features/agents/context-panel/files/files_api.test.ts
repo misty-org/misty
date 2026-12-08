@@ -33,7 +33,6 @@ describe("filesAPI", () => {
       [() => filesAPI.searchText("/p", "q"), "project_search_text", { path: "/p", query: "q" }],
       [() => filesAPI.fileIndex("/p"), "project_file_index", { path: "/p" }],
       [() => filesAPI.htmlPreview("/p"), "project_html_preview_open", { path: "/p" }],
-      [() => filesAPI.gitTreeStatus([]), "project_git_tree_status", { levels: [] }],
       [() => filesAPI.reveal("/p"), "project_reveal", { path: "/p" }],
       [() => filesAPI.openInBrowser("/p"), "project_open_in_browser", { path: "/p" }],
     ];

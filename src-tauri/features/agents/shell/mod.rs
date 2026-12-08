@@ -6,6 +6,8 @@ pub(crate) mod daemon;
 pub(crate) mod exit_watcher;
 #[cfg(target_os = "macos")]
 mod macos;
+#[cfg(target_os = "macos")]
+pub(crate) use macos::terminal_command;
 #[cfg(any(target_os = "macos", windows))]
 mod output;
 #[cfg(target_os = "macos")]

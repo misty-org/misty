@@ -21,7 +21,7 @@ a header, and the notices below are preserved as their licenses require.
 desktop-cc-gui (https://github.com/zhukunpenglinyutong/desktop-cc-gui)
   Adapted in src-tauri/features/engines and src-tauri/features/project: the agent engine adapters
   (Claude Code, Codex, and the Agent Client Protocol engines Antigravity and Grok, with the drivers
-  they run on), program discovery, and the files, Git, Git-ignore,
+  they run on), program discovery, and the files, Git-ignore,
   terminal, open-in-app, HTML preview and clipboard backends (src-tauri/features/project)
   and window state (src-tauri/features/browser/app_windows). The panels beside a chat follow its
   file tree, editor, find and replace, Markdown and HTML preview, changes panel, terminal,
@@ -36,15 +36,14 @@ desktop-cc-gui (https://github.com/zhukunpenglinyutong/desktop-cc-gui)
   src/features/agents/conversations, src/features/commands,
   src-tauri/features/engines/folder_grant.rs). Engine management is adapted in
   src-tauri/features/engine_config and src/features/engine-config: the engines' own MCP servers,
-  the skills hub, the prompt library, usage statistics and plan limits, CLI install and update,
-  provider channels and CC Switch import, the network proxy, fonts and the performance panel.
+  the prompt library, plan limits, CLI install and update,
+  provider channels, the network proxy, fonts and the performance panel.
   The notes shown after an update follow its upgrade announcement (src/features/updater).
   The safety scan on what an engine wrote into Misty's memory, since removed, followed its memory
   scan.
   Also adapted: the persona catalog and the composer's `#` menu (src-tauri/features/agent_catalog,
   src/features/agents/personas), computer use for outside engines and its virtual cursor
-  (src-tauri/features/computer_use, src/features/computer-use, src/app/computer-cursor.html) and
-  desktop pets (src-tauri/features/pets, src/features/pets).
+  (src-tauri/features/computer_use, src/features/computer-use, src/app/computer-cursor.html).
 
   MIT License
 
@@ -76,32 +75,8 @@ lobe-icons (https://github.com/lobehub/lobe-icons)
 
   Copyright (c) 2023 LobeHub
 
-LiteLLM (https://github.com/BerriAI/litellm)
-  Its model price table (model_prices_and_context_window.json) is bundled as
-  src-tauri/features/engine_config/usage_stats/model-prices.json and refreshed from its repository
-  to price engine usage.
-
-  MIT License
-
-  Copyright (c) 2023 Berri AI
-
-  Permission is hereby granted, free of charge, to any person obtaining a copy of this software
-  and associated documentation files (the "Software"), to deal in the Software without
-  restriction, including without limitation the rights to use, copy, modify, merge, publish,
-  distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the
-  Software is furnished to do so, subject to the following conditions:
-
-  The above copyright notice and this permission notice shall be included in all copies or
-  substantial portions of the Software.
-
-  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING
-  BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
-  NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM,
-  DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
-
 TokenTracker (https://github.com/xiufengsun/TokenTracker)
-  The usage log parsers in src-tauri/features/engine_config/usage_stats/parsers follow it, by way
+  The plan limit readers in src-tauri/features/engine_config/usage_limits follow it, by way
   of desktop-cc-gui.
 
   MIT License
@@ -240,11 +215,9 @@ Codex (https://github.com/openai/codex)
   Copyright 2025 OpenAI.
 
 Kura (https://github.com/kannachi323/kura)
-  Files, Misty's file manager (src-tauri/features/files and src/features/spaces/file-manager), is
-  adapted from Kura's file manager: its folder listing, folder watch, Get Info and folder sizes,
-  local changes, Trash with Put Back, Finder tags, names-only tantivy search, and its power tools
-  (archives, checksums, links, duplicates and folder compare), its keyboard map and commands, and
-  its grid thumbnails: a few made at a time, on-screen ones first, kept on disk once made.
+  Parts of the file layer agents work through (src-tauri/features/files) are adapted from Kura's
+  file manager: its folder listing, Trash with Put Back, Finder tags, archives, and the names a
+  copy keeps beside a file it would replace.
 
   MIT License
 
@@ -370,18 +343,11 @@ Twemoji (https://github.com/jdecked/twemoji)
 
 Spacedrive (https://github.com/spacedriveapp/spacedrive)
   Misty's agentic file layer follows Spacedrive's architecture, and parts of it are adapted from
-  Spacedrive's Apache-2.0 releases: the background job system (src-tauri/features/jobs, after its
-  task system and job manager), the resumable transfer plan (src-tauri/features/files/transfer.rs,
-  after its copy preflight, routing and strategies), the file operation registry
-  (src-tauri/features/file_ops), the file watcher (src-tauri/features/files/fs_events, after its
-  fs-watcher crate: the event type, the per-platform handlers' rename pairing and settling, and
-  reading the spelling a volume stores for a name), folder grants for agents with
+  Spacedrive's Apache-2.0 releases: the file operation registry (src-tauri/features/file_ops), the
+  results of a copy or a move (src-tauri/features/files/transfer.rs), folder grants for agents with
   their checks, protected names and audit (src-tauri/features/agents/file_grants.rs,
-  src-tauri/features/files/agent_authorize.rs), safe agent writes with preconditions, keep-both
-  names and staging (src-tauri/features/files/agent_write.rs), and sources: volume detection and
-  fingerprints, per-source stores, indexing, content identity, byte providers, cloud storage
-  through OpenDAL and the person's other computers over iroh, copies and duplicates across
-  places, file sync between places and media details (src-tauri/features/sources). Each
+  src-tauri/features/files/agent_authorize.rs), and the agent file tools with safe writes:
+  preconditions, keep-both names and staging (src-tauri/features/files/agent_tools_more.rs). Each
   adapted file names Spacedrive in its header. Spacedrive releases before 2026-03-24 were AGPL-3.0;
   Misty adapts only its later Apache-2.0 code.
 
@@ -396,33 +362,3 @@ Spacedrive (https://github.com/spacedriveapp/spacedrive)
   License is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either
   express or implied. See the License for the specific language governing permissions and
   limitations under the License.
-
-OpenDAL (https://github.com/apache/opendal)
-  Cloud storage and network shares are reached through Apache OpenDAL, used as a library under the
-  Apache License, Version 2.0.
-
-russh (https://github.com/warp-tech/russh) and russh-sftp (https://github.com/AspectUnk/russh-sftp)
-  SFTP places are reached through russh and russh-sftp, used as libraries under the Apache License,
-  Version 2.0.
-
-iroh (https://github.com/n0-computer/iroh)
-  The person's computers connect to each other through iroh, used as a library under the MIT and
-  Apache 2.0 licenses, Copyright n0, inc.
-
-kamadak-exif (https://github.com/kamadak/exif-rs), imagesize (https://github.com/Roughsketch/imagesize)
-and lofty (https://github.com/Serial-ATA/lofty-rs)
-  A picture's EXIF, a picture's size and a video's or song's length are read with these libraries,
-  under the BSD 2-Clause license, the MIT license, and the MIT or Apache 2.0 licenses.
-
-MapLibre GL JS (https://github.com/maplibre/maplibre-gl-js)
-  Files' Map draws with MapLibre GL JS, under the BSD 3-Clause license, Copyright MapLibre
-  contributors. Its maps come from OpenFreeMap (https://openfreemap.org), with map data
-  © OpenStreetMap contributors (https://www.openstreetmap.org/copyright) and the OpenMapTiles schema,
-  credited on the map itself.
-
-mp4 (https://github.com/alfg/mp4-rust)
-  A video's size and codec are read with this library, under the MIT license.
-
-drag (https://github.com/crabnebula-dev/drag-rs)
-  Files dragged out of Misty's window into other apps are handed to the system's own drag with this
-  library, under the MIT or Apache 2.0 licenses, Copyright CrabNebula Ltd.

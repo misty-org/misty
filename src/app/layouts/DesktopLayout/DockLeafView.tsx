@@ -1,8 +1,6 @@
 import { DockDropPreview } from "./DockDropPreview";
 import { panePlacement } from "@/features/app-windows";
 import { keepsLayoutWhileHidden } from "./kept_tabs";
-import { selectPaneFocusPreferences } from "@/features/app-windows";
-import { useSettingsStore } from "@/features/settings";
 import { allLayoutViews, dockWidgetRegistry } from "@/features/app-windows";
 import { usePointerDropTarget } from "@misty/ui";
 import {
@@ -164,14 +162,6 @@ export function DockLeafView(props: WorkspaceDockTreeProps & { pane: WorkspacePa
     },
   });
 
-  const settingsDocument = useSettingsStore((state) => state.settings?.document);
-  const focusPreferences = selectPaneFocusPreferences(settingsDocument);
-  const multiPane = dockLeaves(useWorkspaceStore.getState().layout.root).length > 1;
-  const dim =
-    props.workspaceActive !== false && multiPane && !focused && focusPreferences.dim
-      ? focusPreferences.strength
-      : 0;
-
   const dragOver = (event: DragEvent<HTMLElement>) => {
     if (!event.dataTransfer.types.includes(viewDragType)) return;
     event.preventDefault();
@@ -282,14 +272,6 @@ export function DockLeafView(props: WorkspaceDockTreeProps & { pane: WorkspacePa
           <EmptyWorkspacePane />
         )}
       </div>
-      {dim > 0 ? (
-        <div
-          data-pane-dim
-          aria-hidden
-          className="pointer-events-none absolute inset-0 z-20 bg-black"
-          style={{ opacity: dim }}
-        />
-      ) : null}
       {dropZone ? <DockDropPreview zone={dropZone} /> : null}
     </Surface>
   );

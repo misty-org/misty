@@ -51,8 +51,8 @@ describe("the shortcut runtime", () => {
     await act(async () => undefined);
     host.listeners.get("misty://shortcuts-changed")!({ payload: null });
     expect(host.load).toHaveBeenCalled();
-    host.listeners.get("misty://shortcut-command")!({ payload: "app.open_friends" });
-    expect(host.invoke).toHaveBeenCalledWith("app.open_friends");
+    host.listeners.get("misty://shortcut-command")!({ payload: "app.switch_space" });
+    expect(host.invoke).toHaveBeenCalledWith("app.switch_space");
     host.listeners.get("misty://browser-shortcut")!({
       payload: {
         id: "1",

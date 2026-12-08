@@ -83,7 +83,7 @@ unsafe fn trusted(origin: *mut Object, frame: *mut Object) -> bool {
     if port != 0 {
         name.push_str(&format!(":{port}"));
     }
-    trusted.iter().any(|item| *item == name)
+    trusted.contains(&name)
 }
 
 unsafe fn answer(handler: *mut Object, decision: isize) {

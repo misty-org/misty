@@ -37,9 +37,9 @@ export interface SpacesStore {
   invite: (spaceId: string, email: string) => Promise<string>;
   respondInvite: (inviteId: string, accept: boolean) => Promise<void>;
   removeMember: (spaceId: string, userId: string) => Promise<void>;
-  leaveSpace: (spaceId: string) => Promise<void>;
+  leaveSpace: (spaceId: string, beforeDrop?: () => void) => Promise<void>;
   transferOwner: (spaceId: string, userId: string) => Promise<void>;
-  deleteSpace: (spaceId: string, confirmation: string) => Promise<void>;
+  deleteSpace: (spaceId: string, confirmation: string, beforeDrop?: () => void) => Promise<void>;
   sendMessage: (
     spaceId: string,
     text: string,
@@ -67,6 +67,6 @@ export interface SpacesStore {
   connectRealtime: (accountId: string) => Promise<void>;
   disconnectRealtime: () => void;
   setViewingSpace: (spaceId: string) => void;
-  sendTyping: (spaceId: string, conversationId: string, active: boolean) => void;
+  sendTyping: (spaceId: string, conversationId: string, active: boolean, threadId?: string) => void;
   clearError: () => void;
 }

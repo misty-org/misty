@@ -8,11 +8,12 @@ import {
   ErrorState,
   FramedBar,
   IconButton,
-  SkeletonList,
+  PaneLoading,
   Text,
 } from "@misty/ui";
 import type { SpaceMessage } from "@/features/spaces/api/dto/entities";
 import { searchSpaceMessages } from "@/features/spaces/search/space_search";
+import { withoutBlocked } from "@/features/spaces/members/blocks";
 import { spansToText } from "./message_text";
 import { ChatAgentAvatar, ChatAvatar } from "./ChatAvatar";
 import { memberOutlineFor, useMemberAvatarUrls, useMemberOutlines } from "./ChatDisplay";
@@ -44,7 +45,8 @@ const stampFormat = new Intl.DateTimeFormat(undefined, {
 export function useChatSearchResults(props: {
   spaceId: string;
   query: string;
-  whereSaid(message: SpaceMessage): { name: string; direct: boolean };
+  blocked: ReadonlySet<string>;
+  whereSaid(message: SpaceMessage): string;
   colorOf(message: SpaceMessage): string | undefined;
   onOpen(message: SpaceMessage): void;
   onClose?(): void;
@@ -68,20 +70,20 @@ export function useChatSearchResults(props: {
       });
     return () => controller.abort();
   }, [props.spaceId, parsed.words, attempt]);
-  const { whereSaid } = props;
+  const { whereSaid, blocked } = props;
   const messages = useMemo(() => {
     if (found.status !== "done") return [];
-    const kept = found.messages.filter(
+    const kept = withoutBlocked(found.messages, blocked).filter(
       (message) =>
         (!parsed.from || message.sender_name.toLowerCase().includes(parsed.from)) &&
-        (!parsed.into || whereSaid(message).name.toLowerCase().includes(parsed.into)),
+        (!parsed.into || whereSaid(message).toLowerCase().includes(parsed.into)),
     );
     return [...kept].sort((left, right) =>
       newestFirst
         ? right.created_at.localeCompare(left.created_at)
         : left.created_at.localeCompare(right.created_at),
     );
-  }, [found, newestFirst, parsed, whereSaid]);
+  }, [found, newestFirst, parsed, whereSaid, blocked]);
   const terms = useMemo(
     () => parsed.words.toLowerCase().split(/\s+/).filter(Boolean),
     [parsed.words],
@@ -89,47 +91,17 @@ export function useChatSearchResults(props: {
   const avatars = useMemberAvatarUrls(props.spaceId, messages);
   const outlines = useMemberOutlines(props.spaceId, messages);
   const header = (
-    <FramedBar
-      start={
-        <Text
-          as="h2"
-          size="control"
-          weight="semibold"
-          tone="bright"
-          role="status"
-          className="min-w-0 flex-1"
-        >
-          {found.status === "done"
-            ? `${messages.length} ${messages.length === 1 ? "result" : "results"}`
-            : "Search results"}
-        </Text>
-      }
-    >
-      {found.status === "done" && messages.length > 1 ? (
-        <IconButton
-          label={newestFirst ? "Newest first" : "Oldest first"}
-          onClick={() => setNewestFirst((current) => !current)}
-        >
-          {newestFirst ? <ArrowDownWideNarrow /> : <ArrowUpNarrowWide />}
-        </IconButton>
-      ) : null}
-      {props.onClose ? (
-        <IconButton label="Close search" onClick={props.onClose}>
-          <X />
-        </IconButton>
-      ) : null}
-    </FramedBar>
+    <ChatSearchHeader
+      count={found.status === "done" ? messages.length : undefined}
+      newestFirst={newestFirst}
+      onToggleOrder={() => setNewestFirst((current) => !current)}
+      onClose={props.onClose}
+    />
   );
   const content = (
     <section aria-label="Search results" className="flex min-h-0 flex-1 flex-col">
       {found.status === "loading" ? (
-        <SkeletonList
-          label="Search results"
-          rows={5}
-          lines={2}
-          leading="avatar-lg"
-          className="px-2 pt-2"
-        />
+        <PaneLoading label="Search results" inline />
       ) : found.status === "failed" ? (
         <ErrorState
           inline
@@ -147,24 +119,16 @@ export function useChatSearchResults(props: {
           {messages.map((message, index) => {
             const where = whereSaid(message);
             const previous = messages[index - 1];
-            const newChannel = !previous || whereSaid(previous).name !== where.name;
+            const newChannel = !previous || whereSaid(previous) !== where;
             return (
               <Fragment key={message.id}>
                 {newChannel ? (
                   <div className="flex h-8 items-center gap-1.5 px-4 pt-3">
-                    {where.direct ? (
-                      <ChatAvatar
-                        id={message.conversation_id ?? where.name}
-                        name={where.name}
-                        size="xs"
-                      />
-                    ) : (
-                      <Text bare tone="muted">
-                        <Hash aria-hidden="true" />
-                      </Text>
-                    )}
+                    <Text bare tone="muted">
+                      <Hash aria-hidden="true" />
+                    </Text>
                     <Text size="meta" weight="semibold" tone="muted" className="min-w-0">
-                      {where.name}
+                      {where}
                     </Text>
                   </div>
                 ) : null}
@@ -216,7 +180,48 @@ export function useChatSearchResults(props: {
   return { header, content };
 }
 
-function Highlighted(props: { text: string; terms: string[] }) {
+export function ChatSearchHeader(props: {
+  count?: number;
+  newestFirst: boolean;
+  onToggleOrder(): void;
+  onClose?(): void;
+}) {
+  const { count } = props;
+  return (
+    <FramedBar
+      start={
+        <Text
+          as="h2"
+          size="control"
+          weight="semibold"
+          tone="bright"
+          role="status"
+          className="min-w-0 flex-1"
+        >
+          {count === undefined
+            ? "Search results"
+            : `${count} ${count === 1 ? "result" : "results"}`}
+        </Text>
+      }
+    >
+      {count !== undefined && count > 1 ? (
+        <IconButton
+          label={props.newestFirst ? "Newest first" : "Oldest first"}
+          onClick={props.onToggleOrder}
+        >
+          {props.newestFirst ? <ArrowDownWideNarrow /> : <ArrowUpNarrowWide />}
+        </IconButton>
+      ) : null}
+      {props.onClose ? (
+        <IconButton label="Close search" onClick={props.onClose}>
+          <X />
+        </IconButton>
+      ) : null}
+    </FramedBar>
+  );
+}
+
+export function Highlighted(props: { text: string; terms: string[] }) {
   if (!props.terms.length) return <>{props.text}</>;
   const pattern = new RegExp(
     `(${props.terms.map((term) => term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})`,

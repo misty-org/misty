@@ -25,7 +25,7 @@ import { rows, settings } from "@/features/agents/tools/run-state/fake_misty_db.
 import { openQuestionSet } from "@/features/agents/tools/run-state/questions";
 import { forgetKnownRunsForTests } from "@/features/agents/tools/run_contexts";
 import { collaborationAPI } from "./api";
-import { admitLocalTurn, supersedeRunQuestions } from "./local_turns";
+import { admitLocalTurn } from "./local_turns";
 import { turnModes } from "./permission_mode";
 import { pendingQuestionSet, useCollaborationStore } from "./store";
 
@@ -73,17 +73,6 @@ it("a typed turn keeps its modes and answers open questions", async () => {
   expect(state).toMatchObject({ mode: "plan", permissionMode: "auto" });
   expect(state.questionSets[0]!.state).toBe("superseded");
   expect(pendingQuestionSet(useCollaborationStore.getState().byConversation.chat)).toBeUndefined();
-});
-
-it("a follow-up answers only its own run's questions", async () => {
-  await open("run");
-  await open("other");
-  await supersedeRunQuestions("me", "chat", "run");
-  const { questionSets } = await readConversationState("me", "chat");
-  expect(Object.fromEntries(questionSets.map((set) => [set.runId, set.state]))).toEqual({
-    run: "superseded",
-    other: "pending",
-  });
 });
 
 it("sends a chat's own Ask or Auto, which only this computer now knows", async () => {

@@ -81,7 +81,7 @@ impl From<ServerError> for String {
 
 enum Outgoing {
     Json(Value),
-    File(std::path::PathBuf, u64),
+    Bytes(Vec<u8>),
 }
 
 pub(crate) struct Answer {
@@ -114,10 +114,6 @@ impl Server {
         })
     }
 
-    pub(crate) fn base(&self) -> &url::Url {
-        &self.base
-    }
-
     pub(crate) fn account(&self) -> &str {
         &self.account
     }
@@ -144,22 +140,6 @@ impl Server {
         body: Option<Value>,
     ) -> Result<Answer, ServerError> {
         self.request_with(method, path, body.map(Outgoing::Json)).await
-    }
-
-    pub(crate) async fn put_own_file(&self, path: &str, file: &Path) -> Result<(), ServerError> {
-        let length = file_access::fs::metadata(file).map_err(io_error)?.len();
-        let answer = self
-            .request_with(
-                Method::PUT,
-                path,
-                Some(Outgoing::File(file.to_path_buf(), length)),
-            )
-            .await?;
-        if (200..300).contains(&answer.status) {
-            Ok(())
-        } else {
-            Err(ServerError::of_answer(answer.status, &answer.body))
-        }
     }
 
     async fn request_with(
@@ -199,15 +179,10 @@ impl Server {
                         .header(CONTENT_TYPE, "application/json")
                         .body(body.to_string());
                 }
-                Some(Outgoing::File(file, length)) => {
+                Some(Outgoing::Bytes(bytes)) => {
                     builder = builder
                         .header(CONTENT_TYPE, "application/octet-stream")
-                        .header(CONTENT_LENGTH, length.to_string())
-                        .body(reqwest::Body::wrap_stream(file_stream(
-                            file.clone(),
-                            0,
-                            *length,
-                        )));
+                        .body(bytes.clone());
                 }
                 None => {}
             }
@@ -281,6 +256,60 @@ impl Server {
         } else {
             Err(ServerError::of_answer(answer.status, &answer.body))
         }
+    }
+
+    pub(crate) async fn put_bytes(&self, path: &str, bytes: Vec<u8>) -> Result<(), ServerError> {
+        let answer = self
+            .request_with(Method::PUT, path, Some(Outgoing::Bytes(bytes)))
+            .await?;
+        if (200..300).contains(&answer.status) {
+            Ok(())
+        } else {
+            Err(ServerError::of_answer(answer.status, &answer.body))
+        }
+    }
+
+    pub(crate) async fn get_bytes(&self, path: &str, most: usize) -> Result<Vec<u8>, ServerError> {
+        let answer = self.request(Method::GET, path, None).await?;
+        if (200..300).contains(&answer.status) {
+            if answer.body.len() > most {
+                return Err(too_big());
+            }
+            return Ok(answer.body);
+        }
+        if !(300..400).contains(&answer.status) {
+            return Err(ServerError::of_answer(answer.status, &answer.body));
+        }
+        let location = answer.location.ok_or_else(|| {
+            ServerError::new(answer.status, "bad_answer", "The server sent no address.")
+        })?;
+        let url = self
+            .url_or_absolute(&location)
+            .ok_or_else(|| ServerError::new(0, "bad_target", "A bad download address."))?;
+        let response = self
+            .transfer
+            .get(url)
+            .send()
+            .await
+            .map_err(|_| ServerError::offline())?;
+        let status = response.status().as_u16();
+        if !(200..300).contains(&status) {
+            return Err(ServerError::new(
+                status,
+                "download_failed",
+                "The download didn't go through.",
+            ));
+        }
+        let mut stream = response.bytes_stream();
+        let mut body = Vec::new();
+        while let Some(chunk) = stream.next().await {
+            let chunk = chunk.map_err(|_| ServerError::offline())?;
+            if body.len() + chunk.len() > most {
+                return Err(too_big());
+            }
+            body.extend_from_slice(&chunk);
+        }
+        Ok(body)
     }
 
     pub(crate) async fn put_file(

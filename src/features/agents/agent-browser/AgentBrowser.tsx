@@ -1,26 +1,41 @@
 import { invoke } from "@tauri-apps/api/core";
-import { Globe, Hand, MousePointerClick, PictureInPicture2, ScrollText } from "lucide-react";
+import {
+  Globe,
+  Hand,
+  MoreHorizontal,
+  PictureInPicture2,
+  Plus,
+  ScrollText,
+} from "lucide-react";
 import { useState } from "react";
 import { aiSurfaceAPI } from "@/features/agents/runs/invocations/api";
 import { BrowserNavigationButtons } from "@/features/browser";
-import { Button, IconButton, Input, notify, SidePanelHeader } from "@misty/ui";
+import {
+  Button,
+  DropdownMenu,
+  DropdownMenuContent,
+  EmptyState,
+  FramedBar,
+  IconButton,
+  Input,
+  MenuItem,
+  MenuTrigger,
+  notify,
+} from "@misty/ui";
 import { AgentBrowserStage } from "./AgentBrowserStage";
-import { AgentBrowserTabs } from "./AgentBrowserTabs";
+import { newBrowserPage } from "./AgentBrowserTabs";
 import { AgentViewSwitcher } from "./AgentViewSwitcher";
 import { browserAddress } from "@/features/agents/context-panel/browser_address";
 import { hostAddress } from "./host_address";
-import { navigateShownTab } from "@/features/agents/tabs/agent_person_tabs";
+import { navigateShownTab, toggleChatBrowser } from "@/features/agents/tabs/agent_person_tabs";
 import { agentTab } from "@/features/agents/tabs/agent_tabs";
 import { detachAgentBrowser, useAgentBrowser } from "./agent_browser_store";
-import { ErrorNotice } from "@/features/agents/conversations/ErrorNotice";
 import { BrowserLog } from "@/features/agents/browser-log/BrowserLog";
 import {
   closeBrowserLog,
   openBrowserLog,
   useBrowserLog,
 } from "@/features/agents/browser-log/browser_log_store";
-import { PickedElementCard } from "./PickedElementCard";
-import { useElementPick } from "./use_element_pick";
 
 export function AgentBrowser({ conversationId }: { conversationId?: string }) {
   const chat = useAgentBrowser((state) =>
@@ -30,7 +45,6 @@ export function AgentBrowser({ conversationId }: { conversationId?: string }) {
   const [heldRun, setHeldRun] = useState<string>();
   const view = chat?.views.find((item) => item.id === chat.shownView) ?? chat?.views[0];
   const shown = view ? tabs[view.shownScope] : undefined;
-  const elementPick = useElementPick(shown?.viewId ?? "", shown?.url, Boolean(shown?.loading));
   const log = useBrowserLog((state) => (conversationId ? state.chats[conversationId] : undefined));
   if (log && conversationId) {
     return (
@@ -49,7 +63,17 @@ export function AgentBrowser({ conversationId }: { conversationId?: string }) {
       </section>
     );
   }
-  if (!chat?.expanded || chat.hidden || !view) return null;
+  if (!chat?.expanded || chat.hidden || !view)
+    return (
+      <EmptyState
+        title="The pages the agent opens show here"
+        action={
+          conversationId
+            ? { label: "New tab", onClick: () => toggleChatBrowser(conversationId) }
+            : undefined
+        }
+      />
+    );
   const runId = agentTab(view.shownScope)?.runId;
   const working = view.status === "working";
   const takenOver = working && Boolean(runId) && heldRun === runId;
@@ -87,16 +111,6 @@ export function AgentBrowser({ conversationId }: { conversationId?: string }) {
   );
   const hands = (
     <>
-      {elementPick.local && (
-        <IconButton
-          label={elementPick.picking ? "Cancel picking" : "Pick an element"}
-          aria-pressed={elementPick.picking}
-          disabled={locked}
-          onClick={elementPick.toggle}
-        >
-          <MousePointerClick />
-        </IconButton>
-      )}
       {working && runId && !takenOver && (
         <IconButton label="Take over" onClick={() => void hold(true)}>
           <Hand />
@@ -106,11 +120,6 @@ export function AgentBrowser({ conversationId }: { conversationId?: string }) {
         <Button variant="primary" onClick={() => void hold(false)}>
           Resume
         </Button>
-      )}
-      {runId && (
-        <IconButton label="Browser log" onClick={() => openBrowserLog(chat.conversationId, runId)}>
-          <ScrollText />
-        </IconButton>
       )}
     </>
   );
@@ -124,42 +133,53 @@ export function AgentBrowser({ conversationId }: { conversationId?: string }) {
     />
   );
   const foot = (
-    <IconButton label="Shrink to a picture" onClick={() => detachAgentBrowser(chat.conversationId)}>
-      <PictureInPicture2 />
-    </IconButton>
+    <DropdownMenu>
+      <MenuTrigger iconOnly icon={MoreHorizontal} label="More browser actions" />
+      <DropdownMenuContent align="end">
+        <MenuItem
+          icon={Plus}
+          label="New tab"
+          onSelect={() => newBrowserPage(chat.conversationId, view)}
+        />
+        {runId ? (
+          <MenuItem
+            icon={ScrollText}
+            label="Browser log"
+            onSelect={() => openBrowserLog(chat.conversationId, runId)}
+          />
+        ) : null}
+        <MenuItem
+          icon={PictureInPicture2}
+          label="Shrink to a picture"
+          onSelect={() => detachAgentBrowser(chat.conversationId)}
+        />
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
   return (
     <section
-      className="flex min-h-0 min-w-0 flex-1 flex-col gap-1.5 p-1.5 [--shell-tab-height:calc(var(--spacing)*7.5)] [--window-chrome-left:0px]"
+      className="flex min-h-0 min-w-0 flex-1 flex-col [--shell-tab-height:calc(var(--spacing)*7.5)] [--window-chrome-left:0px]"
       aria-label="Agent browser"
     >
       <AgentViewSwitcher chat={chat} />
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-2">
-        <SidePanelHeader>
-          <AgentBrowserTabs conversationId={chat.conversationId} view={view} />
-        </SidePanelHeader>
-        <div className="flex min-w-0 shrink-0 items-center gap-1">
-          {head}
-          {address}
-          {hands}
-          {foot}
-        </div>
-        <AgentBrowserStage
-          scopeId={view.shownScope}
-          locked={locked}
-          picture={view.picture}
-          runId={runId}
-        />
-        {elementPick.pick ? (
-          <PickedElementCard
-            pick={elementPick.pick}
-            sent={elementPick.sent}
-            onSend={elementPick.send}
-            onClear={elementPick.clear}
-          />
-        ) : null}
-        <ErrorNotice message={elementPick.error} onDismiss={elementPick.dismissError} />
-      </div>
+      <FramedBar
+        size="tools"
+        start={
+          <>
+            {head}
+            {address}
+          </>
+        }
+      >
+        {hands}
+        {foot}
+      </FramedBar>
+      <AgentBrowserStage
+        scopeId={view.shownScope}
+        locked={locked}
+        picture={view.picture}
+        runId={runId}
+      />
     </section>
   );
 }

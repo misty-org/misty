@@ -15,7 +15,7 @@ findutils = "0.11"
 flate2 = "1"
 sed = { version = "0.3", default-features = false }
 tar = "0.4"
-tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros", "process", "io-util", "time", "sync", "fs"] }
+tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros", "process", "io-util", "time", "sync", "fs", "signal"] }
 uu_grep = "0.2"
 uucore = "0.12"
 uucore_for_grep = { package = "uucore", version = "0.10" }

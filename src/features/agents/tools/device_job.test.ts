@@ -2,9 +2,6 @@ import { expect, it, vi } from "vitest";
 import { browserToolConfig } from "./device_job";
 import type { RunEntry } from "./run_contexts";
 
-vi.mock("@/features/agents/runs/invocations/local_ai_settings", () => ({
-  readAgentSettings: vi.fn(),
-}));
 vi.mock("@/features/agents/runs/jobs/worker_execute", () => ({}));
 
 const entry = (over: Partial<RunEntry> = {}) => ({ agentId: "agent", ...over }) as RunEntry;

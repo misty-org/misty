@@ -61,11 +61,11 @@ describe("AgentBrowserStage", () => {
     expect(m.setShown).toHaveBeenLastCalledWith(undefined);
   });
 
-  it("asks for a URL in a blank tab the person opened", () => {
+  it("leaves a blank tab the person opened empty, without waking it", () => {
     m.tabs.set("s1", { byPerson: true });
     seedTab("", "");
-    render(<AgentBrowserStage scopeId="s1" locked={false} />);
-    expect(screen.getByText("Open a URL for the agent to use")).toBeTruthy();
+    const { container } = render(<AgentBrowserStage scopeId="s1" locked={false} />);
+    expect(container.querySelector("[data-browser-page-host]")?.textContent).toBe("");
     expect(m.wake).not.toHaveBeenCalled();
   });
 

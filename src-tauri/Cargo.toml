@@ -23,14 +23,11 @@ members = [
     "features/engine_config",
     "features/file_access",
     "features/file_ops",
-    "features/jobs",
     "features/web_api",
-    "features/misty_node",
     "features/permissions",
     "features/readers",
     "features/sandbox",
     "features/settings",
-    "features/sources",
     "features/sync/browser_data",
     "features/voice/capture",
 ]
@@ -90,19 +87,17 @@ engine_config = { path = "features/engine_config" }
 database = { path = "features/database" }
 settings = { path = "features/settings" }
 permissions = { path = "features/permissions" }
-jobs = { path = "features/jobs" }
 file_ops = { path = "features/file_ops" }
-sources = { path = "features/sources" }
-# TypeScript types for Files' operations, made from the Rust types at test time (MIT).
-ts-rs = { version = "10", features = ["no-serde-warnings"] }
 documents = { path = "features/documents" }
 libc = "0.2"
 rand = "0.10"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha2 = "0.10"
-# Files' duplicate finder hashes candidates with BLAKE3 (CC0-1.0 or Apache-2.0).
+# Content hashes of the files agents read and write, with BLAKE3 (CC0-1.0 or Apache-2.0).
 blake3 = "1"
+# Content-defined chunking of a thread's working folder for its sync (MIT).
+fastcdc = "5"
 tempfile = "3"
 tauri = { version = "2", features = ["protocol-asset", "macos-private-api", "tray-icon", "image-png", "unstable"] }
 tauri-plugin-dialog = "2"
@@ -138,9 +133,7 @@ tls_codec = { version = "0.4", features = ["derive", "serde", "mls"] }
 # The recovery key: its 24 words (BIP-39, CC0-1.0) and sealed boxes to its public half (RustCrypto crypto_box, MIT/Apache-2.0).
 bip39 = "2"
 crypto_box = { version = "0.9", features = ["seal"] }
-# Devices: the control channel socket.
 futures-util = { version = "0.3", features = ["sink"] }
-tokio-tungstenite = { version = "0.30", default-features = false, features = ["connect", "rustls-tls-native-roots"] }
 zstd = { version = "0.13", default-features = false }
 tauri-plugin-keystore = { path = "features/credential_store/keystore_plugin" }
 tauri-plugin-deep-link = "2"
@@ -154,16 +147,10 @@ toml_edit = "0.25"
 serde_yaml = "0.9"
 sysinfo = "0.36.1"
 which = "7"
-flate2 = "1"
 tar = "0.4"
 zip = { version = "4", default-features = false, features = ["deflate"] }
-# Files (features/files): a names-only search index of the home folder, typo-tolerant (MIT), the
-# live refresh of open folders (CC0-1.0) and walking a folder for its size and duplicates
-# (MIT/Unlicense), as Kura used them.
-tantivy = { version = "0.26.2", default-features = false, features = ["mmap", "lz4-compression", "columnar-zstd-compression"] }
+# Following Antigravity's subagent folders as they change (CC0-1.0).
 notify = { version = "6", default-features = false, features = ["macos_fsevent"] }
-walkdir = "2.5"
-yrs = "0.21"
 
 [target.'cfg(any(target_os = "macos", windows))'.dependencies]
 # Confined helpers: Seatbelt on macOS, an AppContainer and Job object on Windows.
@@ -176,7 +163,6 @@ xcap = "0.9"
 enigo = "0.6"
 tauri-plugin-single-instance = { version = "2.4.3", features = ["deep-link"] }
 tauri-plugin-updater = "2.10.1"
-drag = "2.1.1"
 
 [target.'cfg(not(target_os = "macos"))'.dependencies]
 # Run notices on Windows; macOS uses mac-notification-sys.
@@ -204,15 +190,7 @@ objc2-core-image = "0.3.2"
 objc2-core-media = "0.3.2"
 objc2-core-video = "0.3.2"
 objc2-core-foundation = "0.3.2"
-# Files' thumbnails, made by the system's own image reader (features/files/system_thumbnail.rs).
-objc2-image-io = "0.3.2"
-# Thumbnails of videos, PDFs and documents, from Quick Look (features/files/quick_look_thumbnail.rs).
-objc2-quick-look-thumbnailing = "0.3.2"
-# Frames across a video for its scrub sheet (features/files/video_frames.rs).
-objc2-av-foundation = { version = "0.3.2", features = ["objc2-core-media", "objc2-core-graphics"] }
 objc2-application-services = "0.3.2"
-# Files' one stream of file events, resumable from an event id (features/files/fs_events.rs).
-objc2-core-services = { version = "0.3.2", default-features = false, features = ["std", "FSEvents", "dispatch2"] }
 
 [target.'cfg(windows)'.dependencies]
 # The engine layer reads the live User/Machine PATH from the registry (MIT).
@@ -223,7 +201,7 @@ dunce = "1"
 webview2-com = "0.39"
 windows = { version = "0.62", features = ["ApplicationModel_DataTransfer", "Foundation", "Foundation_Collections", "Storage", "Storage_Streams", "Graphics", "Graphics_Capture", "Graphics_DirectX", "Graphics_DirectX_Direct3D11", "Win32_Foundation", "Win32_Graphics_Direct3D", "Win32_Graphics_Direct3D11", "Win32_Graphics_Dxgi", "Win32_Graphics_Dxgi_Common", "Win32_Graphics_Gdi", "Win32_Media_MediaFoundation", "Win32_Security", "Win32_Security_Cryptography", "Win32_Storage_FileSystem", "Win32_System_Com", "Win32_System_Console", "Win32_System_Com_StructuredStorage", "Win32_System_JobObjects", "Win32_System_Ole", "Win32_System_Threading", "Win32_System_Variant", "Win32_System_WinRT", "Win32_System_WinRT_Direct3D11", "Win32_System_WinRT_Graphics_Capture", "Win32_UI_Accessibility", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
 windows-collections = "0.3"
-windows-sys = { version = "0.59", features = ["Wdk_Storage_FileSystem", "Win32_Devices_DeviceAndDriverInstallation", "Win32_Foundation", "Win32_Graphics_Dwm", "Win32_Graphics_Gdi", "Win32_NetworkManagement_WNet", "Win32_Security", "Win32_Security_Isolation", "Win32_Storage_FileSystem", "Win32_System_Com", "Win32_System_DataExchange", "Win32_System_Diagnostics_Debug", "Win32_System_Diagnostics_ToolHelp", "Win32_System_IO", "Win32_System_Ioctl", "Win32_System_JobObjects", "Win32_System_LibraryLoader", "Win32_System_Memory", "Win32_System_Power", "Win32_System_Registry", "Win32_System_SystemInformation", "Win32_System_SystemServices", "Win32_System_Threading", "Win32_System_WindowsProgramming", "Win32_UI_Accessibility", "Win32_UI_HiDpi", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
+windows-sys = { version = "0.59", features = ["Wdk_Storage_FileSystem", "Win32_Devices_DeviceAndDriverInstallation", "Win32_Foundation", "Win32_Graphics_Dwm", "Win32_Graphics_Gdi", "Win32_NetworkManagement_WNet", "Win32_Security", "Win32_Security_Isolation", "Win32_Storage_FileSystem", "Win32_System_Com", "Win32_System_Console", "Win32_System_DataExchange", "Win32_System_Diagnostics_Debug", "Win32_System_Diagnostics_ToolHelp", "Win32_System_IO", "Win32_System_Ioctl", "Win32_System_JobObjects", "Win32_System_LibraryLoader", "Win32_System_Memory", "Win32_System_Power", "Win32_System_Registry", "Win32_System_SystemInformation", "Win32_System_SystemServices", "Win32_System_Threading", "Win32_System_WindowsProgramming", "Win32_UI_Accessibility", "Win32_UI_HiDpi", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
 
 [features]
 custom-protocol = ["tauri/custom-protocol"]
@@ -239,10 +217,9 @@ incremental = true
 [profile.dev.package."*"]
 debug = false
 
-# Files' thumbnails decode every picture in a folder. Unoptimized, one retina
-# screenshot takes about 2s instead of 25ms, and those requests hold up the
-# preview of the file the person picks. The image codecs build optimized in
-# dev too; they are built once and never stepped into.
+# Unoptimized, decoding one retina screenshot takes about 2s instead of 25ms.
+# The image codecs build optimized in dev too; they are built once and never
+# stepped into.
 [profile.dev.package.image]
 opt-level = 3
 [profile.dev.package.png]
@@ -316,24 +293,6 @@ strip = "symbols"
 [profile.release.build-override]
 strip = false
 
-[profile.release.package.tantivy]
-opt-level = 3
-[profile.release.package.tantivy-bitpacker]
-opt-level = 3
-[profile.release.package.tantivy-columnar]
-opt-level = 3
-[profile.release.package.tantivy-common]
-opt-level = 3
-[profile.release.package.tantivy-fst]
-opt-level = 3
-[profile.release.package.tantivy-sstable]
-opt-level = 3
-[profile.release.package.tantivy-stacker]
-opt-level = 3
-[profile.release.package.bitpacking]
-opt-level = 3
-[profile.release.package.lz4_flex]
-opt-level = 3
 [profile.release.package.zstd]
 opt-level = 3
 [profile.release.package.zstd-safe]
@@ -385,6 +344,7 @@ opt-level = 3
 
 [dev-dependencies]
 ctor = "0.8"
+flate2 = "1"
 # The engine layer's tests drive commands on Tauri's mock runtime and pause tokio's clock.
 tauri = { version = "2", features = ["test"] }
 tokio = { version = "1", features = ["test-util"] }

@@ -149,78 +149,7 @@ fn a_turn_without_both_snapshots_or_with_no_change_records_nothing() {
 }
 
 #[test]
-fn rewinding_and_forwarding_put_the_files_back() {
-    let dir = tempfile::tempdir().unwrap();
-    let folder = dir.path().join("work");
-    std::fs::create_dir_all(&folder).unwrap();
-    std::fs::write(folder.join("edited.txt"), "new").unwrap();
-    std::fs::create_dir_all(folder.join("src")).unwrap();
-    std::fs::write(folder.join("src/new.txt"), "hi").unwrap();
-
-    let turn_dir = dir.path().join("turn");
-    keep(&turn_dir.join(BEFORE), "edited.txt", b"old").unwrap();
-    keep(&turn_dir.join(AFTER), "edited.txt", b"new").unwrap();
-    keep(&turn_dir.join(BEFORE), "gone/deep.txt", b"bye").unwrap();
-    keep(&turn_dir.join(AFTER), "src/new.txt", b"hi").unwrap();
-    assert!(keep(&turn_dir, "../out.txt", b"x").is_err());
-    let record = TurnRecord {
-        folder: folder.to_string_lossy().into_owned(),
-        files: vec![
-            FileRecord {
-                path: "edited.txt".into(),
-                before: true,
-                after: true,
-            },
-            FileRecord {
-                path: "gone/deep.txt".into(),
-                before: true,
-                after: false,
-            },
-            FileRecord {
-                path: "src/new.txt".into(),
-                before: false,
-                after: true,
-            },
-            FileRecord {
-                path: "../outside.txt".into(),
-                before: false,
-                after: false,
-            },
-        ],
-        ..TurnRecord::default()
-    };
-
-    put_files(&turn_dir, &record, false).unwrap();
-    assert_eq!(
-        std::fs::read_to_string(folder.join("edited.txt")).unwrap(),
-        "old"
-    );
-    assert_eq!(
-        std::fs::read_to_string(folder.join("gone/deep.txt")).unwrap(),
-        "bye"
-    );
-    assert!(!folder.join("src/new.txt").exists());
-
-    put_files(&turn_dir, &record, true).unwrap();
-    assert_eq!(
-        std::fs::read_to_string(folder.join("edited.txt")).unwrap(),
-        "new"
-    );
-    assert!(!folder.join("gone/deep.txt").exists());
-    assert_eq!(
-        std::fs::read_to_string(folder.join("src/new.txt")).unwrap(),
-        "hi"
-    );
-
-    let nothing = TurnRecord {
-        folder: "/nowhere/at/all".into(),
-        ..TurnRecord::default()
-    };
-    put_files(&turn_dir, &nothing, false).unwrap();
-}
-
-#[test]
-fn the_turn_list_shows_each_turns_files_and_artifacts() {
+fn a_thread_belongs_to_the_account_that_ran_its_turns() {
     let dir = tempfile::tempdir().unwrap();
     write_json(
         &dir.path().join(STATE),
@@ -265,25 +194,9 @@ fn the_turn_list_shows_each_turns_files_and_artifacts() {
         },
     );
 
-    let listed = turns_of(dir.path());
-    assert_eq!(listed.current, 1);
-    assert_eq!(listed.turns.len(), 2);
-    assert_eq!(listed.turns[0].run_id, "run-1");
-    assert_eq!(listed.turns[0].files, ["a.txt"]);
-    assert_eq!(listed.turns[0].artifacts, 1);
-    assert_eq!(listed.turns[1].artifacts, 0);
-
     assert!(owned_by(dir.path(), "ana", 2));
     assert!(!owned_by(dir.path(), "lee", 2));
     assert!(owned_by(dir.path(), "lee", 0));
-}
-
-#[test]
-fn a_fresh_thread_has_no_turns() {
-    let dir = tempfile::tempdir().unwrap();
-    let listed = turns_of(dir.path());
-    assert_eq!(listed.current, 0);
-    assert!(listed.turns.is_empty());
 }
 
 #[tokio::test]

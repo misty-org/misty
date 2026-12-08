@@ -95,15 +95,12 @@ pub async fn chat_media_save(
     if bytes.len() > MAX_MEDIA_BYTES {
         return Err("That file is larger than Misty moves (2 GB).".into());
     }
-    let account = header(&request, "x-account")?;
     let conversation = header(&request, "x-conversation")?;
     let name = safe_name(&header(&request, "x-file-name")?);
     let bytes = bytes.clone();
     let db = state.environment.store();
     blocking(move || {
-        let folder = chat_folder::current(&db, &account, &conversation)
-            .ok_or("This chat has no folder on this computer yet.")?
-            .join("media");
+        let folder = chat_folder::working_folder(&db, &conversation)?.join("media");
         file_access::fs::create_dir_all(&folder).map_err(|error| error.to_string())?;
         let path = free_path(&folder, &name);
         if !inside(folder.parent().unwrap_or(&folder), &folder) {
@@ -119,14 +116,13 @@ pub async fn chat_media_save(
 pub async fn chat_media_load<R: tauri::Runtime>(
     webview: tauri::Webview<R>,
     state: State<'_, MistyRuntime>,
-    account: String,
     conversation: String,
     path: String,
 ) -> Result<tauri::ipc::Response, String> {
     person_window(&webview)?;
     let db = state.environment.store();
     let bytes = blocking(move || {
-        let folder = chat_folder::current(&db, &account, &conversation)
+        let folder = chat_folder::current(&db, &conversation)
             .ok_or("This chat has no folder on this computer yet.")?;
         let path = PathBuf::from(&path);
         let path = if path.is_absolute() {

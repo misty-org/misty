@@ -2,6 +2,8 @@ import { Search } from "lucide-react";
 import { useEffect, useMemo } from "react";
 import { useAuth } from "@/features/account";
 import {
+  agentThreadPath,
+  placeChatsWithoutSpace,
   useAgentAccountId,
   useChatSectionsStore,
   useMistyStore,
@@ -9,7 +11,6 @@ import {
 } from "@/features/agents";
 import { dockLeaves, useWorkspaceStore, type WorkspaceView } from "@/features/app-windows";
 import {
-  friendsRoute,
   joinVoiceChannel,
   useActiveVoiceChannel,
   useCallSpeaking,
@@ -18,7 +19,7 @@ import {
 import { personInitials } from "@/shared/lib/person_initials";
 import { avatarOutline } from "@/shared/lib/avatar_decoration";
 import { noticesMuted, useMessageNotices } from "@/shared/lib/message_notices";
-import type { Space } from "@/features/spaces";
+import type { Space, SpaceConversation } from "@/features/spaces";
 import {
   ChannelRowMenu,
   conversationName,
@@ -39,15 +40,14 @@ import {
   Avatar,
   AvatarFallback,
   CountMark,
-  EmptyState,
   ErrorState,
   NavRow,
   NavRowLabel,
-  Skeleton,
+  PaneLoading,
   spaceIcons,
   VoiceFaces,
 } from "@misty/ui";
-import { PersonalSections } from "./PersonalSections";
+import { SidebarAgentChannel, type SidebarAgentPlace } from "./SidebarAgentChannel";
 import { SidebarPlaces } from "./SidebarPlaces";
 import {
   SpacePictureMark,
@@ -55,11 +55,8 @@ import {
   SpaceSwitcher,
   useOtherSpacesMark,
 } from "./SpaceSwitcher";
-import { usePlace, useSharedSpaces } from "./place_store";
-import { JoinWithLink } from "./JoinWithLink";
 import { SpaceInvitations } from "./SpaceInvitations";
 import { SidebarRow as Row } from "./SidebarRow";
-import { useShortcutHandler } from "@/features/shortcuts";
 import { chatSectionClass, markSlotClass } from "./styles";
 import { useSearchDialog } from "./search/search_store";
 import { openWorkspaceRoute } from "./space_navigation";
@@ -74,35 +71,6 @@ export function useFocusedRoute(): string {
     );
     return pane?.views.find((view) => view.id === pane.activeViewId)?.route ?? "";
   });
-}
-
-export function useTabbedAgents(): string[] {
-  const joined = useWorkspaceStore((state) => {
-    const ids = new Set<string>();
-    for (const leaf of dockLeaves(state.layout.root))
-      for (const view of leaf.views) {
-        const [path, query = ""] = (view.route ?? "").split("?");
-        if (path !== "/agents") continue;
-        const params = new URLSearchParams(query);
-        const agent = params.get("view") ? null : params.get("agent");
-        if (agent) ids.add(agent);
-      }
-    return [...ids].sort().join(",");
-  });
-  return useMemo(() => (joined ? joined.split(",") : []), [joined]);
-}
-
-function RowSkeletons({ count }: { count: number }) {
-  return (
-    <>
-      {Array.from({ length: count }, (_, index) => (
-        <NavRow key={index} still aria-hidden="true">
-          <Skeleton className="size-4 rounded-md" />
-          <Skeleton className="h-3 w-28" />
-        </NavRow>
-      ))}
-    </>
-  );
 }
 
 function SpaceSections({
@@ -124,8 +92,14 @@ function SpaceSections({
   const inChat = path.includes("/social/misty");
   const openConversation = inChat ? new URLSearchParams(query).get("conversation") : null;
   const open = (target: string) => openWorkspaceRoute(target, onOpen);
-  const openCreated = (created: { id: string; voice?: boolean }) =>
-    open(created.voice ? voicePath(space.id, created.id) : conversationPath(space.id, created));
+  const openCreated = (created: SpaceConversation) =>
+    open(
+      created.kind === "voice"
+        ? voicePath(space.id, created.id)
+        : created.kind === "agent"
+          ? agentThreadPath(space.id, created.id)
+          : conversationPath(space.id, created),
+    );
   const notices = useMessageNotices((state) => state.value);
   const everyoneMuted = noticesMuted(notices, space.id, "");
   const everyoneCount = useSpaceEveryoneUnread(space.id);
@@ -136,6 +110,37 @@ function SpaceSections({
   const activeVoice = useActiveVoiceChannel();
   const speaking = useCallSpeaking();
   const members = useSpacesStore((state) => state.membersBySpace[space.id]);
+  const agents = usePersonalAgentsStore((state) => state.agents);
+  const agentPlace: SidebarAgentPlace = {
+    conversation: openConversation,
+    thread: inChat ? new URLSearchParams(query).get("thread") : null,
+  };
+
+  const agentRow = (conversation: SpaceConversation) => {
+    const here = openConversation === conversation.id;
+    return (
+      <SidebarAgentChannel
+        key={conversation.id}
+        spaceId={space.id}
+        conversation={conversation}
+        agent={agents.find(
+          (agent) => agent.id === conversation.agent_id && agent.space_id === space.id,
+        )}
+        here={agentPlace}
+        menu={(row) => (
+          <ChannelRowMenu
+            spaceId={space.id}
+            conversation={conversation}
+            onDeleted={() => (here ? open(spaceChatPath(space.id)) : undefined)}
+          >
+            {row}
+          </ChannelRowMenu>
+        )}
+        onOpen={(threadId) => open(agentThreadPath(space.id, conversation.id, threadId))}
+        onOpenClosed={() => open(conversationPath(space.id, conversation))}
+      />
+    );
+  };
 
   const voiceRow = (conversation: (typeof conversations)[number]) => {
     const here = activeVoice?.spaceId === space.id && activeVoice.channelId === conversation.id;
@@ -184,7 +189,8 @@ function SpaceSections({
   };
 
   const conversationRow = (conversation: (typeof conversations)[number]) => {
-    if (conversation.voice) return voiceRow(conversation);
+    if (conversation.kind === "voice") return voiceRow(conversation);
+    if (conversation.kind === "agent") return agentRow(conversation);
     const muted = noticesMuted(notices, space.id, conversation.id);
     const unread = muted ? 0 : (conversation.unread_count ?? 0);
     const here = openConversation === conversation.id;
@@ -252,7 +258,7 @@ function SpaceSections({
         openConversation,
         activeVoice?.spaceId === space.id ? activeVoice.channelId : null,
       ]}
-      className="flex flex-none flex-col gap-4"
+      className="flex flex-none flex-col gap-2"
       sectionClassName={chatSectionClass}
       slots={(category) => (category.default ? { before: everyoneRow } : {})}
       row={conversationRow}
@@ -261,98 +267,94 @@ function SpaceSections({
   );
 }
 
+function SearchRow() {
+  return (
+    <Row
+      label="Search"
+      icon={<Search aria-hidden="true" />}
+      command="workspace.new_tab"
+      onOpen={() => useSearchDialog.getState().setOpen(true)}
+    />
+  );
+}
+
+function NoSpace({ onOpen }: { onOpen(view: WorkspaceView): void }) {
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      <nav
+        className="mt-3 flex flex-none flex-col gap-0.5"
+        aria-label="Places"
+        data-misty-window-drag-block="true"
+      >
+        <SearchRow />
+        <SidebarPlaces onOpen={onOpen} />
+      </nav>
+      <div className="mt-1.5 flex-none">
+        <SpaceInvitations />
+      </div>
+    </div>
+  );
+}
+
 export function SpaceNavigator({ onOpen }: { onOpen(view: WorkspaceView): void }) {
   const accountId = useAgentAccountId();
   const space = useWindowSpace();
-  const place = usePlace();
-  const sharedSpaces = useSharedSpaces();
-  const allSpaces = useSpacesStore((state) => state.spaces);
+  const hasSpaces = useSpacesStore((state) => state.spaces.length > 0);
+  const ready = useSpacesStore((state) => state.snapshotReady);
   const { sessionExpired } = useAuth();
   const spacesPending = useSpacesStore((state) => !sessionExpired && state.loading && !state.error);
   const route = useFocusedRoute();
   const othersMark = useOtherSpacesMark();
   useEffect(() => {
-    void usePersonalAgentsStore.getState().load(accountId);
     void useChatSectionsStore
       .getState()
       .load(accountId)
       .catch(() => undefined);
     const chats = useMistyStore.getState();
     chats.setAccount(accountId);
-    void chats.loadConversations().catch(() => undefined);
+    void Promise.all([usePersonalAgentsStore.getState().load(accountId), chats.loadConversations()])
+      .then(() => placeChatsWithoutSpace())
+      .catch(() => undefined);
   }, [accountId]);
-  const open = (target: string) => openWorkspaceRoute(target, onOpen);
-  useShortcutHandler("app.open_friends", () => open(friendsRoute), Boolean(space));
 
-  if (place === "spaces" && allSpaces.length > 0 && !sharedSpaces.length)
-    return (
-      <GlobalCreateSpaceDialog>
-        {(create) => (
-          <div className="flex min-h-0 flex-1 flex-col">
-            <div className="mt-1.5 flex flex-none flex-col gap-1.5">
-              <SidebarPlaces onOpen={onOpen} />
-            </div>
-            <div className="mt-1.5 flex-none">
-              <SpaceInvitations />
-            </div>
-            <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2">
-              <EmptyState
-                inline
-                title="No Spaces yet"
-                line="Spaces are where you work with other people."
-                action={{ label: "Create a Space", onClick: create }}
-              />
-              <JoinWithLink />
-            </div>
-          </div>
-        )}
-      </GlobalCreateSpaceDialog>
-    );
+  if (ready && !hasSpaces) return <NoSpace onOpen={onOpen} />;
 
   return (
     <>
-      <div className="mt-1.5 flex flex-none flex-col" data-misty-window-drag-block="true">
+      <div className="mt-3 flex flex-none flex-col" data-misty-window-drag-block="true">
         {space ? (
-          <SpaceSelector
-            space={space}
-            place={place}
-            spaces={place === "spaces" ? <SpaceSwitchItems /> : undefined}
-            pictureMark={place === "spaces" ? <SpacePictureMark mark={othersMark} /> : undefined}
-          />
-        ) : spacesPending ? (
-          <Skeleton className="h-4 w-32" />
+          <GlobalCreateSpaceDialog>
+            {(create) => (
+              <SpaceSelector
+                space={space}
+                spaces={<SpaceSwitchItems onCreate={create} />}
+                pictureMark={<SpacePictureMark mark={othersMark} />}
+              />
+            )}
+          </GlobalCreateSpaceDialog>
         ) : null}
       </div>
       <nav
-        className="mt-1.5 flex flex-none flex-col gap-1.5"
+        className="mt-1.5 flex flex-none flex-col gap-0.5"
         aria-label="Places"
         data-misty-window-drag-block="true"
       >
-        <Row
-          label="Search"
-          icon={<Search aria-hidden="true" />}
-          command="workspace.new_tab"
-          onOpen={() => useSearchDialog.getState().setOpen(true)}
-        />
+        <SearchRow />
         <SidebarPlaces onOpen={onOpen} />
       </nav>
       <nav
-        className="mt-1.5 flex min-h-0 flex-1 flex-col gap-4 overflow-x-hidden overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        className="mt-2 flex min-h-0 flex-1 flex-col gap-2 overflow-x-hidden overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         aria-label="Space conversations"
         data-misty-window-drag-block="true"
       >
-        {!space ? null : place === "personal" ? (
-          <PersonalSections
-            route={route}
-            onOpen={onOpen}
-          />
-        ) : (
+        {space ? (
           <>
             <SpaceInvitations />
             <SpaceSections space={space} route={route} onOpen={onOpen} />
           </>
-        )}
-        {!space && spacesPending ? <RowSkeletons count={6} /> : null}
+        ) : spacesPending ? (
+          <PaneLoading label="Loading Spaces" inline />
+        ) : null}
       </nav>
       <SpaceSwitcher />
     </>

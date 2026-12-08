@@ -91,13 +91,6 @@ impl Engine for AgyEngine {
     fn folder_sandbox(&self) -> bool {
         cfg!(target_os = "macos")
     }
-
-    fn concepts(&self) -> super::concepts::Concepts {
-        super::concepts::Concepts {
-            helpers: super::concepts::Support::Native,
-            ..super::concepts::Concepts::ACP
-        }
-    }
 }
 
 #[cfg(test)]

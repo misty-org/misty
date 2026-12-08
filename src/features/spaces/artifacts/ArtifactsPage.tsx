@@ -16,8 +16,8 @@ import {
   CollectionItems,
   CollectionPage,
   CollectionSearch,
-  CollectionSkeleton,
   CollectionSortMenu,
+  type CollectionSortDirection,
   CollectionViewToggle,
   EmptyState,
   ErrorState,
@@ -33,9 +33,8 @@ import {
   useConfirmDelete,
   type CollectionItem,
 } from "@misty/ui";
-import { spaceAgentsAPI } from "@/features/agents";
+import { spaceAgentsAPI, useProjectStarts } from "@/features/agents";
 import { requestOpenExplore } from "@/shared/lib/open_explore";
-import { requestOpenRoute } from "@/shared/lib/open_route";
 import { FileNameIcon } from "@/features/files";
 import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
 import { tasksAPI } from "@/features/spaces/tasks/tasks_api";
@@ -57,9 +56,19 @@ import { useSpaceArtifacts } from "./use_space_artifacts";
 type SortOrder = "updated" | "name" | "size";
 
 const sortOptions = [
-  { value: "updated", label: "Last updated", icon: CalendarClock },
-  { value: "name", label: "Name", icon: ArrowDownAZ },
-  { value: "size", label: "Size", icon: ArrowDownWideNarrow },
+  {
+    value: "updated",
+    label: "Last updated",
+    icon: CalendarClock,
+    directions: ["Newest first", "Oldest first"],
+  },
+  { value: "name", label: "Name", icon: ArrowDownAZ, directions: ["A to Z", "Z to A"] },
+  {
+    value: "size",
+    label: "Size",
+    icon: ArrowDownWideNarrow,
+    directions: ["Largest first", "Smallest first"],
+  },
 ] as const;
 
 const ALL = "all";
@@ -95,7 +104,11 @@ function useArtifactNames(spaceId: string): ArtifactNames {
   const { agents: agentNames, projects: projectNames } = useSpaceNames(spaceId);
   const members = useSpacesStore((state) => state.membersBySpace[spaceId]);
   useEffect(() => {
-    if (!members) void useSpacesStore.getState().loadMembers(spaceId).catch(() => undefined);
+    if (!members)
+      void useSpacesStore
+        .getState()
+        .loadMembers(spaceId)
+        .catch(() => undefined);
   }, [members, spaceId]);
   return {
     agent: (id) => agentNames.get(id) ?? "",
@@ -140,14 +153,19 @@ export function ArtifactVersionPanel({
   );
 }
 
-function sorted(artifacts: Artifact[], order: SortOrder): Artifact[] {
+function sorted(
+  artifacts: Artifact[],
+  order: SortOrder,
+  direction: CollectionSortDirection,
+): Artifact[] {
   const list = [...artifacts];
   if (order === "name")
-    return list.sort((a, b) =>
+    list.sort((a, b) =>
       a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" }),
     );
-  if (order === "size") return list.sort((a, b) => b.size - a.size);
-  return list.sort((a, b) => b.updated_at.localeCompare(a.updated_at));
+  else if (order === "size") list.sort((a, b) => b.size - a.size);
+  else list.sort((a, b) => b.updated_at.localeCompare(a.updated_at));
+  return direction === "desc" ? list.reverse() : list;
 }
 
 export function ArtifactsPage({ spaceId, projectId }: { spaceId: string; projectId?: string }) {
@@ -156,14 +174,19 @@ export function ArtifactsPage({ spaceId, projectId }: { spaceId: string; project
   const everyArtifact = useSpaceArtifacts(spaceId);
   const { loaded, error, retry } = everyArtifact;
   const artifacts = useMemo(
-    () => (projectId ? everyArtifact.artifacts.filter((item) => item.project_id === projectId) : everyArtifact.artifacts),
+    () =>
+      projectId
+        ? everyArtifact.artifacts.filter((item) => item.project_id === projectId)
+        : everyArtifact.artifacts,
     [everyArtifact.artifacts, projectId],
   );
+  const starts = useProjectStarts(spaceId, projectId ?? "");
   const [selectedId, setSelectedId] = useState(asked);
   const [query, setQuery] = useState("");
   const [agent, setAgent] = useState(ALL);
   const [project, setProject] = useState(ALL);
   const [order, setOrder] = useState<SortOrder>("updated");
+  const [direction, setDirection] = useState<CollectionSortDirection>("asc");
   const [view, setView] = useCollectionView("space-artifacts", "grid");
   const [renaming, setRenaming] = useState<Artifact | null>(null);
   const { confirm, dialog } = useConfirmDelete();
@@ -187,8 +210,9 @@ export function ArtifactsPage({ spaceId, projectId }: { spaceId: string; project
             (!needle || artifact.name.toLocaleLowerCase().includes(needle)),
         ),
         order,
+        direction,
       ),
-    [artifacts, agent, project, needle, order],
+    [artifacts, agent, project, needle, order, direction],
   );
   const selected = artifacts.find((artifact) => artifact.id === selectedId) ?? null;
 
@@ -201,19 +225,22 @@ export function ArtifactsPage({ spaceId, projectId }: { spaceId: string; project
     void artifactsAPI
       .download(spaceId, artifact)
       .catch((cause: unknown) =>
-        notify({ message: failureText(cause, `${artifact.name} couldn't be downloaded.`), tone: "error" }),
+        notify({
+          message: failureText(cause, `${artifact.name} couldn't be downloaded.`),
+          tone: "error",
+        }),
       );
 
-  const remove = (artifact: Artifact) =>
-    void confirm({
+  const remove = async (artifact: Artifact) => {
+    const done = await confirm({
       title: `Delete "${artifact.name}"?`,
       what: "It and all its versions are deleted for everyone in this Space. This can't be undone.",
-      onConfirm: async () => {
-        await artifactsAPI.remove(spaceId, artifact.id);
-        announceArtifactDeleted(spaceId, artifact.id);
-        if (selectedId === artifact.id) setSelectedId("");
-      },
+      onConfirm: () => artifactsAPI.remove(spaceId, artifact.id),
     });
+    if (!done) return;
+    if (selectedId === artifact.id) setSelectedId("");
+    announceArtifactDeleted(spaceId, artifact.id);
+  };
 
   const madeBy = (artifact: Artifact) =>
     artifact.agent_id ? names.agent(artifact.agent_id) : names.member(artifact.created_by);
@@ -244,7 +271,7 @@ export function ArtifactsPage({ spaceId, projectId }: { spaceId: string; project
           {manages(artifact) ? (
             <>
               <MenuSeparator />
-              <MenuItem icon={Trash2} label="Delete" danger onSelect={() => remove(artifact)} />
+              <MenuItem icon={Trash2} label="Delete" danger onSelect={() => void remove(artifact)} />
             </>
           ) : null}
         </>
@@ -262,7 +289,7 @@ export function ArtifactsPage({ spaceId, projectId }: { spaceId: string; project
         action={{ label: "Try again", variant: "secondary", onClick: retry }}
       />
     ) : (
-      <CollectionSkeleton label="Loading artifacts" view={view} />
+      <PaneLoading label="Loading artifacts" />
     )
   ) : !artifacts.length ? (
     <EmptyState
@@ -270,10 +297,15 @@ export function ArtifactsPage({ spaceId, projectId }: { spaceId: string; project
       starters={[
         {
           label: "Ask an agent to make something",
-          icon: spaceIcons.agents,
-          onClick: () => requestOpenRoute("/agents"),
+          icon: spaceIcons.chat,
+          onClick: () => starts.ask("Make "),
         },
-        { label: "Get an app that makes files", icon: LayoutGrid, onClick: () => requestOpenExplore("apps") },
+        {
+          label: "Get an app that makes files",
+          icon: LayoutGrid,
+          onClick: () => requestOpenExplore("apps"),
+        },
+        { label: "Make an agent", icon: spaceIcons.agents, onClick: starts.makeAgent },
       ]}
     />
   ) : !items.length ? (
@@ -343,7 +375,10 @@ export function ArtifactsPage({ spaceId, projectId }: { spaceId: string; project
                     onChange: setAgent,
                     options: [
                       { value: ALL, label: "Every agent" },
-                      ...agentOptions.map((id) => ({ value: id, label: names.agent(id) || "An agent" })),
+                      ...agentOptions.map((id) => ({
+                        value: id,
+                        label: names.agent(id) || "An agent",
+                      })),
                     ],
                   },
                   {
@@ -364,7 +399,12 @@ export function ArtifactsPage({ spaceId, projectId }: { spaceId: string; project
               <CollectionSortMenu
                 value={order}
                 options={sortOptions}
-                onChange={(next) => setOrder(next)}
+                onChange={(next) => {
+                  setOrder(next);
+                  setDirection("asc");
+                }}
+                direction={direction}
+                onDirectionChange={setDirection}
               />
               <ToolbarDivider />
               <CollectionViewToggle value={view} onChange={setView} />
@@ -385,6 +425,7 @@ export function ArtifactsPage({ spaceId, projectId }: { spaceId: string; project
         />
       ) : null}
       {dialog}
+      {starts.dialog}
     </FramedPage>
   );
 }

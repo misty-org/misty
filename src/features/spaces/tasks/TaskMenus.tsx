@@ -5,7 +5,6 @@ import {
   Copy,
   CopyPlus,
   FileText,
-  GitBranch,
   Link2,
   SquircleDashed,
   Trash2,
@@ -153,17 +152,6 @@ export function LabelMenuItems({
   );
 }
 
-export function branchName(task: SpaceTask) {
-  const words = task.title
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .split("-")
-    .slice(0, 6)
-    .join("-");
-  return `${task.key.toLowerCase()}-${words}`.replace(/-+$/, "");
-}
-
 export function dueChoices() {
   const today = new Date();
   const day = today.getDay();
@@ -304,12 +292,6 @@ export function TaskMenuItems({
         label="Copy title"
         shortcut="⌘⇧'"
         onSelect={() => onCopy(task.title, "Title")}
-      />
-      <MenuItem
-        icon={GitBranch}
-        label="Copy branch name"
-        shortcut="⌘⇧."
-        onSelect={() => onCopy(branchName(task), "Branch name")}
       />
       <MenuItem
         icon={FileText}

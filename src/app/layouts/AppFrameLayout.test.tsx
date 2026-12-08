@@ -31,19 +31,9 @@ vi.mock("@/features/spaces", async (importOriginal) => ({
     selector({ spaces: [], snapshotReady: true }),
 }));
 
-vi.mock("@/features/spaces/routes/default_space", async (importOriginal) => ({
-  ...(await importOriginal<Record<string, unknown>>()),
-  preferredDefaultSpace: () => null,
-}));
-
 vi.mock("@/app/layouts/DesktopLayout", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   DesktopLayout: () => <div data-testid="desktop-layout">Desktop Layout Content</div>,
-}));
-
-vi.mock("@/features/agents/island/AgentExecutionSurface", async (importOriginal) => ({
-  ...(await importOriginal<Record<string, unknown>>()),
-  AgentExecutionSurface: () => null,
 }));
 
 vi.mock("@/features/spaces/SpacesRealtimeBridge", async (importOriginal) => ({

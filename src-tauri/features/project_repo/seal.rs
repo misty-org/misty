@@ -8,13 +8,10 @@ use rand::Rng;
 use sha2::Sha256;
 use zeroize::{Zeroize, Zeroizing};
 
-pub const PACK_MAGIC: &[u8; 8] = b"MSTYPK1\0";
-pub const REF_MAGIC: &[u8; 4] = b"MSR1";
 pub const SEGMENT: usize = 1 << 20;
 const TAG: usize = 16;
 const STREAM_NONCE: usize = 19;
 const SALT: usize = 32;
-const PACK_HEADER: usize = 8 + 8 + SALT + STREAM_NONCE;
 
 #[derive(Clone)]
 pub struct ProjectKey {
@@ -163,46 +160,6 @@ fn open_stream(
     }
 }
 
-pub fn seal_pack(
-    key: &ProjectKey,
-    project_id: &str,
-    plain: impl Read,
-    mut out: impl Write,
-) -> Result<(), SealError> {
-    let mut salt = [0u8; SALT];
-    let mut nonce = [0u8; STREAM_NONCE];
-    rand::rng().fill_bytes(&mut salt);
-    rand::rng().fill_bytes(&mut nonce);
-    let mut header = Vec::with_capacity(PACK_HEADER);
-    header.extend_from_slice(PACK_MAGIC);
-    header.extend_from_slice(&key.epoch.to_be_bytes());
-    header.extend_from_slice(&salt);
-    header.extend_from_slice(&nonce);
-    out.write_all(&header).map_err(|_| SealError::Io)?;
-    let derived = key.derive("misty pack v1", project_id, Some(&salt));
-    let cipher = XChaCha20Poly1305::new(derived.as_ref().into());
-    seal_stream(cipher, &nonce, &header, plain, out).map(|_| ())
-}
-
-pub fn open_pack(
-    keys: &impl KeyRing,
-    project_id: &str,
-    mut sealed: impl Read,
-    out: impl Write,
-) -> Result<(), SealError> {
-    let mut header = [0u8; PACK_HEADER];
-    if fill(&mut sealed, &mut header)? != PACK_HEADER || &header[..8] != PACK_MAGIC {
-        return Err(SealError::Damaged);
-    }
-    let epoch = u64::from_be_bytes(header[8..16].try_into().map_err(|_| SealError::Damaged)?);
-    let key = keys.key(epoch).ok_or(SealError::UnknownEpoch)?;
-    let salt = &header[16..16 + SALT];
-    let nonce = &header[16 + SALT..];
-    let derived = key.derive("misty pack v1", project_id, Some(salt));
-    let cipher = XChaCha20Poly1305::new(derived.as_ref().into());
-    open_stream(cipher, nonce, &header, sealed, out)
-}
-
 pub const ARTIFACT_MAGIC: &[u8; 4] = b"MSA1";
 pub const ARTIFACT_META_MAGIC: &[u8; 4] = b"MSD1";
 pub const ARTIFACT_HEADER: usize = 4 + 8 + SALT + STREAM_NONCE;
@@ -313,68 +270,62 @@ pub fn open_room(keys: &impl KeyRing, project_id: &str, artifact_id: &str, room:
     open_with(ROOM_MAGIC, keys, ROOM_LABEL, project_id, &room_context(artifact_id, room, part), sealed)
 }
 
-fn ref_aad(project_id: &str, branch: &str, seq: u64, epoch: u64) -> Vec<u8> {
-    let mut aad = Vec::new();
-    for part in [REF_MAGIC.as_slice(), project_id.as_bytes(), branch.as_bytes()] {
-        aad.extend_from_slice(&(part.len() as u32).to_be_bytes());
-        aad.extend_from_slice(part);
-    }
-    aad.extend_from_slice(&seq.to_be_bytes());
-    aad.extend_from_slice(&epoch.to_be_bytes());
-    aad
+pub const AGENT_CHANNEL_MAGIC: &[u8; 4] = b"MSC1";
+const AGENT_CHANNEL_LABEL: &str = "misty agent channel";
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AgentThreadPart<'a> {
+    Meta,
+    Message(&'a str),
+    Turn(&'a str),
+    Queue(&'a str),
+    Session(&'a str),
+    Live(&'a str),
 }
 
-pub fn seal_ref(
+fn agent_thread_context(channel_id: &str, thread_id: &str, part: AgentThreadPart<'_>) -> Vec<u8> {
+    let mut context = Vec::new();
+    let mut piece = |bytes: &[u8]| {
+        context.extend_from_slice(&(bytes.len() as u32).to_be_bytes());
+        context.extend_from_slice(bytes);
+    };
+    piece(channel_id.as_bytes());
+    piece(thread_id.as_bytes());
+    let (tag, nonce): (&[u8], Option<&str>) = match part {
+        AgentThreadPart::Meta => (b"meta", None),
+        AgentThreadPart::Message(nonce) => (b"message", Some(nonce)),
+        AgentThreadPart::Turn(nonce) => (b"turn", Some(nonce)),
+        AgentThreadPart::Queue(nonce) => (b"queue", Some(nonce)),
+        AgentThreadPart::Session(version) => (b"session", Some(version)),
+        AgentThreadPart::Live(nonce) => (b"live", Some(nonce)),
+    };
+    piece(tag);
+    if let Some(nonce) = nonce {
+        piece(nonce.as_bytes());
+    }
+    context
+}
+
+pub fn seal_agent_thread(
     key: &ProjectKey,
     project_id: &str,
-    branch: &str,
-    seq: u64,
-    commit: &[u8],
+    channel_id: &str,
+    thread_id: &str,
+    part: AgentThreadPart<'_>,
+    plain: &[u8],
 ) -> Result<Vec<u8>, SealError> {
-    let mut nonce = [0u8; 24];
-    rand::rng().fill_bytes(&mut nonce);
-    let derived = key.derive("misty ref v1", project_id, None);
-    let cipher = XChaCha20Poly1305::new(derived.as_ref().into());
-    let sealed = cipher
-        .encrypt(
-            XNonce::from_slice(&nonce),
-            Payload {
-                msg: commit,
-                aad: &ref_aad(project_id, branch, seq, key.epoch),
-            },
-        )
-        .map_err(|_| SealError::Damaged)?;
-    let mut out = Vec::with_capacity(4 + 8 + 24 + sealed.len());
-    out.extend_from_slice(REF_MAGIC);
-    out.extend_from_slice(&key.epoch.to_be_bytes());
-    out.extend_from_slice(&nonce);
-    out.extend_from_slice(&sealed);
-    Ok(out)
+    seal_with(AGENT_CHANNEL_MAGIC, key, AGENT_CHANNEL_LABEL, project_id, &agent_thread_context(channel_id, thread_id, part), plain)
 }
 
-pub fn open_ref(
+pub fn open_agent_thread(
     keys: &impl KeyRing,
     project_id: &str,
-    branch: &str,
-    seq: u64,
+    channel_id: &str,
+    thread_id: &str,
+    part: AgentThreadPart<'_>,
     sealed: &[u8],
-) -> Result<Vec<u8>, SealError> {
-    if sealed.len() < 4 + 8 + 24 + TAG || &sealed[..4] != REF_MAGIC {
-        return Err(SealError::Damaged);
-    }
-    let epoch = u64::from_be_bytes(sealed[4..12].try_into().map_err(|_| SealError::Damaged)?);
-    let key = keys.key(epoch).ok_or(SealError::UnknownEpoch)?;
-    let derived = key.derive("misty ref v1", project_id, None);
-    let cipher = XChaCha20Poly1305::new(derived.as_ref().into());
-    cipher
-        .decrypt(
-            XNonce::from_slice(&sealed[12..36]),
-            Payload {
-                msg: &sealed[36..],
-                aad: &ref_aad(project_id, branch, seq, epoch),
-            },
-        )
-        .map_err(|_| SealError::Damaged)
+) -> Result<Zeroizing<Vec<u8>>, SealError> {
+    open_with(AGENT_CHANNEL_MAGIC, keys, AGENT_CHANNEL_LABEL, project_id, &agent_thread_context(channel_id, thread_id, part), sealed)
 }
 
 const HISTORY_MAGIC: &[u8; 4] = b"MSH1";
@@ -488,62 +439,6 @@ mod tests {
         }
     }
 
-    fn sealed(key: &ProjectKey, project: &str, plain: &[u8]) -> Vec<u8> {
-        let mut out = Vec::new();
-        seal_pack(key, project, plain, &mut out).unwrap();
-        out
-    }
-
-    fn opened(ring: &Ring, project: &str, sealed: &[u8]) -> Result<Vec<u8>, SealError> {
-        let mut out = Vec::new();
-        open_pack(ring, project, sealed, &mut out).map(|_| out)
-    }
-
-    #[test]
-    fn packs_round_trip_at_every_segment_boundary() {
-        let key = ProjectKey::new(3, [9; 32]);
-        let ring = Ring(vec![key.clone()]);
-        for size in [0, 1, SEGMENT - 1, SEGMENT, SEGMENT + 1, 2 * SEGMENT, 2 * SEGMENT + 5] {
-            let plain: Vec<u8> = (0..size).map(|i| (i % 251) as u8).collect();
-            let sealed = sealed(&key, "prj_a", &plain);
-            assert_eq!(opened(&ring, "prj_a", &sealed).unwrap(), plain, "{size}");
-        }
-    }
-
-    #[test]
-    fn sealed_packs_hide_their_contents() {
-        let key = ProjectKey::new(1, [9; 32]);
-        let plain = b"fn main() { println!(\"secret code\"); }".repeat(1000);
-        let sealed = sealed(&key, "prj_a", &plain);
-        assert!(!sealed.windows(11).any(|window| window == b"secret code"));
-    }
-
-    #[test]
-    fn tampering_truncation_and_the_wrong_project_are_caught() {
-        let key = ProjectKey::new(1, [9; 32]);
-        let ring = Ring(vec![key.clone()]);
-        let plain = vec![5u8; 2 * SEGMENT + 10];
-        let good = sealed(&key, "prj_a", &plain);
-        let mut flipped = good.clone();
-        let last = flipped.len() - 1;
-        flipped[last] ^= 1;
-        assert_eq!(opened(&ring, "prj_a", &flipped), Err(SealError::Damaged));
-        let mut header = good.clone();
-        header[20] ^= 1;
-        assert_eq!(opened(&ring, "prj_a", &header), Err(SealError::Damaged));
-        let cut = &good[..PACK_HEADER + SEGMENT + TAG];
-        assert_eq!(opened(&ring, "prj_a", cut), Err(SealError::Damaged));
-        assert_eq!(opened(&ring, "prj_b", &good), Err(SealError::Damaged));
-        assert_eq!(
-            opened(&Ring(vec![ProjectKey::new(2, [9; 32])]), "prj_a", &good),
-            Err(SealError::UnknownEpoch)
-        );
-        assert_eq!(
-            opened(&Ring(vec![ProjectKey::new(1, [8; 32])]), "prj_a", &good),
-            Err(SealError::Damaged)
-        );
-    }
-
     #[test]
     fn history_walks_back_one_epoch_and_only_with_the_newer_key() {
         let older = ProjectKey::new(3, [1; 32]);
@@ -555,19 +450,6 @@ mod tests {
         assert!(open_history(&ProjectKey::new(4, [3; 32]), "prj_a", &sealed).is_err());
         assert!(open_history(&newer, "prj_b", &sealed).is_err());
         assert!(seal_history(&older, &newer, "prj_a").is_err());
-    }
-
-    #[test]
-    fn refs_are_bound_to_their_branch_and_sequence() {
-        let key = ProjectKey::new(4, [1; 32]);
-        let ring = Ring(vec![key.clone()]);
-        let commit = [7u8; 20];
-        let sealed = seal_ref(&key, "prj_a", "matt/login", 3, &commit).unwrap();
-        assert_eq!(open_ref(&ring, "prj_a", "matt/login", 3, &sealed).unwrap(), commit);
-        assert!(open_ref(&ring, "prj_a", "ana/b1", 3, &sealed).is_err());
-        assert!(open_ref(&ring, "prj_a", "matt/login", 4, &sealed).is_err());
-        assert!(open_ref(&ring, "prj_b", "matt/login", 3, &sealed).is_err());
-        assert!(sealed.len() <= 256);
     }
 
     fn sealed_artifact(key: &ProjectKey, project: &str, id: &str, version: u64, plain: &[u8]) -> Vec<u8> {
@@ -609,8 +491,6 @@ mod tests {
         assert_eq!(opened_artifact(&ring, "prj_a", "art_1", 2, &artifact[..artifact.len() - 1]), Err(SealError::Damaged));
         assert_eq!(opened_artifact(&Ring(vec![]), "prj_a", "art_1", 2, &artifact), Err(SealError::UnknownEpoch));
         assert_eq!(opened_artifact(&Ring(vec![ProjectKey::new(6, [5; 32])]), "prj_a", "art_1", 2, &artifact), Err(SealError::Damaged));
-        let pack = sealed(&key, "prj_a", &plain);
-        assert_eq!(opened_artifact(&ring, "prj_a", "art_1", 2, &pack), Err(SealError::Damaged));
     }
 
     #[test]
@@ -652,6 +532,83 @@ mod tests {
         assert_eq!(open_room(&ring, "prj_a", "art_1", "sealed:art_1", RoomPart::Update, &tampered).unwrap_err(), SealError::Damaged);
         assert_eq!(open_room(&Ring(vec![]), "prj_a", "art_1", "sealed:art_1", RoomPart::Update, &sealed).unwrap_err(), SealError::UnknownEpoch);
         assert_eq!(open_room(&Ring(vec![ProjectKey::new(5, [7; 32])]), "prj_a", "art_1", "sealed:art_1", RoomPart::Update, &sealed).unwrap_err(), SealError::Damaged);
+    }
+
+    #[test]
+    fn an_agent_thread_part_round_trips_in_its_project_channel_and_thread() {
+        let key = ProjectKey::new(9, [11; 32]);
+        let ring = Ring(vec![key.clone()]);
+        let plain = br#"{"text":"the secret launch plan"}"#;
+        for part in [
+            AgentThreadPart::Meta,
+            AgentThreadPart::Message("n_1"),
+            AgentThreadPart::Turn("n_1"),
+            AgentThreadPart::Queue("n_1"),
+            AgentThreadPart::Session("4"),
+            AgentThreadPart::Live("n_1"),
+        ] {
+            let sealed = seal_agent_thread(&key, "prj_a", "ch_1", "th_1", part, plain).unwrap();
+            assert_eq!(&sealed[..4], AGENT_CHANNEL_MAGIC);
+            assert_eq!(u64::from_be_bytes(sealed[4..12].try_into().unwrap()), 9);
+            assert!(!sealed.windows(6).any(|window| window == b"secret"));
+            assert_eq!(open_agent_thread(&ring, "prj_a", "ch_1", "th_1", part, &sealed).unwrap().as_slice(), plain, "{part:?}");
+        }
+    }
+
+    #[test]
+    fn an_agent_thread_part_refuses_another_context() {
+        let key = ProjectKey::new(9, [11; 32]);
+        let ring = Ring(vec![key.clone()]);
+        let part = AgentThreadPart::Message("n_1");
+        let sealed = seal_agent_thread(&key, "prj_a", "ch_1", "th_1", part, b"hello").unwrap();
+        for (project, channel, thread) in [("prj_b", "ch_1", "th_1"), ("prj_a", "ch_2", "th_1"), ("prj_a", "ch_1", "th_2"), ("prj_a", "ch_1th_1", ""), ("prj_a", "", "ch_1th_1")] {
+            assert_eq!(open_agent_thread(&ring, project, channel, thread, part, &sealed).unwrap_err(), SealError::Damaged, "{project} {channel} {thread}");
+        }
+        assert_eq!(open_agent_thread(&ring, "prj_a", "ch_1", "th_1", AgentThreadPart::Message("n_2"), &sealed).unwrap_err(), SealError::Damaged);
+        let live = seal_agent_thread(&key, "prj_a", "ch_1", "th_1", AgentThreadPart::Live("turn_1"), b"step").unwrap();
+        assert_eq!(open_agent_thread(&ring, "prj_a", "ch_1", "th_1", AgentThreadPart::Live("turn_2"), &live).unwrap_err(), SealError::Damaged);
+        let session = seal_agent_thread(&key, "prj_a", "ch_1", "th_1", AgentThreadPart::Session("4"), b"session").unwrap();
+        assert_eq!(open_agent_thread(&ring, "prj_a", "ch_1", "th_1", AgentThreadPart::Session("3"), &session).unwrap_err(), SealError::Damaged);
+        assert_eq!(open_agent_thread(&ring, "prj_a", "ch_1", "th_1", AgentThreadPart::Session("5"), &session).unwrap_err(), SealError::Damaged);
+        assert_eq!(open_room(&ring, "prj_a", "ch_1", "th_1", RoomPart::Update, &sealed).unwrap_err(), SealError::Damaged);
+        assert_eq!(open_blob(&ring, AGENT_CHANNEL_LABEL, "prj_a", b"ch_1", &sealed).unwrap_err(), SealError::Damaged);
+        let mut tampered = sealed.clone();
+        *tampered.last_mut().unwrap() ^= 1;
+        assert_eq!(open_agent_thread(&ring, "prj_a", "ch_1", "th_1", part, &tampered).unwrap_err(), SealError::Damaged);
+        assert_eq!(open_agent_thread(&Ring(vec![ProjectKey::new(9, [12; 32])]), "prj_a", "ch_1", "th_1", part, &sealed).unwrap_err(), SealError::Damaged);
+    }
+
+    #[test]
+    fn an_agent_thread_part_refuses_another_part() {
+        let key = ProjectKey::new(2, [13; 32]);
+        let ring = Ring(vec![key.clone()]);
+        let parts = [
+            AgentThreadPart::Meta,
+            AgentThreadPart::Message("n_1"),
+            AgentThreadPart::Turn("n_1"),
+            AgentThreadPart::Queue("n_1"),
+            AgentThreadPart::Session("4"),
+            AgentThreadPart::Live("n_1"),
+        ];
+        for sealed_as in parts {
+            let sealed = seal_agent_thread(&key, "prj_a", "ch_1", "th_1", sealed_as, b"hello").unwrap();
+            for opened_as in parts.into_iter().filter(|part| *part != sealed_as) {
+                assert_eq!(open_agent_thread(&ring, "prj_a", "ch_1", "th_1", opened_as, &sealed).unwrap_err(), SealError::Damaged, "{sealed_as:?} as {opened_as:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn an_agent_thread_part_under_an_unknown_epoch_says_so() {
+        let key = ProjectKey::new(7, [14; 32]);
+        let sealed = seal_agent_thread(&key, "prj_a", "ch_1", "th_1", AgentThreadPart::Session("4"), b"session").unwrap();
+        assert_eq!(open_agent_thread(&Ring(vec![]), "prj_a", "ch_1", "th_1", AgentThreadPart::Session("4"), &sealed).unwrap_err(), SealError::UnknownEpoch);
+        assert_eq!(open_agent_thread(&Ring(vec![ProjectKey::new(6, [14; 32])]), "prj_a", "ch_1", "th_1", AgentThreadPart::Session("4"), &sealed).unwrap_err(), SealError::UnknownEpoch);
+        let mut moved = sealed.clone();
+        moved[11] = 8;
+        assert_eq!(open_agent_thread(&Ring(vec![key.clone()]), "prj_a", "ch_1", "th_1", AgentThreadPart::Session("4"), &moved).unwrap_err(), SealError::UnknownEpoch);
+        let newer = ProjectKey::new(8, [15; 32]);
+        assert_eq!(open_agent_thread(&Ring(vec![key, newer]), "prj_a", "ch_1", "th_1", AgentThreadPart::Session("4"), &moved).unwrap_err(), SealError::Damaged);
     }
 
     #[test]

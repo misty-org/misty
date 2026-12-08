@@ -42,6 +42,18 @@ fn main() {
 fn sandbox_attributes() -> tauri_build::Attributes {
     println!("cargo:rerun-if-changed=tauri-permissions");
     const APP_COMMANDS: &[&str] = include!("tauri-permissions/app_commands.in");
+    let actions = std::fs::read_to_string("tauri-permissions/actions/actions.toml")
+        .expect("tauri-permissions/actions/actions.toml");
+    let missing: Vec<&str> = APP_COMMANDS
+        .iter()
+        .copied()
+        .filter(|command| !actions.contains(&format!("\"allow-{}\"", command.replace('_', "-"))))
+        .collect();
+    assert!(
+        missing.is_empty(),
+        "these commands are in tauri-permissions/app_commands.in but in no set in tauri-permissions/actions/actions.toml, so the app would refuse them: {}",
+        missing.join(", ")
+    );
     tauri_build::Attributes::new()
         .capabilities_path_pattern("./tauri-permissions/capabilities/*.json")
         .app_manifest(

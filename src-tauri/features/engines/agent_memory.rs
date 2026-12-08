@@ -12,7 +12,10 @@ use tauri::{AppHandle, Manager};
 use crate::agents::run_control::tool_policy::RunFacts;
 
 pub(crate) mod index;
+mod starter;
 pub(crate) mod topics;
+
+pub(crate) use starter::start;
 
 use topics::INDEX;
 
@@ -451,7 +454,11 @@ fn now() -> String {
 }
 
 fn signed(place: &Place) -> String {
-    format!("{}, run {}", place.by, place.run)
+    if place.run.is_empty() {
+        place.by.clone()
+    } else {
+        format!("{}, run {}", place.by, place.run)
+    }
 }
 
 fn text_arg<'a>(input: &'a Value, name: &str) -> Option<&'a str> {

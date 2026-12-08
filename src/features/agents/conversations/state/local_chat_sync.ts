@@ -8,14 +8,12 @@ const open = (message: GlobalAiConversation["messages"][number]) =>
 
 async function settleOrphanedReplies(
   conversation: GlobalAiConversation,
-  running: string | undefined,
 ): Promise<GlobalAiConversation> {
   const replies = conversation.messages.filter(open);
   if (!replies.length) return conversation;
   const orphaned = new Set<string>();
   await Promise.all(
     replies.map(async (message) => {
-      if (message.invocationId && message.invocationId === running) return;
       const state = message.invocationId
         ? await readRunState(message.invocationId).catch(() => "unknown")
         : "missing";
@@ -43,11 +41,10 @@ async function settleOrphanedReplies(
 export async function syncLocalChats(
   accountId: string,
   local: GlobalAiConversation[],
-  runningInvocation: () => string | undefined = () => undefined,
 ): Promise<GlobalAiConversation[]> {
   const settled = await Promise.all(
     local.map(async (conversation) => {
-      const next = await settleOrphanedReplies(conversation, runningInvocation());
+      const next = await settleOrphanedReplies(conversation);
       if (next !== conversation) {
         const changed = next.messages.filter(
           (message) =>

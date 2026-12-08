@@ -11,7 +11,6 @@ vi.mock("@/features/agents", () => ({
 const opened = vi.hoisted(() => [] as unknown[]);
 
 vi.mock("./BottomBarItems", async () => {
-  const { Activity } = await import("lucide-react");
   const { bottomBarItemIds } = await import("./bottom_bar_store");
   const { BottomBarOpenContext } = await import("./bottom_bar_open_context");
   return {
@@ -21,9 +20,6 @@ vi.mock("./BottomBarItems", async () => {
         id,
         {
           label: `Item ${id}`,
-          description: "",
-          icon: Activity,
-          side: "end",
           Item: function Item() {
             const open = useContext(BottomBarOpenContext);
             return (
@@ -64,8 +60,8 @@ describe("the window's bottom bar", () => {
     const end = screen.getByRole("toolbar", { name: "Window bar end" });
     expect(within(end).getByRole("button", { name: "Show zoom" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Show search" })).toBeNull();
-    fireEvent.click(within(end).getByRole("button", { name: "Show branch" }));
-    expect(opened).toEqual([{ id: "branch" }]);
+    fireEvent.click(within(end).getByRole("button", { name: "Show zoom" }));
+    expect(opened).toEqual([{ id: "zoom" }]);
   });
 
   it("follows a changed layout", () => {

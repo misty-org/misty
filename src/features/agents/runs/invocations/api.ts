@@ -13,7 +13,6 @@ import type { MistyActivityEntry } from "@/features/agents/conversations/state/a
 
 export * from "./ai_settings_types";
 export { subscribeToAiInvocation } from "./invocation_subscription";
-import type { ScreenLocation } from "./ai_settings_types";
 import { changeAgentSettings, readAgentSettings } from "./local_ai_settings";
 import {
   completeLocalArtifact,
@@ -24,15 +23,8 @@ import { startLocalRun } from "@/features/agents/runs/local-run/start_run";
 
 export const aiSurfaceAPI = {
   settings: async () => ({ settings: await readAgentSettings() }),
-  updateScreenLocation: (location: ScreenLocation) =>
-    changeAgentSettings({ screen_location: location }),
-  updateAgentSites: (change: { block_sensitive?: boolean; blocked_sites?: string[] }) =>
-    changeAgentSettings({
-      ...(change.block_sensitive === undefined
-        ? {}
-        : { agent_block_sensitive: change.block_sensitive }),
-      ...(change.blocked_sites === undefined ? {} : { agent_blocked_sites: change.blocked_sites }),
-    }),
+  updateAgentSites: (change: { blocked_sites: string[] }) =>
+    changeAgentSettings({ agent_blocked_sites: change.blocked_sites }),
   updatePaymentsAsk: (paymentsAsk: boolean) => changeAgentSettings({ payments_ask: paymentsAsk }),
   updateKeepAwake: (keepAwake: boolean) =>
     changeAgentSettings({ keep_awake_for_agents: keepAwake }),

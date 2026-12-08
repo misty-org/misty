@@ -350,15 +350,15 @@ pub fn route(internal: &str, space: Option<&str>) -> Result<Route, String> {
     });
     found
         .first()
-        .and_then(|entry| match &entry.source {
-            Source::Frame { session, webview } => Some(Route {
+        .map(|entry| match &entry.source {
+            Source::Frame { session, webview } => Route {
                 webview: webview.clone(),
                 instance: session.clone(),
-            }),
-            Source::Standby { webview } => Some(Route {
+            },
+            Source::Standby { webview } => Route {
                 webview: webview.clone(),
                 instance: String::new(),
-            }),
+            },
         })
         .ok_or_else(|| "That app isn't open in this agent's Space.".to_owned())
 }

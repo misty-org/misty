@@ -46,6 +46,16 @@ export async function accountSignIn(email: string, password: string): Promise<Ac
   return persistLogin(await accountAPI.signIn(email, password), "Sign-in");
 }
 
+export async function accountAnswerSecondFactor(
+  challenge: string,
+  code: string,
+): Promise<AccountAuthUser> {
+  return persistLogin(
+    await accountAPI.answerSecondFactor(challenge, code.trim()),
+    "Two-factor sign-in",
+  );
+}
+
 export async function accountRedeemSetupKey(setupKey: string): Promise<AccountAuthUser> {
   return accountFinishSetupKey(await accountAPI.redeemSetupKey(setupKey.trim()));
 }

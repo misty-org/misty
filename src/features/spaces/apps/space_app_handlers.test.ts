@@ -3,7 +3,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   api: {
     members: vi.fn(),
-    openDirectMessage: vi.fn(),
     conversations: vi.fn(),
     sendConversationMessage: vi.fn(),
     sendMessage: vi.fn(),
@@ -136,13 +135,12 @@ beforeEach(() => {
   ]);
   mocks.api.conversations.mockResolvedValue({
     conversations: [
-      { id: "conv-general", title: "General", voice: false },
-      { id: "conv-voice", title: "Lounge", voice: true },
+      { id: "conv-general", title: "General", kind: "text" },
+      { id: "conv-voice", title: "Lounge", kind: "voice" },
     ],
   });
   mocks.api.sendConversationMessage.mockResolvedValue({ message: { id: "msg-1" } });
   mocks.api.sendMessage.mockResolvedValue({ message: { id: "msg-2" } });
-  mocks.api.openDirectMessage.mockResolvedValue({ id: "dm-ana" });
   mocks.appEntry.mockReturnValue({ manifest: { category: "canvas" } });
   useSpaceRolesStore.setState({ bySpace: {} });
   useSpacesStore.setState({ membersBySpace: {}, presenceBySpace: {} });
@@ -267,17 +265,8 @@ describe("chat.post", () => {
     ]);
   });
 
-  it("posts into a direct message with someone in the Space", async () => {
-    const { handlers } = context();
-    await expect(
-      handlers.call("chat.post", { target: { dm: "ana" }, spans: [{ kind: "text", text: "Yo" }] }),
-    ).resolves.toEqual({ message_id: "msg-2" });
-    expect(mocks.api.sendMessage).toHaveBeenCalledWith("dm-ana", [{ type: "text", text: "Yo" }]);
-  });
-
   it.each([
-    [{ dm: "me" }, [{ kind: "text", text: "x" }], "invalid"],
-    [{ dm: "stranger" }, [{ kind: "text", text: "x" }], "invalid"],
+    [{ dm: "ana" }, [{ kind: "text", text: "x" }], "invalid"],
     [{ channel: "nowhere" }, [{ kind: "text", text: "x" }], "not_found"],
     [{ channel: "Lounge" }, [{ kind: "text", text: "x" }], "not_found"],
     [{}, [{ kind: "text", text: "x" }], "invalid"],
@@ -331,13 +320,11 @@ describe("chat.post", () => {
 });
 
 describe("chat.open and chat.notify", () => {
-  it("opens a channel or a direct message in the window", async () => {
+  it("opens a channel in the window", async () => {
     const { handlers } = context();
     await handlers.call("chat.open", { channel: "General" });
-    await handlers.call("chat.open", { dm: "ben" });
     expect(mocks.openRoute.mock.calls).toEqual([
       ["/spaces/space-1/chat?conversation=conv-general"],
-      ["/dms/dm-ana"],
     ]);
   });
 
@@ -348,12 +335,12 @@ describe("chat.open and chat.notify", () => {
     expect(mocks.api.sendMessage).not.toHaveBeenCalled();
   });
 
-  it("messages someone else with a link back to the app", async () => {
+  it("mentions someone else in the Space's chat with a link back to the app", async () => {
     const { handlers } = context();
     await handlers.call("chat.notify", { user_id: "ana", text: "Look", route: {} });
-    expect(mocks.api.openDirectMessage).toHaveBeenCalledWith("ana");
-    expect(mocks.api.sendMessage).toHaveBeenCalledWith("dm-ana", [
-      { type: "text", text: "Look\n" },
+    expect(mocks.api.sendMessage).toHaveBeenCalledWith("space-1", [
+      { type: "mention", user_id: "ana", label: "Ana Lopez" },
+      { type: "text", text: " Look\n" },
       { type: "link", label: "Sketch", url: expect.stringContaining("sketch") },
     ]);
   });

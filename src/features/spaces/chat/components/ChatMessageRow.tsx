@@ -62,7 +62,6 @@ const rowFields = [
   "spaceId",
   "onRetry",
   "hasOlderMessages",
-  "directRecipient",
   "memberColors",
   "canManageMessages",
   "myRoleIds",
@@ -320,7 +319,6 @@ function MessageRowView({
           message={message}
           post={post}
           spaceId={props.spaceId}
-          direct={Boolean(props.directRecipient)}
           onError={props.onError}
         />
       ) : (

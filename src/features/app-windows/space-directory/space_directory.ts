@@ -4,23 +4,12 @@ import { spaceWindow } from "@/features/app-windows/tabs/space_window";
 export interface SpaceSummary {
   id: string;
   name: string;
-  is_default?: boolean;
   role?: string;
-}
-
-export function preferredDefaultSpace<T extends SpaceSummary>(spaces: T[]): T | undefined {
-  return (
-    spaces.find((space) => space.is_default && space.role === "owner") ??
-    spaces.find((space) => space.is_default) ??
-    spaces[0]
-  );
 }
 
 export function windowSpace<T extends SpaceSummary>(spaces: T[]): T | undefined {
   const own = spaceWindow();
-  return own.personal
-    ? preferredDefaultSpace(spaces)
-    : spaces.find((space) => space.id === own.spaceId);
+  return own.spaceId ? spaces.find((space) => space.id === own.spaceId) : undefined;
 }
 
 interface SpacesView {

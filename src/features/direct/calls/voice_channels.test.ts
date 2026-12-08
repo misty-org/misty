@@ -35,8 +35,6 @@ const keys = vi.hoisted(() => ({
   sealCallKey: vi.fn((key: Uint8Array, publicKey: string) =>
     Promise.resolve(`sealed:${key[0]}:${publicKey}`),
   ),
-  openRingKey: vi.fn(),
-  sealForDm: vi.fn(),
 }));
 vi.mock("./call_keys", () => keys);
 
@@ -50,11 +48,7 @@ vi.mock("./call_room", () => room);
 const support = vi.hoisted(() => ({ on: true }));
 vi.mock("./call_support", () => ({ callEncryptionSupported: () => support.on }));
 
-vi.mock("@/features/direct/api", () => ({ directAPI: { ringDm: vi.fn(() => Promise.resolve()) } }));
-vi.mock("@/features/direct/direct_data", () => ({
-  peekDm: () => undefined,
-  dmPath: (dmId: string) => `/dm/${dmId}`,
-}));
+vi.mock("@/features/direct/api", () => ({ directAPI: {} }));
 
 const ui = vi.hoisted(() => ({ notify: vi.fn() }));
 vi.mock("@misty/ui", async (original) => ({ ...(await original<object>()), notify: ui.notify }));
@@ -214,22 +208,7 @@ it("says the channel is full when the call room is", async () => {
   expect(ui.notify).toHaveBeenCalledWith({ message: "This channel is full.", tone: "error" });
 });
 
-it("won't join while in a direct call, or without end-to-end encryption", async () => {
-  useCallStore.setState({
-    active: {
-      place: { kind: "dm", dmId: "dm_1" },
-      room: "dm:dm_1",
-      video: false,
-      key: new Uint8Array(32),
-      state: "live",
-      caller: true,
-      answered: true,
-    },
-  });
-  await joinVoiceChannel(general, "ana");
-  expect(ui.notify).toHaveBeenCalledWith({ message: "Leave the call you’re in first." });
-  useCallStore.setState({ active: null });
-
+it("won't join without end-to-end encryption", async () => {
   support.on = false;
   await joinVoiceChannel(general, "ana");
   expect(ui.notify).toHaveBeenLastCalledWith({

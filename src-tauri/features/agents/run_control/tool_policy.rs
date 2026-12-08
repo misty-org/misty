@@ -105,7 +105,6 @@ const ASK_MODE_STOPS: &[&str] = &[
 ];
 
 const PLAN_REFUSES: &[&str] = &[
-    "browser.tab.use",
     "browser.act",
     "browser.fill_form",
     "browser.navigate",
@@ -161,6 +160,7 @@ const MEMORY_WRITES: &[&str] = &[
     "memory.edit",
     "memory.forget",
     "artifacts.save",
+    "artifacts.open",
 ];
 
 pub(crate) fn deletes(name: &str) -> bool {
@@ -233,6 +233,7 @@ fn allowed_by_list(facts: &RunFacts, name: &str) -> bool {
         "artifacts.list",
         "artifacts.read",
         "artifacts.save",
+        "artifacts.open",
     ];
     facts.allowed_tools.is_empty()
         || ALWAYS.contains(&name)

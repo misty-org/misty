@@ -8,7 +8,7 @@ const agents = [
 
 describe("search prefixes", () => {
   it("narrows to a kind", () => {
-    expect(readQuery("> theme", agents)).toEqual({ text: "theme", kind: "web" });
+    expect(readQuery("> theme", agents)).toEqual({ text: "> theme" });
     expect(readQuery("!launch", agents)).toEqual({ text: "launch", kind: "messages" });
     expect(readQuery("~ invoice", agents)).toEqual({ text: "invoice", kind: "files" });
     expect(readQuery("/theme", agents)).toEqual({ text: "theme", kind: "commands" });

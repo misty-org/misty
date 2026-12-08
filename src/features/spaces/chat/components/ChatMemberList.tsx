@@ -1,13 +1,15 @@
-import { Fragment, useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
 import {
   ErrorState,
+  MemberAgentRow,
+  MemberAgents,
   MemberGroupHeading,
   MemberList,
   MemberRow,
   type MemberPresence,
 } from "@misty/ui";
-import { useMistyStore, usePersonalAgentsStore, useAgentsNow } from "@/features/agents";
-import { requestAgentProfile } from "@/shared/lib/open_agent_profile";
+import { openAgentThread, useMistyStore, useAgentsNow } from "@/features/agents";
+import { requestOpenRoute } from "@/shared/lib/open_route";
 import { useNow } from "@/shared/hooks/use_now";
 import { avatarOutline } from "@/shared/lib/avatar_decoration";
 import type { Space, SpaceMember, SpaceRoleDef } from "@/features/spaces/api/dto/entities";
@@ -29,22 +31,14 @@ import { useSpaceConversations } from "@/features/spaces/chat/sidebar/use_space_
 import { appEntry } from "@/features/spaces/apps/third_party_apps";
 import { ChatAgentAvatar, ChatAvatar } from "./ChatAvatar";
 
-interface RowBase {
+interface Row {
   key: string;
   name: string;
   presence: MemberPresence;
   line: string;
+  member: SpaceMember;
+  agents: MemberAgentStatus[];
 }
-
-type Row =
-  | (RowBase & { kind: "person"; member: SpaceMember })
-  | (RowBase & { kind: "agent"; agentId: string });
-
-const busy: Record<MemberAgentStatus["state"], number> = {
-  working: 3,
-  "needs-you": 2,
-  resting: 0,
-};
 
 function agentLine(agent: MemberAgentStatus) {
   const file = agent.files?.[0]?.split("/").pop();
@@ -60,6 +54,7 @@ export function ChatMemberList(props: {
   spaceId: string;
   currentUserId?: string;
   visibleTo?: (member: SpaceMember) => boolean;
+  lead?: ReactNode;
 }) {
   const { spaceId } = props;
   const now = useNow();
@@ -85,7 +80,6 @@ export function ChatMemberList(props: {
   const heard = useMemberAgents((state) => state.bySpace[spaceId]);
   const roles = useSpaceRoles(spaceId);
   const { agents } = useAgentsNow();
-  const profiles = usePersonalAgentsStore((state) => state.agents);
   const agentChats = useMistyStore((state) => state.conversations);
   const mine = useMemo(
     () => spaceAgentStatuses(agents, spaceId, agentChats),
@@ -106,19 +100,21 @@ export function ChatMemberList(props: {
         activity.set(viewer.user_id, `In ${name}`);
       }
     }
-    const status = new Map<string, MemberAgentStatus>();
-    const remember = (agent: MemberAgentStatus) => {
-      const known = status.get(agent.id);
-      if (!known || busy[agent.state] > busy[known.state]) status.set(agent.id, agent);
+    const atWork = new Map<string, MemberAgentStatus[]>();
+    const keep = (userId: string, agent: MemberAgentStatus) => {
+      if (agent.state === "resting") return;
+      const known = atWork.get(userId) ?? [];
+      if (known.some((item) => item.id === agent.id)) return;
+      atWork.set(userId, [...known, agent]);
     };
-    for (const { agent } of memberAgentsIn({ bySpace: { [spaceId]: heard ?? {} } }, spaceId, now))
-      remember(agent);
-    for (const agent of mine) remember(agent);
-    const spaceAgents = new Map<string, string>();
-    for (const agent of profiles)
-      if (agent.space_id === spaceId && agent.enabled && !agent.system_managed)
-        spaceAgents.set(agent.id, agent.name);
-    const personRows: Row[] = (people ?? [])
+    if (props.currentUserId) for (const agent of mine) keep(props.currentUserId, agent);
+    for (const { userId, agent } of memberAgentsIn(
+      { bySpace: { [spaceId]: heard ?? {} } },
+      spaceId,
+      now,
+    ))
+      keep(userId, agent);
+    const rows: Row[] = (people ?? [])
       .filter((member) => !props.visibleTo || props.visibleTo(member))
       .map((member) => {
         const account = accounts[member.user_id];
@@ -129,25 +125,10 @@ export function ChatMemberList(props: {
             : "offline";
         const line = presence === "offline" ? "" : (activity.get(member.user_id) ?? "");
         const key = member.user_id;
-        return { kind: "person" as const, key, name: member.name, member, presence, line };
-      });
-    const agentRows: Row[] = [...spaceAgents].map(([agentId, name]) => {
-      const agent = status.get(agentId);
-      const state = agent?.state ?? "resting";
-      const presence: MemberPresence =
-        state === "needs-you" ? "waiting" : state === "resting" ? "online" : "working";
-      return {
-        kind: "agent" as const,
-        key: `agent:${agentId}`,
-        name,
-        agentId,
-        presence,
-        line: agent ? agentLine(agent) : "",
-      };
-    });
-    const rows = [...personRows, ...agentRows].sort((left, right) =>
-      left.name.localeCompare(right.name),
-    );
+        const agents = atWork.get(member.user_id) ?? [];
+        return { key, name: member.name, member, presence, line, agents };
+      })
+      .sort((left, right) => left.name.localeCompare(right.name));
     const out: { title: string; rows: Row[] }[] = [];
     const take = (
       title: string,
@@ -162,29 +143,13 @@ export function ChatMemberList(props: {
     for (const role of (roles ?? []).filter((item) => item.hoist && !item.is_default))
       rest = take(
         role.name,
-        (item) =>
-          item.kind === "person" &&
-          item.presence !== "offline" &&
-          topHoisted(item.member, roles) === role.id,
+        (item) => item.presence !== "offline" && topHoisted(item.member, roles) === role.id,
         rest,
       );
     rest = take("Online", (item) => item.presence !== "offline", rest);
     take("Offline", () => true, rest);
     return out;
-  }, [
-    heard,
-    people,
-    mine,
-    profiles,
-    now,
-    props,
-    roles,
-    spaceId,
-    viewers,
-    accounts,
-    voice,
-    conversations,
-  ]);
+  }, [heard, people, mine, now, props, roles, spaceId, viewers, accounts, voice, conversations]);
 
   if (!people && failed)
     return (
@@ -202,22 +167,13 @@ export function ChatMemberList(props: {
     );
   return (
     <MemberList label="Members" loading={!people}>
+      {props.lead}
       {groups.map((group) => (
         <Fragment key={group.title}>
           <MemberGroupHeading title={group.title} count={group.rows.length} />
-          {group.rows.map((item) =>
-            item.kind === "agent" ? (
-              <MemberRow
-                key={item.key}
-                avatar={<ChatAgentAvatar agentId={item.agentId} name={item.name} />}
-                name={item.name}
-                presence={item.presence}
-                line={item.line || undefined}
-                onOpen={() => requestAgentProfile(item.agentId)}
-              />
-            ) : (
+          {group.rows.map((item) => (
+            <Fragment key={item.key}>
               <MemberItem
-                key={item.key}
                 space={props.space}
                 member={item.member}
                 presence={item.presence}
@@ -225,8 +181,22 @@ export function ChatMemberList(props: {
                 color={memberColor(item.member, roles)}
                 isMe={item.member.user_id === props.currentUserId}
               />
-            ),
-          )}
+              <MemberAgents>
+                {item.agents.map((agent) => (
+                  <MemberAgentRow
+                    key={agent.id}
+                    face={<ChatAgentAvatar agentId={agent.id} name={agent.name} size="xs" />}
+                    name={agent.name}
+                    state={agent.state === "needs-you" ? "waiting" : "working"}
+                    doing={agentLine(agent) || undefined}
+                    onOpen={() =>
+                      openAgentThread(agent.id, undefined, (route) => requestOpenRoute(route))
+                    }
+                  />
+                ))}
+              </MemberAgents>
+            </Fragment>
+          ))}
         </Fragment>
       ))}
     </MemberList>

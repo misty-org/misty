@@ -1,10 +1,7 @@
 use std::{
     io,
     path::{Path, PathBuf},
-    sync::{
-        atomic::{AtomicBool, Ordering},
-        Arc, RwLock,
-    },
+    sync::{Arc, RwLock},
 };
 
 use super::{check, check_link, real_path, refused, secrets, Access, Reach, POLICY};
@@ -17,8 +14,6 @@ pub mod walk;
 pub use crate::paths::normalize_asked;
 pub use checked::{Attributes, CheckedDir, CheckedFile, DirItem, ItemKind};
 pub use walk::{CopyOutcome, WalkFlow, WalkFor, WalkStep};
-
-static GRANTED: AtomicBool = AtomicBool::new(false);
 
 pub fn placeholder_flags(flags: u32) -> bool {
     #[cfg(target_os = "macos")]
@@ -52,18 +47,6 @@ pub fn placeholder(meta: &std::fs::Metadata) -> bool {
         let _ = meta;
         false
     }
-}
-
-pub fn allow_disk() {
-    GRANTED.store(true, Ordering::SeqCst);
-}
-
-pub fn revoke_disk() {
-    GRANTED.store(false, Ordering::SeqCst);
-}
-
-pub fn disk_allowed() -> bool {
-    GRANTED.load(Ordering::SeqCst)
 }
 
 fn always_closed(real: &Path, access: Access) -> Option<&'static str> {
@@ -278,9 +261,6 @@ fn gate(path: &Path, real: &Path, access: Access, link: bool) -> io::Result<()> 
     if let Some(why) = always_closed(real, access) {
         return Err(closed(path, why));
     }
-    if disk_allowed() {
-        return Ok(());
-    }
     let normal = if link {
         check_link(path, access)
     } else {
@@ -307,17 +287,11 @@ impl DiskFolder {
         if self.closed.why(&real, access).is_some() {
             return false;
         }
-        disk_allowed() || checked::policy_allows(&real, access)
+        checked::policy_allows(&real, access)
     }
 }
 
 pub fn check_agent(path: &Path, access: Access) -> io::Result<()> {
-    if !disk_allowed() {
-        return Err(closed(
-            path,
-            "Files hasn't been given access to this computer.",
-        ));
-    }
     let real = real_path::resolve_parent(path)?;
     if let Some(why) = always_closed(&real, access) {
         return Err(closed(path, why));
@@ -562,16 +536,6 @@ pub mod fs_disk {
 }
 
 #[cfg(test)]
-static GRANT: std::sync::Mutex<()> = std::sync::Mutex::new(());
-
-#[cfg(test)]
-pub(crate) fn grant_lock() -> std::sync::MutexGuard<'static, ()> {
-    GRANT
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner())
-}
-
-#[cfg(test)]
 mod gate_tests;
 
 #[cfg(test)]
@@ -626,21 +590,16 @@ mod tests {
     }
 
     #[test]
-    fn without_the_grant_the_disk_stays_closed_and_agents_get_nothing() {
-        let _turn = grant_lock();
-        revoke_disk();
+    fn the_disk_stays_closed_to_windows_outside_the_policy() {
         #[cfg(unix)]
         let outside = PathBuf::from("/misty-outside-test/photo.jpg");
         #[cfg(windows)]
         let outside = PathBuf::from(r"C:\misty-outside-test\photo.jpg");
         assert!(check_disk(&outside, Access::Read).is_err());
-        assert!(check_agent(&outside, Access::Read).is_err());
     }
 
     #[test]
-    fn agents_never_reach_secrets_or_misty_data_even_with_the_grant() {
-        let _turn = grant_lock();
-        allow_disk();
+    fn agents_never_reach_secrets_or_misty_data() {
         let ssh = home().join(".ssh").join("id_ed25519");
         assert!(check_agent(&ssh, Access::Read).is_err());
         let env = home().join("project").join(".env");
@@ -650,20 +609,16 @@ mod tests {
         assert!(check_disk(&root.join("misty.conf"), Access::Read).is_err());
         #[cfg(unix)]
         assert!(check_agent(Path::new("/usr/bin/true"), Access::Write).is_err());
-        revoke_disk();
     }
 
     #[cfg(unix)]
     #[test]
     fn agents_change_only_what_the_person_owns() {
-        let _turn = grant_lock();
-        allow_disk();
         let temp = real_path::resolve(&std::env::temp_dir()).unwrap();
         let mine = temp.join(format!("misty-disk-owned-{}", std::process::id()));
         let _ = fs::create_dir_all(&mine);
         assert!(check_agent(&mine.join("notes.txt"), Access::Write).is_ok());
         assert!(owned_by_person(Path::new("/new-file")).is_err());
         let _ = fs::remove_dir_all(&mine);
-        revoke_disk();
     }
 }

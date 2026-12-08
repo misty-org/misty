@@ -1,7 +1,7 @@
 use std::collections::BTreeSet;
 
 use super::keys::*;
-use super::seal::{open_pack, seal_pack, KeyRing, ProjectKey};
+use super::seal::{open_artifact, seal_artifact, KeyRing, ProjectKey};
 
 const PROJECT: &str = "space_project_test";
 
@@ -27,13 +27,13 @@ impl KeyRing for Ring {
 
 fn pack(key: &ProjectKey, body: &[u8]) -> Vec<u8> {
     let mut out = Vec::new();
-    seal_pack(key, PROJECT, body, &mut out).unwrap();
+    seal_artifact(key, PROJECT, "art_test", 1, body, &mut out).unwrap();
     out
 }
 
 fn opens(keys: Vec<ProjectKey>, sealed: &[u8]) -> bool {
     let mut out = Vec::new();
-    open_pack(&Ring(keys), PROJECT, sealed, &mut out).is_ok()
+    open_artifact(&Ring(keys), PROJECT, "art_test", 1, sealed, &mut out).is_ok()
 }
 
 #[test]
@@ -61,7 +61,7 @@ fn a_removed_device_reads_nothing_made_after_its_removal() {
     let before = pack(&first, b"fn login() {}");
     assert!(opens(vec![bob_group.key(&bob.provider).unwrap()], &before));
 
-    let removal = matt_group.change(&matt.provider, &matt.signer, &[], &[bob.entry.clone()]).unwrap();
+    let removal = matt_group.change(&matt.provider, &matt.signer, &[], std::slice::from_ref(&bob.entry)).unwrap();
     matt_group.accepted(&matt.provider).unwrap();
     ana_group.apply(&ana.provider, &removal.commit).unwrap();
     let removed_view = bob_group.apply(&bob.provider, &removal.commit);
@@ -87,8 +87,8 @@ fn the_group_state_survives_a_restart_and_rejects_damage() {
     let again = ProjectGroup::load(&restored, PROJECT).unwrap();
     let mut a = Vec::new();
     let mut b = Vec::new();
-    seal_pack(&key, PROJECT, &b"x"[..], &mut a).unwrap();
-    seal_pack(&again.key(&restored).unwrap(), PROJECT, &b"x"[..], &mut b).unwrap();
+    seal_artifact(&key, PROJECT, "art_test", 1, &b"x"[..], &mut a).unwrap();
+    seal_artifact(&again.key(&restored).unwrap(), PROJECT, "art_test", 1, &b"x"[..], &mut b).unwrap();
     assert!(opens(vec![again.key(&restored).unwrap()], &a));
     let mut damaged = saved.to_vec();
     damaged.truncate(damaged.len() - 1);

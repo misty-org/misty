@@ -1,5 +1,4 @@
 import { notify } from "@misty/ui";
-import { apiRequest } from "@/api/client";
 import { spacesAPI } from "@/features/spaces/api/api";
 import { readDeviceHeaders } from "@/features/spaces/api/artifacts";
 import type { SpaceMessage } from "@/features/spaces/api/dto/entities";
@@ -92,17 +91,6 @@ async function agentFor(message: SpaceMessage, agent: MentionableAgent) {
   const mine = await listPersonalAgents(agentAccountId()).catch(() => [] as AgentProfile[]);
   const local = mine.find((item) => item.id === agent.agent_id);
   if (local) return { agent: local, stored: true };
-  if (message.conversation_id) {
-    const definition = await apiRequest<unknown>(
-      `/spaces/${encodeURIComponent(message.space_id)}/conversations/${encodeURIComponent(message.conversation_id)}/agents/${encodeURIComponent(agent.agent_id)}`,
-    ).catch(() => null);
-    if (definition) {
-      const { spaceAgentSchema } = await import("@/features/agents/api/space_agents_schema");
-      const parsed = spaceAgentSchema.safeParse(definition);
-      if (parsed.success) return { agent: fromSpace(parsed.data), stored: false };
-    }
-    return null;
-  }
   const listed = await spaceAgentsAPI.list(message.space_id).catch(() => ({ agents: [] }));
   const found = listed.agents.find((item) => item.agent_id === agent.agent_id);
   return found ? { agent: fromSpace(found), stored: false } : null;

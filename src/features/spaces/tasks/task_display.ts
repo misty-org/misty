@@ -15,6 +15,7 @@ export type TaskGrouping = "status" | "due" | "project";
 
 export interface TaskDisplay {
   layout: TaskLayout;
+  scheduleLayout: "calendar" | "timeline";
   groupBy: TaskGrouping;
   sort: TaskSort;
   backlogSort: TaskSort;
@@ -30,6 +31,7 @@ export interface TaskDisplay {
 
 const defaults: TaskDisplay = {
   layout: "list",
+  scheduleLayout: "calendar",
   groupBy: "status",
   sort: manualSort,
   backlogSort: manualSort,

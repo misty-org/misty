@@ -24,6 +24,7 @@
 
 mod claude;
 mod codex;
+mod iso_time;
 mod store;
 #[cfg(test)]
 mod tests;
@@ -141,6 +142,14 @@ pub struct Env<'a> {
 }
 
 static STORE: LazyLock<Store> = LazyLock::new(|| Store::new(true));
+
+#[tauri::command]
+pub async fn engine_usage_limits(
+    providers: Option<Vec<String>>,
+    refresh: Option<bool>,
+) -> Result<LimitsResponse, String> {
+    get(providers, refresh.unwrap_or(false)).await
+}
 
 pub async fn get(providers: Option<Vec<String>>, refresh: bool) -> Result<LimitsResponse, String> {
     let ids = resolve_ids(providers)?;
@@ -401,7 +410,7 @@ pub fn timestamp_ms(value: &Value) -> Option<i64> {
             let ms = if raw < 1e12 { raw * 1000.0 } else { raw };
             Some(ms as i64)
         }
-        Value::String(text) => crate::usage_stats::time::parse_iso_ms(text),
+        Value::String(text) => iso_time::parse_iso_ms(text),
         _ => None,
     }
 }

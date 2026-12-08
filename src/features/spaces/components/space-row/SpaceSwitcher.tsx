@@ -2,7 +2,7 @@ import { useCallback, useState } from "react";
 import type { Space } from "@/features/spaces/api/dto/entities";
 import { DropdownMenu, DropdownMenuContent, MenuTrigger } from "@misty/ui";
 import { GlobalCreateSpaceDialog } from "@/features/spaces/create/GlobalCreateSpaceDialog";
-import { spaceNavigationName } from "@/features/spaces/routes/default_space";
+import { spaceNavigationName } from "@/features/spaces/routes/space_lifecycle";
 import { SpaceAvatar } from "@/features/spaces/components/SpaceAvatar";
 import { SpaceDialogs, type SpaceDialog } from "./SpaceDialogs";
 import { SpaceMenuItems } from "./SpaceMenuItems";
@@ -39,7 +39,7 @@ export function SpaceSwitcher({ space }: { space: Space }) {
           </DropdownMenu>
         )}
       </GlobalCreateSpaceDialog>
-      <SpaceDialogs space={space} open={dialog} onOpen={setDialog} onClose={close} />
+      <SpaceDialogs space={space} open={dialog} onClose={close} />
     </div>
   );
 }

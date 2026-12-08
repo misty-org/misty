@@ -329,21 +329,6 @@ pub(super) fn latest(
     Ok(found)
 }
 
-pub(super) fn clear(connection: &Connection, account: &str) -> rusqlite::Result<Vec<String>> {
-    let mut statement = connection.prepare(
-        "SELECT DISTINCT run_id FROM agent_run_steps WHERE account = ?1 AND picture <> ''",
-    )?;
-    let runs = statement
-        .query_map(params![account], |row| row.get::<_, String>(0))?
-        .collect::<Result<Vec<_>, _>>()?;
-    connection.execute(
-        "DELETE FROM agent_run_steps WHERE account = ?1",
-        params![account],
-    )?;
-    super::browser_log::clear(connection, account)?;
-    Ok(runs)
-}
-
 fn store<R: Runtime>(app: &AppHandle<R>) -> Store {
     app.state::<crate::app::runtime::MistyRuntime>()
         .environment
@@ -402,25 +387,6 @@ pub async fn agent_run_latest_steps<R: Runtime>(
     })
     .await
     .map_err(|error| error.to_string())?
-}
-
-#[tauri::command]
-pub async fn agent_run_steps_clear<R: Runtime>(
-    app: AppHandle<R>,
-    webview: Webview<R>,
-) -> Result<(), String> {
-    let account = person_account(&webview)?;
-    let store = store(&app);
-    let runs = tokio::task::spawn_blocking(move || {
-        let connection = store.connect().map_err(|error| error.to_string())?;
-        clear(&connection, &account).map_err(|error| error.to_string())
-    })
-    .await
-    .map_err(|error| error.to_string())??;
-    for run_id in runs {
-        super::step_pictures::forget_run(&app, &run_id);
-    }
-    Ok(())
 }
 
 #[cfg(test)]

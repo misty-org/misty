@@ -25,63 +25,38 @@ vi.mock("@/features/settings", () => ({
   useSettingsStore: (select: (state: { settings: null }) => unknown) => select({ settings: null }),
 }));
 vi.mock("@/app/layouts/DesktopLayout/space_navigation", () => ({
-  agentChatRoute: (agent: string, chat?: string) => `/agents?agent=${agent}&conversation=${chat}`,
-  isPersonalAgentChatRoute: () => false,
-  openNewChat: vi.fn(),
   openWorkspaceRoute: (route: string) => calls.routes.push(route),
   openWorkspaceRouteIn: (route: string, place: string) => calls.routes.push(`${place}:${route}`),
 }));
-vi.mock("@/app/layouts/DesktopLayout/place_store", () => ({ choosePlace: vi.fn() }));
 vi.mock("@/native/registry", () => ({
   useRegistry: (select: (state: { categories: [] }) => unknown) => select({ categories: [] }),
 }));
 vi.mock("@/features/files", () => ({
-  EmbeddedUniversalPreview: () => null,
-  fileUrl: (path: string) => path,
-  knownLinkPreview: () => null,
-  loadLinkPreview: async () => null,
-  previewKind: () => "other",
-  sourcesAPI: { search: async () => [] },
-  useLinkPreviewSetting: (select: (state: { enabled: boolean }) => unknown) =>
-    select({ enabled: false }),
-}));
-vi.mock("@/features/browser", () => ({
-  endPreview: vi.fn(),
-  keepPreview: (id: string) => `/browser/${id}`,
-  newPreviewTabId: () => "web-preview",
-  WebPreviewStage: () => null,
-  webTabOfPreview: () => undefined,
-  fetchHistory: async () => [],
-  fetchSuggestions: async () => [],
-  looksLikeAddress: (text: string) => /^[\w-]+\.[a-z]{2,}$/i.test(text),
-  pageLabel: (url: string, title: string) => title || url,
-  searchAddress: (text: string) => `https://www.google.com/search?q=${encodeURIComponent(text)}`,
-  shownAddress: (url: string) => {
-    try {
-      return { host: new URL(url).host, rest: "" };
-    } catch {
-      return { host: "", rest: "" };
-    }
-  },
-  SiteIcon: () => null,
-  useWebTabs: (select: (state: { tabs: object }) => unknown) => select({ tabs: {} }),
-  webAddress: (text: string) => (/^[\w-]+\.[a-z]{2,}$/i.test(text) ? `https://${text}` : null),
-  webTabRouteFor: (url: string) => `/browser/web-1?url=${url}`,
-  webTabRoutePrefix: "/browser/",
+  FileNameIcon: () => null,
 }));
 vi.mock("@/features/agents", () => {
   const agents = [
     { id: "a1", name: "Codex", engine: "codex", enabled: true, system_managed: false },
   ];
-  const conversations = [
-    {
-      id: "c1",
-      agentId: "a1",
-      title: "Release notes",
-      updatedAt: "2026-11-10T10:00:00Z",
-      messages: [{ id: "m1", content: "We should ship the quarterly budget review on Friday" }],
+  const channels = {
+    ch1: {
+      place: { spaceId: "s1", channelId: "ch1", projectId: "p1", agentId: "a1" },
+      threads: [{ id: "c1", main: false, updated_at: "2026-11-10T10:00:00Z" }],
+      titles: { c1: "Release notes" },
+      loaded: true,
     },
-  ];
+  };
+  const threads = {
+    c1: {
+      messages: [
+        {
+          nonce: "m1",
+          row: { id: "r1" },
+          text: "We should ship the quarterly budget review on Friday",
+        },
+      ],
+    },
+  };
   const store = <T,>(state: T) => {
     const hook = (select: (value: T) => unknown) => select(state);
     hook.getState = () => state;
@@ -93,25 +68,13 @@ vi.mock("@/features/agents", () => {
     folderName: (path: string) => path,
     openAgentsHub: vi.fn(),
     AgentAvatar: () => <span />,
-    askInNewChat: async (agent: string, prompt: string) => {
+    agentThreadPath: (space: string, channel: string, thread?: string) =>
+      `/spaces/${space}/chat?conversation=${channel}${thread ? `&thread=${thread}` : ""}`,
+    askAgentInThread: async (agent: string, prompt: string) => {
       calls.asked.push([agent, prompt]);
-      return "c9";
+      return { spaceId: "s1", channelId: "ch1", projectId: "p1", agentId: agent, threadId: "c9" };
     },
-    directAppsAPI: {
-      catalog: async () => ({
-        apps: [
-          {
-            name: "Linear",
-            description: "Plan issues",
-            url: "u",
-            app: "linear",
-            icon: "",
-            checked: true,
-          },
-        ],
-        total: 1,
-      }),
-    },
+    openAgentThread: vi.fn(),
     messageSearchText: (message: { content: string }) => message.content,
     openFolderFile: vi.fn(),
     readDeviceState: async () => null,
@@ -119,8 +82,8 @@ vi.mock("@/features/agents", () => {
     searchFolderFiles: async () => [],
     shortAgo: () => "1d",
     updateDeviceState: async () => ({}),
-    useMistyStore: store({ conversations }),
     usePersonalAgentsStore: store({ agents }),
+    useThreadStore: store({ channels, threads }),
   };
 });
 vi.mock("@/features/spaces", () => {
@@ -131,8 +94,6 @@ vi.mock("@/features/spaces", () => {
     appRoute: (space: string, app: string) => `/spaces/${space}/apps/${app}`,
     MessageContextPreview: () => null,
     TaskPreview: () => null,
-    openFilesPage: vi.fn(),
-    revealInFiles: vi.fn(),
     useLauncherApps: () => [],
     useRegistryApps: () => [],
     useSpacesStore: (select: (state: typeof spaces) => unknown) => select(spaces),
@@ -200,13 +161,10 @@ describe("search", () => {
     )!;
     act(() => chat.click());
     expect(calls.found).toEqual([["c1", "budget"]]);
-    expect(calls.routes).toEqual(["/agents?agent=a1&conversation=c1"]);
+    expect(calls.routes).toEqual(["/spaces/s1/chat?conversation=ch1&thread=c1"]);
   });
 
-  it("forgives a typo and finds apps and commands", async () => {
-    type("lnear");
-    await settle();
-    expect(rows()).toContain("Connect Linear");
+  it("finds commands", async () => {
     type("/ dark");
     await settle();
     expect(rows()).toEqual(["Toggle theme"]);
@@ -220,7 +178,7 @@ describe("search", () => {
     )!;
     await act(async () => ask.click());
     expect(calls.asked).toEqual([["a1", "summarize the week"]]);
-    expect(calls.routes).toEqual(["/agents?agent=a1&conversation=c9"]);
+    expect(calls.routes).toEqual(["/spaces/s1/chat?conversation=ch1&thread=c9"]);
   });
 
   it("opens the highlighted result in a new tab with ⌘↵", async () => {
@@ -231,7 +189,7 @@ describe("search", () => {
         new KeyboardEvent("keydown", { key: "Enter", metaKey: true, bubbles: true }),
       );
     });
-    expect(calls.routes).toEqual(["tab:/agents?agent=a1&conversation=c1"]);
+    expect(calls.routes).toEqual(["tab:/spaces/s1/chat?conversation=ch1&thread=c1"]);
   });
 
   it("lists what can be done with a result on Tab", async () => {
@@ -256,7 +214,7 @@ describe("search", () => {
       });
     await press({ key: "Enter", altKey: true });
     await press({ key: "ArrowDown" });
-    expect(calls.routes).toEqual(["down:/agents?agent=a1&conversation=c1"]);
+    expect(calls.routes).toEqual(["down:/spaces/s1/chat?conversation=ch1&thread=c1"]);
   });
 
   it("never sends what is asked of an agent to the server", async () => {

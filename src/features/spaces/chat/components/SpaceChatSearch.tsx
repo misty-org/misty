@@ -10,23 +10,21 @@ export function useSpaceChatSearch(props: {
   conversations: SpaceConversation[];
   currentUserId?: string;
   memberColors?: Map<string, string>;
-  dm: boolean;
+  blocked: ReadonlySet<string>;
   onClose?(): void;
 }) {
   const navigate = useNavigate();
   return useChatSearchResults({
     spaceId: props.spaceId,
     query: props.query,
+    blocked: props.blocked,
     onClose: props.onClose,
     whereSaid: (message) => {
       const said = props.conversations.find((item) => item.id === message.conversation_id);
-      return said
-        ? { name: conversationName(said, props.currentUserId), direct: said.kind === "dm" }
-        : { name: "everyone", direct: false };
+      return said ? conversationName(said, props.currentUserId) : "everyone";
     },
     colorOf: (message) => props.memberColors?.get(message.sender_user_id),
     onOpen: (message) => {
-      if (props.dm) return navigate(`?message=${encodeURIComponent(message.id)}`);
       const path = message.conversation_id
         ? spaceChatConversationPath(props.spaceId, message.conversation_id)
         : spaceChatPath(props.spaceId);

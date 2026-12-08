@@ -39,26 +39,38 @@ pub(super) fn history_note(history: &Value) -> Option<String> {
     ))
 }
 
-pub(super) fn project_note(
-    branch: Option<&crate::project_repo::branches::ChatBranch>,
-    project_name: &str,
-) -> Option<String> {
-    let branch = branch?;
-    let name = project_name.trim();
-    let named = if name.is_empty() {
-        "its Project".to_owned()
+pub(super) fn work_note(project_name: &str, in_project: bool) -> String {
+    let mut note = String::from(
+        "# Where you work\nThis folder is your own working folder for this chat, kept by Misty on this \
+computer. Put what you make for the person (documents, pictures, video, audio, designs, data, reports, a \
+script they asked for) in outputs/ at the top of your folder, and do any other work anywhere else in your \
+folder. The person sees what is in outputs/. A folder the person gives you is theirs: what you write there \
+is their own files, never an output and never shared.",
+    );
+    if in_project {
+        let name = project_name.trim();
+        let named = if name.is_empty() || name.chars().any(char::is_control) {
+            "your Project".to_owned()
+        } else {
+            format!("the Project {name}")
+        };
+        note.push_str(&format!(
+            "\n\nNothing you make is shared with anyone unless you upload it to {named}'s artifacts with \
+artifacts_save, which you do only when the person asks or the Project's \"How we work\" memory says to. \
+Uploading the same output again makes a new version of its artifact. Never overwrite a newer version of an \
+artifact: when an upload is refused because the artifact changed since you took it in, take in the newer \
+version first with artifacts_open, make your changes on it, then upload again."
+        ));
     } else {
-        format!("the Project {name}")
-    };
-    let place = if branch.mode == "worktree" {
-        "a git worktree made for this chat from the person's own clone of the Project's repository"
-    } else {
-        "the person's own clone of the Project's repository"
-    };
-    Some(format!(
-        "# Your project\nThis chat works in {named}. This folder is {place}, on the person's branch {b}. Nobody works on main: commit only to {b}, or to new branches under the same name, never to main. Merging into main is the person's call.",
-        b = branch.branch
-    ))
+        note.push_str(" Nothing you make is shared with anyone.");
+    }
+    note.push_str(
+        "\n\nSending, posting, deleting and paying through a connected app always ask the person first. \
+When these rules, the Project's memory and the person's own notes disagree, these rules win, then the \
+Project's memory, then the person's notes; when the Project's memory and a person's note disagree, ask \
+the person in front of you.",
+    );
+    note
 }
 
 pub(super) fn agent_note(agent: &Value) -> Option<String> {
@@ -80,8 +92,6 @@ pub(super) fn agent_note(agent: &Value) -> Option<String> {
 
 pub(super) fn kit_note(kit: &Value) -> Option<String> {
     let kinds = [
-        ("skills", "skills"),
-        ("plugins", "plugins"),
         ("mcp_servers", "MCP servers"),
         ("connectors", "connectors"),
     ];
@@ -104,7 +114,7 @@ pub(super) fn kit_note(kit: &Value) -> Option<String> {
         return None;
     }
     Some(format!(
-        "# Your kit\nThese skills, plugins, MCP servers and connectors are part of how you work, so reach \
+        "# Your kit\nThese MCP servers and connectors are part of how you work, so reach \
 for them when they fit: {}.",
         named.join("; ")
     ))
@@ -360,40 +370,44 @@ mod tests {
         assert_eq!(turn, "Hi there");
         let system = system_text([
             agent_note(&juno()),
-            kit_note(&json!({ "skills": ["pdf"] })),
+            kit_note(&json!({ "skills": ["pdf"], "connectors": ["gmail"] })),
             Some(BROWSER_NOTE.into()),
         ])
         .unwrap();
         assert!(system.contains("you are Juno"));
         assert!(system.contains("# Your instructions\nBe brief."));
-        assert!(system.contains("skills: pdf"));
+        assert!(system.contains("connectors: gmail"));
+        assert!(!system.contains("pdf"));
         assert!(!turn.contains("Juno"));
         assert!(!turn.contains("Misty"));
     }
 
     #[test]
-    fn the_project_note_names_the_branch_and_keeps_off_main() {
-        let branch = crate::project_repo::branches::ChatBranch {
-            project_id: "p1".into(),
-            branch: "ana/login-fix".into(),
-            mode: "worktree".into(),
-            folder: "/work/p1".into(),
-        };
-        let note = project_note(Some(&branch), "Website").unwrap();
-        assert!(note.starts_with("# Your project\n"));
-        assert!(note.contains("the Project Website"));
-        assert!(note.contains("git worktree"));
-        assert!(note.contains("ana/login-fix"));
-        assert!(note.contains("never to main"));
-        assert!(!note.contains("GitHub"));
+    fn the_work_note_states_mistys_own_rules() {
+        let note = work_note("Website", true);
+        assert!(note.starts_with("# Where you work\n"));
+        assert!(note.contains("outputs/"));
+        assert!(note.contains("the Project Website's artifacts"));
+        assert!(note.contains("artifacts_save"));
+        assert!(note.contains("How we work"));
+        assert!(note.contains("Never overwrite a newer version"));
+        assert!(note.contains("artifacts_open"));
+        assert!(note.contains("gives you is theirs"));
+        assert!(note.contains("ask the person first"));
+        assert!(!note.contains("branch"));
+        assert!(!note.contains("commit"));
+        assert!(work_note("", true).contains("your Project's artifacts"));
+        let alone = work_note("Website", false);
+        assert!(alone.contains("outputs/"));
+        assert!(!alone.contains("artifacts_save"));
+        assert!(alone.contains("Nothing you make is shared"));
     }
 
     #[test]
     fn the_system_text_drops_empty_notes() {
         assert_eq!(system_text([None, Some("  ".into())]), None);
         assert_eq!(agent_note(&json!({ "name": " " })), None);
-        assert_eq!(kit_note(&json!({ "skills": [] })), None);
-        assert_eq!(project_note(None, "Website"), None);
+        assert_eq!(kit_note(&json!({ "connectors": [] })), None);
         assert!(!agent_note(&json!({ "name": "Juno" }))
             .unwrap()
             .contains("# Your instructions"));

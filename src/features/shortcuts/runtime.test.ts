@@ -180,9 +180,9 @@ describe("shortcut dispatcher", () => {
     const store = useWorkspaceStore.getState();
     store.openSurface({
       surfaceId: "space",
-      groupKey: "space:alpha:files",
-      title: "Files",
-      route: "/spaces/alpha/files",
+      groupKey: "space:alpha:tasks",
+      title: "Projects",
+      route: "/spaces/alpha/tasks",
       instancePolicy: "multiple",
     });
     const sectionHandler = vi.fn();

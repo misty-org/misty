@@ -15,7 +15,7 @@ const conversations = vi.hoisted(() => ({
 vi.mock("@/features/spaces/chat/space_conversations_resource", () => conversations);
 
 const roles = vi.hoisted(() => ({ load: vi.fn(async () => undefined) }));
-vi.mock("@/features/spaces/roles/use_space_roles", () => ({
+vi.mock("@/features/spaces/roles/space_roles_store", () => ({
   useSpaceRolesStore: { getState: () => roles },
 }));
 

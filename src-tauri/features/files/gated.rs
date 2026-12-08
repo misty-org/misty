@@ -52,34 +52,6 @@ pub(crate) fn stat(path: &Path) -> io::Result<Metadata> {
     folder.metadata(&name)
 }
 
-pub(crate) fn is_dir(path: &Path) -> bool {
-    stat(path).is_ok_and(|meta| meta.is_dir())
-}
-
-pub(crate) fn holds(folder: &CheckedDir, name: &OsStr) -> io::Result<bool> {
-    match folder.metadata(name) {
-        Ok(_) => Ok(true),
-        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(false),
-        Err(error) => Err(error),
-    }
-}
-
-pub(crate) fn make_folder_keep_both(folder: &CheckedDir, wanted: &str) -> io::Result<OsString> {
-    let first = std::iter::once(wanted.to_owned());
-    for name in first.chain(file_access::disk::place::keep_both_names(wanted)) {
-        let name = OsString::from(name);
-        match folder.create_dir(&name) {
-            Ok(()) => return Ok(name),
-            Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {}
-            Err(error) => return Err(error),
-        }
-    }
-    Err(io::Error::new(
-        io::ErrorKind::AlreadyExists,
-        "Every name like this one is taken.",
-    ))
-}
-
 pub(crate) fn create_file_keep_both(
     folder: &CheckedDir,
     wanted: &str,
@@ -97,10 +69,6 @@ pub(crate) fn create_file_keep_both(
         io::ErrorKind::AlreadyExists,
         "Every name like this one is taken.",
     ))
-}
-
-pub(crate) fn is_cancel(error: &io::Error) -> bool {
-    error.kind() == io::ErrorKind::Interrupted
 }
 
 pub(crate) fn cancelled() -> io::Error {

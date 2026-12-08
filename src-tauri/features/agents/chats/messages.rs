@@ -127,6 +127,66 @@ impl AgentChatsService {
         .await
         .map_err(|error| error.to_string())?
     }
+
+    pub async fn note_recall(
+        &self,
+        account: String,
+        agent: String,
+        conversation: String,
+        messages: Vec<String>,
+    ) -> Result<(), String> {
+        check(&account, "conversation", &conversation)?;
+        if !valid_key(&agent) || messages.len() > MAX_CHAT_MESSAGE_PAGE_SIZE {
+            return Err("invalid_agent_chat".into());
+        }
+        let parsed = messages
+            .into_iter()
+            .map(|document| {
+                check_document(&document)?;
+                serde_json::from_str::<Value>(&document).map_err(|_| "invalid_agent_chat".to_string())
+            })
+            .collect::<Result<Vec<_>, String>>()?;
+        let store = self.store.clone();
+        tokio::task::spawn_blocking(move || {
+            let mut connection = store.connect().map_err(|error| error.to_string())?;
+            let transaction = connection
+                .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)
+                .map_err(|error| error.to_string())?;
+            for value in parsed {
+                update_recall(&transaction, &account, &conversation, &agent, &value)
+                    .map_err(|error| error.to_string())?;
+            }
+            transaction.commit().map_err(|error| error.to_string())
+        })
+        .await
+        .map_err(|error| error.to_string())?
+    }
+
+    pub async fn forget_recall(&self, account: String, conversation: String) -> Result<(), String> {
+        check(&account, "conversation", &conversation)?;
+        let store = self.store.clone();
+        tokio::task::spawn_blocking(move || {
+            let mut connection = store.connect().map_err(|error| error.to_string())?;
+            let transaction = connection
+                .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)
+                .map_err(|error| error.to_string())?;
+            transaction
+                .execute(
+                    "DELETE FROM chat_recall WHERE account = ?1 AND conversation = ?2",
+                    rusqlite::params![account, conversation],
+                )
+                .map_err(|error| error.to_string())?;
+            transaction
+                .execute(
+                    "DELETE FROM chat_recall_seen WHERE account = ?1 AND conversation = ?2",
+                    rusqlite::params![account, conversation],
+                )
+                .map_err(|error| error.to_string())?;
+            transaction.commit().map_err(|error| error.to_string())
+        })
+        .await
+        .map_err(|error| error.to_string())?
+    }
 }
 
 #[cfg(test)]

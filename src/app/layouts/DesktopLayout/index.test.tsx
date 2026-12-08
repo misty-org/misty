@@ -73,10 +73,6 @@ vi.mock("./use_desktop_bootstrap", () => ({
   },
 }));
 
-vi.mock("./use_desktop_shell_status", () => ({
-  useDesktopShellStatus: () => false,
-}));
-
 vi.mock("./use_desktop_frame_style", () => ({
   useDesktopFrameStyle: () => ({ app: null }),
 }));
@@ -104,7 +100,6 @@ vi.mock("@/features/account/AuthContext", async (importOriginal) => ({
 
 vi.mock("./AccountMenu", () => ({ AccountMenu: () => null }));
 vi.mock("./SettingsOverlays", () => ({ RemotesOverlay: () => null, SettingsOverlay: () => null }));
-vi.mock("./FramePacingOverlay", () => ({ FramePacingOverlay: () => null }));
 vi.mock("@/features/browser/webviews/BrowserRuntimeBridge", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   BrowserRuntimeBridge: () => null,

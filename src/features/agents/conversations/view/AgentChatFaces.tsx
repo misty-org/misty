@@ -4,6 +4,7 @@ import { useUserStore } from "@/features/account/core";
 import { personTone } from "@/shared/lib/person_tone";
 import { personInitials } from "@/shared/lib/person_initials";
 import { avatarOutline } from "@/shared/lib/avatar_decoration";
+import type { MessageAuthor } from "@/features/agents/conversations/state/conversation_types";
 
 const clock = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
 const day = new Intl.DateTimeFormat(undefined, { dateStyle: "short" });
@@ -23,6 +24,16 @@ export function YouFace({ you }: { you: ReturnType<typeof useYou> }) {
     <Avatar size="lg" tone={personTone(you.id || you.name)} outline={you.outline}>
       {you.picture ? <AvatarImage src={you.picture} alt="" /> : null}
       <AvatarFallback>{personInitials(you.name)}</AvatarFallback>
+    </Avatar>
+  );
+}
+
+export function PersonFace({ person }: { person: MessageAuthor }) {
+  const picture = useAccountAvatarUrl(person.id, person.avatarVersion ?? 0);
+  return (
+    <Avatar size="lg" tone={personTone(person.id || person.name)}>
+      {picture ? <AvatarImage src={picture} alt="" /> : null}
+      <AvatarFallback>{personInitials(person.name)}</AvatarFallback>
     </Avatar>
   );
 }

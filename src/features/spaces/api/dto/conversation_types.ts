@@ -21,10 +21,15 @@ export interface SpaceMessageSender {
   avatar_decoration?: AvatarDecoration;
 }
 
+export type ChannelKind = "text" | "voice" | "agent";
+
 export interface SpaceConversation {
   id: string;
-  kind?: "standard" | "dm";
-  voice?: boolean;
+  kind: ChannelKind;
+  agent_id?: string | null;
+  project_id?: string | null;
+  project_name?: string;
+  readable?: boolean;
   space_id: string;
   title: string;
   created_by_user_id: string;

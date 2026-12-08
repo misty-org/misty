@@ -4,7 +4,7 @@ import { agentsDeviceSnapshot } from "@/features/agents/personal/use_agents_stor
 import { deviceWorkflowErrorCode } from "@/features/agents/runs/jobs/worker_device_jobs";
 import { addressWithoutHost } from "./address_check";
 import { deviceOffline, invalidRequest, notAllowed } from "./device_failures";
-import { agentSettings, browserSessionMs, buildDeviceJob, settleDeviceJob } from "./device_job";
+import { browserSessionMs, buildDeviceJob, settleDeviceJob } from "./device_job";
 import type { LocalToolRequest } from "./host";
 import {
   contextAllows,
@@ -134,13 +134,7 @@ async function requestScreen(
   kind: ScreenRequest["kind"],
   url: string,
   reason: string,
-  target: string,
 ) {
-  const settings = await agentSettings();
-  const location: ScreenRequest["location"] =
-    settings?.screen_location === "ask" && target !== "new_tab" && target !== "window"
-      ? "ask"
-      : "window";
   publishLocalRunEvent(entry.runId, {
     id: `local-${crypto.randomUUID()}`,
     type: "screen.request",
@@ -148,8 +142,6 @@ async function requestScreen(
       kind,
       ...(url ? { url } : {}),
       reason: reason.trim(),
-      location,
-      ...(target ? { chosen: true } : {}),
     },
   });
   return {
@@ -188,7 +180,7 @@ export async function runScreenOpen(request: LocalToolRequest, entry: RunEntry) 
       message: "That screen is already attached to this task. Use browser_act with its scopeId.",
     };
   }
-  return requestScreen(entry, desktop ? "desktop" : "open", url, reason, target);
+  return requestScreen(entry, desktop ? "desktop" : "open", url, reason);
 }
 
 export async function runScreenLook(request: LocalToolRequest, entry: RunEntry) {
@@ -202,7 +194,7 @@ export async function runScreenLook(request: LocalToolRequest, entry: RunEntry) 
         "The user's screen is already attached to this request. Read it from the attached image.",
     };
   }
-  return requestScreen(entry, "look", "", reason, "");
+  return requestScreen(entry, "look", "", reason);
 }
 
 export async function runScreenClose(request: LocalToolRequest, entry: RunEntry) {

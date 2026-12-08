@@ -336,6 +336,8 @@ impl Engine for CodexEngine {
         cmd.arg("features.skill_mcp_dependency_install=false");
         cmd.arg("-c");
         cmd.arg("features.mcp_tool_list_changed=true");
+        cmd.arg("-c");
+        cmd.arg("features.memories=false");
         cmd.arg("app-server");
         cmd.arg("--enable");
         cmd.arg("default_mode_request_user_input");
@@ -384,17 +386,6 @@ impl Engine for CodexEngine {
             mode("plan", "Plan", Plans, "plan"),
         ];
         MODES
-    }
-
-    fn concepts(&self) -> super::concepts::Concepts {
-        use super::concepts::{Concepts, Support};
-        Concepts {
-            fork_at_turn: Support::Native,
-            helpers: Support::Native,
-            task_list: Support::Native,
-            plan: Support::Native,
-            rewind: Support::Covered,
-        }
     }
 
     fn plan_approval(&self) -> super::plan_review::PlanApproval {

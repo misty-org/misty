@@ -58,7 +58,7 @@ export function AgentRunOutcome({
     return (
       <StatusTable label="Stopped">
         <StatusRow state="stopped" verb="Stopped" sub="Changes already made were not undone.">
-          You stopped this task
+          {message.stoppedBy ? `${message.stoppedBy} stopped this task` : "You stopped this task"}
         </StatusRow>
       </StatusTable>
     );

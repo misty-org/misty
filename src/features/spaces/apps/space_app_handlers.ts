@@ -140,8 +140,7 @@ async function guarded<T>(work: () => Promise<T>): Promise<T> {
 const unsupported = (what: string) =>
   new HostError("unsupported", `${what} isn't available to apps in this version of Misty.`);
 
-type ChatPlace =
-  { kind: "channel"; spaceId: string; channelId: string } | { kind: "dm"; spaceId: string };
+type ChatPlace = { spaceId: string; channelId: string };
 
 function appLink(spaceId: string, appId: string, route: unknown, fileId?: unknown): string {
   const next = record(route);
@@ -184,22 +183,14 @@ export function createSpaceAppHandlers(context: AppHostContext): HostHandlers {
 
   const placeOf = async (target: unknown): Promise<ChatPlace> => {
     const wanted = record(target);
-    if (typeof wanted.dm === "string" && wanted.dm) {
-      if (wanted.dm === context.me.user_id)
-        throw new HostError("invalid", "A direct message needs someone else.");
-      if (!(await members()).some((member) => member.user_id === wanted.dm))
-        throw new HostError("invalid", "That person isn't in this Space.");
-      const dm = await spacesAPI.openDirectMessage(wanted.dm);
-      return { kind: "dm", spaceId: dm.id };
-    }
     const channel = text(wanted.channel, "The channel").replace(/^#/, "");
     const { conversations } = await spacesAPI.conversations(spaceId);
-    const chats = conversations.filter((conversation) => !conversation.voice);
+    const chats = conversations.filter((conversation) => conversation.kind === "text");
     const found =
       chats.find((conversation) => conversation.id === channel) ??
       chats.find((conversation) => conversation.title.toLowerCase() === channel.toLowerCase());
     if (!found) throw new HostError("not_found", "There is no such channel in this Space.");
-    return { kind: "channel", spaceId, channelId: found.id };
+    return { spaceId, channelId: found.id };
   };
 
   const spansOf = async (input: unknown, card: unknown): Promise<MessageSpan[]> => {
@@ -316,18 +307,17 @@ export function createSpaceAppHandlers(context: AppHostContext): HostHandlers {
     "chat.post": async ({ target, spans, card }) => {
       const place = await placeOf(target);
       const content = await spansOf(spans, card);
-      const { message } =
-        place.kind === "channel"
-          ? await spacesAPI.sendConversationMessage(place.spaceId, place.channelId, content)
-          : await spacesAPI.sendMessage(place.spaceId, content);
+      const { message } = await spacesAPI.sendConversationMessage(
+        place.spaceId,
+        place.channelId,
+        content,
+      );
       return { message_id: message.id };
     },
     "chat.open": async (target) => {
       const place = await placeOf(target);
       requestOpenRoute(
-        place.kind === "channel"
-          ? `/spaces/${encodeURIComponent(place.spaceId)}/chat?conversation=${encodeURIComponent(place.channelId)}`
-          : `/dms/${encodeURIComponent(place.spaceId)}`,
+        `/spaces/${encodeURIComponent(place.spaceId)}/chat?conversation=${encodeURIComponent(place.channelId)}`,
       );
     },
     "agents.list": async () => spaceAgentsFor(spaceId),
@@ -340,11 +330,11 @@ export function createSpaceAppHandlers(context: AppHostContext): HostHandlers {
         notify({ message: said });
         return;
       }
-      if (!(await members()).some((member) => member.user_id === person))
-        throw new HostError("invalid", "That person isn't in this Space.");
-      const dm = await spacesAPI.openDirectMessage(person);
-      await spacesAPI.sendMessage(dm.id, [
-        { type: "text", text: `${said}\n` },
+      const member = (await members()).find((candidate) => candidate.user_id === person);
+      if (!member) throw new HostError("invalid", "That person isn't in this Space.");
+      await spacesAPI.sendMessage(spaceId, [
+        { type: "mention", user_id: person, label: member.name || "someone" },
+        { type: "text", text: ` ${said}\n` },
         { type: "link", label: appName, url: appLink(spaceId, appId, route) },
       ]);
     },

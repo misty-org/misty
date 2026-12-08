@@ -12,6 +12,7 @@ import {
   Input,
   ListRow,
   MenuItem,
+  RowGroup,
   SectionHeading,
   notify,
 } from "@misty/ui";
@@ -132,6 +133,8 @@ export function TaskLinks({
         count={links.length}
         action={editable ? { label: "Add link", icon: Plus, onSelect: onAdd } : undefined}
       />
+      {links.length ? (
+        <RowGroup>
       {links.map((link) => (
         <ListRow
           key={link.id}
@@ -148,6 +151,8 @@ export function TaskLinks({
           }
         />
       ))}
+        </RowGroup>
+      ) : null}
     </section>
   );
 }

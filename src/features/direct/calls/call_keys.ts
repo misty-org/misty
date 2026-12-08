@@ -1,6 +1,3 @@
-import { directAPI } from "@/features/direct/api";
-import { useDirectAccount } from "@/features/direct/direct_account";
-
 const dbName = "misty-call-keys";
 const storeName = "keys";
 const recordId = "device";
@@ -59,8 +56,6 @@ async function writeStored(key: DeviceKey): Promise<void> {
 }
 
 let device: Promise<DeviceKey> | null = null;
-let published = false;
-let publishedFor: string | undefined;
 
 export function deviceCallKey(): Promise<DeviceKey> {
   device ??= (async () => {
@@ -79,25 +74,8 @@ export function deviceCallKey(): Promise<DeviceKey> {
     device = null;
     throw error;
   });
-  return device.then(async (key) => {
-    const account = useDirectAccount.getState().userId;
-    if (!published || publishedFor !== account) {
-      await directAPI.putCallKey(key.keyId, key.publicKey);
-      published = true;
-      publishedFor = account;
-    }
-    return key;
-  });
+  return device;
 }
-
-export function forgetPublishedCallKey() {
-  published = false;
-}
-
-useDirectAccount.subscribe((state, previous) => {
-  if (!state.userId || state.userId === previous.userId || !publishedFor) return;
-  void deviceCallKey().catch(() => undefined);
-});
 
 export function newCallKey(): Uint8Array<ArrayBuffer> {
   return crypto.getRandomValues(new Uint8Array(32));
@@ -149,22 +127,4 @@ export async function openCallKeyWith(
   const ciphertext = bytes.slice(77);
   const key = await agreedKey(privateKey, ephemeralRaw, "decrypt");
   return new Uint8Array(await crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, ciphertext));
-}
-
-export async function sealForDm(dmId: string) {
-  const own = await deviceCallKey();
-  const callKey = newCallKey();
-  const keys = await directAPI.dmCallKeys(dmId);
-  const sealedKeys: Record<string, string> = {};
-  for (const key of keys) {
-    if (key.key_id === own.keyId) continue;
-    sealedKeys[key.key_id] = await sealCallKey(callKey, key.public_key);
-  }
-  return { callKey, sealedKeys, senderKeyId: own.keyId };
-}
-
-export async function openRingKey(sealedKeys: Record<string, string> | undefined) {
-  const own = await deviceCallKey();
-  const sealed = sealedKeys?.[own.keyId];
-  return sealed ? openCallKey(sealed) : undefined;
 }

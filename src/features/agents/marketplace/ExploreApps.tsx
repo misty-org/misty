@@ -1,4 +1,3 @@
-import { RefreshCw } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import {
   AppLogoImage,
@@ -9,36 +8,22 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  EmptyState,
-  ErrorState,
-  FeatureCard,
-  FeatureRow,
   notify,
   SettingsRow,
   SettingsSection,
+  StoreDetails,
   StoreInfo,
   StorePreviews,
-  StoreSection,
-  StoreSheet,
   StoreSheetSection,
-  StoreSkeleton,
-  StoreTile,
-  StoreTiles,
   Text,
   useConfirmDelete,
 } from "@misty/ui";
+import { DownloadControls } from "./DownloadControls";
 import { exploreApps, type ExploreCatalogApp, type ExploreInstalledApps } from "./explore_apps";
-import {
-  failureText,
-  matching,
-  sortedApps,
-  useCategories,
-  usePicks,
-  wordsMatch,
-  type ExploreSort,
-} from "./explore_index";
-import { useExploreNav, type BarAction } from "./explore_view";
-import { ActionButton, SeeAll } from "./ListingRows";
+import { failureText, useCategories } from "./explore_index";
+import { appProgress } from "./explore_updates";
+import type { BarAction } from "./explore_view";
+import { ActionButton } from "./StoreActions";
 
 export const megabytes = (bytes: number) => `${Math.max(1, Math.round(bytes / 1_000_000))} MB`;
 
@@ -50,10 +35,10 @@ const downloadProgress = (apps: ExploreInstalledApps, app: ExploreCatalogApp) =>
 
 export function AppLogo({
   app,
-  size = "card",
+  size = "index",
 }: {
   app: ExploreCatalogApp;
-  size?: "card" | "item" | "sheet";
+  size?: "index" | "sheet";
 }) {
   return (
     <AppLogoImage
@@ -184,246 +169,38 @@ export function useAppAction(
   return { action: { label: "Get", variant: "get", disabled: busy, onClick: get }, dialog };
 }
 
-export function AppItem({ apps, app }: { apps: ExploreInstalledApps; app: ExploreCatalogApp }) {
-  const nav = useExploreNav();
-  const { action, dialog } = useAppAction(apps, app);
-  return (
-    <>
-      <StoreTile
-        logo={<AppLogo app={app} />}
-        title={app.name}
-        line={app.description ?? `By ${app.maker}`}
-        action={<ActionButton action={action} label={app.name} />}
-        onOpen={() => nav.open({ kind: "apps", id: app.id })}
-      />
-      {dialog}
-    </>
-  );
-}
-
-export function FeaturedApps({ spaceId }: { spaceId: string }) {
-  const nav = useExploreNav();
-  const apps = exploreApps().useExploreInstalledApps(spaceId);
-  const picks = apps.listed.filter((app): app is ExploreCatalogApp & { banner: string } =>
-    Boolean(app.banner),
-  );
-  if (!picks.length) return null;
-  return (
-    <FeatureRow>
-      {picks.slice(0, 2).map((app) => (
-        <FeatureCard
-          key={app.id}
-          banner={app.banner}
-          eyebrow={`By ${app.maker}`}
-          title={app.name}
-          line={app.description}
-          onOpen={() => nav.open({ kind: "apps", id: app.id })}
-        />
-      ))}
-    </FeatureRow>
-  );
-}
-
-export function PickedApps({ spaceId }: { spaceId: string }) {
-  const apps = exploreApps().useExploreInstalledApps(spaceId);
-  const picks = usePicks() ?? [];
-  if (!apps.loaded) return null;
-  return (
-    <>
-      {picks.map((pick) => {
-        const shown = pick.apps.flatMap((id) => apps.listed.filter((app) => app.id === id));
-        if (!shown.length) return null;
-        return (
-          <StoreSection key={pick.id} title={pick.title} detail={pick.detail}>
-            <StoreTiles label={pick.title}>
-              {shown.map((app) => (
-                <AppItem key={app.id} apps={apps} app={app} />
-              ))}
-            </StoreTiles>
-          </StoreSection>
-        );
-      })}
-    </>
-  );
-}
-
-export function AppsSection({
-  spaceId,
-  query = "",
-  limit,
-  onSeeAll,
-  quiet = false,
-}: {
-  spaceId: string;
-  query?: string;
-  limit?: number;
-  onSeeAll?: () => void;
-  quiet?: boolean;
-}) {
-  const apps = exploreApps().useExploreInstalledApps(spaceId);
-  const listed = apps.listed.filter((app) =>
-    wordsMatch(query, app.name, app.description, app.maker),
-  );
-  if (apps.error && !quiet)
-    return (
-      <ErrorState
-        inline
-        title="Apps couldn't load"
-        line={apps.error}
-        action={{ label: "Try again", icon: RefreshCw, variant: "secondary", onClick: apps.reload }}
-      />
-    );
-  if (!apps.loaded && !apps.error) return <StoreSkeleton label="Apps" look="tiles" items={4} />;
-  if (!listed.length) return null;
-  const shown = limit ? listed.slice(0, limit) : listed;
-  return (
-    <StoreSection
-      title="Apps"
-      action={onSeeAll && listed.length > shown.length ? <SeeAll onClick={onSeeAll} /> : undefined}
-    >
-      <StoreTiles label="Apps">
-        {shown.map((app) => (
-          <AppItem key={app.id} apps={apps} app={app} />
-        ))}
-      </StoreTiles>
-    </StoreSection>
-  );
-}
-
-const CATEGORY_TILES = 8;
-
-export function useAppCategories(listed: readonly ExploreCatalogApp[]) {
-  const categories = useCategories();
-  const known = new Set(categories.map((one) => one.id));
-  const filed = (app: ExploreCatalogApp) =>
-    app.category && known.has(app.category) ? app.category : "general";
-  return categories
-    .map((one) => ({ ...one, apps: listed.filter((app) => filed(app) === one.id) }))
-    .filter((one) => one.apps.length);
-}
-
-function AppsFailed({ apps }: { apps: ExploreInstalledApps }) {
-  return (
-    <ErrorState
-      inline
-      title="Apps couldn't load"
-      line={apps.error}
-      action={{ label: "Try again", icon: RefreshCw, variant: "secondary", onClick: apps.reload }}
-    />
-  );
-}
-
-export function AppsPage({ spaceId, sort }: { spaceId: string; sort: ExploreSort }) {
-  const nav = useExploreNav();
-  const apps = exploreApps().useExploreInstalledApps(spaceId);
-  const groups = useAppCategories(sortedApps(apps.listed, sort));
-  if (apps.error) return <AppsFailed apps={apps} />;
-  if (!apps.loaded) return <StoreSkeleton label="Apps" look="tiles" items={4} />;
-  if (!apps.listed.length)
-    return <EmptyState inline title="No apps yet" line="Misty's registry lists none." />;
-  return (
-    <>
-      <FeaturedApps spaceId={spaceId} />
-      {groups.map((group) => (
-        <StoreSection
-          key={group.id}
-          title={group.name}
-          action={
-            group.apps.length > CATEGORY_TILES ? (
-              <SeeAll onClick={() => nav.go({ at: "apps", category: group.id })} />
-            ) : undefined
-          }
-        >
-          <StoreTiles label={group.name}>
-            {group.apps.slice(0, CATEGORY_TILES).map((app) => (
-              <AppItem key={app.id} apps={apps} app={app} />
-            ))}
-          </StoreTiles>
-        </StoreSection>
-      ))}
-    </>
-  );
-}
-
-export function AppCategoryPage({
-  spaceId,
-  category,
-  query,
-  sort,
-}: {
-  spaceId: string;
-  category: string;
-  query: string;
-  sort: ExploreSort;
-}) {
-  const apps = exploreApps().useExploreInstalledApps(spaceId);
-  const group = useAppCategories(sortedApps(apps.listed, sort)).find((one) => one.id === category);
-  if (apps.error) return <AppsFailed apps={apps} />;
-  if (!apps.loaded) return <StoreSkeleton label="Apps" look="tiles" items={8} />;
-  if (!group)
-    return (
-      <EmptyState
-        inline
-        title="No apps here yet"
-        line="Misty's registry lists none in this category."
-      />
-    );
-  const shown = matching(group.apps, query, (app) => [app.name, app.description, app.maker]);
-  if (!shown.length)
-    return (
-      <EmptyState inline title="No results" line={`Nothing here matches “${query.trim()}”.`} />
-    );
-  return (
-    <StoreTiles label={group.name}>
-      {shown.map((app) => (
-        <AppItem key={app.id} apps={apps} app={app} />
-      ))}
-    </StoreTiles>
-  );
-}
-
-export function AppSheet({
-  spaceId,
-  id,
-  onClose,
-}: {
-  spaceId: string;
-  id: string;
-  onClose: () => void;
-}) {
-  const apps = exploreApps().useExploreInstalledApps(spaceId);
-  const app = apps.listed.find((one) => one.id === id);
-  if (!app) return null;
-  return <AppSheetBody apps={apps} app={app} onClose={onClose} />;
-}
-
-function AppSheetBody({
-  apps,
-  app,
-  onClose,
-}: {
-  apps: ExploreInstalledApps;
-  app: ExploreCatalogApp;
-  onClose: () => void;
-}) {
+export function AppDetails({ apps, app }: { apps: ExploreInstalledApps; app: ExploreCatalogApp }) {
   const { action, dialog } = useAppAction(apps, app);
   const { confirm, dialog: confirmDialog } = useConfirmDelete();
   const here = apps.versionOf(app.id);
+  const download = apps.downloadOf(app.id);
   return (
-    <StoreSheet
-      open
-      onOpenChange={(open) => !open && onClose()}
+    <StoreDetails
       logo={<AppLogo app={app} size="sheet" />}
       title={app.name}
       maker={app.maker}
-      action={<ActionButton action={action} size="md" label={app.name} />}
+      action={
+        download ? (
+          <DownloadControls
+            name={app.name}
+            value={appProgress(download)?.value}
+            paused={Boolean(download.paused)}
+            onPause={() => apps.pause(app.id)}
+            onResume={() => apps.resume(app.id)}
+            onStop={() => apps.stop(app.id)}
+          />
+        ) : (
+          <ActionButton action={action} size="md" label={app.name} />
+        )
+      }
       uninstall={
         here !== undefined
           ? {
+              disabled: Boolean(download),
               onSelect: () =>
                 void confirm({
                   title: `Uninstall ${app.name}?`,
-                  what: `${app.name} is taken off this computer. What it saved stays in each Space's Files.`,
+                  what: `${app.name} is taken off this computer. What it saved stays in your Projects' artifacts.`,
                   confirmLabel: "Uninstall",
                   onConfirm: async () => {
                     await apps.remove(app.id);
@@ -477,6 +254,16 @@ function AppSheetBody({
       </StoreSheetSection>
       {dialog}
       {confirmDialog}
-    </StoreSheet>
+    </StoreDetails>
   );
+}
+
+export function useAppCategories(listed: readonly ExploreCatalogApp[]) {
+  const categories = useCategories();
+  const known = new Set(categories.map((one) => one.id));
+  const filed = (app: ExploreCatalogApp) =>
+    app.category && known.has(app.category) ? app.category : "general";
+  return categories
+    .map((one) => ({ ...one, apps: listed.filter((app) => filed(app) === one.id) }))
+    .filter((one) => one.apps.length);
 }

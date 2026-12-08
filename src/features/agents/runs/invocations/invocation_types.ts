@@ -5,9 +5,7 @@ export interface ScreenRequest {
   kind: "open" | "look" | "desktop";
   url?: string;
   reason: string;
-  location: "window" | "ask";
-  chosen?: boolean;
-  state?: "pending" | "opening" | "opened" | "declined" | "failed";
+  state?: "pending" | "opening" | "opened" | "failed";
   error?: string;
 }
 export const AI_ARTIFACT_SCHEMA_VERSION = 1 as const;
@@ -158,7 +156,6 @@ export interface AiInvocationRequest {
   taskId?: string;
   executionMode?: "user" | "agent";
   windowLabel?: string;
-  currentTab?: { title: string; url: string };
   mode: AiInvocationMode;
   surfaceId: AiSurfaceId;
   trigger: AiTrigger;

@@ -4,7 +4,7 @@ import { Surface, Text } from "@misty/ui";
 import type { SpaceMessage } from "@/features/spaces/api/dto/entities";
 import { useHandledHandoffs } from "./handled_handoffs";
 import { HandoffActions } from "./HandoffActions";
-import { handoffIsFor, type SpacePost } from "./space_posts";
+import { handoffIsFor, incomingHandoffs, type SpacePost } from "./space_posts";
 
 const cardClass = "mt-1 grid max-w-2xl gap-2 px-4 py-3";
 
@@ -12,7 +12,6 @@ export function SpacePostCard(props: {
   message: SpaceMessage;
   post: SpacePost;
   spaceId: string;
-  direct: boolean;
   onError: (message: string) => void;
 }) {
   const { message, post } = props;
@@ -30,7 +29,8 @@ export function SpacePostCard(props: {
         </Text>
       </Surface>
     );
-  const forMe = handoffIsFor(message, me, props.direct);
+  const forMe = handoffIsFor(message, me);
+  const text = forMe ? (incomingHandoffs([message], me)[0]?.text ?? post.text) : post.text;
   return (
     <Surface tone="faint" radius="xl" className={cardClass}>
       <Text bare size="meta" tone="muted" weight="medium" className="flex items-center gap-1.5">
@@ -38,7 +38,7 @@ export function SpacePostCard(props: {
         Handoff
       </Text>
       <Text as="p" size="body" tone="default" wrap className="m-0 whitespace-pre-wrap">
-        {post.text}
+        {text}
       </Text>
       {!forMe ? null : handled.includes(message.id) ? (
         <Text bare size="meta" tone="muted" className="flex items-center gap-1.5">
@@ -50,7 +50,7 @@ export function SpacePostCard(props: {
           spaceId={props.spaceId}
           me={me}
           handoffId={message.id}
-          text={post.text}
+          text={text}
           agentId={
             message.content.find(
               (span): span is Extract<typeof span, { agent_id: string }> => "agent_id" in span,

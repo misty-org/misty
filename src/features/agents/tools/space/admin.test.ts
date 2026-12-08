@@ -134,7 +134,7 @@ describe("space.list", () => {
   it("shows only the run's home Space", async () => {
     serve(SPACES);
     await expect(call(tool("space.list"), {})).resolves.toEqual({
-      spaces: [{ id: "s1", name: "Work", personal: false, shared: true, home: true }],
+      spaces: [{ id: "s1", name: "Work", shared: true, home: true }],
     });
   });
 });
@@ -211,7 +211,6 @@ describe("space.manage", () => {
       [403, "forbidden", "only the Space owner can do that"],
       [404, "not_found", "that Space, member or invitation was not found"],
       [400, "invalid_request", "those values are not valid for this action"],
-      [409, "default_space_protected", "the personal Space cannot be left or shared that way"],
       [409, "space_people_limit_reached", "this account has reached its plan limit for that"],
     ] as const) {
       serve({ ...SPACES, "POST /spaces/s1/leave": refusedWith(status, code) });

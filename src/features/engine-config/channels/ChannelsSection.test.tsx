@@ -7,7 +7,6 @@ const native = vi.hoisted(() => ({
   channels: [] as unknown[],
   fail: {} as Record<string, string>,
   models: { models: [] as string[], endpoint: "" },
-  cc: { installed: false, changed: false, providers: 0, hash: "h", modifiedMs: 0 },
 }));
 
 vi.mock("@/native/invoke", () => ({
@@ -17,10 +16,6 @@ vi.mock("@/native/invoke", () => ({
     switch (command) {
       case "engine_channels_list":
         return native.channels;
-      case "engine_cc_switch_check":
-        return native.cc;
-      case "engine_cc_switch_import":
-        return { added: 2, updated: 1, skipped: 0, removed: 0 };
       case "engine_channels_models":
         return native.models;
       case "engine_settings_get":
@@ -68,7 +63,6 @@ beforeEach(() => {
   native.fail = {};
   native.channels = [claude()];
   native.models = { models: [], endpoint: "" };
-  native.cc = { installed: false, changed: false, providers: 0, hash: "h", modifiedMs: 0 };
 });
 
 afterEach(cleanup);
@@ -135,15 +129,6 @@ describe("an engine's channels", () => {
     expect(await screen.findByText("No config folder")).toBeTruthy();
   });
 
-  it("offers to import what changed in CC Switch, and says what came in", async () => {
-    native.cc = { installed: true, changed: true, providers: 3, hash: "h", modifiedMs: 1 };
-    show();
-    expect(await screen.findByText("CC Switch changed: 3 channels to import")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Import" }));
-    expect(await screen.findByText("Imported: 2 added, 1 updated, 0 removed")).toBeTruthy();
-    expect(sent("engine_cc_switch_import")[0]?.[1]).toEqual({ engine: "all" });
-    expect(screen.queryByText("CC Switch changed: 3 channels to import")).toBeNull();
-  });
 });
 
 describe("editing a channel", () => {

@@ -9,7 +9,6 @@ export function createMistyPanelState(
   MistyState,
   | "accountId"
   | "query"
-  | "working"
   | "conversationsLoading"
   | "conversationsError"
   | "error"
@@ -24,7 +23,6 @@ export function createMistyPanelState(
   return {
     accountId: "",
     query: "",
-    working: false,
     conversationsLoading: false,
     conversationsError: null,
     error: null,
@@ -37,7 +35,6 @@ export function createMistyPanelState(
       set({
         accountId: normalized,
         query: "",
-        working: false,
         conversationsLoading: false,
         conversationsError: null,
         error: null,

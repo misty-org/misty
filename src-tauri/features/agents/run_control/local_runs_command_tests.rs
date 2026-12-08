@@ -56,7 +56,7 @@ fn a_window_tells_its_own_account_what_it_saw() {
     )
     .unwrap();
     let kept = log().events.get("published-run").cloned().unwrap();
-    assert_eq!(kept, [event.clone()]);
+    assert_eq!(kept, std::slice::from_ref(&event));
     assert_eq!(follow_state(&kept, false), "running");
     let heard = heard.lock().unwrap();
     assert!(heard

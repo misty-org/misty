@@ -4,11 +4,9 @@ import { SpaceWindowBridge } from "./SpaceWindowBridge";
 import { useSpacesStore } from "./list/use_spaces_store";
 
 const windows = vi.hoisted(() => ({
-  current: { personal: false, spaceId: "s1" },
+  current: { spaceId: "s1" as string | null },
   stop: vi.fn(),
   startProfileWindow: vi.fn(),
-  notePersonalSpace: vi.fn(),
-  preferredDefaultSpace: vi.fn((spaces: { id: string }[]): { id: string } | undefined => spaces[0]),
   switchSpaceWindow: vi.fn(),
 }));
 
@@ -17,16 +15,16 @@ vi.mock("@/features/app-windows", () => ({
     windows.startProfileWindow();
     return windows.stop;
   },
-  notePersonalSpace: windows.notePersonalSpace,
-  preferredDefaultSpace: windows.preferredDefaultSpace,
   spaceWindow: () => windows.current,
   switchSpaceWindow: windows.switchSpaceWindow,
 }));
 
 describe("keeping the window's Space in step with the Space list", () => {
   beforeEach(() => {
-    windows.current = { personal: false, spaceId: "s1" };
-    Object.values(windows).forEach((value) => typeof value === "function" && value.mockClear());
+    windows.current = { spaceId: "s1" };
+    windows.startProfileWindow.mockClear();
+    windows.stop.mockClear();
+    windows.switchSpaceWindow.mockClear();
     useSpacesStore.setState({ spaces: [], snapshotReady: false });
   });
 
@@ -39,31 +37,33 @@ describe("keeping the window's Space in step with the Space list", () => {
     expect(windows.stop).toHaveBeenCalledTimes(1);
   });
 
-  it("names no Personal Space until the list has loaded", () => {
+  it("changes nothing until the list has loaded", () => {
     render(<SpaceWindowBridge />);
-    expect(windows.notePersonalSpace).toHaveBeenLastCalledWith(null);
     expect(windows.switchSpaceWindow).not.toHaveBeenCalled();
   });
 
-  it("notes the Personal Space and keeps a window on a Space that still exists", () => {
+  it("keeps a window on a Space that still exists", () => {
     useSpacesStore.setState({ spaces: [{ id: "s1" }] as never, snapshotReady: true });
     render(<SpaceWindowBridge />);
-    expect(windows.notePersonalSpace).toHaveBeenLastCalledWith({ id: "s1" });
     expect(windows.switchSpaceWindow).not.toHaveBeenCalled();
   });
 
   it("moves a window off a Space the person is no longer in", () => {
     useSpacesStore.setState({ spaces: [{ id: "s2" }] as never, snapshotReady: true });
     render(<SpaceWindowBridge />);
-    expect(windows.switchSpaceWindow).toHaveBeenCalledWith("", true);
+    expect(windows.switchSpaceWindow).toHaveBeenCalledWith("s2");
   });
 
-  it("leaves a Personal window alone", () => {
-    windows.current = { personal: true, spaceId: "" };
-    windows.preferredDefaultSpace.mockReturnValueOnce(undefined);
+  it("opens a window with no Space on the first Space", () => {
+    windows.current = { spaceId: null };
     useSpacesStore.setState({ spaces: [{ id: "s2" }] as never, snapshotReady: true });
     render(<SpaceWindowBridge />);
-    expect(windows.notePersonalSpace).toHaveBeenLastCalledWith(null);
-    expect(windows.switchSpaceWindow).not.toHaveBeenCalled();
+    expect(windows.switchSpaceWindow).toHaveBeenCalledWith("s2");
+  });
+
+  it("leaves a window with no Space when the account has none", () => {
+    useSpacesStore.setState({ spaces: [], snapshotReady: true });
+    render(<SpaceWindowBridge />);
+    expect(windows.switchSpaceWindow).toHaveBeenCalledWith(null);
   });
 });

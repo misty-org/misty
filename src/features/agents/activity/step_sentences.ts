@@ -22,7 +22,6 @@ export interface DescribedStep {
   picture: string;
   failed: boolean;
   running: boolean;
-  hidden: boolean;
   nested: boolean;
   place: string;
   browser: boolean;
@@ -287,10 +286,9 @@ function describeStep(step: RunStep, options: { folder?: string; page?: string }
 }
 
 function foldsInto(previous: DescribedStep | undefined, next: DescribedStep): boolean {
-  if (!previous || previous.hidden !== next.hidden) return false;
+  if (!previous) return false;
   if (previous.sentence === next.sentence) return previous.failed === next.failed;
   return (
-    !next.hidden &&
     !next.failed &&
     next.verb === "read" &&
     previous.verb !== "read" &&
@@ -301,10 +299,10 @@ function foldsInto(previous: DescribedStep | undefined, next: DescribedStep): bo
 
 export function describeSteps(
   steps: readonly RunStep[],
-  options: { folder?: string; includeHidden?: boolean } = {},
-): { steps: DescribedStep[]; hiddenCount: number } {
+  options: { folder?: string } = {},
+): { steps: DescribedStep[] } {
   let page = "";
-  const entries = steps.map((step) => {
+  const entries = steps.filter((step) => !isHousekeeping(step.tool)).map((step) => {
     const browser = toolKey(step.tool).startsWith("browser.");
     page = (browser && pageLabel(step)) || page;
     const entry: DescribedStep = {
@@ -315,7 +313,6 @@ export function describeSteps(
       picture: step.picture,
       failed: step.state === "failed",
       running: step.state === "running",
-      hidden: isHousekeeping(step.tool),
       nested: step.nested,
       place: browser ? page : step.target,
       browser,
@@ -323,9 +320,7 @@ export function describeSteps(
     };
     return entry;
   });
-  const hiddenCount = entries.filter((entry) => entry.hidden).length;
-  const shown = options.includeHidden ? entries : entries.filter((entry) => !entry.hidden);
-  const folded = shown.reduce<DescribedStep[]>((list, entry) => {
+  const folded = entries.reduce<DescribedStep[]>((list, entry) => {
     const previous = list.at(-1);
     if (!previous || !foldsInto(previous, entry)) return [...list, entry];
     previous.seqs.push(...entry.seqs);
@@ -334,7 +329,7 @@ export function describeSteps(
     previous.running = entry.running;
     return list;
   }, []);
-  return { steps: folded, hiddenCount };
+  return { steps: folded };
 }
 
 export function lastPage(steps: readonly RunStep[]): string {

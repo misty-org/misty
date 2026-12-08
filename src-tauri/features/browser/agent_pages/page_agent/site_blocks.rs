@@ -1,26 +1,11 @@
 use serde::Deserialize;
 use url::Url;
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SiteBlocks {
-    #[serde(default = "default_true")]
-    pub sensitive: bool,
     #[serde(default)]
     pub sites: Vec<String>,
-}
-
-fn default_true() -> bool {
-    true
-}
-
-impl Default for SiteBlocks {
-    fn default() -> Self {
-        Self {
-            sensitive: true,
-            sites: Vec::new(),
-        }
-    }
 }
 
 const SENSITIVE_TLDS: &[&str] = &["bank", "insurance", "xxx", "adult", "porn", "sex"];
@@ -132,15 +117,13 @@ pub fn blocked(url: &Url, blocks: &SiteBlocks) -> Option<String> {
     {
         return Some(format!("browser_site_blocked: agents can't act on {site}; it is on this account's blocked sites. Ask the person to do this step."));
     }
-    if blocks.sensitive {
-        let tld = host.rsplit('.').next().unwrap_or("");
-        if SENSITIVE_TLDS.contains(&tld)
-            || SENSITIVE_DOMAINS
-                .iter()
-                .any(|domain| matches(&host, domain))
-        {
-            return Some(format!("browser_site_blocked: agents can read {host} but not act on banking, crypto, payment or adult sites. Ask the person to do this step."));
-        }
+    let tld = host.rsplit('.').next().unwrap_or("");
+    if SENSITIVE_TLDS.contains(&tld)
+        || SENSITIVE_DOMAINS
+            .iter()
+            .any(|domain| matches(&host, domain))
+    {
+        return Some(format!("browser_site_blocked: agents can read {host} but not act on banking, crypto, payment or adult sites. Ask the person to do this step."));
     }
     None
 }
@@ -154,7 +137,7 @@ mod tests {
     }
 
     #[test]
-    fn sensitive_sites_are_blocked_by_default_and_can_be_allowed() {
+    fn sensitive_sites_are_always_blocked() {
         let blocks = SiteBlocks::default();
         for site in [
             "https://secure.chase.com/login",
@@ -172,17 +155,11 @@ mod tests {
         ] {
             assert!(blocked(&url(site), &blocks).is_none(), "{site}");
         }
-        let allowed = SiteBlocks {
-            sensitive: false,
-            sites: Vec::new(),
-        };
-        assert!(blocked(&url("https://www.chase.com"), &allowed).is_none());
     }
 
     #[test]
     fn account_sites_cover_subdomains_and_ignore_junk() {
         let blocks = SiteBlocks {
-            sensitive: false,
             sites: vec![
                 "https://www.Example.com/path".into(),
                 "*.intranet.corp".into(),

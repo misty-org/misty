@@ -83,26 +83,18 @@ afterEach(cleanup);
 
 describe("searching a Space's messages", () => {
   const conversations = [
-    { id: "c", kind: "channel", title: "general", participants: [] },
-    {
-      id: "d",
-      kind: "dm",
-      title: "",
-      participants: [
-        { user_id: "me", name: "Me" },
-        { user_id: "bo", name: "Bo" },
-      ],
-    },
+    { id: "c", kind: "text", title: "general", participants: [] },
+    { id: "d", kind: "text", title: "Bo", participants: [] },
   ] as unknown as SpaceConversation[];
 
-  function Search(props: { query: string; dm?: boolean; onClose?: () => void }) {
+  function Search(props: { query: string; onClose?: () => void; blocked?: ReadonlySet<string> }) {
     const { header, content } = useSpaceChatSearch({
       spaceId: "sp",
       query: props.query,
       conversations,
       currentUserId: "me",
       memberColors: new Map([["ana", "#ff0000"]]),
-      dm: Boolean(props.dm),
+      blocked: props.blocked ?? new Set(),
       onClose: props.onClose,
     });
     return (
@@ -114,10 +106,10 @@ describe("searching a Space's messages", () => {
     );
   }
 
-  function show(query: string, dm = false, onClose?: () => void) {
+  function show(query: string, onClose?: () => void) {
     return render(
       <MemoryRouter initialEntries={["/spaces/sp/chat"]}>
-        <Search query={query} dm={dm} onClose={onClose} />
+        <Search query={query} onClose={onClose} />
       </MemoryRouter>,
     );
   }
@@ -178,13 +170,6 @@ describe("searching a Space's messages", () => {
     expect(screen.getByTestId("where").textContent).toContain("message=x2");
   });
 
-  it("opens a match in place inside a direct message", async () => {
-    search.searchSpaceMessages.mockResolvedValue([message("x3", { conversation_id: "d" })]);
-    show("x3", true);
-    fireEvent.click(await screen.findByText("x3"));
-    expect(screen.getByTestId("where").textContent).toBe("/spaces/sp/chat?message=x3");
-  });
-
   it("finds nothing without words to look for", async () => {
     show("from:ana");
     expect(await screen.findByText("Nothing matches")).toBeTruthy();
@@ -203,9 +188,23 @@ describe("searching a Space's messages", () => {
   it("closes the search", async () => {
     search.searchSpaceMessages.mockResolvedValue([]);
     const onClose = vi.fn();
-    show("plan", false, onClose);
+    show("plan", onClose);
     fireEvent.click(screen.getByRole("button", { name: "Close search" }));
     expect(onClose).toHaveBeenCalled();
+  });
+
+  it("leaves out what a blocked person said", async () => {
+    search.searchSpaceMessages.mockResolvedValue([
+      message("plan"),
+      message("planet", { sender_user_id: "bo", sender_name: "Bo" }),
+    ]);
+    render(
+      <MemoryRouter initialEntries={["/spaces/sp/chat"]}>
+        <Search query="plan" blocked={new Set(["bo"])} />
+      </MemoryRouter>,
+    );
+    expect(await screen.findByText("1 result")).toBeTruthy();
+    expect(screen.queryByText("Bo")).toBeNull();
   });
 
   it("marks the words that matched", async () => {
@@ -216,7 +215,8 @@ describe("searching a Space's messages", () => {
       return useChatSearchResults({
         spaceId: "sp",
         query: "(tricky)",
-        whereSaid: () => ({ name: "general", direct: false }),
+        blocked: new Set(),
+        whereSaid: () => "general",
         colorOf: () => undefined,
         onOpen: () => undefined,
       }).content;
@@ -238,7 +238,7 @@ describe("the chat's bar", () => {
   beforeEach(() => {
     useChatSidebarPreferences.setState({ value: {} } as never);
     useMessageNotices.setState({
-      value: { direct: true, spaces: "mentions", sound: true, badge: true, muted: [] },
+      value: { spaces: "mentions", sound: true, badge: true, muted: [] },
     } as never);
   });
 

@@ -1,14 +1,13 @@
 import { Pressable, Surface, Text } from "@misty/ui";
 import { settingSearchEntries } from "@/features/settings/device-preferences/registry";
 import {
-  preferenceSection,
-  preferencesWithoutRows,
   settingsAreaEntry,
   settingsAreas,
-  settingsGroups,
+  settingsAreaOrder,
   settingsPage,
   settingsPageTitle,
 } from "@/features/settings/SettingsRegistry";
+import { preferencesWithoutRows } from "@/features/settings/settings_routing";
 import type { SettingsSection } from "@/features/settings/settings_types";
 export interface SettingsSearchResult {
   key: string;
@@ -27,11 +26,10 @@ export function searchSettings(query: string): SettingsSearchResult[] {
     .map((d) => ({
       key: d.id,
       label: d.label,
-      page: preferenceSection(d.id, d.page),
+      page: d.page as SettingsSection,
       focus: d.label,
     }));
-  const pages = settingsGroups
-    .flatMap((group) => group.areas)
+  const pages = settingsAreaOrder
     .filter((area) => settingsAreas[area].label.toLowerCase().includes(needle))
     .flatMap((area) => {
       const entry = settingsAreaEntry(area);

@@ -35,7 +35,6 @@ vi.mock("@/shared/hooks/use_app_zoom", () => ({
   useAppZoomValue: () => host.zoom,
 }));
 vi.mock("./space_navigation", () => ({
-  openNewChat: () => host.opened.push("chat"),
   openNewTab: () => host.opened.push("tab"),
 }));
 
@@ -70,20 +69,18 @@ describe("the window bar's buttons", () => {
     expect(host.setZoom).toHaveBeenCalledWith(1);
   });
 
-  it("opens the shortcuts, a new chat, a new tab and search", () => {
+  it("opens the shortcuts, a new tab and search", () => {
     show(
       <>
         <buttons.ShortcutsButton />
-        <buttons.NewChatButton />
         <buttons.NewTabButton />
         <buttons.SearchButton />
       </>,
     );
     press("Shortcuts");
     expect(host.openSettings).toHaveBeenCalledWith("shortcuts");
-    press("New chat");
     press("New tab");
-    expect(host.opened).toEqual(["chat", "tab"]);
+    expect(host.opened).toEqual(["tab"]);
     press("Search");
     expect(useSearchDialog.getState().open).toBe(true);
   });

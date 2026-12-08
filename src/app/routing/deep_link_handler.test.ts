@@ -54,8 +54,8 @@ describe("opening Misty from a misty:// link", () => {
     const navigate = vi.fn();
     stop = installMistyDeepLinkHandler(navigate, allowed, () => "/sign-in");
     await vi.waitFor(() => expect(host.listener).not.toBeNull());
-    host.listener!(["https://example.com", "misty://open/friends"]);
-    await vi.waitFor(() => expect(navigate).toHaveBeenCalledWith("/friends"));
+    host.listener!(["https://example.com", "misty://open/agents"]);
+    await vi.waitFor(() => expect(navigate).toHaveBeenCalledWith("/agents"));
   });
 
   it("sends a sign-in link to the sign-in route", async () => {
@@ -77,7 +77,7 @@ describe("opening Misty from a misty:// link", () => {
 
   it("leaves a link to the window the system picked for links", async () => {
     host.target = false;
-    host.current = ["misty://open/friends"];
+    host.current = ["misty://open/agents"];
     const navigate = vi.fn();
     stop = installMistyDeepLinkHandler(navigate, allowed, () => "/sign-in");
     await settle();
@@ -86,7 +86,7 @@ describe("opening Misty from a misty:// link", () => {
   });
 
   it("opens the same launch link once, even when the window is focused again", async () => {
-    host.current = ["misty://open/friends"];
+    host.current = ["misty://open/agents"];
     const navigate = vi.fn();
     stop = installMistyDeepLinkHandler(navigate, allowed, () => "/sign-in");
     await vi.waitFor(() => expect(navigate).toHaveBeenCalledTimes(1));

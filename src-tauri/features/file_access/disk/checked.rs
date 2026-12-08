@@ -6,7 +6,7 @@ use std::{
     time::SystemTime,
 };
 
-use super::{closed, closed_places, disk_allowed, owned_by_person, same_place, sys};
+use super::{closed, closed_places, owned_by_person, same_place, sys};
 use crate::{paths::normalize_asked, real_path, secrets, Access, POLICY};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -60,7 +60,6 @@ pub(crate) enum Verdict {
 }
 
 const NOT_ALLOWED: &str = "Misty doesn't have access to this location.";
-const NO_DISK: &str = "Files hasn't been given access to this computer.";
 const AGENT_SECRET: &str = "Agents can't open secrets or keys.";
 const MOVED: &str = "That folder moved while Misty was opening it.";
 const LINKED: &str = "Links aren't followed here.";
@@ -88,16 +87,13 @@ impl Gate {
                 if let Some(why) = closed_places().why(real, access) {
                     return Verdict::Closed(why);
                 }
-                if disk_allowed() || policy_allows(real, access) {
+                if policy_allows(real, access) {
                     Verdict::Open
                 } else {
                     Verdict::Closed(NOT_ALLOWED)
                 }
             }
             Gate::Agent => {
-                if !disk_allowed() {
-                    return Verdict::Closed(NO_DISK);
-                }
                 if let Some(why) = closed_places().why(real, access) {
                     return Verdict::Closed(why);
                 }

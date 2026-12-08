@@ -17,6 +17,7 @@ import {
   Input,
   Mark,
   MenuItem,
+  PaneLoading,
   PersonRow,
   RenameItemDialog,
   Select,
@@ -24,7 +25,6 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
-  Skeleton,
 } from "@misty/ui";
 import type { EngineId } from "@/features/engine-config/channels";
 import { GetReadyButton, useAgentReadiness } from "@/features/agents/kit/AgentReadiness";
@@ -42,7 +42,9 @@ import { usePersonalAgentsStore } from "@/features/agents/personal/personal_agen
 import { useAgentAccountId } from "@/features/agents/personal/agent_account";
 import { homeSpaceOf } from "@/features/agents/personal/agent_home_space";
 import { saveAgent, updateAgent } from "@/features/agents/personal/save_agent";
+import { AgentProjectField } from "@/features/agents/personal/AgentProjectField";
 import { openAgentsHub } from "./agents_hub_store";
+import { openAgentThread } from "@/features/agents/threads/open_agent_thread";
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
@@ -83,6 +85,7 @@ function NewAgentDialog({
   const suggested = useMemo(() => freshAgentName(agents.map((agent) => agent.name)), [agents]);
   const [engine, setEngine] = useState("");
   const [name, setName] = useState("");
+  const [project, setProject] = useState(projectId ?? "");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   useEffect(() => {
@@ -90,7 +93,7 @@ function NewAgentDialog({
   }, [engine, engines]);
   const picked = engines?.find((item) => item.id === engine);
   const create = async () => {
-    if (busy || !picked) return;
+    if (busy || !picked || !project) return;
     setBusy(true);
     setError("");
     try {
@@ -105,7 +108,7 @@ function NewAgentDialog({
           reasoning_effort: "",
           enabled: true,
           engine: picked.id,
-          ...(projectId ? { project_id: projectId } : {}),
+          project_id: project,
         },
         undefined,
         { spaceId },
@@ -126,7 +129,7 @@ function NewAgentDialog({
       </DialogHeader>
       <DialogBody className="grid gap-4">
         {engines === null ? (
-          <Skeleton className="h-8 w-full rounded-md" />
+          <PaneLoading label="Loading engines" row />
         ) : noneInstalled ? (
           <Button onClick={() => openAgentsHub("clis")}>Install an engine</Button>
         ) : (
@@ -143,12 +146,20 @@ function NewAgentDialog({
                     icon={engineIcon(item)}
                     label={item.name}
                     disabled={!item.installed}
-                    reason={item.installed ? undefined : "Install it under Settings › Engines"}
+                    reason={item.installed ? undefined : "Install it under Settings › Agents"}
                   />
                 ))}
               </SelectContent>
             </Select>
           </Field>
+        )}
+        {projectId ? null : (
+          <AgentProjectField
+            spaceId={spaceId}
+            value={project}
+            onChange={setProject}
+            onNewProject={onClose}
+          />
         )}
         <Field label="Name">
           <Input
@@ -169,7 +180,7 @@ function NewAgentDialog({
         <Button
           size="lg"
           variant="primary"
-          disabled={!picked?.installed || busy}
+          disabled={!picked?.installed || !project || busy}
           onClick={() => void create()}
         >
           Create agent
@@ -180,14 +191,18 @@ function NewAgentDialog({
 }
 
 async function deleteAgent(agent: AgentProfile) {
-  const store = useMistyStore.getState();
-  for (const chat of store.conversations.filter((chat) => chat.agentId === agent.id))
-    await store.deleteConversation(chat.id);
   await personalAgentsAPI.remove(agent.id);
+  setTimeout(() => void forgetAgent(agent), 0);
+}
+
+async function forgetAgent(agent: AgentProfile) {
   usePersonalAgentsStore.setState((state) => ({
     agents: state.agents.filter((known) => known.id !== agent.id),
     selected: state.selected.global === agent.id ? {} : state.selected,
   }));
+  const store = useMistyStore.getState();
+  for (const chat of store.conversations.filter((chat) => chat.agentId === agent.id))
+    await store.deleteConversation(chat.id).catch(() => undefined);
 }
 
 function AgentPersonRow({
@@ -220,7 +235,7 @@ function AgentPersonRow({
               : engineName
         }
         onOpen={() => {
-          requestOpenRoute(`/agents?${new URLSearchParams({ agent: agent.id })}`);
+          openAgentThread(agent.id, undefined, (route) => requestOpenRoute(route));
           onOpen?.();
         }}
         actions={
@@ -287,10 +302,9 @@ export function useSpaceAgents(spaceId: string): AgentProfile[] {
   return useMemo(
     () =>
       agents.filter(
-        (agent) =>
-          agent.enabled && !agent.system_managed && homeSpaceOf(account, agent) === spaceId,
+        (agent) => agent.enabled && !agent.system_managed && homeSpaceOf(agent) === spaceId,
       ),
-    [agents, account, spaceId],
+    [agents, spaceId],
   );
 }
 
@@ -328,7 +342,7 @@ export function NewAgentDialogOpen({
   onOpenChange(open: boolean): void;
   spaceId: string;
   projectId?: string;
-  onMade?: () => void;
+  onMade?: (agent: AgentProfile) => void;
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -337,8 +351,8 @@ export function NewAgentDialogOpen({
           spaceId={spaceId}
           projectId={projectId}
           onMade={(agent) => {
-            requestOpenRoute(`/agents?${new URLSearchParams({ agent: agent.id })}`);
-            onMade?.();
+            if (onMade) onMade(agent);
+            else openAgentThread(agent.id, undefined, (route) => requestOpenRoute(route));
           }}
           onClose={() => onOpenChange(false)}
         />

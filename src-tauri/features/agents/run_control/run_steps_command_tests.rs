@@ -13,13 +13,7 @@ async fn only_a_profile_window_reads_a_runs_steps() {
         refused
     );
     assert_eq!(
-        agent_run_latest_steps(fixture.handle(), main.clone(), vec!["r".into()])
-            .await
-            .unwrap_err(),
-        refused
-    );
-    assert_eq!(
-        agent_run_steps_clear(fixture.handle(), main)
+        agent_run_latest_steps(fixture.handle(), main, vec!["r".into()])
             .await
             .unwrap_err(),
         refused
@@ -84,24 +78,4 @@ async fn at_most_sixty_four_runs_are_asked_about_at_once() {
             .unwrap();
     assert_eq!(latest.len(), 64);
     assert_eq!(latest[63].run_id, "many-63");
-}
-
-#[tokio::test]
-async fn clearing_drops_this_accounts_steps_and_their_pictures() {
-    let fixture = Fixture::new();
-    fixture.start("clear-mine", "me", "");
-    fixture.step("clear-mine", "c1", "browser.click");
-    fixture.start("clear-theirs", "other", "");
-    fixture.step("clear-theirs", "c1", "browser.click");
-    let (store, base) = (fixture.store(), fixture.pictures());
-    super::super::step_pictures::tests::keep(&store, &base, "clear-mine", "c1");
-    super::super::step_pictures::tests::keep(&store, &base, "clear-theirs", "c1");
-    agent_run_steps_clear(fixture.handle(), fixture.window("window-7204", "me"))
-        .await
-        .unwrap();
-    assert!(!base.join("clear-mine").exists());
-    assert!(base.join("clear-theirs").exists());
-    let connection = store.connect().unwrap();
-    assert!(rows(&connection, "me", "clear-mine").unwrap().is_empty());
-    assert_eq!(rows(&connection, "other", "clear-theirs").unwrap().len(), 1);
 }

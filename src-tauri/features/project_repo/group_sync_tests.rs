@@ -236,7 +236,7 @@ fn a_project_whose_every_device_is_lost_starts_again_from_the_recovery_key_and_k
     let matt = Me { user_id: "usr_matt", device_id: "dev_c", signer: &new_signer };
     let matt_view = View { fake: &fake, me: "usr_matt/dev_c".into() };
     let mut matt_pins = Pins::default();
-    let mut matt_state = restored(&[first.clone()]);
+    let mut matt_state = restored(std::slice::from_ref(&first));
 
     let stranger = RecoveryKey::generate();
     assert!(restart(&matt_view, &matt, PROJECT, &mut matt_state, &|record: &[u8]| stranger.sign_restart(record)).is_err());

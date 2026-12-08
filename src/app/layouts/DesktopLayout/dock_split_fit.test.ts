@@ -14,7 +14,7 @@ const rect = new DOMRect(100, 50, 400, 200);
 const roomy = { width: 4000, height: 3000 };
 const cramped = { width: 300, height: 200 };
 
-function addWeb(route: string) {
+function addSurface(route: string) {
   useWorkspaceStore.getState().addSurface(workspaceSurfaceFromRoute(route)!);
 }
 
@@ -71,7 +71,7 @@ describe("split fitting", () => {
   });
 
   it("splits when there is room and refuses when the window is too small", () => {
-    addWeb("/browser/web-aaaaaaaa");
+    addSurface("/spaces/team/tasks");
     const open = focusedPane();
     const moving = { ...open.views[0]!, id: "moving-view" };
     const pane = { ...open, views: [...open.views, moving] };
@@ -80,7 +80,7 @@ describe("split fitting", () => {
   });
 
   it("opens a route beside a pane only for a route that has a surface", () => {
-    addWeb("/browser/web-aaaaaaaa");
+    addSurface("/spaces/team/tasks");
     const pane = focusedPane();
     expect(dockRouteFits(pane, roomy, "down", "/settings")).toBe(false);
     expect(dockRouteFits(pane, roomy, "down", "/agents")).toBe(true);

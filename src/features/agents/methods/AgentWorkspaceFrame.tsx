@@ -1,26 +1,30 @@
-import { useEffect, useLayoutEffect, useRef, type ComponentType, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 import { useMistyStore } from "@/features/agents/conversations/state/use_misty_store";
 import type { GlobalAiMessage } from "@/features/agents/conversations/state/conversation_types";
 import type { AgentProfile } from "@/shared/schemas";
-import { useSessionGoalRunner } from "@/features/agents/goals/session_goals";
-import { ContextRail } from "@/features/agents/context-panel/ContextRail";
-import { useRailShown } from "@/features/agents/context-panel/rail_layout_store";
 import {
-  ChatSessionCard,
-  useAgentChatSidePanel,
-} from "@/features/agents/context-panel/ChatSidePanels";
-import { CHAT_MIN_WIDTH } from "@/features/agents/context-panel/context_panel_store";
+  ACTIVITY_MAX_WIDTH,
+  ACTIVITY_MIN_WIDTH,
+  ACTIVITY_WIDTH,
+  CHAT_MIN_WIDTH,
+  SIDE_PANEL_MAX_WIDTH,
+  SIDE_PANEL_MIN_WIDTH,
+  SIDE_PANEL_WIDTH,
+  sidePanelShown,
+  useSidePanel,
+  useToolkitShown,
+} from "@/features/agents/context-panel/side_panel_store";
+import {
+  ChatToolkit,
+  useBrowserPaneSync,
+  useChatToolShortcuts,
+  useSideThreadPanes,
+} from "@/features/agents/context-panel/ChatTools";
+import { ChatSidePanel } from "@/features/agents/context-panel/ChatSidePanel";
+import { ChatActivity } from "@/features/agents/context-panel/ChatActivity";
+import { ChatDialogs } from "@/features/agents/context-panel/ChatDialogs";
 import { isUnread, markConversationRead } from "./conversation_reads";
-import { FramedPage, Separator, Surface } from "@misty/ui";
-import { useAgentSideColumn } from "@/features/agents/conversations/view/AgentSideThread";
-import { createPort } from "@/shared/lib/seams";
-
-export const filesPage = createPort<ComponentType>("the Files page");
-
-function FilesPageSlot() {
-  const Page = filesPage.maybe();
-  return Page ? <Page /> : null;
-}
+import { FramedPage, type FramedPageColumn } from "@misty/ui";
 
 const isReplyInProgress = (state?: string) => state === "pending" || state === "streaming";
 
@@ -39,7 +43,6 @@ function latestReply(
   return "";
 }
 
-export type AgentWorkspacePage = "task" | "files";
 type RecentConversation = {
   id: string;
   title?: string;
@@ -50,33 +53,28 @@ type RecentConversation = {
 
 export function AgentWorkspaceFrame({
   agent,
-  accountId,
-  page,
   conversations,
   conversationId,
-  disabled,
   header,
+  channelColumn,
   children,
-  onNewTask,
 }: {
   agent: AgentProfile;
-  accountId: string;
-  page: AgentWorkspacePage;
   conversations: RecentConversation[];
   conversationId: string;
-  disabled: boolean;
   header?: ReactNode;
+  channelColumn?: FramedPageColumn | null;
   children: ReactNode;
-  onNewTask(): void;
 }) {
   const chatPageRef = useRef<HTMLDivElement>(null);
-  const sidePanel = useAgentChatSidePanel({
-    conversationId,
-    agent,
-    accountId,
-    active: page === "task",
-  });
-  const activeId = page === "task" ? conversationId : undefined;
+  const frameRef = useRef<HTMLDivElement>(null);
+  useChatToolShortcuts(frameRef, true);
+  useBrowserPaneSync(conversationId, true);
+  useSideThreadPanes(conversationId, true);
+  const sideShown = useSidePanel(sidePanelShown);
+  const widened = useSidePanel((state) => state.widened);
+  const activity = useSidePanel((state) => state.activity);
+  const activeId = conversationId;
   const latestAt = useMistyStore((state) => latestReply(state.conversations, activeId));
   const lastReadAt = conversations.find((item) => item.id === activeId)?.lastReadAt;
   const readable = Boolean(latestAt && isUnread(latestAt, lastReadAt));
@@ -90,49 +88,63 @@ export function AgentWorkspaceFrame({
     return () => document.removeEventListener("visibilitychange", read);
   }, [activeId, readable]);
   useLayoutEffect(() => {
-    if (page !== "task") return;
     const scroll = chatPageRef.current?.querySelector<HTMLElement>(".agent-conversation-scroll");
     if (scroll) scroll.scrollTop = scroll.scrollHeight;
-  }, [page, conversationId]);
-  useSessionGoalRunner(activeId ?? "");
-  const railShown = useRailShown((state) => state.value);
-  const sideThread = useAgentSideColumn(conversationId, agent);
+  }, [conversationId]);
+  const toolkitShown = useToolkitShown((state) => state.value);
+  const docked = (content: ReactNode) =>
+    toolkitShown ? (
+      <div className="flex min-h-0 min-w-0 flex-1">
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col">{content}</div>
+        <ChatToolkit />
+      </div>
+    ) : (
+      content
+    );
   return (
     <div
+      ref={frameRef}
       className="agent-studio @container/agent-studio flex h-full min-h-0 min-w-0 flex-1 flex-row"
-      data-page={page}
     >
       <FramedPage
         autoSaveId="agent-chat"
         workMinWidth={CHAT_MIN_WIDTH}
-        toolbar={page === "task" ? header : undefined}
-        end={page === "task" ? sideThread : null}
+        toolbar={header}
+        end={
+          activity
+            ? {
+                id: "activity",
+                label: "Resize the activity",
+                width: ACTIVITY_WIDTH,
+                minWidth: ACTIVITY_MIN_WIDTH,
+                maxWidth: ACTIVITY_MAX_WIDTH,
+                narrow: "cover",
+                content: docked(<ChatActivity conversationId={conversationId} agent={agent} />),
+              }
+            : sideShown
+              ? {
+                  id: "side-panel",
+                  label: "Resize the side panel",
+                  width: SIDE_PANEL_WIDTH,
+                  minWidth: SIDE_PANEL_MIN_WIDTH,
+                  maxWidth: SIDE_PANEL_MAX_WIDTH,
+                  narrow: "cover",
+                  expanded: widened,
+                  content: docked(<ChatSidePanel conversationId={conversationId} agent={agent} />),
+                }
+              : (channelColumn ?? null)
+        }
       >
         <div className="flex min-h-0 min-w-0 flex-1">
           <div className="relative isolate min-h-0 min-w-0 flex-1 overflow-hidden">
-            <div ref={chatPageRef} className="flex h-full min-w-0" hidden={page !== "task"}>
+            <div ref={chatPageRef} className="flex h-full min-w-0">
               {children}
             </div>
-            {page === "task" ? (
-              <ChatSessionCard conversationId={conversationId} agent={agent} />
-            ) : null}
-            {page === "task" ? sidePanel : null}
-            {page === "files" ? <FilesPageSlot /> : null}
           </div>
-          {page === "task" && railShown ? (
-            <>
-              <Separator orientation="vertical" />
-              <Surface tone="sidebar" className="flex min-h-0 flex-none">
-                <ContextRail
-                  conversationId={conversationId}
-                  disabled={disabled}
-                  onNewTask={onNewTask}
-                />
-              </Surface>
-            </>
-          ) : null}
+          {toolkitShown && !sideShown && !activity ? <ChatToolkit /> : null}
         </div>
       </FramedPage>
+      <ChatDialogs agent={agent} />
     </div>
   );
 }

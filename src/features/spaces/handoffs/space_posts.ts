@@ -44,25 +44,26 @@ export interface IncomingHandoff {
   createdAt: string;
 }
 
-export function handoffIsFor(message: SpaceMessage, me: string, direct: boolean): boolean {
+const mentions = (span: SpaceMessage["content"][number], me: string) =>
+  span.type === "mention" && "user_id" in span && span.user_id === me;
+
+export function handoffIsFor(message: SpaceMessage, me: string): boolean {
   if (!me || message.sender_user_id === me || message.local_delivery_state) return false;
   if (readSpacePost(message)?.kind !== "handoff") return false;
-  return (
-    direct ||
-    message.content.some(
-      (span) => span.type === "mention" && "user_id" in span && span.user_id === me,
-    )
-  );
+  return message.content.some((span) => mentions(span, me));
 }
 
 export function incomingHandoffs(
   messages: readonly SpaceMessage[],
   me: string,
-  direct: boolean,
 ): IncomingHandoff[] {
   return messages
-    .filter((message) => handoffIsFor(message, me, direct))
-    .map((message) => {
+    .filter((message) => handoffIsFor(message, me))
+    .map((received) => {
+      const message = {
+        ...received,
+        content: received.content.filter((span) => !mentions(span, me)),
+      };
       const agent = message.content.find(
         (span): span is Extract<typeof span, { agent_id: string }> =>
           span.type === "mention" && "agent_id" in span,

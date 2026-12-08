@@ -16,7 +16,6 @@ vi.mock("@/features/browser", () => ({
     select({ muted: host.muted }),
 }));
 vi.mock("@/features/spaces", () => ({ useAppTabWorkers: () => () => undefined }));
-vi.mock("@/features/agents", () => ({ useWebTabWorkers: () => () => undefined }));
 vi.mock("./page_media_views", () => ({ usePlayingSources: () => host.sources }));
 vi.mock("./NewTabButton", () => ({ NewTabButton: () => null }));
 vi.mock("./WorkspaceTabIcon", () => ({ WorkspaceTabIcon: () => null }));
@@ -48,7 +47,7 @@ afterEach(cleanup);
 
 describe("the window's tab bar", () => {
   it("lists open pages, selects one and closes another", () => {
-    open("/friends");
+    open("/spaces/s1/files");
     open("/agents?agent=scout");
     const { onOpen, onClosed } = show();
     const strip = screen.getByRole("tablist", { name: "Open pages" });
@@ -63,7 +62,7 @@ describe("the window's tab bar", () => {
   });
 
   it("puts a speaker on a tab that plays sound and mutes it", () => {
-    const view = open("/friends");
+    const view = open("/spaces/s1/files");
     host.sources = [{ page: { key: "song", media: { playing: true } }, view: { id: view.id } }];
     show();
     fireEvent.click(screen.getByRole("button", { name: /mute/i }));
@@ -71,7 +70,7 @@ describe("the window's tab bar", () => {
   });
 
   it("unmutes a tab whose sound is off", () => {
-    const view = open("/friends");
+    const view = open("/spaces/s1/files");
     host.sources = [{ page: { key: "song", media: { playing: true } }, view: { id: view.id } }];
     host.muted = { song: true };
     show();
@@ -80,7 +79,7 @@ describe("the window's tab bar", () => {
   });
 
   it("names a tab group from its menu", async () => {
-    open("/friends");
+    open("/spaces/s1/files");
     const second = open("/agents?agent=scout");
     const tab = layoutTabs(useWorkspaceStore.getState().layout).find((candidate) =>
       JSON.stringify(candidate.root).includes(second.id),

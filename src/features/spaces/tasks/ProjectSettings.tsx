@@ -1,13 +1,21 @@
-import { Archive, Download, Pencil, Plus, Trash2, Upload } from "lucide-react";
+import {
+  Archive,
+  Columns3,
+  Download,
+  Pencil,
+  Plus,
+  SlidersHorizontal,
+  Trash2,
+  Upload,
+  Users,
+} from "lucide-react";
 import { useState } from "react";
 import {
   Button,
   ChoiceTile,
-  FramedBar,
   Input,
   ListRow,
   MenuItem,
-  OptionSelect,
   Popover,
   PopoverContent,
   PopoverTrigger,
@@ -15,9 +23,10 @@ import {
   SettingsRow,
   SettingsSection,
   Switch,
-  Text,
+  WorkspaceOverlay,
   projectIconNames,
   projectIcons,
+  useConfirmDelete,
 } from "@misty/ui";
 import { tasksAPI } from "./tasks_api";
 import { fieldIcons } from "./TaskFieldValue";
@@ -29,12 +38,29 @@ import {
   type ProjectSetup,
   type SpaceProject,
   type SpaceTask,
+  type TaskLabel,
+  type TaskTemplate,
 } from "./task_types";
 import { exportTasks, importTasks } from "./project_transfer";
 import { failed } from "./task_errors";
 import { FieldDialog, fieldKindNames } from "./ProjectFieldDialog";
 import { ProjectColumnsSection } from "./ProjectColumnsSection";
 import { ProjectMembersSection } from "./ProjectMembersSection";
+import { TemplateDialog } from "./ProjectTemplateDialog";
+import { orderedFields } from "./TaskDraftChips";
+import {
+  useSettingsDraft,
+  useSettingsDraftsHost,
+} from "@/features/spaces/components/SettingsDrafts";
+import { DesktopSettingsFrame } from "@/features/settings/components/DesktopSettingsUI";
+
+type ProjectPage = "general" | "people" | "workflow";
+
+const projectPages = [
+  { id: "general", label: "General", icon: SlidersHorizontal },
+  { id: "people", label: "People", icon: Users },
+  { id: "workflow", label: "Workflow", icon: Columns3 },
+] as const;
 
 function SavedInput({
   label,
@@ -49,27 +75,18 @@ function SavedInput({
   onSave(value: string): Promise<unknown>;
   transform?(value: string): string;
 }) {
-  const [draft, setDraft] = useState<string | null>(null);
-  const commit = () => {
-    if (draft === null) return;
-    const next = draft.trim();
-    setDraft(null);
-    if (next && next !== value)
-      void onSave(next).catch(failed(`The ${label.toLowerCase()} didn't save.`));
-  };
+  const field = useSettingsDraft({ id: `project-${label}`, value, onSave });
   return (
     <div className="w-60">
       <Input
         aria-label={label}
-        value={draft ?? value}
+        value={field.value}
         maxLength={maxLength}
         onChange={(event) =>
-          setDraft(transform ? transform(event.target.value) : event.target.value)
+          field.change(transform ? transform(event.target.value) : event.target.value)
         }
-        onBlur={commit}
         onKeyDown={(event) => {
-          if (event.key === "Enter") commit();
-          if (event.key === "Escape") setDraft(null);
+          if (event.key === "Enter") field.submit();
         }}
       />
     </div>
@@ -82,6 +99,7 @@ export function ProjectSettings({
   setup,
   tasks,
   labels,
+  onLabelMade,
   people,
   me,
   onDone,
@@ -93,15 +111,18 @@ export function ProjectSettings({
   tasks: SpaceTask[];
   people: TaskPeople;
   me: string;
-  labels: { id: string; name: string; tone: number }[];
+  labels: TaskLabel[];
+  onLabelMade(): void;
   onDone(): void;
   onDelete(): void;
 }) {
   const [editing, setEditing] = useState<ProjectField | "new" | null>(null);
   const [iconOpen, setIconOpen] = useState(false);
+  const [template, setTemplate] = useState<TaskTemplate | "new" | null>(null);
+  const { confirm, dialog: confirmDialog } = useConfirmDelete();
   const columns = setup?.columns ?? defaultColumns;
   const fields = setup?.fields ?? [];
-  const rules = setup?.rules ?? [];
+  const templates = setup?.templates ?? [];
   const manage = project.can_manage;
   const update = (input: Parameters<typeof tasksAPI.updateSetup>[2]) =>
     tasksAPI.updateSetup(spaceId, project.id, input).catch((error: unknown) => {
@@ -113,253 +134,270 @@ export function ProjectSettings({
       columns: next.map((column) => ({ id: column.id, name: column.name, kind: column.kind })),
     }).catch(() => undefined);
   const saveFields = (next: Omit<ProjectField, "position">[]) => update({ fields: next });
+  const saveTemplates = (next: Omit<TaskTemplate, "position">[]) => update({ templates: next });
   const Icon = setup?.icon ? projectIcons[setup.icon] : undefined;
+  const [page, setPage] = useState<ProjectPage>("general");
+  const drafts = useSettingsDraftsHost(onDone);
+  const name = `${project.name} preferences`;
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <FramedBar
-        start={
-          <Text size="control" weight="semibold" tone="bright">
-            {`${project.name} settings`}
-          </Text>
-        }
-      >
-        <Button variant="secondary" onClick={onDone}>
-          Done
-        </Button>
-      </FramedBar>
-      <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
-        <RowGroupStack>
-          <SettingsSection title="General">
-            <SettingsRow label="Name">
-              <SavedInput
-                label="Name"
-                value={project.name}
-                maxLength={80}
-                onSave={(name) => tasksAPI.updateProject(spaceId, project.id, { name })}
-              />
-            </SettingsRow>
-            <SettingsRow
-              label="Key"
-              description={`Starts every task's key, such as ${project.key}-123`}
-            >
-              <SavedInput
-                label="Key"
-                value={project.key}
-                maxLength={5}
-                transform={(value) => value.toUpperCase().replace(/[^A-Z0-9]/g, "")}
-                onSave={(key) => tasksAPI.updateProject(spaceId, project.id, { key })}
-              />
-            </SettingsRow>
-            <SettingsRow label="Description">
-              <SavedInput
-                label="Description"
-                value={project.description}
-                maxLength={4000}
-                onSave={(description) =>
-                  tasksAPI.updateProject(spaceId, project.id, { description })
-                }
-              />
-            </SettingsRow>
-            <SettingsRow label="Icon">
-              <Popover open={iconOpen} onOpenChange={setIconOpen}>
-                <PopoverTrigger asChild>
-                  <Button variant="secondary" icon={Icon} disabled={!manage}>
-                    {Icon ? "Change" : "Choose"}
-                  </Button>
-                </PopoverTrigger>
-                <PopoverContent size="lg" align="end">
-                  <div
-                    role="radiogroup"
-                    aria-label="Project icon"
-                    className="grid grid-cols-8 gap-1"
+    <WorkspaceOverlay open onClose={drafts.close} ariaLabel={name} size="compact">
+      {drafts.provide(
+        <DesktopSettingsFrame
+          presentation="overlay"
+          ariaLabel={name}
+          title={projectPages.find((item) => item.id === page)?.label}
+          activeId={page}
+          navigationLabel="Preferences sections"
+          items={projectPages}
+          onSelect={setPage}
+          onClose={drafts.close}
+          saveBar={drafts.bar}
+        >
+          <RowGroupStack>
+            {page === "general" ? (
+              <>
+                <SettingsSection>
+                  <SettingsRow label="Name">
+                    <SavedInput
+                      label="Name"
+                      value={project.name}
+                      maxLength={80}
+                      onSave={(name) => tasksAPI.updateProject(spaceId, project.id, { name })}
+                    />
+                  </SettingsRow>
+                  <SettingsRow
+                    label="Key"
+                    description={`Starts every task's key, such as ${project.key}-123`}
                   >
-                    {projectIconNames.map((name) => {
-                      const Glyph = projectIcons[name];
-                      return (
-                        <ChoiceTile
-                          key={name}
-                          radio
-                          label={name}
-                          selected={setup?.icon === name}
-                          onSelect={() => {
-                            void update({ icon: setup?.icon === name ? "" : name }).catch(
-                              () => undefined,
-                            );
-                            setIconOpen(false);
-                          }}
-                        >
-                          <Glyph />
-                        </ChoiceTile>
-                      );
-                    })}
-                  </div>
-                </PopoverContent>
-              </Popover>
-            </SettingsRow>
-            <SettingsRow
-              label="Show subtasks among tasks"
-              description="Each person can change this for themselves in Display."
-            >
-              <Switch
-                aria-label="Show subtasks among tasks"
-                disabled={!manage}
-                checked={setup?.include_subtasks ?? true}
-                onCheckedChange={(include_subtasks) =>
-                  void update({ include_subtasks }).catch(() => undefined)
-                }
-              />
-            </SettingsRow>
-          </SettingsSection>
-
-          <ProjectMembersSection spaceId={spaceId} project={project} people={people} me={me} />
-
-          <ProjectColumnsSection columns={columns} manage={manage} onSave={saveColumns} />
-
-          <SettingsSection
-            title="Fields"
-            action={
-              manage
-                ? { label: "New field", icon: Plus, onSelect: () => setEditing("new") }
-                : undefined
-            }
-          >
-            {fields.length ? (
-              fields.map((field) => {
-                const Glyph = fieldIcons[field.kind];
-                return (
-                  <ListRow
-                    key={field.id}
-                    leading={Glyph}
-                    label={field.name}
-                    description={`${fieldKindNames[field.kind]}${field.required ? ", required" : ""}`}
-                    menu={
-                      manage ? (
-                        <>
-                          <MenuItem icon={Pencil} label="Edit" onSelect={() => setEditing(field)} />
-                          <MenuItem
-                            icon={Trash2}
-                            label="Delete"
-                            danger
-                            onSelect={() =>
-                              void saveFields(fields.filter((item) => item.id !== field.id)).catch(
-                                () => undefined,
-                              )
-                            }
-                          />
-                        </>
-                      ) : undefined
-                    }
-                  />
-                );
-              })
-            ) : (
-              <ListRow label="No fields yet" />
-            )}
-          </SettingsSection>
-
-          <SettingsSection title="Automations">
-            {(["branch_opened", "branch_merged"] as const).map((event) => (
-              <SettingsRow
-                key={event}
-                label={
-                  event === "branch_opened"
-                    ? "A branch names the task"
-                    : "Its branch is merged into main"
-                }
-                disabled={!manage}
-              >
-                <OptionSelect
-                  value={rules.find((rule) => rule.event === event)?.column_id ?? ""}
-                  disabled={!manage}
-                  onValueChange={(picked) =>
-                    void (async () => {
-                      let columnId = picked;
-                      if (picked.startsWith("kind:")) {
-                        const saved = await update({
-                          columns: columns.map((column) => ({
-                            id: column.id,
-                            name: column.name,
-                            kind: column.kind,
-                          })),
-                        });
-                        const at = columns.findIndex(
-                          (column) => `kind:${column.kind}` === picked && !column.id,
-                        );
-                        columnId = saved.columns[at]?.id ?? "";
+                    <SavedInput
+                      label="Key"
+                      value={project.key}
+                      maxLength={5}
+                      transform={(value) => value.toUpperCase().replace(/[^A-Z0-9]/g, "")}
+                      onSave={(key) => tasksAPI.updateProject(spaceId, project.id, { key })}
+                    />
+                  </SettingsRow>
+                  <SettingsRow label="Description">
+                    <SavedInput
+                      label="Description"
+                      value={project.description}
+                      maxLength={4000}
+                      onSave={(description) =>
+                        tasksAPI.updateProject(spaceId, project.id, { description })
                       }
-                      await update({
-                        rules: [
-                          ...rules.filter((rule) => rule.event !== event),
-                          ...(columnId ? [{ event, column_id: columnId }] : []),
-                        ],
-                      });
-                    })().catch(() => undefined)
-                  }
-                  options={[
-                    { value: "", label: "Don't move" },
-                    ...columns.map((column) => ({
-                      value: column.id || `kind:${column.kind}`,
-                      label: `Move to ${column.name}`,
-                    })),
-                  ]}
-                />
-              </SettingsRow>
-            ))}
-          </SettingsSection>
+                    />
+                  </SettingsRow>
+                  <SettingsRow label="Icon">
+                    <Popover open={iconOpen} onOpenChange={setIconOpen}>
+                      <PopoverTrigger asChild>
+                        <Button variant="secondary" icon={Icon} disabled={!manage}>
+                          {Icon ? "Change" : "Choose"}
+                        </Button>
+                      </PopoverTrigger>
+                      <PopoverContent size="lg" align="end">
+                        <div
+                          role="radiogroup"
+                          aria-label="Project icon"
+                          className="grid grid-cols-8 gap-1"
+                        >
+                          {projectIconNames.map((name) => {
+                            const Glyph = projectIcons[name];
+                            return (
+                              <ChoiceTile
+                                key={name}
+                                radio
+                                label={name}
+                                selected={setup?.icon === name}
+                                onSelect={() => {
+                                  void update({ icon: setup?.icon === name ? "" : name }).catch(
+                                    () => undefined,
+                                  );
+                                  setIconOpen(false);
+                                }}
+                              >
+                                <Glyph />
+                              </ChoiceTile>
+                            );
+                          })}
+                        </div>
+                      </PopoverContent>
+                    </Popover>
+                  </SettingsRow>
+                  <SettingsRow
+                    label="Show subtasks among tasks"
+                    description="Each person can change this for themselves in Display."
+                  >
+                    <Switch
+                      aria-label="Show subtasks among tasks"
+                      disabled={!manage}
+                      checked={setup?.include_subtasks ?? true}
+                      onCheckedChange={(include_subtasks) =>
+                        void update({ include_subtasks }).catch(() => undefined)
+                      }
+                    />
+                  </SettingsRow>
+                </SettingsSection>
+                {manage ? (
+                  <SettingsSection title="Danger zone">
+                    <SettingsRow label="Archive project">
+                      <Button
+                        variant="secondary"
+                        icon={Archive}
+                        onClick={() =>
+                          void tasksAPI
+                            .updateProject(spaceId, project.id, { archived: true })
+                            .then(onDone, failed("The project couldn't be archived."))
+                        }
+                      >
+                        Archive
+                      </Button>
+                    </SettingsRow>
+                    <SettingsRow label="Delete project">
+                      <Button variant="danger" onClick={onDelete}>
+                        Delete
+                      </Button>
+                    </SettingsRow>
+                  </SettingsSection>
+                ) : null}
+              </>
+            ) : null}
 
-          <SettingsSection title="Tasks">
-            <SettingsRow
-              label="Export tasks"
-              description="Every task in this project, as a JSON file."
-            >
-              <Button
-                variant="secondary"
-                icon={Download}
-                onClick={() => exportTasks(project, tasks, labels)}
-              >
-                Export
-              </Button>
-            </SettingsRow>
-            <SettingsRow
-              label="Import tasks"
-              description="Tasks from a JSON file, such as one exported from Kaneo or here."
-            >
-              <Button
-                variant="secondary"
-                icon={Upload}
-                disabled={!manage}
-                onClick={() => void importTasks(spaceId, project, labels)}
-              >
-                Import
-              </Button>
-            </SettingsRow>
-          </SettingsSection>
+            {page === "people" ? (
+              <ProjectMembersSection spaceId={spaceId} project={project} people={people} me={me} />
+            ) : null}
 
-          {manage ? (
-            <SettingsSection title="Danger zone">
-              <SettingsRow label="Archive project">
-                <Button
-                  variant="secondary"
-                  icon={Archive}
-                  onClick={() =>
-                    void tasksAPI
-                      .updateProject(spaceId, project.id, { archived: true })
-                      .then(onDone, failed("The project couldn't be archived."))
+            {page === "workflow" ? (
+              <>
+                <ProjectColumnsSection columns={columns} manage={manage} onSave={saveColumns} />
+
+                <SettingsSection
+                  title="Fields"
+                  action={
+                    manage
+                      ? { label: "New field", icon: Plus, onSelect: () => setEditing("new") }
+                      : undefined
                   }
                 >
-                  Archive
-                </Button>
-              </SettingsRow>
-              <SettingsRow label="Delete project">
-                <Button variant="danger" onClick={onDelete}>
-                  Delete
-                </Button>
-              </SettingsRow>
-            </SettingsSection>
-          ) : null}
-        </RowGroupStack>
-      </div>
+                  {fields.length ? (
+                    fields.map((field) => {
+                      const Glyph = fieldIcons[field.kind];
+                      return (
+                        <ListRow
+                          key={field.id}
+                          leading={Glyph}
+                          label={field.name}
+                          description={`${fieldKindNames[field.kind]}${field.required ? ", required" : ""}`}
+                          menu={
+                            manage ? (
+                              <>
+                                <MenuItem
+                                  icon={Pencil}
+                                  label="Edit"
+                                  onSelect={() => setEditing(field)}
+                                />
+                                <MenuItem
+                                  icon={Trash2}
+                                  label="Delete"
+                                  danger
+                                  onSelect={() =>
+                                    void saveFields(
+                                      fields.filter((item) => item.id !== field.id),
+                                    ).catch(() => undefined)
+                                  }
+                                />
+                              </>
+                            ) : undefined
+                          }
+                        />
+                      );
+                    })
+                  ) : (
+                    <ListRow label="No fields yet" />
+                  )}
+                </SettingsSection>
+
+                <SettingsSection
+                  title="Templates"
+                  action={
+                    manage
+                      ? { label: "New template", icon: Plus, onSelect: () => setTemplate("new") }
+                      : undefined
+                  }
+                >
+                  {templates.length ? (
+                    templates.map((item) => (
+                      <ListRow
+                        key={item.id}
+                        label={item.name}
+                        description={item.title || undefined}
+                        onOpen={manage ? () => setTemplate(item) : undefined}
+                        menu={
+                          manage ? (
+                            <>
+                              <MenuItem
+                                icon={Pencil}
+                                label="Edit"
+                                onSelect={() => setTemplate(item)}
+                              />
+                              <MenuItem
+                                icon={Trash2}
+                                label="Delete"
+                                danger
+                                onSelect={() =>
+                                  void confirm({
+                                    title: `Delete ${item.name}?`,
+                                    what: "Tasks already made from it stay as they are.",
+                                    onConfirm: async () => {
+                                      await saveTemplates(
+                                        templates.filter((other) => other.id !== item.id),
+                                      );
+                                    },
+                                  })
+                                }
+                              />
+                            </>
+                          ) : undefined
+                        }
+                      />
+                    ))
+                  ) : (
+                    <ListRow label="No templates yet" />
+                  )}
+                </SettingsSection>
+
+                <SettingsSection title="Tasks">
+                  <SettingsRow
+                    label="Export tasks"
+                    description="Every task in this project, as a JSON file."
+                  >
+                    <Button
+                      variant="secondary"
+                      icon={Download}
+                      onClick={() => exportTasks(project, tasks, labels)}
+                    >
+                      Export
+                    </Button>
+                  </SettingsRow>
+                  <SettingsRow
+                    label="Import tasks"
+                    description="Tasks from a JSON file, such as one exported from Kaneo or here."
+                  >
+                    <Button
+                      variant="secondary"
+                      icon={Upload}
+                      disabled={!manage}
+                      onClick={() => void importTasks(spaceId, project, labels)}
+                    >
+                      Import
+                    </Button>
+                  </SettingsRow>
+                </SettingsSection>
+              </>
+            ) : null}
+          </RowGroupStack>
+        </DesktopSettingsFrame>,
+      )}
       {editing ? (
         <FieldDialog
           start={editing === "new" ? undefined : editing}
@@ -373,6 +411,24 @@ export function ProjectSettings({
           onClose={() => setEditing(null)}
         />
       ) : null}
-    </div>
+      {template ? (
+        <TemplateDialog
+          spaceId={spaceId}
+          start={template === "new" ? undefined : template}
+          fields={orderedFields(fields)}
+          labels={labels}
+          onLabelMade={onLabelMade}
+          onSave={(saved) =>
+            saveTemplates(
+              template === "new"
+                ? [...templates, saved]
+                : templates.map((item) => (item.id === saved.id ? saved : item)),
+            )
+          }
+          onClose={() => setTemplate(null)}
+        />
+      ) : null}
+      {confirmDialog}
+    </WorkspaceOverlay>
   );
 }

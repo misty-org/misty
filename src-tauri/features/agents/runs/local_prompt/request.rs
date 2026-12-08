@@ -4,8 +4,8 @@ use serde_json::Value;
 pub(super) use super::request_parts::MAX_NOTES_CHARS;
 use super::request_parts::{cleaned_notes, cleaned_turn, RawHistory};
 pub(crate) use super::request_parts::{
-    AgentIdentity, ContextReference, CurrentTab, DeviceContext, HistoryNotes, HistoryTurn,
-    PlanPayload, PlanState, PlanStep, ResolvedContext, Selection,
+    AgentIdentity, ContextReference, DeviceContext, HistoryNotes, HistoryTurn, PlanPayload,
+    PlanState, PlanStep, ResolvedContext, Selection,
 };
 
 const MAX_HISTORY_TURNS: usize = 200;
@@ -27,7 +27,6 @@ pub(crate) struct RunRequest {
     pub(crate) task_id: String,
     pub(crate) delegated_from: String,
     pub(crate) eval_turn_limit: i64,
-    pub(crate) current_tab: Option<CurrentTab>,
     pub(crate) device_contexts: Vec<DeviceContext>,
     pub(crate) history_turns: Vec<HistoryTurn>,
     pub(crate) history_notes: Option<HistoryNotes>,
@@ -42,13 +41,6 @@ fn parsed<T: DeserializeOwned>(body: &Value, key: &str) -> Option<T> {
     body.get(key)
         .filter(|value| !value.is_null())
         .and_then(|value| serde_json::from_value(value.clone()).ok())
-}
-
-fn cleaned_tab(mut tab: CurrentTab) -> Option<CurrentTab> {
-    tab.title = tab.title.trim().to_owned();
-    tab.url = tab.url.trim().to_owned();
-    (tab.url.len() <= 2048 && (tab.url.starts_with("https://") || tab.url.starts_with("http://")))
-        .then_some(tab)
 }
 
 impl RunRequest {
@@ -106,7 +98,6 @@ impl RunRequest {
                 .get("eval_turn_limit")
                 .and_then(Value::as_i64)
                 .unwrap_or(0),
-            current_tab: parsed(body, "current_tab").and_then(cleaned_tab),
             device_contexts: parsed(body, "device_contexts").unwrap_or_default(),
             history_turns: raw_turns.into_iter().skip(skip).map(cleaned_turn).collect(),
             history_notes: parsed(body, "history_notes").and_then(cleaned_notes),

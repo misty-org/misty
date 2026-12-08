@@ -235,6 +235,22 @@ fn host_command_disables_skill_mcp_dependency_install() {
 }
 
 #[test]
+fn host_command_turns_off_codexs_own_memory() {
+    for permission in [Some("bypass"), Some("auto"), Some("plan"), None] {
+        let mut req = base_req();
+        req.permission = permission.map(str::to_string);
+        let built = CodexEngine.host_command(&req, "fake-bin").unwrap();
+        assert_eq!(
+            overrides(&built.command)
+                .get("features")
+                .and_then(|features| features.get("memories")),
+            Some(&toml::Value::Boolean(false)),
+            "{permission:?}"
+        );
+    }
+}
+
+#[test]
 fn host_command_follows_tool_list_changes_and_trusts_mistys_own_tools() {
     let mut req = base_req();
     req.mcp_servers = Some(serde_json::json!({ "misty": { "url": "http://127.0.0.1:47600/mcp" } }));

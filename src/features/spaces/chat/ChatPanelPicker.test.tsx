@@ -11,17 +11,8 @@ beforeAll(() => {
 afterEach(cleanup);
 
 const conversations = [
-  { id: "design", kind: "channel", title: "design", updated_at: "2026-11-01", participants: [] },
-  {
-    id: "dm",
-    kind: "dm",
-    title: "",
-    updated_at: "2026-11-20",
-    participants: [
-      { kind: "person", user_id: "me", name: "Me" },
-      { kind: "person", user_id: "ana", name: "Ana" },
-    ],
-  },
+  { id: "design", kind: "text", title: "design", updated_at: "2026-11-01", participants: [] },
+  { id: "dm", kind: "text", title: "Ana", updated_at: "2026-11-20", participants: [] },
 ] as unknown as SpaceConversation[];
 
 function picker(selected: string) {

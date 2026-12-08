@@ -1,43 +1,22 @@
 import { openSettings, type SettingsSection } from "@/features/settings";
 import { openExploreEvent, requestOpenExplore } from "@/shared/lib/open_explore";
-import { requestManageAgents } from "@/shared/lib/open_manage_agents";
+import { requestOpenProjects } from "@/shared/lib/open_projects";
 
-export type AgentsHubPage =
-  | "agents"
-  | "clis"
-  | "channels"
-  | "environment"
-  | "usage"
-  | "plugins"
-  | "mcp"
-  | "skills"
-  | "apps"
-  | "connections";
+export type AgentsHubPage = "agents" | "clis" | "channels" | "apps";
 
 export const agentsHubSections: Partial<Record<AgentsHubPage, SettingsSection>> = {
   clis: "engines-clis",
   channels: "engines-channels",
-  environment: "engines-environment",
-  usage: "engines-usage",
-};
-
-export const agentsHubTabs: Partial<Record<AgentsHubPage, string>> = {
-  plugins: "plugins",
-  mcp: "mcps",
-  skills: "skills",
-  apps: "apps",
-  connections: "mcps",
 };
 
 export const openAgentsPageEvent = openExploreEvent;
 
-export function openAgentsPage(tab = "agents") {
+export function openAgentsPage(tab = "apps") {
   requestOpenExplore(tab);
 }
 
 export function openAgentsHub(page: AgentsHubPage = "agents") {
-  const tab = agentsHubTabs[page];
-  if (page === "agents") requestManageAgents();
-  else if (tab) openAgentsPage(tab);
+  if (page === "agents") requestOpenProjects();
+  else if (page === "apps") openAgentsPage("apps");
   else openSettings(agentsHubSections[page]);
 }

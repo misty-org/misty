@@ -134,20 +134,10 @@ describe("a chat's messages", () => {
     ).toBeTruthy();
   });
 
-  it("opens a direct message with the other person's face and name", async () => {
-    api.personAvatar.mockResolvedValue(new Blob(["x"]));
-    const createUrl = vi.fn(() => "blob:face");
-    Object.assign(URL, { createObjectURL: createUrl, revokeObjectURL: vi.fn() });
-    useSpacesStore.setState({
-      membersBySpace: { sp: [{ user_id: "bo", avatar_version: 3 }] },
-    } as unknown as Partial<ReturnType<typeof useSpacesStore.getState>>);
-    list({ messages: [], directRecipient: { userId: "bo", name: "Bo" } });
-    expect(screen.getByText("Bo")).toBeTruthy();
-    expect(
-      screen.getByText("This is the beginning of your direct message history with Bo."),
-    ).toBeTruthy();
-    await waitFor(() => expect(api.personAvatar).toHaveBeenCalledWith("bo", 3));
-    await waitFor(() => expect(createUrl).toHaveBeenCalled());
+  it("opens a channel with its welcome", () => {
+    list({ messages: [], channel: { name: "general", private: false } });
+    expect(screen.getByText("Welcome to #general")).toBeTruthy();
+    expect(screen.getByText("This is the start of the conversation.")).toBeTruthy();
   });
 
   it("shows no welcome while older messages are still to come", () => {
@@ -349,7 +339,6 @@ describe("the chat thread around the list", () => {
           message("m1", { reactions: [{ emoji: "👍", count: 1 }] } as Partial<SpaceMessage>),
         ],
         nodes: [],
-        directRecipient: undefined,
       },
       store,
       editing: {

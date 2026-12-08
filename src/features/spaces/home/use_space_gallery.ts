@@ -16,15 +16,17 @@ export function useSpaceGallery(spaceId: string, me: string, isSpaceOwner = fals
 
   const items = useMemo(
     () =>
-      (conversations.data ?? []).map((conversation) => ({
-        ...chatItem(spaceId, conversation, me),
-        ...(isSpaceOwner || conversation.created_by_user_id === me
-          ? {
-              remove: () => spacesAPI.deleteOrClearConversation(spaceId, conversation.id),
-              removeLabel: "Delete",
-            }
-          : {}),
-      })),
+      (conversations.data ?? [])
+        .filter((conversation) => conversation.kind === "text")
+        .map((conversation) => ({
+          ...chatItem(spaceId, conversation, me),
+          ...(isSpaceOwner || conversation.created_by_user_id === me
+            ? {
+                remove: () => spacesAPI.deleteOrClearConversation(spaceId, conversation.id),
+                removeLabel: "Delete",
+              }
+            : {}),
+        })),
     [conversations.data, isSpaceOwner, me, spaceId],
   );
 

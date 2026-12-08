@@ -1,22 +1,20 @@
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TooltipProvider } from "@misty/ui";
-import { invokeShortcutCommand } from "@/features/shortcuts";
 import { useMessageNotices } from "@/shared/lib/message_notices";
-import { useCollapsedSections } from "./collapsed_sections";
 
 type Conversation = {
   id: string;
   title: string;
-  voice?: boolean;
+  kind: "text" | "voice" | "agent";
+  agent_id?: string;
+  readable?: boolean;
   unread_count?: number;
 };
 
 const world = vi.hoisted(() => ({
-  place: "spaces" as "spaces" | "personal",
-  space: { id: "team", name: "Team" } as { id: string; name: string; is_default?: boolean } | null,
-  shared: [{ id: "team" }] as { id: string }[],
+  space: { id: "team", name: "Team" } as { id: string; name: string } | null,
   allSpaces: [{ id: "team" }] as { id: string }[],
   spacesLoading: false,
   conversations: [] as Conversation[],
@@ -28,7 +26,13 @@ const world = vi.hoisted(() => ({
   speaking: [] as string[],
   join: vi.fn(),
   opened: [] as string[],
-  agents: [] as { id: string; name: string; enabled: boolean; home?: string }[],
+  agents: [] as {
+    id: string;
+    name: string;
+    enabled: boolean;
+    space_id: string;
+    updated_at: string;
+  }[],
   chats: [] as { id: string; agentId?: string; messages: unknown[]; updatedAt: string }[],
   chatsLoading: false,
   chatsError: "",
@@ -59,7 +63,7 @@ vi.mock("@/features/agents", () => {
       getState: () => ({ ...state, load: async () => undefined }),
     });
   return {
-    homeSpaceOf: (_account: string, agent: { home?: string }) => agent.home ?? "personal",
+    placeChatsWithoutSpace: () => undefined,
     useChatStatuses: () => ({}),
     useAgentAccountId: () => "me",
     useChatSectionsStore: loadable({}),
@@ -74,7 +78,6 @@ vi.mock("@/features/agents", () => {
 });
 
 vi.mock("@/features/direct", () => ({
-  friendsRoute: "/friends",
   joinVoiceChannel: world.join,
   useActiveVoiceChannel: () => world.activeVoice,
   useCallSpeaking: () => world.speaking,
@@ -133,6 +136,7 @@ vi.mock("@/features/spaces", () => ({
   useSpacesStore: (select: (state: Record<string, unknown>) => unknown) =>
     select({
       spaces: world.allSpaces,
+      snapshotReady: true,
       loading: world.spacesLoading,
       error: null,
       membersBySpace: { team: [{ user_id: "ana", name: "Ana Lima" }] },
@@ -149,9 +153,29 @@ vi.mock("@/features/spaces", () => ({
   watchVoicePresence: () => () => undefined,
 }));
 
-vi.mock("./PersonalSections", () => ({
-  PersonalSections: ({ agents }: { agents?: ReactNode }) => (
-    <section aria-label="Direct Messages">{agents}</section>
+vi.mock("./SidebarAgentChannel", () => ({
+  SidebarAgentChannel: ({
+    conversation,
+    agent,
+    onOpen,
+    onOpenClosed,
+  }: {
+    conversation: Conversation;
+    agent?: { name: string };
+    onOpen(agentId: string): void;
+    onOpenClosed(): void;
+  }) => (
+    <button
+      type="button"
+      data-face={agent?.name ?? ""}
+      onClick={() =>
+        conversation.readable && conversation.agent_id
+          ? onOpen(conversation.agent_id)
+          : onOpenClosed()
+      }
+    >
+      {conversation.title}
+    </button>
   ),
 }));
 vi.mock("./SidebarPlaces", () => ({ SidebarPlaces: () => <span>Places</span> }));
@@ -161,14 +185,8 @@ vi.mock("./SpaceSwitcher", () => ({
   SpaceSwitcher: () => null,
   useOtherSpacesMark: () => undefined,
 }));
-vi.mock("./place_store", () => ({
-  usePlace: () => world.place,
-  useSharedSpaces: () => world.shared,
-}));
-vi.mock("./JoinWithLink", () => ({ JoinWithLink: () => <span>Join with a link</span> }));
 vi.mock("./SpaceInvitations", () => ({ SpaceInvitations: () => null }));
 vi.mock("./space_navigation", () => ({
-  agentChatRoute: (agent: string) => `/agents?agent=${agent}`,
   openWorkspaceRoute: (route: string) => world.opened.push(route),
 }));
 
@@ -186,9 +204,7 @@ function show() {
 const row = (name: RegExp) => screen.getByRole("button", { name });
 
 beforeEach(() => {
-  world.place = "spaces";
   world.space = { id: "team", name: "Team" };
-  world.shared = [{ id: "team" }];
   world.allSpaces = [{ id: "team" }];
   world.spacesLoading = false;
   world.conversations = [];
@@ -205,23 +221,22 @@ beforeEach(() => {
   world.join.mockClear();
   world.retry.mockClear();
   world.loadChats.mockClear();
-  useCollapsedSections.setState({ value: [] } as never);
   useMessageNotices.setState({
-    value: { direct: true, spaces: "mentions", sound: true, badge: true, muted: [] },
+    value: { spaces: "mentions", sound: true, badge: true, muted: [] },
   });
   useSearchDialog.setState({ open: false });
 });
 afterEach(cleanup);
 
-describe("a shared Space in the sidebar", () => {
+describe("a Space in the sidebar", () => {
   it("names the Space and lists everyone and its channels with their unread counts", () => {
     world.everyoneUnread = 4;
     world.conversations = [
-      { id: "c1", title: "design", unread_count: 2 },
-      { id: "c2", title: "random", unread_count: 7 },
+      { id: "c1", title: "design", kind: "text", unread_count: 2 },
+      { id: "c2", title: "random", kind: "text", unread_count: 7 },
     ];
     useMessageNotices.setState({
-      value: { direct: true, spaces: "mentions", sound: true, badge: true, muted: ["team/c2"] },
+      value: { spaces: "mentions", sound: true, badge: true, muted: ["team/c2"] },
     });
     show();
     expect(screen.getByRole("heading", { name: "Team" })).toBeTruthy();
@@ -237,7 +252,7 @@ describe("a shared Space in the sidebar", () => {
   });
 
   it("joins a voice channel and shows who is in it", () => {
-    world.conversations = [{ id: "v1", title: "Lounge", voice: true }];
+    world.conversations = [{ id: "v1", title: "Lounge", kind: "voice" }];
     world.voicePeople = { v1: ["ana", "stranger"] };
     show();
     fireEvent.click(row(/Lounge/));
@@ -249,7 +264,7 @@ describe("a shared Space in the sidebar", () => {
   });
 
   it("doesn't join again a voice channel the person is already in", () => {
-    world.conversations = [{ id: "v1", title: "Lounge", voice: true }];
+    world.conversations = [{ id: "v1", title: "Lounge", kind: "voice" }];
     world.activeVoice = { spaceId: "team", channelId: "v1" };
     world.voicePeople = { v1: ["ana"] };
     world.speaking = ["ana"];
@@ -266,12 +281,27 @@ describe("a shared Space in the sidebar", () => {
     expect(world.retry).toHaveBeenCalled();
   });
 
-  it("keeps agents out of the sidebar, since they live on the Projects page", () => {
-    world.agents = [{ id: "scout", name: "Scout", enabled: true, home: "team" }];
-    world.chats = [{ id: "x", agentId: "scout", messages: [{}], updatedAt: "2026-11-30" }];
+  it("lists agent channels among the channels, with no Agents group, and opens the agent's chat", () => {
+    world.agents = [
+      { id: "scout", name: "Scout", enabled: true, space_id: "team", updated_at: "2026-11-30" },
+    ];
+    world.conversations = [
+      { id: "a1", title: "launch-scout", kind: "agent", agent_id: "scout", readable: true },
+    ];
     show();
-    expect(screen.queryByTestId("agents")).toBeNull();
-    expect(screen.queryByText("Scout")).toBeNull();
+    expect(screen.queryByRole("region", { name: "Agents" })).toBeNull();
+    expect(row(/launch-scout/).getAttribute("data-face")).toBe("Scout");
+    fireEvent.click(row(/launch-scout/));
+    expect(world.opened).toEqual(["/agents?agent=scout"]);
+  });
+
+  it("opens an agent channel the person can't read only to say who can", () => {
+    world.conversations = [
+      { id: "a2", title: "research", kind: "agent", agent_id: "quill", readable: false },
+    ];
+    show();
+    fireEvent.click(row(/research/));
+    expect(world.opened).toEqual(["/spaces/team/social/misty?conversation=a2"]);
   });
 
   it("opens Search from its row", () => {
@@ -279,37 +309,24 @@ describe("a shared Space in the sidebar", () => {
     fireEvent.click(row(/Search/));
     expect(useSearchDialog.getState().open).toBe(true);
   });
-
-  it("opens Friends from its shortcut", () => {
-    show();
-    act(() => void invokeShortcutCommand("app.open_friends"));
-    expect(world.opened).toEqual(["/friends"]);
-  });
 });
 
 describe("the rest of the sidebar", () => {
-  it("invites someone with no shared Space to make one", () => {
-    world.shared = [];
+  it("keeps only Search for someone with no Space", () => {
+    world.allSpaces = [];
+    world.space = null;
     show();
-    expect(screen.getByText("No Spaces yet")).toBeTruthy();
-    expect(screen.getByText("Join with a link")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Create a Space" }));
-    expect(world.create).toHaveBeenCalled();
-  });
-
-  it("shows Personal's direct messages without agent rows", () => {
-    world.place = "personal";
-    world.agents = [{ id: "scout", name: "Scout", enabled: true }];
-    show();
-    expect(screen.getByRole("region", { name: "Direct Messages" })).toBeTruthy();
-    expect(screen.queryByTestId("agents")).toBeNull();
+    expect(row(/Search/)).toBeTruthy();
+    expect(screen.getByText("Places")).toBeTruthy();
+    expect(screen.queryByText("No Spaces yet")).toBeNull();
+    expect(screen.queryByRole("button", { name: "New Space" })).toBeNull();
   });
 
   it("holds the Space's place while the Spaces load", () => {
     world.space = null;
     world.spacesLoading = true;
-    const { container } = show();
+    show();
     expect(screen.queryByRole("heading")).toBeNull();
-    expect(container.querySelectorAll('[aria-hidden="true"]').length).toBeGreaterThan(5);
+    expect(screen.getByRole("status", { name: "Loading Spaces" })).toBeTruthy();
   });
 });

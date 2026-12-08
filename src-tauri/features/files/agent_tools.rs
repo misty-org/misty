@@ -5,9 +5,9 @@ use file_access::{
     Access,
 };
 use serde_json::{json, Value};
-use tauri::{AppHandle, Emitter};
+use tauri::AppHandle;
 
-use super::{admit, admit_path};
+use super::admit;
 use crate::files::{
     entry::{entry_for, is_package_name, FileEntry, FileKind},
     failed, gated,
@@ -19,36 +19,31 @@ mod archive;
 mod changes;
 #[path = "agent_tools_more.rs"]
 mod more;
+#[path = "agent_tools_search.rs"]
+mod search_content;
 
-pub(crate) const INSTRUCTIONS: &str = "The files_* tools reach the files on this computer that \
-the person let Files open, by full path (start from their home folder), or only the folders the \
-person lent you and your chat folder once they lend you any. They never reach Misty's data, keys or \
-other secrets, and never change AGENTS.md, CLAUDE.md, SKILL.md or CI workflows. Find with \
-files_glob, files_grep and files_search_content; read a part of a file with files_read. To change \
-a file that exists, call files_stat and pass its contentHash as files_write's expect: a stale write \
-is refused, so read again and decide. Nothing is overwritten: the bytes a change replaces go to the \
-Trash, and files_restore brings them back. Each change asks the person first unless they chose a \
-no-asking mode. Never delete: to clean up, propose a plan, then move what should go with \
-files_trash: files go to the system Trash, where the person looks them over. files_reveal shows an item in the person's Files.";
+pub(crate) const INSTRUCTIONS: &str = "The files_* tools reach only the folders the person lent \
+you, by full path. They never reach Misty's data, keys or other secrets, and never change \
+AGENTS.md, CLAUDE.md, SKILL.md or CI workflows. Find with files_glob, files_grep and \
+files_search_content; read a part of a file with files_read. To change a file that exists, call \
+files_stat and pass its contentHash as files_write's expect: a stale write is refused, so read \
+again and decide. Nothing is overwritten: the bytes a change replaces are kept as a version, and \
+files_restore brings them back. Each change asks the person first unless they chose a no-asking \
+mode. Never delete: to clean up, propose a plan, then move what should go with files_trash: files \
+go to the system Trash, where the person looks them over. files_reveal shows an item in Finder or \
+Explorer. files_search_content searches what the files in your lent folders say, or one folder \
+you name.";
 
 pub(crate) const DELETE: &str = "files.delete";
-pub(crate) const REVEAL_EVENT: &str = "files://reveal";
 
 const LIST_MOST: usize = 500;
 const SEARCH_MOST: usize = 200_000;
 const SEARCH_TIME: Duration = Duration::from_secs(10);
 const PATHS_MOST: usize = 200;
 
-pub(crate) fn disk_on() -> bool {
-    file_access::disk::disk_allowed()
-}
-
 pub(crate) fn offered(app: &AppHandle, name: &str) -> bool {
     if !(name.starts_with("files.") || name.starts_with("files_")) {
         return true;
-    }
-    if !disk_on() {
-        return false;
     }
     if name == DELETE || name == "files_delete" {
         return permissions::agent_delete_on(app);
@@ -64,21 +59,12 @@ pub(crate) struct Refused {
 
 pub(crate) async fn call(
     app: &AppHandle,
-    account: &str,
     agent_id: &str,
     chat_id: &str,
     run_id: &str,
     name: &str,
     input: Value,
 ) -> Result<Value, Refused> {
-    if !disk_on() {
-        return Err(Refused {
-            code: "disk_off",
-            message: "Files hasn't been given access to this computer. The person turns it on by \
-opening Files. Nothing was done."
-                .to_owned(),
-        });
-    }
     if name == DELETE && !permissions::agent_delete_on(app) {
         return Err(Refused {
             code: "delete_off",
@@ -89,7 +75,6 @@ Nothing was deleted."
     }
     let caller = crate::files::agent_authorize::AgentCaller {
         app: app.clone(),
-        account: account.to_owned(),
         agent: agent_id.to_owned(),
         chat: chat_id.to_owned(),
         run: run_id.to_owned(),
@@ -154,10 +139,6 @@ agent_op!(AgentExtract, "files.extract", Action);
 agent_op!(AgentDelete, DELETE, Action);
 
 fn run(app: &AppHandle, name: &str, input: &Value) -> Result<Value, String> {
-    let named = input["path"].as_str().or_else(|| input["folder"].as_str());
-    if named.is_some_and(crate::sources_app::remote::is_remote) {
-        return crate::sources_app::remote::call(name, input);
-    }
     match name {
         "files.list" => list(input),
         "files.search" => search(input),
@@ -166,7 +147,7 @@ fn run(app: &AppHandle, name: &str, input: &Value) -> Result<Value, String> {
         "files.read" => more::read(input),
         "files.glob" => more::glob(input),
         "files.grep" => more::grep(input),
-        "files.search_content" => crate::sources_app::agent_search_content(input),
+        "files.search_content" => search_content::search_content(input),
         "files.write" => more::write(app, input),
         "files.history" => more::history(app, input),
         "files.restore" => more::restore(app, input),
@@ -274,19 +255,10 @@ fn list(input: &Value) -> Result<Value, String> {
 fn search(input: &Value) -> Result<Value, String> {
     let query = text(input, "query")?.to_lowercase();
     let words: Vec<&str> = query.split_whitespace().collect();
-    let home = dirs::home_dir();
-    let root = match optional(input, "folder") {
-        Some(folder) => admit(folder, Access::Read)?,
-        None => {
-            let home = home
-                .clone()
-                .ok_or("Misty couldn't find your home folder.")?;
-            admit_path(&home, Access::Read)?
-        }
-    };
+    let root = admit(text(input, "folder")?, Access::Read)?;
     let limit = input["limit"].as_u64().unwrap_or(30).clamp(1, 100) as usize;
     let dotted = query.starts_with('.');
-    let library = home.map(|home| home.join("Library"));
+    let library = dirs::home_dir().map(|home| home.join("Library"));
     let started = Instant::now();
     let (mut found, mut seen, mut complete) = (Vec::new(), 0usize, true);
     let walked = walk::walk(&root, Access::Read, walk::WalkFor::Agent, &mut |step| {
@@ -369,12 +341,13 @@ fn info(input: &Value) -> Result<Value, String> {
 }
 
 fn reveal(app: &AppHandle, input: &Value) -> Result<Value, String> {
+    use tauri_plugin_opener::OpenerExt;
     let path = admit(text(input, "path")?, Access::Read)?;
     fs_disk::symlink_metadata(&path).map_err(|error| failed(&path, error))?;
-    let shown = path.display().to_string();
-    app.emit(REVEAL_EVENT, json!({ "path": shown }))
-        .map_err(|error| error.to_string())?;
-    Ok(json!({ "shown": shown }))
+    app.opener()
+        .reveal_item_in_dir(&path)
+        .map_err(|error| failed(&path, error))?;
+    Ok(json!({ "shown": path.display().to_string() }))
 }
 
 #[cfg(test)]

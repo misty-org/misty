@@ -20,8 +20,6 @@ export const ENGINE_DOCS_URLS: Record<EngineId, string> = {
   agy: "https://www.antigravity.google/docs/cli/headless/",
 };
 
-export const CC_SWITCH_ENGINES: readonly EngineId[] = ["claude", "codex", "grok"];
-
 export const OFFICIAL_EDITABLE_ENGINES: readonly EngineId[] = ["claude", "codex", "grok", "agy"];
 
 export const engineName = (id: string): string => ENGINE_NAMES[id as EngineId] ?? id;

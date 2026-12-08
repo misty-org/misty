@@ -8,22 +8,10 @@ import {
 } from "@/shared/hooks/use_app_zoom";
 import { useState } from "react";
 import { DesktopSettingsRow as SettingsRow } from "@/features/settings";
-import {
-  ChoiceControl,
-  numberSetting,
-  SliderControl,
-  stringSetting,
-} from "@/features/settings/SettingsControls";
+import { ChoiceControl, SliderControl, stringSetting } from "@/features/settings/SettingsControls";
 import type { SettingsContentProps } from "@/features/settings/settings_types";
-import { Input } from "@misty/ui";
-import { validClockTime } from "@/features/settings";
-import { normalizeDockingLayout, rememberDockingLayout } from "@/app/shell/docking_layout";
-import { useWindowDockingLayout } from "@/features/app-windows/panes/use_window_docking_layout";
-import { useWorkspaceStore } from "@/features/app-windows/tabs/use_workspace_store";
 
 export function AppearanceSection(props: SettingsContentProps) {
-  const nightLight = stringSetting(props.document, "appearance", "night_light_mode", "off");
-
   return (
     <>
       <SettingsRow label="Theme" description="System follows your computer.">
@@ -38,49 +26,6 @@ export function AppearanceSection(props: SettingsContentProps) {
           onValueChange={(value) => props.onSettingChange("appearance", "theme_mode", value)}
         />
       </SettingsRow>
-      <SettingsRow label="Night light" description="Warms the window and every page.">
-        <ChoiceControl
-          value={nightLight}
-          disabled={props.working}
-          options={[
-            { value: "off", label: "Off" },
-            { value: "on", label: "On" },
-            { value: "scheduled", label: "Scheduled" },
-          ]}
-          onValueChange={(value) => props.onSettingChange("appearance", "night_light_mode", value)}
-        />
-      </SettingsRow>
-      {nightLight === "scheduled" ? (
-        <>
-          <SettingsRow label="Turns on" indent>
-            <ClockTimeControl
-              value={stringSetting(props.document, "appearance", "night_light_start", "21:00")}
-              disabled={props.working}
-              onChange={(value) => props.onSettingChange("appearance", "night_light_start", value)}
-            />
-          </SettingsRow>
-          <SettingsRow label="Turns off" indent>
-            <ClockTimeControl
-              value={stringSetting(props.document, "appearance", "night_light_end", "07:00")}
-              disabled={props.working}
-              onChange={(value) => props.onSettingChange("appearance", "night_light_end", value)}
-            />
-          </SettingsRow>
-        </>
-      ) : null}
-      {nightLight !== "off" ? (
-        <SettingsRow label="Warmth" indent>
-          <SliderControl
-            value={numberSetting(props.document, "appearance", "night_light_warmth", 0.5)}
-            min={0.1}
-            max={1}
-            step={0.05}
-            disabled={props.working}
-            format={(value) => `${Math.round(value * 100)}%`}
-            onCommit={(value) => props.onSettingChange("appearance", "night_light_warmth", value)}
-          />
-        </SettingsRow>
-      ) : null}
     </>
   );
 }
@@ -91,7 +36,6 @@ export function WindowSection(props: SettingsContentProps) {
   const displayedAppZoom = appZoomDraft ?? appZoom;
   return (
     <>
-      <WindowTabsRow />
       <SettingsRow label="App zoom" description="Also Cmd or Ctrl with +, − and 0.">
         <SliderControl
           value={displayedAppZoom}
@@ -109,45 +53,5 @@ export function WindowSection(props: SettingsContentProps) {
         />
       </SettingsRow>
     </>
-  );
-}
-
-function ClockTimeControl(props: {
-  value: string;
-  disabled: boolean;
-  onChange(value: string): void;
-}) {
-  return (
-    <Input
-      type="time"
-      className="w-32"
-      value={props.value}
-      disabled={props.disabled}
-      onChange={(event) => {
-        if (validClockTime(event.target.value)) props.onChange(event.target.value);
-      }}
-    />
-  );
-}
-
-function WindowTabsRow() {
-  const layout = useWindowDockingLayout();
-  const setLayout = useWorkspaceStore((state) => state.setWindowDockingLayout);
-  return (
-    <SettingsRow label="Tabs" description="For this window.">
-      <ChoiceControl
-        value={layout.tabs}
-        disabled={false}
-        options={[
-          { value: "left", label: "Left" },
-          { value: "right", label: "Right" },
-        ]}
-        onValueChange={(value) => {
-          const next = normalizeDockingLayout({ navigation: layout.navigation, tabs: value });
-          setLayout(next);
-          rememberDockingLayout(next);
-        }}
-      />
-    </SettingsRow>
   );
 }

@@ -1,22 +1,10 @@
-import { openUrl } from "@tauri-apps/plugin-opener";
-let openInMistyBrowser: ((url: string) => void | Promise<void>) | null = null;
-export function configureMistyBrowserLinkOpener(
-  opener: ((url: string) => void | Promise<void>) | null,
-): void {
-  openInMistyBrowser = opener;
-}
-let openInMistyFiles: ((path: string) => void | Promise<void>) | null = null;
-export function configureMistyFileLinkOpener(
-  opener: ((path: string) => void | Promise<void>) | null,
-): void {
-  openInMistyFiles = opener;
-}
+import { openUrl, revealItemInDir } from "@tauri-apps/plugin-opener";
 export async function openFileLink(url: string): Promise<void> {
-  await showInMistyFiles(localPathOfFileUrl(url));
+  await revealInSystem(localPathOfFileUrl(url));
 }
-export async function showInMistyFiles(path: string): Promise<void> {
-  if (!path || !openInMistyFiles) return;
-  await openInMistyFiles(path);
+export async function revealInSystem(path: string): Promise<void> {
+  if (!path) return;
+  await revealItemInDir(path);
 }
 export function localPathOfFileUrl(url: string): string {
   let parsed: URL;
@@ -31,24 +19,12 @@ export function localPathOfFileUrl(url: string): string {
 }
 export async function openExternalLink(url: string): Promise<void> {
   if (/^file:/i.test(url.trim())) return openFileLink(url.trim());
-  const href = normalizeExternalUrl(url);
-  if (!href) return;
-  if (!isWebUrl(href)) {
-    await openSystemExternalLink(href);
-    return;
-  }
-  if (openInMistyBrowser) {
-    await openInMistyBrowser(href);
-    return;
-  }
-  throw new Error("Misty Browser is not ready. Try opening the link again.");
+  await openSystemExternalLink(url);
 }
 export async function openSystemExternalLink(url: string): Promise<void> {
   const href = normalizeExternalUrl(url);
   if (!href) return;
-
-  if (isWebUrl(href)) return openExternalLink(href);
-  await openNativeUrl(href);
+  await openUrl(href);
 }
 export function installExternalLinkRouting(root: Document = document): () => void {
   const handleClick = (event: MouseEvent) => {
@@ -90,9 +66,6 @@ function isShellUrl(href: string): boolean {
     return false;
   }
 }
-function isWebUrl(url: string): boolean {
-  return url.startsWith("https://") || url.startsWith("http://");
-}
 export function normalizeExternalUrl(value: string): string {
   const href = value.trim();
   if (!href) return "";
@@ -113,7 +86,4 @@ export function normalizeExternalUrl(value: string): string {
     throw new Error("External URLs cannot contain credentials.");
   }
   return href;
-}
-async function openNativeUrl(url: string): Promise<void> {
-  await openUrl(url);
 }

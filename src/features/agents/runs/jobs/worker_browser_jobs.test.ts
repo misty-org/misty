@@ -22,7 +22,7 @@ it("passes the tool call to native code, and no policy of its own", () => {
       agentId: "agent",
       taskId: "task",
       policyCall: "call-1",
-      siteBlocks: { sensitive: false, sites: [] },
+      siteBlocks: { sites: [] },
       confirmKinds: [],
       grantSet: { mode: "auto", grants: [] },
     },

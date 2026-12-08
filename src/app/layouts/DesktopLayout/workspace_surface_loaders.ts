@@ -4,11 +4,6 @@ export const loadSpaceSurface = () =>
   import("@/features/spaces/overview/SpaceWorkspaceSurface").then((module) => ({
     default: module.SpaceWorkspaceSurface,
   }));
-export const loadAgentsSurface = () => import("@/features/agents/page/AgentsPage");
-export const loadDirectSurface = () =>
-  import("@/features/direct/DirectSurface").then((module) => ({ default: module.DirectSurface }));
-export const loadWebSurface = () =>
-  import("./WebTabSurface").then((module) => ({ default: module.WebTabSurface }));
 
 const settle = (loading: Promise<unknown>) => void loading.catch(() => undefined);
 
@@ -23,7 +18,5 @@ export function preloadWorkspaceSurface(view: WorkspaceView): void {
           module.preloadSpaceSection(section),
         ),
       );
-  } else if (view.surfaceId === "agents") settle(loadAgentsSurface());
-  else if (view.surfaceId === "direct") settle(loadDirectSurface());
-  else if (view.surfaceId === "browser") settle(loadWebSurface());
+  }
 }

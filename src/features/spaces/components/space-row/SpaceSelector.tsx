@@ -1,36 +1,39 @@
-import { useCallback, useEffect, useState, type ReactNode } from "react";
-import { openManageAgentsEvent } from "@/shared/lib/open_manage_agents";
+import { useCallback, useState, type ReactNode } from "react";
 import type { Space } from "@/features/spaces/api/dto/entities";
-import { DropdownMenu, DropdownMenuContent, MenuTrigger } from "@misty/ui";
-import { spaceNavigationName } from "@/features/spaces/routes/default_space";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  MenuTrigger,
+  ProfileCardBanner,
+  ProfileCardHeader,
+  ProfileCardName,
+} from "@misty/ui";
+import { spaceNavigationName } from "@/features/spaces/routes/space_lifecycle";
 import { SpaceDialogs, type SpaceDialog } from "./SpaceDialogs";
 import { SpaceSettingsItems } from "./SpaceMenuItems";
-import { SpaceAvatar } from "@/features/spaces/components/SpaceAvatar";
+import { SpaceAvatar, spaceTone } from "@/features/spaces/components/SpaceAvatar";
 import {
   canChangeSpacePicture,
   useSpacePictureEditor,
 } from "@/features/spaces/components/UseSpacePictureEditor";
 
+function memberLine(count: number) {
+  return count === 1 ? "1 member" : `${count} members`;
+}
+
 export function SpaceSelector({
   space,
-  place = "spaces",
   spaces,
   pictureMark,
 }: {
   space: Space;
-  place?: "personal" | "spaces";
   spaces?: ReactNode;
   pictureMark?: ReactNode;
 }) {
   const [dialog, setDialog] = useState<SpaceDialog>(null);
   const close = useCallback(() => setDialog(null), []);
-  const name = place === "personal" ? "Personal" : spaceNavigationName(space);
+  const name = spaceNavigationName(space);
   const picture = useSpacePictureEditor(space);
-  useEffect(() => {
-    const open = () => setDialog("agents");
-    window.addEventListener(openManageAgentsEvent, open);
-    return () => window.removeEventListener(openManageAgentsEvent, open);
-  }, []);
   return (
     <div className="flex min-w-0 items-center">
       <DropdownMenu>
@@ -44,22 +47,31 @@ export function SpaceSelector({
               {pictureMark}
             </span>
           }
-          markEdit={
-            canChangeSpacePicture(space)
-              ? { onEdit: picture.open, label: "Change picture", shape: "tile" }
-              : undefined
-          }
         />
         <DropdownMenuContent
+          kind="card"
           side="bottom"
           align="start"
-          className="w-60 max-w-[calc(100vw-var(--spacing)*4)]"
+          className="max-w-[calc(100vw-var(--spacing)*4)]"
         >
-          <SpaceSettingsItems space={space} onDialog={setDialog} />
+          <ProfileCardBanner tone={spaceTone(space.id)} />
+          <ProfileCardHeader
+            face={
+              <SpaceAvatar
+                space={space}
+                className="size-18 rounded-2xl"
+                fallbackClassName="text-display"
+              />
+            }
+            onFaceEdit={canChangeSpacePicture(space) ? picture.open : undefined}
+            faceEditLabel="Change picture"
+          />
+          <ProfileCardName name={name} line={memberLine(space.member_count)} />
+          <SpaceSettingsItems space={space} onDialog={setDialog} card />
           {spaces}
         </DropdownMenuContent>
       </DropdownMenu>
-      <SpaceDialogs space={space} open={dialog} onOpen={setDialog} onClose={close} />
+      <SpaceDialogs space={space} open={dialog} onClose={close} />
       {picture.dialog}
     </div>
   );

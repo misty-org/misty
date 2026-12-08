@@ -1,4 +1,3 @@
-import { readAgentSettings } from "@/features/agents/runs/invocations/local_ai_settings";
 import type { ClaimedWorkflowNodeJob } from "@/features/agents/runs/jobs/worker_browser_jobs";
 import { abortable, executeWorkflowNodeOnDevice } from "@/features/agents/runs/jobs/worker_execute";
 import type { RunDeviceContext as RunContext, RunEntry } from "./run_contexts";
@@ -72,13 +71,6 @@ export async function settleDeviceJob(job: Job, signal: AbortSignal): Promise<Jo
     signal.removeEventListener("abort", stop);
   }
 }
-
-interface AccountAgentSettings {
-  screen_location?: string;
-}
-
-export const agentSettings = (): Promise<AccountAgentSettings | null> =>
-  readAgentSettings().catch(() => null);
 
 export function browserToolConfig(entry: RunEntry, policyCall?: string): Record<string, unknown> {
   return {

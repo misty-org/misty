@@ -4,8 +4,6 @@ use agents_link::{ChannelReader, ChannelWriter, Priority, Service};
 
 const MOST_DOCUMENT_REQUEST: usize = 8 * 1024;
 const MOST_DOCUMENT_BYTES: usize = 50 * 1024 * 1024;
-const MOST_TEXT_FILE: usize = 40 * 1024 * 1024;
-const MOST_NAME: usize = 1024;
 
 pub fn run() -> i32 {
     let output = answers();
@@ -14,7 +12,6 @@ pub fn run() -> i32 {
         match service {
             Service::ReadPage => read_page(reader, writer),
             Service::ReadDocument => read_document(reader, writer),
-            Service::DocumentText => document_text(reader, writer),
             Service::Command => {}
         }
     });
@@ -58,24 +55,6 @@ fn read_document(mut reader: ChannelReader, writer: ChannelWriter) {
     if let Some(json) = readers::read_document_json(&input[4..4 + length], &input[4 + length..]) {
         answer(writer, &json);
     }
-}
-
-fn document_text(mut reader: ChannelReader, writer: ChannelWriter) {
-    let Some(input) = take_all(&mut reader, 2 + MOST_NAME + MOST_TEXT_FILE) else {
-        return;
-    };
-    let Some(length) = input
-        .get(..2)
-        .map(|head| u16::from_le_bytes([head[0], head[1]]) as usize)
-        .filter(|length| *length <= MOST_NAME && 2 + length <= input.len())
-    else {
-        return;
-    };
-    let Ok(name) = std::str::from_utf8(&input[2..2 + length]) else {
-        return;
-    };
-    let text = readers::text::extract(name, &input[2 + length..]).unwrap_or_default();
-    answer(writer, text.as_bytes());
 }
 
 #[cfg(target_os = "macos")]

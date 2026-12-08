@@ -19,9 +19,11 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
+import type { Artifact } from "@/features/spaces";
 import {
   AgentAvatar,
-  askInNewChat,
+  agentThreadPath,
+  askAgentInThread,
   defaultAgentOf,
   shortAgo,
   usePersonalAgentsStore,
@@ -54,9 +56,9 @@ import {
   SidewaysScroll,
   Kbd,
   OverflowFadeText,
+  PaneLoading,
   PropertyList,
   Separator,
-  Skeleton,
   Text,
   homeAppsClass,
 } from "@misty/ui";
@@ -64,36 +66,17 @@ import {
   appRoute,
   MessageContextPreview,
   TaskPreview,
+  useArtifactThumbs,
   useLauncherApps,
   useRegistryApps,
   useWindowSpace,
 } from "@/features/spaces";
-import {
-  endPreview,
-  keepPreview,
-  newPreviewTabId,
-  WebPreviewStage,
-  webTabOfPreview,
-} from "@/features/browser";
-import {
-  EmbeddedUniversalPreview,
-  fileUrl,
-  knownLinkPreview,
-  loadLinkPreview,
-  previewKind,
-  useLinkPreviewSetting,
-  type LinkPreview,
-} from "@/features/files";
 import { useRegistry } from "@/native/registry";
 import { markSlotClass } from "@/app/layouts/DesktopLayout/styles";
 import {
-  agentChatRoute,
-  isPersonalAgentChatRoute,
-  openNewChat,
   openWorkspaceRoute,
   openWorkspaceRouteIn,
 } from "@/app/layouts/DesktopLayout/space_navigation";
-import { choosePlace } from "@/app/layouts/DesktopLayout/place_store";
 import { markParts, matchScore, type Part } from "./search_rank";
 import { prefixes, readQuery } from "./search_query";
 import { icon } from "./SearchIcons";
@@ -107,7 +90,6 @@ import { useScopedSearch } from "@/shared/lib/scoped_search";
 const IDLE_QUERY = readQuery("", []);
 
 function pageKind(path = ""): SearchKind | undefined {
-  if (path.startsWith("/agents")) return "chats";
   if (path.startsWith("/settings")) return "settings";
   if (path.startsWith("/spaces/")) return "space";
   return undefined;
@@ -182,7 +164,6 @@ const prefixNames: Record<string, string> = {
   "#": "This Space",
   "!": "Messages",
   "~": "Files",
-  ">": "Web",
 };
 
 interface HitAction {
@@ -207,83 +188,42 @@ const splitKeys: Record<string, Exclude<OpenIn, "tab">> = {
   ArrowUp: "up",
 };
 
-const shownFileKinds = new Set(["image", "video", "pdf", "audio"]);
-
-function usePagePreview(url: string | undefined) {
-  const allowed = useLinkPreviewSetting((state) => state.enabled);
-  const [found, setFound] = useState<{ url: string; preview: LinkPreview | null }>();
-  const wanted = allowed ? url : undefined;
-  useEffect(() => {
-    if (!wanted || knownLinkPreview(wanted) !== undefined) return;
-    let live = true;
-    const timer = window.setTimeout(() => {
-      void loadLinkPreview(wanted).then((preview) => live && setFound({ url: wanted, preview }));
-    }, 150);
-    return () => {
-      live = false;
-      window.clearTimeout(timer);
-    };
-  }, [wanted]);
-  if (!wanted) return null;
-  const known = knownLinkPreview(wanted);
-  if (known !== undefined) return known;
-  return found?.url === wanted ? found.preview : null;
-}
-
-const livePages = typeof navigator !== "undefined" && /mac/i.test(navigator.platform);
-
-function Preview({
-  hit,
-  text,
-  liveTab,
-  spaceId,
-  onLeave,
-}: {
-  hit: SearchHit;
-  text: string;
-  liveTab: string;
-  spaceId: string;
-  onLeave: () => void;
-}) {
+function Preview({ hit, text }: { hit: SearchHit; text: string }) {
   const preview = hit.preview;
-  const quote = preview?.quote ?? hit.excerpt;
-  const facts = (preview?.facts ?? []).filter((fact) => fact.value);
-  const live = Boolean(livePages && preview?.live && preview.page);
-  const page = usePagePreview(live ? undefined : preview?.page);
-  const file = preview?.file;
-  const fileKind = file ? previewKind(file.name, "") : undefined;
-  if (live && preview?.page)
-    return (
-      <WebPreviewStage
-        tabId={liveTab}
-        url={preview.page}
-        spaceId={spaceId}
-        muted={Boolean(preview.muted)}
-        onLeave={onLeave}
-      />
-    );
   if (preview?.message)
     return (
       <MessageContextPreview spaceId={preview.message.spaceId} messageId={preview.message.id} />
     );
   if (preview?.task) return <TaskPreview spaceId={preview.task.spaceId} taskId={preview.task.id} />;
-  if (file && fileKind && shownFileKinds.has(fileKind))
+  if (preview?.artifact)
+    return <ArtifactPreview hit={hit} text={text} artifact={preview.artifact} />;
+  return <PreviewDetails hit={hit} text={text} />;
+}
+
+function ArtifactPreview({
+  hit,
+  text,
+  artifact,
+}: {
+  hit: SearchHit;
+  text: string;
+  artifact: Artifact;
+}) {
+  const shown = useMemo(() => [artifact], [artifact]);
+  const picture = useArtifactThumbs(shown)[artifact.id];
+  if (picture)
     return (
       <CommandPalettePreviewMedia>
-        <EmbeddedUniversalPreview
-          key={`${file.path}:${file.modifiedMs}`}
-          name={file.name}
-          mimeType=""
-          url={fileUrl(file.path, file.modifiedMs)}
-        />
+        <img src={picture} alt={artifact.name} draggable={false} />
       </CommandPalettePreviewMedia>
     );
-  if (page?.image)
-    return (
-      <CommandPalettePreviewMedia>
-        <img src={page.image} alt="" loading="lazy" />
-      </CommandPalettePreviewMedia>
-    );
+  return <PreviewDetails hit={hit} text={text} />;
+}
+
+function PreviewDetails({ hit, text }: { hit: SearchHit; text: string }) {
+  const preview = hit.preview;
+  const quote = preview?.quote ?? hit.excerpt;
+  const facts = (preview?.facts ?? []).filter((fact) => fact.value);
   return (
     <>
       <CommandPalettePreviewHeader
@@ -370,34 +310,16 @@ function SearchBody({
   const text = scope ? raw.trim() : query.text;
   const kind: SearchKind = scope ? "files" : (query.kind ?? "all");
   const typed = text.length > 0;
-  const openRoute = useCallback(
-    (route: string) => {
-      if (isPersonalAgentChatRoute(route)) choosePlace("personal");
-      openWorkspaceRoute(route, onOpen);
-    },
-    [onOpen],
-  );
+  const openRoute = useCallback((route: string) => openWorkspaceRoute(route, onOpen), [onOpen]);
   const openTab = useCallback(
     (route: string) => openWorkspaceRouteIn(route, "tab", onOpen),
     [onOpen],
   );
   const openIn = useCallback(
-    (route: string, place: OpenIn) => {
-      if (isPersonalAgentChatRoute(route)) choosePlace("personal");
-      openWorkspaceRouteIn(route, place, onOpen);
-    },
+    (route: string, place: OpenIn) => openWorkspaceRouteIn(route, place, onOpen),
     [onOpen],
   );
-  const onNewChat = useCallback(() => openNewChat(onOpen), [onOpen]);
   const [active, setActive] = useState("");
-  const [liveTab] = useState(newPreviewTabId);
-  const kept = useRef(false);
-  useEffect(
-    () => () => {
-      if (!kept.current) endPreview(liveTab);
-    },
-    [liveTab],
-  );
   const [acting, setActing] = useState<SearchHit | null>(null);
   const [splitting, setSplitting] = useState<false | "direct" | "list">(false);
   const [actionText, setActionText] = useState("");
@@ -427,7 +349,6 @@ function SearchBody({
     openRoute,
     openTab,
     openIn,
-    onNewChat,
     places,
   });
   const scopedHits = useMemo<SearchHit[] | null>(() => {
@@ -458,27 +379,10 @@ function SearchBody({
     [scope, scopedHits, hits, kind, typed, launching],
   );
 
-  const keptLive = (hit: SearchHit) => {
-    const url = hit.preview?.live && !hit.id.startsWith("tab:") ? hit.preview.page : undefined;
-    if (!livePages || !url || webTabOfPreview(liveTab) !== url) return "";
-    kept.current = true;
-    return keepPreview(liveTab);
-  };
-  const followLive = () => {
-    kept.current = true;
-    openRoute(keepPreview(liveTab));
-    close();
-  };
   const run = async (hit: SearchHit) => {
     if (running) return;
     useSearchUses.getState().note(hit.id, text);
     setError("");
-    const route = keptLive(hit);
-    if (route) {
-      openRoute(route);
-      close();
-      return;
-    }
     let result: void | Promise<void>;
     try {
       result = hit.open();
@@ -509,9 +413,7 @@ function SearchBody({
   const openHitIn = (hit: SearchHit, place: OpenIn) => {
     if (!hit.openIn) return void run(hit);
     useSearchUses.getState().note(hit.id, text);
-    const route = keptLive(hit);
-    if (route) openIn(route, place);
-    else hit.openIn(place);
+    hit.openIn(place);
     close();
   };
   const actionsOf = (hit: SearchHit): HitAction[] => {
@@ -553,8 +455,8 @@ function SearchBody({
           const where = hit.link ?? hit.detail;
           const about = where ? `${hit.title} (${where})` : hit.title;
           const prompt = text ? `${text}\n\nAbout: ${about}` : `Tell me about ${about}`;
-          const id = await askInNewChat(defaultAgent.id, prompt);
-          openRoute(agentChatRoute(defaultAgent.id, id));
+          const place = await askAgentInThread(defaultAgent.id, prompt, space?.id);
+          openRoute(agentThreadPath(place.spaceId, place.channelId, place.threadId));
           close();
         },
       });
@@ -671,7 +573,7 @@ function SearchBody({
               : scope
                 ? scope.placeholder
                 : kind === "all"
-                  ? "Search anything, or type an address"
+                  ? "Search anything"
                   : (searchKinds.find((item) => item.id === kind)?.placeholder ?? "Search")
           }
           value={acting ? actionText : raw}
@@ -691,17 +593,7 @@ function SearchBody({
       </div>
       <Separator />
       <CommandPaletteSplit
-        preview={
-          previewed ? (
-            <Preview
-              hit={previewed}
-              text={acting ? "" : text}
-              liveTab={liveTab}
-              spaceId={space?.id ?? ""}
-              onLeave={followLive}
-            />
-          ) : undefined
-        }
+        preview={previewed ? <Preview hit={previewed} text={acting ? "" : text} /> : undefined}
       >
         <CommandPaletteList className="min-h-0 px-2 pt-1.5 pb-2">
           {acting ? (
@@ -864,13 +756,7 @@ function SearchBody({
               </div>
             </CommandPaletteGroup>
           ) : null}
-          {waiting && !acting ? (
-            <div className="flex flex-col gap-3.5 px-3 py-4" aria-hidden>
-              {Array.from({ length: hits.length ? 2 : 4 }, (_, index) => (
-                <Skeleton key={index} className={cn("h-3", index % 2 ? "w-[42%]" : "w-[60%]")} />
-              ))}
-            </div>
-          ) : null}
+          {waiting && !acting ? <PaneLoading label="Searching" inline /> : null}
         </CommandPaletteList>
       </CommandPaletteSplit>
       {error ? (

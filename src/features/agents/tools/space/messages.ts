@@ -41,15 +41,15 @@ function recipientFor(members: Member[], me: string, requested: string, message:
   return named.length === 1 ? named[0] : undefined;
 }
 
-function audienceFor(requested: string, hasRecipient: boolean): "private" | "space" {
+function audienceFor(requested: string): "space" {
   const audience = requested.trim().toLowerCase();
-  if (audience === "private" || audience === "space") return audience;
-  if (audience !== "" && audience !== "auto")
-    throw refuse("audience must be auto, private, or space");
-  if (hasRecipient) return "private";
-  throw refuse(
-    "choose audience private (with recipientUserId) or space; ask the user if their intent is unclear",
-  );
+  if (audience === "private")
+    throw refuse(
+      "there are no private messages; send it to the Space, naming the recipient with recipientUserId",
+    );
+  if (audience !== "" && audience !== "auto" && audience !== "space")
+    throw refuse("audience must be auto or space");
+  return "space";
 }
 
 export function messageSpans(message: string, recipient?: Member): MessageSpan[] {
@@ -88,25 +88,17 @@ const send = routedTool("change", async (request, space) => {
     readRoute<{ id: string }>(request, "/me"),
   ]);
   const recipient = recipientFor(members, me.id, requested, message);
-  const audience = audienceFor(audienceAsked, recipient !== undefined);
-  let conversationId = "";
-  if (audience === "private") {
-    if (!recipient) throw refuse("a private message requires one resolved recipient");
-    const direct = await readRoute<{ id: string }>(request, "/dms", "POST", {
-      user_id: recipient.user_id,
-    });
-    conversationId = direct.id;
-  }
-  const path = conversationId
-    ? spacePath(conversationId, "/messages")
-    : spacePath(space.id, "/messages");
-  const sent = await writeRoute<{ message: SpaceMessage }>(request, path, "POST", {
-    content: messageSpans(message, recipient),
-  });
+  const audience = audienceFor(audienceAsked);
+  const sent = await writeRoute<{ message: SpaceMessage }>(
+    request,
+    spacePath(space.id, "/messages"),
+    "POST",
+    { content: messageSpans(message, recipient) },
+  );
   return {
     message_id: sent.message.id,
     space_id: space.id,
-    conversation_id: conversationId,
+    conversation_id: "",
     audience,
   };
 });

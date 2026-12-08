@@ -13,7 +13,8 @@ export interface SpaceRoleDef {
 }
 
 export interface ChannelOverwrite {
-  role_id: string;
+  role_id?: string;
+  user_id?: string;
   allow: SpacePermission[];
   deny: SpacePermission[];
 }
@@ -28,12 +29,21 @@ export type SpacePermission =
   | "space.rename"
   | "messages.read"
   | "messages.write"
+  | "messages.react"
+  | "messages.pin"
+  | "threads.create"
   | "attachments.upload"
+  | "voice.connect"
+  | "voice.speak"
+  | "voice.video"
+  | "voice.screen"
+  | "voice.mute"
   | "storage.view_own_usage"
   | "ask.run"
   | "artifacts.write"
   | "artifacts.manage"
   | "tasks.manage"
+  | "projects.create"
   | "agents.make"
   | "space.leave"
   | "space.transfer"
@@ -42,8 +52,16 @@ export type SpacePermission =
 export const channelPermissions = [
   "messages.read",
   "messages.write",
+  "threads.create",
   "attachments.upload",
+  "messages.react",
+  "messages.pin",
   "messages.manage",
+  "voice.connect",
+  "voice.speak",
+  "voice.video",
+  "voice.screen",
+  "voice.mute",
 ] as const satisfies readonly SpacePermission[];
 
 export type RoleInput = Partial<

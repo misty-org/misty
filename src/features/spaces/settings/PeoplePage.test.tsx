@@ -13,7 +13,7 @@ const api = vi.hoisted(() => ({
   revokeInvitation: vi.fn(),
   resendInvitation: vi.fn(),
   setMemberRoles: vi.fn(),
-  inviteFriend: vi.fn(),
+  inviteByUsername: vi.fn(),
   invite: vi.fn(),
 }));
 const request = vi.hoisted(() => vi.fn());
@@ -34,7 +34,7 @@ import { TooltipProvider } from "@misty/ui";
 import { forgetSpaceResources } from "@/features/spaces/api/space_resource";
 import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
 import { useSpaceRolesStore } from "@/features/spaces/roles/use_space_roles";
-import { PeoplePage } from "./PeoplePage";
+import { SpacePeopleSections } from "./PeoplePage";
 
 function member(patch: Partial<SpaceMember>): SpaceMember {
   return {
@@ -81,7 +81,6 @@ function invitation(patch: Partial<SpaceInvitation>): SpaceInvitation {
 
 const space: Space = {
   id: "s1",
-  is_default: false,
   owner_user_id: "me",
   name: "Team",
   role: "owner",
@@ -101,10 +100,9 @@ function openMenu(trigger: HTMLElement) {
 }
 
 function show(target: Space = space) {
-  const nav = { space: target, page: "people" as const, onPage: vi.fn(), onClose: vi.fn() };
   return render(
     <TooltipProvider>
-      <PeoplePage nav={nav} />
+      <SpacePeopleSections space={target} />
     </TooltipProvider>,
   );
 }
@@ -160,16 +158,6 @@ describe("people page", () => {
     useSpacesStore.setState({ membersBySpace: {} } as never);
     show();
     expect(loadMembers).toHaveBeenCalledWith("s1");
-  });
-
-  it("narrows the list by name and says when nobody matches", () => {
-    show();
-    const search = screen.getByRole("searchbox", { name: "Search people" });
-    fireEvent.change(search, { target: { value: "an" } });
-    expect(screen.getByText("Ana")).toBeTruthy();
-    expect(screen.queryByText("Bo")).toBeNull();
-    fireEvent.change(search, { target: { value: "zed" } });
-    expect(screen.getByText("Nobody by that name")).toBeTruthy();
   });
 
   it("shows pending invitations with when they expire", async () => {

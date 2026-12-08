@@ -1,16 +1,16 @@
 import type { Dispatch, ReactNode, RefObject, SetStateAction } from "react";
 import { useEffect } from "react";
-import { CloudOff, Download, GitBranch, Globe, LogIn, Pause, Square } from "lucide-react";
+import { Download, Globe, LogIn, Square } from "lucide-react";
 import { MistyComposer } from "@/features/agents/conversations/composer/MistyComposer";
 import type { useGlobalMistyAttachments } from "@/features/agents/conversations/composer/use_global_misty_attachments";
 import { useMistyStore } from "@/features/agents/conversations/state/use_misty_store";
 import { useMistyWhileShown } from "@/features/agents/conversations/state/use_misty_while_shown";
 import type { AgentProfile } from "@/shared/schemas";
 import {
-  Button,
   ComposerStatusRow,
   MenuItem,
   MessageComposerAction,
+  PaneLoading,
   type ActionBarItem,
 } from "@misty/ui";
 import { ENGINE_NAMES, type EngineId } from "@/features/engine-config/channels";
@@ -33,10 +33,7 @@ import {
   handleVimKey,
   useComposerVim,
 } from "@/features/agents/conversations/composer/controls/composer_vim";
-import { isDraftChat, useChatFolder } from "@/features/agents/shared-folders/chat_folder";
-import { useChatBranches, useSpaceServerOnline } from "@/features/agents/branches/chat_branch";
-import { ChatBranchPicker } from "@/features/agents/branches/ChatBranchPicker";
-import { usePausedTurn } from "@/features/agents/branches/project_turns";
+import { useChatFolder } from "@/features/agents/shared-folders/chat_folder";
 import {
   useBrowserAttached,
   useBrowserAttachment,
@@ -49,9 +46,6 @@ import {
   watchContextUsage,
 } from "@/features/agents/conversations/composer/controls/context_usage";
 import { usePromptHistoryNav } from "@/features/agents/conversations/composer/use_prompt_history_nav";
-
-const continuePrompt =
-  "The Space's server is back. Carry on with the turn that paused when it went away; your edits so far are still in the folder.";
 
 const engineNames: Record<string, string> = {
   claude: "Claude Code",
@@ -71,9 +65,10 @@ export function AgentConversationComposer({
   permission,
   working,
   send,
-  continueTurn,
   reportError,
   status,
+  onStop,
+  placeholder,
 }: {
   agent?: AgentProfile;
   accountId: string;
@@ -85,28 +80,17 @@ export function AgentConversationComposer({
   permission: ReturnType<typeof usePermissionMode>;
   working: boolean;
   send: () => void;
-  continueTurn: (prompt: string) => void;
   reportError: (message: string) => void;
   status?: ReactNode;
+  onStop: () => void;
+  placeholder?: string;
 }) {
   const draft = useMistyWhileShown((state) => state.query);
   const engine = agent?.engine && agent.engine !== mistyEngine ? agent.engine : "";
   const modes = useEngineModes(engine || mistyEngine);
   const mode = resolveEngineMode(modes, permission, collaboration.mode === "plan");
   const planning = mode?.kind === "plans";
-  const chatFolder = useChatFolder(conversationId);
-  const projectId = agent?.project_id ?? "";
-  const branch = useChatBranches((state) =>
-    isDraftChat(conversationId) ? state.draft : conversationId ? state.byConversation[conversationId] : undefined,
-  );
-  useEffect(() => {
-    if (projectId && conversationId && !isDraftChat(conversationId))
-      void useChatBranches.getState().load(conversationId).catch(() => undefined);
-  }, [projectId, conversationId]);
-  const folder = projectId ? (branch && "folder" in branch ? branch.folder : "") : chatFolder.folder;
-  const needsBranch = Boolean(engine) && Boolean(projectId) && !branch && branch !== undefined;
-  const turn = usePausedTurn(projectId ? conversationId : undefined);
-  const serverAway = (!useSpaceServerOnline() || !turn.connected) && Boolean(projectId);
+  const folder = useChatFolder(conversationId).folder;
   useEffect(() => {
     watchContextUsage();
     if (conversationId) void useComposerChoices.getState().load(accountId, conversationId);
@@ -132,8 +116,8 @@ export function AgentConversationComposer({
   const readiness = useAgentReadiness(agent);
   const held = readiness.held;
   const engineName = ENGINE_NAMES[engine as EngineId] ?? engine;
-  const disabled = !agent?.enabled || !accountId || held;
-  const sendable = !disabled && !needsBranch && !serverAway;
+  const disabled = !agent?.enabled || !accountId;
+  const sendable = !disabled && !held;
   const sendIfReady = () => {
     if (sendable) send();
   };
@@ -171,15 +155,7 @@ export function AgentConversationComposer({
 
   const stop =
     working && !draft.trim() && !attachments.attachments.length ? (
-      <MessageComposerAction
-        label="Stop response"
-        onClick={() => {
-          void useMistyStore
-            .getState()
-            .cancelResponse?.()
-            .catch((e) => reportError(String(e)));
-        }}
-      >
+      <MessageComposerAction label="Stop response" onClick={onStop}>
         <Square fill="currentColor" />
       </MessageComposerAction>
     ) : undefined;
@@ -193,11 +169,15 @@ export function AgentConversationComposer({
               <ComposerStatusRow
                 icon={readiness.state === "sign-in" ? LogIn : Download}
                 actions={
-                  <EngineNextStep
-                    engine={engine as EngineId}
-                    view={readiness.view}
-                    state={readiness.state}
-                  />
+                  readiness.view.loading ? (
+                    <PaneLoading label={`Checking ${engineName}`} row />
+                  ) : (
+                    <EngineNextStep
+                      engine={engine as EngineId}
+                      view={readiness.view}
+                      state={readiness.state}
+                    />
+                  )
                 }
               >
                 {readiness.state === "sign-in"
@@ -213,37 +193,6 @@ export function AgentConversationComposer({
                 actions={<GetReadyButton missing={readiness.missing} engine={readiness.engine} />}
               >
                 {readiness.kitLine}
-              </ComposerStatusRow>
-              {status}
-            </>
-          ) : serverAway ? (
-            <>
-              <ComposerStatusRow icon={CloudOff}>Waiting for the Space's server to come back</ComposerStatusRow>
-              {status}
-            </>
-          ) : turn.paused && !working ? (
-            <>
-              <ComposerStatusRow
-                icon={Pause}
-                actions={
-                  <Button variant="secondary" disabled={disabled} onClick={() => continueTurn(continuePrompt)}>
-                    Continue
-                  </Button>
-                }
-              >
-                Paused while the Space's server was away
-              </ComposerStatusRow>
-              {status}
-            </>
-          ) : needsBranch ? (
-            <>
-              <ComposerStatusRow
-                icon={GitBranch}
-                actions={
-                  <ChatBranchPicker projectId={projectId} conversationId={conversationId ?? "draft"} words={draft} />
-                }
-              >
-                Pick a branch for this chat
               </ComposerStatusRow>
               {status}
             </>
@@ -299,8 +248,11 @@ export function AgentConversationComposer({
             if (!attachments.attachments.some((a) => a.state !== "ready")) sendIfReady();
           }
         }}
-        placeholder={`${planning ? "Plan with" : "Message"} ${agent?.name || "Misty"}`}
+        placeholder={
+          placeholder ?? `${planning ? "Plan with" : "Message"} ${agent?.name || "Misty"}`
+        }
         disabled={disabled}
+        sendBlocked={!sendable}
         items={items}
         end={<ContextMeter usage={usage} engine={engine || mistyEngine} />}
         sendControl={stop}

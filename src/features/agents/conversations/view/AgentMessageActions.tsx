@@ -10,7 +10,6 @@ import {
   ReactionChip,
   MessageToolRows,
   MessageTools,
-  notify,
   type MessageTool,
 } from "@misty/ui";
 import {
@@ -30,7 +29,8 @@ import {
   ThumbsUp,
   Undo2,
 } from "lucide-react";
-import { useState, type ReactElement, type ReactNode } from "react";
+import { useContext, useState, type ReactElement, type ReactNode } from "react";
+import { SharedThreadToolsContext, type SharedThreadTools } from "./shared_thread_tools";
 import { useSpaceWindowStore } from "@/features/app-windows";
 import { spacesGateway } from "@/features/agents/spaces-gateway/spaces_gateway";
 import { reactionPicker } from "@/shared/lib/reaction_picker";
@@ -39,13 +39,6 @@ import { HandOffDialog } from "./HandOffDialog";
 import { useMessageDelete } from "./MessageDeleteHost";
 import { formatCost } from "@/features/agents/context-panel/chat_usage";
 import { formatTokens, tookText } from "./meta/format";
-import { createThreadFrom } from "./side_thread";
-import { forwardThread, rewindThread, useThreadTurns, type ThreadTurns } from "./thread_rewind";
-import {
-  offers,
-  useEngineConcepts,
-  type EngineConcepts,
-} from "@/features/agents/engines/engine_concepts";
 
 export type AgentMessageToolProps = {
   conversationId?: string;
@@ -75,20 +68,12 @@ export function AgentMessageFrame({
   const [contextOpen, setContextOpen] = useState(false);
   useSpaceWindowStore((store) => store.identity.key);
   const space = spacesGateway.maybe()?.sharedWindowSpace();
-  const threadTurns = useThreadTurns((store) =>
-    props.conversationId ? store.byThread[props.conversationId] : undefined,
-  );
-  const moving = useThreadTurns((store) =>
-    props.conversationId ? Boolean(store.moving[props.conversationId]) : false,
-  );
-  const concepts = useEngineConcepts(props.engine);
   const confirmDelete = useMessageDelete();
   const [pickerOpen, setPickerOpen] = useState(false);
+  const shared = useContext(SharedThreadToolsContext);
   if (live || state === "pending" || state === "streaming") return render(undefined, false);
   const tools = agentMessageTools(props, {
-    threadTurns,
-    moving,
-    concepts,
+    shared,
     handOff: space ? () => setHandOff(true) : undefined,
     react: () => setPickerOpen(true),
     remove: () =>
@@ -104,7 +89,7 @@ export function AgentMessageFrame({
   const conversationId = props.conversationId;
   const react = (emoji: string) =>
     conversationId && toggleMessageReaction(conversationId, message.id, emoji);
-  const Picker = reactionPicker();
+  const Picker = shared ? null : reactionPicker();
   const picker =
     conversationId && Picker ? (
       <Picker
@@ -161,11 +146,10 @@ function agentMessageTools(
     handOff?: () => void;
     react: () => void;
     remove: () => void;
-    threadTurns?: ThreadTurns;
-    moving?: boolean;
-    concepts?: EngineConcepts;
+    shared?: SharedThreadTools | null;
   },
 ): MessageTool[] {
+  if (extra.shared) return sharedMessageTools(props, extra.shared, extra.handOff);
   const { message, text } = props;
   const state = message.state ?? "completed";
   const user = message.role === "user";
@@ -188,21 +172,6 @@ function agentMessageTools(
       quick: true,
       onSelect: () => props.onEdit?.(text),
     });
-  if (
-    props.conversationId &&
-    state === "completed" &&
-    (!user || text) &&
-    offers(extra.concepts, "fork_at_turn")
-  ) {
-    const conversationId = props.conversationId;
-    tools.push({
-      id: "thread",
-      icon: MessagesSquare,
-      label: "Create thread",
-      quick: true,
-      onSelect: () => void createThreadFrom(conversationId, message.id),
-    });
-  }
   if (props.conversationId && state === "completed") {
     const conversationId = props.conversationId;
     tools.push({
@@ -242,31 +211,6 @@ function agentMessageTools(
       },
     );
   }
-  const turn = extra.threadTurns?.turns.find((item) => item.runId === message.invocationId);
-  if (
-    !user &&
-    turn &&
-    extra.threadTurns &&
-    offers(extra.concepts, "rewind") &&
-    props.conversationId &&
-    turn.n !== extra.threadTurns.current
-  ) {
-    const conversationId = props.conversationId;
-    const back = turn.n < extra.threadTurns.current;
-    tools.push({
-      id: back ? "rewind" : "forward",
-      icon: back ? Undo2 : Redo2,
-      label: back ? "Rewind to here" : "Forward to here",
-      disabled: props.working || extra.moving,
-      onSelect: () =>
-        void (back ? rewindThread : forwardThread)(conversationId, turn.n).catch((error: unknown) =>
-          notify({
-            message: error instanceof Error ? error.message : String(error),
-            tone: "error",
-          }),
-        ),
-    });
-  }
   if (user && props.resendable)
     tools.push({
       id: "again",
@@ -295,6 +239,92 @@ function agentMessageTools(
       disabled: props.working,
       onSelect: extra.remove,
     });
+  return tools;
+}
+
+function sharedMessageTools(
+  props: AgentMessageToolProps,
+  shared: SharedThreadTools,
+  handOff?: () => void,
+): MessageTool[] {
+  const { message, text } = props;
+  const state = message.state ?? "completed";
+  const user = message.role === "user";
+  const tools: MessageTool[] = [];
+  if (props.onReply && text)
+    tools.push({
+      id: "reply",
+      icon: Reply,
+      label: "Reply",
+      quick: !(user && props.onEdit),
+      onSelect: () => props.onReply?.(selectedTextIn(message.id) || text, user),
+    });
+  if (user && props.onEdit)
+    tools.push({
+      id: "edit",
+      icon: PencilLine,
+      label: "Edit message",
+      quick: true,
+      onSelect: () => props.onEdit?.(text),
+    });
+  if (shared.createThread && state === "completed" && text) {
+    const create = shared.createThread;
+    tools.push({
+      id: "thread",
+      icon: MessagesSquare,
+      label: "Create thread",
+      quick: true,
+      onSelect: () => create(message, text),
+    });
+  }
+  if (shared.pin && state !== "pending" && state !== "streaming") {
+    const pin = shared.pin;
+    tools.push({
+      id: "pin",
+      icon: message.pinnedAt ? PinOff : Pin,
+      label: message.pinnedAt ? "Unpin message" : "Pin message",
+      onSelect: () => pin(message, !message.pinnedAt),
+    });
+  }
+  if (text)
+    tools.push({
+      id: "copy",
+      icon: Copy,
+      label: "Copy text",
+      onSelect: () => void navigator.clipboard.writeText(text),
+    });
+  if (text && handOff)
+    tools.push({ id: "handoff", icon: Forward, label: "Hand off", onSelect: handOff });
+  const move =
+    !user && state !== "pending" && state !== "streaming" ? shared.turnMove?.(message) : undefined;
+  if (move)
+    tools.push({
+      id: move.back ? "rewind" : "forward",
+      icon: move.back ? Undo2 : Redo2,
+      label: move.back ? "Rewind to here" : "Forward to here",
+      disabled: Boolean(move.reason),
+      reason: move.reason,
+      onSelect: move.run,
+    });
+  if (user && props.resendable)
+    tools.push({
+      id: "again",
+      icon: RefreshCw,
+      label: "Ask again",
+      disabled: props.working,
+      onSelect: () => props.onRetry(text),
+    });
+  if (state === "failed" && message.retryable && props.retryPrompt) {
+    const prompt = props.retryPrompt;
+    tools.push({
+      id: "retry",
+      icon: RotateCcw,
+      label: "Try again",
+      quick: true,
+      disabled: props.working,
+      onSelect: () => props.onRetry(prompt),
+    });
+  }
   return tools;
 }
 

@@ -68,9 +68,15 @@ export function AgentEditor({
   const home = useAgentHomeSpace(profile);
   const readOnly = profile?.can_edit === false;
   const me = useUserStore((state) => state.me?.id ?? "");
-  const wakes = Boolean(profile?.project_id && profile.space_id && profile.revision && me && profile.owner_user_id === me);
+  const wakes = Boolean(
+    profile?.project_id &&
+    profile.space_id &&
+    profile.revision &&
+    me &&
+    profile.owner_user_id === me,
+  );
   const managed = Boolean(profile?.system_managed);
-  const sharedSpace = home?.space && !home.personal ? home.space.name : "";
+  const sharedSpace = home?.space?.name ?? "";
   const dirty = JSON.stringify(draft) !== JSON.stringify(baseline);
   const showSave = !profile || dirty;
   const canDelete = Boolean(profile && !managed && !readOnly);

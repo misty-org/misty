@@ -23,8 +23,8 @@ import {
   recordAccountAPIDebugEvent,
 } from "./responses";
 
-export { AccountAPIError, isAccountUnauthorizedError } from "./responses";
-type AccountMethod = "GET" | "POST" | "PUT";
+export { AccountAPIError, isAccountUnauthorizedError, SecondFactorRequired } from "./responses";
+type AccountMethod = "GET" | "POST" | "PUT" | "DELETE";
 export const accountAPI = {
   googleAvailable: () => requestJson<{ enabled: boolean }>("GET", "/auth/google"),
   beginGoogle: (reauthenticate = false, signal?: AbortSignal) =>
@@ -58,6 +58,14 @@ export const accountAPI = {
     }),
   register: (body: unknown) =>
     requestJson<LoginResponse | { status: "confirm_email" }>("POST", "/register", body),
+  answerSecondFactor: (challenge: string, code: string) =>
+    requestJson<LoginResponse>("POST", "/auth/second-factor", { challenge, code }),
+  startSecondFactor: () =>
+    requestJson<{ secret: string; uri: string }>("POST", "/me/second-factor"),
+  confirmSecondFactor: (code: string) =>
+    requestJson<{ backup_codes: string[] }>("POST", "/me/second-factor/confirm", { code }),
+  removeSecondFactor: (code: string) =>
+    requestJson<unknown>("DELETE", "/me/second-factor", { code }),
   redeemSetupKey: (setupKey: string) =>
     requestJson<SetupKeyResponse>("POST", "/setup-keys/redeem", { setup_key: setupKey }),
   changePassword: (currentPassword: string, newPassword: string, resetToken?: string) =>
@@ -215,6 +223,7 @@ function shouldAttachAuthToken(path: string): boolean {
     "/setup-keys/redeem",
     "/auth/google",
     "/auth/google/complete",
+    "/auth/second-factor",
     "/logout",
   ].includes(path);
 }

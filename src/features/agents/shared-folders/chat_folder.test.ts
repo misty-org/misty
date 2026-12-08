@@ -27,18 +27,18 @@ beforeEach(() => {
 
 describe("where a chat works", () => {
   it("reads a chat's folder once, however many ask at the same time", async () => {
-    native.replies.chat_folder = { path: "/clone/web", kind: "branch" };
+    native.replies.chat_folder = { path: "/clone/web", kind: "chat" };
     const [a, b] = await Promise.all([store().load("c1"), store().load("c1")]);
-    expect(a).toEqual({ path: "/clone/web", kind: "branch" });
+    expect(a).toEqual({ path: "/clone/web", kind: "chat" });
     expect(b).toBe(a);
     expect(sent("chat_folder")).toHaveLength(1);
   });
 
-  it("shows the branch folder in the chat, and says when it couldn't be read", async () => {
-    native.replies.chat_folder = { path: "/clone/web", kind: "branch" };
+  it("shows the chat's own folder, and says when it couldn't be read", async () => {
+    native.replies.chat_folder = { path: "/clone/web", kind: "chat" };
     const { result } = renderHook(() => useChatFolder("c2"));
     await waitFor(() => expect(result.current.loaded).toBe(true));
-    expect(result.current).toMatchObject({ folder: "/clone/web", kind: "branch" });
+    expect(result.current).toMatchObject({ folder: "/clone/web", kind: "chat" });
 
     native.replies.chat_folder = new Error("no db");
     const failing = renderHook(() => useChatFolder("c3"));

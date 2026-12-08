@@ -1,15 +1,8 @@
 import { useMemo } from "react";
 import type { WorkspaceView } from "@/features/app-windows";
-import { newWebTabRoute } from "@/features/browser";
 import { spaceArtifactsPath, spaceTasksPath, useWindowSpace } from "@/features/spaces";
 import { spaceIcons } from "@misty/ui";
-import {
-  openNewTab,
-  openWorkspaceRoute,
-  openWorkspaceRouteIn,
-} from "@/app/layouts/DesktopLayout/space_navigation";
-
-export const filesRoute = "/agents?view=files";
+import { openNewTab, openWorkspaceRoute } from "@/app/layouts/DesktopLayout/space_navigation";
 
 export interface SearchPlace {
   id: string;
@@ -38,27 +31,12 @@ export function useSearchPlaces(onOpen: (view: WorkspaceView) => void): SearchPl
     ];
     if (spaceId)
       places.push({
-        id: "files",
-        label: "Files",
-        icon: spaceIcons.files,
-        shortcutId: "app.open_files",
-        open: () => openWorkspaceRouteIn(filesRoute, "tab", onOpen),
-      });
-    if (spaceId)
-      places.push({
         id: "projects",
         label: "Projects",
         icon: spaceIcons.projects,
         shortcutId: "space.open_tasks",
         open: () => openWorkspaceRoute(spaceTasksPath(spaceId), onOpen),
       });
-    places.push({
-      id: "browser",
-      label: "Browser",
-      icon: spaceIcons.browser,
-      shortcutId: "app.open_browser",
-      open: () => openWorkspaceRouteIn(newWebTabRoute(), "tab", onOpen),
-    });
     if (spaceId)
       places.push({
         id: "artifacts",

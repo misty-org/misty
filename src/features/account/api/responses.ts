@@ -5,10 +5,22 @@ export class AccountAPIError extends Error {
   constructor(
     message: string,
     readonly status?: number,
+    readonly code?: string,
   ) {
     super(message);
   }
 }
+export class SecondFactorRequired extends AccountAPIError {
+  name = "SecondFactorRequired";
+  constructor(readonly challenge: string) {
+    super("Enter the code from your authenticator app.", 401, "second_factor_required");
+  }
+}
+const secondFactorMessages: Record<string, string> = {
+  wrong_code: "That code didn't work. Check it and try again.",
+  second_factor_expired: "That took too long. Sign in again.",
+  second_factor_on: "Two-factor is already on.",
+};
 export function isAccountUnauthorizedError(error: unknown): boolean {
   return error instanceof AccountAPIError && error.status === 401;
 }
@@ -20,10 +32,15 @@ export async function parseResponse<T>(
 ): Promise<T> {
   const payload = await parsePayload(response, method, path);
   if (!response.ok) {
+    const code = responseCode(payload);
+    const challenge = responseChallenge(payload);
+    if (response.status === 401 && code === "second_factor_required" && challenge)
+      throw new SecondFactorRequired(challenge);
     const message =
       typeof payload === "string"
         ? payload.trim()
-        : accountLimitMessage(responseCode(payload)) ||
+        : secondFactorMessages[code] ||
+          accountLimitMessage(code) ||
           responseMessage(payload) ||
           responseError(payload);
     const requestUrl = response.url || url;
@@ -35,7 +52,7 @@ export async function parseResponse<T>(
       message: errorMessage,
       detail: `${fallback}\n${payloadDetail(payload)}`,
     });
-    throw new AccountAPIError(errorMessage, response.status);
+    throw new AccountAPIError(errorMessage, response.status, code || undefined);
   }
   return payload as T;
 }
@@ -102,6 +119,11 @@ function responseCode(payload: unknown): string {
   if (!payload || typeof payload !== "object") return "";
   const code = (payload as { code?: unknown }).code;
   return typeof code === "string" ? code : "";
+}
+function responseChallenge(payload: unknown): string {
+  if (!payload || typeof payload !== "object") return "";
+  const challenge = (payload as { challenge?: unknown }).challenge;
+  return typeof challenge === "string" ? challenge : "";
 }
 function responseMessage(payload: unknown): string {
   if (!payload || typeof payload !== "object") return "";

@@ -27,12 +27,6 @@ pub fn invoke_handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static 
             crate::account::commands::auth_http_read,
             crate::account::commands::auth_http_cancel,
             crate::account::commands::auth_room_token,
-            crate::agents::commands::misty_workspace_focused,
-            crate::agents::commands::misty_screen_status,
-            crate::agents::commands::misty_screen_capture,
-            crate::agents::commands::agent_workspace_context,
-            crate::agents::commands::agent_control_yield,
-            crate::agents::commands::agent_control_island,
             #[cfg(windows)]
             crate::agents::commands::agent_desktop_island_press,
             #[cfg(windows)]
@@ -82,7 +76,6 @@ pub fn invoke_handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static 
             crate::app::badge::app_set_badge,
             crate::voice::share_audio::voice_share_audio_start,
             crate::voice::share_audio::voice_share_audio_stop,
-            crate::agents::commands::agent_foreground_queue,
             crate::agents::commands::agent_workspace_acquire,
             #[cfg(desktop)]
             crate::agents::commands::power_keep_awake,

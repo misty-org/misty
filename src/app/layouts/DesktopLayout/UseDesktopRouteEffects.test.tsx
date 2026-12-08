@@ -49,8 +49,8 @@ describe("desktop routes", () => {
   });
 
   it("opens a route's surface as the active tab", () => {
-    setup("/friends");
-    expect(activeLayoutView(useWorkspaceStore.getState().layout)?.route).toBe("/friends");
+    setup("/spaces/s1/files");
+    expect(activeLayoutView(useWorkspaceStore.getState().layout)?.route).toBe("/spaces/s1/files");
   });
 
   it("focuses the new-tab placeholder that is already open", () => {
@@ -61,8 +61,8 @@ describe("desktop routes", () => {
   });
 
   it("goes from the root to the open tab", () => {
-    useWorkspaceStore.getState().openSurface(workspaceSurfaceFromRoute("/friends")!);
+    useWorkspaceStore.getState().openSurface(workspaceSurfaceFromRoute("/spaces/s1/files")!);
     const { at } = setup("/");
-    expect(at()).toBe("/friends");
+    expect(at()).toBe("/spaces/s1/files");
   });
 });

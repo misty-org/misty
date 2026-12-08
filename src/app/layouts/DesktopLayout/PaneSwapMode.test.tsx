@@ -25,7 +25,7 @@ let panes: string[] = [];
 
 function twoPanes() {
   useWorkspaceStore.getState().reset();
-  useWorkspaceStore.getState().openSurface(workspaceSurfaceFromRoute("/friends")!);
+  useWorkspaceStore.getState().openSurface(workspaceSurfaceFromRoute("/spaces/s1/files")!);
   const second = useWorkspaceStore
     .getState()
     .splitPane(useWorkspaceStore.getState().layout.focusedPaneId, "right");

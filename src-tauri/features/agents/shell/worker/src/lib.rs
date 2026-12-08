@@ -4,7 +4,7 @@ mod applets;
 mod archive;
 mod shell;
 
-pub use shell::run_command;
+pub use shell::{run_command, terminal};
 
 use std::{ffi::OsStr, path::Path};
 

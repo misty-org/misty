@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { branchName, assigneeChange, assigneeValue } from "./TaskMenus";
+import { assigneeChange, assigneeValue } from "./TaskMenus";
 import { checklistOf, filterTasks, noFilter, sortTasks, type TaskSortField } from "./task_view";
 import type { SpaceTask } from "./task_types";
 
@@ -68,12 +68,6 @@ describe("task lists", () => {
   it("counts the ticked items of a description's checklist", () => {
     expect(checklistOf("- [x] one\n- [ ] two\n* [X] three")).toEqual({ done: 2, total: 3 });
     expect(checklistOf("no list")).toBeUndefined();
-  });
-
-  it("names a task's branch after its key and title", () => {
-    expect(branchName(task({ key: "WEB-35", title: "Safari: mobile menu stays open!" }))).toBe(
-      "web-35-safari-mobile-menu-stays-open",
-    );
   });
 
   it("turns an assignee pick into the change the server takes", () => {

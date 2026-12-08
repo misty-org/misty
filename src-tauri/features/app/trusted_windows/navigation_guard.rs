@@ -65,7 +65,6 @@ mod tests {
             "space-personal",
             "misty-agent-01951d32-40ac-7000-8000-000000000001",
             "misty-cursor-1",
-            "misty-bot-pet",
         ] {
             assert!(allows(label, &url("tauri://localhost/index.html"), None));
             assert!(allows(label, &url("http://tauri.localhost/settings"), None));

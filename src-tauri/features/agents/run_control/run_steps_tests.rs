@@ -1,7 +1,7 @@
 use rusqlite::Connection;
 use serde_json::json;
 
-use super::{clear, latest, record_event, record_picture, record_start, rows};
+use super::{latest, record_event, record_picture, record_start, rows};
 
 fn database() -> Connection {
     let mut connection = Connection::open_in_memory().unwrap();
@@ -163,7 +163,7 @@ fn a_run_that_ends_ends_its_open_steps_and_another_account_sees_none() {
 }
 
 #[test]
-fn a_run_nobody_owns_keeps_no_steps_and_clearing_leaves_the_ledger() {
+fn a_run_nobody_owns_keeps_no_steps_but_the_ledger_is_kept() {
     let connection = database();
     record_event(&connection, "ghost", &started("a", "Bash", json!({})), 1).unwrap();
     assert!(rows(&connection, "", "ghost").unwrap().is_empty());
@@ -177,8 +177,6 @@ fn a_run_nobody_owns_keeps_no_steps_and_clearing_leaves_the_ledger() {
     .unwrap();
     record_picture(&connection, "r1", "a", "abc.jpg").unwrap();
     assert_eq!(rows(&connection, "me", "r1").unwrap()[0].picture, "abc.jpg");
-    assert_eq!(clear(&connection, "me").unwrap(), vec!["r1".to_owned()]);
-    assert!(rows(&connection, "me", "r1").unwrap().is_empty());
     let ledger: i64 = connection
         .query_row("SELECT COUNT(*) FROM agent_run_ledger", [], |row| {
             row.get(0)

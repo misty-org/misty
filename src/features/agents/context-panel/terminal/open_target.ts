@@ -1,5 +1,5 @@
 import { openExternalLink } from "@/shared/platform/open_external_link";
-import { useContextPanel } from "@/features/agents/context-panel/context_panel_store";
+import { useSidePanel } from "@/features/agents/context-panel/side_panel_store";
 import { filesAPI } from "@/features/agents/context-panel/files/files_api";
 import { useFilesStore } from "@/features/agents/context-panel/files/files_store";
 import { notify } from "@misty/ui";
@@ -12,7 +12,7 @@ export function openTerminalPath(target: { path: string; isDir: boolean }): void
     return;
   }
   void useFilesStore.getState().openFile(target.path);
-  useContextPanel.getState().show("files");
+  useSidePanel.getState().open("files");
 }
 
 export function openTerminalUrl(url: string): void {

@@ -5,7 +5,7 @@ const mocks = vi.hoisted(() => ({
   activity: vi.fn(),
   load: vi.fn(async () => undefined),
   runEvents: [] as Array<() => void>,
-  folders: { c1: { path: "/repo", kind: "branch" } } as Record<string, { path: string; kind: string }>,
+  folders: { c1: { path: "/repo", kind: "chat" } } as Record<string, { path: string; kind: string }>,
 }));
 
 vi.mock("@/features/agents/agents_runtime", () => ({ runtimeAiAPI: { activity: mocks.activity } }));
@@ -69,7 +69,7 @@ const entry = (over: Record<string, unknown>) => ({
 
 beforeEach(() => {
   mocks.runEvents.length = 0;
-  mocks.folders = { c1: { path: "/repo", kind: "branch" } };
+  mocks.folders = { c1: { path: "/repo", kind: "chat" } };
   mocks.activity.mockReset();
   useRunWork.setState({ runs: {} });
   usePersonalAgentsStore.setState({

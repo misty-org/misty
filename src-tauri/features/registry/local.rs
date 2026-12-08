@@ -1,6 +1,7 @@
 use serde_json::Value;
 
 #[cfg(debug_assertions)]
+#[allow(clippy::disallowed_methods)]
 mod overlay {
     use std::path::PathBuf;
 

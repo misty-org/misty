@@ -43,7 +43,6 @@ pub(super) fn authorize_scope_state(
 }
 
 pub(super) fn invalidate_account_leases(inner: &mut WorkspaceState) -> Vec<String> {
-    inner.foreground_pending.clear();
     inner.leases.drain().map(|(task, _)| task).collect()
 }
 

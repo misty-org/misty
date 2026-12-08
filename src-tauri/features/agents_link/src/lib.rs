@@ -24,7 +24,6 @@ const CLOSE: u8 = 4;
 pub enum Service {
     ReadPage,
     ReadDocument,
-    DocumentText,
     Command,
 }
 
@@ -33,7 +32,6 @@ impl Service {
         match self {
             Self::ReadPage => 3,
             Self::ReadDocument => 4,
-            Self::DocumentText => 5,
             Self::Command => 6,
         }
     }
@@ -42,7 +40,6 @@ impl Service {
         Some(match code {
             3 => Self::ReadPage,
             4 => Self::ReadDocument,
-            5 => Self::DocumentText,
             6 => Self::Command,
             _ => return None,
         })

@@ -9,29 +9,18 @@ use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager};
 use url::Url;
 
-use crate::browser::history_downloads::library::{self, BrowserDownloadRequest};
 use crate::browser::{browser_owner_label, BrowserDownload, BrowserSessionState};
 
 #[cfg(target_os = "macos")]
 use crate::browser::pages::macos::webkit_hooks::downloads as native;
-#[cfg(windows)]
-use super::webview2_operations as native;
 
 const PROGRESS_STEP: Duration = Duration::from_millis(250);
 const ENDED_KEPT: Duration = Duration::from_secs(30);
-
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Phase {
-    Running,
-    Paused,
-    Stopping,
-}
 
 struct Tracked {
     tab_id: String,
     url: String,
     path: PathBuf,
-    phase: Phase,
     received: u64,
     total: Option<u64>,
     shown: Option<Instant>,
@@ -40,7 +29,6 @@ struct Tracked {
 
 pub(in crate::browser) enum Settled {
     Held,
-    Stopped,
     Ended,
 }
 
@@ -73,7 +61,6 @@ pub(in crate::browser) fn begin(app: &AppHandle, record: &BrowserDownload) {
             tab_id: record.tab_id.clone(),
             url: record.url.clone(),
             path: PathBuf::from(&record.path),
-            phase: Phase::Running,
             received: 0,
             total: None,
             shown: None,
@@ -84,7 +71,7 @@ pub(in crate::browser) fn begin(app: &AppHandle, record: &BrowserDownload) {
     native::claim(&record.download_id, Path::new(&record.path));
 }
 
-pub(in crate::browser) fn settle(tab_id: &str, url: &str, success: bool) -> Settled {
+pub(in crate::browser) fn settle(tab_id: &str, url: &str) -> Settled {
     let mut map = tracked();
     let key = map
         .iter()
@@ -97,24 +84,8 @@ pub(in crate::browser) fn settle(tab_id: &str, url: &str, success: bool) -> Sett
     if item.ended.is_some() {
         return Settled::Held;
     }
-    match item.phase {
-        Phase::Paused if !success => Settled::Held,
-        Phase::Stopping if !success => {
-            item.ended = Some(Instant::now());
-            Settled::Stopped
-        }
-        _ => {
-            item.ended = Some(Instant::now());
-            Settled::Ended
-        }
-    }
-}
-
-pub(crate) fn progress_of(id: &str) -> Option<(u64, Option<u64>)> {
-    tracked()
-        .get(id)
-        .filter(|item| item.ended.is_none())
-        .map(|item| (item.received, item.total))
+    item.ended = Some(Instant::now());
+    Settled::Ended
 }
 
 #[cfg(windows)]
@@ -130,7 +101,7 @@ pub(in crate::browser) fn report(id: &str, received: u64, total: Option<u64>) {
     let event = {
         let mut map = tracked();
         let Some(item) = map.get_mut(id) else { return };
-        if item.ended.is_some() || item.phase != Phase::Running {
+        if item.ended.is_some() {
             return;
         }
         item.received = received;
@@ -165,23 +136,12 @@ pub(in crate::browser) fn ended_natively(id: &str, success: bool) {
     );
 }
 
-pub(in crate::browser) fn fail_natively(id: &str) {
-    if let Some(item) = tracked().get_mut(id) {
-        item.phase = Phase::Running;
-    }
-    ended_natively(id, false);
-}
-
 fn progress_event(id: &str, item: &Tracked) -> (String, BrowserDownloadProgress) {
     (
         item.tab_id.clone(),
         BrowserDownloadProgress {
             id: id.to_owned(),
-            state: if item.phase == Phase::Paused {
-                "paused"
-            } else {
-                "in_progress"
-            },
+            state: "in_progress",
             received: item.received,
             total: item.total,
         },
@@ -195,103 +155,4 @@ fn emit((tab_id, event): (String, BrowserDownloadProgress)) {
         "misty://browser-download-progress",
         event,
     );
-}
-
-fn shift(id: &str, from: Phase, to: Phase) -> Result<Phase, String> {
-    let mut map = tracked();
-    let item = map
-        .get_mut(id)
-        .filter(|item| item.ended.is_none())
-        .ok_or("This download has already ended.")?;
-    if item.phase != from {
-        return Err(match item.phase {
-            Phase::Paused => "This download is paused.",
-            Phase::Stopping => "This download is stopping.",
-            Phase::Running => "This download is still running.",
-        }
-        .to_owned());
-    }
-    item.phase = to;
-    Ok(from)
-}
-
-fn announce(id: &str) {
-    let event = tracked().get(id).map(|item| progress_event(id, item));
-    if let Some(event) = event {
-        emit(event);
-    }
-}
-
-async fn on_main<T: Send + 'static>(
-    app: &AppHandle,
-    work: impl FnOnce() -> Result<T, String> + Send + 'static,
-) -> Result<T, String> {
-    let (send, receive) = tokio::sync::oneshot::channel();
-    app.run_on_main_thread(move || {
-        let _ = send.send(work());
-    })
-    .map_err(|error| error.to_string())?;
-    receive
-        .await
-        .map_err(|_| "Misty couldn't reach the download.".to_owned())?
-}
-
-#[tauri::command]
-pub async fn browser_download_pause(
-    app: AppHandle,
-    request: BrowserDownloadRequest,
-) -> Result<(), String> {
-    let id = request.id;
-    shift(&id, Phase::Running, Phase::Paused)?;
-    let target = id.clone();
-    if let Err(error) = on_main(&app, move || native::pause(&target)).await {
-        let _ = shift(&id, Phase::Paused, Phase::Running);
-        return Err(error);
-    }
-    library::download_paused(&id, true);
-    announce(&id);
-    Ok(())
-}
-
-#[tauri::command]
-pub async fn browser_download_resume(
-    app: AppHandle,
-    request: BrowserDownloadRequest,
-) -> Result<(), String> {
-    let id = request.id;
-    shift(&id, Phase::Paused, Phase::Running)?;
-    let target = id.clone();
-    if let Err(error) = on_main(&app, move || native::resume(&target)).await {
-        let _ = shift(&id, Phase::Running, Phase::Paused);
-        return Err(error);
-    }
-    library::download_paused(&id, false);
-    announce(&id);
-    Ok(())
-}
-
-#[tauri::command]
-pub async fn browser_download_stop(
-    app: AppHandle,
-    request: BrowserDownloadRequest,
-) -> Result<(), String> {
-    let id = request.id;
-    let was = shift(&id, Phase::Running, Phase::Stopping)
-        .or_else(|_| shift(&id, Phase::Paused, Phase::Stopping))?;
-    library::download_stopped(&id);
-    let target = id.clone();
-    let paused = was == Phase::Paused;
-    if let Err(error) = on_main(&app, move || native::stop(&target, paused)).await {
-        let _ = shift(&id, Phase::Stopping, was);
-        library::download_paused(&id, paused);
-        return Err(error);
-    }
-    if paused {
-        let path = tracked().get(&id).map(|item| item.path.clone());
-        if let Some(path) = path {
-            let _ = file_access::fs::remove_file(&path);
-        }
-        ended_natively(&id, false);
-    }
-    Ok(())
 }

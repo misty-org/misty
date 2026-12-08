@@ -2,9 +2,9 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useEffect, useMemo, useRef } from "react";
 import { invoke } from "@/native/invoke";
 import { hasTauriInternals } from "@/shared/platform/tauri";
-import { useMistyStore } from "@/features/agents/conversations/state/use_misty_store";
-import { useChatStatuses } from "@/features/agents/page/use_chat_statuses";
 import { usePersonalAgentsStore } from "@/features/agents/personal/personal_agents_store";
+import { useThreadStore } from "@/features/agents/channel-threads/thread_store";
+import { threadTitleOf } from "@/features/agents/channel-threads/thread_actions";
 import { aiSurfaceAPI } from "@/features/agents/runs/invocations/api";
 import { notify } from "@misty/ui";
 
@@ -41,38 +41,37 @@ async function stopAllAgents() {
 
 interface TrayActions {
   onOpenChat(agentId: string, chatId: string): void;
-  onNewChat(): void;
 }
 
 function useTrayAgents(actions: TrayActions): void {
-  const statuses = useChatStatuses();
-  const conversations = useMistyStore((state) => state.conversations);
+  const channels = useThreadStore((state) => state.channels);
   const agents = usePersonalAgentsStore((state) => state.agents);
   const latest = useRef(actions);
   latest.current = actions;
   const available = hasTauriInternals();
 
   const chats = useMemo<TrayChat[]>(() => {
+    const working = Object.values(channels).flatMap((channel) =>
+      channel.threads
+        .filter((thread) => thread.lease_user_id)
+        .map((thread) => ({ channel, thread })),
+    );
+    working.sort((a, b) => b.thread.updated_at.localeCompare(a.thread.updated_at));
     const busy: TrayChat[] = [];
-    const sorted = [...conversations].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
-    for (const chat of sorted) {
-      const status = statuses[chat.id];
-      if (status !== "working" && status !== "needs-you") continue;
-      const agent =
-        agents.find((item) => item.id === chat.agentId) ??
-        (chat.agentId ? undefined : agents.find((item) => item.system_managed));
+    for (const { channel, thread } of working) {
+      const agent = agents.find((item) => item.id === channel.place.agentId);
       if (!agent) continue;
       busy.push({
-        id: chat.id,
+        id: thread.id,
         agentId: agent.id,
-        title: chat.title,
+        title: threadTitleOf(channel.titles[thread.id], thread.main) || agent.name,
         agentName: agent.name,
-        status,
+        status: "working",
       });
       if (busy.length === MOST_CHATS) break;
     }
     return busy;
-  }, [agents, conversations, statuses]);
+  }, [agents, channels]);
 
   const key = JSON.stringify(chats);
   useEffect(() => {
@@ -87,7 +86,6 @@ function useTrayAgents(actions: TrayActions): void {
       current.listen<TrayChat>("misty://tray-open-chat", ({ payload }) =>
         latest.current.onOpenChat(payload.agentId, payload.id),
       ),
-      current.listen("misty://tray-new-chat", () => latest.current.onNewChat()),
       current.listen(
         "misty://tray-stop-agents",
         () =>

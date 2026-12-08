@@ -31,7 +31,6 @@ export interface SpaceChatMessagesProps {
   onOpenNode: (nodeId: string) => void;
   onError: (message: string) => void;
   onReload: () => void;
-  directRecipient?: { userId: string; name: string };
   onStarter?: (starter: SpaceChatStarter) => void;
   myRoleIds?: string[];
   canManageMessages?: boolean;

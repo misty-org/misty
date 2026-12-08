@@ -24,7 +24,7 @@ function Host({ onClosed }: { onClosed: () => void }) {
   return <output data-testid="at">{`${location.pathname}${location.search}`}</output>;
 }
 
-function setup(start = "/friends") {
+function setup(start = "/spaces/s1/files") {
   const onClosed = vi.fn();
   render(
     <MemoryRouter initialEntries={[start]}>
@@ -50,7 +50,7 @@ describe("tab shortcuts", () => {
   });
 
   it("steps through tabs and jumps to one by number", () => {
-    open("/friends");
+    open("/spaces/s1/files");
     open("/agents?agent=coder");
     const { at } = setup("/agents?agent=coder");
     act(() => void invokeShortcutCommand("workspace.tab_1"));
@@ -65,7 +65,7 @@ describe("tab shortcuts", () => {
   });
 
   it("closes the open tab and reopens it", () => {
-    open("/friends");
+    open("/spaces/s1/files");
     open("/agents?agent=coder");
     const { onClosed, at } = setup("/agents?agent=coder");
     const before = allLayoutViews(useWorkspaceStore.getState().layout).length;
@@ -77,7 +77,7 @@ describe("tab shortcuts", () => {
   });
 
   it("focuses a tab another part of the app asks for", () => {
-    const friends = open("/friends");
+    const friends = open("/spaces/s1/files");
     open("/agents?agent=coder");
     const { at } = setup("/agents?agent=coder");
     act(() => {
@@ -92,6 +92,6 @@ describe("tab shortcuts", () => {
         new CustomEvent("misty:focus-workspace-tab", { detail: { tabId: friends.id } }),
       );
     });
-    expect(at()).toBe("/friends");
+    expect(at()).toBe("/spaces/s1/files");
   });
 });

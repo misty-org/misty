@@ -106,7 +106,6 @@ function onTask(event: SpaceEvent, accountId: string) {
       task.title,
     );
   } else if (mine && before && before.status !== task.status) {
-    if (!prefs().status) return;
     tell(
       event.space_id,
       `${task.id}:status:${event.id}`,
@@ -127,10 +126,9 @@ function onComment(event: SpaceEvent, accountId: string) {
     me && new RegExp(`@${me.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i").test(comment.body),
   );
   const body = comment.body.replace(/\s+/g, " ").slice(0, 160);
-  if (mentioned) {
-    if (prefs().mentions)
-      tell(event.space_id, `comment:${comment.id}`, `${who} mentioned you on a task`, body);
-  } else if (known.get(taskId)?.assignee === accountId && prefs().comments)
+  if (mentioned)
+    tell(event.space_id, `comment:${comment.id}`, `${who} mentioned you on a task`, body);
+  else if (known.get(taskId)?.assignee === accountId)
     tell(event.space_id, `comment:${comment.id}`, `${who} commented on your task`, body);
 }
 

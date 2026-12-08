@@ -1,5 +1,4 @@
 import { invoke } from "@tauri-apps/api/core";
-import { webTabOfScope } from "@/features/browser";
 import { appPageOfScope } from "@/features/agents/tabs/app_page_scopes";
 import { watchAllRunEvents } from "@/features/agents/runs/local-run/local_run_events";
 import { agentAccountId } from "@/features/agents/personal/agent_account";
@@ -191,7 +190,7 @@ export async function startHostedSession(
     touchHostedSession(session.scopeId, job.runId);
   }
   if (typeof input.useScope === "string") {
-    const open = webTabOfScope(input.useScope)?.viewId || appPageOfScope(input.useScope);
+    const open = appPageOfScope(input.useScope);
     if (!open) throw new DeviceOperationNotAttempted(new Error("unknown_tab"));
     try {
       await invoke("agent_workspace_bind_scope", {

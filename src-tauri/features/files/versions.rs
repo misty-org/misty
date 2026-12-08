@@ -1,9 +1,3 @@
-//! Earlier versions of files on this computer, kept before something replaces them: an agent's
-//! write, Files replacing on a copy or a move. The bytes go into Misty's data folder
-//! (`<shared>/versions/`), named by their BLAKE3 hash so a version saved twice is kept once, and
-//! `versions.db` says which file each was, when, and who replaced it. Versions are thinned by age
-//! (every one from the last day, the newest of each hour to a week, of each day to 30 days, none
-//! older) and capped by the size chosen in Settings (10 GB unless changed; oldest first). Restoring keeps the bytes it replaces as a version too.
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -295,6 +289,10 @@ fn stored_for(path: &Path, id: i64) -> Result<PathBuf, String> {
         .ok_or_else(|| "That version isn't kept any more.".to_string())
 }
 
+pub fn bytes_of(path: &Path, id: i64) -> Option<Vec<u8>> {
+    file_access::fs::read(stored_for(path, id).ok()?).ok()
+}
+
 pub fn restore(path: &Path, id: i64, who: &str) -> Result<(), String> {
     let stored = stored_for(path, id)?;
     if file_access::fs::is_file(path) {
@@ -312,7 +310,6 @@ pub fn restore(path: &Path, id: i64, who: &str) -> Result<(), String> {
         let _ = file_access::fs::remove_file(&partial);
         return Err(error.to_string());
     }
-    crate::files::search::note_added(path);
     Ok(())
 }
 

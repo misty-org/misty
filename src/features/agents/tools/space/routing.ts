@@ -6,7 +6,6 @@ import { text } from "./args";
 export interface SpaceRow {
   id: string;
   name: string;
-  is_default: boolean;
   is_shared: boolean;
   role: string;
 }
@@ -14,8 +13,6 @@ export interface SpaceRow {
 type SpaceToolKind = "read" | "create" | "change";
 
 type SpaceToolRun = (request: LocalToolRequest, space: SpaceRow) => Promise<unknown>;
-
-export const isPersonalSpace = (space: SpaceRow) => space.is_default && space.role === "owner";
 
 const HOME_GONE =
   "The Space I live in is gone: it was deleted, or the person left it. Ask them to copy me into a Space they're in.";
@@ -28,7 +25,7 @@ export async function listSpaces(
     runSpaceId(request.runId),
   ]);
   if (home === null) throw refuse(NOT_ALLOWED, "not_allowed");
-  const space = home ? spaces.find((item) => item.id === home) : spaces.find(isPersonalSpace);
+  const space = home ? spaces.find((item) => item.id === home) : undefined;
   if (!space) throw refuse(HOME_GONE, "home_space_gone");
   return [space];
 }

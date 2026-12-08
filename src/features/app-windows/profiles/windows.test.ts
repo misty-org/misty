@@ -117,29 +117,44 @@ describe("a window of one profile", () => {
 describe("switching a window's Space", () => {
   const workKey = "space_01951d32-40ac-7000-8000-000000000001";
   beforeEach(() => {
-    followSpaceWindow("personal");
+    followSpaceWindow(null);
     useWorkspaceStore.persist.clearStorage();
     useWorkspaceStore.getState().reset();
   });
 
   it("never touches tabs", () => {
-    const tab = openPage(useWorkspaceStore.getState(), { url: "https://personal.example" });
+    const tab = openPage(useWorkspaceStore.getState(), { url: "https://example.com" });
     const before = useWorkspaceStore.getState().layout;
     const windowId = useWorkspaceStore.getState().activeWindowId;
     followSpaceWindow(workKey);
-    expect(spaceWindow()).toMatchObject({ key: workKey, spaceId: workKey, personal: false });
+    expect(spaceWindow()).toMatchObject({ key: workKey, spaceId: workKey });
     expect(useWorkspaceStore.getState().layout).toBe(before);
     expect(useWorkspaceStore.getState().activeWindowId).toBe(windowId);
-    followSpaceWindow("personal");
+    followSpaceWindow(null);
     expect(useWorkspaceStore.getState().layout).toBe(before);
     expect(allLayoutViews(before).map((view) => view.id)).toContain(tab.id);
   });
 
   it("saves one layout, with nothing per Space", () => {
-    const tab = openPage(useWorkspaceStore.getState(), { url: "https://personal.example" });
+    const tab = openPage(useWorkspaceStore.getState(), { url: "https://example.com" });
     const saved = JSON.parse(JSON.stringify(partialWorkspaceStore(useWorkspaceStore.getState())));
     expect("layoutsByScope" in saved).toBe(false);
     const restored = migrateWorkspaceStore(saved, browserWorkspaceStoreVersion);
     expect(allLayoutViews(restored.layout).map((view) => view.id)).toContain(tab.id);
+  });
+
+  it("keeps every other Space's layout when the saved side was the old Personal", () => {
+    const tab = openPage(useWorkspaceStore.getState(), { url: "https://example.com" });
+    const saved = JSON.parse(JSON.stringify(partialWorkspaceStore(useWorkspaceStore.getState())));
+    const aside = { layout: saved.layout, lastUsedViewByGroup: {}, closedItems: [] };
+    const restored = migrateWorkspaceStore(
+      { ...saved, side: "personal", asides: { personal: aside, spaces: aside, space_work: aside } },
+      browserWorkspaceStoreVersion,
+    );
+    expect(restored.side).toBeUndefined();
+    expect(Object.keys(restored.asides ?? {})).toEqual(["space_work"]);
+    expect(allLayoutViews(restored.asides!.space_work!.layout).map((view) => view.id)).toContain(
+      tab.id,
+    );
   });
 });

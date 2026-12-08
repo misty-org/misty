@@ -55,7 +55,7 @@ export function CliUpdateDialog({
         </DialogHeader>
         <div className="grid min-h-0 flex-1 gap-3 overflow-y-auto pr-1">
           {state.status === "planning" && !plain ? (
-            <PlanSummarySkeleton />
+            <PaneLoading label="Preparing the plan" inline />
           ) : confirming && state.plan ? (
             <PlanSummary plan={state.plan} />
           ) : (
@@ -156,10 +156,6 @@ function PlanSummary({ plan }: { plan: CliUpdatePlan }) {
       ) : null}
     </div>
   );
-}
-
-function PlanSummarySkeleton() {
-  return <PaneLoading label="Preparing the plan" inline />;
 }
 
 function LiveLog({ state }: { state: CliUpdateFlowState }) {

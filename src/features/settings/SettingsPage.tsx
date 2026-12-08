@@ -1,17 +1,16 @@
 import { useAppStore } from "@/app/shell";
-import { Button, ErrorState, RowGroupStack, SearchField } from "@misty/ui";
+import { Button, ErrorState, PaneLoading, RowGroupStack, SearchField } from "@misty/ui";
 import { memo, Suspense, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useShallow } from "zustand/react/shallow";
 import {
   DesktopSettingsFrame,
   DesktopSettingsNotice,
-  DesktopSettingsRowSkeleton,
   DesktopSettingsSection,
   TitledSettingsSection,
 } from "./components/DesktopSettingsUI";
 import { SettingsSaveBar } from "./components/SettingsSaveBar";
-import type { DesktopSettingsNavGroup } from "./components/SettingsNavigation";
+import type { DesktopSettingsNavEntry } from "./components/SettingsNavigation";
 import {
   searchSettings,
   SettingsSearchResults,
@@ -27,7 +26,7 @@ import { settingsErrorMessage } from "./settings_errors";
 import {
   settingsAreaEntry,
   settingsAreas,
-  settingsGroups,
+  settingsAreaOrder,
   settingsPage,
   settingsRegistry,
 } from "./SettingsRegistry";
@@ -35,16 +34,13 @@ import type { SettingsContentProps, SettingsSection } from "./settings_types";
 import { useSettingsStore } from "./preferences/use_settings_store";
 import { useFocusSettingRow } from "./use_focus_setting_row";
 
-const navGroups = (): DesktopSettingsNavGroup<SettingsSection>[] =>
-  settingsGroups.map((group) => ({
-    label: group.label,
-    items: group.areas.flatMap((area) => {
-      const first = settingsAreaEntry(area);
-      return first
-        ? [{ id: first.id, label: settingsAreas[area].label, icon: settingsAreas[area].icon }]
-        : [];
-    }),
-  }));
+const navItems = (): DesktopSettingsNavEntry<SettingsSection>[] =>
+  settingsAreaOrder.flatMap((area) => {
+    const first = settingsAreaEntry(area);
+    return first
+      ? [{ id: first.id, label: settingsAreas[area].label, icon: settingsAreas[area].icon }]
+      : [];
+  });
 
 interface SettingsWorkspaceProps {
   presentation?: "page" | "overlay";
@@ -156,7 +152,7 @@ export const SettingsWorkspace = memo(function SettingsWorkspace(props: Settings
   const page = useMemo(() => {
     const loading = (
       <DesktopSettingsSection title={pageTitle} section="loading">
-        <DesktopSettingsRowSkeleton label={pageTitle} rows={4} control="switch" />
+        <PaneLoading label={pageTitle} inline />
       </DesktopSettingsSection>
     );
     return (
@@ -211,7 +207,7 @@ export const SettingsWorkspace = memo(function SettingsWorkspace(props: Settings
     <DesktopSettingsFrame
       activeId={pageEntries[0].id}
       ariaLabel="Settings"
-      groups={navGroups()}
+      items={navItems()}
       navigationLabel="Settings sections"
       onClose={() => {
         if (!blockIfUnsaved()) props.onClose?.();

@@ -76,10 +76,6 @@ impl Fixture {
     }
 }
 
-pub(crate) fn keep(store: &database::store::Store, base: &std::path::Path, run: &str, call: &str) {
-    keep_picture(store, base, run, call, b"jpeg").unwrap();
-}
-
 fn picture_of(store: &database::store::Store, root: &str, call: &str) -> String {
     store
         .connect()
@@ -167,8 +163,6 @@ fn pruning_keeps_only_folders_of_known_runs() {
     prune(fixture.app.handle());
     assert!(base.join("kept-run").exists());
     assert!(!base.join("gone-run").exists());
-    forget_run(fixture.app.handle(), "kept-run");
-    assert!(!base.join("kept-run").exists());
 }
 
 #[test]
@@ -177,7 +171,6 @@ fn without_misty_running_nothing_is_kept_or_pruned() {
     assert!(folder(fixture.app.handle()).is_none());
     assert!(store_of(fixture.app.handle()).is_none());
     prune(fixture.app.handle());
-    forget_run(fixture.app.handle(), "any");
 }
 
 #[tokio::test]

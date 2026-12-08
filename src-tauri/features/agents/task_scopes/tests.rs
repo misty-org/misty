@@ -152,18 +152,6 @@ fn account_switch_revokes_tasks_without_reviving_legacy_scope_authority() {
 }
 
 #[test]
-fn acknowledging_a_correction_preserves_independent_queued_tasks() {
-    let mut queue = VecDeque::from([
-        serde_json::json!({"queueId":"independent"}),
-        serde_json::json!({"queueId":"correction"}),
-    ]);
-    acknowledge(&mut queue, "unknown");
-    assert_eq!(queue.len(), 2);
-    acknowledge(&mut queue, "correction");
-    assert_eq!(queue.len(), 1);
-    assert_eq!(queue.front().unwrap()["queueId"], "independent");
-}
-#[test]
 fn parallel_windows_cannot_exchange_authority() {
     let state = fixture();
     assert!(authorize_scope_state(&state, "notion", "one", "task-one").is_ok());

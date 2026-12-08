@@ -3,6 +3,8 @@ import { Check } from "lucide-react";
 import { useState, type PointerEvent } from "react";
 import { Button } from "@misty/ui";
 import { filterItems } from "@/features/agents/conversations/composer/controls/composer_triggers";
+import { useMistyStore } from "@/features/agents/conversations/state/use_misty_store";
+import { usePersonalAgentsStore } from "@/features/agents/personal/personal_agents_store";
 import { enabledPersonas, makeAgentFromPersona, personaToken } from "./catalog_api";
 
 export async function personaSuggestions(query: string) {
@@ -25,16 +27,23 @@ export async function personaSuggestions(query: string) {
 
 export function PersonaMakeAgent({ id }: { id: string }) {
   const [state, setState] = useState<"idle" | "working" | "made" | "failed">("idle");
+  const selectedId = useMistyStore((store) => store.selectedAgentId);
+  const home = usePersonalAgentsStore((store) =>
+    store.agents.find((agent) => agent.id === selectedId),
+  );
+  const projectId = home?.project_id;
+  const spaceId = home?.space_id;
   const make = (event: PointerEvent) => {
     event.preventDefault();
     event.stopPropagation();
-    if (state === "working" || state === "made") return;
+    if (state === "working" || state === "made" || !projectId || !spaceId) return;
     setState("working");
-    makeAgentFromPersona(id).then(
+    makeAgentFromPersona(id, { spaceId, projectId }).then(
       () => setState("made"),
       () => setState("failed"),
     );
   };
+  if (!projectId || !spaceId) return null;
   return (
     <Button
       variant="quiet"

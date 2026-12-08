@@ -1,5 +1,5 @@
 import { clearMemberAgents, useMemberAgents, type MemberAgentStatus } from "./member_agents";
-import { dispatchRealtimeExtra, setRealtimeSender } from "./realtime_extras";
+import { dispatchRealtimeExtra, setRealtimeConnectionId, setRealtimeSender } from "./realtime_extras";
 import { httpOutageRemainingMs } from "@/api/client/http";
 import { applyRealtimeEventSafely } from "./apply_realtime_event";
 import { coalescedReload, resetCoalescedReloads } from "./coalesced_reload";
@@ -10,7 +10,7 @@ import {
   resetRealtimeCursors,
 } from "@/features/spaces/api/realtime_cursor";
 import { refreshWatchedSpaceResources } from "@/features/spaces/api/space_resource";
-import { useSpaceRolesStore } from "@/features/spaces/roles/use_space_roles";
+import { useSpaceRolesStore } from "@/features/spaces/roles/space_roles_store";
 import { forgetDeletedSpaceMessages } from "@/features/spaces/chat/use_space_message_spans_store";
 import { clearVoicePresence, resetVoicePresence } from "./voice_presence";
 import { resolveSpacesAPIBase, SpaceRequestError, spacesAPI } from "@/features/spaces/api/api";
@@ -162,6 +162,7 @@ export function createSpacesRealtimeActions(
             try {
               const envelope = JSON.parse(String(message.data)) as RealtimeEnvelope;
               if (envelope.type === "replay") {
+                if (envelope.connection_id) setRealtimeConnectionId(envelope.connection_id);
                 for (const event of envelope.events)
                   applyRealtimeEventSafely(event, accountId, get, set, realtimeScope, {
                     quiet: realtimeReplayQuiet,
@@ -188,7 +189,11 @@ export function createSpacesRealtimeActions(
                   .getState()
                   .receive(envelope.space_id, envelope.user_id, envelope.agents);
               } else if (envelope.type === "typing") {
-                const key = spaceTypingScopeKey(envelope.space_id, envelope.conversation_id);
+                const key = spaceTypingScopeKey(
+                  envelope.space_id,
+                  envelope.conversation_id,
+                  envelope.thread_id,
+                );
                 setTyping(set, key, envelope.user_id, envelope.active);
               } else {
                 dispatchRealtimeExtra(envelope);
@@ -249,7 +254,7 @@ export function createSpacesRealtimeActions(
       currentViewingSpaceId = spaceId;
       sendViewing();
     },
-    sendTyping: (spaceId, conversationId, active) => {
+    sendTyping: (spaceId, conversationId, active, threadId) => {
       if (realtimeSocket?.readyState !== WebSocket.OPEN) return;
       try {
         realtimeSocket.send(
@@ -257,6 +262,7 @@ export function createSpacesRealtimeActions(
             type: "typing",
             space_id: spaceId,
             conversation_id: conversationId,
+            ...(threadId ? { thread_id: threadId } : {}),
             active,
           }),
         );

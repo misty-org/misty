@@ -27,9 +27,10 @@ static APP: OnceLock<AppHandle> = OnceLock::new();
 static ORIGINAL: OnceLock<usize> = OnceLock::new();
 static NEXT: AtomicU64 = AtomicU64::new(1);
 
+type Waiting = HashMap<u64, RcBlock<dyn Fn(*mut AnyObject)>>;
+
 thread_local! {
-    static WAITING: RefCell<HashMap<u64, RcBlock<dyn Fn(*mut AnyObject)>>> =
-        RefCell::new(HashMap::new());
+    static WAITING: RefCell<Waiting> = RefCell::new(HashMap::new());
 }
 
 pub(crate) fn set_app(app: AppHandle) {

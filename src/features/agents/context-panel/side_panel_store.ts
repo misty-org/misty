@@ -1,0 +1,154 @@
+import { create } from "zustand";
+import { createDeviceSetting } from "@/shared/lib/device_setting";
+
+export const chatPanes = ["changes", "browser", "files", "terminal", "sideChat", "tasks"] as const;
+export type ChatPane = (typeof chatPanes)[number];
+export type ChatTool = ChatPane | "activity";
+
+export const SIDE_PANEL_WIDTH = 520;
+export const SIDE_PANEL_MIN_WIDTH = 320;
+export const SIDE_PANEL_MAX_WIDTH = 1280;
+export const CHAT_MIN_WIDTH = 360;
+export const ACTIVITY_WIDTH = 320;
+export const ACTIVITY_MIN_WIDTH = 256;
+export const ACTIVITY_MAX_WIDTH = 560;
+
+const isPane = (value: unknown): value is ChatPane => chatPanes.includes(value as ChatPane);
+
+interface SidePanelState {
+  panes: ChatPane[];
+  active: ChatPane | null;
+  widened: boolean;
+  activity: boolean;
+  parked: boolean;
+  open(pane: ChatPane): void;
+  toggle(pane: ChatPane): void;
+  close(pane: ChatPane): void;
+  select(pane: ChatPane): void;
+  hide(): void;
+  toggleWidened(): void;
+  showActivity(): void;
+  toggleActivity(): void;
+  closeActivity(): void;
+  park(): void;
+  show(tool: ChatTool): void;
+}
+
+export const useSidePanel = create<SidePanelState>((set, get) => ({
+  panes: [],
+  active: null,
+  widened: false,
+  activity: false,
+  parked: false,
+  open: (pane) =>
+    set((state) => ({
+      panes: state.panes.includes(pane) ? state.panes : [...state.panes, pane],
+      active: pane,
+      activity: false,
+      parked: false,
+    })),
+  toggle: (pane) => {
+    const { panes, active, parked } = get();
+    if (!parked && panes.includes(pane) && active === pane) get().close(pane);
+    else get().open(pane);
+  },
+  close: (pane) =>
+    set((state) => {
+      const index = state.panes.indexOf(pane);
+      if (index < 0) return state;
+      const panes = state.panes.filter((each) => each !== pane);
+      const active =
+        state.active === pane ? (panes[Math.min(index, panes.length - 1)] ?? null) : state.active;
+      return { panes, active, widened: panes.length ? state.widened : false };
+    }),
+  select: (pane) => set({ active: pane }),
+  hide: () => set({ panes: [], active: null, widened: false, parked: false }),
+  toggleWidened: () => set((state) => ({ widened: !state.widened })),
+  showActivity: () =>
+    set((state) => ({ activity: true, parked: state.parked || state.panes.length > 0 })),
+  toggleActivity: () => (get().activity ? get().closeActivity() : get().showActivity()),
+  closeActivity: () => set({ activity: false }),
+  park: () =>
+    set((state) => ({ activity: false, parked: state.parked || state.panes.length > 0 })),
+  show: (tool) => (tool === "activity" ? get().showActivity() : get().open(tool)),
+}));
+
+export const sidePanelShown = (state: Pick<SidePanelState, "panes" | "parked" | "activity">) =>
+  state.panes.length > 0 && !state.parked && !state.activity;
+
+interface SavedSidePanel {
+  panes: ChatPane[];
+  active: ChatPane | null;
+  widened: boolean;
+}
+
+const saved = createDeviceSetting<SavedSidePanel>({
+  scope: "chat-side-panel",
+  defaults: { panes: [], active: null, widened: false },
+  normalize: (stored) => {
+    const value = stored as Partial<SavedSidePanel>;
+    const panes = [...new Set((value.panes ?? []).filter(isPane))];
+    const active = isPane(value.active) && panes.includes(value.active) ? value.active : null;
+    return {
+      panes,
+      active: active ?? panes[0] ?? null,
+      widened: panes.length > 0 && value.widened === true,
+    };
+  },
+});
+
+useSidePanel.setState(saved.getState().value);
+
+let restored = false;
+let touchedEarly = false;
+let applying = false;
+saved.subscribe((state) => {
+  if (!state.loaded) return;
+  const first = !restored;
+  restored = true;
+  applying = true;
+  if (first && !touchedEarly) useSidePanel.setState(state.value);
+  applying = false;
+});
+
+let saveTimer: ReturnType<typeof setTimeout> | undefined;
+useSidePanel.subscribe((state, previous) => {
+  if (applying) return;
+  if (!restored) touchedEarly = true;
+  if (
+    state.panes === previous.panes &&
+    state.active === previous.active &&
+    state.widened === previous.widened &&
+    state.parked === previous.parked
+  )
+    return;
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    const { panes, active, widened, parked } = useSidePanel.getState();
+    saved
+      .getState()
+      .set(parked ? { panes: [], active: null, widened: false } : { panes, active, widened });
+  }, 250);
+});
+
+export type ChatDialog =
+  | { kind: "memory" }
+  | { kind: "connectors" }
+  | { kind: "versions"; path: string }
+  | { kind: "environment"; conversationId: string };
+
+export const useChatDialog = create<{
+  open: ChatDialog | null;
+  show(dialog: ChatDialog): void;
+  close(): void;
+}>((set) => ({
+  open: null,
+  show: (open) => set({ open }),
+  close: () => set({ open: null }),
+}));
+
+export const useToolkitShown = createDeviceSetting<boolean>({
+  scope: "context-rail-shown",
+  defaults: false,
+  normalize: (stored) => stored === true,
+});

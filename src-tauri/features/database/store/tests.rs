@@ -231,11 +231,14 @@ fn the_fresh_start_drops_chats_with_no_branch_and_the_old_folder_tables() {
         "project_clones",
         "chat_projects",
         "multirun_worktrees",
+        "project_chat_branches",
+        "project_joined_branches",
+        "project_repo_clones",
     ] {
         assert!(connection
             .prepare(&format!("SELECT 1 FROM {table}"))
             .is_err());
     }
     assert!(connection.prepare("SELECT 1 FROM project_folders").is_ok());
-    assert!(connection.prepare("SELECT 1 FROM projects_home").is_ok());
+    assert!(connection.prepare("SELECT 1 FROM projects_home").is_err());
 }

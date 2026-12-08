@@ -1,9 +1,10 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { addDays, dayString, type ScheduledTask } from "@misty/ui";
 import { type BoardColumn } from "./TaskBoardView";
 import { assigneeName } from "./TaskFace";
 import { type TaskListGroup } from "./TaskList";
 import { plainDay } from "./task_dates";
+import { filterCount } from "./task_view";
 import {
   defaultColumns,
   taskColumn,
@@ -34,6 +35,8 @@ export function useTaskPageGroups(s: TasksPageState) {
     startColumn,
     archiveAll,
     display,
+    query,
+    filter,
   } = s;
   const setup = project ? data.setups.find((item) => item.project_id === project.id) : undefined;
   const columnList = setup?.columns ?? defaultColumns;
@@ -75,6 +78,7 @@ export function useTaskPageGroups(s: TasksPageState) {
           status: "canceled",
           title: "Archived",
           tasks: archivedTasks ?? [],
+          loaded: Boolean(archivedList),
           onOpenGroup: () => void data.loadArchived(scopeId).catch(() => undefined),
         },
       ]
@@ -95,6 +99,7 @@ export function useTaskPageGroups(s: TasksPageState) {
             status: "done" as TaskStatus,
             title: column.title,
             tasks: column.tasks,
+            loaded: Boolean(closedTasks),
             onOpenGroup: () => void data.loadClosed(scopeId).catch(() => undefined),
             onArchiveDone: column.tasks.length ? () => archiveAll(column.tasks) : undefined,
             more: closedPage?.next
@@ -106,6 +111,7 @@ export function useTaskPageGroups(s: TasksPageState) {
           status: "canceled" as TaskStatus,
           title: "Canceled",
           tasks: closedTasks?.filter((task) => task.status === "canceled") ?? [],
+          loaded: Boolean(closedTasks),
           onOpenGroup: () => void data.loadClosed(scopeId).catch(() => undefined),
         },
         ...(scope.kind === "mine"
@@ -230,11 +236,27 @@ export function useTaskPageGroups(s: TasksPageState) {
   useEffect(() => {
     if (needsClosed && !closedPage) void loadClosed(scopeId).catch(() => undefined);
   }, [needsClosed, scopeId, closedPage, loadClosed]);
+  const nothingPlanned =
+    backlog &&
+    scope.kind === "project" &&
+    !query &&
+    !filterCount(filter) &&
+    !openTasks.some((task) => task.status === "backlog");
+  const [archivedFailed, setArchivedFailed] = useState<string | null>(null);
+  const backlogEmpty: "waiting" | "empty" | null = !nothingPlanned
+    ? null
+    : !archivedList
+      ? archivedFailed === scopeId
+        ? null
+        : "waiting"
+      : archivedList.length
+        ? null
+        : "empty";
   const loadArchived = data.loadArchived;
   useEffect(() => {
-    if (backlog && !display.folded.includes("archived") && !archivedList)
-      void loadArchived(scopeId).catch(() => undefined);
-  }, [backlog, display.folded, archivedList, scopeId, loadArchived]);
+    if (backlog && !archivedList && (nothingPlanned || !display.folded.includes("archived")))
+      void loadArchived(scopeId).catch(() => setArchivedFailed(scopeId));
+  }, [backlog, nothingPlanned, display.folded, archivedList, scopeId, loadArchived]);
   return {
     setup,
     columnList,
@@ -252,6 +274,7 @@ export function useTaskPageGroups(s: TasksPageState) {
     loadClosed,
     needsClosed,
     loadArchived,
+    backlogEmpty,
   };
 }
 

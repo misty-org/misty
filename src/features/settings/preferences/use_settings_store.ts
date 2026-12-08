@@ -142,15 +142,11 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
   updateSetting: (section, key, value) => {
     const definition = definitionForLegacy(section, key);
     if (definition) {
-      const converted =
-        definition.legacyValues && typeof value === "number"
-          ? definition.legacyValues[value]
-          : value;
-      if (!validPreference(definition, converted)) {
+      if (!validPreference(definition, value)) {
         set({ error: `Invalid value for ${definition.label}` });
         return;
       }
-      void writeDevicePreference(definition.id, converted, { stage: true }).catch((error) =>
+      void writeDevicePreference(definition.id, value, { stage: true }).catch((error) =>
         set({ error: errorText(error) }),
       );
       return;

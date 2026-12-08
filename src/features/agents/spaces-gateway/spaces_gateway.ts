@@ -39,3 +39,17 @@ interface SpacesGateway {
 }
 
 export const spacesGateway = createPort<SpacesGateway>("Spaces for agents");
+
+export interface SpaceProjectSummary {
+  id: string;
+  key: string;
+  name: string;
+  archived_at?: string | null;
+}
+
+export const spaceProjects = (spaceId: string) =>
+  spacesGateway
+    .get()
+    .spaceRequest<{ projects: SpaceProjectSummary[] }>(
+      `/spaces/${encodeURIComponent(spaceId)}/projects`,
+    );

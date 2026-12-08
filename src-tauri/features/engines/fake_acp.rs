@@ -79,15 +79,6 @@ pub(crate) struct OnPath {
     home: Option<Option<std::ffi::OsString>>,
 }
 
-impl OnPath {
-    pub(crate) fn home(&mut self, home: &Path) {
-        if self.home.is_none() {
-            self.home = Some(std::env::var_os("HOME"));
-        }
-        std::env::set_var("HOME", home);
-    }
-}
-
 impl Drop for OnPath {
     fn drop(&mut self) {
         match self.home.take() {
@@ -196,10 +187,6 @@ impl FakeAcp {
             .collect()
     }
 
-    pub(crate) fn root(&self) -> &Path {
-        &self.root
-    }
-
     pub(crate) fn workspace(&self) -> &Path {
         &self.folder
     }
@@ -225,10 +212,6 @@ impl Collect {
                 other => vec![other],
             })
             .collect()
-    }
-
-    pub(crate) fn text(&self) -> String {
-        self.0.lock().unwrap().join("\n")
     }
 }
 

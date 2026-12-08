@@ -94,7 +94,7 @@ fn a_profile_window_opens_with_its_title_and_is_tracked() {
         .any(|window| window.label() == label));
     assert_eq!(
         open_window_ids(&key).into_iter().collect::<Vec<_>>(),
-        [state.window_id.clone()]
+        std::slice::from_ref(&state.window_id)
     );
     assert_eq!(first_window_of(&key).as_deref(), Some(label.as_str()));
     assert_eq!(window_title(&entry(&key).unwrap()), "Work".to_owned());
@@ -134,7 +134,7 @@ fn a_closed_window_leaves_its_id_for_the_next_one_of_its_profile() {
             .get(&key)
             .cloned()
             .unwrap_or_default(),
-        [state.window_id.clone()]
+        std::slice::from_ref(&state.window_id)
     );
     assert_eq!(*orphans.lock().unwrap(), 1);
 

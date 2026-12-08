@@ -1,7 +1,7 @@
 import { useUserStore } from "@/features/account/core";
 import { spacesAPI } from "@/features/spaces/api/api";
 import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
-import { windowSpace } from "@/features/spaces/routes/default_space";
+import { windowSpace } from "@/features/app-windows";
 import { handoffBody } from "./space_posts";
 
 export const handoffGateway = {
@@ -18,8 +18,12 @@ export const handoffGateway = {
       .filter((member) => member.user_id !== me)
       .map((member) => ({ userId: member.user_id, name: member.name || member.email }));
   },
-  async sendHandoff(_spaceId: string, userId: string, text: string): Promise<void> {
-    const dm = await spacesAPI.openDirectMessage(userId);
-    await spacesAPI.sendMessage(dm.id, [{ type: "text", text: handoffBody(text) }]);
+  async sendHandoff(spaceId: string, userId: string, text: string): Promise<void> {
+    const { members } = await spacesAPI.members(spaceId);
+    const member = members.find((candidate) => candidate.user_id === userId);
+    await spacesAPI.sendMessage(spaceId, [
+      { type: "text", text: `${handoffBody(text)}\n` },
+      { type: "mention", user_id: userId, label: member?.name || member?.email || "someone" },
+    ]);
   },
 };

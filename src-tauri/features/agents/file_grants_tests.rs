@@ -2,38 +2,32 @@ use std::path::Path;
 
 use super::*;
 
-fn lent_until(expires_at: i64) -> Grant {
+fn granted(root: &str) -> Grant {
     Grant {
         id: "grant-1".into(),
         agent_id: "scout".into(),
-        root: PathBuf::from("/Users/ana/Projects/site"),
+        root: PathBuf::from(root),
         caps: Caps::Read,
-        kind: GrantKind::Task,
         label: String::new(),
         created_at: 0,
-        expires_at,
         revoked_at: None,
     }
 }
 
 #[test]
-fn a_grant_ends_at_its_time_or_the_moment_it_is_revoked() {
-    let grant = lent_until(10 * MINUTE);
-
-    assert!(grant.live(10 * MINUTE - 1));
-    assert!(!grant.live(10 * MINUTE));
-    assert!(!grant.live(11 * MINUTE));
-
-    let revoked = Grant {
-        revoked_at: Some(MINUTE),
+fn a_grant_lasts_until_it_is_removed() {
+    let grant = granted("/Users/ana/Projects/site");
+    assert!(grant.live());
+    let removed = Grant {
+        revoked_at: Some(1),
         ..grant
     };
-    assert!(!revoked.live(2 * MINUTE));
+    assert!(!removed.live());
 }
 
 #[test]
 fn a_grant_reaches_its_folder_and_below_and_nothing_beside_it() {
-    let grant = lent_until(HOUR);
+    let grant = granted("/Users/ana/Projects/site");
 
     assert!(grant.holds(Path::new("/Users/ana/Projects/site")));
     assert!(grant.holds(Path::new("/Users/ana/Projects/site/src/index.ts")));
@@ -49,9 +43,11 @@ fn only_a_read_write_grant_lets_an_agent_change_things() {
     assert_eq!(Caps::parse("read_write"), Caps::ReadWrite);
     assert_eq!(Caps::parse("write"), Caps::Read);
     assert_eq!(Caps::parse(""), Caps::Read);
+    assert_eq!(Caps::Read.as_str(), "read");
+    assert_eq!(Caps::ReadWrite.as_str(), "read_write");
 }
 
-fn lending_store() -> (tempfile::TempDir, rusqlite::Connection) {
+fn grant_store() -> (tempfile::TempDir, rusqlite::Connection) {
     let directory = tempfile::tempdir().unwrap();
     let connection = database::store::Store::at(directory.path().join("misty.db"))
         .connect()
@@ -59,91 +55,75 @@ fn lending_store() -> (tempfile::TempDir, rusqlite::Connection) {
     (directory, connection)
 }
 
-fn lend(connection: &rusqlite::Connection, agent: &str, root: &str, now: i64) -> Grant {
-    let grant = fresh(
-        agent,
-        PathBuf::from(root),
-        Caps::ReadWrite,
-        GrantKind::Task,
-        None,
-        " Site ",
-        now,
-    );
-    insert_on(connection, &grant).unwrap();
-    grant
+fn give(connection: &rusqlite::Connection, agent: &str, root: &str, now: i64) -> Grant {
+    keep_on(
+        connection,
+        fresh(agent, PathBuf::from(root), Caps::ReadWrite, " Site ", now),
+    )
+    .unwrap()
 }
 
 #[test]
-fn a_new_grant_is_kept_with_its_caps_kind_and_end() {
-    let (_directory, connection) = lending_store();
-    let grant = lend(&connection, "scout", "/Users/ana/site", 1_000);
+fn a_new_grant_is_kept_with_its_caps() {
+    let (_directory, connection) = grant_store();
+    let grant = give(&connection, "scout", "/Users/ana/site", 1_000);
     assert_eq!(grant.label, "Site");
-    assert_eq!(grant.expires_at, 1_000 + HOUR);
     let read = get_on(&connection, &grant.id).unwrap().unwrap();
     assert_eq!(read.agent_id, "scout");
     assert_eq!(read.root, PathBuf::from("/Users/ana/site"));
     assert_eq!(read.caps, Caps::ReadWrite);
-    assert_eq!(read.kind, GrantKind::Task);
-    assert_eq!((read.created_at, read.expires_at), (1_000, 1_000 + HOUR));
+    assert_eq!(read.created_at, 1_000);
     assert!(read.revoked_at.is_none());
     assert!(get_on(&connection, "nobody").unwrap().is_none());
-    let standing = fresh(
-        "scout",
-        PathBuf::from("/x"),
-        Caps::Read,
-        GrantKind::Standing,
-        Some(10),
-        "",
-        0,
-    );
-    insert_on(&connection, &standing).unwrap();
-    let read = get_on(&connection, &standing.id).unwrap().unwrap();
-    assert_eq!(
-        (read.caps, read.kind, read.expires_at),
-        (Caps::Read, GrantKind::Standing, 10 * MINUTE)
-    );
-    assert!(insert_on(&connection, &standing)
+    assert!(insert_on(&connection, &read)
         .unwrap_err()
         .starts_with("Misty couldn't keep its folder grants"));
 }
 
 #[test]
-fn listing_keeps_to_one_agent_and_leaves_out_ended_grants() {
-    let (_directory, connection) = lending_store();
-    let old = lend(&connection, "scout", "/a", 0);
-    let newer = lend(&connection, "scout", "/b", 10);
-    let other = lend(&connection, "atlas", "/c", 20);
-    let all = listed_on(&connection, None, false, 30).unwrap();
+fn giving_a_folder_again_keeps_the_one_grant_and_its_new_caps() {
+    let (_directory, connection) = grant_store();
+    let first = give(&connection, "scout", "/a", 0);
+    let again = keep_on(
+        &connection,
+        fresh("scout", PathBuf::from("/a"), Caps::Read, "", 10),
+    )
+    .unwrap();
+    assert_eq!(again.id, first.id);
+    assert_eq!(again.caps, Caps::Read);
+    assert_eq!(listed_on(&connection, Some("scout"), false).unwrap().len(), 1);
+    assert_eq!(
+        get_on(&connection, &first.id).unwrap().unwrap().caps,
+        Caps::Read
+    );
+}
+
+#[test]
+fn listing_keeps_to_one_agent_and_leaves_out_removed_grants() {
+    let (_directory, connection) = grant_store();
+    let old = give(&connection, "scout", "/a", 0);
+    let newer = give(&connection, "scout", "/b", 10);
+    let other = give(&connection, "atlas", "/c", 20);
+    let all = listed_on(&connection, None, false).unwrap();
     assert_eq!(
         all.iter()
             .map(|grant| grant.id.as_str())
             .collect::<Vec<_>>(),
         [other.id.as_str(), newer.id.as_str(), old.id.as_str()]
     );
-    let scouts = listed_on(&connection, Some("scout"), false, 30).unwrap();
-    assert_eq!(scouts.len(), 2);
-    assert!(scouts.iter().all(|grant| grant.agent_id == "scout"));
-    assert_eq!(
-        listed_on(&connection, Some("scout"), false, HOUR + 5)
-            .unwrap()
-            .len(),
-        1
-    );
-    assert_eq!(
-        listed_on(&connection, Some("scout"), true, HOUR + 5)
-            .unwrap()
-            .len(),
-        2
-    );
-    assert!(listed_on(&connection, Some("nobody"), true, 0)
+    revoke_on(&connection, &old.id, 30).unwrap();
+    let scouts = listed_on(&connection, Some("scout"), false).unwrap();
+    assert_eq!(scouts.len(), 1);
+    assert_eq!(listed_on(&connection, Some("scout"), true).unwrap().len(), 2);
+    assert!(listed_on(&connection, Some("nobody"), true)
         .unwrap()
         .is_empty());
 }
 
 #[test]
-fn revoking_ends_a_grant_once() {
-    let (_directory, connection) = lending_store();
-    let grant = lend(&connection, "scout", "/a", 0);
+fn removing_ends_a_grant_once() {
+    let (_directory, connection) = grant_store();
+    let grant = give(&connection, "scout", "/a", 0);
     revoke_on(&connection, &grant.id, 50).unwrap();
     assert_eq!(
         get_on(&connection, &grant.id).unwrap().unwrap().revoked_at,
@@ -154,80 +134,15 @@ fn revoking_ends_a_grant_once() {
         get_on(&connection, &grant.id).unwrap().unwrap().revoked_at,
         Some(50)
     );
-    assert!(listed_on(&connection, Some("scout"), false, 60)
-        .unwrap()
-        .is_empty());
-    assert_eq!(
-        listed_on(&connection, Some("scout"), true, 60)
-            .unwrap()
-            .len(),
-        1
-    );
     revoke_on(&connection, "nobody", 1).unwrap();
 }
 
 #[test]
-fn extending_measures_a_new_end_from_now_within_bounds() {
-    let (_directory, connection) = lending_store();
-    let grant = lend(&connection, "scout", "/a", 0);
-    let end = extended(&grant, Some(30), 1_000).unwrap();
-    assert_eq!(end, 1_000 + 30 * MINUTE);
-    assert_eq!(extended(&grant, Some(100_000), 0).unwrap(), 12 * HOUR);
-    set_end(&connection, &grant.id, end).unwrap();
-    assert_eq!(
-        get_on(&connection, &grant.id).unwrap().unwrap().expires_at,
-        end
-    );
-    assert_eq!(
-        extended(&grant, None, HOUR).unwrap_err(),
-        "That grant has ended; lend the folder again."
-    );
-    let revoked = Grant {
-        revoked_at: Some(1),
-        ..grant
-    };
-    assert!(extended(&revoked, None, 2).is_err());
-}
-
-#[test]
-fn a_remote_place_is_lent_by_its_address() {
-    let grant = remote_grant(
-        "scout",
-        " s3://bucket/photos/ ",
-        Caps::Read,
-        GrantKind::Task,
-        Some(5),
-        "",
-        0,
-    )
-    .unwrap();
-    assert_eq!(grant.root, PathBuf::from("s3://bucket/photos"));
-    assert_eq!(grant.expires_at, 5 * MINUTE);
-    assert_eq!(
-        remote_grant(" ", "s3://bucket", Caps::Read, GrantKind::Task, None, "", 0).unwrap_err(),
-        "Pick an agent to lend this place to."
-    );
-    assert_eq!(
-        remote_grant(
-            "scout",
-            "s3://bucket/../other",
-            Caps::Read,
-            GrantKind::Task,
-            None,
-            "",
-            0
-        )
-        .unwrap_err(),
-        "That address can't be lent."
-    );
-}
-
-#[test]
-fn only_an_existing_folder_can_be_lent_to_a_named_agent() {
+fn only_an_existing_folder_can_be_given_to_a_named_agent() {
     let directory = tempfile::tempdir().unwrap();
     assert_eq!(
         folder_root("  ", directory.path()).unwrap_err(),
-        "Pick an agent to lend this folder to."
+        "Pick an agent to give this folder to."
     );
     assert_eq!(
         folder_root("scout", &directory.path().join("gone")).unwrap_err(),
@@ -237,35 +152,21 @@ fn only_an_existing_folder_can_be_lent_to_a_named_agent() {
     std::fs::write(&file, "hi").unwrap();
     assert_eq!(
         folder_root("scout", &file).unwrap_err(),
-        "Only a folder can be lent to an agent."
+        "Only a folder can be given to an agent."
     );
     let root = folder_root("scout", directory.path()).unwrap();
     assert!(root.is_absolute() && root.is_dir());
 }
 
 #[test]
-fn a_lend_request_picks_its_caps_and_kind() {
-    let plain: LendRequest =
+fn a_grant_request_may_change_things_unless_it_says_read_only() {
+    let plain: GrantRequest =
         serde_json::from_value(serde_json::json!({ "agentId": "a", "path": "/p" })).unwrap();
-    assert_eq!((plain.caps(), plain.kind()), (Caps::Read, GrantKind::Task));
-    assert!(plain.label.is_empty() && plain.minutes.is_none());
-    let full: LendRequest = serde_json::from_value(
-        serde_json::json!({ "agentId": "a", "path": "/p", "writes": true, "standing": true, "minutes": 9, "label": "x" }),
+    assert_eq!(plain.caps(), Caps::ReadWrite);
+    assert!(plain.label.is_empty());
+    let read: GrantRequest = serde_json::from_value(
+        serde_json::json!({ "agentId": "a", "path": "/p", "writes": false, "label": "x" }),
     )
     .unwrap();
-    assert_eq!(
-        (full.caps(), full.kind()),
-        (Caps::ReadWrite, GrantKind::Standing)
-    );
-    assert_eq!(full.minutes, Some(9));
-}
-
-#[test]
-fn kinds_and_caps_are_stored_by_name() {
-    assert_eq!(Caps::Read.as_str(), "read");
-    assert_eq!(Caps::ReadWrite.as_str(), "read_write");
-    assert_eq!(GrantKind::Task.as_str(), "task");
-    assert_eq!(GrantKind::Standing.as_str(), "standing");
-    assert_eq!(GrantKind::parse("standing"), GrantKind::Standing);
-    assert_eq!(GrantKind::parse("other"), GrantKind::Task);
+    assert_eq!(read.caps(), Caps::Read);
 }

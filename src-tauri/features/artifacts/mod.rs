@@ -1,4 +1,6 @@
 pub(crate) mod commands;
+pub(crate) mod guard;
+pub(crate) mod outputs;
 pub(crate) mod tools;
 
 use std::collections::HashMap;

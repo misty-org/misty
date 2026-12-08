@@ -99,8 +99,10 @@ vi.mock("./run_notices", () => ({
     }
   },
   noticeTitle: (agent: string, kind: string) => `${agent || "Agent"} ${kind}`,
-  noticeRoute: (agent: string, conversation: string) =>
-    `/agents?agent=${agent}&conversation=${conversation}`,
+}));
+vi.mock("@/features/agents/threads/open_agent_thread", () => ({
+  resolveAgentThreadRoute: async (agent: string, thread: string) =>
+    `/spaces/s1/chat?conversation=${agent}&thread=${thread}`,
 }));
 
 import { RunNotifier } from "./RunNotifier";
@@ -138,7 +140,7 @@ describe("RunNotifier", () => {
       kind: "done",
       title: "Ada done",
       body: "Launch prep",
-      route: "/agents?agent=ada&conversation=c1",
+      route: "/spaces/s1/chat?conversation=ada&thread=c1",
     });
   });
 
@@ -196,7 +198,7 @@ describe("RunNotifier", () => {
     host.openListener!({ payload: { route: "/spaces/s1/chat" } });
     host.openListener!({ payload: { route: "https://evil.test" } });
     host.openListener!({ payload: {} });
-    expect(host.navigated).toEqual(["/agents?agent=ada", "/spaces/s1/chat"]);
+    expect(host.navigated).toEqual(["/spaces/s1/chat"]);
     view.unmount();
     await vi.waitFor(() => expect(host.unlistened).toBe(1));
   });

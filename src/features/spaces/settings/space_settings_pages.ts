@@ -1,15 +1,14 @@
 import type { Space } from "@/features/spaces/api/dto/entities";
-import { canManageSpaceLifecycle } from "@/features/spaces/routes/default_space";
+import { canManageSpaceLifecycle } from "@/features/spaces/routes/space_lifecycle";
 import { spaceCan } from "@/features/spaces/roles/use_space_roles";
 
-export type SpaceSettingsPage = "overview" | "people" | "agents" | "roles";
+export type SpaceSettingsPage = "overview" | "people" | "roles";
 
 export function spaceSettingsPages(space: Space): SpaceSettingsPage[] {
   const pages: SpaceSettingsPage[] = [];
   if (canEditSpace(space) || canDeleteSpace(space)) pages.push("overview");
-  if (!space.is_default) pages.push("people");
-  pages.push("agents");
-  if (!space.is_default && spaceCan(space, "roles.manage")) pages.push("roles");
+  pages.push("people");
+  if (spaceCan(space, "roles.manage") || spaceCan(space, "channels.manage")) pages.push("roles");
   return pages;
 }
 

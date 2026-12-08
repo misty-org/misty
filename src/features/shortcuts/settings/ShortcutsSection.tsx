@@ -1,9 +1,8 @@
 import type { UpdateShortcutRequest } from "@/native/ipc";
-import { Button, EmptyState, notify, SearchField } from "@misty/ui";
+import { Button, EmptyState, notify, PaneLoading, SearchField } from "@misty/ui";
 import { useEffect, useMemo, useState } from "react";
 import {
   DesktopSettingsRow as SettingsRow,
-  DesktopSettingsRowSkeleton,
   DesktopSettingsSection,
   SettingsPageBar,
 } from "@/features/settings";
@@ -193,7 +192,7 @@ export function ShortcutsSection(props: SettingsContentProps) {
       </SettingsPageBar>
       {!snapshot ? (
         <DesktopSettingsSection title="Commands" section="commands">
-          <DesktopSettingsRowSkeleton label="Shortcuts" rows={8} control={["field", "icon"]} />
+          <PaneLoading label="Shortcuts" inline />
         </DesktopSettingsSection>
       ) : groups.length === 0 ? (
         <EmptyState inline title="No matching commands" line="Try another word or shortcut." />

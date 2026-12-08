@@ -11,7 +11,7 @@ import {
   Field,
   FieldError,
   OptionSelect,
-  Skeleton,
+  PaneLoading,
   Textarea,
 } from "@misty/ui";
 import { spacesGateway } from "@/features/agents/spaces-gateway/spaces_gateway";
@@ -79,7 +79,7 @@ export function HandOffDialog(props: {
                 onValueChange={setTo}
               />
             ) : (
-              <Skeleton className="h-8 w-full rounded-md" />
+              <PaneLoading label="Loading members" row />
             )}
           </Field>
           <Field label={shortened ? "Your message, shortened to fit" : "Your message"}>

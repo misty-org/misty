@@ -15,7 +15,7 @@ export function SpaceInvitations() {
     setAnswering(inviteId);
     try {
       await respondInvite(inviteId, accept);
-      if (accept) switchSpaceWindow(spaceId, false);
+      if (accept) switchSpaceWindow(spaceId);
     } catch {
       notify({
         message: accept

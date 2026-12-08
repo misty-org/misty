@@ -19,11 +19,10 @@ import { useSpaceWindowStore } from "@/features/app-windows";
 import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
 import { SpaceBarMenu, SpacePresence } from "./SpaceBarItems";
 
-const personal: Space = {
+const home: Space = {
   id: "home",
-  is_default: true,
   owner_user_id: "me",
-  name: "Personal",
+  name: "Home",
   role: "owner",
   member_count: 1,
   pending_count: 0,
@@ -31,13 +30,13 @@ const personal: Space = {
   created_at: "",
   updated_at: "",
 };
-const team: Space = { ...personal, id: "team", name: "Team", is_default: false };
+const team: Space = { ...home, id: "team", name: "Team" };
 
 const loadMembers = vi.fn(async () => undefined);
 
 function inWindow(spaceId: string | null) {
   useSpaceWindowStore.setState({
-    identity: { key: spaceId ?? "personal", spaceId, personal: !spaceId },
+    identity: { key: spaceId ?? "none", spaceId },
   });
 }
 
@@ -49,7 +48,7 @@ beforeEach(() => {
   windows.switchSpaceWindow.mockReset();
   loadMembers.mockClear();
   useSpacesStore.setState({
-    spaces: [team, personal],
+    spaces: [home, team],
     presenceBySpace: {},
     membersBySpace: {},
     loadMembers,
@@ -59,7 +58,7 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("the bar's Space menu", () => {
-  it("switches the window to another Space, Personal first", async () => {
+  it("switches the window to another Space", async () => {
     inWindow("team");
     show(<SpaceBarMenu />);
     fireEvent.pointerDown(screen.getByRole("button", { name: /Switch Space/ }), {
@@ -68,8 +67,8 @@ describe("the bar's Space menu", () => {
       pointerType: "mouse",
     });
     const rows = await screen.findAllByRole("menuitemcheckbox");
-    expect(rows.map((row) => /Personal$|Team$/.exec(row.textContent ?? "")?.[0])).toEqual([
-      "Personal",
+    expect(rows.map((row) => /Home$|Team$/.exec(row.textContent ?? "")?.[0])).toEqual([
+      "Home",
       "Team",
     ]);
     fireEvent.click(rows[1]!);
@@ -80,7 +79,7 @@ describe("the bar's Space menu", () => {
       pointerType: "mouse",
     });
     fireEvent.click((await screen.findAllByRole("menuitemcheckbox"))[0]!);
-    expect(windows.switchSpaceWindow).toHaveBeenCalledWith("home", true);
+    expect(windows.switchSpaceWindow).toHaveBeenCalledWith("home");
   });
 
   it("shows nothing while the window's Space isn't known", () => {

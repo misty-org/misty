@@ -10,33 +10,8 @@ export {
   requestBrowserWebviewLayoutByRuntimeId,
   showAdoptedBrowserPage,
 } from "./webviews/browser_runtime";
-export { PrivacySection } from "./settings/PrivacySection";
-export { BrowserSearchRows } from "./settings/BrowserSearchRows";
-export { configureWebSearch, fetchHistory, fetchSuggestions } from "./tabs/web_search";
-export type { SearchSuggestion, VisitedPage } from "./tabs/web_search";
-export { WebTabPage } from "./tabs/WebTabPage";
-export { WebPreviewStage } from "./tabs/WebPreviewStage";
-export { endPreview, keepPreview, webTabOfPreview } from "./tabs/web_preview";
-export { isPreviewTab, newPreviewTabId } from "./tabs/web_preview_ids";
-export {
-  looksLikeAddress,
-  pageLabel,
-  searchAddress,
-  shownAddress,
-  webAddress,
-} from "./tabs/web_address";
-export { useWebTabs, webTabOfView } from "./tabs/web_tab_store";
-export {
-  newWebTabRoute,
-  openWebTabs,
-  wakeWebTab,
-  webTabIdOfRoute,
-  webTabOfScope,
-  webTabRoutePrefix,
-  webTabRouteFor,
-} from "./tabs/web_tabs";
-export type { WebTranslator } from "./tabs/WebTranslatePanel";
-export { prewarmTurn, shownPageBox, whenPageHostShown } from "./tabs/page_prewarm";
+export { pageLabel } from "./webviews/page_label";
+export { prewarmTurn, shownPageBox, whenPageHostShown } from "./webviews/page_prewarm";
 export {
   actOnPageMedia,
   closePageMedia,

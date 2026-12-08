@@ -25,12 +25,10 @@ function settingsPage(dialog: SpaceDialog): SpaceSettingsPage | null {
 export function SpaceDialogs({
   space,
   open,
-  onOpen,
   onClose,
 }: {
   space: Space;
   open: SpaceDialog;
-  onOpen: (dialog: SpaceDialog) => void;
   onClose: () => void;
 }) {
   const controller = useSpaceLifecycleActions(space.id);
@@ -49,10 +47,8 @@ export function SpaceDialogs({
   return (
     <>
       <Suspense fallback={null}>
-        {settingsMounted ? (
-          <SpaceSettings space={space} page={page} onPage={onOpen} onClose={onClose} />
-        ) : null}
-        {inviteMounted && !space.is_default && spaceCan(space, "space.invite") ? (
+        {settingsMounted ? <SpaceSettings space={space} page={page} onClose={onClose} /> : null}
+        {inviteMounted && spaceCan(space, "space.invite") ? (
           <InviteDialog
             space={space}
             open={open === "invite"}

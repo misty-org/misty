@@ -6,12 +6,10 @@ import { NoticeViewport, resetNotices } from "@misty/ui";
 import { SpaceWorkspaceSurface } from "./SpaceWorkspaceSurface";
 const state = vi.hoisted(() => ({
   user: { id: "one" } as { id: string } | null,
-  spaces: [{ id: "project", name: "Project" }],
+  spaces: [{ id: "project", name: "Project" }] as { id: string; name: string }[],
   snapshotReady: true,
   error: null as string | null,
   load: vi.fn(),
-  invitations: [],
-  respondInvite: vi.fn(),
   setViewingSpace: vi.fn(),
 }));
 vi.mock("@/features/account", () => ({ useAuth: () => ({ user: state.user }) }));
@@ -26,14 +24,16 @@ vi.mock("./SpaceSectionView", () => ({
 vi.mock("@/features/spaces/components/SpacePageShortcuts", () => ({
   SpacePageShortcuts: () => <header aria-label="Space navigation" />,
 }));
+const create = vi.hoisted(() => vi.fn());
 vi.mock("@/features/spaces/create/GlobalCreateSpaceDialog", () => ({
-  GlobalCreateSpaceDialog: () => null,
+  GlobalCreateSpaceDialog: ({ children }: { children: (open: () => void) => unknown }) =>
+    children(create),
 }));
 const tab = { id: "space-tab", route: "/spaces/project/social" } as WorkspaceView;
-function mount() {
+function mount(route = tab.route) {
   return render(
-    <MemoryRouter initialEntries={[tab.route]}>
-      <SpaceWorkspaceSurface tab={tab} />
+    <MemoryRouter initialEntries={[route]}>
+      <SpaceWorkspaceSurface tab={{ ...tab, route }} />
       <NoticeViewport />
     </MemoryRouter>,
   );
@@ -44,7 +44,9 @@ afterEach(() => {
   state.user = { id: "one" };
   state.snapshotReady = true;
   state.error = null;
+  state.spaces = [{ id: "project", name: "Project" }];
   state.load.mockClear();
+  create.mockClear();
 });
 it("keeps the page available without a pull tab, overlay, or Escape-to-close behavior", () => {
   const { container } = mount();
@@ -70,4 +72,12 @@ it("shows the load failure and lets users retry a failed snapshot", async () => 
   expect(screen.getByRole("alert").textContent).toContain("Spaces could not be loaded");
   fireEvent.click(screen.getByRole("button", { name: "Try again" }));
   expect(state.load).toHaveBeenCalledWith({ force: true });
+});
+it("offers someone with no Space a new one or an invite to join", () => {
+  state.spaces = [];
+  mount("/spaces");
+  expect(screen.getByText("No Spaces yet")).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Join with an invite" })).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "New Space" }));
+  expect(create).toHaveBeenCalled();
 });

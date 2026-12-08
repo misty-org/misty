@@ -26,13 +26,6 @@ export function NotificationsSection() {
     useMessageNotices.getState().set((current) => ({ ...current, ...next }));
   return (
     <>
-      <Row label="Direct messages">
-        <SwitchControl
-          checked={prefs.direct}
-          disabled={false}
-          onChange={(direct) => change({ direct })}
-        />
-      </Row>
       <Row label="Space messages">
         <ChoiceControl
           value={prefs.spaces}
@@ -60,27 +53,6 @@ export function NotificationsSection() {
           checked={tasks.assigned}
           disabled={false}
           onChange={(assigned) => changeTasks({ assigned })}
-        />
-      </Row>
-      <Row label="Your tasks moving">
-        <SwitchControl
-          checked={tasks.status}
-          disabled={false}
-          onChange={(status) => changeTasks({ status })}
-        />
-      </Row>
-      <Row label="Comments on your tasks">
-        <SwitchControl
-          checked={tasks.comments}
-          disabled={false}
-          onChange={(comments) => changeTasks({ comments })}
-        />
-      </Row>
-      <Row label="Mentions in tasks">
-        <SwitchControl
-          checked={tasks.mentions}
-          disabled={false}
-          onChange={(mentions) => changeTasks({ mentions })}
         />
       </Row>
       <Row label="Due date reminders">

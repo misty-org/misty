@@ -52,7 +52,6 @@ vi.mock("@/api/client/session", async (load) => ({
 function space(id: string, patch: Partial<Space> = {}): Space {
   return {
     id,
-    is_default: false,
     owner_user_id: "owner",
     name: id,
     role: "owner",

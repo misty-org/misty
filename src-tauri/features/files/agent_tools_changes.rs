@@ -13,7 +13,7 @@ use crate::files::{
     agent_trash::{move_to_trash_for_agent, Landed},
     display_name,
     entry::{entry_for, FinderTag},
-    failed, gated, search,
+    failed, gated,
 };
 
 fn agent_parent(
@@ -64,7 +64,6 @@ pub(super) fn create_folder(input: &Value) -> Result<Value, String> {
             failed(&path, error)
         }
     })?;
-    search::note_added(&path);
     let created = entry_for(&path).map_err(|error| failed(&path, error))?;
     Ok(json!({ "created": created }))
 }
@@ -88,7 +87,6 @@ pub(super) fn rename(input: &Value) -> Result<Value, String> {
             failed(&path, error)
         }
     })?;
-    search::note_renamed(&path, &target);
     Ok(json!({ "renamed": { "from": shown(&path), "to": shown(&target) } }))
 }
 
@@ -116,7 +114,6 @@ fn transfer_one(source: &str, folder: &Path, copy: bool) -> Result<Value, String
                 failed(&source, error)
             }
         })?;
-        search::note_added(&target);
     } else {
         let (from_dir, from) = agent_parent(&source)?;
         let (to_dir, to) = agent_parent(&target)?;
@@ -132,7 +129,6 @@ original. Copy it instead."
                 failed(&source, error)
             }
         })?;
-        search::note_renamed(&source, &target);
     }
     Ok(json!({ "from": shown(&source), "to": shown(&target) }))
 }
@@ -162,7 +158,6 @@ pub(super) fn trash(app: &AppHandle, input: &Value) -> Result<Value, String> {
     for asked in &paths {
         let moved = admit(asked, Access::Write).and_then(|path| {
             let landed = move_to_trash_for_agent(app, &path)?;
-            search::note_removed(&path);
             Ok((path, landed))
         });
         match moved {
@@ -227,7 +222,6 @@ pub(super) fn delete(input: &Value) -> Result<Value, String> {
         let gone = admit(asked, Access::Write).and_then(|path| {
             walk::remove_tree_checked(&path, walk::WalkFor::Agent, &mut |_| true)
                 .map_err(|error| failed(&path, error))?;
-            search::note_removed(&path);
             Ok(shown(&path))
         });
         match gone {

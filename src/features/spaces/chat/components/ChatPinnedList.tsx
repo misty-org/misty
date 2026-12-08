@@ -9,7 +9,7 @@ import {
   ErrorState,
   FramedBar,
   IconButton,
-  SkeletonList,
+  PaneLoading,
   Text,
 } from "@misty/ui";
 import type { SpaceMessage } from "@/features/spaces/api/dto/entities";
@@ -58,6 +58,13 @@ export function ChatPinnedHeader(props: { spaceId: string; conversationId: strin
   );
   const count = list?.status === "done" ? list.messages.length : 0;
   return (
+    <PinnedHeaderBar count={count} onClose={() => useChatSidePanel.getState().closePinned()} />
+  );
+}
+
+export function PinnedHeaderBar(props: { count: number; onClose(): void }) {
+  const { count } = props;
+  return (
     <FramedBar
       start={
         <>
@@ -72,10 +79,7 @@ export function ChatPinnedHeader(props: { spaceId: string; conversationId: strin
         </>
       }
     >
-      <IconButton
-        label="Close pinned messages"
-        onClick={() => useChatSidePanel.getState().closePinned()}
-      >
+      <IconButton label="Close pinned messages" onClick={props.onClose}>
         <X />
       </IconButton>
     </FramedBar>
@@ -112,13 +116,7 @@ export function ChatPinnedList({
 
   if (!list || list.status === "loading")
     return (
-      <SkeletonList
-        label="Pinned messages"
-        rows={3}
-        lines={2}
-        leading="avatar-lg"
-        className="px-2 pt-2"
-      />
+<PaneLoading label="Pinned messages" inline />
     );
   if (list.status === "failed")
     return (

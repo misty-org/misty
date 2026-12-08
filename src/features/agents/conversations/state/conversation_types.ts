@@ -69,6 +69,17 @@ export interface GlobalAiMessage {
   pinnedAt?: string;
   importedFrom?: string;
   reasoning?: string;
+  author?: MessageAuthor;
+  runBy?: string;
+  stoppedBy?: string;
+  notes?: string[];
+}
+
+export interface MessageAuthor {
+  id: string;
+  name: string;
+  mine: boolean;
+  avatarVersion?: number;
 }
 
 export interface FolderGrant {
@@ -120,7 +131,6 @@ export interface GlobalAiConversation {
   id: string;
   title: string;
   spaceId?: string;
-  personalSpace?: boolean;
   createdAt: string;
   updatedAt: string;
   lastReadAt?: string;
@@ -128,6 +138,10 @@ export interface GlobalAiConversation {
   pinnedAt?: string;
   archivedAt?: string;
   place?: "tutor";
+  dm?: boolean;
+  threadOf?: string;
+  side?: boolean;
+  sideFrom?: string;
   keptOnDeviceId?: string;
   historyNotes?: unknown;
   modelId?: string;

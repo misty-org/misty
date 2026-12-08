@@ -1,4 +1,4 @@
-import { useSpaceRolesStore } from "@/features/spaces/roles/use_space_roles";
+import { useSpaceRolesStore } from "@/features/spaces/roles/space_roles_store";
 import * as accessErrors from "@/features/spaces/api/access_errors";
 import type { SpaceEvent } from "@/features/spaces/api/dto/entities";
 import { beginRealtimeEvent, finishRealtimeEvent } from "@/features/spaces/api/realtime_cursor";
@@ -110,7 +110,7 @@ async function applyRealtimeEvent(
   if (accountId !== scope.currentAccountId()) return;
   const generation = scope.accountGeneration();
   if (event.type.startsWith("artifact.")) return dispatchArtifactEvent(event);
-  if (event.type.startsWith("agent_thread.")) {
+  if (event.type.startsWith("agent_thread.") || event.type === "read.agent_thread") {
     window.dispatchEvent(new CustomEvent("misty:agent-thread-event", { detail: event }));
     return;
   }

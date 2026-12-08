@@ -4,8 +4,6 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 const ui = vi.hoisted(() => ({ notify: vi.fn() }));
 vi.mock("@misty/ui", async (original) => ({ ...(await original<object>()), notify: ui.notify }));
-const settings = vi.hoisted(() => ({ openSettings: vi.fn() }));
-vi.mock("@/features/settings", () => settings);
 const spaces = vi.hoisted(() => ({ can: false }));
 vi.mock("@/features/spaces", async (original) => ({
   ...(await original<object>()),
@@ -244,16 +242,13 @@ it("lets a voice channel's moderator act on someone from their tile", () => {
   expect(controls.moderate).toHaveBeenCalledWith("ana", "remove");
 });
 
-it("goes full screen, and to voice settings from a device menu", () => {
+it("goes full screen", () => {
   publish(where(), controlsWith([person("me", { self: true })]));
   render(<CallStageView />);
   fireEvent.click(screen.getByRole("button", { name: "Full screen" }));
   expect(useCallSession.getState().fullscreen).toBe(true);
   fireEvent.click(screen.getByRole("button", { name: "Exit full screen" }));
   expect(useCallSession.getState().fullscreen).toBe(false);
-  act(() => useCallSession.getState().setDevicesOpen("sound"));
-  fireEvent.click(screen.getByRole("menuitem", { name: "Voice settings" }));
-  expect(settings.openSettings).toHaveBeenCalledWith("voice");
 });
 
 it("keeps the microphone's menu away when the system picks the microphone", () => {

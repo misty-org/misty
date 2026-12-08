@@ -21,9 +21,14 @@ impl Chat {
         tauri::WebviewWindowBuilder::new(&app, "window-1", tauri::WebviewUrl::default())
             .build()
             .unwrap();
-        let folder = root.join("project");
-        std::fs::create_dir_all(folder.join("media")).unwrap();
-        std::fs::write(folder.join("media").join("clip.mp4"), b"clip").unwrap();
+        let db = app.state::<MistyRuntime>().environment.store();
+        let folder = db
+            .path()
+            .parent()
+            .and_then(std::path::Path::parent)
+            .unwrap()
+            .join("chats")
+            .join("chat");
         let outside = root.join("secret.txt");
         std::fs::write(&outside, b"secret").unwrap();
         Self {
@@ -36,22 +41,15 @@ impl Chat {
 
     fn link(&self) {
         let db = self.app.state::<MistyRuntime>().environment.store();
-        let folder = self.folder.to_string_lossy();
-        db.connect()
-            .unwrap()
-            .execute(
-                "INSERT INTO project_chat_branches (account, conversation, project_id, branch, mode, folder)
-                 VALUES ('acct', 'chat', 'p1', 'acct/b1', 'direct', ?1)",
-                [folder.as_ref()],
-            )
-            .unwrap();
+        assert_eq!(chat_folder::working_folder(&db, "chat").unwrap(), self.folder);
+        std::fs::create_dir_all(self.folder.join("media")).unwrap();
+        std::fs::write(self.folder.join("media").join("clip.mp4"), b"clip").unwrap();
     }
 
     async fn load(&self, path: &str) -> Result<tauri::ipc::Response, String> {
         chat_media_load(
             self.app.get_webview("window-1").unwrap(),
             self.app.state::<MistyRuntime>(),
-            "acct".into(),
             "chat".into(),
             path.into(),
         )
@@ -97,7 +95,6 @@ async fn another_window_can_t_load_a_chat_s_media() {
     let refused = chat_media_load(
         chat.app.get_webview("settings").unwrap(),
         chat.app.state::<MistyRuntime>(),
-        "acct".into(),
         "chat".into(),
         "media/clip.mp4".into(),
     )

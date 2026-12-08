@@ -1,4 +1,4 @@
-import { useContextPanel } from "@/features/agents/context-panel/context_panel_store";
+import { useSidePanel } from "@/features/agents/context-panel/side_panel_store";
 import { useChatFolders } from "@/features/agents/shared-folders/chat_folder";
 import { useFileIndex, type IndexEntry } from "./file_index";
 import { joinPath, useFilesStore } from "./files_store";
@@ -42,7 +42,7 @@ export async function searchFolderFiles(
   const folders = [
     ...new Set(
       Object.values(useChatFolders.getState().byConversation)
-        .filter((folder) => folder.kind === "branch")
+        .filter((folder) => folder.kind === "chat")
         .map((folder) => folder.path),
     ),
   ];
@@ -67,7 +67,7 @@ export async function searchFolderFiles(
 }
 
 export function openFolderFile(path: string): string {
-  useContextPanel.getState().show("files");
+  useSidePanel.getState().open("files");
   void useFilesStore.getState().openFile(path);
   return "/agents";
 }

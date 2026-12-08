@@ -1,8 +1,6 @@
 import { AgentJobWorker } from "@/features/agents";
-import { MistyContextBridgeHost } from "@/features/agents";
 import { BrowserContextMenuBridge } from "@/features/agents";
 import { BrowserRuntimeBridge } from "@/features/browser";
-import { ReceivedFilesBridge } from "@/features/files";
 import { DeferUntilIdle } from "./DeferUntilIdle";
 import { SettingsOverlay } from "./SettingsOverlays";
 
@@ -17,9 +15,7 @@ export function DesktopShellOverlays(props: {
       <BrowserRuntimeBridge />
       <BrowserContextMenuBridge />
       <DeferUntilIdle>
-        <MistyContextBridgeHost />
         <AgentJobWorker />
-        <ReceivedFilesBridge />
       </DeferUntilIdle>
     </>
   );

@@ -18,7 +18,6 @@ vi.mock("@/features/spaces/api/api", () => ({
 
 const spaceA: Space = {
   id: "space-a",
-  is_default: true,
   owner_user_id: "user-a",
   name: "Account A's Space",
   role: "owner",

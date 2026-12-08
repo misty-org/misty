@@ -8,7 +8,7 @@ import { partialWorkspaceStore } from "@/features/app-windows/tabs/workspace_sto
 import { browserWorkspaceStoreVersion } from "@/features/app-windows/recovery/workspace_recovery_storage";
 
 beforeEach(() => {
-  useDockingLayoutStore.setState({ initialLayout: defaultDockingLayout, savedLayouts: [] });
+  useDockingLayoutStore.setState({ initialLayout: defaultDockingLayout });
   useWorkspaceStore.getState().reset();
 });
 afterEach(cleanup);

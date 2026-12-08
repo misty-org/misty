@@ -16,7 +16,6 @@ import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Outlet } from "react-router-dom";
 import { isTopEdgeDragPress } from "./window_chrome_drag";
 import { useDockingTransition } from "./use_docking_transition";
-import { FramePacingOverlay } from "./FramePacingOverlay";
 import { AccountIsland } from "./AccountIsland";
 import { AppNoticePublisher } from "./RouteNotices";
 import { StandaloneRouteSurface } from "./StandaloneRouteSurface";
@@ -24,7 +23,6 @@ import * as styles from "./styles";
 import { useDesktopBootstrap } from "./use_desktop_bootstrap";
 import { useDesktopFrameStyle } from "./use_desktop_frame_style";
 import { useDesktopRouteEffects } from "./use_desktop_route_effects";
-import { useDesktopShellStatus } from "./use_desktop_shell_status";
 import { useDesktopShortcuts } from "./use_desktop_shortcuts";
 import { useDesktopTitlebarGeometry } from "./use_desktop_titlebar_geometry";
 import { useDesktopWindowChrome } from "./use_desktop_window_chrome";
@@ -79,8 +77,6 @@ export function DesktopLayout(props: { getRouteId: (pathname: string) => AppTab 
   } = useDesktopWindowChrome();
   const appZoom = appZoomRenderScale(useAppZoomValue());
   useDesktopFrameStyle();
-
-  const framePacingOverlayEnabled = useDesktopShellStatus();
 
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const docking = useWindowDockingLayout();
@@ -240,7 +236,6 @@ export function DesktopLayout(props: { getRouteId: (pathname: string) => AppTab 
         )}
       </Surface>
 
-      <FramePacingOverlay enabled={!isAuthRoute && framePacingOverlayEnabled} />
       <SignInSheet />
       <AccountSuspendedNotice />
       <AccountClosingNotice />

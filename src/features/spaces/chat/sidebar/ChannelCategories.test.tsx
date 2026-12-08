@@ -36,7 +36,7 @@ import { useSpaceConversations } from "./use_space_conversations";
 const channel = (id: string, patch: Partial<SpaceConversation> = {}) =>
   ({
     id,
-    kind: "channel",
+    kind: "text",
     title: id,
     category_id: null,
     created_at: "2026-01-01",
@@ -156,7 +156,7 @@ describe("channel categories in the sidebar", () => {
       expect(onCreated).toHaveBeenCalledWith(expect.objectContaining({ id: "ideas" })),
     );
     expect(api.createConversation).toHaveBeenCalledWith(spaceId, "ideas", {
-      voice: false,
+      kind: "text",
       categoryId: "fun",
     });
   });
@@ -196,34 +196,11 @@ describe("channel categories in the sidebar", () => {
     expect(api.updateCategory).toHaveBeenCalledWith(spaceId, "fun", { name: "Play" });
   });
 
-  it("moves a category up and down from its menu", async () => {
-    api.updateCategory.mockResolvedValue(category("fun", "Fun", 0));
+  it("leaves moving a category to dragging, not its menu", async () => {
     await show();
     await openMenu("Category actions", section("Fun"));
-    fireEvent.click(screen.getByRole("menuitem", { name: "Move up" }));
-    await waitFor(() =>
-      expect(api.updateCategory).toHaveBeenCalledWith(spaceId, "fun", { afterId: null }),
-    );
-    await waitFor(() => expect(api.conversations).toHaveBeenCalledTimes(2));
-    await openMenu("Category actions", section("Fun"));
-    fireEvent.click(screen.getByRole("menuitem", { name: "Move down" }));
-    await waitFor(() =>
-      expect(api.updateCategory).toHaveBeenLastCalledWith(spaceId, "fun", { afterId: "empty" }),
-    );
-  });
-
-  it("says so when a category couldn't be moved", async () => {
-    api.updateCategory.mockRejectedValue(new Error("down"));
-    await show();
-    await openMenu("Category actions", section("Work"));
     expect(screen.queryByRole("menuitem", { name: "Move up" })).toBeNull();
-    fireEvent.click(screen.getByRole("menuitem", { name: "Move down" }));
-    await waitFor(() =>
-      expect(ui.notify).toHaveBeenCalledWith({
-        message: "The category couldn't be moved. Try again.",
-        tone: "error",
-      }),
-    );
+    expect(screen.queryByRole("menuitem", { name: "Move down" })).toBeNull();
   });
 
   it("deletes a category after asking, moving its channels out of it", async () => {
@@ -298,7 +275,7 @@ describe("the new channel button", () => {
     fireEvent.click(screen.getByRole("button", { name: "Create" }));
     await waitFor(() => expect(onCreated).toHaveBeenCalledWith(channel("fresh")));
     expect(api.createConversation).toHaveBeenCalledWith(spaceId, "fresh", {
-      voice: false,
+      kind: "text",
       categoryId: null,
     });
   });

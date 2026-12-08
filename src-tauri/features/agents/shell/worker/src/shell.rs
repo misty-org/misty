@@ -1,7 +1,11 @@
 use std::ffi::OsString;
 
+use std::io::Write;
+use std::time::Duration;
+
 use brush_builtins::{BuiltinSet, ShellBuilderExt};
-use brush_core::{ProfileLoadBehavior, RcLoadBehavior, Shell};
+use brush_core::variables::ShellVariable;
+use brush_core::{ExecutionControlFlow, ProfileLoadBehavior, RcLoadBehavior, Shell, SourceInfo};
 
 const USAGE_ERROR: i32 = 2;
 
@@ -141,4 +145,104 @@ pub fn run_command(
     runtime
         .block_on(run_with(command, stdout, stderr))
         .unwrap_or(1)
+}
+
+#[cfg(unix)]
+type Interrupts = tokio::signal::unix::Signal;
+
+#[cfg(unix)]
+fn interrupts() -> std::io::Result<Interrupts> {
+    tokio::signal::unix::signal(tokio::signal::unix::SignalKind::interrupt())
+}
+
+#[cfg(windows)]
+type Interrupts = tokio::signal::windows::CtrlC;
+
+#[cfg(windows)]
+fn interrupts() -> std::io::Result<Interrupts> {
+    tokio::signal::windows::ctrl_c()
+}
+
+async fn settle(interrupts: &mut Interrupts) {
+    while matches!(
+        tokio::time::timeout(Duration::ZERO, interrupts.recv()).await,
+        Ok(Some(()))
+    ) {}
+}
+
+fn show(text: &str) {
+    let mut out = std::io::stdout().lock();
+    let _ = out.write_all(text.as_bytes());
+    let _ = out.flush();
+}
+
+fn read_line() -> std::io::Result<Option<String>> {
+    let mut line = String::new();
+    let read = std::io::stdin().read_line(&mut line)?;
+    Ok((read > 0).then_some(line))
+}
+
+async fn run_terminal() -> Result<i32, brush_core::Error> {
+    let mut interrupts = interrupts()?;
+    let mut shell = Shell::builder()
+        .default_builtins(BuiltinSet::BashMode)
+        .profile(ProfileLoadBehavior::Skip)
+        .rc(RcLoadBehavior::Skip)
+        .interactive(true)
+        .no_editing(true)
+        .shell_name("sh".to_owned())
+        .build()
+        .await?;
+    shell.options_mut().enable_job_control = false;
+    shell
+        .env_mut()
+        .set_global("PS1", ShellVariable::new(r"\W \$ "))?;
+    let source = SourceInfo::from("terminal");
+    loop {
+        settle(&mut interrupts).await;
+        let prompt = shell.compose_prompt().await.unwrap_or_default();
+        show(&prompt);
+        let mut reading = tokio::task::spawn_blocking(read_line);
+        let read = loop {
+            tokio::select! {
+                read = &mut reading => break read,
+                Some(()) = interrupts.recv() => show(&format!("\n{prompt}")),
+            }
+        };
+        let Ok(Ok(Some(line))) = read else {
+            show("\n");
+            return Ok(i32::from(shell.last_exit_status()));
+        };
+        if line.trim().is_empty() {
+            continue;
+        }
+        let params = shell.default_exec_params();
+        let result = shell.run_string(line, &source, &params).await?;
+        if matches!(result.next_control_flow, ExecutionControlFlow::ExitShell) {
+            return Ok(i32::from(u8::from(result.exit_code)));
+        }
+    }
+}
+
+pub fn terminal() -> i32 {
+    let runtime = match tokio::runtime::Builder::new_multi_thread()
+        .worker_threads(2)
+        .enable_all()
+        .build()
+    {
+        Ok(runtime) => runtime,
+        Err(error) => {
+            eprintln!("sh: {error}");
+            return 1;
+        }
+    };
+    let code = match runtime.block_on(run_terminal()) {
+        Ok(code) => code,
+        Err(error) => {
+            eprintln!("sh: {error}");
+            1
+        }
+    };
+    runtime.shutdown_timeout(Duration::from_millis(100));
+    code
 }

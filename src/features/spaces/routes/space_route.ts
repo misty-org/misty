@@ -6,7 +6,6 @@ const validSections = new Set([
   "social",
   "chat",
   "explore",
-  "files",
   "tasks",
   "artifacts",
   "app",
@@ -16,8 +15,6 @@ const validSections = new Set([
 ]);
 const renamedSections: Record<string, string> = {
   agents: "explore",
-  media: "files",
-  library: "files",
 };
 const validSettingsSections = new Set(["general", "members", "connections", "suggestions"]);
 

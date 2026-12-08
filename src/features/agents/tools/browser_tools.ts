@@ -20,7 +20,7 @@ import {
   scopeTaskId,
   type RunEntry,
 } from "./run_contexts";
-import { joinAppPage } from "./tab_tools";
+import { joinAppPage } from "./app_page_join";
 
 const screenAct = "browser.act";
 const schemaLimit = 16 << 10;

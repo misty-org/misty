@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { useAgentBrowser } from "@/features/agents";
 import { useWorkspaceStore, workspaceTabsById, type WorkspaceView } from "@/features/app-windows";
-import { pageLabel, usePageMedia, useWebTabs, type PlayingPage } from "@/features/browser";
+import { pageLabel, usePageMedia, type PlayingPage } from "@/features/browser";
 
 export interface PlayingSource {
   page: PlayingPage;
@@ -28,7 +28,6 @@ function routeParts(route: string) {
 
 export function usePlayingSources(): PlayingSource[] {
   const pages = usePageMedia((state) => state.pages);
-  const webTabs = useWebTabs((state) => state.tabs);
   const agentTabs = useAgentBrowser((state) => state.tabs);
   const chats = useAgentBrowser((state) => state.chats);
   const layout = useWorkspaceStore((state) => state.layout);
@@ -50,14 +49,6 @@ export function usePlayingSources(): PlayingSource[] {
         if (found) sources.push({ page, view: found, name: found.title });
         continue;
       }
-      const webTab = Object.values(webTabs).find((tab) => tab.viewId === page.id);
-      if (webTab) {
-        const found = routed.find(
-          ({ parts }) => parts[0] === "browser" && parts[1] === webTab.id,
-        )?.view;
-        if (found) sources.push({ page, view: found, name: pageLabel(webTab.url, webTab.title) });
-        continue;
-      }
       const scope = Object.entries(agentTabs).find(([, tab]) => tab.viewId === page.id)?.[0];
       if (!scope) continue;
       const tab = agentTabs[scope]!;
@@ -72,5 +63,5 @@ export function usePlayingSources(): PlayingSource[] {
       sources.push({ page, view: found, name: pageLabel(tab.url, tab.title) });
     }
     return sources;
-  }, [pages, webTabs, agentTabs, chats, layout, asides]);
+  }, [pages, agentTabs, chats, layout, asides]);
 }

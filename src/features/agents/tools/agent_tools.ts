@@ -4,7 +4,9 @@ import { agentAccountId } from "@/features/agents/personal/agent_account";
 import {
   listPersonalAgents,
   personalAgentsAPI,
+  spaceForNewAgent,
 } from "@/features/agents/personal/personal_agents_api";
+import { spaceProjects } from "@/features/agents/spaces-gateway/spaces_gateway";
 import type { AgentProfile } from "@/shared/schemas";
 
 const invalid = (message: string) => new LocalToolRejected("invalid_request", message);
@@ -20,9 +22,32 @@ interface ConfigureInput {
   avatar_emoji?: unknown;
   enabled?: unknown;
   space?: unknown;
+  project?: unknown;
 }
 
 const textOf = (value: unknown) => (typeof value === "string" ? value : undefined);
+
+async function projectFor(spaceId: string, wanted: string | undefined): Promise<string> {
+  const { projects } = await spaceProjects(spaceId);
+  const live = projects.filter((project) => !project.archived_at);
+  if (!live.length)
+    throw invalid("This Space has no project yet. Ask the person to make one first.");
+  if (!wanted) {
+    if (live.length === 1) return live[0].id;
+    throw invalid(
+      `Say which project the agent goes in: ${live.map((project) => project.name).join(", ")}.`,
+    );
+  }
+  const key = wanted.toLowerCase();
+  const found = live.find(
+    (project) =>
+      project.id === wanted ||
+      project.key.toLowerCase() === key ||
+      project.name.toLowerCase() === key,
+  );
+  if (!found) throw invalid(`There is no project called ${wanted} in this Space.`);
+  return found.id;
+}
 
 const list: LocalToolHandler = async () => ({
   agents: await listPersonalAgents(agentAccountId()),
@@ -53,6 +78,12 @@ const configure: LocalToolHandler = async (request) => {
   const name = (textOf(input.name) ?? base.name ?? "").trim();
   if (!name) throw invalid("An agent needs a name.");
   const emoji = textOf(input.avatar_emoji);
+  const projectId = current
+    ? undefined
+    : await projectFor(
+        target?.id || spaceForNewAgent(),
+        textOf(input.project)?.trim() || undefined,
+      );
   const saved = await personalAgentsAPI.save(
     {
       name,
@@ -64,6 +95,7 @@ const configure: LocalToolHandler = async (request) => {
       reasoning_effort: base.reasoning_effort ?? "",
       enabled: typeof input.enabled === "boolean" ? input.enabled : (base.enabled ?? true),
       version: typeof input.version === "number" ? input.version : base.version,
+      ...(projectId ? { project_id: projectId } : {}),
     },
     current?.id,
     current ? {} : { spaceId: target?.id },

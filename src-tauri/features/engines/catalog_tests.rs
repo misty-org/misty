@@ -130,28 +130,6 @@ fn discovers_skills_from_skill_md_directories() {
 }
 
 #[test]
-fn collects_plugin_skills_dirs_at_any_nesting() {
-    let root = scratch_dir("plugin-cache");
-    let cache = root.join("plugins").join("cache");
-    let flat = cache.join("gsd").join("1.2.0").join("skills");
-    let nested = cache
-        .join("market")
-        .join("aimax")
-        .join("0.3.1")
-        .join("skills");
-    fs::create_dir_all(&flat).unwrap();
-    fs::create_dir_all(&nested).unwrap();
-    fs::write(cache.join("gsd").join("skills"), "not a dir").unwrap();
-    fs::create_dir_all(cache.join("empty").join("9.9.9")).unwrap();
-
-    let dirs = codex_plugin_skills_dirs(&root);
-    let paths: Vec<&Path> = dirs.iter().map(|(p, _)| p.as_path()).collect();
-    assert_eq!(paths, vec![flat.as_path(), nested.as_path()]);
-    assert!(dirs.iter().all(|(_, source)| *source == "plugin"));
-    assert!(codex_plugin_skills_dirs(&root.join("missing")).is_empty());
-}
-
-#[test]
 fn parses_folded_and_literal_block_scalar_descriptions() {
     let cases = [
         (

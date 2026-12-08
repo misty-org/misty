@@ -5,7 +5,6 @@ export * from "./panes/pane_navigation";
 export * from "./tabs/route_surface";
 export * from "./tabs/use_workspace_store";
 export * from "./tabs/use_workspace_view_title";
-export * from "./tabs/WorkspaceAppIcon";
 export * from "./tabs/workspace_default_view";
 export * from "./tabs/workspace_view_operations";
 export * from "./tabs/WorkspaceViewRouteScope";

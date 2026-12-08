@@ -1,4 +1,12 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+
+function openMore() {
+  fireEvent.pointerDown(screen.getByRole("button", { name: "More browser actions" }), {
+    button: 0,
+    ctrlKey: false,
+    pointerType: "mouse",
+  });
+}
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const m = vi.hoisted(() => ({
@@ -7,17 +15,6 @@ const m = vi.hoisted(() => ({
   resume: vi.fn(),
   navigate: vi.fn(),
   tabs: new Map<string, { runId?: string; byPerson?: boolean }>(),
-  pick: {
-    local: false,
-    picking: false,
-    pick: null as unknown,
-    sent: false,
-    error: "",
-    toggle: vi.fn(),
-    send: vi.fn(),
-    clear: vi.fn(),
-    dismissError: vi.fn(),
-  },
 }));
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: m.invoke }));
@@ -52,7 +49,7 @@ vi.mock("./AgentBrowserStage", () => ({
     <div>Stage {props.locked ? "locked" : "open"}</div>
   ),
 }));
-vi.mock("./AgentBrowserTabs", () => ({ AgentBrowserTabs: () => <div>Tabs</div> }));
+vi.mock("./AgentBrowserTabs", () => ({ newBrowserPage: vi.fn() }));
 vi.mock("./AgentViewSwitcher", () => ({ AgentViewSwitcher: () => <div>Views</div> }));
 vi.mock("@/features/agents/tabs/agent_person_tabs", () => ({ navigateShownTab: m.navigate }));
 vi.mock("@/features/agents/tabs/agent_tabs", () => ({
@@ -61,14 +58,6 @@ vi.mock("@/features/agents/tabs/agent_tabs", () => ({
 vi.mock("@/features/agents/browser-log/BrowserLog", () => ({
   BrowserLog: (props: { runId: string }) => <div>Log of {props.runId}</div>,
 }));
-vi.mock("./PickedElementCard", () => ({
-  PickedElementCard: (props: { onSend(): void }) => (
-    <button type="button" onClick={props.onSend}>
-      Send element
-    </button>
-  ),
-}));
-vi.mock("./use_element_pick", () => ({ useElementPick: () => m.pick }));
 
 import { NoticeViewport } from "@misty/ui";
 import { AgentBrowser } from "./AgentBrowser";
@@ -119,7 +108,6 @@ beforeEach(() => {
   m.pause.mockReset().mockResolvedValue(true);
   m.resume.mockReset().mockResolvedValue(true);
   m.navigate.mockReset();
-  m.pick = { ...m.pick, local: false, picking: false, pick: null, error: "" };
   useBrowserLog.setState({ chats: {} });
   seed();
   vi.spyOn(window, "requestAnimationFrame").mockImplementation(() => 0);
@@ -187,7 +175,8 @@ describe("AgentBrowser", () => {
 
   it("opens the browser log and goes back to the page", () => {
     view();
-    fireEvent.click(screen.getByRole("button", { name: "Browser log" }));
+    openMore();
+    fireEvent.click(screen.getByRole("menuitem", { name: "Browser log" }));
     expect(screen.getByText("Log of run-1")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Back to the page" }));
     expect(screen.getByText("Stage locked")).toBeTruthy();
@@ -195,18 +184,9 @@ describe("AgentBrowser", () => {
 
   it("shrinks into a picture", () => {
     view();
-    fireEvent.click(screen.getByRole("button", { name: "Shrink to a picture" }));
+    openMore();
+    fireEvent.click(screen.getByRole("menuitem", { name: "Shrink to a picture" }));
     expect(useAgentBrowser.getState().chats.c1!.detached).toBe(true);
-  });
-
-  it("offers element picking on a local page and shows the picked element", () => {
-    seed("done", "http://localhost:3000/");
-    m.pick = { ...m.pick, local: true, pick: { element: {} } };
-    view();
-    fireEvent.click(screen.getByRole("button", { name: "Pick an element" }));
-    expect(m.pick.toggle).toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: "Send element" }));
-    expect(m.pick.send).toHaveBeenCalled();
   });
 
   it("focuses the address of a blank tab the person opened", () => {

@@ -22,7 +22,7 @@ import { useSpaceConversations } from "./use_space_conversations";
 const channel = (id: string, patch: Partial<SpaceConversation> = {}) =>
   ({
     id,
-    kind: "channel",
+    kind: "text",
     title: id,
     category_id: null,
     position: 0,

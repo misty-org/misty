@@ -4,11 +4,10 @@ import { preloadSettingsSections } from "./SettingsRegistry";
 export * from "./components/DesktopSettingsUI";
 export * from "./hooks/use_document_app_appearance";
 export type { SettingsSection } from "./settings_types";
-export type { DesktopSettingsNavGroup } from "./components/SettingsNavigation";
+export type { DesktopSettingsNavEntry } from "./components/SettingsNavigation";
 export * from "./preferences/app_theme";
-export { settingsBoolean, settingsNumber, settingsString } from "./preferences/preferences";
+export { settingsBoolean } from "./preferences/preferences";
 export { onSettingsApplied } from "./preferences/settings_side_effects";
-export { PreferenceRow } from "./sections/PreferenceRow";
 export * from "./preferences/use_app_theme_store";
 export * from "./preferences/use_settings_store";
 const loadSettingsPage = () => import("./SettingsPage");
@@ -42,8 +41,6 @@ export {
   DesktopSettingsSection,
 } from "./components/DesktopSettingsUI";
 export { mutateState } from "./device-preferences/persistence";
-export { definitionById, fromLegacy } from "./device-preferences/registry";
-export { validClockTime } from "./preferences/night_light";
 export { applyCachedAppTheme } from "./preferences/app_theme";
 export { useSettingsStore } from "./preferences/use_settings_store";
 export { LaunchOnLoginRow, ReopenSessionRows } from "./sections/GeneralSection";

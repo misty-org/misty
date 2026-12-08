@@ -48,11 +48,12 @@ pub struct ResponseHead {
     url: String,
 }
 
-const LOGIN_PATHS: [&str; 4] = [
+const LOGIN_PATHS: [&str; 5] = [
     "/login",
     "/register",
     "/auth/google/complete",
     "/auth/confirm-email/sign-in",
+    "/auth/second-factor",
 ];
 
 fn body_from_json(value: &serde_json::Value) -> Result<Vec<u8>, String> {

@@ -15,9 +15,14 @@ fn place(folder: Option<PathBuf>) -> Place {
         project: String::new(),
         agent: "scout".into(),
         thread: "th".into(),
+        chat: "th".into(),
         account: "ada".into(),
         folder,
     }
+}
+
+fn store(root: &tempfile::TempDir) -> Store {
+    Store::at(root.path().join("data/misty.db"))
 }
 
 #[test]
@@ -35,12 +40,12 @@ fn only_files_inside_the_run_s_folder_are_saved() {
 
     assert_eq!(
         inside(&folder, "../secret.txt").unwrap_err(),
-        "Give a path inside your folder."
+        "Give a path inside your outputs/ folder."
     );
     let outside = root.path().join("secret.txt").display().to_string();
     assert_eq!(
         inside(&folder, &outside).unwrap_err(),
-        "Only files in your own folder can be saved as artifacts."
+        "Only files in your outputs/ folder can be uploaded to artifacts."
     );
     assert!(inside(&folder, "out")
         .unwrap_err()
@@ -60,7 +65,7 @@ fn a_link_out_of_the_folder_is_refused() {
     std::os::unix::fs::symlink(root.path().join("secret.txt"), folder.join("link.txt")).unwrap();
     assert_eq!(
         inside(&folder, "link.txt").unwrap_err(),
-        "Only files in your own folder can be saved as artifacts."
+        "Only files in your outputs/ folder can be uploaded to artifacts."
     );
 }
 
@@ -105,6 +110,7 @@ fn a_run_in_no_space_is_offered_no_artifact_tools() {
 
 use crate::artifacts::mod_tests::{keys, space_server};
 use crate::artifacts::{create, Keys, Source, Tags};
+use database::store::Store;
 
 async fn made(server: &crate::server_api::Server, keys: &Keys, name: &str, thread: &str, path: &str, body: &[u8]) -> crate::artifacts::Artifact {
     let tags = Tags {
@@ -155,122 +161,172 @@ async fn reading_opens_the_asked_version_into_the_artifacts_folder() {
     assert_eq!(read(&server, &keys, &elsewhere, &json!({ "id": first.id })).await.unwrap_err().0, "not_found");
 }
 
+#[test]
+fn a_path_may_name_outputs_or_not() {
+    assert_eq!(in_outputs(" outputs/chart.png "), "chart.png");
+    assert_eq!(in_outputs("./outputs/deck/a.pdf"), "deck/a.pdf");
+    assert_eq!(in_outputs("chart.png"), "chart.png");
+}
+
 fn run_folder() -> tempfile::TempDir {
     let root = scratch();
-    std::fs::create_dir_all(root.path().join("out")).unwrap();
-    std::fs::write(root.path().join("out/chart.png"), b"png").unwrap();
+    std::fs::create_dir_all(root.path().join("outputs/charts")).unwrap();
+    std::fs::write(root.path().join("outputs/charts/chart.png"), b"png").unwrap();
     root
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn saving_the_thread_s_own_file_again_makes_a_new_version() {
+async fn uploading_an_output_again_makes_a_new_version_of_its_artifact() {
     let (fake, storage) = space_server(None).await;
     let server = fake.signed_in("ada");
     let keys = keys();
-    made(&server, &keys, "chart.png", "elsewhere", "out/chart.png", b"old").await;
-    let mine = made(&server, &keys, "chart.png", "th", "out/chart.png", b"old").await;
     let root = run_folder();
-    let run = place(Some(root.path().to_path_buf()));
-    let asked_project = std::sync::atomic::AtomicBool::new(false);
+    let db = store(&root);
+    let mut run = place(Some(root.path().to_path_buf()));
+    run.project = "prj".into();
 
-    let (artifact, before) = save(&server, &keys, &run, &json!({ "path": "out/chart.png" }), || async {
-        asked_project.store(true, std::sync::atomic::Ordering::SeqCst);
-        "prj".to_owned()
-    })
-    .await
-    .unwrap();
-    assert_eq!((artifact.id.as_str(), before), (mine.id.as_str(), 1));
-    assert!(!asked_project.load(std::sync::atomic::Ordering::SeqCst));
-    let answer = saved(&artifact, before);
-    assert_eq!(answer["new_version"], true);
-    assert_eq!(answer["artifact"]["version"], 2);
-    assert_eq!(storage.lock().unwrap().artifacts[&mine.id].versions.len(), 2);
-
-    let seen = fake.seen();
-    assert!(seen.iter().any(|one| one.method == "GET" && one.decoded_path().contains("thread_id=th")));
-    let version = seen.iter().find(|one| one.path.ends_with("/versions")).unwrap().json();
-    assert_eq!(version["version"], 2);
-    assert_eq!(version["agent_id"], "scout");
-    assert_eq!(version["thread_id"], "th");
-}
-
-#[tokio::test(flavor = "multi_thread")]
-async fn a_file_new_to_this_thread_becomes_a_sealed_artifact_of_its_project() {
-    let (fake, _) = space_server(None).await;
-    let server = fake.signed_in("ada");
-    let keys = keys();
-    made(&server, &keys, "chart.png", "elsewhere", "out/chart.png", b"old").await;
-    made(&server, &keys, "older.png", "th", "out/older.png", b"old").await;
-    let root = run_folder();
-    let run = place(Some(root.path().to_path_buf()));
-
-    let (artifact, before) = save(&server, &keys, &run, &json!({ "path": "out/chart.png", "name": "Q3: chart.png" }), || async {
-        "prj".to_owned()
-    })
-    .await
-    .unwrap();
+    let (first, before) = save(&server, &keys, &db, &run, &json!({ "path": "outputs/charts/chart.png", "name": "Q3: chart.png" }))
+        .await
+        .unwrap();
     assert_eq!(before, 0);
-    assert_eq!(artifact.name, "Q3  chart.png");
-    assert_eq!(artifact.path, "out/chart.png");
-    assert_eq!(artifact.project_id, "prj");
-    assert_eq!(saved(&artifact, before)["new_version"], false);
+    assert_eq!(first.name, "Q3  chart.png");
+    assert_eq!(first.path, "charts/chart.png");
+    assert_eq!(first.project_id, "prj");
+    assert_eq!(saved(&first, before)["new_version"], false);
     let made_one = fake
         .seen()
         .into_iter()
         .filter(|one| one.method == "POST" && one.decoded_path() == "/v1/spaces/sp/artifacts")
-        .last()
+        .next_back()
         .unwrap()
         .json();
     assert_eq!(made_one["project_id"], "prj");
     assert_eq!(made_one["agent_id"], "scout");
     assert_eq!(made_one["thread_id"], "th");
-    assert!(made_one.get("name").is_none() && made_one.get("path").is_none());
-}
+    assert_eq!(
+        crate::artifacts::outputs::link_of(&db, "ada", "th", "charts/chart.png").map(|link| link.version),
+        Some(1)
+    );
 
-#[tokio::test(flavor = "multi_thread")]
-async fn a_run_with_no_thread_always_makes_a_new_artifact() {
-    let (fake, _) = space_server(None).await;
-    let server = fake.signed_in("ada");
-    let keys = keys();
-    made(&server, &keys, "chart.png", "", "out/chart.png", b"old").await;
-    let root = run_folder();
-    let mut run = place(Some(root.path().to_path_buf()));
-    run.thread.clear();
-    let before_save = fake.seen().len();
+    let (again, before) = save(&server, &keys, &db, &run, &json!({ "path": "charts/chart.png" }))
+        .await
+        .unwrap();
+    assert_eq!((again.id.as_str(), before), (first.id.as_str(), 1));
+    let answer = saved(&again, before);
+    assert_eq!(answer["new_version"], true);
+    assert_eq!(answer["artifact"]["version"], 2);
+    assert_eq!(storage.lock().unwrap().artifacts[&first.id].versions.len(), 2);
+    let version = fake.seen().into_iter().find(|one| one.path.ends_with("/versions")).unwrap().json();
+    assert_eq!(version["version"], 2);
+    assert_eq!(version["thread_id"], "th");
 
-    let (artifact, before) = save(&server, &keys, &run, &json!({ "path": "out/chart.png" }), || async { "prj".to_owned() })
+    let mut other = place(Some(root.path().to_path_buf()));
+    other.chat = "another".into();
+    let (separate, before) = save(&server, &keys, &db, &other, &json!({ "path": "charts/chart.png" }))
         .await
         .unwrap();
     assert_eq!(before, 0);
-    assert_eq!(artifact.name, "chart.png");
-    let seen = fake.seen();
-    assert!(!seen[before_save..].iter().any(|one| one.method == "GET"));
-    assert!(seen.last().unwrap().json().get("thread_id").is_none());
+    assert_ne!(separate.id, first.id, "another chat's output is another artifact");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_upload_never_overwrites_a_newer_version() {
+    let (fake, storage) = space_server(None).await;
+    let server = fake.signed_in("ada");
+    let keys = keys();
+    let root = run_folder();
+    let db = store(&root);
+    let run = place(Some(root.path().to_path_buf()));
+    let (first, _) = save(&server, &keys, &db, &run, &json!({ "path": "charts/chart.png" }))
+        .await
+        .unwrap();
+    crate::artifacts::add_version(&server, &keys, "sp", &first.id, &Source::Bytes(std::sync::Arc::new(b"theirs".to_vec())), "", "")
+        .await
+        .unwrap();
+
+    let (code, message) = save(&server, &keys, &db, &run, &json!({ "path": "charts/chart.png" }))
+        .await
+        .unwrap_err();
+    assert_eq!(code, "artifact_moved_on");
+    assert!(message.contains("artifacts_open") && message.contains(&first.id));
+    assert_eq!(storage.lock().unwrap().artifacts[&first.id].versions.len(), 2);
+
+    let opened = open(&server, &keys, &db, &run, &json!({ "id": first.id })).await.unwrap();
+    assert_eq!(opened["path"], "outputs/charts/chart.png");
+    assert_eq!(opened["version"], 2);
+    assert_eq!(std::fs::read(root.path().join("outputs/charts/chart.png")).unwrap(), b"theirs");
+    let (third, before) = save(&server, &keys, &db, &run, &json!({ "path": "charts/chart.png" }))
+        .await
+        .unwrap();
+    assert_eq!((third.id.as_str(), before, third.current_version), (first.id.as_str(), 2, 3));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn opening_an_artifact_brings_it_into_outputs_linked_to_it() {
+    let (fake, _) = space_server(None).await;
+    let server = fake.signed_in("ada");
+    let keys = keys();
+    let theirs = made(&server, &keys, "plan.md", "elsewhere", "plan.md", b"plan").await;
+    let root = run_folder();
+    std::fs::write(root.path().join("outputs/plan.md"), b"mine").unwrap();
+    let db = store(&root);
+    let run = place(Some(root.path().to_path_buf()));
+
+    let opened = open(&server, &keys, &db, &run, &json!({ "id": theirs.id })).await.unwrap();
+    assert_eq!(opened["path"], "outputs/plan (2).md");
+    assert_eq!(std::fs::read(root.path().join("outputs/plan (2).md")).unwrap(), b"plan");
+    assert_eq!(std::fs::read(root.path().join("outputs/plan.md")).unwrap(), b"mine");
+    std::fs::write(root.path().join("outputs/plan (2).md"), b"plan, edited").unwrap();
+    let (artifact, before) = save(&server, &keys, &db, &run, &json!({ "path": "plan (2).md" }))
+        .await
+        .unwrap();
+    assert_eq!((artifact.id.as_str(), before), (theirs.id.as_str(), 1));
+
+    let again = open(&server, &keys, &db, &run, &json!({ "id": theirs.id })).await.unwrap();
+    assert_eq!(again["path"], "outputs/plan (2).md", "the same output, not a copy");
+    assert_eq!(open(&server, &keys, &db, &run, &json!({ "id": " " })).await.unwrap_err().0, "bad_input");
+    assert_eq!(open(&server, &keys, &db, &place(None), &json!({ "id": theirs.id })).await.unwrap_err().0, "no_folder");
+    let mut elsewhere = place(Some(root.path().to_path_buf()));
+    elsewhere.project = "other".into();
+    assert_eq!(open(&server, &keys, &db, &elsewhere, &json!({ "id": theirs.id })).await.unwrap_err().0, "not_found");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn secrets_dependencies_and_build_output_never_upload() {
+    let (fake, _) = space_server(None).await;
+    let server = fake.signed_in("ada");
+    let keys = keys();
+    let root = run_folder();
+    for path in [".env", "node_modules/x/index.js", "dist/app.js", "server.pem"] {
+        let file = root.path().join("outputs").join(path);
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        std::fs::write(&file, b"no").unwrap();
+    }
+    let db = store(&root);
+    let run = place(Some(root.path().to_path_buf()));
+    let before = fake.seen().len();
+    for path in [".env", "node_modules/x/index.js", "dist/app.js", "server.pem"] {
+        let (code, message) = save(&server, &keys, &db, &run, &json!({ "path": path })).await.unwrap_err();
+        assert_eq!(code, "never_uploaded", "{path}");
+        assert!(message.contains(path), "{message}");
+    }
+    assert_eq!(fake.seen().len(), before);
 }
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_save_that_cannot_happen_says_why() {
-    let fake = fake_server::start(|seen, _| {
-        if seen.method == "GET" {
-            Reply::json(403, json!({ "error": "not_a_member", "message": "no" }))
-        } else {
-            Reply::json(500, json!({}))
-        }
-    })
-    .await;
+    let fake = fake_server::start(|_, _| Reply::json(500, json!({}))).await;
     let server = fake.signed_in("ada");
     let keys = keys();
     let root = run_folder();
-    let none = || async { String::new() };
+    let db = store(&root);
 
     let code = |result: Result<(crate::artifacts::Artifact, u64), (String, String)>| result.unwrap_err().0;
-    assert_eq!(code(save(&server, &keys, &place(None), &json!({ "path": "out/chart.png" }), none).await), "no_folder");
+    assert_eq!(code(save(&server, &keys, &db, &place(None), &json!({ "path": "charts/chart.png" })).await), "no_folder");
     let run = place(Some(root.path().to_path_buf()));
-    assert_eq!(code(save(&server, &keys, &run, &json!({ "path": "../x" }), none).await), "bad_path");
-    assert_eq!(code(save(&server, &keys, &run, &json!({ "path": "out/chart.png" }), none).await), "not_a_member");
-    let mut threadless = place(Some(root.path().to_path_buf()));
-    threadless.thread.clear();
-    assert_eq!(code(save(&server, &keys, &threadless, &json!({ "path": "out/chart.png" }), none).await), "artifacts_failed");
+    assert_eq!(code(save(&server, &keys, &db, &run, &json!({ "path": "../x" })).await), "bad_path");
+    assert_eq!(code(save(&server, &keys, &db, &run, &json!({ "path": "charts/missing.png" })).await), "bad_path");
+    assert_eq!(code(save(&server, &keys, &db, &run, &json!({ "path": "charts/chart.png" })).await), "artifacts_failed");
 }
 
 #[tokio::test(flavor = "multi_thread")]

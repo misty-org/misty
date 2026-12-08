@@ -5,7 +5,6 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
-use block2::RcBlock;
 use objc2::{rc::Retained, MainThreadMarker};
 use objc2_app_kit::NSPanel;
 use objc2_core_foundation::{
@@ -16,9 +15,7 @@ use objc2_core_graphics::{
     CGEventTapOptions, CGEventTapPlacement, CGEventTapProxy, CGEventType,
     CGPreflightScreenCaptureAccess,
 };
-use objc2_foundation::{
-    NSBundle, NSProcessInfo, NSRunLoop, NSRunLoopCommonModes, NSString, NSTimer,
-};
+use objc2_foundation::{NSBundle, NSProcessInfo, NSString, NSTimer};
 use serde_json::{json, Value};
 
 use super::{ask::AskPanel, capture::capture_stop, island};
@@ -246,34 +243,6 @@ pub(super) fn begin_control(
     None
 }
 
-pub(crate) fn prepare(task_id: &str, ask: bool, callback: fn(Value), island_callback: fn(Value)) {
-    let next = task_id.to_owned();
-    on_main(move |_| {
-        stop_control(None);
-        state(|state| {
-            state.task = Some(next);
-            state.stopped = false;
-            state.notify_stopped = Some(callback);
-            state.last_action_at = 0.0;
-            state.ask_before_control = ask;
-            state.lease_until = uptime() + 30.0;
-        });
-        island::reset(island_callback);
-        let watchdog = RcBlock::new(|_: NonNull<NSTimer>| {
-            if uptime() >= state(|state| state.lease_until) {
-                stop_control(Some(
-                    "Desktop control paused because its connection expired. You have control.",
-                ));
-            }
-        });
-        // SAFETY: the block only touches main-thread state, and the timer fires on the main run loop.
-        let timer = unsafe { NSTimer::timerWithTimeInterval_repeats_block(0.5, true, &watchdog) };
-        // SAFETY: the timer is valid and the mode a framework constant.
-        unsafe { NSRunLoop::mainRunLoop().addTimer_forMode(&timer, NSRunLoopCommonModes) };
-        state(|state| state.watchdog = Some(timer));
-    });
-}
-
 pub(super) fn is_current(expected: &str) -> bool {
     state(|state| !state.stopped && state.task.as_deref() == Some(expected))
 }
@@ -287,37 +256,6 @@ pub(crate) fn renew(task_id: &str) {
     });
 }
 
-pub(crate) fn yield_control(task_id: &str) {
-    let expected = task_id.to_owned();
-    on_main(move |_| {
-        if is_current(&expected) {
-            release_control(true);
-        }
-    });
-}
-
-pub(crate) fn island_text(task_id: &str, json: &str) {
-    let expected = task_id.to_owned();
-    let Ok(Value::Object(input)) = serde_json::from_str::<Value>(json) else {
-        return;
-    };
-    let text = move |key: &str| {
-        input
-            .get(key)
-            .and_then(Value::as_str)
-            .map(|value| value.chars().take(240).collect::<String>())
-    };
-    let (status, meta, waiting) = (text("status"), text("meta"), text("waiting"));
-    on_main(move |_| {
-        if !is_current(&expected) {
-            return;
-        }
-        island::set_text(status, meta, waiting);
-        if state(|state| state.control_panel.is_some()) {
-            island::mode(!state(|state| state.controlling));
-        }
-    });
-}
 
 pub(crate) fn stop(task_id: &str) {
     let expected = task_id.to_owned();

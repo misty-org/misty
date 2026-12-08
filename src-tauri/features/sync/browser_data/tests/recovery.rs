@@ -1,3 +1,5 @@
+#![allow(clippy::disallowed_methods, clippy::disallowed_types)]
+
 use browser_data::{
     crypto::{RecoveryKey, RecoveryScope},
     recovery::RecoveryStore,

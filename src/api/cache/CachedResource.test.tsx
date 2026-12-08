@@ -31,7 +31,7 @@ afterEach(() => {
   container.remove();
 });
 
-it("shows a skeleton only on the first load, then the answer", async () => {
+it("shows a spinner only on the first load, then the answer", async () => {
   const id = freshKey();
   act(() => root.render(<Reader id={id} load={async () => "fresh"} />));
   expect(last().loading).toBe(true);

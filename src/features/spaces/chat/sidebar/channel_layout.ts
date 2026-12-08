@@ -23,9 +23,7 @@ export function channelLayout(
   categories: SpaceChannelCategory[],
 ): ChannelLayout {
   const known = new Set(categories.map((category) => category.id));
-  const channels = conversations
-    .filter((conversation) => conversation.kind !== "dm")
-    .sort(byPosition);
+  const channels = [...conversations].sort(byPosition);
   return {
     loose: channels.filter((channel) => !channel.category_id || !known.has(channel.category_id)),
     categories: [...categories].sort(byPosition).map((category) => ({

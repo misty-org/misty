@@ -19,12 +19,12 @@ vi.mock("@/features/spaces/list/use_spaces_store", async () => {
 });
 vi.mock("@/features/spaces/api/api", () => ({
   spacesAPI: {
-    openDirectMessage: vi.fn(),
     sendMessage: vi.fn(),
     members: vi.fn(),
   },
 }));
-vi.mock("@/features/spaces/routes/default_space", () => ({
+vi.mock("@/features/app-windows", async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
   windowSpace: (spaces: { id: string }[]) => spaces[0],
 }));
 
@@ -66,11 +66,14 @@ describe("handoffGateway", () => {
     ]);
   });
 
-  it("sends a handoff as a direct message", async () => {
-    spaces.openDirectMessage.mockResolvedValue({ id: "dm2" } as never);
+  it("sends a handoff to the Space's chat, mentioning the person", async () => {
+    spaces.members.mockResolvedValue({
+      members: [{ user_id: "ana", name: "Ana", email: "" }],
+    } as never);
     await handoffGateway.sendHandoff("s1", "ana", "Check the login");
-    expect(spaces.sendMessage).toHaveBeenCalledWith("dm2", [
-      { type: "text", text: "Handoff:\nCheck the login" },
+    expect(spaces.sendMessage).toHaveBeenCalledWith("s1", [
+      { type: "text", text: "Handoff:\nCheck the login\n" },
+      { type: "mention", user_id: "ana", label: "Ana" },
     ]);
   });
 });

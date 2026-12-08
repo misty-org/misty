@@ -1,8 +1,5 @@
-export { default as AgentsPage } from "./page/AgentsPage";
-
 export { TrayAgentsSync } from "./tray/tray_agents";
 export { MistyPanelDock } from "./panel/MistyPanelDock";
-export { useMistyPanelSide } from "./panel/misty_panel_side";
 export { useMistyPanelStore, type MistyPanelView } from "./panel/misty_panel_store";
 
 export { defaultAgentOf, usePersonalAgentsStore } from "./personal/personal_agents_store";
@@ -29,9 +26,8 @@ export { DirectApps } from "./connected-apps/DirectApps";
 export { AgentAvatar, AgentMark } from "./personal/AgentAvatar";
 
 export { BrowserContextMenuBridge } from "./conversations/context/BrowserContextMenuBridge";
-export { MistyContextBridgeHost } from "./conversations/context/MistyContextBridgeHost";
-export { useMistyStore } from "./conversations/state/use_misty_store";
-export { AgentExecutionSurface } from "./island/AgentExecutionSurface";
+export { placeChatsWithoutSpace, useMistyStore } from "./conversations/state/use_misty_store";
+export { AgentControlQuestions } from "./island/AgentControlQuestions";
 export { agentAccountId } from "./personal/agent_account";
 export { desktopDeviceGrants } from "./personal/device_grants";
 export { listPersonalAgents } from "./personal/personal_agents_api";
@@ -56,15 +52,13 @@ export {
 export { AiSelectionMenu } from "./runs/markdown/AiSelectionMenu";
 export { MistyMarkdown } from "./runs/markdown/MistyMarkdown";
 
-export {
-  AgentDefaultsSection,
-  AgentFoldersSection,
-  AgentPermissionsSection,
-} from "./settings/FeatureSections";
+export { AgentFoldersSection, AgentPermissionsSection } from "./settings/FeatureSections";
 export { AgentGrantsSection } from "./settings/AgentGrantsSection";
-export { FilesAccessSection } from "./settings/FilesAccessSection";
+export { AgentDeleteSection } from "./settings/AgentDeleteSection";
+export { FoldersSection } from "./settings/FoldersSection";
+export { VersionsSection } from "./settings/VersionsSection";
 export { SandboxPermissionsSection } from "./settings/SandboxPermissionsSection";
-export { ScreenLocationSection } from "./settings/ScreenLocationSection";
+export { KeepAwakeSection } from "./settings/KeepAwakeSection";
 
 export { spaceAgentsAPI, type SpaceAgent } from "./api/space_agents";
 export { removeAgent } from "./personal/save_agent";
@@ -72,11 +66,12 @@ export { spacesGateway } from "./spaces-gateway/spaces_gateway";
 
 export { openMisty } from "./conversations/ask/handoff";
 export { draftRequestForAgent } from "./conversations/ask/draft_request";
+export { useProjectStarts } from "./hub/ProjectStarts";
 export { conversationInSpace } from "./conversations/state/conversation_space";
 export { useAgentAccountId } from "./personal/agent_account";
 export { useAgentsNow } from "./now/use_agents_now";
 export { useTeammateAgents } from "./now/teammates";
-export { shortAgo, useChatStatuses, type ChatStatus } from "./page/use_chat_statuses";
+export { shortAgo } from "./page/short_ago";
 export { EnginesStep } from "./engines/EnginesStep";
 export {
   blocksAgent,
@@ -89,32 +84,18 @@ export { runtimeAiAPI } from "./agents_runtime";
 export type { MistyActivityEntry } from "./conversations/state/activity";
 export type { GlobalAiConversation } from "./conversations/state/conversation_types";
 export { watchAllRunEvents } from "./runs/local-run/local_run_events";
-export { useTabAgents } from "./tools/tab_agents";
 export { appPageScope, registerAppPage } from "./tabs/app_page_scopes";
-export { useWebTabWorkers } from "./tools/WebTabWorkers";
 export { currentSpaceKey, folderName, useEnginesList } from "./engines/engines_api";
 export { useChatFolders } from "./shared-folders/chat_folder";
 export { filesAPI, imageFileUrl, type DirEntry } from "./context-panel/files/files_api";
-export { useProjectsHome, useProjectsHomePath } from "./shared-folders/projects_home";
 export { RunNotifier } from "./runs/notices/RunNotifier";
 export { projectAPI } from "./context-panel/project_api";
-export { useContextPanel } from "./context-panel/context_panel_store";
-export { endNewChatTerminals } from "./page/use_view_conversation";
+export { useSidePanel } from "./context-panel/side_panel_store";
 export { readDeviceState, updateDeviceState } from "./context-panel/folders/device_state";
-export {
-  fileChats,
-  forkChat,
-  isChatUnread,
-  setChatsArchived,
-  setChatsPinned,
-  setChatsUnread,
-} from "./conversations/state/chat_organizing";
 export {
   useAgentFoldersStore as useChatSectionsStore,
   type AgentConversationFolder as ChatSection,
 } from "./shared-folders/agent_folders_store";
-export { PickUpDialog } from "./pickup/PickUpDialog";
-export { pickUpRequest, pickUpTopic } from "./pickup/pick_up";
 export { runOnEngine } from "./engines/engine_run";
 export { attachFileToChat } from "./conversations/composer/attach_to_chat";
 export { EngineSection } from "./engines/EngineSection";
@@ -125,26 +106,12 @@ export {
   useDefaultEngine,
 } from "./engines/default_engine";
 export { personColor, personTone } from "@/shared/lib/person_tone";
-export { useSpaceRuns } from "./activity/use_space_runs";
-export { AgentActivitySettings } from "./activity/AgentActivitySettings";
 
-export { askInNewChat } from "./conversations/start_chat";
 export { requestChatFind } from "./conversations/view/navigation/chat_find";
 export { messageSearchText } from "./conversations/view/navigation/timeline_search";
 export { defaultEngineAgent } from "./engines/default_engine";
 export { directAppsAPI } from "./connected-apps/direct_api";
 export { openFolderFile, searchFolderFiles } from "./context-panel/files/folder_file_search";
-export {
-  AgentBrowsingStatus,
-  ApprovalsStatus,
-  BranchStatus,
-  ChatModelStatus,
-  ContextStatus,
-  CostStatus,
-  FolderStatus,
-  RunTimeStatus,
-  UnreadStatus,
-} from "./BottomBarStatus";
 export { loadRunEntry } from "./tools/run_contexts";
 
 export {
@@ -156,15 +123,29 @@ export {
 
 export { provideExploreApps } from "./marketplace/explore_apps";
 
-export { filesPage } from "./methods/AgentWorkspaceFrame";
-export { openAgentThread } from "./threads/open_agent_thread";
+export {
+  agentThreadRoute,
+  openAgentThread,
+  resolveAgentThreadRoute,
+} from "./threads/open_agent_thread";
+export { askAgentInThread, knownAgentChannel } from "./threads/agent_channel";
 export { startTaskThread } from "./threads/start_task_thread";
 export { wakeAgentThread } from "./threads/wake_agent_thread";
-export { AgentProfileDialog } from "./personal/AgentProfileDialog";
+export { AgentSettingsDialog } from "./personal/AgentSettingsDialog";
 export { homeSpaceOf } from "./personal/agent_home_space";
 export { useAgentBrowser } from "./agent-browser/agent_browser_store";
 export { computerKit, kitOf, missingKit, missingKitLine, useComputerKit } from "./kit/agent_kit";
 export { getReady } from "./kit/AgentReadiness";
 export { fromSpace } from "./personal/agent_definition";
 export { toolParts } from "./progress/progress_timeline";
-export { projectNames, spaceServerOnline } from "./branches/chat_branch";
+export { projectNames } from "./personal/project_names";
+export { startMemory } from "./memory/project_memory_api";
+export { ChannelThreadsBridge } from "./channel-threads/ChannelThreadsBridge";
+export const loadAgentChannelPage = () => import("./channel-threads/AgentChannelPage");
+export {
+  SidebarAgentThreads,
+  useAgentChannelThreads,
+  type ChannelThreadsState,
+} from "./channel-threads/SidebarAgentThreads";
+export { agentThreadPath } from "./channel-threads/thread_route";
+export { useThreadStore } from "./channel-threads/thread_store";

@@ -1,4 +1,4 @@
-import { Hash, User, Users } from "lucide-react";
+import { Hash, Users } from "lucide-react";
 import { useState } from "react";
 import type { SpaceConversation } from "@/features/spaces/api/dto/entities";
 import {
@@ -25,12 +25,13 @@ export function ChatPanelPicker(props: {
   const title = current ? conversationName(current, props.currentUserId) : "Everyone";
   const rows = [
     { id: "", name: "Everyone", icon: Users },
-    ...[...props.conversations]
+    ...props.conversations
+      .filter((item) => item.kind === "text")
       .sort((a, b) => b.updated_at.localeCompare(a.updated_at))
       .map((item) => ({
         id: item.id,
         name: conversationName(item, props.currentUserId),
-        icon: item.kind === "dm" ? User : Hash,
+        icon: Hash,
       })),
   ];
   return (

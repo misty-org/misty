@@ -160,7 +160,7 @@ fn launch(context: &Context, folder: &Path) -> Result<BuiltCommand, String> {
         allowed_tools: None,
         system: None,
     };
-    let mut env = crate::engine_config::engine_env::env_for(engine_id)?;
+    let mut env = std::collections::HashMap::new();
     if let Some(provider) = provider.as_ref() {
         env.extend(crate::engines::support::provider_files::channel_env(
             engine_id, provider,

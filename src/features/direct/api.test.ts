@@ -1,9 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const spaces = vi.hoisted(() => ({
-  spaceRequest: vi.fn(),
-  fetchProtectedBlob: vi.fn(),
-}));
+const spaces = vi.hoisted(() => ({ spaceRequest: vi.fn() }));
 vi.mock("@/features/spaces", () => spaces);
 
 import { directAPI } from "./api";
@@ -15,85 +12,11 @@ describe("direct api", () => {
   beforeEach(() => {
     spaces.spaceRequest.mockReset();
     spaces.spaceRequest.mockResolvedValue({});
-    spaces.fetchProtectedBlob.mockReset();
   });
 
-  it("sends a friend request by username and answers requests by person", async () => {
-    await directAPI.sendFriendRequest("ana");
-    expect(sent()[0]).toBe("/friends/requests");
-    expect(sent()[1]?.method).toBe("POST");
-    expect(body()).toEqual({ username: "ana" });
-
-    await directAPI.acceptFriendRequest("u/1");
-    expect(sent()).toEqual(["/friends/requests/u%2F1/accept", { method: "POST" }]);
-    await directAPI.removeFriendRequest("u1");
-    expect(sent()).toEqual(["/friends/requests/u1", { method: "DELETE" }]);
-    await directAPI.clearIncomingRequests();
-    expect(sent()).toEqual(["/friends/requests", { method: "DELETE" }]);
-  });
-
-  it("removes, blocks and unblocks people", async () => {
-    await directAPI.unfriend("u1");
-    expect(sent()).toEqual(["/friends/u1", { method: "DELETE" }]);
-    await directAPI.block("u1");
-    expect(sent()).toEqual(["/blocks/u1", { method: "PUT" }]);
-    await directAPI.unblock("u1");
-    expect(sent()).toEqual(["/blocks/u1", { method: "DELETE" }]);
-    await directAPI.friends();
-    expect(sent()[0]).toBe("/friends");
-  });
-
-  it("unwraps lists the server sends inside an object", async () => {
-    spaces.spaceRequest.mockResolvedValueOnce({ friends: [{ user_id: "a" }] });
-    await expect(directAPI.mutualFriends("u1")).resolves.toEqual([{ user_id: "a" }]);
-    expect(sent()[0]).toBe("/people/u1/mutual-friends");
-
-    spaces.spaceRequest.mockResolvedValueOnce({ spaces: [{ id: "s" }] });
-    await expect(directAPI.sharedSpaces("u1")).resolves.toEqual([{ id: "s" }]);
-
-    spaces.spaceRequest.mockResolvedValueOnce({ dms: [{ id: "d" }] });
-    await expect(directAPI.dms()).resolves.toEqual([{ id: "d" }]);
-
+  it("unwraps the statuses the server sends inside an object", async () => {
     spaces.spaceRequest.mockResolvedValueOnce({ statuses: [{ user_id: "a" }] });
     await expect(directAPI.statuses()).resolves.toEqual([{ user_id: "a" }]);
-
-    spaces.spaceRequest.mockResolvedValueOnce({ notices: [{ id: "n" }] });
-    await expect(directAPI.notices()).resolves.toEqual([{ id: "n" }]);
-
-    spaces.spaceRequest.mockResolvedValueOnce({ keys: [{ user_id: "a" }] });
-    await expect(directAPI.dmCallKeys("d1")).resolves.toEqual([{ user_id: "a" }]);
-    expect(sent()[0]).toBe("/dms/d1/call-keys");
-  });
-
-  it("opens, renames, extends, leaves and deletes direct messages", async () => {
-    await directAPI.openDm("u1");
-    expect(body()).toEqual({ user_id: "u1" });
-    await directAPI.createGroupDm(["a", "b"]);
-    expect(body()).toEqual({ user_ids: ["a", "b"] });
-    await directAPI.addDmMembers("d1", ["c"]);
-    expect(sent()[0]).toBe("/dms/d1/members");
-    expect(body()).toEqual({ user_ids: ["c"] });
-    await directAPI.renameGroupDm("d1", "Crew");
-    expect(sent()[1]?.method).toBe("PATCH");
-    expect(body()).toEqual({ name: "Crew" });
-    await directAPI.leaveDm("d1");
-    expect(sent()).toEqual(["/dms/d1/members/me", { method: "DELETE" }]);
-    await directAPI.deleteDm("d1");
-    expect(sent()).toEqual(["/dms/d1", { method: "DELETE" }]);
-    await directAPI.dm("d1");
-    expect(sent()[0]).toBe("/dms/d1");
-  });
-
-  it("rings a direct message with the sealed keys, defaulting to none", async () => {
-    await directAPI.ringDm("d1", "ringing", true, { u2: "sealed" }, "k1");
-    expect(body()).toEqual({
-      state: "ringing",
-      video: true,
-      sealed_keys: { u2: "sealed" },
-      sender_key_id: "k1",
-    });
-    await directAPI.ringDm("d1", "ended", false);
-    expect(body()).toEqual({ state: "ended", video: false, sealed_keys: {}, sender_key_id: "" });
   });
 
   it("asks only for the status fields that changed", async () => {
@@ -106,32 +29,17 @@ describe("direct api", () => {
     expect(sent()[0]).toBe("/me/status");
   });
 
-  it("reaches calls, keys, privacy and notices", async () => {
-    await directAPI.putCallKey("k1", "pub");
-    expect(body()).toEqual({ public_key: "pub" });
+  it("reaches calls", async () => {
     await directAPI.callConfig();
     expect(sent()[0]).toBe("/calls/config");
-    await directAPI.callToken("dm:d1");
-    expect(sent()).toEqual(["/calls/dm%3Ad1/token", { method: "POST" }]);
-    await directAPI.moderateCall("dm:d1", "mute", "u2");
+    await directAPI.callToken("space:s1:voice:c1");
+    expect(sent()).toEqual(["/calls/space%3As1%3Avoice%3Ac1/token", { method: "POST" }]);
+    await directAPI.moderateCall("space:s1:voice:c1", "mute", "u2");
     expect(body()).toEqual({ action: "mute", person: "u2" });
-    await directAPI.privacy();
-    expect(sent()[0]).toBe("/me/privacy");
-    await directAPI.setPrivacy({ friend_requests: "shared_spaces" });
-    expect(body()).toEqual({ friend_requests: "shared_spaces" });
-    await directAPI.markNoticeSeen("n1");
-    expect(sent()).toEqual(["/me/notices/n1/seen", { method: "POST" }]);
-  });
-
-  it("fetches a person's banner as a protected file", async () => {
-    const blob = new Blob(["x"]);
-    spaces.fetchProtectedBlob.mockResolvedValue(blob);
-    await expect(directAPI.personBanner("u 1")).resolves.toBe(blob);
-    expect(spaces.fetchProtectedBlob).toHaveBeenCalledWith("/people/u%201/banner");
   });
 
   it("passes a failed request on to the caller", async () => {
     spaces.spaceRequest.mockRejectedValue(new Error("429"));
-    await expect(directAPI.sendFriendRequest("ana")).rejects.toThrow("429");
+    await expect(directAPI.myStatus()).rejects.toThrow("429");
   });
 });

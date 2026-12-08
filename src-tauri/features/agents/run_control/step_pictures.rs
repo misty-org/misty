@@ -129,12 +129,6 @@ pub(super) fn after_step(app: &AppHandle, run_id: &str, event: &Value) {
     });
 }
 
-pub(super) fn forget_run<R: Runtime>(app: &AppHandle<R>, run_id: &str) {
-    if let Some(base) = folder(app) {
-        let _ = file_access::fs::remove_dir_all(base.join(safe(run_id)));
-    }
-}
-
 pub(super) fn prune<R: Runtime>(app: &AppHandle<R>) {
     let (Some(base), Some(store)) = (folder(app), store_of(app)) else {
         return;

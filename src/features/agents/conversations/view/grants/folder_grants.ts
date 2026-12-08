@@ -2,35 +2,8 @@
 import { invoke } from "@/native/invoke";
 import { agentAccountId } from "@/features/agents/personal/agent_account";
 import { currentSpaceKey } from "@/features/agents/engines/engines_api";
-import type { AiInvocationEvent } from "@/features/agents/runs/invocations/invocation_types";
 import type { FolderGrant } from "@/features/agents/conversations/state/conversation_types";
 import { useMistyStore } from "@/features/agents/conversations/state/use_misty_store";
-
-type Denial = Extract<AiInvocationEvent, { type: "permission.denied" }>;
-
-export function withDeniedFolder(grants: FolderGrant[] | undefined, event: Denial): FolderGrant[] {
-  const list = grants ?? [];
-  const path = event.path?.trim() || undefined;
-  const message = event.message.trim();
-  const toolCallId = event.toolCallId?.trim() || undefined;
-  const duplicate = list.some(
-    (grant) =>
-      (toolCallId !== undefined && grant.toolCallId === toolCallId) ||
-      ((path ? grant.path === path : grant.message === message) && grant.status !== "declined"),
-  );
-  if (duplicate) return list;
-  return [
-    ...list,
-    {
-      id: event.id,
-      path,
-      message,
-      toolCallId,
-      toolName: event.toolName,
-      status: "pending",
-    },
-  ];
-}
 
 export function patchFolderGrant(
   conversationId: string,

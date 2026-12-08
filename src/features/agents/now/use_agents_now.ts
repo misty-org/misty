@@ -105,7 +105,7 @@ export function useAgentsNow(): {
   const runs = useRunWork((state) => state.runs);
   const chatFolders = useChatFolders((state) => state.byConversation);
   const folders = useMemo(
-    () => [...new Set(Object.values(chatFolders).filter((folder) => folder.kind === "branch").map((folder) => folder.path))],
+    () => [...new Set(Object.values(chatFolders).filter((folder) => folder.kind === "chat").map((folder) => folder.path))],
     [chatFolders],
   );
   const [minute, setMinute] = useState(0);

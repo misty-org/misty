@@ -6,14 +6,13 @@ import type {
   TaskComment,
   TaskDetail,
   ProjectField,
-  ProjectRule,
   ProjectMember,
   ProjectRole,
-  ProjectRules,
   ProjectSetup,
   TaskFeedItem,
   TaskLabel,
   TaskRelationKind,
+  TaskTemplate,
 } from "./task_types";
 
 const space = (spaceId: string) => `/spaces/${encodeURIComponent(spaceId)}`;
@@ -27,7 +26,12 @@ const projectPath = (spaceId: string, projectId: string) =>
 export const tasksAPI = {
   projectMembers: (spaceId: string, projectId: string) =>
     spaceRequest<{ members: ProjectMember[] }>(`${projectPath(spaceId, projectId)}/members`),
-  addProjectMember: (spaceId: string, projectId: string, userId: string, role: ProjectRole = "member") =>
+  addProjectMember: (
+    spaceId: string,
+    projectId: string,
+    userId: string,
+    role: ProjectRole = "member",
+  ) =>
     spaceRequest<{ members: ProjectMember[] }>(
       `${projectPath(spaceId, projectId)}/members`,
       json("POST", { user_id: userId, role }),
@@ -41,15 +45,9 @@ export const tasksAPI = {
     spaceRequest<void>(`${projectPath(spaceId, projectId)}/members/${encodeURIComponent(userId)}`, {
       method: "DELETE",
     }),
-  projectRules: (spaceId: string, projectId: string) =>
-    spaceRequest<ProjectRules>(`${projectPath(spaceId, projectId)}/rules`),
-  setProjectRules: (spaceId: string, projectId: string, rules: ProjectRules) =>
-    spaceRequest<ProjectRules>(`${projectPath(spaceId, projectId)}/rules`, json("PUT", rules)),
-  setProjectMirror: (spaceId: string, projectId: string, mirrorURL: string) =>
-    spaceRequest<ProjectRules>(`${projectPath(spaceId, projectId)}/mirror`, json("PUT", { mirror_url: mirrorURL })),
   projects: (spaceId: string) =>
     spaceRequest<{ projects: SpaceProject[] }>(`${space(spaceId)}/projects`),
-  createProject: (spaceId: string, input: { name?: string; key?: string }) =>
+  createProject: (spaceId: string, input: { name: string; key?: string }) =>
     spaceRequest<SpaceProject>(`${space(spaceId)}/projects`, json("POST", input)),
   updateProject: (
     spaceId: string,
@@ -167,36 +165,13 @@ export const tasksAPI = {
       include_subtasks?: boolean;
       columns?: { id: string; name: string; kind: string }[];
       fields?: Omit<ProjectField, "position">[];
-      rules?: ProjectRule[];
+      templates?: Omit<TaskTemplate, "position">[];
     },
   ) =>
     spaceRequest<ProjectSetup>(
       `${space(spaceId)}/projects/${encodeURIComponent(projectId)}/setup`,
       json("PATCH", input),
     ),
-  startTimer: (spaceId: string, taskId: string) =>
-    spaceRequest<SpaceTask>(`${task(spaceId, taskId)}/time`, json("POST", {})),
-  stopTimer: (spaceId: string, taskId: string) =>
-    spaceRequest<SpaceTask>(`${task(spaceId, taskId)}/time`, json("POST", { stop: true })),
-  logTime: (spaceId: string, taskId: string, startedAt: string, endedAt: string, note: string) =>
-    spaceRequest<SpaceTask>(
-      `${task(spaceId, taskId)}/time`,
-      json("POST", { started_at: startedAt, ended_at: endedAt, note }),
-    ),
-  editTime: (
-    spaceId: string,
-    taskId: string,
-    entryId: string,
-    input: { started_at?: string; ended_at?: string; note?: string },
-  ) =>
-    spaceRequest<SpaceTask>(
-      `${task(spaceId, taskId)}/time/${encodeURIComponent(entryId)}`,
-      json("PATCH", input),
-    ),
-  deleteTime: (spaceId: string, taskId: string, entryId: string) =>
-    spaceRequest<SpaceTask>(`${task(spaceId, taskId)}/time/${encodeURIComponent(entryId)}`, {
-      method: "DELETE",
-    }),
   feed: (spaceId: string, mine: boolean, mention?: string) => {
     const query = new URLSearchParams(mine ? { scope: "mine" } : {});
     if (mention) query.set("mention", mention);

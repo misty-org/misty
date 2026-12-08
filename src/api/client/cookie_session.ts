@@ -127,6 +127,7 @@ const signedOutPaths = new Set([
   "/register",
   "/auth/google",
   "/auth/google/complete",
+  "/auth/second-factor",
   "/health",
   "/setup-keys/redeem",
 ]);
@@ -170,7 +171,13 @@ export async function cookieSessionFetch(
       headers: { "Content-Type": "application/json" },
     });
   }
-  const changesSession = ["/auth/google/complete", "/login", "/register", "/logout"].includes(path);
+  const changesSession = [
+    "/auth/google/complete",
+    "/auth/second-factor",
+    "/login",
+    "/register",
+    "/logout",
+  ].includes(path);
   const send = async () => {
     assertGeneration(generation);
     const response = await accountFetch(input instanceof Request ? input.clone() : input, options);
@@ -190,6 +197,7 @@ export async function cookieSessionFetch(
       "/auth/refresh",
       "/auth/google",
       "/auth/google/complete",
+      "/auth/second-factor",
       "/setup-keys/redeem",
     ].includes(path)
   )

@@ -225,7 +225,6 @@ vi.mock("@misty/ui", () => ui);
 const api = vi.hoisted(() => ({
   callToken: vi.fn(async () => ({ token: "t", url: "wss://calls", room: "dm:d1" })),
   moderateCall: vi.fn(async () => undefined),
-  ringDm: vi.fn(async () => undefined),
 }));
 vi.mock("@/features/direct/api", () => ({ directAPI: api }));
 
@@ -276,12 +275,9 @@ vi.mock("./call_devices", async () => {
 
 vi.mock("./call_keys", () => ({
   newCallKey: () => new Uint8Array(32),
-  openRingKey: vi.fn(),
-  sealForDm: vi.fn(),
 }));
 vi.mock("./call_room", () => ({ checkCallRoom: vi.fn() }));
 vi.mock("./call_support", () => ({ callEncryptionSupported: () => true }));
-vi.mock("@/features/direct/direct_data", () => ({ peekDm: () => undefined }));
 
 import { useCallStore, type ActiveCall } from "./call_store";
 import { savedCallDevice, useSavedCallAudio, useSavedNoiseReduction } from "./call_devices";
@@ -308,7 +304,7 @@ const key = new Uint8Array(32) as Uint8Array<ArrayBuffer>;
 
 function makeCall(extra: Partial<ActiveCall> = {}): ActiveCall {
   return {
-    place: { kind: "dm", dmId: "d1" },
+    place: { kind: "voice", spaceId: "sp1", channelId: "d1", name: "Call" },
     room: "dm:d1",
     video: false,
     key,
@@ -350,7 +346,7 @@ beforeEach(() => {
   devices.speakerPickable = true;
   useSavedCallAudio.setState({ value: { muted: false, deafened: false } });
   useSavedNoiseReduction.setState({ value: true });
-  useCallStore.setState({ active: null, incoming: null, speaking: [], mic: null, audio: null });
+  useCallStore.setState({ active: null, speaking: [], mic: null, audio: null });
 });
 
 afterEach(() => {
@@ -669,7 +665,6 @@ describe("connection", () => {
     const reasons: Array<[string | undefined, string]> = [
       [undefined, "A moderator removed you from the call."],
       ["space", "You’re no longer in this Space’s call."],
-      ["direct", "The call ended."],
     ];
     for (const [why, message] of reasons) {
       const { room, unmount } = await joined();

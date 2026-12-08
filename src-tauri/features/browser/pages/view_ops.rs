@@ -3,19 +3,6 @@ use crate::browser::*;
 mod visibility;
 pub use visibility::*;
 
-#[tauri::command]
-pub fn browser_webview_set_bounds(
-    app: AppHandle,
-    request: BrowserWebviewBoundsRequest,
-) -> Result<(), String> {
-    let webview = app
-        .get_webview(&webview_label(&request.id)?)
-        .ok_or_else(|| "Browser tab is not running.".to_owned())?;
-    let (position, size) = logical_bounds(request.x, request.y, request.width, request.height);
-    configure_browser_webview(&webview, request.native_live_resize)?;
-    set_webview_bounds_if_changed(&app, &webview, position, size)
-}
-
 #[cfg(windows)]
 fn hex_color(value: &str) -> Option<[u8; 3]> {
     let hex = value.strip_prefix('#')?;

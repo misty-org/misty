@@ -1,14 +1,29 @@
-import { Archive, BookOpen, CircleDashed, Copy, GitBranch, ListTodo, Plus, Settings2, Tag, Trash2 } from "lucide-react";
+import { useState } from "react";
 import {
+  Archive,
+  BookOpen,
+  CalendarClock,
+  Copy,
+  Layers,
+  ListTodo,
+  PanelLeftClose,
+  Plus,
+  Settings2,
+  Tag,
+  Trash2,
+} from "lucide-react";
+import {
+  Dialog,
   DropdownMenu,
+  FramedBar,
+  IconButton,
   DropdownMenuContent,
   LetterTile,
   MenuItem,
-  MenuRadioGroup,
-  MenuRadioItem,
-  MenuSeparator,
+  MenuCheckItem,
+  ProfileCardGroup,
+  ProfileCardName,
   MenuTrigger,
-  NavBranch,
   NavList,
   NavRow,
   OverflowFadeText,
@@ -17,13 +32,14 @@ import {
   projectIcons,
   spaceIcons,
 } from "@misty/ui";
+import { useUserStore } from "@/features/account/core";
 import { tasksAPI } from "./tasks_api";
-import { projectAgents } from "./project_ports";
-import { ProjectPresenceMark } from "./ProjectPresence";
+import { projectMemory } from "./project_ports";
+import { useTaskPeople } from "./TaskFace";
 import type { SpaceProject } from "./task_types";
+import type { View } from "./use_tasks_page_state";
 
-
-export type ProjectTool = "branches" | "artifacts" | "memory" | "shared";
+export type ProjectTool = "artifacts";
 
 export type TaskScope =
   | { kind: "mine" }
@@ -34,7 +50,9 @@ export type TaskScope =
   | { kind: "tool"; id: string; tool: ProjectTool };
 
 export function scopeKey(scope: TaskScope) {
-  return scope.kind === "project" || scope.kind === "settings" || scope.kind === "tool" ? scope.id : scope.kind;
+  return scope.kind === "project" || scope.kind === "settings" || scope.kind === "tool"
+    ? scope.id
+    : scope.kind;
 }
 
 type Confirm = (options: {
@@ -51,38 +69,50 @@ const openProjects = createUiMemory<string>({
 export function rememberedProject(spaceId: string, projects: SpaceProject[]): string | undefined {
   const live = projects.filter((project) => !project.archived_at);
   const remembered = openProjects.get(spaceId);
-  return (
-    live.find((project) => project.id === remembered)?.id ??
-    live.find((project) => project.is_default)?.id ??
-    live[0]?.id
-  );
+  return live.find((project) => project.id === remembered)?.id ?? live[0]?.id;
 }
 
-export function TasksRail({
+function openProject(spaceId: string, scope: TaskScope, projects: SpaceProject[]) {
+  const shown = projects.filter((project) => !project.archived_at);
+  const openId = scopeKey(scope);
+  return {
+    shown,
+    openId,
+    project:
+      shown.find((item) => item.id === openId) ??
+      shown.find((item) => item.id === rememberedProject(spaceId, projects)),
+  };
+}
+
+export function ProjectPicker({
   spaceId,
   scope,
   projects,
   onScope,
   onNewProject,
   onConfirm,
+  onHide,
   icons,
-  view,
-  onView,
 }: {
-  view: "tasks" | "backlog";
-  onView(view: "tasks" | "backlog"): void;
   spaceId: string;
   icons: Record<string, string>;
   scope: TaskScope;
   projects: SpaceProject[];
   onScope(scope: TaskScope): void;
-  onNewProject(): void;
+  onNewProject?: () => void;
   onConfirm: Confirm;
+  onHide?: () => void;
 }) {
-  const shown = projects.filter((project) => !project.archived_at);
-  const openId = scopeKey(scope);
-  const project = shown.find((item) => item.id === openId) ?? shown.find((item) => item.id === rememberedProject(spaceId, projects));
-  const Agents = projectAgents.maybe();
+  const { shown, openId, project } = openProject(spaceId, scope, projects);
+  const Memory = projectMemory.maybe();
+  const [memoryOpen, setMemoryOpen] = useState(false);
+  const people = useTaskPeople(spaceId);
+  const me = useUserStore((state) => state.me?.id ?? "");
+  const owner = project
+    ? project.owner_user_id === me
+      ? "you"
+      : people.members.find((member) => member.user_id === project.owner_user_id)?.name
+    : undefined;
   const glyphOf = (item: SpaceProject) => {
     const Glyph = icons[item.id] ? projectIcons[icons[item.id]] : undefined;
     return Glyph ? <Glyph /> : <LetterTile name={item.name} size="glyph" />;
@@ -98,44 +128,130 @@ export function TasksRail({
       notify({ message: `${item.name} archived` });
       if (openId === item.id) onScope({ kind: "home" });
     }, failed("The project couldn't be archived."));
-  const remove = (item: SpaceProject) =>
-    void onConfirm({
+  const remove = async (item: SpaceProject) => {
+    const done = await onConfirm({
       title: `Delete ${item.name}?`,
-      what: "The project, its repository, its tasks, artifacts, memory and agents go for good.",
-      onConfirm: async () => {
-        await tasksAPI.deleteProject(spaceId, item.id);
-        if (openId === item.id) onScope({ kind: "home" });
-      },
+      what: "The project, its tasks, artifacts, memory and agents go for good.",
+      onConfirm: () => tasksAPI.deleteProject(spaceId, item.id),
     });
+    if (done && openId === item.id) onScope({ kind: "home" });
+  };
+  return (
+    <FramedBar
+      start={
+        <DropdownMenu>
+          <MenuTrigger heading label="Pick a project" value={project?.name ?? "Projects"} />
+          <DropdownMenuContent
+            kind="card"
+            side="bottom"
+            align="start"
+            className="max-w-[calc(100vw-var(--spacing)*4)]"
+          >
+            {project ? (
+              <>
+                <ProfileCardName
+                  name={project.name}
+                  line={owner ? `Owned by ${owner}` : undefined}
+                />
+                <ProfileCardGroup>
+                  <MenuItem
+                    icon={Settings2}
+                    label="Preferences"
+                    onSelect={() => onScope({ kind: "settings", id: project.id })}
+                  />
+                  {Memory ? (
+                    <MenuItem icon={BookOpen} label="Memory" onSelect={() => setMemoryOpen(true)} />
+                  ) : null}
+                  <MenuItem
+                    icon={Tag}
+                    label="Labels"
+                    onSelect={() => onScope({ kind: "labels" })}
+                  />
+                  <MenuItem
+                    icon={Copy}
+                    label="Copy key"
+                    onSelect={() => void navigator.clipboard.writeText(project.key)}
+                  />
+                </ProfileCardGroup>
+              </>
+            ) : null}
+            <ProfileCardGroup scroll>
+              {shown.map((item) => (
+                <MenuCheckItem
+                  key={item.id}
+                  checked={item.id === project?.id}
+                  closeOnSelect
+                  onSelect={() => pick(item.id)}
+                  label={item.name}
+                />
+              ))}
+              {onNewProject ? (
+                <MenuItem icon={Plus} label="New project" onSelect={onNewProject} />
+              ) : null}
+            </ProfileCardGroup>
+            {project && project.can_manage ? (
+              <ProfileCardGroup>
+                <MenuItem
+                  icon={Archive}
+                  label="Archive project"
+                  onSelect={() => archive(project)}
+                />
+                <MenuItem
+                  icon={Trash2}
+                  label="Delete project"
+                  danger
+                  onSelect={() => void remove(project)}
+                />
+              </ProfileCardGroup>
+            ) : null}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      }
+    >
+      {onHide ? (
+        <IconButton label="Hide rail" onClick={onHide}>
+          <PanelLeftClose />
+        </IconButton>
+      ) : null}
+      {project && Memory ? (
+        <Dialog open={memoryOpen} onOpenChange={setMemoryOpen}>
+          {memoryOpen ? (
+            <Memory
+              key={project.id}
+              spaceId={spaceId}
+              projectId={project.id}
+              name={project.name}
+              mark={glyphOf(project)}
+            />
+          ) : null}
+        </Dialog>
+      ) : null}
+    </FramedBar>
+  );
+}
+
+export function TasksRail({
+  spaceId,
+  scope,
+  projects,
+  onScope,
+  view,
+  onView,
+}: {
+  view: View;
+  onView(view: View): void;
+  spaceId: string;
+  scope: TaskScope;
+  projects: SpaceProject[];
+  onScope(scope: TaskScope): void;
+}) {
+  const { project } = openProject(spaceId, scope, projects);
   const tool = scope.kind === "tool" ? scope.tool : null;
   return (
-    <nav aria-label="Project" className="grid size-full content-start gap-3 overflow-y-auto px-3 py-4">
-      <DropdownMenu>
-        <MenuTrigger heading label="Pick a project" value={project?.name ?? "Projects"} mark={project ? glyphOf(project) : undefined} />
-        <DropdownMenuContent align="start">
-          <MenuRadioGroup value={project?.id ?? ""} onValueChange={pick}>
-            {shown.map((item) => (
-              <MenuRadioItem key={item.id} value={item.id} label={item.name} />
-            ))}
-          </MenuRadioGroup>
-          <MenuSeparator />
-          <MenuItem icon={Plus} label="New project" onSelect={onNewProject} />
-          {project ? (
-            <>
-              <MenuItem icon={Settings2} label="Project settings" onSelect={() => onScope({ kind: "settings", id: project.id })} />
-              <MenuItem icon={Tag} label="Labels" onSelect={() => onScope({ kind: "labels" })} />
-              <MenuItem icon={Copy} label="Copy key" onSelect={() => void navigator.clipboard.writeText(project.key)} />
-              {project.can_manage && !project.is_default ? (
-                <>
-                  <MenuSeparator />
-                  <MenuItem icon={Archive} label="Archive project" onSelect={() => archive(project)} />
-                  <MenuItem icon={Trash2} label="Delete project" danger onSelect={() => remove(project)} />
-                </>
-              ) : null}
-            </>
-          ) : null}
-        </DropdownMenuContent>
-      </DropdownMenu>
+    <nav
+      aria-label="Project"
+      className="grid size-full content-start gap-3 overflow-y-auto px-3 pt-0 pb-3"
+    >
       {project ? (
         <NavList>
           <NavRow
@@ -148,40 +264,35 @@ export function TasksRail({
             <ListTodo />
             <OverflowFadeText>Tasks</OverflowFadeText>
           </NavRow>
-          <NavBranch>
-            <NavRow
-              nested
-              current={scope.kind === "project" && view === "backlog"}
-              onClick={() => {
-                onView("backlog");
-                onScope({ kind: "project", id: project.id });
-              }}
-            >
-              <CircleDashed />
-              <OverflowFadeText>Backlog</OverflowFadeText>
-            </NavRow>
-          </NavBranch>
-          <NavRow current={tool === "branches"} onClick={() => onScope({ kind: "tool", id: project.id, tool: "branches" })}>
-            <GitBranch />
-            <OverflowFadeText>Branches</OverflowFadeText>
-            <span className="flex-1" />
-            <ProjectPresenceMark projectId={project.id} />
+          <NavRow
+            current={scope.kind === "project" && view === "backlog"}
+            onClick={() => {
+              onView("backlog");
+              onScope({ kind: "project", id: project.id });
+            }}
+          >
+            <Layers />
+            <OverflowFadeText>Backlog</OverflowFadeText>
           </NavRow>
-          <NavRow current={tool === "artifacts"} onClick={() => onScope({ kind: "tool", id: project.id, tool: "artifacts" })}>
+          <NavRow
+            current={scope.kind === "project" && view === "schedule"}
+            onClick={() => {
+              onView("schedule");
+              onScope({ kind: "project", id: project.id });
+            }}
+          >
+            <CalendarClock />
+            <OverflowFadeText>Schedule</OverflowFadeText>
+          </NavRow>
+          <NavRow
+            current={tool === "artifacts"}
+            onClick={() => onScope({ kind: "tool", id: project.id, tool: "artifacts" })}
+          >
             <spaceIcons.artifacts />
             <OverflowFadeText>Artifacts</OverflowFadeText>
           </NavRow>
-          <NavRow current={tool === "memory"} onClick={() => onScope({ kind: "tool", id: project.id, tool: "memory" })}>
-            <BookOpen />
-            <OverflowFadeText>Memory</OverflowFadeText>
-          </NavRow>
-          <NavRow current={tool === "shared"} onClick={() => onScope({ kind: "tool", id: project.id, tool: "shared" })}>
-            <spaceIcons.chat />
-            <OverflowFadeText>Shared chats</OverflowFadeText>
-          </NavRow>
         </NavList>
       ) : null}
-      {project && Agents ? <Agents spaceId={spaceId} projectId={project.id} /> : null}
     </nav>
   );
 }

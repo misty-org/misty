@@ -123,10 +123,3 @@ export function noticeTitle(agentName: string, kind: RunNoticeKind): string {
   if (kind === "needs-you") return `${name} needs you`;
   return `${name} finished`;
 }
-
-export function noticeRoute(agentId: string, conversationId: string): string {
-  const query = new URLSearchParams();
-  if (agentId) query.set("agent", agentId);
-  query.set("conversation", conversationId);
-  return `/agents?${query.toString()}`;
-}

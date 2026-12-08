@@ -3,11 +3,9 @@ import { Button, notify } from "@misty/ui";
 import type { AgentProfileInput } from "@/shared/schemas";
 import { blocksAgent, useEngineReadiness } from "@/features/agents/engines/engine_readiness";
 import { mistyEngine } from "@/features/agents/engines/engines_api";
-import { openAgentsHub } from "@/features/agents/hub/agents_hub_store";
-import { requestOpenExplore } from "@/shared/lib/open_explore";
+import { useChatDialog } from "@/features/agents/context-panel/side_panel_store";
 import {
   computerKit,
-  kitItemName,
   kitOf,
   missingKitLine,
   useComputerKit,
@@ -19,18 +17,8 @@ import { installKit } from "./install_kit";
 
 type ReadyAgent = Pick<AgentProfileInput, "engine" | KitKind>;
 
-const exploreTabs: Partial<Record<KitKind, string>> = {
-  skills: "skills",
-  plugins: "plugins",
-  mcp_servers: "mcps",
-};
-
 function openWhatsLeft(left: MissingKitItem[]) {
-  const first = left[0];
-  if (!first) return;
-  const tab = exploreTabs[first.kind];
-  if (tab) requestOpenExplore(tab, undefined, kitItemName(first.kind, first.id, null));
-  else openAgentsHub("connections");
+  if (left.length) useChatDialog.getState().show({ kind: "connectors" });
 }
 
 export async function getReady(missing: MissingKitItem[], engine: string) {
@@ -40,7 +28,7 @@ export async function getReady(missing: MissingKitItem[], engine: string) {
   const done = [
     outcome.installed.length ? `Installed ${outcome.installed.join(", ")}.` : "",
     outcome.signIns.length ? `Sign in to ${outcome.signIns.join(", ")} in your browser.` : "",
-    outcome.left.length ? "The rest needs you, in the page that opened." : "",
+    outcome.left.length ? "The rest needs you, in this agent's connectors." : "",
   ]
     .filter(Boolean)
     .join(" ");

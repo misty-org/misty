@@ -8,13 +8,9 @@ import {
   IconButton,
   InlineLink,
   Portal,
-  Skeleton,
-  SkeletonControl,
   Text,
-  trailingControls,
   type NoticeAction,
   type SectionHeadingAction,
-  type SkeletonTrailing,
   useNotice,
 } from "@misty/ui";
 import { X } from "lucide-react";
@@ -31,7 +27,7 @@ import {
   type ReactNode,
 } from "react";
 import { useSettingReset } from "@/features/settings/device-preferences/SettingScope";
-import { type DesktopSettingsNavGroup, SettingsNavigation } from "./SettingsNavigation";
+import { type DesktopSettingsNavEntry, SettingsNavigation } from "./SettingsNavigation";
 export const SettingsControlLabelContext = createContext<string | undefined>(undefined);
 const SettingsBarSlotContext = createContext<HTMLElement | null | undefined>(undefined);
 const SectionActionContext = createContext<((action?: SectionHeadingAction) => void) | null>(null);
@@ -39,7 +35,7 @@ export function DesktopSettingsFrame<Id extends string>(props: DesktopSettingsFr
   const overlay = props.presentation === "overlay";
   const [barSlot, setBarSlot] = useState<HTMLElement | null>(null);
   const navigation = Boolean(
-    props.groups.length ||
+    props.items.length ||
     props.navigationHeader ||
     props.navigationOverride ||
     props.navigationFooter,
@@ -48,7 +44,7 @@ export function DesktopSettingsFrame<Id extends string>(props: DesktopSettingsFr
     <Text bare as="div" tone="muted" className="flex min-h-0 flex-1 flex-col pt-1.5 pb-3">
       {props.navigationOverride ?? (
         <SettingsNavigation
-          groups={props.groups}
+          items={props.items}
           activeId={props.activeId}
           label={props.navigationLabel}
           onSelect={props.onSelect}
@@ -261,51 +257,6 @@ export function DesktopSettingsRow(props: {
     </SettingsRow>
   );
 }
-const settingsSkeletonWidths = ["w-32", "w-40", "w-28", "w-36"];
-
-export function DesktopSettingsRowSkeleton(props: {
-  label: string;
-  rows?: number;
-  description?: boolean;
-  control?: SkeletonTrailing;
-}) {
-  const ends = trailingControls(props.control);
-  return (
-    <>
-      {Array.from({ length: props.rows ?? 1 }, (_, index) => (
-        <div
-          key={index}
-          data-setting-label=""
-          role={index === 0 ? "status" : undefined}
-          aria-label={index === 0 ? props.label : undefined}
-          aria-busy={index === 0 || undefined}
-          className="grid min-h-10 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 rounded-lg py-1.5 pr-2 pl-3"
-        >
-          <div className="grid min-w-0 gap-1">
-            <div className="flex h-5 items-center">
-              <Skeleton
-                className={cn(
-                  "h-3.5",
-                  settingsSkeletonWidths[index % settingsSkeletonWidths.length],
-                )}
-              />
-            </div>
-            {props.description ? (
-              <div className="flex h-5 items-center">
-                <Skeleton className="h-3 w-2/3" />
-              </div>
-            ) : null}
-          </div>
-          <div className="flex items-center justify-end gap-2">
-            {ends.map((control, end) => (
-              <SkeletonControl key={end} kind={control.kind} className={control.className} />
-            ))}
-          </div>
-        </div>
-      ))}
-    </>
-  );
-}
 
 function textOf(node: ReactNode): string {
   if (typeof node === "string" || typeof node === "number") return String(node);
@@ -333,7 +284,7 @@ interface DesktopSettingsFrameProps<Id extends string> {
   activeId: Id;
   ariaLabel: string;
   children: ReactNode;
-  groups: readonly DesktopSettingsNavGroup<Id>[];
+  items: readonly DesktopSettingsNavEntry<Id>[];
   navigationLabel: string;
   onClose?: () => void;
   saveBar?: ReactNode;

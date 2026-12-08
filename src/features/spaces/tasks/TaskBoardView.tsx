@@ -58,7 +58,7 @@ export function TaskBoardView({
   return (
     <TaskBoard
       label={label}
-      className="min-h-0 flex-1 px-4 py-4"
+      className="min-h-0 flex-1 px-4 pt-4 pb-1.5"
       onMove={movable ? (cardId, column, before) => onMove(cardId, column, before) : undefined}
       sortedBy={sortedBy}
     >

@@ -1554,7 +1554,7 @@ async fn start_on_thread(
     let input = match prompt_text {
         Some(text) => {
             let mut input = vec![json!({ "type": "text", "text": text })];
-            input.extend(skill_inputs(&text, &req.workspace));
+            input.extend(skill_inputs(text, &req.workspace));
             input
         }
         None => turn_input(req),

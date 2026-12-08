@@ -1,14 +1,4 @@
-import {
-  Keyboard,
-  Moon,
-  PanelLeft,
-  PanelRight,
-  Plus,
-  Search,
-  SquarePen,
-  Sun,
-  ZoomIn,
-} from "lucide-react";
+import { Keyboard, Moon, PanelLeft, PanelRight, Plus, Search, Sun, ZoomIn } from "lucide-react";
 import { useSidebarCollapsedStore } from "@/app/shell";
 import { useMistyPanelStore } from "@/features/agents";
 import { openSettings, useAppThemeStore, useSettingsStore } from "@/features/settings";
@@ -16,7 +6,7 @@ import { appZoomDefault, setAppZoom, useAppZoomValue } from "@/shared/hooks/use_
 import { Button, IconButton, Tooltip } from "@misty/ui";
 import { useBottomBarOpen as useOpen } from "./bottom_bar_open_context";
 import { useSearchDialog } from "./search/search_store";
-import { openNewChat, openNewTab } from "./space_navigation";
+import { openNewTab } from "./space_navigation";
 
 export function ZoomLevel() {
   const zoom = useAppZoomValue();
@@ -34,15 +24,6 @@ export function ShortcutsButton() {
   return (
     <IconButton label="Shortcuts" onClick={() => openSettings("shortcuts")}>
       <Keyboard />
-    </IconButton>
-  );
-}
-
-export function NewChatButton() {
-  const open = useOpen();
-  return (
-    <IconButton label="New chat" onClick={() => openNewChat(open)}>
-      <SquarePen />
     </IconButton>
   );
 }

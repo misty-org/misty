@@ -7,6 +7,7 @@ describe("Space gallery", () => {
       "s1",
       {
         id: "c1",
+        kind: "text",
         space_id: "s1",
         title: "",
         created_by_user_id: "me",

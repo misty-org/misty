@@ -8,9 +8,8 @@ import type { SpaceInvitationPreview } from "@/features/spaces/api/dto/entities"
 import {
   Button,
   ErrorState,
+  PaneLoading,
   PlaceholderIcon,
-  Skeleton,
-  SkeletonControl,
   Surface,
   Text,
   useNotice,
@@ -72,7 +71,7 @@ export function SpaceInvitationRedemption() {
     <Surface tone="page" className="grid h-full place-items-center p-6">
       <div className="w-full max-w-md text-center">
         {loading ? (
-          <InvitationSkeleton signedIn={Boolean(user)} />
+          <PaneLoading label="Loading invitation" inline />
         ) : preview ? (
           <>
             <PlaceholderIcon icon={Users} className="mx-auto" />
@@ -116,29 +115,3 @@ export function SpaceInvitationRedemption() {
   );
 }
 
-function InvitationSkeleton({ signedIn }: { signedIn: boolean }) {
-  return (
-    <div role="status" aria-label="Loading invitation" aria-busy="true">
-      <Skeleton className="mx-auto size-8 rounded-lg" />
-      <div className="mt-4 flex h-7 items-center justify-center">
-        <Skeleton className="h-5 w-48" />
-      </div>
-      <div className="mt-2 grid justify-items-center">
-        <div className="flex h-5 w-full items-center justify-center">
-          <Skeleton className="h-3.5 w-11/12" />
-        </div>
-        <div className="flex h-5 w-full items-center justify-center">
-          <Skeleton className="h-3.5 w-1/2" />
-        </div>
-      </div>
-      <div className="mt-5 grid gap-2">
-        <SkeletonControl kind="button" className="w-full" />
-        {signedIn ? (
-          <div className="flex h-4 items-center justify-center">
-            <Skeleton className="h-3 w-40" />
-          </div>
-        ) : null}
-      </div>
-    </div>
-  );
-}

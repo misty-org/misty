@@ -7,11 +7,7 @@ use std::{
     sync::{LazyLock, Mutex},
 };
 
-pub use disk::{
-    agent_delete_on, allow_agent_delete, allow_agent_delete_async, disk_access, disk_granted,
-    ensure_disk_grant, ensure_disk_grant_async, restore_disk_grant, revoke_disk_grant,
-    stop_agent_delete, DiskAccess,
-};
+pub use disk::{agent_delete_on, allow_agent_delete, allow_agent_delete_async, stop_agent_delete};
 use downloads::restore_downloads_grant;
 pub use downloads::{
     downloads_granted, ensure_downloads_folder, ensure_downloads_folder_async,
@@ -99,7 +95,6 @@ pub async fn ensure_async(app: &AppHandle, permission: Permission) -> bool {
 
 pub fn restore(app: &AppHandle) {
     restore_downloads_grant(app);
-    restore_disk_grant(app);
 }
 
 pub(crate) fn ask(app: &AppHandle, prompt: &Prompt) -> bool {

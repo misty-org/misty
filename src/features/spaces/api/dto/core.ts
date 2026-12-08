@@ -8,7 +8,6 @@ export type * from "./conversation_types";
 
 export interface Space {
   id: string;
-  is_default: boolean;
   security_domain_id?: string;
   owner_user_id: string;
   name: string;

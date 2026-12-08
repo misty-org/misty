@@ -8,14 +8,10 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useEffect, useRef, useState, type KeyboardEvent, type RefObject } from "react";
-import { SkeletonList, SuggestionItem, SuggestionList, Text } from "@misty/ui";
+import { PaneLoading, SuggestionItem, SuggestionList, Text } from "@misty/ui";
 import { mistyEngine } from "@/features/agents/engines/engines_api";
 import { commandIcon } from "@/features/agents/conversations/composer/commands/command_icons";
-import {
-  catalogFor,
-  mistyCommandsFor,
-} from "@/features/agents/conversations/composer/commands/engine_commands";
-import { engineConceptsFor } from "@/features/agents/engines/engine_concepts";
+import { catalogFor } from "@/features/agents/conversations/composer/commands/engine_commands";
 import { matchMentionEntries, mentionIndex, prefetchMentionIndex } from "./mention_files";
 import { matchPrompts, promptsFor } from "@/features/engine-config/prompts";
 import { applyTrigger, filterItems, mentionOf, triggerAt, type Trigger } from "./composer_triggers";
@@ -91,33 +87,18 @@ async function suggestionsFor(
   }
   const catalog = outside ? await catalogFor(engine, folder) : { commands: [], skills: [] };
   if (trigger.kind === "command") {
-    const engineNames = new Set(catalog.commands.map((item) => item.name.toLowerCase()));
-    const own = mistyCommandsFor(engine, engineNames, await engineConceptsFor(engine));
-    const ownNames = new Set(own.map((item) => item.name));
-    const ownCommands: Suggestion[] = own.map((item) => ({
-      key: `misty:${item.name}`,
+    const engineCommands: Suggestion[] = catalog.commands.map((item) => ({
+      key: `command:${item.source}:${item.name}`,
       name: item.name,
       description: item.description,
-      insert: `/${item.name}${item.hint ? " " : ""}`,
-      hint: item.hint,
+      insert: item.insert,
+      hint: item.argumentHint,
       icon: "command",
-      origin: "builtin",
-      source: "Misty",
+      origin: item.source,
+      source: sourceLabel[item.source],
     }));
-    const engineCommands: Suggestion[] = catalog.commands
-      .filter((item) => !ownNames.has(item.name.toLowerCase()))
-      .map((item) => ({
-        key: `command:${item.source}:${item.name}`,
-        name: item.name,
-        description: item.description,
-        insert: item.insert,
-        hint: item.argumentHint,
-        icon: "command",
-        origin: item.source,
-        source: sourceLabel[item.source],
-      }));
     return filterItems(
-      [...(outside ? [browserCommand, computerCommand] : []), ...ownCommands, ...engineCommands],
+      [...(outside ? [browserCommand, computerCommand] : []), ...engineCommands],
       trigger.query,
     );
   }
@@ -266,14 +247,7 @@ export function useComposerSuggestions(input: {
       }
     >
       {items === undefined ? (
-        <SkeletonList
-          label="Finding matches"
-          rows={3}
-          lines={1}
-          leading="icon"
-          rowClassName="gap-2 px-2"
-          className="gap-0 p-1"
-        />
+        <PaneLoading label="Finding matches" inline />
       ) : items.length ? (
         items.map((item, index) => (
           <SuggestionItem

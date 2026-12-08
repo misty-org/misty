@@ -10,7 +10,7 @@ import {
   Text,
   Tooltip,
 } from "@misty/ui";
-import { preferredDefaultSpace, spaceNavigationName } from "@/features/spaces/routes/default_space";
+import { spaceNavigationName } from "@/features/spaces/routes/space_lifecycle";
 import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
 import { SpaceAvatar } from "@/features/spaces/components/SpaceAvatar";
 import { useWindowSpace } from "./use_window_space";
@@ -19,8 +19,6 @@ export function SpaceBarMenu() {
   const space = useWindowSpace();
   const spaces = useSpacesStore((state) => state.spaces);
   if (!space) return null;
-  const personal = preferredDefaultSpace(spaces);
-  const ordered = personal ? [personal, ...spaces.filter((item) => item !== personal)] : spaces;
   const avatar = (item: typeof space) => (
     <SpaceAvatar space={item} className="size-5 rounded-sm" fallbackClassName="text-micro" />
   );
@@ -28,7 +26,7 @@ export function SpaceBarMenu() {
     <DropdownMenu>
       <MenuTrigger label="Switch Space" value={spaceNavigationName(space)} icon={avatar(space)} />
       <DropdownMenuContent side="top" align="start">
-        {ordered.map((item) => (
+        {spaces.map((item) => (
           <MenuCheckItem
             key={item.id}
             checked={item.id === space.id}
@@ -36,7 +34,7 @@ export function SpaceBarMenu() {
             icon={avatar(item)}
             label={spaceNavigationName(item)}
             onSelect={() => {
-              if (item.id !== space.id) switchSpaceWindow(item.id, item.id === personal?.id);
+              if (item.id !== space.id) switchSpaceWindow(item.id);
             }}
           />
         ))}

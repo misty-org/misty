@@ -106,11 +106,3 @@ export type CollaborationEvent =
   | { type: "question.requested" | "question.answered"; questionSet: AgentQuestionSet }
   | { type: "plan.proposed" | "plan.updated"; plan: AgentPlan }
   | { type: "checklist.updated"; checklist: AgentChecklist };
-
-export const collaborationEventTypes = new Set([
-  "question.requested",
-  "question.answered",
-  "plan.proposed",
-  "plan.updated",
-  "checklist.updated",
-]);

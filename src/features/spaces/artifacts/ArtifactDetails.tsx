@@ -189,29 +189,37 @@ export function ArtifactDetails(props: {
       "That version couldn't be restored.",
     );
 
-  const removeVersion = (version: ArtifactVersion) =>
-    void confirm({
+  const removeVersion = async (version: ArtifactVersion) => {
+    const got: { updated?: Awaited<ReturnType<typeof artifactsAPI.get>> } = {};
+    const done = await confirm({
       title: `Delete version ${version.version}?`,
       what: "This version of the artifact is deleted for everyone. This can't be undone.",
       onConfirm: async () => {
         await artifactsAPI.removeVersion(spaceId, artifact.id, version.version);
-        if (shown === version.version) setShown(artifact.current_version);
-        announceArtifact(await artifactsAPI.get(spaceId, artifact.id));
-        reload();
+        got.updated = await artifactsAPI.get(spaceId, artifact.id);
       },
     });
+    if (!done) return;
+    if (shown === version.version) setShown(artifact.current_version);
+    if (got.updated) announceArtifact(got.updated);
+    reload();
+  };
 
-  const clearHistory = () =>
-    void confirm({
+  const clearHistory = async () => {
+    const got: { cleared?: Awaited<ReturnType<typeof artifactsAPI.clearHistory>> } = {};
+    const done = await confirm({
       title: "Clear this artifact's history?",
       what: "Every version but the current one is deleted for everyone. This can't be undone.",
       confirmLabel: "Clear history",
       onConfirm: async () => {
-        announceArtifact(await artifactsAPI.clearHistory(spaceId, artifact.id));
-        setShown(artifact.current_version);
-        reload();
+        got.cleared = await artifactsAPI.clearHistory(spaceId, artifact.id);
       },
     });
+    if (!done) return;
+    if (got.cleared) announceArtifact(got.cleared);
+    setShown(artifact.current_version);
+    reload();
+  };
 
   const remove = () =>
     void confirm({
@@ -243,7 +251,7 @@ export function ArtifactDetails(props: {
             label: "Clear history",
             priority: 1,
             disabled: busy || artifact.version_count < 2,
-            onSelect: clearHistory,
+            onSelect: () => void clearHistory(),
           },
           {
             id: "delete",
@@ -311,7 +319,7 @@ export function ArtifactDetails(props: {
                                 icon={Trash2}
                                 label="Delete"
                                 danger
-                                onSelect={() => removeVersion(version)}
+                                onSelect={() => void removeVersion(version)}
                               />
                             </>
                           ) : null}

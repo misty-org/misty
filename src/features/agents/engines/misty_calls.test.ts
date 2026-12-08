@@ -12,12 +12,7 @@ vi.mock("./engine_run", () => ({
   }),
 }));
 
-import {
-  extractOnEngine,
-  followUpOnEngine,
-  objectIn,
-  screenModelOnEngine,
-} from "./misty_calls";
+import { extractOnEngine, objectIn, screenModelOnEngine } from "./misty_calls";
 
 const answer = (text: string, error?: string) => {
   engine.reply = { text, error };
@@ -59,19 +54,6 @@ describe("Misty's one-off jobs on the default engine", () => {
     await expect(
       extractOnEngine({ instruction: "price", schema: {}, url: "u", title: "t", markdown: "" }),
     ).rejects.toThrow("couldn't be read into data");
-  });
-
-  it("routes a message sent mid-task, steering when unsure", async () => {
-    answer('{"route":"queue"}');
-    expect(await followUpOnEngine({ conversation: [], new_message: "also do X" })).toEqual({
-      route: "queue",
-    });
-    answer('{"route":"stop"}');
-    expect((await followUpOnEngine({ conversation: [], new_message: "stop" })).route).toBe("stop");
-    answer("not sure");
-    expect((await followUpOnEngine({ conversation: [], new_message: "hmm" })).route).toBe("steer");
-    answer("", "failed");
-    expect((await followUpOnEngine({ conversation: [], new_message: "hmm" })).route).toBe("steer");
   });
 
   it("answers a screen model's chat with the screenshots attached", async () => {

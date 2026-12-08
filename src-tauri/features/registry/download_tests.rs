@@ -110,5 +110,5 @@ async fn an_archive_is_unpacked_and_a_broken_one_is_refused() {
     let broken = dir.path().join("broken.tar");
     std::fs::write(&broken, b"this is not an archive at all").unwrap();
     assert!(unpack(&broken, &into).await.is_err());
-    assert!(system_tar().is_absolute() || system_tar() == PathBuf::from("tar"));
+    assert!(system_tar().is_absolute() || system_tar() == std::path::Path::new("tar"));
 }

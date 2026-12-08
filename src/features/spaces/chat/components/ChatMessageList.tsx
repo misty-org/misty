@@ -1,5 +1,4 @@
 import { useLayoutEffect, useMemo, useRef, type FormEvent, type ReactNode } from "react";
-import { Hash, Lock } from "lucide-react";
 import { ChannelDivider, ChannelWelcome, cn, composerScrollClass } from "@misty/ui";
 import { SystemErrorNotice } from "@/shared/platform/system_errors";
 import type { SpaceMessage } from "@/features/spaces/api/dto/entities";
@@ -10,7 +9,6 @@ import {
   useMemberAvatarUrls,
   useMemberOutlines,
 } from "./ChatDisplay";
-import { DirectMessageIntro } from "./DirectMessageIntro";
 import { ChatStarters } from "./ChatStarters";
 import { ChatMessagesLoading } from "./ChatMessagesLoading";
 import { MessageRow } from "./ChatMessageRow";
@@ -39,7 +37,7 @@ export function ChatMessageList(props: SpaceChatMessagesProps) {
   const agentsHere = useAgentsInChannel(props.spaceId, props.messages);
   const atStart = !props.hasOlderMessages || !props.messages.length;
   const quiet =
-    !props.messages.length && !props.loading && Boolean(props.welcome || props.directRecipient);
+    !props.messages.length && !props.loading && Boolean(props.welcome);
   const stream: ReactNode[] = [];
   for (const { message, compact, dateLabel } of rows) {
     const unread = message.id === props.firstUnreadId;
@@ -98,16 +96,11 @@ export function ChatMessageList(props: SpaceChatMessagesProps) {
           <>
             {!atStart ? null : props.welcome ? (
               <div className="px-4">{props.welcome}</div>
-            ) : props.directRecipient ? (
-              <div className="px-4">
-                <DirectMessageIntro spaceId={props.spaceId} recipient={props.directRecipient} />
-              </div>
             ) : props.channel ? (
               <div className="px-4">
                 <ChannelWelcome
-                  icon={props.channel.private ? Lock : Hash}
                   title={`Welcome to #${props.channel.name}`}
-                  line={`This is the start of #${props.channel.name}.`}
+                  line="This is the start of the conversation."
                 />
               </div>
             ) : !props.messages.length ? (

@@ -4,7 +4,7 @@ import { useUserStore } from "@/features/account/core";
 import { invoke } from "@/native/invoke";
 import { agentAccountId } from "@/features/agents/personal/agent_account";
 
-export type ChatFolderKind = "branch" | "scratch" | "none";
+export type ChatFolderKind = "chat" | "none";
 
 export interface ChatFolder {
   path: string;

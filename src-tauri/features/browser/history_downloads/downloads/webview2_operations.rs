@@ -2,9 +2,8 @@ use std::{cell::RefCell, collections::HashMap, path::Path};
 
 use tauri::Webview;
 use webview2_com::Microsoft::Web::WebView2::Win32::{
-    ICoreWebView2DownloadOperation, ICoreWebView2_4, COREWEBVIEW2_DOWNLOAD_INTERRUPT_REASON,
-    COREWEBVIEW2_DOWNLOAD_INTERRUPT_REASON_USER_PAUSED, COREWEBVIEW2_DOWNLOAD_STATE,
-    COREWEBVIEW2_DOWNLOAD_STATE_IN_PROGRESS, COREWEBVIEW2_DOWNLOAD_STATE_INTERRUPTED,
+    ICoreWebView2DownloadOperation, ICoreWebView2_4, COREWEBVIEW2_DOWNLOAD_STATE,
+    COREWEBVIEW2_DOWNLOAD_STATE_IN_PROGRESS,
 };
 use webview2_com::{
     BytesReceivedChangedEventHandler, DownloadStartingEventHandler, StateChangedEventHandler,
@@ -100,15 +99,9 @@ fn watch(operation: &ICoreWebView2DownloadOperation) {
             return Ok(());
         };
         let mut state = COREWEBVIEW2_DOWNLOAD_STATE::default();
-        let mut reason = COREWEBVIEW2_DOWNLOAD_INTERRUPT_REASON::default();
         // SAFETY: as above.
-        unsafe {
-            operation.State(&mut state)?;
-            operation.InterruptReason(&mut reason)?;
-        }
-        let paused = state == COREWEBVIEW2_DOWNLOAD_STATE_INTERRUPTED
-            && reason == COREWEBVIEW2_DOWNLOAD_INTERRUPT_REASON_USER_PAUSED;
-        if state != COREWEBVIEW2_DOWNLOAD_STATE_IN_PROGRESS && !paused {
+        unsafe { operation.State(&mut state)? };
+        if state != COREWEBVIEW2_DOWNLOAD_STATE_IN_PROGRESS {
             OPERATIONS.with(|operations| {
                 operations
                     .borrow_mut()
@@ -123,35 +116,4 @@ fn watch(operation: &ICoreWebView2DownloadOperation) {
         let _ = operation.add_BytesReceivedChanged(&bytes, &mut token);
         let _ = operation.add_StateChanged(&state, &mut token);
     }
-}
-
-fn operation(id: &str) -> Result<ICoreWebView2DownloadOperation, String> {
-    OPERATIONS
-        .with(|operations| operations.borrow().get(id).cloned())
-        .ok_or_else(|| "This download has already ended.".to_owned())
-}
-
-pub(crate) fn pause(id: &str) -> Result<(), String> {
-    // SAFETY: called on the UI thread that owns the operation.
-    unsafe { operation(id)?.Pause() }.map_err(|error| error.to_string())
-}
-
-pub(crate) fn resume(id: &str) -> Result<(), String> {
-    let operation = operation(id)?;
-    let mut can = BOOL(0);
-    // SAFETY: as above.
-    unsafe { operation.CanResume(&mut can) }.map_err(|error| error.to_string())?;
-    if !can.as_bool() {
-        return Err("This download can't carry on. Start it again.".to_owned());
-    }
-    // SAFETY: as above.
-    unsafe { operation.Resume() }.map_err(|error| error.to_string())
-}
-
-pub(crate) fn stop(id: &str, _paused: bool) -> Result<(), String> {
-    let operation = operation(id)?;
-    // SAFETY: as above.
-    unsafe { operation.Cancel() }.map_err(|error| error.to_string())?;
-    OPERATIONS.with(|operations| operations.borrow_mut().remove(id));
-    Ok(())
 }

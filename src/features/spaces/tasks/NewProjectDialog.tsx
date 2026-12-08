@@ -7,21 +7,27 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  Field,
+  FieldError,
   Input,
+  notify,
+  SettingsRow,
+  SettingsSection,
 } from "@misty/ui";
+import { startMemory } from "@/features/agents";
+import { addGettingStarted } from "./getting_started";
 import { tasksAPI } from "./tasks_api";
 import type { SpaceProject } from "./task_types";
 
-const errorOf = (cause: unknown, fallback: string) =>
-  cause instanceof Error ? cause.message : typeof cause === "string" ? cause : fallback;
-
 export function NewProjectDialog({
   spaceId,
+  guided,
+  me,
   onClose,
   onCreated,
 }: {
   spaceId: string;
+  guided: boolean;
+  me?: string;
   onClose(): void;
   onCreated(project: SpaceProject): void;
 }) {
@@ -34,38 +40,61 @@ export function NewProjectDialog({
     if (!ready || busy) return;
     setBusy(true);
     setError("");
+    let project: SpaceProject;
     try {
-      const made = await tasksAPI.createProject(spaceId, { name: name.trim() });
-      onCreated(made);
-      onClose();
+      project = await tasksAPI.createProject(spaceId, { name: name.trim() });
     } catch (cause) {
-      setError(errorOf(cause, "The project couldn't be made. Try again."));
-    } finally {
+      setError(
+        cause instanceof Error && cause.message
+          ? cause.message
+          : "The project couldn't be made. Try again.",
+      );
       setBusy(false);
+      return;
     }
+    void startMemory({ projectId: project.id });
+    setBusy(false);
+    onClose();
+    onCreated(project);
+    if (guided)
+      void addGettingStarted(spaceId, project.id, { assignee: me }).catch(() =>
+        notify({ message: "The getting-started tasks couldn't be added.", tone: "error" }),
+      );
+  };
+
+  const leave = () => {
+    if (!busy) onClose();
   };
 
   return (
-    <Dialog open onOpenChange={(open) => (open ? undefined : onClose())}>
-      <DialogContent size="sm">
+    <Dialog open onOpenChange={(open) => (open ? undefined : leave())}>
+      <DialogContent>
         <DialogHeader>
           <DialogTitle>New project</DialogTitle>
         </DialogHeader>
-        <DialogBody className="flex flex-col gap-4">
-          <Field label="Name" error={error || undefined}>
-            <Input
-              autoFocus
-              value={name}
-              maxLength={80}
-              onChange={(event) => setName(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === "Enter") void create();
-              }}
-            />
-          </Field>
+        <DialogBody className="flex flex-col gap-2">
+          <SettingsSection>
+            <SettingsRow label="Name">
+              <Input
+                className="w-56"
+                value={name}
+                maxLength={80}
+                autoFocus
+                disabled={busy}
+                onChange={(event) => {
+                  setName(event.target.value);
+                  setError("");
+                }}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") void create();
+                }}
+              />
+            </SettingsRow>
+          </SettingsSection>
+          {error ? <FieldError message={error} /> : null}
         </DialogBody>
         <DialogFooter>
-          <Button variant="quiet" onClick={onClose}>
+          <Button variant="quiet" disabled={busy} onClick={leave}>
             Cancel
           </Button>
           <Button variant="primary" disabled={!ready || busy} onClick={() => void create()}>

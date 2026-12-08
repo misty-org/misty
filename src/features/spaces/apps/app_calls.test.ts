@@ -46,9 +46,9 @@ beforeEach(() => {
   mocks.conversations.mockReset();
   mocks.conversations.mockResolvedValue({
     conversations: [
-      { id: "general", title: "General", voice: false },
-      { id: "lounge", title: "Lounge", voice: true },
-      { id: "stage", title: "Stage", voice: true },
+      { id: "general", title: "General", kind: "text" },
+      { id: "lounge", title: "Lounge", kind: "voice" },
+      { id: "stage", title: "Stage", kind: "voice" },
     ],
   });
   mocks.watch.mockReset();

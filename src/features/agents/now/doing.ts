@@ -1,8 +1,10 @@
 import type { MistyActivityEntry } from "@/features/agents/conversations/state/activity";
 
 const toolWords: [prefix: string, words: string, code: string][] = [
-  ["artifacts_save", "Saving an artifact", "files"],
-  ["mcp__misty__artifacts_save", "Saving an artifact", "files"],
+  ["artifacts_save", "Uploading an artifact", "files"],
+  ["mcp__misty__artifacts_save", "Uploading an artifact", "files"],
+  ["artifacts_open", "Opening an artifact", "files"],
+  ["mcp__misty__artifacts_open", "Opening an artifact", "files"],
   ["file.create", "Saving a file", "files"],
   ["file_create", "Saving a file", "files"],
   ["mcp__misty__file_create", "Saving a file", "files"],

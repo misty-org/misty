@@ -2,7 +2,7 @@ import { create } from "zustand";
 import { useSpaceWindowStore } from "@/features/app-windows";
 import type { AgentProfile } from "@/shared/schemas";
 import { useSettingsStore } from "@/features/settings";
-import { listPersonalAgents, newEngineAgents, personalAgentsAPI } from "./personal_agents_api";
+import { listPersonalAgents, personalAgentsAPI } from "./personal_agents_api";
 import { refreshSpaceAgents } from "./space_agent_sync";
 import { agentAccountId } from "./agent_account";
 
@@ -25,12 +25,6 @@ function keepIfSame(previous: AgentProfile[], next: AgentProfile[]): AgentProfil
     : next;
 }
 
-function starterOf(fresh: AgentProfile[]): AgentProfile | undefined {
-  const document = useSettingsStore.getState().settings?.document as
-    Record<string, Record<string, unknown> | undefined> | undefined;
-  const saved = document?.agent?.default_engine;
-  return fresh.find((agent) => agent.engine === saved) ?? fresh[0];
-}
 export const usePersonalAgentsStore = create<PersonalAgentsState>((set, get) => ({
   accountId: "",
   agents: [],
@@ -53,11 +47,6 @@ export const usePersonalAgentsStore = create<PersonalAgentsState>((set, get) => 
       const { agents } = await personalAgentsAPI.list(showSaved);
       if (revision === request && get().accountId === accountId) {
         set({ agents: keepIfSame(get().agents, agents), loading: false, error: "" });
-        const fresh = newEngineAgents;
-        if (!get().selected.global && fresh.length) {
-          const starter = starterOf(fresh);
-          if (starter) set({ selected: { global: starter.id } });
-        }
       }
     } catch (error) {
       if (revision === request && get().accountId === accountId)
@@ -69,15 +58,10 @@ export const usePersonalAgentsStore = create<PersonalAgentsState>((set, get) => 
   },
 }));
 useSpaceWindowStore.subscribe((state, previous) => {
-  if (
-    state.personalSpaceOwner === previous.personalSpaceOwner &&
-    state.personalSpaceId === previous.personalSpaceId
-  )
-    return;
+  if (state.identity.spaceId === previous.identity.spaceId) return;
   const { accountId, agents, load } = usePersonalAgentsStore.getState();
-  if (!accountId || state.personalSpaceOwner !== accountId) return;
-  if (agents.some((agent) => !agent.space_id || (!agent.revision && !agent.system_managed)))
-    void load(accountId);
+  if (!accountId || !state.identity.spaceId) return;
+  if (agents.some((agent) => !agent.revision && !agent.system_managed)) void load(accountId);
 });
 
 if (typeof window !== "undefined")
@@ -111,14 +95,6 @@ export function defaultAgentOf(all: readonly AgentProfile[]): AgentProfile | und
     agents.find((a) => engine && a.engine === engine && a.enabled) ??
     agents.find((a) => a.engine && a.engine !== "misty" && a.enabled && !a.system_managed) ??
     agents.find((a) => a.system_managed)
-  );
-}
-
-export function selectedPersonalAgent(_spaceId: string) {
-  const state = usePersonalAgentsStore.getState();
-  return (
-    state.agents.find((a) => a.id === state.selected.global && a.enabled && !a.system_managed) ??
-    defaultAgentOf(state.agents)
   );
 }
 

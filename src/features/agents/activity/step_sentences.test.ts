@@ -75,13 +75,9 @@ describe("step sentences", () => {
     expect(steps[2]!.failed).toBe(true);
   });
 
-  it("hides housekeeping unless asked, and counts it", () => {
+  it("hides housekeeping", () => {
     const steps = [step("Bash"), step("BashOutput"), step("mcp__misty__agent_wait")];
     expect(describeSteps(steps).steps).toHaveLength(1);
-    expect(describeSteps(steps).hiddenCount).toBe(2);
-    expect(
-      describeSteps(steps, { includeHidden: true }).steps.map((described) => described.hidden),
-    ).toEqual([false, true, true]);
   });
 
   it("names files and times briefly", () => {

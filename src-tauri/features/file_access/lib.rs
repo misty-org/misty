@@ -19,7 +19,6 @@ use std::{
 
 use policy::{Policy, Shape};
 pub use real_path::{is_local_path, resolve as resolve_real_path};
-#[cfg(feature = "app")]
 use tauri::{AppHandle, Manager};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -94,7 +93,6 @@ fn with_policy<T>(work: impl FnOnce(&mut Policy) -> T) -> T {
     work(&mut policy)
 }
 
-#[cfg(feature = "app")]
 pub fn configure(app: &AppHandle) {
     let path = app.path();
     let folders = [

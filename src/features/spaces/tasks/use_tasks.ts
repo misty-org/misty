@@ -215,6 +215,13 @@ export function useTasksData(spaceId: string) {
 
 export type TasksData = ReturnType<typeof useTasksData>;
 
+export function useSpaceProjects(spaceId: string): SpaceProject[] {
+  const projects = useSpaceResource(spaceId ? projectsKey(spaceId) : null, () =>
+    tasksAPI.projects(spaceId).then((result) => result.projects),
+  );
+  return projects.data ?? noProjects;
+}
+
 export async function projectNameIn(spaceId: string, projectId: string): Promise<string> {
   if (!spaceId || !projectId) return "";
   const known = peekSpaceResource<SpaceProject[]>(projectsKey(spaceId));

@@ -5,10 +5,8 @@ import { HostError } from "./protocol";
 const MAX_PROMPT = 2_000;
 
 function agentsIn(spaceId: string) {
-  const { accountId, agents } = usePersonalAgentsStore.getState();
-  return agents.filter(
-    (agent) => agent.enabled !== false && homeSpaceOf(accountId, agent) === spaceId,
-  );
+  const { agents } = usePersonalAgentsStore.getState();
+  return agents.filter((agent) => agent.enabled !== false && homeSpaceOf(agent) === spaceId);
 }
 
 export function spaceAgentsFor(spaceId: string) {

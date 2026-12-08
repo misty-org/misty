@@ -15,10 +15,9 @@ import {
   PropertyList,
 } from "@misty/ui";
 import { APIRequestError } from "@/api/client/errors";
-import { useAuth } from "@/features/account/sessions/auth_state";
 import { closeDeviceApproval, useDeviceApprovalStore } from "./device_approval_store";
 import { deviceCodePlaceholder, formatDeviceCode, isDeviceCode } from "./device_code";
-import { deviceSignInAPI, refreshSessions, type DeviceSignInRequest } from "./device_sign_in_api";
+import { deviceSignInAPI, type DeviceSignInRequest } from "./device_sign_in_api";
 
 type Step =
   | { kind: "entry" }
@@ -39,7 +38,6 @@ export function DeviceApprovalDialog() {
 function DeviceApproval() {
   const open = useDeviceApprovalStore((state) => state.open);
   const linked = useDeviceApprovalStore((state) => state.code);
-  const { user } = useAuth();
   const [typed, setTyped] = useState(linked);
   const [step, setStep] = useState<Step>(() =>
     isDeviceCode(linked) ? { kind: "lookup", code: linked } : { kind: "entry" },
@@ -93,7 +91,6 @@ function DeviceApproval() {
       await deviceSignInAPI.approve(step.code);
       closeDeviceApproval();
       notify({ message: `${step.device.name || "The device"} is signed in` });
-      if (user?.id) void refreshSessions(user.id).catch(() => undefined);
     } catch {
       notify({ message: "The device couldn't be signed in. Try again.", tone: "error" });
     } finally {

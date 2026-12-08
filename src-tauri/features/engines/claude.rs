@@ -149,17 +149,6 @@ impl Engine for ClaudeEngine {
         }
     }
 
-    fn concepts(&self) -> super::concepts::Concepts {
-        use super::concepts::{Concepts, Support};
-        Concepts {
-            fork_at_turn: Support::Covered,
-            helpers: Support::Native,
-            task_list: Support::Native,
-            plan: Support::Native,
-            rewind: Support::Covered,
-        }
-    }
-
     fn supports_tool_constraints(&self) -> bool {
         true
     }
@@ -1022,6 +1011,7 @@ fn stage_private_bytes(
     Ok(path)
 }
 
+#[allow(clippy::disallowed_methods)]
 fn saved_session(session: &str) -> bool {
     let file = format!("{session}.jsonl");
     let Ok(projects) =

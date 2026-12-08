@@ -1,20 +1,24 @@
 import { useEffect, useState } from "react";
 import { TypingLine } from "@misty/ui";
+import { typingLabel } from "@/shared/lib/typing_label";
 import type { AgentProfile } from "@/shared/schemas";
 import type { GlobalAiConversation } from "@/features/agents/conversations/state/conversation_types";
 import { useEngineTurn } from "./engine/EngineTurnParts";
 import { latestLiveReply, replyTalking } from "./agent_typing";
 
 const typingDelayMs = 300;
+const noPeople: string[] = [];
 
 export function AgentTypingLine({
   conversation,
   agent,
   working,
+  people = noPeople,
 }: {
   conversation?: GlobalAiConversation;
   agent?: AgentProfile;
   working: boolean;
+  people?: string[];
 }) {
   const reply = latestLiveReply(conversation);
   const engine = useEngineTurn(reply?.invocationId, Boolean(reply));
@@ -28,7 +32,6 @@ export function AgentTypingLine({
       setShown(false);
     };
   }, [typing]);
-  return (
-    <TypingLine label={typing && shown ? `${agent?.name || "Misty"} is typing…` : undefined} />
-  );
+  const label = typingLabel([...(typing && shown ? [agent?.name || "Misty"] : []), ...people]);
+  return <TypingLine label={label || undefined} />;
 }

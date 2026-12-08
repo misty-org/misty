@@ -40,60 +40,6 @@ fn an_answer_becomes_a_refusal_unless_allowed() {
 }
 
 #[test]
-fn account_access_needs_an_account_an_agent_and_a_secure_origin() {
-    let (_directory, store) = store_with(&[
-        (
-            "a",
-            grant(
-                "sitegrant_1",
-                "scout",
-                "browser.account",
-                "https://mail.example",
-            ),
-        ),
-        (
-            "a",
-            grant(
-                "sitegrant_2",
-                "scout",
-                "browser.account",
-                "http://plain.example",
-            ),
-        ),
-    ]);
-    assert!(account_site_granted(
-        &store,
-        "a",
-        "scout",
-        "https://mail.example"
-    ));
-    assert!(!account_site_granted(
-        &store,
-        "a",
-        "scout",
-        "http://plain.example"
-    ));
-    assert!(!account_site_granted(
-        &store,
-        "",
-        "scout",
-        "https://mail.example"
-    ));
-    assert!(!account_site_granted(
-        &store,
-        "a",
-        "",
-        "https://mail.example"
-    ));
-    assert!(!account_site_granted(
-        &store,
-        "b",
-        "scout",
-        "https://mail.example"
-    ));
-}
-
-#[test]
 fn misty_s_own_runs_use_the_built_in_agent_s_grants() {
     let (_directory, store) = store_with(&[
         (

@@ -277,15 +277,14 @@ impl SystemAudioCapture {
         let bytes_per_frame = asbd.mBytesPerFrame;
         // SAFETY: a plain property read.
         let rate = unsafe { tap_format.sampleRate() };
-        let io_block: RcBlock<
-            dyn Fn(
-                NonNull<AudioTimeStamp>,
-                NonNull<AudioBufferList>,
-                NonNull<AudioTimeStamp>,
-                NonNull<AudioBufferList>,
-                NonNull<AudioTimeStamp>,
-            ),
-        > = RcBlock::new(
+        type IoProc = dyn Fn(
+            NonNull<AudioTimeStamp>,
+            NonNull<AudioBufferList>,
+            NonNull<AudioTimeStamp>,
+            NonNull<AudioBufferList>,
+            NonNull<AudioTimeStamp>,
+        );
+        let io_block: RcBlock<IoProc> = RcBlock::new(
             move |_now: NonNull<AudioTimeStamp>,
                   input: NonNull<AudioBufferList>,
                   _input_time: NonNull<AudioTimeStamp>,

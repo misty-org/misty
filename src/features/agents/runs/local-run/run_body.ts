@@ -38,7 +38,7 @@ import { resolveContext, type ResolvedSource } from "./resolved_context";
 import { goNow } from "./run_identity";
 import { teammateClaimsNote } from "@/features/agents/now/teammates";
 import { useMistyStore } from "@/features/agents/conversations/state/use_misty_store";
-import { projectNames, useChatBranches } from "@/features/agents/branches/chat_branch";
+import { projectNames } from "@/features/agents/personal/project_names";
 
 const placeholderTitle = "New conversation";
 
@@ -128,14 +128,13 @@ export async function buildRunBody(
   );
   const permissionMode = mode?.id ?? saved;
   const memoryProject = agent && !agent.system_managed ? agent.project_id || "" : "";
-  const memorySpace = agent && !agent.system_managed ? homeSpaceOf(account, agent) : "";
-  const chatProject = conversationId
-    ? useChatBranches.getState().byConversation[conversationId]?.project_id || memoryProject
+  const memorySpace = agent && !agent.system_managed ? homeSpaceOf(agent) : "";
+  const projectName = memoryProject
+    ? await (projectNames.maybe() ?? noProjectName)(
+        memorySpace || input.spaceId || "",
+        memoryProject,
+      ).catch(() => "")
     : "";
-  const projectName = await (projectNames.maybe() ?? noProjectName)(
-    memorySpace || input.spaceId || "",
-    chatProject,
-  ).catch(() => "");
   const collaborationMode: AiInvocationRequest["collaborationMode"] =
     mode?.kind === "plans" ? "plan" : "act";
   const body: Record<string, unknown> = {

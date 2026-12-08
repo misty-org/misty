@@ -15,14 +15,10 @@ pub(super) fn person_window<R: tauri::Runtime>(webview: &tauri::Webview<R>) -> R
 
 pub(super) fn space_key(space: &str) -> Result<String, String> {
     let key = space.trim();
-    if key.len() > 200 || key.chars().any(char::is_control) {
+    if key.is_empty() || key.len() > 200 || key.chars().any(char::is_control) {
         return Err("That Space can't have folders.".into());
     }
-    Ok(if key.is_empty() {
-        "personal".into()
-    } else {
-        key.to_string()
-    })
+    Ok(key.to_string())
 }
 
 pub(super) async fn blocking<T: Send + 'static>(
@@ -135,7 +131,7 @@ pub async fn engine_native_connectors<R: tauri::Runtime>(
 ) -> Result<Vec<NativeConnector>, String> {
     person_window(&webview)?;
     let (claude, codex) = tokio::join!(
-        crate::engine_config::marketplace::claude_account_connectors(),
+        crate::engine_config::engine_runs::claude_account_connectors(),
         codex_apps(),
     );
     let mut found: Vec<NativeConnector> = claude
@@ -241,22 +237,14 @@ pub async fn engine_settings_set<R: tauri::Runtime>(
     blocking(move || super::support::settings::write_settings(&settings)).await
 }
 
-#[tauri::command]
-#[allow(clippy::too_many_arguments)]
-pub async fn engine_command_run<R: tauri::Runtime>(
-    webview: tauri::Webview<R>,
-    state: State<'_, MistyRuntime>,
+async fn chat_context(
+    state: &State<'_, MistyRuntime>,
     account: String,
     conversation: String,
     engine: String,
     folder: String,
-    name: String,
     args: String,
-) -> Result<super::slash::Output, String> {
-    person_window(&webview)?;
-    if !super::is_engine(&engine) {
-        return Err("That engine has no adapter.".into());
-    }
+) -> Result<super::slash::Context, String> {
     let db = state.environment.store();
     let (folder, session) = {
         let db = db.clone();
@@ -282,7 +270,7 @@ pub async fn engine_command_run<R: tauri::Runtime>(
         })
         .await?
     };
-    let context = super::slash::Context {
+    Ok(super::slash::Context {
         engine,
         account,
         conversation,
@@ -290,8 +278,25 @@ pub async fn engine_command_run<R: tauri::Runtime>(
         session,
         args: args.trim().to_string(),
         db,
-    };
-    super::slash::run(context, name.trim().trim_start_matches('/')).await
+    })
+}
+
+#[tauri::command]
+pub async fn engine_context_usage<R: tauri::Runtime>(
+    webview: tauri::Webview<R>,
+    state: State<'_, MistyRuntime>,
+    account: String,
+    conversation: String,
+    engine: String,
+    folder: String,
+) -> Result<Option<super::slash::claude::ContextBreakdown>, String> {
+    person_window(&webview)?;
+    if engine != "claude" {
+        return Ok(None);
+    }
+    let context =
+        chat_context(&state, account, conversation, engine, folder, String::new()).await?;
+    super::slash::claude::context_breakdown(&context).await.map(Some)
 }
 
 #[tauri::command]
@@ -306,45 +311,75 @@ pub async fn engine_chat_clear<R: tauri::Runtime>(
     blocking(move || store::forget_session(&db, &account, &conversation)).await
 }
 
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ChatSession {
+    pub engine: String,
+    pub session_id: String,
+}
+
 #[tauri::command]
-pub async fn engine_chat_resume<R: tauri::Runtime>(
+pub async fn engine_chat_session<R: tauri::Runtime>(
+    webview: tauri::Webview<R>,
+    state: State<'_, MistyRuntime>,
+    account: String,
+    conversation: String,
+) -> Result<Option<ChatSession>, String> {
+    person_window(&webview)?;
+    let db = state.environment.store();
+    blocking(move || {
+        Ok(store::chat_session(&db, &account, &conversation)
+            .map(|(engine, session_id)| ChatSession { engine, session_id }))
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn engine_chat_adopt<R: tauri::Runtime>(
     webview: tauri::Webview<R>,
     state: State<'_, MistyRuntime>,
     account: String,
     conversation: String,
     engine: String,
-    folder: String,
     session_id: String,
 ) -> Result<(), String> {
     person_window(&webview)?;
     if !super::is_engine(&engine) {
         return Err("That engine has no adapter.".into());
     }
+    if session_id.is_empty() || session_id.len() > 512 || session_id.chars().any(char::is_control) {
+        return Err("That engine session can't be used.".into());
+    }
     let db = state.environment.store();
     blocking(move || {
-        let path = std::path::Path::new(&folder);
-        if super::chat_folder::current(&db, &account, &conversation).as_deref() != Some(path) {
-            return Ok(());
-        }
-        store::keep_session(&db, &account, &conversation, &engine, &folder, &session_id)
+        let folder = super::chat_folder::working_folder(&db, &conversation)?;
+        store::forget_session(&db, &account, &conversation)?;
+        store::keep_session(
+            &db,
+            &account,
+            &conversation,
+            &engine,
+            &folder.to_string_lossy(),
+            &session_id,
+        )
     })
     .await
 }
 
 #[derive(serde::Serialize)]
-pub struct ThreadBranch {
+pub struct ThreadFolder {
     pub native: bool,
 }
 
 #[tauri::command]
-pub async fn thread_branch<R: tauri::Runtime>(
+pub async fn thread_folder<R: tauri::Runtime>(
     webview: tauri::Webview<R>,
     state: State<'_, MistyRuntime>,
     account: String,
     conversation: String,
     thread: String,
     turn: usize,
-) -> Result<ThreadBranch, String> {
+) -> Result<ThreadFolder, String> {
     person_window(&webview)?;
     if thread.trim().is_empty() || thread == conversation {
         return Err("A thread needs a conversation of its own.".into());
@@ -354,31 +389,27 @@ pub async fn thread_branch<R: tauri::Runtime>(
         let (db, account, conversation, thread) =
             (db.clone(), account.clone(), conversation.clone(), thread.clone());
         blocking(move || {
-            super::chat_folder::share_branch(&db, &account, &conversation, &thread)?;
-            let Some(folder) = super::chat_folder::current(&db, &account, &conversation) else {
+            let parent = super::chat_folder::current(&db, &conversation);
+            let folder = super::chat_folder::start_thread(&db, &account, &conversation, &thread)?;
+            let Some(parent) = parent else {
                 return Ok(None);
             };
-            let folder = folder.to_string_lossy().into_owned();
-            Ok(
-                store::session(&db, &account, &conversation, "codex", &folder)
-                    .map(|session| (folder, session)),
-            )
+            let parent = parent.to_string_lossy().into_owned();
+            Ok(store::session(&db, &account, &conversation, "codex", &parent)
+                .map(|session| (parent, folder.to_string_lossy().into_owned(), session)))
         })
         .await?
     };
-    let Some((folder, session)) = found else {
-        return Ok(ThreadBranch { native: false });
+    let Some((parent, folder, session)) = found else {
+        return Ok(ThreadFolder { native: false });
     };
     let Ok(forked) =
-        super::codex::fork::fork_at_turn(std::path::Path::new(&folder), &session, turn).await
+        super::codex::fork::fork_at_turn(std::path::Path::new(&parent), &session, turn).await
     else {
-        return Ok(ThreadBranch { native: false });
+        return Ok(ThreadFolder { native: false });
     };
-    blocking(move || {
-        store::keep_session(&db, &account, &thread, "codex", &folder, &forked)
-    })
-    .await?;
-    Ok(ThreadBranch { native: true })
+    blocking(move || store::keep_session(&db, &account, &thread, "codex", &folder, &forked)).await?;
+    Ok(ThreadFolder { native: true })
 }
 
 #[cfg(test)]

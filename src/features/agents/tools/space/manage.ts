@@ -9,7 +9,7 @@ import {
   type SpaceCallRefused,
 } from "./api";
 import { onlyFields, text } from "./args";
-import { isPersonalSpace, listSpaces, namedSpace, type SpaceRow } from "./routing";
+import { listSpaces, namedSpace, type SpaceRow } from "./routing";
 
 const ACTIONS = [
   "create",
@@ -32,9 +32,6 @@ function adminRefusal(refused: SpaceCallRefused): string | undefined {
   if (refused.code === "forbidden") return "only the Space owner can do that";
   if (refused.status === 404) return "that Space, member or invitation was not found";
   if (refused.code === "invalid_request") return "those values are not valid for this action";
-  if (refused.code === "default_space_protected") {
-    return "the personal Space cannot be left or shared that way";
-  }
   if (LIMIT_CODES.includes(refused.code)) return "this account has reached its plan limit for that";
   return undefined;
 }
@@ -46,7 +43,6 @@ const list: LocalToolHandler = async (request) => {
     spaces: spaces.map((space) => ({
       id: space.id,
       name: space.name,
-      personal: isPersonalSpace(space),
       shared: space.is_shared,
       home: true,
     })),

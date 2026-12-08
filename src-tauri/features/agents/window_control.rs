@@ -4,7 +4,7 @@ use std::{
     sync::{Mutex, OnceLock},
     time::{Duration, Instant},
 };
-use tauri::{AppHandle, Manager, Webview};
+use tauri::{AppHandle, Manager};
 
 #[derive(Default)]
 struct Session {
@@ -18,7 +18,6 @@ struct Snapshot {
     geometry: Value,
 }
 static SESSION: OnceLock<Mutex<Session>> = OnceLock::new();
-pub(crate) static DESKTOP_APP: OnceLock<AppHandle> = OnceLock::new();
 fn session() -> &'static Mutex<Session> {
     SESSION.get_or_init(Mutex::default)
 }
@@ -30,8 +29,6 @@ pub fn renew(task: &str) {
     #[cfg(windows)]
     crate::agents::desktop_control::windows::renew(task);
 }
-mod commands;
-pub use commands::*;
 pub fn stop(task: &str) {
     if let Ok(mut state) = session().lock() {
         if state.task == task {
@@ -48,12 +45,7 @@ pub fn stop(task: &str) {
         crate::agents::desktop_control::macos::stop(task);
     }
     #[cfg(windows)]
-    {
-        crate::agents::desktop_control::windows::stop(task);
-        if let Some(app) = DESKTOP_APP.get() {
-            crate::agents::window_control::windows::release(app);
-        }
-    }
+    crate::agents::desktop_control::windows::stop(task);
 }
 fn authorize(app: &AppHandle, request: &BrowserAgentExecuteRequest) -> Result<Value, String> {
     let task = request.input["__mistyTaskId"].as_str().unwrap_or("");

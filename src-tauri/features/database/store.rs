@@ -1108,6 +1108,48 @@ const MIGRATIONS: &[&str] = &[
      DROP TABLE IF EXISTS thread_outputs;
      DROP TABLE IF EXISTS space_folders;
      DROP TABLE IF EXISTS multirun_worktrees;",
+    "ALTER TABLE project_chat_branches ADD COLUMN live_cursor INTEGER NOT NULL DEFAULT 0;
+     CREATE TABLE IF NOT EXISTS project_joined_branches (
+         account TEXT NOT NULL,
+         project_id TEXT NOT NULL,
+         branch TEXT NOT NULL,
+         folder TEXT NOT NULL,
+         PRIMARY KEY (account, project_id, branch)
+     ) WITHOUT ROWID;",
+    "DROP TABLE IF EXISTS projects_home;",
+    "DELETE FROM agent_memory_recall WHERE space_id = '';",
+    "CREATE TABLE IF NOT EXISTS chat_outputs (
+         account TEXT NOT NULL,
+         conversation TEXT NOT NULL,
+         path TEXT NOT NULL,
+         space_id TEXT NOT NULL,
+         artifact_id TEXT NOT NULL,
+         version INTEGER NOT NULL,
+         PRIMARY KEY (account, conversation, path)
+     ) WITHOUT ROWID;",
+    "DROP TABLE IF EXISTS project_joined_branches;
+     DROP TABLE IF EXISTS project_chat_branches;
+     DROP TABLE IF EXISTS project_repo_clones;",
+    "CREATE TABLE IF NOT EXISTS chat_side_chats (
+         thread TEXT PRIMARY KEY,
+         parent TEXT NOT NULL
+     ) WITHOUT ROWID;
+     CREATE INDEX IF NOT EXISTS chat_side_chats_parent ON chat_side_chats (parent);",
+    "DROP TABLE IF EXISTS site_permissions;
+     DROP TABLE IF EXISTS browser_history;
+     DROP TABLE IF EXISTS browser_downloads;
+     DROP TABLE IF EXISTS downloads;
+     DROP TABLE IF EXISTS visits;
+     DROP TABLE IF EXISTS history_dirty;",
+    "DROP TABLE IF EXISTS files_starred;
+     DROP TABLE IF EXISTS files_recent;
+     DROP TABLE IF EXISTS kura_approvals;",
+    "UPDATE agent_file_grants SET revoked_at = expires_at
+         WHERE revoked_at IS NULL AND expires_at <= CAST(strftime('%s', 'now') AS INTEGER) * 1000;
+     DROP INDEX agent_file_grants_agent;
+     ALTER TABLE agent_file_grants DROP COLUMN kind;
+     ALTER TABLE agent_file_grants DROP COLUMN expires_at;
+     CREATE INDEX agent_file_grants_agent ON agent_file_grants (agent_id, revoked_at);",
 ];
 
 #[derive(Debug, Clone)]

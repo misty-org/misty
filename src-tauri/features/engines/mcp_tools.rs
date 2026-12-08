@@ -161,31 +161,6 @@ pub(super) fn space_tools() -> &'static Vec<Value> {
             .map(offered_tool)
             .collect();
         tools.push(json!({
-            "name": wire_name("browser.tab.list"),
-            "description": TAB_LIST,
-            "inputSchema": { "type": "object", "additionalProperties": false, "properties": {} },
-            "annotations": { "readOnlyHint": true },
-        }));
-        tools.push(json!({
-            "name": wire_name("browser.tab.use"),
-            "description": TAB_USE,
-            "inputSchema": {
-                "type": "object",
-                "additionalProperties": false,
-                "required": ["scopeId", "reason"],
-                "properties": {
-                    "scopeId": { "type": "string", "minLength": 8, "maxLength": 256 },
-                    "reason": {
-                        "type": "string",
-                        "minLength": 3,
-                        "maxLength": 300,
-                        "description": "What you'll do in the tab, in a few words the person sees.",
-                    },
-                },
-            },
-            "annotations": { "readOnlyHint": false },
-        }));
-        tools.push(json!({
             "name": ASK_MISTY,
             "description": "Hand a task to Misty's own agent, which works on its own in the \
 background. State the finished result fully: it does not see this conversation. Waits up to about four minutes, then returns what is still \
@@ -200,29 +175,6 @@ running so you can call misty_wait.",
                         "type": "string",
                         "maxLength": 8000,
                         "description": "Facts, URLs or constraints it needs.",
-                    },
-                },
-            },
-        }));
-        tools.push(json!({
-            "name": OPEN_IN_CODE,
-            "description": "Offer the person to move this chat into Misty's Code page, where its \
-work becomes a project with a folder of its own. Use it in a chat whose work has become a project \
-they will keep (a repository, an app or tool they will run again). Misty shows them a card; they \
-pick the place and confirm, then the chat's files move there. Don't move or copy files yourself.",
-            "inputSchema": {
-                "type": "object",
-                "additionalProperties": false,
-                "properties": {
-                    "name": {
-                        "type": "string",
-                        "maxLength": 100,
-                        "description": "A short folder name for the project, such as todo-app.",
-                    },
-                    "why": {
-                        "type": "string",
-                        "maxLength": 300,
-                        "description": "One sentence on why this is a project now.",
                     },
                 },
             },
@@ -272,11 +224,6 @@ pub(super) fn misty_call(name: &str, arguments: Value) -> Option<(String, Value)
     }
     if name == MISTY_WAIT {
         return Some(("agent.wait".into(), json!({})));
-    }
-    for known in ["browser.tab.list", "browser.tab.use"] {
-        if wire_name(known) == name {
-            return Some((known.to_string(), arguments));
-        }
     }
     let catalog: Vec<Value> = serde_json::from_str(CATALOG).unwrap_or_default();
     catalog.iter().find_map(|tool| {

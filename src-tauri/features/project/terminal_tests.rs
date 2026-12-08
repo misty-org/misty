@@ -46,7 +46,7 @@ impl Fixture {
 
 fn cat_session(window: &str, folder: &std::path::Path) -> (Arc<Session>, Box<dyn Read + Send>) {
     let pair = native_pty_system().openpty(size(80, 24)).unwrap();
-    let mut command = CommandBuilder::new("/bin/cat");
+    let mut command = portable_pty::CommandBuilder::new("/bin/cat");
     command.cwd(folder);
     let child = pair.slave.spawn_command(command).unwrap();
     drop(pair.slave);
@@ -58,6 +58,7 @@ fn cat_session(window: &str, folder: &std::path::Path) -> (Arc<Session>, Box<dyn
             writer: Mutex::new(writer),
             child: Mutex::new(child),
             window: window.to_owned(),
+            group: None,
         }),
         reader,
     )

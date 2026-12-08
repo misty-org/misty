@@ -10,9 +10,11 @@ import {
   ErrorState,
   Field,
   Input,
+  PaneLoading,
 } from "@misty/ui";
 import { invoke } from "@/native/invoke";
-import { DesktopSettingsRow as Row, DesktopSettingsRowSkeleton } from "@/features/settings";
+import { DesktopSettingsRow as Row } from "@/features/settings";
+import { openDeviceApproval } from "@/features/account/devices/device_approval_store";
 import { NewRecoveryKeyDialog, RestoreRecoveryDialog } from "@/features/account/devices/RecoveryKey";
 
 interface Computer {
@@ -61,7 +63,7 @@ function ConfirmComputerDialog(props: { computer: Computer | null; onClose(): vo
           <DialogTitle>Confirm {props.computer?.name || "this computer"}</DialogTitle>
         </DialogHeader>
         <DialogBody>
-          <Field label="The code in that computer's Settings › Computers" error={error}>
+          <Field label="The code in that computer's Settings › Profile" error={error}>
             <Input
               value={code}
               inputMode="numeric"
@@ -103,7 +105,7 @@ export function ComputersSection() {
 
   if (!computers && error)
     return <ErrorState inline title="Computers couldn't load" line={error} action={{ label: "Try again", onClick: load }} />;
-  if (!computers) return <DesktopSettingsRowSkeleton label="Computers" rows={2} description control="button" />;
+  if (!computers) return <PaneLoading label="Computers" inline />;
   const sorted = [...computers].sort((a, b) => Number(b.current) - Number(a.current));
   return (
     <>
@@ -135,6 +137,11 @@ export function ComputersSection() {
       <Row label="Recovery key" description="Unlocks your Projects if every computer is lost">
         <Button variant="secondary" onClick={() => setMaking(true)}>
           Make a new key…
+        </Button>
+      </Row>
+      <Row label="Sign in a device" description="Approve a computer running misty login">
+        <Button variant="secondary" onClick={() => openDeviceApproval()}>
+          Enter code
         </Button>
       </Row>
       <ConfirmComputerDialog computer={confirming} onClose={() => setConfirming(null)} onConfirmed={load} />

@@ -14,11 +14,6 @@ pub(in crate::browser) fn handle_download_event(
     tab_id: &str,
     event: DownloadEvent<'_>,
 ) -> bool {
-    if webview_label(tab_id)
-        .is_ok_and(|label| crate::browser::pages::preview_pages::is_preview_label(&label))
-    {
-        return false;
-    }
     let Some(state) = app.try_state::<BrowserSessionState>() else {
         return false;
     };
@@ -68,7 +63,6 @@ pub(in crate::browser) fn handle_download_event(
             *destination = path.clone();
             let record = requested_download(&state, tab_id, &url, &path);
             if record.initiator == "human" {
-                super::library::download_started(&record.download_id, &record.url, &path, "");
                 control::begin(app, &record);
             }
             let _ = app.emit_to(
@@ -94,24 +88,10 @@ pub(in crate::browser) fn download_ended(
     path: Option<&Path>,
     success: bool,
 ) {
-    let stopped = match control::settle(tab_id, url.as_str(), success) {
-        control::Settled::Held => return,
-        control::Settled::Stopped => true,
-        control::Settled::Ended => false,
-    };
-    let mut record = finish_download(state, tab_id, url, path, success);
-    if stopped {
-        record.state = "stopped".to_owned();
-        record.error = None;
+    if let control::Settled::Held = control::settle(tab_id, url.as_str()) {
+        return;
     }
-    if record.initiator == "human" && !stopped {
-        super::library::download_finished(
-            &record.download_id,
-            &record.path,
-            record.success,
-            record.error.as_deref(),
-        );
-    }
+    let record = finish_download(state, tab_id, url, path, success);
     if record.success {
         let _ = app.asset_protocol_scope().allow_file(&record.path);
     }
@@ -285,40 +265,6 @@ pub(in crate::browser) fn finish_download(
         }
     }
     record
-}
-
-#[derive(Debug, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct BrowserTabDownloadOpenRequest {
-    pub tab_id: String,
-    pub download_id: String,
-}
-
-#[tauri::command]
-pub fn browser_tab_download_open(
-    app: AppHandle,
-    state: State<'_, BrowserSessionState>,
-    request: BrowserTabDownloadOpenRequest,
-) -> Result<(), String> {
-    let path = state
-        .sessions
-        .lock()
-        .map_err(|_| "The download list is unavailable.".to_owned())?
-        .get(&request.tab_id)
-        .and_then(|session| {
-            session
-                .downloads
-                .iter()
-                .find(|item| item.download_id == request.download_id && item.success)
-                .map(|item| item.path.clone())
-        })
-        .ok_or_else(|| "This download is no longer available.".to_owned())?;
-    if !fs::is_file(&path) {
-        return Err("The file was moved or deleted.".to_owned());
-    }
-    tauri_plugin_opener::OpenerExt::opener(&app)
-        .open_path(path, None::<&str>)
-        .map_err(|error| error.to_string())
 }
 
 #[cfg(test)]

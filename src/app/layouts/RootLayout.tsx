@@ -6,10 +6,8 @@ import { DevicePreferencesBridge } from "@/features/account";
 import { useDocumentAppAppearance } from "@/features/settings";
 import { useShortcutHandler } from "@/features/shortcuts";
 import { ShortcutRuntime } from "@/app/ShortcutRuntime";
-import { PetRuntime } from "@/features/pets";
 import { RunNotifier } from "@/features/agents";
 import { TrayVisibility } from "@/features/app-windows";
-import { FilePickHost } from "@/features/spaces/file-pick";
 import { useAppZoom } from "@/shared/hooks/use_app_zoom";
 import { hasTauriInternals } from "@/shared/platform/tauri";
 import { platform as osPlatform } from "@/shared/platform/os";
@@ -59,13 +57,11 @@ export function RootLayout(props: {
       <AuthProvider>
         <DevicePreferencesBridge />
         <ShortcutRuntime />
-        <PetRuntime />
         <RunNotifier />
         <TrayVisibility />
         <RenderErrorBoundary>
           <AuthenticatedTreeOutlet />
         </RenderErrorBoundary>
-        <FilePickHost />
       </AuthProvider>
       <AppZoomIndicator visible={appZoom.indicatorVisible} percent={appZoom.zoomPercent} />
     </>

@@ -1,14 +1,16 @@
-import { useEffect } from "react";
-import { ErrorState, FramedPage, PaneLoading, notify } from "@misty/ui";
+import { useEffect, useState } from "react";
+import { PanelLeftOpen } from "lucide-react";
+import { ErrorState, FramedPage, IconButton, PaneLoading, createUiMemory, notify } from "@misty/ui";
 import type { Space } from "@/features/spaces/api/dto/core";
+import { spaceCan } from "@/features/spaces/roles/use_space_roles";
 import { NewProjectDialog } from "./NewProjectDialog";
 import { ProjectStarters } from "./ProjectStarters";
 import { ProjectSettings } from "./ProjectSettings";
 import { LabelsPage } from "./LabelsPage";
 import { NewTaskDialog } from "./NewTaskDialog";
 import { TaskPage, TaskPanel } from "./TaskPanel";
-import { TasksRail, rememberedProject, scopeKey } from "./TasksRail";
-import { projectArtifacts, projectBranches, projectMemory, projectSharedChats } from "./project_ports";
+import { ProjectPicker, TasksRail, rememberedProject, scopeKey, type TaskScope } from "./TasksRail";
+import { projectArtifacts } from "./project_ports";
 import { TaskMenuItems } from "./TaskMenus";
 import { ProjectJumpDialog, TaskShortcutsDialog } from "./TaskShortcuts";
 import { tasksAPI } from "./tasks_api";
@@ -21,7 +23,12 @@ import { TasksToolbar } from "./TasksToolbar";
 import { TasksBody } from "./TasksBody";
 import { ArchiveDialog } from "./TaskArchiveDialog";
 
-export function TasksPage({ spaceId }: { spaceId: string; space: Space }) {
+const railMemory = createUiMemory<boolean>({
+  scope: "tasks-rail-hidden",
+  normalize: (stored) => (typeof stored === "boolean" ? stored : undefined),
+});
+
+export function TasksPage({ spaceId, space }: { spaceId: string; space: Space }) {
   const s = useTasksPageState(spaceId);
   const g = useTaskPageGroups(s);
   const a = useTaskPageActions(s, g);
@@ -44,6 +51,8 @@ export function TasksPage({ spaceId }: { spaceId: string; space: Space }) {
     setCreating,
     makingProject,
     setMakingProject,
+    guided,
+    setGuided,
     archiving,
     setArchiving,
     showingKeys,
@@ -53,6 +62,7 @@ export function TasksPage({ spaceId }: { spaceId: string; space: Space }) {
     root,
     projects,
     wholePage,
+    project,
     settingsProject,
     layout,
     allKnown,
@@ -119,54 +129,101 @@ export function TasksPage({ spaceId }: { spaceId: string; space: Space }) {
     const id = rememberedProject(spaceId, data.projects);
     if (id) setScope({ kind: "project", id });
   }, [scope.kind, spaceId, data.projects, setScope]);
+  useEffect(() => {
+    if (!data.projectsReady) return;
+    if (scope.kind !== "project" && scope.kind !== "settings" && scope.kind !== "tool") return;
+    if (!data.projects.some((item) => item.id === scope.id && !item.archived_at))
+      setScope({ kind: "home" });
+  }, [scope, data.projects, data.projectsReady, setScope]);
+  const mayCreate = spaceCan(space, "projects.create");
   const tool = scope.kind === "tool" ? scope : null;
-  const Tool = tool
-    ? {
-        branches: projectBranches,
-        artifacts: projectArtifacts,
-        memory: projectMemory,
-        shared: projectSharedChats,
-      }[
-        tool.tool
-      ].maybe()
-    : undefined;
+  const Tool = tool ? { artifacts: projectArtifacts }[tool.tool].maybe() : undefined;
+
+  const [railHidden, setRailHidden] = useState(() => railMemory.get("rail") === true);
+  const toggleRail = () => {
+    const next = !railHidden;
+    railMemory.set("rail", () => next);
+    setRailHidden(next);
+  };
+  const toolbarShown =
+    !pageTask && (scope.kind === "mine" || (scope.kind === "project" && project !== undefined));
+  const collapsed = railHidden && toolbarShown;
+  const noProjects = data.projectsReady && projects.length === 0;
+
+  const onRailScope = (next: TaskScope) => {
+    setScope(next);
+    if (next.kind !== "project") setView("tasks");
+    setPicked([]);
+    setFocusId(null);
+  };
 
   return (
     <div ref={root} className="contents" onKeyDown={onPageKeyDown}>
       <FramedPage
         autoSaveId="tasks"
         header={
-          pageTask || settingsProject || wholePage ? undefined : <TasksToolbar s={s} g={g} a={a} />
-        }
-        start={{
-          id: "tasks-rail",
-          label: "Resize the rail",
-          width: 220,
-          minWidth: 180,
-          maxWidth: 320,
-          keep: true,
-          content: (
-            <TasksRail
-              spaceId={spaceId}
-              scope={scope}
-              projects={data.projects}
-              onScope={(next) => {
-                setScope(next);
-                if (next.kind !== "project") setView("tasks");
-                setPicked([]);
-                setFocusId(null);
-              }}
-              onNewProject={() => setMakingProject(true)}
-              onConfirm={confirm}
-              view={view}
-              onView={(next) => {
-                setView(next);
-                setPicked([]);
-              }}
-              icons={Object.fromEntries(data.setups.map((item) => [item.project_id, item.icon]))}
+          toolbarShown ? (
+            <TasksToolbar
+              s={s}
+              g={g}
+              a={a}
+              lead={
+                collapsed ? (
+                  <IconButton label="Show rail" onClick={toggleRail}>
+                    <PanelLeftOpen />
+                  </IconButton>
+                ) : undefined
+              }
             />
-          ),
-        }}
+          ) : undefined
+        }
+        start={
+          collapsed || noProjects
+            ? null
+            : {
+                id: "tasks-rail",
+                label: "Resize the rail",
+                width: 220,
+                minWidth: 180,
+                maxWidth: 320,
+                keep: true,
+                headerLine: false,
+                header: (
+                  <ProjectPicker
+                    spaceId={spaceId}
+                    scope={scope}
+                    projects={data.projects}
+                    onScope={onRailScope}
+                    onNewProject={
+                      mayCreate
+                        ? () => {
+                            setGuided(false);
+                            setMakingProject(true);
+                          }
+                        : undefined
+                    }
+                    onConfirm={confirm}
+                    onHide={toolbarShown ? toggleRail : undefined}
+                    icons={Object.fromEntries(
+                      data.setups.map((item) => [item.project_id, item.icon]),
+                    )}
+                  />
+                ),
+                content: (
+                  <TasksRail
+                    spaceId={spaceId}
+                    scope={scope}
+                    projects={data.projects}
+                    onScope={onRailScope}
+                    view={view}
+                    onView={(next) => {
+                      setView(next);
+                      setPicked([]);
+                    }}
+                  />
+                ),
+              }
+        }
         end={
           openTask && !pageTask
             ? {
@@ -195,7 +252,7 @@ export function TasksPage({ spaceId }: { spaceId: string; space: Space }) {
           aria-label="Projects"
           data-scope={scopeKey(scope)}
           className={
-            pageTask || settingsProject || wholePage || layout !== "list"
+            pageTask || wholePage || layout !== "list"
               ? "flex min-h-0 min-w-0 flex-1 flex-col outline-none"
               : "min-h-0 min-w-0 flex-1 overflow-y-auto outline-none"
           }
@@ -211,8 +268,15 @@ export function TasksPage({ spaceId }: { spaceId: string; space: Space }) {
           ) : scope.kind === "home" ? (
             <ProjectStarters
               spaceId={spaceId}
-              title="Start your first project"
-              onNewProject={() => setMakingProject(true)}
+              title={mayCreate ? "Start your first project" : "No projects yet"}
+              onNewProject={
+                mayCreate
+                  ? (withSteps) => {
+                      setGuided(withSteps);
+                      setMakingProject(true);
+                    }
+                  : undefined
+              }
             />
           ) : tool && Tool ? (
             <Tool
@@ -227,27 +291,6 @@ export function TasksPage({ spaceId }: { spaceId: string; space: Space }) {
               tasks={data.tasks}
               onChanged={() => void data.reloadLabels()}
             />
-          ) : settingsProject ? (
-            <ProjectSettings
-              spaceId={spaceId}
-              project={settingsProject}
-              setup={data.setups.find((item) => item.project_id === settingsProject.id)}
-              tasks={allKnown.filter((task) => task.project_id === settingsProject.id)}
-              labels={data.labels}
-              people={people}
-              me={me}
-              onDone={() => setScope({ kind: "project", id: settingsProject.id })}
-              onDelete={() =>
-                void confirm({
-                  title: `Delete ${settingsProject.name}?`,
-                  what: "The project and every task in it go for good.",
-                  onConfirm: async () => {
-                    await tasksAPI.deleteProject(spaceId, settingsProject.id);
-                    setScope({ kind: "home" });
-                  },
-                })
-              }
-            />
           ) : pageTask ? (
             <TaskPage
               key={pageTask.id}
@@ -260,6 +303,29 @@ export function TasksPage({ spaceId }: { spaceId: string; space: Space }) {
           )}
         </main>
       </FramedPage>
+      {settingsProject ? (
+        <ProjectSettings
+          spaceId={spaceId}
+          project={settingsProject}
+          setup={data.setups.find((item) => item.project_id === settingsProject.id)}
+          tasks={allKnown.filter((task) => task.project_id === settingsProject.id)}
+          labels={data.labels}
+          onLabelMade={() => void data.reloadLabels()}
+          people={people}
+          me={me}
+          onDone={() => setScope({ kind: "project", id: settingsProject.id })}
+          onDelete={() =>
+            void confirm({
+              title: `Delete ${settingsProject.name}?`,
+              what: "The project and every task in it go for good.",
+              onConfirm: async () => {
+                await tasksAPI.deleteProject(spaceId, settingsProject.id);
+                setScope({ kind: "home" });
+              },
+            })
+          }
+        />
+      ) : null}
       {creating ? (
         <NewTaskDialog
           spaceId={spaceId}
@@ -268,6 +334,7 @@ export function TasksPage({ spaceId }: { spaceId: string; space: Space }) {
           setups={data.setups}
           people={people}
           labels={data.labels}
+          onLabelMade={() => void data.reloadLabels()}
           onClose={() => setCreating(null)}
           onCreated={(task) => {
             setFocusId(task.id);
@@ -276,10 +343,15 @@ export function TasksPage({ spaceId }: { spaceId: string; space: Space }) {
           }}
         />
       ) : null}
-      {makingProject ? (
+      {makingProject && mayCreate ? (
         <NewProjectDialog
           spaceId={spaceId}
-          onClose={() => setMakingProject(false)}
+          guided={guided}
+          me={me || undefined}
+          onClose={() => {
+            setMakingProject(false);
+            setGuided(false);
+          }}
           onCreated={(made) => setScope({ kind: "project", id: made.id })}
         />
       ) : null}

@@ -26,7 +26,7 @@ export function ChatStart({ agent }: { agent: AgentProfile }) {
     <div className="flex min-h-full flex-col justify-end pt-4 pb-6">
       <AgentWelcome
         agent={agent}
-        line={`This is the beginning of your direct message history with ${agent.name || "Misty"}.`}
+        line="This is the start of the conversation."
       />
     </div>
   );

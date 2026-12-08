@@ -32,7 +32,6 @@ async fn a_signed_in_request_carries_its_token_and_reads_the_answer() {
     assert_eq!(seen[0].header("x-misty-csrf"), Some("1"));
     assert_eq!(seen[0].header("x-misty-token-transport"), Some("bearer"));
     assert_eq!(seen[0].header("content-type"), Some("application/json"));
-    assert_eq!(server.base(), &fake.base);
 }
 
 #[tokio::test(flavor = "multi_thread")]

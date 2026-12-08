@@ -77,7 +77,7 @@ describe("pane shortcuts", () => {
   it("closes a pane only while there is more than one", () => {
     setup();
     expect(invokeShortcutCommand("workspace.close_pane")).toBe(false);
-    useWorkspaceStore.getState().openSurface(workspaceSurfaceFromRoute("/friends")!);
+    useWorkspaceStore.getState().openSurface(workspaceSurfaceFromRoute("/spaces/s1/files")!);
     useWorkspaceStore.getState().splitPane(focused(), "right");
     const before = useWorkspaceStore.getState().layout.root;
     expect(before.type).not.toBe("leaf");

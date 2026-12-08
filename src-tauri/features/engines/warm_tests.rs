@@ -245,7 +245,6 @@ fn warm_acp(folder: &Path, session: &str) -> Warm<WarmAcp> {
             spawned: sleeper(folder),
             session_id: session.into(),
             effort: None,
-            known: super::super::acp_session::AcpSessionState::default(),
         },
         token: None,
         cleanup: Vec::new(),

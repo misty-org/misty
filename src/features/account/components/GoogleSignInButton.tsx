@@ -1,4 +1,4 @@
-import { accountAPI } from "@/features/account/api/api";
+import { accountAPI, SecondFactorRequired } from "@/features/account/api/api";
 import { hasTauriInternals } from "@/shared/platform/tauri";
 import { Button, Field, Input, Mark, Separator, Text, useNotice } from "@misty/ui";
 import { openUrl } from "@tauri-apps/plugin-opener";
@@ -15,12 +15,14 @@ export default function GoogleSignInButton({
   onBusy,
   onSuccess,
   onError,
+  onSecondFactor,
   reauthenticate,
 }: {
   disabled: boolean;
   onBusy: (busy: boolean) => void;
   onSuccess: () => void;
   onError: (message: string) => void;
+  onSecondFactor?: (challenge: string) => void;
   reauthenticate?: (token: string) => Promise<void>;
 }) {
   const { authenticateAccount } = useAuth();
@@ -74,7 +76,8 @@ export default function GoogleSignInButton({
       else await authenticateAccount(() => accountGoogleSignIn(launch, operation.signal, awaiting));
       onSuccess();
     } catch (error) {
-      if (!operation.signal.aborted)
+      if (error instanceof SecondFactorRequired && onSecondFactor) onSecondFactor(error.challenge);
+      else if (!operation.signal.aborted)
         onError(error instanceof Error ? error.message : "Could not sign in with Google.");
     } finally {
       popup?.close();

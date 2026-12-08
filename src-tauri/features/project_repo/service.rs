@@ -62,10 +62,6 @@ struct WireMessage {
 }
 
 impl ServerKeys {
-    pub(crate) fn new(server: Server) -> Self {
-        Self { server }
-    }
-
     fn path(project_id: &str, rest: &str) -> String {
         format!("/projects/{}/keys{rest}", segment(project_id))
     }
@@ -210,12 +206,25 @@ fn now_ms() -> u64 {
         .unwrap_or(0)
 }
 
-fn person_window(webview: &tauri::Webview) -> Result<(), String> {
+pub(super) fn person_window(webview: &tauri::Webview) -> Result<(), String> {
     if crate::browser::app_windows::is_person_window(webview.label()) {
         Ok(())
     } else {
         Err("Only Misty's own windows can do that.".into())
     }
+}
+
+static WAKES: std::sync::LazyLock<std::sync::Mutex<std::collections::HashSet<i64>>> =
+    std::sync::LazyLock::new(Default::default);
+
+#[tauri::command]
+pub fn project_wake_claim(webview: tauri::Webview, message_id: i64) -> Result<bool, String> {
+    person_window(&webview)?;
+    let mut claimed = WAKES.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    if claimed.len() > 4096 {
+        claimed.clear();
+    }
+    Ok(claimed.insert(message_id))
 }
 
 #[derive(Serialize)]
@@ -227,6 +236,7 @@ pub struct KeySyncView {
 
 pub(crate) fn sync_project_keys(project_id: &str) -> Result<KeySyncView, String> {
     let ctx = context()?;
+    confirm_if_first(&ctx)?;
     let vault = Vault::open(store()?, &ctx.account, &ctx.device)?;
     let signer = DeviceSigner::new(&ctx.account, &ctx.device, ctx.seed);
     let me = Me { user_id: &ctx.account, device_id: &ctx.device, signer: &signer };
@@ -269,6 +279,40 @@ pub(crate) fn project_key_ring(project_id: &str) -> Result<super::vault::EpochKe
         .load(project_id)?
         .map(|state| state.keys)
         .ok_or_else(|| "This computer isn't in the Project's key group yet.".to_string())
+}
+
+fn confirm_if_first(ctx: &Context) -> Result<(), String> {
+    #[derive(Deserialize)]
+    struct Listed {
+        id: String,
+        #[serde(default)]
+        confirmed: bool,
+    }
+    #[derive(Deserialize)]
+    struct Devices {
+        devices: Vec<Listed>,
+    }
+    let listed: Devices = block(ctx.server.json(Method::GET, "/me/devices", None))?;
+    let unconfirmed = "This computer isn't confirmed for your account yet. Confirm it in Settings › Computers.";
+    if listed.devices.iter().any(|device| device.id == ctx.device && device.confirmed) {
+        return Ok(());
+    }
+    if listed.devices.iter().any(|device| device.confirmed) {
+        return Err(unconfirmed.into());
+    }
+    let me = ed25519_dalek::SigningKey::from_bytes(&ctx.seed);
+    let cert = Certificate {
+        user_id: ctx.account.clone(),
+        device_id: ctx.device.clone(),
+        public_key: me.verifying_key().to_bytes(),
+        signer_kind: SIGNER_SELF.into(),
+        signer_id: String::new(),
+        created_ms: now_ms(),
+    };
+    let raw = cert.bytes();
+    use ed25519_dalek::Signer as _;
+    let signature = me.sign(&raw).to_bytes().to_vec();
+    confirm(&ctx.server, raw, signature).map_err(|_| unconfirmed.to_string())
 }
 
 fn confirm(server: &Server, certificate: Vec<u8>, signature: Vec<u8>) -> Result<(), String> {

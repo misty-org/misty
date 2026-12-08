@@ -16,33 +16,6 @@ fn window_pages(caller: &Webview, app: &AppHandle, prefix: &str, keep: &[String]
         .collect()
 }
 
-fn each_page(
-    pages: Vec<Webview>,
-    step: impl Fn(&Webview) -> Result<(), String>,
-) -> Result<(), String> {
-    let errors: Vec<String> = pages.iter().filter_map(|page| step(page).err()).collect();
-    if errors.is_empty() {
-        Ok(())
-    } else {
-        Err(errors.join("; "))
-    }
-}
-
-fn hide_page(webview: &Webview) -> Result<(), String> {
-    webview
-        .hide()
-        .map_err(|error| error.to_string())
-        .and_then(|()| refresh_browser_cursor_ownership(webview))
-}
-
-#[tauri::command]
-pub fn browser_webviews_hide_all(caller: Webview, app: AppHandle) -> Result<(), String> {
-    each_page(
-        window_pages(&caller, &app, "misty-browser-", &[]),
-        hide_page,
-    )
-}
-
 #[derive(Debug, Deserialize)]
 pub struct BrowserWebviewsCloseExceptRequest {
     pub keep: Vec<String>,

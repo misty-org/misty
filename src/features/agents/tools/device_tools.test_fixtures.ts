@@ -119,7 +119,7 @@ export function resetDeviceTools() {
   mocks.settings.revision = 0;
   mocks.settings.state = null;
   vi.resetAllMocks();
-  mocks.apiRequest.mockResolvedValue({ settings: { screen_location: "window" }, grants: [] });
+  mocks.apiRequest.mockResolvedValue({ settings: {}, grants: [] });
   mocks.missing.mockResolvedValue(false);
   mocks.execute.mockResolvedValue({ ok: true });
 }

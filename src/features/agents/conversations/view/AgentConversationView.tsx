@@ -1,4 +1,4 @@
-import { Fragment, memo, useEffect, useMemo } from "react";
+import { Fragment, memo, useMemo } from "react";
 import { ChannelDivider, Text } from "@misty/ui";
 import type { GlobalAiConversation } from "@/features/agents/conversations/state/conversation_types";
 import type { LedgerRow } from "@/features/agents/checkpoints/ledger";
@@ -7,7 +7,7 @@ import { AgentWelcome } from "./AgentWelcome";
 import type { AgentProfile } from "@/shared/schemas";
 import { SummarizedDivider } from "./AgentTranscriptParts";
 import { conversationTurns } from "./conversation_turns";
-import { keptMessages, loadThreadTurns, rewound, useThreadTurns } from "./thread_rewind";
+import { keptMessages, rewound, useThreadTurns } from "./thread_rewind";
 import { MessageDeleteHost } from "./MessageDeleteHost";
 
 const transcriptClass = [
@@ -29,11 +29,6 @@ export const AgentConversationView = memo(function AgentConversationView(props: 
   const turns = useMemo(() => conversationTurns(messages ?? []), [messages]);
   const conversationId = props.conversation?.id ?? "";
   const threadTurns = useThreadTurns((state) => state.byThread[conversationId]);
-  const lastReply = messages?.findLast((message) => message.role === "assistant");
-  const settledKey = `${lastReply?.id ?? ""}:${lastReply?.state ?? ""}`;
-  useEffect(() => {
-    if (conversationId) void loadThreadTurns(conversationId);
-  }, [conversationId, settledKey]);
   const rewoundFrom = rewound(threadTurns)
     ? messages?.[keptMessages(messages ?? [], threadTurns).length]
     : undefined;
@@ -65,10 +60,7 @@ export const AgentConversationView = memo(function AgentConversationView(props: 
     <MessageDeleteHost>
       <div className={transcriptClass}>
         {props.conversation.hasOlderMessages ? null : (
-          <AgentWelcome
-            agent={props.agent}
-            line={`This is the beginning of this thread with ${props.agent?.name || "Misty"}.`}
-          />
+          <AgentWelcome agent={props.agent} line="This is the start of the conversation." />
         )}
         <div className="flex flex-col">
           {turns.map((turn) => {

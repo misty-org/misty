@@ -429,7 +429,7 @@ describe("task.comment", () => {
 });
 
 describe("the rest of a task's tools", () => {
-  it("describes a project's columns, visible field options and automations", async () => {
+  it("describes a project's columns and visible field options", async () => {
     serve({
       ...SPACES,
       ...projects,
@@ -450,7 +450,6 @@ describe("the rest of a task's tools", () => {
                 default_value: "",
               },
             ],
-            rules: [{ event: "branch_merged", column_id: "c1" }],
           },
         ],
       },
@@ -459,7 +458,6 @@ describe("the rest of a task's tools", () => {
       project: { key: "WEB", name: "Website" },
       columns: [{ name: "Shipped", state: "done" }],
       fields: [{ name: "Size", type: "select", options: ["S", "M"], required: true }],
-      automations: [{ when: "branch merged", move_to: "Shipped" }],
     });
   });
 

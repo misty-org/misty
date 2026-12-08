@@ -91,7 +91,12 @@ describe("Space requests", () => {
       { disposition: "open" },
     ],
     [() => spacesAPI.invite("s1", "a@b.c"), "POST", "/spaces/s1/invitations", { email: "a@b.c" }],
-    [() => spacesAPI.inviteFriend("s1", "u1"), "POST", "/spaces/s1/invitations", { user_id: "u1" }],
+    [
+      () => spacesAPI.inviteByUsername("s1", "bo"),
+      "POST",
+      "/spaces/s1/invitations",
+      { username: "bo" },
+    ],
     [() => spacesAPI.pendingInvitations("s1"), "GET", "/spaces/s1/invitations", undefined],
     [
       () => spacesAPI.resendInvitation("s1", "i1"),
@@ -142,16 +147,22 @@ describe("Space requests", () => {
     ],
     [() => spacesAPI.conversations("s1"), "GET", "/spaces/s1/conversations", undefined],
     [
-      () => spacesAPI.createConversation("s1", "Lounge", { voice: true, categoryId: "cat" }),
+      () => spacesAPI.createConversation("s1", "Lounge", { kind: "voice", categoryId: "cat" }),
       "POST",
       "/spaces/s1/conversations",
-      { title: "Lounge", voice: true, category_id: "cat" },
+      { title: "Lounge", kind: "voice", category_id: "cat" },
     ],
     [
       () => spacesAPI.createConversation("s1", "Chat"),
       "POST",
       "/spaces/s1/conversations",
-      { title: "Chat" },
+      { title: "Chat", kind: "text" },
+    ],
+    [
+      () => spacesAPI.createConversation("s1", "Scout", { kind: "agent", agentId: "scout" }),
+      "POST",
+      "/spaces/s1/conversations",
+      { title: "Scout", kind: "agent", agent_id: "scout" },
     ],
     [
       () => spacesAPI.placeConversation("s1", "c1", null, "c0"),
@@ -173,32 +184,6 @@ describe("Space requests", () => {
     ],
     [() => spacesAPI.updateCategory("s1", "k1", {}), "PATCH", "/spaces/s1/categories/k1", {}],
     [() => spacesAPI.deleteCategory("s1", "k1"), "DELETE", "/spaces/s1/categories/k1", undefined],
-    [() => spacesAPI.openDirectMessage("u1"), "POST", "/dms", { user_id: "u1" }],
-    [() => spacesAPI.directMessages(), "GET", "/dms", undefined],
-    [
-      () => spacesAPI.addConversationMembers("s1", "c1", ["u1"]),
-      "POST",
-      "/spaces/s1/conversations/c1/members",
-      { user_ids: ["u1"] },
-    ],
-    [
-      () => spacesAPI.leaveConversation("s1", "c1"),
-      "DELETE",
-      "/spaces/s1/conversations/c1/members/me",
-      undefined,
-    ],
-    [
-      () => spacesAPI.addConversationAgent("s1", "c1", "a1", "Scout"),
-      "PUT",
-      "/spaces/s1/conversations/c1/agents/a1",
-      { name: "Scout" },
-    ],
-    [
-      () => spacesAPI.removeConversationAgent("s1", "c1", "a1"),
-      "DELETE",
-      "/spaces/s1/conversations/c1/agents/a1",
-      undefined,
-    ],
     [
       () => spacesAPI.updateConversation("s1", "c1", "New"),
       "PATCH",

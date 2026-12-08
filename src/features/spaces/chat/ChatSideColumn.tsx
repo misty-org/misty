@@ -14,7 +14,6 @@ export function chatSideColumn(props: {
   currentUserId?: string;
   restricted: boolean;
   membersShown: boolean;
-  dm?: { group: boolean; members?: ReactNode };
   search: { open: boolean; header: ReactNode; content: ReactNode };
   thread: FramedPageColumn | null;
   pinnedOpen: boolean;
@@ -40,9 +39,7 @@ export function chatSideColumn(props: {
     };
   if (!props.membersShown) return null;
   const { conversation } = props;
-  const members = props.dm ? (
-    (props.dm.members ?? null)
-  ) : props.space ? (
+  const members = props.space ? (
     <ChatMemberList
       space={props.space}
       spaceId={props.spaceId}
@@ -56,11 +53,10 @@ export function chatSideColumn(props: {
     />
   ) : null;
   if (!members) return null;
-  const profile = Boolean(props.dm && !props.dm.group);
   return {
-    id: profile ? "profile" : "members",
-    label: profile ? "Resize the profile" : "Resize the member list",
-    width: profile ? 300 : 240,
+    id: "members",
+    label: "Resize the member list",
+    width: 240,
     content: members,
   };
 }

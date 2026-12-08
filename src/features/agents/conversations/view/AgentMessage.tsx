@@ -5,12 +5,10 @@ import { MistyMarkdown } from "@/features/agents/runs/markdown/MistyMarkdown";
 import { MistyMessageAttachments } from "@/features/agents/conversations/composer/MistyMessageAttachments";
 import type { GlobalAiMessage } from "@/features/agents/conversations/state/conversation_types";
 import { LinkPreviews } from "@/features/files";
-import { MistyAppRequestCard } from "@/features/agents/conversations/state/MistyAppRequestCard";
-import { ScreenRequestCard } from "@/features/agents/conversations/context/ScreenRequestCard";
 import { Button, ChannelMessage, Text } from "@misty/ui";
 import type { AgentProfile } from "@/shared/schemas";
 import { AgentAvatar } from "@/features/agents/personal/AgentAvatar";
-import { messageStamp, useYou, YouFace } from "./AgentChatFaces";
+import { messageStamp, PersonFace, useYou, YouFace } from "./AgentChatFaces";
 import { splitLedger, type LedgerRow } from "@/features/agents/checkpoints/ledger";
 import { AgentAnsweredQuestions } from "@/features/agents/plans/AgentAnsweredQuestions";
 import { AgentMessageChecklist } from "@/features/agents/plans/AgentChecklist";
@@ -198,12 +196,6 @@ function AgentMessageView(props: AgentMessageProps) {
                 onSend={(prompt) => props.onRetry(prompt)}
               />
             ) : null}
-            {message.appRequest ? (
-              <MistyAppRequestCard messageId={message.id} request={message.appRequest} />
-            ) : null}
-            {message.screenRequest ? (
-              <ScreenRequestCard messageId={message.id} request={message.screenRequest} />
-            ) : null}
             {message.folderGrants?.length ? (
               <GrantCards
                 conversationId={props.conversationId}
@@ -220,6 +212,13 @@ function AgentMessageView(props: AgentMessageProps) {
                 <LinkPreviews text={content} />
               </Text>
             ) : null}
+            {message.notes?.length && !live
+              ? message.notes.map((note) => (
+                  <Text key={note} as="p" bare size="meta" tone="muted" wrap className="mt-2">
+                    {note}
+                  </Text>
+                ))
+              : null}
             <AgentMessageChecklist
               conversationId={props.conversationId}
               invocationId={message.invocationId}
@@ -231,7 +230,9 @@ function AgentMessageView(props: AgentMessageProps) {
             ) : null}
             {live && !status.talking ? (
               <LiveStatus
-                phrase={status.phrase}
+                phrase={
+                  message.runBy ? `${status.phrase} on ${message.runBy}'s computer` : status.phrase
+                }
                 waiting={status.waiting}
                 since={status.since}
                 tokens={message.usage?.output}
@@ -284,6 +285,7 @@ function YouMessage(
 ) {
   const { message, reply } = props;
   const you = useYou();
+  const someoneElse = message.author && !message.author.mine ? message.author : undefined;
   const stamp = messageStamp(message.createdAt);
   return (
     <AgentMessageFrame
@@ -292,16 +294,18 @@ function YouMessage(
       message={message}
       text={props.content}
       working={props.working}
-      resendable={props.content === message.content.trim() && !message.attachments?.length}
+      resendable={
+        !someoneElse && props.content === message.content.trim() && !message.attachments?.length
+      }
       onRetry={props.onRetry}
-      onEdit={props.onEdit}
+      onEdit={someoneElse ? undefined : props.onEdit}
       onReply={props.onReply}
       render={(bar, active, reactions) => (
         <ChannelMessage
           className="agent-message-user"
           data-message-id={message.id}
-          avatar={<YouFace you={you} />}
-          name={you.name}
+          avatar={someoneElse ? <PersonFace person={someoneElse} /> : <YouFace you={you} />}
+          name={someoneElse ? someoneElse.name : you.name}
           time={stamp.time}
           timeFull={stamp.full}
           dateTime={message.createdAt}

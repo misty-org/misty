@@ -1,7 +1,4 @@
-import { listen } from "@tauri-apps/api/event";
-import { create } from "zustand";
 import { invoke } from "@/shared/platform/native_invoke";
-import { hasTauriInternals } from "@/shared/platform/tauri";
 
 export interface FilePickOptions {
   title?: string;
@@ -14,106 +11,72 @@ export interface PathPickOptions extends FilePickOptions {
   start?: string;
 }
 
-export type FilePickRequest =
-  | { id: number; kind: "files"; options: FilePickOptions; answer(files: File[]): void }
-  | {
-      id: number;
-      kind: "paths";
-      options: PathPickOptions;
-      answer(paths: string[]): void | Promise<void>;
-    };
-
-let asked = 0;
-
-export const useFilePickRequest = create<{ request: FilePickRequest | null }>(() => ({
-  request: null,
-}));
-
 export function acceptList(accept: FilePickOptions["accept"]): string[] {
   if (!accept) return [];
   const kinds = typeof accept === "string" ? accept.split(",") : accept;
   return kinds.map((kind) => kind.trim().toLowerCase()).filter(Boolean);
 }
 
-function cancelPending() {
-  void useFilePickRequest.getState().request?.answer([]);
+const MIME: Record<string, string> = {
+  apng: "image/apng",
+  avif: "image/avif",
+  bmp: "image/bmp",
+  csv: "text/csv",
+  gif: "image/gif",
+  heic: "image/heic",
+  htm: "text/html",
+  html: "text/html",
+  jpeg: "image/jpeg",
+  jpg: "image/jpeg",
+  json: "application/json",
+  m4a: "audio/mp4",
+  md: "text/markdown",
+  mov: "video/quicktime",
+  mp3: "audio/mpeg",
+  mp4: "video/mp4",
+  pdf: "application/pdf",
+  png: "image/png",
+  svg: "image/svg+xml",
+  txt: "text/plain",
+  wav: "audio/wav",
+  webm: "video/webm",
+  webp: "image/webp",
+  zip: "application/zip",
+};
+
+function nameOf(path: string): string {
+  const parts = path.replace(/\\/g, "/").split("/").filter(Boolean);
+  return parts[parts.length - 1] ?? "file";
 }
 
-export function pickFiles(options: FilePickOptions = {}): Promise<File[]> {
-  return new Promise((resolve) => {
-    cancelPending();
-    useFilePickRequest.setState({
-      request: {
-        id: ++asked,
-        kind: "files",
-        options,
-        answer: (files) => {
-          useFilePickRequest.setState({ request: null });
-          resolve(files);
-        },
-      },
-    });
+function mimeOf(name: string): string {
+  const dot = name.lastIndexOf(".");
+  return (dot >= 0 && MIME[name.slice(dot + 1).toLowerCase()]) || "";
+}
+
+async function readPicked(path: string): Promise<File> {
+  const bytes = await invoke<ArrayBuffer | number[]>("files_pick_read", { path });
+  const buffer = bytes instanceof ArrayBuffer ? bytes : new Uint8Array(bytes).buffer;
+  const name = nameOf(path);
+  return new File([buffer], name, { type: mimeOf(name), lastModified: Date.now() });
+}
+
+export function pickPaths(options: PathPickOptions = {}): Promise<string[]> {
+  return invoke<string[]>("files_pick", {
+    title: options.title,
+    folders: options.folders ?? false,
+    multiple: options.multiple ?? false,
+    accept: acceptList(options.accept),
+    start: options.start,
   });
+}
+
+export async function pickFiles(options: FilePickOptions = {}): Promise<File[]> {
+  const paths = await pickPaths({ ...options, folders: false });
+  return Promise.all(paths.map(readPicked));
 }
 
 export async function pickFile(options: Omit<FilePickOptions, "multiple"> = {}) {
   const [file] = await pickFiles({ ...options, multiple: false });
   return file;
-}
-
-export function pickPaths(options: PathPickOptions = {}): Promise<string[]> {
-  return new Promise((resolve) => {
-    cancelPending();
-    useFilePickRequest.setState({
-      request: {
-        id: ++asked,
-        kind: "paths",
-        options,
-        answer: (paths) => {
-          useFilePickRequest.setState({ request: null });
-          resolve(paths);
-        },
-      },
-    });
-  });
-}
-
-const NATIVE_PICK_EVENT = "misty://file-pick";
-
-interface NativePick {
-  id: number;
-  title: string;
-  folders: boolean;
-  multiple: boolean;
-  accept: string[];
-  start?: string;
-}
-
-export function listenForNativePicks(): () => void {
-  if (!hasTauriInternals()) return () => undefined;
-  const stop = listen<NativePick>(NATIVE_PICK_EVENT, ({ payload }) => {
-    cancelPending();
-    const request: FilePickRequest = {
-      id: ++asked,
-      kind: "paths",
-      options: {
-        title: payload.title,
-        folders: payload.folders,
-        multiple: payload.multiple,
-        accept: payload.accept,
-        start: payload.start,
-      },
-      answer: async (paths) => {
-        try {
-          await invoke<void>("files_pick_answer", { id: payload.id, paths });
-        } catch (cause) {
-          if (paths.length) throw cause;
-        }
-        if (useFilePickRequest.getState().request === request)
-          useFilePickRequest.setState({ request: null });
-      },
-    };
-    useFilePickRequest.setState({ request });
-  });
-  return () => void stop.then((unlisten) => unlisten());
 }

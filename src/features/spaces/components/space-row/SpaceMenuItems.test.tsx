@@ -20,7 +20,6 @@ afterEach(cleanup);
 function space(patch: Partial<Space>): Space {
   return {
     id: "space",
-    is_default: false,
     owner_user_id: "me",
     name: "Space",
     role: "owner",
@@ -41,25 +40,25 @@ function open(children: ReactNode) {
   );
 }
 
-const own = space({ id: "own", name: "Personal", is_default: true });
+const own = space({ id: "own", name: "Home" });
 const team = space({ id: "team", name: "Team" });
 const theirs = space({ id: "theirs", name: "Theirs", role: "member", owner_user_id: "them" });
 
-it("lists the person's own Space first in the switcher", () => {
-  spaces.splice(0, spaces.length, team, theirs, own);
+it("lists every Space in the switcher, in the order they come", () => {
+  spaces.splice(0, spaces.length, own, team, theirs);
   open(<SpaceMenuItems space={team} onDialog={vi.fn()} onCreate={vi.fn()} />);
   const rows = screen
     .getAllByRole("menuitemcheckbox")
     .map((item) => item.textContent ?? "")
     .slice(0, 3);
-  expect(rows.map((text, index) => text.endsWith(["Personal", "Team", "Theirs"][index]!))).toEqual([
+  expect(rows.map((text, index) => text.endsWith(["Home", "Team", "Theirs"][index]!))).toEqual([
     true,
     true,
     true,
   ]);
 });
 
-it("never offers to delete or leave the person's own Space", () => {
+it("never offers its owner Delete or Leave in the menu", () => {
   spaces.splice(0, spaces.length, own, team);
   open(<SpaceSettingsItems space={own} onDialog={vi.fn()} />);
   expect(screen.queryByRole("menuitem", { name: /Delete/ })).toBeNull();

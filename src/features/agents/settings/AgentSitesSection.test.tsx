@@ -27,39 +27,27 @@ const ui = () =>
 
 beforeEach(() => {
   mocks.settings.mockReset().mockResolvedValue({
-    settings: { agent_block_sensitive: true, agent_blocked_sites: ["casino.test"] },
+    settings: { agent_blocked_sites: ["casino.test"] },
   });
-  mocks.update
-    .mockReset()
-    .mockImplementation(
-      async (change: { block_sensitive?: boolean; blocked_sites?: string[] }) => ({
-        settings: {
-          agent_block_sensitive: change.block_sensitive ?? true,
-          agent_blocked_sites: change.blocked_sites ?? ["casino.test"],
-        },
-      }),
-    );
+  mocks.update.mockReset().mockImplementation(async (change: { blocked_sites: string[] }) => ({
+    settings: { agent_blocked_sites: change.blocked_sites },
+  }));
 });
 afterEach(cleanup);
 
 describe("AgentSitesSection", () => {
-  it("keeps sensitive sites off limits until turned off", async () => {
+  it("shows the payments row beside the blocked sites", async () => {
     ui();
     expect(screen.getByText("Payments row")).toBeTruthy();
-    const toggle = screen.getByRole("switch");
-    await waitFor(() => expect((toggle as HTMLButtonElement).disabled).toBe(false));
-    expect(toggle.getAttribute("aria-checked")).toBe("true");
-    fireEvent.click(toggle);
     await waitFor(() =>
-      expect(screen.getByRole("switch").getAttribute("aria-checked")).toBe("false"),
+      expect((screen.getByRole("textbox") as HTMLTextAreaElement).disabled).toBe(false),
     );
-    expect(mocks.update).toHaveBeenCalledWith({ block_sensitive: false });
   });
 
   it("saves the other blocked sites, one per line or comma", async () => {
     ui();
     await waitFor(() =>
-      expect((screen.getByRole("switch") as HTMLButtonElement).disabled).toBe(false),
+      expect((screen.getByRole("textbox") as HTMLTextAreaElement).disabled).toBe(false),
     );
     const field = screen.getByRole("textbox") as HTMLTextAreaElement;
     expect(field.value).toBe("casino.test");
@@ -79,16 +67,18 @@ describe("AgentSitesSection", () => {
     mocks.update.mockRejectedValue(new Error("offline"));
     ui();
     await waitFor(() =>
-      expect((screen.getByRole("switch") as HTMLButtonElement).disabled).toBe(false),
+      expect((screen.getByRole("textbox") as HTMLTextAreaElement).disabled).toBe(false),
     );
-    fireEvent.click(screen.getByRole("switch"));
+    const field = screen.getByRole("textbox") as HTMLTextAreaElement;
+    fireEvent.change(field, { target: { value: "bets.test" } });
+    fireEvent.blur(field);
     expect(await screen.findByText("Site access could not be saved. Try again.")).toBeTruthy();
   });
 
-  it("says when the settings couldn't load and leaves the controls off", async () => {
+  it("says when the settings couldn't load and leaves the control off", async () => {
     mocks.settings.mockRejectedValue(new Error("offline"));
     ui();
     expect(await screen.findByText("These settings couldn’t load.")).toBeTruthy();
-    expect((screen.getByRole("switch") as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole("textbox") as HTMLTextAreaElement).disabled).toBe(true);
   });
 });

@@ -377,6 +377,6 @@ fn resolve_agent_folder(
     if chat["agentId"].as_str().unwrap_or("") != agent_id {
         return Err("This chat belongs to another agent.".into());
     }
-    let folder = crate::engines::chat_folder::current(store, account, conversation_id);
+    let folder = crate::engines::chat_folder::current(store, conversation_id);
     Ok(folder)
 }
