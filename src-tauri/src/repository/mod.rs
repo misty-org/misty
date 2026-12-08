@@ -1,5 +1,6 @@
 pub(crate) mod clones;
 pub(crate) mod commands;
+pub(crate) mod forge;
 pub(crate) mod git;
 pub(crate) mod lock;
 pub(crate) mod remote;

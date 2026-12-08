@@ -145,7 +145,7 @@ fn base_of(raw: &str) -> Result<url::Url, HostError> {
 }
 
 #[derive(Debug)]
-enum Failure {
+pub(crate) enum Failure {
     SignedOut,
     Server(String),
 }
@@ -528,6 +528,67 @@ impl Realtime {
             .map(|_| ())
     }
 
+    pub(crate) async fn store_turn(
+        &self,
+        thread: &ThreadRef,
+        turn_id: Option<&str>,
+        mut body: serde_json::Value,
+    ) -> Result<serde_json::Value, Failure> {
+        if let Some(obj) = body.as_object_mut() {
+            if !obj.contains_key("connection_id") {
+                if let Some(conn) = self.connection_id() {
+                    obj.insert("connection_id".into(), serde_json::Value::String(conn));
+                }
+            }
+        }
+        let (method, path) = match turn_id.filter(|id| !id.is_empty()) {
+            Some(id) => (
+                reqwest::Method::PATCH,
+                format!(
+                    "/spaces/{}/conversations/{}/agent-threads/{}/turns/{}",
+                    segment(&thread.space),
+                    segment(&thread.channel),
+                    segment(&thread.thread),
+                    segment(id),
+                ),
+            ),
+            None => (
+                reqwest::Method::POST,
+                format!(
+                    "/spaces/{}/conversations/{}/agent-threads/{}/turns",
+                    segment(&thread.space),
+                    segment(&thread.channel),
+                    segment(&thread.thread),
+                ),
+            ),
+        };
+        let reply = self.call_method(method, &path, body).await?;
+        if reply.get("lease").and_then(|v| v.as_bool()) == Some(false) {
+            lock(&self.leases).remove(&thread.thread);
+        }
+        Ok(reply)
+    }
+
+    #[allow(dead_code)]
+    pub(crate) async fn take_queue_entry(
+        &self,
+        thread: &ThreadRef,
+        entry_id: &str,
+    ) -> Result<serde_json::Value, Failure> {
+        let connection = self
+            .connection_id()
+            .ok_or_else(|| Failure::Server("host is not connected".into()))?;
+        let path = format!(
+            "/spaces/{}/conversations/{}/agent-threads/{}/queue/{}/claim",
+            segment(&thread.space),
+            segment(&thread.channel),
+            segment(&thread.thread),
+            segment(entry_id),
+        );
+        self.call(&path, serde_json::json!({ "connection_id": connection }))
+            .await
+    }
+
     fn saved(&self) -> Option<Saved> {
         lock(&self.state).saved.clone()
     }
@@ -574,14 +635,26 @@ impl Realtime {
         access: Option<&str>,
         body: &serde_json::Value,
     ) -> Result<reqwest::Response, Failure> {
+        self.send_json(reqwest::Method::POST, url, credential, access, body)
+            .await
+    }
+
+    async fn send_json(
+        &self,
+        method: reqwest::Method,
+        url: &url::Url,
+        credential: Option<&str>,
+        access: Option<&str>,
+        body: &serde_json::Value,
+    ) -> Result<reqwest::Response, Failure> {
         for _ in 0..2 {
             let nonce = lock(&self.state).nonce.clone();
             let proof = self
-                .sign("POST", url, access, nonce.as_deref())
+                .sign(method.as_str(), url, access, nonce.as_deref())
                 .map_err(Failure::Server)?;
             let mut request = self
                 .http
-                .post(url.clone())
+                .request(method.clone(), url.clone())
                 .header("x-misty-token-transport", "bearer")
                 .header("X-Misty-CSRF", "1")
                 .header("X-Misty-App-Version", APP_VERSION)
@@ -669,6 +742,15 @@ impl Realtime {
         path: &str,
         body: serde_json::Value,
     ) -> Result<serde_json::Value, Failure> {
+        self.call_method(reqwest::Method::POST, path, body).await
+    }
+
+    async fn call_method(
+        &self,
+        method: reqwest::Method,
+        path: &str,
+        body: serde_json::Value,
+    ) -> Result<serde_json::Value, Failure> {
         let saved = self.saved().ok_or(Failure::SignedOut)?;
         let base = base_of(&saved.api_base).map_err(|_| Failure::SignedOut)?;
         let url = endpoint(&base, path);
@@ -683,7 +765,9 @@ impl Realtime {
                     self.fresh_access(stale.as_deref()).await?
                 }
             };
-            let response = self.post(&url, Some(&access), Some(&access), &body).await?;
+            let response = self
+                .send_json(method.clone(), &url, Some(&access), Some(&access), &body)
+                .await?;
             let status = response.status().as_u16();
             if status == 401 && !refreshed {
                 stale = Some(access);

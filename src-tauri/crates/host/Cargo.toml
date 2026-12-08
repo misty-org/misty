@@ -1,6 +1,6 @@
 [package]
 name = "host"
-version = "0.1.0"
+version = "0.1.0-beta.1"
 description = "Misty's agents host (misty-agents host), based on Herdr: one per account, keeping terminals and engine runs going while Misty is closed"
 edition = "2021"
 license = "AGPL-3.0-or-later"

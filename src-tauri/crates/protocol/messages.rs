@@ -377,6 +377,11 @@ pub enum ClientMessage {
         device_id: String,
         jkt: String,
     },
+    TurnStore {
+        thread: ThreadRef,
+        turn_id: Option<String>,
+        body_json: String,
+    },
 }
 
 impl ClientMessage {
@@ -419,6 +424,7 @@ impl ClientMessage {
             Self::RunList => "run.list",
             Self::HostSession(_) => "host.session",
             Self::RealtimeSend { .. } => "realtime.send",
+            Self::TurnStore { .. } => "turn.store",
             Self::McpPort { .. } => "mcp.port",
             Self::McpData { .. } => "mcp.data",
             Self::McpClose { .. } => "mcp.close",
@@ -508,6 +514,7 @@ pub enum Reply {
     Engines(Vec<EngineInfo>),
     McpTokens(Vec<(String, String)>),
     RemoteControlAudit(Vec<RemoteAuditEntry>),
+    Json(String),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

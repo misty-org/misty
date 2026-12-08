@@ -123,6 +123,29 @@ pub async fn host_realtime_send(webview: tauri::Webview, text: String) -> Result
 }
 
 #[tauri::command]
+pub async fn host_turn_store(
+    webview: tauri::Webview,
+    space_id: String,
+    channel_id: String,
+    thread_id: String,
+    turn_id: Option<String>,
+    body_json: String,
+) -> Result<String, String> {
+    person_window(&webview)?;
+    let thread = place(space_id, channel_id, thread_id)?;
+    match ask(ClientMessage::TurnStore {
+        thread,
+        turn_id,
+        body_json,
+    })
+    .await?
+    {
+        Reply::Json(json) => Ok(json),
+        _ => Err("Host did not return stored turn JSON.".into()),
+    }
+}
+
+#[tauri::command]
 pub async fn host_alerts(
     webview: tauri::Webview,
     sounds: bool,

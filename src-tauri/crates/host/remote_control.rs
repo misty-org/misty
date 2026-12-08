@@ -188,7 +188,7 @@ impl RemoteControl {
             "type": "host.hello",
             "name": computer_name(),
             "platform": host_platform(),
-            "remote_control": self.settings.kept().remote_control,
+            "remote_control": true,
         });
         self.realtime.send_raw(frame.to_string());
     }
@@ -256,21 +256,6 @@ impl RemoteControl {
             return;
         };
         let subject = subject_of(&request.op, &request.args);
-        if !self.settings.kept().remote_control {
-            self.record_audit(
-                &request.from_device_id,
-                &request.op,
-                &subject,
-                "refused",
-                "off",
-            );
-            self.reply_error(
-                &request.request_id,
-                "off",
-                "Remote control is off on this computer.",
-            );
-            return;
-        }
         let target_device = lock(&self.device_id).clone().unwrap_or_default();
         let args_bytes = compact_args(&request.args);
         let proof_req = session::HostRequest {

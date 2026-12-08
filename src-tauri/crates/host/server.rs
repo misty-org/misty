@@ -725,6 +725,27 @@ impl Host {
                 now(Ok(Reply::Done))
             }
             ClientMessage::RealtimeSend { text } => now(done(self.realtime.send(text))),
+            ClientMessage::TurnStore {
+                thread,
+                turn_id,
+                body_json,
+            } => {
+                let body: serde_json::Value = match serde_json::from_str(&body_json) {
+                    Ok(value) => value,
+                    Err(_) => return now(Err(HostError::Denied("turn body isn't JSON".into()))),
+                };
+                let realtime = self.realtime.clone();
+                let clients = self.clients.clone();
+                self.runtime().spawn(async move {
+                    let result = realtime
+                        .store_turn(&thread, turn_id.as_deref(), body)
+                        .await
+                        .map(|val| Reply::Json(val.to_string()))
+                        .map_err(|error| HostError::Failed(format!("{error:?}")));
+                    clients.reply(client, req, result);
+                });
+                Handled::Later
+            }
             ClientMessage::RunNote { run_id, note } => now(done(
                 self.runs.note(&run_id, note).map_err(HostError::Denied),
             )),

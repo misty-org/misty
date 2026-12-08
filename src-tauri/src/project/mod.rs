@@ -8,6 +8,7 @@ pub mod file_protocol;
 pub mod files;
 pub mod git_ignore;
 pub mod html_preview;
+pub mod misty_json;
 pub mod open_app;
 pub mod reveal;
 pub mod terminal;

@@ -262,6 +262,34 @@ pub enum ItemBody {
         failure: Failure,
         retry: Option<Retry>,
     },
+    HtmlRender {
+        html: String,
+        title: Option<String>,
+        height: Option<u32>,
+    },
+    McpApp {
+        server: String,
+        app_uri: String,
+        tool_name: String,
+        state: Value,
+    },
+    SecretCard {
+        reference: String,
+        provider: String,
+        label: String,
+        redacted: bool,
+    },
+    Citation {
+        source_id: String,
+        quote: String,
+        location: Option<String>,
+    },
+    Handoff {
+        from_engine: String,
+        to_engine: String,
+        summary: String,
+        context_tokens: Option<u64>,
+    },
 }
 
 impl ItemBody {
@@ -286,6 +314,11 @@ impl ItemBody {
             Self::InterruptResult { .. } => "interrupt_result",
             Self::Notice { .. } => "notice",
             Self::Error { .. } => "error",
+            Self::HtmlRender { .. } => "html_render",
+            Self::McpApp { .. } => "mcp_app",
+            Self::SecretCard { .. } => "secret_card",
+            Self::Citation { .. } => "citation",
+            Self::Handoff { .. } => "handoff",
         }
     }
 

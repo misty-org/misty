@@ -52,6 +52,8 @@ pub(crate) mod mcp;
 pub mod models;
 pub mod modes;
 pub mod plan_review;
+pub mod providers;
+pub mod skills_secrets;
 mod reader;
 pub(crate) mod recall;
 mod registry;

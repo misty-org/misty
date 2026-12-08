@@ -10,3 +10,5 @@ pub mod identity;
 pub mod key;
 #[cfg(desktop)]
 pub mod records;
+#[cfg(desktop)]
+pub mod simulators;
