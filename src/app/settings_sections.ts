@@ -16,7 +16,6 @@ export const settingsSectionIds = [
   "appearance",
   "display",
   "shortcuts",
-  "apps-data",
   "models",
   "engines-clis",
   "engines-channels",

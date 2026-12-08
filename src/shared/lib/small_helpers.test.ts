@@ -4,7 +4,6 @@ import { avatarOutline, readAvatarDecoration } from "./avatar_decoration";
 import { avatarColorClass, avatarTone } from "./avatar_palette";
 import { confirmAction, useConfirmRequest } from "./confirm_action";
 import { createDeviceSettingMap } from "./device_setting_map";
-import { openExploreEvent, requestOpenExplore } from "./open_explore";
 import { openRouteEvent, requestOpenRoute } from "./open_route";
 import { personInitials } from "./person_initials";
 import { personColor, personTone } from "./person_tone";
@@ -55,18 +54,6 @@ describe("asking the person to confirm", () => {
 });
 
 describe("asking the window to open a place", () => {
-  it("announces Explore's tab and the app to show", () => {
-    const seen = vi.fn();
-    window.addEventListener(openExploreEvent, seen);
-    requestOpenExplore("apps", "excalidraw");
-    requestOpenExplore("skills");
-    window.removeEventListener(openExploreEvent, seen);
-    expect(seen.mock.calls.map(([event]) => (event as CustomEvent).detail)).toEqual([
-      { tab: "apps", app: "excalidraw" },
-      { tab: "skills" },
-    ]);
-  });
-
   it("announces a route to open", () => {
     const seen = vi.fn();
     window.addEventListener(openRouteEvent, seen);

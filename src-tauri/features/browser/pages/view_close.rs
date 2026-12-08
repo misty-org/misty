@@ -111,7 +111,7 @@ pub fn close_window_pages(app: &AppHandle, window: &str) {
                 app.state::<BrowserSessionState>(),
                 BrowserWebviewIdRequest { id: id.to_owned() },
             );
-        } else if crate::browser::pages::app_pages::close_if_app_page(&page).is_none() {
+        } else {
             silence_page(&page);
             let _ = page.close();
         }

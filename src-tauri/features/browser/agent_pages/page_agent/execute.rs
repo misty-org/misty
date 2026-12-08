@@ -13,8 +13,7 @@ pub(in crate::browser) async fn execute(
         view: &view,
         request,
     };
-    let own_page = crate::browser::is_agent_page(id)
-        || (request.operation == "browser.emulate" && crate::browser::app_page_mount(id).is_some());
+    let own_page = crate::browser::is_agent_page(id);
     if matches!(
         request.operation.as_str(),
         "browser.storage" | "browser.emulate"
@@ -71,7 +70,7 @@ pub(in crate::browser) async fn execute(
                 args["scopeRef"] = json!(scope);
             }
             let scoped = !input["scopeRef"].is_null();
-            let declined = if scoped || crate::apps::frames::is_app_page(view.label()) {
+            let declined = if scoped {
                 None
             } else {
                 decline_consent(&view).await

@@ -85,9 +85,7 @@ pub(in crate::browser) async fn dispatch(
         let encoded = json!({"action": input, "viewport": observed["viewport"], "editable": observed["editable"]});
         let url_view = webview.clone();
         let target = cursor_target(input);
-        let drawn = (!crate::apps::frames::is_app_page(webview.label()))
-            .then(|| cursor_script(input, &observed["viewport"]))
-            .flatten();
+        let drawn = cursor_script(input, &observed["viewport"]);
         if let Some(script) = drawn {
             let _ = webview.eval(script);
             tokio::time::sleep(std::time::Duration::from_millis(

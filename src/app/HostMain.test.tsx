@@ -19,7 +19,6 @@ vi.mock("@/shared/platform/open_external_link", () => ({
 }));
 vi.mock("@/features/settings", () => ({ applyCachedAppTheme: () => host.calls.push("theme") }));
 vi.mock("@/shared/lib/ui_storage", () => ({ installUiStorage: () => host.calls.push("storage") }));
-vi.mock("@/native/registry", () => ({ followRegistry: async () => host.calls.push("registry") }));
 vi.mock("@/api/deployment/server_choice", () => ({
   loadServerChoice: async () => host.calls.push("server"),
 }));
@@ -45,7 +44,6 @@ describe("starting the desktop app", () => {
         "agents",
         "theme",
         "storage",
-        "registry",
         "server",
       ]),
     );

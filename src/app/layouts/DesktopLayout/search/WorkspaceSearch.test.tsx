@@ -28,9 +28,6 @@ vi.mock("@/app/layouts/DesktopLayout/space_navigation", () => ({
   openWorkspaceRoute: (route: string) => calls.routes.push(route),
   openWorkspaceRouteIn: (route: string, place: string) => calls.routes.push(`${place}:${route}`),
 }));
-vi.mock("@/native/registry", () => ({
-  useRegistry: (select: (state: { categories: [] }) => unknown) => select({ categories: [] }),
-}));
 vi.mock("@/features/files", () => ({
   FileNameIcon: () => null,
 }));
@@ -94,8 +91,6 @@ vi.mock("@/features/spaces", () => {
     appRoute: (space: string, app: string) => `/spaces/${space}/apps/${app}`,
     MessageContextPreview: () => null,
     TaskPreview: () => null,
-    useLauncherApps: () => [],
-    useRegistryApps: () => [],
     useSpacesStore: (select: (state: typeof spaces) => unknown) => select(spaces),
     kindIcon: { chat: kind, note: kind, image: kind, file: kind },
     searchSpaceText: async (_space: string, words: string) => {

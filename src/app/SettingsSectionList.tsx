@@ -34,7 +34,6 @@ import {
   ReopenSessionRows,
   type SettingsContentProps,
 } from "@/features/settings";
-import { AppsSettingsSection } from "@/features/spaces/apps";
 import { ShortcutHintsRow, ShortcutsSection } from "@/features/shortcuts";
 import { UpdatesSection } from "@/features/updater";
 import { ComputerUseSection } from "@/features/computer-use";
@@ -91,7 +90,6 @@ export const settingsSections = {
   appearance: AppearanceSection,
   display: DisplayRows,
   shortcuts: ShortcutsSection,
-  "apps-data": AppsSettingsSection,
   models: EngineSection,
   "agents-permissions": AgentPermissionsSection,
   "agents-approvals": AgentGrantsSection,

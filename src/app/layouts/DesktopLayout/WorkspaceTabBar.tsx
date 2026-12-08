@@ -17,7 +17,6 @@ import {
   type TabStripTab,
 } from "@misty/ui";
 import { setPageMuted, usePageMedia, type PlayingPage } from "@/features/browser";
-import { useAppTabWorkers } from "@/features/spaces";
 import { usePlayingSources } from "./page_media_views";
 import { GroupMenu, TabMenu } from "./WorkspaceTabMenus";
 import { NewTabButton } from "./NewTabButton";
@@ -39,7 +38,6 @@ export function WorkspaceTabBar(props: {
   const close = (id: string) => {
     if (store().closeTab(id)) props.onClosed();
   };
-  const workersOf = useAppTabWorkers();
   const sources = usePlayingSources();
   const mutedPages = usePageMedia((state) => state.muted);
   const playingIn = new Map<string, PlayingPage[]>();
@@ -61,7 +59,6 @@ export function WorkspaceTabBar(props: {
         : undefined,
       label,
       icon: <WorkspaceTabIcon view={view ?? undefined} />,
-      working: workersOf(view?.route),
       closeLabel: `Close ${label}`,
       group: tab.group,
       menu: (

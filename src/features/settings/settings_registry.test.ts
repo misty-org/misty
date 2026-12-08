@@ -37,7 +37,6 @@ describe("settings routing", () => {
       "update notice": ["updates", "general"],
       "menu bar": ["menu-bar", "general"],
       "reduce motion": ["accessibility", "appearance"],
-      "app sign-ins": ["apps-data", "apps"],
       "default engine": ["models", "agents"],
     };
     for (const [link, [section, area]] of Object.entries(links))

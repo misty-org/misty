@@ -6,6 +6,9 @@ export const markSlotClass = [
   "[&>.agent-avatar]:!size-4 [&>.agent-avatar]:!text-caption",
 ].join(" ");
 
+/** The sidebar rows' mark slot, 22.5px; put `data-glyphs="large"` on it so the glyph fills it. */
+export const sidebarMarkSlotClass = "grid size-5 flex-none place-items-center";
+
 export const faceSlotClass = "-mx-0.5 grid size-5 flex-none place-items-center";
 
 export const chatSectionClass = "flex flex-none flex-col gap-0.5";

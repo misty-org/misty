@@ -36,10 +36,8 @@ describe("UI architecture contract", () => {
   it("frames every in-window page with FramedPage", () => {
     const pages = [
       "src/features/agents/methods/AgentWorkspaceFrame.tsx",
-      "src/features/agents/marketplace/ExplorePage.tsx",
       "src/features/direct/calls/VoiceChannelPage.tsx",
       "src/features/settings/components/DesktopSettingsUI.tsx",
-      "src/features/spaces/apps/SpaceAppPage.tsx",
       "src/features/spaces/chat/SpaceChat.tsx",
       "src/features/spaces/tasks/TasksPage.tsx",
     ];

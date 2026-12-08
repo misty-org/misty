@@ -73,12 +73,11 @@ pub(crate) use crate::agents::connected_apps::commands::{
     apps_tool_execute, apps_tool_schemas, apps_tool_search,
 };
 pub(crate) use crate::agents::connected_apps::direct::commands::{
-    __cmd__direct_apps_catalog, __cmd__direct_apps_check, __cmd__direct_apps_connect,
+    __cmd__direct_apps_connect,
     __cmd__direct_apps_disconnect, __cmd__direct_apps_icon, __cmd__direct_apps_list,
-    __tauri_command_name_direct_apps_catalog, __tauri_command_name_direct_apps_check,
     __tauri_command_name_direct_apps_connect, __tauri_command_name_direct_apps_disconnect,
     __tauri_command_name_direct_apps_icon, __tauri_command_name_direct_apps_list,
-    direct_apps_catalog, direct_apps_check, direct_apps_connect, direct_apps_disconnect,
+    direct_apps_connect, direct_apps_disconnect,
     direct_apps_icon, direct_apps_list,
 };
 pub(crate) use crate::agents::connected_apps::direct::views::{

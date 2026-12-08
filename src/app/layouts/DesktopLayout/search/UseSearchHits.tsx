@@ -1,5 +1,4 @@
 import { MessagesSquare, Galaxy, Settings, TerminalSquare, type LucideIcon } from "lucide-react";
-import { AppLogoImage } from "@misty/ui";
 import { useMemo } from "react";
 import { useAuth } from "@/features/account";
 import {
@@ -16,21 +15,19 @@ import {
 import { useCommands } from "@/features/commands";
 import { openSettings, searchSettings } from "@/features/settings";
 import {
-  appRoute,
   kindIcon,
-  useLauncherApps,
   useSearchableArtifacts,
   useSpaceGallery,
   useWindowSpace,
 } from "@/features/spaces";
 import { FileNameIcon } from "@/features/files";
-import { itemToneClass, spaceIcons } from "@misty/ui";
+import { itemToneClass } from "@misty/ui";
 import { excerpt, fieldScore, matchScore, rank } from "./search_rank";
 import { useSearchUses } from "./search_store";
 import { icon } from "./SearchIcons";
 import { useRemoteHits } from "./UseRemoteHits";
 import type { SearchQuery } from "./search_query";
-import { exploreRoute, type SearchPlace } from "./search_places";
+import type { SearchPlace } from "./search_places";
 import type { OpenIn, SearchHit, SearchKind } from "./search_types";
 
 const pages: { label: string; icon: LucideIcon; route(base: string): string; space?: boolean }[] = [
@@ -82,7 +79,6 @@ export function useSearchHits(context: SearchContext): SearchResults {
   const gallery = useSpaceGallery(spaceId, user?.id ?? "");
   const commands = useCommands();
   const uses = useSearchUses((state) => state.uses);
-  const apps = useLauncherApps();
   const found = useSearchableArtifacts(spaceId);
 
   const agentOf = useMemo(
@@ -98,21 +94,7 @@ export function useSearchHits(context: SearchContext): SearchResults {
     const typed = words.length > 0;
 
     if (typed) {
-      const opens = [
-        ...places,
-        ...(spaceId
-          ? [
-              {
-                id: "explore",
-                label: "Explore",
-                icon: spaceIcons.explore,
-                shortcutId: "app.open_explore",
-                open: () => openTab(exploreRoute(spaceId)),
-              },
-            ]
-          : []),
-      ];
-      for (const place of opens) {
+      for (const place of places) {
         const match = matchScore(place.label, words);
         if (!match) continue;
         hits.push({
@@ -126,29 +108,6 @@ export function useSearchHits(context: SearchContext): SearchResults {
           open: place.open,
         });
       }
-      if (spaceId)
-        for (const app of apps) {
-          const match = matchScore(app.name, words);
-          if (!match) continue;
-          hits.push({
-            id: `installed:${app.id}`,
-            kind: "apps",
-            group: "Open",
-            title: app.name,
-            detail: "App",
-            icon: (
-              <AppLogoImage
-                src={app.logo || undefined}
-                name={app.name}
-                size="glyph"
-                render={app.render}
-              />
-            ),
-            match,
-            open: () => openRoute(appRoute(spaceId, app.id)),
-            openIn: (place) => openIn(appRoute(spaceId, app.id), place),
-          });
-        }
     }
 
     for (const page of pages) {
@@ -367,7 +326,6 @@ export function useSearchHits(context: SearchContext): SearchResults {
     base,
     spaceId,
     places,
-    apps,
     openTab,
     openIn,
     commands,

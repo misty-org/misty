@@ -29,7 +29,7 @@ vi.mock("@/features/agents/engines/engines_api", () => ({
 }));
 vi.mock("@/features/agents/engines/engine_readiness", () => ({
   useEngineReadiness: (engine: string) => ({ view: {}, state: mocks.readiness[engine] ?? "ready" }),
-  blocksAgent: (state: string) => state === "install" || state === "get" || state === "sign-in",
+  blocksAgent: (state: string) => state === "get" || state === "sign-in",
 }));
 vi.mock("@/features/agents/engines/EngineNextStep", () => ({
   EngineNextStep: ({ engine }: { engine: string }) => <span>{`Set up ${engine}`}</span>,
@@ -134,7 +134,7 @@ describe("agent people", () => {
   });
 
   it("says when an agent's engine isn't ready and offers the next step", () => {
-    mocks.readiness = { claude: "sign-in", codex: "install" };
+    mocks.readiness = { claude: "sign-in", codex: "get" };
     ui(
       <AgentPersonRows agents={[agent({}), agent({ id: "a2", name: "Coder", engine: "codex" })]} />,
     );

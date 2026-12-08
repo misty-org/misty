@@ -1,20 +1,11 @@
 import type { LucideIcon } from "lucide-react";
 import { AgentAvatar, defaultAgentOf, usePersonalAgentsStore } from "@/features/agents";
 import { spaceWorkspaceToolFromRoute, type WorkspaceView } from "@/features/app-windows";
-import { catalogLogoUrl, useRegistryApps } from "@/features/spaces";
-import { AppLogoImage, appIcons, spaceIcons } from "@misty/ui";
+import { appIcons, spaceIcons } from "@misty/ui";
 
 const agentPlaces: Record<string, LucideIcon> = {
   memory: appIcons.memory,
 };
-
-function decoded(part: string | undefined): string {
-  try {
-    return decodeURIComponent(part ?? "");
-  } catch {
-    return "";
-  }
-}
 
 function Glyph({ icon: Icon }: { icon: LucideIcon }) {
   return <Icon aria-hidden="true" />;
@@ -33,20 +24,6 @@ function AgentTabFace({ agentId }: { agentId: string | null }) {
   return <AgentAvatar agent={agent} size="xs" />;
 }
 
-function AppTabLogo({ appId }: { appId: string }) {
-  const entry = useRegistryApps().find((item) => item.id === appId);
-  if (!entry) return null;
-  return (
-    <AppLogoImage
-      src={catalogLogoUrl(entry) || undefined}
-      name={entry.name}
-      size="tab"
-      render={entry.icon_render}
-      crop={entry.icon_crop}
-    />
-  );
-}
-
 export function WorkspaceTabIcon({ view }: { view?: WorkspaceView }) {
   if (!view || view.placeholder) return null;
   const url = new URL(view.route, "https://misty.local");
@@ -59,10 +36,9 @@ export function WorkspaceTabIcon({ view }: { view?: WorkspaceView }) {
   }
   if (view.surfaceId === "space") {
     if (!parts[1]) return <Glyph icon={spaceIcons.space} />;
-    if (parts[2] === "app") return <AppTabLogo appId={decoded(parts[3])} />;
     if (parts[2] === "voice") return <Glyph icon={spaceIcons.voice} />;
+    if (parts[2] === "docs") return <Glyph icon={spaceIcons.docs} />;
     const tool = spaceWorkspaceToolFromRoute(view.route);
-    if (tool === "explore") return <Glyph icon={spaceIcons.explore} />;
     if (tool === "tasks") return <Glyph icon={spaceIcons.projects} />;
     if (tool === "artifacts") return <Glyph icon={spaceIcons.artifacts} />;
     return <Glyph icon={spaceIcons.channel} />;

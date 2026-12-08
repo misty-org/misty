@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import type { AgentProfileInput } from "@/shared/schemas";
 import { mcpAPI } from "@/features/engine-config/mcp";
-import { registryShards } from "@/native/registry";
 import { directAppsAPI } from "@/features/agents/connected-apps/direct_api";
 import { hasTauriInternals } from "@/shared/platform/tauri";
 import { invoke } from "@/native/invoke";
@@ -139,30 +138,9 @@ export function missingKit(
   return missing;
 }
 
-function useRemoteServers(ids: string[]) {
-  const [remote, setRemote] = useState<string[]>([]);
-  const key = [...ids].sort().join(",");
-  useEffect(() => {
-    if (!key || !hasTauriInternals()) return;
-    let live = true;
-    registryShards.find("mcps", key.split(",")).then(
-      (entries) => {
-        const found = entries.filter((entry) => entry.remote).map((entry) => entry.id);
-        found.forEach((id) => knownRemote.add(id));
-        if (live) setRemote(found);
-      },
-      () => undefined,
-    );
-    return () => {
-      live = false;
-    };
-  }, [key]);
-  return remote;
-}
-
 export function useMissingKit(kit: AgentKit, engine: string) {
   const here = useComputerKit();
-  const remote = useRemoteServers(kit.mcp_servers);
+  const remote: string[] = [];
   return useMemo(
     () => (here ? missingKit(kit, engine, here, remote) : null),
     [here, kit, engine, remote],

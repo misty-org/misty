@@ -28,7 +28,6 @@ import { useMemberPicture } from "@/features/spaces/members/member_pictures";
 import { useAccountPresence } from "@/shared/lib/account_presence";
 import { useVoicePresence } from "@/features/spaces/list/voice_presence";
 import { useSpaceConversations } from "@/features/spaces/chat/sidebar/use_space_conversations";
-import { appEntry } from "@/features/spaces/apps/third_party_apps";
 import { ChatAgentAvatar, ChatAvatar } from "./ChatAvatar";
 
 interface Row {
@@ -95,10 +94,6 @@ export function ChatMemberList(props: {
     }
     for (const viewer of viewers ?? []) {
       if (activity.has(viewer.user_id)) continue;
-      if (viewer.place === "app" && viewer.item_id) {
-        const name = appEntry({ app_id: viewer.item_id })?.name ?? viewer.item_id;
-        activity.set(viewer.user_id, `In ${name}`);
-      }
     }
     const atWork = new Map<string, MemberAgentStatus[]>();
     const keep = (userId: string, agent: MemberAgentStatus) => {

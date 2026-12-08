@@ -2,9 +2,7 @@ use tauri::{plugin::TauriPlugin, Manager, Runtime};
 use url::Url;
 
 pub(crate) fn hosts_websites(label: &str) -> bool {
-    label.starts_with("misty-browser-")
-        || label == "render-control"
-        || crate::apps::frames::is_app_page(label)
+    label.starts_with("misty-browser-") || label == "render-control"
 }
 
 pub fn allows(label: &str, url: &Url, dev_origin: Option<&str>) -> bool {

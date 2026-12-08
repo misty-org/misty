@@ -15,7 +15,6 @@ vi.mock("@/features/browser", () => ({
   usePageMedia: (select: (state: { muted: Record<string, boolean> }) => unknown) =>
     select({ muted: host.muted }),
 }));
-vi.mock("@/features/spaces", () => ({ useAppTabWorkers: () => () => undefined }));
 vi.mock("./page_media_views", () => ({ usePlayingSources: () => host.sources }));
 vi.mock("./NewTabButton", () => ({ NewTabButton: () => null }));
 vi.mock("./WorkspaceTabIcon", () => ({ WorkspaceTabIcon: () => null }));

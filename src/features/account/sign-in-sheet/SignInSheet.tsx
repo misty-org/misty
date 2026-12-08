@@ -19,7 +19,6 @@ import SignInForm from "@/features/account/components/SignInForm";
 import { ChoosePasswordScreen } from "@/features/account/setup/ChoosePasswordScreen";
 import { CloudScreen } from "@/features/account/setup/CloudScreen";
 import { useSetupLinkStore } from "@/features/account/setup/setup_link_store";
-import { useTabSidePrompt } from "./use_tab_side_prompt";
 import { isSetupReason, setupReasonTitle, useSignInSheetStore } from "./sign_in_sheet_store";
 
 type Screen = "cloud" | "password" | "signin" | "register" | SetupStep;
@@ -67,8 +66,6 @@ export function SignInSheet() {
     return () => setBrowserWebviewsSuspended(false, "sign-in-sheet");
   }, [open]);
 
-  useTabSidePrompt();
-
   useEffect(() => {
     if (!setupReason) return;
     const linked =
@@ -76,13 +73,7 @@ export function SignInSheet() {
       (linkRevision !== handledLink.current || useSetupLinkStore.getState().link !== null);
     handledLink.current = linkRevision;
     const start: Screen =
-      setupReason === "tabs"
-        ? "tabs"
-        : setupReason === "device"
-          ? firstSetupStep
-          : linked
-            ? "cloud"
-            : "signin";
+      setupReason === "device" ? firstSetupStep : linked ? "cloud" : "signin";
     done.current = false;
     setScreen(start);
     setEmail(initialEmail);

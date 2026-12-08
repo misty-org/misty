@@ -2,7 +2,6 @@ import type {
   AiInvocationEvent,
   AiProgressItem,
 } from "@/features/agents/runs/invocations/invocation_types";
-import { useRegistry } from "@/native/registry";
 
 export type ProgressTool = Extract<AiProgressItem, { type: "tool" }>;
 type ProgressGroup =
@@ -190,7 +189,7 @@ function serverName(server: string) {
 }
 
 function appOfWire(rest: string): { name: string; tool: string } | null {
-  const apps = useRegistry.getState().apps as { id?: unknown; name?: unknown }[];
+  const apps: { id?: unknown; name?: unknown }[] = [];
   let best: { name: string; tool: string; length: number } | null = null;
   for (const app of apps) {
     if (typeof app.id !== "string" || typeof app.name !== "string") continue;
@@ -281,9 +280,7 @@ const engineTools: Record<string, [running: string, done: string, subject: strin
 };
 
 function appNameOf(id: string): string {
-  const apps = useRegistry.getState().apps as { id?: unknown; name?: unknown }[];
-  const app = apps.find((each) => each.id === id);
-  return typeof app?.name === "string" ? app.name : plainWords(id);
+  return plainWords(id);
 }
 
 function gatewayParts(name: string, running: boolean, args: unknown) {

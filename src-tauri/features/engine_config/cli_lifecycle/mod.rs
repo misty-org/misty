@@ -2,25 +2,20 @@
 // See NOTICE.
 //
 // The engine CLIs' lifecycle in Settings › Engines and first run: the local version
-// (`<cli> --version`), the latest one on npm, installing and updating, and whether the person is
-// signed in, asked of the CLI itself (Misty never opens a CLI's credential files), and signing in
-// through the CLI's own login in a terminal (`sign_in.rs`).
+// (`<cli> --version`), whether the person is signed in, asked of the CLI itself (Misty never opens a
+// CLI's credential files), and signing in through the CLI's own login in a terminal (`sign_in.rs`).
 //
-// Every install runs inside the app with its output streamed to the dialog, never typed into a
-// terminal (`routes.rs`). An engine already on the computer is used as it is; a missing one goes
-// into `~/.misty/shared/engines/<engine>`, and npm engines get Misty's own Node.js when the computer has
-// none (`node_runtime.rs`). Remove deletes only what Misty installed.
+// Misty never downloads, installs, updates or removes an engine. The person gets each CLI from its
+// maker's own page, and Misty looks for it (`engine_bin`) in its own folder and on the PATH.
 //
-// Probes run only when asked (Explore opened, refresh pressed, or once as Misty starts, when
-// `background_update.rs` updates an engine the person chose to update once none of its runs is working),
-// never on a timer: each one starts processes and the latest-version check is a network call.
+// Probes run only when asked (a page opened, refresh pressed), never on a timer: each one starts
+// a process.
 
 use std::process::Stdio;
-use std::sync::Arc;
 use std::time::Duration;
 
 use serde::Serialize;
-use tokio::io::{AsyncBufReadExt, AsyncRead, AsyncReadExt};
+use tokio::io::{AsyncRead, AsyncReadExt};
 use tokio::process::Command;
 use tokio::task::JoinHandle;
 use tokio::time::timeout;
@@ -28,39 +23,13 @@ use tokio::time::timeout;
 use super::support;
 use crate::engine_support::paths::own_copy_env;
 
-pub mod background_update;
-mod downloads;
 #[cfg(windows)]
 pub mod job;
-mod maker_builds;
-mod node_runtime;
-mod plan;
-mod routes;
 pub mod sign_in;
-mod uninstall;
-pub mod upkeep;
-
-pub use plan::CliUpdatePlan;
-
-use routes::Route;
-
-pub const CLI_UPDATE_PROGRESS_EVENT: &str = "engine-cli://update-progress";
 
 const CLI_VERSION_TIMEOUT: Duration = Duration::from_secs(10);
-const NPM_VIEW_TIMEOUT: Duration = Duration::from_secs(15);
 const SIGN_IN_TIMEOUT: Duration = Duration::from_secs(15);
-const INSTALL_TIMEOUT: Duration = Duration::from_secs(420);
-const ERROR_TAIL_CAP: usize = 2048;
-const PROGRESS_LINE_CAP: usize = 1000;
 const CAPTURE_CAP_BYTES: usize = 1024 * 1024;
-
-fn npm_package(engine: &str) -> Option<&'static str> {
-    match engine {
-        "claude" => Some("@anthropic-ai/claude-code"),
-        "codex" => Some("@openai/codex"),
-        _ => None,
-    }
-}
 
 #[derive(Serialize, Clone)]
 #[serde(rename_all = "camelCase")]
@@ -68,10 +37,6 @@ pub struct CliVersionStatus {
     pub engine: String,
     pub installed: bool,
     pub local_version: Option<String>,
-    pub latest_version: Option<String>,
-    pub update_available: bool,
-    pub update_kind: Option<&'static str>,
-    pub remove_kind: Option<&'static str>,
 }
 
 pub fn engine_bin(engine: &str) -> String {
@@ -111,65 +76,6 @@ pub fn command_for_binary(bin: &str) -> Command {
     command
 }
 
-fn shown_path(path: &std::path::Path) -> String {
-    let home = support::home_dir();
-    match path.strip_prefix(&home) {
-        Ok(rest) if !home.as_os_str().is_empty() => {
-            let sep = std::path::MAIN_SEPARATOR;
-            format!("~{sep}{}", rest.display())
-        }
-        _ => path.display().to_string(),
-    }
-}
-
-fn npm_bin() -> String {
-    support::find_program("npm")
-        .map(|path| path.to_string_lossy().into_owned())
-        .unwrap_or_else(|| "npm".to_string())
-}
-
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct UpdateResult {
-    pub ok: bool,
-    pub version: Option<String>,
-}
-fn native_or_npm_kind(engine: &str, bin: &str) -> &'static str {
-    let resolved = resolve_link(bin)
-        .map(|p| p.to_string_lossy().into_owned())
-        .unwrap_or_else(|_| bin.to_string());
-    if resolved.contains("node_modules") || beside_npm_package(engine, bin) {
-        "npm"
-    } else {
-        "native"
-    }
-}
-
-fn beside_npm_package(engine: &str, bin: &str) -> bool {
-    let Some(package) = npm_package(engine) else {
-        return false;
-    };
-    let path = std::path::Path::new(bin);
-    path.is_absolute()
-        && path
-            .parent()
-            .is_some_and(|dir| is_dir_outside_gate(&dir.join("node_modules").join(package)))
-}
-
-#[allow(clippy::disallowed_methods)]
-fn resolve_link(bin: &str) -> std::io::Result<std::path::PathBuf> {
-    std::fs::canonicalize(bin)
-}
-
-#[allow(clippy::disallowed_methods)]
-fn is_dir_outside_gate(path: &std::path::Path) -> bool {
-    path.is_dir()
-}
-
-fn route_for(engine: &str, bin: &str, installed: bool) -> Option<Route> {
-    routes::route(engine, bin, installed)
-}
-
 pub struct CliProbe {
     pub installed: bool,
     pub version: Option<String>,
@@ -199,42 +105,6 @@ pub async fn probe_local_version(bin: &str) -> CliProbe {
     }
 }
 
-async fn probe_latest_version(package: &str) -> Option<String> {
-    if let Some(version) = registry_latest(package).await {
-        return Some(version);
-    }
-    let npm = npm_bin();
-    let mut command = command_for_binary(&npm);
-    command.args(["view", package, "version"]);
-    let output = run_capture(&mut command, NPM_VIEW_TIMEOUT).await.ok()?;
-    output
-        .stdout
-        .lines()
-        .map(str::trim)
-        .find(|line| !line.is_empty())
-        .map(str::to_string)
-}
-
-async fn registry_latest(package: &str) -> Option<String> {
-    let client = support::http_client().ok()?;
-    let url = format!(
-        "https://registry.npmjs.org/{}/latest",
-        package.replace('/', "%2F")
-    );
-    let response = timeout(NPM_VIEW_TIMEOUT, client.get(url).send())
-        .await
-        .ok()?
-        .ok()?;
-    if !response.status().is_success() {
-        return None;
-    }
-    let value: serde_json::Value = response.json().await.ok()?;
-    value
-        .get("version")
-        .and_then(serde_json::Value::as_str)
-        .map(str::to_string)
-}
-
 fn checked_engine(engine: &str) -> Result<String, String> {
     super::channels::checked_engine(engine)
 }
@@ -243,123 +113,12 @@ fn checked_engine(engine: &str) -> Result<String, String> {
 pub async fn engine_cli_status(engine: String) -> Result<CliVersionStatus, String> {
     let engine = checked_engine(&engine)?;
     let bin = engine_bin(&engine);
-    let package = npm_package(&engine);
-    let (local, latest) = tokio::join!(probe_local_version(&bin), async move {
-        match package {
-            Some(package) => probe_latest_version(package).await,
-            None => None,
-        }
-    });
-    let update_available = match (
-        local.version.as_deref().and_then(parse_version),
-        latest.as_deref().and_then(parse_version),
-    ) {
-        (Some(local), Some(latest)) => latest > local,
-        _ => false,
-    };
+    let local = probe_local_version(&bin).await;
     Ok(CliVersionStatus {
-        update_kind: route_for(&engine, &bin, local.installed).map(Route::kind),
-        remove_kind: local
-            .installed
-            .then(|| uninstall::removal(&engine, &bin))
-            .flatten()
-            .map(|removal| removal.kind()),
         engine,
         installed: local.installed,
         local_version: local.version,
-        latest_version: latest,
-        update_available,
     })
-}
-
-#[tauri::command]
-pub async fn engine_cli_update_plan(engine: String) -> Result<CliUpdatePlan, String> {
-    let engine = checked_engine(&engine)?;
-    let bin = engine_bin(&engine);
-    let installed = probe_local_version(&bin).await.installed;
-    Ok(plan::build(engine, &bin, installed).await)
-}
-
-#[tauri::command]
-pub async fn engine_cli_update(engine: String, run_id: String) -> Result<UpdateResult, String> {
-    let engine = checked_engine(&engine)?;
-    let bin = engine_bin(&engine);
-    let reporter = ProgressReporter::new(run_id, engine.clone());
-    let installed = probe_local_version(&bin).await.installed;
-    let route = route_for(&engine, &bin, installed)
-        .ok_or_else(|| format!("Misty can't install or update {engine} for you."))?;
-    routes::run(&engine, route, &bin, &reporter).await?;
-    let probe = probe_local_version(&engine_bin(&engine)).await;
-    if !probe.installed {
-        return Err(format!(
-            "The install finished, but Misty can't find {engine} yet. Try Check again."
-        ));
-    }
-    background_update::settled(&engine, engine_cli_status(engine.clone()).await.ok());
-    Ok(UpdateResult {
-        ok: true,
-        version: probe.version,
-    })
-}
-
-#[tauri::command]
-pub async fn engine_cli_remove(engine: String) -> Result<(), String> {
-    let engine = checked_engine(&engine)?;
-    let bin = engine_bin(&engine);
-    let removal = uninstall::removal(&engine, &bin).ok_or_else(|| {
-        "Misty can't tell how this copy was installed, so it leaves it alone.".to_string()
-    })?;
-    uninstall::run(&engine, &bin, removal).await
-}
-
-#[allow(clippy::disallowed_methods)]
-fn is_file_outside_gate(path: &std::path::Path) -> bool {
-    path.is_file()
-}
-
-#[derive(Clone)]
-struct ProgressReporter {
-    sink: Arc<dyn support::Emit>,
-    run_id: Arc<str>,
-    engine: Arc<str>,
-}
-
-struct AppEmit;
-
-impl support::Emit for AppEmit {
-    fn emit_json(&self, name: &str, raw_json: &str) {
-        if let Some(app) = support::app() {
-            support::Emit::emit_json(app, name, raw_json);
-        }
-    }
-}
-
-impl ProgressReporter {
-    fn new(run_id: String, engine: String) -> Self {
-        Self::with_sink(Arc::new(AppEmit), run_id, engine)
-    }
-
-    fn with_sink(sink: Arc<dyn support::Emit>, run_id: String, engine: String) -> Self {
-        Self {
-            sink,
-            run_id: run_id.into(),
-            engine: engine.into(),
-        }
-    }
-
-    fn emit(&self, phase: &'static str, line: Option<String>, exit_ok: Option<bool>) {
-        let event = serde_json::json!([{
-            "runId": self.run_id,
-            "engine": self.engine,
-            "phase": phase,
-            "line": line,
-            "exitOk": exit_ok,
-        }]);
-        self.sink
-            .emit_json(CLI_UPDATE_PROGRESS_EVENT, &event.to_string());
-    }
-
-    fn flush(&self) {}
 }
 
 pub struct ProcOutput {
@@ -435,100 +194,6 @@ fn spawn_read_all<R: AsyncRead + Unpin + Send + 'static>(
         let _ = tokio::io::copy(&mut taken.into_inner(), &mut tokio::io::sink()).await;
         String::from_utf8_lossy(&bytes).into_owned()
     })
-}
-async fn run_streaming(
-    command: &mut Command,
-    limit: Duration,
-    reporter: &ProgressReporter,
-) -> Result<ProcOutput, String> {
-    command
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped());
-    #[cfg(unix)]
-    command.process_group(0);
-    #[cfg(windows)]
-    support::hide_console_tokio(command);
-    let mut child = command.spawn().map_err(|e| e.to_string())?;
-    let pid = child.id();
-    #[cfg(windows)]
-    let _tree_guard = job::assign_kill_on_close(&child);
-    reporter.emit("started", None, None);
-    let stdout = child
-        .stdout
-        .take()
-        .map(|pipe| spawn_read_lines(pipe, reporter.clone(), "stdout"));
-    let stderr = child
-        .stderr
-        .take()
-        .map(|pipe| spawn_read_lines(pipe, reporter.clone(), "stderr"));
-    let (status, timed_out) = match timeout(limit, child.wait()).await {
-        Ok(Ok(status)) => (Some(status), false),
-        Ok(Err(e)) => return Err(e.to_string()),
-        Err(_) => {
-            if let Some(pid) = pid {
-                support::kill_process_group(pid);
-            }
-            let _ = child.start_kill();
-            let _ = child.wait().await;
-            (None, true)
-        }
-    };
-    #[cfg(unix)]
-    if let Some(pid) = pid.filter(|p| *p != 0) {
-        support::kill_process_group(pid);
-    }
-    let stdout = match stdout {
-        Some(handle) => handle.await.unwrap_or_default(),
-        None => String::new(),
-    };
-    let stderr = match stderr {
-        Some(handle) => handle.await.unwrap_or_default(),
-        None => String::new(),
-    };
-    reporter.emit("finished", None, status.map(|s| s.success()));
-    reporter.flush();
-    Ok(ProcOutput {
-        status,
-        stdout,
-        stderr,
-        timed_out,
-    })
-}
-
-fn spawn_read_lines<R: AsyncRead + Unpin + Send + 'static>(
-    pipe: R,
-    reporter: ProgressReporter,
-    stream: &'static str,
-) -> JoinHandle<String> {
-    tokio::spawn(async move {
-        let mut lines = tokio::io::BufReader::new(pipe).lines();
-        let mut captured = String::new();
-        while let Ok(Some(line)) = lines.next_line().await {
-            if captured.len() + line.len() <= CAPTURE_CAP_BYTES {
-                captured.push_str(&line);
-                captured.push('\n');
-            }
-            let clipped = if line.chars().count() > PROGRESS_LINE_CAP {
-                line.chars().take(PROGRESS_LINE_CAP).collect()
-            } else {
-                line
-            };
-            reporter.emit(stream, Some(clipped), None);
-        }
-        captured
-    })
-}
-
-fn tail(text: &str, cap: usize) -> &str {
-    if text.len() <= cap {
-        return text.trim();
-    }
-    let mut start = text.len() - cap;
-    while !text.is_char_boundary(start) {
-        start += 1;
-    }
-    text[start..].trim()
 }
 
 #[derive(Serialize, Clone, Debug, PartialEq)]
@@ -644,36 +309,9 @@ pub async fn engine_cli_signed_in(engine: String) -> Result<CliSignInStatus, Str
     })
 }
 
-fn parse_version(text: &str) -> Option<(u64, u64, u64)> {
-    let text = text.trim();
-    let start = text.find(|c: char| c.is_ascii_digit())?;
-    let mut parts = text[start..].split('.');
-    let major = leading_number(parts.next()?)?;
-    let minor = parts.next().and_then(leading_number).unwrap_or(0);
-    let patch = parts.next().and_then(leading_number).unwrap_or(0);
-    Some((major, minor, patch))
-}
-
-fn leading_number(text: &str) -> Option<u64> {
-    let digits: String = text.chars().take_while(|c| c.is_ascii_digit()).collect();
-    digits.parse().ok()
-}
-
 #[cfg(test)]
 #[path = "tests.rs"]
 mod tests;
-
-#[cfg(test)]
-#[path = "install_tests.rs"]
-mod install_tests;
-
-#[cfg(test)]
-#[path = "download_tests.rs"]
-mod download_tests;
-
-#[cfg(test)]
-#[path = "build_tests.rs"]
-mod build_tests;
 
 #[cfg(test)]
 #[path = "process_tests.rs"]

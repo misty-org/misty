@@ -4,7 +4,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const world = vi.hoisted(() => ({
   agents: [] as { id: string; name: string; enabled: boolean; engine?: string }[],
   selected: "",
-  apps: [] as { id: string; name: string }[],
 }));
 
 vi.mock("@/features/agents", () => ({
@@ -14,10 +13,6 @@ vi.mock("@/features/agents", () => ({
   defaultAgentOf: (agents: { id: string }[]) => agents[0],
   usePersonalAgentsStore: (select: (state: Record<string, unknown>) => unknown) =>
     select({ agents: world.agents, selected: { global: world.selected } }),
-}));
-vi.mock("@/features/spaces", () => ({
-  catalogLogoUrl: () => "",
-  useRegistryApps: () => world.apps,
 }));
 
 const { WorkspaceTabIcon } = await import("./WorkspaceTabIcon");
@@ -39,7 +34,6 @@ beforeEach(() => {
     { id: "coder", name: "Coder", enabled: true, engine: "claude" },
   ];
   world.selected = "";
-  world.apps = [];
 });
 afterEach(cleanup);
 
@@ -64,11 +58,10 @@ describe("a tab's icon", () => {
     expect(icon("agents", "/agents?view=hub").kind).toBeUndefined();
   });
 
-  it("wears a Space page's glyph, or an app's own logo", () => {
+  it("wears a Space page's glyph, ", () => {
     for (const route of [
       "/spaces",
       "/spaces/team/voice/v1",
-      "/spaces/team/explore",
       "/spaces/team/tasks",
       "/spaces/team/artifacts",
       "/spaces/team/social/misty",
@@ -76,10 +69,6 @@ describe("a tab's icon", () => {
       expect(icon("space", route).kind).toBe("glyph");
       cleanup();
     }
-    expect(icon("space", "/spaces/team/app/beepbox").kind).toBeUndefined();
-    cleanup();
-    world.apps = [{ id: "beepbox", name: "BeepBox" }];
-    expect(icon("space", "/spaces/team/app/beepbox").text).toContain("B");
   });
 
   it("shows nothing for a surface it doesn't know", () => {

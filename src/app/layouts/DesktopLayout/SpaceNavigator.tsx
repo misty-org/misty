@@ -57,7 +57,7 @@ import {
 } from "./SpaceSwitcher";
 import { SpaceInvitations } from "./SpaceInvitations";
 import { SidebarRow as Row } from "./SidebarRow";
-import { chatSectionClass, markSlotClass } from "./styles";
+import { chatSectionClass, sidebarMarkSlotClass } from "./styles";
 import { useSearchDialog } from "./search/search_store";
 import { openWorkspaceRoute } from "./space_navigation";
 
@@ -161,7 +161,7 @@ function SpaceSections({
             muted={noticesMuted(notices, space.id, conversation.id)}
             onClick={join}
           >
-            <span className={markSlotClass}>
+            <span className={sidebarMarkSlotClass} data-glyphs="large">
               <VoiceIcon aria-hidden="true" />
             </span>
             <NavRowLabel bright={here} className="flex-1">
@@ -201,7 +201,7 @@ function SpaceSections({
         muted={muted}
         onClick={() => open(conversationPath(space.id, conversation))}
       >
-        <span className={markSlotClass}>
+        <span className={sidebarMarkSlotClass} data-glyphs="large">
           <ChannelIcon aria-hidden="true" />
         </span>
         <NavRowLabel bright={unread > 0} className="flex-1">
@@ -229,7 +229,7 @@ function SpaceSections({
         muted={everyoneMuted}
         onClick={() => open(spaceChatPath(space.id))}
       >
-        <span className={markSlotClass}>
+        <span className={sidebarMarkSlotClass} data-glyphs="large">
           <ChannelIcon aria-hidden="true" />
         </span>
         <NavRowLabel bright={everyoneUnread > 0} className="flex-1">

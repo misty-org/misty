@@ -1,16 +1,12 @@
-use std::collections::HashMap;
-
 use serde::Serialize;
 use serde_json::json;
 use sha2::Digest;
 use tauri::{Emitter, Manager};
 
 use super::super::tools::{rejected, Failure};
-use super::{catalog, oauth, store, tools};
+use super::{oauth, store, tools};
 
 pub const CHANGED_EVENT: &str = "direct-apps://changed";
-const MAX_CHECKS: usize = 40;
-const PAGE: usize = 60;
 const ICON_LIMIT: usize = 512 << 10;
 const MISS_RETRY: std::time::Duration = std::time::Duration::from_secs(24 * 60 * 60);
 
@@ -36,36 +32,6 @@ fn http() -> Result<reqwest::Client, Failure> {
 
 fn storage(message: String) -> Failure {
     rejected("apps_storage", message)
-}
-
-#[derive(Serialize)]
-pub struct CatalogPage {
-    apps: Vec<catalog::CatalogApp>,
-    total: usize,
-}
-
-#[tauri::command]
-pub async fn direct_apps_catalog(
-    webview: tauri::Webview,
-    search: String,
-    offset: usize,
-) -> Result<CatalogPage, Failure> {
-    person(&webview)?;
-    catalog_for(&search, offset).await
-}
-
-async fn catalog_for(search: &str, offset: usize) -> Result<CatalogPage, Failure> {
-    let search = search.trim();
-    if search.len() > 100 {
-        return Err(rejected("invalid_request", "That search is too long."));
-    }
-    let (mut apps, total) = catalog::page(search, offset, PAGE);
-    if !search.is_empty() && offset == 0 {
-        if let Ok(newer) = catalog::search_registry(&http()?, search).await {
-            apps.extend(newer);
-        }
-    }
-    Ok(CatalogPage { apps, total })
 }
 
 #[tauri::command]
@@ -127,26 +93,6 @@ async fn icon_in(cache: &std::path::Path, url: String) -> Result<String, Failure
 }
 
 #[tauri::command]
-pub async fn direct_apps_check(
-    webview: tauri::Webview,
-    urls: Vec<String>,
-) -> Result<HashMap<String, String>, Failure> {
-    person(&webview)?;
-    let http = http()?;
-    let checks = checkable(urls).into_iter().map(|url| {
-        let http = http.clone();
-        async move {
-            let code = catalog::check(&http, &url).await;
-            (url, code)
-        }
-    });
-    Ok(futures_util::future::join_all(checks)
-        .await
-        .into_iter()
-        .collect())
-}
-
-#[tauri::command]
 pub async fn direct_apps_list(
     webview: tauri::Webview,
 ) -> Result<Vec<store::ConnectionView>, Failure> {
@@ -155,11 +101,23 @@ pub async fn direct_apps_list(
     Ok(list.iter().map(store::Connection::view).collect())
 }
 
-fn checkable(urls: Vec<String>) -> Vec<String> {
-    urls.into_iter()
-        .filter(|url| url.starts_with("https://"))
-        .take(MAX_CHECKS)
-        .collect()
+pub fn app_key(url: &str) -> String {
+    let host = url::Url::parse(url)
+        .ok()
+        .and_then(|url| url.host_str().map(str::to_lowercase))
+        .unwrap_or_default();
+    let labels: Vec<&str> = host.split('.').collect();
+    let key = match labels.as_slice() {
+        [.., name, "co" | "com", _] if name.len() > 2 && labels.len() >= 3 => name,
+        [.., name, _] => name,
+        _ => host.as_str(),
+    };
+    let key: String = key.chars().filter(|c| c.is_ascii_alphanumeric()).collect();
+    if key.is_empty() {
+        "app".to_owned()
+    } else {
+        key
+    }
 }
 
 #[derive(Serialize)]
@@ -233,7 +191,7 @@ pub async fn direct_apps_connect(
                 let (url, name) = (url.clone(), name.clone());
                 store::blocking(move || {
                     store::update(&account_key, |items| {
-                        let wanted = catalog::app_key(&url);
+                        let wanted = app_key(&url);
                         let app_name = store::unique_app(items, &wanted, &url);
                         let connection = store::Connection {
                             id: format!("direct_{}", uuid::Uuid::new_v4().simple()),

@@ -51,7 +51,6 @@ pub fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     crate::engine_config::setup(app.handle());
     app.manage(permissions::Backing(runtime.environment.store()));
     app.manage(runtime);
-    crate::registry::start(app.handle());
     crate::server_api::init(app.handle());
     {
         let retiring = app.handle().clone();

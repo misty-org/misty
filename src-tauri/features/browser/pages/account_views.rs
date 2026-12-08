@@ -14,7 +14,6 @@ pub(crate) fn close_account_views(app: &AppHandle) -> Result<(), String> {
             .keys()
             .filter_map(|label| label.strip_prefix("misty-browser-").map(str::to_owned)),
     );
-    crate::browser::pages::app_pages::close_app_pages(app)?;
     for id in ids {
         close_browser_webview(
             app.clone(),

@@ -84,13 +84,8 @@ export { GlobalCreateSpaceDialog } from "./create/GlobalCreateSpaceDialog";
 export { NoSpaces } from "./create/NoSpaces";
 export { NewSpaceRequests } from "./create/NewSpaceRequests";
 export { inviteToken } from "./create/invite_token";
-export { useInstalledApps } from "./apps/use_installed_apps";
-export { useAppStandby } from "./apps/use_app_standby";
+export { useDocsTools } from "./docs/use_docs_tools";
 export { appRoute } from "./apps/app_routes";
-export { useAppTabWorkers } from "./apps/AppTabWorkers";
-export { useLauncherApps, type LauncherApp } from "./apps/use_launcher_apps";
-export { registryApps, useRegistryApps, catalogLogoUrl } from "./apps/third_party_apps";
-export { useExploreInstalledApps } from "./apps/explore_installed_apps";
 export { useSpaceConversations } from "./chat/sidebar/use_space_conversations";
 export { NewChannelButton } from "./chat/sidebar/NewChannelButton";
 export {

@@ -6,7 +6,6 @@ import {
   Copy,
   Layers,
   ListTodo,
-  PanelLeftClose,
   Plus,
   Settings2,
   Tag,
@@ -14,9 +13,10 @@ import {
 } from "lucide-react";
 import {
   Dialog,
+  CustomizableBar,
+  RailButton,
+  type BarItem,
   DropdownMenu,
-  FramedBar,
-  IconButton,
   DropdownMenuContent,
   LetterTile,
   MenuItem,
@@ -24,15 +24,12 @@ import {
   ProfileCardGroup,
   ProfileCardName,
   MenuTrigger,
-  NavList,
-  NavRow,
-  OverflowFadeText,
   createUiMemory,
   notify,
   projectIcons,
-  spaceIcons,
 } from "@misty/ui";
 import { useUserStore } from "@/features/account/core";
+import { useRailLayout } from "@/shared/lib/use_rail_layout";
 import { tasksAPI } from "./tasks_api";
 import { projectMemory } from "./project_ports";
 import { useTaskPeople } from "./TaskFace";
@@ -91,7 +88,6 @@ export function ProjectPicker({
   onScope,
   onNewProject,
   onConfirm,
-  onHide,
   icons,
 }: {
   spaceId: string;
@@ -101,7 +97,6 @@ export function ProjectPicker({
   onScope(scope: TaskScope): void;
   onNewProject?: () => void;
   onConfirm: Confirm;
-  onHide?: () => void;
 }) {
   const { shown, openId, project } = openProject(spaceId, scope, projects);
   const Memory = projectMemory.maybe();
@@ -137,82 +132,63 @@ export function ProjectPicker({
     if (done && openId === item.id) onScope({ kind: "home" });
   };
   return (
-    <FramedBar
-      start={
-        <DropdownMenu>
-          <MenuTrigger heading label="Pick a project" value={project?.name ?? "Projects"} />
-          <DropdownMenuContent
-            kind="card"
-            side="bottom"
-            align="start"
-            className="max-w-[calc(100vw-var(--spacing)*4)]"
-          >
-            {project ? (
-              <>
-                <ProfileCardName
-                  name={project.name}
-                  line={owner ? `Owned by ${owner}` : undefined}
-                />
-                <ProfileCardGroup>
-                  <MenuItem
-                    icon={Settings2}
-                    label="Preferences"
-                    onSelect={() => onScope({ kind: "settings", id: project.id })}
-                  />
-                  {Memory ? (
-                    <MenuItem icon={BookOpen} label="Memory" onSelect={() => setMemoryOpen(true)} />
-                  ) : null}
-                  <MenuItem
-                    icon={Tag}
-                    label="Labels"
-                    onSelect={() => onScope({ kind: "labels" })}
-                  />
-                  <MenuItem
-                    icon={Copy}
-                    label="Copy key"
-                    onSelect={() => void navigator.clipboard.writeText(project.key)}
-                  />
-                </ProfileCardGroup>
-              </>
-            ) : null}
-            <ProfileCardGroup scroll>
-              {shown.map((item) => (
-                <MenuCheckItem
-                  key={item.id}
-                  checked={item.id === project?.id}
-                  closeOnSelect
-                  onSelect={() => pick(item.id)}
-                  label={item.name}
-                />
-              ))}
-              {onNewProject ? (
-                <MenuItem icon={Plus} label="New project" onSelect={onNewProject} />
-              ) : null}
-            </ProfileCardGroup>
-            {project && project.can_manage ? (
+    <>
+      <DropdownMenu>
+        <MenuTrigger heading label="Pick a project" value={project?.name ?? "Projects"} />
+        <DropdownMenuContent
+          kind="card"
+          side="bottom"
+          align="start"
+          className="max-w-[calc(100vw-var(--spacing)*4)]"
+        >
+          {project ? (
+            <>
+              <ProfileCardName name={project.name} line={owner ? `Owned by ${owner}` : undefined} />
               <ProfileCardGroup>
                 <MenuItem
-                  icon={Archive}
-                  label="Archive project"
-                  onSelect={() => archive(project)}
+                  icon={Settings2}
+                  label="Preferences"
+                  onSelect={() => onScope({ kind: "settings", id: project.id })}
                 />
+                {Memory ? (
+                  <MenuItem icon={BookOpen} label="Memory" onSelect={() => setMemoryOpen(true)} />
+                ) : null}
+                <MenuItem icon={Tag} label="Labels" onSelect={() => onScope({ kind: "labels" })} />
                 <MenuItem
-                  icon={Trash2}
-                  label="Delete project"
-                  danger
-                  onSelect={() => void remove(project)}
+                  icon={Copy}
+                  label="Copy key"
+                  onSelect={() => void navigator.clipboard.writeText(project.key)}
                 />
               </ProfileCardGroup>
+            </>
+          ) : null}
+          <ProfileCardGroup scroll>
+            {shown.map((item) => (
+              <MenuCheckItem
+                key={item.id}
+                checked={item.id === project?.id}
+                closeOnSelect
+                onSelect={() => pick(item.id)}
+                label={item.name}
+              />
+            ))}
+            {onNewProject ? (
+              <MenuItem icon={Plus} label="New project" onSelect={onNewProject} />
             ) : null}
-          </DropdownMenuContent>
-        </DropdownMenu>
-      }
-    >
-      {onHide ? (
-        <IconButton label="Hide rail" onClick={onHide}>
-          <PanelLeftClose />
-        </IconButton>
-      ) : null}
+          </ProfileCardGroup>
+          {project && project.can_manage ? (
+            <ProfileCardGroup>
+              <MenuItem icon={Archive} label="Archive project" onSelect={() => archive(project)} />
+              <MenuItem
+                icon={Trash2}
+                label="Delete project"
+                danger
+                onSelect={() => void remove(project)}
+              />
+            </ProfileCardGroup>
+          ) : null}
+        </DropdownMenuContent>
+      </DropdownMenu>
       {project && Memory ? (
         <Dialog open={memoryOpen} onOpenChange={setMemoryOpen}>
           {memoryOpen ? (
@@ -226,10 +202,15 @@ export function ProjectPicker({
           ) : null}
         </Dialog>
       ) : null}
-    </FramedBar>
+    </>
   );
 }
 
+const viewIds = ["tasks", "backlog", "schedule"] as const;
+const viewIcons = { tasks: <ListTodo />, backlog: <Layers />, schedule: <CalendarClock /> };
+const viewNames = { tasks: "Tasks", backlog: "Backlog", schedule: "Schedule" };
+
+/** The open project's views as an icon rail, each with its name under it, in the order the person chose. */
 export function TasksRail({
   spaceId,
   scope,
@@ -246,53 +227,39 @@ export function TasksRail({
   onScope(scope: TaskScope): void;
 }) {
   const { project } = openProject(spaceId, scope, projects);
-  const tool = scope.kind === "tool" ? scope.tool : null;
+  const { layout, save, reset } = useRailLayout("project-views", viewIds);
+  if (!project) return null;
+  const items: Record<string, BarItem> = Object.fromEntries(
+    viewIds.map((id) => [
+      id,
+      {
+        label: viewNames[id],
+        node: (
+          <RailButton
+            label={viewNames[id]}
+            current={scope.kind === "project" && view === id}
+            onClick={() => {
+              onView(id);
+              onScope({ kind: "project", id: project.id });
+            }}
+          >
+            {viewIcons[id]}
+          </RailButton>
+        ),
+      },
+    ]),
+  );
   return (
-    <nav
-      aria-label="Project"
-      className="grid size-full content-start gap-3 overflow-y-auto px-3 pt-0 pb-3"
-    >
-      {project ? (
-        <NavList>
-          <NavRow
-            current={scope.kind === "project" && view === "tasks"}
-            onClick={() => {
-              onView("tasks");
-              onScope({ kind: "project", id: project.id });
-            }}
-          >
-            <ListTodo />
-            <OverflowFadeText>Tasks</OverflowFadeText>
-          </NavRow>
-          <NavRow
-            current={scope.kind === "project" && view === "backlog"}
-            onClick={() => {
-              onView("backlog");
-              onScope({ kind: "project", id: project.id });
-            }}
-          >
-            <Layers />
-            <OverflowFadeText>Backlog</OverflowFadeText>
-          </NavRow>
-          <NavRow
-            current={scope.kind === "project" && view === "schedule"}
-            onClick={() => {
-              onView("schedule");
-              onScope({ kind: "project", id: project.id });
-            }}
-          >
-            <CalendarClock />
-            <OverflowFadeText>Schedule</OverflowFadeText>
-          </NavRow>
-          <NavRow
-            current={tool === "artifacts"}
-            onClick={() => onScope({ kind: "tool", id: project.id, tool: "artifacts" })}
-          >
-            <spaceIcons.artifacts />
-            <OverflowFadeText>Artifacts</OverflowFadeText>
-          </NavRow>
-        </NavList>
-      ) : null}
+    <nav aria-label="Project views" className="size-full px-2 py-2">
+      <CustomizableBar
+        label="Project views"
+        axis="y"
+        items={items}
+        layout={layout}
+        onChange={save}
+        onReset={reset}
+        className="w-full items-stretch gap-1"
+      />
     </nav>
   );
 }

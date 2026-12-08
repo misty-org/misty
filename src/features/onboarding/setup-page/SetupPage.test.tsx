@@ -18,9 +18,6 @@ vi.mock("@/shared/platform/native_invoke", () => ({
           engine,
           installed: mocks.installed.has(engine),
           localVersion: mocks.installed.has(engine) ? "1.0.0" : null,
-          latestVersion: "1.0.0",
-          updateAvailable: false,
-          updateKind: "npm",
         };
       case "engine_cli_signed_in":
         return {
@@ -106,12 +103,10 @@ beforeEach(() => {
 afterEach(cleanup);
 
 it("asks for one next step per engine", () => {
-  const installed = { localVersion: "1", latestVersion: "1", updateAvailable: false };
   const status = (more: object) => ({
     engine: "claude",
     installed: true,
-    ...installed,
-    updateKind: "npm" as const,
+    localVersion: "1",
     ...more,
   });
   const signIn = (signedIn: boolean | null) => ({
@@ -124,13 +119,6 @@ it("asks for one next step per engine", () => {
   expect(engineSetupState({ status: null, signIn: null, error: "boom" })).toBe("failed");
   expect(
     engineSetupState({ status: status({ installed: false }), signIn: null, error: null }),
-  ).toBe("install");
-  expect(
-    engineSetupState({
-      status: status({ installed: false, updateKind: null }),
-      signIn: null,
-      error: null,
-    }),
   ).toBe("get");
   expect(engineSetupState({ status: status({}), signIn: signIn(false), error: null })).toBe(
     "sign-in",
@@ -144,7 +132,7 @@ it("asks for one next step per engine", () => {
 
 it("needs a ready engine that can run Misty to start, with no way to skip", async () => {
   renderSetup();
-  expect(await screen.findByRole("button", { name: "Install Claude Code" })).toBeTruthy();
+  expect(await screen.findByRole("button", { name: "Get Claude Code" })).toBeTruthy();
   expect(screen.getByRole("button", { name: "Start using Misty" }).hasAttribute("disabled")).toBe(
     true,
   );

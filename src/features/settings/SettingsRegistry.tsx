@@ -12,7 +12,7 @@ import type { SettingOwnership } from "./device-preferences/registry";
 import type { SettingsContentProps, SettingsSection } from "./settings_types";
 
 type SettingsArea =
-  "profile" | "general" | "notifications" | "appearance" | "shortcuts" | "apps" | "agents";
+  "profile" | "general" | "notifications" | "appearance" | "shortcuts" | "agents";
 
 interface SettingsAreaInfo {
   label: string;
@@ -25,7 +25,6 @@ export const settingsAreas: Record<SettingsArea, SettingsAreaInfo> = {
   notifications: { label: "Notifications", icon: Bell },
   appearance: { label: "Appearance", icon: Palette },
   shortcuts: { label: "Shortcuts", icon: Keyboard },
-  apps: { label: "Apps", icon: spaceIcons.apps },
   agents: { label: "Agents", icon: spaceIcons.agents },
 };
 
@@ -35,7 +34,6 @@ export const settingsAreaOrder: readonly SettingsArea[] = [
   "notifications",
   "appearance",
   "shortcuts",
-  "apps",
   "agents",
 ];
 
@@ -82,7 +80,6 @@ const settingsBlocks: readonly SettingsBlock[] = [
   section("appearance", "appearance", "Theme"),
   section("appearance", "display", "Display", { also: ["accessibility"] }),
   section("shortcuts", "shortcuts", undefined),
-  section("apps", "apps-data", "Access"),
   section("agents", "models", "Engine"),
   section("agents", "engines-clis", "Installed", resource),
   section("agents", "engines-channels", "Channels", resource),

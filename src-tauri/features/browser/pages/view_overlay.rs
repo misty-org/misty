@@ -16,7 +16,7 @@ pub fn browser_webviews_set_overlay_active(
         }
         let mut errors = Vec::new();
         for (label, webview) in app.webviews() {
-            if (label.starts_with("misty-browser-") || crate::apps::frames::is_app_page(&label))
+            if label.starts_with("misty-browser-")
                 && webview.window().label() == caller.window().label()
             {
                 if let Err(error) = position_macos_webview(&webview, false) {
@@ -40,7 +40,7 @@ pub fn browser_webviews_set_overlay_active(
         }
         let mut errors = Vec::new();
         for (label, webview) in app.webviews() {
-            if (label.starts_with("misty-browser-") || crate::apps::frames::is_app_page(&label))
+            if label.starts_with("misty-browser-")
                 && webview.window().label() == caller.window().label()
             {
                 if is_stacked(&webview) {
@@ -94,7 +94,7 @@ pub fn browser_webviews_set_notice_rects(
         );
         let mut errors = Vec::new();
         for (label, webview) in app.webviews() {
-            if (label.starts_with("misty-browser-") || crate::apps::frames::is_app_page(&label))
+            if label.starts_with("misty-browser-")
                 && webview.window().label() == window.label()
             {
                 if let Err(error) = crate::browser::pages::windows::page_frame::reapply(&webview) {

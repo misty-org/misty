@@ -12,10 +12,6 @@ export interface SearchPlace {
   open(): void;
 }
 
-export function exploreRoute(spaceId: string) {
-  return `/spaces/${encodeURIComponent(spaceId)}/explore`;
-}
-
 export function useSearchPlaces(onOpen: (view: WorkspaceView) => void): SearchPlace[] {
   const space = useWindowSpace();
   const spaceId = space?.id ?? "";
@@ -40,7 +36,7 @@ export function useSearchPlaces(onOpen: (view: WorkspaceView) => void): SearchPl
     if (spaceId)
       places.push({
         id: "artifacts",
-        label: "Artifacts",
+        label: "Library",
         icon: spaceIcons.artifacts,
         open: () => openWorkspaceRoute(spaceArtifactsPath(spaceId), onOpen),
       });

@@ -31,6 +31,7 @@ import { usePersonalAgentsStore } from "@/features/agents/personal/personal_agen
 import { useSidePanel, useToolkitShown } from "@/features/agents/context-panel/side_panel_store";
 import { chatToolInfo } from "@/features/agents/context-panel/chat_tools";
 import { useToolShortcuts } from "@/features/agents/context-panel/ChatTools";
+import { EngineSignInCover } from "@/features/agents/engines/EngineSignInCover";
 import { AgentThreadConversation } from "./AgentThreadConversation";
 import { NewThreadDialog, type NewThreadChoice } from "./NewThreadDialog";
 import { ThreadMembersDialog } from "./ThreadMembersDialog";
@@ -338,6 +339,7 @@ export default function AgentChannelPage({
           />
         </div>
       </AgentWorkspaceFrame>
+      <EngineSignInCover agent={agent} />
       {creating ? (
         <NewThreadDialog
           spaceId={spaceId}

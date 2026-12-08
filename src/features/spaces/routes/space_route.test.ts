@@ -6,7 +6,7 @@ describe("the Library, then Media, became Files", () => {
     ["/spaces/s1/library", "/spaces/s1/files"],
     ["/spaces/s1/media", "/spaces/s1/files"],
     ["/spaces/s1/library/anything", "/spaces/s1/files/anything"],
-    ["/spaces/s1/agents", "/spaces/s1/explore"],
+    ["/spaces/s1/agents", "/spaces/s1/home"],
   ])("%s opens %s", (old, current) => {
     expect(renamedSectionPath(old)).toBe(current);
   });

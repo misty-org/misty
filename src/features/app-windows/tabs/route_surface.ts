@@ -29,16 +29,6 @@ export function workspaceSurfaceFromRoute(pathname: string): OpenWorkspaceSurfac
     } catch {
       return null;
     }
-    if (parts[2] === "app") {
-      let appId = "";
-      try {
-        appId = decodeURIComponent(parts[3] ?? "");
-      } catch {
-        return null;
-      }
-      if (!spaceId || !appId) return null;
-      return request("space", `app:${spaceId}:${appId}`, appId, pathname, `${spaceId}:${appId}`);
-    }
     if (parts[2] === "voice") {
       let channelId = "";
       try {
@@ -53,6 +43,22 @@ export function workspaceSurfaceFromRoute(pathname: string): OpenWorkspaceSurfac
         "Voice channel",
         pathname,
         `${spaceId}:voice:${channelId}`,
+      );
+    }
+    if (parts[2] === "docs") {
+      let artifactId = "";
+      try {
+        artifactId = decodeURIComponent(parts[3] ?? "");
+      } catch {
+        return null;
+      }
+      if (!spaceId || !artifactId) return null;
+      return request(
+        "space",
+        `space:${spaceId}:docs:${artifactId}`,
+        "Document",
+        pathname,
+        `${spaceId}:docs:${artifactId}`,
       );
     }
     const tool = spaceToolFromSection(parts[2]);
@@ -77,12 +83,11 @@ export function workspaceSurfaceFromRoute(pathname: string): OpenWorkspaceSurfac
   return null;
 }
 
-type SpaceWorkspaceTool = "explore" | "social" | "tasks" | "artifacts" | "space";
+type SpaceWorkspaceTool = "social" | "tasks" | "artifacts" | "space";
 
 const spaceToolTitles: Record<SpaceWorkspaceTool, string> = {
-  explore: "Explore",
   tasks: "Projects",
-  artifacts: "Artifacts",
+  artifacts: "Library",
   social: "Chat",
   space: "Space",
 };
@@ -111,7 +116,6 @@ function request(
 }
 
 function spaceToolFromSection(section: string | undefined): SpaceWorkspaceTool {
-  if (section === "explore" || section === "agents") return "explore";
   if (section === "chat" || section === "social") return "social";
   if (section === "tasks") return "tasks";
   if (section === "artifacts") return "artifacts";

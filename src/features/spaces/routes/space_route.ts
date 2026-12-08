@@ -5,16 +5,16 @@ const validSections = new Set([
   "home",
   "social",
   "chat",
-  "explore",
   "tasks",
   "artifacts",
-  "app",
   "voice",
+  "docs",
   "members",
   "settings",
 ]);
 const renamedSections: Record<string, string> = {
-  agents: "explore",
+  agents: "home",
+  explore: "home",
 };
 const validSettingsSections = new Set(["general", "members", "connections", "suggestions"]);
 
@@ -46,7 +46,7 @@ export function useSpaceRoute(): SpaceRoute {
     libraryCollection: search.get("collection") ?? "recent",
     conversationId: search.get("conversation"),
     itemId:
-      routeSection === "app" || routeSection === "voice"
+      routeSection === "voice" || routeSection === "docs"
         ? decodeRouteSegment(routeParts[3] ?? "")
         : "",
   };

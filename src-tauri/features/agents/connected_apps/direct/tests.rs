@@ -1,6 +1,6 @@
 use serde_json::json;
 
-use super::catalog::{app_key, by_maker, from_registry, makers};
+use super::commands::app_key;
 use super::client::answer_in;
 use super::commands::test_plain_page;
 use super::oauth::{challenge_of, test_callback_answer, test_callback_code};
@@ -8,75 +8,11 @@ use super::store::{unique_app, Connection};
 use super::tools::{is_direct, slug_of, tool_of};
 
 #[test]
-fn a_maker_serves_from_the_domain_it_proved() {
-    assert!(by_maker(
-        "app.linear/linear",
-        "Linear",
-        "https://mcp.linear.app/mcp"
-    ));
-    assert!(!by_maker("com.neon/mcp", "", "https://mcp.neon.tech/mcp"));
-    assert!(by_maker("tech.neon/mcp", "", "https://mcp.neon.tech/mcp"));
-}
-
-#[test]
-fn middlemen_are_left_out() {
-    assert!(!by_maker(
-        "io.github.someone/notion",
-        "Notion",
-        "https://notion.example.com/mcp"
-    ));
-    assert!(!by_maker(
-        "com.example/notion",
-        "",
-        "https://notion.insightfulmcp.com/"
-    ));
-    assert!(!by_maker(
-        "ai.smithery/notion",
-        "Notion",
-        "https://server.smithery.ai/notion/mcp"
-    ));
-    assert!(!by_maker(
-        "com.acme/gmail-helper",
-        "Gmail helper",
-        "https://mcp.acme.com/mcp"
-    ));
-    assert!(by_maker(
-        "com.acme/helper",
-        "Acme",
-        "https://mcp.acme.com/mcp"
-    ));
-    assert!(!by_maker(
-        "app.linear/linear",
-        "",
-        "http://mcp.linear.app/mcp"
-    ));
-}
-
-#[test]
 fn apps_are_named_after_their_domain() {
     assert_eq!(app_key("https://mcp.notion.com/mcp"), "notion");
     assert_eq!(app_key("https://api.dashboard.plaid.com/mcp/"), "plaid");
     assert_eq!(app_key("https://netlify-mcp.netlify.app/mcp"), "netlify");
     assert_eq!(app_key("https://mcp.example.co.uk/mcp"), "example");
-    assert!(makers().iter().all(|app| app.url.starts_with("https://")));
-}
-
-#[test]
-fn registry_pages_keep_only_makers() {
-    let page = json!({ "servers": [
-        { "server": { "name": "app.linear/linear", "title": "Linear",
-            "remotes": [{ "type": "streamable-http", "url": "https://mcp.linear.app/mcp" }] } },
-        { "server": { "name": "co.civai.nova/mcp-linear",
-            "remotes": [{ "type": "streamable-http", "url": "https://nova.civai.co/mcp/agents/mcp-linear" }] } },
-        { "server": { "name": "com.old/thing",
-            "remotes": [{ "type": "streamable-http", "url": "https://mcp.old.com/mcp" }] },
-          "_meta": { "io.modelcontextprotocol.registry/official": { "status": "deleted" } } },
-        { "server": { "name": "com.local/tool", "packages": [{}] } },
-    ]});
-    let found = from_registry(&page);
-    assert_eq!(found.len(), 1);
-    assert_eq!(found[0].name, "Linear");
-    assert_eq!(found[0].app, "linear");
 }
 
 #[test]
@@ -203,8 +139,4 @@ async fn live_makers_take_a_keyless_sign_in() {
     let github = super::oauth::discover(&http, "https://api.githubcopilot.com/mcp/").await;
     println!("github -> {}", github.code());
     assert_eq!(github.code(), "needs_app");
-    let newer = super::catalog::search_registry(&http, "linear")
-        .await
-        .unwrap();
-    assert!(newer.iter().all(|app| !app.url.contains("civai")));
 }

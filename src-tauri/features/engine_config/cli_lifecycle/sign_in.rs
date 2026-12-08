@@ -35,6 +35,10 @@ const MOST_OPEN: usize = 4;
 const SCREEN_QUIET: Duration = Duration::from_millis(450);
 const SCREEN_BUSY: Duration = Duration::from_secs(3);
 const SCREEN_DEADLINE: Duration = Duration::from_secs(20);
+// A sign-in that is still open after this long is stale (a page left unfinished, a window closed
+// without closing it): its program is stopped, which frees its place among the few that may be open.
+const SESSION_LIMIT: Duration = Duration::from_secs(10 * 60);
+const SESSION_CHECK: Duration = Duration::from_secs(5);
 
 #[path = "sign_in_plans.rs"]
 mod plans;
@@ -189,6 +193,21 @@ fn pump(
     });
 }
 
+fn expire_when_stale(session: Arc<Session>) {
+    std::thread::spawn(move || {
+        let started = Instant::now();
+        while started.elapsed() < SESSION_LIMIT {
+            std::thread::sleep(SESSION_CHECK);
+            if session.ended.load(Ordering::Relaxed) {
+                return;
+            }
+        }
+        // Stopping the program ends its terminal, and `pump` then removes the session and tells
+        // the dialog the sign-in didn't finish.
+        session.kill();
+    });
+}
+
 fn type_when_ready(session: Arc<Session>, line: String) {
     std::thread::spawn(move || {
         let started = Instant::now();
@@ -326,6 +345,7 @@ fn spawn_session(
     });
     open().insert(id.to_string(), Arc::clone(&session));
     pump(app.clone(), id.to_string(), Arc::clone(&session), reader);
+    expire_when_stale(Arc::clone(&session));
     if let Some(line) = plan.then_type.clone() {
         type_when_ready(session, line);
     }

@@ -11,31 +11,25 @@ async function loadChat() {
   return { default: SpaceChatEntry };
 }
 const Chat = lazyTool(loadChat);
-async function loadExplore() {
-  const { loadExplorePage } = await import("@/features/agents");
-  const { ExplorePage } = await loadExplorePage();
-  return { default: ExplorePage };
-}
-const Explore = lazyTool(loadExplore);
 async function loadTasks() {
   const { TasksPage } = await import("@/features/spaces/tasks/TasksPage");
   return { default: TasksPage };
 }
 const Tasks = lazyTool(loadTasks);
 async function loadArtifacts() {
-  const { ArtifactsPage } = await import("@/features/spaces/artifacts/ArtifactsPage");
-  return { default: ArtifactsPage };
+  const { LibraryPage } = await import("@/features/spaces/library/LibraryPage");
+  return { default: LibraryPage };
 }
 const Artifacts = lazyTool(loadArtifacts);
-async function loadApp() {
-  const { SpaceAppPage } = await import("@/features/spaces/apps/SpaceAppPage");
-  return { default: SpaceAppPage };
-}
-const App = lazyTool(loadApp);
 async function loadVoice() {
   return { default: voiceChannelPage.get() };
 }
 const Voice = lazyTool(loadVoice);
+async function loadDocs() {
+  const { DocsPage } = await import("@/features/spaces/docs/DocsPage");
+  return { default: DocsPage };
+}
+const Docs = lazyTool(loadDocs);
 
 export async function preloadSpaceSection(section: string) {
   switch (section) {
@@ -45,29 +39,24 @@ export async function preloadSpaceSection(section: string) {
     case "chat":
       await loadChat();
       break;
-    case "agents":
-    case "explore":
-      await loadExplore();
-      break;
     case "tasks":
       await loadTasks();
       break;
     case "artifacts":
       await loadArtifacts();
       break;
-    case "app":
-      await loadApp();
-      break;
     case "voice":
       await loadVoice();
+      break;
+    case "docs":
+      await loadDocs();
       break;
   }
 }
 
 const sectionTabTitles: Record<string, string> = {
-  explore: "Explore",
   tasks: "Projects",
-  artifacts: "Artifacts",
+  artifacts: "Library",
 };
 
 export function SpaceSectionView(props: {
@@ -128,16 +117,14 @@ export function SpaceSectionView(props: {
   return (
     <div className="relative h-full min-h-0 overflow-hidden">
       <ToolSuspense label="Loading page" what="the page">
-        {section === "explore" ? (
-          <Explore spaceId={spaceId} />
-        ) : section === "tasks" ? (
+        {section === "tasks" ? (
           <Tasks spaceId={spaceId} space={space} />
         ) : section === "artifacts" ? (
           <Artifacts spaceId={spaceId} />
-        ) : section === "app" ? (
-          <App space={space} appId={itemId} workspaceTabId={props.workspaceTabId} />
         ) : section === "voice" ? (
           <Voice spaceId={spaceId} channelId={itemId} workspaceTabId={props.workspaceTabId} />
+        ) : section === "docs" ? (
+          <Docs spaceId={spaceId} artifactId={itemId} workspaceTabId={props.workspaceTabId} />
         ) : section === "home" ||
           section === "settings" ||
           section === "social" ||

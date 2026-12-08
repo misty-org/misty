@@ -7,7 +7,7 @@ pub(in crate::browser) fn position_macos_webview(
 ) -> Result<(), String> {
     use objc2_app_kit::{NSView, NSWindow, NSWindowOrderingMode};
     let own_renderer = renderer(webview.window().label());
-    let lowered = crate::apps::frames::lowered(webview.label());
+    let lowered = false;
     webview
         .with_webview(move |platform_webview| unsafe {
             let view: &NSView = &*platform_webview.inner().cast();
@@ -96,7 +96,7 @@ pub(in crate::browser) fn position_windows_webview(
     if reveal {
         webview.show().map_err(|error| error.to_string())?;
     }
-    let below_renderer = below_renderer || crate::apps::frames::lowered(webview.label());
+    let below_renderer = below_renderer;
     let own_renderer = renderer(webview.window().label());
     let failure = std::sync::Arc::new(AtomicU32::new(0));
     let callback_failure = failure.clone();

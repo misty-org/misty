@@ -31,8 +31,6 @@ import {
 import type { WorkspaceView } from "@/features/app-windows";
 import { ShortcutText, useShortcutHandler } from "@/features/shortcuts";
 import {
-  AddAppTile,
-  AppLogoImage,
   AppTile,
   Badge,
   CommandPalette,
@@ -52,8 +50,6 @@ import {
   cn,
   IconButton,
   MistyAppLogo,
-  PlaceChip,
-  SidewaysScroll,
   Kbd,
   OverflowFadeText,
   PaneLoading,
@@ -63,15 +59,11 @@ import {
   homeAppsClass,
 } from "@misty/ui";
 import {
-  appRoute,
   MessageContextPreview,
   TaskPreview,
   useArtifactThumbs,
-  useLauncherApps,
-  useRegistryApps,
   useWindowSpace,
 } from "@/features/spaces";
-import { useRegistry } from "@/native/registry";
 import { markSlotClass } from "@/app/layouts/DesktopLayout/styles";
 import {
   openWorkspaceRoute,
@@ -83,7 +75,7 @@ import { icon } from "./SearchIcons";
 import { useSearchDialog, useSearchUses } from "./search_store";
 import { searchKinds, type OpenIn, type SearchHit, type SearchKind } from "./search_types";
 import { useSearchHits } from "./UseSearchHits";
-import { exploreRoute, useSearchPlaces } from "./search_places";
+import { useSearchPlaces } from "./search_places";
 import { useNow } from "@/shared/hooks/use_now";
 import { useScopedSearch } from "@/shared/lib/scoped_search";
 
@@ -324,24 +316,8 @@ function SearchBody({
   const [splitting, setSplitting] = useState<false | "direct" | "list">(false);
   const [actionText, setActionText] = useState("");
   const places = useSearchPlaces(onOpen);
-  const apps = useLauncherApps();
   const space = useWindowSpace();
   const launching = !scope && !typed && !query.kind;
-  const registryCategories = useRegistry((state) => state.categories);
-  const registryApps = useRegistryApps();
-  const [shelf, setShelf] = useState<string>();
-  const shelves = useMemo(() => {
-    if (!space) return [];
-    const used = new Set(registryApps.map((app) => app.category ?? "general"));
-    return [
-      { id: "misty", name: "Misty" },
-      ...registryCategories.filter((one) => used.has(one.id)),
-    ];
-  }, [space, registryApps, registryCategories]);
-  const picked = shelves.some((one) => one.id === shelf) ? shelf : undefined;
-  const shownPlaces = !picked || picked === "misty" ? places : [];
-  const shownApps =
-    space && picked !== "misty" ? apps.filter((app) => !picked || app.category === picked) : [];
   const everything = useSearchHits({
     query: scope ? IDLE_QUERY : query,
     kind: scope ? "all" : kind,
@@ -693,27 +669,8 @@ function SearchBody({
               ))}
           {launching && !acting ? (
             <CommandPaletteGroup forceMount aria-label="Apps">
-              {shelves.length > 1 ? (
-                <SidewaysScroll
-                  fade
-                  arrows
-                  role="group"
-                  aria-label="Categories"
-                  className="gap-2 px-2 py-2"
-                >
-                  {shelves.map((one) => (
-                    <PlaceChip
-                      key={one.id}
-                      label={one.name}
-                      pressed={one.id === picked}
-                      className="shrink-0"
-                      onClick={() => setShelf(one.id === picked ? undefined : one.id)}
-                    />
-                  ))}
-                </SidewaysScroll>
-              ) : null}
               <div className={cn(homeAppsClass, "px-1 pb-1")} role="group" aria-label="Apps">
-                {shownPlaces.map((place) => (
+                {places.map((place) => (
                   <AppTile
                     key={place.id}
                     mark={<MistyAppLogo icon={place.icon} />}
@@ -725,34 +682,6 @@ function SearchBody({
                     }}
                   />
                 ))}
-                {shownApps.map((app) => (
-                  <AppTile
-                    key={app.id}
-                    mark={
-                      <AppLogoImage
-                        src={app.logo || undefined}
-                        name={app.name}
-                        size="launcher"
-                        render={app.render}
-                      />
-                    }
-                    label={app.name}
-                    onClick={() => {
-                      useSearchUses.getState().note(`installed:${app.id}`);
-                      close();
-                      if (space) openRoute(appRoute(space.id, app.id));
-                    }}
-                  />
-                ))}
-                {space && picked !== "misty" ? (
-                  <AddAppTile
-                    label="Get apps"
-                    onClick={() => {
-                      close();
-                      openTab(`${exploreRoute(space.id)}?tab=apps`);
-                    }}
-                  />
-                ) : null}
               </div>
             </CommandPaletteGroup>
           ) : null}

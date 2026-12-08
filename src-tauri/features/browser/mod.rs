@@ -142,9 +142,6 @@ pub(crate) fn browser_owner_label(app: &AppHandle, id: &str) -> String {
 }
 
 fn webview_label(id: &str) -> Result<String, String> {
-    if let Some(mount) = app_page_mount(id) {
-        return crate::apps::frames::label_of(mount);
-    }
     let valid = !id.is_empty()
         && id.len() <= 96
         && id

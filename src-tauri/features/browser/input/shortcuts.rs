@@ -124,7 +124,7 @@ pub fn browser_shortcuts_update(
         .lock()
         .map_err(|_| "Browser shortcut state is unavailable.")? = bindings;
     for (label, webview) in app.webviews() {
-        if label.starts_with("misty-browser-") || crate::apps::frames::is_app_page(&label) {
+        if label.starts_with("misty-browser-") {
             apply(&webview, &state)?;
         }
     }
@@ -138,9 +138,6 @@ pub(crate) fn apply(webview: &Webview, state: &BrowserSessionState) -> Result<()
         .map_err(|_| "Browser shortcut state is unavailable.")?
         .clone();
     let payload = serde_json::to_string(&bindings).map_err(|error| error.to_string())?;
-    if crate::apps::frames::is_app_page(webview.label()) {
-        return crate::browser::pages::app_pages::send_shortcuts(webview, &payload);
-    }
     webview
         .eval(format!("window.__MISTY_SET_SHORTCUTS__?.({payload});"))
         .map_err(|error| error.to_string())

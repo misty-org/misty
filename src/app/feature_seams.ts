@@ -1,6 +1,6 @@
 import type { ComponentType, ReactNode } from "react";
 import { accountResets, deviceDataErasers, setupFlow } from "@/features/account";
-import { MistyMarkdown, provideExploreApps, resetAiSurfaceAccountState } from "@/features/agents";
+import { MistyMarkdown, resetAiSurfaceAccountState } from "@/features/agents";
 import { engineConfigHost } from "@/features/engine-config/host";
 import { dockLeaves, spacesDirectory, useWorkspaceStore } from "@/features/app-windows";
 import { shortcutScope } from "@/features/shortcuts";
@@ -11,13 +11,11 @@ import { callsForApps, endCallsForAccountReset } from "@/features/direct";
 import { setupStepCopy, useSetupStepDone, useSetupSteps } from "@/features/onboarding";
 import {
   artifactGateway,
-  catalogLogoUrl,
   handoffGateway,
   appCallsHost,
   voiceChannelPage,
   resetSpacesAccountState,
   spaceRequest,
-  useExploreInstalledApps,
   useSpacesStore,
   projectArtifacts,
   projectMemory,
@@ -94,5 +92,3 @@ shortcutScope.provide(focusedShortcutScope);
 engineConfigHost.provide({
   Markdown: MistyMarkdown,
 });
-
-provideExploreApps({ useExploreInstalledApps, catalogLogoUrl });

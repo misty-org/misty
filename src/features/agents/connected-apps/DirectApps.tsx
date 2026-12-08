@@ -1,140 +1,53 @@
 import { Unplug } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { useCachedResource } from "@/api/cache/cached_resource";
 import { openExternalLink } from "@/shared/platform/open_external_link";
 import {
   Button,
   CatalogDone,
-  DisclosureButton,
   ErrorState,
+  Field,
+  Input,
   LogoTile,
   MenuItem,
   PaneLoading,
-  SearchField,
   Shelf,
   ShelfItem,
   useNotice,
   Text,
 } from "@misty/ui";
 import { DirectAppLogo } from "./DirectAppLogo";
-import {
-  directAppsAPI,
-  listenDirectApps,
-  type DirectAccess,
-  type DirectCatalogApp,
-  type DirectConnection,
-} from "./direct_api";
+import { directAppsAPI, listenDirectApps, type DirectConnection } from "./direct_api";
 
 const message = (reason: unknown, fallback: string) =>
   reason instanceof Error ? reason.message : fallback;
 
-export function DirectApps({
-  limit,
-  find = "",
-  query: outside,
-}: {
-  limit?: number;
-  find?: string;
-  query?: string;
-}) {
-  const [typed, setQuery] = useState(find);
-  const query = outside ?? typed;
-  useEffect(() => {
-    if (find) setQuery(find);
-  }, [find]);
-  const [term, setTerm] = useState(() => query.trim());
-  useEffect(() => {
-    const next = query.trim();
-    if (next === term) return;
-    const timer = window.setTimeout(() => setTerm(next), next ? 300 : 0);
-    return () => window.clearTimeout(timer);
-  }, [query, term]);
-  const firstPage = useCachedResource(
-    `direct-apps/catalog:${term}`,
-    () => directAppsAPI.catalog(term, 0),
-    { persist: term ? false : "device" },
-  );
+function addressOf(text: string): { url: string; name: string } | null {
+  const typed = text.trim();
+  if (!typed) return null;
+  try {
+    const url = new URL(/^[a-z]+:\/\//i.test(typed) ? typed : `https://${typed}`);
+    const name = url.hostname.replace(/^(www|mcp|api)\./, "");
+    return { url: url.toString(), name };
+  } catch {
+    return null;
+  }
+}
+
+/** The apps this person has signed in to directly. Misty keeps no list of apps to offer. */
+export function DirectApps() {
   const connectionsList = useCachedResource("direct-apps/connections", () => directAppsAPI.list(), {
     persist: "device",
   });
-  const [lastPage, setLastPage] = useState(firstPage.data);
-  if (firstPage.data && firstPage.data !== lastPage) setLastPage(firstPage.data);
-  const page = firstPage.data ?? lastPage;
-  const [more, setMore] = useState<{
-    term: string;
-    apps: DirectCatalogApp[];
-    total: number;
-  } | null>(null);
-  const extra = more?.term === term && firstPage.data ? more : null;
-  const catalog = useMemo(() => {
-    if (!page) return null;
-    if (!extra) return page.apps;
-    const known = new Set(page.apps.map((app) => app.url));
-    return [...page.apps, ...extra.apps.filter((app) => !known.has(app.url))];
-  }, [page, extra]);
-  const total = extra?.total ?? page?.total ?? 0;
-  const [loadingMore, setLoadingMore] = useState(false);
-  const [access, setAccess] = useState<Record<string, DirectAccess>>({});
   const connections = connectionsList.data ?? null;
-  const [pending, setPending] = useState<{ url: string; name: string } | null>(null);
-  const [opened, setOpened] = useState(false);
+  const loadConnections = connectionsList.reload;
+  const [address, setAddress] = useState("");
+  const [pending, setPending] = useState<string | null>(null);
   const [error, setError] = useState("");
   const loadError =
-    (!connectionsList.data && !connectionsList.loading && connectionsList.error
+    !connectionsList.data && !connectionsList.loading && connectionsList.error
       ? message(connectionsList.error, "Connected apps could not be loaded.")
-      : "") ||
-    (!page && !firstPage.loading && firstPage.error
-      ? message(firstPage.error, "The app list could not be loaded.")
-      : "");
-  const retryLoad = () => {
-    if (!connectionsList.data) void connectionsList.reload();
-    if (!page) void firstPage.reload();
-  };
-  const loadConnections = connectionsList.reload;
-
-  const loadedShipped = (catalog ?? []).filter((app) => app.checked).length;
-  const loadMore = async () => {
-    if (loadingMore || !catalog) return;
-    setLoadingMore(true);
-    try {
-      const next = await directAppsAPI.catalog(term, loadedShipped);
-      setMore((current) => {
-        const kept = current?.term === term ? current.apps : [];
-        const known = new Set(kept.map((app) => app.url));
-        return {
-          term,
-          apps: [...kept, ...next.apps.filter((app) => !known.has(app.url))],
-          total: next.total,
-        };
-      });
-    } catch (reason) {
-      setError(message(reason, "More apps could not be loaded."));
-    } finally {
-      setLoadingMore(false);
-    }
-  };
-
-  useEffect(() => {
-    const unchecked = (catalog ?? [])
-      .filter((app) => !app.checked && !(app.url in access))
-      .map((app) => app.url);
-    if (!unchecked.length) return;
-    let live = true;
-    const settle = (found: Record<string, DirectAccess>) => {
-      if (!live) return;
-      const settled = Object.fromEntries(
-        unchecked.map((url) => [url, found[url] ?? "unreachable"] as const),
-      );
-      setAccess((current) => ({ ...current, ...settled }));
-    };
-    directAppsAPI
-      .check(unchecked)
-      .then(settle)
-      .catch(() => settle({}));
-    return () => {
-      live = false;
-    };
-  }, [catalog, access]);
+      : "";
 
   useEffect(() => {
     const stop = listenDirectApps((outcome) => {
@@ -147,15 +60,18 @@ export function DirectApps({
     };
   }, [loadConnections]);
 
-  const connect = async (app: DirectCatalogApp) => {
+  const target = addressOf(address);
+  const connect = async () => {
+    if (!target) return;
     setError("");
     try {
-      const { url } = await directAppsAPI.connect(app.url, app.name);
-      setPending({ url: app.url, name: app.name });
+      const { url } = await directAppsAPI.connect(target.url, target.name);
+      setPending(target.name);
+      setAddress("");
       await openExternalLink(url);
     } catch (reason) {
       setPending(null);
-      setError(message(reason, `${app.name} couldn’t be connected.`));
+      setError(message(reason, `${target.name} couldn’t be connected.`));
     }
   };
   const disconnect = async (connection: DirectConnection) => {
@@ -168,126 +84,68 @@ export function DirectApps({
     }
   };
 
-  const byUrl = useMemo(
-    () => new Map((catalog ?? []).map((app) => [app.url, app] as const)),
-    [catalog],
-  );
-  const connectedUrls = new Set((connections ?? []).map((item) => item.url));
-  const offered = (catalog ?? []).filter(
-    (app) => !connectedUrls.has(app.url) && (app.checked || access[app.url] === "keyless"),
-  );
-  const checking = (catalog ?? []).filter((app) => !app.checked && !(app.url in access)).length;
-  const needle = query.trim().toLowerCase();
-  const own = (connections ?? []).filter(
-    (item) => !needle || item.name.toLowerCase().includes(needle),
-  );
-  const folded = Boolean(limit) && !opened && !needle;
-  const shown = folded ? offered.slice(0, Math.max(0, (limit ?? 0) - own.length)) : offered;
-  const notShown = offered.length - shown.length + Math.max(0, total - loadedShipped);
-  const loading = catalog === null || connections === null;
-
   useNotice(Boolean(error), { message: error, tone: "error" });
-  const title = "Connect an app";
-  const line = (text: string) => (
-    <li className="pt-2 lg:col-span-2">
-      <Text as="p" size="meta" tone="muted" wrap className="m-0">
-        {text}
-      </Text>
-    </li>
-  );
+  if (loadError) {
+    return (
+      <ErrorState
+        inline
+        title="Apps couldn't load"
+        line={loadError}
+        action={{ label: "Try again", variant: "secondary", onClick: () => void connectionsList.reload() }}
+      />
+    );
+  }
+  if (!connections) return <PaneLoading label="Connected apps" inline />;
   return (
     <div className="grid gap-2">
-      {outside === undefined ? (
-        <SearchField
-          value={query}
-          maxLength={100}
-          onChange={(event) => setQuery(event.target.value)}
-          placeholder={
-            total > 100 && !needle ? `Find among ${total.toLocaleString()} apps` : "Find an app"
-          }
-          aria-label="Find an app"
-        />
-      ) : null}
-      {loadError ? (
-        <ErrorState
-          inline
-          title="Apps couldn't load"
-          line={loadError}
-          action={{ label: "Try again", variant: "secondary", onClick: retryLoad }}
-        />
-      ) : loading ? (
-        <PaneLoading label={title} inline />
-      ) : (
-        <Shelf title={title}>
-          {pending
-            ? line(`Finish signing in to ${pending.name} in your browser, then come back here.`)
-            : null}
-          {own.map((connection) => (
-            <ShelfItem
-              key={connection.id}
-              logo={
-                <AppTileLogo
-                  app={connection.app}
-                  name={connection.name}
-                  icon={byUrl.get(connection.url)?.icon}
-                />
-              }
-              title={connection.name}
-              line={byUrl.get(connection.url)?.description}
-              action={<CatalogDone label="Connected" />}
-              menu={
-                <MenuItem
-                  icon={Unplug}
-                  label="Disconnect"
-                  onSelect={() => void disconnect(connection)}
-                />
-              }
-            />
-          ))}
-          {shown.map((app) => (
-            <ShelfItem
-              key={app.url}
-              logo={<AppTileLogo app={app.app} name={app.name} icon={app.icon} />}
-              title={app.name}
-              line={app.description}
-              action={
-                <Button
-                  variant="get"
-                  size="sm"
-                  aria-label={`Connect ${app.name}`}
-                  disabled={pending?.url === app.url}
-                  onClick={() => void connect(app)}
-                >
-                  Connect
-                </Button>
-              }
-            />
-          ))}
-          {!checking && !own.length && !offered.length
-            ? line("No app by that name takes a direct sign-in yet.")
-            : null}
-        </Shelf>
-      )}
-      {notShown > 0 && !loading ? (
-        <DisclosureButton
-          open={false}
-          disabled={loadingMore}
-          onClick={() => {
-            if (folded) setOpened(true);
-            else void loadMore();
-          }}
-        >
-          {folded ? `${notShown.toLocaleString()} more apps` : "Show more"}
-        </DisclosureButton>
-      ) : null}
+      <Shelf title="Connected apps">
+        {pending ? (
+          <li className="pt-2 lg:col-span-2">
+            <Text as="p" size="meta" tone="muted" wrap className="m-0">
+              Finish signing in to {pending} in your browser, then come back here.
+            </Text>
+          </li>
+        ) : null}
+        {connections.map((connection) => (
+          <ShelfItem
+            key={connection.id}
+            logo={
+              <LogoTile size="tile">
+                <DirectAppLogo app={connection.app} name={connection.name} size={40} />
+              </LogoTile>
+            }
+            title={connection.name}
+            action={<CatalogDone label="Connected" />}
+            menu={
+              <MenuItem
+                icon={Unplug}
+                label="Disconnect"
+                onSelect={() => void disconnect(connection)}
+              />
+            }
+          />
+        ))}
+      </Shelf>
+      <form
+        className="grid gap-2"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void connect();
+        }}
+      >
+        <Field label="Connect another app by its address">
+          <Input
+            value={address}
+            placeholder="https://mcp.example.com/mcp"
+            onChange={(event) => setAddress(event.target.value)}
+          />
+        </Field>
+        <div>
+          <Button type="submit" size="sm" disabled={!target || pending !== null}>
+            Connect
+          </Button>
+        </div>
+      </form>
     </div>
-  );
-}
-
-function AppTileLogo({ app, name, icon }: { app: string; name: string; icon?: string }) {
-  return (
-    <LogoTile size="tile">
-      <DirectAppLogo app={app} name={name} icon={icon} size={40} />
-    </LogoTile>
   );
 }

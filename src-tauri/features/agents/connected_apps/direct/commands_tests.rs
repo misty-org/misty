@@ -14,20 +14,6 @@ fn only_a_profile_window_connects_apps() {
 }
 
 #[test]
-fn only_secure_addresses_are_checked_and_at_most_forty() {
-    let mut urls = vec![
-        "http://plain.example".to_owned(),
-        "ftp://files.example".to_owned(),
-    ];
-    urls.extend((0..50).map(|n| format!("https://maker{n}.example/mcp")));
-    let kept = checkable(urls);
-    assert_eq!(kept.len(), MAX_CHECKS);
-    assert_eq!(kept[0], "https://maker0.example/mcp");
-    assert!(kept.iter().all(|url| url.starts_with("https://")));
-    assert!(checkable(Vec::new()).is_empty());
-}
-
-#[test]
 fn a_connection_needs_a_secure_address_and_a_name() {
     let (name, done) = connect_request(
         "https://mcp.maker.example",
@@ -62,25 +48,14 @@ fn a_connection_needs_a_secure_address_and_a_name() {
     );
 }
 
-#[tokio::test]
-async fn the_catalog_pages_through_makers_without_a_search() {
-    let first = catalog_for("", 0).await.unwrap();
-    assert!(first.total > 0);
-    assert_eq!(first.apps.len(), first.total.min(PAGE));
-    let past = catalog_for("   ", first.total).await.unwrap();
-    assert!(past.apps.is_empty());
-    assert_eq!(past.total, first.total);
-    let (local, total) = catalog::page("zzzz-no-such-maker", 0, PAGE);
-    assert!(local.is_empty() && total == 0);
-    let later = catalog_for("zzzz-no-such-maker", 5).await.unwrap();
-    assert!(later.apps.is_empty() && later.total == 0);
-}
-
-#[tokio::test]
-async fn a_long_search_is_refused() {
-    let refused = catalog_for(&"a".repeat(101), 0).await.err().unwrap();
-    assert_eq!(refused.code, "invalid_request");
-    assert_eq!(refused.message, "That search is too long.");
+#[test]
+fn an_address_with_no_usable_host_is_still_an_app() {
+    assert_eq!(app_key("not a url"), "app");
+    assert_eq!(app_key("https://localhost/mcp"), "localhost");
+    assert_eq!(app_key("https://Mcp.Ex-Ample.COM/mcp"), "example");
+    assert_eq!(app_key("https://mcp.io.com/x"), "io");
+    assert_eq!(app_key("https://mcp.notion.com/mcp"), "notion");
+    assert_eq!(app_key("https://mcp.example.co.uk/mcp"), "example");
 }
 
 #[tokio::test]

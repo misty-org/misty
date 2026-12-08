@@ -29,14 +29,6 @@ vi.mock("@/features/spaces/tasks/TasksPage", () => ({
 vi.mock("@/features/spaces/artifacts/ArtifactsPage", () => ({
   ArtifactsPage: ({ spaceId }: { spaceId: string }) => <div>Artifacts in {spaceId}</div>,
 }));
-vi.mock("@/features/spaces/apps/SpaceAppPage", () => ({
-  SpaceAppPage: ({ appId }: { appId: string }) => <div>App {appId} in family</div>,
-}));
-vi.mock("@/features/agents", () => ({
-  loadExplorePage: async () => ({
-    ExplorePage: ({ spaceId }: { spaceId: string }) => <div>Explore in {spaceId}</div>,
-  }),
-}));
 vi.mock("@/features/spaces/apps/app_calls", () => ({
   voiceChannelPage: {
     get:
@@ -64,7 +56,6 @@ it.each([
   ["social", "Chat"],
   ["tasks", "Projects"],
   ["artifacts", "Artifacts"],
-  ["explore", "Explore"],
 ])("opens %s as %s directly without an installed app", async (section, label) => {
   render(
     <MemoryRouter
@@ -87,14 +78,7 @@ it("says a removed view isn't available", async () => {
   expect(await screen.findByText("This Space view isn’t available")).toBeTruthy();
 });
 
-it("opens an app and a voice channel by their id", async () => {
-  render(
-    <MemoryRouter>
-      <SpaceSectionView spaceId="family" section="app" itemId="draw" />
-    </MemoryRouter>,
-  );
-  expect(await screen.findByText("App draw in family", {}, { timeout: 5000 })).toBeTruthy();
-  cleanup();
+it("opens a voice channel by their id", async () => {
   render(
     <MemoryRouter>
       <SpaceSectionView spaceId="family" section="voice" itemId="lounge" />
@@ -162,6 +146,6 @@ it("waits quietly while accounts switch or the Space is still loading", () => {
 });
 
 it("loads a section's code ahead of opening it", async () => {
-  for (const section of ["home", "explore", "tasks", "artifacts", "app", "voice", "other"])
+  for (const section of ["home", "tasks", "artifacts", "app", "voice", "other"])
     await expect(preloadSpaceSection(section)).resolves.toBeUndefined();
 });

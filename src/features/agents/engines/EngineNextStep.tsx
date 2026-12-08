@@ -1,12 +1,7 @@
 import { openExternalLink } from "@/shared/platform/open_external_link";
 import { useState } from "react";
 import { ENGINE_DOCS_URLS, ENGINE_NAMES, type EngineId } from "@/features/engine-config/channels";
-import {
-  CliUpdateDialog,
-  SignInButton,
-  SignInDialog,
-  useCliUpdateFlow,
-} from "@/features/engine-config/clis";
+import { SignInButton, SignInDialog } from "@/features/engine-config/clis";
 import { Button, notify } from "@misty/ui";
 import type { EngineSetupState, useEngineReadiness } from "./engine_readiness";
 
@@ -21,7 +16,6 @@ export function EngineNextStep({
   state: EngineSetupState;
   size?: "sm" | "md";
 }) {
-  const flow = useCliUpdateFlow(engine);
   const [signingIn, setSigningIn] = useState<{ provider?: string } | null>(null);
   const name = ENGINE_NAMES[engine] ?? engine;
   return (
@@ -29,15 +23,6 @@ export function EngineNextStep({
       {state === "failed" ? (
         <Button size={size} disabled={view.loading} onClick={view.refresh}>
           Check again
-        </Button>
-      ) : state === "install" ? (
-        <Button
-          size={size}
-          disabled={view.updating}
-          aria-label={`Install ${name}`}
-          onClick={() => void flow.begin()}
-        >
-          Install
         </Button>
       ) : state === "get" ? (
         <Button
@@ -54,9 +39,9 @@ export function EngineNextStep({
       ) : state === "sign-in" ? (
         <SignInButton size={size} label={`Sign in to ${name}`} onSignIn={setSigningIn} />
       ) : null}
-      <CliUpdateDialog engine={engine} flow={flow} plain />
       <SignInDialog
         request={signingIn ? { engine, ...signingIn } : null}
+        onFinished={() => view.refresh()}
         onClose={() => {
           setSigningIn(null);
           view.refresh();

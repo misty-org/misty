@@ -113,7 +113,7 @@ fn page_of(label: &str) -> Option<(&'static str, &str)> {
     if let Some(id) = label.strip_prefix("misty-browser-") {
         return Some(("browser", id));
     }
-    crate::apps::frames::mount_of(label).map(|mount| ("app", mount))
+    None
 }
 
 fn receive(label: &str, raw: &str) {
@@ -128,14 +128,7 @@ fn receive(label: &str, raw: &str) {
     else {
         return;
     };
-    let (app_id, space_id) = if kind == "app" {
-        (
-            crate::apps::frames::app_of(id),
-            crate::apps::frames::space_of(id),
-        )
-    } else {
-        (None, None)
-    };
+    let (app_id, space_id) = (None, None);
     tell(
         app,
         &window,
@@ -222,7 +215,6 @@ pub struct PageMediaMuteRequest {
 fn playing_page(app: &AppHandle, page: &PageMediaPage) -> Result<Webview, String> {
     let label = match page.kind.as_str() {
         "browser" => crate::browser::webview_label(&page.id)?,
-        "app" => crate::apps::frames::label_of(&page.id)?,
         _ => return Err("That page isn't one of Misty's.".to_owned()),
     };
     if !reports(&label) {

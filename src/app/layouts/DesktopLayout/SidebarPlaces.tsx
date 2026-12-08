@@ -1,25 +1,19 @@
 import type { WorkspaceView } from "@/features/app-windows";
-import { spaceTasksPath, useWindowSpace } from "@/features/spaces";
+import { spaceArtifactsPath, spaceTasksPath, useWindowSpace } from "@/features/spaces";
 import { useShortcutHandler } from "@/features/shortcuts";
 import { spaceIcons } from "@misty/ui";
 import { useEffect } from "react";
 import { openProjectsEvent } from "@/shared/lib/open_projects";
 import { useFocusedRoute } from "./SpaceNavigator";
 import { SidebarRow } from "./SidebarRow";
-import { exploreRoute } from "./search/search_places";
-import { openWorkspaceRoute, openWorkspaceRouteIn } from "./space_navigation";
+import { openWorkspaceRoute } from "./space_navigation";
 
 export function SidebarPlaces(props: { onOpen(view: WorkspaceView): void }) {
   const space = useWindowSpace();
   const route = useFocusedRoute().split("?")[0];
-  const explore = space ? exploreRoute(space.id) : "";
-  const openExplore = () => {
-    if (explore) openWorkspaceRouteIn(explore, "tab", props.onOpen);
-  };
   const openProjects = () => {
     if (space) openWorkspaceRoute(spaceTasksPath(space.id), props.onOpen);
   };
-  useShortcutHandler("app.open_explore", openExplore, Boolean(space));
   useShortcutHandler("space.open_tasks", openProjects, Boolean(space));
   useEffect(() => {
     if (!space) return;
@@ -29,17 +23,9 @@ export function SidebarPlaces(props: { onOpen(view: WorkspaceView): void }) {
   }, [space, props.onOpen]);
 
   const projects = space ? spaceTasksPath(space.id) : "";
+  const library = space ? spaceArtifactsPath(space.id) : "";
   return (
     <>
-      {explore ? (
-        <SidebarRow
-          label="Explore"
-          command="app.open_explore"
-          icon={<spaceIcons.explore aria-hidden="true" />}
-          current={route === explore}
-          onOpen={openExplore}
-        />
-      ) : null}
       {projects ? (
         <SidebarRow
           label="Projects"
@@ -47,6 +33,14 @@ export function SidebarPlaces(props: { onOpen(view: WorkspaceView): void }) {
           icon={<spaceIcons.projects aria-hidden="true" />}
           current={route.startsWith(projects)}
           onOpen={openProjects}
+        />
+      ) : null}
+      {library ? (
+        <SidebarRow
+          label="Library"
+          icon={<spaceIcons.artifacts aria-hidden="true" />}
+          current={route.startsWith(library)}
+          onOpen={() => openWorkspaceRoute(library, props.onOpen)}
         />
       ) : null}
     </>

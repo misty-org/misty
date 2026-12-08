@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import type { AiProgressItem } from "@/features/agents/runs/invocations/invocation_types";
-import { useRegistry } from "@/native/registry";
 import {
   groupProgress,
   stepMeta,
@@ -241,13 +240,6 @@ describe("progress timeline", () => {
   });
 
   it("names connector and app tools without their wire names", () => {
-    useRegistry.setState({ apps: [{ id: "deckcraft", name: "DeckCraft" }] });
-    expect(
-      toolLabel("mcp__misty__app_deckcraft_execute", false, { command: "insert.picture" }),
-    ).toBe("Ran insert picture in DeckCraft");
-    expect(toolLabel("mcp__misty__app_deckcraft_inspect_document", false)).toBe(
-      "Inspected document in DeckCraft",
-    );
     expect(toolLabel("mcp__misty__file_create", false)).toBe("Created Files");
     expect(toolLabel("mcp__notion__search", false)).toBe("Searched in Notion");
     expect(toolLabel("mcp__claude_ai_Gmail__send_email", false)).toBe("Sent email in Gmail");

@@ -10,7 +10,6 @@ import {
   useEnginesList,
 } from "@/features/agents";
 import { SignedOutUpdateCheck, UpdateNotices } from "@/features/updater/UpdateNotices";
-import { EngineUpdatesPrompt } from "@/features/engine-config/clis";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { Navigate, useLocation } from "react-router-dom";
 import { useAuth } from "@/features/account";
@@ -119,7 +118,6 @@ export function AppFrameLayout() {
       <NewSpaceRequests />
       <AgentControlQuestions />
       <UpdateNotices accountScope={accountScope} />
-      <EngineUpdatesPrompt accountScope={accountScope} />
       <UnsavedQuitGuard />
       {leavingScreen}
     </>

@@ -1,13 +1,12 @@
 import { create } from "zustand";
 
-type SetupReason = "setup" | "device" | "tabs";
+type SetupReason = "setup" | "device";
 
 type SignInReason = "account" | "sync" | "space" | "invite" | "agents" | "expired" | SetupReason;
 
 export const setupReasonTitle: Record<SetupReason, string> = {
   setup: "Set up Misty",
   device: "Set up this computer",
-  tabs: "Where do you want the sidebar?",
 };
 
 export function isSetupReason(reason: SignInReason): reason is SetupReason {

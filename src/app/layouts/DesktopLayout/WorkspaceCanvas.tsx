@@ -24,12 +24,11 @@ import { WorkspaceSearch } from "./search/WorkspaceSearch";
 import { openWorkspaceRoute, openWorkspaceRouteIn } from "./space_navigation";
 import {
   AgentSettingsDialog,
-  openAgentsPageEvent,
   openAgentThread,
   TrayAgentsSync,
 } from "@/features/agents";
 import { openRouteEvent } from "@/shared/lib/open_route";
-import { useAppStandby, useWindowSpace } from "@/features/spaces";
+import { useDocsTools, useWindowSpace } from "@/features/spaces";
 import type { WorkspaceTab } from "@/features/app-windows";
 import { useWorkspaceCanvasShortcuts } from "./use_workspace_canvas_shortcuts";
 import { useWorkspaceTabShortcuts } from "./use_workspace_tab_shortcuts";
@@ -115,21 +114,7 @@ export function WorkspaceCanvas(props: {
   );
 
   const windowSpace = useWindowSpace();
-  useAppStandby(windowSpace?.id);
-  useEffect(() => {
-    if (!windowSpace) return;
-    const open = (event: Event) => {
-      const detail = (event as CustomEvent<{ tab?: string; app?: string; search?: string }>).detail;
-      const params = new URLSearchParams({ tab: detail?.tab ?? "agents" });
-      if (detail?.app) params.set("app", detail.app);
-      if (detail?.search) params.set("q", detail.search);
-      const route = `/spaces/${encodeURIComponent(windowSpace.id)}/explore?${params}`;
-      openWorkspaceRoute(route, openTab);
-    };
-    window.addEventListener(openAgentsPageEvent, open);
-    return () => window.removeEventListener(openAgentsPageEvent, open);
-  }, [openTab, windowSpace]);
-
+  useDocsTools(windowSpace?.id);
   useEffect(() => {
     const open = (event: Event) => {
       const detail = (event as CustomEvent<{ route?: string; newTab?: boolean }>).detail;

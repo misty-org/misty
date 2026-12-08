@@ -1150,6 +1150,8 @@ const MIGRATIONS: &[&str] = &[
      ALTER TABLE agent_file_grants DROP COLUMN kind;
      ALTER TABLE agent_file_grants DROP COLUMN expires_at;
      CREATE INDEX agent_file_grants_agent ON agent_file_grants (agent_id, revoked_at);",
+    "DROP TABLE IF EXISTS registry_shards;
+     DROP TABLE IF EXISTS registry_installs;",
 ];
 
 #[derive(Debug, Clone)]

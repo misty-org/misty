@@ -7,13 +7,11 @@ import ReactDOM from "react-dom/client";
 import { AppErrorBoundary } from "./AppErrorBoundary";
 import { applyCachedAppTheme } from "@/features/settings";
 import { installUiStorage } from "@/shared/lib/ui_storage";
-import { followRegistry } from "@/native/registry";
 import { loadServerChoice } from "@/api/deployment/server_choice";
 installExternalLinkRouting();
 initializeHostAgentsRuntime();
 applyCachedAppTheme();
 installUiStorage();
-const registryReady = followRegistry();
 if (import.meta.env.DEV || import.meta.env.VITE_MISTY_DEBUG === "1") {
   void import("@/shared/platform/client_debug").then(({ installClientDebugging }) => {
     installClientDebugging();
@@ -36,7 +34,7 @@ async function bootstrap() {
   removeRetiredStorage();
   const appModules = Promise.all([import("./App"), import("@/styles/styles.css")]);
   void import("./layouts/DesktopLayout").catch(() => undefined);
-  await Promise.all([loadServerChoice(), registryReady]);
+  await loadServerChoice();
   const [{ App }] = await appModules;
   root.render(
     <AppErrorBoundary>

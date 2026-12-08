@@ -1,7 +1,7 @@
 import { forwardRef, type ComponentPropsWithoutRef, type ReactNode } from "react";
 import { useShortcutLabel } from "@/features/shortcuts";
 import { cn, Kbd, NavRow, OverflowFadeText } from "@misty/ui";
-import { markSlotClass } from "./styles";
+import { sidebarMarkSlotClass } from "./styles";
 
 export function SidebarShortcut({ command }: { command: string }) {
   const label = useShortcutLabel(command);
@@ -32,7 +32,11 @@ export const SidebarRow = forwardRef<
 >(function SidebarRow({ current, icon, label, command, onOpen, ...props }, ref) {
   return (
     <NavRow ref={ref} current={current} onClick={onOpen} {...props}>
-      {icon ? <span className={markSlotClass}>{icon}</span> : null}
+      {icon ? (
+        <span className={sidebarMarkSlotClass} data-glyphs="large">
+          {icon}
+        </span>
+      ) : null}
       <OverflowFadeText>{label}</OverflowFadeText>
       {command ? <SidebarShortcut command={command} /> : null}
     </NavRow>

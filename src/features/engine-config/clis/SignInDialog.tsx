@@ -37,9 +37,12 @@ const errorText = (error: unknown) => (error instanceof Error ? error.message : 
 export function SignInDialog({
   request,
   onClose,
+  onFinished,
 }: {
   request: SignInRequest | null;
   onClose: () => void;
+  /** The sign-in (or sign-out) process ended, with whether it worked: the caller checks the account again. */
+  onFinished?: (ok: boolean) => void;
 }) {
   if (!request) return null;
   return (
@@ -47,6 +50,7 @@ export function SignInDialog({
       key={`${request.engine}:${request.provider ?? ""}:${request.signOut ? "out" : "in"}`}
       request={request}
       onClose={onClose}
+      onFinished={onFinished}
     />
   );
 }
@@ -96,7 +100,15 @@ function endingLine(ok: boolean, name: string, signOut: boolean): string {
     : "The sign-in didn't finish. Close this and press Sign in to try again.";
 }
 
-function SignInTerminal({ request, onClose }: { request: SignInRequest; onClose: () => void }) {
+function SignInTerminal({
+  request,
+  onClose,
+  onFinished,
+}: {
+  request: SignInRequest;
+  onClose: () => void;
+  onFinished?: (ok: boolean) => void;
+}) {
   const requestRef = useRef(request);
   const idRef = useRef<string | null>(null);
   const [started, setStarted] = useState<SignInStarted | null>(null);
@@ -188,7 +200,10 @@ function SignInTerminal({ request, onClose }: { request: SignInRequest; onClose:
                 key={attempt}
                 height={300}
                 start={start}
-                onEnded={setEnded}
+                onEnded={(ok) => {
+                  setEnded(ok);
+                  onFinished?.(ok);
+                }}
                 onError={setStartError}
               />
             </CollapsibleContent>

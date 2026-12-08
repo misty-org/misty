@@ -50,14 +50,6 @@ const shellCommands: ShortcutCommandDefinition[] = [
     windows: "Ctrl+Shift+J",
     allowInEditable: true,
   }),
-  command("app.open_explore", "Open Explore", {
-    description: "Open Explore, the store of apps.",
-    category: "Misty",
-    aliases: ["store", "catalog", "registry"],
-    mac: "Cmd+Shift+E",
-    windows: "Ctrl+Shift+E",
-    allowInEditable: true,
-  }),
   command("space.open_tasks", "Open Projects", {
     description: "Open the Space's projects and tasks.",
     category: "Spaces",

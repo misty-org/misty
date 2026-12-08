@@ -35,9 +35,6 @@ pub(in crate::browser) fn ring_agent(app: &AppHandle, id: &str) -> Option<String
 }
 
 pub(in crate::browser) fn sync_agent_ring(app: &AppHandle, id: &str, active: bool) {
-    if app_page_mount(id).is_some() {
-        return;
-    }
     let Some(webview) = webview_label(id)
         .ok()
         .and_then(|label| app.get_webview(&label))

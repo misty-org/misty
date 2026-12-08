@@ -1,16 +1,16 @@
-import { useEffect, useMemo, useState } from "react";
-import { useLocation } from "react-router-dom";
+import { useEffect, useMemo, useState, type ComponentProps } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 import {
   ArrowDownAZ,
   ArrowDownWideNarrow,
   CalendarClock,
   Download,
   Eye,
-  LayoutGrid,
   Pencil,
   Trash2,
 } from "lucide-react";
 import {
+  Button,
   CollectionFilterMenu,
   CollectionHeading,
   CollectionItems,
@@ -33,12 +33,12 @@ import {
   useConfirmDelete,
   type CollectionItem,
 } from "@misty/ui";
-import { spaceAgentsAPI, useProjectStarts } from "@/features/agents";
-import { requestOpenExplore } from "@/shared/lib/open_explore";
+import { useProjectStarts } from "@/features/agents";
 import { FileNameIcon } from "@/features/files";
-import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
 import { tasksAPI } from "@/features/spaces/tasks/tasks_api";
-import { ArtifactDetails, type ArtifactNames } from "./ArtifactDetails";
+import { opensInDocs, spaceDocsPath } from "@/features/spaces/docs/docs_route";
+import { ArtifactDetails } from "./ArtifactDetails";
+import { useArtifactNames } from "./use_artifact_names";
 import { artifactsAPI } from "@/features/spaces/api/artifacts";
 import { announceArtifact, announceArtifactDeleted } from "./artifact_events";
 import {
@@ -75,47 +75,6 @@ const ALL = "all";
 
 const failureText = (cause: unknown, fallback: string) =>
   cause instanceof Error && cause.message ? cause.message : fallback;
-
-function useSpaceNames(spaceId: string) {
-  const [agents, setAgents] = useState<Map<string, string>>(() => new Map());
-  const [projects, setProjects] = useState<Map<string, string>>(() => new Map());
-  useEffect(() => {
-    let live = true;
-    void spaceAgentsAPI.list(spaceId).then(
-      (answer) => {
-        if (live) setAgents(new Map(answer.agents.map((each) => [each.agent_id, each.agent_name])));
-      },
-      () => undefined,
-    );
-    void tasksAPI.projects(spaceId).then(
-      (answer) => {
-        if (live) setProjects(new Map(answer.projects.map((each) => [each.id, each.name])));
-      },
-      () => undefined,
-    );
-    return () => {
-      live = false;
-    };
-  }, [spaceId]);
-  return { agents, projects };
-}
-
-function useArtifactNames(spaceId: string): ArtifactNames {
-  const { agents: agentNames, projects: projectNames } = useSpaceNames(spaceId);
-  const members = useSpacesStore((state) => state.membersBySpace[spaceId]);
-  useEffect(() => {
-    if (!members)
-      void useSpacesStore
-        .getState()
-        .loadMembers(spaceId)
-        .catch(() => undefined);
-  }, [members, spaceId]);
-  return {
-    agent: (id) => agentNames.get(id) ?? "",
-    project: (id) => projectNames.get(id) ?? "",
-    member: (id) => members?.find((member) => member.user_id === id)?.name ?? "",
-  };
-}
 
 export function ArtifactVersionPanel({
   spaceId,
@@ -168,18 +127,28 @@ function sorted(
   return direction === "desc" ? list.reverse() : list;
 }
 
-export function ArtifactsPage({ spaceId, projectId }: { spaceId: string; projectId?: string }) {
+export function ArtifactsPage({
+  spaceId,
+  projectId,
+  start,
+  docsOnly,
+}: {
+  spaceId: string;
+  projectId?: string;
+  start?: ComponentProps<typeof FramedPage>["start"];
+  docsOnly?: boolean;
+}) {
   const location = useLocation();
+  const navigate = useNavigate();
   const asked = new URLSearchParams(location.search).get("artifact") ?? "";
   const everyArtifact = useSpaceArtifacts(spaceId);
   const { loaded, error, retry } = everyArtifact;
-  const artifacts = useMemo(
-    () =>
-      projectId
-        ? everyArtifact.artifacts.filter((item) => item.project_id === projectId)
-        : everyArtifact.artifacts,
-    [everyArtifact.artifacts, projectId],
-  );
+  const artifacts = useMemo(() => {
+    const inProject = projectId
+      ? everyArtifact.artifacts.filter((item) => item.project_id === projectId)
+      : everyArtifact.artifacts;
+    return docsOnly ? inProject.filter(opensInDocs) : inProject;
+  }, [everyArtifact.artifacts, projectId, docsOnly]);
   const starts = useProjectStarts(spaceId, projectId ?? "");
   const [selectedId, setSelectedId] = useState(asked);
   const [query, setQuery] = useState("");
@@ -215,6 +184,38 @@ export function ArtifactsPage({ spaceId, projectId }: { spaceId: string; project
     [artifacts, agent, project, needle, order, direction],
   );
   const selected = artifacts.find((artifact) => artifact.id === selectedId) ?? null;
+  const [making, setMaking] = useState(false);
+
+  const newDocument = async () => {
+    setMaking(true);
+    try {
+      const taken = new Set(
+        everyArtifact.artifacts.map((artifact) => artifact.name.toLocaleLowerCase()),
+      );
+      let name = "Untitled document.md";
+      for (let n = 2; taken.has(name.toLocaleLowerCase()); n += 1)
+        name = `Untitled document ${n}.md`;
+      /* A Project's documents are live: the room belongs to a Project. */
+      const home =
+        projectId ??
+        (await tasksAPI.projects(spaceId).catch(() => ({ projects: [] }))).projects[0]?.id;
+      const made = await artifactsAPI.create(
+        spaceId,
+        name,
+        new Blob(["\n"], { type: "text/markdown" }),
+        {
+          mime: "text/markdown",
+          ...(home ? { project_id: home } : {}),
+        },
+      );
+      announceArtifact(made);
+      navigate(spaceDocsPath(spaceId, made.id));
+    } catch (cause) {
+      notify({ message: failureText(cause, "The document couldn't be made."), tone: "error" });
+    } finally {
+      setMaking(false);
+    }
+  };
 
   const agentOptions = [...new Set(artifacts.map((artifact) => artifact.agent_id).filter(Boolean))];
   const projectOptions = [
@@ -222,14 +223,12 @@ export function ArtifactsPage({ spaceId, projectId }: { spaceId: string; project
   ];
 
   const download = (artifact: Artifact) =>
-    void artifactsAPI
-      .download(spaceId, artifact)
-      .catch((cause: unknown) =>
-        notify({
-          message: failureText(cause, `${artifact.name} couldn't be downloaded.`),
-          tone: "error",
-        }),
-      );
+    void artifactsAPI.download(spaceId, artifact).catch((cause: unknown) =>
+      notify({
+        message: failureText(cause, `${artifact.name} couldn't be downloaded.`),
+        tone: "error",
+      }),
+    );
 
   const remove = async (artifact: Artifact) => {
     const done = await confirm({
@@ -271,7 +270,12 @@ export function ArtifactsPage({ spaceId, projectId }: { spaceId: string; project
           {manages(artifact) ? (
             <>
               <MenuSeparator />
-              <MenuItem icon={Trash2} label="Delete" danger onSelect={() => void remove(artifact)} />
+              <MenuItem
+                icon={Trash2}
+                label="Delete"
+                danger
+                onSelect={() => void remove(artifact)}
+              />
             </>
           ) : null}
         </>
@@ -284,32 +288,28 @@ export function ArtifactsPage({ spaceId, projectId }: { spaceId: string; project
   const body = !loaded ? (
     error ? (
       <ErrorState
-        title="The artifacts couldn't load"
+        title="The library couldn't load"
         line={error}
         action={{ label: "Try again", variant: "secondary", onClick: retry }}
       />
     ) : (
-      <PaneLoading label="Loading artifacts" />
+      <PaneLoading label="Loading the library" />
     )
   ) : !artifacts.length ? (
     <EmptyState
-      title="Make your first artifact"
+      title="Make your first thing"
       starters={[
         {
           label: "Ask an agent to make something",
           icon: spaceIcons.chat,
           onClick: () => starts.ask("Make "),
         },
-        {
-          label: "Get an app that makes files",
-          icon: LayoutGrid,
-          onClick: () => requestOpenExplore("apps"),
-        },
+        { label: "Write a document", icon: spaceIcons.docs, onClick: () => void newDocument() },
         { label: "Make an agent", icon: spaceIcons.agents, onClick: starts.makeAgent },
       ]}
     />
   ) : !items.length ? (
-    <EmptyState title="No artifacts match" line="Try another search or filter." />
+    <EmptyState title="No items match" line="Try another search or filter." />
   ) : (
     <CollectionItems
       view={view}
@@ -327,6 +327,7 @@ export function ArtifactsPage({ spaceId, projectId }: { spaceId: string; project
   return (
     <FramedPage
       autoSaveId="space-artifacts"
+      start={start}
       end={
         selected
           ? {
@@ -342,6 +343,7 @@ export function ArtifactsPage({ spaceId, projectId }: { spaceId: string; project
                   artifact={selected}
                   names={names}
                   manages={manages(selected)}
+                  onOpenDocs={(opened) => navigate(spaceDocsPath(spaceId, opened.id))}
                   onClose={() => setSelectedId("")}
                 />
               ),
@@ -353,15 +355,19 @@ export function ArtifactsPage({ spaceId, projectId }: { spaceId: string; project
         <CollectionHeading
           end={
             <>
+              <Button variant="primary" disabled={making} onClick={() => void newDocument()}>
+                New document
+              </Button>
+              <ToolbarDivider />
               <CollectionSearch
-                aria-label="Search artifacts"
-                placeholder="Search artifacts"
+                aria-label="Search the library"
+                placeholder="Search the library"
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
                 onClear={() => setQuery("")}
               />
               <CollectionFilterMenu
-                label="Filter artifacts"
+                label="Filter the library"
                 active={filtered}
                 onReset={() => {
                   setAgent(ALL);

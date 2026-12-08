@@ -37,7 +37,6 @@ const close = () => useChatDialog.getState().close();
 
 function ConnectorsDialog({ agent }: { agent: AgentProfile }) {
   const here = useComputerKit();
-  const [find, setFind] = useState("");
   const [busy, setBusy] = useState(false);
   useEffect(() => void computerKit(true), []);
   const chosen = agent.connectors ?? [];
@@ -80,11 +79,7 @@ function ConnectorsDialog({ agent }: { agent: AgentProfile }) {
                         on ? (present ? "On" : "Signed out on this computer") : "Off"
                       }
                       trailing={
-                        on && !present ? (
-                          <Button size="sm" onClick={() => setFind(name)}>
-                            Sign in again
-                          </Button>
-                        ) : !on ? (
+                        !on ? (
                           <Button
                             size="sm"
                             disabled={busy}
@@ -108,7 +103,7 @@ function ConnectorsDialog({ agent }: { agent: AgentProfile }) {
                 })}
               </RowGroupSection>
             ) : null}
-            <DirectApps find={find} limit={9} />
+            <DirectApps />
           </RowGroupStack>
         </DialogBody>
       </DialogContent>

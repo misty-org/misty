@@ -6,8 +6,6 @@ export { defaultAgentOf, usePersonalAgentsStore } from "./personal/personal_agen
 export {
   agentsHubSections,
   openAgentsHub,
-  openAgentsPage,
-  openAgentsPageEvent,
   type AgentsHubPage,
 } from "./hub/agents_hub_store";
 export {
@@ -16,8 +14,6 @@ export {
   useListedAgents,
   useSpaceAgents,
 } from "./hub/AgentPeople";
-export type { MarketTab } from "./marketplace/ExplorePage";
-export const loadExplorePage = () => import("./marketplace/ExplorePage");
 
 export type { AppRequest } from "./connected-apps/api";
 export { appsAPI } from "./connected-apps/api";
@@ -120,8 +116,6 @@ export {
   unregisterLocalTools,
   type LocalToolHandler,
 } from "./tools/host";
-
-export { provideExploreApps } from "./marketplace/explore_apps";
 
 export {
   agentThreadRoute,

@@ -56,7 +56,6 @@ pub fn run_event(app: &AppHandle, event: RunEvent) {
         #[cfg(any(target_os = "macos", windows))]
         crate::agents::shell::daemon::end_all();
         tauri::async_runtime::block_on(crate::engines::shutdown());
-        tauri::async_runtime::block_on(crate::apps::servers::shutdown());
     }
 }
 

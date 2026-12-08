@@ -32,25 +32,6 @@ pub(crate) fn is_agent_page(id: &str) -> bool {
     id.starts_with("agent-")
 }
 
-const APP_PAGE: &str = "app-";
-const APP_PAGE_SCOPE: &str = "app-scope-";
-
-pub(crate) fn app_page_mount(id: &str) -> Option<&str> {
-    id.strip_prefix(APP_PAGE)
-}
-
-pub(crate) fn app_page_id(mount: &str) -> String {
-    format!("{APP_PAGE}{mount}")
-}
-
-pub(crate) fn app_page_scope(mount: &str) -> String {
-    format!("{APP_PAGE_SCOPE}{mount}")
-}
-
-pub(crate) fn app_of_page_scope(scope: &str) -> Option<String> {
-    crate::apps::frames::app_of(scope.strip_prefix(APP_PAGE_SCOPE)?)
-}
-
 impl BrowserSession {
     pub(super) fn context_profile_id(&self) -> Option<&str> {
         self.profile.as_deref()

@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
-import { PanelLeftOpen } from "lucide-react";
-import { ErrorState, FramedPage, IconButton, PaneLoading, createUiMemory, notify } from "@misty/ui";
+import { ErrorState, FramedBar, FramedPage, PaneLoading, notify } from "@misty/ui";
 import type { Space } from "@/features/spaces/api/dto/core";
 import { spaceCan } from "@/features/spaces/roles/use_space_roles";
 import { NewProjectDialog } from "./NewProjectDialog";
@@ -22,11 +21,6 @@ import { taskPageKeys } from "./task_page_keys";
 import { TasksToolbar } from "./TasksToolbar";
 import { TasksBody } from "./TasksBody";
 import { ArchiveDialog } from "./TaskArchiveDialog";
-
-const railMemory = createUiMemory<boolean>({
-  scope: "tasks-rail-hidden",
-  normalize: (stored) => (typeof stored === "boolean" ? stored : undefined),
-});
 
 export function TasksPage({ spaceId, space }: { spaceId: string; space: Space }) {
   const s = useTasksPageState(spaceId);
@@ -139,15 +133,8 @@ export function TasksPage({ spaceId, space }: { spaceId: string; space: Space })
   const tool = scope.kind === "tool" ? scope : null;
   const Tool = tool ? { artifacts: projectArtifacts }[tool.tool].maybe() : undefined;
 
-  const [railHidden, setRailHidden] = useState(() => railMemory.get("rail") === true);
-  const toggleRail = () => {
-    const next = !railHidden;
-    railMemory.set("rail", () => next);
-    setRailHidden(next);
-  };
   const toolbarShown =
     !pageTask && (scope.kind === "mine" || (scope.kind === "project" && project !== undefined));
-  const collapsed = railHidden && toolbarShown;
   const noProjects = data.projectsReady && projects.length === 0;
 
   const onRailScope = (next: TaskScope) => {
@@ -157,58 +144,48 @@ export function TasksPage({ spaceId, space }: { spaceId: string; space: Space })
     setFocusId(null);
   };
 
+  const nav = (
+    <>
+      <ProjectPicker
+        spaceId={spaceId}
+        scope={scope}
+        projects={data.projects}
+        onScope={onRailScope}
+        onNewProject={
+          mayCreate
+            ? () => {
+                setGuided(false);
+                setMakingProject(true);
+              }
+            : undefined
+        }
+        onConfirm={confirm}
+        icons={Object.fromEntries(data.setups.map((item) => [item.project_id, item.icon]))}
+      />
+    </>
+  );
+
   return (
     <div ref={root} className="contents" onKeyDown={onPageKeyDown}>
       <FramedPage
         autoSaveId="tasks"
         header={
-          toolbarShown ? (
-            <TasksToolbar
-              s={s}
-              g={g}
-              a={a}
-              lead={
-                collapsed ? (
-                  <IconButton label="Show rail" onClick={toggleRail}>
-                    <PanelLeftOpen />
-                  </IconButton>
-                ) : undefined
-              }
-            />
-          ) : undefined
+          noProjects ? undefined : toolbarShown ? (
+            <TasksToolbar s={s} g={g} a={a} lead={nav} />
+          ) : (
+            <FramedBar start={nav} />
+          )
         }
         start={
-          collapsed || noProjects
+          noProjects
             ? null
             : {
                 id: "tasks-rail",
-                label: "Resize the rail",
-                width: 220,
-                minWidth: 180,
-                maxWidth: 320,
+                label: "Project views",
+                width: 76,
+                minWidth: 76,
+                maxWidth: 76,
                 keep: true,
-                headerLine: false,
-                header: (
-                  <ProjectPicker
-                    spaceId={spaceId}
-                    scope={scope}
-                    projects={data.projects}
-                    onScope={onRailScope}
-                    onNewProject={
-                      mayCreate
-                        ? () => {
-                            setGuided(false);
-                            setMakingProject(true);
-                          }
-                        : undefined
-                    }
-                    onConfirm={confirm}
-                    onHide={toolbarShown ? toggleRail : undefined}
-                    icons={Object.fromEntries(
-                      data.setups.map((item) => [item.project_id, item.icon]),
-                    )}
-                  />
-                ),
                 content: (
                   <TasksRail
                     spaceId={spaceId}
@@ -218,6 +195,7 @@ export function TasksPage({ spaceId, space }: { spaceId: string; space: Space })
                     view={view}
                     onView={(next) => {
                       setView(next);
+                      setPageId(null);
                       setPicked([]);
                     }}
                   />

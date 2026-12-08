@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Download, Eraser, Eye, Pencil, RotateCcw, Trash2, Upload } from "lucide-react";
+import { Download, Eraser, Eye, FileText, Pencil, RotateCcw, Trash2, Upload } from "lucide-react";
 import {
   ActionBar,
   Badge,
@@ -21,6 +21,7 @@ import {
   type PropertyListItem,
 } from "@misty/ui";
 import { pickFile } from "@/shared/lib/file_pick";
+import { opensInDocs } from "@/features/spaces/docs/docs_route";
 import { artifactsAPI } from "@/features/spaces/api/artifacts";
 import { announceArtifact, announceArtifactDeleted } from "./artifact_events";
 import {
@@ -123,9 +124,11 @@ export function ArtifactDetails(props: {
   names: ArtifactNames;
   manages: boolean;
   version?: number;
+  /** Opens the artifact in Docs; without it, Markdown files have no Open in Docs action. */
+  onOpenDocs?(artifact: Artifact): void;
   onClose(): void;
 }) {
-  const { artifact, names, manages, onClose } = props;
+  const { artifact, names, manages, onClose, onOpenDocs } = props;
   const spaceId = artifact.space_id;
   const [shown, setShown] = useState(props.version ?? artifact.current_version);
   const [renaming, setRenaming] = useState(false);
@@ -233,6 +236,17 @@ export function ArtifactDetails(props: {
     });
 
   const actions: ActionBarItem[] = [
+    ...(onOpenDocs && opensInDocs(artifact)
+      ? [
+          {
+            id: "docs",
+            icon: FileText,
+            label: "Open in Docs",
+            priority: 6,
+            onSelect: () => onOpenDocs(artifact),
+          },
+        ]
+      : []),
     { id: "download", icon: Download, label: "Download", priority: 5, onSelect: () => download() },
     {
       id: "version",

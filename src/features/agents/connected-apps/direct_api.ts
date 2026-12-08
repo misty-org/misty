@@ -4,15 +4,6 @@ import { currentAPIBase, mistyCloudServer, mistyWebsite } from "@/api/deployment
 import { invoke } from "@/native/invoke";
 import { hasTauriInternals } from "@/shared/platform/tauri";
 
-export interface DirectCatalogApp {
-  name: string;
-  description: string;
-  url: string;
-  app: string;
-  icon: string;
-  checked: boolean;
-}
-
 export interface DirectConnection {
   id: string;
   app: string;
@@ -20,8 +11,6 @@ export interface DirectConnection {
   url: string;
   created_at: string;
 }
-
-export type DirectAccess = "keyless" | "open" | "needs_app" | "unreachable";
 
 const DIRECT_APPS_CHANGED_EVENT = "direct-apps://changed";
 
@@ -36,10 +25,7 @@ async function call<T>(command: string, args?: Record<string, unknown>): Promise
 }
 
 export const directAppsAPI = {
-  catalog: (search: string, offset: number) =>
-    call<{ apps: DirectCatalogApp[]; total: number }>("direct_apps_catalog", { search, offset }),
   icon: (url: string) => call<string>("direct_apps_icon", { url }),
-  check: (urls: string[]) => call<Record<string, DirectAccess>>("direct_apps_check", { urls }),
   list: () => call<DirectConnection[]>("direct_apps_list"),
   connect: (url: string, name: string) =>
     call<{ url: string }>("direct_apps_connect", { url, name, donePage: connectedPage() }),

@@ -200,12 +200,6 @@ pub async fn call(
                     if let Some(category) = crate::apps::mcp::category(app_id) {
                         listed["category"] = json!(category);
                     }
-                    if let Some(mount) = crate::apps::frames::page_of(app_id, space) {
-                        listed["page"] = json!({
-                            "scopeId": crate::browser::app_page_scope(&mount),
-                            "use": "Read and act on the app's own page with the browser tools, passing this scopeId, when its tools don't cover a step.",
-                        });
-                    }
                     structured(listed)
                 }
             }

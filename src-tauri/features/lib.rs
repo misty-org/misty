@@ -18,7 +18,6 @@ pub use engine_config::known_names;
 #[cfg(desktop)]
 pub mod project;
 pub mod project_repo;
-pub mod registry;
 pub mod server_api;
 mod voice;
 

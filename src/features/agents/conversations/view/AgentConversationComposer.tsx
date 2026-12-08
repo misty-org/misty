@@ -1,6 +1,6 @@
 import type { Dispatch, ReactNode, RefObject, SetStateAction } from "react";
 import { useEffect } from "react";
-import { Download, Globe, LogIn, Square } from "lucide-react";
+import { Download, Globe, Square } from "lucide-react";
 import { MistyComposer } from "@/features/agents/conversations/composer/MistyComposer";
 import type { useGlobalMistyAttachments } from "@/features/agents/conversations/composer/use_global_misty_attachments";
 import { useMistyStore } from "@/features/agents/conversations/state/use_misty_store";
@@ -164,10 +164,10 @@ export function AgentConversationComposer({
       <MistyComposer
         className="agent-toolbar-composer"
         status={
-          readiness.engineHeld ? (
+          readiness.engineHeld && readiness.state !== "sign-in" ? (
             <>
               <ComposerStatusRow
-                icon={readiness.state === "sign-in" ? LogIn : Download}
+                icon={Download}
                 actions={
                   readiness.view.loading ? (
                     <PaneLoading label={`Checking ${engineName}`} row />
@@ -180,9 +180,7 @@ export function AgentConversationComposer({
                   )
                 }
               >
-                {readiness.state === "sign-in"
-                  ? `${engineName} isn't signed in`
-                  : `${engineName} isn't installed`}
+                {`${engineName} isn't installed`}
               </ComposerStatusRow>
               {status}
             </>

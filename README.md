@@ -22,7 +22,7 @@ Every agent runs on your computer: Misty holds no model keys and sends no prompt
   work in folders Misty keeps for them and on the web in a browser of their own, which you watch or take over.
 - **Spaces.** Chat, voice calls, and projects with tasks, agents and the artifacts they make, shared with
   whoever you invite.
-- **Apps.** Open-source apps from Misty's reviewed registry, where you and your agents edit the same document.
+- **Rooms.** Docs, where you and your agents edit the same document live.
 
 ## Install
 
