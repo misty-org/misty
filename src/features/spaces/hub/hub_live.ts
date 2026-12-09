@@ -17,6 +17,62 @@ export interface HubThreadRow {
   last_outcome_at: string | null;
   last_outcome_by: string | null;
   last_activity_at: string;
+  pinned_at?: string | null;
+  pin_order?: string | null;
+  settled_at?: string | null;
+  snoozed_until?: string | null;
+  group_name?: string | null;
+}
+
+export type ThreadLifecycleBucket = "pinned" | "active" | "snoozed" | "settled";
+
+export function lifecycleBucketOf(thread: HubThreadRow, nowMs = Date.now()): ThreadLifecycleBucket {
+  if (thread.pinned_at) return "pinned";
+  if (thread.snoozed_until && Date.parse(thread.snoozed_until) > nowMs) return "snoozed";
+  if (thread.settled_at) return "settled";
+  return "active";
+}
+
+export function groupThreadsByLifecycle(threads: readonly HubThreadRow[], nowMs = Date.now()) {
+  const pinned: HubThreadRow[] = [];
+  const active: HubThreadRow[] = [];
+  const snoozed: HubThreadRow[] = [];
+  const settled: HubThreadRow[] = [];
+  const groups = new Map<string, HubThreadRow[]>();
+  for (const thread of threads) {
+    if (thread.group_name) {
+      const list = groups.get(thread.group_name) ?? [];
+      list.push(thread);
+      groups.set(thread.group_name, list);
+      continue;
+    }
+    const bucket = lifecycleBucketOf(thread, nowMs);
+    if (bucket === "pinned") pinned.push(thread);
+    else if (bucket === "snoozed") snoozed.push(thread);
+    else if (bucket === "settled") settled.push(thread);
+    else active.push(thread);
+  }
+  return { pinned, active, snoozed, settled, groups };
+}
+
+export async function setThreadLifecycle(
+  spaceId: string,
+  channelId: string,
+  threadId: string,
+  patch: {
+    settled?: boolean;
+    snoozed_until?: string | null;
+    group_name?: string | null;
+  },
+) {
+  return spaceRequest<{
+    settled_at: string | null;
+    snoozed_until: string | null;
+    group_name: string | null;
+  }>(
+    `/spaces/${encodeURIComponent(spaceId)}/conversations/${encodeURIComponent(channelId)}/agent-threads/${encodeURIComponent(threadId)}/lifecycle`,
+    { method: "PATCH", body: JSON.stringify(patch) },
+  );
 }
 
 export const isRunning = (thread: HubThreadRow) =>
