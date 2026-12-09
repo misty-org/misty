@@ -1,5 +1,5 @@
 import { Search } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   activeLayoutView,
   dockTreeViews,
@@ -14,26 +14,87 @@ import {
   AgentFace,
   cn,
   IconButton,
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
   RenameItemDialog,
   TabStrip,
+  Text,
   windowToolbarClass,
   type TabStripGroup,
+  type TabStripPerson,
   type TabStripTab,
   type TabStripWorker,
 } from "@misty/ui";
+import { avatarOutline } from "@/shared/lib/avatar_decoration";
 import { personInitials } from "@/shared/lib/person_initials";
 import { platform } from "@/shared/platform/os";
 import { useSearchDialog } from "./search/search_store";
 import { SidebarNav } from "./SidebarNav";
-import { SidebarToggleButton } from "./SidebarToggleButton";
-import { artifactIdFromRoute, useAgentPaceStore } from "@/features/spaces";
+import {
+  artifactIdFromRoute,
+  ChatAvatar,
+  useAgentPaceStore,
+  useMemberPicture,
+  useSpacesStore,
+  useWindowSpace,
+} from "@/features/spaces";
+import { setViewingPlace } from "@/features/spaces/list/create_spaces_realtime_actions";
+import type { PresencePlace } from "@/features/spaces/list/realtime_types";
+import { useUserStore } from "@/features/account/core";
 import { setPageMuted, usePageMedia, type PlayingPage } from "@/features/browser";
 import { usePlayingSources } from "./page_media_views";
 import { GroupMenu, TabMenu } from "./WorkspaceTabMenus";
 import { NewTabButton } from "./NewTabButton";
 import { WorkspaceTabIcon } from "./WorkspaceTabIcon";
+import { openWorkspaceRoute } from "./space_navigation";
 import { preloadWorkspaceSurface } from "./workspace_surface_loaders";
 import { windowsCaptionSlotId } from "./WindowsTitlebarControls";
+
+function presencePlaceFromRoute(route: string): { place: PresencePlace; itemId: string } | null {
+  const clean = route.split("?")[0] ?? "";
+  if (/\/spaces\/[^/]+\/hub(?:\/|$)/.test(clean)) return { place: "hub", itemId: "" };
+  const threadMatch = clean.match(/\/threads\/([^/]+)/);
+  if (threadMatch?.[1]) return { place: "thread", itemId: decodeURIComponent(threadMatch[1]) };
+  const channelMatch = clean.match(/\/channels\/([^/]+)/);
+  if (channelMatch?.[1]) return { place: "channel", itemId: decodeURIComponent(channelMatch[1]) };
+  const projectMatch = clean.match(/\/tasks\/([^/]+)/);
+  if (projectMatch?.[1]) return { place: "project", itemId: decodeURIComponent(projectMatch[1]) };
+  const fileMatch = artifactIdFromRoute(clean);
+  if (fileMatch) return { place: "file", itemId: fileMatch };
+  return null;
+}
+
+function routeFromPresencePlace(spaceId: string, place?: string, itemId?: string): string | null {
+  if (!place) return null;
+  if (place === "hub") return `/spaces/${encodeURIComponent(spaceId)}/hub`;
+  if (place === "channel" && itemId)
+    return `/spaces/${encodeURIComponent(spaceId)}/channels/${encodeURIComponent(itemId)}`;
+  if (place === "project" && itemId)
+    return `/spaces/${encodeURIComponent(spaceId)}/tasks/${encodeURIComponent(itemId)}`;
+  if (place === "file" && itemId)
+    return `/spaces/${encodeURIComponent(spaceId)}/artifacts/${encodeURIComponent(itemId)}`;
+  return null;
+}
+
+function PresenceAvatar(props: {
+  userId: string;
+  name: string;
+  avatarVersion?: number;
+  avatarDecoration?: unknown;
+  size?: "xs" | "sm";
+}) {
+  const picture = useMemberPicture(props.userId, props.avatarVersion ?? 0);
+  return (
+    <ChatAvatar
+      id={props.userId}
+      name={props.name}
+      size={props.size ?? "xs"}
+      src={picture ?? undefined}
+      outline={avatarOutline(props.avatarDecoration)}
+    />
+  );
+}
 
 export function WorkspaceTabBar(props: {
   gridColumn: number | string;
@@ -50,6 +111,34 @@ export function WorkspaceTabBar(props: {
   const close = (id: string) => {
     if (store().closeTab(id)) props.onClosed();
   };
+  const space = useWindowSpace();
+  const me = useUserStore((state) => state.me);
+  const meId = useUserStore((state) => state.me?.id ?? state.accountId ?? "");
+  const meName = me?.username ?? "";
+  const presence = useSpacesStore((state) => (space ? state.presenceBySpace[space.id] : undefined));
+  const members = useSpacesStore((state) => (space ? state.membersBySpace[space.id] : undefined));
+  const activeTab = tabs.find((tab) => tab.id === layout.activeTabId);
+  const activeRoute = activeTab ? (activeLayoutView(activeTab)?.route ?? "") : "";
+
+  useEffect(() => {
+    if (space && (presence?.length ?? 0) > 0 && !members) {
+      void useSpacesStore.getState().loadMembers(space.id);
+    }
+  }, [space, presence?.length, members]);
+
+  useEffect(() => {
+    if (!space) return;
+    const found = presencePlaceFromRoute(activeRoute);
+    if (found) {
+      setViewingPlace({ spaceId: space.id, place: found.place, itemId: found.itemId || undefined });
+    }
+  }, [space, activeRoute]);
+
+  const memberOf = (userId: string) => members?.find((member) => member.user_id === userId);
+  const memberName = (userId: string) => memberOf(userId)?.name || "Member";
+
+  const onlineOthers = (presence ?? []).filter((viewer) => viewer.user_id !== meId);
+
   const sources = usePlayingSources();
   const mutedPages = usePageMedia((state) => state.muted);
   const activeByArtifact = useAgentPaceStore((state) => state.activeByArtifact);
@@ -93,6 +182,36 @@ export function WorkspaceTabBar(props: {
           }
         : undefined,
       working: working.length ? working : undefined,
+      people: (() => {
+        const people: TabStripPerson[] = [];
+        const seenPeople = new Set<string>();
+        for (const pane of paneViews) {
+          const target = presencePlaceFromRoute(pane.route);
+          if (!target) continue;
+          for (const viewer of onlineOthers) {
+            if (seenPeople.has(viewer.user_id)) continue;
+            if (viewer.place === target.place && (viewer.item_id ?? "") === target.itemId) {
+              seenPeople.add(viewer.user_id);
+              const member = memberOf(viewer.user_id);
+              const name = member?.name || "Member";
+              people.push({
+                id: viewer.user_id,
+                name,
+                face: (
+                  <PresenceAvatar
+                    userId={viewer.user_id}
+                    name={name}
+                    avatarVersion={member?.avatar_version}
+                    avatarDecoration={member?.avatar_decoration}
+                    size="xs"
+                  />
+                ),
+              });
+            }
+          }
+        }
+        return people.length ? people : undefined;
+      })(),
       label,
       icon: <WorkspaceTabIcon view={view ?? undefined} />,
       closeLabel: `Close ${label}`,
@@ -145,7 +264,6 @@ export function WorkspaceTabBar(props: {
         data-browser-toolbar
         data-sidebar
       >
-        <SidebarToggleButton side={side} />
         <div className="flex items-center [&_[data-browser-toolbar]]:gap-0.5">
           <SidebarNav />
         </div>
@@ -187,9 +305,105 @@ export function WorkspaceTabBar(props: {
           onMoveGroup={(group, before) => store().moveTabGroup(group, before)}
           after={<NewTabButton />}
           end={
-            props.captionSlot ? (
-              <div id={windowsCaptionSlotId} className="flex items-center" />
-            ) : undefined
+            <div className={cn("flex items-center gap-1.5", !props.captionSlot && "pr-2")}>
+              {space && (presence?.length ?? 0) > 0 ? (
+                <Popover>
+                  <PopoverTrigger asChild>
+                    <button
+                      type="button"
+                      aria-label={`${presence!.length} here`}
+                      className={cn(
+                        "flex h-8 min-w-8 items-center justify-center gap-1.5 rounded-md text-xs text-ink-muted hover:bg-row-hover hover:text-ink",
+                        presence!.length > 1 ? "px-2" : "px-1.5",
+                      )}
+                    >
+                      <span className="flex items-center -space-x-1.5">
+                        {presence!.slice(0, 5).map((viewer) => {
+                          const member = memberOf(viewer.user_id);
+                          const isMe = viewer.user_id === meId;
+                          const avatarName = isMe
+                            ? member?.name || meName || "You"
+                            : member?.name || "Member";
+                          return (
+                            <span
+                              key={viewer.user_id}
+                              className={cn(
+                                "flex rounded-full",
+                                presence!.length > 1 && "ring-2 ring-charcoal-sidebar",
+                              )}
+                            >
+                              <PresenceAvatar
+                                userId={viewer.user_id}
+                                name={avatarName}
+                                avatarVersion={member?.avatar_version ?? (isMe ? me?.avatar_version : 0)}
+                                avatarDecoration={
+                                  member?.avatar_decoration ?? (isMe ? me?.avatar_decoration : undefined)
+                                }
+                                size="xs"
+                              />
+                            </span>
+                          );
+                        })}
+                      </span>
+                      {presence!.length > 5 ? (
+                        <Text as="span" bare size="meta" tone="muted">
+                          +{presence!.length - 5}
+                        </Text>
+                      ) : null}
+                    </button>
+                  </PopoverTrigger>
+                  <PopoverContent align="end">
+                    <div className="flex w-56 flex-col gap-0.5 p-1.5">
+                      {presence!.map((viewer) => {
+                        const member = memberOf(viewer.user_id);
+                        const isMe = viewer.user_id === meId;
+                        const label = isMe ? "You" : memberName(viewer.user_id);
+                        const avatarName = isMe ? member?.name || meName || "You" : label;
+                        const targetRoute = routeFromPresencePlace(
+                          space.id,
+                          viewer.place,
+                          viewer.item_id,
+                        );
+                        return (
+                          <button
+                            key={viewer.user_id}
+                            type="button"
+                            disabled={!targetRoute}
+                            onClick={() => {
+                              if (targetRoute) openWorkspaceRoute(targetRoute, props.onOpen);
+                            }}
+                            className="flex items-center justify-between gap-2 rounded-md px-2 py-1.5 text-left text-xs hover:bg-row-hover disabled:opacity-70"
+                          >
+                            <span className="flex min-w-0 items-center gap-2">
+                              <PresenceAvatar
+                                userId={viewer.user_id}
+                                name={avatarName}
+                                avatarVersion={member?.avatar_version ?? (isMe ? me?.avatar_version : 0)}
+                                avatarDecoration={
+                                  member?.avatar_decoration ?? (isMe ? me?.avatar_decoration : undefined)
+                                }
+                                size="xs"
+                              />
+                              <Text as="span" bare size="control" className="truncate">
+                                {label}
+                              </Text>
+                            </span>
+                            {viewer.place ? (
+                              <Text as="span" bare size="meta" tone="muted">
+                                {viewer.place}
+                              </Text>
+                            ) : null}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </PopoverContent>
+                </Popover>
+              ) : null}
+              {props.captionSlot ? (
+                <div id={windowsCaptionSlotId} className="flex items-center" />
+              ) : null}
+            </div>
           }
           windowEdge
         />

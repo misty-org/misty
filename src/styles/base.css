@@ -122,4 +122,12 @@
     border-radius: 0.1875rem;
     background-color: var(--misty-theme-text-bright);
   }
+
+  [data-content-backdrop] video::-webkit-media-controls,
+  [data-content-backdrop] video::-webkit-media-controls-panel,
+  [data-content-backdrop] video::-webkit-media-controls-play-button,
+  [data-content-backdrop] video::-webkit-media-controls-start-playback-button {
+    display: none !important;
+    -webkit-appearance: none;
+  }
 }

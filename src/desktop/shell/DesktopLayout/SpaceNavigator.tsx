@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, type ReactNode } from "react";
 import { useAuth } from "@/features/account";
 import {
   agentThreadPath,
@@ -42,7 +42,6 @@ import {
   NavRow,
   NavRowLabel,
   PaneLoading,
-  Separator,
   spaceIcons,
   VoiceFaces,
 } from "@misty/ui";
@@ -50,6 +49,7 @@ import { SidebarAgentChannel, type SidebarAgentPlace } from "./SidebarAgentChann
 import { SidebarTextChannel } from "./SidebarTextChannel";
 import { SidebarDirectChannel } from "./SidebarDirectChannel";
 import { SidebarPlaces } from "./SidebarPlaces";
+import { SidebarToggleButton } from "./SidebarToggleButton";
 import {
   SpacePictureMark,
   SpaceSwitchItems,
@@ -330,9 +330,22 @@ function SpaceSections({
   );
 }
 
-function NoSpace({ onOpen }: { onOpen(view: WorkspaceView): void }) {
+function SidebarHead({ side, children }: { side: "left" | "right"; children?: ReactNode }) {
+  return (
+    <div
+      className="-mx-3 flex h-(--ui-header) flex-none items-center gap-1.5 px-3"
+      data-misty-window-drag-block="true"
+    >
+      <div className="min-w-0 flex-1">{children}</div>
+      <SidebarToggleButton side={side} />
+    </div>
+  );
+}
+
+function NoSpace({ side, onOpen }: { side: "left" | "right"; onOpen(view: WorkspaceView): void }) {
   return (
     <div className="flex min-h-0 flex-1 flex-col">
+      <SidebarHead side={side} />
       <nav
         className="mt-3 flex flex-none flex-col gap-0.5"
         aria-label="Places"
@@ -347,7 +360,13 @@ function NoSpace({ onOpen }: { onOpen(view: WorkspaceView): void }) {
   );
 }
 
-export function SpaceNavigator({ onOpen }: { onOpen(view: WorkspaceView): void }) {
+export function SpaceNavigator({
+  side = "left",
+  onOpen,
+}: {
+  side?: "left" | "right";
+  onOpen(view: WorkspaceView): void;
+}) {
   const accountId = useAgentAccountId();
   const space = useWindowSpace();
   const hasSpaces = useSpacesStore((state) => state.spaces.length > 0);
@@ -370,15 +389,12 @@ export function SpaceNavigator({ onOpen }: { onOpen(view: WorkspaceView): void }
       .catch(() => undefined);
   }, [accountId]);
 
-  if (ready && !hasSpaces) return <NoSpace onOpen={onOpen} />;
-  if (isNewTab) return null;
+  if (ready && !hasSpaces) return <NoSpace side={side} onOpen={onOpen} />;
+  if (isNewTab) return <SidebarHead side={side} />;
 
   return (
     <>
-      <div
-        className="-mx-3 flex h-(--ui-header) flex-none items-center px-3"
-        data-misty-window-drag-block="true"
-      >
+      <SidebarHead side={side}>
         {space ? (
           <GlobalCreateSpaceDialog>
             {(create) => (
@@ -390,8 +406,7 @@ export function SpaceNavigator({ onOpen }: { onOpen(view: WorkspaceView): void }
             )}
           </GlobalCreateSpaceDialog>
         ) : null}
-      </div>
-      <Separator className="-mx-3 w-auto" />
+      </SidebarHead>
       <nav
         className="mt-2 flex flex-none flex-col gap-0.5"
         aria-label="Places"
@@ -399,9 +414,8 @@ export function SpaceNavigator({ onOpen }: { onOpen(view: WorkspaceView): void }
       >
         <SidebarPlaces onOpen={onOpen} />
       </nav>
-      <Separator className="mx-1.5 my-2.5 w-auto" />
       <nav
-        className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-x-hidden overflow-y-auto pb-16 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        className="mt-3 flex min-h-0 flex-1 flex-col gap-2.5 overflow-x-hidden overflow-y-auto pb-16 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         aria-label="Space conversations"
         data-misty-window-drag-block="true"
       >

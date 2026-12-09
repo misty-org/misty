@@ -28,13 +28,13 @@ export function WorkspaceSidebar(props: {
               ? cn(
                   "[--pane-seam-right:0px] [--pane-corner-top-right:0px] [--pane-corner-bottom-right:0px]",
                   props.hasRail
-                    ? "[--pane-seam-left:var(--hairline)] [--pane-corner-top-left:calc(var(--pane-radius,0.75rem)+var(--hairline))] [--pane-corner-bottom-left:0px]"
+                    ? "[--pane-seam-left:1px] [--pane-corner-top-left:calc(var(--pane-radius,0.75rem)+var(--pane-seam-top,0px))] [--pane-corner-bottom-left:0px]"
                     : "[--pane-seam-left:0px] [--pane-corner-top-left:0px] [--pane-corner-bottom-left:0px]",
                 )
               : cn(
                   "[--pane-seam-left:0px] [--pane-corner-top-left:0px] [--pane-corner-bottom-left:0px]",
                   props.hasRail
-                    ? "[--pane-seam-right:var(--hairline)] [--pane-corner-top-right:calc(var(--pane-radius,0.75rem)+var(--hairline))] [--pane-corner-bottom-right:0px]"
+                    ? "[--pane-seam-right:1px] [--pane-corner-top-right:calc(var(--pane-radius,0.75rem)+var(--pane-seam-top,0px))] [--pane-corner-bottom-right:0px]"
                     : "[--pane-seam-right:0px] [--pane-corner-top-right:0px] [--pane-corner-bottom-right:0px]",
                 ),
           )}
@@ -48,7 +48,7 @@ export function WorkspaceSidebar(props: {
                 : "border-l-[length:var(--hairline)] border-[var(--pane-edge)]",
             )}
           >
-            <SpaceNavigator onOpen={props.onOpen} />
+            <SpaceNavigator side={position} onOpen={props.onOpen} />
           </Surface>
         </PaneFrame>
       </header>

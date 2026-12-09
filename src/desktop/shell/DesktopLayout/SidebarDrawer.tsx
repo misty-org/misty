@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { sidebarWidthMin, useSidebarWidthStore } from "@/shell/sidebar_width";
 import { useSidebarCollapsedStore } from "@/shell/sidebar_collapsed";
 import { hasTauriInternals } from "@/shared/platform/tauri";
@@ -22,6 +22,7 @@ const sidebarHeadCenter = 25.5;
 const edgeZone = 8;
 const hideDelayMs = 180;
 const sidebarCloseDistance = 70;
+const slide = { duration: 260, easing: "cubic-bezier(0.22, 1, 0.36, 1)" };
 
 export function SidebarDrawer(props: {
   side: "left" | "right";
@@ -33,10 +34,22 @@ export function SidebarDrawer(props: {
   const collapsed = useSidebarCollapsedStore((state) => state.collapsed);
   const [revealed, setRevealed] = useState(false);
   const wrapper = useRef<HTMLDivElement>(null);
-  const panel = useRef<HTMLDivElement>(null);
   const sidebar = useRef<HTMLDivElement>(null);
+  const rail = useRef<HTMLDivElement>(null);
   const [resizing, setResizing] = useState(false);
   const hidden = collapsed && !revealed;
+  const wasCollapsed = useRef(collapsed);
+  useLayoutEffect(() => {
+    if (wasCollapsed.current === collapsed) return;
+    wasCollapsed.current = collapsed;
+    const element = wrapper.current;
+    const span = sidebar.current?.offsetWidth ?? 0;
+    if (!element?.animate || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+    const to = element.offsetWidth;
+    const from = collapsed ? to + span : to - span;
+    const animation = element.animate([{ width: `${from}px` }, { width: `${to}px` }], slide);
+    return () => animation.cancel();
+  }, [collapsed]);
   useEffect(() => {
     if (!collapsed) {
       setRevealed(false);
@@ -50,23 +63,30 @@ export function SidebarDrawer(props: {
       );
     };
     const heldOpen = () =>
-      panel.current?.querySelector(
+      wrapper.current?.querySelector(
         ':focus-visible, [aria-haspopup][aria-expanded="true"], [aria-haspopup][data-state="open"]',
       );
     const move = (x: number, y: number) => {
       const bounds = wrapper.current?.getBoundingClientRect();
       if (!bounds) return;
+      const railBounds = rail.current?.getBoundingClientRect();
       const onEdge =
         y >= bounds.top &&
         y < bounds.bottom &&
         (props.side === "left"
-          ? x >= bounds.left && x < bounds.left + edgeZone
-          : x <= bounds.right && x > bounds.right - edgeZone);
+          ? x >= (railBounds?.right ?? bounds.left) &&
+            x < (railBounds?.right ?? bounds.left) + edgeZone
+          : x <= (railBounds?.left ?? bounds.right) &&
+            x > (railBounds?.left ?? bounds.right) - edgeZone);
       if (onEdge) {
         clearTimeout(timer);
         timer = undefined;
         setRevealed(true);
-      } else if (contains(panel.current, x, y) || heldOpen()) {
+      } else if (
+        contains(sidebar.current, x, y) ||
+        contains(rail.current, x, y) ||
+        heldOpen()
+      ) {
         clearTimeout(timer);
         timer = undefined;
       } else if (timer === undefined) {
@@ -108,19 +128,18 @@ export function SidebarDrawer(props: {
   }, [props.side]);
 
   const left = props.side === "left";
-  const motion =
-    "duration-[var(--shell-motion-duration,300ms)] ease-[var(--shell-motion-easing,ease-in-out)]";
+  const motion = "duration-[260ms] ease-[cubic-bezier(0.22,1,0.36,1)]";
+  const peeking = collapsed && revealed;
+  const away = left ? "[transform:translateX(-100%)]" : "[transform:translateX(100%)]";
   return (
     <div
       ref={wrapper}
       className={cn(
         "misty-sidebar-drawer",
-        "[--sidebar-w:max(calc(var(--spacing)_*_70),min(var(--shell-side-tabs,calc(var(--spacing)*70)),calc(100vw_-_var(--spacing)_*_60)))]",
+        "[--sidebar-w:max(calc(var(--spacing)_*_50),min(var(--shell-side-tabs,calc(var(--spacing)*70)),calc(100vw_-_var(--spacing)_*_60)))]",
         props.rail ? "[--rail-w:calc(var(--spacing)*14)]" : "[--rail-w:0px]",
-        "relative flex-none transition-[width]",
-        motion,
-        collapsed ? "w-0" : "w-[calc(var(--rail-w)_+_var(--sidebar-w))]",
-        resizing && "transition-none",
+        "relative flex-none",
+        collapsed ? "w-[var(--rail-w)]" : "w-[calc(var(--rail-w)_+_var(--sidebar-w))]",
       )}
       data-side={props.side}
       data-collapsed={collapsed || undefined}
@@ -130,36 +149,51 @@ export function SidebarDrawer(props: {
     >
       <Surface
         tone="chrome"
-        floating={collapsed && revealed}
-        ref={panel}
+        floating={peeking}
+        ref={sidebar}
         className={cn(
-          "absolute top-0 bottom-0 z-[var(--stack-overlay-raised)] flex flex-col w-[calc(var(--rail-w)_+_var(--sidebar-w))]",
+          "absolute top-0 bottom-0 z-[var(--stack-overlay-raised)] flex w-[var(--sidebar-w)]",
           "pb-[var(--pane-seam-bottom,calc(var(--spacing)*1.5))] transition-[transform,visibility]",
           motion,
-          left ? "left-0" : "right-0",
-          hidden &&
-            cn(
-              "pointer-events-none invisible",
-              left ? "[transform:translateX(-100%)]" : "[transform:translateX(100%)]",
-            ),
-          collapsed && revealed && "overflow-hidden",
+          left ? "left-[var(--rail-w)]" : "right-[var(--rail-w)]",
+          hidden && cn("pointer-events-none invisible", away),
+          peeking && "overflow-hidden",
           resizing && "transition-none",
         )}
         aria-hidden={hidden || undefined}
         inert={hidden ? true : undefined}
       >
-        <div className={cn("flex min-h-0 flex-1", !left && "flex-row-reverse")}>
-          {props.rail}
-          <div ref={sidebar} className="relative flex min-h-0 min-w-0 flex-1">
-            {props.children}
-          </div>
-        </div>
-        {props.footer ? (
-          <div className="pointer-events-none absolute inset-x-0 bottom-0 z-[var(--stack-float)]">
-            {props.footer}
-          </div>
-        ) : null}
+        {props.children}
       </Surface>
+      {props.rail ? (
+        <Surface
+          tone="chrome"
+          ref={rail}
+          className={cn(
+            "absolute top-0 bottom-0 z-[var(--stack-overlay-raised)] flex w-[var(--rail-w)]",
+            "pb-[var(--pane-seam-bottom,calc(var(--spacing)*1.5))]",
+            left ? "left-0" : "right-0",
+          )}
+        >
+          {props.rail}
+        </Surface>
+      ) : null}
+      {props.footer ? (
+        <div
+          className={cn(
+            "pointer-events-none absolute bottom-0 z-[var(--stack-overlay-top)] w-[calc(var(--rail-w)_+_var(--sidebar-w))]",
+            "transition-[transform,visibility]",
+            motion,
+            left ? "left-0" : "right-0",
+            hidden && cn("invisible", away),
+            resizing && "transition-none",
+          )}
+          aria-hidden={hidden || undefined}
+          inert={hidden ? true : undefined}
+        >
+          {props.footer}
+        </div>
+      ) : null}
       {collapsed ? null : (
         <div
           role="separator"

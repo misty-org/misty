@@ -27,10 +27,10 @@ export function SidebarAccountBar(props: {
           <div className="pointer-events-auto flex flex-col gap-1.5">{props.above}</div>
         ) : null}
         <Surface
-          tone="card"
-          edge="hairline"
+          tone="page"
           radius="xl"
-          className="pointer-events-auto px-1.5 py-1.5 shadow-sm"
+          edge="hairline"
+          className="pointer-events-auto px-1.5 py-1.5"
         >
           {props.children}
         </Surface>

@@ -88,6 +88,30 @@ describe("the sidebar drawer", () => {
     expect(drawer(container).dataset.revealed).toBeUndefined();
   });
 
+  it("leaves the Space rail in place while the sidebar is hidden", () => {
+    useSidebarCollapsedStore.setState({ collapsed: true });
+    render(
+      <SidebarDrawer side="left" gridColumn={1} rail={<span>Space rail</span>}>
+        <span>Sidebar rows</span>
+      </SidebarDrawer>,
+    );
+    expect(screen.getByText("Space rail").closest("[inert]")).toBeNull();
+    expect(screen.getByText("Sidebar rows").closest("[inert]")).not.toBeNull();
+  });
+
+  it("peeks from the sidebar's edge beside the Space rail, not from the rail", () => {
+    useSidebarCollapsedStore.setState({ collapsed: true });
+    const { container } = render(
+      <SidebarDrawer side="left" gridColumn={1} rail={<span>Space rail</span>}>
+        <span>Sidebar rows</span>
+      </SidebarDrawer>,
+    );
+    pointer(3);
+    expect(drawer(container).dataset.revealed).toBeUndefined();
+    pointer(303);
+    expect(drawer(container).dataset.revealed).toBe("true");
+  });
+
   it("follows the pointer over native pages too", () => {
     useSidebarCollapsedStore.setState({ collapsed: true });
     const { container } = show("right");

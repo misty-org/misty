@@ -181,6 +181,13 @@ const settingsCatalog: readonly SettingsCatalogEntry[] = [
     keywords: ["deadline", "tasks", "reminder"],
   },
   {
+    key: "appearance.content_background",
+    label: "Content background",
+    page: "appearance",
+    focus: "Content background",
+    keywords: ["wallpaper", "background", "image", "video", "opacity", "rice", "backdrop"],
+  },
+  {
     key: "appearance.word_wrap",
     label: "Word wrap",
     page: "editor",

@@ -4,7 +4,9 @@ import type { TabSide } from "@/shell/docking_layout";
 import {
   dockLeaves,
   findDockLeaf,
+  hydrateContentBackdrop,
   startWorkspaceSides,
+  useContentBackdrop,
   useWorkspaceStore,
   type WorkspaceView,
 } from "@/features/app-windows";
@@ -34,10 +36,102 @@ import type { WorkspaceTab } from "@/features/app-windows";
 import { useWorkspaceCanvasShortcuts } from "./use_workspace_canvas_shortcuts";
 import { useWorkspaceTabShortcuts } from "./use_workspace_tab_shortcuts";
 import { disposeWorkspaceTab, workspaceTabsById } from "./workspace_view_lifecycle";
-import { Surface } from "@misty/ui";
+import { cn, Surface } from "@misty/ui";
 import { SidebarAccountBar } from "./SidebarAccountBar";
 import { SidebarNowPlaying } from "./SidebarNowPlaying";
 import { SpaceRailNav } from "@/features/spaces";
+
+function ContentBackdropLayer({ side }: { side: TabSide }) {
+  const url = useContentBackdrop((state) => state.url);
+  const kind = useContentBackdrop((state) => state.kind);
+  const opacity = useContentBackdrop((state) => state.opacity);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+
+  useEffect(() => {
+    void hydrateContentBackdrop();
+  }, []);
+
+  useEffect(() => {
+    if (kind !== "video" || !url) return;
+    const ensurePlaying = () => {
+      const video = videoRef.current;
+      if (!video || document.hidden) return;
+      video.muted = true;
+      video.defaultMuted = true;
+      video.loop = true;
+      video.playsInline = true;
+      if (video.paused) void video.play().catch(() => undefined);
+    };
+    ensurePlaying();
+    document.addEventListener("visibilitychange", ensurePlaying);
+    window.addEventListener("focus", ensurePlaying);
+    window.addEventListener("pointerdown", ensurePlaying, { capture: true });
+    window.addEventListener("keydown", ensurePlaying, { capture: true });
+    return () => {
+      document.removeEventListener("visibilitychange", ensurePlaying);
+      window.removeEventListener("focus", ensurePlaying);
+      window.removeEventListener("pointerdown", ensurePlaying, { capture: true });
+      window.removeEventListener("keydown", ensurePlaying, { capture: true });
+    };
+  }, [kind, url]);
+
+  if (!url || !kind || opacity <= 0) return null;
+
+  return (
+    <div
+      aria-hidden="true"
+      data-content-backdrop=""
+      style={{ gridColumn: "1 / -1", gridRow: 3 }}
+      className={cn(
+        "pointer-events-none relative z-[var(--stack-overlay-raised)] overflow-hidden mix-blend-screen [html[data-theme='light']_&]:mix-blend-multiply",
+        "mt-[var(--pane-seam-top,0px)] mb-[var(--pane-seam-bottom,0px)]",
+        side === "right"
+          ? "ml-[var(--pane-seam-left,0px)] mr-[calc(var(--spacing)*14+1px)] rounded-tr-[var(--pane-radius,0.75rem)] rounded-tl-[var(--pane-corner-top-left,0px)] rounded-bl-[var(--pane-corner-bottom-left,0px)]"
+          : "ml-[calc(var(--spacing)*14+1px)] mr-[var(--pane-seam-right,0px)] rounded-tl-[var(--pane-radius,0.75rem)] rounded-tr-[var(--pane-corner-top-right,0px)] rounded-br-[var(--pane-corner-bottom-right,0px)]",
+      )}
+    >
+      {kind === "video" ? (
+        <video
+          ref={videoRef}
+          key={url}
+          src={url}
+          autoPlay
+          loop
+          muted
+          playsInline
+          controls={false}
+          disablePictureInPicture
+          disableRemotePlayback
+          preload="auto"
+          onLoadedData={(event) => {
+            const el = event.currentTarget;
+            el.muted = true;
+            void el.play().catch(() => undefined);
+          }}
+          onCanPlay={(event) => {
+            const el = event.currentTarget;
+            el.muted = true;
+            if (el.paused) void el.play().catch(() => undefined);
+          }}
+          onEnded={(event) => {
+            const el = event.currentTarget;
+            el.currentTime = 0;
+            void el.play().catch(() => undefined);
+          }}
+          style={{ opacity }}
+          className="h-full w-full rounded-[inherit] object-cover"
+        />
+      ) : (
+        <img
+          src={url}
+          alt=""
+          style={{ opacity }}
+          className="h-full w-full rounded-[inherit] object-cover"
+        />
+      )}
+    </div>
+  );
+}
 
 export function WorkspaceCanvas(props: {
   tabPosition?: TabSide;
@@ -212,6 +306,7 @@ export function WorkspaceCanvas(props: {
           away={away}
           renderTree={dockTree}
         />
+        <ContentBackdropLayer side={side} />
         <PaneSwapMode />
         <WorkspaceSearch onOpen={openTab} path={location.pathname} />
         <AppBadgeSync />

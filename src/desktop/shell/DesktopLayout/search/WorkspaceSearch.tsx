@@ -7,6 +7,7 @@ import {
   PanelRight,
   PanelTop,
   Plus,
+  Search,
   X,
   type LucideIcon,
 } from "lucide-react";
@@ -31,7 +32,6 @@ import {
 import type { WorkspaceView } from "@/features/app-windows";
 import { ShortcutText, useShortcutHandler } from "@/features/shortcuts";
 import {
-  AppTile,
   Badge,
   CommandPalette,
   CommandPaletteFoot,
@@ -49,14 +49,12 @@ import {
   DialogTitle,
   cn,
   IconButton,
-  MistyAppLogo,
   Kbd,
   OverflowFadeText,
   PaneLoading,
   PropertyList,
   Separator,
   Text,
-  homeAppsClass,
 } from "@misty/ui";
 import {
   MessageContextPreview,
@@ -324,7 +322,7 @@ function SearchBody({
   const space = useWindowSpace();
   const launching = !scope && !typed && !query.kind;
   const everything = useSearchHits({
-    enabled: !launching && !scope,
+    enabled: !scope,
     query: scope ? IDLE_QUERY : query,
     kind: scope ? "all" : kind,
     here,
@@ -355,10 +353,8 @@ function SearchBody({
         ? scopedHits?.length
           ? ([[scope.label, scopedHits]] as [string, SearchHit[]][])
           : []
-        : launching
-          ? []
-          : grouped(hits, kind, typed),
-    [scope, scopedHits, hits, kind, typed, launching],
+        : grouped(hits, kind, typed),
+    [scope, scopedHits, hits, kind, typed],
   );
 
   const run = async (hit: SearchHit) => {
@@ -486,10 +482,29 @@ function SearchBody({
       setError(reason instanceof Error ? reason.message : "That didn’t go through. Try again.");
     }
   };
+  const togglePrefix = (prefix: string) => {
+    const trimmed = raw.trimStart();
+    if (trimmed.startsWith(prefix)) {
+      setRaw(trimmed.slice(prefix.length).trimStart());
+    } else {
+      const stripped = Object.keys(prefixes).some((key) => trimmed.startsWith(key))
+        ? trimmed.slice(1).trimStart()
+        : trimmed.startsWith("@")
+          ? trimmed.slice(1).trimStart()
+          : trimmed;
+      setRaw(stripped ? `${prefix}${stripped}` : prefix);
+    }
+    setError("");
+  };
+  const activePrefix = useMemo(() => {
+    const trimmed = raw.trimStart();
+    if (trimmed.startsWith("@")) return "@";
+    return Object.keys(prefixes).find((key) => trimmed.startsWith(key)) ?? null;
+  }, [raw]);
   const previewed = acting ?? (typed || scope ? current : undefined);
   return (
     <CommandPalette
-      className="h-[min(--spacing(140),calc(100dvh_-_var(--spacing)_*_32))]"
+      className="max-h-[min(--spacing(132),calc(100dvh_-_var(--spacing)_*_32))] min-h-[--spacing(72)]"
       shouldFilter={false}
       loop
       value={active}
@@ -525,8 +540,14 @@ function SearchBody({
       }}
     >
       <div className="flex min-w-0 items-center">
+        {!acting && !scope ? (
+          <Search
+            className="ml-4 size-4 shrink-0 text-cream-muted"
+            aria-hidden="true"
+          />
+        ) : null}
         {acting ? (
-          <span className="flex max-w-1/2 min-w-0 flex-none items-center gap-0.5 pt-1 pl-5">
+          <span className="flex max-w-1/2 min-w-0 flex-none items-center gap-0.5 pt-1 pl-4">
             <Badge variant="outline" className="min-w-0">
               <OverflowFadeText>{acting.title}</OverflowFadeText>
             </Badge>
@@ -535,7 +556,7 @@ function SearchBody({
             </IconButton>
           </span>
         ) : scope ? (
-          <span className="flex flex-none items-center gap-0.5 pt-1 pl-5">
+          <span className="flex flex-none items-center gap-0.5 pt-1 pl-4">
             <Badge variant="outline">{scope.label}</Badge>
             <IconButton
               label="Search everything"
@@ -546,7 +567,7 @@ function SearchBody({
           </span>
         ) : null}
         <CommandPaletteInput
-          className={cn("misty-search-input pt-5 pr-14 pb-4", scope || acting ? "pl-2" : "pl-5")}
+          className={cn("misty-search-input py-3.5 pr-14", scope || acting ? "pl-2" : "pl-2.5")}
           placeholder={
             acting
               ? splitting
@@ -573,6 +594,38 @@ function SearchBody({
           autoFocus
         />
       </div>
+      {!acting && !scope ? (
+        <>
+          <Separator />
+          <div className="flex items-center gap-1.5 overflow-x-auto px-4 py-2 whitespace-nowrap">
+            {(
+              [
+                ["@", "Agents"],
+                ...Object.keys(prefixes).map((key) => [key, prefixNames[key]] as const),
+              ] as const
+            ).map(([key, label]) => {
+              const selected = activePrefix === key;
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  aria-pressed={selected}
+                  onClick={() => togglePrefix(key)}
+                  className={cn(
+                    "inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-caption transition-colors",
+                    selected
+                      ? "border-cream-bright bg-row-hover text-cream-bright"
+                      : "border-charcoal-border text-cream-muted hover:bg-row-hover hover:text-cream-bright",
+                  )}
+                >
+                  <span className="font-mono opacity-75">{key}</span>
+                  <span>{label}</span>
+                </button>
+              );
+            })}
+          </div>
+        </>
+      ) : null}
       <Separator />
       <CommandPaletteSplit
         preview={previewed ? <Preview hit={previewed} text={acting ? "" : text} /> : undefined}
@@ -614,10 +667,56 @@ function SearchBody({
               {typed ? `Nothing matches “${text}”` : "Nothing here yet"}
             </Text>
           ) : null}
+          {launching && !acting ? (
+            <CommandPaletteGroup forceMount aria-label="Apps" className="mb-1.5">
+              <Text
+                as="div"
+                bare
+                size="caption"
+                tone="muted"
+                className="px-2.5 pt-1 pb-1 font-medium"
+              >
+                Jump to
+              </Text>
+              <div
+                className="grid grid-cols-2 gap-1 px-1 pb-1 sm:grid-cols-4"
+                role="group"
+                aria-label="Apps"
+              >
+                {places.map((place) => {
+                  const PlaceIcon = place.icon;
+                  return (
+                    <button
+                      key={place.id}
+                      type="button"
+                      onClick={() => {
+                        useSearchUses.getState().note(`place:${place.id}`);
+                        close();
+                        place.open();
+                      }}
+                      className="flex items-center gap-2 rounded-lg border border-charcoal-border px-2.5 py-2 text-left text-control text-cream transition-colors hover:bg-row-hover hover:text-cream-bright"
+                    >
+                      <PlaceIcon className="size-4 shrink-0 text-cream-muted" aria-hidden="true" />
+                      <span className="truncate">{place.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </CommandPaletteGroup>
+          ) : null}
           {acting
             ? null
             : groups.map(([heading, list]) => (
-                <CommandPaletteGroup key={heading}>
+                <CommandPaletteGroup key={heading} className="mb-1">
+                  <Text
+                    as="div"
+                    bare
+                    size="caption"
+                    tone="muted"
+                    className="px-2.5 pt-1.5 pb-1 font-medium"
+                  >
+                    {heading}
+                  </Text>
                   {list.map((hit) => (
                     <CommandPaletteItem
                       key={hit.id}
@@ -673,24 +772,6 @@ function SearchBody({
                   ))}
                 </CommandPaletteGroup>
               ))}
-          {launching && !acting ? (
-            <CommandPaletteGroup forceMount aria-label="Apps">
-              <div className={cn(homeAppsClass, "px-1 pb-1")} role="group" aria-label="Apps">
-                {places.map((place) => (
-                  <AppTile
-                    key={place.id}
-                    mark={<MistyAppLogo icon={place.icon} />}
-                    label={place.label}
-                    onClick={() => {
-                      useSearchUses.getState().note(`place:${place.id}`);
-                      close();
-                      place.open();
-                    }}
-                  />
-                ))}
-              </div>
-            </CommandPaletteGroup>
-          ) : null}
           {waiting && !acting ? <PaneLoading label="Searching" inline /> : null}
         </CommandPaletteList>
       </CommandPaletteSplit>
@@ -718,8 +799,9 @@ function SearchBody({
             <Keys label="Run" keys={["↵"]} />
           )}
         </CommandPaletteFoot>
-      ) : typed && current ? (
+      ) : current ? (
         <CommandPaletteFoot end={<Keys label="Actions" keys={["⇥"]} />}>
+          <Keys label="Navigate" keys={["↑", "↓"]} />
           <Keys label="Open" keys={["↵"]} />
           {current.openIn ? (
             <>
@@ -728,14 +810,10 @@ function SearchBody({
             </>
           ) : null}
         </CommandPaletteFoot>
-      ) : scope || query.kind ? (
-        <CommandPaletteFoot />
       ) : (
-        <CommandPaletteFoot>
-          <Keys label="Agents" keys={["@"]} />
-          {Object.keys(prefixes).map((key) => (
-            <Keys key={key} label={prefixNames[key]} keys={[key]} />
-          ))}
+        <CommandPaletteFoot end={<Keys label="Close" keys={["esc"]} />}>
+          <Keys label="Navigate" keys={["↑", "↓"]} />
+          <Keys label="Open" keys={["↵"]} />
         </CommandPaletteFoot>
       )}
     </CommandPalette>

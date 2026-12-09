@@ -85,6 +85,13 @@ export { startWorkspaceSides } from "./tabs/workspace_sides";
 export { LinkPreviewsRow } from "./settings/LinkPreviewsRow";
 export { AccessibilitySection } from "./settings/AccessibilitySection";
 export { AppearanceSection, WindowSection } from "./settings/AppearanceSection";
+export {
+  clearContentBackdrop,
+  hydrateContentBackdrop,
+  setContentBackdropFile,
+  setContentBackdropOpacity,
+  useContentBackdrop,
+} from "./settings/content_backdrop_store";
 
 export {
   browserBlockingOverlayOpen,

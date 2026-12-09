@@ -2,7 +2,7 @@ import { create } from "zustand";
 import { createDeviceSetting } from "@/shared/lib/device_setting";
 
 const sidebarWidthDefault = 320;
-export const sidebarWidthMin = 280;
+export const sidebarWidthMin = 200;
 const sidebarWidthMax = 480;
 
 const clamp = (value: number) =>

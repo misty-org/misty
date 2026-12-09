@@ -20,7 +20,6 @@ import {
   startTaskThread,
   thisComputerDeviceId,
   useAiSurfaceAdapter,
-  useProjectStarts,
 } from "@/features/agents";
 import { signOutSheetPort } from "@/features/account/account_seams";
 import { lazyTool } from "@misty/ui";
@@ -64,7 +63,6 @@ import {
   mentionRunAsks,
   mentionRunner,
   openAgentThreadPort,
-  projectStartsPort,
   runOwnMentions,
   startTaskThreadPort,
   useAgentsNotReady,
@@ -84,7 +82,6 @@ workspaceViewTitlePort.provide(useWorkspaceViewTitle);
 linkPreviewPort.provide(loadLinkPreview);
 const DesktopAgentChannelPage = lazyTool(loadAgentChannelPage);
 agentChannelPagePort.provide((props) => createElement(DesktopAgentChannelPage, props));
-projectStartsPort.provide(useProjectStarts);
 openAgentThreadPort.provide((agentId, threadId) => openAgentThread(agentId, threadId));
 startTaskThreadPort.provide(startTaskThread);
 signOutSheetPort.provide(openSignOutSheet);

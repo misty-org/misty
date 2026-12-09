@@ -31,12 +31,16 @@ export function WorkspaceTabPanels(props: {
         className={
           active || kept
             ? cn(
-                "flex min-h-0 min-w-0",
+                "relative flex min-h-0 min-w-0",
                 active ? "z-[1]" : "invisible z-0",
                 joinSidebar === "left" &&
                   "[--pane-seam-left:0px] [--pane-corner-top-left:0px] [--pane-corner-bottom-left:0px]",
                 joinSidebar === "right" &&
                   "[--pane-seam-right:0px] [--pane-corner-top-right:0px] [--pane-corner-bottom-right:0px]",
+                sidebarCollapsed && props.sidebarSide === "left" && "[--pane-seam-left:var(--hairline)]",
+                sidebarCollapsed &&
+                  props.sidebarSide === "right" &&
+                  "[--pane-seam-right:var(--hairline)]",
                 "has-[>[data-misty-panel-dock=right]]:[&_[data-workspace-pane]]:rounded-r-xl",
               )
             : "hidden"
@@ -49,7 +53,9 @@ export function WorkspaceTabPanels(props: {
         aria-hidden={!active}
         inert={!active && !kept}
       >
-        <div className="relative min-h-0 min-w-0 flex-1">{props.renderTree(tab, active)}</div>
+        <div className="relative z-[1] min-h-0 min-w-0 flex-1">
+          {props.renderTree(tab, active)}
+        </div>
         {active ? <WorkspaceMistyDock /> : null}
       </PaneFrame>
     );
