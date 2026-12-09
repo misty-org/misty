@@ -66,7 +66,6 @@ export { spaceChatParts } from "./spaces-gateway/space_chat_parts";
 
 export { openMisty } from "./conversations/ask/handoff";
 export { draftRequestForAgent } from "./conversations/ask/draft_request";
-export { useProjectStarts } from "./hub/ProjectStarts";
 export { conversationInSpace } from "./conversations/state/conversation_space";
 export { useAgentAccountId } from "./personal/agent_account";
 export { useAgentsNow } from "./now/use_agents_now";
@@ -186,3 +185,12 @@ export {
 export type { AgentSent, CoreTaskRef } from "./channel-threads/thread_types";
 export { listEngines } from "./engines/engines_api";
 export { thisComputerDeviceId } from "./personal/use_agents_store";
+export { useChatFolder } from "./shared-folders/chat_folder";
+export { TerminalView } from "./context-panel/terminal/TerminalView";
+export {
+  TERMINAL_CLOSED_EVENT,
+  TERMINAL_STATE_EVENT,
+  terminalAPI,
+  type KeptTerminal,
+} from "./context-panel/terminal/terminal_api";
+export { useTerminalLive } from "./context-panel/terminal/terminal_live";

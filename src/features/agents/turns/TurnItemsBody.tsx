@@ -91,6 +91,92 @@ export function TurnItemsBody(props: {
         </div>
       ) : null}
       {props.asks}
+      {props.items.map((item) => {
+        if (item.type === "compaction") {
+          return (
+            <div key={item.id} className="my-2 border-y border-edge py-1.5">
+              <Text as="p" bare size="meta" tone="muted">
+                Compacted context
+                {item.beforeTokens && item.afterTokens
+                  ? ` (${item.beforeTokens.toLocaleString()} → ${item.afterTokens.toLocaleString()} tokens)`
+                  : ""}
+              </Text>
+            </div>
+          );
+        }
+        if (item.type === "checkpoint") {
+          return (
+            <div key={item.id} className="my-2 border-y border-edge py-1.5">
+              <Text as="p" bare size="meta" tone="muted">
+                Checkpoint {item.checkpointId} ({item.files.length} files)
+              </Text>
+            </div>
+          );
+        }
+        if (item.type === "notice") {
+          return (
+            <div key={item.id} className="my-2 rounded-md border border-edge px-3 py-2">
+              <Text as="p" bare size="meta" tone={item.level === "error" ? "danger" : "muted"}>
+                {item.message}
+              </Text>
+            </div>
+          );
+        }
+        if (item.type === "html_render") {
+          return (
+            <div key={item.id} className="my-3 overflow-hidden rounded-lg border border-edge">
+              {item.title ? (
+                <div className="border-b border-edge px-3 py-1.5">
+                  <Text as="span" bare size="meta" tone="muted">
+                    {item.title}
+                  </Text>
+                </div>
+              ) : null}
+              <iframe
+                title={item.title ?? "Inline render"}
+                sandbox="allow-scripts"
+                srcDoc={item.html}
+                style={{ height: item.height ?? 280 }}
+                className="w-full border-0 bg-transparent"
+              />
+            </div>
+          );
+        }
+        if (item.type === "secret_card") {
+          return (
+            <div
+              key={item.id}
+              className="my-2 flex items-center justify-between rounded-md border border-edge px-3 py-2"
+            >
+              <Text as="span" bare size="meta">
+                {item.label}
+              </Text>
+              <Text as="span" bare size="meta" tone="muted">
+                {item.redacted ? "••••••••" : item.reference} ({item.provider})
+              </Text>
+            </div>
+          );
+        }
+        if (item.type === "citation") {
+          return (
+            <blockquote key={item.id} className="my-2 border-l-2 border-edge pl-3">
+              <Text as="p" bare size="meta" tone="muted">
+                “{item.quote}”{item.location ? ` — ${item.location}` : ""}
+              </Text>
+            </blockquote>
+          );
+        }
+        if (item.type === "handoff") {
+          return (
+            <div key={item.id} className="my-2 border-y border-edge py-1.5">
+              <Text as="p" bare size="meta" tone="muted">
+                Switched engine from {item.fromEngine} to {item.toEngine}: {item.summary}
+              </Text>
+            </div>
+          );
+        }
+        return null;
+      })}
       {props.extras}
       {view.todos.todos.length ? (
         <EngineTasks todos={view.todos.todos} note={view.todos.note} live={live} />

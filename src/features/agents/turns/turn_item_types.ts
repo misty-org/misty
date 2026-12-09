@@ -194,7 +194,24 @@ export type ItemBody =
   | { type: "interrupt_request"; byUser: string; unresponsiveAtMs?: number | null }
   | { type: "interrupt_result"; message: string }
   | { type: "notice"; level: "info" | "warning" | "error"; message: string }
-  | { type: "error"; failure: Failure; retry?: Retry | null };
+  | { type: "error"; failure: Failure; retry?: Retry | null }
+  | { type: "html_render"; html: string; title?: string | null; height?: number | null }
+  | { type: "mcp_app"; server: string; appUri: string; toolName: string; state: unknown }
+  | {
+      type: "secret_card";
+      reference: string;
+      provider: string;
+      label: string;
+      redacted: boolean;
+    }
+  | { type: "citation"; sourceId: string; quote: string; location?: string | null }
+  | {
+      type: "handoff";
+      fromEngine: string;
+      toEngine: string;
+      summary: string;
+      contextTokens?: number | null;
+    };
 
 export type ItemType = ItemBody["type"];
 

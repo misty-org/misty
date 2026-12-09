@@ -10,6 +10,7 @@ import {
   hostConnectionId,
   releaseThroughHost,
   sendThroughHost,
+  storeTurnThroughHost,
 } from "./host_realtime";
 import { spaceMembers } from "@/features/agents/spaces-gateway/spaces_gateway";
 import {
@@ -267,20 +268,30 @@ async function storeTurn(turn: RunningTurn, done: boolean): Promise<void> {
     .then(async () => {
       const { place } = turn;
       const body = turnBody(turn, done);
-      const answer = turn.storedId
-        ? await threadAPI.patchTurn(place.spaceId, place.channelId, place.threadId, turn.storedId, {
+      const viaHost = hostConnectionId() !== null && hostConnectionId() === turn.connectionId;
+      const payload = turn.storedId
+        ? {
             body,
             turn_nonce: turn.nonce,
             connection_id: turn.connectionId,
             done,
-          })
-        : await threadAPI.postTurn(place.spaceId, place.channelId, place.threadId, {
+          }
+        : {
             body,
             turn_nonce: turn.nonce,
             connection_id: turn.connectionId,
             reply_to: turn.replyTo || undefined,
             done,
-          });
+          };
+      const answer = viaHost
+        ? await storeTurnThroughHost<Awaited<ReturnType<typeof threadAPI.postTurn>>>(
+            place,
+            payload,
+            turn.storedId,
+          )
+        : turn.storedId
+          ? await threadAPI.patchTurn(place.spaceId, place.channelId, place.threadId, turn.storedId, payload)
+          : await threadAPI.postTurn(place.spaceId, place.channelId, place.threadId, payload);
       turn.storedId = answer.message.id;
       if (done) await rememberRow(place, answer.message);
     });

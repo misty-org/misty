@@ -10,6 +10,7 @@ import {
   Field,
   FieldError,
   Input,
+  Kbd,
   RowGroupStack,
 } from "@misty/ui";
 
@@ -62,12 +63,21 @@ export function NewThreadDialog({
                 value={title}
                 disabled={busy}
                 onChange={(event) => setTitle(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") void create();
+                }}
               />
             </Field>
             {error ? <FieldError message={error} /> : null}
           </RowGroupStack>
         </DialogBody>
-        <DialogFooter>
+        <DialogFooter
+          start={
+            <span className="inline-flex items-center gap-1 text-meta text-cream-muted">
+              <Kbd>Esc</Kbd> Cancel
+            </span>
+          }
+        >
           <Button variant="quiet" disabled={busy} onClick={onClose}>
             Cancel
           </Button>

@@ -19,8 +19,10 @@ import {
   notify,
   PaneLoading,
   SearchField,
-  Separator,
   Spinner,
+  SplitHandle,
+  SplitPane,
+  SplitPanes,
   Text,
   ToolSuspense,
   TreeRow,
@@ -333,18 +335,18 @@ function Files(props: { conversationId: string; agent: AgentProfile; folder: str
       if (!files.dirtyPaths[path] && isUnder(path, props.folder)) void files.reloadFile(path);
   }, [synced, props.folder]);
   return (
-    <div className="flex min-h-0 min-w-0 flex-1">
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-        {active ? (
-          <ToolSuspense label="Loading the editor" what="the editor">
-            <EditorPane key={active} path={active} />
-          </ToolSuspense>
-        ) : (
-          <EmptyState title="Open files appear here" />
-        )}
-      </div>
-      <Separator orientation="vertical" />
-      <div className="flex min-h-0 w-60 flex-none flex-col">
+    <SplitPanes direction="horizontal" autoSaveId="chat-files" className="min-h-0 min-w-0 flex-1">
+      {active ? (
+        <>
+          <SplitPane id="editor" order={1} defaultSize={60} minSize={30} className="flex flex-col">
+            <ToolSuspense label="Loading the editor" what="the editor">
+              <EditorPane key={active} path={active} />
+            </ToolSuspense>
+          </SplitPane>
+          <SplitHandle direction="horizontal" label="Resize the file list" seam />
+        </>
+      ) : null}
+      <SplitPane id="tree" order={2} defaultSize={40} minSize={30} className="flex flex-col">
         <FramedBar
           size="tools"
           start={
@@ -369,9 +371,6 @@ function Files(props: { conversationId: string; agent: AgentProfile; folder: str
               </IconButton>
             )
           ) : null}
-          <IconButton label="Collapse all" onClick={() => setCollapse((value) => value + 1)}>
-            <ChevronsDownUp />
-          </IconButton>
           <DropdownMenu>
             <MenuTrigger iconOnly icon={MoreHorizontal} label="More file actions" />
             <DropdownMenuContent align="end">
@@ -385,14 +384,19 @@ function Files(props: { conversationId: string; agent: AgentProfile; folder: str
                 }
               />
               <MenuItem icon={RefreshCw} label="Refresh" onSelect={refresh} />
+              <MenuItem
+                icon={ChevronsDownUp}
+                label="Collapse all"
+                onSelect={() => setCollapse((value) => value + 1)}
+              />
             </DropdownMenuContent>
           </DropdownMenu>
         </FramedBar>
         <div className="misty-scrollbar-stable min-h-0 flex-1 overflow-y-auto">
           <Tree key={`${round}:${synced}`} roots={roots} query={query} collapse={collapse} />
         </div>
-      </div>
-    </div>
+      </SplitPane>
+    </SplitPanes>
   );
 }
 

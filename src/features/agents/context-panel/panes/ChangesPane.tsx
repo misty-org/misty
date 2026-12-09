@@ -1,6 +1,7 @@
 import { FolderOpen, ListTree, List, MoreHorizontal, SquareArrowOutUpRight } from "lucide-react";
 import { useMemo, useState } from "react";
 import {
+  Button,
   DiffFileHeader,
   DiffView,
   DropdownMenu,
@@ -9,6 +10,7 @@ import {
   ErrorState,
   FramedBar,
   IconButton,
+  Input,
   MenuItem,
   MenuRadioGroup,
   MenuRadioItem,
@@ -22,6 +24,10 @@ import {
   revertHunk,
   useConfirmDelete,
 } from "@misty/ui";
+import {
+  repositoryForgeAPI,
+  type GitCommitItem,
+} from "@/features/agents/context-panel/repository_forge_api";
 import { useMistyStore } from "@/features/agents/conversations/state/use_misty_store";
 import { filesAPI } from "@/features/agents/context-panel/files/files_api";
 import {
@@ -64,20 +70,67 @@ export default function ChangesPane({ conversationId }: { conversationId: string
   const labels = useTurnLabels(conversationId);
   const [query, setQuery] = useState("");
   const [tree, setTree] = useState(false);
+  const [layout, setLayout] = useState<"auto" | "unified" | "split">("auto");
+  const [wrap, setWrap] = useState(false);
+  const [hideWhitespace, setHideWhitespace] = useState(false);
+  const [section, setSection] = useState<"diffs" | "commits">("diffs");
+  const [commitMessage, setCommitMessage] = useState("");
+  const [committing, setCommitting] = useState(false);
+  const [commits, setCommits] = useState<GitCommitItem[]>([]);
+  const [forgeLoading, setForgeLoading] = useState(false);
+  const [forgeError, setForgeError] = useState<string | null>(null);
   const [folded, setFolded] = useState<Record<string, boolean>>({});
   const [foldedDirs, setFoldedDirs] = useState<Set<string>>(new Set());
   const confirm = useConfirmDelete();
   const data = changes.data;
+  const repoRoot = data?.places[0]?.root ?? "";
+
+  const loadSection = async (next: "diffs" | "commits") => {
+    setSection(next);
+    if (next === "diffs" || !repoRoot) return;
+    setForgeLoading(true);
+    setForgeError(null);
+    try {
+      setCommits(await repositoryForgeAPI.commits(repoRoot, 100));
+    } catch (cause) {
+      setForgeError(cause instanceof Error ? cause.message : "Could not load commits.");
+    } finally {
+      setForgeLoading(false);
+    }
+  };
+
+  const handleCommit = async (push: boolean) => {
+    if (!repoRoot || !commitMessage.trim()) return;
+    setCommitting(true);
+    try {
+      await repositoryForgeAPI.commitAndPush(repoRoot, commitMessage, push);
+      setCommitMessage("");
+      notify({ message: push ? "Committed and pushed." : "Committed changes." });
+      await changes.reload();
+    } catch (cause) {
+      notify({
+        message: cause instanceof Error ? cause.message : "Commit failed.",
+        tone: "error",
+      });
+    } finally {
+      setCommitting(false);
+    }
+  };
   const several = (data?.places.length ?? 0) > 1;
-  const files: Shown[] = useMemo(
-    () =>
-      (data?.places ?? []).flatMap((place) =>
-        place.files
-          .filter((file) => !query || file.relative.toLowerCase().includes(query.toLowerCase()))
-          .map((file) => ({ place, file, key: `${place.root}\n${file.relative}` })),
-      ),
-    [data, query],
-  );
+  const files: Shown[] = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return (data?.places ?? []).flatMap((place) =>
+      place.files
+        .filter((file) => {
+          if (!q) return true;
+          if (file.relative.toLowerCase().includes(q)) return true;
+          if (file.before?.toLowerCase().includes(q)) return true;
+          if (file.after?.toLowerCase().includes(q)) return true;
+          return false;
+        })
+        .map((file) => ({ place, file, key: `${place.root}\n${file.relative}` })),
+    );
+  }, [data, query]);
   const isOpen = (key: string) => !(folded[key] ?? Boolean(data?.large));
   const setAll = (open: boolean) =>
     setFolded(Object.fromEntries(files.map((shown) => [shown.key, !open])));
@@ -170,8 +223,19 @@ export default function ChangesPane({ conversationId }: { conversationId: string
           ) : (
             <DiffView
               header={false}
-              layout="auto"
-              input={{ path: file.relative, before: file.before, after: file.after }}
+              layout={layout}
+              wrap={wrap}
+              input={{
+                path: file.relative,
+                before:
+                  hideWhitespace && file.before !== null
+                    ? file.before.replace(/[ \t]+/g, " ")
+                    : file.before,
+                after:
+                  hideWhitespace && file.after !== null
+                    ? file.after.replace(/[ \t]+/g, " ")
+                    : file.after,
+              }}
               hunkActions={
                 place.kind === "lent" && file.before !== null && file.after !== null
                   ? [{ label: "Revert", onSelect: (hunk) => void revert(shown, hunk) }]
@@ -229,59 +293,165 @@ export default function ChangesPane({ conversationId }: { conversationId: string
       <FramedBar
         size="tools"
         start={
-          <DropdownMenu>
-            <MenuTrigger label="Scope" value={scopeName} variant="quiet" />
-            <DropdownMenuContent align="start">
-              <MenuRadioGroup
-                value={turn === undefined ? "all" : String(turn)}
-                onValueChange={(value) => setTurn(value === "all" ? undefined : Number(value))}
+          <div className="flex items-center gap-1.5">
+            <div role="tablist" aria-label="Changes view" className="flex items-center gap-0.5">
+              <Button
+                role="tab"
+                size="sm"
+                variant={section === "diffs" ? "secondary" : "quiet"}
+                aria-selected={section === "diffs"}
+                onClick={() => void loadSection("diffs")}
               >
-                <MenuRadioItem value="all" label="Whole chat" />
-                {[...(whole.data?.turns ?? [])]
-                  .filter((each) => each.files > 0)
-                  .reverse()
-                  .map((each) => (
-                    <MenuRadioItem
-                      key={each.n}
-                      value={String(each.n)}
-                      label={turnName(each.n, each.runId)}
-                    />
-                  ))}
-              </MenuRadioGroup>
-            </DropdownMenuContent>
-          </DropdownMenu>
+                Diffs
+              </Button>
+              <Button
+                role="tab"
+                size="sm"
+                variant={section === "commits" ? "secondary" : "quiet"}
+                aria-selected={section === "commits"}
+                onClick={() => void loadSection("commits")}
+              >
+                Commits
+              </Button>
+            </div>
+            {section === "diffs" ? (
+              <DropdownMenu>
+                <MenuTrigger label="Scope" value={scopeName} variant="quiet" />
+                <DropdownMenuContent align="start">
+                  <MenuRadioGroup
+                    value={turn === undefined ? "all" : String(turn)}
+                    onValueChange={(value) => setTurn(value === "all" ? undefined : Number(value))}
+                  >
+                    <MenuRadioItem value="all" label="Whole chat" />
+                    {[...(whole.data?.turns ?? [])]
+                      .filter((each) => each.files > 0)
+                      .reverse()
+                      .map((each) => (
+                        <MenuRadioItem
+                          key={each.n}
+                          value={String(each.n)}
+                          label={turnName(each.n, each.runId)}
+                        />
+                      ))}
+                  </MenuRadioGroup>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            ) : null}
+          </div>
         }
       >
-        {data?.large ? (
-          <Text size="meta" tone="muted">
-            Large diff
-          </Text>
+        {section === "diffs" ? (
+          <>
+            {data?.large ? (
+              <Text size="meta" tone="muted">
+                Large diff
+              </Text>
+            ) : null}
+            <SearchField
+              aria-label="Filter changed files"
+              placeholder="Filter"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              onClear={() => setQuery("")}
+              containerClassName="w-36"
+            />
+            <IconButton
+              label={tree ? "Show as a list" : "Show as a tree"}
+              onClick={() => setTree((value) => !value)}
+            >
+              {tree ? <List /> : <ListTree />}
+            </IconButton>
+            <DropdownMenu>
+              <MenuTrigger iconOnly icon={MoreHorizontal} label="Diff display options" />
+              <DropdownMenuContent align="end">
+                <MenuRadioGroup
+                  value={layout}
+                  onValueChange={(value) => setLayout(value as "auto" | "unified" | "split")}
+                >
+                  <MenuRadioItem value="auto" label="Auto layout" />
+                  <MenuRadioItem value="unified" label="Unified diff" />
+                  <MenuRadioItem value="split" label="Split diff" />
+                </MenuRadioGroup>
+                <MenuSeparator />
+                <MenuItem
+                  label={wrap ? "Disable word wrap" : "Word wrap"}
+                  onSelect={() => setWrap((v) => !v)}
+                />
+                <MenuItem
+                  label={hideWhitespace ? "Show whitespace" : "Hide whitespace"}
+                  onSelect={() => setHideWhitespace((v) => !v)}
+                />
+                <MenuSeparator />
+                <MenuItem label="Unfold all" onSelect={() => setAll(true)} />
+                <MenuItem label="Fold all" onSelect={() => setAll(false)} />
+                <MenuSeparator />
+                <MenuItem label="Refresh" onSelect={() => void changes.reload()} />
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </>
         ) : null}
-        <SearchField
-          aria-label="Filter changed files"
-          placeholder="Filter"
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          onClear={() => setQuery("")}
-          containerClassName="w-36"
-        />
-        <IconButton
-          label={tree ? "Show as a list" : "Show as a tree"}
-          onClick={() => setTree((value) => !value)}
-        >
-          {tree ? <List /> : <ListTree />}
-        </IconButton>
-        <DropdownMenu>
-          <MenuTrigger iconOnly icon={MoreHorizontal} label="More change actions" />
-          <DropdownMenuContent align="end">
-            <MenuItem label="Unfold all" onSelect={() => setAll(true)} />
-            <MenuItem label="Fold all" onSelect={() => setAll(false)} />
-            <MenuSeparator />
-            <MenuItem label="Refresh" onSelect={() => void changes.reload()} />
-          </DropdownMenuContent>
-        </DropdownMenu>
       </FramedBar>
-      <div className="misty-scrollbar-stable min-h-0 flex-1 overflow-y-auto">{body()}</div>
+      <div className="misty-scrollbar-stable min-h-0 flex-1 overflow-y-auto">
+        {section === "diffs" ? (
+          <>
+            {repoRoot && files.length > 0 ? (
+              <form
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  void handleCommit(false);
+                }}
+                className="flex items-center gap-2 border-b border-edge px-3 py-2"
+              >
+                <Input
+                  value={commitMessage}
+                  onChange={(event) => setCommitMessage(event.target.value)}
+                  placeholder="Commit message…"
+                  aria-label="Commit message"
+                  className="flex-1"
+                />
+                <Button type="submit" size="sm" disabled={committing || !commitMessage.trim()}>
+                  Commit
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="quiet"
+                  disabled={committing || !commitMessage.trim()}
+                  onClick={() => void handleCommit(true)}
+                >
+                  Commit &amp; push
+                </Button>
+              </form>
+            ) : null}
+            {body()}
+          </>
+        ) : forgeLoading ? (
+          <PaneLoading label="Loading commits" />
+        ) : forgeError ? (
+          <ErrorState
+            title="Could not load commits"
+            line={forgeError}
+            action={{ label: "Try again", onClick: () => void loadSection("commits") }}
+          />
+        ) : commits.length === 0 ? (
+          <EmptyState title={repoRoot ? "No commits found" : "No repository for this chat"} />
+        ) : (
+          <div className="divide-y divide-edge">
+            {commits.map((commit) => (
+              <div key={commit.sha} className="flex items-center justify-between gap-3 px-3 py-2">
+                <div className="min-w-0">
+                  <Text as="p" bare size="control" className="truncate">
+                    {commit.subject}
+                  </Text>
+                  <Text as="p" bare size="meta" tone="muted">
+                    {commit.shortSha} · {commit.author}
+                  </Text>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
       {confirm.dialog}
     </section>
   );

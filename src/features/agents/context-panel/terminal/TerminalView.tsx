@@ -23,6 +23,7 @@ import {
 } from "./sessions";
 import { TerminalContextMenu } from "./TerminalContextMenu";
 import { TERMINAL_GONE, terminalAPI } from "./terminal_api";
+import "./terminal.css";
 import { loadXterm, type XtermModules } from "@/shared/lib/terminal/xterm_loader";
 import { uiPx } from "@misty/ui";
 

@@ -54,3 +54,18 @@ export function holdThroughHost(place: HostThreadPlace, runId: string): Promise<
 export function releaseThroughHost(place: HostThreadPlace): Promise<void> {
   return invoke("host_lease_release", { ...place });
 }
+
+export async function storeTurnThroughHost<T>(
+  place: HostThreadPlace,
+  payload: Record<string, unknown>,
+  turnId?: string,
+): Promise<T> {
+  const raw = await invoke<string>("host_turn_store", {
+    spaceId: place.spaceId,
+    channelId: place.channelId,
+    threadId: place.threadId,
+    turnId: turnId ?? null,
+    bodyJson: JSON.stringify(payload),
+  });
+  return JSON.parse(raw) as T;
+}

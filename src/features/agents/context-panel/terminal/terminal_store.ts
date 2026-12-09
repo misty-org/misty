@@ -3,10 +3,17 @@ import { create } from "zustand";
 import { clearTerminalSessionState } from "./sessions";
 import { terminalAPI } from "./terminal_api";
 
+export interface TerminalPane {
+  id: string;
+  folder: string;
+}
+
 export interface TerminalTab {
   id: string;
   folder: string;
   title?: string;
+  split?: "horizontal" | "vertical";
+  panes?: TerminalPane[];
 }
 
 interface TerminalState {
@@ -19,6 +26,8 @@ interface TerminalState {
   renameTab: (chat: string, id: string, title: string) => void;
   reopenTab: (chat: string, id: string, folder: string) => void;
   ensureTab: (chat: string, folder: string, key: string, title: string) => string;
+  splitTab: (chat: string, tabId: string, direction: "horizontal" | "vertical") => string | null;
+  closePane: (chat: string, tabId: string, paneId: string) => void;
   moveChat: (from: string, to: string) => void;
   closeChat: (chat: string) => void;
 }
@@ -71,7 +80,12 @@ export const useTerminalStore = create<TerminalState>((set, get) => ({
   selectTab: (chat, id) => set((s) => ({ activeByChat: { ...s.activeByChat, [chat]: id } })),
 
   closeTab: (chat, id) => {
-    destroySession(id);
+    const closing = (get().tabsByChat[chat] ?? []).find((tab) => tab.id === id);
+    if (closing?.panes?.length) {
+      for (const pane of closing.panes) destroySession(pane.id);
+    } else {
+      destroySession(id);
+    }
     set((s) => {
       const tabs = (s.tabsByChat[chat] ?? []).filter((tab) => tab.id !== id);
       const closedIndex = (s.tabsByChat[chat] ?? []).findIndex((tab) => tab.id === id);
@@ -119,6 +133,53 @@ export const useTerminalStore = create<TerminalState>((set, get) => ({
     const id = get().newTab(chat, folder, title);
     set((s) => ({ launchTabs: { ...s.launchTabs, [slot]: id } }));
     return id;
+  },
+
+  splitTab: (chat, tabId, direction) => {
+    const existing = (get().tabsByChat[chat] ?? []).find((tab) => tab.id === tabId);
+    if (!existing) return null;
+    const paneId = newId();
+    const currentPanes = existing.panes?.length
+      ? existing.panes
+      : [{ id: existing.id, folder: existing.folder }];
+    const nextPanes = [...currentPanes, { id: paneId, folder: existing.folder }];
+    set((s) => ({
+      tabsByChat: {
+        ...s.tabsByChat,
+        [chat]: (s.tabsByChat[chat] ?? []).map((tab) =>
+          tab.id === tabId ? { ...tab, split: direction, panes: nextPanes } : tab,
+        ),
+      },
+    }));
+    return paneId;
+  },
+
+  closePane: (chat, tabId, paneId) => {
+    const existing = (get().tabsByChat[chat] ?? []).find((tab) => tab.id === tabId);
+    if (!existing) return;
+    const currentPanes = existing.panes?.length
+      ? existing.panes
+      : [{ id: existing.id, folder: existing.folder }];
+    if (currentPanes.length <= 1) {
+      get().closeTab(chat, tabId);
+      return;
+    }
+    destroySession(paneId);
+    const remaining = currentPanes.filter((pane) => pane.id !== paneId);
+    set((s) => ({
+      tabsByChat: {
+        ...s.tabsByChat,
+        [chat]: (s.tabsByChat[chat] ?? []).map((tab) =>
+          tab.id === tabId
+            ? {
+                ...tab,
+                panes: remaining.length > 1 ? remaining : undefined,
+                split: remaining.length > 1 ? tab.split : undefined,
+              }
+            : tab,
+        ),
+      },
+    }));
   },
 
   moveChat: (from, to) => {
