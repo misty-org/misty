@@ -9,12 +9,12 @@ export type ArtifactChange =
   | { kind: "deleted"; spaceId: string; id: string };
 
 export function dispatchArtifactEvent(event: SpaceEvent) {
-  const sealed = event.type === "artifact.changed" ? event.payload.artifact : undefined;
-  if (!sealed) {
+  const wire = event.type === "artifact.changed" ? event.payload.artifact : undefined;
+  if (!wire) {
     window.dispatchEvent(new CustomEvent(spaceArtifactEvent, { detail: event }));
     return;
   }
-  void artifactsAPI.open(sealed).then(
+  void artifactsAPI.open(wire).then(
     (artifact) =>
       window.dispatchEvent(
         new CustomEvent(spaceArtifactEvent, {

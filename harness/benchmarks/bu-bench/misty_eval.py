@@ -2,7 +2,7 @@
 
 Each task is an ordinary agent run on one of Misty's engines (Claude Code, Codex, Grok or
 Antigravity), started in Misty's debug app through its eval bridge
-(Misty's `src-tauri/features/browser/agent_pages/eval_bridge`). The run browses with Misty's own browser
+(Misty's `src-tauri/src/browser/agent_pages/eval_bridge`). The run browses with Misty's own browser
 tools. This file saves what the judge reads in the same layout a BrowserCode run leaves, then
 scores it with the benchmark's own code, unchanged: the same task decryption, judge model,
 prompt and weighted scoring as `run_eval.py`.

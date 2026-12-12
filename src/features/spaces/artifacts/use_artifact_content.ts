@@ -2,39 +2,64 @@ import { useEffect, useRef, useState } from "react";
 import { artifactsAPI } from "@/features/spaces/api/artifacts";
 import { cachedBlob, keepBlob } from "@/shared/lib/blob_cache";
 import type { Artifact } from "./artifact_types";
+import { coverKind, coverTheme, drawCover } from "./artifact_covers";
 
-const THUMB_LIMIT = 12_000_000;
-const THUMB_EDGE = 640;
+const RUNNING_AT_ONCE = 2;
+const COVER_WAIT_MS = 45_000;
 const thumbs = new Map<string, Promise<string>>();
+const waiting: (() => void)[] = [];
+let running = 0;
 
-const thumbKey = (artifact: Pick<Artifact, "space_id" | "id" | "current_version">) =>
-  `${artifact.space_id}:${artifact.id}:${artifact.current_version}`;
+const thumbKey = (
+  artifact: Pick<Artifact, "space_id" | "id" | "current_version" | "mime" | "name" | "size">,
+) => {
+  const base = `${artifact.space_id}:${artifact.id}:${artifact.current_version}`;
+  return coverKind(artifact) === "image" ? base : `${base}:${coverTheme()}:large`;
+};
 
-async function shrunk(blob: Blob): Promise<Blob> {
-  if (/^image\/(svg\+xml|gif)$/.test(blob.type) || typeof createImageBitmap !== "function") return blob;
-  const bitmap = await createImageBitmap(blob);
-  const scale = Math.min(1, THUMB_EDGE / Math.max(bitmap.width, bitmap.height));
-  if (scale === 1) {
-    bitmap.close();
-    return blob;
+async function inTurn<T>(work: () => Promise<T>): Promise<T> {
+  if (running >= RUNNING_AT_ONCE) await new Promise<void>((resolve) => waiting.push(resolve));
+  running += 1;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      work(),
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(
+          () => reject(new Error("The cover took too long to draw.")),
+          COVER_WAIT_MS,
+        );
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+    running -= 1;
+    waiting.shift()?.();
   }
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.max(1, Math.round(bitmap.width * scale));
-  canvas.height = Math.max(1, Math.round(bitmap.height * scale));
-  canvas.getContext("2d")?.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-  bitmap.close();
-  const small = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/webp", 0.85));
-  return small && small.size < blob.size ? small : blob;
 }
 
 async function thumbBlob(artifact: Artifact): Promise<Blob> {
+  const kind = coverKind(artifact);
+  if (!kind) throw new Error("No cover for this kind of file.");
   const stored = `artifact-thumb:${thumbKey(artifact)}`;
-  const kept = await cachedBlob(stored);
+  const kept = await Promise.race([
+    cachedBlob(stored),
+    new Promise<undefined>((resolve) => setTimeout(() => resolve(undefined), 3_000)),
+  ]);
   if (kept) return kept;
-  const full = await artifactsAPI.content(artifact.space_id, artifact.id, artifact.current_version);
-  const thumb = await shrunk(full).catch(() => full);
-  void keepBlob(stored, thumb, `artifact-thumb:${artifact.space_id}:${artifact.id}:`);
-  return thumb;
+  return inTurn(async () => {
+    const full = await artifactsAPI.content(
+      artifact.space_id,
+      artifact.id,
+      artifact.current_version,
+    );
+    const thumb =
+      kind === "image"
+        ? await drawCover(kind, artifact, full).catch(() => full)
+        : await drawCover(kind, artifact, full);
+    void keepBlob(stored, thumb, `artifact-thumb:${artifact.space_id}:${artifact.id}:`);
+    return thumb;
+  });
 }
 
 function thumbOf(artifact: Artifact): Promise<string> {
@@ -51,7 +76,7 @@ function thumbOf(artifact: Artifact): Promise<string> {
 export function useArtifactThumbs(artifacts: Artifact[]): Record<string, string> {
   const [urls, setUrls] = useState<Record<string, string>>({});
   const wanted = artifacts.filter(
-    (artifact) => artifact.mime.startsWith("image/") && artifact.size <= THUMB_LIMIT,
+    (artifact) => !artifact.id.startsWith("pending_") && coverKind(artifact) !== null,
   );
   const wantedKey = wanted.map(thumbKey).join("\n");
   const latest = useRef(wanted);
@@ -63,7 +88,10 @@ export function useArtifactThumbs(artifacts: Artifact[]): Record<string, string>
     for (const artifact of latest.current)
       void thumbOf(artifact).then(
         (url) => {
-          if (live) setUrls((current) => (current[artifact.id] === url ? current : { ...current, [artifact.id]: url }));
+          if (live)
+            setUrls((current) =>
+              current[artifact.id] === url ? current : { ...current, [artifact.id]: url },
+            );
         },
         () => undefined,
       );
@@ -104,7 +132,10 @@ export function useArtifactContent(
         if (live)
           setContent({
             state: "failed",
-            error: cause instanceof Error && cause.message ? cause.message : "The preview couldn't load.",
+            error:
+              cause instanceof Error && cause.message
+                ? cause.message
+                : "The preview couldn't load.",
           });
       },
     );

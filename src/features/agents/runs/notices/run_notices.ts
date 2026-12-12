@@ -1,5 +1,6 @@
 import type { MistyActivityEntry } from "@/features/agents/conversations/state/activity";
 import type { AiInvocationEvent } from "@/features/agents/runs/invocations/invocation_types";
+import type { EngineOutput, Item } from "@/features/agents/turns/turn_item_types";
 
 export type RunNoticeKind = "finished" | "failed" | "needs-you";
 
@@ -25,13 +26,32 @@ type Hint = "asking" | "handoff";
 
 const HANDOFF_STATUSES = new Set(["awaiting_answer", "awaiting_approval", "plan_proposed"]);
 const ASKING_PHASES = new Set(["awaiting_approval", "awaiting_intervention", "awaiting_input"]);
-const MOVED_ON = new Set([
-  "engine.question_settled",
-  "engine.plan_settled",
-  "response.delta",
-  "thinking.delta",
-  "user.steering",
-]);
+const MOVED_ON = new Set(["response.delta", "user.steering"]);
+
+const asksItem = (item: Item) =>
+  item.type === "approval_request" ||
+  item.type === "input_request" ||
+  item.type === "proposed_plan";
+
+const asking = (item: Item) =>
+  item.type === "proposed_plan"
+    ? !item.streaming && item.review.state === "waiting"
+    : item.status === "waiting" || item.status === "pending";
+
+function itemHint(output: EngineOutput): "asking" | "moved" | null {
+  if (output.type === "turn_updated")
+    return output.data.status === "waiting"
+      ? "asking"
+      : output.data.status === "running"
+        ? "moved"
+        : null;
+  if (output.type === "item_delta")
+    return output.data.field === "text" || output.data.field === "reasoning" ? "moved" : null;
+  if (output.type !== "item_upserted") return null;
+  const item = output.data;
+  if (asksItem(item)) return asking(item) ? "asking" : "moved";
+  return item.type === "assistant_message" || item.type === "reasoning" ? "moved" : null;
+}
 const STARTED = new Set(["invocation.started", "run.started", "tool.started"]);
 
 function statusOf(result: unknown): string {
@@ -66,12 +86,11 @@ export class RunNoticeTracker {
   noteEvent(runId: string, event: AiInvocationEvent): void {
     const loose = event as unknown as Record<string, unknown>;
     const kind = String(loose.type ?? "");
-    const review = loose.review as { status?: unknown } | undefined;
     const phase = typeof loose.phase === "string" ? loose.phase : "";
+    const hint = event.type === "engine.items" ? itemHint(event.output) : null;
     if (
-      kind === "engine.question" ||
+      hint === "asking" ||
       kind === "approval.required" ||
-      (kind === "engine.plan_review" && review?.status === "awaiting_review") ||
       (kind === "assistant.status" && ASKING_PHASES.has(phase))
     ) {
       this.hints.set(runId, "asking");
@@ -83,6 +102,7 @@ export class RunNoticeTracker {
     }
     const started = STARTED.has(kind);
     const movedOn =
+      hint === "moved" ||
       MOVED_ON.has(kind) ||
       (kind === "assistant.status" && phase !== "" && !phase.startsWith("awaiting"));
     if (started || (movedOn && this.hints.get(runId) === "asking")) {

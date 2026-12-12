@@ -32,6 +32,26 @@ interface HandlerRegistration {
 }
 
 const handlers = new Map<string, HandlerRegistration[]>();
+const claims = new Map<Element, (event: KeyboardEvent) => boolean>();
+
+export function claimShortcuts(
+  element: Element,
+  claim: (event: KeyboardEvent) => boolean,
+): () => void {
+  claims.set(element, claim);
+  return () => {
+    if (claims.get(element) === claim) claims.delete(element);
+  };
+}
+
+function claimedByPage(event: KeyboardEvent): boolean {
+  const target = event.target instanceof Node ? event.target : null;
+  if (!target) return false;
+  for (const [element, claim] of claims) {
+    if (element.contains(target) && claim(event)) return true;
+  }
+  return false;
+}
 let nextHandlerOrder = 0;
 export const shortcutScope = createPort<() => ShortcutScope>("the focused shortcut scope");
 const defaultScope = (): ShortcutScope => "workspace";
@@ -89,6 +109,7 @@ export function dispatchShortcutEvent(event: KeyboardEvent, editableOverride?: b
     return false;
   const editable = editableOverride ?? isEditableShortcutTarget(event.target);
   if (editable && !event.metaKey && !event.ctrlKey && !event.altKey) return false;
+  if (claimedByPage(event)) return false;
   const activeScope = (shortcutScope.maybe() ?? defaultScope)();
   const snapshot = useSettingsStore.getState().shortcuts;
   const platform = snapshot?.detectedPlatform ?? detectShortcutPlatform();

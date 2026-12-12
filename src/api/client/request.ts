@@ -3,7 +3,7 @@ import { resolveAPIBase } from "@/api/deployment/api";
 import { addRequestCorrelation } from "@/shared/platform/request_correlation";
 import { APIRequestError, decodeAPIError } from "./errors";
 import { httpRequest } from "./http";
-import { deleteAPICachePrefix, mutationScope } from "@/api/cache/api_cache";
+import { deleteAPICachePrefix, mutationCachePrefix } from "@/api/cache/api_cache";
 import {
   apiRequestCredentials,
   isAPISessionTransitioning,
@@ -45,11 +45,17 @@ export async function apiRequest<T = void>(path: string, init: RequestInit = {})
   const { response, accountGeneration } = await authenticatedResponse(path, init);
   if (method !== "GET" && method !== "HEAD") {
     const account = readAPIAccountId();
-    if (account) void deleteAPICachePrefix(account, mutationScope(path));
+    const prefix = mutationCachePrefix(path);
+    if (account && prefix) void deleteAPICachePrefix(account, prefix);
   }
   const result = await responseBody<T>(response);
   assertStableAPISession(accountGeneration);
   return result;
+}
+
+export async function apiResponse(path: string, init: RequestInit = {}): Promise<Response> {
+  const { response } = await authenticatedResponse(path, init);
+  return response;
 }
 
 async function responseBody<T>(response: Response): Promise<T> {

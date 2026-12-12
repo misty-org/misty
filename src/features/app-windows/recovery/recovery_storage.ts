@@ -1,4 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
+import { errorText } from "@/shared/lib/format";
 interface RecordValue {
   revision: number;
   value: string;
@@ -12,7 +13,6 @@ export interface RecoverySaveStatus {
   pending: string[];
   failed: { key: string; error: string }[];
 }
-const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 export class NativeRecoveryStorage {
   private values = new Map<string, string>();
@@ -79,7 +79,7 @@ export class NativeRecoveryStorage {
       try {
         this.accept(key, value, await this.save(key, value));
       } catch (error) {
-        this.failed.set(key, { value, error: message(error) });
+        this.failed.set(key, { value, error: errorText(error) });
       }
     }
     this.changed(this.status());

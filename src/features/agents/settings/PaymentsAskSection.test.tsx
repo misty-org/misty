@@ -26,7 +26,7 @@ describe("PaymentsAskSection", () => {
     api.updatePaymentsAsk.mockResolvedValue({ settings: { payments_ask: false } });
     render(<PaymentsAskSection />);
 
-    const toggle = await screen.findByRole("switch");
+    const toggle = await screen.findByRole("switch", { name: "Ask before paying" });
     await waitFor(() => expect(toggle.getAttribute("aria-checked")).toBe("true"));
     fireEvent.click(toggle);
 
@@ -43,7 +43,7 @@ describe("PaymentsAskSection", () => {
       </>,
     );
 
-    const toggle = await screen.findByRole("switch");
+    const toggle = await screen.findByRole("switch", { name: "Ask before paying" });
     await waitFor(() => expect(toggle.hasAttribute("disabled")).toBe(false));
     fireEvent.click(toggle);
 

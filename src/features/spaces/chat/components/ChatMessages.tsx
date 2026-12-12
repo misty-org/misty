@@ -11,6 +11,8 @@ export interface SpaceChatMessagesProps {
   currentUserId?: string;
   isOwner: boolean;
   canWrite: boolean;
+  canReact?: boolean;
+  canCreateThreads?: boolean;
   editingMessageId: string;
   editingText: string;
   editSaving: boolean;

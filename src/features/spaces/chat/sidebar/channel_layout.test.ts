@@ -41,6 +41,19 @@ describe("the channel layout", () => {
     expect(channelsIn(layout, "unknown")).toEqual([]);
   });
 
+  it("lists the Space's channels first, then the person's own single and direct channels", () => {
+    const layout = channelLayout(
+      [
+        conversation("mine", { audience: "single", kind: "agent", position: 0 }),
+        conversation("group", { position: 5 }),
+        conversation("ana", { audience: "direct", position: 1 }),
+        conversation("multi", { kind: "agent", position: 2 }),
+      ],
+      [],
+    );
+    expect(layout.loose.map((item) => item.id)).toEqual(["multi", "group", "mine", "ana"]);
+  });
+
   it("names where an item moves up or down to", () => {
     const items = [{ id: "a" }, { id: "b" }, { id: "c" }];
     expect(moveTargets(items, "a")).toEqual({ up: undefined, down: "b" });
@@ -54,6 +67,27 @@ describe("conversation groups", () => {
   it("names a channel by its title", () => {
     expect(conversationName(conversation("general"))).toBe("general");
     expect(conversationName(conversation("x", { title: "" }))).toBe("Conversation");
+  });
+
+  it("names a direct chat after the other person, then whoever left, then its title", () => {
+    const people = [
+      { kind: "person" as const, user_id: "me", name: "Me", joined_at: "" },
+      { kind: "person" as const, user_id: "ana", name: "Ana", joined_at: "" },
+    ];
+    const direct = conversation("d", {
+      audience: "direct",
+      title: "ana-old",
+      participants: people,
+    });
+    expect(conversationName(direct, "me")).toBe("Ana");
+    const left = conversation("d", {
+      audience: "direct",
+      title: "ana-old",
+      participants: [people[0]!],
+      left_name: "ana",
+    });
+    expect(conversationName(left, "me")).toBe("ana");
+    expect(conversationName({ ...left, left_name: undefined }, "me")).toBe("ana-old");
   });
 
   it("calls a channel private when everyone is denied reading it", () => {

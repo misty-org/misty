@@ -1,12 +1,4 @@
-import {
-  File,
-  FileText,
-  Folder,
-  Globe,
-  ScrollText,
-  UserRound,
-  type LucideIcon,
-} from "lucide-react";
+import { File, FileText, Folder, Globe, ScrollText, type LucideIcon } from "lucide-react";
 import { useEffect, useRef, useState, type KeyboardEvent, type RefObject } from "react";
 import { PaneLoading, SuggestionItem, SuggestionList, Text } from "@misty/ui";
 import { mistyEngine } from "@/features/agents/engines/engines_api";
@@ -15,20 +7,15 @@ import { catalogFor } from "@/features/agents/conversations/composer/commands/en
 import { matchMentionEntries, mentionIndex, prefetchMentionIndex } from "./mention_files";
 import { matchPrompts, promptsFor } from "@/features/engine-config/prompts";
 import { applyTrigger, filterItems, mentionOf, triggerAt, type Trigger } from "./composer_triggers";
-import {
-  PersonaMakeAgent,
-  personaSuggestions,
-} from "@/features/agents/personas/PersonaSuggestions";
 
 interface Suggestion {
   key: string;
   name: string;
   description: string;
   insert: string;
-  icon: "file" | "folder" | "command" | "skill" | "browser" | "prompt" | "persona";
+  icon: "file" | "folder" | "command" | "skill" | "browser" | "prompt";
   hint?: string;
   origin?: "builtin" | "user" | "project";
-  persona?: string;
   action?: "browser";
   source?: string;
 }
@@ -73,7 +60,6 @@ async function suggestionsFor(
     ];
   }
   const outside = Boolean(engine && engine !== mistyEngine);
-  if (trigger.kind === "persona") return personaSuggestions(trigger.query);
   if (trigger.kind === "file") {
     if (!folder) return [];
     const entries = await mentionIndex(folder);
@@ -132,7 +118,6 @@ const icons = {
   skill: ScrollText,
   browser: Globe,
   prompt: FileText,
-  persona: UserRound,
 };
 
 function iconOf(item: Suggestion): LucideIcon {
@@ -140,14 +125,13 @@ function iconOf(item: Suggestion): LucideIcon {
   return icons[item.icon];
 }
 
-const prefixes = { file: "", command: "/", skill: "$", prompt: "!", persona: "#" };
+const prefixes = { file: "", command: "/", skill: "$", prompt: "!" };
 
 const emptyText = {
   file: "No matching files in this folder",
   command: "No matching commands",
   skill: "No skills found for this engine",
   prompt: "No prompts yet",
-  persona: "No matching templates",
 };
 
 export function useComposerSuggestions(input: {
@@ -242,7 +226,6 @@ export function useComposerSuggestions(input: {
           command: "Commands",
           skill: "Skills",
           prompt: "Prompts",
-          persona: "Templates",
         }[trigger.kind]
       }
     >
@@ -271,13 +254,7 @@ export function useComposerSuggestions(input: {
                 ) : null}
               </>
             }
-            detail={
-              item.persona && index === selected ? (
-                <PersonaMakeAgent id={item.persona} />
-              ) : (
-                item.source
-              )
-            }
+            detail={item.source}
           />
         ))
       ) : (

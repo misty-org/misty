@@ -3,10 +3,8 @@ import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SpaceMessage } from "@/features/spaces/api/dto/entities";
 import { clearMemberAgents, useMemberAgents } from "@/features/spaces/list/member_agents";
-import { spaceReadEvent, spacesResyncEvent } from "@/features/spaces/list/spaces_resync";
 import { useAgentsInChannel } from "./use_agents_in_channel";
 import { useChatReadReceipts } from "./use_chat_read_receipts";
-import { useThreadsUnread } from "./use_threads_unread";
 import { isChatOnScreen, isWindowViewing, showChat, useWindowViewing } from "./window_viewing";
 
 const api = vi.hoisted(() => ({
@@ -149,66 +147,6 @@ describe("read receipts", () => {
     );
     expect(markSpaceRead).not.toHaveBeenCalled();
     expect(api.markConversationRead).not.toHaveBeenCalled();
-  });
-});
-
-describe("unread threads", () => {
-  function raise(name: string, detail: unknown) {
-    act(() => {
-      window.dispatchEvent(new CustomEvent(name, { detail }));
-    });
-  }
-
-  it("adds up this chat's unread thread replies and reloads on thread events", async () => {
-    api.threads.mockResolvedValue({
-      threads: [
-        { root: { conversation_id: "c" }, unread_count: 2 },
-        { root: { conversation_id: "c" }, unread_count: -1 },
-        { root: { conversation_id: "other" }, unread_count: 5 },
-      ],
-    });
-    const { result } = renderHook(() => useThreadsUnread("s", "c"));
-    await waitFor(() => expect(result.current).toBe(2));
-    expect(api.threads).toHaveBeenCalledTimes(1);
-
-    raise("misty:space-message-event", {
-      spaceId: "other",
-      event: { type: "message.created", payload: { thread_root_id: "r" } },
-    });
-    raise("misty:space-message-event", {
-      spaceId: "s",
-      event: { type: "message.created", payload: {} },
-    });
-    raise(spaceReadEvent, { spaceId: "s", event: { type: "read.updated", payload: {} } });
-    raise("misty:space-message-event", {
-      spaceId: "s",
-      event: { type: "message.updated", payload: {} },
-    });
-    expect(api.threads).toHaveBeenCalledTimes(1);
-
-    raise("misty:space-message-event", {
-      spaceId: "s",
-      event: { type: "message.created", payload: { thread_root_id: "r" } },
-    });
-    raise(spaceReadEvent, {
-      spaceId: "s",
-      event: { type: "read.updated", payload: { thread_root_id: "r" } },
-    });
-    raise("misty:space-message-event", {
-      spaceId: "s",
-      event: { type: "message.deleted", payload: {} },
-    });
-    act(() => {
-      window.dispatchEvent(new Event(spacesResyncEvent));
-    });
-    await waitFor(() => expect(api.threads).toHaveBeenCalledTimes(5));
-  });
-
-  it("stays at zero when threads can't load", async () => {
-    api.threads.mockRejectedValue(new Error("x"));
-    const { result } = renderHook(() => useThreadsUnread("s", ""));
-    await waitFor(() => expect(api.threads).toHaveBeenCalled());
-    expect(result.current).toBe(0);
   });
 });
 

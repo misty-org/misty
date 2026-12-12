@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import { deviceAgentOperations } from "@/features/agents/personal/device_agent_tools";
 
-const nativeList = readFileSync("src-tauri/tauri-permissions/actions/agent_jobs.in", "utf8");
+const nativeList = readFileSync("src-tauri/permissions/actions/agent_jobs.in", "utf8");
 const listed = new Set([...nativeList.matchAll(/^\s*"([^"]+)",$/gm)].map((match) => match[1]));
 
 it("runs only jobs the native list allows", () => {

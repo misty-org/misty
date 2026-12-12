@@ -19,11 +19,13 @@ import {
   DropdownMenuContent,
   FieldError,
   Input,
+  Kbd,
   LetterTile,
   MenuRadioGroup,
   MenuRadioItem,
   MenuTrigger,
   PriorityMark,
+  Separator,
   Surface,
   Switch,
   TaskStatusMark,
@@ -57,6 +59,7 @@ export interface NewTaskStart {
   status: TaskStatus;
   parent?: SpaceTask;
   columnId?: string;
+  dueOn?: string;
 }
 
 export function NewTaskDialog({
@@ -97,7 +100,7 @@ export function NewTaskDialog({
   const [assignee, setAssignee] = useState("");
   const [labelIds, setLabelIds] = useState<string[]>([]);
   const [startOn, setStartOn] = useState("");
-  const [dueOn, setDueOn] = useState("");
+  const [dueOn, setDueOn] = useState(start.dueOn ?? "");
   const [recurrence, setRecurrence] = useState<TaskRecurrence | undefined>();
   const [fields, setFields] = useState<Record<string, string>>({});
   const [another, setAnother] = useState(false);
@@ -182,9 +185,10 @@ export function NewTaskDialog({
               {start.parent ? `New subtask of ${start.parent.key}` : "New task"}
             </DialogTitle>
           </DialogHeader>
-          <DialogBody className="flex flex-col gap-4">
-            <div className="flex flex-col gap-2">
+          <DialogBody className="flex flex-col gap-3">
+            <div className="flex flex-col gap-1.5">
               <Input
+                variant="bare"
                 autoFocus
                 value={title}
                 placeholder="Task title"
@@ -198,7 +202,7 @@ export function NewTaskDialog({
                   }
                 }}
               />
-              <Surface tone="none" edge="field" radius="lg" className="min-h-24 px-2.5 py-1.5">
+              <Surface tone="none" edge="hairline" radius="lg" className="min-h-20 px-3 py-2">
                 <TaskTextEditor
                   key={editorKey}
                   spaceId={spaceId}
@@ -206,12 +210,13 @@ export function NewTaskDialog({
                   editable
                   size="task"
                   label="Description"
-                  placeholder="Add a description for your task…"
+                  placeholder="Add description…"
                   onChange={setDescription}
                   onSubmit={() => void create()}
                 />
               </Surface>
             </div>
+            <Separator />
             <ChipRows>
               <ChipRow>
                 {start.parent ? null : (
@@ -399,7 +404,8 @@ export function NewTaskDialog({
               disabled={!title.trim() || !projectId || busy}
               onClick={() => void create()}
             >
-              Create task
+              <span>Create task</span>
+              <Kbd>⌘↵</Kbd>
             </Button>
           </DialogFooter>
         </DialogContent>

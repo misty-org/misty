@@ -35,7 +35,7 @@ export interface SpacesStore {
   createSpace: (request: CreateSpaceRequest) => Promise<CreateSpaceResult>;
   renameSpace: (spaceId: string, name: string) => Promise<Space>;
   invite: (spaceId: string, email: string) => Promise<string>;
-  respondInvite: (inviteId: string, accept: boolean) => Promise<void>;
+  respondInvite: (inviteId: string, accept: boolean) => Promise<"joined" | "pending" | "declined">;
   removeMember: (spaceId: string, userId: string) => Promise<void>;
   leaveSpace: (spaceId: string, beforeDrop?: () => void) => Promise<void>;
   transferOwner: (spaceId: string, userId: string) => Promise<void>;

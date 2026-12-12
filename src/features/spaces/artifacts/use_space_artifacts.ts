@@ -61,11 +61,15 @@ export function loadSpaceArtifacts(spaceId: string, force = false): Promise<void
   entry.loading = artifactsAPI
     .list(spaceId)
     .then(
-      (artifacts) => set(spaceId, { artifacts: artifacts.sort(newestFirst), loaded: true, error: "" }),
+      (artifacts) =>
+        set(spaceId, { artifacts: artifacts.sort(newestFirst), loaded: true, error: "" }),
       (cause: unknown) =>
         set(spaceId, {
           ...entry.state,
-          error: cause instanceof Error && cause.message ? cause.message : "The artifacts couldn't load.",
+          error:
+            cause instanceof Error && cause.message
+              ? cause.message
+              : "The artifacts couldn't load.",
         }),
     )
     .finally(() => {

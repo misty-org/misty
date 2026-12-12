@@ -1,5 +1,5 @@
 import type { TabGroupColor } from "@misty/ui";
-import type { DockingLayout } from "@/app/shell/docking_layout";
+import type { DockingLayout } from "@/shell/docking_layout";
 
 export { browserHomeUrl } from "@/features/app-windows/addresses/browser_home";
 

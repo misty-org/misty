@@ -78,7 +78,7 @@ beforeEach(() => {
   agents.mine = [];
   agents.chats = [];
   conversations.value = [];
-  useAccountPresence.setState({ byUser: {} });
+  useAccountPresence.setState({ byUser: {}, customByUser: {}, myCustom: "" });
   useVoicePresence.setState({ bySpace: {} });
   useMemberAgents.setState({ bySpace: {} });
   useSpaceRolesStore.setState({ bySpace: { sp: [] } });
@@ -103,7 +103,6 @@ describe("a channel's member list", () => {
     expect(text).toContain("Online");
     expect(text).toContain("Offline");
     expect(screen.getByText("Me")).toBeTruthy();
-    expect(screen.getByText("In sketchpad")).toBeTruthy();
     expect(text.indexOf("Bo")).toBeGreaterThan(text.indexOf("Offline"));
   });
 
@@ -115,14 +114,15 @@ describe("a channel's member list", () => {
     expect(screen.queryByText("In sketchpad")).toBeNull();
   });
 
-  it("says who is in a voice channel", () => {
-    conversations.value = [{ id: "v1", title: "Lounge" }];
-    useVoicePresence.setState({ bySpace: { sp: { v1: ["bo", "ghost"], v2: ["ana"] } } });
-    useSpacesStore.setState({
-      presenceBySpace: { sp: [{ user_id: "bo" }, { user_id: "ana" }] },
-    } as never);
+  it("shows the custom status of someone online, and none for someone offline", () => {
+    useAccountPresence.setState({
+      byUser: {},
+      customByUser: { ana: "Out for lunch", bo: "Away" },
+      myCustom: "",
+    });
     show();
-    expect(screen.getByText("In Lounge")).toBeTruthy();
+    expect(screen.getByText("Out for lunch")).toBeTruthy();
+    expect(screen.queryByText("Away")).toBeNull();
   });
 
   it("gives hoisted roles a group of their own", () => {
@@ -146,82 +146,6 @@ describe("a channel's member list", () => {
   it("keeps out the people a private channel's viewer can't see", () => {
     show({ visibleTo: (person) => person.user_id !== "bo" });
     expect(screen.queryByText("Bo")).toBeNull();
-  });
-
-  it("nests each person's agents at work under them, with what they are doing", () => {
-    useMemberAgents.setState({
-      bySpace: {
-        sp: {
-          ana: {
-            at: Date.now(),
-            agents: [
-              {
-                id: "a1",
-                name: "Scout",
-                state: "working",
-                doing: "web",
-                files: ["src/deep/page.tsx"],
-              },
-              { id: "a2", name: "Quill", state: "needs-you", doing: "" },
-              { id: "a3", name: "Idle", state: "resting", doing: "" },
-            ],
-          },
-        },
-      },
-    });
-    agents.mine = [
-      {
-        agent: { id: "a1", name: "Scout" },
-        state: "resting",
-        doingCode: "",
-        files: [],
-        conversationId: "x",
-      },
-      {
-        agent: { id: "a5", name: "Rover" },
-        state: "working",
-        doingCode: "shell",
-        files: [],
-        conversationId: "chat-1",
-      },
-    ];
-    agents.chats = [{ id: "chat-1", spaceId: "sp" }];
-    show();
-    expect(screen.getByText("Scout")).toBeTruthy();
-    expect(screen.getByText("Editing page.tsx")).toBeTruthy();
-    expect(screen.getByText("Waiting for its person")).toBeTruthy();
-    expect(screen.getByText("Running a command")).toBeTruthy();
-    expect(screen.getByText("Rover")).toBeTruthy();
-    expect(screen.queryByText("Idle")).toBeNull();
-  });
-
-  it("shows my agents at work on my other computers, once each", () => {
-    useMemberAgents.setState({
-      bySpace: {
-        sp: {
-          me: {
-            at: Date.now(),
-            agents: [
-              { id: "a7", name: "Pike", state: "working", doing: "shell" },
-              { id: "a5", name: "Rover", state: "working", doing: "shell" },
-            ],
-          },
-        },
-      },
-    });
-    agents.mine = [
-      {
-        agent: { id: "a5", name: "Rover" },
-        state: "working",
-        doingCode: "shell",
-        files: [],
-        conversationId: "chat-1",
-      },
-    ];
-    agents.chats = [{ id: "chat-1", spaceId: "sp" }];
-    show();
-    expect(screen.getByText("Pike")).toBeTruthy();
-    expect(screen.getAllByText("Rover")).toHaveLength(1);
   });
 
   it("loads the members when none are known and offers Try again when that fails", async () => {

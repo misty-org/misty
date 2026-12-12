@@ -20,18 +20,28 @@ export { openSignInSheet, useSignInSheetStore } from "./sign-in-sheet/sign_in_sh
 export { useNativeSessionStore } from "./native-session";
 
 export { AccountRemovalSection, AccountSection } from "./settings/AccountSection";
+export { PasswordSection } from "./settings/PasswordSection";
 export { ServerSection } from "./settings/ServerSection";
 export { ComputersSection } from "./settings/ComputersSection";
+export { SessionsSection } from "./settings/SessionsSection";
+export {
+  computerDevicesOf,
+  installRemoteControlRealtime,
+  mainComputerOf,
+  sendHostRequest,
+  useRemoteDevicesStore,
+  type HostStatusResult,
+} from "./devices/remote_control";
 export { TwoFactorSection } from "./settings/TwoFactorSection";
-export { RecoveryKeyStep, useRecoveryStepDone } from "./devices/RecoveryKey";
 export { DeviceApprovalDialog } from "./devices/DeviceApprovalDialog";
 export { openDeviceApproval } from "./devices/device_approval_store";
 export { DevicePreferencesBridge } from "./DevicePreferencesBridge";
+export { SecurityNotices } from "./SecurityNotices";
 export { accountResets, deviceDataErasers } from "./account_seams";
 
 export { WelcomeNav } from "./components/WelcomeNav";
+export { default as SignInForm } from "./components/SignInForm";
 export { useSetupStore } from "./setup/use_setup_store";
-export { setupFlow, type SetupStep } from "./setup/setup_flow";
 
 export { deliverGoogleSignInCode } from "./google/google_sign_in_code";
 export { notifyAccountScopeReset } from "./sessions/account_store";

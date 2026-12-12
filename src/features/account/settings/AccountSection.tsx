@@ -1,15 +1,14 @@
 import { accountAPI } from "@/features/account/api/api";
 import type { AccountMeResponse } from "@/features/account/api/account_types";
 import { AccountDeleteDialog } from "@/features/account/export/AccountDeleteDialog";
+import { AccountExportDialog } from "@/features/account/export/AccountExportDialog";
 import { useAuth } from "@/features/account/sessions/auth_state";
+import { signOutSheetPort } from "@/features/account/account_seams";
 import { openSignInSheet } from "@/features/account/setup/server_setup";
 import { useUserStore } from "@/features/account/sessions/use_user_store";
 import { Button, Input, PaneLoading, Text, useNotice } from "@misty/ui";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import {
-  DesktopSettingsNotice,
-  DesktopSettingsRow as Row,
-} from "@/features/settings";
+import { DesktopSettingsNotice, DesktopSettingsRow as Row } from "@/features/settings";
 import { AccountBannerRow } from "./AccountBannerRow";
 import { AccountPictureRow } from "./AccountPictureRow";
 
@@ -99,21 +98,47 @@ function useShownAccount() {
 export function AccountRemovalSection() {
   const account = useShownAccount();
   const { logout } = useAuth();
+  const [exporting, setExporting] = useState(false);
   const [deleting, setDeleting] = useState(false);
   if (!account) return null;
   return (
-    <Row label="Delete account" description="Removed after 30 days.">
-      <Button variant="secondary" onClick={() => setDeleting(true)}>
-        Delete…
-      </Button>
-      <AccountDeleteDialog
-        open={deleting}
-        onOpenChange={setDeleting}
-        email={account.email}
-        google={account.provider === "google"}
-        onDeleted={() => void logout().catch(() => undefined)}
-      />
-    </Row>
+    <>
+      <Row label="Export my data" description="Download a copy of your account information.">
+        <Button variant="secondary" onClick={() => setExporting(true)}>
+          Export…
+        </Button>
+        <AccountExportDialog
+          open={exporting}
+          onOpenChange={setExporting}
+          email={account.email}
+          google={account.provider === "google"}
+        />
+      </Row>
+      <Row label="Sign out" description="Sign out of Misty on this device.">
+        <Button
+          variant="secondary"
+          onClick={() => {
+            const openSheet = signOutSheetPort.maybe();
+            if (openSheet) openSheet();
+            else void logout();
+          }}
+        >
+          Sign out
+        </Button>
+      </Row>
+      <Row label="Delete account" description="Removed after 30 days.">
+        <Button variant="danger" onClick={() => setDeleting(true)}>
+          Delete…
+        </Button>
+        <AccountDeleteDialog
+          open={deleting}
+          onOpenChange={setDeleting}
+          email={account.email}
+          google={account.provider === "google"}
+          onDeleted={() => void logout().catch(() => undefined)}
+        />
+      </Row>
+    </>
   );
 }
 

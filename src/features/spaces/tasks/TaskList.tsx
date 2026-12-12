@@ -1,5 +1,5 @@
 import { Archive, Plus } from "lucide-react";
-import { Button, SectionHeading, TaskRow, TaskStatusMark } from "@misty/ui";
+import { Button, SectionHeading, TaskGroupCard, TaskRow, TaskStatusMark } from "@misty/ui";
 import { taskFacts, type TaskChipContext } from "./TaskFacts";
 import type { TaskPeople } from "./TaskFace";
 import type { TaskShown } from "./task_display";
@@ -79,6 +79,8 @@ export function TaskList({
           status={task.status}
           hideStatus={byStatus && depth === 0}
           depth={depth}
+          foldGutter
+          alignEnd
           fold={
             kids.length && depth < 6
               ? { open, onToggle: () => onExpand(task.id, !open) }
@@ -94,39 +96,43 @@ export function TaskList({
     );
   };
   return (
-    <div className="flex flex-col gap-2 px-2 pt-2 pb-10">
+    <div className="flex w-full min-w-0 flex-col gap-5 px-4 pt-4 pb-5">
       {groups.map((group) => {
         const known = group.loaded !== false;
         if (known && !group.tasks.length) return null;
         const open = !folded.includes(group.key);
         return (
-          <section key={group.key} className="flex flex-col" data-task-group={group.key}>
-            <SectionHeading
-              title={group.title}
-              mark={group.plain ? undefined : <TaskStatusMark status={group.status} bare />}
-              count={known ? group.tasks.length : undefined}
-              as="h3"
-              open={open}
-              onOpenChange={(next) => {
-                onFold(group.key, next);
-                if (next) group.onOpenGroup?.();
-              }}
-              action={
-                group.onArchiveDone
-                  ? { label: "Archive all completed", icon: Archive, onSelect: group.onArchiveDone }
-                  : group.onAdd
-                    ? { label: "New task", icon: Plus, onSelect: group.onAdd }
-                    : undefined
-              }
-            />
+          <TaskGroupCard
+            key={group.key}
+            open={open}
+            data-task-group={group.key}
+            header={
+              <SectionHeading
+                kind="label"
+                title={group.title}
+                mark={group.plain ? undefined : <TaskStatusMark status={group.status} bare />}
+                count={known ? group.tasks.length : undefined}
+                as="h3"
+                open={open}
+                onOpenChange={(next) => {
+                  onFold(group.key, next);
+                  if (next) group.onOpenGroup?.();
+                }}
+                action={
+                  group.onArchiveDone
+                    ? {
+                        label: "Archive all completed",
+                        icon: Archive,
+                        onSelect: group.onArchiveDone,
+                      }
+                    : group.onAdd
+                      ? { label: "New task", icon: Plus, onSelect: group.onAdd }
+                      : undefined
+                }
+              />
+            }
+          >
             {open ? group.tasks.map((task) => row(task, 0, "", !group.plain)) : null}
-            {open && group.onAdd ? (
-              <div className="px-2 py-1">
-                <Button variant="quiet" size="sm" icon={Plus} onClick={group.onAdd}>
-                  Add task
-                </Button>
-              </div>
-            ) : null}
             {open && group.more ? (
               <div className="px-2 py-1">
                 <Button variant="quiet" size="sm" onClick={group.more.onMore}>
@@ -134,7 +140,7 @@ export function TaskList({
                 </Button>
               </div>
             ) : null}
-          </section>
+          </TaskGroupCard>
         );
       })}
     </div>

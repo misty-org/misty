@@ -6,10 +6,9 @@ import { useCachedResource } from "@/api/cache/cached_resource";
 import { DesktopSettingsNotice, DesktopSettingsRow } from "@/features/settings";
 import { Button, ErrorState, Input, PaneLoading, Switch } from "@misty/ui";
 import { proxyAPI, type ProxySettings } from "./api";
+import { errorText } from "@/shared/lib/format";
 
 const DEFAULT_PROXY_URL = "http://127.0.0.1:7890";
-
-const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 const PROXY_KEY = "engine-config/proxy";
 

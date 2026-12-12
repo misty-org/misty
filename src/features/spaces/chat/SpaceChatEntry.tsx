@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { FramedPage, lazyTool, ToolSuspense } from "@misty/ui";
-import { loadAgentChannelPage } from "@/features/agents";
+import { FramedPage, ToolSuspense } from "@misty/ui";
+import { agentChannelPagePort } from "@/features/spaces/overview/section_ports";
 import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
 import { useChatBar } from "./components/ChatBarButtons";
 import { AgentChannelClosed, ConversationUnavailable } from "./components/ConversationStates";
@@ -10,8 +10,7 @@ import { useSpaceConversationList } from "./space_conversations_resource";
 import { chatMuteId } from "@/shared/lib/message_notices";
 import { loadSpaceMembers } from "./load_space_members";
 import { SpaceChat } from "./SpaceChat";
-
-const AgentChannelPage = lazyTool(loadAgentChannelPage);
+import { useDirectChat } from "./components/DirectChat";
 
 export function SpaceChatEntry(props: React.ComponentProps<typeof SpaceChat>) {
   const { spaceId } = props;
@@ -20,9 +19,10 @@ export function SpaceChatEntry(props: React.ComponentProps<typeof SpaceChat>) {
   const threadId = params.get("thread") ?? undefined;
   const navigate = useNavigate();
   const listed = useSpaceConversationList(conversationId ? spaceId : "");
-  const agentChannel = conversationId
-    ? listed.data?.find((item) => item.id === conversationId && item.kind === "agent")
+  const openConversation = conversationId
+    ? listed.data?.find((item) => item.id === conversationId)
     : undefined;
+  const agentChannel = openConversation?.kind === "agent" ? openConversation : undefined;
   const members = useSpacesStore((s) => s.membersBySpace[spaceId]);
   const nodesLoaded = useSpacesStore((s) => Boolean(s.nodesBySpace[spaceId]));
   const loadNodes = useSpacesStore((s) => s.loadNodes);
@@ -32,12 +32,18 @@ export function SpaceChatEntry(props: React.ComponentProps<typeof SpaceChat>) {
   useEffect(() => {
     if (!nodesLoaded) void loadNodes(spaceId).catch(() => {});
   }, [nodesLoaded, loadNodes, spaceId]);
+  const direct = useDirectChat(spaceId, openConversation);
   const bar = useChatBar({
     spaceId,
     conversationId,
     muteId: chatMuteId(spaceId, conversationId),
   });
-  if (agentChannel?.readable && agentChannel.agent_id && agentChannel.project_id)
+  const AgentChannelPage = agentChannelPagePort.maybe();
+  if (
+    AgentChannelPage &&
+    agentChannel?.readable &&
+    (agentChannel.agent_id || agentChannel.agent_unavailable)
+  )
     return (
       <ToolSuspense label="Loading the agent channel" what="the agent channel">
         <AgentChannelPage spaceId={spaceId} channel={agentChannel} threadId={threadId} />
@@ -58,6 +64,7 @@ export function SpaceChatEntry(props: React.ComponentProps<typeof SpaceChat>) {
   return (
     <SpaceChat
       {...props}
+      dm={direct}
       searchedText={bar.searchedText}
       onCloseSearch={bar.closeSearch}
       actions={bar.actions}

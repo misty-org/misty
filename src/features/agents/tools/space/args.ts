@@ -38,13 +38,6 @@ export function integer(
   return value;
 }
 
-export function flag(input: Input, name: string): boolean | undefined {
-  const value = input[name];
-  if (value === undefined || value === null) return undefined;
-  if (typeof value !== "boolean") throw invalid();
-  return value;
-}
-
 interface ListRule {
   min?: number;
   max: number;

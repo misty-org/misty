@@ -1,4 +1,4 @@
-import { routes } from "@/app/shell";
+import { routes } from "@/shell";
 import {
   Avatar,
   AvatarFallback,

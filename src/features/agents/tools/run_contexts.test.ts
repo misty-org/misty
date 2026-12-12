@@ -2,7 +2,6 @@ import { beforeEach, expect, it, vi } from "vitest";
 import type { AiInvocationRequest } from "@/features/agents/runs/invocations/invocation_types";
 import {
   browserScopeAllowed,
-  browserToolSurface,
   contextFor,
   joinRunTabs,
   loadRunEntry,
@@ -143,16 +142,12 @@ it("names a job's context only for a capability it holds and while it lasts", as
   spy.mockRestore();
 });
 
-it("finds a scope's surface and task", async () => {
+it("finds a scope's task", async () => {
   await rememberRun("run", undefined, request(), [
-    { ...browserTab, metadata: { workspace_control: true, desktop_control: true, task_id: "own" } },
-    { ...browserTab, opaqueRef: "tab-scope-2", metadata: { workspace_control: true } },
+    { ...browserTab, metadata: { task_id: "own" } },
     { ...browserTab, opaqueRef: "tab-scope-3" },
   ]);
   const entry = (await loadRunEntry("run")) as RunEntry;
-  expect(browserToolSurface(entry, "tab-scope-1")).toBe("desktop");
-  expect(browserToolSurface(entry, "tab-scope-2")).toBe("workspace");
-  expect(browserToolSurface(entry, "tab-scope-3")).toBe("browser");
   expect(scopeTaskId(entry, "tab-scope-1")).toBe("own");
   expect(scopeTaskId(entry, "tab-scope-3")).toBe("task");
 });

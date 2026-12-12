@@ -6,11 +6,10 @@ const host = vi.hoisted(() => ({
   signedIn: true,
   defaultEngine: "claude" as string | Error,
   modes: [] as unknown[],
-  mode: { id: "bypass", kind: "acts" } as { id: string; kind: string } | undefined,
+  mode: { id: "bypass", kind: "acts" } as { id: string; kind: string; native?: string } | undefined,
   state: { permissionMode: "", mode: "act" } as Record<string, unknown>,
   receipts: [] as unknown[],
   apps: [] as unknown[],
-  personas: "",
   invoked: [] as [string, unknown][],
   choices: { model: "", effort: "" },
   computer: undefined as unknown,
@@ -39,9 +38,6 @@ vi.mock("@/features/agents/engines/engine_modes", () => ({
   resolveEngineMode: () => host.mode,
 }));
 vi.mock("@/features/agents/plans/permission_mode", () => ({ DEFAULT_PERMISSION_MODE: "default" }));
-vi.mock("@/features/agents/personas/catalog_api", () => ({
-  personaInstructions: vi.fn(async () => host.personas),
-}));
 vi.mock("@/features/computer-use/computer_use_attachment", () => ({
   takeComputerUseAttachment: () => host.computer,
 }));
@@ -125,11 +121,10 @@ beforeEach(() => {
   };
   host.signedIn = true;
   host.defaultEngine = "claude";
-  host.mode = { id: "bypass", kind: "acts" };
+  host.mode = { id: "full-access", native: "bypass", kind: "no_asking" };
   host.state = { permissionMode: "", mode: "act" };
   host.receipts = [];
   host.apps = [];
-  host.personas = "";
   host.invoked = [];
   host.choices = { model: "sonnet", effort: "high" };
   host.computer = undefined;
@@ -149,13 +144,13 @@ describe("buildRunBody", () => {
       "run-1",
       "conv",
     );
-    expect(permissionMode).toBe("bypass");
+    expect(permissionMode).toBe("full-access");
     expect(collaborationMode).toBe("act");
     expect(sources).toHaveLength(1);
     expect(body).toMatchObject({
       account: "acct",
       engine_mode: "bypass",
-      permission_mode: "default",
+      permission_mode: "full-access",
       conversation_id: "conv",
       conversation_title: "Launch prep",
       signed_in: true,
@@ -219,13 +214,12 @@ describe("buildRunBody", () => {
     expect((await buildRunBody(input(), "r", "conv")).collaborationMode).toBe("plan");
   });
 
-  it("adds named personas to an agentless run and passes attachments for the computer and browser", async () => {
+  it("passes attachments for the computer and browser on an agentless run", async () => {
     host.agent = undefined;
-    host.personas = "## Persona: Designer";
     host.computer = { display: 1 };
     host.browser = { tab: "t" };
     const { body } = await buildRunBody(input({ agentId: undefined }), "r", "");
-    expect(body.agent).toEqual({ name: "", role: "", instructions: "## Persona: Designer" });
+    expect(body.agent).toBeUndefined();
     expect(body.computer_use).toEqual({ display: 1 });
     expect(body.browser).toEqual({ tab: "t" });
     expect(body.conversation_title).toBeNull();

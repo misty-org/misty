@@ -374,3 +374,67 @@ describe("JWT cookie transport", () => {
     expect(fetch.mock.calls.some(([url]) => String(url).endsWith("/auth/refresh"))).toBe(false);
   });
 });
+
+describe("browser DPoP proofs", () => {
+  beforeEach(() => {
+    vi.restoreAllMocks();
+    vi.resetModules();
+    native.enabled = false;
+  });
+
+  const claimsOf = (init: RequestInit | undefined) => {
+    const proof = new Headers(init?.headers).get("DPoP") ?? "";
+    const part = proof.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+    return JSON.parse(atob(part + "=".repeat((4 - (part.length % 4)) % 4))) as {
+      htm: string;
+      htu: string;
+      nonce?: string;
+    };
+  };
+
+  it("signs every account request and retries once with the server's nonce", async () => {
+    const fetch = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(
+        new Response(null, {
+          status: 401,
+          headers: { "WWW-Authenticate": 'DPoP error="use_dpop_nonce"', "DPoP-Nonce": "fresh" },
+        }),
+      )
+      .mockResolvedValue(new Response(null, { status: 204 }));
+    const { cookieSessionFetch } = await import("./cookie_session");
+    const response = await cookieSessionFetch("https://misty.example/v1/me?full=1", {});
+    expect(response.status).toBe(204);
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(claimsOf(fetch.mock.calls[0][1])).toMatchObject({
+      htm: "GET",
+      htu: "https://misty.example/v1/me",
+    });
+    expect(claimsOf(fetch.mock.calls[0][1]).nonce).toBeUndefined();
+    expect(claimsOf(fetch.mock.calls[1][1]).nonce).toBe("fresh");
+  });
+
+  it("starts a sign-in with a new key and keeps it for the session", async () => {
+    const fetch = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(async () => new Response(null, { status: 204 }));
+    const { cookieSessionFetch } = await import("./cookie_session");
+    const keyOf = (index: number) =>
+      JSON.stringify(
+        JSON.parse(
+          atob(
+            (new Headers(fetch.mock.calls[index][1]?.headers).get("DPoP") ?? "")
+              .split(".")[0]
+              .replace(/-/g, "+")
+              .replace(/_/g, "/"),
+          ),
+        ).jwk,
+      );
+    await cookieSessionFetch("https://misty.example/v1/me", {});
+    await cookieSessionFetch("https://misty.example/v1/login", { method: "POST", body: "{}" });
+    await cookieSessionFetch("https://misty.example/v1/me", {});
+    expect(keyOf(1)).not.toBe(keyOf(0));
+    expect(keyOf(2)).toBe(keyOf(1));
+    expect(claimsOf(fetch.mock.calls[1][1]).htm).toBe("POST");
+  });
+});

@@ -153,6 +153,7 @@ export interface AiInvocationRequest {
   agentId?: string;
   agentDefinition?: AgentProfile;
   memoryConversationId?: string;
+  channelId?: string;
   taskId?: string;
   executionMode?: "user" | "agent";
   windowLabel?: string;

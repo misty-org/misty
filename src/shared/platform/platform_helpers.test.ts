@@ -162,11 +162,4 @@ describe("what this computer runs", () => {
     };
     expect([os.platform(), os.arch(), os.version()]).toEqual(["windows", "x86_64", "11"]);
   });
-
-  it("asks the app to start again", async () => {
-    host.invoke.mockResolvedValueOnce(undefined);
-    const { relaunch } = await import("./relaunch");
-    await relaunch();
-    expect(host.invoke).toHaveBeenCalledWith("app_relaunch");
-  });
 });

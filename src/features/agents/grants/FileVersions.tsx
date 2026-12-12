@@ -3,7 +3,7 @@ import { FolderOpen, RotateCcw } from "lucide-react";
 import { IconButton, ListRow, RowGroupSection, RowTools, notify } from "@misty/ui";
 import { disk } from "@/features/files";
 import { revealInSystem } from "@/shared/platform/open_external_link";
-import { formatArtifactBytes as formatBytes } from "@/features/spaces";
+import { formatBytes } from "@/shared/lib/format";
 
 const dateFormat = new Intl.DateTimeFormat([], {
   month: "short",

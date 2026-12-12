@@ -1,6 +1,6 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { SpaceMessage, SpaceThread } from "@/features/spaces/api/dto/entities";
+import type { SpaceMessage } from "@/features/spaces/api/dto/entities";
 
 const api = vi.hoisted(() => ({ threads: vi.fn(), personAvatar: vi.fn() }));
 
@@ -20,10 +20,8 @@ vi.mock("@/features/spaces/chat/emoji/ChatEmojiPicker", () => ({
   isJumbo: () => false,
 }));
 
-import { spaceReadEvent, spacesResyncEvent } from "@/features/spaces/list/spaces_resync";
 import { useChatSidePanel } from "@/features/spaces/chat/chat_side_panel_store";
 import { ChatThreadColumn, ChatThreadHeader } from "./ChatThreadColumn";
-import { ChatThreadsHeader, ChatThreadsList } from "./ChatThreadsList";
 
 let ids = 0;
 
@@ -199,100 +197,10 @@ describe("a thread beside the chat", () => {
 });
 
 describe("the thread's header", () => {
-  it("goes back to the list when opened from it and closes", () => {
-    useChatSidePanel.getState().openThread("root", undefined, true);
-    render(<ChatThreadHeader channelName="#general" />);
-    fireEvent.click(screen.getByRole("button", { name: "Back to threads" }));
-    expect(useChatSidePanel.getState().threadsListOpen).toBe(true);
+  it("closes the thread", () => {
     useChatSidePanel.getState().openThread("root");
+    render(<ChatThreadHeader channelName="#general" />);
     fireEvent.click(screen.getByRole("button", { name: "Close thread" }));
     expect(useChatSidePanel.getState().threadRootId).toBe("");
-  });
-
-  it("has no Back when the thread wasn't opened from the list", () => {
-    useChatSidePanel.getState().openThread("root");
-    render(<ChatThreadHeader channelName="#general" />);
-    expect(screen.queryByRole("button", { name: "Back to threads" })).toBeNull();
-  });
-});
-
-describe("the list of a chat's threads", () => {
-  function thread(id: string, extra: Partial<SpaceThread> = {}): SpaceThread {
-    return {
-      root: message(id),
-      reply_count: 2,
-      unread_count: 0,
-      last_reply_at: "2026-11-30T11:00:00Z",
-      ...extra,
-    } as SpaceThread;
-  }
-
-  it("lists only this chat's threads and opens one", async () => {
-    api.threads.mockResolvedValue({
-      threads: [
-        thread("t1", { reply_count: 1, unread_count: 2 }),
-        thread("t2"),
-        { ...thread("t3"), root: message("t3", { conversation_id: "other" }) },
-      ],
-    });
-    render(<ChatThreadsList spaceId="sp" conversationId="c" />);
-    expect(await screen.findByText("1 reply to Ana")).toBeTruthy();
-    expect(screen.getByText("2 replies to Ana")).toBeTruthy();
-    expect(screen.queryByText("text of t3")).toBeNull();
-    fireEvent.click(screen.getByText("text of t1"));
-    expect(useChatSidePanel.getState().threadRootId).toBe("t1");
-    expect(useChatSidePanel.getState().threadFromList).toBe(true);
-  });
-
-  it("says there are none yet", async () => {
-    api.threads.mockResolvedValue({ threads: [] });
-    render(<ChatThreadsList spaceId="sp" conversationId="c" />);
-    expect(await screen.findByText("No threads yet")).toBeTruthy();
-  });
-
-  it("shows the failure and loads again on Try again", async () => {
-    api.threads.mockRejectedValueOnce(new Error("Server is away"));
-    render(<ChatThreadsList spaceId="sp" conversationId="c" />);
-    expect(await screen.findByText("Server is away")).toBeTruthy();
-    api.threads.mockResolvedValue({ threads: [thread("t1")] });
-    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
-    expect(await screen.findByText("text of t1")).toBeTruthy();
-  });
-
-  it("names a failure that isn't an error plainly", async () => {
-    api.threads.mockRejectedValueOnce("nope");
-    render(<ChatThreadsList spaceId="sp" conversationId="c" />);
-    expect(await screen.findByText("Threads could not be loaded.")).toBeTruthy();
-  });
-
-  it("reloads on a new message, a resync and a thread being read in this Space", async () => {
-    api.threads.mockResolvedValue({ threads: [] });
-    render(<ChatThreadsList spaceId="sp" conversationId="c" />);
-    await waitFor(() => expect(api.threads).toHaveBeenCalledTimes(1));
-    window.dispatchEvent(new CustomEvent("misty:space-message-event"));
-    await waitFor(() => expect(api.threads).toHaveBeenCalledTimes(2));
-    window.dispatchEvent(new CustomEvent(spacesResyncEvent));
-    await waitFor(() => expect(api.threads).toHaveBeenCalledTimes(3));
-    window.dispatchEvent(
-      new CustomEvent(spaceReadEvent, {
-        detail: { spaceId: "other", event: { payload: { thread_root_id: "t" } } },
-      }),
-    );
-    window.dispatchEvent(
-      new CustomEvent(spaceReadEvent, { detail: { spaceId: "sp", event: { payload: {} } } }),
-    );
-    window.dispatchEvent(
-      new CustomEvent(spaceReadEvent, {
-        detail: { spaceId: "sp", event: { payload: { thread_root_id: "t" } } },
-      }),
-    );
-    await waitFor(() => expect(api.threads).toHaveBeenCalledTimes(4));
-  });
-
-  it("closes from its header", () => {
-    useChatSidePanel.getState().openThreadsList();
-    render(<ChatThreadsHeader />);
-    fireEvent.click(screen.getByRole("button", { name: "Close threads" }));
-    expect(useChatSidePanel.getState().threadsListOpen).toBe(false);
   });
 });

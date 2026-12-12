@@ -37,20 +37,28 @@ export interface TaskChipContext {
   onLabelMade(): void;
 }
 
-function taskControls(task: SpaceTask, context: TaskChipContext): TaskControls {
+function taskControls(
+  task: SpaceTask,
+  context: TaskChipContext,
+  skipEmptyPriority = false,
+): TaskControls {
   const change = (next: TaskChange) => context.onChange(task, next);
   return {
-    priority: (mark) => (
-      <SearchablePicker
-        label="Priority"
-        value={task.priority}
-        options={priorityOptions()}
-        searchLabel="Change priority…"
-        emptyLabel="No priority matches"
-        onPick={(priority) => change({ priority: priority as TaskPriority })}
-        trigger={<TaskChip label={`Priority of ${task.key}`}>{mark}</TaskChip>}
-      />
-    ),
+    ...(skipEmptyPriority && task.priority === "none"
+      ? {}
+      : {
+          priority: (mark) => (
+            <SearchablePicker
+              label="Priority"
+              value={task.priority}
+              options={priorityOptions()}
+              searchLabel="Change priority…"
+              emptyLabel="No priority matches"
+              onPick={(priority) => change({ priority: priority as TaskPriority })}
+              trigger={<TaskChip label={`Priority of ${task.key}`}>{mark}</TaskChip>}
+            />
+          ),
+        }),
     assignee: (face) => (
       <SearchablePicker
         label="Assignee"
@@ -104,6 +112,7 @@ export function taskFacts(
     checked?: boolean;
     subtasksOf?(task: SpaceTask): SpaceTask[];
     onOpenTask?(taskId: string): void;
+    skipEmptyPriority?: boolean;
   } = {},
 ): TaskFacts {
   const hidden = new Set(options.hidden ?? []);
@@ -150,6 +159,8 @@ export function taskFacts(
         };
       })
       .filter((field): field is { name: string; value: string } => Boolean(field)),
-    controls: options.chips ? taskControls(task, options.chips) : undefined,
+    controls: options.chips
+      ? taskControls(task, options.chips, options.skipEmptyPriority)
+      : undefined,
   };
 }

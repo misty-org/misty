@@ -1,22 +1,55 @@
-import type { ReactNode } from "react";
-import { Button, ChoiceGroup, FramedBar, SearchField, ToolbarDivider, notify } from "@misty/ui";
+import { useState, type ReactNode } from "react";
+import {
+  CalendarDays,
+  ChartGantt,
+  Copy,
+  Kanban,
+  List,
+  Pencil,
+  Plus,
+  Settings,
+  Trash2,
+} from "lucide-react";
+import {
+  Button,
+  FramedBar,
+  IconButton,
+  MenuItem,
+  MenuSeparator,
+  PullTab,
+  PullTabBar,
+  RenameItemDialog,
+  SearchField,
+  notify,
+} from "@misty/ui";
 import { TaskBulkBar } from "./TaskBulkBar";
-import { TaskDisplayMenu, layoutChange, layoutChoices } from "./TaskDisplayMenu";
+import { MobileBackSlot } from "@/shared/platform/MobileSurface";
+import { TaskDisplayMenu } from "./TaskDisplayMenu";
 import { TaskFilterMenu } from "./TaskFilters";
+import type { ProjectView, TaskLayout } from "./task_display";
 import type { TasksPageState } from "./use_tasks_page_state";
 import type { TaskPageGroups } from "./use_task_page_groups";
 import type { TaskPageActions } from "./use_task_page_actions";
+
+const layoutIcon: Record<TaskLayout, typeof List> = {
+  list: List,
+  board: Kanban,
+  calendar: CalendarDays,
+  timeline: ChartGantt,
+};
 
 export function TasksToolbar({
   s,
   g,
   a,
-  lead,
+  nav,
+  onPreferences,
 }: {
   s: TasksPageState;
   g: TaskPageGroups;
   a: TaskPageActions;
-  lead?: ReactNode;
+  nav: ReactNode;
+  onPreferences?: () => void;
 }) {
   const {
     me,
@@ -27,104 +60,180 @@ export function TasksToolbar({
     filter,
     setFilter,
     setPicked,
+    setPageId,
+    setScope,
+    projectViews,
     displayOpen,
     setDisplayOpen,
     search,
-    projects,
-    backlog,
     inScope,
-    startTask,
     updateDisplay,
     resetDisplay,
     display,
-    view,
     layout,
+    project,
+    projects,
+    startTask,
   } = s;
-  const { setup, backlogEmpty } = g;
+  const { setup } = g;
   const { change, pickedTasks, bulk, bulkDelete, scopeFields } = a;
-  return pickedTasks.length ? (
-    <TaskBulkBar
-      count={pickedTasks.length}
-      people={people}
-      labels={data.labels}
-      backlog={backlog}
-      canManage={pickedTasks.every((task) => task.can_manage)}
-      onChange={bulk}
-      onAddLabel={(labelId) =>
-        void Promise.all(
-          pickedTasks
-            .filter((task) => !task.label_ids.includes(labelId))
-            .map((task) => change(task, { label_ids: [...task.label_ids, labelId] })),
-        ).then(
-          () => notify({ message: `Label added to ${pickedTasks.length} tasks` }),
-          () => undefined,
-        )
-      }
-      onArchive={() => bulk({ archived: true })}
-      onDelete={bulkDelete}
-      onClear={() => setPicked([])}
-    />
-  ) : backlog && backlogEmpty ? (
-    <FramedBar start={lead} />
-  ) : (
-    <FramedBar
-      start={
-        <>
-          {lead}
-          {view === "backlog" ? null : (
-            <ChoiceGroup
-              label="View"
-              track="bare"
-              value={layout}
-              onChange={(next) => updateDisplay(layoutChange(next))}
-              options={layoutChoices(layout).map((item) => ({
-                value: item.value,
-                label: item.label,
-                icon: item.icon,
-              }))}
-            />
-          )}
-          <div className="ml-auto w-80 min-w-0 shrink">
-            <SearchField
-              ref={search}
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder="Search tasks"
-              aria-label="Search tasks"
-              maxLength={256}
-            />
-          </div>
-        </>
-      }
-    >
-      <TaskFilterMenu
-        filter={filter}
-        tasks={data.tasks.filter(inScope)}
+  const [renaming, setRenaming] = useState<ProjectView | null>(null);
+  const scopedTasks = data.tasks.filter(inScope);
+  const openView = (id: string) => {
+    setPageId(null);
+    setPicked([]);
+    projectViews.select(id);
+    if (project) setScope({ kind: "project", id: project.id });
+  };
+  const changeLayout = (next: TaskLayout) => {
+    setPageId(null);
+    setPicked([]);
+    projectViews.setLayout(next);
+    if (project) setScope({ kind: "project", id: project.id });
+  };
+  if (pickedTasks.length)
+    return (
+      <TaskBulkBar
+        count={pickedTasks.length}
         people={people}
         labels={data.labels}
-        me={me}
-        fields={scopeFields}
-        hideStatus={backlog}
-        onFilter={setFilter}
+        backlog={pickedTasks.every((task) => task.status === "backlog")}
+        canManage={pickedTasks.every((task) => task.can_manage)}
+        onChange={bulk}
+        onAddLabel={(labelId) =>
+          void Promise.all(
+            pickedTasks
+              .filter((task) => !task.label_ids.includes(labelId))
+              .map((task) => change(task, { label_ids: [...task.label_ids, labelId] })),
+          ).then(
+            () => notify({ message: `Label added to ${pickedTasks.length} tasks` }),
+            () => undefined,
+          )
+        }
+        onArchive={() => bulk({ archived: true })}
+        onDelete={bulkDelete}
+        onClear={() => setPicked([])}
       />
-      <TaskDisplayMenu
-        display={display}
-        layout={layout}
-        backlog={backlog}
-        fields={setup?.fields ?? []}
-        open={displayOpen}
-        onOpenChange={setDisplayOpen}
-        onChange={updateDisplay}
-        onReset={resetDisplay}
-      />
-      {projects.length ? (
-        <>
-          <ToolbarDivider />
+    );
+  return (
+    <div className="flex min-w-0 flex-col">
+      <FramedBar
+        start={
+          <div className="flex min-w-0 items-center gap-1.5">
+            <MobileBackSlot />
+            {nav}
+          </div>
+        }
+      >
+        {onPreferences ? (
+          <IconButton label="Preferences" onClick={onPreferences}>
+            <Settings />
+          </IconButton>
+        ) : null}
+        {projects.length ? (
           <Button variant="primary" onClick={() => startTask()}>
             New task
           </Button>
-        </>
+        ) : null}
+      </FramedBar>
+      <PullTabBar
+        label="Project views"
+        trailing={
+          <Button
+            variant="quiet"
+            size="sm"
+            icon={Plus}
+            onClick={() => {
+              setPageId(null);
+              setPicked([]);
+              projectViews.create(layout);
+              if (project) setScope({ kind: "project", id: project.id });
+            }}
+          >
+            New view
+          </Button>
+        }
+      >
+        {projectViews.views.map((item) => (
+          <PullTab
+            key={item.id}
+            active={item.id === projectViews.activeView.id}
+            icon={layoutIcon[item.layout]}
+            label={item.name}
+            onSelect={() => openView(item.id)}
+            onDoubleClick={() => setRenaming(item)}
+            menuLabel={`${item.name} options`}
+            menu={
+              <>
+                <MenuItem icon={Pencil} label="Rename" onSelect={() => setRenaming(item)} />
+                <MenuItem
+                  icon={Copy}
+                  label="Duplicate"
+                  onSelect={() => projectViews.duplicate(item.id)}
+                />
+                {projectViews.views.length > 1 ? (
+                  <>
+                    <MenuSeparator />
+                    <MenuItem
+                      icon={Trash2}
+                      label="Delete"
+                      danger
+                      onSelect={() => projectViews.remove(item.id)}
+                    />
+                  </>
+                ) : null}
+              </>
+            }
+          />
+        ))}
+      </PullTabBar>
+      <FramedBar
+        size="tools"
+        start={
+          <SearchField
+            ref={search}
+            framed
+            containerClassName="w-full"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            onClear={() => setQuery("")}
+            placeholder="Filter by keyword or by field"
+            aria-label="Filter by keyword or by field"
+            maxLength={256}
+          />
+        }
+      >
+        <TaskFilterMenu
+          filter={filter}
+          tasks={scopedTasks}
+          people={people}
+          labels={data.labels}
+          me={me}
+          fields={scopeFields}
+          onFilter={setFilter}
+        />
+        <TaskDisplayMenu
+          display={display}
+          layout={layout}
+          fields={setup?.fields ?? []}
+          open={displayOpen}
+          onOpenChange={setDisplayOpen}
+          onLayoutChange={changeLayout}
+          onChange={updateDisplay}
+          onReset={resetDisplay}
+        />
+      </FramedBar>
+      {renaming ? (
+        <RenameItemDialog
+          key={renaming.id}
+          title="Rename view"
+          initialName={renaming.name}
+          onConfirm={async (name) => {
+            projectViews.rename(renaming.id, name);
+          }}
+          onClose={() => setRenaming(null)}
+        />
       ) : null}
-    </FramedBar>
+    </div>
   );
 }

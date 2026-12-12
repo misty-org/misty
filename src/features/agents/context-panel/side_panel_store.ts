@@ -6,7 +6,7 @@ export type ChatPane = (typeof chatPanes)[number];
 export type ChatTool = ChatPane | "activity";
 
 export const SIDE_PANEL_WIDTH = 520;
-export const SIDE_PANEL_MIN_WIDTH = 320;
+export const SIDE_PANEL_MIN_WIDTH = 380;
 export const SIDE_PANEL_MAX_WIDTH = 1280;
 export const CHAT_MIN_WIDTH = 360;
 export const ACTIVITY_WIDTH = 320;
@@ -18,6 +18,7 @@ const isPane = (value: unknown): value is ChatPane => chatPanes.includes(value a
 interface SidePanelState {
   panes: ChatPane[];
   active: ChatPane | null;
+  panelOpen: boolean;
   widened: boolean;
   activity: boolean;
   parked: boolean;
@@ -26,6 +27,7 @@ interface SidePanelState {
   close(pane: ChatPane): void;
   select(pane: ChatPane): void;
   hide(): void;
+  togglePanel(): void;
   toggleWidened(): void;
   showActivity(): void;
   toggleActivity(): void;
@@ -37,6 +39,7 @@ interface SidePanelState {
 export const useSidePanel = create<SidePanelState>((set, get) => ({
   panes: [],
   active: null,
+  panelOpen: false,
   widened: false,
   activity: false,
   parked: false,
@@ -44,7 +47,7 @@ export const useSidePanel = create<SidePanelState>((set, get) => ({
     set((state) => ({
       panes: state.panes.includes(pane) ? state.panes : [...state.panes, pane],
       active: pane,
-      activity: false,
+      panelOpen: true,
       parked: false,
     })),
   toggle: (pane) => {
@@ -62,19 +65,26 @@ export const useSidePanel = create<SidePanelState>((set, get) => ({
       return { panes, active, widened: panes.length ? state.widened : false };
     }),
   select: (pane) => set({ active: pane }),
-  hide: () => set({ panes: [], active: null, widened: false, parked: false }),
+  hide: () => set({ panelOpen: false, widened: false, parked: true }),
+  togglePanel: () => {
+    if (sidePanelShown(get())) get().hide();
+    else set({ panelOpen: true, parked: false });
+  },
   toggleWidened: () => set((state) => ({ widened: !state.widened })),
-  showActivity: () =>
-    set((state) => ({ activity: true, parked: state.parked || state.panes.length > 0 })),
+  showActivity: () => set({ activity: true }),
   toggleActivity: () => (get().activity ? get().closeActivity() : get().showActivity()),
   closeActivity: () => set({ activity: false }),
   park: () =>
-    set((state) => ({ activity: false, parked: state.parked || state.panes.length > 0 })),
+    set((state) => ({
+      activity: false,
+      panelOpen: false,
+      parked: state.parked || state.panes.length > 0,
+    })),
   show: (tool) => (tool === "activity" ? get().showActivity() : get().open(tool)),
 }));
 
-export const sidePanelShown = (state: Pick<SidePanelState, "panes" | "parked" | "activity">) =>
-  state.panes.length > 0 && !state.parked && !state.activity;
+export const sidePanelShown = (state: Pick<SidePanelState, "panes" | "panelOpen" | "parked">) =>
+  (state.panelOpen || state.panes.length > 0) && !state.parked;
 
 interface SavedSidePanel {
   panes: ChatPane[];

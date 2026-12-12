@@ -1,7 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 
-import { ChannelDivider } from "@misty/ui";
-
 import { memberPicture } from "@/features/spaces/members/member_pictures";
 import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
 import type { SpaceMessage } from "@/features/spaces/api/dto/entities";
@@ -87,10 +85,6 @@ function messageIdentity(message: SpaceMessage): string {
     isAgentAuthoredMessage(message) ? "agent" : message.sender_kind,
     message.sender_agent_id || message.sender_user_id || message.sender_name,
   ].join(":");
-}
-
-export function ChatDateDivider({ label }: { label: string }) {
-  return <ChannelDivider label={label} />;
 }
 
 export function messageSenderOutline(message: SpaceMessage): string | undefined {

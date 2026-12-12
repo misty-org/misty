@@ -19,7 +19,6 @@ type ToolRun = (request: LocalToolRequest, entry: RunEntry) => Promise<unknown>;
 
 const writes = new Set([
   "browser.navigate",
-  "browser.act",
   "browser.upload",
   "browser.steps",
   "browser.skill",
@@ -68,11 +67,9 @@ const browser = (name: string) => tool(name, runBrowserTool);
 
 export const deviceTools: Record<string, LocalToolHandler> = {
   "browser.request_user_action": tool("browser.request_user_action", requestUserAction),
-  "browser.workspace.visual": browser("browser.workspace.visual"),
   "browser.inspect": browser("browser.inspect"),
   "browser.visual": browser("browser.visual"),
   "browser.navigate": browser("browser.navigate"),
-  "browser.act": browser("browser.act"),
   "browser.upload": browser("browser.upload"),
   "browser.downloads.list": browser("browser.downloads.list"),
   "browser.snapshot": browser("browser.snapshot"),

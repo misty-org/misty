@@ -250,6 +250,65 @@
   font-size: var(--text-meta);
 }
 
-.misty-tiptap-prosemirror img.ProseMirror-selectednode {
+.misty-tiptap-prosemirror .misty-image {
+  position: relative;
+  display: table;
+  max-width: 100%;
+  margin: calc(var(--spacing) * 3) 0;
+}
+.misty-tiptap-prosemirror .misty-image img {
+  display: block;
+}
+.misty-tiptap-prosemirror .misty-image figcaption {
+  margin-top: calc(var(--spacing) * 1.5);
+  color: var(--color-cream-muted);
+  font-size: var(--text-meta);
+  text-align: center;
+}
+.misty-tiptap-prosemirror .misty-image-handle {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  margin: auto 0;
+  right: calc(var(--spacing) * -1);
+  width: calc(var(--spacing) * 1.5);
+  height: calc(var(--spacing) * 10);
+  border-radius: calc(var(--spacing) * 1);
+  background: var(--color-cream-muted);
+  cursor: ew-resize;
+  opacity: 0;
+  transition: opacity 120ms;
+}
+.misty-tiptap-prosemirror[contenteditable="true"] .misty-image:hover .misty-image-handle,
+.misty-tiptap-prosemirror[contenteditable="true"]
+  .misty-image.ProseMirror-selectednode
+  .misty-image-handle {
+  opacity: 1;
+}
+.misty-tiptap-prosemirror .misty-image.ProseMirror-selectednode img {
   outline: var(--hairline) solid var(--color-cream-muted);
+}
+
+.misty-tiptap-prosemirror .misty-doc-comment {
+  border-bottom: 2px solid color-mix(in srgb, var(--color-cream) 32%, transparent);
+  cursor: pointer;
+}
+
+.misty-tiptap-prosemirror .misty-doc-insertion {
+  color: var(--suggestion-color, var(--color-cream-bright));
+  text-decoration: underline;
+  text-decoration-color: var(--suggestion-color, var(--color-cream-muted));
+  text-underline-offset: 0.18em;
+}
+
+.misty-tiptap-prosemirror .misty-doc-deletion {
+  color: color-mix(in srgb, var(--suggestion-color, var(--color-cream-muted)) 70%, transparent);
+  text-decoration: line-through;
+  text-decoration-color: var(--suggestion-color, var(--color-cream-muted));
+}
+
+@media print {
+  .misty-tiptap-prosemirror .misty-doc-deletion {
+    display: none;
+  }
 }

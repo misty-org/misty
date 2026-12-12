@@ -1,0 +1,108 @@
+use serde_json::json;
+
+use super::*;
+use crate::engine::AcpFlavor;
+use crate::modes::MistyMode;
+
+#[test]
+fn a_spec_survives_the_wire_and_opens_the_same_session() {
+    let spec = HostedSpec {
+        engine: EngineKind::Acp(AcpFlavor::Grok),
+        thread: ThreadId::from("thread-1"),
+        folder: PathBuf::from("/chats/thread-1"),
+        extra_dirs: vec![PathBuf::from("/Users/me/site")],
+        binary: PathBuf::from("grok"),
+        env: vec![("PATH".into(), "/usr/bin".into())],
+        resume: Some(NativeSession {
+            session_id: "s1".into(),
+            ..NativeSession::default()
+        }),
+        selection: Selection::new(Some("grok-4".into()), None, None),
+        policy: RuntimePolicy::of(MistyMode::Plan, true),
+        mcp: json!({ "misty": { "type": "http" } }),
+        system: Some("Be brief.".into()),
+        budget_usd: Some(1.5),
+        args: vec!["--deny".into(), "Read(~/.claude/**)".into()],
+        reported_modes: vec![],
+        thread_config: Value::Null,
+        writable: vec![PathBuf::from("/Users/me/site")],
+        observe: vec!["session/update:available_commands_update".into()],
+        caps: Caps {
+            turn_tokens: Some(10),
+            turn_cost_usd: None,
+        },
+        interrupt_timeout_ms: Some(2_000),
+    };
+    let wire = serde_json::to_string(&spec).unwrap();
+    let back: HostedSpec = serde_json::from_str(&wire).unwrap();
+    assert_eq!(back, spec);
+    let open = back.open_session();
+    assert_eq!(
+        open.args,
+        vec![
+            OsString::from("--deny"),
+            OsString::from("Read(~/.claude/**)")
+        ]
+    );
+    assert_eq!(
+        open.env,
+        vec![(OsString::from("PATH"), OsString::from("/usr/bin"))]
+    );
+    assert_eq!(open.policy.mode(), MistyMode::Plan);
+    assert_eq!(back.runner_config().caps.turn_tokens, Some(10));
+    assert_eq!(back.interrupt_timeout(), Some(Duration::from_secs(2)));
+}
+
+#[test]
+fn only_the_frames_asked_for_are_observed() {
+    let wanted = vec![
+        "rate_limit_event".to_owned(),
+        "system/init".to_owned(),
+        "account/rateLimits/updated".to_owned(),
+        "session/update:available_commands_update".to_owned(),
+    ];
+    assert!(observes(&wanted, &json!({ "type": "rate_limit_event" })));
+    assert!(observes(
+        &wanted,
+        &json!({ "type": "system", "subtype": "init" })
+    ));
+    assert!(!observes(
+        &wanted,
+        &json!({ "type": "system", "subtype": "status" })
+    ));
+    assert!(observes(
+        &wanted,
+        &json!({ "method": "account/rateLimits/updated", "params": {} })
+    ));
+    assert!(observes(
+        &wanted,
+        &json!({ "method": "session/update", "params": { "update": { "sessionUpdate": "available_commands_update" } } })
+    ));
+    assert!(!observes(
+        &wanted,
+        &json!({ "method": "session/update", "params": { "update": { "sessionUpdate": "agent_message_chunk" } } })
+    ));
+    assert!(!observes(&[], &json!({ "type": "rate_limit_event" })));
+}
+
+#[test]
+fn skills_are_the_dollar_words_of_the_text() {
+    assert_eq!(
+        skills_wanted("use $deploy, then $lint. not$this $"),
+        vec!["deploy", "lint"]
+    );
+    assert!(skills_wanted("nothing here").is_empty());
+}
+
+#[test]
+fn calls_and_outcomes_travel_as_json() {
+    let call = Call::StopTask { task: "t1".into() };
+    let back: Call = serde_json::from_value(serde_json::to_value(&call).unwrap()).unwrap();
+    assert_eq!(back, call);
+    let queued = SendOutcome::Queue(crate::turn_runner::QueueReason::Declined("why".into()));
+    let back: SendOutcome = serde_json::from_value(serde_json::to_value(&queued).unwrap()).unwrap();
+    assert_eq!(back, queued);
+    let back: StopOutcome =
+        serde_json::from_value(serde_json::to_value(StopOutcome::Unresponsive).unwrap()).unwrap();
+    assert_eq!(back, StopOutcome::Unresponsive);
+}

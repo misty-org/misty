@@ -1,0 +1,18 @@
+[package]
+name = "casual-slide-import"
+version = "0.0.0"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = false
+
+[dependencies]
+casual-slide-geometry = { path = "../casual-slide-geometry" }
+casual-slide-model = { path = "../casual-slide-model" }
+casual-slide-ooxml = { path = "../casual-slide-ooxml" }
+
+[dev-dependencies]
+casual-slide-package = { path = "../casual-slide-package" }
+
+[lints]
+workspace = true

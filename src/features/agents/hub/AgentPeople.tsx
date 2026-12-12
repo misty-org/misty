@@ -242,7 +242,7 @@ function AgentPersonRow({
           engine && held ? (
             <EngineNextStep engine={engine as EngineId} view={view} state={state} size="sm" />
           ) : readiness.kitHeld ? (
-            <GetReadyButton missing={readiness.missing} engine={engine} size="sm" />
+            <GetReadyButton missing={readiness.missing} size="sm" />
           ) : undefined
         }
         menu={

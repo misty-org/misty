@@ -9,7 +9,7 @@ const native = vi.hoisted(() => ({
   invoke: vi.fn(),
 }));
 vi.mock("@/shared/platform/tauri", () => import("@/tests/mocks/tauri_host"));
-vi.mock("@/app/shell/use_app_store", () => ({
+vi.mock("@/shell/use_app_store", () => ({
   useAppStore: { getState: () => ({ setError: vi.fn() }) },
 }));
 vi.mock("@/api/client/session", () => ({ readAPISessionGeneration: () => 1 }));

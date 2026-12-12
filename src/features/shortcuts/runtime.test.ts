@@ -1,4 +1,4 @@
-import "@/app/feature_seams";
+import "@/setup/feature_seams_desktop";
 import { useSettingsStore } from "@/features/settings/preferences/use_settings_store";
 import { useWorkspaceStore } from "@/features/app-windows/tabs/use_workspace_store";
 import { beforeEach, describe, expect, it, vi } from "vitest";

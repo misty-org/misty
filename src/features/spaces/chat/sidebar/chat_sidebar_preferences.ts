@@ -14,3 +14,7 @@ export const useChatSidebarPreferences = createDeviceSetting<Record<string, bool
     return choices;
   },
 });
+
+export function hideChatMembers() {
+  useChatSidebarPreferences.getState().set((current) => ({ ...current, hideMembers: true }));
+}

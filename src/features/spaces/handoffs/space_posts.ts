@@ -53,10 +53,7 @@ export function handoffIsFor(message: SpaceMessage, me: string): boolean {
   return message.content.some((span) => mentions(span, me));
 }
 
-export function incomingHandoffs(
-  messages: readonly SpaceMessage[],
-  me: string,
-): IncomingHandoff[] {
+export function incomingHandoffs(messages: readonly SpaceMessage[], me: string): IncomingHandoff[] {
   return messages
     .filter((message) => handoffIsFor(message, me))
     .map((received) => {

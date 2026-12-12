@@ -45,7 +45,14 @@ export function workspaceSurfaceFromRoute(pathname: string): OpenWorkspaceSurfac
         `${spaceId}:voice:${channelId}`,
       );
     }
-    if (parts[2] === "docs") {
+    if (
+      parts[2] === "docs" ||
+      parts[2] === "slides" ||
+      parts[2] === "sheets" ||
+      parts[2] === "canvas" ||
+      parts[2] === "whiteboard"
+    ) {
+      const kind = parts[2];
       let artifactId = "";
       try {
         artifactId = decodeURIComponent(parts[3] ?? "");
@@ -55,10 +62,18 @@ export function workspaceSurfaceFromRoute(pathname: string): OpenWorkspaceSurfac
       if (!spaceId || !artifactId) return null;
       return request(
         "space",
-        `space:${spaceId}:docs:${artifactId}`,
-        "Document",
+        `space:${spaceId}:${kind}:${artifactId}`,
+        kind === "docs"
+          ? "Document"
+          : kind === "slides"
+            ? "Presentation"
+            : kind === "canvas"
+              ? "Canvas"
+              : kind === "whiteboard"
+                ? "Whiteboard"
+                : "Sheet",
         pathname,
-        `${spaceId}:docs:${artifactId}`,
+        `${spaceId}:${kind}:${artifactId}`,
       );
     }
     const tool = spaceToolFromSection(parts[2]);

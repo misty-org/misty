@@ -17,5 +17,4 @@ export function useEngineReadiness(engine: string) {
   return { view, state: engineSetupState(view) };
 }
 
-export const blocksAgent = (state: EngineSetupState) =>
-  state === "get" || state === "sign-in";
+export const blocksAgent = (state: EngineSetupState) => state === "get" || state === "sign-in";

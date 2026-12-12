@@ -1,6 +1,8 @@
 import { create } from "zustand";
 import type { AiInvocationEvent } from "@/features/agents/runs/invocations/invocation_event_types";
 import { watchAllRunEvents } from "@/features/agents/runs/local-run/local_run_events";
+import type { Item } from "@/features/agents/turns/turn_item_types";
+import { isStep, stepToProgress } from "@/features/agents/turns/turn_items";
 
 export const claimIdleMs = 30 * 60 * 1000;
 const maxClaimedFiles = 5;
@@ -21,6 +23,27 @@ export function writesFile(toolName: string): boolean {
 
 const ended = new Set(["invocation.completed", "invocation.failed", "invocation.canceled"]);
 
+function itemPath(item: Item): string | undefined {
+  if (item.type === "file_change" || item.type === "file_read") return item.path;
+  if (item.type !== "tool") return undefined;
+  const input = (item.input ?? {}) as {
+    file_path?: unknown;
+    notebook_path?: unknown;
+    path?: unknown;
+  };
+  const path = input.file_path ?? input.notebook_path ?? input.path;
+  return typeof path === "string" && path ? path : undefined;
+}
+
+function stepOf(event: AiInvocationEvent): { tool: string; path?: string } | undefined {
+  if (event.type === "tool.started") return { tool: event.toolName, path: event.path };
+  if (event.type !== "engine.items" || event.output.type !== "item_upserted") return undefined;
+  const item = event.output.data;
+  if (!isStep(item) || item.parentId) return undefined;
+  const step = stepToProgress(item);
+  return step ? { tool: step.name, path: itemPath(item) } : undefined;
+}
+
 export function nextRunWork(
   known: RunWork | undefined,
   event: AiInvocationEvent,
@@ -28,11 +51,10 @@ export function nextRunWork(
 ): RunWork | undefined {
   if (ended.has(event.type)) return undefined;
   const work: RunWork = known ? { ...known, at: now } : { tool: "", at: now, writes: {} };
-  if (event.type === "tool.started") {
-    work.tool = event.toolName;
-    if (event.path && writesFile(event.toolName)) {
-      work.writes = { ...work.writes, [event.path]: now };
-    }
+  const step = stepOf(event);
+  if (step) {
+    work.tool = step.tool;
+    if (step.path && writesFile(step.tool)) work.writes = { ...work.writes, [step.path]: now };
   }
   return work;
 }

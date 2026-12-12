@@ -1,35 +1,6 @@
 export type TaskStatus = "backlog" | "todo" | "in_progress" | "in_review" | "done" | "canceled";
 export type TaskPriority = "none" | "low" | "medium" | "high" | "urgent";
 
-export const openStatuses: TaskStatus[] = ["in_progress", "in_review", "todo", "backlog"];
-export const boardStatuses: TaskStatus[] = ["todo", "in_progress", "in_review", "done"];
-export const allStatuses: TaskStatus[] = [
-  "backlog",
-  "todo",
-  "in_progress",
-  "in_review",
-  "done",
-  "canceled",
-];
-export const allPriorities: TaskPriority[] = ["urgent", "high", "medium", "low", "none"];
-
-export const statusNames: Record<TaskStatus, string> = {
-  backlog: "Backlog",
-  todo: "Todo",
-  in_progress: "In progress",
-  in_review: "In review",
-  done: "Done",
-  canceled: "Canceled",
-};
-
-export const priorityNames: Record<TaskPriority, string> = {
-  urgent: "Urgent",
-  high: "High",
-  medium: "Medium",
-  low: "Low",
-  none: "No priority",
-};
-
 export interface SpaceTask {
   id: string;
   space_id: string;

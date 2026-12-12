@@ -142,11 +142,11 @@ describe("a Space's overview", () => {
     await waitFor(() => expect(screen.queryByRole("button", { name: "Save changes" })).toBeNull());
   });
 
-  it("puts the name back on Cancel, and saves nothing when emptied", async () => {
+  it("puts the name back on Discard, and saves nothing when emptied", async () => {
     show();
     const field = screen.getByRole("textbox", { name: "Space name" }) as HTMLInputElement;
     fireEvent.change(field, { target: { value: "Other" } });
-    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    fireEvent.click(screen.getByRole("button", { name: "Discard" }));
     expect(field.value).toBe("Team");
     fireEvent.change(field, { target: { value: "  " } });
     fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
@@ -175,8 +175,8 @@ describe("a Space's overview", () => {
     fireEvent.change(field, { target: { value: "Crew" } });
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
     expect(onClose).not.toHaveBeenCalled();
-    expect(screen.getByText("Save or cancel your changes before leaving.")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.getByText("Save or discard your changes before leaving.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Discard" }));
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
     expect(onClose).toHaveBeenCalled();
   });
@@ -219,7 +219,9 @@ describe("a Space's overview", () => {
   });
 
   it("deletes the Space once its name is typed, then opens Personal", async () => {
-    deleteSpace.mockResolvedValue(undefined);
+    deleteSpace.mockImplementation(async (_spaceId: string, _name: string, deleted?: () => void) =>
+      deleted?.(),
+    );
     show();
     fireEvent.click(screen.getByRole("button", { name: "Delete" }));
     const dialog = await screen.findByRole("dialog", { name: "Delete Team?" });
@@ -228,7 +230,9 @@ describe("a Space's overview", () => {
     fireEvent.change(within(dialog).getByRole("textbox"), { target: { value: "Team" } });
     expect(remove.disabled).toBe(false);
     fireEvent.click(remove);
-    await waitFor(() => expect(deleteSpace).toHaveBeenCalledWith("s1", "Team"));
+    await waitFor(() =>
+      expect(deleteSpace).toHaveBeenCalledWith("s1", "Team", expect.any(Function)),
+    );
     await waitFor(() => expect(screen.getByTestId("where").textContent).toBe("/spaces/home/home"));
   });
 

@@ -101,6 +101,12 @@ export function reloadSpaceConversations(spaceId: string) {
   return refreshSpaceResource(path(spaceId), () => load(spaceId));
 }
 
+export function peekSpaceConversation(spaceId: string, conversationId: string) {
+  return peekSpaceResource<SpaceConversation[]>(path(spaceId))?.find(
+    (item) => item.id === conversationId,
+  );
+}
+
 export function updateSpaceConversations(
   spaceId: string,
   update: (current: SpaceConversation[]) => SpaceConversation[],

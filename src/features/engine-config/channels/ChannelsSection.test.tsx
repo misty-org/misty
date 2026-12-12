@@ -128,7 +128,6 @@ describe("an engine's channels", () => {
     show();
     expect(await screen.findByText("No config folder")).toBeTruthy();
   });
-
 });
 
 describe("editing a channel", () => {

@@ -3,7 +3,7 @@ import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Space, SpaceConversation } from "@/features/spaces/api/dto/entities";
 import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
-import { chatSideColumn, threadsColumn } from "./ChatSideColumn";
+import { chatSideColumn } from "./ChatSideColumn";
 import { useChatSidePanel } from "./chat_side_panel_store";
 import { useSpaceChatAccess } from "./hooks/use_space_chat_access";
 import { loadSpaceMembers } from "./load_space_members";
@@ -30,10 +30,6 @@ vi.mock("./components/ChatPinnedList", () => ({
   ChatPinnedHeader: () => null,
   ChatPinnedList: () => null,
 }));
-vi.mock("./components/ChatThreadsList", () => ({
-  ChatThreadsHeader: () => null,
-  ChatThreadsList: () => null,
-}));
 
 beforeEach(() => {
   navigate.mockReset();
@@ -49,26 +45,16 @@ const space = (id: string, extra: Partial<Space> = {}) =>
 describe("the chat's side panel", () => {
   it("shows one view at a time", () => {
     const panel = useChatSidePanel.getState();
-    panel.openThread("root", undefined, true);
-    expect(useChatSidePanel.getState()).toMatchObject({
-      threadRootId: "root",
-      threadFromList: true,
-    });
+    panel.openThread("root");
+    expect(useChatSidePanel.getState()).toMatchObject({ threadRootId: "root", pinnedOpen: false });
     panel.openPinned();
     expect(useChatSidePanel.getState()).toMatchObject({ pinnedOpen: true, threadRootId: "" });
-    panel.openThreadsList();
-    expect(useChatSidePanel.getState()).toMatchObject({ threadsListOpen: true, pinnedOpen: false });
-    panel.closeThreadsList();
     panel.openThread("r2");
-    expect(useChatSidePanel.getState().threadFromList).toBe(false);
+    expect(useChatSidePanel.getState()).toMatchObject({ threadRootId: "r2", pinnedOpen: false });
     panel.closeThread();
     panel.openPinned();
     panel.closePinned();
-    expect(useChatSidePanel.getState()).toMatchObject({
-      threadRootId: "",
-      threadsListOpen: false,
-      pinnedOpen: false,
-    });
+    expect(useChatSidePanel.getState()).toMatchObject({ threadRootId: "", pinnedOpen: false });
   });
 
   it("picks the column beside the chat", () => {
@@ -89,7 +75,6 @@ describe("the chat's side panel", () => {
     expect(chatSideColumn(base)).toBeNull();
     expect(chatSideColumn({ ...base, membersShown: true })).toBeNull();
     expect(chatSideColumn({ ...base, membersShown: true, space: space("s") })?.id).toBe("members");
-    expect(threadsColumn("s", "c").id).toBe("threads");
   });
 
   it("limits the member list to a restricted channel's people", () => {

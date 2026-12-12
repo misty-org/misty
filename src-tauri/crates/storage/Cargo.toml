@@ -1,0 +1,40 @@
+[package]
+name = "storage"
+version = "0.1.0"
+edition = "2021"
+license = "AGPL-3.0-or-later"
+description = "What Misty remembers: its database and saved secrets"
+publish = false
+
+[lib]
+name = "storage"
+path = "lib.rs"
+
+[dependencies]
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+files = { path = "../files" }
+rusqlite = { version = "0.32", features = ["bundled"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+dirs = "6"
+hex = "0.4"
+libc = "0.2"
+zeroize = "1"
+chacha20poly1305 = "0.10"
+keyring = { version = "3", features = ["apple-native", "windows-native"] }
+aes-gcm = { version = "0.10", features = ["zeroize"] }
+base64 = "0.22"
+hkdf = "0.12"
+rand = "0.10"
+sha2 = "0.10"
+thiserror = "2"
+url = "2"
+uuid = { version = "1", features = ["v4"] }
+
+[dev-dependencies]
+ctor = "0.8"
+tempfile = "3"
+files = { path = "../files", features = ["test-fixtures"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_Security", "Win32_Security_Authorization", "Win32_UI_Shell"] }

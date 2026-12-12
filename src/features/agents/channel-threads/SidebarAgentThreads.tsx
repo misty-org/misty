@@ -15,7 +15,7 @@ import {
   useConfirmDelete,
 } from "@misty/ui";
 import { useUserStore } from "@/features/account/core";
-import type { SpaceConversation } from "@/features/spaces";
+import type { SpaceChannelInfo } from "@/features/agents/spaces-gateway/spaces_gateway";
 import { deleteThread, renameThread, threadTitleOf } from "./thread_actions";
 import { loadChannel, threadPlaceOf, useThreadStore, type ChannelPlace } from "./thread_store";
 import type { AgentThreadRow } from "./thread_types";
@@ -35,14 +35,15 @@ const threadUnread = (thread: AgentThreadRow) => thread.last_seq > thread.read_s
 
 export function useAgentChannelThreads(
   spaceId: string,
-  conversation: SpaceConversation,
+  conversation: SpaceChannelInfo,
 ): ChannelThreadsState {
-  const agentId = conversation.readable ? (conversation.agent_id ?? "") : "";
+  const readable = Boolean(conversation.readable);
+  const agentId = readable ? (conversation.agent_id ?? "") : "";
+  const reachable = readable && Boolean(agentId || conversation.agent_unavailable);
   const projectId = conversation.project_id ?? "";
   const place = useMemo<ChannelPlace | null>(
-    () =>
-      agentId && projectId ? { spaceId, channelId: conversation.id, projectId, agentId } : null,
-    [spaceId, conversation.id, projectId, agentId],
+    () => (reachable ? { spaceId, channelId: conversation.id, projectId, agentId } : null),
+    [reachable, spaceId, conversation.id, projectId, agentId],
   );
   useEffect(() => {
     if (place) void loadChannel(place);
@@ -105,12 +106,14 @@ export function SidebarAgentThreads({
                 nested="face"
                 hover="fill"
                 current={picked}
+                className="text-meta"
                 onClick={() => onOpenThread(thread.id)}
               >
-                <NavRowLabel bright={picked || threadUnread(thread)} className="min-w-0 flex-1">
+                <NavRowLabel bright={picked || threadUnread(thread)} className="min-w-0 text-meta">
                   {titleOf(thread)}
                 </NavRowLabel>
                 {thread.open ? null : <ClosedMark />}
+                <span className="flex-1" />
                 <ThreadRowMark thread={thread} />
               </NavRow>
               {editable ? (
@@ -123,7 +126,7 @@ export function SidebarAgentThreads({
                           label="Rename"
                           onSelect={() => setRenaming(thread)}
                         />
-                        {!thread.open && thread.maker_user_id === me ? (
+                        {!thread.open && thread.maker_user_id === me && place.projectId ? (
                           <MenuItem
                             icon={Users}
                             label="Members…"

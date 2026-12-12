@@ -105,7 +105,9 @@ beforeEach(() => {
   vi.mocked(spaceAgentsAPI.list).mockResolvedValue({
     agents: [{ agent_id: "ag1", agent_name: "Scout" }],
   } as never);
-  vi.mocked(tasksAPI.projects).mockResolvedValue({ projects: [{ id: "p1", name: "Website" }] } as never);
+  vi.mocked(tasksAPI.projects).mockResolvedValue({
+    projects: [{ id: "p1", name: "Website" }],
+  } as never);
   api.versions.mockResolvedValue([]);
   api.content.mockResolvedValue(new Blob(["text"]));
   api.download.mockResolvedValue(undefined);
@@ -119,11 +121,17 @@ afterEach(() => {
   resetSpaceArtifacts();
 });
 
+const openMenu = async (name: string) => {
+  const [more] = await screen.findAllByRole("button", { name: `Actions for ${name}` });
+  fireEvent.pointerDown(more!, { button: 0, pointerType: "mouse" });
+  return screen.findByRole("menu");
+};
+
 describe("ArtifactsPage", () => {
-  it("says when the Space has no artifacts yet", async () => {
+  it("says when the Space has nothing in its library yet", async () => {
     api.list.mockResolvedValue([]);
     show();
-    expect(await screen.findByText("Make your first artifact")).toBeTruthy();
+    expect(await screen.findByText("Nothing in your library yet")).toBeTruthy();
     expect(api.list).toHaveBeenCalledWith("s1");
   });
 
@@ -133,7 +141,7 @@ describe("ArtifactsPage", () => {
     expect(await screen.findByText("Server down")).toBeTruthy();
     api.list.mockResolvedValueOnce([]);
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
-    expect(await screen.findByText("Make your first artifact")).toBeTruthy();
+    expect(await screen.findByText("Nothing in your library yet")).toBeTruthy();
   });
 
   it("lists the artifacts and narrows them by search", async () => {
@@ -142,22 +150,24 @@ describe("ArtifactsPage", () => {
       artifact("budget", { size: 500 }),
     ]);
     show();
-    expect(await screen.findByText("plan.txt")).toBeTruthy();
-    expect(screen.getByText("budget.txt")).toBeTruthy();
-    fireEvent.change(screen.getByLabelText("Search artifacts"), {
+    expect((await screen.findAllByText("plan.txt")).length).toBeGreaterThan(0);
+    expect(screen.getAllByText("budget.txt").length).toBeGreaterThan(0);
+    fireEvent.change(screen.getByLabelText("Search the library"), {
       target: { value: "BUD" },
     });
     await waitFor(() => expect(screen.queryByText("plan.txt")).toBeNull());
-    expect(screen.getByText("budget.txt")).toBeTruthy();
-    fireEvent.change(screen.getByLabelText("Search artifacts"), {
+    expect(screen.getAllByText("budget.txt").length).toBeGreaterThan(0);
+    fireEvent.change(screen.getByLabelText("Search the library"), {
       target: { value: "nothing like it" },
     });
-    expect(await screen.findByText("No artifacts match")).toBeTruthy();
+    expect(await screen.findByText("No items match")).toBeTruthy();
   });
 
-  it("opens the artifact the address asks for, with its versions", async () => {
+  it("shows a picked artifact's details, with its versions", async () => {
     api.list.mockResolvedValue([artifact("plan")]);
-    show("/spaces/s1/artifacts?artifact=plan");
+    show();
+    const [item] = await screen.findAllByText("plan.txt");
+    fireEvent.click(item!, { detail: 1 });
     expect(await screen.findByLabelText("Details of plan.txt")).toBeTruthy();
     await waitFor(() => expect(api.versions).toHaveBeenCalledWith("s1", "plan"));
   });
@@ -166,9 +176,7 @@ describe("ArtifactsPage", () => {
     api.list.mockResolvedValue([artifact("plan")]);
     api.remove.mockResolvedValue(undefined);
     show();
-    const more = await screen.findByRole("button", { name: "Actions for plan.txt" });
-    fireEvent.pointerDown(more, { button: 0, pointerType: "mouse" });
-    const menu = await screen.findByRole("menu");
+    const menu = await openMenu("plan.txt");
     fireEvent.click(within(menu).getByRole("menuitem", { name: "Delete" }));
     const dialog = await screen.findByRole("alertdialog");
     fireEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
@@ -180,9 +188,7 @@ describe("ArtifactsPage", () => {
   it("doesn't offer to delete someone else's artifact to a plain member", async () => {
     api.list.mockResolvedValue([artifact("theirs", { created_by: "u2" })]);
     show();
-    const more = await screen.findByRole("button", { name: "Actions for theirs.txt" });
-    fireEvent.pointerDown(more, { button: 0, pointerType: "mouse" });
-    const menu = await screen.findByRole("menu");
+    const menu = await openMenu("theirs.txt");
     expect(within(menu).queryByRole("menuitem", { name: "Delete" })).toBeNull();
     fireEvent.click(within(menu).getByRole("menuitem", { name: "Download" }));
     expect(api.download).toHaveBeenCalledWith("s1", expect.objectContaining({ id: "theirs" }));
@@ -192,24 +198,20 @@ describe("ArtifactsPage", () => {
     api.list.mockResolvedValue([artifact("plan")]);
     api.rename.mockResolvedValue(artifact("plan", { name: "final.txt" }));
     show();
-    const more = await screen.findByRole("button", { name: "Actions for plan.txt" });
-    fireEvent.pointerDown(more, { button: 0, pointerType: "mouse" });
-    fireEvent.click(within(await screen.findByRole("menu")).getByRole("menuitem", { name: "Rename" }));
+    const menu = await openMenu("plan.txt");
+    fireEvent.click(within(menu).getByRole("menuitem", { name: "Rename" }));
     const field = await screen.findByDisplayValue("plan.txt");
     fireEvent.change(field, { target: { value: "final.txt" } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(api.rename).toHaveBeenCalledWith("s1", "plan", "final.txt"));
-    expect(await screen.findByText("final.txt")).toBeTruthy();
+    expect((await screen.findAllByText("final.txt")).length).toBeGreaterThan(0);
   });
 
-  it("opens an artifact's details from its menu and shows new ones as they arrive", async () => {
+  it("shows new artifacts as they arrive", async () => {
     api.list.mockResolvedValue([artifact("plan")]);
     show();
-    const more = await screen.findByRole("button", { name: "Actions for plan.txt" });
-    fireEvent.pointerDown(more, { button: 0, pointerType: "mouse" });
-    fireEvent.click(within(await screen.findByRole("menu")).getByRole("menuitem", { name: "Details" }));
-    expect(await screen.findByLabelText("Details of plan.txt")).toBeTruthy();
+    await screen.findAllByText("plan.txt");
     announceArtifact(artifact("fresh", { updated_at: "2026-11-09T00:00:00Z" }));
-    expect(await screen.findByText("fresh.txt")).toBeTruthy();
+    expect((await screen.findAllByText("fresh.txt")).length).toBeGreaterThan(0);
   });
 });

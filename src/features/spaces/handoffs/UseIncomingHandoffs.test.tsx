@@ -62,6 +62,9 @@ import { markHandoffHandled, useHandledHandoffs } from "./handled_handoffs";
 import { SpacePostCard } from "./SpacePostCard";
 import { handoffBody, readSpacePost } from "./space_posts";
 import { useIncomingHandoffs } from "./use_incoming_handoffs";
+import { agentRequests } from "@/features/spaces/chat/chat_agent_ports";
+
+agentRequests.provide(draftRequestForAgent);
 
 let next = 0;
 
@@ -188,7 +191,7 @@ function card(text: string, more: Partial<SpaceMessage> = {}, forMe = true) {
 
 describe("SpacePostCard", () => {
   it("shows what someone is working on", () => {
-    card("Working on: the   login page");
+    card("Working on: the   login page", {}, false);
     expect(screen.getByText("Working on")).toBeTruthy();
     expect(screen.getByText("the login page")).toBeTruthy();
   });

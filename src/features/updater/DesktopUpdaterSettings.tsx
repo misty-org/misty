@@ -2,7 +2,7 @@ import { getVersion } from "@tauri-apps/api/app";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
-import { routes } from "@/app/shell/routes";
+import { routes } from "@/shell/routes";
 import { DesktopSettingsRow } from "@/features/settings/desktop";
 import { SystemErrorNotice } from "@/shared/platform/system_errors";
 import { hasTauriInternals } from "@/shared/platform/tauri";

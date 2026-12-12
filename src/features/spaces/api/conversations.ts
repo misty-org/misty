@@ -1,4 +1,6 @@
 import type {
+  ChannelAudience,
+  ChannelOverwrite,
   ChannelKind,
   SpaceChannelCategory,
   SpaceConversation,
@@ -19,17 +21,30 @@ export function createSpaceConversationsAPI(request: SpaceRequest) {
     createConversation: (
       spaceId: string,
       title: string,
-      options: { kind?: ChannelKind; agentId?: string; categoryId?: string | null } = {},
+      options: {
+        kind?: ChannelKind;
+        audience?: ChannelAudience;
+        agentId?: string;
+        categoryId?: string | null;
+        userId?: string;
+      } = {},
     ) =>
       request<SpaceConversation>(`/spaces/${encodeURIComponent(spaceId)}/conversations`, {
         method: "POST",
-        body: JSON.stringify({
-          title,
-          kind: options.kind ?? "text",
-          ...(options.kind === "agent" && options.agentId ? { agent_id: options.agentId } : {}),
-          ...(options.categoryId ? { category_id: options.categoryId } : {}),
-        }),
+        body: JSON.stringify(conversationBody(title, options)),
       }),
+    hideConversation: (spaceId: string, conversationId: string) =>
+      request(
+        `/spaces/${encodeURIComponent(spaceId)}/conversations/${encodeURIComponent(conversationId)}/hide`,
+        { method: "POST" },
+      ),
+    shareWithSpace: (spaceId: string, conversationId: string, overwrites?: ChannelOverwrite[]) =>
+      request<SpaceConversation>(
+        `/spaces/${encodeURIComponent(spaceId)}/conversations/${encodeURIComponent(conversationId)}/multi`,
+        overwrites?.length
+          ? { method: "POST", body: JSON.stringify({ overwrites }) }
+          : { method: "POST" },
+      ),
     placeConversation: (
       spaceId: string,
       conversationId: string,
@@ -134,6 +149,30 @@ export function createSpaceConversationsAPI(request: SpaceRequest) {
       request(messagePath(spaceId, conversationId, messageId), { method: "DELETE" }),
     addConversationMessageReaction: reactionRequest(request, "PUT"),
     removeConversationMessageReaction: reactionRequest(request, "DELETE"),
+  };
+}
+
+function conversationBody(
+  title: string,
+  options: {
+    kind?: ChannelKind;
+    audience?: ChannelAudience;
+    agentId?: string;
+    categoryId?: string | null;
+    userId?: string;
+  },
+) {
+  const audience = options.audience ?? "space";
+  const category = options.categoryId ? { category_id: options.categoryId } : {};
+  if (audience === "direct")
+    return { kind: "text", audience, user_id: options.userId ?? "", ...category };
+  const kind = audience === "single" ? "agent" : (options.kind ?? "text");
+  return {
+    title,
+    kind,
+    ...(audience === "space" ? {} : { audience }),
+    ...(kind === "agent" && options.agentId ? { agent_id: options.agentId } : {}),
+    ...category,
   };
 }
 

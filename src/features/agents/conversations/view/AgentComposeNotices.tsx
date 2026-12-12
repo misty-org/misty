@@ -1,5 +1,4 @@
 import { Reply, X } from "lucide-react";
-import type { GlobalAiConversation } from "@/features/agents/conversations/state/conversation_types";
 import { needsDefaultEngine, openEngineSettings } from "@/features/agents/engines/engine_needed";
 import { IconButton, Surface, Text } from "@misty/ui";
 import { ErrorNotice } from "@/features/agents/conversations/ErrorNotice";
@@ -53,13 +52,3 @@ export function AgentReplyTarget({
     </Surface>
   );
 }
-
-export const conversationInvocationIds = (
-  conversation: GlobalAiConversation | undefined,
-  starting: string | undefined,
-) => [
-  ...(conversation?.messages.flatMap((message) =>
-    message.invocationId ? [message.invocationId] : [],
-  ) ?? []),
-  ...(starting ? [starting] : []),
-];

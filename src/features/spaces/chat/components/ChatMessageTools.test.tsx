@@ -181,10 +181,19 @@ describe("a message's tools", () => {
   });
 
   it("offers only reading tools to someone who can't write", () => {
-    list({ canWrite: false });
+    list({ canWrite: false, messages: [message("m1"), message("m2", { reply_count: 2 })] });
     const row = rowOf("text of m1");
     expect(within(row).queryByRole("button", { name: "Reply" })).toBeNull();
-    expect(within(row).getByRole("button", { name: "Create thread" })).toBeTruthy();
+    expect(within(row).queryByRole("button", { name: "Create thread" })).toBeNull();
+    expect(within(rowOf("text of m2")).getByRole("button", { name: "Open thread" })).toBeTruthy();
+  });
+
+  it("follows the channel's own permissions for reactions and threads", () => {
+    list({ canWrite: true, canReact: false, canCreateThreads: false });
+    const row = rowOf("text of m1");
+    expect(within(row).getByRole("button", { name: "Reply" })).toBeTruthy();
+    expect(within(row).queryByRole("button", { name: "Add reaction" })).toBeNull();
+    expect(within(row).queryByRole("button", { name: "Create thread" })).toBeNull();
   });
 
   it("opens the thread from its replies count", () => {

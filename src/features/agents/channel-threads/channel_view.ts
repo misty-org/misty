@@ -1,12 +1,9 @@
 import { create } from "zustand";
-import {
-  sidePanelShown,
-  useSidePanel,
-} from "@/features/agents/context-panel/side_panel_store";
+import { sidePanelShown, useSidePanel } from "@/features/agents/context-panel/side_panel_store";
 import { loadOlder, useThreadStore } from "./thread_store";
 import type { ThreadPlace } from "./thread_types";
 
-export type ChannelView = "threads" | "pinned" | "members" | "search";
+export type ChannelView = "pinned" | "members" | "search";
 
 interface ChannelViewState {
   channelId: string;
@@ -71,7 +68,9 @@ useSidePanel.subscribe((state, previous) => {
 });
 
 const nextFrame = () =>
-  new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+  new Promise<void>((resolve) =>
+    requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+  );
 
 function messageElement(nonce: string) {
   return document.querySelector<HTMLElement>(`[data-message-id="${CSS.escape(nonce)}"]`);

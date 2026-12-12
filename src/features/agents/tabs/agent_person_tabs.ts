@@ -72,11 +72,3 @@ export function openPersonTab(scopeId: string, url: string) {
   updateBrowserTab(scopeId, { url });
   return wakeAgentTab(scopeId);
 }
-
-export function openInChatBrowser(conversationId: string, url: string): Promise<boolean> {
-  if (!isBrowserOpen(useAgentBrowser.getState().chats[conversationId]))
-    toggleChatBrowser(conversationId);
-  const chat = useAgentBrowser.getState().chats[conversationId];
-  const view = chat?.views.find((item) => item.id === chat.shownView) ?? chat?.views[0];
-  return view ? navigateShownTab(view.shownScope, url) : Promise.resolve(false);
-}

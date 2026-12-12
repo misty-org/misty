@@ -1,34 +1,24 @@
-import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
+import { Users } from "lucide-react";
 import {
+  EmptyState,
   ErrorState,
-  MemberAgentRow,
-  MemberAgents,
   MemberGroupHeading,
   MemberList,
+  MemberListHeader,
   MemberRow,
   type MemberPresence,
 } from "@misty/ui";
-import { openAgentThread, useMistyStore, useAgentsNow } from "@/features/agents";
-import { requestOpenRoute } from "@/shared/lib/open_route";
-import { useNow } from "@/shared/hooks/use_now";
 import { avatarOutline } from "@/shared/lib/avatar_decoration";
 import type { Space, SpaceMember, SpaceRoleDef } from "@/features/spaces/api/dto/entities";
 import { MemberRolesMenu } from "@/features/spaces/roles/MemberRolesMenu";
 import { loadSpaceMembers } from "@/features/spaces/chat/load_space_members";
 import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
-import {
-  doingLabel,
-  memberAgentsIn,
-  useMemberAgents,
-  type MemberAgentStatus,
-} from "@/features/spaces/list/member_agents";
-import { spaceAgentStatuses } from "@/features/spaces/list/SpaceAgentsBroadcast";
 import { memberColor, memberRoles, useSpaceRoles } from "@/features/spaces/roles/use_space_roles";
 import { useMemberPicture } from "@/features/spaces/members/member_pictures";
+import { usePersonOpener } from "@/features/spaces/members/person_opener";
 import { useAccountPresence } from "@/shared/lib/account_presence";
-import { useVoicePresence } from "@/features/spaces/list/voice_presence";
-import { useSpaceConversations } from "@/features/spaces/chat/sidebar/use_space_conversations";
-import { ChatAgentAvatar, ChatAvatar } from "./ChatAvatar";
+import { ChatAvatar } from "./ChatAvatar";
 
 interface Row {
   key: string;
@@ -36,12 +26,6 @@ interface Row {
   presence: MemberPresence;
   line: string;
   member: SpaceMember;
-  agents: MemberAgentStatus[];
-}
-
-function agentLine(agent: MemberAgentStatus) {
-  const file = agent.files?.[0]?.split("/").pop();
-  return file ? `Editing ${file}` : doingLabel(agent.doing, agent.state);
 }
 
 function topHoisted(member: SpaceMember, roles: SpaceRoleDef[] | undefined) {
@@ -53,13 +37,13 @@ export function ChatMemberList(props: {
   spaceId: string;
   currentUserId?: string;
   visibleTo?: (member: SpaceMember) => boolean;
-  lead?: ReactNode;
 }) {
   const { spaceId } = props;
-  const now = useNow();
   const people = useSpacesStore((state) => state.membersBySpace[spaceId]);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchValue, setSearchValue] = useState("");
   useEffect(() => {
     if (people) return;
     let active = true;
@@ -71,59 +55,42 @@ export function ChatMemberList(props: {
       active = false;
     };
   }, [people, spaceId, attempt]);
+
   const viewers = useSpacesStore((state) => state.presenceBySpace[spaceId]);
   const accounts = useAccountPresence((state) => state.byUser);
-  const voice = useVoicePresence((state) => state.bySpace[spaceId]);
-  const inVoice = Object.values(voice ?? {}).some((people) => people.length > 0);
-  const { conversations } = useSpaceConversations(inVoice ? spaceId : "");
-  const heard = useMemberAgents((state) => state.bySpace[spaceId]);
+  const customStatuses = useAccountPresence((state) => state.customByUser);
+  const myCustom = useAccountPresence((state) => state.myCustom);
   const roles = useSpaceRoles(spaceId);
-  const { agents } = useAgentsNow();
-  const agentChats = useMistyStore((state) => state.conversations);
-  const mine = useMemo(
-    () => spaceAgentStatuses(agents, spaceId, agentChats),
-    [agents, spaceId, agentChats],
+
+  const visibleTo = props.visibleTo;
+  const visiblePeople = useMemo(
+    () => (people ?? []).filter((member) => !visibleTo || visibleTo(member)),
+    [people, visibleTo],
   );
+
+  const query = searchValue.trim().toLowerCase();
+
   const groups = useMemo(() => {
     const here = new Set((viewers ?? []).map((viewer) => viewer.user_id));
     if (props.currentUserId) here.add(props.currentUserId);
-    const activity = new Map<string, string>();
-    for (const [channelId, people] of Object.entries(voice ?? {})) {
-      const channel = conversations.find((conversation) => conversation.id === channelId);
-      for (const userId of people) if (channel) activity.set(userId, `In ${channel.title}`);
-    }
-    for (const viewer of viewers ?? []) {
-      if (activity.has(viewer.user_id)) continue;
-    }
-    const atWork = new Map<string, MemberAgentStatus[]>();
-    const keep = (userId: string, agent: MemberAgentStatus) => {
-      if (agent.state === "resting") return;
-      const known = atWork.get(userId) ?? [];
-      if (known.some((item) => item.id === agent.id)) return;
-      atWork.set(userId, [...known, agent]);
-    };
-    if (props.currentUserId) for (const agent of mine) keep(props.currentUserId, agent);
-    for (const { userId, agent } of memberAgentsIn(
-      { bySpace: { [spaceId]: heard ?? {} } },
-      spaceId,
-      now,
-    ))
-      keep(userId, agent);
-    const rows: Row[] = (people ?? [])
-      .filter((member) => !props.visibleTo || props.visibleTo(member))
+    const rows: Row[] = visiblePeople
+      .filter((member) => !query || member.name.toLowerCase().includes(query))
       .map((member) => {
+        const isMe = member.user_id === props.currentUserId;
         const account = accounts[member.user_id];
         const presence: MemberPresence = account
           ? account
           : here.has(member.user_id)
             ? "online"
             : "offline";
-        const line = presence === "offline" ? "" : (activity.get(member.user_id) ?? "");
-        const key = member.user_id;
-        const agents = atWork.get(member.user_id) ?? [];
-        return { key, name: member.name, member, presence, line, agents };
+        const custom = isMe
+          ? myCustom || customStatuses[member.user_id] || ""
+          : customStatuses[member.user_id] || "";
+        const line = presence === "offline" ? "" : custom;
+        return { key: member.user_id, name: member.name, member, presence, line };
       })
       .sort((left, right) => left.name.localeCompare(right.name));
+
     const out: { title: string; rows: Row[] }[] = [];
     const take = (
       title: string,
@@ -144,11 +111,30 @@ export function ChatMemberList(props: {
     rest = take("Online", (item) => item.presence !== "offline", rest);
     take("Offline", () => true, rest);
     return out;
-  }, [heard, people, mine, now, props, roles, spaceId, viewers, accounts, voice, conversations]);
+  }, [
+    visiblePeople,
+    query,
+    viewers,
+    props.currentUserId,
+    accounts,
+    customStatuses,
+    myCustom,
+    roles,
+  ]);
+
+  const header = (
+    <MemberListHeader
+      count={people ? visiblePeople.length : undefined}
+      searchOpen={searchOpen}
+      searchValue={searchValue}
+      onSearchOpenChange={setSearchOpen}
+      onSearchChange={setSearchValue}
+    />
+  );
 
   if (!people && failed)
     return (
-      <MemberList label="Members">
+      <MemberList label="Members" header={header}>
         <ErrorState
           inline
           title="Members couldn’t load"
@@ -160,15 +146,18 @@ export function ChatMemberList(props: {
         />
       </MemberList>
     );
+
   return (
-    <MemberList label="Members" loading={!people}>
-      {props.lead}
-      {groups.map((group) => (
-        <Fragment key={group.title}>
-          <MemberGroupHeading title={group.title} count={group.rows.length} />
-          {group.rows.map((item) => (
-            <Fragment key={item.key}>
+    <MemberList label="Members" header={header} loading={!people}>
+      {people && query && !groups.length ? (
+        <EmptyState icon={Users} title="No matching members" />
+      ) : (
+        groups.map((group) => (
+          <Fragment key={group.title}>
+            <MemberGroupHeading title={group.title} count={group.rows.length} />
+            {group.rows.map((item) => (
               <MemberItem
+                key={item.key}
                 space={props.space}
                 member={item.member}
                 presence={item.presence}
@@ -176,24 +165,10 @@ export function ChatMemberList(props: {
                 color={memberColor(item.member, roles)}
                 isMe={item.member.user_id === props.currentUserId}
               />
-              <MemberAgents>
-                {item.agents.map((agent) => (
-                  <MemberAgentRow
-                    key={agent.id}
-                    face={<ChatAgentAvatar agentId={agent.id} name={agent.name} size="xs" />}
-                    name={agent.name}
-                    state={agent.state === "needs-you" ? "waiting" : "working"}
-                    doing={agentLine(agent) || undefined}
-                    onOpen={() =>
-                      openAgentThread(agent.id, undefined, (route) => requestOpenRoute(route))
-                    }
-                  />
-                ))}
-              </MemberAgents>
-            </Fragment>
-          ))}
-        </Fragment>
-      ))}
+            ))}
+          </Fragment>
+        ))
+      )}
     </MemberList>
   );
 }
@@ -207,6 +182,8 @@ function MemberItem(props: {
   isMe: boolean;
 }) {
   const picture = useMemberPicture(props.member.user_id, props.member.avatar_version);
+  const openPerson = usePersonOpener();
+  const member = props.member;
   return (
     <MemberRolesMenu space={props.space} member={props.member}>
       <MemberRow
@@ -215,14 +192,16 @@ function MemberItem(props: {
             id={props.member.user_id}
             name={props.member.name}
             src={picture ?? undefined}
-            size="default"
+            size="sm"
             outline={avatarOutline(props.member.avatar_decoration)}
           />
         }
+        faceSize="sm"
         name={props.member.name}
         color={props.color}
         presence={props.presence === "offline" && props.isMe ? "online" : props.presence}
         line={props.line || undefined}
+        onOpen={openPerson ? () => openPerson(member) : undefined}
       />
     </MemberRolesMenu>
   );

@@ -124,3 +124,21 @@ it("drops another account's state and answers", async () => {
   expect(await answering).toBeUndefined();
   expect(useCollaborationStore.getState().byConversation).toEqual({});
 });
+
+it("reads a mode saved under an older name as the mode it now has", async () => {
+  api.get.mockResolvedValueOnce(loaded({ permissionMode: "auto" }));
+  await useCollaborationStore.getState().load("old-auto");
+  expect(useCollaborationStore.getState().byConversation["old-auto"]?.permissionMode).toBe(
+    "accept-edits",
+  );
+  api.get.mockResolvedValueOnce(loaded({ permissionMode: "bypass" }));
+  await useCollaborationStore.getState().load("old-bypass");
+  expect(useCollaborationStore.getState().byConversation["old-bypass"]?.permissionMode).toBe(
+    "full-access",
+  );
+  api.get.mockResolvedValueOnce(loaded({ permissionMode: "acceptEdits" }));
+  await useCollaborationStore.getState().load("native");
+  expect(useCollaborationStore.getState().byConversation.native?.permissionMode).toBe(
+    "acceptEdits",
+  );
+});

@@ -17,7 +17,11 @@ import { ENGINE_NAMES, type EngineId } from "@/features/engine-config/channels";
 import { GetReadyButton, useAgentReadiness } from "@/features/agents/kit/AgentReadiness";
 import { EngineNextStep } from "@/features/agents/engines/EngineNextStep";
 import { chooseEngineMode, type usePermissionMode } from "@/features/agents/plans/permission_mode";
-import { resolveEngineMode, useEngineModes } from "@/features/agents/engines/engine_modes";
+import {
+  modeFromCommand,
+  resolveEngineMode,
+  useEngineModes,
+} from "@/features/agents/engines/engine_modes";
 import type { useCollaborationComposer } from "@/features/agents/plans/use_collaboration_composer";
 import { mistyEngine } from "@/features/agents/engines/engines_api";
 import {
@@ -82,7 +86,7 @@ export function AgentConversationComposer({
   send: () => void;
   reportError: (message: string) => void;
   status?: ReactNode;
-  onStop: () => void;
+  onStop?: () => void;
   placeholder?: string;
 }) {
   const draft = useMistyWhileShown((state) => state.query);
@@ -119,7 +123,20 @@ export function AgentConversationComposer({
   const disabled = !agent?.enabled || !accountId;
   const sendable = !disabled && !held;
   const sendIfReady = () => {
-    if (sendable) send();
+    if (!sendable) return;
+    const picked = modeFromCommand(draft, modes, mode);
+    if (picked === undefined) {
+      send();
+      return;
+    }
+    setDraft("");
+    if (picked) void chooseEngineMode(conversationId, picked);
+    else
+      reportError(
+        `${engineName || agent?.name || "This engine"} has no mode by that name. Pick one of ${modes
+          .map((item) => item.label)
+          .join(", ")}.`,
+      );
   };
   const browserAttached = useBrowserAttached(conversationId);
   const attachBrowser = (attached: boolean) =>
@@ -154,7 +171,7 @@ export function AgentConversationComposer({
   ].filter((item): item is ActionBarItem => Boolean(item));
 
   const stop =
-    working && !draft.trim() && !attachments.attachments.length ? (
+    working && onStop && !draft.trim() && !attachments.attachments.length ? (
       <MessageComposerAction label="Stop response" onClick={onStop}>
         <Square fill="currentColor" />
       </MessageComposerAction>
@@ -188,7 +205,7 @@ export function AgentConversationComposer({
             <>
               <ComposerStatusRow
                 icon={Download}
-                actions={<GetReadyButton missing={readiness.missing} engine={readiness.engine} />}
+                actions={<GetReadyButton missing={readiness.missing} />}
               >
                 {readiness.kitLine}
               </ComposerStatusRow>

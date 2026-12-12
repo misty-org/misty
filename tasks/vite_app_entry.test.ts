@@ -8,10 +8,10 @@ import { execFileSync } from "node:child_process";
 
 test("retired application targets are rejected by Vite", async () => {
   const configFile = join(import.meta.dirname, "../.config/vite.config.ts");
-  for (const mode of ["web", "mobile", "ios", "android"]) {
+  for (const mode of ["web", "ios", "android"]) {
     await assert.rejects(
       resolveConfig({ configFile, mode, logLevel: "silent" }, "build"),
-      /Misty only supports the desktop app target/,
+      /Misty only supports the desktop or mobile app target/,
     );
   }
 });

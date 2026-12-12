@@ -20,6 +20,7 @@ const secondFactorMessages: Record<string, string> = {
   wrong_code: "That code didn't work. Check it and try again.",
   second_factor_expired: "That took too long. Sign in again.",
   second_factor_on: "Two-factor is already on.",
+  second_factor_off: "Two-factor is off.",
 };
 export function isAccountUnauthorizedError(error: unknown): boolean {
   return error instanceof AccountAPIError && error.status === 401;

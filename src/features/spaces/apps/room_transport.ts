@@ -21,7 +21,7 @@ export type RoomTransport = Transport & { request: RequestTransport };
 function roomToken(apiBase: string): TokenSource {
   return async (options) => {
     try {
-      return await invoke<string>("auth_room_token", { apiBase, fresh: options?.fresh === true });
+      return await invoke<string>("auth_room_ticket", { apiBase, fresh: options?.fresh === true });
     } catch (error) {
       if (String(error) === SIGNED_OUT)
         throw new MistyError("permission_denied", "Sign in to Misty again to open this room.");

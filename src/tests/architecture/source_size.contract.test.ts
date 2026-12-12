@@ -17,7 +17,7 @@ const baseline = JSON.parse(
 
 describe("source-size architecture contract", () => {
   const measured = new Map(
-    [...walk("src", extensions), ...walkAppCrate("src-tauri/features", extensions)].map((path) => [
+    [...walk("src", extensions), ...walkAppCrate("src-tauri/src", extensions)].map((path) => [
       repositoryPath(path),
       lineCount(path),
     ]),

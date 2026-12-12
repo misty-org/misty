@@ -1,9 +1,12 @@
 import type { SpaceMessage } from "@/features/spaces/api/dto/entities";
-import { useAiSurfaceAdapter, type AiArtifact, type AiSurfaceAdapter } from "@/features/agents";
+import type { AiArtifact, AiSurfaceAdapter } from "@/features/agents";
+import { chatAiSurface } from "@/features/spaces/chat/chat_agent_ports";
 import type { SpaceChatDraft } from "@/features/spaces/chat/composer/use_space_chat_draft";
 import { useMemo } from "react";
 import { spaceChatConversationPath, spaceChatPath } from "@/features/spaces/chat/chat_route";
 import { spaceChatSuggestedActions } from "@/features/spaces/chat/space_chat_ai_actions";
+
+function useNoSurface(_adapter: AiSurfaceAdapter | null) {}
 
 export function useSpaceChatAiAdapter(options: {
   spaceId: string;
@@ -86,5 +89,6 @@ export function useSpaceChatAiAdapter(options: {
     setDraftText,
     spaceId,
   ]);
-  useAiSurfaceAdapter(aiAdapter);
+  const useSurface = chatAiSurface.maybe() ?? useNoSurface;
+  useSurface(aiAdapter);
 }

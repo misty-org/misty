@@ -1,5 +1,4 @@
 import type { AiInvocationDeviceContext } from "@/features/agents/runs/invocations/invocation_types";
-import { invoke } from "@/native/invoke";
 import type { RunDeviceContext, RunEntry } from "./run_contexts";
 import { asContext, change } from "./run_contexts";
 
@@ -44,25 +43,6 @@ export function openedTabs(
   return out;
 }
 
-function crateContexts(entry: RunEntry) {
-  return entry.contexts.map((context) => ({
-    device_id: context.deviceId,
-    kind: context.kind,
-    opaque_ref: context.opaqueRef,
-    display_name: context.displayName,
-    capabilities: context.capabilities,
-    metadata: context.metadata,
-  }));
-}
-
-async function tellRun(entry: RunEntry | null) {
-  if (!entry) return;
-  await invoke("agent_run_contexts", {
-    runId: entry.runId,
-    contexts: crateContexts(entry),
-  }).catch(() => undefined);
-}
-
 export async function joinRunTabs(
   runId: string,
   tabs: AiInvocationDeviceContext[],
@@ -83,7 +63,6 @@ export async function joinRunTabs(
     joined = { ...entry, contexts: [...entry.contexts, ...added], updatedAt: now };
     runs[runId] = joined;
   });
-  await tellRun(joined);
   return joined;
 }
 
@@ -118,23 +97,19 @@ export async function adoptChatTab(entry: RunEntry, scopeId: string): Promise<Ru
       return;
     }
   });
-  await tellRun(joined);
   return joined;
 }
 
 export async function leaveRunTab(runId: string, opaqueRef: string) {
-  let left: RunEntry | null = null;
   await change((runs) => {
     const entry = runs[runId];
     if (!entry) return;
-    left = {
+    runs[runId] = {
       ...entry,
       contexts: entry.contexts.filter((item) => item.opaqueRef !== opaqueRef),
       updatedAt: Date.now(),
     };
-    runs[runId] = left;
   });
-  await tellRun(left);
 }
 
 const locks = new Map<string, Promise<unknown>>();
@@ -169,16 +144,6 @@ export function browserScopeAllowed(entry: RunEntry, scopeId: string): boolean {
   return false;
 }
 
-export function browserToolSurface(entry: RunEntry, scopeId: string) {
-  let surface: "browser" | "workspace" | "desktop" = "browser";
-  for (const item of entry.contexts) {
-    if (item.opaqueRef === scopeId && item.metadata.workspace_control === true) {
-      surface = item.metadata.desktop_control === true ? "desktop" : "workspace";
-    }
-  }
-  return surface;
-}
-
 export function scopeTaskId(entry: RunEntry, scopeId: string): string {
   const task = entry.contexts.find((item) => item.opaqueRef === scopeId)?.metadata.task_id;
   return typeof task === "string" && task ? task : entry.taskId;
@@ -200,6 +165,3 @@ export const ownTabs = (entry: RunEntry, deviceId: string) =>
       item.deviceId === deviceId &&
       item.metadata.remote_session === true,
   );
-
-export const hasDesktopControl = (entry: RunEntry) =>
-  entry.contexts.some((item) => item.metadata.desktop_control === true);

@@ -11,15 +11,14 @@ import { Button, PaneLoading, useNotice } from "@misty/ui";
 import { Plus } from "lucide-react";
 import { useState } from "react";
 import { AgentSitesSection } from "./AgentSitesSection";
-import {
-  DesktopSettingsRow as Row,
-  useSettingsSectionAction,
-} from "@/features/settings";
+import { DesktopSettingsRow as Row, useSettingsSectionAction } from "@/features/settings";
 import { PaymentsAskSection } from "./PaymentsAskSection";
+import { TurnLimitsSection } from "./TurnLimitsSection";
 export function AgentPermissionsSection() {
   return (
     <AgentSitesSection>
       <PaymentsAskSection />
+      <TurnLimitsSection />
     </AgentSitesSection>
   );
 }
@@ -52,8 +51,7 @@ export function AgentFoldersSection() {
       : undefined,
   );
   if (!native) return null;
-  if (snapshot.loading)
-    return <PaneLoading label="Shared folders" inline />;
+  if (snapshot.loading) return <PaneLoading label="Shared folders" inline />;
   return (
     <>
       {scopes.length ? null : <Row label="No shared folders">{null}</Row>}

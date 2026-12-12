@@ -213,8 +213,6 @@ export function useTasksData(spaceId: string) {
   };
 }
 
-export type TasksData = ReturnType<typeof useTasksData>;
-
 export function useSpaceProjects(spaceId: string): SpaceProject[] {
   const projects = useSpaceResource(spaceId ? projectsKey(spaceId) : null, () =>
     tasksAPI.projects(spaceId).then((result) => result.projects),

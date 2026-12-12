@@ -13,7 +13,3 @@ export const captureWorkspace = () =>
     version: browserWorkspaceStoreVersion,
     state: partialWorkspaceStore(useWorkspaceStore.getState()),
   });
-
-export function failure(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}

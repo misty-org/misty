@@ -189,10 +189,6 @@ export function filterCount(filter: TaskFilter) {
   return filter.subjects.filter((subject) => subject.values.length || subject.condition).length;
 }
 
-export function filterActive(filter: TaskFilter) {
-  return filterCount(filter) > 0;
-}
-
 export function checklistOf(description: string) {
   const items = description.match(/^\s*[-*+]\s+\[( |x|X)\]/gm) ?? [];
   if (!items.length) return undefined;

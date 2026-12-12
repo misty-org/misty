@@ -5,6 +5,7 @@ import {
   Pencil,
   Plus,
   SlidersHorizontal,
+  Tag,
   Trash2,
   Upload,
   Users,
@@ -23,6 +24,7 @@ import {
   SettingsRow,
   SettingsSection,
   Switch,
+  Textarea,
   WorkspaceOverlay,
   projectIconNames,
   projectIcons,
@@ -47,19 +49,21 @@ import { FieldDialog, fieldKindNames } from "./ProjectFieldDialog";
 import { ProjectColumnsSection } from "./ProjectColumnsSection";
 import { ProjectMembersSection } from "./ProjectMembersSection";
 import { TemplateDialog } from "./ProjectTemplateDialog";
+import { LabelsPage } from "./LabelsPage";
 import { orderedFields } from "./TaskDraftChips";
 import {
   useSettingsDraft,
   useSettingsDraftsHost,
 } from "@/features/spaces/components/SettingsDrafts";
-import { DesktopSettingsFrame } from "@/features/settings/components/DesktopSettingsUI";
+import { DesktopSettingsFrame } from "@/features/settings";
 
-type ProjectPage = "general" | "people" | "workflow";
+type ProjectPage = "general" | "people" | "workflow" | "labels";
 
 const projectPages = [
   { id: "general", label: "General", icon: SlidersHorizontal },
   { id: "people", label: "People", icon: Users },
   { id: "workflow", label: "Workflow", icon: Columns3 },
+  { id: "labels", label: "Labels", icon: Tag },
 ] as const;
 
 function SavedInput({
@@ -90,6 +94,30 @@ function SavedInput({
         }}
       />
     </div>
+  );
+}
+
+function SavedTextarea({
+  label,
+  value,
+  maxLength,
+  onSave,
+}: {
+  label: string;
+  value: string;
+  maxLength: number;
+  onSave(value: string): Promise<unknown>;
+}) {
+  const field = useSettingsDraft({ id: `project-${label}`, value, onSave });
+  return (
+    <Textarea
+      aria-label={label}
+      value={field.value}
+      maxLength={maxLength}
+      rows={3}
+      placeholder="Add a description for this project…"
+      onChange={(event) => field.change(event.target.value)}
+    />
   );
 }
 
@@ -178,8 +206,8 @@ export function ProjectSettings({
                       onSave={(key) => tasksAPI.updateProject(spaceId, project.id, { key })}
                     />
                   </SettingsRow>
-                  <SettingsRow label="Description">
-                    <SavedInput
+                  <SettingsRow label="Description" stacked>
+                    <SavedTextarea
                       label="Description"
                       value={project.description}
                       maxLength={4000}
@@ -394,6 +422,9 @@ export function ProjectSettings({
                   </SettingsRow>
                 </SettingsSection>
               </>
+            ) : null}
+            {page === "labels" ? (
+              <LabelsPage spaceId={spaceId} labels={labels} tasks={tasks} onChanged={onLabelMade} />
             ) : null}
           </RowGroupStack>
         </DesktopSettingsFrame>,

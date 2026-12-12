@@ -17,10 +17,6 @@ export function spacesSnapshotLoadedSince(time: number): boolean {
   return loadedFrom >= time;
 }
 
-export function spacesSnapshotLoadedAt(): number {
-  return loadedFrom;
-}
-
 export function resetSpacesSnapshotFreshness(): void {
   loadedFrom = 0;
 }

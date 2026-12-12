@@ -9,7 +9,7 @@ import { repositoryRoot } from "./repository_policy";
 describe("logo artwork", () => {
   it("gives every engine Misty can run its own mark", () => {
     const native = [
-      ...readFileSync(resolve(repositoryRoot, "src-tauri/features/engines/mod.rs"), "utf8")
+      ...readFileSync(resolve(repositoryRoot, "src-tauri/src/engines/mod.rs"), "utf8")
         .split("pub fn engine_by_id")[1]
         .split("\n}\n")[0]
         .matchAll(/"([a-z0-9-]+)" =>/g),

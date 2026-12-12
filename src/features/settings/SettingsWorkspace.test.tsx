@@ -1,6 +1,7 @@
-import "@/app/settings_sections";
+import "@/setup/feature_seams_desktop";
+import "@/setup/settings_sections";
 import { initializeHostAgentsRuntime } from "@/features/agents/host_agents_runtime";
-import type * as AppShell from "@/app/shell";
+import type * as AppShell from "@/shell";
 import type { SettingsSection } from "@/features/settings";
 import { fireEvent } from "@testing-library/react";
 import { act } from "react";
@@ -50,7 +51,7 @@ const mocks = vi.hoisted(() => {
     searchState,
   };
 });
-vi.mock("@/app/shell", async (importOriginal) => {
+vi.mock("@/shell", async (importOriginal) => {
   const actual = await importOriginal<typeof AppShell>();
   const appState = {
     app: null,
@@ -107,14 +108,9 @@ describe("SettingsWorkspace", () => {
     container.remove();
   });
 
-  it("lists pages under feature groups, without disclosures or an Account footer", async () => {
+  it("lists pages in one flat rail, without groups, disclosures or an Account footer", async () => {
     await render();
-    const groups = [...container.querySelectorAll('nav > [role="group"]')];
-    expect(groups.map((group) => group.getAttribute("aria-label"))).toEqual([
-      "Account",
-      "App",
-      "AI",
-    ]);
+    expect(container.querySelectorAll('nav [role="group"]')).toHaveLength(0);
     const entries = [...container.querySelectorAll("[data-settings-nav-entry]")];
     expect(entries.map((entry) => entry.getAttribute("data-settings-nav-entry"))).toEqual(PAGES);
     expect(

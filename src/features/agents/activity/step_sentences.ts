@@ -302,24 +302,26 @@ export function describeSteps(
   options: { folder?: string } = {},
 ): { steps: DescribedStep[] } {
   let page = "";
-  const entries = steps.filter((step) => !isHousekeeping(step.tool)).map((step) => {
-    const browser = toolKey(step.tool).startsWith("browser.");
-    page = (browser && pageLabel(step)) || page;
-    const entry: DescribedStep = {
-      sentence: describeStep(step, { folder: options.folder, page }),
-      verb: verbOf(step.tool),
-      seqs: [step.seq],
-      at: step.at,
-      picture: step.picture,
-      failed: step.state === "failed",
-      running: step.state === "running",
-      nested: step.nested,
-      place: browser ? page : step.target,
-      browser,
-      calls: step.callId ? [step.callId] : [],
-    };
-    return entry;
-  });
+  const entries = steps
+    .filter((step) => !isHousekeeping(step.tool))
+    .map((step) => {
+      const browser = toolKey(step.tool).startsWith("browser.");
+      page = (browser && pageLabel(step)) || page;
+      const entry: DescribedStep = {
+        sentence: describeStep(step, { folder: options.folder, page }),
+        verb: verbOf(step.tool),
+        seqs: [step.seq],
+        at: step.at,
+        picture: step.picture,
+        failed: step.state === "failed",
+        running: step.state === "running",
+        nested: step.nested,
+        place: browser ? page : step.target,
+        browser,
+        calls: step.callId ? [step.callId] : [],
+      };
+      return entry;
+    });
   const folded = entries.reduce<DescribedStep[]>((list, entry) => {
     const previous = list.at(-1);
     if (!previous || !foldsInto(previous, entry)) return [...list, entry];

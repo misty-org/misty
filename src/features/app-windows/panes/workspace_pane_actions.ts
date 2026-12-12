@@ -1,4 +1,4 @@
-import { normalizeDockingLayout, validDockingLayout } from "@/app/shell/docking_layout";
+import { normalizeDockingLayout, validDockingLayout } from "@/shell/docking_layout";
 import { traversePaneHistory } from "./pane_history";
 import { appendTab, layoutTabs, activateTab } from "./layout_tabs";
 import {

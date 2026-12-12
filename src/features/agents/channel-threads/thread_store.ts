@@ -1,13 +1,13 @@
 import { create } from "zustand";
-import {
-  reduceEngineTurn,
-  seedEngineTurn,
-  blankEngineTurn,
-  engineEvent,
-} from "@/features/agents/conversations/view/engine/engine_turn_store";
 import { threadAPI } from "./thread_api";
-import { openJSON } from "./thread_seal";
+import { decodeBody } from "./thread_body";
 import { noteThreadRecall } from "./thread_recall";
+import { readTurnBody } from "@/features/agents/turns/turn_body";
+import {
+  applyTurnBatch,
+  baseTurnItems,
+  seedTurnItems,
+} from "@/features/agents/turns/turn_items_store";
 import { blankTurnMessage, reduceTurnMessage } from "./turn_reducer";
 import type {
   AgentQueueEntryRow,
@@ -19,9 +19,7 @@ import type {
   OpenedQueueEntry,
   PendingSend,
   PersonBody,
-  ThreadMetaBody,
   ThreadPlace,
-  TurnBody,
 } from "./thread_types";
 
 export interface ChannelPlace {
@@ -69,7 +67,6 @@ export const useThreadStore = create<ThreadStoreState>(() => ({ channels: {}, th
 const pageSize = 50;
 const opened = new Map<string, OpenedMessage>();
 const openedQueue = new Map<string, OpenedQueueEntry>();
-const openedTitles = new Map<string, string>();
 
 const rowKey = (row: AgentThreadMessageRow) =>
   `${row.id}:${row.edited_at ?? ""}:${row.stopped_by ?? ""}`;
@@ -147,16 +144,8 @@ function ensureThread(place: ThreadPlace): ThreadEntry {
   return entry;
 }
 
-async function openTitle(place: ThreadPlace, thread: AgentThreadRow): Promise<string> {
-  if (!thread.sealed) return "";
-  const key = `${thread.id}:${thread.updated_at}`;
-  const known = openedTitles.get(key);
-  if (known !== undefined) return known;
-  const title = await openJSON<ThreadMetaBody>(place, { kind: "meta" }, thread.sealed)
-    .then((body) => body.title || "")
-    .catch(() => "");
-  openedTitles.set(key, title);
-  return title;
+function titlesOf(threads: AgentThreadRow[]): Record<string, string> {
+  return Object.fromEntries(threads.map((thread) => [thread.id, thread.title ?? ""]));
 }
 
 export async function loadChannel(given: ChannelPlace): Promise<void> {
@@ -166,22 +155,25 @@ export async function loadChannel(given: ChannelPlace): Promise<void> {
     projectId: given.projectId,
     agentId: given.agentId,
   };
-  try {
-    const { threads } = await threadAPI.list(place.spaceId, place.channelId);
-    const titles = Object.fromEntries(
-      await Promise.all(
-        threads.map(
-          async (thread) =>
-            [thread.id, await openTitle(threadPlaceOf(thread, place), thread)] as const,
-        ),
-      ),
-    );
+  let freshApplied = false;
+  const applyChannel = async (threads: AgentThreadRow[], fromCache: boolean) => {
+    const titles = titlesOf(threads);
+    if (fromCache && freshApplied) return;
+    if (!fromCache) freshApplied = true;
     useThreadStore.setState((state) => ({
       channels: {
         ...state.channels,
         [place.channelId]: { place, threads, titles, loaded: true },
       },
     }));
+  };
+  try {
+    const { threads } = await threadAPI.list(place.spaceId, place.channelId, (saved) => {
+      if (!useThreadStore.getState().channels[place.channelId]?.loaded) {
+        void applyChannel(saved.threads, true);
+      }
+    });
+    await applyChannel(threads, false);
   } catch (error) {
     useThreadStore.setState((state) => ({
       channels: {
@@ -198,30 +190,40 @@ export async function loadChannel(given: ChannelPlace): Promise<void> {
   }
 }
 
-async function openRow(place: ThreadPlace, row: AgentThreadMessageRow): Promise<OpenedMessage> {
-  const key = rowKey(row);
-  const known = opened.get(key);
-  if (known) return known;
-  const nonce = (row.kind === "agent" ? row.turn_nonce : row.client_nonce) || row.id;
-  let result: OpenedMessage;
-  try {
+async function openRows(
+  place: ThreadPlace,
+  rows: AgentThreadMessageRow[],
+): Promise<OpenedMessage[]> {
+  return rows.map((row) => {
+    const key = rowKey(row);
+    const known = opened.get(key);
+    if (known) return known;
+    const nonce = (row.kind === "agent" ? row.turn_nonce : row.client_nonce) || row.id;
+    let result: OpenedMessage;
     if (row.kind === "move") {
       result = { row, nonce };
-    } else if (!row.sealed) {
-      result = { row, nonce, failed: true };
     } else if (row.kind === "person") {
-      const body = await openJSON<PersonBody>(place, { kind: "message", nonce }, row.sealed);
-      result = { row, nonce, text: body.text };
+      const body = decodeBody<PersonBody>(row.body);
+      result =
+        body && typeof body.text === "string"
+          ? { row, nonce, text: body.text }
+          : { row, nonce, failed: true };
     } else {
-      const body = await openJSON<TurnBody>(place, { kind: "turn", nonce }, row.sealed);
-      result = { row, nonce, turn: body };
-      if (body.engine && body.invocationId && body.done)
-        seedEngineTurn(body.invocationId, body.engine);
+      const turn = readTurnBody(row.body, place.threadId);
+      if (turn) {
+        result = { row, nonce, turn };
+        if (turn.invocationId && turn.done) seedTurnItems(turn.invocationId, turn.items);
+      } else {
+        result = { row, nonce, failed: true };
+      }
     }
-  } catch {
-    result = { row, nonce, failed: true };
-  }
-  opened.set(key, result);
+    opened.set(key, result);
+    return result;
+  });
+}
+
+async function openRow(place: ThreadPlace, row: AgentThreadMessageRow): Promise<OpenedMessage> {
+  const [result] = await openRows(place, [row]);
   return result;
 }
 
@@ -246,6 +248,22 @@ function settleLiveFor(threadId: string, incoming: OpenedMessage[]) {
 
 export async function loadThread(place: ThreadPlace): Promise<void> {
   ensureThread(place);
+  let freshApplied = false;
+  const applyMessages = async (messages: AgentThreadMessageRow[], fromCache: boolean) => {
+    const openedRows = await openRows(place, messages);
+    if (fromCache && freshApplied) return;
+    if (!fromCache) freshApplied = true;
+    patchThread(place.threadId, (entry) => ({
+      messages: mergeMessages(entry.messages, openedRows),
+      hasOlder: messages.length >= pageSize,
+      loaded: true,
+      error: undefined,
+    }));
+    if (!fromCache) {
+      settleLiveFor(place.threadId, openedRows);
+      noteThreadRecall(place, openedRows);
+    }
+  };
   try {
     const { messages } = await threadAPI.messages(
       place.spaceId,
@@ -253,16 +271,13 @@ export async function loadThread(place: ThreadPlace): Promise<void> {
       place.threadId,
       undefined,
       pageSize,
+      (saved) => {
+        if (!useThreadStore.getState().threads[place.threadId]?.loaded) {
+          void applyMessages(saved.messages, true);
+        }
+      },
     );
-    const openedRows = await Promise.all(messages.map((row) => openRow(place, row)));
-    patchThread(place.threadId, (entry) => ({
-      messages: mergeMessages(entry.messages, openedRows),
-      hasOlder: messages.length >= pageSize,
-      loaded: true,
-      error: undefined,
-    }));
-    settleLiveFor(place.threadId, openedRows);
-    noteThreadRecall(place, openedRows);
+    await applyMessages(messages, false);
     void refreshQueue(place);
     void refreshPins(place);
   } catch (error) {
@@ -284,7 +299,7 @@ export async function loadOlder(place: ThreadPlace): Promise<void> {
     oldest,
     pageSize,
   );
-  const openedRows = await Promise.all(messages.map((row) => openRow(place, row)));
+  const openedRows = await openRows(place, messages);
   patchThread(place.threadId, (current) => ({
     messages: mergeMessages(current.messages, openedRows),
     hasOlder: messages.length >= pageSize,
@@ -301,7 +316,7 @@ export async function fetchMessageAt(place: ThreadPlace, seq: number): Promise<v
     seq + 1,
     1,
   );
-  const openedRows = await Promise.all(messages.map((row) => openRow(place, row)));
+  const openedRows = await openRows(place, messages);
   rememberRows(place, openedRows);
 }
 
@@ -322,16 +337,14 @@ export async function rememberRow(place: ThreadPlace, row: AgentThreadMessageRow
 }
 
 async function openQueued(place: ThreadPlace, row: AgentQueueEntryRow): Promise<OpenedQueueEntry> {
-  const key = `${row.id}:${row.edited_at ?? ""}`;
+  const key = `${place.threadId}:${row.id}:${row.edited_at ?? ""}`;
   const known = openedQueue.get(key);
   if (known) return known;
-  const result = await openJSON<PersonBody>(
-    place,
-    { kind: "queue", nonce: row.client_nonce },
-    row.sealed,
-  )
-    .then((body) => ({ row, text: body.text }))
-    .catch(() => ({ row, text: "", failed: true }));
+  const body = decodeBody<PersonBody>(row.body);
+  const result: OpenedQueueEntry =
+    body && typeof body.text === "string"
+      ? { row, text: body.text }
+      : { row, text: "", failed: true };
   openedQueue.set(key, result);
   return result;
 }
@@ -349,13 +362,15 @@ export async function refreshQueue(place: ThreadPlace): Promise<void> {
 export async function refreshPins(place: ThreadPlace): Promise<void> {
   if (!useThreadStore.getState().threads[place.threadId]) return;
   const { pins } = await threadAPI.pins(place.spaceId, place.channelId, place.threadId);
-  const pinned = await Promise.all(
-    pins.map(async (pin) => ({
-      message: await openRow(place, pin.message),
-      pinnedAt: pin.pinned_at,
-      pinnedBy: pin.pinned_by,
-    })),
+  const openedPins = await openRows(
+    place,
+    pins.map((pin) => pin.message),
   );
+  const pinned = pins.map((pin, index) => ({
+    message: openedPins[index],
+    pinnedAt: pin.pinned_at,
+    pinnedBy: pin.pinned_by,
+  }));
   patchThread(place.threadId, () => ({
     pins: Object.fromEntries(pins.map((pin) => [pin.message.id, pin.pinned_at])),
     pinned: pinned.sort((a, b) => b.pinnedAt.localeCompare(a.pinnedAt)),
@@ -388,12 +403,6 @@ export function dropLive(threadId: string, nonce: string) {
   });
 }
 
-function feedEngine(engine: LiveTurn["engine"], events: LiveBody["events"]) {
-  const engineEvents = events.filter((event) => engineEvent(event.type));
-  if (!engineEvents.length) return engine;
-  return engineEvents.reduce(reduceEngineTurn, engine ?? blankEngineTurn());
-}
-
 export function applyLiveBody(threadId: string, nonce: string, userId: string, body: LiveBody) {
   const entry = useThreadStore.getState().threads[threadId];
   if (!entry) return;
@@ -410,15 +419,16 @@ export function applyLiveBody(threadId: string, nonce: string, userId: string, b
   };
   if (current.mine || body.seq <= current.seq) return;
   const message = body.events.reduce(reduceTurnMessage, current.message);
-  const engine = feedEngine(current.engine, body.events);
-  if (engine) seedEngineTurn(body.invocationId, engine);
+  applyTurnBatch(body.invocationId, body.upserts, body.deltas);
   setLive(threadId, {
     ...current,
     invocationId: body.invocationId,
     message: { ...message, invocationId: body.invocationId },
-    engine,
     seq: body.seq,
-    batches: [...current.batches, { seq: body.seq, events: body.events }],
+    batches: [
+      ...current.batches,
+      { seq: body.seq, events: body.events, upserts: body.upserts, deltas: body.deltas },
+    ],
   });
 }
 
@@ -435,18 +445,15 @@ function rebaseLive(threadId: string, stored: OpenedMessage) {
     invocationId: turn.invocationId,
   };
   const message = later.flatMap((batch) => batch.events).reduce(reduceTurnMessage, base);
-  const engine = feedEngine(
-    turn.engine,
-    later.flatMap((batch) => batch.events),
-  );
-  if (engine) seedEngineTurn(turn.invocationId, engine);
+  baseTurnItems(turn.invocationId, turn.items);
+  for (const batch of later)
+    applyTurnBatch(turn.invocationId, batch.upserts ?? [], batch.deltas ?? []);
   setLive(threadId, {
     nonce: stored.nonce,
     invocationId: turn.invocationId,
     userId: stored.row.runner_user_id ?? stored.row.sender_user_id,
     mine: false,
     message,
-    engine,
     seq: Math.max(turn.liveSeq, ...later.map((batch) => batch.seq)),
     batches: later,
     replyTo: stored.row.reply_to ?? undefined,

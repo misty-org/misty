@@ -7,6 +7,7 @@ const api = vi.hoisted(() => ({
   spacePicture: vi.fn(async () => null),
   roles: vi.fn(async () => []),
   pendingInvitations: vi.fn(async () => ({ invitations: [] })),
+  conversations: vi.fn(async () => ({ conversations: [], categories: [] })),
 }));
 
 vi.mock("@/features/spaces/api/api", async (original) => ({
@@ -14,7 +15,11 @@ vi.mock("@/features/spaces/api/api", async (original) => ({
   spacesAPI: api,
   spaceRequest: vi.fn(async () => ({ friends: [] })),
 }));
-vi.mock("@/features/account", () => ({ useAuth: () => ({ user: { id: "me" } }) }));
+vi.mock("@/features/account", () => ({
+  useAuth: () => ({ user: { id: "me" } }),
+  useUserStore: (select: (state: { me: { second_factor: boolean } }) => unknown) =>
+    select({ me: { second_factor: true } }),
+}));
 vi.mock("@/features/settings", () => ({
   DesktopSettingsFrame: (props: {
     ariaLabel: string;
@@ -100,12 +105,12 @@ afterEach(cleanup);
 
 describe("the Space's own menu", () => {
   it("leaves a Space once confirmed and opens the next one", async () => {
-    leaveSpace.mockResolvedValue(undefined);
+    leaveSpace.mockImplementation(async (_spaceId: string, left?: () => void) => left?.());
     show(theirs);
     await choose(theirs, "Leave Space");
     const dialog = await screen.findByRole("dialog", { name: "Leave Theirs?" });
     fireEvent.click(within(dialog).getByRole("button", { name: "Leave" }));
-    await waitFor(() => expect(leaveSpace).toHaveBeenCalledWith("theirs"));
+    await waitFor(() => expect(leaveSpace).toHaveBeenCalledWith("theirs", expect.any(Function)));
     await waitFor(() => expect(screen.getByTestId("where").textContent).toBe("/spaces/home/home"));
   });
 
@@ -124,7 +129,7 @@ describe("the Space's own menu", () => {
     expect(screen.getByTestId("where").textContent).toBe("/spaces/x/home");
   });
 
-  it("opens Preferences on its overview, people and roles", async () => {
+  it("opens Preferences on its overview, with People one row away", async () => {
     show(team);
     await choose(team, "Preferences");
     const frame = await screen.findByRole(
@@ -132,8 +137,12 @@ describe("the Space's own menu", () => {
       { name: "Team preferences" },
       { timeout: 10_000 },
     );
-    for (const page of ["overview", "people", "roles"])
-      expect(frame.querySelector(`[data-space-settings="${page}"]`)).not.toBeNull();
+    expect(frame.querySelector('[data-space-settings="overview"]')).not.toBeNull();
+    const sections = within(frame).getByRole("navigation", { name: "Preferences sections" });
+    fireEvent.click(within(sections).getByText("People"));
+    await waitFor(() =>
+      expect(frame.querySelector('[data-space-settings="people"]')).not.toBeNull(),
+    );
   });
 
   it("opens People for a member who manages nothing", async () => {

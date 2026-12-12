@@ -5,7 +5,10 @@ const mocks = vi.hoisted(() => ({
   activity: vi.fn(),
   load: vi.fn(async () => undefined),
   runEvents: [] as Array<() => void>,
-  folders: { c1: { path: "/repo", kind: "chat" } } as Record<string, { path: string; kind: string }>,
+  folders: { c1: { path: "/repo", kind: "chat" } } as Record<
+    string,
+    { path: string; kind: string }
+  >,
 }));
 
 vi.mock("@/features/agents/agents_runtime", () => ({ runtimeAiAPI: { activity: mocks.activity } }));

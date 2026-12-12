@@ -1,4 +1,4 @@
-export type TriggerKind = "file" | "command" | "skill" | "prompt" | "persona";
+export type TriggerKind = "file" | "command" | "skill" | "prompt";
 
 export interface Trigger {
   kind: TriggerKind;
@@ -12,12 +12,11 @@ const kinds: Record<string, TriggerKind> = {
   "/": "command",
   $: "skill",
   "!": "prompt",
-  "#": "persona",
 };
 
 export function triggerAt(text: string, caret: number): Trigger | undefined {
   const before = text.slice(0, caret);
-  const match = /(^|\s)([@/$!#])([^\s@/$!#]*(?:\/[^\s]*)*)$/.exec(before);
+  const match = /(^|\s)([@/$!])([^\s@/$!]*(?:\/[^\s]*)*)$/.exec(before);
   if (!match) return undefined;
   const character = match[2];
   const start = before.length - match[3].length - 1;

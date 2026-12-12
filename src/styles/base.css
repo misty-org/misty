@@ -39,6 +39,12 @@
     background-color: var(--misty-theme-bg);
   }
 
+  html[data-misty-booting],
+  html[data-misty-booting] body,
+  html[data-misty-booting] #root {
+    background-color: black;
+  }
+
   html[data-browser-page-presented],
   html[data-browser-page-presented] body,
   html[data-browser-page-presented] #root,

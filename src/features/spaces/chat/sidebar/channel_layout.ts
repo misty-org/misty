@@ -1,4 +1,5 @@
 import type { SpaceChannelCategory, SpaceConversation } from "@/features/spaces/api/dto/entities";
+import { isPrivateAudience } from "@/features/spaces/api/channel_audience";
 
 export interface ChannelCategoryGroup {
   category: SpaceChannelCategory;
@@ -18,12 +19,17 @@ const byPosition = (
   left.created_at.localeCompare(right.created_at) ||
   left.id.localeCompare(right.id);
 
+const byPlace = (left: SpaceConversation, right: SpaceConversation) =>
+  Number(isPrivateAudience(left)) - Number(isPrivateAudience(right)) || byPosition(left, right);
+
 export function channelLayout(
   conversations: SpaceConversation[],
   categories: SpaceChannelCategory[],
 ): ChannelLayout {
   const known = new Set(categories.map((category) => category.id));
-  const channels = [...conversations].sort(byPosition);
+  const channels = conversations
+    .filter((channel) => !channel.is_orchestrator && !channel.archived_at)
+    .sort(byPlace);
   return {
     loose: channels.filter((channel) => !channel.category_id || !known.has(channel.category_id)),
     categories: [...categories].sort(byPosition).map((category) => ({

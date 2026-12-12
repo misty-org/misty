@@ -1,4 +1,4 @@
-import { type DockingLayout } from "@/app/shell/docking_layout";
+import { type DockingLayout } from "@/shell/docking_layout";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import {

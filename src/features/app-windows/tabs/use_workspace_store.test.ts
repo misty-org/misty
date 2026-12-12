@@ -291,9 +291,9 @@ describe("desktop dock store", () => {
     expect(store.openSurface(workspaceSurfaceFromRoute("/spaces/one/files")!).id).toBe(first.id);
   });
 
-  it("opens Chat and Files as separate reusable tabs in one Space", () => {
+  it("opens Chat and the Library as separate reusable tabs in one Space", () => {
     const chatRequest = workspaceSurfaceFromRoute("/spaces/one/chat");
-    const filesRequest = workspaceSurfaceFromRoute("/spaces/one/files");
+    const filesRequest = workspaceSurfaceFromRoute("/spaces/one/artifacts");
     expect(chatRequest).not.toBeNull();
     expect(filesRequest).not.toBeNull();
 
@@ -309,23 +309,23 @@ describe("desktop dock store", () => {
         }),
         expect.objectContaining({
           id: files.id,
-          groupKey: "space:one:files",
-          title: "Files",
+          groupKey: "space:one:artifacts",
+          title: "Library",
         }),
       ]),
     );
     useWorkspaceStore.getState().focusView(files.id);
     const rememberedFiles = useWorkspaceStore
       .getState()
-      .openSurface(workspaceSurfaceFromRoute("/spaces/one/files?collection=deleted")!);
+      .openSurface(workspaceSurfaceFromRoute("/spaces/one/artifacts?collection=deleted")!);
     expect(rememberedFiles.id).toBe(files.id);
-    expect(rememberedFiles.route).toBe("/spaces/one/files?collection=deleted");
+    expect(rememberedFiles.route).toBe("/spaces/one/artifacts?collection=deleted");
 
     useWorkspaceStore.getState().focusView(chat.id);
     useWorkspaceStore.getState().focusView(files.id);
     expect(
       allLayoutViews(useWorkspaceStore.getState().layout).find((tab) => tab.id === files.id)?.route,
-    ).toBe("/spaces/one/files?collection=deleted");
+    ).toBe("/spaces/one/artifacts?collection=deleted");
   });
 
   it("builds arbitrary nested splits and persists their ratios", () => {

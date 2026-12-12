@@ -63,3 +63,27 @@ export function mutationScope(path: string): string {
   const segments = pathname.split("/").filter(Boolean);
   return `/${segments.slice(0, 2).join("/")}`;
 }
+
+const EPHEMERAL_MUTATION_TAILS = new Set(["read", "typing", "lease", "release", "control"]);
+
+export function mutationCachePrefix(path: string): string | null {
+  const [pathname = ""] = path.split("?");
+  const segments = pathname.split("/").filter(Boolean);
+  if (!segments.length) return null;
+  const tail = segments[segments.length - 1];
+  if (EPHEMERAL_MUTATION_TAILS.has(tail)) return null;
+  // Scope agent-thread message/turn/queue/pin mutations to that thread so other threads stay warm.
+  if (
+    segments[0] === "spaces" &&
+    segments[2] === "conversations" &&
+    segments[4] === "agent-threads" &&
+    segments.length >= 7
+  ) {
+    return `/${segments.slice(0, 6).join("/")}`;
+  }
+  // Scope conversation message mutations to that conversation so other channels stay warm.
+  if (segments[0] === "spaces" && segments[2] === "conversations" && segments.length >= 5) {
+    return `/${segments.slice(0, 4).join("/")}`;
+  }
+  return mutationScope(path);
+}

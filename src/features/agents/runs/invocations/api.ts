@@ -26,6 +26,8 @@ export const aiSurfaceAPI = {
   updateAgentSites: (change: { blocked_sites: string[] }) =>
     changeAgentSettings({ agent_blocked_sites: change.blocked_sites }),
   updatePaymentsAsk: (paymentsAsk: boolean) => changeAgentSettings({ payments_ask: paymentsAsk }),
+  updateAppActionsAsk: (appActionsAsk: boolean) =>
+    changeAgentSettings({ app_actions_ask: appActionsAsk }),
   updateKeepAwake: (keepAwake: boolean) =>
     changeAgentSettings({ keep_awake_for_agents: keepAwake }),
   activity: async (

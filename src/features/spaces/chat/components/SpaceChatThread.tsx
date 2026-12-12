@@ -50,6 +50,8 @@ export function SpaceChatThread(props: SpaceChatThreadProps) {
       currentUserId={props.currentUserId}
       isOwner={access.isOwner}
       canWrite={access.canWriteMessages}
+      canReact={access.canReact}
+      canCreateThreads={access.canCreateThreads}
       editingMessageId={editing.editingMessageId}
       editingText={editing.editingText}
       editSaving={editing.editSaving}

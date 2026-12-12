@@ -1,4 +1,5 @@
-import { Maximize2, Minimize2, PanelRightClose, Plus } from "lucide-react";
+import { Maximize2, Minimize2, Plus, Wrench } from "lucide-react";
+import { useState } from "react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -8,11 +9,25 @@ import {
   TabStrip,
   ToolLines,
   ToolSuspense,
+  ToolkitSurfaceLauncher,
   lazyTool,
 } from "@misty/ui";
 import type { AgentProfile } from "@/shared/schemas";
-import { browserPageScope, useBrowserPages } from "@/features/agents/agent-browser/AgentBrowserTabs";
+import { useWorkspaceViewId } from "@/features/app-windows";
+import {
+  browserPageScope,
+  useBrowserPages,
+} from "@/features/agents/agent-browser/AgentBrowserTabs";
 import { chatKey } from "@/features/agents/conversations/state/draft_chat";
+import {
+  terminalChatKey,
+  terminalTabTitle,
+  useTerminalStore,
+  type TerminalTab,
+} from "./terminal/terminal_store";
+import { terminalAPI, type KeptTerminal } from "./terminal/terminal_api";
+import { useTerminalLive } from "./terminal/terminal_live";
+import { KeptTerminals, terminalWorkers } from "./terminal/KeptTerminals";
 import { useChangeTotals, useChatChanges } from "./chat_activity_api";
 import { chatToolInfo, paneOrder } from "./chat_tools";
 import { useToolShortcuts } from "./ChatTools";
@@ -25,12 +40,32 @@ const TerminalPane = lazyTool(() => import("./panes/TerminalPane"));
 const SideChatPane = lazyTool(() => import("./panes/SideChatPane"));
 const TasksPane = lazyTool(() => import("./panes/TasksPane"));
 
-function PaneMenu({ conversationId }: { conversationId: string }) {
+const TERMINAL_TAB = "terminal:";
+const noTerminalTabs: TerminalTab[] = [];
+const terminalTabId = (id: string) =>
+  id.startsWith(TERMINAL_TAB) ? id.slice(TERMINAL_TAB.length) : undefined;
+
+function PaneMenu({
+  conversationId,
+  terminalChat,
+}: {
+  conversationId: string;
+  terminalChat: string;
+}) {
   const shortcuts = useToolShortcuts();
   const changes = useChatChanges(conversationId);
   const totals = useChangeTotals(changes.data);
+  const [kept, setKept] = useState<KeptTerminal[]>([]);
   return (
-    <DropdownMenu>
+    <DropdownMenu
+      onOpenChange={(open) => {
+        if (!open) return;
+        void terminalAPI
+          .list()
+          .then(setKept)
+          .catch(() => setKept([]));
+      }}
+    >
       <MenuTrigger iconOnly icon={Plus} label="Open a pane" />
       <DropdownMenuContent align="start">
         {paneOrder.map((pane) => (
@@ -44,9 +79,19 @@ function PaneMenu({ conversationId }: { conversationId: string }) {
                 <ToolLines added={totals.added} removed={totals.removed} />
               ) : undefined
             }
-            onSelect={() => useSidePanel.getState().open(pane)}
+            onSelect={() => {
+              if (pane === "terminal") {
+                const store = useTerminalStore.getState();
+                const existing = store.tabsByChat[terminalChat] ?? noTerminalTabs;
+                if (existing.length > 0 && useSidePanel.getState().panes.includes("terminal")) {
+                  store.newTab(terminalChat, existing[existing.length - 1].folder);
+                }
+              }
+              useSidePanel.getState().open(pane);
+            }}
           />
         ))}
+        <KeptTerminals terminalChat={terminalChat} kept={kept} />
       </DropdownMenuContent>
     </DropdownMenu>
   );
@@ -77,14 +122,37 @@ function OpenPane(props: { pane: ChatPane; conversationId: string; agent: AgentP
   );
 }
 
-export function ChatSidePanel(props: { conversationId: string; agent: AgentProfile }) {
+export function ChatSidePanelHeader(props: { conversationId: string }) {
   const panes = useSidePanel((state) => state.panes);
   const active = useSidePanel((state) => state.active) ?? panes[0] ?? null;
   const widened = useSidePanel((state) => state.widened);
   const panel = useSidePanel.getState();
   const pages = useBrowserPages(chatKey(props.conversationId));
+  const terminalChat = terminalChatKey(props.conversationId, useWorkspaceViewId());
+  const terminalTabs = useTerminalStore(
+    (state) => state.tabsByChat[terminalChat] ?? noTerminalTabs,
+  );
+  const activeTerminalId = useTerminalStore((state) => state.activeByChat[terminalChat]);
+  const terminalLive = useTerminalLive((state) => state.byId);
+  const shownTerminalId =
+    terminalTabs.find((tab) => tab.id === activeTerminalId)?.id ??
+    terminalTabs[terminalTabs.length - 1]?.id;
   const tabs = panes.flatMap((pane) => {
     if (pane === "browser" && pages) return pages.tabs;
+    if (pane === "terminal" && terminalTabs.length) {
+      const Icon = chatToolInfo.terminal.icon;
+      return terminalTabs.map((tab, index) => {
+        const live = terminalLive[tab.id];
+        const label = terminalTabTitle(tab, index, live?.title);
+        return {
+          id: TERMINAL_TAB + tab.id,
+          label,
+          icon: <Icon aria-hidden="true" />,
+          closeLabel: `Close ${label.toLowerCase()}`,
+          working: terminalWorkers(live),
+        };
+      });
+    }
     const Icon = chatToolInfo[pane].icon;
     return [
       {
@@ -95,49 +163,100 @@ export function ChatSidePanel(props: { conversationId: string; agent: AgentProfi
       },
     ];
   });
+  const activeTabId =
+    active === "browser" && pages
+      ? pages.shown
+      : active === "terminal" && shownTerminalId
+        ? TERMINAL_TAB + shownTerminalId
+        : active;
   return (
-    <section aria-label="Side panel" className="flex min-h-0 min-w-0 flex-1 flex-col">
-      <TabStrip
-        label="Panes"
-        tabs={tabs}
-        active={active === "browser" && pages ? pages.shown : active}
-        onSelect={(id) => {
-          const scope = browserPageScope(id);
-          if (scope) pages?.show(scope);
-          panel.select(scope ? "browser" : (id as ChatPane));
-        }}
-        onClose={(id) => {
-          const scope = browserPageScope(id);
-          if (!scope) return panel.close(id as ChatPane);
+    <TabStrip
+      label="Panes"
+      compact
+      bordered={false}
+      tabs={tabs}
+      active={activeTabId}
+      onSelect={(id) => {
+        const scope = browserPageScope(id);
+        if (scope) {
+          pages?.show(scope);
+          panel.select("browser");
+          return;
+        }
+        const termId = terminalTabId(id);
+        if (termId) {
+          useTerminalStore.getState().selectTab(terminalChat, termId);
+          panel.select("terminal");
+          return;
+        }
+        panel.select(id as ChatPane);
+      }}
+      onClose={(id) => {
+        const scope = browserPageScope(id);
+        if (scope) {
           if (pages && pages.tabs.length < 2) panel.close("browser");
           void pages?.close(scope);
-        }}
-        after={<PaneMenu conversationId={props.conversationId} />}
-        end={
-          <>
-            <IconButton
-              label={widened ? "Restore width" : "Widen"}
-              aria-pressed={widened}
-              onClick={() => panel.toggleWidened()}
-            >
-              {widened ? <Minimize2 /> : <Maximize2 />}
-            </IconButton>
-            <IconButton label="Hide the side panel" onClick={() => panel.hide()}>
-              <PanelRightClose />
-            </IconButton>
-          </>
+          return;
         }
-      />
-      <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
-        {active ? (
-          <OpenPane
-            key={active}
-            pane={active}
-            conversationId={props.conversationId}
-            agent={props.agent}
-          />
-        ) : null}
-      </div>
+        const termId = terminalTabId(id);
+        if (termId) {
+          if (terminalTabs.length < 2) panel.close("terminal");
+          useTerminalStore.getState().closeTab(terminalChat, termId);
+          return;
+        }
+        panel.close(id as ChatPane);
+      }}
+      after={<PaneMenu conversationId={props.conversationId} terminalChat={terminalChat} />}
+      end={
+        <>
+          <IconButton
+            label={widened ? "Restore width" : "Widen"}
+            aria-pressed={widened}
+            onClick={() => panel.toggleWidened()}
+          >
+            {widened ? <Minimize2 /> : <Maximize2 />}
+          </IconButton>
+          <IconButton label="Hide tools" aria-pressed={true} onClick={() => panel.togglePanel()}>
+            <Wrench />
+          </IconButton>
+        </>
+      }
+    />
+  );
+}
+
+export function ChatSidePanel(props: { conversationId: string; agent: AgentProfile }) {
+  const panes = useSidePanel((state) => state.panes);
+  const active = useSidePanel((state) => state.active) ?? panes[0] ?? null;
+  const panel = useSidePanel.getState();
+  const shortcuts = useToolShortcuts();
+  const changes = useChatChanges(props.conversationId);
+  const totals = useChangeTotals(changes.data);
+  return (
+    <section aria-label="Side panel" className="relative flex min-h-0 min-w-0 flex-1 flex-col">
+      {active ? (
+        <OpenPane
+          key={active}
+          pane={active}
+          conversationId={props.conversationId}
+          agent={props.agent}
+        />
+      ) : (
+        <ToolkitSurfaceLauncher
+          title="Open a surface"
+          tools={paneOrder.map((pane) => ({
+            id: pane,
+            label: chatToolInfo[pane].name,
+            icon: chatToolInfo[pane].icon,
+            shortcut: shortcuts[pane] || undefined,
+            badge:
+              pane === "changes" && totals.files ? (
+                <ToolLines added={totals.added} removed={totals.removed} />
+              ) : undefined,
+            onSelect: () => panel.open(pane),
+          }))}
+        />
+      )}
     </section>
   );
 }

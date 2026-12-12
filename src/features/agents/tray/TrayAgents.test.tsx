@@ -34,7 +34,10 @@ vi.mock("@/features/agents/personal/personal_agents_store", async () => {
 vi.mock("@/features/agents/runs/invocations/api", () => ({
   aiSurfaceAPI: { activity: mocks.activity, cancelInvocation: mocks.cancel },
 }));
-vi.mock("@misty/ui", () => ({ notify: mocks.notify }));
+vi.mock("@misty/ui", async (original) => ({
+  ...(await original<object>()),
+  notify: mocks.notify,
+}));
 
 const { TrayAgentsSync } = await import("./tray_agents");
 

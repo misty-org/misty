@@ -3,7 +3,7 @@ import { create } from "zustand";
 import { errorText } from "@/features/agents/context-panel/project_api";
 import { filesAPI, type FileContent } from "./files_api";
 
-export { fileName, joinPath, parentPath } from "./paths";
+export { fileName, joinPath } from "./paths";
 
 interface OpenFileState {
   path: string;

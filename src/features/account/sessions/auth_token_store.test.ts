@@ -1,16 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 let credentialFileValue: string | null = null;
-vi.mock("@impierce/tauri-plugin-keystore", () => ({
-  store: vi.fn(async (value: string) => {
-    credentialFileValue = value;
-  }),
-  retrieve: vi.fn(async () => credentialFileValue),
-  remove: vi.fn(async () => {
-    credentialFileValue = null;
-  }),
-}));
 vi.mock("@tauri-apps/api/core", () => ({
-  invoke: vi.fn(async () => true),
+  invoke: vi.fn(async (command: string, input?: { value?: string }) => {
+    if (command === "vault_store") credentialFileValue = input?.value ?? null;
+    else if (command === "vault_remove") credentialFileValue = null;
+    else if (command === "vault_retrieve") return credentialFileValue;
+    else return true;
+  }),
 }));
 vi.mock("@/api/deployment/api", async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -50,11 +46,11 @@ describe("multi-account auth token storage", () => {
   });
   it("shares one secure-store read across concurrent startup requests", async () => {
     let finishRetrieve: ((value: string | null) => void) | undefined;
-    const keystore = await import("@impierce/tauri-plugin-keystore");
-    vi.mocked(keystore.retrieve).mockImplementationOnce(
+    const { invoke } = await import("@tauri-apps/api/core");
+    vi.mocked(invoke).mockImplementationOnce(
       () =>
         new Promise((resolve) => {
-          finishRetrieve = resolve;
+          finishRetrieve = resolve as (value: string | null) => void;
         }),
     );
     const store = await import("./use_auth_token_store");
@@ -63,7 +59,7 @@ describe("multi-account auth token storage", () => {
       store.readAccountAuthToken(),
       store.readAccountAuthToken(),
     ];
-    expect(keystore.retrieve).toHaveBeenCalledTimes(1);
+    expect(invoke).toHaveBeenCalledTimes(1);
     finishRetrieve?.(null);
     await expect(Promise.all(reads)).resolves.toEqual([null, null, null]);
   });
@@ -91,11 +87,13 @@ describe("multi-account auth token storage", () => {
     });
     const { invoke } = await import("@tauri-apps/api/core");
     let finishRestore!: (value: boolean) => void;
-    vi.mocked(invoke).mockImplementationOnce(
-      () =>
-        new Promise<boolean>((resolve) => {
-          finishRestore = resolve;
-        }),
+    const answer = vi.mocked(invoke).getMockImplementation()!;
+    vi.mocked(invoke).mockImplementation((command, input) =>
+      command.startsWith("vault_")
+        ? answer(command, input)
+        : new Promise<boolean>((resolve) => {
+            finishRestore = resolve;
+          }),
     );
     const store = await import("./use_auth_token_store");
     const first = store.readAccountAuthToken();
@@ -112,7 +110,9 @@ describe("multi-account auth token storage", () => {
       "cookie-session:user-ada",
       "cookie-session:user-ada",
     ]);
-    expect(invoke).toHaveBeenCalledTimes(1);
+    const restores = vi.mocked(invoke).mock.calls.filter(([name]) => !name.startsWith("vault_"));
+    expect(restores).toHaveLength(1);
+    vi.mocked(invoke).mockImplementation(answer);
   });
   it("does not cache an authenticated handle when its native cookies cannot be restored", async () => {
     credentialFileValue = JSON.stringify({

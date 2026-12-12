@@ -1,12 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import {
-  Globe,
-  Hand,
-  MoreHorizontal,
-  PictureInPicture2,
-  Plus,
-  ScrollText,
-} from "lucide-react";
+import { Globe, Hand, MoreHorizontal, PictureInPicture2, Plus, ScrollText } from "lucide-react";
 import { useState } from "react";
 import { aiSurfaceAPI } from "@/features/agents/runs/invocations/api";
 import { BrowserNavigationButtons } from "@/features/browser";
@@ -164,6 +157,7 @@ export function AgentBrowser({ conversationId }: { conversationId?: string }) {
       <AgentViewSwitcher chat={chat} />
       <FramedBar
         size="tools"
+        className="gap-1.5 px-2"
         start={
           <>
             {head}
@@ -197,13 +191,13 @@ function AddressField(props: {
       autoFocus={props.autoFocus}
       disabled={props.disabled}
       value={draft ?? atRest}
-      placeholder="Search Google or type an address"
+      placeholder="Search or enter URL"
       aria-label="Page address"
       variant="address"
       spellCheck={false}
       autoCapitalize="off"
       autoCorrect="off"
-      className="min-w-0 flex-1 px-3 text-control"
+      className="min-w-0 flex-1 px-2.5 text-control"
       onFocus={(event) => {
         setDraft(props.url);
         const field = event.currentTarget;

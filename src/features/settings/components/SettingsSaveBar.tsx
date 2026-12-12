@@ -47,7 +47,7 @@ export function SaveChangesBar(props: {
       )}
     >
       <Text as="p" size="control" tone="default" className="m-0">
-        {warned ? "Save or cancel your changes before leaving." : "You have unsaved changes."}
+        {warned ? "Save or discard your changes before leaving." : "You have unsaved changes."}
       </Text>
       <div className="flex shrink-0 items-center gap-2">
         <Button
@@ -55,11 +55,11 @@ export function SaveChangesBar(props: {
           disabled={saving}
           onClick={() =>
             void Promise.resolve(props.onCancel()).catch(() =>
-              notify({ message: "Couldn't undo your changes.", tone: "error" }),
+              notify({ message: "Couldn't discard your changes.", tone: "error" }),
             )
           }
         >
-          Cancel
+          Discard
         </Button>
         <Button
           variant="primary"

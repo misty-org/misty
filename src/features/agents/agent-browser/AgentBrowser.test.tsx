@@ -115,11 +115,12 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("AgentBrowser", () => {
-  it("shows nothing for a chat without an open browser", () => {
+  it("says where pages will show for a chat without an open browser", () => {
+    const empty = "The pages the agent opens show here";
     const { container } = render(<AgentBrowser conversationId="none" />);
-    expect(container.textContent).toBe("");
+    expect(container.textContent).toContain(empty);
     seed("working", "", { hidden: true });
-    expect(render(<AgentBrowser conversationId="c1" />).container.textContent).toBe("");
+    expect(render(<AgentBrowser conversationId="c1" />).container.textContent).toContain(empty);
   });
 
   it("locks the page while the agent works, and lets the person take over and hand it back", async () => {

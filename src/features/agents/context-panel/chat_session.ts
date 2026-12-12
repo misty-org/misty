@@ -7,14 +7,39 @@ import {
   watchContextUsage,
 } from "@/features/agents/conversations/composer/controls/context_usage";
 import { useMistyStore } from "@/features/agents/conversations/state/use_misty_store";
-import {
-  useEngineTurnStore,
-  type EngineTurn,
-} from "@/features/agents/conversations/view/engine/engine_turn_store";
 import { chatUsage, type ChatUsage } from "./chat_usage";
+import { useTurnItemsStore, useTurnView } from "@/features/agents/turns/turn_items_store";
+import type { TurnView } from "@/features/agents/turns/turn_view";
+import type { LimitWindow as TurnLimitWindow } from "@/features/agents/turns/turn_item_types";
+import type { LimitWindow } from "@/features/engine-config/usage";
 
-export function useLatestTurn(conversationId: string): EngineTurn | undefined {
-  const runId = useMistyStore((state) => {
+const noWindows: TurnLimitWindow[] = [];
+
+const windowKind = (kind: string): LimitWindow["kind"] =>
+  kind === "session" || kind === "weekly" ? kind : "other";
+
+export function mergeLimitWindows(
+  polled: readonly LimitWindow[],
+  live: readonly TurnLimitWindow[],
+): LimitWindow[] {
+  const byId = new Map(polled.map((window) => [window.id, window]));
+  for (const window of live) {
+    const known = byId.get(window.id);
+    byId.set(window.id, {
+      id: window.id,
+      kind: windowKind(window.kind),
+      label: window.label ?? known?.label ?? null,
+      usedPercent: Math.min(100, Math.max(0, window.usedPercent)),
+      windowSeconds: window.windowSeconds ?? known?.windowSeconds ?? null,
+      resetsAt: window.resetsAt ?? known?.resetsAt ?? null,
+      status: (window.status ?? known?.status) as LimitWindow["status"],
+    });
+  }
+  return [...byId.values()];
+}
+
+function useLatestRunId(conversationId: string): string | undefined {
+  return useMistyStore((state) => {
     const messages = state.conversations.find((chat) => chat.id === conversationId)?.messages;
     for (let index = (messages?.length ?? 0) - 1; index >= 0; index -= 1) {
       const message = messages![index]!;
@@ -22,7 +47,18 @@ export function useLatestTurn(conversationId: string): EngineTurn | undefined {
     }
     return undefined;
   });
-  return useEngineTurnStore((state) => (runId ? state.byRun[runId] : undefined));
+}
+
+export function useLatestTurnLimits(conversationId: string): TurnLimitWindow[] {
+  const runId = useLatestRunId(conversationId);
+  return useTurnItemsStore(
+    (state) => (runId ? state.byRun[runId]?.limits : undefined) ?? noWindows,
+  );
+}
+
+export function useLatestTurn(conversationId: string): TurnView | undefined {
+  const runId = useLatestRunId(conversationId);
+  return useTurnView(runId, false);
 }
 
 export function useChatUsage(conversationId: string): ChatUsage {

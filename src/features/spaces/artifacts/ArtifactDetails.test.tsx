@@ -16,9 +16,11 @@ vi.mock("@/features/spaces/api/artifacts", () => ({
     get: vi.fn(),
   },
 }));
-vi.mock("@/shared/lib/file_pick", () => ({ pickFile: vi.fn() }));
+vi.mock("@/features/spaces/tasks/TaskFace", () => ({
+  PersonOrAgentFace: () => null,
+  useTaskPeople: () => ({ members: [{ user_id: "u1", name: "Ana" }], agents: [] }),
+}));
 
-import { pickFile } from "@/shared/lib/file_pick";
 import { artifactsAPI } from "@/features/spaces/api/artifacts";
 import { ArtifactDetails } from "./ArtifactDetails";
 import { onArtifactChange, type ArtifactChange } from "./artifact_events";
@@ -72,20 +74,26 @@ function show(more: Partial<Artifact> = {}, manages = true) {
   const onClose = vi.fn();
   render(
     <TooltipProvider>
-      <ArtifactDetails artifact={artifact(more)} names={names} manages={manages} onClose={onClose} />
+      <ArtifactDetails
+        artifact={artifact(more)}
+        names={names}
+        manages={manages}
+        onClose={onClose}
+      />
     </TooltipProvider>,
   );
   return { onClose };
 }
 
+function activity() {
+  fireEvent.click(screen.getByRole("tab", { name: "Activity" }));
+}
+
 async function openVersionMenu(number: number) {
+  activity();
   const button = await screen.findByRole("button", { name: `Actions for version ${number}` });
   fireEvent.pointerDown(button, { button: 0, pointerType: "mouse" });
   return screen.findByRole("menu");
-}
-
-function action(name: string) {
-  return screen.getAllByRole("button", { name }).find((each) => !each.hasAttribute("disabled"))!;
 }
 
 beforeEach(() => {
@@ -110,6 +118,7 @@ describe("ArtifactDetails", () => {
     expect(await screen.findByText("# Hello")).toBeTruthy();
     expect(screen.getByText("Website")).toBeTruthy();
     expect(screen.getByText("1.5 KB")).toBeTruthy();
+    activity();
     await screen.findByRole("button", { name: "Actions for version 2" });
     expect(api.versions).toHaveBeenCalledWith("s1", "a1");
     expect(api.content).toHaveBeenCalledWith("s1", "a1", 2);
@@ -118,8 +127,8 @@ describe("ArtifactDetails", () => {
       "Actions for version 2",
       "Actions for version 1",
     ]);
-    expect(screen.getByText("Current")).toBeTruthy();
-    expect(screen.getByText("Ana, 200 B")).toBeTruthy();
+    expect(screen.getByText("Version 2")).toBeTruthy();
+    expect(screen.getAllByText("Ana").length).toBe(2);
   });
 
   it("names the agent that made it", async () => {
@@ -161,7 +170,7 @@ describe("ArtifactDetails", () => {
   it("opens an earlier version in the preview", async () => {
     show();
     const menu = await openVersionMenu(1);
-    fireEvent.click(within(menu).getByRole("menuitem", { name: "Open" }));
+    fireEvent.click(within(menu).getByRole("menuitem", { name: "Preview" }));
     await waitFor(() => expect(api.content).toHaveBeenCalledWith("s1", "a1", 1));
   });
 
@@ -186,75 +195,12 @@ describe("ArtifactDetails", () => {
     const menu = await openVersionMenu(1);
     expect(within(menu).getByRole("menuitem", { name: "Restore" })).toBeTruthy();
     expect(within(menu).queryByRole("menuitem", { name: "Delete" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Clear history" })).toBeNull();
-  });
-
-  it("clears the history after asking", async () => {
-    const cleared = artifact({ version_count: 1 });
-    api.clearHistory.mockResolvedValue(cleared);
-    show();
-    await screen.findByRole("button", { name: "Actions for version 2" });
-    fireEvent.click(action("Clear history"));
-    const dialog = await screen.findByRole("alertdialog");
-    fireEvent.click(within(dialog).getByRole("button", { name: "Clear history" }));
-    await waitFor(() => expect(api.clearHistory).toHaveBeenCalledWith("s1", "a1"));
-    await waitFor(() =>
-      expect(changes).toEqual([{ kind: "changed", spaceId: "s1", artifact: cleared }]),
-    );
-  });
-
-  it("deletes the artifact after asking, and closes", async () => {
-    api.remove.mockResolvedValue(undefined);
-    const { onClose } = show();
-    fireEvent.click(action("Delete"));
-    const dialog = await screen.findByRole("alertdialog");
-    expect(within(dialog).getByText('Delete "notes.md"?')).toBeTruthy();
-    fireEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
-    await waitFor(() => expect(onClose).toHaveBeenCalled());
-    expect(api.remove).toHaveBeenCalledWith("s1", "a1");
-    expect(changes).toEqual([{ kind: "deleted", spaceId: "s1", id: "a1" }]);
-  });
-
-  it("saves a picked file as a new version, and does nothing when none is picked", async () => {
-    const file = new File(["new"], "notes.md");
-    const saved = artifact({ current_version: 3, version_count: 3 });
-    api.saveVersion.mockResolvedValue(saved);
-    const [nothingPicked] = [] as File[];
-    vi.mocked(pickFile).mockResolvedValueOnce(nothingPicked).mockResolvedValueOnce(file);
-    show();
-    fireEvent.click(action("Save a new version"));
-    await waitFor(() => expect(pickFile).toHaveBeenCalledTimes(1));
-    expect(api.saveVersion).not.toHaveBeenCalled();
-    fireEvent.click(action("Save a new version"));
-    await waitFor(() => expect(api.saveVersion).toHaveBeenCalledWith("s1", "a1", file));
-    await waitFor(() =>
-      expect(changes).toEqual([{ kind: "changed", spaceId: "s1", artifact: saved }]),
-    );
-  });
-
-  it("downloads the current version", async () => {
-    show();
-    fireEvent.click(action("Download"));
-    expect(api.download).toHaveBeenCalledWith("s1", expect.objectContaining({ id: "a1" }), undefined);
-  });
-
-  it("renames it and tells the Space", async () => {
-    const renamed = artifact({ name: "plan.md" });
-    api.rename.mockResolvedValue(renamed);
-    show();
-    fireEvent.click(action("Rename"));
-    const field = await screen.findByDisplayValue("notes.md");
-    fireEvent.change(field, { target: { value: "plan.md" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    await waitFor(() => expect(api.rename).toHaveBeenCalledWith("s1", "a1", "plan.md"));
-    await waitFor(() =>
-      expect(changes).toEqual([{ kind: "changed", spaceId: "s1", artifact: renamed }]),
-    );
   });
 
   it("says when the versions can't load, and tries again", async () => {
     api.versions.mockRejectedValueOnce(new Error("Versions are down"));
     show();
+    activity();
     expect(await screen.findByText("Versions are down")).toBeTruthy();
     fireEvent.pointerDown(screen.getAllByRole("button", { name: /Actions|More/ }).at(-1)!, {
       button: 0,
@@ -271,10 +217,14 @@ describe("ArtifactDetails", () => {
     expect(await screen.findByRole("img", { name: "shot.png" })).toBeTruthy();
     cleanup();
     show({ mime: "video/mp4", name: "clip.mp4" });
-    await waitFor(() => expect(document.querySelector("video")?.getAttribute("src")).toBe("blob:preview"));
+    await waitFor(() =>
+      expect(document.querySelector("video")?.getAttribute("src")).toBe("blob:preview"),
+    );
     cleanup();
     show({ mime: "audio/mpeg", name: "song.mp3" });
-    await waitFor(() => expect(document.querySelector("audio")?.getAttribute("src")).toBe("blob:preview"));
+    await waitFor(() =>
+      expect(document.querySelector("audio")?.getAttribute("src")).toBe("blob:preview"),
+    );
   });
 
   it("shows data as code and fetches nothing for a kind it can't preview", async () => {
@@ -284,7 +234,7 @@ describe("ArtifactDetails", () => {
     cleanup();
     vi.mocked(api.content).mockClear();
     show({ mime: "application/zip", name: "bundle.zip" });
-    await screen.findByRole("button", { name: "Actions for version 1" });
+    await waitFor(() => expect(api.versions).toHaveBeenCalled());
     expect(screen.queryByRole("img", { name: "bundle.zip" })).toBeNull();
   });
 });

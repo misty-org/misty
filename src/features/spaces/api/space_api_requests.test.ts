@@ -15,8 +15,6 @@ import { APIRequestError, HttpRequestError } from "@/api/client";
 import { SpaceRequestError, spaceRequest, spacesAPI } from "./api";
 import { isInaccessibleSpaceError } from "./access_errors";
 import { isSpaceReferenceOnly, setSpaceReferenceOnly } from "./connectivity";
-import { fetchPicture } from "./fetch_picture";
-import { spacePersonalItemsAPI } from "./personal_items";
 
 type Sent = { path: string; method: string; body: unknown };
 
@@ -261,13 +259,6 @@ describe("Space requests", () => {
       undefined,
     ],
     [() => spacesAPI.nodes("s1"), "GET", "/spaces/s1/nodes", undefined],
-    [() => spacePersonalItemsAPI.list("s1"), "GET", "/spaces/s1/item-state", undefined],
-    [
-      () => spacePersonalItemsAPI.update("s1", "note:1", { favorite: true }),
-      "PATCH",
-      "/spaces/s1/item-state",
-      { item_key: "note:1", favorite: true },
-    ],
   ] as const)("sends %#", async (send, method, path, body) => {
     await send();
     expect(last()).toEqual({ path, method, body });
@@ -328,34 +319,5 @@ describe("Space requests", () => {
       body: png,
       headers: { "Content-Type": "image/png" },
     });
-  });
-});
-
-describe("fetchPicture", () => {
-  afterEach(() => vi.unstubAllGlobals());
-
-  it("fetches a picture by its address and names it from the path", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async () => ({ ok: true, blob: async () => new Blob(["x"], { type: "image/png" }) })),
-    );
-    const file = await fetchPicture("https://pics.test/a/cat.png");
-    expect(file.name).toBe("cat.png");
-    expect(file.type).toBe("image/png");
-  });
-
-  it("refuses what isn't a picture or couldn't be fetched", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async () => ({ ok: false, status: 404 })),
-    );
-    await expect(fetchPicture("https://pics.test/x")).rejects.toThrow("(404)");
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async () => ({ ok: true, blob: async () => new Blob(["x"], { type: "text/html" }) })),
-    );
-    await expect(fetchPicture("https://pics.test/")).rejects.toThrow(
-      "that address isn't a picture",
-    );
   });
 });

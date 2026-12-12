@@ -69,10 +69,6 @@ export function taskKeyChips(known: () => Map<string, KnownTask>, open: (task: K
   });
 }
 
-export function refreshTaskKeys(view: EditorView | undefined) {
-  if (view) view.dispatch(view.state.tr.setMeta(keysKey, true));
-}
-
 const mermaidKey = new PluginKey<DecorationSet>("taskMermaid");
 const drawn = new Map<string, string>();
 const failed = new Set<string>();

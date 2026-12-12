@@ -1,5 +1,5 @@
 import { deploymentStorageKey, readDeploymentStorageItem } from "@/api/deployment/api";
-import { remove, retrieve, store } from "@impierce/tauri-plugin-keystore";
+import { invoke } from "@tauri-apps/api/core";
 import {
   activeVaultAccountId,
   parseSecureVault,
@@ -7,11 +7,14 @@ import {
   type SecureAccountVault,
 } from "./account_vault";
 
-const desktopTokenService = "com.impierce.identity-wallet";
-const desktopTokenUser = "tester";
 const tokenStoredMarkerKey = "misty:account-auth-token:file-present";
 export const accountIndexKey = "misty:account-sessions";
 const activeAccountKey = "misty:active-account-id";
+const vaultSlot = {
+  retrieve: (): Promise<string | null> => invoke<string | null>("vault_retrieve"),
+  store: (value: string): Promise<void> => invoke("vault_store", { value }),
+  remove: (): Promise<void> => invoke("vault_remove"),
+};
 let cachedVault: SecureAccountVault | undefined;
 let vaultReadPromise: Promise<SecureAccountVault> | undefined;
 let lastPersistedPayload: string | undefined;
@@ -27,7 +30,7 @@ export async function loadSecureVault(): Promise<SecureAccountVault> {
 async function readSecureVault(): Promise<SecureAccountVault> {
   let raw: string | null = null;
   try {
-    raw = await retrieve(desktopTokenService, desktopTokenUser);
+    raw = await vaultSlot.retrieve();
   } catch {}
   const vault = parseSecureVault(raw);
   cachedVault = vault;
@@ -38,7 +41,7 @@ export async function persistSecureVault(vault: SecureAccountVault): Promise<voi
   cachedVault = vault;
   if (vault.sessions.length === 0) {
     try {
-      await remove(desktopTokenService, desktopTokenUser);
+      await vaultSlot.remove();
     } catch {}
     lastPersistedPayload = undefined;
     writeAccountIndex([], "");
@@ -47,7 +50,7 @@ export async function persistSecureVault(vault: SecureAccountVault): Promise<voi
   }
   const payload = JSON.stringify(vault);
   if (payload !== lastPersistedPayload) {
-    await store(payload);
+    await vaultSlot.store(payload);
     lastPersistedPayload = payload;
   }
   writeAccountIndex(

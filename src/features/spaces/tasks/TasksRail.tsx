@@ -1,24 +1,7 @@
-import { useState } from "react";
+import { Archive, Copy, Plus, Settings2, Trash2 } from "lucide-react";
 import {
-  Archive,
-  BookOpen,
-  CalendarClock,
-  Copy,
-  Layers,
-  ListTodo,
-  Plus,
-  Settings2,
-  Tag,
-  Trash2,
-} from "lucide-react";
-import {
-  Dialog,
-  CustomizableBar,
-  RailButton,
-  type BarItem,
   DropdownMenu,
   DropdownMenuContent,
-  LetterTile,
   MenuItem,
   MenuCheckItem,
   ProfileCardGroup,
@@ -26,15 +9,11 @@ import {
   MenuTrigger,
   createUiMemory,
   notify,
-  projectIcons,
 } from "@misty/ui";
 import { useUserStore } from "@/features/account/core";
-import { useRailLayout } from "@/shared/lib/use_rail_layout";
 import { tasksAPI } from "./tasks_api";
-import { projectMemory } from "./project_ports";
 import { useTaskPeople } from "./TaskFace";
 import type { SpaceProject } from "./task_types";
-import type { View } from "./use_tasks_page_state";
 
 export type ProjectTool = "artifacts";
 
@@ -88,10 +67,8 @@ export function ProjectPicker({
   onScope,
   onNewProject,
   onConfirm,
-  icons,
 }: {
   spaceId: string;
-  icons: Record<string, string>;
   scope: TaskScope;
   projects: SpaceProject[];
   onScope(scope: TaskScope): void;
@@ -99,8 +76,6 @@ export function ProjectPicker({
   onConfirm: Confirm;
 }) {
   const { shown, openId, project } = openProject(spaceId, scope, projects);
-  const Memory = projectMemory.maybe();
-  const [memoryOpen, setMemoryOpen] = useState(false);
   const people = useTaskPeople(spaceId);
   const me = useUserStore((state) => state.me?.id ?? "");
   const owner = project
@@ -108,10 +83,6 @@ export function ProjectPicker({
       ? "you"
       : people.members.find((member) => member.user_id === project.owner_user_id)?.name
     : undefined;
-  const glyphOf = (item: SpaceProject) => {
-    const Glyph = icons[item.id] ? projectIcons[icons[item.id]] : undefined;
-    return Glyph ? <Glyph /> : <LetterTile name={item.name} size="glyph" />;
-  };
   const failed = (fallback: string) => (error: unknown) =>
     notify({ message: error instanceof Error ? error.message : fallback, tone: "error" });
   const pick = (id: string) => {
@@ -132,134 +103,57 @@ export function ProjectPicker({
     if (done && openId === item.id) onScope({ kind: "home" });
   };
   return (
-    <>
-      <DropdownMenu>
-        <MenuTrigger heading label="Pick a project" value={project?.name ?? "Projects"} />
-        <DropdownMenuContent
-          kind="card"
-          side="bottom"
-          align="start"
-          className="max-w-[calc(100vw-var(--spacing)*4)]"
-        >
-          {project ? (
-            <>
-              <ProfileCardName name={project.name} line={owner ? `Owned by ${owner}` : undefined} />
-              <ProfileCardGroup>
-                <MenuItem
-                  icon={Settings2}
-                  label="Preferences"
-                  onSelect={() => onScope({ kind: "settings", id: project.id })}
-                />
-                {Memory ? (
-                  <MenuItem icon={BookOpen} label="Memory" onSelect={() => setMemoryOpen(true)} />
-                ) : null}
-                <MenuItem icon={Tag} label="Labels" onSelect={() => onScope({ kind: "labels" })} />
-                <MenuItem
-                  icon={Copy}
-                  label="Copy key"
-                  onSelect={() => void navigator.clipboard.writeText(project.key)}
-                />
-              </ProfileCardGroup>
-            </>
-          ) : null}
-          <ProfileCardGroup scroll>
-            {shown.map((item) => (
-              <MenuCheckItem
-                key={item.id}
-                checked={item.id === project?.id}
-                closeOnSelect
-                onSelect={() => pick(item.id)}
-                label={item.name}
-              />
-            ))}
-            {onNewProject ? (
-              <MenuItem icon={Plus} label="New project" onSelect={onNewProject} />
-            ) : null}
-          </ProfileCardGroup>
-          {project && project.can_manage ? (
+    <DropdownMenu>
+      <MenuTrigger heading label="Pick a project" value={project?.name ?? "Projects"} />
+      <DropdownMenuContent
+        kind="card"
+        side="bottom"
+        align="start"
+        className="max-w-[calc(100vw-var(--spacing)*4)]"
+      >
+        {project ? (
+          <>
+            <ProfileCardName name={project.name} line={owner ? `Owned by ${owner}` : undefined} />
             <ProfileCardGroup>
-              <MenuItem icon={Archive} label="Archive project" onSelect={() => archive(project)} />
               <MenuItem
-                icon={Trash2}
-                label="Delete project"
-                danger
-                onSelect={() => void remove(project)}
+                icon={Settings2}
+                label="Preferences"
+                onSelect={() => onScope({ kind: "settings", id: project.id })}
+              />
+              <MenuItem
+                icon={Copy}
+                label="Copy key"
+                onSelect={() => void navigator.clipboard.writeText(project.key)}
               />
             </ProfileCardGroup>
-          ) : null}
-        </DropdownMenuContent>
-      </DropdownMenu>
-      {project && Memory ? (
-        <Dialog open={memoryOpen} onOpenChange={setMemoryOpen}>
-          {memoryOpen ? (
-            <Memory
-              key={project.id}
-              spaceId={spaceId}
-              projectId={project.id}
-              name={project.name}
-              mark={glyphOf(project)}
+          </>
+        ) : null}
+        <ProfileCardGroup scroll>
+          {shown.map((item) => (
+            <MenuCheckItem
+              key={item.id}
+              checked={item.id === project?.id}
+              closeOnSelect
+              onSelect={() => pick(item.id)}
+              label={item.name}
             />
+          ))}
+          {onNewProject ? (
+            <MenuItem icon={Plus} label="New project" onSelect={onNewProject} />
           ) : null}
-        </Dialog>
-      ) : null}
-    </>
-  );
-}
-
-const viewIds = ["tasks", "backlog", "schedule"] as const;
-const viewIcons = { tasks: <ListTodo />, backlog: <Layers />, schedule: <CalendarClock /> };
-const viewNames = { tasks: "Tasks", backlog: "Backlog", schedule: "Schedule" };
-
-/** The open project's views as an icon rail, each with its name under it, in the order the person chose. */
-export function TasksRail({
-  spaceId,
-  scope,
-  projects,
-  onScope,
-  view,
-  onView,
-}: {
-  view: View;
-  onView(view: View): void;
-  spaceId: string;
-  scope: TaskScope;
-  projects: SpaceProject[];
-  onScope(scope: TaskScope): void;
-}) {
-  const { project } = openProject(spaceId, scope, projects);
-  const { layout, save, reset } = useRailLayout("project-views", viewIds);
-  if (!project) return null;
-  const items: Record<string, BarItem> = Object.fromEntries(
-    viewIds.map((id) => [
-      id,
-      {
-        label: viewNames[id],
-        node: (
-          <RailButton
-            label={viewNames[id]}
-            current={scope.kind === "project" && view === id}
-            onClick={() => {
-              onView(id);
-              onScope({ kind: "project", id: project.id });
-            }}
-          >
-            {viewIcons[id]}
-          </RailButton>
-        ),
-      },
-    ]),
-  );
-  return (
-    <nav aria-label="Project views" className="size-full px-2 py-2">
-      <CustomizableBar
-        label="Project views"
-        axis="y"
-        items={items}
-        layout={layout}
-        onChange={save}
-        onReset={reset}
-        className="w-full items-stretch gap-1"
-      />
-    </nav>
+        </ProfileCardGroup>
+        {project && project.can_manage ? (
+          <ProfileCardGroup>
+            <MenuItem icon={Archive} label="Archive project" onSelect={() => archive(project)} />
+            <MenuItem
+              icon={Trash2}
+              label="Delete project"
+              danger
+              onSelect={() => void remove(project)}
+            />
+          </ProfileCardGroup>
+        ) : null}
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }

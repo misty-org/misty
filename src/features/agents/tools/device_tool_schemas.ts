@@ -118,7 +118,6 @@ export const deviceToolSchemas: Record<string, Schema> = {
     },
     ["action", "reason"],
   ),
-  "browser.workspace.visual": page(),
   "browser.inspect": page({
     extensionId: { type: "string", pattern: "^([1-9][0-9]{0,19}|[a-p]{32})$" },
   }),
@@ -133,7 +132,6 @@ export const deviceToolSchemas: Record<string, Schema> = {
     url: text(0, 4096),
     history: { type: "string", enum: ["back", "forward", "reload"] },
   }),
-  "browser.act": page({ goal: text(3, 2000), allowConsequential: flag }, ["goal"]),
   "browser.upload": page(
     {
       documentId,

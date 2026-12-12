@@ -93,8 +93,8 @@ export function LeaveSpaceDialog({
         </DialogHeader>
         <DialogBody className="grid gap-2">
           <Text as="p" size="control" tone="muted" wrap>
-            Your agent chats, private notes and files in it are deleted. Someone has to invite you
-            to come back.
+            Your single agent channels, private notes and files in it are deleted, and your direct
+            chats there end, left with the other person. Someone has to invite you to come back.
           </Text>
           <FieldError message={controller.error || undefined} />
         </DialogBody>

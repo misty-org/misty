@@ -13,7 +13,7 @@ import {
   RowGroupStack,
 } from "@misty/ui";
 import type { AgentProfile } from "@/shared/schemas";
-import { ProjectMemory } from "@/features/agents/memory/ProjectMemory";
+import { MemoryModal } from "@/features/agents/memory/MemoryModal";
 import { FileVersions } from "@/features/agents/grants/FileVersions";
 import { DirectApps } from "@/features/agents/connected-apps/DirectApps";
 import { computerKit, kitItemName, useComputerKit } from "@/features/agents/kit/agent_kit";
@@ -75,9 +75,7 @@ function ConnectorsDialog({ agent }: { agent: AgentProfile }) {
                     <ListRow
                       key={id}
                       label={name}
-                      description={
-                        on ? (present ? "On" : "Signed out on this computer") : "Off"
-                      }
+                      description={on ? (present ? "On" : "Signed out on this computer") : "Off"}
                       trailing={
                         !on ? (
                           <Button
@@ -127,7 +125,7 @@ function EnvironmentDialog({
     engineId === mistyEngine
       ? "Misty"
       : (engines?.find((item) => item.id === engineId)?.name ?? engineId);
-  const memory = Boolean(agent.project_id) && !agent.system_managed;
+  const memory = !agent.system_managed;
   return (
     <Dialog open onOpenChange={(open) => !open && close()}>
       <DialogContent size="lg" layout="scroll" aria-describedby={undefined}>
@@ -224,19 +222,27 @@ function VersionsDialog({ path }: { path: string }) {
   );
 }
 
-export function ChatDialogs({ agent }: { agent: AgentProfile }) {
+export function ChatDialogs({
+  agent,
+  channelId,
+  channelName,
+}: {
+  agent: AgentProfile;
+  channelId: string;
+  channelName?: string;
+}) {
   const open = useChatDialog((state) => state.open);
   if (!open) return null;
   switch (open.kind) {
     case "memory":
       return (
-        <Dialog open onOpenChange={(next) => !next && close()}>
-          <ProjectMemory
-            spaceId={agent.space_id}
-            projectId={agent.system_managed ? undefined : agent.project_id || undefined}
-            focus={agent}
-          />
-        </Dialog>
+        <MemoryModal
+          open
+          onOpenChange={(next) => !next && close()}
+          spaceId={agent.space_id}
+          channelId={channelId}
+          channelName={channelName}
+        />
       );
     case "connectors":
       return <ConnectorsDialog agent={agent} />;

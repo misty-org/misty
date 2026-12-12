@@ -61,7 +61,7 @@ export async function nativeAccountFetch(
     signal.removeEventListener("abort", onAbort);
     cancel();
     if (signal.aborted) throw new DOMException("Request aborted", "AbortError");
-    throw error;
+    throw typeof error === "string" ? new Error(error) : error;
   }
   const headers = new Headers(head.headers);
   if (signal.aborted) {
@@ -98,9 +98,9 @@ export async function nativeAccountFetch(
     ? null
     : new ReadableStream<Uint8Array>({
         async pull(controller) {
-          let chunk: number[] | null;
+          let chunk: ArrayBuffer | number[] | null;
           try {
-            chunk = await invoke<number[] | null>("auth_http_read", { requestId });
+            chunk = await invoke<ArrayBuffer | number[] | null>("auth_http_read", { requestId });
             if (signal.aborted) throw new DOMException("Request aborted", "AbortError");
           } catch (error) {
             cancel();
@@ -108,7 +108,17 @@ export async function nativeAccountFetch(
             controller.error(error);
             return;
           }
-          if (chunk === null) {
+          const bytes =
+            chunk === null
+              ? null
+              : chunk instanceof ArrayBuffer
+                ? chunk.byteLength > 0
+                  ? new Uint8Array(chunk)
+                  : null
+                : chunk.length > 0
+                  ? new Uint8Array(chunk)
+                  : null;
+          if (bytes === null) {
             signal.removeEventListener("abort", onAbort);
             try {
               controller.close();
@@ -116,7 +126,7 @@ export async function nativeAccountFetch(
             return;
           }
           try {
-            controller.enqueue(new Uint8Array(chunk));
+            controller.enqueue(bytes);
           } catch (error) {
             cancel();
             signal.removeEventListener("abort", onAbort);

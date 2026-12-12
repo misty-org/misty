@@ -1,4 +1,11 @@
-import { ChevronsDownUp, FolderOpen, History, MoreHorizontal, RefreshCw, Undo2 } from "lucide-react";
+import {
+  ChevronsDownUp,
+  FolderOpen,
+  History,
+  MoreHorizontal,
+  RefreshCw,
+  Undo2,
+} from "lucide-react";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import {
   DropdownMenu,
@@ -13,6 +20,7 @@ import {
   PaneLoading,
   SearchField,
   Separator,
+  Spinner,
   Text,
   ToolSuspense,
   TreeRow,
@@ -21,16 +29,27 @@ import {
 } from "@misty/ui";
 import type { AgentProfile } from "@/shared/schemas";
 import { disk, FileNameIcon } from "@/features/files";
-import { filesAPI, type DirEntry, type FileIndexEntry, type SearchHit } from "@/features/agents/context-panel/files/files_api";
+import {
+  filesAPI,
+  type DirEntry,
+  type FileIndexEntry,
+  type SearchHit,
+} from "@/features/agents/context-panel/files/files_api";
 import { useFilesStore } from "@/features/agents/context-panel/files/files_store";
 import { isUnder, joinPath } from "@/features/agents/context-panel/files/paths";
 import { chatActivityAPI } from "@/features/agents/context-panel/chat_activity_api";
 import { nameOf, useFolderGrants } from "@/features/agents/context-panel/ChatActivity";
 import { useChatDialog } from "@/features/agents/context-panel/side_panel_store";
 import { useFolderRound } from "@/features/agents/context-panel/folder_synced";
+import {
+  formatSyncTooltip,
+  isMultiplayerThread,
+  syncThreadById,
+  useThreadFolderSyncState,
+} from "@/features/agents/channel-threads/thread_folder_sync";
 import { PaneFolder } from "./PaneFolder";
 
-const EditorPane = lazyTool(() => import("../editor/EditorPane"));
+const EditorPane = lazyTool(() => import("@/features/agents/context-panel/editor/EditorPane"));
 
 const MOST_FOUND = 200;
 
@@ -203,7 +222,13 @@ function Tree(props: { roots: Root[]; query: string; collapse: number }) {
           depth={depth}
           chevron={entry.isDir}
           expanded={entry.isDir ? expanded : undefined}
-          icon={<FileNameIcon name={entry.name} kind={entry.isDir ? "folder" : "file"} open={expanded} />}
+          icon={
+            <FileNameIcon
+              name={entry.name}
+              kind={entry.isDir ? "folder" : "file"}
+              open={expanded}
+            />
+          }
           selected={!entry.isDir && active === path}
           dimmed={entry.ignored}
           onOpen={() => (entry.isDir ? toggle(path) : pick(path))}
@@ -294,6 +319,13 @@ function Files(props: { conversationId: string; agent: AgentProfile; folder: str
   const [collapse, setCollapse] = useState(0);
   const [round, setRound] = useState(0);
   const synced = useFolderRound(props.conversationId);
+  const folderSync = useThreadFolderSyncState(props.conversationId);
+  const multiplayer = isMultiplayerThread(props.conversationId);
+  const syncing = folderSync?.phase === "syncing";
+  const refresh = () => {
+    if (multiplayer) void syncThreadById(props.conversationId);
+    setRound((n) => n + 1);
+  };
   useEffect(() => {
     if (!synced) return;
     const files = useFilesStore.getState();
@@ -326,6 +358,17 @@ function Files(props: { conversationId: string; agent: AgentProfile; folder: str
             />
           }
         >
+          {multiplayer ? (
+            syncing ? (
+              <span aria-label="Syncing folder" className="flex size-8 items-center justify-center">
+                <Spinner />
+              </span>
+            ) : (
+              <IconButton label={formatSyncTooltip(folderSync)} onClick={refresh}>
+                <RefreshCw />
+              </IconButton>
+            )
+          ) : null}
           <IconButton label="Collapse all" onClick={() => setCollapse((value) => value + 1)}>
             <ChevronsDownUp />
           </IconButton>
@@ -341,7 +384,7 @@ function Files(props: { conversationId: string; agent: AgentProfile; folder: str
                     .catch((cause: unknown) => failed(cause, "Couldn't show the folder."))
                 }
               />
-              <MenuItem icon={RefreshCw} label="Refresh" onSelect={() => setRound((n) => n + 1)} />
+              <MenuItem icon={RefreshCw} label="Refresh" onSelect={refresh} />
             </DropdownMenuContent>
           </DropdownMenu>
         </FramedBar>

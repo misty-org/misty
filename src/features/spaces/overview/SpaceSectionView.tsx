@@ -1,10 +1,13 @@
 import { useAuth } from "@/features/account";
-import { useWorkspaceViewTitle } from "@/features/app-windows";
+import { useWorkspaceViewTitleSafe } from "@/shared/lib/workspace_title_port";
+import { withMobileAttachment } from "@/shared/platform/MobileSurface";
 import { EmptyState, ErrorState, PaneLoading, ToolSuspense, lazyTool } from "@misty/ui";
 import { useEffect } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { voiceChannelPage } from "@/features/spaces/apps/app_calls";
+import { MobileArtifactViewer } from "@/features/spaces/artifacts/MobileArtifactViewer";
 import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
+import { nativeEditorsPort } from "@/features/spaces/overview/section_ports";
 
 async function loadChat() {
   const { SpaceChatEntry } = await import("@/features/spaces/chat/SpaceChatEntry");
@@ -21,15 +24,15 @@ async function loadArtifacts() {
   return { default: LibraryPage };
 }
 const Artifacts = lazyTool(loadArtifacts);
+async function loadSpaceHome() {
+  const { HomePage } = await import("@/features/spaces/home/HomePage");
+  return { default: HomePage };
+}
+const SpaceHome = lazyTool(loadSpaceHome);
 async function loadVoice() {
   return { default: voiceChannelPage.get() };
 }
-const Voice = lazyTool(loadVoice);
-async function loadDocs() {
-  const { DocsPage } = await import("@/features/spaces/docs/DocsPage");
-  return { default: DocsPage };
-}
-const Docs = lazyTool(loadDocs);
+const Voice = withMobileAttachment(lazyTool(loadVoice), { title: "Voice" });
 
 export async function preloadSpaceSection(section: string) {
   switch (section) {
@@ -45,11 +48,19 @@ export async function preloadSpaceSection(section: string) {
     case "artifacts":
       await loadArtifacts();
       break;
+    case "core":
+    case "orchestrator":
+      await loadSpaceHome();
+      break;
     case "voice":
       await loadVoice();
       break;
     case "docs":
-      await loadDocs();
+    case "slides":
+    case "sheets":
+    case "canvas":
+    case "whiteboard":
+      await nativeEditorsPort.maybe()?.preload(section);
       break;
   }
 }
@@ -57,6 +68,8 @@ export async function preloadSpaceSection(section: string) {
 const sectionTabTitles: Record<string, string> = {
   tasks: "Projects",
   artifacts: "Library",
+  core: "Home",
+  orchestrator: "Home",
 };
 
 export function SpaceSectionView(props: {
@@ -83,7 +96,7 @@ export function SpaceSectionView(props: {
   useEffect(() => {
     if (spaceId && user) void loadSpace(spaceId);
   }, [loadSpace, spaceId, user]);
-  useWorkspaceViewTitle(props.workspaceTabId, sectionTabTitles[section] ?? "");
+  useWorkspaceViewTitleSafe(props.workspaceTabId, sectionTabTitles[section] ?? "");
 
   if (transitioning) return <PaneLoading label="Switching accounts" />;
 
@@ -114,6 +127,17 @@ export function SpaceSectionView(props: {
     );
   }
 
+  const editors = nativeEditorsPort.maybe();
+  const renderEditor = (
+    kind: "Docs" | "Slides" | "Sheets" | "Canvas" | "Whiteboard",
+  ) => {
+    const Editor = editors?.[kind];
+    if (Editor) {
+      return <Editor spaceId={spaceId} artifactId={itemId} workspaceTabId={props.workspaceTabId} />;
+    }
+    return <MobileArtifactViewer spaceId={spaceId} artifactId={itemId} />;
+  };
+
   return (
     <div className="relative h-full min-h-0 overflow-hidden">
       <ToolSuspense label="Loading page" what="the page">
@@ -121,10 +145,20 @@ export function SpaceSectionView(props: {
           <Tasks spaceId={spaceId} space={space} />
         ) : section === "artifacts" ? (
           <Artifacts spaceId={spaceId} />
+        ) : section === "core" || section === "orchestrator" ? (
+          <SpaceHome spaceId={spaceId} />
         ) : section === "voice" ? (
           <Voice spaceId={spaceId} channelId={itemId} workspaceTabId={props.workspaceTabId} />
         ) : section === "docs" ? (
-          <Docs spaceId={spaceId} artifactId={itemId} workspaceTabId={props.workspaceTabId} />
+          renderEditor("Docs")
+        ) : section === "slides" ? (
+          renderEditor("Slides")
+        ) : section === "sheets" ? (
+          renderEditor("Sheets")
+        ) : section === "canvas" ? (
+          renderEditor("Canvas")
+        ) : section === "whiteboard" ? (
+          renderEditor("Whiteboard")
         ) : section === "home" ||
           section === "settings" ||
           section === "social" ||

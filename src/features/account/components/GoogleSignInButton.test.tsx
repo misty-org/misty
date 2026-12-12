@@ -9,7 +9,10 @@ const mocks = vi.hoisted(() => ({
   open: vi.fn(),
   native: true,
 }));
-vi.mock("@/features/account/api/api", () => ({ accountAPI: { googleAvailable: mocks.available } }));
+vi.mock("@/features/account/api/api", () => ({
+  accountAPI: { googleAvailable: mocks.available },
+  SecondFactorRequired: class SecondFactorRequired extends Error {},
+}));
 vi.mock("@/shared/platform/tauri", () => ({ hasTauriInternals: () => mocks.native }));
 vi.mock("@tauri-apps/plugin-opener", () => ({ openUrl: mocks.open }));
 vi.mock("@/features/account/AuthContext", () => ({

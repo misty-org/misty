@@ -4,10 +4,7 @@
 import { X } from "lucide-react";
 import { pickPaths } from "@/shared/lib/file_pick";
 import { useState } from "react";
-import {
-  DesktopSettingsRow,
-  DesktopSettingsSection as Section,
-} from "@/features/settings";
+import { DesktopSettingsRow, DesktopSettingsSection as Section } from "@/features/settings";
 import {
   Badge,
   Button,

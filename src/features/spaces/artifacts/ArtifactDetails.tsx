@@ -1,8 +1,7 @@
-import { useEffect, useState } from "react";
-import { Download, Eraser, Eye, FileText, Pencil, RotateCcw, Trash2, Upload } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { Download, Eye, RotateCcw, Trash2 } from "lucide-react";
 import {
-  ActionBar,
-  Badge,
+  ActivityItem,
   CodeText,
   ListRow,
   MenuItem,
@@ -11,29 +10,28 @@ import {
   PaneLoading,
   PlaceholderIcon,
   PropertyList,
-  RenameItemDialog,
-  RowGroupSection,
+  PullTab,
+  PullTabBar,
   RowGroupStack,
   SidePanel,
   Text,
   useConfirmDelete,
-  type ActionBarItem,
   type PropertyListItem,
 } from "@misty/ui";
-import { pickFile } from "@/shared/lib/file_pick";
-import { opensInDocs } from "@/features/spaces/docs/docs_route";
 import { artifactsAPI } from "@/features/spaces/api/artifacts";
-import { announceArtifact, announceArtifactDeleted } from "./artifact_events";
+import { announceArtifact } from "./artifact_events";
 import {
   artifactKind,
   artifactKindIcons,
-  artifactKindNames,
+  artifactTypeLabel,
   formatArtifactBytes,
   formatArtifactDate,
+  formatArtifactRelativeDate,
   type ArtifactKind,
 } from "./artifact_kinds";
 import type { Artifact, ArtifactVersion } from "./artifact_types";
-import { useArtifactContent } from "./use_artifact_content";
+import { useArtifactContent, useArtifactThumbs } from "./use_artifact_content";
+import { PersonOrAgentFace, useTaskPeople } from "@/features/spaces/tasks/TaskFace";
 
 export interface ArtifactNames {
   agent(id: string): string;
@@ -48,6 +46,21 @@ const previewKinds = new Set<ArtifactKind>(["image", "video", "audio", "text", "
 const textKinds = new Set<ArtifactKind>(["text", "data", "sheet"]);
 
 function ArtifactPreview(props: { artifact: Artifact; version: number }) {
+  const { artifact, version } = props;
+  const kind = artifactKind(artifact);
+  const current = version === artifact.current_version;
+  const shown = useMemo(() => (current ? [artifact] : []), [artifact, current]);
+  const cover = useArtifactThumbs(shown)[artifact.id];
+  if (cover && kind !== "image")
+    return (
+      <div className="aspect-video w-full overflow-hidden">
+        <img src={cover} alt="" draggable={false} className="size-full object-cover object-top" />
+      </div>
+    );
+  return <ArtifactContentPreview artifact={artifact} version={version} />;
+}
+
+function ArtifactContentPreview(props: { artifact: Artifact; version: number }) {
   const { artifact, version } = props;
   const kind = artifactKind(artifact);
   const asText = textKinds.has(kind);
@@ -79,8 +92,7 @@ function ArtifactPreview(props: { artifact: Artifact; version: number }) {
         draggable={false}
       />
     );
-  if (kind === "video")
-    return <video src={content.url} controls className="max-h-80 w-full" />;
+  if (kind === "video") return <video src={content.url} controls className="max-h-80 w-full" />;
   if (kind === "audio") return <audio src={content.url} controls className="w-full" />;
   if (content.text === undefined)
     return (
@@ -119,20 +131,117 @@ function useArtifactVersions(artifact: Artifact) {
   return { versions, error, reload: () => setRound((value) => value + 1) };
 }
 
+function ArtifactActivity(props: {
+  artifact: Artifact;
+  versions: ArtifactVersion[] | null;
+  error: string;
+  manages: boolean;
+  busy: boolean;
+  onRetry(): void;
+  onPreview(version: number): void;
+  onDownload(version: number): void;
+  onRestore(version: ArtifactVersion): void;
+  onDelete(version: ArtifactVersion): void;
+}) {
+  const { artifact, versions, error, manages, busy } = props;
+  const people = useTaskPeople(artifact.space_id);
+  if (versions === null)
+    return error ? (
+      <RowGroupStack className="p-3">
+        <ListRow
+          label={error}
+          menu={<MenuItem icon={RotateCcw} label="Try again" onSelect={props.onRetry} />}
+        />
+      </RowGroupStack>
+    ) : (
+      <PaneLoading label="Loading the activity" />
+    );
+  const first = versions.reduce((low, version) => Math.min(low, version.version), Infinity);
+  const nameOf = (version: ArtifactVersion) =>
+    version.saved_by_agent_id
+      ? (people.agents.find((agent) => agent.id === version.saved_by_agent_id)?.name ?? "An agent")
+      : (people.members.find((member) => member.user_id === version.saved_by_user_id)?.name ??
+        "Someone");
+  return (
+    <ul className="flex flex-col gap-4 p-3">
+      {versions.map((version) => {
+        const current = version.version === artifact.current_version;
+        return (
+          <ActivityItem
+            key={version.version}
+            face={
+              <PersonOrAgentFace
+                userId={version.saved_by_user_id || undefined}
+                agentId={version.saved_by_agent_id || undefined}
+                people={people}
+              />
+            }
+            actor={nameOf(version)}
+            action={version.version === first && first === 1 ? "made it" : "saved a new version"}
+            subject={{
+              label: `Version ${version.version}`,
+              detail: current
+                ? `${formatArtifactBytes(version.size)}, current`
+                : formatArtifactBytes(version.size),
+            }}
+            at={formatArtifactRelativeDate(version.created_at)}
+            atLabel={formatArtifactDate(version.created_at)}
+            menuLabel={`Actions for version ${version.version}`}
+            menu={() => (
+              <>
+                <MenuItem
+                  icon={Eye}
+                  label="Preview"
+                  onSelect={() => props.onPreview(version.version)}
+                />
+                <MenuItem
+                  icon={Download}
+                  label="Download"
+                  onSelect={() => props.onDownload(version.version)}
+                />
+                {current ? null : (
+                  <>
+                    <MenuItem
+                      icon={RotateCcw}
+                      label="Restore"
+                      disabled={busy}
+                      onSelect={() => props.onRestore(version)}
+                    />
+                    {manages ? (
+                      <>
+                        <MenuSeparator />
+                        <MenuItem
+                          icon={Trash2}
+                          label="Delete"
+                          danger
+                          onSelect={() => props.onDelete(version)}
+                        />
+                      </>
+                    ) : null}
+                  </>
+                )}
+              </>
+            )}
+          />
+        );
+      })}
+    </ul>
+  );
+}
+
 export function ArtifactDetails(props: {
   artifact: Artifact;
   names: ArtifactNames;
   manages: boolean;
   version?: number;
-  /** Opens the artifact in Docs; without it, Markdown files have no Open in Docs action. */
-  onOpenDocs?(artifact: Artifact): void;
+  floating?: boolean;
   onClose(): void;
 }) {
-  const { artifact, names, manages, onClose, onOpenDocs } = props;
+  const { artifact, names, manages, onClose, floating } = props;
   const spaceId = artifact.space_id;
   const [shown, setShown] = useState(props.version ?? artifact.current_version);
-  const [renaming, setRenaming] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [tab, setTab] = useState<"details" | "activity">("details");
   const { versions, error, reload } = useArtifactVersions(artifact);
   const { confirm, dialog } = useConfirmDelete();
 
@@ -141,13 +250,12 @@ export function ArtifactDetails(props: {
     setShown(pinned ?? artifact.current_version);
   }, [artifact.id, artifact.current_version, pinned]);
 
-  const kind = artifactKind(artifact);
   const madeBy = artifact.agent_id
     ? names.agent(artifact.agent_id)
     : names.member(artifact.created_by);
 
   const facts: PropertyListItem[] = [
-    { label: "Kind", value: artifactKindNames[kind] },
+    { label: "Type", value: artifactTypeLabel(artifact) },
     { label: "Size", value: formatArtifactBytes(artifact.size) },
     { label: "Versions", value: String(artifact.version_count) },
     { label: "Made by", value: madeBy || "Someone in this Space" },
@@ -155,6 +263,9 @@ export function ArtifactDetails(props: {
       ? [{ label: "Project", value: names.project(artifact.project_id) || "A project" }]
       : []),
     { label: "Updated", value: formatArtifactDate(artifact.updated_at) },
+    ...(shown === artifact.current_version
+      ? []
+      : [{ label: "Showing", value: `Version ${shown}` }]),
   ];
 
   const run = async (work: () => Promise<Artifact | void>, failed: string) => {
@@ -171,23 +282,15 @@ export function ArtifactDetails(props: {
   };
 
   const download = (version?: number) =>
-    void artifactsAPI
-      .download(spaceId, artifact, version)
-      .catch((cause: unknown) =>
-        notify({ message: failureText(cause, `${artifact.name} couldn't be downloaded.`), tone: "error" }),
-      );
-
-  const saveNewVersion = async () => {
-    const file = await pickFile({ title: `Choose the new version of ${artifact.name}` });
-    if (!file) return;
-    await run(
-      () => artifactsAPI.saveVersion(spaceId, artifact.id, file),
-      "The new version couldn't be saved.",
+    void artifactsAPI.download(spaceId, artifact, version).catch((cause: unknown) =>
+      notify({
+        message: failureText(cause, `${artifact.name} couldn't be downloaded.`),
+        tone: "error",
+      }),
     );
-  };
 
   const restore = (version: ArtifactVersion) =>
-    run(
+    void run(
       () => artifactsAPI.restoreVersion(spaceId, artifact.id, version.version),
       "That version couldn't be restored.",
     );
@@ -208,156 +311,40 @@ export function ArtifactDetails(props: {
     reload();
   };
 
-  const clearHistory = async () => {
-    const got: { cleared?: Awaited<ReturnType<typeof artifactsAPI.clearHistory>> } = {};
-    const done = await confirm({
-      title: "Clear this artifact's history?",
-      what: "Every version but the current one is deleted for everyone. This can't be undone.",
-      confirmLabel: "Clear history",
-      onConfirm: async () => {
-        got.cleared = await artifactsAPI.clearHistory(spaceId, artifact.id);
-      },
-    });
-    if (!done) return;
-    if (got.cleared) announceArtifact(got.cleared);
-    setShown(artifact.current_version);
-    reload();
-  };
-
-  const remove = () =>
-    void confirm({
-      title: `Delete "${artifact.name}"?`,
-      what: "It and all its versions are deleted for everyone in this Space. This can't be undone.",
-      onConfirm: async () => {
-        await artifactsAPI.remove(spaceId, artifact.id);
-        announceArtifactDeleted(spaceId, artifact.id);
-        onClose();
-      },
-    });
-
-  const actions: ActionBarItem[] = [
-    ...(onOpenDocs && opensInDocs(artifact)
-      ? [
-          {
-            id: "docs",
-            icon: FileText,
-            label: "Open in Docs",
-            priority: 6,
-            onSelect: () => onOpenDocs(artifact),
-          },
-        ]
-      : []),
-    { id: "download", icon: Download, label: "Download", priority: 5, onSelect: () => download() },
-    {
-      id: "version",
-      icon: Upload,
-      label: "Save a new version",
-      priority: 4,
-      disabled: busy,
-      onSelect: () => void saveNewVersion(),
-    },
-    { id: "rename", icon: Pencil, label: "Rename", priority: 3, onSelect: () => setRenaming(true) },
-    ...(manages
-      ? [
-          {
-            id: "clear",
-            icon: Eraser,
-            label: "Clear history",
-            priority: 1,
-            disabled: busy || artifact.version_count < 2,
-            onSelect: () => void clearHistory(),
-          },
-          {
-            id: "delete",
-            icon: Trash2,
-            label: "Delete",
-            priority: 2,
-            variant: "danger" as const,
-            onSelect: remove,
-          },
-        ]
-      : []),
-  ];
-
   return (
-    <SidePanel label={`Details of ${artifact.name}`} name={artifact.name} onClose={onClose}>
-      <RowGroupStack className="p-4">
-        <ArtifactPreview key={`${artifact.id}:${shown}`} artifact={artifact} version={shown} />
-        <ActionBar label="Artifact actions" items={actions} />
-        <PropertyList layout="grouped" label="Artifact details" items={facts} />
-        <RowGroupSection title="Versions">
-          {versions === null ? (
-            error ? (
-              <ListRow
-                label={error}
-                menu={<MenuItem icon={RotateCcw} label="Try again" onSelect={reload} />}
-              />
-            ) : (
-              <PaneLoading inline label="Loading the versions" />
-            )
-          ) : (
-            versions.map((version) => {
-              const current = version.version === artifact.current_version;
-              const by = version.saved_by_agent_id
-                ? names.agent(version.saved_by_agent_id)
-                : names.member(version.saved_by_user_id);
-              return (
-                <ListRow
-                  key={version.version}
-                  label={formatArtifactDate(version.created_at) || `Version ${version.version}`}
-                  description={[by, formatArtifactBytes(version.size)].filter(Boolean).join(", ")}
-                  badge={current ? <Badge variant="secondary">Current</Badge> : undefined}
-                  selected={version.version === shown}
-                  onOpen={() => setShown(version.version)}
-                  menuLabel={`Actions for version ${version.version}`}
-                  menu={
-                    <>
-                      <MenuItem icon={Eye} label="Open" onSelect={() => setShown(version.version)} />
-                      <MenuItem
-                        icon={Download}
-                        label="Download"
-                        onSelect={() => download(version.version)}
-                      />
-                      {current ? null : (
-                        <>
-                          <MenuItem
-                            icon={RotateCcw}
-                            label="Restore"
-                            disabled={busy}
-                            onSelect={() => void restore(version)}
-                          />
-                          {manages ? (
-                            <>
-                              <MenuSeparator />
-                              <MenuItem
-                                icon={Trash2}
-                                label="Delete"
-                                danger
-                                onSelect={() => void removeVersion(version)}
-                              />
-                            </>
-                          ) : null}
-                        </>
-                      )}
-                    </>
-                  }
-                />
-              );
-            })
-          )}
-        </RowGroupSection>
-      </RowGroupStack>
-      {renaming ? (
-        <RenameItemDialog
-          key={artifact.id}
-          title="Rename artifact"
-          initialName={artifact.name}
-          onConfirm={async (name) => {
-            announceArtifact(await artifactsAPI.rename(spaceId, artifact.id, name));
+    <SidePanel
+      label={`Details of ${artifact.name}`}
+      name={artifact.name}
+      floating={floating}
+      width={floating ? 360 : undefined}
+      onClose={onClose}
+    >
+      <PullTabBar label="Artifact details" className="pt-2">
+        <PullTab active={tab === "details"} label="Details" onSelect={() => setTab("details")} />
+        <PullTab active={tab === "activity"} label="Activity" onSelect={() => setTab("activity")} />
+      </PullTabBar>
+      {tab === "activity" ? (
+        <ArtifactActivity
+          artifact={artifact}
+          versions={versions}
+          error={error}
+          manages={manages}
+          busy={busy}
+          onRetry={reload}
+          onPreview={(version) => {
+            setShown(version);
+            setTab("details");
           }}
-          onClose={() => setRenaming(false)}
+          onDownload={download}
+          onRestore={restore}
+          onDelete={(version) => void removeVersion(version)}
         />
-      ) : null}
+      ) : (
+        <RowGroupStack className="p-3">
+          <ArtifactPreview key={`${artifact.id}:${shown}`} artifact={artifact} version={shown} />
+          <PropertyList layout="grouped" label="Artifact details" items={facts} />
+        </RowGroupStack>
+      )}
       {dialog}
     </SidePanel>
   );

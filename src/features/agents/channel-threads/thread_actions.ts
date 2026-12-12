@@ -1,13 +1,8 @@
 import { threadAPI } from "./thread_api";
-import { sealJSON } from "./thread_seal";
+import { threadTitle } from "./thread_body";
 import { forgetThreadRecall } from "./thread_recall";
-import { forgetThread, loadChannel, threadPlaceOf, type ChannelPlace } from "./thread_store";
-import type { AgentThreadRow, ThreadMetaBody, ThreadPlace } from "./thread_types";
-
-async function sealTitle(place: ThreadPlace, title: string) {
-  const body: ThreadMetaBody = { v: 1, title };
-  return sealJSON(place, { kind: "meta" }, body);
-}
+import { forgetThread, loadChannel, type ChannelPlace } from "./thread_store";
+import type { AgentThreadRow, ThreadPlace } from "./thread_types";
 
 export async function createThread(
   channel: ChannelPlace,
@@ -15,21 +10,17 @@ export async function createThread(
 ): Promise<AgentThreadRow> {
   const thread = await threadAPI.create(channel.spaceId, channel.channelId, {
     open: choice.open,
+    ...(threadTitle(choice.title) ? { title: threadTitle(choice.title) } : {}),
     ...(choice.open ? {} : { members: choice.members }),
   });
-  if (choice.title) {
-    const sealed = await sealTitle(threadPlaceOf(thread, channel), choice.title);
-    await threadAPI
-      .update(channel.spaceId, channel.channelId, thread.id, sealed)
-      .catch(() => undefined);
-  }
   await loadChannel(channel);
   return thread;
 }
 
 export async function renameThread(place: ThreadPlace, title: string) {
-  const sealed = await sealTitle(place, title);
-  await threadAPI.update(place.spaceId, place.channelId, place.threadId, sealed);
+  await threadAPI.update(place.spaceId, place.channelId, place.threadId, {
+    title: threadTitle(title),
+  });
   await loadChannel(place);
 }
 

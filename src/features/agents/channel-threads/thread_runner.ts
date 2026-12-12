@@ -3,18 +3,23 @@ import { notify } from "@misty/ui";
 import { invoke } from "@/native/invoke";
 import { hasTauriInternals } from "@/shared/platform/tauri";
 import { useUserStore } from "@/features/account/core";
+import { APIRequestError } from "@/api/client";
+import { realtimeConnectionId, sendRealtimeMessage } from "@/api/realtime/realtime_extras";
 import {
-  realtimeConnectionId,
-  sendRealtimeMessage,
-  SpaceRequestError,
+  holdThroughHost,
+  hostConnectionId,
+  releaseThroughHost,
+  sendThroughHost,
+} from "./host_realtime";
+import { spaceMembers } from "@/features/agents/spaces-gateway/spaces_gateway";
+import {
   threadFolderPull,
   threadFolderPush,
   threadFolderRestore,
   threadFolderVersions,
   type ThreadFolderStayed,
   type ThreadFolderTarget,
-  useSpacesStore,
-} from "@/features/spaces";
+} from "./thread_folder";
 import {
   runtimeAiAPI as aiSurfaceAPI,
   subscribeAgentsInvocation as subscribeToAiInvocation,
@@ -23,19 +28,20 @@ import { admitLocalTurn } from "@/features/agents/local_run";
 import { turnModes } from "@/features/agents/plans/agent_collaboration";
 import { chatDeviceGrants } from "@/features/agents/personal/device_grants";
 import { thisComputerDeviceId } from "@/features/agents/personal/use_agents_store";
+import { usePersonalAgentsStore } from "@/features/agents/personal/personal_agents_store";
 import { agentAccountId } from "@/features/agents/personal/agent_account";
 import { listPersonalAgents } from "@/features/agents/personal/personal_agents_api";
 import { fromSpace } from "@/features/agents/personal/agent_definition";
 import { spaceAgentsAPI } from "@/features/agents/api/space_agents";
 import { computerKit, kitOf, missingKit, missingKitLine } from "@/features/agents/kit/agent_kit";
-import { useEngineTurnStore } from "@/features/agents/conversations/view/engine/engine_turn_store";
 import type { GlobalAiMessage } from "@/features/agents/conversations/state/conversation_types";
 import type { AiInvocationEvent } from "@/features/agents/runs/invocations/invocation_types";
 import type { AgentProfile } from "@/shared/schemas";
 import { folderSynced } from "@/features/agents/context-panel/folder_synced";
+import { noteThreadFolderPending, noteThreadFolderPushed } from "./thread_folder_sync";
 import { setTurnsMoving } from "@/features/agents/conversations/view/thread_rewind";
 import { threadAPI } from "./thread_api";
-import { byteSize, newNonce, openJSON, sealJSON, shrinkToFit } from "./thread_seal";
+import { decodeBody, newNonce } from "./thread_body";
 import {
   addPending,
   dropLive,
@@ -47,7 +53,13 @@ import {
 } from "./thread_store";
 import { blankTurnMessage, endingEvents, reduceTurnMessage, sharedEvent } from "./turn_reducer";
 import { threadPositions, turnsBetween } from "./thread_moves";
+import { maySteerHere } from "./turn_stopper";
+import { fitTurnBody, liveParts, packLiveFrames, type LiveFrame } from "./turn_frames";
 import { noteRanThread } from "@/features/agents/threads/last_ran_thread";
+import { storedMessage as itemizedMessage } from "@/features/agents/turns/turn_body";
+import { itemsFromV1 } from "@/features/agents/turns/turn_items";
+import { engineOutputOf, turnItemsOf } from "@/features/agents/turns/turn_items_store";
+import type { EngineOutput, Item } from "@/features/agents/turns/turn_item_types";
 import type {
   AgentQueueEntryRow,
   AgentSent,
@@ -62,8 +74,7 @@ import type {
 
 const liveEvery = 120;
 const storeEvery = 2_000;
-const liveBudget = 9_000;
-const turnBudget = 3_500_000;
+const finishWaitMs = 60_000;
 const historyLimit = 40;
 const historyChars = 60_000;
 
@@ -73,12 +84,15 @@ interface RunningTurn {
   nonce: string;
   connectionId: string;
   replyTo: string;
+  senderUserId: string;
   invocationId?: string;
   storedId?: string;
   storing?: Promise<void>;
   stopRequested: boolean;
   liveSeq: number;
   waiting: AiInvocationEvent[];
+  outputs: EngineOutput[];
+  itemized: boolean;
   liveTimer?: ReturnType<typeof setTimeout>;
   storeTimer?: ReturnType<typeof setTimeout>;
   sending: Promise<void>;
@@ -97,10 +111,7 @@ export const myId = () => {
 export function nameIn(spaceId: string, userId: string | null | undefined): string {
   if (!userId) return "Someone";
   if (userId === myId()) return useUserStore.getState().me?.username || "You";
-  return (
-    useSpacesStore.getState().membersBySpace[spaceId]?.find((member) => member.user_id === userId)
-      ?.name || "Someone"
-  );
+  return spaceMembers(spaceId)?.find((member) => member.user_id === userId)?.name || "Someone";
 }
 
 export const runsHere = (threadId: string) => running.has(threadId);
@@ -127,7 +138,26 @@ function noteTurn(turn: RunningTurn, note: string) {
   updateLive(turn, (message) => ({ ...message, notes: [...(message.notes ?? []), note] }));
 }
 
+let deviceIdPromise: Promise<string | null> | null = null;
+
+function cachedDeviceId(): Promise<string | null> {
+  if (!deviceIdPromise) {
+    deviceIdPromise = thisComputerDeviceId()
+      .then((id) => {
+        if (!id) deviceIdPromise = null;
+        return id;
+      })
+      .catch(() => {
+        deviceIdPromise = null;
+        return null;
+      });
+  }
+  return deviceIdPromise;
+}
+
 async function agentFor(spaceId: string, agentId: string) {
+  const cached = usePersonalAgentsStore.getState().agents.find((item) => item.id === agentId);
+  if (cached) return { agent: cached, stored: true };
   const mine = await listPersonalAgents(agentAccountId()).catch(() => [] as AgentProfile[]);
   const local = mine.find((item) => item.id === agentId);
   if (local) return { agent: local, stored: true };
@@ -161,58 +191,65 @@ function storedMessage(message: GlobalAiMessage): StoredTurnMessage {
   return kept;
 }
 
+function turnItems(turn: RunningTurn, message: GlobalAiMessage, done: boolean): Item[] {
+  const items = turnItemsOf(turn.invocationId);
+  if (items.length) return items;
+  return itemsFromV1({
+    turnId: turn.invocationId || turn.nonce,
+    threadId: turn.place.threadId,
+    content: message.content,
+    reasoning: message.reasoning,
+    progress: message.progress,
+    done,
+  });
+}
+
 function turnBody(turn: RunningTurn, done: boolean): TurnBody {
   const message = liveMessage(turn) ?? blankTurnMessage(turn.nonce, new Date().toISOString());
+  const items = turnItems(turn, message, done);
   const body: TurnBody = {
-    v: 1,
+    v: 2,
     invocationId: turn.invocationId ?? "",
-    message: storedMessage(message),
-    engine: turn.invocationId ? useEngineTurnStore.getState().byRun[turn.invocationId] : undefined,
+    message: itemizedMessage(storedMessage(message), items),
+    items,
     liveSeq: turn.liveSeq,
     done,
   };
-  return (
-    shrinkToFit(body, turnBudget) ?? {
-      ...body,
-      message: { ...body.message, progress: [], content: body.message.content.slice(0, 200_000) },
-      engine: undefined,
-    }
-  );
+  return fitTurnBody(body);
 }
 
 function sendLive(turn: RunningTurn) {
   if (turn.liveTimer) clearTimeout(turn.liveTimer);
   turn.liveTimer = undefined;
   const events = turn.waiting;
+  const outputs = turn.outputs;
   turn.waiting = [];
-  if (!events.length || !turn.invocationId) return;
+  turn.outputs = [];
+  if ((!events.length && !outputs.length) || !turn.invocationId) return;
   const invocationId = turn.invocationId;
   const createdAt = liveMessage(turn)?.createdAt ?? new Date().toISOString();
-  const batches: AiInvocationEvent[][] = [];
-  let batch: AiInvocationEvent[] = [];
-  for (const event of events) {
-    const fitted = shrinkToFit(event, liveBudget - 400);
-    if (!fitted) continue;
-    if (batch.length && byteSize([...batch, fitted]) > liveBudget - 400) {
-      batches.push(batch);
-      batch = [];
-    }
-    batch.push(fitted);
-  }
-  if (batch.length) batches.push(batch);
-  for (const part of batches) {
+  const empty = (): LiveFrame => ({
+    v: 2,
+    invocationId,
+    createdAt,
+    events: [],
+    upserts: [],
+    deltas: [],
+  });
+  const frames = packLiveFrames(liveParts(events, outputs, turn.itemized), empty);
+  for (const part of frames) {
     turn.liveSeq += 1;
-    const body: LiveBody = { v: 1, seq: turn.liveSeq, invocationId, createdAt, events: part };
+    const body: LiveBody = { ...part, seq: turn.liveSeq };
     turn.sending = turn.sending
       .then(async () => {
-        const sealed = await sealJSON(turn.place, { kind: "live", nonce: turn.nonce }, body);
-        sendRealtimeMessage({
+        const frame = {
           type: "agent_turn_event",
           thread_id: turn.place.threadId,
           turn_nonce: turn.nonce,
-          epoch: sealed.epoch,
-          sealed: sealed.sealed,
-        });
+          event: body,
+        };
+        if (turn.connectionId === hostConnectionId()) await sendThroughHost(frame);
+        else sendRealtimeMessage(frame);
       })
       .catch(() => undefined);
   }
@@ -224,20 +261,16 @@ async function storeTurn(turn: RunningTurn, done: boolean): Promise<void> {
     .catch(() => undefined)
     .then(async () => {
       const { place } = turn;
-      const sealed = await sealJSON(
-        place,
-        { kind: "turn", nonce: turn.nonce },
-        turnBody(turn, done),
-      );
+      const body = turnBody(turn, done);
       const answer = turn.storedId
         ? await threadAPI.patchTurn(place.spaceId, place.channelId, place.threadId, turn.storedId, {
-            ...sealed,
+            body,
             turn_nonce: turn.nonce,
             connection_id: turn.connectionId,
             done,
           })
         : await threadAPI.postTurn(place.spaceId, place.channelId, place.threadId, {
-            ...sealed,
+            body,
             turn_nonce: turn.nonce,
             connection_id: turn.connectionId,
             reply_to: turn.replyTo || undefined,
@@ -261,7 +294,7 @@ function scheduleStore(turn: RunningTurn) {
 }
 
 function lostRun(turn: RunningTurn, error: unknown) {
-  if (!(error instanceof SpaceRequestError) || error.code !== "not_runner") return;
+  if (!(error instanceof APIRequestError) || error.code !== "not_runner") return;
   if (turn.finished) return;
   turn.finished = true;
   if (turn.invocationId)
@@ -272,16 +305,15 @@ function lostRun(turn: RunningTurn, error: unknown) {
   notify({ message: "This computer lost the thread's run, so the turn stopped.", tone: "error" });
 }
 
-async function prepareSession(place: ThreadPlace, engine: string): Promise<number> {
+async function applySession(
+  place: ThreadPlace,
+  engine: string,
+  row: Awaited<ReturnType<typeof threadAPI.session>>,
+  device: string | null,
+): Promise<number> {
   const account = agentAccountId();
-  const row = await threadAPI.session(place.spaceId, place.channelId, place.threadId);
-  const device = await thisComputerDeviceId().catch(() => null);
-  if (row.version > 0 && row.sealed) {
-    const body = await openJSON<SessionBody>(
-      place,
-      { kind: "session", version: row.version },
-      row.sealed,
-    ).catch(() => null);
+  if (row.version > 0) {
+    const body = decodeBody<SessionBody>(row.body);
     if (body && engine && body.engine === engine && device && body.deviceId === device) {
       const adopted = await invoke("engine_chat_adopt", {
         account,
@@ -302,11 +334,13 @@ async function prepareSession(place: ThreadPlace, engine: string): Promise<numbe
 
 async function saveSession(turn: RunningTurn, version: number) {
   const { place } = turn;
-  const session = await invoke<{ engine: string; sessionId: string } | null>(
-    "engine_chat_session",
-    { account: agentAccountId(), conversation: place.threadId },
-  ).catch(() => null);
-  const device = await thisComputerDeviceId().catch(() => null);
+  const [session, device] = await Promise.all([
+    invoke<{ engine: string; sessionId: string } | null>("engine_chat_session", {
+      account: agentAccountId(),
+      conversation: place.threadId,
+    }).catch(() => null),
+    cachedDeviceId(),
+  ]);
   if (!session?.sessionId || !device) return;
   const body: SessionBody = {
     v: 1,
@@ -314,10 +348,9 @@ async function saveSession(turn: RunningTurn, version: number) {
     sessionId: session.sessionId,
     deviceId: device,
   };
-  const sealed = await sealJSON(place, { kind: "session", version: version + 1 }, body);
   await threadAPI
     .putSession(place.spaceId, place.channelId, place.threadId, {
-      ...sealed,
+      body,
       version: version + 1,
       expected: version,
       connection_id: turn.connectionId,
@@ -366,12 +399,14 @@ function historyFor(place: ThreadPlace, personId: string) {
 async function pushFolder(turn: RunningTurn) {
   try {
     const pushed = await threadFolderPush(folderOf(turn.place), turn.nonce, turn.connectionId);
+    noteThreadFolderPushed(turn.place.threadId, pushed.version);
     if (pushed.stayed_local.length)
       noteTurn(
         turn,
         `These files stayed on the computer that ran this turn: ${stayedList(pushed.stayed_local)}.`,
       );
   } catch (error) {
+    noteThreadFolderPending(turn.place.threadId);
     updateLive(turn, (message) => ({
       ...message,
       content:
@@ -391,9 +426,26 @@ async function finish(turn: RunningTurn, sessionVersion: number | null) {
   turn.unsubscribe?.();
   const { place } = turn;
   try {
-    if (turn.pulled) await pushFolder(turn);
-    if (sessionVersion !== null) await saveSession(turn, sessionVersion).catch(() => undefined);
-    await storeTurn(turn, true);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const stalled = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new Error("Saving it took too long.")), finishWaitMs);
+    });
+    try {
+      await Promise.race([
+        (async () => {
+          await Promise.all([
+            turn.pulled ? pushFolder(turn) : undefined,
+            sessionVersion !== null
+              ? saveSession(turn, sessionVersion).catch(() => undefined)
+              : undefined,
+          ]);
+          await storeTurn(turn, true);
+        })(),
+        stalled,
+      ]);
+    } finally {
+      clearTimeout(timer);
+    }
   } catch (error) {
     notify({
       message: `The turn couldn't be saved to the thread: ${errorText(error)}`,
@@ -405,6 +457,8 @@ async function finish(turn: RunningTurn, sessionVersion: number | null) {
   } finally {
     running.delete(place.threadId);
     dropLive(place.threadId, turn.nonce);
+    if (turn.connectionId === hostConnectionId())
+      void releaseThroughHost(place).catch(() => undefined);
   }
 }
 
@@ -421,9 +475,12 @@ async function runTurn(
     nonce,
     connectionId,
     replyTo: person.id,
+    senderUserId: person.senderUserId || myId(),
     stopRequested: false,
     liveSeq: 0,
     waiting: [],
+    outputs: [],
+    itemized: false,
     sending: Promise.resolve(),
     finished: false,
     pulled: false,
@@ -452,34 +509,61 @@ async function runTurn(
     await finish(turn, null);
   };
   try {
-    const found = await agentFor(place.spaceId, agentId);
-    if (!found?.agent.enabled) return fail("This agent isn't in the Space any more.");
-    const { agent, stored } = found;
-    const here = await computerKit();
-    const missing = missingKit(kitOf(agent), agent.engine ?? "", here);
-    if (missing.length)
-      return fail(`${agent.name} isn't ready on this computer. ${missingKitLine(missing, here)}.`);
-    let elsewhere = "";
-    try {
-      const pulled = await threadFolderPull(folderOf(place));
-      turn.pulled = true;
-      elsewhere = stayedList(pulled.stayed_elsewhere);
-    } catch (error) {
-      return fail(`The thread's folder couldn't be brought to this computer: ${errorText(error)}`);
-    } finally {
-      folderSynced(place.threadId);
-    }
-    if (elsewhere)
-      noteTurn(turn, `These files stayed on the computer that made them: ${elsewhere}.`);
-    sessionVersion = await prepareSession(place, agent.engine ?? "");
+    const sessionRequest = threadAPI.session(place.spaceId, place.channelId, place.threadId);
+    void sessionRequest.catch(() => undefined);
+    const deviceRequest = cachedDeviceId();
+    const grantsRequest = chatDeviceGrants(place.threadId, false).catch(() => []);
     const starts = !useThreadStore
       .getState()
       .threads[place.threadId]?.messages.some((message) => message.row.kind === "agent");
     const modes = turnModes(place.threadId, starts);
-    await admitLocalTurn(agentAccountId(), place.threadId, {
+    const admitRequest = admitLocalTurn(agentAccountId(), place.threadId, {
       mode: modes.collaborationMode,
       permissionMode: modes.permissionMode,
     }).catch(() => undefined);
+
+    const [found, here] = await Promise.all([agentFor(place.spaceId, agentId), computerKit()]);
+    if (!found?.agent.enabled) return fail("This agent isn't in the Space any more.");
+    const { agent, stored } = found;
+    const missing = missingKit(kitOf(agent), agent.engine ?? "", here);
+    if (missing.length)
+      return fail(`${agent.name} isn't ready on this computer. ${missingKitLine(missing, here)}.`);
+
+    const pullFolder = async () => {
+      try {
+        const pulled = await threadFolderPull(folderOf(place));
+        turn.pulled = true;
+        return stayedList(pulled.stayed_elsewhere);
+      } finally {
+        folderSynced(place.threadId);
+      }
+    };
+
+    const prepare = async () => {
+      const [row, device] = await Promise.all([sessionRequest, deviceRequest]);
+      return applySession(place, agent.engine ?? "", row, device);
+    };
+
+    let elsewhere = "";
+    let originDeviceId: string | null = null;
+    let deviceContexts: Awaited<typeof grantsRequest> = [];
+    try {
+      [elsewhere, sessionVersion, originDeviceId, deviceContexts] = await Promise.all([
+        pullFolder(),
+        prepare(),
+        deviceRequest,
+        grantsRequest,
+        admitRequest,
+      ]);
+    } catch (error) {
+      if (!turn.pulled)
+        return fail(
+          `The thread's folder couldn't be brought to this computer: ${errorText(error)}`,
+        );
+      throw error;
+    }
+    if (elsewhere)
+      noteTurn(turn, `These files stayed on the computer that made them: ${elsewhere}.`);
     const asked =
       person.senderUserId && person.senderUserId !== myId()
         ? `${nameIn(place.spaceId, person.senderUserId)} asked:\n${person.text}`
@@ -498,15 +582,18 @@ async function runTurn(
       trigger: "message",
       prompt,
       historyTurns: historyFor(place, person.id),
-      originDeviceId: (await thisComputerDeviceId().catch(() => null)) ?? undefined,
+      originDeviceId: originDeviceId ?? undefined,
       context: [],
-      deviceContexts: await chatDeviceGrants(place.threadId, false).catch(() => []),
+      deviceContexts,
       collaborationMode: modes.collaborationMode,
       permissionMode: modes.permissionMode,
       conversationId: place.threadId,
+      channelId: place.channelId,
       idempotencyKey: `thread-turn:${nonce}`,
     });
     turn.invocationId = created.invocationId;
+    if (turn.connectionId === hostConnectionId())
+      void holdThroughHost(place, created.invocationId).catch(() => undefined);
     updateLive(turn, (message) => ({ ...message, invocationId: created.invocationId }));
     const live = useThreadStore.getState().threads[place.threadId]?.live[nonce];
     if (live) setLive(place.threadId, { ...live, invocationId: created.invocationId });
@@ -515,7 +602,16 @@ async function runTurn(
     const version = sessionVersion;
     turn.unsubscribe = subscribeToAiInvocation(created.eventsUrl, {
       onEvent: (event) => {
-        if (turn.finished || !sharedEvent(event)) return;
+        if (turn.finished) return;
+        const output = engineOutputOf(event);
+        if (output) {
+          turn.itemized = true;
+          turn.outputs.push(output);
+          if (!turn.liveTimer) turn.liveTimer = setTimeout(() => sendLive(turn), liveEvery);
+          scheduleStore(turn);
+          return;
+        }
+        if (!sharedEvent(event)) return;
         updateLive(turn, (message) => reduceTurnMessage(message, event));
         turn.waiting.push(event);
         if (!turn.liveTimer) turn.liveTimer = setTimeout(() => sendLive(turn), liveEvery);
@@ -540,7 +636,7 @@ async function runTurn(
 }
 
 function connectionOrThrow(): string {
-  const connectionId = realtimeConnectionId();
+  const connectionId = hostConnectionId() ?? realtimeConnectionId();
   if (!connectionId)
     throw new Error("Misty isn't connected to the Space right now. Try again in a moment.");
   return connectionId;
@@ -570,9 +666,8 @@ export async function sendThreadMessage(place: ThreadPlace, agentId: string, tex
   try {
     const connectionId = connectionOrThrow();
     const body: PersonBody = { v: 1, text };
-    const sealed = await sealJSON(place, { kind: "message", nonce }, body);
     const sent = await threadAPI.send(place.spaceId, place.channelId, place.threadId, {
-      ...sealed,
+      body,
       client_nonce: nonce,
       connection_id: connectionId,
     });
@@ -592,9 +687,8 @@ export async function claimQueued(
 ) {
   const connectionId = connectionOrThrow();
   const body: PersonBody = { v: 1, text };
-  const sealed = await sealJSON(place, { kind: "message", nonce: entry.client_nonce }, body);
   const sent = await threadAPI.claim(place.spaceId, place.channelId, place.threadId, entry.id, {
-    ...sealed,
+    body,
     connection_id: connectionId,
   });
   afterSent(place, agentId, sent, connectionId, { text, senderUserId: entry.sender_user_id });
@@ -612,15 +706,16 @@ export async function claimOwnNext(place: ThreadPlace, agentId: string, entryId:
     return;
   }
   await claimQueued(place, agentId, entry.row, entry.text).catch((error: unknown) => {
-    if (error instanceof SpaceRequestError && error.status === 409) return;
+    if (error instanceof APIRequestError && error.status === 409) return;
     notify({ message: `Your queued message couldn't start: ${errorText(error)}`, tone: "error" });
   });
 }
 
 export async function editQueued(place: ThreadPlace, entry: OpenedQueueEntry, text: string) {
   const body: PersonBody = { v: 1, text };
-  const sealed = await sealJSON(place, { kind: "queue", nonce: entry.row.client_nonce }, body);
-  await threadAPI.editQueued(place.spaceId, place.channelId, place.threadId, entry.row.id, sealed);
+  await threadAPI.editQueued(place.spaceId, place.channelId, place.threadId, entry.row.id, {
+    body,
+  });
   await refreshQueue(place);
 }
 
@@ -649,9 +744,42 @@ export function stopAskedBy(threadId: string, byUserId: string) {
     void aiSurfaceAPI.cancelInvocation(turn.invocationId).catch(() => undefined);
 }
 
+export function runningRunId(threadId: string): string | undefined {
+  return running.get(threadId)?.invocationId;
+}
+
+export async function steerThreadTurn(place: ThreadPlace, text: string): Promise<boolean> {
+  const turn = running.get(place.threadId);
+  if (!turn || !maySteerHere(turn, myId())) return false;
+  return invoke<boolean>("engine_steer", {
+    runId: turn.invocationId,
+    text,
+    messageId: newNonce("steer"),
+  }).catch(() => false);
+}
+
+export function isOwnTurn(threadId: string, nonce: string): boolean {
+  return running.get(threadId)?.nonce === nonce;
+}
+
 export function connectionChanged(connectionId: string) {
+  const host = hostConnectionId();
+  loseTurns((turn) => turn.connectionId !== connectionId && turn.connectionId !== host);
+}
+
+export function hostConnectionChanged(previous: string | null) {
+  if (previous) loseTurns((turn) => turn.connectionId === previous);
+}
+
+export function hostLeaseLost(threadId: string) {
+  loseTurns(
+    (turn) => turn.place.threadId === threadId && turn.connectionId !== realtimeConnectionId(),
+  );
+}
+
+function loseTurns(lost: (turn: RunningTurn) => boolean) {
   for (const turn of [...running.values()]) {
-    if (turn.connectionId === connectionId || turn.finished) continue;
+    if (!lost(turn) || turn.finished) continue;
     turn.finished = true;
     if (turn.invocationId)
       void aiSurfaceAPI.cancelInvocation(turn.invocationId).catch(() => undefined);
@@ -683,9 +811,8 @@ async function forgetSharedSession(place: ThreadPlace, connectionId: string) {
   const row = await threadAPI.session(place.spaceId, place.channelId, place.threadId);
   const body: SessionBody = { v: 1, engine: "", sessionId: "", deviceId: "" };
   const version = row.version + 1;
-  const sealed = await sealJSON(place, { kind: "session", version }, body);
   await threadAPI.putSession(place.spaceId, place.channelId, place.threadId, {
-    ...sealed,
+    body,
     version,
     expected: row.version,
     connection_id: connectionId,
@@ -723,7 +850,7 @@ async function storeMove(
 ) {
   const store = () => threadAPI.move(place.spaceId, place.channelId, place.threadId, body);
   const stored = await store().catch((error: unknown) => {
-    if (error instanceof SpaceRequestError && error.status < 500) throw error;
+    if (error instanceof APIRequestError && error.status < 500) throw error;
     return store();
   });
   await rememberRow(place, stored.message);
@@ -748,7 +875,7 @@ export async function moveThreadFolder(place: ThreadPlace, to: string) {
     await threadAPI
       .lease(place.spaceId, place.channelId, place.threadId, connectionId)
       .catch((error: unknown) => {
-        if (error instanceof SpaceRequestError && error.code === "busy") throw new Error(waitLine);
+        if (error instanceof APIRequestError && error.code === "busy") throw new Error(waitLine);
         throw error;
       });
     try {

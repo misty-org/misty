@@ -4,7 +4,8 @@ import type { Space, SpaceMember } from "@/features/spaces/api/dto/entities";
 import type { SpaceConversation } from "@/features/spaces/api/dto/conversation_types";
 import { ChatMemberList } from "./components/ChatMemberList";
 import { ChatPinnedHeader, ChatPinnedList } from "./components/ChatPinnedList";
-import { ChatThreadsHeader, ChatThreadsList } from "./components/ChatThreadsList";
+import { useChatSidePanel } from "./chat_side_panel_store";
+import { hideChatMembers } from "./sidebar/chat_sidebar_preferences";
 
 export function chatSideColumn(props: {
   spaceId: string;
@@ -14,7 +15,9 @@ export function chatSideColumn(props: {
   currentUserId?: string;
   restricted: boolean;
   membersShown: boolean;
+  dm?: { group: boolean; members?: ReactNode };
   search: { open: boolean; header: ReactNode; content: ReactNode };
+  onCloseSearch?: () => void;
   thread: FramedPageColumn | null;
   pinnedOpen: boolean;
 }): FramedPageColumn | null {
@@ -26,6 +29,8 @@ export function chatSideColumn(props: {
       narrow: "cover",
       header: props.search.header,
       content: props.search.content,
+      touch: "push",
+      onClose: props.onCloseSearch,
     };
   if (props.thread) return props.thread;
   if (props.pinnedOpen)
@@ -36,10 +41,13 @@ export function chatSideColumn(props: {
       narrow: "cover",
       header: <ChatPinnedHeader spaceId={props.spaceId} conversationId={props.conversationId} />,
       content: <ChatPinnedList spaceId={props.spaceId} conversationId={props.conversationId} />,
+      onClose: () => useChatSidePanel.getState().closePinned(),
     };
   if (!props.membersShown) return null;
   const { conversation } = props;
-  const members = props.space ? (
+  const members = props.dm ? (
+    (props.dm.members ?? null)
+  ) : props.space ? (
     <ChatMemberList
       space={props.space}
       spaceId={props.spaceId}
@@ -53,21 +61,12 @@ export function chatSideColumn(props: {
     />
   ) : null;
   if (!members) return null;
+  const profile = Boolean(props.dm && !props.dm.group);
   return {
-    id: "members",
-    label: "Resize the member list",
-    width: 240,
+    id: profile ? "profile" : "members",
+    label: profile ? "Resize the profile" : "Resize the member list",
+    width: profile ? 300 : 268,
     content: members,
-  };
-}
-
-export function threadsColumn(spaceId: string, conversationId: string): FramedPageColumn {
-  return {
-    id: "threads",
-    label: "Resize the threads",
-    width: 360,
-    narrow: "cover",
-    header: <ChatThreadsHeader />,
-    content: <ChatThreadsList spaceId={spaceId} conversationId={conversationId} />,
+    onClose: hideChatMembers,
   };
 }

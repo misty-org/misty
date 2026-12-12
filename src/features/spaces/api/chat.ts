@@ -68,9 +68,15 @@ export function createSpaceChatAPI(request: SpaceRequest) {
       request<{ messages: SpaceMessage[] }>(
         `/spaces/${encodeURIComponent(spaceId)}/messages/${encodeURIComponent(messageId)}/around?each=${each}`,
       ),
-    threadReplies: (spaceId: string, rootId: string, before = 0) =>
+    threadReplies: (
+      spaceId: string,
+      rootId: string,
+      before = 0,
+      onCached?: (value: { messages: SpaceMessage[]; has_older: boolean }) => void,
+    ) =>
       request<{ messages: SpaceMessage[]; has_older: boolean }>(
         `/spaces/${encodeURIComponent(spaceId)}/messages/${encodeURIComponent(rootId)}/replies?before=${before}&limit=50`,
+        { onCached },
       ),
     markThreadRead: (spaceId: string, rootId: string, seq = 0) =>
       request(

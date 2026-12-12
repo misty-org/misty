@@ -1,0 +1,43 @@
+{
+  "$schema": "../../gen/schemas/mobile-schema.json",
+  "identifier": "default",
+  "description": "Default mobile capability",
+  "windows": [
+    "main"
+  ],
+  "permissions": [
+    "core:default",
+    "deep-link:default",
+    "auth-session:default",
+    "touch:default",
+    "allow-auth-http-start",
+    "allow-auth-http-read",
+    "allow-auth-http-cancel",
+    "allow-auth-host-proof",
+    "allow-auth-room-ticket",
+    "allow-auth-session-capture",
+    "allow-auth-session-restore",
+    "allow-auth-session-forget",
+    "allow-check-system",
+    "allow-save-authenticated-user",
+    "allow-sign-out-misty",
+    "allow-vault-retrieve",
+    "allow-vault-store",
+    "allow-vault-remove",
+    "allow-server-configured-url",
+    "allow-server-set-url",
+    "allow-server-device",
+    "allow-push-capability",
+    "allow-push-request",
+    "allow-push-targets",
+    "allow-push-set-badge",
+    "allow-push-remove-delivered",
+    "allow-widget-publish",
+    "allow-settings-session-state",
+    "allow-settings-session-commit",
+    "allow-browser-recovery-open",
+    "allow-browser-recovery-read",
+    "allow-browser-recovery-write",
+    "allow-browser-recovery-forget"
+  ]
+}

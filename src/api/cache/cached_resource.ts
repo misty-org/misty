@@ -161,23 +161,6 @@ export function setCachedResource<T>(
   if (scope) void writeAPICache(scope, savedKey(key), JSON.stringify(value ?? null));
 }
 
-export async function readCachedResource<T>(
-  key: string,
-  persist: CachePersistence = false,
-): Promise<T | undefined> {
-  const warm = entries.get(key);
-  if (warm?.hasValue) return warm.value as T;
-  const scope = scopeOf(persist);
-  if (!scope) return undefined;
-  const hit = await readAPICache(scope, savedKey(key));
-  if (!hit) return undefined;
-  try {
-    return JSON.parse(hit.body) as T;
-  } catch {
-    return undefined;
-  }
-}
-
 export function peekCachedResource<T>(key: string): T | undefined {
   return entries.get(key)?.value as T | undefined;
 }

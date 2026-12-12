@@ -1,17 +1,17 @@
 import type { AiProgressItem } from "@/features/agents/runs/invocations/invocation_types";
-import type { EngineTurn } from "@/features/agents/conversations/view/engine/engine_turn_store";
+import { planWaiting, questionWaiting, type TurnView } from "@/features/agents/turns/turn_view";
 import { stepArgs, stepSaid, stepTarget, toolParts } from "./progress_timeline";
 
 export function turnPhrase(props: {
   progress: AiProgressItem[] | undefined;
-  engine: EngineTurn | undefined;
+  engine: TurnView | undefined;
   writing: boolean;
   waitingOnApp?: boolean;
 }): { phrase: string; waiting: boolean; talking: boolean; since?: number } {
   const { engine } = props;
-  if (props.waitingOnApp || engine?.asks.some((ask) => !ask.settled))
+  if (props.waitingOnApp || engine?.approvals.length || engine?.questions.some(questionWaiting))
     return { phrase: "Waiting for you", waiting: true, talking: false };
-  if (engine?.plan?.complete && engine.plan.status === "awaiting_review")
+  if (engine && planWaiting(engine.plan))
     return { phrase: "Waiting for you to review the plan", waiting: true, talking: false };
   if (engine?.retry)
     return {

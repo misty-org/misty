@@ -2,6 +2,7 @@ import type * as SpacesAPIModule from "@/features/spaces/api/api";
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SpaceEvent, SpaceMessage } from "@/features/spaces/api/dto/entities";
+import { configureAPISession } from "@/api/client/session";
 import { forgetSpaceResources } from "@/features/spaces/api/space_resource";
 import { spacesResyncEvent } from "@/features/spaces/list/spaces_resync";
 import { useSpaceConversationChat } from "./use_space_conversation_chat";
@@ -57,6 +58,12 @@ let run = 0;
 beforeEach(() => {
   forgetSpaceResources();
   run += 1;
+  const generation = run;
+  configureAPISession({
+    isTransitioning: () => false,
+    readGeneration: () => generation,
+    readToken: async () => "",
+  });
   api.conversations.mockReset().mockResolvedValue({ conversations: [{ id: "c" }] });
   api.conversationMessages.mockReset();
 });

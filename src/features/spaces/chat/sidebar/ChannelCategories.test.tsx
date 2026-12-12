@@ -146,6 +146,14 @@ describe("channel categories in the sidebar", () => {
     expect(screen.getByRole("region", { name: "Fun" })).toBeTruthy();
   });
 
+  it("lets a member who may start direct chats create from a heading, with no category tools", async () => {
+    setSpace({ role: "member", permissions: ["messages.read", "direct.start"] });
+    await show();
+    expect(within(section("Fun")).getByRole("button", { name: "Create channel" })).toBeTruthy();
+    expect(within(section("Fun")).queryByRole("button", { name: "Create" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Category actions" })).toBeNull();
+  });
+
   it("creates a channel in a category from its heading", async () => {
     api.createConversation.mockResolvedValue(channel("ideas", { category_id: "fun" }));
     const { onCreated } = await show();
@@ -164,8 +172,7 @@ describe("channel categories in the sidebar", () => {
   it("creates a category from the channels' own menu", async () => {
     api.createCategory.mockResolvedValue(category("new", "Later", 3));
     await show();
-    const all = screen.getAllByRole("button", { name: "Channel actions" });
-    await openMenu("Channel actions", all[0].parentElement!);
+    await openMenu("Channel actions");
     fireEvent.click(screen.getByRole("menuitem", { name: "Create category" }));
     fireEvent.change(await screen.findByRole("textbox"), { target: { value: "Later" } });
     fireEvent.click(screen.getByRole("button", { name: "Create" }));
@@ -173,13 +180,12 @@ describe("channel categories in the sidebar", () => {
     expect(api.createCategory).toHaveBeenCalledWith(spaceId, "Later");
   });
 
-  it("opens the channel dialog from the channels' own menu", async () => {
+  it("opens the channel dialog from the channels' own plus, and lists it in no menu", async () => {
     await show();
-    await openMenu(
-      "Channel actions",
-      screen.getAllByRole("button", { name: "Channel actions" })[0].parentElement!,
-    );
-    fireEvent.click(screen.getByRole("menuitem", { name: "Create channel" }));
+    await openMenu("Category actions", section("Fun"));
+    expect(screen.queryByRole("menuitem", { name: "Create channel" })).toBeNull();
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
+    fireEvent.click(screen.getAllByRole("button", { name: "Create channel" })[0]!);
     expect(await screen.findByRole("heading", { name: "New channel" })).toBeTruthy();
   });
 

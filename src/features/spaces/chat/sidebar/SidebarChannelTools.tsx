@@ -1,4 +1,4 @@
-import { BellOff, Settings, ShieldCheck, Trash2, UserPlus } from "lucide-react";
+import { BellOff, EyeOff, Settings, Share2, ShieldCheck, Trash2, UserPlus } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import {
   ConfirmDeleteDialog,
@@ -14,6 +14,7 @@ import { useAuth } from "@/features/account";
 import { chatMuteId, useMuted } from "@/shared/lib/message_notices";
 import { spacesAPI } from "@/features/spaces/api/api";
 import type { SpaceConversation } from "@/features/spaces/api/dto/entities";
+import { channelAudience } from "@/features/spaces/api/channel_audience";
 import {
   SpaceDialogs,
   type SpaceDialog,
@@ -23,6 +24,7 @@ import { spaceCan } from "@/features/spaces/roles/use_space_roles";
 import { useRolesView } from "@/features/spaces/settings/roles_view_store";
 import { CreateEditConversationDialog } from "./CreateEditConversationDialog";
 import { conversationName } from "./conversation_groups";
+import { ShareChannelDialog } from "./ShareChannelDialog";
 import { useSpaceConversations } from "./use_space_conversations";
 
 function useChannelRights(spaceId: string) {
@@ -31,6 +33,7 @@ function useChannelRights(spaceId: string) {
   const owner = space?.role === "owner";
   return {
     space,
+    referenceOnly,
     manage: !referenceOnly && (owner || spaceCan(space, "channels.manage")),
     invite: !referenceOnly && Boolean(space) && spaceCan(space, "space.invite"),
     write: !referenceOnly,
@@ -49,8 +52,22 @@ export function ChannelRowMenu(props: {
   const [dialog, setDialog] = useState<SpaceDialog>(null);
   const [editing, setEditing] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [sharing, setSharing] = useState(false);
   const conversation = props.conversation;
-  const canEdit = Boolean(conversation) && rights.manage;
+  const audience = conversation ? channelAudience(conversation) : "space";
+  const mine = Boolean(conversation?.permissions?.includes("channels.manage"));
+  const canEdit =
+    Boolean(conversation) &&
+    !rights.referenceOnly &&
+    (audience === "space" ? rights.manage : audience === "single" && mine);
+  const canShare =
+    Boolean(conversation?.agent_id) &&
+    !conversation?.agent_unavailable &&
+    audience === "single" &&
+    mine &&
+    rights.manage;
+  const canHide = audience === "direct" && !rights.referenceOnly;
+  const canDeleteDirect = audience === "direct" && Boolean(conversation?.left_at);
   const text = conversation?.kind !== "voice";
   const mute = useMuted(
     props.spaceId,
@@ -58,12 +75,23 @@ export function ChannelRowMenu(props: {
     "this channel",
   );
   if (!rights.invite && !canEdit && !text) return <>{props.children}</>;
+  const hide = async () => {
+    if (!conversation) return;
+    try {
+      await spacesAPI.hideConversation(props.spaceId, conversation.id);
+      remove(conversation.id);
+      props.onDeleted?.();
+    } catch {
+      notify({ message: "The chat couldn't be closed. Try again.", tone: "error" });
+    }
+  };
+  const name = conversation ? conversationName(conversation, user?.id) : "";
   return (
     <>
       <ContextMenu>
         <ContextMenuTrigger asChild>{props.children}</ContextMenuTrigger>
         <ContextMenuContent>
-          {rights.invite ? (
+          {rights.invite && audience === "space" ? (
             <MenuItem icon={UserPlus} label="Invite people" onSelect={() => setDialog("invite")} />
           ) : null}
           {text ? (
@@ -77,11 +105,32 @@ export function ChannelRowMenu(props: {
               onCheckedChange={mute.toggle}
             />
           ) : null}
+          {canHide ? (
+            <MenuItem icon={EyeOff} label="Close chat" onSelect={() => void hide()} />
+          ) : null}
+          {canDeleteDirect ? (
+            <>
+              <MenuSeparator />
+              <MenuItem
+                icon={Trash2}
+                label="Delete chat"
+                danger
+                onSelect={() => setDeleting(true)}
+              />
+            </>
+          ) : null}
+          {canShare ? (
+            <MenuItem
+              icon={Share2}
+              label="Share with the Space"
+              onSelect={() => setSharing(true)}
+            />
+          ) : null}
           {canEdit ? (
             <>
               <MenuSeparator />
               <MenuItem icon={Settings} label="Edit channel" onSelect={() => setEditing(true)} />
-              {conversation && conversation.kind !== "agent" ? (
+              {conversation && audience === "space" ? (
                 <MenuItem
                   icon={ShieldCheck}
                   label="Channel access"
@@ -107,11 +156,20 @@ export function ChannelRowMenu(props: {
       {rights.space ? (
         <SpaceDialogs space={rights.space} open={dialog} onClose={() => setDialog(null)} />
       ) : null}
-      {conversation && canEdit ? (
+      {conversation && canShare ? (
+        <ShareChannelDialog
+          spaceId={props.spaceId}
+          conversation={conversation}
+          open={sharing}
+          onOpenChange={setSharing}
+          onShared={upsert}
+        />
+      ) : null}
+      {conversation && (canEdit || canDeleteDirect) ? (
         <>
           <CreateEditConversationDialog
             spaceId={props.spaceId}
-            open={editing}
+            open={editing && canEdit}
             onOpenChange={setEditing}
             conversation={conversation}
             onSaved={(saved) => {
@@ -122,8 +180,14 @@ export function ChannelRowMenu(props: {
           <ConfirmDeleteDialog
             open={deleting}
             onOpenChange={setDeleting}
-            title="Delete this channel?"
-            what={`#${conversationName(conversation, user?.id)} and its messages, for everyone.`}
+            title={canDeleteDirect ? "Delete this chat?" : "Delete this channel?"}
+            what={
+              canDeleteDirect
+                ? `Your chat with ${name} and its messages.`
+                : audience === "single"
+                  ? `${name} and its messages.`
+                  : `${conversation.kind === "text" ? "#" : ""}${name} and its messages, for everyone.`
+            }
             onConfirm={async () => {
               try {
                 await spacesAPI.deleteOrClearConversation(props.spaceId, conversation.id);

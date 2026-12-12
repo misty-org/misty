@@ -66,7 +66,6 @@ async function engineRequest(input: EngineRunInput): Promise<AiInvocationRequest
       `misty_${(input.session ?? input.key).replace(/[^A-Za-z0-9_-]/g, "_")}`,
     executionMode: "user",
     collaborationMode: "act",
-    permissionMode: "auto",
     images: input.images,
     historyTurns: input.history?.map((turn) => ({
       prompt: turn.prompt,

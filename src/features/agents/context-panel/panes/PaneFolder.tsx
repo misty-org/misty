@@ -3,10 +3,7 @@ import type { ReactNode } from "react";
 import { ErrorState, PaneLoading } from "@misty/ui";
 import { useChatFolder } from "@/features/agents/shared-folders/chat_folder";
 
-export function PaneFolder(props: {
-  conversationId: string;
-  children(folder: string): ReactNode;
-}) {
+export function PaneFolder(props: { conversationId: string; children(folder: string): ReactNode }) {
   const { folder, loaded, failed, retry } = useChatFolder(props.conversationId);
   if (failed)
     return (

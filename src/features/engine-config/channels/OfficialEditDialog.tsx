@@ -110,9 +110,7 @@ export function OfficialEditDialog({ cli }: { cli: CliConfigState }) {
               {loadError}
             </Text>
           ) : null}
-          {!files && !loadError ? (
-            <PaneLoading label="Reading config files" inline />
-          ) : null}
+          {!files && !loadError ? <PaneLoading label="Reading config files" inline /> : null}
           {files?.map((file) => {
             const draft = drafts[file.path] ?? "";
             const jsonError = jsonErrorOf(file.format, draft);

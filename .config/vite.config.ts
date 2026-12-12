@@ -48,6 +48,28 @@ function publicAppEnv(env: NodeJS.ProcessEnv) {
   );
 }
 
+function platformPage(isMobile: boolean): Plugin {
+  const viewport = '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />';
+  const booting = " data-misty-booting>";
+  return {
+    name: "misty-platform-page",
+    transformIndexHtml: {
+      order: "pre",
+      handler(html) {
+        if (!isMobile) return html;
+        if (!html.includes(viewport) || !html.includes(booting))
+          throw new Error("index.html no longer has the markup the phone's page replaces.");
+        return html
+          .replace(
+            viewport,
+            '<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />',
+          )
+          .replace(booting, " data-mobile>");
+      },
+    },
+  };
+}
+
 function stopWhenStranded(): Plugin {
   const watch = (server: { close(): Promise<void> }) =>
     whenStranded(() => {
@@ -90,16 +112,22 @@ function katexWoff2Only(): Plugin {
 
 export default defineConfig(({ command, mode }) => {
   const env = process.env;
+  const isMobile =
+    mode === "mobile" || ["ios", "android"].includes(env.TAURI_ENV_PLATFORM ?? "");
   if (
-    !["desktop", "development", "production", "test"].includes(mode) ||
-    (env.VITE_MISTY_TARGET?.trim() && env.VITE_MISTY_TARGET.trim().toLowerCase() !== "desktop")
+    !["desktop", "mobile", "development", "production", "test"].includes(mode) ||
+    (!isMobile &&
+      env.VITE_MISTY_TARGET?.trim() &&
+      env.VITE_MISTY_TARGET.trim().toLowerCase() !== "desktop")
   ) {
     throw new Error(
-      "Misty only supports the desktop app target. Use npm run tauri dev or npm run build.",
+      "Misty only supports the desktop or mobile app target. Use npm run tauri dev, npm run dev:mobile, or npm run build.",
     );
   }
   const tauriDevHost = env.TAURI_DEV_HOST;
-  const desktopDevPort = Number(env.MISTY_DESKTOP_DEV_PORT ?? 5173);
+  const desktopDevPort = Number(
+    isMobile ? (env.MISTY_MOBILE_DEV_PORT ?? 5175) : (env.MISTY_DESKTOP_DEV_PORT ?? 5173),
+  );
   const frozen = env.MISTY_DEV_FROZEN === "1";
   const accountAPIProxyTarget = env.MISTY_ACCOUNT_API_PROXY_TARGET?.trim();
   const publicAPIUrl = (env.MISTY_PUBLIC_API_URL ?? env.VITE_MISTY_PUBLIC_API_URL)?.trim();
@@ -112,7 +140,7 @@ export default defineConfig(({ command, mode }) => {
   ).version;
 
   return {
-    root: resolve(process.cwd(), "src/app"),
+    root: process.cwd(),
     publicDir: false,
     envDir: false,
     plugins: [
@@ -122,8 +150,10 @@ export default defineConfig(({ command, mode }) => {
       stripAssetSourceMaps(),
       stopWhenStranded(),
       recoverDeadPages(),
+      platformPage(isMobile),
     ],
     define: {
+      "import.meta.env.MISTY_MOBILE": JSON.stringify(isMobile),
       "import.meta.env.MISTY_SHELL_MACOS": JSON.stringify(
         ["darwin", "macos"].includes(process.env.TAURI_ENV_PLATFORM || process.platform),
       ),
@@ -144,9 +174,54 @@ export default defineConfig(({ command, mode }) => {
       exclude: ["@silvia-odwyer/photon", "@misty/ui"],
     },
     resolve: {
-      dedupe: ["react", "react-dom", "lucide-react", "yjs", "y-protocols"],
+      dedupe: [
+        "react",
+        "react-dom",
+        "lucide-react",
+        "yjs",
+        "y-protocols",
+        "lib0",
+        "prosemirror-model",
+        "prosemirror-state",
+        "prosemirror-transform",
+        "prosemirror-view",
+        "@tiptap/core",
+        "@tiptap/pm",
+        "@tiptap/y-tiptap",
+        "@tiptap/extension-blockquote",
+        "@tiptap/extension-bold",
+        "@tiptap/extension-code",
+        "@tiptap/extension-code-block",
+        "@tiptap/extension-code-block-lowlight",
+        "@tiptap/extension-collaboration",
+        "@tiptap/extension-collaboration-caret",
+        "@tiptap/extension-document",
+        "@tiptap/extension-drag-handle-react",
+        "@tiptap/extension-hard-break",
+        "@tiptap/extension-heading",
+        "@tiptap/extension-highlight",
+        "@tiptap/extension-horizontal-rule",
+        "@tiptap/extension-image",
+        "@tiptap/extension-italic",
+        "@tiptap/extension-link",
+        "@tiptap/extension-list",
+        "@tiptap/extension-paragraph",
+        "@tiptap/extension-strike",
+        "@tiptap/extension-table",
+        "@tiptap/extension-text",
+        "@tiptap/extension-underline",
+        "@tiptap/extensions",
+        "@tiptap/react",
+        "@tiptap/suggestion",
+        "marked",
+        "lowlight",
+        "@dagrejs/dagre",
+        "pdfjs-dist",
+        "zustand",
+      ],
       alias: [
         { find: "@", replacement: fileURLToPath(new URL("../src", import.meta.url)) },
+        { find: /^@canvas-engine\//, replacement: `${fileURLToPath(new URL("../packages/canvas", import.meta.url))}/` },
         {
           find: /^@misty\/sdk$/,
           replacement: fileURLToPath(
@@ -158,6 +233,14 @@ export default defineConfig(({ command, mode }) => {
           replacement: fileURLToPath(
             new URL("../../misty-sdk/packages/sdk/src/mcp_apps.ts", import.meta.url),
           ),
+        },
+        {
+          find: /^@misty\/sdk\/text\/tiptap$/,
+          replacement: fileURLToPath(new URL("../../misty-sdk/packages/sdk/src/text/tiptap.ts", import.meta.url)),
+        },
+        {
+          find: /^@misty\/sdk\/(text|canvas|table|timeline)$/,
+          replacement: fileURLToPath(new URL("../../misty-sdk/packages/sdk/src/$1/index.ts", import.meta.url)),
         },
         ...Object.entries(nodeShims).map(([name, file]) => ({
           find: new RegExp(`^node:${name}$`),
@@ -185,14 +268,15 @@ export default defineConfig(({ command, mode }) => {
         },
       ],
     },
+    worker: {
+      format: "es",
+    },
     build: {
       outDir: resolve(process.cwd(), "dist"),
       emptyOutDir: true,
       rollupOptions: {
         input: {
-          main: resolve(process.cwd(), "src/app/index.html"),
-          "computer-cursor": resolve(process.cwd(), "src/app/computer-cursor.html"),
-          desktop: resolve(process.cwd(), "src/app/desktop.html"),
+          main: resolve(process.cwd(), "index.html"),
         },
       },
       assetsInlineLimit: 0,
@@ -224,6 +308,9 @@ export default defineConfig(({ command, mode }) => {
             ignored: [
               resolve(import.meta.dirname, "../dist/**"),
               "**/target/**",
+              "**/src-tauri/**",
+              "**/release/**",
+              "**/mockups/**",
               resolve(import.meta.dirname, "../.impeccable/**"),
             ],
           },

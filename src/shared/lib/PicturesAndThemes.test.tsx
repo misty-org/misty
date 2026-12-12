@@ -15,14 +15,6 @@ vi.mock("@misty/ui", async (original) => ({
 import { profileBannerSize } from "@misty/ui";
 import { bannerRatio, fullBannerCrop, toBannerPng } from "./banner_png";
 import {
-  editorFontExtension,
-  editorFonts,
-  editorPageThemeExtension,
-  editorThemeExtension,
-  editorThemes,
-} from "./codemirror/editor_themes";
-import { mistyEditorTheme } from "./codemirror/misty_theme";
-import {
   decodedPictureUrl,
   showPicturePreview,
   usePicturePreview,
@@ -136,30 +128,6 @@ describe("the terminal's look", () => {
     expect(terminalTheme()).toMatchObject({ background: "#222", foreground: "#e0e0e0" });
     expect(terminalTheme("panel").background).toBe("rgb(1, 2, 3)");
     expect(terminalTheme("panel").brightWhite).toBe("#ffffff");
-  });
-});
-
-describe("the editor's themes and fonts", () => {
-  it("lists Misty's own theme first and builds each theme once", () => {
-    expect(editorThemes[0]).toEqual({ value: "misty", label: "Misty" });
-    expect(editorThemes.map((theme) => theme.value)).toContain("tokyo-night");
-    const tokyo = editorThemeExtension("tokyo-night");
-    expect(editorThemeExtension("tokyo-night")).toBe(tokyo);
-    expect(editorThemeExtension("misty")).toBe(mistyEditorTheme);
-  });
-
-  it("gives a page Misty's gutters unless a named palette is picked", () => {
-    expect(editorPageThemeExtension("one-dark")).toBe(editorThemeExtension("one-dark"));
-    const page = editorPageThemeExtension("misty") as unknown[];
-    expect(page[0]).toBe(mistyEditorTheme);
-    expect(page).toHaveLength(2);
-  });
-
-  it("falls back to the first font for one it doesn't know", () => {
-    expect(editorFonts[0]!.value).toBe("jetbrains-mono");
-    const system = editorFontExtension("system");
-    expect(editorFontExtension("system")).toBe(system);
-    expect(editorFontExtension("comic")).not.toBe(system);
   });
 });
 

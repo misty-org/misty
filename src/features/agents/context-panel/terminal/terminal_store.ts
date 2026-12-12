@@ -17,6 +17,7 @@ interface TerminalState {
   selectTab: (chat: string, id: string) => void;
   closeTab: (chat: string, id: string) => void;
   renameTab: (chat: string, id: string, title: string) => void;
+  reopenTab: (chat: string, id: string, folder: string) => void;
   ensureTab: (chat: string, folder: string, key: string, title: string) => string;
   moveChat: (from: string, to: string) => void;
   closeChat: (chat: string) => void;
@@ -38,7 +39,7 @@ const STORAGE_KEY = "misty.chatTerminalTabs";
 function readSaved(): Pick<TerminalState, "tabsByChat" | "activeByChat" | "launchTabs"> {
   const empty = { tabsByChat: {}, activeByChat: {}, launchTabs: {} };
   try {
-    const raw = sessionStorage.getItem(STORAGE_KEY);
+    const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return empty;
     const saved = JSON.parse(raw) as Partial<typeof empty>;
     return {
@@ -87,6 +88,14 @@ export const useTerminalStore = create<TerminalState>((set, get) => ({
         launchTabs,
       };
     });
+  },
+
+  reopenTab: (chat, id, folder) => {
+    if (terminalsInTabs(get().tabsByChat).has(id)) return;
+    set((s) => ({
+      tabsByChat: { ...s.tabsByChat, [chat]: [...(s.tabsByChat[chat] ?? []), { id, folder }] },
+      activeByChat: { ...s.activeByChat, [chat]: id },
+    }));
   },
 
   renameTab: (chat, id, title) =>
@@ -148,7 +157,7 @@ export const useTerminalStore = create<TerminalState>((set, get) => ({
 
 useTerminalStore.subscribe((state) => {
   try {
-    sessionStorage.setItem(
+    localStorage.setItem(
       STORAGE_KEY,
       JSON.stringify({
         tabsByChat: state.tabsByChat,
@@ -159,6 +168,14 @@ useTerminalStore.subscribe((state) => {
   } catch {}
 });
 
-export function terminalTabTitle(tab: Pick<TerminalTab, "title">, index: number): string {
-  return tab.title || `Terminal ${index + 1}`;
+export function terminalTabTitle(
+  tab: Pick<TerminalTab, "title">,
+  index: number,
+  shown?: string | null,
+): string {
+  return tab.title || shown || `Terminal ${index + 1}`;
+}
+
+export function terminalsInTabs(tabsByChat: Record<string, TerminalTab[]>): Set<string> {
+  return new Set(Object.values(tabsByChat).flatMap((tabs) => tabs.map((tab) => tab.id)));
 }

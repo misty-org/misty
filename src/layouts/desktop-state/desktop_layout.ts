@@ -1,0 +1,14 @@
+export type WindowRect = {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+};
+
+export type DesktopPlatform = "macos" | "windows" | "browser" | "unknown";
+
+export type AppNoticeSource = "app" | "settings";
+
+export type AppNoticeKind = "error" | "message";
+
+export type AppNoticeEntry = readonly [AppNoticeSource, AppNoticeKind, string | null];

@@ -18,7 +18,7 @@ beforeEach(resetDeviceTools);
 
 describe("the run", () => {
   it("covers every device tool", () => {
-    expect(Object.keys(deviceTools)).toHaveLength(33);
+    expect(Object.keys(deviceTools)).toHaveLength(29);
   });
 
   it("refuses a run this computer has no record of, and does nothing", async () => {
@@ -50,17 +50,6 @@ describe("scopes", () => {
     await start({}, [tab(scope, { window_label: "other" })]);
     const error = await failure(call("browser.snapshot", { scopeId: scope }));
     expect((error as LocalToolRejected).code).toBe("tool_not_allowed");
-  });
-
-  it("refuses the Misty window and desktop to anything but the foreground task", async () => {
-    await start({ executionMode: "user" }, [tab(scope, { workspace_control: true })]);
-    const error = await failure(call("browser.act", { scopeId: scope, goal: "draw a house" }));
-    expect((error as LocalToolRejected).code).toBe("tool_not_allowed");
-    await start({ executionMode: "agent", taskId: "task" }, [
-      tab(scope, { workspace_control: true }),
-    ]);
-    await call("browser.act", { scopeId: scope, goal: "draw a house" });
-    expect(lastJob().config.surface).toBe("workspace");
   });
 });
 

@@ -1,50 +1,56 @@
 import { useState, type KeyboardEvent } from "react";
-import type { EngineQuestion } from "@/features/agents/runs/invocations/invocation_types";
 import { Button, ChoiceList, Input, QuestionPanel, Text } from "@misty/ui";
+import type { ItemOf, Question } from "@/features/agents/turns/turn_item_types";
+import { questionWaiting } from "@/features/agents/turns/turn_view";
 import { answerEngineQuestion, type EngineAnswers } from "./engine_api";
-import type { EngineAsk } from "./engine_turn_store";
 
 type Choice = { picked: string[]; own: string };
 
-function answerOf(question: EngineQuestion, choice: Choice | undefined): string | string[] | null {
+function answerOf(question: Question, choice: Choice | undefined): string | string[] | null {
   const own = choice?.own.trim() ?? "";
   const picked = choice?.picked ?? [];
-  if (question.multiSelect) {
+  if (question.multiple) {
     const all = own ? [...picked, own] : picked;
     return all.length ? all : null;
   }
   return own || picked[0] || null;
 }
 
-export function EngineQuestionCard({ runId, ask }: { runId: string; ask: EngineAsk }) {
+export function EngineQuestionCard({
+  runId,
+  item,
+}: {
+  runId: string;
+  item: ItemOf<"input_request">;
+}) {
   const [choices, setChoices] = useState<Record<string, Choice>>({});
   const [sending, setSending] = useState(false);
   const [sent, setSent] = useState<"answered" | "skipped">();
   const [error, setError] = useState("");
-  const answered = ask.questions.every((question) =>
+  const answered = item.questions.every((question) =>
     answerOf(question, choices[question.question]),
   );
-  const closed = ask.settled || Boolean(sent);
+  const closed = !questionWaiting(item) || Boolean(sent);
 
-  const pick = (question: EngineQuestion, label: string) =>
+  const pick = (question: Question, label: string) =>
     setChoices((current) => {
       const choice = current[question.question] ?? { picked: [], own: "" };
-      const picked = question.multiSelect
+      const picked = question.multiple
         ? choice.picked.includes(label)
           ? choice.picked.filter((item) => item !== label)
           : [...choice.picked, label]
         : [label];
       return {
         ...current,
-        [question.question]: { picked, own: question.multiSelect ? choice.own : "" },
+        [question.question]: { picked, own: question.multiple ? choice.own : "" },
       };
     });
-  const write = (question: EngineQuestion, own: string) =>
+  const write = (question: Question, own: string) =>
     setChoices((current) => {
       const choice = current[question.question] ?? { picked: [], own: "" };
       return {
         ...current,
-        [question.question]: { picked: question.multiSelect ? choice.picked : [], own },
+        [question.question]: { picked: question.multiple ? choice.picked : [], own },
       };
     });
 
@@ -52,12 +58,12 @@ export function EngineQuestionCard({ runId, ask }: { runId: string; ask: EngineA
     setSending(true);
     setError("");
     const answers: EngineAnswers = {};
-    for (const question of ask.questions) {
+    for (const question of item.questions) {
       const answer = answerOf(question, choices[question.question]);
       if (answer) answers[question.question] = answer;
     }
     try {
-      await answerEngineQuestion(runId, ask.requestId, skip ? null : answers);
+      await answerEngineQuestion(runId, item.requestId, skip ? null : answers);
       setSent(skip ? "skipped" : "answered");
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : String(reason));
@@ -66,7 +72,7 @@ export function EngineQuestionCard({ runId, ask }: { runId: string; ask: EngineA
     }
   };
 
-  const single = ask.questions.length === 1 ? ask.questions[0] : undefined;
+  const single = item.questions.length === 1 ? item.questions[0] : undefined;
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (closed || !single || (event.target as HTMLElement).closest("input")) return;
     const number = Number(event.key);
@@ -75,29 +81,34 @@ export function EngineQuestionCard({ runId, ask }: { runId: string; ask: EngineA
       pick(single, single.options[number - 1]!.label);
     }
   };
-  const [first, ...rest] = ask.questions;
-  const answers = (question: EngineQuestion) => {
+  const [first, ...rest] = item.questions;
+  const answers = (question: Question) => {
     const choice = choices[question.question];
     return (
       <>
         {question.options.length ? (
           <ChoiceList
             label={question.question}
-            multiple={question.multiSelect}
-            options={question.options}
+            multiple={question.multiple}
+            options={question.options.map((option) => ({
+              label: option.label,
+              description: option.description ?? undefined,
+            }))}
             selected={choice?.picked ?? []}
             onSelect={(label) => pick(question, label)}
             shortcuts={question === single}
             disabled={closed}
           />
         ) : null}
-        <Input
-          aria-label={`Your own answer: ${question.question}`}
-          placeholder={question.options.length ? "Something else" : "Your answer"}
-          value={choice?.own ?? ""}
-          disabled={closed}
-          onChange={(event) => write(question, event.target.value)}
-        />
+        {question.options.length && !question.freeText ? null : (
+          <Input
+            aria-label={`Your own answer: ${question.question}`}
+            placeholder={question.options.length ? "Something else" : "Your answer"}
+            value={choice?.own ?? ""}
+            disabled={closed}
+            onChange={(event) => write(question, event.target.value)}
+          />
+        )}
       </>
     );
   };
@@ -140,7 +151,7 @@ export function EngineQuestionCard({ runId, ask }: { runId: string; ask: EngineA
     >
       {answers(first)}
       {rest.map((question) => (
-        <div key={question.question} className="grid min-w-0 gap-2 pt-2">
+        <div key={question.id || question.question} className="grid min-w-0 gap-2 pt-2">
           <Text wrap size="control" tone="bright" weight="medium">
             {question.question}
           </Text>

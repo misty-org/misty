@@ -1,4 +1,4 @@
-import "@/app/feature_seams";
+import "@/setup/feature_seams_desktop";
 import { beforeEach, expect, it, vi } from "vitest";
 
 const invoke = vi.fn();

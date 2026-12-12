@@ -1,39 +1,7 @@
 // Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong).
 // See NOTICE.
 
-import type { McpConfigEntry, McpConfigSource, McpRuntimeStatus } from "./types";
-
-const engineNames: Record<string, string> = {
-  claude: "Claude Code",
-  codex: "Codex",
-  grok: "Grok CLI",
-  agy: "Antigravity",
-};
-
-export function engineLabel(id: string): string {
-  return engineNames[id] ?? id;
-}
-
-const sourceLabels: Record<McpConfigSource, string> = {
-  claude_user: "User config",
-  claude_local: "Workspace-local",
-  claude_project: "Project .mcp.json",
-  codex_user: "User config",
-  codex_project: "Project config",
-  grok_user: "User config.toml",
-  grok_project: "Project .grok/config.toml",
-  agy_user: "User mcp_config.json",
-  agy_project: "Workspace .agents/mcp_config.json",
-};
-
-export function sourceLabel(source: string): string {
-  return sourceLabels[source as McpConfigSource] ?? source;
-}
-
-export const scopeLabels: Record<McpConfigEntry["scope"], string> = {
-  user: "User",
-  project: "Project",
-};
+import type { McpConfigEntry } from "./types";
 
 const readonlyReasons: Record<string, string> = {
   unverified_write:
@@ -53,14 +21,6 @@ export function readonlyReasonText(entry: McpConfigEntry): string {
   if (code && readonlyReasons[code]) return readonlyReasons[code];
   return entry.readonlyReason ?? "Read-only";
 }
-
-export const runtimeStatusText: Record<McpRuntimeStatus, string> = {
-  ready: "From the session running now",
-  no_session: "No session is running, so there's nothing to observe",
-  session_ended: "The session ended; this is the last thing it reported",
-  unsupported: "This engine doesn't report its servers at runtime",
-  unavailable: "The runtime list isn't available",
-};
 
 export const copy = {
   searchPlaceholder: "Search servers",

@@ -1,0 +1,26 @@
+pub mod acp;
+pub mod adapter;
+pub mod approvals;
+pub mod capabilities;
+pub mod claude;
+pub mod codex;
+pub mod engine;
+pub mod gate;
+pub mod hosted;
+pub mod ids;
+pub mod item_store;
+pub mod items;
+pub mod modes;
+pub mod output;
+pub mod redact;
+pub mod replay;
+pub mod transport;
+pub mod turn_runner;
+pub mod usage;
+
+pub use adapter::{EngineAdapter, EngineSession};
+pub use engine::{AcpFlavor, EngineKind};
+pub use ids::{CheckpointId, ItemId, NativeRef, RequestId, ThreadId, TurnId};
+pub use item_store::ItemStore;
+pub use items::{Item, ItemBody, ItemStatus};
+pub use output::{EngineOutput, Failure, FailureClass, OutputSink};

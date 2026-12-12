@@ -1,4 +1,4 @@
-import { routes } from "@/app/shell";
+import { routes } from "@/shell";
 import { InlineLink, Text } from "@misty/ui";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "@/features/account/AuthContext";

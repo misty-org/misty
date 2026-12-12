@@ -13,10 +13,6 @@ export interface TeammateAgent {
   files: string[];
 }
 
-export function fileName(path: string): string {
-  return path.split("/").filter(Boolean).pop() ?? path;
-}
-
 export const useTeammateAgents = create<{
   agents: TeammateAgent[];
   show(agents: TeammateAgent[]): void;

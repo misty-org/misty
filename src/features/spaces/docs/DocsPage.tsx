@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
-import { EmptyState, FramedBar, FramedPage, PaneLoading, Text } from "@misty/ui";
-import { useWorkspaceViewTitle } from "@/features/app-windows";
+import { EmptyState, FramedPage, PaneLoading } from "@misty/ui";
+import { useWorkspaceViewTitleSafe } from "@/shared/lib/workspace_title_port";
 import { artifactsAPI } from "@/features/spaces/api/artifacts";
 import type { Artifact } from "@/features/spaces/artifacts/artifact_types";
-import { useArtifactNames } from "@/features/spaces/artifacts/use_artifact_names";
-import { DocsEditor } from "./DocsEditor";
+import { getPendingArtifact, peekArtifact } from "@/features/spaces/artifacts/artifact_handoff";
+import { DocsEditorView } from "./DocsEditorView";
 import { opensInDocs } from "./docs_route";
 
 type Opened =
@@ -12,16 +12,67 @@ type Opened =
   | { state: "failed"; error: string }
   | { state: "ready"; artifact: Artifact };
 
+function initialOpened(spaceId: string, artifactId: string): Opened {
+  const pending = getPendingArtifact(artifactId);
+  if (pending) {
+    if (pending.resolved) return { state: "ready", artifact: pending.resolved };
+    if (pending.error) return { state: "failed", error: pending.error };
+    return { state: "ready", artifact: pending.placeholder };
+  }
+  const cached = peekArtifact(spaceId, artifactId);
+  if (cached) return { state: "ready", artifact: cached };
+  return { state: "loading" };
+}
+
 /** One document in a tab of its own, as a page of the Space. */
 export function DocsPage(props: { spaceId: string; artifactId: string; workspaceTabId?: string }) {
   const { spaceId, artifactId, workspaceTabId } = props;
-  const [opened, setOpened] = useState<Opened>({ state: "loading" });
+  const [opened, setOpened] = useState<Opened>(() => initialOpened(spaceId, artifactId));
   const [round, setRound] = useState(0);
-  const names = useArtifactNames(spaceId);
-  useWorkspaceViewTitle(workspaceTabId, opened.state === "ready" ? opened.artifact.name : "Document");
+  useWorkspaceViewTitleSafe(
+    workspaceTabId,
+    opened.state === "ready" ? opened.artifact.name : "Document",
+  );
 
   useEffect(() => {
     let current = true;
+    const pending = getPendingArtifact(artifactId);
+    if (pending) {
+      if (pending.resolved) {
+        setOpened({ state: "ready", artifact: pending.resolved });
+        return;
+      }
+      if (pending.error) {
+        setOpened({ state: "failed", error: pending.error });
+        return;
+      }
+      setOpened({ state: "ready", artifact: pending.placeholder });
+      void pending.promise.then(
+        (artifact) => {
+          if (current) setOpened({ state: "ready", artifact });
+        },
+        (cause: unknown) => {
+          if (current)
+            setOpened({
+              state: "failed",
+              error:
+                cause instanceof Error && cause.message
+                  ? cause.message
+                  : "The document couldn't be created.",
+            });
+        },
+      );
+      return () => {
+        current = false;
+      };
+    }
+
+    const cached = round === 0 ? peekArtifact(spaceId, artifactId) : null;
+    if (cached) {
+      setOpened({ state: "ready", artifact: cached });
+      return;
+    }
+
     setOpened({ state: "loading" });
     artifactsAPI.get(spaceId, artifactId).then(
       (artifact) => {
@@ -31,7 +82,10 @@ export function DocsPage(props: { spaceId: string; artifactId: string; workspace
         if (current)
           setOpened({
             state: "failed",
-            error: cause instanceof Error && cause.message ? cause.message : "The document couldn't open.",
+            error:
+              cause instanceof Error && cause.message
+                ? cause.message
+                : "The document couldn't open.",
           });
       },
     );
@@ -55,22 +109,8 @@ export function DocsPage(props: { spaceId: string; artifactId: string; workspace
   if (!opensInDocs(artifact))
     return (
       <FramedPage>
-        <EmptyState title="Docs opens Markdown files" />
+        <EmptyState title="Docs opens Word (.docx), OpenDocument (.odt) and RTF files" />
       </FramedPage>
     );
-  return (
-    <FramedPage
-      toolbar={
-        <FramedBar
-          start={
-            <Text size="control" weight="medium" tone="bright">
-              {artifact.name}
-            </Text>
-          }
-        />
-      }
-    >
-      <DocsEditor key={artifact.id} artifact={artifact} names={names} />
-    </FramedPage>
-  );
+  return <DocsEditorView key={artifactId} artifact={artifact} />;
 }

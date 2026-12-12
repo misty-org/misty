@@ -1,4 +1,5 @@
 import type { AccountRequestInit } from "./native_account_fetch";
+import { errorText } from "@/shared/lib/format";
 import { abortAny } from "./abort_any";
 import { cookieSessionFetch } from "./cookie_session";
 import { rateLimitResponse, recordRateLimit } from "./rate_limit";
@@ -178,14 +179,6 @@ function backoffDelay(attempt: number, signal?: AbortSignal | null, minimumMs = 
   });
 }
 
-export async function httpBlob(input: RequestInfo | URL, init?: RequestInit): Promise<Blob> {
-  const response = await httpRequest(input, init);
-  if (!response.ok) {
-    throw new HttpStatusError(input.toString(), response.status, response.statusText);
-  }
-  return response.blob();
-}
-
 export function httpOutageRemainingMs(): number {
   return Math.max(0, outageUntil - Date.now());
 }
@@ -195,21 +188,6 @@ export class HttpRequestError extends Error {
     super(`Could not reach ${url}: ${errorText(cause)}`);
     this.name = "HttpRequestError";
   }
-}
-
-class HttpStatusError extends Error {
-  constructor(
-    url: string,
-    readonly status: number,
-    statusText: string,
-  ) {
-    super(`Request to ${url} failed (${status}${statusText ? ` ${statusText}` : ""}).`);
-    this.name = "HttpStatusError";
-  }
-}
-
-function errorText(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
 }
 
 export function resetHttpOutageForTests(): void {

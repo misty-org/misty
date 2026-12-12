@@ -1,7 +1,11 @@
 import {
   Bell,
+  Cpu,
   Keyboard,
+  Mic,
   Palette,
+  Plug,
+  Shield,
   SlidersHorizontal,
   UserCircle,
   type LucideIcon,
@@ -12,7 +16,16 @@ import type { SettingOwnership } from "./device-preferences/registry";
 import type { SettingsContentProps, SettingsSection } from "./settings_types";
 
 type SettingsArea =
-  "profile" | "general" | "notifications" | "appearance" | "shortcuts" | "agents";
+  | "profile"
+  | "security"
+  | "general"
+  | "notifications"
+  | "appearance"
+  | "voice"
+  | "shortcuts"
+  | "engines"
+  | "agents"
+  | "integrations";
 
 interface SettingsAreaInfo {
   label: string;
@@ -21,20 +34,28 @@ interface SettingsAreaInfo {
 
 export const settingsAreas: Record<SettingsArea, SettingsAreaInfo> = {
   profile: { label: "Profile", icon: UserCircle },
+  security: { label: "Security", icon: Shield },
   general: { label: "General", icon: SlidersHorizontal },
   notifications: { label: "Notifications", icon: Bell },
   appearance: { label: "Appearance", icon: Palette },
+  voice: { label: "Voice", icon: Mic },
   shortcuts: { label: "Shortcuts", icon: Keyboard },
+  engines: { label: "Engines", icon: Cpu },
   agents: { label: "Agents", icon: spaceIcons.agents },
+  integrations: { label: "Apps", icon: Plug },
 };
 
 export const settingsAreaOrder: readonly SettingsArea[] = [
   "profile",
+  "security",
   "general",
   "notifications",
   "appearance",
+  "voice",
   "shortcuts",
+  "engines",
   "agents",
+  "integrations",
 ];
 
 interface SettingsBlock {
@@ -67,10 +88,12 @@ const resource = { owner: "resource" } as const;
 const settingsBlocks: readonly SettingsBlock[] = [
   section("profile", "account", "Details", resource),
   section("profile", "status", "Status", resource),
-  section("profile", "computers", "Computers", resource),
-  section("profile", "two-factor", "Security", resource),
-  section("profile", "blocked", "Blocked", resource),
-  section("profile", "account-removal", "Account removal", resource),
+  section("profile", "account-removal", "Account", resource),
+  section("security", "sessions", "Sessions", resource),
+  section("security", "two-factor", "Two-factor authentication", resource),
+  section("security", "password", "Password", resource),
+  section("security", "blocked", "Blocked", resource),
+  section("security", "website-data", "Storage & cache"),
   section("general", "general", "Startup", { also: ["menu-bar"] }),
   section("general", "updates", "Updates"),
   section("general", "server", "Connection"),
@@ -79,19 +102,24 @@ const settingsBlocks: readonly SettingsBlock[] = [
   section("notifications", "notifications", undefined),
   section("appearance", "appearance", "Theme"),
   section("appearance", "display", "Display", { also: ["accessibility"] }),
+  section("appearance", "editor", "Editor & composer"),
+  section("voice", "voice-audio", "Audio"),
+  section("voice", "voice-video", "Video"),
   section("shortcuts", "shortcuts", undefined),
-  section("agents", "models", "Engine"),
-  section("agents", "engines-clis", "Installed", resource),
-  section("agents", "engines-channels", "Channels", resource),
+  section("engines", "models", "Default engine"),
+  section("engines", "engines-clis", "Installed", resource),
+  section("engines", "engines-channels", "Channels", resource),
+  section("agents", "agents-behavior", "Behavior", { also: ["agents-screens"] }),
   section("agents", "agents-permissions", "Limits", resource),
   section("agents", "agents-approvals", "Approvals", resource),
-  section("agents", "agents-folders", "Folders", resource),
-  section("agents", "agents-lending", "Folders", resource),
+  section("agents", "agents-folders", "Shared folders", resource),
+  section("agents", "agents-lending", "Folder grants", resource),
   section("agents", "agents-versions", "Versions"),
   section("agents", "agents-sandbox", "Permissions", {
     also: ["agents-disk", "agents-computer-use"],
   }),
-  section("agents", "agents-screens", "Power"),
+  section("integrations", "connected-apps", "Connected apps", resource),
+  section("integrations", "mcp-servers", "MCP servers", resource),
 ];
 
 export const settingsRegistry: SettingsRegistryEntry[] = [];

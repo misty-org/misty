@@ -1,5 +1,5 @@
 [package]
-name = "misty-native"
+name = "misty"
 version = "0.1.0-beta.1"
 description = "Misty native application shell"
 authors = ["Misty Contributors"]
@@ -7,57 +7,59 @@ edition = "2021"
 license = "AGPL-3.0-or-later"
 default-run = "misty-desktop"
 
-# One workspace and one package for Misty and its misty-agents program: one Cargo.lock, one target/
-# and one feature resolution, so a dependency they share compiles once. `cargo build` builds the app;
-# `cargo build --bin misty-agents` (npm run tauri does it) builds the worker and shell beside it.
+# One workspace for Misty and its misty-agents program: one Cargo.lock, one target/ and one feature
+# resolution, so a dependency they share compiles once. `cargo build` builds the app; misty-agents is a
+# package of its own (crates/agents), so the app never links the agents host or needs Zig for it:
+# `cargo build -p misty-agents` (npm run tauri does it) builds the worker, shell and host beside it.
 [workspace]
 resolver = "2"
 members = [
-    "features/agents/runs",
-    "features/agents_link",
-    "features/browser/page_text",
-    "features/credential_store/keystore_plugin",
-    "features/credential_store/store",
-    "features/database",
-    "features/documents",
-    "features/engine_config",
-    "features/file_access",
-    "features/file_ops",
-    "features/web_api",
-    "features/permissions",
-    "features/readers",
-    "features/sandbox",
-    "features/settings",
-    "features/sync/browser_data",
-    "features/voice/capture",
+    "crates/documents",
+    "crates/files",
+    "crates/protocol",
+    "crates/storage",
+    "crates/host",
+    "crates/engine",
+    "crates/agents",
+    "crates/web-api",
+    "crates/session",
 ]
-exclude = ["vendor"]
 
 [lib]
-name = "misty_native"
-path = "features/lib.rs"
-crate-type = ["lib"]
+name = "misty_lib"
+path = "src/lib.rs"
+crate-type = ["staticlib", "cdylib", "rlib"]
 
 [[bin]]
 name = "misty-desktop"
-path = "features/main.rs"
-
-[[bin]]
-name = "misty-agents"
-path = "features/misty_agents/main.rs"
+path = "src/main.rs"
 
 [[test]]
 name = "browser_native_input"
-path = "features/browser/input/tests/browser_native_input.rs"
+path = "src/browser/input/tests/browser_native_input.rs"
 # Real WKWebView events need the main thread and a window server.
 harness = false
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
-tar = "0.4"
-zstd = { version = "0.13", default-features = false }
 
 [dependencies]
+base64 = "0.22"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+uuid = { version = "1", features = ["v4"] }
+url = "2"
+# The device's proof of possession for its Misty session (DPoP, RFC 9449): an ES256 key in the OS keychain.
+session = { path = "crates/session" }
+tauri-plugin-deep-link = "2"
+percent-encoding = "2"
+tauri = { version = "2", features = ["protocol-asset", "macos-private-api"] }
+tauri-plugin-auth-session = "0.2.2"
+tokio = { version = "1", features = ["macros", "sync"] }
+reqwest = { version = "0.13.4", default-features = false, features = ["cookies", "json", "rustls-no-provider", "stream"] }
+
+[target.'cfg(not(any(target_os = "ios", target_os = "android")))'.dependencies]
 aes-gcm = "0.10"
 # Fuzzy scoring for an agent's recall (pure Rust, the matcher Helix uses).
 nucleo-matcher = "0.3"
@@ -67,32 +69,36 @@ axum = { version = "0.8", default-features = false, features = ["http1", "tokio"
 # Misty's own MCP server for the engines: the official Rust MCP SDK over Streamable HTTP (Apache-2.0).
 rmcp = { version = "3.12", default-features = false, features = ["server", "transport-streamable-http-server"] }
 arboard = "3.6.1"
-base64 = "0.22"
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 dirs = "6.0.0"
 hex = "0.4"
 httpdate = "1"
-misty-credential-store = { path = "features/credential_store/store" }
-browser_data = { path = "features/sync/browser_data" }
-agent-runs = { path = "features/agents/runs" }
-page_text = { path = "features/browser/page_text" }
-agents_link = { path = "features/agents_link" }
-readers = { path = "features/readers" }
-shell_worker = { path = "features/agents/shell/worker" }
+storage = { path = "crates/storage" }
+documents = { path = "crates/documents" }
+protocol = { path = "crates/protocol" }
+shell = { path = "crates/shell" }
 # The in-page agent runtime, from the browser harness in harness/.
 misty_page_runtime = { path = "../harness/crates/page-runtime" }
-web-api = { path = "features/web_api" }
-file_access = { path = "features/file_access" }
-engine_config = { path = "features/engine_config" }
-database = { path = "features/database" }
-settings = { path = "features/settings" }
-permissions = { path = "features/permissions" }
-file_ops = { path = "features/file_ops" }
-documents = { path = "features/documents" }
+web-api = { path = "crates/web-api" }
+files = { path = "crates/files" }
+engine = { path = "crates/engine" }
+oc-model = { path = "../packages/canvas/crates/oc-model", features = ["yrs"] }
+yrs = { version = "0.28", features = ["sync"] }
+opendoc = { path = "../packages/docs/crates/opendoc" }
+casual-doc-wasm = { path = "../packages/docs/crates/casual-doc-wasm", default-features = false }
+casual-doc-command = { path = "../packages/docs/crates/casual-doc-command" }
+casual-calc-sdk = { path = "../packages/sheets/crates/casual-calc-sdk" }
+casual-calc-model = { path = "../packages/sheets/crates/casual-calc-model" }
+casual-calc-transaction = { path = "../packages/sheets/crates/casual-calc-transaction" }
+casual-calc-formula = { path = "../packages/sheets/crates/casual-calc-formula" }
+casual-calc-eval = { path = "../packages/sheets/crates/casual-calc-eval" }
+casual-calc-layout = { path = "../packages/sheets/crates/casual-calc-layout" }
+casual-slide-wasm = { path = "../packages/slides/crates/casual-slide-wasm" }
+casual-slide-model = { path = "../packages/slides/crates/casual-slide-model" }
+casual-slide-render = { path = "../packages/slides/crates/casual-slide-render" }
+casual-slide-transaction = { path = "../packages/slides/crates/casual-slide-transaction" }
 libc = "0.2"
 rand = "0.10"
-serde = { version = "1", features = ["derive"] }
-serde_json = "1"
 sha2 = "0.10"
 # Content hashes of the files agents read and write, with BLAKE3 (CC0-1.0 or Apache-2.0).
 blake3 = "1"
@@ -103,13 +109,12 @@ tauri = { version = "2", features = ["protocol-asset", "macos-private-api", "tra
 tauri-plugin-dialog = "2"
 tauri-plugin-opener = "2"
 thiserror = "2"
-tokio = { version = "1", features = ["fs", "io-util", "macros", "net", "process", "rt-multi-thread", "sync", "time"] }
+tokio = { version = "1", features = ["fs", "io-util", "macros", "net", "process", "rt", "rt-multi-thread", "sync", "time"] }
 reqwest = { version = "0.13.4", default-features = false, features = ["json", "query", "rustls-no-provider", "socks", "stream"] }
-rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 rusqlite = { version = "0.32", features = ["bundled"] }
-uuid = { version = "1", features = ["v4"] }
-# The terminal panel beside a chat runs the person's shell on a real pseudo-terminal (MIT).
-portable-pty = "0.8"
+# The terminal panel beside a chat runs the person's shell on a real pseudo-terminal (MIT), as Herdr
+# vendors and patches it, taken from Herdr's repository.
+portable-pty = "0.9"
 # The panels beside a chat, adapted from desktop-cc-gui (MIT): libgit2 for reading a folder's
 # Git state and writing its index (MIT/Apache-2.0 bindings; libgit2 is GPL-2.0 with the linking
 # exception; its HTTPS transport pushes a Project to its mirror), ripgrep's walker for .gitignore-aware search (MIT/Unlicense) and the OS trash (MIT).
@@ -117,28 +122,11 @@ git2 = { version = "0.20", default-features = false, features = ["vendored-libgi
 ignore = "0.4"
 trash = "5"
 zeroize = "1"
-url = "2"
 image = { version = "0.25.10", default-features = false, features = ["hdr", "png", "pnm", "jpeg", "webp"] }
 ed25519-dalek = "2"
-# Projects' end-to-end encryption: RustCrypto's XChaCha20-Poly1305 and HKDF (Apache-2.0/MIT), and OpenMLS for each
-# Project's key group, RFC 9420 (MIT).
-chacha20poly1305 = { version = "0.10", features = ["stream"] }
-hkdf = "0.12"
-openmls = "0.8"
-openmls_rust_crypto = "0.5"
-openmls_basic_credential = "0.5"
-openmls_traits = "0.5"
-openmls_memory_storage = "0.5"
-tls_codec = { version = "0.4", features = ["derive", "serde", "mls"] }
-# The recovery key: its 24 words (BIP-39, CC0-1.0) and sealed boxes to its public half (RustCrypto crypto_box, MIT/Apache-2.0).
-bip39 = "2"
-crypto_box = { version = "0.9", features = ["seal"] }
 futures-util = { version = "0.3", features = ["sink"] }
 zstd = { version = "0.13", default-features = false }
-tauri-plugin-keystore = { path = "features/credential_store/keystore_plugin" }
-tauri-plugin-deep-link = "2"
-percent-encoding = "2"
-# desktop-cc-gui's engine layer (features/engines) and engine settings (features/engine_config):
+# desktop-cc-gui's engine layer (src/engines) and engine settings (src/engine_config):
 # the CLIs' TOML and YAML configs, a lock for live registries and caches, process trees and
 # figures for the performance panel, and program lookup. All MIT or Apache-2.0.
 parking_lot = "0.12"
@@ -154,9 +142,8 @@ notify = { version = "6", default-features = false, features = ["macos_fsevent"]
 
 [target.'cfg(any(target_os = "macos", windows))'.dependencies]
 # Confined helpers: Seatbelt on macOS, an AppContainer and Job object on Windows.
-sandbox = { path = "features/sandbox" }
+files = { path = "crates/files" }
 # A call's shared screen audio: the system's or one app's sound while a screen is shared.
-voice_capture = { path = "features/voice/capture" }
 # Screen capture for computer use and captures.
 xcap = "0.9"
 # Computer use: mouse and keyboard input for an outside engine's screen control (MIT).
@@ -164,12 +151,12 @@ enigo = "0.6"
 tauri-plugin-single-instance = { version = "2.4.3", features = ["deep-link"] }
 tauri-plugin-updater = "2.10.1"
 
-[target.'cfg(not(target_os = "macos"))'.dependencies]
-# Run notices on Windows; macOS uses mac-notification-sys.
-tauri-plugin-notification = "2.3.3"
-image = { version = "0.25.10", default-features = false, features = ["bmp", "gif", "jpeg", "tga", "webp"] }
-
 [target.'cfg(target_os = "macos")'.dependencies]
+objc2-core-audio-types = { version = "0.3.2", default-features = false, features = ["std", "objc2", "CoreAudioBaseTypes"] }
+objc2-core-audio = { version = "0.3.2", default-features = false, features = ["std", "objc2", "block2", "dispatch2", "objc2-core-audio-types", "objc2-foundation", "AudioHardware"] }
+objc2-avf-audio = { version = "0.3.2", default-features = false, features = ["std", "block2", "objc2-core-audio-types", "AVAudioBuffer", "AVAudioConverter", "AVAudioEngine", "AVAudioFormat", "AVAudioIONode", "AVAudioNode", "AVAudioTime", "AVAudioTypes"] }
+objc2-av-foundation = { version = "0.3.2", default-features = false, features = ["std", "block2", "AVCaptureDevice", "AVMediaFormat"] }
+libc = "0.2"
 # System notices that open their chat when clicked (agents/run_control/run_notices.rs).
 mac-notification-sys = "0.6.15"
 block2 = "0.6.2"
@@ -179,20 +166,24 @@ core-foundation = "0.10"
 objc = "0.2.7"
 objc2 = "0.6.4"
 dispatch2 = "0.3.1"
-objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std", "NSAppearance", "NSApplication", "NSBitmapImageRep", "NSImageRep", "NSEvent", "NSPasteboard", "NSResponder", "NSScrollView", "NSTrackingArea", "NSView", "NSWindow", "NSPopover", "NSScreen", "NSMenu", "NSMenuItem", "NSImage", "NSGraphics", "NSControl", "NSWindowController", "NSPanel", "NSTextField", "NSTextFieldCell", "NSButton", "NSButtonCell", "NSBezierPath", "NSColor", "NSAnimationContext", "NSWorkspace", "NSRunningApplication", "NSFont", "NSText", "NSCell", "NSTextInputClient", "NSAnimation", "block2", "objc2-core-graphics", "objc2-core-image", "objc2-core-foundation", "NSAccessibility", "NSPasteboardItem", "NSParagraphStyle", "NSFontDescriptor", "NSLayoutConstraint", "NSGraphicsContext", "NSSharingService"] }
+objc2-app-kit = { version = "0.3.2", default-features = false, features = ["NSAccessibility", "NSAnimation", "NSAnimationContext", "NSAppearance", "NSApplication", "NSBezierPath", "NSBitmapImageRep", "NSButton", "NSButtonCell", "NSCell", "NSColor", "NSControl", "NSEvent", "NSFont", "NSFontDescriptor", "NSGraphics", "NSGraphicsContext", "NSImage", "NSImageRep", "NSLayoutConstraint", "NSMenu", "NSMenuItem", "NSPanel", "NSParagraphStyle", "NSPasteboard", "NSPasteboardItem", "NSPopover", "NSResponder", "NSRunningApplication", "NSScreen", "NSScrollView", "NSSharingService", "NSText", "NSTextField", "NSTextFieldCell", "NSTextInputClient", "NSTrackingArea", "NSView", "NSWindow", "NSWindowController", "NSWorkspace", "block2", "libc", "objc2-core-foundation", "objc2-core-graphics", "objc2-core-image", "std"] }
 objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSArray", "NSData", "NSBundle", "NSDictionary", "NSError", "NSObject", "NSProcessInfo", "NSUserDefaults", "NSUUID", "NSString", "NSURL", "NSURLResponse", "NSHTTPCookie", "NSDate", "NSSet", "NSJSONSerialization", "NSNotification", "NSNull", "NSFileHandle", "NSFileManager", "NSPathUtilities", "NSRegularExpression", "NSLocale", "NSCharacterSet", "NSRange", "NSValue", "NSOrderedSet", "NSTask", "NSURLRequest", "NSThread", "NSRunLoop", "NSGeometry", "NSEnumerator", "NSTimer", "NSOperation", "block2", "NSObjCRuntime"] }
 objc2-web-kit = { version = "0.3.2", default-features = false, features = ["WKSecurityOrigin", "WKSnapshotConfiguration", "objc2-core-foundation", "WKContentWorld", "WKFrameInfo", "WKScriptMessage", "WKScriptMessageHandler", "objc2-app-kit", "WKWebView", "WKWebViewConfiguration", "WKUserContentController", "WKUserScript", "WKNavigationResponse", "WKNavigationDelegate", "WKHTTPCookieStore", "WKWebsiteDataStore", "block2", "WKNavigationAction", "WKNavigation", "WKWebsiteDataRecord", "WKDownload", "WKUIDelegate", "WKWindowFeatures", "WKError"] }
-# Agent pointer, mist, desktop control and capture (features/agents/*/macos).
+# Agent pointer, mist, desktop control and capture (src/agents/*/macos).
 objc2-screen-capture-kit = "0.3.2"
 objc2-quartz-core = "0.3.2"
 objc2-core-graphics = "0.3.2"
 objc2-core-image = "0.3.2"
 objc2-core-media = "0.3.2"
 objc2-core-video = "0.3.2"
-objc2-core-foundation = "0.3.2"
+objc2-core-foundation = { version = "0.3.2", features = ["CFDictionary", "std"] }
 objc2-application-services = "0.3.2"
 
 [target.'cfg(windows)'.dependencies]
+wasapi = "0.24"
+# Run notices on Windows; macOS uses mac-notification-sys.
+tauri-plugin-notification = "2.3.3"
+image = { version = "0.25.10", default-features = false, features = ["bmp", "gif", "jpeg", "tga", "webp"] }
 # The engine layer reads the live User/Machine PATH from the registry (MIT).
 winreg = "0.55"
 # Plain paths, not \\?\ ones, when comparing folders.
@@ -202,6 +193,22 @@ webview2-com = "0.39"
 windows = { version = "0.62", features = ["ApplicationModel_DataTransfer", "Foundation", "Foundation_Collections", "Storage", "Storage_Streams", "Graphics", "Graphics_Capture", "Graphics_DirectX", "Graphics_DirectX_Direct3D11", "Win32_Foundation", "Win32_Graphics_Direct3D", "Win32_Graphics_Direct3D11", "Win32_Graphics_Dxgi", "Win32_Graphics_Dxgi_Common", "Win32_Graphics_Gdi", "Win32_Media_MediaFoundation", "Win32_Security", "Win32_Security_Cryptography", "Win32_Storage_FileSystem", "Win32_System_Com", "Win32_System_Console", "Win32_System_Com_StructuredStorage", "Win32_System_JobObjects", "Win32_System_Ole", "Win32_System_Threading", "Win32_System_Variant", "Win32_System_WinRT", "Win32_System_WinRT_Direct3D11", "Win32_System_WinRT_Graphics_Capture", "Win32_UI_Accessibility", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
 windows-collections = "0.3"
 windows-sys = { version = "0.59", features = ["Wdk_Storage_FileSystem", "Win32_Devices_DeviceAndDriverInstallation", "Win32_Foundation", "Win32_Graphics_Dwm", "Win32_Graphics_Gdi", "Win32_NetworkManagement_WNet", "Win32_Security", "Win32_Security_Isolation", "Win32_Storage_FileSystem", "Win32_System_Com", "Win32_System_Console", "Win32_System_DataExchange", "Win32_System_Diagnostics_Debug", "Win32_System_Diagnostics_ToolHelp", "Win32_System_IO", "Win32_System_Ioctl", "Win32_System_JobObjects", "Win32_System_LibraryLoader", "Win32_System_Memory", "Win32_System_Power", "Win32_System_Registry", "Win32_System_SystemInformation", "Win32_System_SystemServices", "Win32_System_Threading", "Win32_System_WindowsProgramming", "Win32_UI_Accessibility", "Win32_UI_HiDpi", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
+
+[target.'cfg(any(target_os = "ios", target_os = "macos"))'.dependencies]
+objc2-core-foundation = { version = "0.3.2", default-features = false, features = ["std", "CFBase", "CFData", "CFDictionary", "CFError", "CFNumber", "CFString"] }
+objc2-security = { version = "0.3.2", default-features = false, features = ["std", "SecAccessControl", "SecBase", "SecItem", "SecKey"] }
+
+[target.'cfg(target_os = "ios")'.dependencies]
+objc2 = "0.6.5"
+block2 = "0.6.2"
+objc2-core-foundation = { version = "0.3.2", default-features = false, features = ["std", "objc2", "CFCGTypes"] }
+objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "block2", "NSData", "NSDictionary", "NSError", "NSFileManager", "NSGeometry", "NSNotification", "NSObject", "NSOperation", "NSString", "NSURL", "NSValue"] }
+objc2-ui-kit = { version = "0.3.2", default-features = false, features = ["std", "block2", "objc2-core-foundation", "UIAccessibility", "UIApplication", "UIContentSizeCategory", "UIDevice", "UIFeedbackGenerator", "UIFont", "UIFontMetrics", "UIGeometry", "UIGestureRecognizer", "UIImpactFeedbackGenerator", "UIInterface", "UINotificationFeedbackGenerator", "UIPinchGestureRecognizer", "UIResponder", "UIScrollView", "UISelectionFeedbackGenerator", "UITraitCollection", "UIView", "UIViewController", "UIWindow", "objc2-user-notifications"] }
+objc2-user-notifications = { version = "0.3.2", default-features = false, features = ["std", "bitflags", "block2", "UNError", "UNNotification", "UNNotificationContent", "UNNotificationRequest", "UNNotificationResponse", "UNNotificationSettings", "UNNotificationSound", "UNNotificationTrigger", "UNUserNotificationCenter"] }
+
+[target.'cfg(target_os = "android")'.dependencies]
+jni = "0.21.1"
+ndk-context = "0.1.1"
 
 [features]
 custom-protocol = ["tauri/custom-protocol"]
@@ -270,9 +277,94 @@ opt-level = 2
 [profile.dev.package.serde_json]
 opt-level = 2
 
-# build.rs packs the persona catalog with zstd at level 19 on every run; unoptimized, the C library
-# takes seconds over it.
 [profile.dev.package.zstd-sys]
+opt-level = 3
+
+[profile.dev.package.casual-doc-model]
+opt-level = 3
+[profile.dev.package.casual-doc-layout]
+opt-level = 3
+[profile.dev.package.casual-doc-render]
+opt-level = 3
+[profile.dev.package.casual-doc-edit]
+opt-level = 3
+[profile.dev.package.casual-doc-wasm]
+opt-level = 3
+[profile.dev.package.casual-doc-selection]
+opt-level = 3
+[profile.dev.package.casual-doc-transaction]
+opt-level = 3
+[profile.dev.package.casual-doc-review]
+opt-level = 3
+[profile.dev.package.casual-doc-command]
+opt-level = 3
+[profile.dev.package.casual-doc-io]
+opt-level = 3
+[profile.dev.package.casual-doc-import]
+opt-level = 3
+[profile.dev.package.casual-doc-export]
+opt-level = 3
+[profile.dev.package.casual-doc-ooxml]
+opt-level = 3
+[profile.dev.package.casual-doc-package]
+opt-level = 3
+[profile.dev.package.casual-doc-diff]
+opt-level = 3
+[profile.dev.package.casual-doc-ai]
+opt-level = 3
+[profile.dev.package.opendoc]
+opt-level = 3
+[profile.dev.package.casual-calc-model]
+opt-level = 3
+[profile.dev.package.casual-calc-formula]
+opt-level = 3
+[profile.dev.package.casual-calc-package]
+opt-level = 3
+[profile.dev.package.casual-calc-ooxml]
+opt-level = 3
+[profile.dev.package.casual-calc-import]
+opt-level = 3
+[profile.dev.package.casual-calc-export]
+opt-level = 3
+[profile.dev.package.casual-calc-ods]
+opt-level = 3
+[profile.dev.package.casual-calc-io]
+opt-level = 3
+[profile.dev.package.casual-calc-transaction]
+opt-level = 3
+[profile.dev.package.casual-calc-eval]
+opt-level = 3
+[profile.dev.package.casual-calc-text]
+opt-level = 3
+[profile.dev.package.casual-calc-layout]
+opt-level = 3
+[profile.dev.package.casual-calc-render]
+opt-level = 3
+[profile.dev.package.casual-calc-sdk]
+opt-level = 3
+[profile.dev.package.parley]
+opt-level = 3
+[profile.dev.package.fontique]
+opt-level = 3
+[profile.dev.package.skrifa]
+opt-level = 3
+[profile.dev.package.read-fonts]
+opt-level = 3
+[profile.dev.package.harfrust]
+opt-level = 3
+[profile.dev.package.tiny-skia]
+opt-level = 3
+[profile.dev.package.tiny-skia-path]
+opt-level = 3
+[profile.dev.package.icu_segmenter]
+opt-level = 3
+[profile.dev.package.icu_properties]
+opt-level = 3
+[profile.dev.package.icu_collections]
+opt-level = 3
+[profile.dev.package.unicode-segmentation]
+opt-level = 3
+[profile.dev.package.quick-xml]
 opt-level = 3
 
 # The helper programs, built by build.rs into a target folder of their own, one Cargo run per
@@ -344,16 +436,17 @@ opt-level = 3
 
 [dev-dependencies]
 ctor = "0.8"
+p256 = { version = "0.13", default-features = false, features = ["ecdsa", "std"] }
 flate2 = "1"
 # The engine layer's tests drive commands on Tauri's mock runtime and pause tokio's clock.
 tauri = { version = "2", features = ["test"] }
 tokio = { version = "1", features = ["test-util"] }
-file_access = { path = "features/file_access", features = ["test-fixtures"] }
-engine_config = { path = "features/engine_config", features = ["test-support"] }
+files = { path = "crates/files", features = ["test-fixtures"] }
 # Build fixtures/reference decoders without shipping these codecs in the macOS host.
 image = { version = "0.25.10", default-features = false, features = ["bmp", "gif", "jpeg", "tga", "webp"] }
 
 [patch.crates-io]
-# Preserve the clipboard API while using AppKit instead of a bundled TIFF decoder on macOS.
-arboard = { path = "vendor/arboard" }
+# Herdr's patched portable-pty: ConPTY loaded only from a verified bundle or the system, and sound
+# Windows command lines and environments.
+portable-pty = { git = "https://github.com/herdrdev/herdr", rev = "fc0f99a5c54e40e60270c4f91c20ebaef03bb924" }
 

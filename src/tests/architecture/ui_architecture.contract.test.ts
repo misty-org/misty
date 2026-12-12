@@ -16,7 +16,7 @@ import {
 
 const extensions = new Set([".ts", ".tsx"]);
 const customPropertyDefinitionOwners = new Set([
-  "src/app/layouts/DesktopLayout/docking_geometry.ts",
+  "src/layouts/DesktopLayout/docking_geometry.ts",
   "src/features/settings/preferences/app_theme.ts",
   "src/features/agents/panel/MistyPanelDock.tsx",
   "src/features/agents/methods/AgentWorkspaceFrame.tsx",
@@ -25,9 +25,15 @@ const customPropertyDefinitionOwners = new Set([
 const allowedSourceRoots = new Set([
   "api",
   "app",
+  "dev",
   "features",
+  "layouts",
+  "main.tsx",
   "native",
+  "routing",
+  "setup",
   "shared",
+  "shell",
   "styles",
   "tests",
 ]);
@@ -36,7 +42,7 @@ describe("UI architecture contract", () => {
   it("frames every in-window page with FramedPage", () => {
     const pages = [
       "src/features/agents/methods/AgentWorkspaceFrame.tsx",
-      "src/features/direct/calls/VoiceChannelPage.tsx",
+      "src/features/voice/calls/VoiceChannelPage.tsx",
       "src/features/settings/components/DesktopSettingsUI.tsx",
       "src/features/spaces/chat/SpaceChat.tsx",
       "src/features/spaces/tasks/TasksPage.tsx",

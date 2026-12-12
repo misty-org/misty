@@ -1,15 +1,14 @@
 import { cleanup, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { SpaceMessage } from "@/features/spaces/api/dto/entities";
+import { chatAiSurface } from "@/features/spaces/chat/chat_agent_ports";
 import { useSpaceChatAiAdapter } from "./use_space_chat_ai_adapter";
 
-const registered = vi.hoisted(() => ({ adapter: undefined as unknown }));
+const registered = { adapter: undefined as unknown };
 
-vi.mock("@/features/agents", () => ({
-  useAiSurfaceAdapter: (adapter: unknown) => {
-    registered.adapter = adapter;
-  },
-}));
+chatAiSurface.provide((adapter) => {
+  registered.adapter = adapter;
+});
 
 type Adapter = {
   label: string;

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { DoorOpen, MessagesSquare, Pencil, Trash2, Users, Wrench } from "lucide-react";
+import { DoorOpen, Pencil, Trash2, Users, Wrench } from "lucide-react";
 import {
   ChannelHeader,
   EmptyState,
@@ -12,30 +12,29 @@ import {
   notify,
   useConfirmDelete,
 } from "@misty/ui";
+import { spaceChatParts } from "@/features/agents/spaces-gateway/space_chat_parts";
 import {
-  ChatSearchBox,
-  chatBarActions,
-  chatMembersItem,
-  chatMuteItem,
-  chatPinnedItem,
-  chatThreadsItem,
-  useSpacesStore,
-  type SpaceConversation,
-} from "@/features/spaces";
+  useSpaceMembers,
+  type SpaceChannelInfo,
+} from "@/features/agents/spaces-gateway/spaces_gateway";
 import { chatMuteId, useMuted } from "@/shared/lib/message_notices";
 import { agentThreadPath } from "./thread_route";
 import { useUserStore } from "@/features/account/core";
 import { AgentWorkspaceFrame } from "@/features/agents/methods/AgentWorkspaceFrame";
 import { AgentAvatar } from "@/features/agents/personal/AgentAvatar";
 import { usePersonalAgentsStore } from "@/features/agents/personal/personal_agents_store";
-import { useSidePanel, useToolkitShown } from "@/features/agents/context-panel/side_panel_store";
+import { sidePanelShown, useSidePanel } from "@/features/agents/context-panel/side_panel_store";
 import { chatToolInfo } from "@/features/agents/context-panel/chat_tools";
 import { useToolShortcuts } from "@/features/agents/context-panel/ChatTools";
-import { EngineSignInCover } from "@/features/agents/engines/EngineSignInCover";
+import { ChannelLock } from "@/features/agents/channel-lock/ChannelLock";
+import {
+  AgentUnavailableLine,
+  standInAgent,
+} from "@/features/agents/channel-lock/AgentUnavailableLine";
 import { AgentThreadConversation } from "./AgentThreadConversation";
 import { NewThreadDialog, type NewThreadChoice } from "./NewThreadDialog";
 import { ThreadMembersDialog } from "./ThreadMembersDialog";
-import { threadUnread, useChannelColumn, type ChannelPeople } from "./ChannelSideViews";
+import { useChannelColumn, type ChannelPeople } from "./ChannelSideViews";
 import {
   runSearch,
   toggleChannelView,
@@ -66,69 +65,58 @@ function ThreadBar({
   canManage,
   me,
   view,
-  onNewThread,
+  tools,
   onRename,
   onMembers,
   onDelete,
   onLeave,
 }: {
   spaceId: string;
-  channel: SpaceConversation;
+  channel: SpaceChannelInfo;
   agent: AgentProfile;
   thread?: AgentThreadRow;
   title: string;
   canManage: boolean;
   me: string;
   view: ChannelView | null;
-  onNewThread(): void;
+  tools: boolean;
   onRename(): void;
   onMembers(): void;
   onDelete(): void;
   onLeave(): void;
 }) {
-  const toolkitShown = useToolkitShown((state) => state.value);
+  const sideShown = useSidePanel(sidePanelShown);
   const activity = useSidePanel((state) => state.activity);
   const shortcuts = useToolShortcuts();
   const searchText = useChannelView((state) => (state.channelId === channel.id ? state.text : ""));
-  const threadsUnread = useThreadStore(
-    (state) =>
-      state.channels[channel.id]?.threads.filter((item) => !item.main && threadUnread(item))
-        .length ?? 0,
-  );
   const mute = useMuted(spaceId, chatMuteId(spaceId, channel.id), "this chat");
+  const { ChatSearchBox, chatBarActions, chatMembersItem, chatMuteItem, chatPinnedItem } =
+    spaceChatParts.get();
   const maker = thread?.maker_user_id === me;
-  const rows = (
-    <>
-      <MenuItem icon={MessagesSquare} label="New thread" onSelect={onNewThread} />
-      {thread && !thread.main ? (
-        <>
-          {maker || canManage ? (
-            <MenuItem icon={Pencil} label="Rename thread" onSelect={onRename} />
-          ) : null}
-          {!thread.open && maker ? (
-            <MenuItem icon={Users} label="Members…" onSelect={onMembers} />
-          ) : null}
-          {!thread.open && !maker && thread.members.includes(me) ? (
-            <MenuItem icon={DoorOpen} label="Leave thread" onSelect={onLeave} />
-          ) : null}
-          {maker || canManage ? (
-            <MenuItem icon={Trash2} label="Delete thread" danger onSelect={onDelete} />
-          ) : null}
-        </>
-      ) : null}
-    </>
-  );
+  const canEditThread = Boolean(thread && !thread.main && (maker || canManage));
+  const canManageMembers = false;
+  const canLeaveThread = false;
+  const rows =
+    canEditThread || canManageMembers || canLeaveThread ? (
+      <>
+        {canEditThread ? (
+          <MenuItem icon={Pencil} label="Rename thread" onSelect={onRename} />
+        ) : null}
+        {canManageMembers ? <MenuItem icon={Users} label="Members…" onSelect={onMembers} /> : null}
+        {canLeaveThread ? (
+          <MenuItem icon={DoorOpen} label="Leave thread" onSelect={onLeave} />
+        ) : null}
+        {canEditThread ? (
+          <MenuItem icon={Trash2} label="Delete thread" danger onSelect={onDelete} />
+        ) : null}
+      </>
+    ) : undefined;
   return (
     <ChannelHeader
       leading={<AgentAvatar agent={agent} face size="xs" />}
       name={channel.title}
       thread={thread?.main ? undefined : title}
       actions={chatBarActions({
-        threads: chatThreadsItem({
-          unread: threadsUnread,
-          open: view === "threads",
-          toggle: () => toggleChannelView(channel.id, "threads"),
-        }),
         mute: chatMuteItem(mute),
         pinned: chatPinnedItem({
           open: view === "pinned",
@@ -138,25 +126,31 @@ function ThreadBar({
           open: view === "members",
           toggle: () => toggleChannelView(channel.id, "members"),
         }),
-        extra: [
-          {
-            id: "activity",
-            icon: chatToolInfo.activity.icon,
-            label: chatToolInfo.activity.name,
-            shortcut: shortcuts.activity || undefined,
-            priority: 4,
-            pressed: activity,
-            onSelect: () => useSidePanel.getState().toggleActivity(),
-          },
-          {
-            id: "tools",
-            icon: Wrench,
-            label: "Tools",
-            priority: 3,
-            pressed: toolkitShown,
-            onSelect: () => useToolkitShown.getState().set(!toolkitShown),
-          },
-        ],
+        extra: tools
+          ? [
+              {
+                id: "activity",
+                icon: chatToolInfo.activity.icon,
+                label: chatToolInfo.activity.name,
+                shortcut: shortcuts.activity || undefined,
+                priority: 4,
+                pressed: activity,
+                onSelect: () => useSidePanel.getState().toggleActivity(),
+              },
+              ...(!sideShown
+                ? [
+                    {
+                      id: "tools",
+                      icon: Wrench,
+                      label: "Tools",
+                      priority: 3,
+                      pressed: false,
+                      onSelect: () => useSidePanel.getState().togglePanel(),
+                    },
+                  ]
+                : []),
+            ]
+          : [],
         more: rows,
       })}
       end={
@@ -177,7 +171,7 @@ export default function AgentChannelPage({
   threadId,
 }: {
   spaceId: string;
-  channel: SpaceConversation;
+  channel: SpaceChannelInfo;
   threadId?: string;
 }) {
   const navigate = useNavigate();
@@ -187,8 +181,15 @@ export default function AgentChannelPage({
   const agents = usePersonalAgentsStore((state) => state.agents);
   const agentsLoading = usePersonalAgentsStore((state) => state.loading);
   const agentsAccount = usePersonalAgentsStore((state) => state.accountId);
-  const agent = agents.find((item) => item.id === agentId && item.space_id === spaceId)
-    ?? agents.find((item) => item.id === agentId);
+  const unavailable = channel.agent_unavailable ?? (agentId ? undefined : "removed");
+  const ownAgent =
+    agents.find((item) => item.id === agentId && item.space_id === spaceId) ??
+    agents.find((item) => item.id === agentId);
+  const standIn = useMemo(
+    () => (unavailable && !ownAgent ? standInAgent(spaceId, channel) : undefined),
+    [unavailable, ownAgent, spaceId, channel],
+  );
+  const agent = ownAgent ?? standIn;
   useEffect(() => {
     if (me && agentsAccount !== me) void usePersonalAgentsStore.getState().load(me);
   }, [me, agentsAccount]);
@@ -197,23 +198,26 @@ export default function AgentChannelPage({
     [spaceId, channel.id, projectId, agentId],
   );
   useEffect(() => {
-    if (projectId && agentId) void loadChannel(channelPlace);
-  }, [channelPlace, projectId, agentId]);
+    if (agentId || unavailable) void loadChannel(channelPlace);
+  }, [channelPlace, agentId, unavailable]);
   const entry = useThreadStore((state) => state.channels[channel.id]);
   const thread =
     entry?.threads.find((item) => item.id === threadId) ??
     (threadId ? undefined : entry?.threads.find((item) => item.main));
+  const activeThreadId = thread?.id ?? threadId ?? "";
   const title = thread ? threadTitleOf(entry?.titles[thread.id], thread.main) : "";
   const place = useMemo<ThreadPlace | undefined>(
-    () => (thread ? { ...channelPlace, threadId: thread.id } : undefined),
-    [thread, channelPlace],
+    () => (activeThreadId ? { ...channelPlace, threadId: activeThreadId } : undefined),
+    [activeThreadId, channelPlace],
   );
   const [creating, setCreating] = useState<{ title: string } | null>(null);
   const [renaming, setRenaming] = useState(false);
   const [editingMembers, setEditingMembers] = useState(false);
   const view = useOpenChannelView(channel.id);
-  const searched = useChannelView((state) => (state.channelId === channel.id ? state.searched : ""));
-  const members = useSpacesStore((state) => state.membersBySpace[spaceId]);
+  const searched = useChannelView((state) =>
+    state.channelId === channel.id ? state.searched : "",
+  );
+  const members = useSpaceMembers(spaceId);
   const myName = useUserStore((state) => state.me?.username || "");
   const people = useMemo<ChannelPeople>(
     () => ({
@@ -230,10 +234,9 @@ export default function AgentChannelPage({
   );
   const { confirm, dialog } = useConfirmDelete();
   const permissions = channel.permissions;
-  const canSend = !permissions || permissions.includes("messages.write");
+  const canSend = !unavailable && (!permissions || permissions.includes("messages.write"));
   const canManage = Boolean(permissions?.includes("channels.manage"));
-  const canPin =
-    Boolean(permissions?.includes("messages.manage")) || thread?.maker_user_id === me;
+  const canPin = Boolean(permissions?.includes("messages.manage")) || thread?.maker_user_id === me;
   const openThread = (id?: string) => navigate(agentThreadPath(spaceId, channel.id, id));
   const create = async (choice: NewThreadChoice) => {
     const made = await createThread(channelPlace, choice);
@@ -241,13 +244,12 @@ export default function AgentChannelPage({
   };
 
   let body;
-  if (!projectId || !agentId)
-    body = <EmptyState title="This channel's agent isn't available" />;
+  if (!agentId && !unavailable) body = <EmptyState title="This channel's agent isn't available" />;
   else if (!agent && (agentsLoading || agentsAccount !== me))
     body = <PaneLoading label="Loading the agent" />;
   else if (!agent) body = <EmptyState title="This channel's agent isn't available" />;
-  else if (!entry?.loaded) body = <PaneLoading label="Loading the threads" />;
-  else if (entry.error && !entry.threads.length)
+  else if (!entry?.loaded && !threadId) body = <PaneLoading label="Loading the threads" />;
+  else if (entry?.loaded && entry.error && !entry.threads.length)
     body = (
       <ErrorState
         title="This channel couldn't load"
@@ -255,7 +257,7 @@ export default function AgentChannelPage({
         action={{ label: "Try again", onClick: () => void loadChannel(channelPlace) }}
       />
     );
-  else if (!thread || !place)
+  else if (entry?.loaded && (!thread || !place))
     body = (
       <EmptyState
         title="This thread isn't here any more"
@@ -273,11 +275,9 @@ export default function AgentChannelPage({
     people,
     canPin,
     query: searched,
-    onOpenThread: (id) => openThread(id),
-    onNewThread: () => setCreating({ title: "" }),
   });
 
-  if (body || !agent || !thread || !place)
+  if (body || !agent || !place)
     return (
       <Surface as="main" tone="workspace" className="flex h-full min-h-0 min-w-0">
         {body}
@@ -291,11 +291,14 @@ export default function AgentChannelPage({
       className="@container/agents relative flex h-full min-h-0 min-w-0 overflow-hidden"
     >
       <AgentWorkspaceFrame
-        key={`${channel.id}:${thread.id}`}
+        key={channel.id}
         agent={agent}
         conversations={[]}
-        conversationId={thread.id}
+        conversationId={place.threadId}
+        channelId={channel.id}
+        channelName={channel.title}
         channelColumn={channelColumn}
+        tools={!unavailable}
         header={
           <ThreadBar
             spaceId={spaceId}
@@ -306,7 +309,7 @@ export default function AgentChannelPage({
             canManage={canManage}
             me={me}
             view={view}
-            onNewThread={() => setCreating({ title: "" })}
+            tools={!unavailable}
             onRename={() => setRenaming(true)}
             onMembers={() => setEditingMembers(true)}
             onDelete={() =>
@@ -329,28 +332,37 @@ export default function AgentChannelPage({
       >
         <div className="agents-chat relative flex min-h-0 min-w-90 flex-1 flex-col overflow-hidden [&>:not(.agent-conversation)]:shrink-0">
           <AgentThreadConversation
-            key={thread.id}
+            key={place.threadId}
             place={place}
             agent={agent}
             title={title || channel.title}
             accountId={me}
             canSend={canSend}
-            onCreateThread={(text) => setCreating({ title: text.trim().split("\n")[0]?.slice(0, 56) ?? "" })}
+            canApprove={Boolean(
+              permissions?.includes("agents.approve") || permissions?.includes("administrator"),
+            )}
+            composer={unavailable ? () => <AgentUnavailableLine reason={unavailable} /> : undefined}
+            onCreateThread={(text) =>
+              setCreating({ title: text.trim().split("\n")[0]?.slice(0, 56) ?? "" })
+            }
           />
         </div>
       </AgentWorkspaceFrame>
-      <EngineSignInCover agent={agent} />
+      {unavailable ? null : (
+        <ChannelLock
+          agent={agent}
+          projectMember={channel.project_member}
+          projectName={channel.project_name}
+        />
+      )}
       {creating ? (
         <NewThreadDialog
-          spaceId={spaceId}
-          projectId={projectId}
-          me={me}
           initialTitle={creating.title}
           onCreate={create}
           onClose={() => setCreating(null)}
         />
       ) : null}
-      {renaming ? (
+      {renaming && thread ? (
         <RenameItemDialog
           key={thread.id}
           title="Rename thread"
@@ -359,7 +371,7 @@ export default function AgentChannelPage({
           onClose={() => setRenaming(false)}
         />
       ) : null}
-      {editingMembers ? (
+      {editingMembers && thread ? (
         <ThreadMembersDialog
           key={thread.id}
           place={place}

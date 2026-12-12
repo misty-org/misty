@@ -1,4 +1,8 @@
-import { spacesAPI, useSpacesStore } from "@/features/spaces";
+import {
+  spaceIds,
+  spacesGateway,
+  type SpaceChannelInfo,
+} from "@/features/agents/spaces-gateway/spaces_gateway";
 import { usePersonalAgentsStore } from "@/features/agents/personal/personal_agents_store";
 import { useUserStore } from "@/features/account/core";
 import { threadAPI } from "@/features/agents/channel-threads/thread_api";
@@ -12,9 +16,7 @@ import {
 } from "@/features/agents/channel-threads/thread_store";
 import type { ThreadPlace } from "@/features/agents/channel-threads/thread_types";
 
-type Listed = Awaited<ReturnType<typeof spacesAPI.conversations>>;
-
-const canSend = (channel: Listed["conversations"][number]) =>
+const canSend = (channel: SpaceChannelInfo) =>
   !channel.permissions ||
   channel.permissions.includes("messages.write") ||
   channel.permissions.includes("administrator");
@@ -25,7 +27,7 @@ function agentOf(agentId: string) {
 
 function spacesFor(agentId: string, spaceId?: string) {
   const home = agentOf(agentId)?.space_id;
-  const all = useSpacesStore.getState().spaces.map((space) => space.id);
+  const all = spaceIds();
   return [...new Set([spaceId, home, ...all].filter((id): id is string => Boolean(id)))];
 }
 
@@ -37,7 +39,10 @@ export function knownAgentChannel(agentId: string): ChannelPlace | undefined {
 
 export async function agentChannels(agentId: string, spaceId?: string): Promise<ChannelPlace[]> {
   for (const id of spacesFor(agentId, spaceId)) {
-    const listed = await spacesAPI.conversations(id).catch(() => null);
+    const listed = await spacesGateway
+      .get()
+      .conversations(id)
+      .catch(() => null);
     const found = (listed?.conversations ?? [])
       .filter(
         (channel) =>
@@ -60,7 +65,10 @@ export async function agentChannels(agentId: string, spaceId?: string): Promise<
 
 async function writableChannel(agentId: string, spaceId?: string): Promise<ChannelPlace> {
   for (const id of spacesFor(agentId, spaceId)) {
-    const listed = await spacesAPI.conversations(id).catch(() => null);
+    const listed = await spacesGateway
+      .get()
+      .conversations(id)
+      .catch(() => null);
     if (!listed) continue;
     const found = listed.conversations
       .filter(
@@ -78,13 +86,15 @@ async function writableChannel(agentId: string, spaceId?: string): Promise<Chann
   const home = agent?.space_id;
   if (!agent || !home || !agent.project_id)
     throw new Error("This agent has no agent channel you can send to.");
-  const listed = await spacesAPI.conversations(home);
+  const listed = await spacesGateway.get().conversations(home);
   const category = [...(listed.categories ?? [])].sort((a, b) => a.position - b.position)[0];
-  const made = await spacesAPI.createConversation(home, agent.name.slice(0, 80) || "Agent", {
-    kind: "agent",
-    agentId,
-    categoryId: category?.id ?? null,
-  });
+  const made = await spacesGateway
+    .get()
+    .createConversation(home, agent.name.slice(0, 80) || "Agent", {
+      kind: "agent",
+      agentId,
+      categoryId: category?.id ?? null,
+    });
   return {
     spaceId: home,
     channelId: made.id,

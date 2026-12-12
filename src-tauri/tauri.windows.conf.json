@@ -10,7 +10,7 @@
         "minWidth": 640,
         "minHeight": 420,
         "backgroundThrottling": "disabled",
-        "backgroundColor": "#0f0f11",
+        "backgroundColor": "#000000",
         "decorations": false,
         "resizable": true,
         "maximizable": true,

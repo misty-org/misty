@@ -1,5 +1,4 @@
-import { isAuthPath, isSignedOutPath, routes } from "@/app/shell/routes";
-import { setupFlow, type SetupStep } from "@/features/account/setup/setup_flow";
+import { isAuthPath, isSignedOutPath, routes } from "@/shell/routes";
 import { useSetupStore } from "@/features/account/setup/use_setup_store";
 import { setBrowserWebviewsSuspended } from "@/features/app-windows";
 import {
@@ -21,7 +20,7 @@ import { CloudScreen } from "@/features/account/setup/CloudScreen";
 import { useSetupLinkStore } from "@/features/account/setup/setup_link_store";
 import { isSetupReason, setupReasonTitle, useSignInSheetStore } from "./sign_in_sheet_store";
 
-type Screen = "cloud" | "password" | "signin" | "register" | SetupStep;
+type Screen = "cloud" | "password" | "signin" | "register";
 
 const screenTitle: Partial<Record<Screen, string>> = {
   cloud: "Use a sign-in link",
@@ -37,8 +36,6 @@ export function SignInSheet() {
   const linkRevision = useSetupLinkStore((state) => state.revision);
   const navigate = useNavigate();
   const location = useLocation();
-  const setupSteps = setupFlow.get().useSteps();
-  const firstSetupStep = setupSteps[0];
   const [screen, setScreen] = useState<Screen>("signin");
   const [email, setEmail] = useState("");
   const [error, setError] = useState("");
@@ -72,14 +69,13 @@ export function SignInSheet() {
       setupReason === "setup" &&
       (linkRevision !== handledLink.current || useSetupLinkStore.getState().link !== null);
     handledLink.current = linkRevision;
-    const start: Screen =
-      setupReason === "device" ? firstSetupStep : linked ? "cloud" : "signin";
+    const start: Screen = linked ? "cloud" : "signin";
     done.current = false;
     setScreen(start);
     setEmail(initialEmail);
     setError("");
     setBusy(false);
-  }, [setupReason, initialEmail, linkRevision, firstSetupStep]);
+  }, [setupReason, initialEmail, linkRevision]);
 
   const finish = () => {
     const leaving = done.current && isSignedOutPath(location.pathname);
@@ -93,30 +89,16 @@ export function SignInSheet() {
     done.current = true;
     finish();
   };
-  const setupStepCopy = setupFlow.get().stepCopy;
-  const SetupStepBody = setupFlow.get().StepBody;
-  const setupStep = screen in setupStepCopy ? (screen as SetupStep) : null;
-  const setupStepDone = setupFlow.get().useStepDone(setupStep);
-  const setupIndex = setupSteps.indexOf(screen as SetupStep);
-  const lastSetupStep = setupIndex < 0 || setupIndex === setupSteps.length - 1;
-  const nextSetupStep = () => {
-    if (!lastSetupStep) return setScreen(setupSteps[setupIndex + 1]);
-    finish();
-  };
-  const title = setupStep
-    ? setupStepCopy[setupStep]
-    : (screenTitle[screen] ?? setupReasonTitle[setupReason ?? "setup"]);
+  const title = screenTitle[screen] ?? setupReasonTitle;
 
   return (
     <Dialog open={open} onOpenChange={(next) => (next || busy ? undefined : finish())}>
-      <DialogContent aria-describedby={undefined} className={setupStep ? "max-w-130" : "max-w-110"}>
+      <DialogContent aria-describedby={undefined} className="max-w-110">
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
         </DialogHeader>
         <DialogBody>
-          {setupStep ? (
-            <SetupStepBody step={setupStep} onNext={nextSetupStep} />
-          ) : screen === "cloud" ? (
+          {screen === "cloud" ? (
             <CloudScreen
               key={linkRevision}
               onBusy={setBusy}
@@ -140,37 +122,24 @@ export function SignInSheet() {
             <RegisterForm onSuccess={signedIn} />
           ) : null}
         </DialogBody>
-        {setupStep ? (
-          <DialogFooter className="justify-between">
-            {setupIndex > 0 ? (
-              <BackButton onClick={() => setScreen(setupSteps[setupIndex - 1])} />
-            ) : (
-              <span />
-            )}
-            <Button variant="primary" disabled={!setupStepDone} onClick={nextSetupStep}>
-              {lastSetupStep ? "Done" : "Continue"}
+        <DialogFooter className="justify-between">
+          {screen === "cloud" ? (
+            <BackButton disabled={busy} onClick={() => setScreen("signin")} />
+          ) : screen === "signin" ? (
+            <Button variant="quiet" onClick={() => setScreen("register")}>
+              Create account
             </Button>
-          </DialogFooter>
-        ) : (
-          <DialogFooter className="justify-between">
-            {screen === "cloud" ? (
-              <BackButton disabled={busy} onClick={() => setScreen("signin")} />
-            ) : screen === "signin" ? (
-              <Button variant="quiet" onClick={() => setScreen("register")}>
-                Create account
-              </Button>
-            ) : screen === "register" ? (
-              <Button variant="quiet" onClick={() => setScreen("signin")}>
-                Sign in instead
-              </Button>
-            ) : (
-              <span />
-            )}
-            <Button variant="secondary" disabled={busy} onClick={finish}>
-              Not now
+          ) : screen === "register" ? (
+            <Button variant="quiet" onClick={() => setScreen("signin")}>
+              Sign in instead
             </Button>
-          </DialogFooter>
-        )}
+          ) : (
+            <span />
+          )}
+          <Button variant="secondary" disabled={busy} onClick={finish}>
+            Not now
+          </Button>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   );

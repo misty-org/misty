@@ -117,6 +117,17 @@
     "platforms": ["desktop"]
   },
   {
+    "id": "agents.run_sounds",
+    "label": "Sounds when agents finish or need you",
+    "page": "notifications",
+    "section": "agent",
+    "key": "run_sounds",
+    "default": true,
+    "owner": "device",
+    "type": "boolean",
+    "platforms": ["desktop"]
+  },
+  {
     "id": "app.shortcuts.bindings",
     "label": "Keyboard shortcuts",
     "keywords": ["keyboard", "bindings", "hotkeys", "reassign"],
@@ -129,5 +140,57 @@
     "platforms": ["desktop"],
     "maxLength": 65536,
     "format": "json"
+  },
+  {
+    "id": "agents.resume_after_limit",
+    "label": "Send again once a usage limit resets",
+    "page": "agents-permissions",
+    "section": "agent",
+    "key": "resume_after_limit",
+    "default": false,
+    "owner": "device",
+    "type": "boolean",
+    "platforms": ["desktop"],
+    "keywords": ["usage limit", "rate limit", "resume", "retry"]
+  },
+  {
+    "id": "agents.turn_token_cap",
+    "label": "Stop a turn past this many tokens",
+    "page": "agents-permissions",
+    "section": "agent",
+    "key": "turn_token_cap",
+    "default": 0,
+    "owner": "device",
+    "type": "number",
+    "platforms": ["desktop"],
+    "min": 0,
+    "max": 100000000,
+    "keywords": ["cap", "budget", "tokens", "limit"]
+  },
+  {
+    "id": "agents.turn_cost_cap",
+    "label": "Stop a turn past this cost in US dollars",
+    "page": "agents-permissions",
+    "section": "agent",
+    "key": "turn_cost_cap_usd",
+    "default": 0,
+    "owner": "device",
+    "type": "number",
+    "platforms": ["desktop"],
+    "min": 0,
+    "max": 10000,
+    "keywords": ["cap", "budget", "cost", "dollars", "limit"]
+  },
+  {
+    "id": "remote.allow_control",
+    "label": "Allow control from my other devices",
+    "page": "sessions",
+    "section": "computers",
+    "key": "allow_remote_control",
+    "default": false,
+    "owner": "device",
+    "type": "boolean",
+    "platforms": ["desktop"],
+    "keywords": ["remote", "control", "phone", "computer", "host"]
   }
 ]

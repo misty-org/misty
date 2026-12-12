@@ -2,8 +2,9 @@ import type {
   GlobalAiConversation,
   GlobalAiMessage,
 } from "@/features/agents/conversations/state/conversation_types";
-import type { EngineTurn } from "./engine/engine_turn_store";
+import type { TurnView } from "@/features/agents/turns/turn_view";
 import { turnPhrase } from "@/features/agents/progress/turn_model";
+import { itemsToProgress } from "@/features/agents/turns/turn_items";
 
 export function liveReply(message: GlobalAiMessage) {
   return (
@@ -11,7 +12,7 @@ export function liveReply(message: GlobalAiMessage) {
   );
 }
 
-export function replyOpened(message: GlobalAiMessage, engine: EngineTurn | undefined) {
+export function replyOpened(message: GlobalAiMessage, engine: TurnView | undefined) {
   return Boolean(
     message.progress?.length ||
     message.appRequest ||
@@ -19,7 +20,8 @@ export function replyOpened(message: GlobalAiMessage, engine: EngineTurn | undef
     message.notebook ||
     message.subagents?.length ||
     message.folderGrants?.length ||
-    engine?.asks.length ||
+    engine?.questions.length ||
+    engine?.approvals.length ||
     engine?.todos.length ||
     engine?.helpers.length ||
     engine?.plan ||
@@ -29,9 +31,9 @@ export function replyOpened(message: GlobalAiMessage, engine: EngineTurn | undef
   );
 }
 
-export function replyTalking(message: GlobalAiMessage, engine: EngineTurn | undefined) {
+export function replyTalking(message: GlobalAiMessage, engine: TurnView | undefined) {
   return turnPhrase({
-    progress: message.progress,
+    progress: engine?.items.length ? itemsToProgress(engine.items) : message.progress,
     engine,
     writing: Boolean(message.content.trim()),
     waitingOnApp: message.appRequest?.state === "pending",

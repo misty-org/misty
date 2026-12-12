@@ -135,22 +135,22 @@ export function TaskLinks({
       />
       {links.length ? (
         <RowGroup>
-      {links.map((link) => (
-        <ListRow
-          key={link.id}
-          label={link.title || linkHost(link.url)}
-          description={link.title ? linkHost(link.url) : undefined}
-          onOpen={() => void openExternalLink(link.url)}
-          menu={
-            <>
-              <MenuItem icon={Copy} label="Copy link" onSelect={() => copy(link)} />
-              {editable ? (
-                <MenuItem icon={Trash2} label="Remove" danger onSelect={() => remove(link)} />
-              ) : null}
-            </>
-          }
-        />
-      ))}
+          {links.map((link) => (
+            <ListRow
+              key={link.id}
+              label={link.title || linkHost(link.url)}
+              description={link.title ? linkHost(link.url) : undefined}
+              onOpen={() => void openExternalLink(link.url)}
+              menu={
+                <>
+                  <MenuItem icon={Copy} label="Copy link" onSelect={() => copy(link)} />
+                  {editable ? (
+                    <MenuItem icon={Trash2} label="Remove" danger onSelect={() => remove(link)} />
+                  ) : null}
+                </>
+              }
+            />
+          ))}
         </RowGroup>
       ) : null}
     </section>

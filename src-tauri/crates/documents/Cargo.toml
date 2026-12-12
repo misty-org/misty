@@ -1,0 +1,27 @@
+[package]
+name = "documents"
+version = "0.1.0"
+edition = "2021"
+license = "AGPL-3.0-or-later"
+description = "Reading text out of documents and web pages"
+publish = false
+
+[lib]
+name = "documents"
+path = "lib.rs"
+
+[dependencies]
+files = { path = "../files" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["rt"] }
+calamine = "0.31"
+csv = "1"
+pdf-extract = "0.12"
+uuid = { version = "1", features = ["v4"] }
+zip = { version = "4.6.1", default-features = false, features = ["deflate"] }
+html5ever = "0.38"
+regex = "1"
+
+[dev-dependencies]
+tempfile = "3"

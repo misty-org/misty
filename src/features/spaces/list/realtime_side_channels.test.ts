@@ -5,7 +5,7 @@ import {
   onRealtimeOpen,
   sendRealtimeMessage,
   setRealtimeSender,
-} from "./realtime_extras";
+} from "@/api/realtime/realtime_extras";
 import { spaceTypingScopeKey } from "./realtime_types";
 import {
   clearVoicePresence,

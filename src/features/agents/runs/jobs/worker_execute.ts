@@ -1,5 +1,4 @@
 import { devicesNative } from "@/features/devices";
-import { recordBrowserLog } from "@/features/agents/browser-log/record_browser_log";
 import { executeBrowserJob } from "./browser_job_run";
 import {
   deviceAgentOperations,
@@ -26,19 +25,6 @@ export async function executeWorkflowNodeOnDevice(
   }
   if (job.operation === "browser.spawn_tabs") {
     return (await import("./spawn_child_tabs")).spawnChildTabs(job, signal);
-  }
-  if (job.operation === "browser.act") {
-    const started = Date.now();
-    try {
-      const output = await (
-        await import("@/features/agents/desktop-control/screen_act_job")
-      ).runScreenAct(job, signal);
-      recordBrowserLog(job, { output }, Date.now() - started);
-      return output;
-    } catch (error) {
-      recordBrowserLog(job, { error }, Date.now() - started);
-      throw error;
-    }
   }
   if (job.operation === "browser.run") {
     return (await import("@/features/agents/programs/run_program")).runProgram(job, signal, lease);

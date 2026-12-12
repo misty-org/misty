@@ -14,6 +14,7 @@ import type {
   PermissionMode,
 } from "./plan_types";
 import { notify } from "@misty/ui";
+import { migrateSavedMode } from "@/features/agents/engines/engine_modes";
 
 const empty = (): ConversationCollaboration => ({
   mode: "act",
@@ -95,6 +96,8 @@ export const useCollaborationStore = create<CollaborationStore>((set, get) => {
           const normalized: ConversationCollaboration = {
             ...empty(),
             ...value,
+            permissionMode:
+              migrateSavedMode([], value.permissionMode) ?? value.permissionMode ?? "",
             questionSets: value.questionSets ?? [],
             checklists: value.checklists ?? [],
             planHistory: value.planHistory ?? [],

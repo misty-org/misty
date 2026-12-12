@@ -23,12 +23,24 @@ export interface SpaceMessageSender {
 
 export type ChannelKind = "text" | "voice" | "agent";
 
+export type ChannelAudience = "space" | "single" | "direct";
+
+export type AgentUnavailable = "removed" | "private";
+
+export type ChannelMode = "group" | "direct" | "multi" | "single" | "voice";
+
 export interface SpaceConversation {
   id: string;
   kind: ChannelKind;
+  audience?: ChannelAudience;
+  left_user_id?: string | null;
+  left_name?: string;
+  left_at?: string | null;
   agent_id?: string | null;
+  agent_unavailable?: AgentUnavailable;
   project_id?: string | null;
   project_name?: string;
+  project_member?: boolean;
   readable?: boolean;
   space_id: string;
   title: string;
@@ -39,6 +51,8 @@ export interface SpaceConversation {
   permissions?: SpacePermission[];
   category_id?: string | null;
   position?: number;
+  is_orchestrator?: boolean;
+  archived_at?: string | null;
   created_at: string;
   updated_at: string;
 }

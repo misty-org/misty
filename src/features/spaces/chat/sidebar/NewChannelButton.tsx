@@ -14,16 +14,33 @@ export function useCanManageChannels(spaceId: string) {
   return Boolean(space) && canManage && !referenceOnly;
 }
 
+export function useChannelCreation(spaceId: string) {
+  const space = useSpacesStore((state) => state.spaces.find((item) => item.id === spaceId));
+  const referenceOnly = useSpacesStore((state) => state.referenceOnly);
+  const live = Boolean(space) && !referenceOnly;
+  const manage = live && spaceCan(space, "channels.manage");
+  return {
+    manage,
+    single: live && spaceCan(space, "channels.create_single"),
+    direct: live && spaceCan(space, "direct.start"),
+  };
+}
+
+export function useCanCreateChannels(spaceId: string) {
+  const can = useChannelCreation(spaceId);
+  return can.manage || can.single || can.direct;
+}
+
 export function NewChannelButton(props: {
   spaceId: string;
   categoryId?: string | null;
   onCreated(conversation: SpaceConversation): void;
   children?: ReactNode;
 }) {
-  const canManage = useCanManageChannels(props.spaceId);
+  const canCreate = useCanCreateChannels(props.spaceId);
   const { upsert } = useSpaceConversations(props.spaceId);
   const [open, setOpen] = useState(false);
-  if (!canManage) return null;
+  if (!canCreate) return null;
   return (
     <>
       <RowTools reveal="hover">

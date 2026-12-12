@@ -1,0 +1,5 @@
+{"type":"transcript_start","provider":"claude","protocol":"stream-json","version":"2.1.334","scenario":"interrupt_unanswered","metadata":{"handMade":true,"why":"An engine that never answers an interrupt can't be recorded; Force stop kills it"}}
+{"type":"expect_outbound","frame":{"message":{"content":"Run the shell command `sleep 30` with the Bash tool, then say done.","role":"user"},"parent_tool_use_id":null,"type":"user"}}
+{"type":"emit_inbound","frame":{"cwd":"$FOLDER","mcp_servers":[],"model":"claude-haiku-5-5","permissionMode":"acceptEdits","session_id":"7e2d3b88-1f4c-4e1d-8b62-2c3d4e5f6071","subtype":"init","tools":["Bash"],"type":"system","uuid":"3c4d5e6f-7081-4b2c-8d1e-2f3a4b5c6d7e"}}
+{"type":"expect_outbound","frame":{"request":{"subtype":"interrupt"},"request_id":"req_1","type":"control_request"}}
+{"type":"runtime_exit","status":"cancelled"}

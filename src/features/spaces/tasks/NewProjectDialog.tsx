@@ -13,7 +13,6 @@ import {
   SettingsRow,
   SettingsSection,
 } from "@misty/ui";
-import { startMemory } from "@/features/agents";
 import { addGettingStarted } from "./getting_started";
 import { tasksAPI } from "./tasks_api";
 import type { SpaceProject } from "./task_types";
@@ -52,7 +51,6 @@ export function NewProjectDialog({
       setBusy(false);
       return;
     }
-    void startMemory({ projectId: project.id });
     setBusy(false);
     onClose();
     onCreated(project);

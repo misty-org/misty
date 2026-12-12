@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { routes } from "@/app/shell/routes";
+import { routes } from "@/shell/routes";
 import { useAuth } from "@/features/account";
 import { reserveMistyUpdate } from "@/features/app-windows";
 import { useAppUpdateRequired } from "@/api/client/app_version";

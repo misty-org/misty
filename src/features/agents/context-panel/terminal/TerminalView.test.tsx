@@ -63,6 +63,9 @@ const xtermMocks = vi.hoisted(() => {
     open(el: Element) {
       this.openedWith = el;
     }
+    reset() {
+      this.writes = [];
+    }
     write(data: string) {
       this.writes.push(data);
     }
@@ -235,7 +238,7 @@ describe("TerminalView wiring", () => {
     expect(term.options.fontSize).toBe(TERMINAL_FONT_SIZE);
     expect(term.openedWith).not.toBeNull();
     expect(xtermMocks.fits[0].fit).toHaveBeenCalled();
-    expect(apiMocks.open).toHaveBeenCalledWith(ID, CWD, 80, 24);
+    expect(apiMocks.open).toHaveBeenCalledWith(ID, CWD, 80, 24, true);
     expect(fontMocks.load).toHaveBeenCalledWith(expect.stringMatching(/^12.5px .*monospace$/));
   });
 
@@ -245,6 +248,15 @@ describe("TerminalView wiring", () => {
     expect(xtermMocks.instances[0].writes).toEqual(["hello\r\n"]);
     receiveTerminalOutput([{ id: ID, data: "more" }]);
     expect(xtermMocks.instances[0].writes).toEqual(["hello\r\n", "more"]);
+  });
+
+  it("draws the host's screen afresh when it sends one to replace what was there", async () => {
+    receiveTerminalOutput([{ id: ID, data: "old" }]);
+    await mount();
+    receiveTerminalOutput([{ id: ID, data: "screen from the host", reset: true }]);
+    expect(xtermMocks.instances[0].writes).toEqual(["screen from the host"]);
+    receiveTerminalOutput([{ id: ID, data: "!" }]);
+    expect(xtermMocks.instances[0].writes).toEqual(["screen from the host", "!"]);
   });
 
   it("measures the same family again once its webfont finishes loading", async () => {

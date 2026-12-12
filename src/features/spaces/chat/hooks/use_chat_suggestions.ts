@@ -2,33 +2,12 @@ import type { SpaceMember } from "@/features/spaces/api/dto/entities";
 import type { ChatComposerSuggestion } from "@/features/spaces/api/dto/space_chat";
 import type { MentionableAgent } from "@/features/spaces/chat/use_space_message_spans_store";
 import { useCallback, useMemo, useState } from "react";
-import {
-  kitOf,
-  missingKit,
-  missingKitLine,
-  useComputerKit,
-  useEnginesList,
-  usePersonalAgentsStore,
-} from "@/features/agents";
+import { agentReadiness } from "@/features/spaces/chat/chat_agent_ports";
 
 const MAX_SUGGESTIONS = 24;
 
-function useAgentsNotReady() {
-  const agents = usePersonalAgentsStore((state) => state.agents);
-  const engines = useEnginesList().data;
-  const here = useComputerKit();
-  return useCallback(
-    (agentId: string) => {
-      const agent = agents.find((item) => item.id === agentId);
-      if (!agent) return "";
-      const engine = engines?.find((item) => item.id === agent.engine);
-      if (agent.engine && engine && !engine.installed) return `${engine.name} isn't installed here`;
-      if (!here) return "";
-      const missing = missingKit(kitOf(agent), agent.engine ?? "", here);
-      return missingKitLine(missing, here);
-    },
-    [agents, engines, here],
-  );
+function useAlwaysReady() {
+  return useCallback((_agentId: string) => "", []);
 }
 
 export function useChatSuggestions(options: {
@@ -42,7 +21,8 @@ export function useChatSuggestions(options: {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
-  const notReady = useAgentsNotReady();
+  const useNotReady = agentReadiness.maybe() ?? useAlwaysReady;
+  const notReady = useNotReady();
 
   const suggestions = useMemo<ChatComposerSuggestion[]>(() => {
     const needle = query.trim().toLocaleLowerCase();

@@ -1,13 +1,5 @@
-import {
-  Fragment,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type FormEvent,
-  type ReactNode,
-} from "react";
-import { ArrowLeft, RefreshCw, Smile, X } from "lucide-react";
+import { Fragment, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { RefreshCw, Smile, X } from "lucide-react";
 import type { SpaceMessage } from "@/features/spaces/api/dto/entities";
 import {
   PaneLoading,
@@ -34,6 +26,7 @@ import { Span } from "./ChatMessageParts";
 import { isAgentAuthoredMessage } from "./message_text";
 import { useChatSidePanel } from "@/features/spaces/chat/chat_side_panel_store";
 import { ChatEmojiPicker } from "@/features/spaces/chat/emoji/ChatEmojiPicker";
+import { useChatScroll } from "@/shared/hooks/use_chat_scroll";
 import { useSpaceChatDraft } from "@/features/spaces/chat/composer/use_space_chat_draft";
 
 const MAX_REPLY_LENGTH = 3000;
@@ -55,19 +48,10 @@ const longDate = new Intl.DateTimeFormat(undefined, {
 });
 
 export function ChatThreadHeader({ channelName }: { channelName: string }) {
-  const fromList = useChatSidePanel((panel) => panel.threadFromList);
   return (
     <FramedBar
       start={
         <>
-          {fromList ? (
-            <IconButton
-              label="Back to threads"
-              onClick={() => useChatSidePanel.getState().openThreadsList()}
-            >
-              <ArrowLeft />
-            </IconButton>
-          ) : null}
           <Text as="h2" size="control" weight="semibold" tone="bright" className="min-w-0 shrink">
             Thread
           </Text>
@@ -123,30 +107,19 @@ export function ChatThreadColumn({
 }) {
   const { text, setText } = useSpaceChatDraft(spaceId, `thread:${threadId}`);
   const [emojiOpen, setEmojiOpen] = useState(false);
-  const listRef = useRef<HTMLDivElement>(null);
   const textarea = useRef<HTMLTextAreaElement>(null);
   const form = useRef<HTMLFormElement>(null);
-  const pagingRef = useRef(false);
-  const latestReplyId = replies.at(-1)?.id;
   const everyone = useMemo(() => (root ? [root, ...replies] : replies), [root, replies]);
   const avatars = useMemberAvatarUrls(spaceId, everyone);
   const outlines = useMemberOutlines(spaceId, everyone);
   const rows = useMemo(() => buildChatDisplayRows(everyone), [everyone]);
   const replyRows = root ? rows.slice(1) : rows;
-  useEffect(() => {
-    const list = listRef.current;
-    if (list) list.scrollTop = list.scrollHeight;
-  }, [latestReplyId]);
-  const loadOlderFromTop = async () => {
-    const list = listRef.current;
-    if (!list || !hasOlder || loadingOlder || pagingRef.current || list.scrollTop > 72) return;
-    pagingRef.current = true;
-    try {
-      await onLoadOlder();
-    } finally {
-      pagingRef.current = false;
-    }
-  };
+  const scroll = useChatScroll({
+    memoryKey: `thread:${spaceId}:${threadId}`,
+    ready: !loading,
+    size: everyone.length,
+    loadOlder: hasOlder ? onLoadOlder : undefined,
+  });
   const submit = (event: FormEvent) => {
     event.preventDefault();
     const value = text;
@@ -222,8 +195,8 @@ export function ChatThreadColumn({
   return (
     <section aria-label="Thread" className="flex min-h-0 flex-1 flex-col">
       <div
-        ref={listRef}
-        onScroll={() => void loadOlderFromTop()}
+        ref={scroll.scrollRef}
+        onScroll={scroll.onScroll}
         className={`misty-scrollbar-flush misty-scrollbar-stable min-h-0 flex-1 overflow-y-auto pt-4 [overflow-anchor:none] ${composerScrollClass}`}
       >
         {root ? (

@@ -1,0 +1,43 @@
+{
+  "crossings": [
+    "src/features/account -> src/features/app-windows",
+    "src/features/account/provider -> src/features/app-windows",
+    "src/features/account/sessions -> src/features/app-windows",
+    "src/features/agents/personal -> src/features/engine-config",
+    "src/features/spaces/artifacts -> src/features/files",
+    "src/features/spaces/chat -> src/features/app-windows",
+    "src/features/spaces/chat -> src/features/files",
+    "src/features/spaces/handoffs -> src/features/app-windows",
+    "src/features/voice/calls -> src/features/app-windows"
+  ],
+  "commands": [
+    "agent_chats_adopt",
+    "agent_chats_delete",
+    "agent_chats_get",
+    "agent_chats_list",
+    "agent_chats_messages_page",
+    "agent_chats_messages_upsert",
+    "agent_chats_put",
+    "agent_chats_swap",
+    "agent_window_account",
+    "api_cache_clear",
+    "api_cache_delete_prefix",
+    "api_cache_get",
+    "api_cache_put",
+    "app_snapshot",
+    "browser_shortcuts_update",
+    "dropped_file_read",
+    "enable_modern_window_style",
+    "files_pick",
+    "files_pick_read",
+    "reveal_main_window",
+    "set_traffic_lights_visible",
+    "set_window_surface",
+    "settings_apply_launch_on_login",
+    "settings_launch_on_login_snapshot",
+    "settings_save",
+    "settings_snapshot",
+    "shortcuts_replace",
+    "shortcuts_snapshot"
+  ]
+}

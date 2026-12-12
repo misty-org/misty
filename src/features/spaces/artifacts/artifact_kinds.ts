@@ -9,18 +9,11 @@ import {
   FileVideo,
   type LucideIcon,
 } from "lucide-react";
+import { formatBytes } from "@/shared/lib/format";
 import type { Artifact } from "./artifact_types";
 
 export type ArtifactKind =
-  | "image"
-  | "video"
-  | "audio"
-  | "pdf"
-  | "text"
-  | "data"
-  | "sheet"
-  | "archive"
-  | "other";
+  "image" | "video" | "audio" | "pdf" | "text" | "data" | "sheet" | "archive" | "other";
 
 const extensionOf = (name: string) => {
   const dot = name.lastIndexOf(".");
@@ -81,14 +74,7 @@ export const artifactKindIcons: Record<ArtifactKind, LucideIcon> = {
   other: File,
 };
 
-export function formatArtifactBytes(value: number): string {
-  if (!Number.isFinite(value) || value <= 0) return "0 B";
-  if (value >= 1_000_000_000)
-    return `${(value / 1_000_000_000).toFixed(value >= 10_000_000_000 ? 0 : 1)} GB`;
-  if (value >= 1_000_000) return `${(value / 1_000_000).toFixed(1)} MB`;
-  if (value >= 1_000) return `${(value / 1_000).toFixed(1)} KB`;
-  return `${value} B`;
-}
+export const formatArtifactBytes = formatBytes;
 
 const dateFormat = new Intl.DateTimeFormat([], {
   month: "short",
@@ -105,3 +91,87 @@ export function formatArtifactDate(at: string): string {
 
 export const artifactVersionsText = (count: number) =>
   count === 1 ? "1 version" : `${count} versions`;
+
+export type ArtifactVisualKind =
+  "docs" | "canvas" | "whiteboard" | "sheets" | "slides" | "video" | "image" | "note" | "file";
+
+const STRIP_EXTENSIONS =
+  /\.(docx|doc|odt|rtf|canvas|excalidraw|board|whiteboard|xlsx|xlsm|ods|pptx|ppsx|potx|md|markdown)$/i;
+
+export function artifactDisplayTitle(name: string): string {
+  const stripped = name.replace(STRIP_EXTENSIONS, "").trim();
+  return stripped || name;
+}
+
+export function artifactVisualKind(artifact: Pick<Artifact, "mime" | "name">): ArtifactVisualKind {
+  const ext = extensionOf(artifact.name);
+  if (ext === "docx" || ext === "doc" || ext === "odt" || ext === "rtf") return "docs";
+  if (ext === "canvas") return "canvas";
+  if (ext === "excalidraw" || ext === "board" || ext === "whiteboard") return "whiteboard";
+  if (ext === "xlsx" || ext === "xlsm" || ext === "ods" || ext === "csv" || ext === "tsv")
+    return "sheets";
+  if (ext === "pptx" || ext === "ppsx" || ext === "potx") return "slides";
+  if (artifact.mime.toLowerCase().startsWith("video/")) return "video";
+  if (artifact.mime.toLowerCase().startsWith("image/")) return "image";
+  if (ext === "md" || ext === "markdown" || ext === "txt") return "note";
+  return "file";
+}
+
+export const ARTIFACT_VISUAL_LABELS: Record<ArtifactVisualKind, string> = {
+  docs: "Doc",
+  canvas: "Canvas",
+  whiteboard: "Whiteboard",
+  sheets: "Sheet",
+  slides: "Slides",
+  video: "Video",
+  image: "Image",
+  note: "Note",
+  file: "File",
+};
+
+export function artifactTypeLabel(artifact: Pick<Artifact, "mime" | "name">): string {
+  const visual = artifactVisualKind(artifact);
+  if (visual !== "file") return ARTIFACT_VISUAL_LABELS[visual];
+  return artifactKindNames[artifactKind(artifact)];
+}
+
+const shortDateFormat = new Intl.DateTimeFormat([], { month: "short", day: "numeric" });
+
+export function formatArtifactRelativeDate(at: string): string {
+  const ms = Date.parse(at);
+  if (!Number.isFinite(ms)) return "";
+  const diffSec = Math.round((Date.now() - ms) / 1000);
+  if (diffSec < 60) return "Just now";
+  const diffMin = Math.round(diffSec / 60);
+  if (diffMin < 60) return `${diffMin}m ago`;
+  const diffHr = Math.round(diffMin / 60);
+  if (diffHr < 24) return `${diffHr}h ago`;
+  const diffDay = Math.round(diffHr / 24);
+  if (diffDay === 1) return "Yesterday";
+  if (diffDay < 7) return `${diffDay}d ago`;
+  return shortDateFormat.format(ms);
+}
+
+export type ArtifactSortOrder = "updated" | "name" | "type" | "size";
+
+export function sortArtifacts(
+  artifacts: Artifact[],
+  order: ArtifactSortOrder,
+  direction: "asc" | "desc",
+): Artifact[] {
+  const list = [...artifacts];
+  if (order === "name")
+    list.sort((a, b) =>
+      artifactDisplayTitle(a.name).localeCompare(artifactDisplayTitle(b.name), undefined, {
+        numeric: true,
+        sensitivity: "base",
+      }),
+    );
+  else if (order === "type")
+    list.sort((a, b) =>
+      artifactTypeLabel(a).localeCompare(artifactTypeLabel(b), undefined, { sensitivity: "base" }),
+    );
+  else if (order === "size") list.sort((a, b) => b.size - a.size);
+  else list.sort((a, b) => b.updated_at.localeCompare(a.updated_at));
+  return direction === "desc" ? list.reverse() : list;
+}

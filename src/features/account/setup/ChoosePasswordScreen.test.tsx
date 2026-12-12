@@ -6,7 +6,6 @@ const mocks = vi.hoisted(() => ({
   setPassword: vi.fn(),
   probe: vi.fn(),
   save: vi.fn(),
-  relaunch: vi.fn(),
   current: "",
   choice: null as null | { mode: string; url?: string },
   tauri: true,
@@ -28,7 +27,6 @@ vi.mock("@/api/deployment/server_choice", () => ({
   saveServerChoice: mocks.save,
   useServerChoice: { getState: () => ({ choice: mocks.choice }) },
 }));
-vi.mock("@/shared/platform/relaunch", () => ({ relaunch: mocks.relaunch }));
 vi.mock("@/shared/platform/tauri", () => ({ hasTauriInternals: () => mocks.tauri }));
 
 import { AuthContext } from "@/features/account/sessions/auth_state";
@@ -40,7 +38,7 @@ const flush = () => act(() => new Promise((resolve) => setTimeout(resolve, 0)));
 
 beforeEach(() => {
   mocks.notify.mockClear();
-  for (const fn of [mocks.setPassword, mocks.probe, mocks.save, mocks.relaunch]) fn.mockReset();
+  for (const fn of [mocks.setPassword, mocks.probe, mocks.save]) fn.mockReset();
   mocks.current = "";
   mocks.choice = null;
   mocks.tauri = true;

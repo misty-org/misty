@@ -83,14 +83,6 @@ export async function writeRoute<T = unknown>(
   }
 }
 
-export async function writeSteps<T>(call: () => Promise<T>): Promise<T> {
-  try {
-    return await call();
-  } catch (error) {
-    throw classify(error, true);
-  }
-}
-
 export async function rewordRefusal<T>(
   call: () => Promise<T>,
   message: (refused: SpaceCallRefused) => string | undefined,

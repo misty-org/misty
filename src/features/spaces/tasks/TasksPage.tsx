@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { ErrorState, FramedBar, FramedPage, PaneLoading, notify } from "@misty/ui";
+import { useEffect } from "react";
+import { ErrorState, FramedPage, PaneLoading, notify } from "@misty/ui";
 import type { Space } from "@/features/spaces/api/dto/core";
 import { spaceCan } from "@/features/spaces/roles/use_space_roles";
 import { NewProjectDialog } from "./NewProjectDialog";
@@ -8,7 +8,7 @@ import { ProjectSettings } from "./ProjectSettings";
 import { LabelsPage } from "./LabelsPage";
 import { NewTaskDialog } from "./NewTaskDialog";
 import { TaskPage, TaskPanel } from "./TaskPanel";
-import { ProjectPicker, TasksRail, rememberedProject, scopeKey, type TaskScope } from "./TasksRail";
+import { ProjectPicker, rememberedProject, scopeKey, type TaskScope } from "./TasksRail";
 import { projectArtifacts } from "./project_ports";
 import { TaskMenuItems } from "./TaskMenus";
 import { ProjectJumpDialog, TaskShortcutsDialog } from "./TaskShortcuts";
@@ -35,7 +35,6 @@ export function TasksPage({ spaceId, space }: { spaceId: string; space: Space })
     dialog,
     scope,
     setScope,
-    view,
     setView,
     setOpenId,
     setPageId,
@@ -145,84 +144,40 @@ export function TasksPage({ spaceId, space }: { spaceId: string; space: Space })
   };
 
   const nav = (
-    <>
-      <ProjectPicker
-        spaceId={spaceId}
-        scope={scope}
-        projects={data.projects}
-        onScope={onRailScope}
-        onNewProject={
-          mayCreate
-            ? () => {
-                setGuided(false);
-                setMakingProject(true);
-              }
-            : undefined
-        }
-        onConfirm={confirm}
-        icons={Object.fromEntries(data.setups.map((item) => [item.project_id, item.icon]))}
-      />
-    </>
+    <ProjectPicker
+      spaceId={spaceId}
+      scope={scope}
+      projects={data.projects}
+      onScope={onRailScope}
+      onNewProject={
+        mayCreate
+          ? () => {
+              setGuided(false);
+              setMakingProject(true);
+            }
+          : undefined
+      }
+      onConfirm={confirm}
+    />
   );
 
   return (
     <div ref={root} className="contents" onKeyDown={onPageKeyDown}>
       <FramedPage
         autoSaveId="tasks"
+        headerLine={false}
         header={
-          noProjects ? undefined : toolbarShown ? (
-            <TasksToolbar s={s} g={g} a={a} lead={nav} />
-          ) : (
-            <FramedBar start={nav} />
+          noProjects || !toolbarShown ? undefined : (
+            <TasksToolbar
+              s={s}
+              g={g}
+              a={a}
+              nav={nav}
+              onPreferences={
+                project ? () => setScope({ kind: "settings", id: project.id }) : undefined
+              }
+            />
           )
-        }
-        start={
-          noProjects
-            ? null
-            : {
-                id: "tasks-rail",
-                label: "Project views",
-                width: 76,
-                minWidth: 76,
-                maxWidth: 76,
-                keep: true,
-                content: (
-                  <TasksRail
-                    spaceId={spaceId}
-                    scope={scope}
-                    projects={data.projects}
-                    onScope={onRailScope}
-                    view={view}
-                    onView={(next) => {
-                      setView(next);
-                      setPageId(null);
-                      setPicked([]);
-                    }}
-                  />
-                ),
-              }
-        }
-        end={
-          openTask && !pageTask
-            ? {
-                id: "tasks-open",
-                label: "Resize the task",
-                width: 520,
-                minWidth: 360,
-                maxWidth: 720,
-                content: (
-                  <TaskPanel
-                    key={openTask.id}
-                    {...viewProps(openTask)}
-                    onClose={() => setOpenId(null)}
-                    onOpenPage={(task) => {
-                      setPageId(task.id);
-                      setOpenId(null);
-                    }}
-                  />
-                ),
-              }
-            : null
         }
       >
         <main
@@ -231,8 +186,8 @@ export function TasksPage({ spaceId, space }: { spaceId: string; space: Space })
           data-scope={scopeKey(scope)}
           className={
             pageTask || wholePage || layout !== "list"
-              ? "flex min-h-0 min-w-0 flex-1 flex-col outline-none"
-              : "min-h-0 min-w-0 flex-1 overflow-y-auto outline-none"
+              ? "relative flex min-h-0 min-w-0 flex-1 flex-col outline-none"
+              : "relative min-h-0 min-w-0 flex-1 overflow-y-auto outline-none"
           }
         >
           {scope.kind === "home" &&
@@ -279,6 +234,18 @@ export function TasksPage({ spaceId, space }: { spaceId: string; space: Space })
           ) : (
             <TasksBody s={s} g={g} a={a} menu={menu} />
           )}
+          {openTask && !pageTask ? (
+            <TaskPanel
+              key={openTask.id}
+              floating
+              {...viewProps(openTask)}
+              onClose={() => setOpenId(null)}
+              onOpenPage={(task) => {
+                setPageId(task.id);
+                setOpenId(null);
+              }}
+            />
+          ) : null}
         </main>
       </FramedPage>
       {settingsProject ? (

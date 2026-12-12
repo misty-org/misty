@@ -242,23 +242,6 @@ describe("the chat's bar", () => {
     } as never);
   });
 
-  it("toggles the threads list and shows how many are unread", async () => {
-    api.threads.mockResolvedValue({
-      threads: [
-        { root: message("t1"), unread_count: 2 },
-        { root: message("t2", { conversation_id: "other" }), unread_count: 5 },
-      ],
-    });
-    const { result } = bar();
-    await waitFor(() => expect(item(result, "threads").label).toBe("Threads, 2 unread"));
-    act(() => item(result, "threads").onSelect?.());
-    expect(useChatSidePanel.getState().threadsListOpen).toBe(true);
-    act(() => item(result, "threads").onSelect?.());
-    expect(useChatSidePanel.getState().threadsListOpen).toBe(false);
-    render(<>{item(result, "threads").render?.("full")}</>);
-    expect(screen.getByRole("button", { name: "Threads, 2 unread" })).toBeTruthy();
-  });
-
   it("toggles the pinned messages", () => {
     const { result } = bar();
     act(() => item(result, "pinned").onSelect?.());
@@ -304,6 +287,7 @@ describe("the chat's bar", () => {
     expect(seen.at(-1)!.actions.map((action) => action.id)).toEqual(
       expect.arrayContaining(["voice-call", "video-call", "more"]),
     );
+    fireEvent.click(screen.getByRole("button", { name: "Search messages" }));
     const field = screen.getByRole("searchbox", { name: "Search messages" });
     fireEvent.change(field, { target: { value: " plan " } });
     fireEvent.keyDown(field, { key: "Enter" });

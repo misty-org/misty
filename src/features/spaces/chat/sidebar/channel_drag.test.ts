@@ -16,7 +16,7 @@ vi.mock("@/features/spaces/api/api", async (original) => ({
 }));
 vi.mock("@misty/ui", async (original) => ({ ...(await original<object>()), notify: ui.notify }));
 
-import { dropCategory, dropChannel, neighbour } from "./channel_drag";
+import { canDragChannel, dropCategory, dropChannel, neighbour } from "./channel_drag";
 import { useSpaceConversations } from "./use_space_conversations";
 
 const channel = (id: string, patch: Partial<SpaceConversation> = {}) =>
@@ -85,6 +85,25 @@ describe("dragging channels", () => {
     const hook = await mount();
     act(() => dropChannel(spaceId, "y", hook.result.current.conversations.slice(1), "a", "", true));
     expect(api.placeConversation).toHaveBeenCalledWith(spaceId, "a", "y", "c");
+  });
+
+  it("moves a person's own direct chat only among their own private channels", async () => {
+    const hook = await mount();
+    const channels = [
+      ...hook.result.current.conversations,
+      channel("d1", { audience: "direct", position: 0 }),
+      channel("d2", { audience: "direct", position: 1 }),
+    ];
+    act(() => dropChannel(spaceId, null, channels, "d2", "b", true));
+    expect(api.placeConversation).toHaveBeenCalledWith(spaceId, "d2", null, null);
+    act(() => dropChannel(spaceId, null, channels, "d1", "d2", true));
+    expect(api.placeConversation).toHaveBeenLastCalledWith(spaceId, "d1", null, "d2");
+  });
+
+  it("lets anyone drag their own private channels, and only managers the Space's", () => {
+    expect(canDragChannel(channel("g"), false)).toBe(false);
+    expect(canDragChannel(channel("g"), true)).toBe(true);
+    expect(canDragChannel(channel("s", { audience: "single", kind: "agent" }), false)).toBe(true);
   });
 
   it("does nothing when the channel lands where it already was", async () => {

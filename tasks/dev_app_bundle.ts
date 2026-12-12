@@ -48,7 +48,7 @@ export function prepareDevelopmentBundle(binary: string) {
     CFBundleName: name,
     CFBundleDisplayName: name,
     CFBundleExecutable: "misty-desktop",
-    CFBundleIdentifier: "com.misty.desktop",
+    CFBundleIdentifier: "com.mistysys.desktop",
     CFBundlePackageType: "APPL",
     CFBundleInfoDictionaryVersion: "6.0",
     CFBundleVersion: "1",

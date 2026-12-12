@@ -14,6 +14,7 @@
     "moduleResolution": "Bundler",
     "paths": {
       "@/*": ["./src/*"],
+      "@canvas-engine/*": ["./packages/canvas/*"],
       "react": ["./node_modules/@types/react"],
       "react/*": ["./node_modules/@types/react/*"],
       "react-dom": ["./node_modules/@types/react-dom"],
@@ -40,6 +41,10 @@
         "./node_modules/@excalidraw/excalidraw/dist/types/excalidraw/element/types.d.ts"
       ],
       "yjs": ["./node_modules/yjs/dist/src/index.d.ts"],
+      "prosemirror-transform": ["./node_modules/prosemirror-transform/dist/index.d.ts"],
+      "prosemirror-model": ["./node_modules/prosemirror-model/dist/index.d.ts"],
+      "prosemirror-state": ["./node_modules/prosemirror-state/dist/index.d.ts"],
+      "prosemirror-view": ["./node_modules/prosemirror-view/dist/index.d.ts"],
       "@excalidraw/excalidraw/types": [
         "./node_modules/@excalidraw/excalidraw/dist/types/excalidraw/types.d.ts"
       ],
@@ -81,6 +86,11 @@
       "y-protocols/awareness": ["./node_modules/y-protocols/awareness.d.ts"],
       "@misty/sdk": ["../misty-sdk/packages/sdk/src/index.ts"],
       "@misty/sdk/mcp-apps": ["../misty-sdk/packages/sdk/src/mcp_apps.ts"],
+      "@misty/sdk/text": ["../misty-sdk/packages/sdk/src/text/index.ts"],
+      "@misty/sdk/text/tiptap": ["../misty-sdk/packages/sdk/src/text/tiptap.ts"],
+      "@misty/sdk/canvas": ["../misty-sdk/packages/sdk/src/canvas/index.ts"],
+      "@misty/sdk/table": ["../misty-sdk/packages/sdk/src/table/index.ts"],
+      "@misty/sdk/timeline": ["../misty-sdk/packages/sdk/src/timeline/index.ts"],
       "@tiptap/core": ["./node_modules/@tiptap/core/dist/index.d.ts"],
       "mammoth": ["./node_modules/mammoth/lib/index.d.ts"],
       "jszip": ["./node_modules/jszip/index.d.ts"],

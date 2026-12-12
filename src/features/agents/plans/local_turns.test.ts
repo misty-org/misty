@@ -75,10 +75,13 @@ it("a typed turn keeps its modes and answers open questions", async () => {
   expect(pendingQuestionSet(useCollaborationStore.getState().byConversation.chat)).toBeUndefined();
 });
 
-it("sends a chat's own Ask or Auto, which only this computer now knows", async () => {
+it("sends a chat's own mode, which only this computer now knows, under its new name", async () => {
   await collaborationAPI.setPermissionMode("chat", "auto");
   await useCollaborationStore.getState().load("chat");
-  expect(turnModes("chat", false)).toEqual({ collaborationMode: "act", permissionMode: "auto" });
+  expect(turnModes("chat", false)).toEqual({
+    collaborationMode: "act",
+    permissionMode: "accept-edits",
+  });
 });
 
 it("a chat with nothing saved keeps the draft mode for its first turn", async () => {

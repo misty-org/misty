@@ -1,6 +1,7 @@
 import { noteAccountResponse } from "./account_limits";
 import { noteAppVersionResponse, withAppVersion } from "./app_version";
 import { nativeAccountFetch } from "./native_account_fetch";
+import { browserProofFetch, forgetBrowserProofKey, renewBrowserProofKey } from "./browser_dpop";
 import { invoke } from "@tauri-apps/api/core";
 import { hasTauriInternals } from "@/shared/platform/tauri";
 import { resolveAPIBase, resolveHostedAPIBase } from "@/api/deployment/api";
@@ -178,10 +179,14 @@ export async function cookieSessionFetch(
     "/register",
     "/logout",
   ].includes(path);
+  const inBrowser = !hasTauriInternals();
+  const startsSession = inBrowser && ["/login", "/register", "/auth/google"].includes(path);
   const send = async () => {
     assertGeneration(generation);
+    if (startsSession) await renewBrowserProofKey(base);
     const response = await accountFetch(input instanceof Request ? input.clone() : input, options);
     if (changesSession && response.ok) clearRefreshResult(base);
+    if (inBrowser && path === "/logout" && response.ok) await forgetBrowserProofKey(base);
     return response;
   };
   const response = await (changesSession ? withSessionLock(base, send) : send());
@@ -217,9 +222,13 @@ export async function cookieSessionFetch(
 async function accountFetch(input: RequestInfo | URL, init: RequestInit): Promise<Response> {
   const usesAccountCookies =
     init.credentials !== "omit" && !new Headers(init.headers).has("Authorization");
-  const response = await (hasTauriInternals() && usesAccountCookies
-    ? nativeAccountFetch(input, init)
-    : fetch(input, withAppVersion(input, init)));
+  const response = await (!hasTauriInternals()
+    ? browserProofFetch(input, init, (target, options) =>
+        fetch(target, withAppVersion(target, options)),
+      )
+    : usesAccountCookies
+      ? nativeAccountFetch(input, init)
+      : fetch(input, withAppVersion(input, init)));
   noteAccountResponse(input, response);
   noteAppVersionResponse(response);
   return response;

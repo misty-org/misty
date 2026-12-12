@@ -12,7 +12,7 @@ vi.mock("./engine_run", () => ({
   }),
 }));
 
-import { extractOnEngine, objectIn, screenModelOnEngine } from "./misty_calls";
+import { extractOnEngine, objectIn } from "./misty_calls";
 
 const answer = (text: string, error?: string) => {
   engine.reply = { text, error };
@@ -54,27 +54,5 @@ describe("Misty's one-off jobs on the default engine", () => {
     await expect(
       extractOnEngine({ instruction: "price", schema: {}, url: "u", title: "t", markdown: "" }),
     ).rejects.toThrow("couldn't be read into data");
-  });
-
-  it("answers a screen model's chat with the screenshots attached", async () => {
-    answer("click 3");
-    const result = await screenModelOnEngine([
-      { role: "system", content: "Be brief" },
-      {
-        role: "user",
-        content: [
-          { type: "text", text: "What next?" },
-          { type: "image_url", image_url: { url: "data:image/png;base64,AAA" } },
-          { type: "image_url", image_url: { url: "https://not-inline.example/x.png" } },
-        ],
-      },
-      { role: "assistant", content: "earlier" },
-    ]);
-    expect(result.choices[0]!.message.content).toBe("click 3");
-    const run = engine.runs[0]!;
-    expect(run.images).toEqual([{ mimeType: "image/png", dataUrl: "data:image/png;base64,AAA" }]);
-    expect(run.prompt).toContain("## Instructions\n\nBe brief");
-    expect(run.prompt).toContain("[screenshot 1, attached]");
-    expect(run.prompt).toContain("## Your earlier reply");
   });
 });

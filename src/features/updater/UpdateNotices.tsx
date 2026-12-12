@@ -2,7 +2,7 @@ import { useNotice } from "@misty/ui";
 import { useEffect, useRef, useState } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useLocation, useNavigate } from "react-router-dom";
-import { routes } from "@/app/shell/routes";
+import { routes } from "@/shell/routes";
 import { invoke } from "@/native/invoke";
 import { settingsBoolean, useSettingsStore } from "@/features/settings";
 import { hasTauriInternals } from "@/shared/platform/tauri";

@@ -1,8 +1,8 @@
 import { ToolList, ToolRow } from "@misty/ui";
 import type { AgentSubagent } from "@/features/agents/runs/invocations/invocation_types";
-import type { EngineHelper } from "./engine_turn_store";
+import type { TurnHelper } from "@/features/agents/turns/turn_items";
 
-const verbs: Record<EngineHelper["state"], string> = {
+const verbs: Record<TurnHelper["state"], string> = {
   working: "Working",
   waiting: "Waiting",
   done: "Done",
@@ -10,7 +10,7 @@ const verbs: Record<EngineHelper["state"], string> = {
   stopped: "Stopped",
 };
 
-const rowStates: Record<EngineHelper["state"], "running" | "done" | "failed" | "waiting"> = {
+const rowStates: Record<TurnHelper["state"], "running" | "done" | "failed" | "waiting"> = {
   working: "running",
   waiting: "waiting",
   done: "done",
@@ -18,12 +18,12 @@ const rowStates: Record<EngineHelper["state"], "running" | "done" | "failed" | "
   stopped: "done",
 };
 
-export function helperName(helper: EngineHelper) {
+export function helperName(helper: TurnHelper) {
   return helper.title || (helper.kind === "task" ? "Background task" : "Helper");
 }
 
-export function mistyHelper(subagent: AgentSubagent): EngineHelper {
-  const state: EngineHelper["state"] =
+export function mistyHelper(subagent: AgentSubagent): TurnHelper {
+  const state: TurnHelper["state"] =
     subagent.state === "completed"
       ? "done"
       : subagent.state === "failed"
@@ -45,9 +45,9 @@ export function mistyHelper(subagent: AgentSubagent): EngineHelper {
 }
 
 export function EngineHelpers(props: {
-  helpers: EngineHelper[];
+  helpers: TurnHelper[];
   openId?: string;
-  onOpen(helper: EngineHelper): void;
+  onOpen(helper: TurnHelper): void;
 }) {
   if (!props.helpers.length) return null;
   return (

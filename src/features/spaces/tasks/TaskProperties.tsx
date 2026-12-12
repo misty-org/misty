@@ -1,12 +1,11 @@
-import { CalendarDays, CalendarRange, Repeat, Tag } from "lucide-react";
 import {
   Button,
   PriorityMark,
   PropertyList,
   SearchablePicker,
   TagDots,
+  TaskDue,
   TaskStatusMark,
-  spaceIcons,
   taskPriorities,
   taskPriorityName,
   taskStatuses,
@@ -14,7 +13,7 @@ import {
 } from "@misty/ui";
 import { assigneeName, PersonOrAgentFace, type TaskPeople } from "./TaskFace";
 import { assigneeChange, assigneeValue } from "./TaskMenus";
-import { dueWords, plainDay } from "./task_dates";
+import { dueState, dueWords, plainDay } from "./task_dates";
 import { fieldIcons, fieldWords, TaskFieldValue } from "./TaskFieldValue";
 import { recurrenceWords, TaskRepeatPicker } from "./TaskRepeat";
 import {
@@ -33,8 +32,6 @@ import {
   type TaskPriority,
 } from "./task_types";
 import { TaskDatePicker, TaskLabelPicker } from "./TaskPickers";
-
-const ProjectIcon = spaceIcons.projects;
 
 function PropertyButton({
   label,
@@ -143,228 +140,234 @@ function propertyItems(
     .filter((label): label is TaskLabel => Boolean(label));
   const others = projects.filter((item) => !item.archived_at && item.id !== task.project_id);
   return [
-        {
-          label: "Status",
-          value: (
-            <SearchablePicker
+    {
+      label: "Status",
+      value: (
+        <SearchablePicker
+          label="Status"
+          value={statusChoiceValue(task, setup)}
+          options={statusChoices(setup).map((choice) => ({
+            value: choice.value,
+            label: choice.label,
+            icon: <TaskStatusMark status={choice.kind} bare />,
+          }))}
+          searchLabel="Change status…"
+          emptyLabel="No status matches"
+          onPick={(value) => onChange(statusChoiceChange(value))}
+          trigger={
+            <PropertyButton
               label="Status"
-              value={statusChoiceValue(task, setup)}
-              options={statusChoices(setup).map((choice) => ({
-                value: choice.value,
-                label: choice.label,
-                icon: <TaskStatusMark status={choice.kind} bare />,
-              }))}
-              searchLabel="Change status…"
-              emptyLabel="No status matches"
-              onPick={(value) => onChange(statusChoiceChange(value))}
-              trigger={
-                <PropertyButton
-                  label="Status"
-                  field="status"
-                  chip={chip}
-                  icon={<TaskStatusMark status={task.status} bare />}
-                  value={statusChoiceName(task, setup)}
-                />
-              }
+              field="status"
+              chip={chip}
+              icon={<TaskStatusMark status={task.status} bare />}
+              value={statusChoiceName(task, setup)}
             />
-          ),
-        },
-        {
-          label: "Priority",
-          value: (
-            <SearchablePicker
+          }
+        />
+      ),
+    },
+    {
+      label: "Priority",
+      value: (
+        <SearchablePicker
+          label="Priority"
+          value={task.priority}
+          options={priorityOptions()}
+          searchLabel="Change priority…"
+          emptyLabel="No priority matches"
+          onPick={(priority) => onChange({ priority: priority as TaskPriority })}
+          trigger={
+            <PropertyButton
               label="Priority"
-              value={task.priority}
-              options={priorityOptions()}
-              searchLabel="Change priority…"
-              emptyLabel="No priority matches"
-              onPick={(priority) => onChange({ priority: priority as TaskPriority })}
-              trigger={
-                <PropertyButton
-                  label="Priority"
-                  field="priority"
-                  chip={chip}
-                  icon={<PriorityMark priority={task.priority} bare />}
-                  value={taskPriorityName(task.priority)}
-                />
-              }
+              field="priority"
+              chip={chip}
+              icon={<PriorityMark priority={task.priority} bare />}
+              value={taskPriorityName(task.priority)}
             />
-          ),
-        },
-        {
-          label: "Assignee",
-          value: (
-            <SearchablePicker
+          }
+        />
+      ),
+    },
+    {
+      label: "Assignee",
+      value: (
+        <SearchablePicker
+          label="Assignee"
+          value={assigneeValue(task)}
+          options={assigneeOptions(people, setup)}
+          searchLabel="Assign to…"
+          emptyLabel="Nobody matches"
+          onPick={(value) => onChange(assigneeChange(value))}
+          trigger={
+            <PropertyButton
               label="Assignee"
-              value={assigneeValue(task)}
-              options={assigneeOptions(people, setup)}
-              searchLabel="Assign to…"
-              emptyLabel="Nobody matches"
-              onPick={(value) => onChange(assigneeChange(value))}
-              trigger={
-                <PropertyButton
-                  label="Assignee"
-                  field="assignee"
-                  chip={chip}
-                  icon={
-                    <PersonOrAgentFace
-                      userId={task.assignee_user_id}
-                      agentId={task.assignee_agent_id}
-                      people={people}
-                      size="glyph"
-                    />
-                  }
-                  value={assigneeName(task, people) || "Unassigned"}
+              field="assignee"
+              chip={chip}
+              icon={
+                <PersonOrAgentFace
+                  userId={task.assignee_user_id}
+                  agentId={task.assignee_agent_id}
+                  people={people}
+                  size="glyph"
                 />
               }
+              value={assigneeName(task, people) || "Unassigned"}
             />
-          ),
-        },
-        {
-          label: "Labels",
-          value: (
-            <TaskLabelPicker
-              spaceId={spaceId}
-              labels={labels}
-              picked={task.label_ids}
-              onCreated={onLabelMade}
-              onToggle={(id, on) =>
-                onChange({
-                  label_ids: on
-                    ? [...task.label_ids, id]
-                    : task.label_ids.filter((item) => item !== id),
-                })
-              }
-              trigger={
-                <PropertyButton
-                  label="Labels"
-                  field="labels"
-                  icon={
-                    taskLabels.length ? (
-                      <TagDots
-                        tags={taskLabels.map((label) => ({ name: label.name, color: label.tone }))}
-                      />
-                    ) : (
-                      <Tag />
-                    )
-                  }
-                  value={taskLabels.map((label) => label.name).join(", ") || "Add labels"}
-                />
-              }
-            />
-          ),
-        },
-        {
-          label: "Start date",
-          value: (
-            <TaskDatePicker
-              label="Start date"
-              placeholder="Set start date…"
-              value={task.start_on ?? ""}
-              max={task.due_on}
-              marked={task.due_on ? [task.due_on] : []}
-              footer={task.due_on ? `Due ${plainDay(task.due_on)}` : undefined}
-              onChange={(day) => onChange({ start_on: day })}
-              trigger={
-                <PropertyButton
-                  label="Start date"
-                  field="start"
-                  icon={<CalendarRange />}
-                  value={task.start_on ? plainDay(task.start_on) : "Set start date"}
-                />
-              }
-            />
-          ),
-        },
-        {
-          label: "Due date",
-          value: (
-            <TaskDatePicker
-              label="Due date"
-              placeholder="Set due date…"
-              value={task.due_on ?? ""}
-              min={task.start_on}
-              marked={task.start_on ? [task.start_on] : []}
-              footer={task.start_on ? `Starts ${plainDay(task.start_on)}` : undefined}
-              onChange={(day) => onChange({ due_on: day })}
-              trigger={
-                <PropertyButton
-                  label="Due date"
-                  field="due"
-                  chip={chip}
-                  icon={<CalendarDays />}
-                  value={task.due_on ? dueWords(task.due_on, !taskIsOpen(task)) : "Set due date"}
-                />
-              }
-            />
-          ),
-        },
-        {
-          label: "Repeats",
-          value: (
-            <TaskRepeatPicker
-              value={task.recurrence}
-              onChange={(recurrence) => onChange({ recurrence })}
-              trigger={
-                <PropertyButton
-                  label="Repeats"
-                  field="repeat"
-                  icon={<Repeat />}
-                  value={recurrenceWords(task.recurrence)}
-                />
-              }
-            />
-          ),
-        },
-        ...(setup?.fields ?? []).map((field) => {
-          const Icon = fieldIcons[field.kind];
-          const value = task.fields[field.id];
-          return {
-            id: field.id,
-            label: field.name,
-            value: (
-              <TaskFieldValue
-                field={field}
-                value={value}
-                onChange={(next) => onChange({ fields: { [field.id]: next } })}
-                trigger={
-                  <PropertyButton
-                    label={field.name}
-                    field={`field-${field.id}`}
-                    icon={<Icon />}
-                    value={fieldWords(field, value) || "Empty"}
+          }
+        />
+      ),
+    },
+    {
+      label: "Labels",
+      value: (
+        <TaskLabelPicker
+          spaceId={spaceId}
+          labels={labels}
+          picked={task.label_ids}
+          onCreated={onLabelMade}
+          onToggle={(id, on) =>
+            onChange({
+              label_ids: on
+                ? [...task.label_ids, id]
+                : task.label_ids.filter((item) => item !== id),
+            })
+          }
+          trigger={
+            <PropertyButton
+              label="Labels"
+              field="labels"
+              icon={
+                taskLabels.length ? (
+                  <TagDots
+                    tags={taskLabels.map((label) => ({ name: label.name, color: label.tone }))}
                   />
-                }
-              />
-            ),
-          };
-        }),
-        {
-          label: "Project",
-          value: (
-            <SearchablePicker
-              label="Project"
-              value={task.project_id}
-              options={[project, ...others]
-                .filter((item): item is SpaceProject => Boolean(item))
-                .map((item) => ({ value: item.id, label: item.name, keywords: [item.key] }))}
-              searchLabel="Move to project…"
-              emptyLabel="No project matches"
-              onPick={(projectId) => {
-                if (projectId !== task.project_id) onMove(projectId);
-              }}
-              trigger={
-                <PropertyButton
-                  label="Project"
-                  field="project"
-                  icon={<ProjectIcon />}
-                  value={project?.name ?? "No project"}
-                  disabled={!others.length}
-                />
+                ) : undefined
+              }
+              value={taskLabels.map((label) => label.name).join(", ") || "Add labels"}
+            />
+          }
+        />
+      ),
+    },
+    {
+      label: "Start date",
+      value: (
+        <TaskDatePicker
+          label="Start date"
+          placeholder="Set start date…"
+          value={task.start_on ?? ""}
+          max={task.due_on}
+          marked={task.due_on ? [task.due_on] : []}
+          footer={task.due_on ? `Due ${plainDay(task.due_on)}` : undefined}
+          onChange={(day) => onChange({ start_on: day })}
+          trigger={
+            <PropertyButton
+              label="Start date"
+              field="start"
+              value={task.start_on ? plainDay(task.start_on) : "Set start date"}
+            />
+          }
+        />
+      ),
+    },
+    {
+      label: "Due date",
+      value: (
+        <TaskDatePicker
+          label="Due date"
+          placeholder="Set due date…"
+          value={task.due_on ?? ""}
+          min={task.start_on}
+          marked={task.start_on ? [task.start_on] : []}
+          footer={task.start_on ? `Starts ${plainDay(task.start_on)}` : undefined}
+          onChange={(day) => onChange({ due_on: day })}
+          trigger={
+            <PropertyButton
+              label="Due date"
+              field="due"
+              chip={chip}
+              value={
+                task.due_on ? (
+                  <TaskDue
+                    due={dueWords(task.due_on, !taskIsOpen(task))}
+                    tone={(() => {
+                      const state = dueState(task.due_on, !taskIsOpen(task));
+                      return state === "overdue" || state === "soon" ? state : undefined;
+                    })()}
+                  />
+                ) : (
+                  "Set due date"
+                )
               }
             />
-          ),
-        },
+          }
+        />
+      ),
+    },
+    {
+      label: "Repeats",
+      value: (
+        <TaskRepeatPicker
+          value={task.recurrence}
+          onChange={(recurrence) => onChange({ recurrence })}
+          trigger={
+            <PropertyButton
+              label="Repeats"
+              field="repeat"
+              value={recurrenceWords(task.recurrence)}
+            />
+          }
+        />
+      ),
+    },
+    ...(setup?.fields ?? []).map((field) => {
+      const Icon = fieldIcons[field.kind];
+      const value = task.fields[field.id];
+      return {
+        id: field.id,
+        label: field.name,
+        value: (
+          <TaskFieldValue
+            field={field}
+            value={value}
+            onChange={(next) => onChange({ fields: { [field.id]: next } })}
+            trigger={
+              <PropertyButton
+                label={field.name}
+                field={`field-${field.id}`}
+                icon={<Icon />}
+                value={fieldWords(field, value) || "Empty"}
+              />
+            }
+          />
+        ),
+      };
+    }),
+    {
+      label: "Project",
+      value: (
+        <SearchablePicker
+          label="Project"
+          value={task.project_id}
+          options={[project, ...others]
+            .filter((item): item is SpaceProject => Boolean(item))
+            .map((item) => ({ value: item.id, label: item.name, keywords: [item.key] }))}
+          searchLabel="Move to project…"
+          emptyLabel="No project matches"
+          onPick={(projectId) => {
+            if (projectId !== task.project_id) onMove(projectId);
+          }}
+          trigger={
+            <PropertyButton
+              label="Project"
+              field="project"
+              value={project?.name ?? "No project"}
+              disabled={!others.length}
+            />
+          }
+        />
+      ),
+    },
   ];
 }
 

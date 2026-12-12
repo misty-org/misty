@@ -122,9 +122,3 @@ export interface McpProbeResult {
   protocolVersion: string | null;
   elapsedMs: number;
 }
-
-export interface McpProbeState {
-  result: McpProbeResult;
-  checkedAt: number;
-  version: string;
-}

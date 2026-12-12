@@ -46,18 +46,17 @@ export function ChannelRow({
         .join(", "),
     [entry.remark, entry.baseUrl, entry.model],
   );
-  const badge =
-    entry.hasKey ? (
-      <span className="flex items-center gap-1.5">
-        {entry.hasKey ? (
-          <Tooltip content="Key saved in the keychain">
-            <Text bare tone="muted" className="flex">
-              <KeyRound aria-label="Key saved" />
-            </Text>
-          </Tooltip>
-        ) : null}
-      </span>
-    ) : undefined;
+  const badge = entry.hasKey ? (
+    <span className="flex items-center gap-1.5">
+      {entry.hasKey ? (
+        <Tooltip content="Key saved in the keychain">
+          <Text bare tone="muted" className="flex">
+            <KeyRound aria-label="Key saved" />
+          </Text>
+        </Tooltip>
+      ) : null}
+    </span>
+  ) : undefined;
   return (
     <ListRow
       label={entry.name}

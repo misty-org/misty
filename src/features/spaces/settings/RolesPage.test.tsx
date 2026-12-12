@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type {
@@ -16,6 +15,7 @@ const api = vi.hoisted(() => ({
   deleteRole: vi.fn(),
   setMemberRoles: vi.fn(),
   setChannelOverwrites: vi.fn(),
+  pendingInvitations: vi.fn(),
 }));
 const channels = vi.hoisted(() => ({
   list: [] as unknown[],
@@ -45,8 +45,8 @@ vi.mock("@misty/ui", async (original) => ({
 import { TooltipProvider } from "@misty/ui";
 import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
 import { useSpaceRolesStore } from "@/features/spaces/roles/use_space_roles";
-import { SpaceRolesSection, SpaceRolesView } from "./RolesPage";
-import type { RolesPick } from "./roles_view_store";
+import { SpaceSettings } from "./SpaceSettings";
+import { useRolesView, type RolesPick } from "./roles_view_store";
 
 function role(patch: Partial<SpaceRoleDef>): SpaceRoleDef {
   return {
@@ -111,15 +111,11 @@ function channel(patch: Partial<SpaceConversation>): SpaceConversation {
   };
 }
 
-function Roles({ space: target, start }: { space: Space; start: RolesPick }) {
-  const [pick, setPick] = useState<RolesPick>(start);
-  return <SpaceRolesView space={target} pick={pick} onPick={setPick} />;
-}
-
 function show(target: Space = space, start: RolesPick = { kind: "role", id: "helpers" }) {
+  useRolesView.getState().show(target.id, start);
   return render(
     <TooltipProvider>
-      <Roles space={target} start={start} />
+      <SpaceSettings space={target} page="roles" onClose={vi.fn()} />
     </TooltipProvider>,
   );
 }
@@ -131,6 +127,7 @@ beforeEach(() => {
   api.reorderRoles.mockResolvedValue(undefined);
   api.deleteRole.mockResolvedValue(undefined);
   api.setMemberRoles.mockResolvedValue(undefined);
+  api.pendingInvitations.mockResolvedValue([]);
   api.setChannelOverwrites.mockImplementation(async (_space, id, overwrites) =>
     channel({ id, overwrites }),
   );
@@ -138,6 +135,7 @@ beforeEach(() => {
   channels.upsert.mockReset();
   notices.notify.mockReset();
   loadMembers.mockClear();
+  useRolesView.setState({ bySpace: {} });
   useSpaceRolesStore.setState({ bySpace: { s1: [everyone, mods, helpers] } });
   useSpacesStore.setState({
     spaces: [space],
@@ -154,45 +152,14 @@ beforeEach(() => {
 
 afterEach(cleanup);
 
-function openMenu(trigger: HTMLElement) {
-  fireEvent.pointerDown(trigger, { button: 0, ctrlKey: false, pointerType: "mouse" });
-}
-
-describe("the Preferences section", () => {
-  function section(onOpen = vi.fn(), target: Space = space) {
-    render(
-      <TooltipProvider>
-        <SpaceRolesSection space={target} onOpen={onOpen} />
-      </TooltipProvider>,
-    );
-    return onOpen;
-  }
-
-  it("lists the roles with how many people have each, then Everyone and channel access", () => {
-    const onOpen = section();
-    expect(screen.getByText("Mods")).toBeTruthy();
-    expect(screen.getByText("1 person")).toBeTruthy();
-    expect(screen.getByText("Nobody yet")).toBeTruthy();
-    fireEvent.click(screen.getByText("Channel access"));
-    expect(onOpen).toHaveBeenCalledWith({ kind: "channel", id: "general" });
-    fireEvent.click(screen.getByText("Everyone"));
-    expect(onOpen).toHaveBeenCalledWith({ kind: "role", id: "everyone" });
-  });
-
-  it("hides New role from someone who can't manage roles", () => {
-    section(vi.fn(), { ...space, role: "member", permissions: ["messages.read"] });
-    expect(screen.queryByRole("button", { name: "New role" })).toBeNull();
-  });
-});
-
-describe("roles and access", () => {
+describe("roles and channel access in SpaceSettings", () => {
   it("loads the members when they aren't known yet", () => {
     useSpacesStore.setState({ membersBySpace: {} } as never);
     show();
     expect(loadMembers).toHaveBeenCalledWith("s1");
   });
 
-  it("makes a new role and opens it", async () => {
+  it("lists roles and channels directly in the sidebar and makes a new role on Customize", async () => {
     api.createRole.mockImplementation(async () => {
       const made = role({ id: "new", name: "New role", position: 4 });
       useSpaceRolesStore.getState().set("s1", [everyone, mods, helpers, made]);
@@ -205,6 +172,8 @@ describe("roles and access", () => {
       role({ id: "new", name: "New role", position: 4 }),
     ]);
     show();
+    expect(screen.getByText("Mods")).toBeTruthy();
+    expect(screen.getByText("general")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "New role" }));
     expect(api.createRole).toHaveBeenCalledWith("s1", { name: "New role", permissions: [] });
     await waitFor(() =>
@@ -226,27 +195,43 @@ describe("roles and access", () => {
     );
   });
 
-  it("moves a role up from its menu", async () => {
+  it("moves a role up from the sidebar", () => {
     show();
-    openMenu(screen.getByRole("button", { name: "More for Helpers" }));
-    fireEvent.click(await screen.findByRole("menuitem", { name: "Move up" }));
+    fireEvent.click(screen.getByRole("button", { name: "Move Helpers up" }));
     expect(api.reorderRoles).toHaveBeenCalledWith("s1", ["helpers", "mods"]);
   });
 
-  it("deletes a role once confirmed", async () => {
+  it("deletes a role once confirmed from Customize", async () => {
     show();
-    openMenu(screen.getByRole("button", { name: "More for Helpers" }));
-    fireEvent.click(await screen.findByRole("menuitem", { name: "Delete role" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Customize" }));
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
     const dialog = await screen.findByRole("alertdialog");
     expect(within(dialog).getByText("Delete Helpers?")).toBeTruthy();
     fireEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
     await waitFor(() => expect(api.deleteRole).toHaveBeenCalledWith("s1", "helpers"));
   });
 
-  it("turns a permission on and saves it", () => {
+  it("stages permission edits and saves or discards via the Save changes bar", async () => {
     show();
+    expect(screen.queryByRole("alertdialog", { name: "Unsaved changes" })).toBeNull();
     fireEvent.click(screen.getByRole("switch", { name: "Invite people" }));
-    expect(api.updateRole).toHaveBeenCalledWith("s1", "helpers", { permissions: ["space.invite"] });
+    expect(api.updateRole).not.toHaveBeenCalled();
+
+    const bar = screen.getByRole("alertdialog", { name: "Unsaved changes" });
+    fireEvent.click(within(bar).getByRole("button", { name: "Discard" }));
+    expect(screen.queryByRole("alertdialog", { name: "Unsaved changes" })).toBeNull();
+
+    fireEvent.click(screen.getByRole("switch", { name: "Invite people" }));
+    fireEvent.click(
+      within(screen.getByRole("alertdialog", { name: "Unsaved changes" })).getByRole("button", {
+        name: "Save changes",
+      }),
+    );
+    await waitFor(() =>
+      expect(api.updateRole).toHaveBeenCalledWith("s1", "helpers", {
+        permissions: ["space.invite"],
+      }),
+    );
   });
 
   it("finds permissions by name", () => {
@@ -258,38 +243,32 @@ describe("roles and access", () => {
     expect(screen.queryByRole("switch", { name: "Invite people" })).toBeNull();
   });
 
-  it("says so when a change wasn't saved, and reloads the roles", async () => {
-    api.updateRole.mockRejectedValue(new Error("no"));
+  it("renames a role from Customize and saves on Save changes", async () => {
     show();
-    fireEvent.click(screen.getByRole("switch", { name: "Anyone can @mention it" }));
-    await waitFor(() =>
-      expect(notices.notify).toHaveBeenCalledWith({
-        message: "The role wasn't saved.",
-        tone: "error",
-      }),
-    );
-    expect(api.roles).toHaveBeenCalledWith("s1");
-  });
-
-  it("renames a role on Enter, trimming it", () => {
-    show();
+    fireEvent.click(screen.getByRole("radio", { name: "Customize" }));
     const field = screen.getByRole("textbox", { name: "Role name" });
     fireEvent.change(field, { target: { value: "  Crew  " } });
-    fireEvent.keyDown(field, { key: "Enter" });
-    fireEvent.blur(field);
-    expect(api.updateRole).toHaveBeenCalledWith("s1", "helpers", { name: "Crew" });
+    expect(api.updateRole).not.toHaveBeenCalled();
+    fireEvent.click(
+      within(screen.getByRole("alertdialog", { name: "Unsaved changes" })).getByRole("button", {
+        name: "Save changes",
+      }),
+    );
+    await waitFor(() =>
+      expect(api.updateRole).toHaveBeenCalledWith("s1", "helpers", { name: "Crew" }),
+    );
   });
 
-  it("takes the role from someone", async () => {
+  it("takes the role from someone in the Members tab", async () => {
     show(space, { kind: "role", id: "mods" });
+    fireEvent.click(screen.getByRole("radio", { name: "Members (1)" }));
     fireEvent.click(screen.getByRole("button", { name: "Take Mods from Ana" }));
     await waitFor(() => expect(api.setMemberRoles).toHaveBeenCalledWith("s1", "ana", []));
   });
 
-  it("shows Everyone's permissions without a name, people or menu", () => {
+  it("shows Everyone's permissions without Customize or Members tabs", () => {
     show(space, { kind: "role", id: "everyone" });
-    expect(screen.queryByRole("textbox", { name: "Role name" })).toBeNull();
-    expect(screen.queryByRole("button", { name: /More for/ })).toBeNull();
+    expect(screen.queryByRole("radio", { name: "Customize" })).toBeNull();
     expect(screen.getByRole("switch", { name: "Administrator" })).toBeTruthy();
   });
 
@@ -298,44 +277,32 @@ describe("roles and access", () => {
       membersBySpace: { s1: [member({ user_id: "me", name: "Me", role_ids: ["helpers"] })] },
     } as never);
     show({ ...space, role: "member", permissions: ["roles.manage"] }, { kind: "role", id: "mods" });
+    fireEvent.click(screen.getByRole("radio", { name: "Customize" }));
     expect((screen.getByRole("textbox", { name: "Role name" }) as HTMLInputElement).disabled).toBe(
       true,
     );
-    expect(screen.queryByRole("button", { name: "More for Mods" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Delete" })).toBeNull();
   });
 
-  it("lets a role see a channel from the role's page", async () => {
-    show();
-    const choice = screen.getByRole("radiogroup", { name: "Helpers sees general" });
-    fireEvent.click(within(choice).getByRole("radio", { name: "Allow" }));
-    await waitFor(() =>
-      expect(api.setChannelOverwrites).toHaveBeenCalledWith("s1", "general", [
-        { role_id: "helpers", allow: ["messages.read"], deny: [] },
-      ]),
-    );
-  });
-
-  it("makes a channel private, keeping the person who did it in", async () => {
-    show(space, { kind: "channel", id: "general" });
-    fireEvent.click(screen.getByRole("switch", { name: "Private" }));
-    await waitFor(() =>
-      expect(api.setChannelOverwrites).toHaveBeenCalledWith("s1", "general", [
-        { role_id: "everyone", allow: [], deny: ["messages.read"] },
-        { user_id: "me", allow: ["messages.read"], deny: [] },
-      ]),
-    );
-  });
-
-  it("sets a permission for one person on a channel", async () => {
+  it("stages channel permission overwrites without a Private toggle and saves on Save changes", async () => {
     channels.list = [
       channel({ overwrites: [{ user_id: "bo", allow: [], deny: ["messages.write"] }] }),
     ];
     show(space, { kind: "channel", id: "general" });
+    expect(screen.queryByRole("switch", { name: "Private" })).toBeNull();
+    fireEvent.click(screen.getByRole("radio", { name: "Bo" }));
     const choice = screen.getByRole("radiogroup", { name: "Send messages for Bo" });
     expect(within(choice).getByRole("radio", { name: "Deny" }).getAttribute("aria-checked")).toBe(
       "true",
     );
     fireEvent.click(within(choice).getByRole("radio", { name: "From roles" }));
+    expect(api.setChannelOverwrites).not.toHaveBeenCalled();
+
+    fireEvent.click(
+      within(screen.getByRole("alertdialog", { name: "Unsaved changes" })).getByRole("button", {
+        name: "Save changes",
+      }),
+    );
     await waitFor(() => expect(api.setChannelOverwrites).toHaveBeenCalledWith("s1", "general", []));
   });
 });

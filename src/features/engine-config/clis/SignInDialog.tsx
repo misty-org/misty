@@ -31,8 +31,7 @@ import {
 import { engineName } from "@/features/engine-config/channels/engines";
 import { listenSignIn, signInAPI, type SignInRequest, type SignInStarted } from "./sign_in_api";
 import { uiPx } from "@misty/ui";
-
-const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error));
+import { errorText } from "@/shared/lib/format";
 
 export function SignInDialog({
   request,

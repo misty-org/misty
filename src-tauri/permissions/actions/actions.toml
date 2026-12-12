@@ -1,0 +1,470 @@
+# Actions: what can be done at all, fixed by Misty at build time.
+# Each set groups the permissions Tauri generates for the commands in permissions/app_commands.in.
+
+[[set]]
+identifier = "action-agent"
+description = "Run and control agents"
+permissions = [
+  "allow-agent-action-confirm",
+  "allow-host-alerts",
+  "allow-host-remote-control-set",
+  "allow-host-remote-control-audit",
+  "allow-host-remote-control-trust",
+  "allow-host-going",
+  "allow-host-lease-hold",
+  "allow-host-lease-release",
+  "allow-host-realtime-connection",
+  "allow-host-realtime-send",
+  "allow-agent-chats-adopt",
+  "allow-agent-chats-delete",
+  "allow-agent-chats-get",
+  "allow-agent-chats-list",
+  "allow-agent-chats-messages-page",
+  "allow-agent-chats-messages-upsert",
+  "allow-agent-chats-put",
+  "allow-agent-chats-recall-forget",
+  "allow-agent-chats-recall-note",
+  "allow-agent-chats-swap",
+  "allow-agent-host-missing",
+  "allow-agent-memory-delete",
+  "allow-agent-memory-list",
+  "allow-agent-recent-folders",
+  "allow-local-agent-channels-spaces",
+  "allow-local-agent-channels-list",
+  "allow-local-agent-thread-messages",
+  "allow-local-agent-channel-forget",
+  "allow-agent-run-cancel",
+  "allow-agent-run-follow",
+  "allow-agent-run-pause",
+  "allow-agent-program-opens",
+  "allow-agent-run-end-proposal",
+  "allow-agent-run-notify",
+  "allow-agent-run-publish",
+  "allow-agent-window-account",
+  "allow-agent-run-receipts",
+  "allow-agent-run-start",
+  "allow-agent-run-timeline",
+  "allow-agent-run-steps",
+  "allow-agent-run-latest-steps",
+  "allow-agent-run-step-picture",
+  "allow-agent-browser-log",
+  "allow-agent-browser-log-record",
+  "allow-agent-browser-log-picture",
+  "allow-agent-tool-finish",
+  "allow-agent-tool-host-ready",
+  "allow-apps-grants-list",
+  "allow-apps-grants-revoke",
+  "allow-apps-request-decide",
+  "allow-apps-request-get",
+  "allow-apps-request-show",
+  "allow-apps-tool-connected",
+  "allow-apps-tool-execute",
+  "allow-apps-tool-schemas",
+  "allow-apps-tool-search",
+  "allow-apps-view-call",
+  "allow-apps-view-open",
+  "allow-apps-view-read",
+  "allow-direct-apps-icon",
+  "allow-direct-apps-connect",
+  "allow-direct-apps-disconnect",
+  "allow-direct-apps-list",
+  "allow-agent-workspace-acquire",
+  "allow-agent-workspace-bind-scope",
+  "allow-agent-workspace-release",
+  "allow-agents-device-snapshot",
+  "allow-agents-adopt-folder-changes",
+  "allow-agents-allow-folder-changes",
+  "allow-agents-forget-folder",
+  "allow-agents-stop-folder-changes",
+  "allow-agents-forget-workspace",
+  "allow-agents-list-scoped-files",
+  "allow-agents-prepare-scoped-document",
+  "allow-agents-share-folder",
+]
+
+[[set]]
+identifier = "action-api-cache"
+description = "Read and clear the encrypted copy of account data"
+permissions = [
+  "allow-api-cache-clear",
+  "allow-api-cache-delete-prefix",
+  "allow-api-cache-get",
+  "allow-api-cache-put",
+]
+
+[[set]]
+identifier = "action-app"
+description = "The app's own basics: its window, system info and links"
+permissions = [
+  "allow-app-self-update-check",
+  "allow-app-self-update-download",
+  "allow-app-self-update-install",
+  "allow-app-self-update-state",
+  "allow-app-quit-confirmed",
+  "allow-app-relaunch",
+  "allow-app-reveal-crash-log",
+  "allow-app-set-badge",
+  "allow-app-set-tray-hidden",
+  "allow-app-snapshot",
+  "allow-check-system",
+  "allow-enable-modern-window-style",
+  "allow-link-preview-fetch",
+  "allow-power-keep-awake",
+  "allow-reveal-main-window",
+  "allow-save-authenticated-user",
+  "allow-server-configured-url",
+  "allow-set-traffic-lights-visible",
+  "allow-set-window-surface",
+  "allow-sign-out-misty",
+  "allow-system-memory-pressure",
+  "allow-window-set-maximize-button",
+  "allow-window-show-snap-layouts",
+  "allow-window-zoom-toggle",
+]
+
+[[set]]
+identifier = "action-auth"
+description = "Sign in and account requests"
+permissions = [
+  "allow-auth-http-cancel",
+  "allow-auth-http-read",
+  "allow-auth-http-start",
+  "allow-auth-host-proof",
+  "allow-auth-room-ticket",
+  "allow-auth-session-capture",
+  "allow-auth-session-forget",
+  "allow-vault-retrieve",
+  "allow-vault-store",
+  "allow-vault-remove",
+  "allow-auth-session-restore",
+]
+
+[[set]]
+identifier = "action-browser"
+description = "Browse: agents' tabs, pages and downloads"
+permissions = [
+  "allow-browser-agent-execute",
+  "allow-browser-agent-execute-bounded",
+  "allow-browser-agent-execution-cancel",
+  "allow-browser-agent-grant-register",
+  "allow-browser-agent-grant-revoke",
+  "allow-browser-agent-set-locked",
+  "allow-browser-agent-tone-text",
+  "allow-browser-clear-website-data",
+  "allow-browser-context-menu-select",
+  "allow-browser-runtime-for-scope",
+  "allow-browser-shortcuts-update",
+  "allow-browser-site-icon",
+  "allow-browser-webview-await-load",
+  "allow-browser-webview-back",
+  "allow-browser-webview-close",
+  "allow-browser-webview-create",
+  "allow-browser-webview-forward",
+  "allow-browser-webview-held",
+  "allow-browser-webview-hide",
+  "allow-browser-webview-navigate",
+  "allow-browser-webview-picture",
+  "allow-browser-webview-reconcile",
+  "allow-browser-webview-reload",
+  "allow-browser-webview-sleep",
+  "allow-browser-webview-stop",
+  "allow-page-media-act",
+  "allow-page-media-set-muted",
+  "allow-browser-webviews-close-except",
+  "allow-browser-webviews-set-notice-rects",
+  "allow-browser-webviews-set-overlay-active",
+  "allow-browser-webviews-set-pointer-tracking",
+]
+
+[[set]]
+identifier = "action-browser-recovery"
+description = "Restore browsing after a crash"
+permissions = [
+  "allow-browser-recovery-forget",
+  "allow-browser-recovery-open",
+  "allow-browser-recovery-read",
+  "allow-browser-recovery-write",
+]
+
+[[set]]
+identifier = "action-tray"
+description = "The tray and menu bar"
+permissions = [
+  "allow-tray-agents",
+  "allow-tray-update",
+]
+
+[[set]]
+identifier = "action-devices"
+description = "This computer's device identity and signed jobs"
+permissions = [
+  "allow-device-read-shared-file",
+  "allow-device-shell-cancel",
+  "allow-device-shell-job",
+  "allow-device-sign-run-grants",
+  "allow-device-verify-job",
+]
+
+[[set]]
+identifier = "action-misty-screen"
+description = "The agent's view of the screen"
+permissions = [
+  "allow-misty-capture-region",
+  "allow-dropped-file-read",
+]
+
+[[set]]
+identifier = "action-profile"
+description = "Browser profiles"
+permissions = [
+  "allow-profile-window-close",
+  "allow-profile-window-info",
+  "allow-profile-window-is-host",
+  "allow-profile-window-link-target",
+  "allow-profile-window-new",
+  "allow-profile-window-set-space",
+  "allow-profile-window-take-orphans",
+]
+
+[[set]]
+identifier = "action-profile-tabs"
+description = "A profile's synced tabs"
+permissions = [
+  "allow-profile-tabs-publish",
+  "allow-profile-tabs-sync",
+]
+
+[[set]]
+identifier = "action-sandbox"
+description = "See and change what Misty is allowed to reach"
+permissions = [
+  "allow-sandbox-permission-set",
+  "allow-sandbox-permissions-list",
+]
+
+[[set]]
+identifier = "action-settings"
+description = "Device settings"
+permissions = [
+  "allow-settings-apply-launch-on-login",
+  "allow-settings-launch-on-login-snapshot",
+  "allow-settings-save",
+  "allow-settings-session-commit",
+  "allow-settings-session-state",
+  "allow-settings-snapshot",
+]
+
+[[set]]
+identifier = "action-shortcuts"
+description = "Keyboard shortcuts"
+permissions = [
+  "allow-shortcuts-replace",
+  "allow-shortcuts-snapshot",
+]
+
+[[set]]
+identifier = "action-voice"
+description = "A call's shared screen audio"
+permissions = [
+  "allow-voice-share-audio-start",
+  "allow-voice-share-audio-stop",
+]
+
+[[set]]
+identifier = "action-workspace"
+description = "Agent engines, a Space's linked project folders, and the files, changes and terminal panels beside a chat"
+permissions = [
+  "allow-chat-folder",
+  "allow-chat-folder-show",
+  "allow-chat-output-upload",
+  "allow-chat-outputs",
+  "allow-chat-media-load",
+  "allow-chat-media-save",
+  "allow-chat-message-notify",
+  "allow-chat-folder-forget",
+  "allow-thread-turn-artifacts",
+  "allow-chat-change-revert",
+  "allow-chat-changes",
+  "allow-engine-models",
+  "allow-engine-catalog",
+  "allow-engines-list",
+  "allow-engine-answer-question",
+  "allow-engine-answer-approval",
+  "allow-engine-steer",
+  "allow-engine-force-stop",
+  "allow-engine-stop-unresponsive",
+  "allow-engine-always-grants",
+  "allow-engine-always-grant-remove",
+  "allow-engine-plan-respond",
+  "allow-engine-settings-get",
+  "allow-engine-settings-set",
+  "allow-engine-chat-clear",
+  "allow-engine-context-usage",
+  "allow-engine-chat-session",
+  "allow-engine-chat-adopt",
+  "allow-project-create-dir",
+  "allow-project-create-file",
+  "allow-server-device",
+  "allow-project-wake-claim",
+  "allow-project-artifacts-list",
+  "allow-project-artifact-get",
+  "allow-project-artifact-open",
+  "allow-project-artifact-content",
+  "allow-project-artifact-create",
+  "allow-project-artifact-save-version",
+  "allow-project-artifact-rename",
+  "allow-canvas-import-diagram",
+  "allow-canvas-export-diagram",
+  "allow-canvas-export-docx",
+  "allow-canvas-server-import",
+  "allow-canvas-server-icon-upload",
+  "allow-canvas-server-icon-change",
+  "allow-canvas-server-board-export",
+  "allow-canvas-history-diff",
+  "allow-canvas-history-restore",
+  "allow-canvas-links-index",
+  "allow-docs-open",
+  "allow-docs-close",
+  "allow-docs-snapshot",
+  "allow-docs-render-page",
+  "allow-docs-action",
+  "allow-docs-undo",
+  "allow-docs-redo",
+  "allow-docs-export",
+  "allow-sheets-open",
+  "allow-sheets-close",
+  "allow-sheets-snapshot",
+  "allow-sheets-action",
+  "allow-sheets-undo",
+  "allow-sheets-redo",
+  "allow-sheets-export",
+  "allow-slides-open",
+  "allow-slides-close",
+  "allow-slides-snapshot",
+  "allow-slides-render-slide",
+  "allow-slides-action",
+  "allow-slides-undo",
+  "allow-slides-redo",
+  "allow-slides-export",
+  "allow-thread-folder-pull",
+  "allow-thread-folder-push",
+  "allow-thread-folder-status",
+  "allow-thread-folder-versions",
+  "allow-thread-folder-restore",
+  "allow-project-rename",
+  "allow-project-trash",
+  "allow-project-duplicate",
+  "allow-project-paste",
+  "allow-project-paste-clipboard",
+  "allow-project-clipboard-change-count",
+  "allow-project-clipboard-snapshot",
+  "allow-project-clipboard-set-files",
+  "allow-project-search-text",
+  "allow-project-file-index",
+  "allow-project-html-preview-open",
+  "allow-project-terminal-host-info",
+  "allow-project-open-in",
+  "allow-project-open-custom",
+  "allow-project-program-icon",
+  "allow-project-reveal",
+  "allow-project-open-in-browser",
+  "allow-project-list-dir",
+  "allow-project-find-files",
+  "allow-project-read-bytes",
+  "allow-project-read-file",
+  "allow-project-reveal-path",
+  "allow-project-terminal-close",
+  "allow-project-terminal-list",
+  "allow-project-terminal-open",
+  "allow-project-terminal-resize",
+  "allow-project-terminal-write",
+  "allow-host-git-info",
+  "allow-host-worktree-add",
+  "allow-host-worktree-list",
+  "allow-host-worktree-remove",
+  "allow-repository-requirements",
+  "allow-repository-clones",
+  "allow-repository-pick-clone",
+  "allow-repository-clone",
+  "allow-repository-forget-clone",
+  "allow-repository-thread-worktree",
+  "allow-project-write-file",
+  "allow-space-app-tools-standby",
+  "allow-space-app-tools-withdraw",
+  "allow-space-apps-describe",
+  "allow-space-app-agent-files",
+  "allow-space-folder-grant",
+  "allow-space-folder-grant-scope",
+  "allow-thread-folder",
+]
+
+[[set]]
+identifier = "action-engine-config"
+description = "Settings for the agent engines themselves: their MCP servers, skills, plugin marketplaces, prompts, usage and plan limits, installing and updating the CLIs, provider channels, each engine's environment variables, and the network proxy"
+permissions = [
+  "allow-engine-channels-delete",
+  "allow-engine-channels-list",
+  "allow-engine-channels-models",
+  "allow-engine-channels-official-paths",
+  "allow-engine-channels-official-read",
+  "allow-engine-channels-official-write",
+  "allow-engine-channels-reorder",
+  "allow-engine-channels-set-current",
+  "allow-engine-channels-set-enabled",
+  "allow-engine-channels-upsert",
+  "allow-engine-cli-sign-in",
+  "allow-engine-cli-sign-in-close",
+  "allow-engine-cli-sign-in-code",
+  "allow-engine-cli-sign-in-resize",
+  "allow-engine-cli-sign-in-write",
+  "allow-engine-cli-signed-in",
+  "allow-engine-cli-status",
+  "allow-engine-mcp-add",
+  "allow-engine-mcp-inventory",
+  "allow-engine-native-connectors",
+  "allow-engine-mcp-probe",
+  "allow-engine-mcp-probe-plan",
+  "allow-engine-mcp-remove",
+  "allow-engine-mcp-reveal",
+  "allow-engine-mcp-set-enabled",
+  "allow-engine-chat-export",
+  "allow-engine-prompts-create",
+  "allow-engine-prompts-delete",
+  "allow-engine-prompts-list",
+  "allow-engine-prompts-move",
+  "allow-engine-prompts-reveal",
+  "allow-engine-prompts-update",
+  "allow-engine-proxy-get",
+  "allow-engine-proxy-set",
+  "allow-engine-usage-limits",
+]
+
+[[set]]
+identifier = "action-agent-extras"
+description = "Screen control for outside engines"
+permissions = [
+  "allow-computer-use-open-permission-settings",
+  "allow-computer-use-permission-status",
+  "allow-computer-use-stop",
+]
+
+[[set]]
+identifier = "action-files"
+description = "Files lent to agents and the person's own picks: lending a folder, its versions and undoing an agent's change, picking a file, and turning off agents' deleting"
+permissions = [
+  "allow-files-agent-delete-allow",
+  "allow-files-agent-delete-status",
+  "allow-files-agent-delete-stop",
+  "allow-files-agent-changes",
+  "allow-files-agent-change-undo",
+  "allow-agent-file-grant-create",
+  "allow-agent-file-grant-revoke",
+  "allow-agent-file-grants-list",
+  "allow-files-pick",
+  "allow-files-pick-read",
+  "allow-files-read-bytes",
+  "allow-files-set-versions-limit",
+  "allow-files-version-copy",
+  "allow-files-version-restore",
+  "allow-files-versions",
+]

@@ -1,5 +1,6 @@
 import { spacesAPI } from "@/features/spaces/api/api";
 import { errorText } from "@/shared/lib/format";
+import { isJoinPending } from "@/features/spaces/settings/space_security";
 import type { SpacesStore } from "./spaces_store_types";
 type SpacesSet = (
   partial: Partial<SpacesStore> | ((state: SpacesStore) => Partial<SpacesStore>),
@@ -61,8 +62,9 @@ export function createSpaceLifecycleActions(
     respondInvite: async (inviteId, accept) => {
       set({ error: null });
       try {
-        await spacesAPI.respondInvite(inviteId, accept);
+        const answer: unknown = await spacesAPI.respondInvite(inviteId, accept);
         await get().load({ force: true });
+        return !accept ? "declined" : isJoinPending(answer) ? "pending" : "joined";
       } catch (error) {
         set({ error: errorText(error) });
         throw error;

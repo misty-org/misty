@@ -12,4 +12,11 @@ export const chatToolInfo: Record<ChatTool, { name: string; icon: LucideIcon; co
   tasks: { name: "Background tasks", icon: chatToolIcons.tasks, command: "chat.background_tasks" },
 };
 
-export const paneOrder: ChatPane[] = ["changes", "browser", "files", "terminal", "sideChat", "tasks"];
+export const paneOrder: ChatPane[] = [
+  "changes",
+  "browser",
+  "files",
+  "terminal",
+  "sideChat",
+  "tasks",
+];

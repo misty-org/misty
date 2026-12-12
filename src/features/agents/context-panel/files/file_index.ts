@@ -11,7 +11,6 @@ export interface IndexEntry {
   nameStart: number;
 }
 
-export const SEARCH_RESULT_LIMIT = 50;
 const FRESH_FOR_MS = 60_000;
 
 function buildEntries(raw: FileIndexEntry[]): IndexEntry[] {

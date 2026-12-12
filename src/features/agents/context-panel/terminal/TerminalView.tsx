@@ -150,11 +150,14 @@ export const TerminalView = memo(function TerminalView({
 
       const backlog = terminalBacklog(id);
       if (backlog) term.write(backlog);
-      setTerminalWriter(id, (data) => term.write(data));
+      setTerminalWriter(id, (data, reset) => {
+        if (reset) term.reset();
+        term.write(data);
+      });
 
       const openSession = () =>
         terminalAPI
-          .open(id, cwd, term.cols, term.rows)
+          .open(id, cwd, term.cols, term.rows, !backlog)
           .then(() => {
             if (disposed) return;
             markTerminalOpened(id);

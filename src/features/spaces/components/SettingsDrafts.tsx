@@ -8,16 +8,37 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { SaveChangesBar } from "@/features/settings/components/SettingsSaveBar";
+import { SaveChangesBar } from "@/features/settings";
 
-type Draft = { save(): Promise<unknown>; discard(): void };
+export type SettingsDraft = { save(): Promise<unknown>; discard(): void };
 
 type Drafts = {
-  set(id: string, draft: Draft | null): void;
+  set(id: string, draft: SettingsDraft | null): void;
   saveAll(): Promise<unknown>;
 };
 
 const DraftsContext = createContext<Drafts | null>(null);
+
+export function useSettingsDraftEntry(id: string, draft: SettingsDraft | null) {
+  const drafts = useContext(DraftsContext);
+  const latest = useRef(draft);
+  latest.current = draft;
+  const active = Boolean(draft);
+
+  useEffect(() => {
+    if (!drafts) return;
+    if (!active) {
+      drafts.set(id, null);
+      return;
+    }
+    drafts.set(id, {
+      save: () => latest.current?.save() ?? Promise.resolve(),
+      discard: () => latest.current?.discard(),
+    });
+  }, [drafts, id, active]);
+
+  useEffect(() => () => drafts?.set(id, null), [drafts, id]);
+}
 
 export function useSettingsDraft(options: {
   id: string;
@@ -54,13 +75,13 @@ export function useSettingsDraft(options: {
 }
 
 export function useSettingsDraftsHost(onClose: () => void) {
-  const [drafts, setDrafts] = useState<Record<string, Draft>>({});
+  const [drafts, setDrafts] = useState<Record<string, SettingsDraft>>({});
   const [attention, setAttention] = useState(0);
   const dirty = Object.keys(drafts).length > 0;
   const current = useRef(drafts);
   current.current = drafts;
 
-  const set = useCallback((id: string, draft: Draft | null) => {
+  const set = useCallback((id: string, draft: SettingsDraft | null) => {
     setDrafts((all) => {
       if (!draft) {
         if (!(id in all)) return all;
@@ -74,14 +95,16 @@ export function useSettingsDraftsHost(onClose: () => void) {
     () => Promise.all(Object.values(current.current).map((draft) => draft.save())),
     [],
   );
+  const guard = useCallback((action: () => void) => {
+    if (Object.keys(current.current).length > 0) setAttention(Date.now());
+    else action();
+  }, []);
   const context = useMemo(() => ({ set, saveAll }), [set, saveAll]);
 
   return {
     dirty,
-    close: () => {
-      if (dirty) setAttention(Date.now());
-      else onClose();
-    },
+    guard,
+    close: () => guard(onClose),
     provide: (children: ReactNode) => (
       <DraftsContext.Provider value={context}>{children}</DraftsContext.Provider>
     ),

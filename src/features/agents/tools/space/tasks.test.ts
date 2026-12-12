@@ -216,9 +216,7 @@ describe("task.get", () => {
       { by: { agent_id: "ag1" }, text: "Started", at: "a" },
       { by: { user_id: "u1" }, text: "Thanks", at: "b" },
     ]);
-    expect(result.activity).toEqual([
-      { kind: "status", by: { user_id: "u2" }, data: {}, at: "c" },
-    ]);
+    expect(result.activity).toEqual([{ kind: "status", by: { user_id: "u2" }, data: {}, at: "c" }]);
     expect(result.time_logged_minutes).toBe(30);
     expect(result.subtasks).toHaveLength(1);
   });

@@ -13,7 +13,7 @@ import {
   dayString,
   notify,
 } from "@misty/ui";
-import { useProjectStarts } from "@/features/agents";
+import { useProjectStartsSafe } from "@/features/spaces/overview/section_ports";
 import { useSpaceCan } from "@/features/spaces/roles/use_space_roles";
 import { ProjectStarters } from "./ProjectStarters";
 import { TaskBoardView } from "./TaskBoardView";
@@ -36,14 +36,14 @@ function ProjectEmpty({
   onAddDates,
   onGettingStarted,
 }: {
-  kind: "tasks" | "schedule" | "backlog";
+  kind: "tasks" | "schedule";
   spaceId: string;
   projectId: string;
   onNewTask(): void;
   onAddDates(): void;
   onGettingStarted(): Promise<unknown>;
 }) {
-  const starts = useProjectStarts(spaceId, projectId);
+  const starts = useProjectStartsSafe(spaceId, projectId);
   const [adding, setAdding] = useState(false);
   const addStarted = () => {
     setAdding(true);
@@ -55,22 +55,7 @@ function ProjectEmpty({
   };
   return (
     <>
-      {kind === "backlog" ? (
-        <EmptyState
-          title="Nothing planned yet"
-          starters={[
-            { label: "New task", icon: Plus, onClick: onNewTask },
-            {
-              label: "Ask an agent to plan what's next",
-              icon: spaceIcons.chat,
-              onClick: () =>
-                starts.ask(
-                  "Look through this project and add what could come later to its backlog, as tasks with the backlog status.",
-                ),
-            },
-          ]}
-        />
-      ) : kind === "tasks" ? (
+      {kind === "tasks" ? (
         <EmptyState
           title="No open tasks"
           starters={[
@@ -112,10 +97,12 @@ function ProjectEmpty({
 function StartedRow({
   projectId,
   tasks,
+  compact,
   onOpen,
 }: {
   projectId: string;
   tasks: SpaceTask[];
+  compact?: boolean;
   onOpen(taskId: string): void;
 }) {
   const started = gettingStarted.useEntry(projectId);
@@ -124,6 +111,7 @@ function StartedRow({
   return (
     <div className="px-4 pt-4">
       <GetStarted
+        compact={compact}
         steps={gettingStartedCards.map((card, index) => {
           const id = started.tasks[index];
           return {
@@ -173,7 +161,6 @@ export function TasksBody({
     projects,
     project,
     layout,
-    backlog,
     openTasks,
     allKnown,
     findTask,
@@ -184,7 +171,7 @@ export function TasksBody({
     display,
   } = s;
   const mayCreate = useSpaceCan(spaceId, "projects.create");
-  const { boardColumns, listGroups, ordered, scheduled, backlogEmpty } = g;
+  const { boardColumns, listGroups, ordered, scheduled } = g;
   const { quietChange, open, openById, press, move, reschedule, fieldsOf, chips } = a;
   if ((data.tasksError && !data.tasksReady) || (data.projectsError && !data.projectsReady))
     return (
@@ -209,18 +196,6 @@ export function TasksBody({
         }
       />
     );
-  if (backlog && backlogEmpty === "waiting") return <PaneLoading label="Loading the backlog" />;
-  if (backlog && backlogEmpty === "empty" && scope.kind === "project")
-    return (
-      <ProjectEmpty
-        kind="backlog"
-        spaceId={spaceId}
-        projectId={scope.id}
-        onNewTask={() => startTask("backlog")}
-        onAddDates={() => startTask("backlog")}
-        onGettingStarted={() => Promise.resolve()}
-      />
-    );
   if (
     layout === "list" &&
     !listGroups.some((group) => group.loaded === false || group.tasks.length) &&
@@ -232,8 +207,13 @@ export function TasksBody({
       ? addGettingStarted(spaceId, scope.id, { labels: data.labels, assignee: me || undefined })
       : Promise.resolve();
   const started =
-    scope.kind === "project" && !backlog ? (
-      <StartedRow projectId={scope.id} tasks={data.tasks} onOpen={openById} />
+    scope.kind === "project" ? (
+      <StartedRow
+        projectId={scope.id}
+        tasks={data.tasks}
+        compact={Boolean(openId)}
+        onOpen={openById}
+      />
     ) : null;
   if (layout === "board")
     return (
@@ -304,6 +284,7 @@ export function TasksBody({
             ...(task.due_on ? { due_on: shift(task.due_on) } : {}),
           });
         }}
+        onAddDay={(day) => startTask(undefined, undefined, undefined, day)}
       />
     ) : (
       <TaskTimeline
@@ -326,7 +307,6 @@ export function TasksBody({
     !openTasks.length &&
     !filterCount(filter) &&
     !query &&
-    !backlog &&
     scope.kind === "project"
   )
     return (
@@ -339,7 +319,7 @@ export function TasksBody({
         onGettingStarted={startGettingStarted}
       />
     );
-  if (!ordered.length && !openTasks.length && !filterCount(filter) && !query && !backlog)
+  if (!ordered.length && !openTasks.length && !filterCount(filter) && !query)
     return (
       <EmptyState
         title={scope.kind === "mine" ? "Nothing on your plate" : "No open tasks"}

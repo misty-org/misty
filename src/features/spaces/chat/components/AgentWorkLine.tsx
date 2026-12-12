@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { ChannelMessage, TurnStatus } from "@misty/ui";
+import { mentionRunAsks, type MentionRunAsks } from "@/features/spaces/chat/chat_agent_ports";
 import { doingLabel } from "@/features/spaces/list/member_agents";
 import type { AgentInChannel } from "@/features/spaces/chat/hooks/use_agents_in_channel";
 import { ChatAgentAvatar } from "./ChatAvatar";
@@ -17,13 +18,33 @@ function listed(names: string[]) {
   return `${names.slice(0, 2).join(", ")} and ${names.length - 2} more`;
 }
 
-export function AgentWorkLine({ entry }: { entry: AgentInChannel }) {
+const noRuns: readonly string[] = [];
+const noAsks: MentionRunAsks = { count: 0, cards: null };
+const useNoAsks = (_runIds: readonly string[]) => noAsks;
+
+export function AgentWorkLine({
+  entry,
+  runIds = noRuns,
+  onlyWhenAsked = false,
+}: {
+  entry: AgentInChannel;
+  runIds?: readonly string[];
+  onlyWhenAsked?: boolean;
+}) {
   const [since] = useState(() => new Date());
+  const useAsks = mentionRunAsks.maybe() ?? useNoAsks;
+  const asks = useAsks(runIds);
   const { status } = entry;
-  const waiting = status.state === "needs-you";
+  if (onlyWhenAsked && !asks.count) return null;
+  const waiting = asks.count > 0 || status.state === "needs-you";
   const files = (status.files ?? []).map(fileName);
-  const phrase =
-    !waiting && files.length ? `Changing ${listed(files)}` : doingLabel(status.doing, status.state);
+  const phrase = asks.count
+    ? "Waiting for you"
+    : !waiting && asks.phrase
+      ? asks.phrase
+      : !waiting && files.length
+        ? `Changing ${listed(files)}`
+        : doingLabel(status.doing, status.state);
   return (
     <ChannelMessage
       name={entry.name}
@@ -32,6 +53,7 @@ export function AgentWorkLine({ entry }: { entry: AgentInChannel }) {
       timeFull={fullDateTime.format(since)}
       dateTime={since.toISOString()}
     >
+      {asks.cards}
       <TurnStatus phrase={phrase} waiting={waiting} />
     </ChannelMessage>
   );

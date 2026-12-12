@@ -21,7 +21,7 @@ import {
 } from "@/features/app-windows/tabs/workspace_views";
 import { createDefaultWorkspaceView } from "@/features/app-windows/tabs/workspace_default_view";
 import { currentWindowId, useProfileWindowStore } from "./profile_window";
-import type { DockingLayout } from "@/app/shell/docking_layout";
+import type { DockingLayout } from "@/shell/docking_layout";
 
 export interface WorkspaceWindowsState {
   activeWindowId: string;

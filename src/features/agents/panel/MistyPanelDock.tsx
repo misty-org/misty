@@ -64,13 +64,7 @@ function useEdgeDrag(reason: string) {
   return { dragging, start };
 }
 
-export function MistyPanelDock({
-  views,
-  chat,
-}: {
-  views: MistyPanelView[];
-  chat?: ReactNode;
-}) {
+export function MistyPanelDock({ views, chat }: { views: MistyPanelView[]; chat?: ReactNode }) {
   const open = views.length > 0;
   const column = useMistyPanelStore((s) => s.width);
   const [shown, setShown] = useState(views);

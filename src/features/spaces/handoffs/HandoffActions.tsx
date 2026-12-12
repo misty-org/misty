@@ -1,5 +1,6 @@
 import { useEffect } from "react";
-import { agentAccountId, draftRequestForAgent, usePersonalAgentsStore } from "@/features/agents";
+import { agentAccountId, usePersonalAgentsStore } from "@/features/agents";
+import { agentRequests } from "@/features/spaces/chat/chat_agent_ports";
 import {
   Button,
   DropdownMenu,
@@ -27,14 +28,16 @@ export function HandoffActions(props: {
   const asked = enabled.find((agent) => agent.id === props.agentId);
   const mine = asked ? [asked, ...enabled.filter((agent) => agent !== asked)] : enabled;
   const done = () => markHandoffHandled(props.me, props.spaceId, props.handoffId);
+  const draft = agentRequests.maybe();
   const give = (agentId: string) => {
-    const problem = draftRequestForAgent(agentId, props.text);
+    if (!draft) return;
+    const problem = draft(agentId, props.text);
     if (problem) props.onError(problem);
     else done();
   };
   return (
     <div className="flex min-w-0 items-center gap-2">
-      {mine.length > 1 ? (
+      {!draft ? null : mine.length > 1 ? (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button type="button" variant="secondary">

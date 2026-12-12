@@ -1,6 +1,7 @@
 import type * as SpacesAPIModule from "@/features/spaces/api/api";
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { configureAPISession } from "@/api/client/session";
 import type { SpaceEvent, SpaceMessage } from "@/features/spaces/api/dto/entities";
 import { spacesResyncEvent } from "@/features/spaces/list/spaces_resync";
 import { useSpaceThread } from "./use_space_thread";
@@ -55,9 +56,17 @@ const baseOptions = {
 };
 
 let focused = true;
+let session = 0;
 
 beforeEach(() => {
   focused = true;
+  session += 1;
+  const generation = session;
+  configureAPISession({
+    isTransitioning: () => false,
+    readGeneration: () => generation,
+    readToken: async () => "",
+  });
   vi.spyOn(document, "hasFocus").mockImplementation(() => focused);
   Object.values(api).forEach((mock) => mock.mockReset());
   api.markThreadRead.mockResolvedValue(undefined);

@@ -19,11 +19,13 @@ Parts of Misty are adapted from other open-source projects. Each adapted file na
 a header, and the notices below are preserved as their licenses require.
 
 desktop-cc-gui (https://github.com/zhukunpenglinyutong/desktop-cc-gui)
-  Adapted in src-tauri/features/engines and src-tauri/features/project: the agent engine adapters
+  Adapted in src-tauri/src/engines, src-tauri/crates/engine/src/acp,
+  src-tauri/crates/engine/src/codex and
+  src-tauri/src/project: the agent engine adapters
   (Claude Code, Codex, and the Agent Client Protocol engines Antigravity and Grok, with the drivers
   they run on), program discovery, and the files, Git-ignore,
-  terminal, open-in-app, HTML preview and clipboard backends (src-tauri/features/project)
-  and window state (src-tauri/features/browser/app_windows). The panels beside a chat follow its
+  terminal, open-in-app, HTML preview and clipboard backends (src-tauri/src/project)
+  and window state (src-tauri/src/browser/app_windows). The panels beside a chat follow its
   file tree, editor, find and replace, Markdown and HTML preview, changes panel, terminal,
   open-in and launch-script features and its workspace grouping
   (src/features/agents/context-panel, src/features/agents/engines/enginesApi.ts). The chat composer's `@` file, `/` command, `$` skill and `!` prompt menus and its
@@ -34,16 +36,15 @@ desktop-cc-gui (https://github.com/zhukunpenglinyutong/desktop-cc-gui)
   chat, file links, directory grant card, prompt history and command palette
   (src/features/agents/runs/markdown, src/features/agents/progress/payload,
   src/features/agents/conversations, src/features/commands,
-  src-tauri/features/engines/folder_grant.rs). Engine management is adapted in
-  src-tauri/features/engine_config and src/features/engine-config: the engines' own MCP servers,
+  src-tauri/src/engines/folder_grant.rs). Engine management is adapted in
+  src-tauri/src/config and src/features/engine-config: the engines' own MCP servers,
   the prompt library, plan limits, CLI install and update,
   provider channels, the network proxy, fonts and the performance panel.
   The notes shown after an update follow its upgrade announcement (src/features/updater).
   The safety scan on what an engine wrote into Misty's memory, since removed, followed its memory
   scan.
-  Also adapted: the persona catalog and the composer's `#` menu (src-tauri/features/agent_catalog,
-  src/features/agents/personas), computer use for outside engines and its virtual cursor
-  (src-tauri/features/computer_use, src/features/computer-use, src/app/computer-cursor.html).
+  Also adapted: computer use for outside engines and its virtual cursor
+  (src-tauri/src/computer_use, src/features/computer-use, index.html).
 
   MIT License
 
@@ -76,7 +77,7 @@ lobe-icons (https://github.com/lobehub/lobe-icons)
   Copyright (c) 2023 LobeHub
 
 TokenTracker (https://github.com/xiufengsun/TokenTracker)
-  The plan limit readers in src-tauri/features/engine_config/usage_limits follow it, by way
+  The plan limit readers in src-tauri/src/config/usage_limits follow it, by way
   of desktop-cc-gui.
 
   MIT License
@@ -97,36 +98,9 @@ TokenTracker (https://github.com/xiufengsun/TokenTracker)
   NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM,
   DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
   OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
-agency-agents (https://github.com/msitarzewski/agency-agents)
-  The persona catalog bundled in src-tauri/resources/agent-catalogs/agency-agents (prompts and
-  their metadata, at revision 459dce837db3bdfdc4763d3fefd1fd854e73c8f1), as desktop-cc-gui
-  packages it.
-
-  MIT License
-
-  Copyright (c) 2025 AgentLand Contributors
-
-  Permission is hereby granted, free of charge, to any person obtaining a copy
-  of this software and associated documentation files (the "Software"), to deal
-  in the Software without restriction, including without limitation the rights
-  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-  copies of the Software, and to permit persons to whom the Software is
-  furnished to do so, subject to the following conditions:
-
-  The above copyright notice and this permission notice shall be included in all
-  copies or substantial portions of the Software.
-
-  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-  SOFTWARE.
-
 Engram (https://github.com/Gentleman-Programming/engram)
   Misty's memory, since removed, was a port of its store. Migration 33 in
-  src-tauri/features/database/store.rs still creates its tables (sessions, observations, versions,
+  src-tauri/crates/storage/store.rs still creates its tables (sessions, observations, versions,
   relations, prompts and their FTS5 indexes), which migration 35 drops.
 
   MIT License
@@ -153,7 +127,7 @@ Engram (https://github.com/Gentleman-Programming/engram)
 
 MemPalace (https://github.com/MemPalace/mempalace)
   Misty's memory, since removed, followed its palace. Migration 33 in
-  src-tauri/features/database/store.rs still creates its drawer, closet and hallway tables, which
+  src-tauri/crates/storage/store.rs still creates its drawer, closet and hallway tables, which
   migration 35 drops.
 
   MIT License
@@ -208,14 +182,14 @@ OpenChamber (https://github.com/openchamber/openchamber)
 
 Codex (https://github.com/openai/codex)
   The prompt Codex's `/init` command sends (codex-rs/tui/prompt_for_init_command.md, release
-  rust-v0.147.0) is reproduced in src-tauri/features/engines/codex_app.rs, so `/init` in Misty
+  rust-v0.147.0) is reproduced in src-tauri/src/engines/codex_app.rs, so `/init` in Misty
   asks Codex for exactly what its own terminal app does.
 
   Licensed under the Apache License, Version 2.0 (https://www.apache.org/licenses/LICENSE-2.0).
   Copyright 2025 OpenAI.
 
 Kura (https://github.com/kannachi323/kura)
-  Parts of the file layer agents work through (src-tauri/features/files) are adapted from Kura's
+  Parts of the file layer agents work through (src-tauri/src/files) are adapted from Kura's
   file manager: its folder listing, Trash with Put Back, Finder tags, archives, and the names a
   copy keeps beside a file it would replace.
 
@@ -343,11 +317,11 @@ Twemoji (https://github.com/jdecked/twemoji)
 
 Spacedrive (https://github.com/spacedriveapp/spacedrive)
   Misty's agentic file layer follows Spacedrive's architecture, and parts of it are adapted from
-  Spacedrive's Apache-2.0 releases: the file operation registry (src-tauri/features/file_ops), the
-  results of a copy or a move (src-tauri/features/files/transfer.rs), folder grants for agents with
-  their checks, protected names and audit (src-tauri/features/agents/file_grants.rs,
-  src-tauri/features/files/agent_authorize.rs), and the agent file tools with safe writes:
-  preconditions, keep-both names and staging (src-tauri/features/files/agent_tools_more.rs). Each
+  Spacedrive's Apache-2.0 releases: the file operation registry (src-tauri/crates/files), the
+  results of a copy or a move (src-tauri/src/files/transfer.rs), folder grants for agents with
+  their checks, protected names and audit (src-tauri/src/agents/file_grants.rs,
+  src-tauri/src/files/agent_authorize.rs), and the agent file tools with safe writes:
+  preconditions, keep-both names and staging (src-tauri/src/files/agent_tools_more.rs). Each
   adapted file names Spacedrive in its header. Spacedrive releases before 2026-03-24 were AGPL-3.0;
   Misty adapts only its later Apache-2.0 code.
 
@@ -362,3 +336,122 @@ Spacedrive (https://github.com/spacedriveapp/spacedrive)
   License is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either
   express or implied. See the License for the specific language governing permissions and
   limitations under the License.
+
+Herdr (https://github.com/herdrdev/herdr)
+  Misty's agents host (src-tauri/crates/host, src-tauri/crates/protocol) is based on Herdr:
+  its pseudo-terminal actor, agent state detection and its manifests, agent resume, worktrees and Git
+  discovery, notifications and sounds, named sessions, local sockets, live handoff, the run journal's
+  writer, platform process inspection and daemon launch, its API's waits and subscriptions, and its SSH
+  remote transport.
+  Misty also builds, from Herdr's repository at commit fc0f99a5 (pinned in src-tauri/Cargo.toml):
+  Herdr's patched portable-pty 0.9.0 (itself MIT, Copyright (c) 2018 Wez Furlong) and Herdr's
+  binding to libghostty-vt (Ghostty, MIT, Copyright (c) 2024 Mitchell Hashimoto, Ghostty
+  contributors). The files copied into this repository name Herdr in their headers and are listed in
+  src-tauri/crates/host/HERDR.md. libghostty-vt's build fetches its own Zig packages.
+
+  Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file except
+  in compliance with the License. You may obtain a copy of the License at
+
+      http://www.apache.org/licenses/LICENSE-2.0
+
+  Unless required by applicable law or agreed to in writing, software distributed under the
+  License is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either
+  express or implied. See the License for the specific language governing permissions and
+  limitations under the License.
+
+OpenCanvas (https://github.com/CasualOffice/opencanvas)
+  Misty's Canvas engine (packages/canvas: the block documents, whiteboards and diagrams, and the
+  database and sheet models) is taken from OpenCanvas's Apache-2.0 release at commit 5c1a3fc. Its
+  files keep their own headers, and its NOTICE is kept in full at packages/canvas/NOTICE, with its
+  license at packages/canvas/LICENSE and the icon license at packages/canvas/icons/LICENSE-lucide.txt.
+
+  Copyright 2026 CasualOffice
+
+  Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file except
+  in compliance with the License. You may obtain a copy of the License at
+
+      http://www.apache.org/licenses/LICENSE-2.0
+
+  Unless required by applicable law or agreed to in writing, software distributed under the
+  License is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either
+  express or implied. See the License for the specific language governing permissions and
+  limitations under the License.
+
+OpenDoc (https://github.com/CasualOffice/opendoc)
+  Misty's Docs engine (packages/docs: document model, paginated layout, rendering, tracked
+  changes, OOXML/ODF/RTF/PDF/HTML/Markdown I/O, and command engine) is taken from OpenDoc's
+  Apache-2.0 release at commit 106345b. Its files keep their own headers, and its NOTICE is kept
+  in full at packages/docs/NOTICE, with its license at packages/docs/LICENSE.
+
+  Copyright CasualOffice contributors
+
+  Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file except
+  in compliance with the License. You may obtain a copy of the License at
+  http://www.apache.org/licenses/LICENSE-2.0
+
+OpenCalc (https://github.com/CasualOffice/opencalc)
+  Misty's Sheets engine (packages/sheets: workbook model, formula parser and evaluator, OOXML/ODS/CSV/PDF
+  I/O, layout, rendering, transaction history, and SDK) is taken from OpenCalc's Apache-2.0 release at
+  commit c6e2c05. Its files keep their own headers, and its NOTICE is kept at packages/sheets/NOTICE,
+  with its license at packages/sheets/LICENSE.
+
+  Copyright CasualOffice contributors
+
+  Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file except
+  in compliance with the License. You may obtain a copy of the License at
+  http://www.apache.org/licenses/LICENSE-2.0
+
+OpenPresent (https://github.com/CasualOffice/openpresent)
+  Misty's Slides engine (packages/slides: presentation model, OOXML import/export, preset geometry,
+  style resolution, text shaping, rendering, PDF export, and transaction history) is taken from
+  OpenPresent's Apache-2.0 release at commit e61277d. Its files keep their own headers, and its
+  NOTICE is kept in full at packages/slides/NOTICE, with its license at packages/slides/LICENSE.
+
+  Copyright 2026 the OpenSlide authors, CasualOffice
+
+  Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file except
+  in compliance with the License. You may obtain a copy of the License at
+  http://www.apache.org/licenses/LICENSE-2.0
+
+T3 Code source code (https://github.com/pingdotgg/t3code)
+  Parts of Misty are based on the T3 Code source code (unofficial, not affiliated with T3 Tools).
+  The engine approval gate in src-tauri/src/engines/gate_policy.rs follows its request kinds,
+  its Claude tool classification and its check that the paths a request touches stay in the run's
+  folders, at revision b651e3ca, changed by Misty.
+  The engine layer's core in src-tauri/crates/engine follows its provider adapter contract,
+  turn items, capability groups, runtime modes and approval decisions, usage totals and usage
+  limit merging, derived ids and its replay transcripts, at the same revision, ported to Rust and
+  changed by Misty. Its Claude Code adapter (src-tauri/crates/engine/src/claude) follows
+  the Claude adapter's permission answers, steering, interrupt, rollback and fork, also changed
+  by Misty. Its Agent Client Protocol adapter with the Grok and Antigravity flavors
+  (src-tauri/crates/engine/src/acp) follows the ACP provider adapter, its client policy
+  (path containment of a tool call and of the agent's file requests) and its Antigravity
+  adapter, also changed by Misty. Its Codex adapter (src-tauri/crates/engine/src/codex)
+  follows the Codex adapter's approval answers, steering, interrupt, thread revert and fork,
+  also changed by Misty. Its turn runner (src-tauri/crates/engine/src/turn_runner.rs)
+  follows its queue and steer rules, its stop and force stop and its usage limit recovery, and
+  the app's turn items (src/features/agents/turns) mirror its turn items, also changed by Misty.
+  A Space's Home (src/features/spaces/home/home_threads.ts) follows its thread list status, its
+  thread list sections and paging and its pin order keys, also changed by Misty.
+
+  MIT License
+
+  Copyright (c) 2026 T3 Tools Inc.
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy
+  of this software and associated documentation files (the "Software"), to deal
+  in the Software without restriction, including without limitation the rights
+  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+  copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in all
+  copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+  SOFTWARE.

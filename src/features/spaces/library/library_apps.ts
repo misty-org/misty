@@ -1,4 +1,12 @@
-import { FileText, LayoutGrid, type LucideIcon } from "lucide-react";
+import {
+  Blocks,
+  FileText,
+  LayoutGrid,
+  PenTool,
+  Presentation,
+  Sheet,
+  type LucideIcon,
+} from "lucide-react";
 
 export interface LibraryApp {
   id: string;
@@ -10,6 +18,10 @@ export interface LibraryApp {
 export const libraryApps: readonly LibraryApp[] = [
   { id: "all", name: "All", icon: LayoutGrid },
   { id: "docs", name: "Docs", icon: FileText },
+  { id: "slides", name: "Slides", icon: Presentation },
+  { id: "sheets", name: "Sheets", icon: Sheet },
+  { id: "canvas", name: "Canvas", icon: Blocks },
+  { id: "whiteboard", name: "Whiteboard", icon: PenTool },
 ];
 
 export function libraryAppById(id: string | null): LibraryApp {

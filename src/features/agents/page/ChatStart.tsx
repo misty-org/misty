@@ -1,5 +1,5 @@
 import { useNavigate } from "react-router-dom";
-import { routes } from "@/app/shell";
+import { routes } from "@/shell";
 import type { AgentProfile } from "@/shared/schemas/native_agents";
 import { EmptyState } from "@misty/ui";
 import { AgentWelcome } from "@/features/agents/conversations/view/AgentWelcome";
@@ -23,11 +23,8 @@ export function ChatStart({ agent }: { agent: AgentProfile }) {
     );
   }
   return (
-    <div className="flex min-h-full flex-col justify-end pt-4 pb-6">
-      <AgentWelcome
-        agent={agent}
-        line="This is the start of the conversation."
-      />
+    <div className="flex min-h-full flex-col justify-center py-12">
+      <AgentWelcome agent={agent} line="This is the start of the conversation." />
     </div>
   );
 }

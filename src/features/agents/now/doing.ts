@@ -45,21 +45,6 @@ export function doingOf(entry: Events): { words: string; code: string } {
   return { words: "Thinking", code: "thinking" };
 }
 
-const plainCodes = new Set(["working", "thinking"]);
-
-export function mainKindOf(entry: Events): string {
-  const counts = new Map<string, number>();
-  for (const event of entry.events) {
-    const tool = event?.toolName ?? event?.tool_name;
-    if (!tool) continue;
-    const { code } = wordsOf(tool);
-    if (!plainCodes.has(code)) counts.set(code, (counts.get(code) ?? 0) + 1);
-  }
-  let main = "";
-  for (const [code, count] of counts) if (count > (counts.get(main) ?? 0)) main = code;
-  return main;
-}
-
 export function stepsOf(entry: Events, most = 4): string[] {
   const steps: string[] = [];
   for (let index = entry.events.length - 1; index >= 0 && steps.length < most; index -= 1) {

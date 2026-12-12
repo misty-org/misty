@@ -1,5 +1,5 @@
 import { reportSystemError } from "@/shared/platform/system_errors";
-import { useAppStore } from "@/app/shell";
+import { useAppStore } from "@/shell";
 import { spacesAPI } from "@/features/spaces/api/api";
 import type {
   CreateSpaceRequest,

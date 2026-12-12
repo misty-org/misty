@@ -13,6 +13,9 @@ const mocks = vi.hoisted(() => ({
     updateUsername: vi.fn(),
     removeAvatar: vi.fn(),
     removeBanner: vi.fn(),
+    sessions: vi.fn(),
+    signOutSession: vi.fn(),
+    signOutOtherSessions: vi.fn(),
   },
   invoke: vi.fn(),
   pickFile: vi.fn(),
@@ -29,10 +32,6 @@ vi.mock("@misty/ui", async (original) => ({
 }));
 vi.mock("@/features/account/api/api", () => ({ accountAPI: mocks.api }));
 vi.mock("@/native/invoke", () => ({ invoke: mocks.invoke }));
-vi.mock("@/features/account/devices/RecoveryKey", () => ({
-  NewRecoveryKeyDialog: () => null,
-  RestoreRecoveryDialog: () => null,
-}));
 vi.mock("@/shared/lib/file_pick", () => ({ pickFile: mocks.pickFile }));
 vi.mock("@/features/account/hooks/use_account_avatar_url", () => ({
   useAccountAvatarUrl: (id?: string, version?: number) => (id && version ? "blob:face" : ""),
@@ -53,7 +52,8 @@ import type { AuthContextValue } from "@/features/account/sessions/auth_session"
 import { useUserStore } from "@/features/account/sessions/use_user_store";
 import { useDeviceApprovalStore } from "@/features/account/devices/device_approval_store";
 import { AccountRemovalSection, AccountSection } from "./AccountSection";
-import { ComputersSection } from "./ComputersSection";
+import { SessionsSection } from "./SessionsSection";
+import { useSessionsStore } from "./sessions_store";
 
 const account = {
   id: "u1",
@@ -89,6 +89,7 @@ beforeEach(() => {
   URL.createObjectURL = vi.fn(() => "blob:banner");
   URL.revokeObjectURL = vi.fn();
   useUserStore.getState().clear();
+  useSessionsStore.getState().reset();
 });
 afterEach(cleanup);
 
@@ -210,9 +211,86 @@ describe("the account's settings", () => {
   });
 });
 
-describe("the account's computers", () => {
+const session = (id: string, patch: Record<string, unknown> = {}) => ({
+  id,
+  name: `Computer ${id}`,
+  client: "desktop",
+  platform: "macos",
+  app_version: "",
+  second_factor: false,
+  created_at: "2026-12-01T00:00:00Z",
+  last_used_at: new Date().toISOString(),
+  expires_at: "2027-03-01T00:00:00Z",
+  current: false,
+  ...patch,
+});
+
+describe("the account's sessions", () => {
+  it("lists this device first, marked, with no way to sign it out from here", async () => {
+    mocks.api.sessions.mockResolvedValue({
+      sessions: [session("s2"), session("s1", { current: true, name: "Studio Mac" })],
+    });
+    const { container } = render(signedIn(<SessionsSection />));
+    await flush();
+    const rows = [...container.querySelectorAll("[data-setting-label]")].map((row) =>
+      row.getAttribute("data-setting-label"),
+    );
+    expect(rows.slice(0, 2)).toEqual(["Studio Mac", "Computer s2"]);
+    expect(screen.getByText("This device")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Studio Mac actions" })).toBeNull();
+    expect(screen.getAllByRole("button", { name: /actions$/ })).toHaveLength(1);
+  });
+
+  it("asks before signing out another session, then signs it out", async () => {
+    mocks.api.sessions.mockResolvedValue({
+      sessions: [session("s1", { current: true }), session("s2")],
+    });
+    mocks.api.signOutSession.mockResolvedValue(undefined);
+    render(signedIn(<SessionsSection />));
+    await flush();
+    fireEvent.pointerDown(screen.getByRole("button", { name: "Computer s2 actions" }), {
+      button: 0,
+      ctrlKey: false,
+      pointerType: "mouse",
+    });
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Sign out" }));
+    const dialog = screen.getByRole("dialog");
+    expect(within(dialog).getByText("Sign out of Computer s2?")).toBeTruthy();
+    expect(mocks.api.signOutSession).not.toHaveBeenCalled();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Sign out" }));
+    await flush();
+    expect(mocks.api.signOutSession).toHaveBeenCalledWith("s2");
+    expect(mocks.notify).toHaveBeenCalledWith({ message: "Computer s2 was signed out." });
+  });
+
+  it("signs out every other session at once", async () => {
+    mocks.api.sessions.mockResolvedValue({
+      sessions: [session("s1", { current: true }), session("s2"), session("s3")],
+    });
+    mocks.api.signOutOtherSessions.mockResolvedValue({ signed_out: 2 });
+    render(signedIn(<SessionsSection />));
+    await flush();
+    fireEvent.click(screen.getByRole("button", { name: "Sign out all…" }));
+    const dialog = screen.getByRole("dialog");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Sign out" }));
+    await flush();
+    expect(mocks.api.signOutOtherSessions).toHaveBeenCalledTimes(1);
+    expect(mocks.notify).toHaveBeenCalledWith({ message: "2 other sessions were signed out." });
+  });
+
+  it("offers Try again when the sessions can't load", async () => {
+    mocks.api.sessions.mockRejectedValueOnce(new Error("offline"));
+    render(signedIn(<SessionsSection />));
+    await flush();
+    mocks.api.sessions.mockResolvedValue({ sessions: [session("s1", { current: true })] });
+    fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
+    await flush();
+    expect(screen.getByText("This device")).toBeTruthy();
+  });
+
   it("opens device approval from Enter code", async () => {
-    render(signedIn(<ComputersSection />));
+    mocks.api.sessions.mockResolvedValue({ sessions: [] });
+    render(signedIn(<SessionsSection />));
     await flush();
     fireEvent.click(screen.getByRole("button", { name: "Enter code" }));
     expect(useDeviceApprovalStore.getState().open).toBe(true);

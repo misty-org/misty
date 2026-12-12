@@ -10,7 +10,3 @@ export function rememberRunAgent(runId: string, agent: AgentProfile) {
     if (oldest !== undefined) agents.delete(oldest);
   }
 }
-
-export function runAgentOf(runId: string): AgentProfile | undefined {
-  return agents.get(runId);
-}

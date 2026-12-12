@@ -1,7 +1,6 @@
 import { CalendarDays, ChartGantt, Kanban, List, SlidersHorizontal } from "lucide-react";
 import {
   Button,
-  ChoiceGroup,
   OptionSelect,
   Popover,
   PopoverActions,
@@ -9,37 +8,18 @@ import {
   PopoverContent,
   PopoverHeader,
   PopoverTrigger,
-  IconButton,
+  RowGroupSection,
+  RowGroupStack,
   SettingsRow,
   SettingsSection,
-  RowGroupStack,
   Switch,
+  ChoiceGroup,
+  TogglePills,
+  Tooltip,
 } from "@misty/ui";
 import type { TaskDisplay, TaskLayout, TaskShown } from "./task_display";
 import type { TaskSortField } from "./task_view";
 import type { ProjectField } from "./task_types";
-
-type LayoutChoice = { value: TaskLayout; label: string; icon: typeof List };
-
-const taskLayouts: LayoutChoice[] = [
-  { value: "list", label: "List", icon: List },
-  { value: "board", label: "Board", icon: Kanban },
-];
-
-const scheduleLayouts: LayoutChoice[] = [
-  { value: "calendar", label: "Calendar", icon: CalendarDays },
-  { value: "timeline", label: "Timeline", icon: ChartGantt },
-];
-
-export function layoutChoices(layout: TaskLayout) {
-  return layout === "calendar" || layout === "timeline" ? scheduleLayouts : taskLayouts;
-}
-
-export function layoutChange(layout: TaskLayout): Partial<TaskDisplay> {
-  return layout === "calendar" || layout === "timeline"
-    ? { scheduleLayout: layout }
-    : { layout };
-}
 
 const sortFields: { value: TaskSortField; label: string }[] = [
   { value: "manual", label: "Manual" },
@@ -58,62 +38,84 @@ const shown: { value: TaskShown; label: string }[] = [
   { value: "checklist", label: "Checklist progress" },
 ];
 
+const layoutOptions: { value: TaskLayout; label: string; icon: typeof List }[] = [
+  { value: "list", label: "List", icon: List },
+  { value: "board", label: "Board", icon: Kanban },
+  { value: "calendar", label: "Calendar", icon: CalendarDays },
+  { value: "timeline", label: "Timeline", icon: ChartGantt },
+];
+
 export function TaskDisplayMenu({
   display,
   layout,
-  backlog,
   fields,
   open,
   onOpenChange,
+  onLayoutChange,
   onChange,
   onReset,
 }: {
   display: TaskDisplay;
   layout: TaskLayout;
-  backlog: boolean;
   fields: ProjectField[];
   open: boolean;
   onOpenChange(open: boolean): void;
+  onLayoutChange?(layout: TaskLayout): void;
   onChange(change: Partial<TaskDisplay>): void;
   onReset(): void;
 }) {
-  const sort = backlog ? display.backlogSort : display.sort;
-  const setSort = (next: typeof sort) => onChange(backlog ? { backlogSort: next } : { sort: next });
+  const sort = display.sort;
+  const setSort = (next: typeof sort) => onChange({ sort: next });
   const scheduled = layout === "calendar" || layout === "timeline";
+  const propertyOptions = [
+    ...shown.map((item) => ({ value: `built:${item.value}`, label: item.label })),
+    ...fields.map((field) => ({ value: `field:${field.id}`, label: field.name })),
+  ];
+  const selectedProperties = [
+    ...shown
+      .filter((item) => !display.hidden.includes(item.value))
+      .map((item) => `built:${item.value}`),
+    ...fields
+      .filter((field) => !display.hiddenFields.includes(field.id))
+      .map((field) => `field:${field.id}`),
+  ];
   return (
     <Popover open={open} onOpenChange={onOpenChange}>
-      <PopoverTrigger asChild>
-        <IconButton label="Display" shortcut="⇧V">
-          <SlidersHorizontal />
-        </IconButton>
-      </PopoverTrigger>
+      <Tooltip content="View" shortcut="⇧V">
+        <PopoverTrigger asChild>
+          <Button variant="secondary" icon={SlidersHorizontal}>
+            View
+          </Button>
+        </PopoverTrigger>
+      </Tooltip>
       <PopoverContent size="lg" align="end">
-        <PopoverHeader title="Display" />
+        <PopoverHeader title="View" />
         <PopoverBody>
           <RowGroupStack>
-            {backlog ? null : (
-              <ChoiceGroup
-                label="Layout"
-                fill
-                value={layout}
-                onChange={(next) => onChange(layoutChange(next))}
-                options={layoutChoices(layout).map((choice) => ({
-                  value: choice.value,
-                  label: choice.label,
-                  icon: choice.icon,
-                }))}
-              />
-            )}
+            {onLayoutChange ? (
+              <RowGroupSection title="Layout">
+                <div className="p-1">
+                  <ChoiceGroup
+                    label="Layout"
+                    size="sm"
+                    fill
+                    value={layout}
+                    onChange={onLayoutChange}
+                    options={layoutOptions}
+                  />
+                </div>
+              </RowGroupSection>
+            ) : null}
             <SettingsSection>
-              <SettingsRow label="Include subtasks">
+              <SettingsRow compact label="Include subtasks">
                 <Switch
                   checked={display.includeSubtasks}
                   onCheckedChange={(includeSubtasks) => onChange({ includeSubtasks })}
                   aria-label="Include subtasks"
                 />
               </SettingsRow>
-              {backlog || layout !== "list" ? null : (
-                <SettingsRow label="Group by">
+              {layout !== "list" ? null : (
+                <SettingsRow compact label="Group by">
                   <OptionSelect
                     value={display.groupBy}
                     onValueChange={(value) =>
@@ -129,7 +131,7 @@ export function TaskDisplayMenu({
               )}
               {scheduled ? null : (
                 <>
-                  <SettingsRow label="Sort by">
+                  <SettingsRow compact label="Sort by">
                     <OptionSelect
                       value={sort.field}
                       options={sortFields}
@@ -138,7 +140,7 @@ export function TaskDisplayMenu({
                       }
                     />
                   </SettingsRow>
-                  <SettingsRow label="Order" disabled={sort.field === "manual"}>
+                  <SettingsRow compact label="Order" disabled={sort.field === "manual"}>
                     <ChoiceGroup
                       label="Order"
                       size="sm"
@@ -154,7 +156,7 @@ export function TaskDisplayMenu({
                 </>
               )}
               {scheduled ? (
-                <SettingsRow label="First day of the week">
+                <SettingsRow compact label="First day of the week">
                   <OptionSelect
                     value={String(display.weekStart)}
                     options={[
@@ -168,14 +170,14 @@ export function TaskDisplayMenu({
               ) : null}
               {layout === "calendar" ? (
                 <>
-                  <SettingsRow label="Wrap task titles">
+                  <SettingsRow compact label="Wrap task titles">
                     <Switch
                       checked={display.wrapTitles}
                       onCheckedChange={(wrapTitles) => onChange({ wrapTitles })}
                       aria-label="Wrap task titles"
                     />
                   </SettingsRow>
-                  <SettingsRow label="Show all tasks per day">
+                  <SettingsRow compact label="Show all tasks per day">
                     <Switch
                       checked={display.showAllPerDay}
                       onCheckedChange={(showAllPerDay) => onChange({ showAllPerDay })}
@@ -186,40 +188,32 @@ export function TaskDisplayMenu({
               ) : null}
             </SettingsSection>
             {scheduled ? null : (
-              <SettingsSection
-                title={layout === "board" ? "Show on cards" : "Show on rows"}
-              >
-                {shown.map((item) => (
-                  <SettingsRow key={item.value} label={item.label}>
-                    <Switch
-                      checked={!display.hidden.includes(item.value)}
-                      aria-label={item.label}
-                      onCheckedChange={(on) =>
+              <RowGroupSection title={layout === "board" ? "Show on cards" : "Show on rows"}>
+                <div className="p-1">
+                  <TogglePills
+                    label={layout === "board" ? "Show on cards" : "Show on rows"}
+                    options={propertyOptions}
+                    selected={selectedProperties}
+                    onToggle={(id, on) => {
+                      if (id.startsWith("built:")) {
+                        const key = id.slice(6) as TaskShown;
                         onChange({
                           hidden: on
-                            ? display.hidden.filter((value) => value !== item.value)
-                            : [...display.hidden, item.value],
-                        })
-                      }
-                    />
-                  </SettingsRow>
-                ))}
-                {fields.map((field) => (
-                  <SettingsRow key={field.id} label={field.name}>
-                    <Switch
-                      checked={!display.hiddenFields.includes(field.id)}
-                      aria-label={field.name}
-                      onCheckedChange={(on) =>
+                            ? display.hidden.filter((value) => value !== key)
+                            : [...display.hidden, key],
+                        });
+                      } else {
+                        const fieldId = id.slice(6);
                         onChange({
                           hiddenFields: on
-                            ? display.hiddenFields.filter((value) => value !== field.id)
-                            : [...display.hiddenFields, field.id],
-                        })
+                            ? display.hiddenFields.filter((value) => value !== fieldId)
+                            : [...display.hiddenFields, fieldId],
+                        });
                       }
-                    />
-                  </SettingsRow>
-                ))}
-              </SettingsSection>
+                    }}
+                  />
+                </div>
+              </RowGroupSection>
             )}
           </RowGroupStack>
         </PopoverBody>

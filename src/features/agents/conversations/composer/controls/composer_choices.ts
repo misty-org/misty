@@ -136,10 +136,3 @@ export function takeBrowserAttachment(conversationId: string): boolean {
     });
   return used;
 }
-
-export function takeBrowserCommand(typed: string, conversationId: string | undefined): string {
-  const match = /^\/browser(?:\s+|$)/.exec(typed.trimStart());
-  if (!match) return typed;
-  useBrowserAttachment.getState().set(conversationId, true);
-  return typed.trimStart().slice(match[0].length);
-}

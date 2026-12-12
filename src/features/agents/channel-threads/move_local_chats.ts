@@ -2,36 +2,33 @@ import { notify } from "@misty/ui";
 import { invoke } from "@/native/invoke";
 import { readDeviceHeaders } from "@/api/client/device_headers";
 import { hasTauriInternals } from "@/shared/platform/tauri";
+import { APIRequestError } from "@/api/client";
+import { onRealtimeConnection, realtimeConnectionId } from "@/api/realtime/realtime_extras";
 import {
-  onRealtimeConnection,
-  realtimeConnectionId,
-  spaceRequest,
-  spacesAPI,
-  SpaceRequestError,
-  useSpacesStore,
-} from "@/features/spaces";
+  spaceIds,
+  spacesGateway,
+  type SpaceChannelInfo,
+  type SpaceChannelListing,
+} from "@/features/agents/spaces-gateway/spaces_gateway";
 import { spaceAgentsAPI } from "@/features/agents/api/space_agents";
 import { agentAccountId } from "@/features/agents/personal/agent_account";
 import { thisComputerDeviceId } from "@/features/agents/personal/use_agents_store";
 import { localChats } from "@/features/agents/conversations/state/local_chats";
 import { useMistyStore } from "@/features/agents/conversations/state/use_misty_store";
+import { itemList, itemsFromV1 } from "@/features/agents/turns/turn_items";
+import { restoreTurnItems } from "@/features/agents/turns/turn_items_store";
 import type {
   GlobalAiConversation,
   GlobalAiMessage,
 } from "@/features/agents/conversations/state/conversation_types";
-import {
-  restoreEngineTurn,
-  useEngineTurnStore,
-} from "@/features/agents/conversations/view/engine/engine_turn_store";
 import { threadAPI } from "./thread_api";
-import { sealJSON, shrinkToFit } from "./thread_seal";
+import { byteSize, shrinkToFit, threadTitle } from "./thread_body";
 import { loadChannel, type ChannelPlace } from "./thread_store";
 import type {
   AgentThreadRow,
   PersonBody,
   SessionBody,
   StoredTurnMessage,
-  ThreadMetaBody,
   ThreadPlace,
   TurnBody,
 } from "./thread_types";
@@ -59,20 +56,15 @@ interface AgentHome {
   name: string;
 }
 
-interface ImportItem {
+export interface ImportItem {
   kind: "person" | "agent";
   client_nonce?: string;
   turn_nonce?: string;
-  epoch: number;
-  sealed: string;
+  body: PersonBody | TurnBody;
   created_at: string;
 }
 
 type ImportedThread = AgentThreadRow & { imported?: boolean; importing?: boolean };
-
-type SpaceConversation = Awaited<
-  ReturnType<typeof spacesAPI.conversations>
->["conversations"][number];
 
 type ChannelChoice = { channelId: string } | { refused: true } | { later: true };
 
@@ -108,14 +100,14 @@ const threadPath = (spaceId: string, channelId: string, threadId: string) =>
 
 async function call<T>(path: string, method = "GET", body?: unknown): Promise<T> {
   const headers = new Headers(await readDeviceHeaders());
-  return spaceRequest<T>(path, {
+  return spacesGateway.get().spaceRequest<T>(path, {
     method,
     headers,
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   });
 }
 
-const importAPI = {
+export const importAPI = {
   create: (spaceId: string, channelId: string) =>
     call<ImportedThread>(threadPath(spaceId, channelId, ""), "POST", {
       open: false,
@@ -144,10 +136,11 @@ const importAPI = {
     ),
 };
 
-const codeOf = (error: unknown) => (error instanceof SpaceRequestError ? error.code : undefined);
-const statusOf = (error: unknown) => (error instanceof SpaceRequestError ? error.status : 0);
+export const codeOf = (error: unknown) =>
+  error instanceof APIRequestError ? error.code : undefined;
+export const statusOf = (error: unknown) => (error instanceof APIRequestError ? error.status : 0);
 
-async function nonceFor(prefix: string, chatId: string, messageId: string) {
+export async function nonceFor(prefix: string, chatId: string, messageId: string) {
   const digest = await crypto.subtle.digest(
     "SHA-256",
     new TextEncoder().encode(`${chatId}\0${messageId}`),
@@ -159,14 +152,12 @@ async function nonceFor(prefix: string, chatId: string, messageId: string) {
   return `${prefix}_${hex}`;
 }
 
-function importTime(at: string) {
+export function importTime(at: string) {
   const now = Date.now();
   const parsed = Date.parse(at);
   if (Number.isNaN(parsed)) return new Date(now).toISOString();
   return new Date(Math.min(Math.max(parsed, earliest), now)).toISOString();
 }
-
-const sealedBytes = (sealed: string) => Math.ceil((sealed.length * 3) / 4);
 
 function storedMessage(message: GlobalAiMessage): StoredTurnMessage {
   const {
@@ -193,12 +184,24 @@ function storedMessage(message: GlobalAiMessage): StoredTurnMessage {
 
 async function turnBodyOf(message: GlobalAiMessage): Promise<TurnBody> {
   const invocationId = message.invocationId ?? "";
-  if (invocationId) await restoreEngineTurn(invocationId).catch(() => undefined);
+  const restored = invocationId
+    ? itemList(await restoreTurnItems(invocationId).catch(() => undefined))
+    : [];
+  const items = restored.length
+    ? restored
+    : itemsFromV1({
+        turnId: invocationId || message.id,
+        threadId: "",
+        content: message.content,
+        reasoning: message.reasoning,
+        progress: message.progress,
+        done: true,
+      });
   const body: TurnBody = {
-    v: 1,
+    v: 2,
     invocationId,
-    message: storedMessage(message),
-    engine: invocationId ? useEngineTurnStore.getState().byRun[invocationId] : undefined,
+    message: restored.length ? { ...storedMessage(message), progress: [] } : storedMessage(message),
+    items,
     liveSeq: 0,
     done: true,
   };
@@ -206,7 +209,6 @@ async function turnBodyOf(message: GlobalAiMessage): Promise<TurnBody> {
     shrinkToFit(body, turnBudget) ?? {
       ...body,
       message: { ...body.message, progress: [], content: body.message.content.slice(0, 200_000) },
-      engine: undefined,
     }
   );
 }
@@ -216,20 +218,14 @@ function personBodyOf(message: GlobalAiMessage): PersonBody {
   return shrinkToFit(body, personBudget) ?? { v: 1, text: message.content.slice(0, 15_000) };
 }
 
-async function itemOf(
-  place: ThreadPlace,
-  chatId: string,
-  message: GlobalAiMessage,
-): Promise<ImportItem> {
+async function itemOf(chatId: string, message: GlobalAiMessage): Promise<ImportItem> {
   const created_at = importTime(message.createdAt);
   if (message.role === "user") {
     const nonce = await nonceFor("msg", chatId, message.id);
-    const sealed = await sealJSON(place, { kind: "message", nonce }, personBodyOf(message));
-    return { kind: "person", client_nonce: nonce, ...sealed, created_at };
+    return { kind: "person", client_nonce: nonce, body: personBodyOf(message), created_at };
   }
   const nonce = await nonceFor("turn", chatId, message.id);
-  const sealed = await sealJSON(place, { kind: "turn", nonce }, await turnBodyOf(message));
-  return { kind: "agent", turn_nonce: nonce, ...sealed, created_at };
+  return { kind: "agent", turn_nonce: nonce, body: await turnBodyOf(message), created_at };
 }
 
 async function wholeHistory(account: string, chat: GlobalAiConversation) {
@@ -260,7 +256,7 @@ async function freshHistory(account: string, chatId: string) {
   });
 }
 
-function waitForConnection(ms: number): Promise<string> {
+export function waitForConnection(ms: number): Promise<string> {
   const now = realtimeConnectionId();
   if (now) return Promise.resolve(now);
   return new Promise((resolve, reject) => {
@@ -277,10 +273,10 @@ function waitForConnection(ms: number): Promise<string> {
   });
 }
 
-async function sealTitle(place: ThreadPlace, title: string) {
-  const body: ThreadMetaBody = { v: 1, title };
-  const sealed = await sealJSON(place, { kind: "meta" }, body);
-  await threadAPI.update(place.spaceId, place.channelId, place.threadId, sealed);
+async function nameThreadAs(place: ThreadPlace, title: string) {
+  await threadAPI.update(place.spaceId, place.channelId, place.threadId, {
+    title: threadTitle(title),
+  });
 }
 
 async function pushSession(
@@ -305,10 +301,9 @@ async function pushSession(
     sessionId: session.sessionId,
     deviceId: device,
   };
-  const sealed = await sealJSON(place, { kind: "session", version: 1 }, body);
   await threadAPI
     .putSession(place.spaceId, place.channelId, place.threadId, {
-      ...sealed,
+      body,
       version: 1,
       expected: 0,
       connection_id: connectionId,
@@ -363,8 +358,8 @@ async function sendHistory(
       let bytes = 0;
       let at = move.sent;
       while (at < messages.length && items.length < batchItems) {
-        const item = await itemOf(place, chatId, messages[at]!);
-        const size = sealedBytes(item.sealed);
+        const item = await itemOf(chatId, messages[at]!);
+        const size = byteSize(item);
         if (items.length && bytes + size > batchBytes) break;
         items.push(item);
         bytes += size;
@@ -385,15 +380,15 @@ async function findThread(move: Move): Promise<ImportedThread | undefined> {
   return (threads as ImportedThread[]).find((thread) => thread.id === move.threadId);
 }
 
-const canSend = (channel: SpaceConversation) =>
+const canSend = (channel: SpaceChannelInfo) =>
   !channel.permissions ||
   channel.permissions.includes("messages.write") ||
   channel.permissions.includes("administrator");
 
 async function channelFor(home: AgentHome): Promise<ChannelChoice> {
-  let listed: Awaited<ReturnType<typeof spacesAPI.conversations>>;
+  let listed: SpaceChannelListing;
   try {
-    listed = await spacesAPI.conversations(home.spaceId);
+    listed = await spacesGateway.get().conversations(home.spaceId);
   } catch {
     return { later: true };
   }
@@ -409,15 +404,13 @@ async function channelFor(home: AgentHome): Promise<ChannelChoice> {
   if (found) return { channelId: found.id };
   const category = [...(listed.categories ?? [])].sort((a, b) => a.position - b.position)[0];
   try {
-    const made = await spacesAPI.createConversation(
-      home.spaceId,
-      home.name.slice(0, 80) || "Agent",
-      {
+    const made = await spacesGateway
+      .get()
+      .createConversation(home.spaceId, home.name.slice(0, 80) || "Agent", {
         kind: "agent",
         agentId: home.agentId,
         categoryId: category?.id ?? null,
-      },
-    );
+      });
     return { channelId: made.id };
   } catch (error) {
     const status = statusOf(error);
@@ -427,12 +420,12 @@ async function channelFor(home: AgentHome): Promise<ChannelChoice> {
 
 async function agentHomes(): Promise<Map<string, AgentHome>> {
   const homes = new Map<string, AgentHome>();
-  for (const space of useSpacesStore.getState().spaces) {
-    const listed = await spaceAgentsAPI.list(space.id).catch(() => null);
+  for (const spaceId of spaceIds()) {
+    const listed = await spaceAgentsAPI.list(spaceId).catch(() => null);
     for (const agent of listed?.agents ?? []) {
       if (!agent.project_id || homes.has(agent.agent_id)) continue;
       homes.set(agent.agent_id, {
-        spaceId: space.id,
+        spaceId,
         projectId: agent.project_id,
         agentId: agent.agent_id,
         name: agent.agent_name,
@@ -539,7 +532,7 @@ async function moveChat(
   const nameThread = () =>
     current.titled
       ? Promise.resolve()
-      : sealTitle(place, title)
+      : nameThreadAs(place, title)
           .then(() => {
             current.titled = true;
             save();

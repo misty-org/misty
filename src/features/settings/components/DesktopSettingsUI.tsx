@@ -41,7 +41,7 @@ export function DesktopSettingsFrame<Id extends string>(props: DesktopSettingsFr
     props.navigationFooter,
   );
   const rail = (
-    <Text bare as="div" tone="muted" className="flex min-h-0 flex-1 flex-col pt-1.5 pb-3">
+    <Text bare as="div" tone="muted" className="flex min-h-0 flex-1 flex-col pt-2.5 pb-4">
       {props.navigationOverride ?? (
         <SettingsNavigation
           items={props.items}
@@ -219,6 +219,7 @@ export function DesktopSettingsRow(props: {
   indent?: boolean;
   stacked?: boolean;
   leading?: ReactNode;
+  menu?: ReactNode;
 }) {
   const reset = useSettingReset(props.label);
   const description =
@@ -245,6 +246,7 @@ export function DesktopSettingsRow(props: {
       sub={props.indent}
       disabled={props.muted}
       stacked={props.stacked}
+      menu={props.menu}
       data-setting-label={props.label}
       tabIndex={-1}
       className="outline-none"

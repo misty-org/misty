@@ -1,5 +1,9 @@
 import { clearMemberAgents, useMemberAgents, type MemberAgentStatus } from "./member_agents";
-import { dispatchRealtimeExtra, setRealtimeConnectionId, setRealtimeSender } from "./realtime_extras";
+import {
+  dispatchRealtimeExtra,
+  setRealtimeConnectionId,
+  setRealtimeSender,
+} from "@/api/realtime/realtime_extras";
 import { httpOutageRemainingMs } from "@/api/client/http";
 import { applyRealtimeEventSafely } from "./apply_realtime_event";
 import { coalescedReload, resetCoalescedReloads } from "./coalesced_reload";

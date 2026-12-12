@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { copyFileSync, mkdirSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -20,7 +20,11 @@ function host(): string {
   return line.slice("host: ".length).trim();
 }
 
-export function agentsBuilds(args: string[]): { release: boolean; targets: string[]; bundle: string } {
+export function agentsBuilds(args: string[]): {
+  release: boolean;
+  targets: string[];
+  bundle: string;
+} {
   const release = args[0] === "build" && !args.includes("--debug");
   const asked = targetOf(args) ?? host();
   const targets =
@@ -28,17 +32,61 @@ export function agentsBuilds(args: string[]): { release: boolean; targets: strin
   return { release, targets, bundle: asked };
 }
 
+export function cargoArgs(target: string, release: boolean, explicitTarget: boolean): string[] {
+  const cargo = [
+    "build",
+    "--manifest-path",
+    join(tauri, "Cargo.toml"),
+    "-p",
+    "agents",
+    "--bin",
+    "misty-agents",
+  ];
+  if (release) cargo.push("--release");
+  if (explicitTarget) cargo.push("--target", target);
+  return cargo;
+}
+
+export function zigFor(
+  env: NodeJS.ProcessEnv,
+  brewPrefix: () => string | undefined,
+): string | undefined {
+  if (env.ZIG) return env.ZIG;
+  const prefix = brewPrefix();
+  if (!prefix) return undefined;
+  const zig = join(prefix, "bin", "zig");
+  return existsSync(zig) ? zig : undefined;
+}
+
+function brewZigPrefix(): string | undefined {
+  try {
+    return execFileSync("brew", ["--prefix", "zig@0.16"], {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+    }).trim();
+  } catch {
+    return undefined;
+  }
+}
+
 export function buildAgentsProgram(args: string[]): void {
   if (args[0] !== "dev" && args[0] !== "build") return;
   if (args.includes("--help") || args.includes("-h")) return;
   const { release, targets, bundle } = agentsBuilds(args);
   const built: string[] = [];
+  const zig = zigFor(process.env, brewZigPrefix);
+  const env = zig ? { ...process.env, ZIG: zig } : process.env;
   for (const target of targets) {
-    const cargo = ["build", "--manifest-path", join(tauri, "Cargo.toml"), "--bin", "misty-agents"];
-    if (release) cargo.push("--release", "--features", "custom-protocol");
-    if (targetOf(args)) cargo.push("--target", target);
-    execFileSync("cargo", cargo, { stdio: "inherit" });
-    const folder = join(tauri, "target", ...(targetOf(args) ? [target] : []), release ? "release" : "debug");
+    execFileSync("cargo", cargoArgs(target, release, Boolean(targetOf(args))), {
+      stdio: "inherit",
+      env,
+    });
+    const folder = join(
+      tauri,
+      "target",
+      ...(targetOf(args) ? [target] : []),
+      release ? "release" : "debug",
+    );
     built.push(join(folder, target.includes("windows") ? "misty-agents.exe" : "misty-agents"));
   }
   const suffix = bundle.includes("windows") ? ".exe" : "";

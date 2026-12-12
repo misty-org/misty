@@ -13,10 +13,26 @@ export default defineConfig({
     },
   },
   resolve: {
-    dedupe: ["react", "react-dom", "lucide-react", "yjs", "y-protocols", "react-resizable-panels"],
+    dedupe: [
+      "react",
+      "react-dom",
+      "lucide-react",
+      "yjs",
+      "y-protocols",
+      "lib0",
+      "react-resizable-panels",
+      "prosemirror-model",
+      "prosemirror-state",
+      "prosemirror-transform",
+      "prosemirror-view",
+      "@tiptap/core",
+      "@tiptap/pm",
+      "@tiptap/y-tiptap",
+    ],
     mainFields: ["module", "jsnext:main", "jsnext", "main"],
     alias: [
       { find: "@", replacement: new URL("../src", import.meta.url).pathname },
+      { find: /^@canvas-engine\//, replacement: `${new URL("../packages/canvas", import.meta.url).pathname}/` },
       {
         find: /^@misty\/sdk$/,
         replacement: new URL("../../misty-sdk/packages/sdk/src/index.ts", import.meta.url).pathname,
@@ -24,6 +40,14 @@ export default defineConfig({
       {
         find: /^@misty\/sdk\/mcp-apps$/,
         replacement: new URL("../../misty-sdk/packages/sdk/src/mcp_apps.ts", import.meta.url).pathname,
+      },
+      {
+        find: /^@misty\/sdk\/text\/tiptap$/,
+        replacement: new URL("../../misty-sdk/packages/sdk/src/text/tiptap.ts", import.meta.url).pathname,
+      },
+      {
+        find: /^@misty\/sdk\/(text|canvas|table|timeline)$/,
+        replacement: new URL("../../misty-sdk/packages/sdk/src", import.meta.url).pathname + "/$1/index.ts",
       },
     ],
   },

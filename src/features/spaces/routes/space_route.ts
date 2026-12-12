@@ -7,14 +7,21 @@ const validSections = new Set([
   "chat",
   "tasks",
   "artifacts",
+  "core",
+  "orchestrator",
   "voice",
   "docs",
+  "slides",
+  "sheets",
+  "canvas",
+  "whiteboard",
   "members",
   "settings",
 ]);
 const renamedSections: Record<string, string> = {
   agents: "home",
   explore: "home",
+  orchestrator: "core",
 };
 const validSettingsSections = new Set(["general", "members", "connections", "suggestions"]);
 
@@ -46,7 +53,12 @@ export function useSpaceRoute(): SpaceRoute {
     libraryCollection: search.get("collection") ?? "recent",
     conversationId: search.get("conversation"),
     itemId:
-      routeSection === "voice" || routeSection === "docs"
+      routeSection === "voice" ||
+      routeSection === "docs" ||
+      routeSection === "slides" ||
+      routeSection === "sheets" ||
+      routeSection === "canvas" ||
+      routeSection === "whiteboard"
         ? decodeRouteSegment(routeParts[3] ?? "")
         : "",
   };

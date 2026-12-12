@@ -8,7 +8,6 @@ const m = vi.hoisted(() => ({
   matchMention: vi.fn(),
   prompts: vi.fn(),
   matchPrompts: vi.fn(),
-  personas: vi.fn(),
 }));
 
 vi.mock("@/features/agents/engines/engines_api", () => ({ mistyEngine: "misty" }));
@@ -27,10 +26,6 @@ vi.mock("./mention_files", () => ({
 vi.mock("@/features/engine-config/prompts", () => ({
   promptsFor: m.prompts,
   matchPrompts: m.matchPrompts,
-}));
-vi.mock("@/features/agents/personas/PersonaSuggestions", () => ({
-  personaSuggestions: m.personas,
-  PersonaMakeAgent: (props: { id: string }) => <span>Make {props.id}</span>,
 }));
 
 import { useComposerSuggestions } from "./ComposerSuggestions";
@@ -103,16 +98,6 @@ beforeEach(() => {
       scope: "workspace",
     },
   ]);
-  m.personas.mockReturnValue([
-    {
-      key: "persona:designer",
-      name: "designer",
-      description: "Designs",
-      insert: "#designer ",
-      icon: "persona",
-      persona: "designer",
-    },
-  ]);
   vi.spyOn(window, "requestAnimationFrame").mockImplementation((callback) => {
     callback(0);
     return 0;
@@ -174,7 +159,7 @@ describe("useComposerSuggestions", () => {
     fireEvent.keyDown(field(), { key: "Enter" });
   });
 
-  it("offers skills, prompts and templates", async () => {
+  it("offers skills and prompts", async () => {
     render(<Harness />);
     await type("$p");
     expect(screen.getByRole("listbox", { name: "Skills" }).textContent).toContain("$pdf");
@@ -182,8 +167,6 @@ describe("useComposerSuggestions", () => {
     expect(screen.getByRole("listbox", { name: "Prompts" }).textContent).toContain("!fix");
     fireEvent.keyDown(field(), { key: "Enter" });
     expect(field().value).toBe("Fix the bug");
-    await type("#d");
-    expect(screen.getByText("Make designer")).toBeTruthy();
   });
 
   it("says when nothing matches, and offers no engine commands on Misty", async () => {

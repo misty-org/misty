@@ -26,7 +26,7 @@ export function ArchiveDialog({
         <AlertDialogHeader>
           <AlertDialogTitle>{`Archive ${count} completed ${count === 1 ? "task" : "tasks"}?`}</AlertDialogTitle>
           <AlertDialogDescription>
-            They leave the board and move to Archived in the backlog.
+            They leave the board and move to Archived at the foot of the list.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>

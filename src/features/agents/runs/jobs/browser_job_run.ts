@@ -6,7 +6,6 @@ import { agentTab, noteAgentTabJob, wakeAgentTab } from "@/features/agents/tabs/
 import { touchHostedSession } from "@/features/agents/runs/hosted-sessions/hosted_sessions_state";
 import { isBrowserSnapshotStale } from "./worker_device_jobs";
 import {
-  browserAgentExecutionRequest,
   browserDeviceRequest,
   browserRuntimeIdForScope,
   DeviceOperationNotAttempted,
@@ -124,18 +123,6 @@ async function executeOnce(
     });
   } catch (error) {
     if (isBrowserSnapshotStale(error)) throw new DeviceOperationNotAttempted(error);
-    if (job.operation.startsWith("browser.workspace.")) {
-      window.dispatchEvent(
-        new CustomEvent("misty:autopilot-error", {
-          detail: {
-            taskId: browserAgentExecutionRequest(job).input.__mistyTaskId,
-            message: String(error),
-          },
-        }),
-      );
-      if (job.operation === "browser.workspace.visual")
-        throw new DeviceOperationNotAttempted(error);
-    }
     throw error;
   } finally {
     touchHostedSession(job.scopeId, job.runId);

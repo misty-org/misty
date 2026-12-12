@@ -5,24 +5,36 @@ const invoke = vi.hoisted(() => vi.fn());
 vi.mock("@/native/invoke", () => ({ invoke }));
 
 import { EngineQuestionCard } from "./EngineQuestionCard";
-import type { EngineAsk } from "./engine_turn_store";
+import type { ItemOf, Question } from "@/features/agents/turns/turn_item_types";
 
-const ask = (extra: Partial<EngineAsk> = {}): EngineAsk => ({
+const ask = (
+  extra: { questions?: Question[]; settled?: boolean } = {},
+): ItemOf<"input_request"> => ({
+  id: "item:t:input_request:req1",
+  threadId: "t",
+  turnId: "t",
+  ordinal: 0,
+  status: extra.settled ? "cancelled" : "waiting",
+  type: "input_request",
   requestId: "req1",
-  settled: false,
-  questions: [
+  questions: extra.questions ?? [
     {
+      id: "q1",
       question: "Which tests?",
       header: "Scope",
-      multiSelect: true,
-      options: [
-        { label: "Unit", description: "" },
-        { label: "End to end", description: "" },
-      ],
+      multiple: true,
+      freeText: true,
+      options: [{ label: "Unit" }, { label: "End to end" }],
     },
-    { question: "Branch name?", header: "", multiSelect: false, options: [] },
+    {
+      id: "q2",
+      question: "Branch name?",
+      header: "",
+      multiple: false,
+      freeText: true,
+      options: [],
+    },
   ],
-  ...extra,
 });
 
 beforeEach(() => invoke.mockReset());
@@ -31,7 +43,7 @@ afterEach(cleanup);
 describe("a question from an outside engine", () => {
   it("answers only once every question has an answer, sending picks and own words", async () => {
     invoke.mockResolvedValue(undefined);
-    render(<EngineQuestionCard runId="run1" ask={ask()} />);
+    render(<EngineQuestionCard runId="run1" item={ask()} />);
     const send = screen.getByRole("button", { name: "Answer" }) as HTMLButtonElement;
     fireEvent.click(screen.getByRole("checkbox", { name: /Unit/ }));
     expect(send.disabled).toBe(true);
@@ -54,7 +66,7 @@ describe("a question from an outside engine", () => {
 
   it("skips the question, telling the engine nothing was chosen", async () => {
     invoke.mockResolvedValue(undefined);
-    render(<EngineQuestionCard runId="run1" ask={ask()} />);
+    render(<EngineQuestionCard runId="run1" item={ask()} />);
     fireEvent.click(screen.getByRole("button", { name: "Skip" }));
     await waitFor(() => expect(screen.getByText("Skipped")).toBeTruthy());
     expect(invoke.mock.calls[0]![1]).toMatchObject({ answers: null });
@@ -64,16 +76,15 @@ describe("a question from an outside engine", () => {
     render(
       <EngineQuestionCard
         runId="run1"
-        ask={ask({
+        item={ask({
           questions: [
             {
+              id: "q",
               question: "Deploy now?",
               header: "",
-              multiSelect: false,
-              options: [
-                { label: "Yes", description: "" },
-                { label: "Later", description: "" },
-              ],
+              multiple: false,
+              freeText: false,
+              options: [{ label: "Yes" }, { label: "Later" }],
             },
           ],
         })}
@@ -90,14 +101,14 @@ describe("a question from an outside engine", () => {
     invoke.mockImplementation(async (command: string) => {
       if (command === "engine_answer_question") throw new Error("The turn ended");
     });
-    render(<EngineQuestionCard runId="run1" ask={ask()} />);
+    render(<EngineQuestionCard runId="run1" item={ask()} />);
     fireEvent.click(screen.getByRole("button", { name: "Skip" }));
     expect(await screen.findByText("The turn ended")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Skip" })).toBeTruthy();
   });
 
   it("stops waiting once the engine has moved on", () => {
-    render(<EngineQuestionCard runId="run1" ask={ask({ settled: true })} />);
+    render(<EngineQuestionCard runId="run1" item={ask({ settled: true })} />);
     expect(screen.getByText("No longer waiting")).toBeTruthy();
     expect(
       (screen.getByRole("textbox", { name: "Your own answer: Branch name?" }) as HTMLInputElement)

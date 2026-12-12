@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
-export const DEV_SIGNING_IDENTIFIER = "com.misty.desktop.development";
+export const DEV_SIGNING_IDENTIFIER = "com.mistysys.desktop.development";
 
 export function selectDevelopmentIdentity(listing: string, requested?: string): string {
   const identities = [...listing.matchAll(/^\s*\d+\) ([A-Fa-f0-9]{40}) "([^"]+)"/gm)].map(

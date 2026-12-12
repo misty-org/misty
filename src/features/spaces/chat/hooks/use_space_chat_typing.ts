@@ -20,7 +20,9 @@ export function useSpaceChatTyping(options: {
   const sendScoped = useSpacesStore((state) => state.sendTyping);
   const sendTyping = useCallback(
     (space: string, conversation: string, active: boolean, thread?: string) =>
-      thread ? sendScoped(space, conversation, active, thread) : sendScoped(space, conversation, active),
+      thread
+        ? sendScoped(space, conversation, active, thread)
+        : sendScoped(space, conversation, active),
     [sendScoped],
   );
   const scopeKey = spaceTypingScopeKey(spaceId, conversationId, threadId);

@@ -24,11 +24,11 @@ beforeEach(() => {
   useCollaborationStore.setState({ byConversation: {}, draftPermissionMode: "", error: "" });
 });
 
-it("follows the chat, then its draft, then the no-asking default", () => {
+it("follows the chat, then its draft, then the Accept edits default", () => {
   expect(effectivePermissionMode(conversation({ permissionMode: "ask" }), "")).toBe("ask");
-  expect(effectivePermissionMode(conversation(), "")).toBe("bypass");
+  expect(effectivePermissionMode(conversation(), "")).toBe("");
   expect(effectivePermissionMode(undefined, "ask")).toBe("ask");
-  expect(effectivePermissionMode(undefined, "")).toBe("bypass");
+  expect(effectivePermissionMode(undefined, "")).toBe("");
 });
 
 it("keeps a new chat's choice as a draft until the chat exists", async () => {

@@ -1,6 +1,6 @@
 import { cleanup, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it } from "vitest";
-import { defaultDockingLayout, useDockingLayoutStore } from "@/app/shell/docking_layout";
+import { defaultDockingLayout, useDockingLayoutStore } from "@/shell/docking_layout";
 import { useWorkspaceStore } from "@/features/app-windows/tabs/use_workspace_store";
 import { useWindowDockingLayout } from "./use_window_docking_layout";
 import { parseWorkspaceRecord } from "@/features/app-windows/tabs/workspace_record";

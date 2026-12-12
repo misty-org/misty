@@ -1,6 +1,4 @@
 import {
-  ArrowDownUp,
-  Bot,
   Brain,
   Check,
   Circle,
@@ -8,62 +6,41 @@ import {
   CircleSlash,
   Clock,
   Coins,
-  DatabaseZap,
   FileDiff,
   FolderOpen,
   FolderPlus,
-  FoldVertical,
-  Gauge,
   Hourglass,
-  Layers,
   MessagesSquare,
-  Plug,
   Receipt,
   RefreshCw,
-  ScrollText,
   Settings,
   SquareArrowOutUpRight,
-  Timer,
   TimerReset,
   Upload,
 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
-  ActionBar,
   ActivityPanel,
   ActivityRow,
-  ActivityMore,
   ActivitySection,
-  ContextUsage,
-  type ContextUsageTone,
   IconButton,
-  LetterTile,
-  iconBarItem,
-  Mark,
   MenuCheckItem,
   MenuItem,
   notify,
-  OverflowFadeText,
+  Spinner,
   spaceIcons,
   ToolLines,
 } from "@misty/ui";
 import type { AgentProfile } from "@/shared/schemas";
 import { useCachedResource, refreshWatchedCachedResources } from "@/api/cache/cached_resource";
-import { requestAgentSettings } from "@/shared/lib/open_agent_settings";
 import { pickPaths } from "@/shared/lib/file_pick";
 import { disk, FileNameIcon, type FolderGrant } from "@/features/files";
 import { giveFolderTo } from "@/features/agents/grants/GiveFolderDialog";
 import { projectNames } from "@/features/agents/personal/project_names";
-import { mistyEngine, useEnginesList } from "@/features/agents/engines/engines_api";
-import { useChatChoices } from "@/features/agents/conversations/composer/controls/composer_choices";
-import { effortLabel } from "@/features/agents/conversations/composer/controls/engine_options";
-import { kitItemName, useComputerKit } from "@/features/agents/kit/agent_kit";
 import { MOST_TURNS, useSessionGoals } from "@/features/agents/goals/session_goals";
 import { chatKey } from "@/features/agents/conversations/state/draft_chat";
 import { useMistyStore } from "@/features/agents/conversations/state/use_misty_store";
-import { endedState } from "@/features/agents/conversations/view/engine/engine_turn_store";
 import type { EngineTodo } from "@/features/agents/runs/invocations/invocation_event_types";
-import { usageLimits, windowLength, type LimitWindow } from "@/features/engine-config/usage";
 import { filesAPI } from "./files/files_api";
 import { useFilesStore } from "./files/files_store";
 import {
@@ -73,11 +50,18 @@ import {
   type ChatOutput,
   type ChatPlaceChanges,
 } from "./chat_activity_api";
-import { useChatUsage, useContextBreakdown, useLatestTurn } from "./chat_session";
+import { useLatestTurn } from "./chat_session";
 import { formatCost, turnStats } from "./chat_usage";
 import { formatTokens, tookText } from "@/features/agents/conversations/view/meta/format";
+import {
+  formatSyncTooltip,
+  isMultiplayerThread,
+  syncThreadById,
+  useThreadFolderSyncState,
+} from "@/features/agents/channel-threads/thread_folder_sync";
 import { useChatDialog, useSidePanel } from "./side_panel_store";
-
+import { ConnectorsSection, ContextSection, SessionSection } from "./ActivitySessionSections";
+import { AlwaysGrantRows } from "./AlwaysGrantRows";
 
 export const nameOf = (path: string) => path.split(/[\\/]/).filter(Boolean).pop() ?? path;
 
@@ -120,220 +104,6 @@ const todoIcons = {
 } as const;
 
 const MOST_TASKS = 6;
-
-const MIN_SPIN_MS = 600;
-
-function useEngineLimits(engine: string) {
-  const supported = engine === "claude" || engine === "codex";
-  const [windows, setWindows] = useState<LimitWindow[]>([]);
-  const [busy, setBusy] = useState(false);
-  const load = useCallback(
-    async (refresh: boolean) => {
-      if (!supported) return;
-      setBusy(true);
-      try {
-        const [result] = await Promise.all([
-          usageLimits({ providers: [engine as "claude" | "codex"], refresh }),
-          refresh ? new Promise((done) => setTimeout(done, MIN_SPIN_MS)) : null,
-        ]);
-        const provider = result.providers.find((item) => item.id === engine);
-        setWindows(provider?.status === "ok" ? provider.windows : []);
-      } catch {
-        setWindows([]);
-      } finally {
-        setBusy(false);
-      }
-    },
-    [engine, supported],
-  );
-  useEffect(() => {
-    setWindows([]);
-    void load(false);
-  }, [load]);
-  return { windows, busy, refresh: () => void load(true) };
-}
-
-function windowName(window: LimitWindow): string {
-  if (window.label) return window.label;
-  if (window.kind === "weekly") return "Weekly";
-  if (window.windowSeconds) return windowLength(window.windowSeconds);
-  return "Plan";
-}
-
-function SessionSection({ conversationId, agent }: { conversationId: string; agent: AgentProfile }) {
-  const engines = useEnginesList().data;
-  const engineId = agent.engine || mistyEngine;
-  const outside = engineId !== mistyEngine;
-  const engineName = outside
-    ? (engines?.find((item) => item.id === engineId)?.name ?? engineId)
-    : "Misty";
-  const turn = useLatestTurn(conversationId);
-  const choices = useChatChoices(conversationId);
-  const usage = useChatUsage(conversationId);
-  const limits = useEngineLimits(outside ? engineId : "");
-  const model = turn?.model || choices.model;
-  const helpers = turn?.helpers.filter((helper) => !endedState(helper.state)).length ?? 0;
-  const plans = [...limits.windows].sort(
-    (a, b) => Number(b.kind === "session") - Number(a.kind === "session"),
-  );
-  const memory = Boolean(agent.project_id) && !agent.system_managed;
-  const settings = () => requestAgentSettings(agent.id);
-  return (
-    <ActivitySection
-      title="Session"
-      subject={
-        <span className="flex min-w-0 items-center gap-1.5">
-          {agent.engine ? <Mark of={`engine:${agent.engine}`} size="1em" /> : null}
-          <OverflowFadeText>{model || engineName}</OverflowFadeText>
-        </span>
-      }
-    >
-      <ActivityRow
-        icon={Bot}
-        label={agent.name}
-        onOpen={settings}
-      />
-      <ActivityRow icon={ScrollText} label="Instructions" onOpen={settings} />
-      {memory ? (
-        <ActivityRow
-          icon={Brain}
-          label="Memory"
-          onOpen={() => useChatDialog.getState().show({ kind: "memory" })}
-        />
-      ) : null}
-      {usage.replies ? (
-        <ActivityRow
-          icon={ArrowDownUp}
-          label="Tokens"
-          value={`${formatTokens(usage.totalIn)} in, ${formatTokens(usage.totalOut)} out`}
-        />
-      ) : null}
-      {usage.costUsd === undefined ? null : (
-        <ActivityRow icon={Coins} label="Cost" value={formatCost(usage.costUsd)} />
-      )}
-      {usage.cacheHit === undefined ? null : (
-        <ActivityRow
-          icon={DatabaseZap}
-          label="Cache hit"
-          value={`${Math.round(usage.cacheHit * 100)}%`}
-        />
-      )}
-      {turn?.effort ? (
-        <ActivityRow icon={Gauge} label="Effort" value={effortLabel(turn.effort)} />
-      ) : null}
-      {helpers ? (
-        <ActivityRow
-          icon={Layers}
-          label="Sub-agents"
-          value={helpers === 1 ? "1 working" : `${helpers} working`}
-        />
-      ) : null}
-      {plans.map((plan, index) => (
-        <ActivityRow
-          key={`${plan.kind}:${plan.label ?? index}`}
-          icon={Timer}
-          label={`${windowName(plan)} usage`}
-          value={
-            <span className="flex items-center gap-1">
-              {Math.round(plan.usedPercent)}%
-              {index ? null : (
-                <ActionBar
-                  label="Usage actions"
-                  size="sm"
-                  width="content"
-                  items={[
-                    iconBarItem({
-                      id: "refresh",
-                      icon: RefreshCw,
-                      label: "Refresh usage",
-                      size: "sm",
-                      priority: 1,
-                      loading: limits.busy,
-                      onSelect: limits.refresh,
-                    }),
-                  ]}
-                />
-              )}
-            </span>
-          }
-        />
-      ))}
-    </ActivitySection>
-  );
-}
-
-const MOST_CONNECTORS = 3;
-
-function ConnectorsSection({ agent }: { agent: AgentProfile }) {
-  const here = useComputerKit();
-  const [all, setAll] = useState(false);
-  const chosen = agent.connectors ?? [];
-  const choose = () => useChatDialog.getState().show({ kind: "connectors" });
-  const shown = all ? chosen : chosen.slice(0, MOST_CONNECTORS);
-  return (
-    <ActivitySection
-      title="Connectors"
-      end={
-        <IconButton label="Choose connectors" onClick={choose}>
-          <Settings />
-        </IconButton>
-      }
-    >
-      {chosen.length ? null : <ActivityRow icon={Plug} label="Add connectors" onOpen={choose} />}
-      {shown.map((id) => {
-        const name = kitItemName("connectors", id, here);
-        const present = Boolean(here?.connectors.some((item) => item.id === id));
-        return (
-          <ActivityRow
-            key={id}
-            leading={<LetterTile name={name} size="glyph" />}
-            label={name}
-            action={here && !present ? { label: "Sign in", onSelect: choose } : undefined}
-          />
-        );
-      })}
-      {chosen.length > MOST_CONNECTORS ? (
-        <ActivityMore
-          label={all ? "Show less" : "Show more"}
-          expanded={all}
-          onSelect={() => setAll((value) => !value)}
-        />
-      ) : null}
-    </ActivitySection>
-  );
-}
-
-const partTones: ContextUsageTone[] = ["blue", "orange", "cyan", "purple", "pink"];
-
-function ContextSection({ conversationId, agent }: { conversationId: string; agent: AgentProfile }) {
-  const usage = useChatUsage(conversationId);
-  const breakdown = useContextBreakdown(conversationId, agent.engine || "", usage.replies);
-  const used = breakdown?.used || usage.used;
-  const window = breakdown?.window || usage.window;
-  if (!used) return <ActivitySection title="Context" subject="Nothing sent yet" />;
-  if (!window)
-    return <ActivitySection title="Context" subject={`${formatTokens(used)} used`} />;
-  const parts = (breakdown?.categories ?? [])
-    .filter((category) => category.kind === "used" && category.tokens > 0)
-    .map((category, index) => ({
-      id: category.name,
-      label: category.name,
-      tokens: category.tokens,
-      tone: partTones[index] ?? ("grey" as const),
-    }));
-  return (
-    <ActivitySection title="Context">
-      <ContextUsage used={used} window={window} parts={parts} format={formatTokens} />
-      {breakdown?.autoCompactAt ? (
-        <ActivityRow
-          icon={FoldVertical}
-          label="Auto-compact at"
-          value={formatTokens(breakdown.autoCompactAt)}
-        />
-      ) : null}
-    </ActivitySection>
-  );
-}
 
 function TasksSection({ todos }: { todos: EngineTodo[] }) {
   const done = todos.filter((todo) => todo.status === "complete").length;
@@ -415,16 +185,35 @@ function EnvironmentSection({
 }) {
   const grants = useFolderGrants(agent.id);
   const project = useProjectName(agent);
+  const sync = useThreadFolderSyncState(conversationId);
+  const multiplayer = isMultiplayerThread(conversationId);
+  const syncing = sync?.phase === "syncing";
   return (
     <ActivitySection
       title="Environment"
       end={
-        <IconButton
-          label="Environment details"
-          onClick={() => useChatDialog.getState().show({ kind: "environment", conversationId })}
-        >
-          <Settings />
-        </IconButton>
+        <div className="flex items-center gap-1">
+          {multiplayer ? (
+            syncing ? (
+              <span aria-label="Syncing folder" className="flex size-8 items-center justify-center">
+                <Spinner />
+              </span>
+            ) : (
+              <IconButton
+                label={formatSyncTooltip(sync)}
+                onClick={() => void syncThreadById(conversationId)}
+              >
+                <RefreshCw />
+              </IconButton>
+            )
+          ) : null}
+          <IconButton
+            label="Environment details"
+            onClick={() => useChatDialog.getState().show({ kind: "environment", conversationId })}
+          >
+            <Settings />
+          </IconButton>
+        </div>
       }
     >
       {agent.project_id ? (
@@ -451,6 +240,7 @@ function EnvironmentSection({
         />
       ))}
       <ActivityRow icon={FolderPlus} label="Add folder" onOpen={() => void addFolder(agent.id)} />
+      <AlwaysGrantRows conversationId={conversationId} />
     </ActivitySection>
   );
 }
@@ -499,7 +289,11 @@ function TurnStatsSection({ conversationId }: { conversationId: string }) {
         <ActivityRow icon={Brain} label="Reasoning" value={formatTokens(stats.lastReasoning)} />
       ) : null}
       {stats.averageCostUsd !== undefined ? (
-        <ActivityRow icon={Receipt} label="Cost per turn" value={formatCost(stats.averageCostUsd)} />
+        <ActivityRow
+          icon={Receipt}
+          label="Cost per turn"
+          value={formatCost(stats.averageCostUsd)}
+        />
       ) : null}
     </ActivitySection>
   );

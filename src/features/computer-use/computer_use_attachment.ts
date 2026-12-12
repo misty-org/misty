@@ -4,13 +4,6 @@ import { invoke } from "@/native/invoke";
 const attached = new Set<string>();
 const draftKey = "draft";
 
-export function takeComputerCommand(typed: string, conversationId: string | undefined): string {
-  const match = /^\/computer(?:\s+|$)/.exec(typed.trimStart());
-  if (!match) return typed;
-  attached.add(conversationId || draftKey);
-  return typed.trimStart().slice(match[0].length);
-}
-
 export function takeComputerUseAttachment(conversationId: string): boolean {
   const used = attached.has(conversationId) || attached.has(draftKey);
   attached.delete(conversationId);

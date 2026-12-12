@@ -1,4 +1,4 @@
-import { startTaskThread } from "@/features/agents";
+import { startTaskThreadPort } from "@/features/spaces/overview/section_ports";
 import type { SpaceProject, SpaceTask } from "./task_types";
 
 export function taskInstruction(task: SpaceTask, project: SpaceProject | undefined) {
@@ -13,7 +13,9 @@ export function taskInstruction(task: SpaceTask, project: SpaceProject | undefin
 
 export function startAgentOnTask(task: SpaceTask, project: SpaceProject | undefined) {
   if (!task.assignee_agent_id) return Promise.resolve("");
-  return startTaskThread({
+  const start = startTaskThreadPort.maybe();
+  if (!start) return Promise.resolve("");
+  return start({
     agentId: task.assignee_agent_id,
     title: `${task.key} ${task.title}`,
     instruction: taskInstruction(task, project),

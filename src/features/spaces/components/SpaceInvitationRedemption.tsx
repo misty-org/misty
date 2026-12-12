@@ -2,7 +2,7 @@ import { Users } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 
-import { useAuth } from "@/features/account";
+import { useAuth, useUserStore } from "@/features/account";
 import { spacesAPI } from "@/features/spaces/api/api";
 import type { SpaceInvitationPreview } from "@/features/spaces/api/dto/entities";
 import {
@@ -15,6 +15,12 @@ import {
   useNotice,
 } from "@misty/ui";
 import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
+import {
+  blockedBySecondFactor,
+  isJoinPending,
+  notifyJoinPending,
+  notifySecondFactorNeeded,
+} from "@/features/spaces/settings/space_security";
 
 export function SpaceInvitationRedemption() {
   const { token = "" } = useParams();
@@ -55,9 +61,18 @@ export function SpaceInvitationRedemption() {
     setJoining(true);
     setError("");
     try {
-      const space = await spacesAPI.redeemInvitation(token);
+      const space: unknown = await spacesAPI.redeemInvitation(token);
       await loadSpaces();
-      navigate(`/spaces/${encodeURIComponent(space.id)}`, { replace: true });
+      const name = preview?.space_name ?? "the Space";
+      if (isJoinPending(space) || !space || typeof space !== "object" || !("id" in space)) {
+        notifyJoinPending(name);
+        navigate("/", { replace: true });
+        return;
+      }
+      const spaceId = String(space.id);
+      navigate(`/spaces/${encodeURIComponent(spaceId)}`, { replace: true });
+      if (!useUserStore.getState().me?.second_factor && (await blockedBySecondFactor(spaceId)))
+        notifySecondFactorNeeded(name);
     } catch {
       setError(
         "Misty could not accept this invitation. Make sure you are signed in with the invited email.",
@@ -114,4 +129,3 @@ export function SpaceInvitationRedemption() {
     </Surface>
   );
 }
-

@@ -4,14 +4,10 @@
 import { create } from "zustand";
 import {
   createPromptFile,
-  deletePromptFile,
   listPrompts,
-  movePromptFile,
-  updatePromptFile,
   type CustomPromptEntry,
   type PromptInput,
   type PromptScope,
-  type PromptUpdates,
 } from "./prompts_api";
 
 const PROMPTS_CHANGED_EVENT = "misty:prompts-changed";
@@ -116,34 +112,6 @@ export async function createPrompt(
   input: PromptInput,
 ): Promise<CustomPromptEntry> {
   const entry = await createPromptFile(root, scope, input);
-  notifyPromptsChanged(root);
-  await usePromptStore.getState().refresh(root);
-  return entry;
-}
-
-export async function updatePrompt(
-  root: string,
-  promptPath: string,
-  updates: PromptUpdates,
-): Promise<CustomPromptEntry> {
-  const entry = await updatePromptFile(root, promptPath, updates);
-  notifyPromptsChanged(root);
-  await usePromptStore.getState().refresh(root);
-  return entry;
-}
-
-export async function deletePrompt(root: string, promptPath: string): Promise<void> {
-  await deletePromptFile(root, promptPath);
-  notifyPromptsChanged(root);
-  await usePromptStore.getState().refresh(root);
-}
-
-export async function movePrompt(
-  root: string,
-  promptPath: string,
-  scope: PromptScope,
-): Promise<CustomPromptEntry> {
-  const entry = await movePromptFile(root, promptPath, scope);
   notifyPromptsChanged(root);
   await usePromptStore.getState().refresh(root);
   return entry;

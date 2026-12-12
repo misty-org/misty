@@ -1,0 +1,16 @@
+[package]
+name = "session"
+version = "0.1.0"
+edition = "2021"
+license = "AGPL-3.0-or-later"
+
+[lib]
+path = "lib.rs"
+
+[dependencies]
+base64 = "0.22"
+getrandom = "0.3"
+p256 = { version = "0.13", default-features = false, features = ["ecdsa", "std"] }
+serde_json = "1"
+sha2 = "0.10"
+zeroize = "1"

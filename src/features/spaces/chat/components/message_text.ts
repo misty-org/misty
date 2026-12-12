@@ -3,8 +3,6 @@ import { personInitials } from "@/shared/lib/person_initials";
 
 export { personInitials as initials };
 
-export const quickReactionEmojis = ["👍", "❤️", "😂", "🎉", "👀", "🙏"];
-
 export function isAgentAuthoredMessage(message: SpaceMessage): boolean {
   return message.sender_kind === "agent" || message.origin?.kind === "misty_assistant";
 }

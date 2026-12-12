@@ -5,12 +5,17 @@ import { useAuth } from "@/features/account";
 import { type NewTaskStart } from "./NewTaskDialog";
 import { useTaskPeople } from "./TaskFace";
 import { scopeKey, type TaskScope } from "./TasksRail";
-import { useTaskDisplay, useTaskFilterMemory, type TaskLayout } from "./task_display";
+import {
+  useProjectViews,
+  useTaskDisplay,
+  useTaskFilterMemory,
+  type TaskLayout,
+} from "./task_display";
 import { filterTasks, sortTasks, type TaskFilter } from "./task_view";
 import { useTasksData } from "./use_tasks";
 import { type SpaceTask, type TaskStatus } from "./task_types";
 
-export type View = "tasks" | "backlog" | "schedule";
+export type View = "tasks" | "schedule";
 
 export function useTasksPageState(spaceId: string) {
   const { user } = useAuth();
@@ -19,20 +24,27 @@ export function useTasksPageState(spaceId: string) {
   const people = useTaskPeople(spaceId);
   const { confirm, dialog } = useConfirmDelete();
   const [scope, setScope] = useState<TaskScope>({ kind: "home" });
-  const [view, setView] = useState<View>("tasks");
+  const projectViews = useProjectViews(spaceId, scopeKey(scope));
+  const viewScope = `${scopeKey(scope)}:${projectViews.activeView.id}`;
+  const layout: TaskLayout = projectViews.activeView.layout;
+  const view: View = layout === "calendar" || layout === "timeline" ? "schedule" : "tasks";
+  const setView = (next: View) => {
+    if (next === "schedule" && layout !== "calendar" && layout !== "timeline")
+      projectViews.setLayout("calendar");
+    else if (next === "tasks" && (layout === "calendar" || layout === "timeline"))
+      projectViews.setLayout("list");
+  };
   const {
     display: chosenDisplay,
     update: updateDisplay,
     reset: resetDisplay,
     subtasksChosen,
-  } = useTaskDisplay(spaceId, scopeKey(scope));
-  const memory = useTaskFilterMemory(spaceId, scopeKey(scope));
-  const [query, setQuery] = useState("");
+  } = useTaskDisplay(spaceId, viewScope);
+  const memory = useTaskFilterMemory(spaceId, viewScope);
+  const query = memory.query;
+  const setQuery = (next: string) => memory.save({ query: next, subjects: memory.subjects });
   const filter: TaskFilter = { query, subjects: memory.subjects };
-  const setFilter = (next: TaskFilter) => {
-    setQuery(next.query);
-    memory.save(next);
-  };
+  const setFilter = (next: TaskFilter) => memory.save(next);
   const [openId, setOpenId] = useState<string | null>(null);
   const [pageId, setPageId] = useState<string | null>(null);
   const [focusId, setFocusId] = useState<string | null>(null);
@@ -76,15 +88,6 @@ export function useTasksPageState(spaceId: string) {
     : { ...chosenDisplay, includeSubtasks: projectSetup?.include_subtasks ?? true };
   const closedPage = data.closed[scopeId];
   const archivedList = data.archived[scopeId];
-  const layout: TaskLayout =
-    view === "schedule"
-      ? display.scheduleLayout === "timeline"
-        ? "timeline"
-        : "calendar"
-      : view === "tasks" && display.layout === "board"
-        ? "board"
-        : "list";
-  const backlog = view === "backlog";
 
   const inScope = (task: SpaceTask) =>
     scope.kind === "project" || scope.kind === "settings"
@@ -96,7 +99,7 @@ export function useTasksPageState(spaceId: string) {
   const pick = (tasks: SpaceTask[]) =>
     sortTasks(
       filterTasks(tasks.filter(inScope).filter(subtaskRows), filter, display.weekStart),
-      backlog ? display.backlogSort : display.sort,
+      display.sort,
     );
   const openTasks = pick(data.tasks);
   const closedTasks = closedPage ? pick(closedPage.tasks) : undefined;
@@ -123,15 +126,22 @@ export function useTasksPageState(spaceId: string) {
 
   const defaultProject = project?.id ?? projects[0]?.id ?? "";
   const startTask = (
-    status: TaskStatus = backlog ? "backlog" : "todo",
+    status: TaskStatus = "todo",
     parent?: SpaceTask,
     columnId?: string,
+    dueOn?: string,
   ) => {
     if (!defaultProject && !parent) {
       setMakingProject(true);
       return;
     }
-    setCreating({ projectId: parent?.project_id ?? defaultProject, status, parent, columnId });
+    setCreating({
+      projectId: parent?.project_id ?? defaultProject,
+      status,
+      parent,
+      columnId,
+      dueOn,
+    });
   };
   const startColumn = (column: { id: string; kind: TaskStatus }) =>
     startTask(column.kind, undefined, column.id.startsWith("kind:") ? undefined : column.id);
@@ -145,6 +155,7 @@ export function useTasksPageState(spaceId: string) {
     dialog,
     scope,
     setScope,
+    projectViews,
     view,
     setView,
     memory,
@@ -199,7 +210,6 @@ export function useTasksPageState(spaceId: string) {
     closedPage,
     archivedList,
     layout,
-    backlog,
     inScope,
     subtaskRows,
     pick,

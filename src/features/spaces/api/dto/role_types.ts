@@ -23,6 +23,9 @@ export type SpacePermission =
   | "administrator"
   | "roles.manage"
   | "channels.manage"
+  | "channels.create_single"
+  | "direct.start"
+  | "agents.approve"
   | "messages.manage"
   | "members.remove"
   | "space.invite"
@@ -62,6 +65,7 @@ export const channelPermissions = [
   "voice.video",
   "voice.screen",
   "voice.mute",
+  "agents.approve",
 ] as const satisfies readonly SpacePermission[];
 
 export type RoleInput = Partial<

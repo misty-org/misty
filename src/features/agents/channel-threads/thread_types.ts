@@ -1,6 +1,9 @@
 import type { GlobalAiMessage } from "@/features/agents/conversations/state/conversation_types";
-import type { EngineTurn } from "@/features/agents/conversations/view/engine/engine_turn_store";
-import type { AiInvocationEvent } from "@/features/agents/runs/invocations/invocation_types";
+import type {
+  AiInvocationEvent,
+  EngineTodo,
+} from "@/features/agents/runs/invocations/invocation_types";
+import type { Item, ItemDelta } from "@/features/agents/turns/turn_item_types";
 
 export interface AgentThreadRow {
   id: string;
@@ -9,8 +12,10 @@ export interface AgentThreadRow {
   maker_user_id: string;
   main: boolean;
   open: boolean;
-  epoch: number | null;
-  sealed: string | null;
+  imported?: boolean;
+  importing?: boolean;
+  title: string | null;
+  title_by: string | null;
   session_version: number;
   last_seq: number;
   read_seq: number;
@@ -29,8 +34,7 @@ export interface AgentThreadMessageRow {
   runner_user_id: string | null;
   kind: "person" | "agent" | "move";
   reply_to: string | null;
-  epoch: number | null;
-  sealed: string | null;
+  body: unknown;
   client_nonce?: string;
   turn_nonce?: string;
   to_turn_nonce?: string;
@@ -45,11 +49,11 @@ export interface AgentQueueEntryRow {
   thread_id: string;
   sender_user_id: string;
   position: number;
-  epoch: number;
-  sealed: string;
+  body: unknown;
   client_nonce: string;
   created_at: string;
   edited_at: string | null;
+  target_device_id?: string | null;
 }
 
 export interface AgentThreadPin {
@@ -70,8 +74,7 @@ export interface AgentTurnStored {
 }
 
 export interface AgentThreadSessionRow {
-  epoch: number | null;
-  sealed: string | null;
+  body: unknown;
   version: number;
 }
 
@@ -83,11 +86,6 @@ export interface ThreadPlace {
   threadId: string;
 }
 
-export interface ThreadMetaBody {
-  v: 1;
-  title: string;
-}
-
 export interface PersonBody {
   v: 1;
   text: string;
@@ -95,14 +93,36 @@ export interface PersonBody {
 
 export type StoredTurnMessage = Omit<
   GlobalAiMessage,
-  "id" | "appRequest" | "screenRequest" | "folderGrants" | "artifact" | "author" | "runBy" | "stoppedBy"
+  | "id"
+  | "appRequest"
+  | "screenRequest"
+  | "folderGrants"
+  | "artifact"
+  | "author"
+  | "runBy"
+  | "stoppedBy"
 >;
 
-export interface TurnBody {
+export interface StoredEngineV1 {
+  thinking?: string;
+  todos?: EngineTodo[];
+  todosNote?: string;
+}
+
+export interface TurnBodyV1 {
   v: 1;
   invocationId: string;
   message: StoredTurnMessage;
-  engine?: EngineTurn;
+  engine?: StoredEngineV1;
+  liveSeq: number;
+  done: boolean;
+}
+
+export interface TurnBody {
+  v: 2;
+  invocationId: string;
+  message: StoredTurnMessage;
+  items: Item[];
   liveSeq: number;
   done: boolean;
 }
@@ -114,12 +134,29 @@ export interface SessionBody {
   deviceId: string;
 }
 
-export interface LiveBody {
+export interface LiveBodyV1 {
   v: 1;
   seq: number;
   invocationId: string;
   createdAt: string;
   events: AiInvocationEvent[];
+}
+
+export interface LiveBody {
+  v: 2;
+  seq: number;
+  invocationId: string;
+  createdAt: string;
+  events: AiInvocationEvent[];
+  upserts: Item[];
+  deltas: ItemDelta[];
+}
+
+export interface LiveBatch {
+  seq: number;
+  events: AiInvocationEvent[];
+  upserts?: Item[];
+  deltas?: ItemDelta[];
 }
 
 export interface OpenedMessage {
@@ -142,9 +179,8 @@ export interface LiveTurn {
   userId: string;
   mine: boolean;
   message: GlobalAiMessage;
-  engine?: EngineTurn;
   seq: number;
-  batches: { seq: number; events: AiInvocationEvent[] }[];
+  batches: LiveBatch[];
   replyTo?: string;
 }
 

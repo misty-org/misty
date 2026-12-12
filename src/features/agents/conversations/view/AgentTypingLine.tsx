@@ -3,7 +3,7 @@ import { TypingLine } from "@misty/ui";
 import { typingLabel } from "@/shared/lib/typing_label";
 import type { AgentProfile } from "@/shared/schemas";
 import type { GlobalAiConversation } from "@/features/agents/conversations/state/conversation_types";
-import { useEngineTurn } from "./engine/EngineTurnParts";
+import { useTurnView } from "@/features/agents/turns/turn_items_store";
 import { latestLiveReply, replyTalking } from "./agent_typing";
 
 const typingDelayMs = 300;
@@ -21,7 +21,7 @@ export function AgentTypingLine({
   people?: string[];
 }) {
   const reply = latestLiveReply(conversation);
-  const engine = useEngineTurn(reply?.invocationId, Boolean(reply));
+  const engine = useTurnView(reply?.invocationId, Boolean(reply));
   const typing = reply ? replyTalking(reply, engine) : working;
   const [shown, setShown] = useState(false);
   useEffect(() => {

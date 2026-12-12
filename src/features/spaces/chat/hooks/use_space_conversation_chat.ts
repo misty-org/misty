@@ -33,9 +33,27 @@ import {
 } from "@/features/spaces/chat/space_conversations_resource";
 
 const pendingByConversation = new Map<string, SpaceMessage[]>();
+const recentByConversation = new Map<string, SpaceMessage[]>();
+const maxRecentConversations = 40;
 let loadInstance = 0;
 const noConversations: SpaceConversation[] = [];
 let pendingGeneration = -1;
+
+function rememberConversationMessages(key: string, messages: SpaceMessage[]) {
+  if (!messages.length) return;
+  recentByConversation.delete(key);
+  recentByConversation.set(key, messages);
+  if (recentByConversation.size > maxRecentConversations) {
+    recentByConversation.delete(recentByConversation.keys().next().value as string);
+  }
+}
+
+function initialConversationMessages(key: string): SpaceMessage[] {
+  const cached = recentByConversation.get(key);
+  const pending = pendingByConversation.get(key);
+  if (cached?.length && pending?.length) return mergeSpaceMessages(cached, pending);
+  return cached ?? pending ?? [];
+}
 export function useSpaceConversationChat(spaceId: string, conversationId: string) {
   const conversationList = useSpaceConversationList(conversationId ? spaceId : "");
   const conversations = conversationId
@@ -44,24 +62,25 @@ export function useSpaceConversationChat(spaceId: string, conversationId: string
   const session = readAPISessionGeneration();
   if (pendingGeneration !== session) {
     pendingByConversation.clear();
+    recentByConversation.clear();
     pendingGeneration = session;
   }
   const key = `${session}:${spaceId}:${conversationId}`;
   const currentKey = useRef(key);
   currentKey.current = key;
-  const [snapshot, setSnapshot] = useState<{ key: string; messages: SpaceMessage[] }>({
+  const [snapshot, setSnapshot] = useState<{ key: string; messages: SpaceMessage[] }>(() => ({
     key,
-    messages: pendingByConversation.get(key) ?? [],
-  });
-  const messages =
-    snapshot.key === key ? snapshot.messages : (pendingByConversation.get(key) ?? []);
+    messages: initialConversationMessages(key),
+  }));
+  const messages = snapshot.key === key ? snapshot.messages : initialConversationMessages(key);
   const frames = useRef(new Map<string, SpaceMessage[]>());
   const setMessages = useCallback<Dispatch<SetStateAction<SpaceMessage[]>>>(
     (action) => {
       if (session !== readAPISessionGeneration()) return;
-      const previous = frames.current.get(key) ?? pendingByConversation.get(key) ?? [];
+      const previous = frames.current.get(key) ?? initialConversationMessages(key);
       const next = typeof action === "function" ? action(previous) : action;
       frames.current.set(key, next);
+      rememberConversationMessages(key, next);
       pendingByConversation.set(
         key,
         next.filter((message) => message.local_delivery_state),
@@ -103,13 +122,15 @@ export function useSpaceConversationChat(spaceId: string, conversationId: string
     }
     let active = true;
     const reloadKey = `conversation-messages:${key}:${(loadInstance += 1)}`;
-    setLoading(true);
+    const warm = initialConversationMessages(key);
+    const hasWarmServerMessages = warm.some((message) => !message.local_delivery_state);
+    setLoading(!hasWarmServerMessages);
     setError("");
     if (activeConversationIdRef.current !== conversationId) {
       activeConversationIdRef.current = conversationId;
-      setMessages(pendingByConversation.get(key) ?? []);
+      setMessages(warm);
     }
-    setLoadedConversationId("");
+    setLoadedConversationId(hasWarmServerMessages ? conversationId : "");
     const applyNewestPage = (page: SpaceMessage[]) => {
       let keptEarlier = false;
       setMessages((current) => {

@@ -1,0 +1,17 @@
+{"type":"transcript_start","provider":"agy","protocol":"acp","version":"1.5.9","scenario":"question_form","metadata":{"handMade":true,"why":"agy is not installed on the recording machine; frames follow the shapes Misty's Antigravity code was checked against (agy 1.5.9): loadSession, sessionCapabilities.resume, the four modes, a thought_level option and ask_question as an elicitation/create form"}}
+{"type":"expect_outbound","frame":{"id":1,"jsonrpc":"2.0","method":"initialize","params":{"clientCapabilities":{"elicitation":{"form":{}},"fs":{"readTextFile":true,"writeTextFile":true}},"protocolVersion":1}}}
+{"type":"emit_inbound","frame":{"id":1,"jsonrpc":"2.0","result":{"agentCapabilities":{"loadSession":true,"promptCapabilities":{"image":true},"sessionCapabilities":{"resume":{}}},"protocolVersion":1}}}
+{"type":"expect_outbound","frame":{"id":2,"jsonrpc":"2.0","method":"session/new","params":{"cwd":"$FOLDER","mcpServers":[]}}}
+{"type":"emit_inbound","frame":{"id":2,"jsonrpc":"2.0","result":{"sessionId":"agy-1","modes":{"currentModeId":"default","availableModes":[{"id":"default","name":"Default"},{"id":"accept-edits","name":"Accept edits"},{"id":"plan","name":"Plan"},{"id":"auto","name":"Auto"}]},"configOptions":[{"id":"model","category":"model","currentValue":"gemini-3-flash","type":"select"},{"id":"thought_level","category":"thought_level","currentValue":"low","type":"select","options":[{"value":"low"},{"value":"medium"},{"value":"high"}]}]}}}
+{"type":"expect_outbound","frame":{"id":3,"jsonrpc":"2.0","method":"session/set_model","params":{"modelId":"gemini-3-flash","sessionId":"agy-1"}}}
+{"type":"emit_inbound","frame":{"id":3,"jsonrpc":"2.0","result":{}}}
+{"type":"expect_outbound","frame":{"id":4,"jsonrpc":"2.0","method":"session/set_config_option","params":{"configId":"thought_level","sessionId":"agy-1","value":"high"}}}
+{"type":"emit_inbound","frame":{"id":4,"jsonrpc":"2.0","result":{}}}
+{"type":"expect_outbound","frame":{"id":5,"jsonrpc":"2.0","method":"session/set_mode","params":{"modeId":"accept-edits","sessionId":"agy-1"}}}
+{"type":"emit_inbound","frame":{"id":5,"jsonrpc":"2.0","result":{}}}
+{"type":"expect_outbound","frame":{"id":6,"jsonrpc":"2.0","method":"session/prompt","params":{"prompt":[{"text":"Ask me which file to make.","type":"text"}],"sessionId":"agy-1"}}}
+{"type":"emit_inbound","frame":{"id":0,"jsonrpc":"2.0","method":"elicitation/create","params":{"sessionId":"agy-1","toolCallId":"call_1","mode":"form","message":"The agent has a question.","requestedSchema":{"type":"object","properties":{"q1":{"type":"string","title":"Which file should I make?","oneOf":[{"const":"1","title":"hello.txt"},{"const":"2","title":"notes.txt"}]},"q1_other":{"type":"string","title":"Other"}}}}}}
+{"type":"expect_outbound","frame":{"id":0,"jsonrpc":"2.0","result":{"action":"accept","content":{"q1":"2"}}}}
+{"type":"emit_inbound","frame":{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"agy-1","update":{"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":"Making notes.txt."}}}}}
+{"type":"emit_inbound","frame":{"id":6,"jsonrpc":"2.0","result":{"stopReason":"end_turn","usage":{"inputTokens":120,"cachedReadTokens":20,"outputTokens":8}}}}
+{"type":"runtime_exit","status":"success","afterInputClosed":true}

@@ -8,7 +8,7 @@ export interface PermissionInfo {
 
 export interface PermissionGroup {
   title: string;
-  channel?: "text" | "voice";
+  channel?: "text" | "voice" | "agent";
   permissions: PermissionInfo[];
 }
 
@@ -35,6 +35,7 @@ export const permissionGroups: PermissionGroup[] = [
     permissions: [
       { permission: "space.invite", label: "Invite people" },
       { permission: "members.remove", label: "Remove people" },
+      { permission: "direct.start", label: "Start direct chats" },
     ],
   },
   {
@@ -66,7 +67,13 @@ export const permissionGroups: PermissionGroup[] = [
     permissions: [
       { permission: "ask.run", label: "Mention agents in channels" },
       { permission: "agents.make", label: "Make agents" },
+      { permission: "channels.create_single", label: "Create single agent channels" },
     ],
+  },
+  {
+    title: "Agent actions",
+    channel: "agent",
+    permissions: [{ permission: "agents.approve", label: "Approve agent actions" }],
   },
   {
     title: "Projects and artifacts",
@@ -84,8 +91,8 @@ export const permissionLabel = (permission: SpacePermission) =>
     .flatMap((group) => group.permissions)
     .find((info) => info.permission === permission)?.label ?? permission;
 
-export function channelPermissionGroups(kind: "text" | "voice"): PermissionGroup[] {
+export function channelPermissionGroups(kind: "text" | "voice" | "agent"): PermissionGroup[] {
   return permissionGroups.filter(
-    (group) => group.channel === "text" || (kind === "voice" && group.channel === "voice"),
+    (group) => group.channel === "text" || (group.channel !== undefined && group.channel === kind),
   );
 }

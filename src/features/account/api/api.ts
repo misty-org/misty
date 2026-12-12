@@ -11,7 +11,9 @@ import { addRequestCorrelation } from "@/shared/platform/request_correlation";
 import { readAvatarDecoration, type AvatarDecoration } from "@/shared/lib/avatar_decoration";
 import { useUserStore } from "@/features/account/sessions/use_user_store";
 import type {
+  AccountDeviceRow,
   AccountMeResponse,
+  AccountSessionRow,
   LoginResponse,
   ServerAlert,
   SetupKeyResponse,
@@ -63,9 +65,25 @@ export const accountAPI = {
   startSecondFactor: () =>
     requestJson<{ secret: string; uri: string }>("POST", "/me/second-factor"),
   confirmSecondFactor: (code: string) =>
-    requestJson<{ backup_codes: string[] }>("POST", "/me/second-factor/confirm", { code }),
+    requestJson<{ backup_codes: string[]; signed_out?: number }>(
+      "POST",
+      "/me/second-factor/confirm",
+      { code },
+    ),
   removeSecondFactor: (code: string) =>
     requestJson<unknown>("DELETE", "/me/second-factor", { code }),
+  regenerateBackupCodes: (code: string) =>
+    requestJson<{ backup_codes: string[] }>("POST", "/me/second-factor/backup-codes", { code }),
+  sessions: () => requestJson<{ sessions: AccountSessionRow[] }>("GET", "/me/sessions"),
+  devices: () => requestJson<{ devices: AccountDeviceRow[] }>("GET", "/me/devices"),
+  makeMainDevice: (id: string) =>
+    requestJson<AccountDeviceRow>("PUT", `/me/devices/${encodeURIComponent(id)}/main`),
+  removeDevice: (id: string) =>
+    requestJson<unknown>("DELETE", `/me/devices/${encodeURIComponent(id)}`),
+  signOutSession: (id: string) =>
+    requestJson<unknown>("DELETE", `/me/sessions/${encodeURIComponent(id)}`),
+  signOutOtherSessions: () =>
+    requestJson<{ signed_out: number }>("POST", "/me/sessions/sign-out-others"),
   redeemSetupKey: (setupKey: string) =>
     requestJson<SetupKeyResponse>("POST", "/setup-keys/redeem", { setup_key: setupKey }),
   changePassword: (currentPassword: string, newPassword: string, resetToken?: string) =>

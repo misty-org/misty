@@ -1,12 +1,4 @@
-import {
-  Button,
-  CopyButton,
-  Emoji,
-  Prose,
-  ProseCallout,
-  ProseCode,
-  ProseTable,
-} from "@misty/ui";
+import { Button, CopyButton, Emoji, Prose, ProseCallout, ProseCode, ProseTable } from "@misty/ui";
 import {
   CircleAlert,
   Image as ImageIcon,

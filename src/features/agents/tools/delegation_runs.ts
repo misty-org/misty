@@ -81,8 +81,7 @@ async function startChild(
     executionMode: (entry.executionMode || "user") as "user" | "agent",
     taskId: entry.taskId || undefined,
     windowLabel: entry.windowLabel || undefined,
-    collaborationMode: (entry.collaborationMode || undefined) as
-      "act" | "plan" | undefined,
+    collaborationMode: (entry.collaborationMode || undefined) as "act" | "plan" | undefined,
     permissionMode: entry.permissionMode || undefined,
     idempotencyKey: `delegate:${entry.runId}:${callId}:${index}`,
     delegatedFrom: entry.runId,

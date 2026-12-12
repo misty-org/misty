@@ -1,4 +1,4 @@
-import "@/app/settings_effects";
+import "@/setup/settings_effects";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 const native = vi.hoisted(() => ({
   save: vi.fn(async ({ document }: { document: Record<string, unknown> }) => ({
@@ -20,7 +20,7 @@ vi.mock("@/native", () => ({
   settingsApplyLaunchOnLogin: native.login,
   shortcutsReplace: native.shortcuts,
 }));
-vi.mock("@/app/shell", async (importOriginal) => ({
+vi.mock("@/shell", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   readNavigatorLayout: () => ({ autoHide: false }),
   publishNavigatorLayout: vi.fn(),

@@ -1,16 +1,13 @@
 import { create } from "zustand";
 
-type SetupReason = "setup" | "device";
+type SetupReason = "setup";
 
 type SignInReason = "account" | "sync" | "space" | "invite" | "agents" | "expired" | SetupReason;
 
-export const setupReasonTitle: Record<SetupReason, string> = {
-  setup: "Set up Misty",
-  device: "Set up this computer",
-};
+export const setupReasonTitle = "Set up Misty";
 
 export function isSetupReason(reason: SignInReason): reason is SetupReason {
-  return reason in setupReasonTitle;
+  return reason === "setup";
 }
 
 interface SignInSheetState {

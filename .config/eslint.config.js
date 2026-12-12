@@ -136,7 +136,7 @@ export default tseslint.config(
     rules: {
       "no-restricted-imports": restrict([
         [
-          ["@/api/*", "@/app/*", "@/features/*", "@/native/*"],
+          ["@/api/*", "@/app/*", "@/layouts/*", "@/routing/*", "@/setup/*", "@/features/*", "@/native/*"],
           "shared/ must not depend on any layer above it.",
         ],
         RELATIVE_PARENT,
@@ -147,7 +147,10 @@ export default tseslint.config(
     files: ["src/api/**/*.{ts,tsx}"],
     rules: {
       "no-restricted-imports": restrict([
-        [["@/app/*", "@/features/*"], "api/ must not depend on application or features."],
+        [
+          ["@/app/*", "@/layouts/*", "@/routing/*", "@/setup/*", "@/features/*"],
+          "api/ must not depend on application or features.",
+        ],
         RELATIVE_PARENT,
       ]),
     },
@@ -156,7 +159,10 @@ export default tseslint.config(
     files: ["src/native/**/*.{ts,tsx}"],
     rules: {
       "no-restricted-imports": restrict([
-        [["@/api/*", "@/app/*", "@/features/*"], "native/ must not depend on application layers."],
+        [
+          ["@/api/*", "@/app/*", "@/layouts/*", "@/routing/*", "@/setup/*", "@/features/*"],
+          "native/ must not depend on application layers.",
+        ],
         RELATIVE_PARENT,
       ]),
     },
@@ -166,8 +172,8 @@ export default tseslint.config(
     rules: {
       "no-restricted-imports": restrict([
         [
-          ["@/app/*", "!@/app/shell", "!@/app/shell/*"],
-          "features/ must not import from app/ (except the shell state in app/shell).",
+          ["@/app/*", "@/layouts/*", "@/routing/*", "@/setup/*"],
+          "features/ must not import from the app's entry, layouts, routing or setup.",
         ],
         [
           features.filter((other) => other !== feature).map((other) => `@/features/${other}/*/*`),
@@ -178,7 +184,7 @@ export default tseslint.config(
     },
   })),
   {
-    files: ["src/app/**/*.{ts,tsx}"],
+    files: ["src/{app,layouts,routing,setup,shell,dev}/**/*.{ts,tsx}"],
     rules: {
       "no-restricted-imports": restrict([FEATURE_INTERNALS, RELATIVE_PARENT]),
     },

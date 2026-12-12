@@ -22,22 +22,30 @@ interface AgentProject {
 
 const message = (reason: unknown) => (reason instanceof Error ? reason.message : String(reason));
 
+const projectsCache = new Map<string, AgentProject[]>();
+
 export function useAgentProjects(spaceId: string) {
-  const [projects, setProjects] = useState<AgentProject[] | undefined>();
+  const [projects, setProjects] = useState<AgentProject[] | undefined>(() =>
+    spaceId ? projectsCache.get(spaceId) : undefined,
+  );
   const [error, setError] = useState("");
   const [tick, setTick] = useState(0);
   useEffect(() => {
     if (!spaceId) return;
+    const cached = projectsCache.get(spaceId);
+    if (cached) setProjects(cached);
     let live = true;
     setError("");
     spacesGateway
       .get()
       .spaceRequest<{ projects: AgentProject[] }>(`/spaces/${encodeURIComponent(spaceId)}/projects`)
       .then((found) => {
-        if (live) setProjects(found.projects.filter((project) => !project.archived_at));
+        const active = found.projects.filter((project) => !project.archived_at);
+        projectsCache.set(spaceId, active);
+        if (live) setProjects(active);
       })
       .catch((reason) => {
-        if (live) setError(message(reason));
+        if (live && !projectsCache.has(spaceId)) setError(message(reason));
       });
     return () => {
       live = false;

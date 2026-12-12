@@ -12,7 +12,7 @@ test("features share the host React runtime", () => {
   for (const name of ["react", "react-dom"]) {
     assert.match(host.dependencies[name], /^19\./);
     const hostRequire = createRequire(resolve(root, "package.json"));
-    const appRequire = createRequire(resolve(root, "src/app/HostMain.tsx"));
+    const appRequire = createRequire(resolve(root, "src/app/Desktop.tsx"));
     assert.equal(hostRequire.resolve(name), appRequire.resolve(name));
   }
 });

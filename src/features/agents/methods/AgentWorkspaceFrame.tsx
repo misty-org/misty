@@ -3,24 +3,19 @@ import { useMistyStore } from "@/features/agents/conversations/state/use_misty_s
 import type { GlobalAiMessage } from "@/features/agents/conversations/state/conversation_types";
 import type { AgentProfile } from "@/shared/schemas";
 import {
-  ACTIVITY_MAX_WIDTH,
-  ACTIVITY_MIN_WIDTH,
-  ACTIVITY_WIDTH,
   CHAT_MIN_WIDTH,
   SIDE_PANEL_MAX_WIDTH,
   SIDE_PANEL_MIN_WIDTH,
   SIDE_PANEL_WIDTH,
   sidePanelShown,
   useSidePanel,
-  useToolkitShown,
 } from "@/features/agents/context-panel/side_panel_store";
 import {
-  ChatToolkit,
   useBrowserPaneSync,
   useChatToolShortcuts,
   useSideThreadPanes,
 } from "@/features/agents/context-panel/ChatTools";
-import { ChatSidePanel } from "@/features/agents/context-panel/ChatSidePanel";
+import { ChatSidePanel, ChatSidePanelHeader } from "@/features/agents/context-panel/ChatSidePanel";
 import { ChatActivity } from "@/features/agents/context-panel/ChatActivity";
 import { ChatDialogs } from "@/features/agents/context-panel/ChatDialogs";
 import { isUnread, markConversationRead } from "./conversation_reads";
@@ -55,25 +50,31 @@ export function AgentWorkspaceFrame({
   agent,
   conversations,
   conversationId,
+  channelId,
+  channelName,
   header,
   channelColumn,
+  tools = true,
   children,
 }: {
   agent: AgentProfile;
   conversations: RecentConversation[];
   conversationId: string;
+  channelId?: string;
+  channelName?: string;
   header?: ReactNode;
   channelColumn?: FramedPageColumn | null;
+  tools?: boolean;
   children: ReactNode;
 }) {
   const chatPageRef = useRef<HTMLDivElement>(null);
   const frameRef = useRef<HTMLDivElement>(null);
-  useChatToolShortcuts(frameRef, true);
-  useBrowserPaneSync(conversationId, true);
-  useSideThreadPanes(conversationId, true);
-  const sideShown = useSidePanel(sidePanelShown);
+  useChatToolShortcuts(frameRef, tools);
+  useBrowserPaneSync(conversationId, tools);
+  useSideThreadPanes(conversationId, tools);
+  const sideShown = useSidePanel(sidePanelShown) && tools;
   const widened = useSidePanel((state) => state.widened);
-  const activity = useSidePanel((state) => state.activity);
+  const activity = useSidePanel((state) => state.activity) && tools;
   const activeId = conversationId;
   const latestAt = useMistyStore((state) => latestReply(state.conversations, activeId));
   const lastReadAt = conversations.find((item) => item.id === activeId)?.lastReadAt;
@@ -91,16 +92,6 @@ export function AgentWorkspaceFrame({
     const scroll = chatPageRef.current?.querySelector<HTMLElement>(".agent-conversation-scroll");
     if (scroll) scroll.scrollTop = scroll.scrollHeight;
   }, [conversationId]);
-  const toolkitShown = useToolkitShown((state) => state.value);
-  const docked = (content: ReactNode) =>
-    toolkitShown ? (
-      <div className="flex min-h-0 min-w-0 flex-1">
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col">{content}</div>
-        <ChatToolkit />
-      </div>
-    ) : (
-      content
-    );
   return (
     <div
       ref={frameRef}
@@ -109,42 +100,49 @@ export function AgentWorkspaceFrame({
       <FramedPage
         autoSaveId="agent-chat"
         workMinWidth={CHAT_MIN_WIDTH}
-        toolbar={header}
+        header={header}
         end={
-          activity
+          sideShown
             ? {
-                id: "activity",
-                label: "Resize the activity",
-                width: ACTIVITY_WIDTH,
-                minWidth: ACTIVITY_MIN_WIDTH,
-                maxWidth: ACTIVITY_MAX_WIDTH,
+                id: "side-panel",
+                label: "Resize the side panel",
+                width: SIDE_PANEL_WIDTH,
+                minWidth: SIDE_PANEL_MIN_WIDTH,
+                maxWidth: SIDE_PANEL_MAX_WIDTH,
                 narrow: "cover",
-                content: docked(<ChatActivity conversationId={conversationId} agent={agent} />),
+                expanded: widened,
+                header: <ChatSidePanelHeader conversationId={conversationId} />,
+                content: <ChatSidePanel conversationId={conversationId} agent={agent} />,
               }
-            : sideShown
-              ? {
-                  id: "side-panel",
-                  label: "Resize the side panel",
-                  width: SIDE_PANEL_WIDTH,
-                  minWidth: SIDE_PANEL_MIN_WIDTH,
-                  maxWidth: SIDE_PANEL_MAX_WIDTH,
-                  narrow: "cover",
-                  expanded: widened,
-                  content: docked(<ChatSidePanel conversationId={conversationId} agent={agent} />),
-                }
-              : (channelColumn ?? null)
+            : channelColumn
+              ? channelColumn
+              : null
         }
       >
-        <div className="flex min-h-0 min-w-0 flex-1">
+        <div className="relative flex min-h-0 min-w-0 flex-1">
           <div className="relative isolate min-h-0 min-w-0 flex-1 overflow-hidden">
             <div ref={chatPageRef} className="flex h-full min-w-0">
               {children}
             </div>
           </div>
-          {toolkitShown && !sideShown && !activity ? <ChatToolkit /> : null}
+          {activity ? (
+            <div
+              role="dialog"
+              aria-label="Activity"
+              className="absolute right-3 top-3 z-30 flex max-h-[calc(100%-24px)] w-80 flex-col overflow-hidden rounded-[var(--radius-lg)] border border-[var(--line-hairline)] bg-[var(--surface-raised)] shadow-[var(--shadow-lg)]"
+            >
+              <ChatActivity conversationId={conversationId} agent={agent} />
+            </div>
+          ) : null}
         </div>
       </FramedPage>
-      <ChatDialogs agent={agent} />
+      {tools ? (
+        <ChatDialogs
+          agent={agent}
+          channelId={channelId ?? conversationId}
+          channelName={channelName}
+        />
+      ) : null}
     </div>
   );
 }

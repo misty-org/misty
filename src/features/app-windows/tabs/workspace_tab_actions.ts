@@ -60,23 +60,20 @@ export function workspaceTabActions(
       return true;
     },
     focusView: (tabId) => {
-      let current = get();
+      const current = get();
       const ownerTab = layoutTabs(current.layout).find((tab) =>
         dockTreeViews(tab.root).some((view) => view.id === tabId),
       );
       if (!ownerTab) return false;
       const switched = ownerTab.id !== current.layout.activeTabId;
-      if (ownerTab.id !== current.layout.activeTabId) {
-        set(withLayout(current, activateTab(current.layout, ownerTab.id)));
-        current = get();
-      }
-      const pane = dockLeaves(current.layout.root).find((candidate) =>
+      const baseLayout = switched ? activateTab(current.layout, ownerTab.id) : current.layout;
+      const pane = dockLeaves(baseLayout.root).find((candidate) =>
         candidate.views.some((tab) => tab.id === tabId),
       );
       const tab = pane?.views.find((candidate) => candidate.id === tabId);
       if (!pane || !tab) return false;
       const updates = lastUsedUpdatesForView(tab, tabId);
-      if (!switched && current.layout.focusedPaneId === pane.id && pane.activeViewId === tabId) {
+      if (!switched && baseLayout.focusedPaneId === pane.id && pane.activeViewId === tabId) {
         if (
           (Object.keys(updates) as WorkspaceGroupKey[]).every(
             (key) => current.lastUsedViewByGroup[key] === updates[key],
@@ -87,12 +84,12 @@ export function workspaceTabActions(
         set({ lastUsedViewByGroup: { ...current.lastUsedViewByGroup, ...updates } });
         return true;
       }
-      const now = nextWorkspaceFocusTimestamp(current.layout);
+      const now = nextWorkspaceFocusTimestamp(baseLayout);
       set({
         ...withLayout(current, {
-          ...current.layout,
+          ...baseLayout,
           focusedPaneId: pane.id,
-          root: mapDockLeaf(current.layout.root, pane.id, (candidate) => ({
+          root: mapDockLeaf(baseLayout.root, pane.id, (candidate) => ({
             ...candidate,
             activeViewId: tabId,
             views: candidate.views.map((item) =>

@@ -68,7 +68,7 @@ describe("roomTransport", () => {
     const token = mocks.tokens[0]!;
     mocks.invoke.mockResolvedValue("token-1");
     await expect(token({ fresh: true })).resolves.toBe("token-1");
-    expect(mocks.invoke).toHaveBeenCalledWith("auth_room_token", {
+    expect(mocks.invoke).toHaveBeenCalledWith("auth_room_ticket", {
       apiBase: mocks.apiBase,
       fresh: true,
     });

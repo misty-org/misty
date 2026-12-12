@@ -46,6 +46,7 @@ const groupTitles: Record<ChatComposerSuggestion["kind"], string> = {
 export function SpaceChatComposer(props: {
   spaceId: string;
   canWrite: boolean;
+  canUpload?: boolean;
   isConversation: boolean;
   draft: SpaceChatDraft;
   suggestions: ChatSuggestionsState;
@@ -124,17 +125,20 @@ export function SpaceChatComposer(props: {
   };
   const remaining = MAX_MESSAGE_LENGTH - draft.text.length;
   const noSlots = draft.attachmentSlotsLeft === 0;
+  const canUpload = props.canWrite && (props.canUpload ?? true);
   const dropZone = useFileDropZone<HTMLDivElement>((files) => void draft.attachFiles(files), {
-    disabled: !props.canWrite || noSlots || draft.attachmentUploading,
+    disabled: !canUpload || noSlots || draft.attachmentUploading,
   });
   const addRows = (
     <>
-      <MenuItem
-        icon={Paperclip}
-        label="Upload file"
-        disabled={noSlots}
-        onSelect={() => props.onOpenPicker("files")}
-      />
+      {canUpload ? (
+        <MenuItem
+          icon={Paperclip}
+          label="Upload file"
+          disabled={noSlots}
+          onSelect={() => props.onOpenPicker("files")}
+        />
+      ) : null}
       <MenuItem
         icon={spaceIcons.artifacts}
         label="Add from artifacts"
@@ -326,7 +330,7 @@ export function SpaceChatComposer(props: {
               draft.pendingAttachments.length + draft.selectedArtifacts.length
             }
             canAttachArtifacts={props.canWrite}
-            canUploadAttachments={props.canWrite}
+            canUploadAttachments={canUpload}
             onClose={props.onClosePicker}
             onChooseFiles={(paths) => void draft.uploadAttachments(paths)}
             onChooseArtifacts={draft.attachArtifacts}

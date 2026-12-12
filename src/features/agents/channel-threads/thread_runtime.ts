@@ -1,6 +1,8 @@
-import { onRealtimeConnection, onRealtimeMessage } from "@/features/spaces";
+import { onRealtimeConnection, onRealtimeMessage } from "@/api/realtime/realtime_extras";
 import type { SpaceEventLike } from "./thread_events";
-import { openJSON } from "./thread_seal";
+import { readLiveBody } from "@/features/agents/turns/turn_body";
+import { watchTurnItems } from "@/features/agents/turns/turn_items_store";
+import { receiveAnswer, receiveRefusal } from "./thread_answers";
 import {
   applyLiveBody,
   dropLive,
@@ -14,8 +16,19 @@ import {
   threadRowOf,
   useThreadStore,
 } from "./thread_store";
-import { claimOwnNext, connectionChanged, myId, stopAskedBy } from "./thread_runner";
-import type { LiveBody, ThreadPlace } from "./thread_types";
+import { watchHostRealtime } from "./host_realtime";
+import {
+  claimOwnNext,
+  connectionChanged,
+  hostConnectionChanged,
+  hostLeaseLost,
+  isOwnTurn,
+  myId,
+  stopAskedBy,
+} from "./thread_runner";
+import { syncLoadedThreadsOnReconnect, syncThreadFolder } from "./thread_folder_sync";
+import type { ThreadPlace } from "./thread_types";
+import { isMobileApp } from "@/shared/platform/mobile";
 
 let installed = false;
 const openings = new Map<string, Promise<void>>();
@@ -64,13 +77,23 @@ export function handleThreadEvent(event: SpaceEventLike) {
       if (place && loaded) void refreshQueue(place).catch(() => undefined);
       return;
     case "agent_thread.queue_next":
-      if (place && text(payload.sender_user_id) === myId())
-        void claimOwnNext(place, place.agentId, text(payload.entry_id));
-      else if (place && loaded) void refreshQueue(place).catch(() => undefined);
+      if (place && !isMobileApp() && text(payload.sender_user_id) === myId()) {
+        const target = text(payload.target_device_id);
+        if (!target) {
+          void claimOwnNext(place, place.agentId, text(payload.entry_id));
+        } else if (loaded) {
+          void refreshQueue(place).catch(() => undefined);
+        }
+      } else if (place && loaded) {
+        void refreshQueue(place).catch(() => undefined);
+      }
       return;
     case "agent_thread.lease":
       patchThreadRow(threadId, { lease_user_id: text(payload.user_id) || null });
-      if (!text(payload.user_id) && place && loaded) settleWatchedTurns(place);
+      if (!text(payload.user_id) && place && loaded) {
+        settleWatchedTurns(place);
+        void syncThreadFolder(place);
+      }
       return;
     case "agent_thread.pinned":
     case "agent_thread.unpinned":
@@ -89,7 +112,10 @@ function settleWatchedTurns(place: ThreadPlace) {
     if (live.mine) continue;
     const stored = entry.messages.find((message) => message.nonce === live.nonce);
     const settle = () => dropLive(place.threadId, live.nonce);
-    if (stored) void fetchMessageAt(place, stored.row.seq).catch(() => undefined).finally(settle);
+    if (stored)
+      void fetchMessageAt(place, stored.row.seq)
+        .catch(() => undefined)
+        .finally(settle);
     else settle();
   }
 }
@@ -97,16 +123,14 @@ function settleWatchedTurns(place: ThreadPlace) {
 function receiveLive(message: Record<string, unknown>) {
   const threadId = text(message.thread_id);
   const nonce = text(message.turn_nonce);
-  const sealed = text(message.sealed);
+  const body = readLiveBody(message.event);
   const place = threadId ? findThreadPlace(threadId) : undefined;
-  if (!place || !nonce || !sealed || !useThreadStore.getState().threads[threadId]) return;
+  if (!place || !nonce || !body || !useThreadStore.getState().threads[threadId]) return;
+  if (isOwnTurn(threadId, nonce)) return;
   const userId = text(message.user_id);
   const previous = openings.get(threadId) ?? Promise.resolve();
   const next = previous
-    .then(async () => {
-      const body = await openJSON<LiveBody>(place, { kind: "live", nonce }, sealed);
-      applyLiveBody(threadId, nonce, userId, body);
-    })
+    .then(() => applyLiveBody(threadId, nonce, userId, body))
     .catch(() => undefined);
   openings.set(threadId, next);
 }
@@ -114,11 +138,41 @@ function receiveLive(message: Record<string, unknown>) {
 export function installThreadRuntime() {
   if (installed) return;
   installed = true;
+  watchTurnItems();
   onRealtimeMessage("agent_turn_event", receiveLive);
   onRealtimeMessage("agent_stop", (message) =>
     stopAskedBy(text(message.thread_id), text(message.by_user_id)),
   );
-  onRealtimeConnection(connectionChanged);
+  onRealtimeMessage("agent_answer", (message) =>
+    receiveAnswer(
+      text(message.thread_id),
+      text(message.request_id),
+      message.decision,
+      text(message.by_user_id),
+    ),
+  );
+  onRealtimeMessage("agent_answer_refused", (message) =>
+    receiveRefusal(text(message.thread_id), text(message.request_id), text(message.code)),
+  );
+  onRealtimeConnection((connectionId) => {
+    connectionChanged(connectionId);
+    syncLoadedThreadsOnReconnect();
+  });
+  watchHostRealtime({
+    changed: (_current, previous) => hostConnectionChanged(previous),
+    leaseLost: (place) => hostLeaseLost(place.threadId),
+    message: (frame) => {
+      if (frame.type === "agent_stop") stopAskedBy(text(frame.thread_id), text(frame.by_user_id));
+      if (frame.type === "agent_answer")
+        receiveAnswer(
+          text(frame.thread_id),
+          text(frame.request_id),
+          frame.decision,
+          text(frame.by_user_id),
+        );
+    },
+  });
+  window.addEventListener("online", syncLoadedThreadsOnReconnect);
 }
 
 installThreadRuntime();

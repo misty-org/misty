@@ -15,6 +15,8 @@ import {
 import { spacesAPI } from "@/features/spaces/api/api";
 import type { SpaceChannelCategory, SpaceConversation } from "@/features/spaces/api/dto/entities";
 import {
+  canDragChannel,
+  canDropChannel,
   categoryDragScope,
   channelDragScope,
   dropCategory,
@@ -24,7 +26,7 @@ import {
 import type { ChannelCategoryGroup, ChannelLayout } from "./channel_layout";
 import { toggleCategory, useCollapsedCategories } from "./collapsed_categories";
 import { CreateEditConversationDialog } from "./CreateEditConversationDialog";
-import { useCanManageChannels } from "./NewChannelButton";
+import { useCanCreateChannels, useCanManageChannels } from "./NewChannelButton";
 import { useSpaceConversations } from "./use_space_conversations";
 
 type CategoryDialog = "create" | "edit" | null;
@@ -37,6 +39,7 @@ export function ChannelHeadingTools(props: {
 }) {
   const category = props.category ?? null;
   const manage = useCanManageChannels(props.spaceId);
+  const create = useCanCreateChannels(props.spaceId);
   const { upsert, upsertCategory, removeCategory, reload } = useSpaceConversations(props.spaceId);
   const [creating, setCreating] = useState(false);
   const [dialog, setDialog] = useState<CategoryDialog>(null);
@@ -54,49 +57,39 @@ export function ChannelHeadingTools(props: {
     });
   };
 
-  if (!manage) return null;
+  if (!manage && !create) return null;
   return (
-    <span data-reorder-ignore="" className="contents">
+    <>
       <RowTools reveal="hover">
-        <IconButton label="Create channel" onClick={() => setCreating(true)}>
-          <Plus />
-        </IconButton>
-        <RowActions label={category ? "Category actions" : "Channel actions"}>
-          {() => (
-            <>
-              <MenuItem icon={Plus} label="Create channel" onSelect={() => setCreating(true)} />
-              {category ? (
-                <>
-                  {category.default ? (
-                    <MenuItem
-                      icon={FolderPlus}
-                      label="Create category"
-                      onSelect={() => setDialog("create")}
-                    />
-                  ) : (
-                    <MenuItem
-                      icon={Settings}
-                      label="Edit category"
-                      onSelect={() => setDialog("edit")}
-                    />
-                  )}
-                  {category.default ? null : (
-                    <>
-                      <MenuSeparator />
-                      <MenuItem icon={Trash2} label="Delete category" danger onSelect={remove} />
-                    </>
-                  )}
-                </>
-              ) : (
+        {create ? (
+          <IconButton label="Create channel" onClick={() => setCreating(true)}>
+            <Plus />
+          </IconButton>
+        ) : null}
+        {manage ? (
+          <RowActions label={category ? "Category actions" : "Channel actions"}>
+            {() => (
+              <>
                 <MenuItem
                   icon={FolderPlus}
                   label="Create category"
                   onSelect={() => setDialog("create")}
                 />
-              )}
-            </>
-          )}
-        </RowActions>
+                {category && !category.default ? (
+                  <>
+                    <MenuItem
+                      icon={Settings}
+                      label="Edit category"
+                      onSelect={() => setDialog("edit")}
+                    />
+                    <MenuSeparator />
+                    <MenuItem icon={Trash2} label="Delete category" danger onSelect={remove} />
+                  </>
+                ) : null}
+              </>
+            )}
+          </RowActions>
+        ) : null}
       </RowTools>
       <CreateEditConversationDialog
         spaceId={props.spaceId}
@@ -128,7 +121,7 @@ export function ChannelHeadingTools(props: {
         />
       ) : null}
       {confirmDialog}
-    </span>
+    </>
   );
 }
 
@@ -147,9 +140,8 @@ export function ChannelList(props: {
     scope: channelDragScope(props.spaceId),
     axis: "y",
     getDrag: (id) => {
-      if (!manage) return null;
       const channel = props.channels.find((item) => item.id === id);
-      return channel ? { id, label: channel.title } : null;
+      return channel && canDragChannel(channel, manage) ? { id, label: channel.title } : null;
     },
     onDrop: (drag, target, after) => drop(drag.id, target, after),
     onKeyboardMove: (id, direction) => {
@@ -160,7 +152,7 @@ export function ChannelList(props: {
   return (
     <div {...reorder} className={props.className}>
       {(props.shown ?? props.channels).map((channel) =>
-        manage ? (
+        canDragChannel(channel, manage) ? (
           <div key={channel.id} data-reorder-item={channel.id} data-reorder-handle="">
             {props.row(channel)}
           </div>
@@ -198,9 +190,11 @@ function CategorySection(props: CategorySectionProps & { manage: boolean }) {
   const heading = useRef<HTMLDivElement>(null);
   usePointerDropTarget(heading, {
     scope: channelDragScope(props.spaceId),
-    hit: () => {
+    hit: (_x, _y, drag) => {
       const rect = heading.current?.getBoundingClientRect();
-      return manage && rect ? { id: "", after: true, rect, axis: "y", box: true } : null;
+      return rect && canDropChannel(props.spaceId, drag.id, manage)
+        ? { id: "", after: true, rect, axis: "y", box: true }
+        : null;
     },
     drop: (drag) => dropChannel(props.spaceId, category.id, channels, drag.id, "", true),
   });

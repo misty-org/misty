@@ -140,11 +140,7 @@ export function missingKit(
 
 export function useMissingKit(kit: AgentKit, engine: string) {
   const here = useComputerKit();
-  const remote: string[] = [];
-  return useMemo(
-    () => (here ? missingKit(kit, engine, here, remote) : null),
-    [here, kit, engine, remote],
-  );
+  return useMemo(() => (here ? missingKit(kit, engine, here, []) : null), [here, kit, engine]);
 }
 
 export function kitItemName(kind: KitKind, id: string, here: ComputerKit | null) {

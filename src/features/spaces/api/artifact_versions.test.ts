@@ -64,10 +64,11 @@ describe("an artifact's versions", () => {
     expect(headers.get("X-Misty-Device")).toBe("dev-1");
     expect(headers.get("X-Misty-Device-Name")).toBe(encodeURIComponent("Ana's Mac"));
     expect(mocks.device).toHaveBeenCalledTimes(1);
-    expect(mocks.native).toHaveBeenCalledWith(
-      "project_artifact_rename",
-      { spaceId: SPACE, artifactId: "art/1", name: "Plan.md" },
-    );
+    expect(mocks.native).toHaveBeenCalledWith("project_artifact_rename", {
+      spaceId: SPACE,
+      artifactId: "art/1",
+      name: "Plan.md",
+    });
   });
 
   it("opens a version's content on this computer", async () => {
@@ -78,10 +79,11 @@ describe("an artifact's versions", () => {
     );
     const blob = await artifactsAPI.content(SPACE, "art_1", 2);
     expect(await blob.text()).toBe("v2");
-    expect(mocks.native).toHaveBeenCalledWith(
-      "project_artifact_content",
-      { spaceId: SPACE, artifactId: "art_1", version: 2 },
-    );
+    expect(mocks.native).toHaveBeenCalledWith("project_artifact_content", {
+      spaceId: SPACE,
+      artifactId: "art_1",
+      version: 2,
+    });
     expect(mocks.spaceRequest).not.toHaveBeenCalled();
   });
 });

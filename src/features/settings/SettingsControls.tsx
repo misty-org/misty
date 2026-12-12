@@ -16,22 +16,6 @@ export function useSettingsControlLabel(fallback: string) {
   return useContext(SettingsControlLabelContext) ?? fallback;
 }
 
-export function SelectControl(props: {
-  value: number;
-  options: string[];
-  disabled: boolean;
-  onChange: (value: number) => void;
-}) {
-  return (
-    <ChoiceControl
-      value={String(props.value)}
-      options={props.options.map((label, value) => ({ value: String(value), label }))}
-      disabled={props.disabled}
-      onValueChange={(value) => props.onChange(Number(value))}
-    />
-  );
-}
-
 interface DropdownOption {
   value: string;
   label: string;

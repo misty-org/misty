@@ -1,6 +1,7 @@
 import { pickFiles } from "@/shared/lib/file_pick";
 import { Collaboration } from "@tiptap/extension-collaboration";
 import { CollaborationCaret } from "@tiptap/extension-collaboration-caret";
+import type { AnyExtension } from "@tiptap/core";
 import { EditorContent, useEditor, type Editor } from "@tiptap/react";
 import type { Awareness } from "y-protocols/awareness";
 import type * as Y from "yjs";
@@ -16,9 +17,11 @@ import {
   Popover,
   PopoverAnchor,
   PopoverContent,
+  RenameItemDialog,
   SuggestionItem,
   Text,
 } from "@misty/ui";
+import { artifactsAPI } from "@/features/spaces/api/artifacts";
 import { spaceAttachmentsAPI } from "@/features/spaces/api/attachments";
 import { journalImage } from "@/features/spaces/journal/notes/components/journal_image";
 import { noteSchemaExtensions } from "@/features/spaces/journal/notes/components/note_schema_extensions";
@@ -28,12 +31,14 @@ import { BlockTools, blockChoices, toggleTaskItem, type Suggestion } from "./Tas
 import { FormatTools } from "./TaskFormatTools";
 
 export const taskFileScheme = "misty-file:";
+export const artifactFileScheme = "misty-artifact:";
 
 export interface TaskEditorHandle {
   focus(at?: "start" | "end"): void;
   clear(): void;
   setMarkdown(markdown: string): void;
   insertFiles(files: UploadedTaskFile[]): void;
+  uploadFiles?(files: File[]): void;
 }
 
 /**
@@ -63,6 +68,7 @@ export interface UploadedTaskFile {
   id: string;
   name: string;
   image: boolean;
+  source?: string;
 }
 
 function markdownEscape(text: string) {
@@ -71,13 +77,17 @@ function markdownEscape(text: string) {
 
 export function taskFileMarkdown(file: UploadedTaskFile) {
   const name = markdownEscape(file.name);
-  return file.image
-    ? `![${name}](${taskFileScheme}${file.id})`
-    : `[${name}](${taskFileScheme}${file.id})`;
+  const source = file.source ?? `${taskFileScheme}${file.id}`;
+  return file.image ? `![${name}](${source})` : `[${name}](${source})`;
 }
 
 function resolver(spaceId: string) {
   return async (source: string) => {
+    if (source.startsWith(artifactFileScheme)) {
+      const blob = await artifactsAPI.content(spaceId, source.slice(artifactFileScheme.length));
+      const url = URL.createObjectURL(blob);
+      return { url, release: () => URL.revokeObjectURL(url) };
+    }
     if (!source.startsWith(taskFileScheme)) return { url: source, release: () => undefined };
     const blob = await spaceAttachmentsAPI.attachmentContent(
       spaceId,
@@ -104,14 +114,18 @@ export function TaskTextEditor({
   knownTasks,
   onOpenTask,
   room,
+  extraExtensions,
+  onEditor,
   ref,
 }: {
+  extraExtensions?: AnyExtension[];
+  onEditor?(editor: Editor | null): void;
   room?: TaskEditorRoom;
   mentions?: { id: string; name: string; face?: React.ReactElement }[];
   spaceId: string;
   markdown: string;
   editable: boolean;
-  size: "task" | "comment";
+  size: "task" | "comment" | "document";
   label: string;
   placeholder?: string;
   autoFocus?: boolean;
@@ -135,7 +149,7 @@ export function TaskTextEditor({
     () => [
       ...noteSchemaExtensions({
         image: journalImage(resolver(spaceId)),
-        linkProtocols: ["misty-file"],
+        linkProtocols: ["misty-file", "misty-artifact"],
         collaborative: Boolean(live),
       }),
       taskKeyChips(
@@ -143,6 +157,7 @@ export function TaskTextEditor({
         (task) => opener.current?.(task),
       ),
       mermaidDiagrams,
+      ...(extraExtensions ?? []),
       ...(live
         ? [
             Collaboration.configure({ document: live.doc, field: live.field }),
@@ -154,7 +169,7 @@ export function TaskTextEditor({
           ]
         : []),
     ],
-    [spaceId, live],
+    [spaceId, live, extraExtensions],
   );
   const handlers = useRef({ onChange, onSubmit, onEscape, onFiles });
   useEffect(() => {
@@ -162,6 +177,10 @@ export function TaskTextEditor({
   });
   const [empty, setEmpty] = useState(!markdown.trim());
   const [viewing, setViewing] = useState<{ src: string; alt: string } | null>(null);
+  const [captioning, setCaptioning] = useState<{
+    caption: string;
+    save(caption: string): void;
+  } | null>(null);
   const [mention, setMention] = useState<{
     kind: "person" | "block";
     query: string;
@@ -333,8 +352,14 @@ export function TaskTextEditor({
     },
     [extensions],
   );
+  const editorListener = useRef(onEditor);
+  useEffect(() => {
+    editorListener.current = onEditor;
+  });
   useEffect(() => {
     editorRef.current = editor;
+    editorListener.current?.(editor);
+    return () => editorListener.current?.(null);
   }, [editor]);
   useEffect(() => editor?.setEditable(editable, false), [editor, editable]);
   useImperativeHandle(
@@ -349,6 +374,9 @@ export function TaskTextEditor({
         if (!editor || editor.getMarkdown() === next) return;
         editor.commands.setContent(next, { contentType: "markdown", emitUpdate: false });
         setEmpty(!next.trim());
+      },
+      uploadFiles: (files) => {
+        if (editor) upload(editor, files);
       },
       insertFiles: (files) => {
         if (!editor || !files.length) return;
@@ -391,8 +419,22 @@ export function TaskTextEditor({
               (from === to && (current.isActive("table") || current.isActive("codeBlock"))))
           }
         >
-          <BlockTools editor={editor} onViewImage={setViewing} />
+          <BlockTools
+            editor={editor}
+            onViewImage={setViewing}
+            onCaption={(caption, save) => setCaptioning({ caption, save })}
+          />
         </BubbleMenu>
+      ) : null}
+      {captioning ? (
+        <RenameItemDialog
+          title="Caption"
+          fieldLabel="Caption"
+          optional
+          initialName={captioning.caption}
+          onConfirm={async (caption) => captioning.save(caption)}
+          onClose={() => setCaptioning(null)}
+        />
       ) : null}
       {viewing ? (
         <Dialog open onOpenChange={(open) => (open ? undefined : setViewing(null))}>

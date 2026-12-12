@@ -28,7 +28,7 @@ test(
       );
       assert.equal(info.CFBundleName, "Misty");
       assert.equal(info.CFBundleDisplayName, "Misty");
-      assert.equal(info.CFBundleIdentifier, "com.misty.desktop");
+      assert.equal(info.CFBundleIdentifier, "com.mistysys.desktop");
       assert.equal(info.CFBundleExecutable, "misty-desktop");
       assert.ok(info.NSMicrophoneUsageDescription);
       assert.ok(info.NSCameraUsageDescription);

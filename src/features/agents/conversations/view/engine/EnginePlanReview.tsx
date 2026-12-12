@@ -1,8 +1,8 @@
 import { useState } from "react";
-import type { EnginePlanReview as PlanReview } from "@/features/agents/runs/invocations/invocation_types";
 import { MistyMarkdown } from "@/features/agents/runs/markdown/MistyMarkdown";
 import { setPermissionMode } from "@/features/agents/plans/permission_mode";
 import { useCollaborationStore } from "@/features/agents/plans/store";
+import type { ItemOf, PlanReviewState } from "@/features/agents/turns/turn_item_types";
 import { Button, Surface, Text, Textarea } from "@misty/ui";
 import { respondToPlan, type PlanDecision } from "./engine_api";
 
@@ -17,37 +17,62 @@ const settledLabel: Record<string, string> = {
   cancelled: "Cancelled",
 };
 
+const reviewStatus: Record<PlanReviewState["state"], string> = {
+  draft: "draft",
+  waiting: "awaiting_review",
+  approved: "approved",
+  keep_planning: "changes_requested",
+  superseded: "superseded",
+};
+
+export function planTitle(markdown: string) {
+  return (
+    markdown
+      .split("\n")
+      .map((line) => line.replace(/^#+/, "").trim())
+      .find(Boolean)
+      ?.slice(0, 80) ?? ""
+  );
+}
+
+export function planStatus(item: ItemOf<"proposed_plan">, ended: boolean) {
+  const status = reviewStatus[item.review.state];
+  if (ended && status === "draft") return "expired";
+  return status;
+}
+
 export function EnginePlanReview(props: {
-  plan: PlanReview;
-  draft?: boolean;
+  item: ItemOf<"proposed_plan">;
+  ended?: boolean;
   conversationId?: string;
   onSend?: (prompt: string) => void;
 }) {
-  const { plan } = props;
-  const [status, setStatus] = useState(plan.status);
+  const { item } = props;
+  const draft = (item.streaming || item.review.state === "draft") && !props.ended;
+  const known = planStatus(item, Boolean(props.ended));
+  const [decided, setDecided] = useState<string>();
+  const status = decided && known === "awaiting_review" ? decided : known;
   const [changing, setChanging] = useState(false);
   const [feedback, setFeedback] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const open =
-    !props.draft && plan.complete && (status === "awaiting_review" || status === "deferred");
+  const open = !draft && (status === "awaiting_review" || status === "deferred");
 
   const decide = async (decision: PlanDecision) => {
     setBusy(true);
     setError("");
     try {
-      const decided = await respondToPlan(
-        plan.planId,
-        plan.revision,
+      const outcome = await respondToPlan(
+        item.planId,
         decision,
         decision === "request_changes" ? feedback.trim() : undefined,
       );
-      setStatus(decided.review.status);
+      setDecided(outcome.review.status);
       if (decision === "approve") {
-        await setPermissionMode(props.conversationId, "auto");
+        await setPermissionMode(props.conversationId, "accept-edits");
         await useCollaborationStore.getState().setMode(props.conversationId, "act");
-        if (decided.continueInAuto) props.onSend?.(PLAN_APPROVED_PROMPT);
-      } else if (decision === "request_changes" && !decided.native && feedback.trim()) {
+        if (outcome.continueInAuto) props.onSend?.(PLAN_APPROVED_PROMPT);
+      } else if (decision === "request_changes" && !outcome.native && feedback.trim()) {
         props.onSend?.(feedback.trim());
       }
       setChanging(false);
@@ -68,21 +93,21 @@ export function EnginePlanReview(props: {
     >
       <header className="flex items-center justify-between gap-2">
         <Text size="control" weight="medium" tone="default">
-          {plan.title || "Plan"}
+          {planTitle(item.markdown) || "Plan"}
         </Text>
-        {props.draft ? (
+        {draft ? (
           <Text bare size="caption" tone="muted" className="shrink-0">
             Writing
           </Text>
         ) : null}
-        {!props.draft && !open ? (
+        {!draft && !open ? (
           <Text bare size="caption" tone="muted" className="shrink-0">
             {settledLabel[status] ?? status}
           </Text>
         ) : null}
       </header>
       <div className="max-h-105 overflow-auto">
-        <MistyMarkdown>{plan.content}</MistyMarkdown>
+        <MistyMarkdown>{item.markdown}</MistyMarkdown>
       </div>
       {open ? (
         changing ? (
@@ -109,7 +134,7 @@ export function EnginePlanReview(props: {
         ) : (
           <div className="flex flex-wrap gap-2">
             <Button variant="primary" disabled={busy} onClick={() => void decide("approve")}>
-              Approve and run in Auto
+              Approve
             </Button>
             <Button disabled={busy} onClick={() => setChanging(true)}>
               Request changes

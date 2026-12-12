@@ -20,6 +20,15 @@ function run(state: string, extra: Partial<NoticeRun> = {}): NoticeRun {
 const event = (value: Record<string, unknown>) =>
   ({ id: "e", ...value }) as unknown as AiInvocationEvent;
 
+const upsert = (item: Record<string, unknown>) =>
+  event({
+    type: "engine.items",
+    output: {
+      type: "item_upserted",
+      data: { id: "i", threadId: "t", turnId: "t", ordinal: 0, ...item },
+    },
+  });
+
 function seeded(entries: NoticeRun[] = []) {
   const tracker = new RunNoticeTracker(since);
   tracker.update(entries);
@@ -113,10 +122,16 @@ describe("RunNoticeTracker", () => {
 
   it("hears an engine's question while the run still reads as running", () => {
     const tracker = seeded([run("running")]);
-    tracker.noteEvent("r1", event({ type: "engine.question", requestId: "q", questions: [] }));
+    tracker.noteEvent(
+      "r1",
+      upsert({ type: "input_request", status: "waiting", requestId: "q", questions: [] }),
+    );
     tracker.noteEvent("r1", event({ type: "assistant.status", phase: "awaiting_input" }));
     expect(tracker.update([run("running")]).map((notice) => notice.kind)).toEqual(["needs-you"]);
-    tracker.noteEvent("r1", event({ type: "engine.question_settled", requestId: "q" }));
+    tracker.noteEvent(
+      "r1",
+      upsert({ type: "input_request", status: "completed", requestId: "q", questions: [] }),
+    );
     expect(tracker.update([run("running")])).toEqual([]);
   });
 
@@ -124,7 +139,14 @@ describe("RunNoticeTracker", () => {
     const tracker = seeded([run("running")]);
     tracker.noteEvent(
       "r1",
-      event({ type: "engine.plan_review", review: { status: "awaiting_review" } }),
+      upsert({
+        type: "proposed_plan",
+        status: "completed",
+        planId: "p",
+        markdown: "Plan",
+        streaming: false,
+        review: { state: "waiting", requestId: "r" },
+      }),
     );
     expect(tracker.update([run("running")])).toHaveLength(1);
     expect(tracker.update([run("completed")])).toEqual([]);

@@ -1,4 +1,4 @@
-import "@/app/feature_seams";
+import "@/setup/feature_seams_desktop";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { MemoryRouter, useLocation } from "react-router-dom";

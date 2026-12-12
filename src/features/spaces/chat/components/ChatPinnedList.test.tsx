@@ -213,7 +213,7 @@ describe("the pinned messages panel", () => {
     expect(await screen.findByText("said m1")).toBeTruthy();
     expect(screen.getByText("Scout")).toBeTruthy();
     expect(screen.getByText("2")).toBeTruthy();
-    fireEvent.click(screen.getAllByRole("button", { name: "Jump" })[0]!);
+    fireEvent.click(screen.getAllByRole("button", { name: "Jump to message" })[0]!);
     expect(screen.getByTestId("where").textContent).toBe("/spaces/sp/chat?tab=1&message=m1");
   });
 
@@ -224,7 +224,7 @@ describe("the pinned messages panel", () => {
     show();
     fireEvent.click(await screen.findByRole("button", { name: "Unpin message" }));
     expect(api.unpinMessage).toHaveBeenCalledWith("sp", "c", "m1");
-    expect(await screen.findByText("Nothing pinned yet")).toBeTruthy();
+    expect(await screen.findByText("No pinned messages")).toBeTruthy();
   });
 
   it("hides Unpin from a member who can't manage messages", async () => {
@@ -240,7 +240,7 @@ describe("the pinned messages panel", () => {
     const retry = await screen.findByRole("button", { name: "Try again" });
     api.pinnedMessages.mockResolvedValue([]);
     fireEvent.click(retry);
-    expect(await screen.findByText("Nothing pinned yet")).toBeTruthy();
+    expect(await screen.findByText("No pinned messages")).toBeTruthy();
   });
 
   it("closes from its header", () => {

@@ -1,8 +1,5 @@
 {
-  "src-tauri/features/engines/claude.rs": 2139,
-  "src-tauri/features/engines/codex_app.rs": 3663,
-  "src-tauri/features/engines/mod.rs": 3281,
-  "src-tauri/features/engines/reader.rs": 2055,
-  "src/app/layouts/DesktopLayout/search/WorkspaceSearch.tsx": 796,
+  "src-tauri/src/engines/mod.rs": 3281,
+  "src/layouts/DesktopLayout/search/WorkspaceSearch.tsx": 796,
   "src/features/account/AuthContext.test.tsx": 715
 }

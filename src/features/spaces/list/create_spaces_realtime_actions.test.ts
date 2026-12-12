@@ -8,7 +8,11 @@ import {
   setViewingPlace,
 } from "./create_spaces_realtime_actions";
 import { useMemberAgents } from "./member_agents";
-import { onRealtimeMessage, onRealtimeOpen, sendRealtimeMessage } from "./realtime_extras";
+import {
+  onRealtimeMessage,
+  onRealtimeOpen,
+  sendRealtimeMessage,
+} from "@/api/realtime/realtime_extras";
 import { spaceTypingScopeKey } from "./realtime_types";
 import { useSpacesConnection } from "./spaces_connection";
 import { spacesResyncEvent } from "./spaces_resync";

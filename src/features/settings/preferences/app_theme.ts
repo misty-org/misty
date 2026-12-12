@@ -22,14 +22,19 @@ function resolveAppTheme(mode: AppThemeMode): ResolvedAppTheme {
 
 const themeCacheKey = "misty.device:theme-mode";
 
-export function applyCachedAppTheme(): void {
+export function cachedAppThemeMode(): AppThemeMode | null {
   let mode: string | null = null;
   try {
     mode = window.localStorage.getItem(themeCacheKey);
   } catch {
-    return;
+    return null;
   }
-  if (mode === "light" || mode === "dark" || mode === "system") applyAppTheme(mode);
+  return mode === "light" || mode === "dark" || mode === "system" ? mode : null;
+}
+
+export function applyCachedAppTheme(): void {
+  const mode = cachedAppThemeMode();
+  if (mode) applyAppTheme(mode);
 }
 
 export function applyAppTheme(mode: AppThemeMode): AppThemeSnapshot {

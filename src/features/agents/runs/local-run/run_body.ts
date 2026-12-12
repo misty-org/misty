@@ -8,7 +8,6 @@ import { effectiveEffort } from "@/features/agents/conversations/composer/contro
 import { defaultEngineId } from "@/features/agents/engines/engine_run";
 import { engineModesFor, resolveEngineMode } from "@/features/agents/engines/engine_modes";
 import { DEFAULT_PERMISSION_MODE } from "@/features/agents/plans/permission_mode";
-import { personaInstructions } from "@/features/agents/personas/catalog_api";
 import { takeComputerUseAttachment } from "@/features/computer-use/computer_use_attachment";
 import { agentAccountId, isSignedIn } from "@/features/agents/personal/agent_account";
 import {
@@ -36,6 +35,7 @@ import type {
 import { inferredArtifactKind } from "./artifact_specs";
 import { resolveContext, type ResolvedSource } from "./resolved_context";
 import { goNow } from "./run_identity";
+import { turnLimits } from "./turn_limits";
 import { teammateClaimsNote } from "@/features/agents/now/teammates";
 import { useMistyStore } from "@/features/agents/conversations/state/use_misty_store";
 import { projectNames } from "@/features/agents/personal/project_names";
@@ -97,7 +97,7 @@ export async function buildRunBody(
   const requestedKind =
     input.requestedArtifactKind ??
     inferredArtifactKind(input.surfaceId, input.prompt, Boolean(input.selection));
-  const [chat, state, sources, names, attachments, agent, choices, personas] = await Promise.all([
+  const [chat, state, sources, names, attachments, agent, choices] = await Promise.all([
     chatFacts(conversationId, runId),
     conversationId
       ? readConversationState(account, conversationId)
@@ -109,7 +109,6 @@ export async function buildRunBody(
       ? Promise.resolve(input.agentDefinition)
       : personalAgentFor(account, agentId),
     choicesForTurn(account, conversationId),
-    personaInstructions(input.prompt).catch(() => ""),
   ]);
   if (agent) rememberRunAgent(runId, agent);
   const saved = input.permissionMode ?? (state.permissionMode || DEFAULT_PERMISSION_MODE);
@@ -141,8 +140,8 @@ export async function buildRunBody(
     ...server,
     account,
     parent_run_id: input.parentRunId,
-    engine_mode: mode?.id,
-    permission_mode: saved,
+    engine_mode: mode ? (mode.native ?? mode.id) : undefined,
+    permission_mode: mode?.id ?? (saved || undefined),
     collaboration_mode: collaborationMode,
     requested_artifact_kind: requestedKind || undefined,
     conversation_id: conversationId,
@@ -154,14 +153,13 @@ export async function buildRunBody(
     conversation_title: chat.title,
     project_name: projectName || undefined,
     agent_kit: agent ? kitOf(agent) : undefined,
-    agent:
-      agent || personas
-        ? {
-            name: agent?.name ?? "",
-            role: agent?.role ?? "",
-            instructions: [agent?.instructions.trim() ?? "", personas].filter(Boolean).join("\n\n"),
-          }
-        : undefined,
+    agent: agent
+      ? {
+          name: agent.name,
+          role: agent.role ?? "",
+          instructions: agent.instructions.trim(),
+        }
+      : undefined,
     agent_memory:
       memoryProject && engineId && onEngine
         ? {
@@ -186,7 +184,10 @@ export async function buildRunBody(
               chosen: choices.effort,
             }),
             space: input.spaceId || undefined,
+            channel: input.channelId || input.memoryConversationId || undefined,
             teammates: teammateClaimsNote() || undefined,
+            caps: turnLimits(engineId).caps,
+            resume_after_limit: turnLimits(engineId).resumeAfterLimit || undefined,
           }
         : undefined,
     resolved_context: sources.map(({ kind, title, content }) => ({ kind, title, content })),

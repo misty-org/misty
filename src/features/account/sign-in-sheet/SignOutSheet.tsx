@@ -1,4 +1,6 @@
+import { invoke } from "@tauri-apps/api/core";
 import { reportSystemError } from "@/shared/platform/system_errors";
+import { hasTauriInternals } from "@/shared/platform/tauri";
 import { setBrowserWebviewsSuspended } from "@/features/app-windows";
 import {
   Button,
@@ -18,6 +20,25 @@ import { useAuth } from "@/features/account/AuthContext";
 
 const useSignOutSheetStore = create<{ open: boolean }>(() => ({ open: false }));
 
+interface HostGoing {
+  runs: number;
+  turns: number;
+  terminals: number;
+}
+
+export function signOutStopsLine(going: HostGoing | null): string {
+  if (!going) return "";
+  const working = going.runs + going.turns;
+  const agents = working === 1 ? "1 agent is working" : `${working} agents are working`;
+  const shells =
+    going.terminals === 1 ? "1 terminal is open" : `${going.terminals} terminals are open`;
+  if (working > 0 && going.terminals > 0) return `${agents} and ${shells}. Signing out stops them.`;
+  if (working > 0) return `${agents}. Signing out stops ${working === 1 ? "it" : "them"}.`;
+  if (going.terminals > 0)
+    return `${shells}. Signing out closes ${going.terminals === 1 ? "it" : "them"}.`;
+  return "";
+}
+
 export function openSignOutSheet() {
   useSignOutSheetStore.setState({ open: true });
 }
@@ -26,7 +47,23 @@ export function SignOutSheet() {
   const open = useSignOutSheetStore((state) => state.open);
   const { logout } = useAuth();
   const [removeData, setRemoveData] = useState(false);
+  const [going, setGoing] = useState<HostGoing | null>(null);
   const removeDataId = useId();
+
+  useEffect(() => {
+    setGoing(null);
+    if (!open || !hasTauriInternals()) return;
+    let live = true;
+    void invoke<HostGoing>("host_going")
+      .then((found) => {
+        if (live) setGoing(found);
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [open]);
+  const stops = signOutStopsLine(going);
 
   useEffect(() => {
     if (open) setRemoveData(false);
@@ -49,6 +86,7 @@ export function SignOutSheet() {
           <DialogTitle>Sign out of Misty?</DialogTitle>
           <DialogDescription id="sign-out-description">
             Your agents and chats stay on this computer for when you sign in again.
+            {stops ? ` ${stops}` : ""}
           </DialogDescription>
         </DialogHeader>
         <div className="flex items-start gap-3">

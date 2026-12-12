@@ -22,7 +22,8 @@ import {
   windowRecoveryKey,
   WorkspaceRecoveryWriter,
 } from "./workspace_recovery_writer";
-import { captureWorkspace, failure, type TemporaryWorkspace } from "./native_recovery_parts";
+import { errorText } from "@/shared/lib/format";
+import { captureWorkspace, type TemporaryWorkspace } from "./native_recovery_parts";
 import { closedRecoveryState, useWorkspaceRecoveryState } from "./workspace_recovery_state";
 
 export { useWorkspaceRecoveryState };
@@ -80,7 +81,7 @@ export function continueWithTemporaryWorkspace(accountId: string, error: unknown
       unregister: registerRecoveryFlush(async () => assertTemporarySaved()),
     };
   }
-  useWorkspaceRecoveryState.setState({ accountId, usable: true, issue: failure(error) });
+  useWorkspaceRecoveryState.setState({ accountId, usable: true, issue: errorText(error) });
 }
 
 export function restoreNativeWorkspace(accountId: string, keepLive = false): Promise<void> {
@@ -114,7 +115,8 @@ async function restore(accountId: string, generation: number, keepLive: boolean)
       backoff?.update(saves.failed.length);
     });
     const storage = recovery.storage;
-    const saveIssue = (error: unknown) => (storage.status().failed.length ? null : failure(error));
+    const saveIssue = (error: unknown) =>
+      storage.status().failed.length ? null : errorText(error);
     await refreshProfileWindow();
     if (!valid()) return;
     const key = windowRecoveryKey(currentWindowId());

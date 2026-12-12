@@ -21,9 +21,9 @@ function openWhatsLeft(left: MissingKitItem[]) {
   if (left.length) useChatDialog.getState().show({ kind: "connectors" });
 }
 
-export async function getReady(missing: MissingKitItem[], engine: string) {
+export async function getReady(missing: MissingKitItem[]) {
   if (!missing.length) return;
-  const outcome = await installKit(missing, engine);
+  const outcome = await installKit(missing);
   openWhatsLeft(outcome.left);
   const done = [
     outcome.installed.length ? `Installed ${outcome.installed.join(", ")}.` : "",
@@ -65,11 +65,9 @@ export function useAgentReadiness(agent: ReadyAgent | undefined) {
 
 export function GetReadyButton({
   missing,
-  engine,
   size,
 }: {
   missing: MissingKitItem[];
-  engine: string;
   size?: "sm" | "md";
 }) {
   const [busy, setBusy] = useState(false);
@@ -80,7 +78,7 @@ export function GetReadyButton({
       disabled={busy}
       onClick={() => {
         setBusy(true);
-        void getReady(missing, engine).finally(() => setBusy(false));
+        void getReady(missing).finally(() => setBusy(false));
       }}
     >
       Get ready

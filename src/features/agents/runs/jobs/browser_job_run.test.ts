@@ -165,32 +165,6 @@ describe("executeBrowserJob", () => {
     });
   });
 
-  it("reports a failed workspace step to autopilot", async () => {
-    const heard: unknown[] = [];
-    const listen = (event: Event) => heard.push((event as CustomEvent).detail);
-    window.addEventListener("misty:autopilot-error", listen);
-    host.outputs = [new Error("boom"), new Error("bang")];
-    await expect(
-      executeBrowserJob(
-        job({ operation: "browser.workspace.visual" }),
-        new AbortController().signal,
-        null,
-      ),
-    ).rejects.toMatchObject({ name: "DeviceOperationNotAttempted" });
-    await expect(
-      executeBrowserJob(
-        job({ operation: "browser.workspace.act" }),
-        new AbortController().signal,
-        null,
-      ),
-    ).rejects.toThrow("bang");
-    window.removeEventListener("misty:autopilot-error", listen);
-    expect(heard).toEqual([
-      { taskId: "task-1", message: "Error: boom" },
-      { taskId: "task-1", message: "Error: bang" },
-    ]);
-  });
-
   it("cancels the step when the job is aborted", async () => {
     const controller = new AbortController();
     host.outputs = [{ ok: true }];

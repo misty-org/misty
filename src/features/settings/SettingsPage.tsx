@@ -1,4 +1,4 @@
-import { useAppStore } from "@/app/shell";
+import { useAppStore } from "@/shell";
 import { Button, ErrorState, PaneLoading, RowGroupStack, SearchField } from "@misty/ui";
 import { memo, Suspense, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";

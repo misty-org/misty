@@ -64,7 +64,8 @@ export function consumeInvocationEvent(
     event.type === "tool.started" ||
     event.type === "tool.completed" ||
     event.type === "tool.failed" ||
-    event.type === "tool.detail"
+    event.type === "tool.detail" ||
+    event.type === "engine.items"
   ) {
     return;
   }

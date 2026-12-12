@@ -82,7 +82,12 @@ export function withPrivate(
   on: boolean,
   keepIn?: string,
 ): ChannelOverwrite[] {
-  let next = withChoice(overwrites, { kind: "role", id: everyoneId }, read, on ? "deny" : "inherit");
+  let next = withChoice(
+    overwrites,
+    { kind: "role", id: everyoneId },
+    read,
+    on ? "deny" : "inherit",
+  );
   if (on && keepIn) next = withChoice(next, { kind: "person", id: keepIn }, read, "allow");
   return next;
 }

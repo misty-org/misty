@@ -21,8 +21,6 @@ export interface PromptInput {
   content: string;
 }
 
-export type PromptUpdates = Partial<PromptInput>;
-
 export const listPrompts = (folder: string) =>
   invoke<CustomPromptEntry[]>("engine_prompts_list", { path: folder });
 
@@ -35,15 +33,3 @@ export const createPromptFile = (folder: string, scope: PromptScope, input: Prom
     argumentHint: input.argumentHint ?? null,
     content: input.content,
   });
-
-export const updatePromptFile = (folder: string, promptPath: string, updates: PromptUpdates) =>
-  invoke<CustomPromptEntry>("engine_prompts_update", { path: folder, promptPath, updates });
-
-export const deletePromptFile = (folder: string, promptPath: string) =>
-  invoke<boolean>("engine_prompts_delete", { path: folder, promptPath });
-
-export const movePromptFile = (folder: string, promptPath: string, scope: PromptScope) =>
-  invoke<CustomPromptEntry>("engine_prompts_move", { path: folder, promptPath, scope });
-
-export const revealPrompts = (folder: string, scope: PromptScope) =>
-  invoke<void>("engine_prompts_reveal", { path: folder, scope });

@@ -1,9 +1,17 @@
 import { fileURLToPath } from "node:url";
 import { execFileSync } from "node:child_process";
-import { randomBytes, randomUUID } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
+import {
+  asksForNewNonce,
+  makeProofKeyPair,
+  proofKeyFrom,
+  proofNonce,
+  signProof,
+  type ProofKey,
+} from "@/api/client/dpop_proof";
 
-const acceptanceAPI = (process.env.MISTY_ACCEPTANCE_API ?? "http://127.0.0.1:8081").replace(
+const acceptanceAPI = (process.env.MISTY_ACCEPTANCE_API ?? "http://127.0.0.1:8081/v1").replace(
   /\/$/,
   "",
 );
@@ -38,6 +46,26 @@ function runAcceptanceSQL(ids: string[], sql: string) {
     "-c",
     sql,
   ]);
+}
+
+function confirmAcceptanceSignUp(email: string): string {
+  if (!/^[A-Za-z0-9_.@+-]+$/.test(email)) throw new Error("unexpected email format");
+  const token = randomBytes(32).toString("hex");
+  const hash = createHash("sha256").update(token).digest("hex");
+  execFileSync("docker", [
+    "exec",
+    process.env.MISTY_ACCEPTANCE_DB_CONTAINER ?? "misty-server-postgres-1",
+    "psql",
+    "-U",
+    process.env.MISTY_ACCEPTANCE_DB_USER ?? "misty",
+    "-d",
+    process.env.MISTY_ACCEPTANCE_DB_NAME ?? "misty_server",
+    "-v",
+    "ON_ERROR_STOP=1",
+    "-c",
+    `UPDATE pending_accounts SET token_hash='${hash}' WHERE lower(email)=lower('${email}')`,
+  ]);
+  return token;
 }
 
 function verifyAcceptanceEmail(userId: string) {
@@ -108,6 +136,8 @@ export interface InvocationRun {
 
 export class MistyClient {
   private cookies = new Map<string, string>();
+  private proofKey: Promise<ProofKey> | null = null;
+  private nonce: string | undefined;
   userId = "";
 
   static async register(): Promise<MistyClient> {
@@ -124,7 +154,21 @@ export class MistyClient {
     });
     if (!response.ok)
       throw new Error(`register failed: ${response.status} ${await response.text()}`);
-    client.userId = ((await response.json()) as { user_id: string }).user_id;
+    let session = (await response.json()) as { user_id?: string; status?: string };
+    if (!session.user_id && session.status === "confirm_email") {
+      const confirmed = await client.raw("/auth/confirm-email/sign-in", {
+        method: "POST",
+        body: JSON.stringify({
+          token: confirmAcceptanceSignUp(account.email),
+          password: account.password,
+        }),
+      });
+      if (!confirmed.ok)
+        throw new Error(`confirm failed: ${confirmed.status} ${await confirmed.text()}`);
+      session = (await confirmed.json()) as { user_id?: string };
+    }
+    if (!session.user_id) throw new Error("register returned no account");
+    client.userId = session.user_id;
     verifyAcceptanceEmail(client.userId);
     mkdirSync(new URL(".", accountFile), { recursive: true });
     writeFileSync(accountFile, JSON.stringify(account), { mode: 0o600 });
@@ -139,6 +183,15 @@ export class MistyClient {
   }
 
   private async send(path: string, init: RequestInit = {}) {
+    const sent = this.nonce;
+    const response = await this.sendOnce(path, init, sent);
+    if (!asksForNewNonce(response) || this.nonce === sent) return response;
+    await response.body?.cancel();
+    return this.sendOnce(path, init, this.nonce);
+  }
+
+  private async sendOnce(path: string, init: RequestInit, nonce: string | undefined) {
+    const url = `${acceptanceAPI}${path}`;
     const headers = new Headers(init.headers);
     if (init.body && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
     headers.set("X-Misty-CSRF", "1");
@@ -147,7 +200,16 @@ export class MistyClient {
         "Cookie",
         [...this.cookies].map(([name, value]) => `${name}=${value}`).join("; "),
       );
-    const response = await fetch(`${acceptanceAPI}${path}`, { ...init, headers });
+    this.proofKey ??= makeProofKeyPair().then(proofKeyFrom);
+    headers.set(
+      "DPoP",
+      await signProof(await this.proofKey, init.method ?? "GET", url, {
+        nonce,
+        accessToken: path === "/auth/refresh" ? undefined : this.cookies.get("misty_session"),
+      }),
+    );
+    const response = await fetch(url, { ...init, headers });
+    this.nonce = proofNonce(response) ?? this.nonce;
     for (const cookie of response.headers.getSetCookie()) {
       const [pair] = cookie.split(";");
       const index = pair.indexOf("=");

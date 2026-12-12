@@ -1,19 +1,4 @@
 // Layout adapted from OpenChamber (MIT, Copyright (c) 2025 Bohdan Triapitsyn).
-import {
-  Bot,
-  FileText,
-  Flag,
-  Globe,
-  ListChecks,
-  MousePointerClick,
-  PencilLine,
-  Search,
-  Send,
-  SquareTerminal,
-  Trash2,
-  Wrench,
-  type LucideIcon,
-} from "lucide-react";
 import { useId, useState, type ReactNode } from "react";
 import { MistyMarkdown } from "@/features/agents/runs/markdown/MistyMarkdown";
 import type { AiProgressItem } from "@/features/agents/runs/invocations/invocation_types";
@@ -47,7 +32,6 @@ import {
   toolLabel,
   type ProgressStep,
   type ProgressTool,
-  type ToolKind,
 } from "./progress_timeline";
 import { usageLimitNotice, usageLimitNotices } from "./usage_limits";
 import { countEditLines } from "./payload/edit_line_stats";
@@ -57,21 +41,6 @@ import {
   ConnectedAppView,
   hasConnectedAppView,
 } from "@/features/agents/connected-apps/ConnectedAppView";
-
-export const kindIcons: Record<ToolKind, LucideIcon> = {
-  command: SquareTerminal,
-  read: FileText,
-  search: Search,
-  edit: PencilLine,
-  web: Globe,
-  browser: MousePointerClick,
-  tasks: ListChecks,
-  agent: Bot,
-  delete: Trash2,
-  send: Send,
-  finish: Flag,
-  other: Wrench,
-};
 
 type Entry =
   { type: "note"; key: string; text: string } | { type: "step"; key: string; step: ProgressStep };

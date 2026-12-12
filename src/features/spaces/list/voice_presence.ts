@@ -1,5 +1,9 @@
 import { create } from "zustand";
-import { onRealtimeMessage, onRealtimeOpen, sendRealtimeMessage } from "./realtime_extras";
+import {
+  onRealtimeMessage,
+  onRealtimeOpen,
+  sendRealtimeMessage,
+} from "@/api/realtime/realtime_extras";
 
 interface VoicePresenceState {
   bySpace: Record<string, Record<string, string[]>>;

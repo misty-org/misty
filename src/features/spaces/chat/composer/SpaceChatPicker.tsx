@@ -60,7 +60,9 @@ export function SpaceChatPicker({
 }
 
 function roomMessage(room: number) {
-  return room ? `Add up to ${room} more file${room === 1 ? "" : "s"} here.` : "This message is full.";
+  return room
+    ? `Add up to ${room} more file${room === 1 ? "" : "s"} here.`
+    : "This message is full.";
 }
 
 function SystemFilePick({

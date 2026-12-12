@@ -3,12 +3,12 @@ import { describe, expect, it } from "vitest";
 
 import { repositoryPath, walkAppCrate } from "./repository_policy";
 
-const helper = /^src-tauri\/features\/browser\/app_windows(\.rs|\/)/;
-const knownNames = "src-tauri/features/known_names.rs";
+const helper = /^src-tauri\/src\/browser\/app_windows(\.rs|\/)/;
+const knownNames = "src-tauri/src/config/known_names.rs";
 
 describe("Profile window labels contract", () => {
   it('names no window "main" outside the profile windows helper', () => {
-    const failures = walkAppCrate("src-tauri/features", new Set([".rs"]))
+    const failures = walkAppCrate("src-tauri/src", new Set([".rs"]))
       .map((path) => [repositoryPath(path), readFileSync(path, "utf8")] as const)
       .filter(([path]) => !helper.test(path) && path !== knownNames)
       .flatMap(([path, text]) =>
@@ -23,7 +23,7 @@ describe("Profile window labels contract", () => {
 
   it("gives app windows window labels in the capabilities, never main", () => {
     const capability = JSON.parse(
-      readFileSync("src-tauri/tauri-permissions/capabilities/default.json", "utf8"),
+      readFileSync("src-tauri/capabilities/default.json", "utf8"),
     ) as {
       webviews: string[];
     };

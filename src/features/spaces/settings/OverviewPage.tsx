@@ -45,7 +45,7 @@ function PictureRow({ space }: { space: Space }) {
   return (
     <SettingsRow label="Picture">
       <span className="relative inline-flex">
-        <SpaceAvatar space={space} className="size-8" />
+        <SpaceAvatar space={space} className="size-10" />
         <FaceEdit onEdit={editor.open} label="Edit Space picture" shape="tile" />
       </span>
       {editor.dialog}

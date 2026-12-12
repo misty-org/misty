@@ -14,11 +14,9 @@ import {
 import { MistyMarkdown } from "@/features/agents/runs/markdown/MistyMarkdown";
 import { aiSurfaceAPI } from "@/features/agents/runs/invocations/api";
 import { useMistyStore } from "@/features/agents/conversations/state/use_misty_store";
-import {
-  endedState,
-  useEngineTurnStore,
-  type EngineHelper,
-} from "@/features/agents/conversations/view/engine/engine_turn_store";
+import { useTurnItemsStore } from "@/features/agents/turns/turn_items_store";
+import { turnView } from "@/features/agents/turns/turn_view";
+import { helperEnded, type TurnHelper } from "@/features/agents/turns/turn_items";
 import { helperName, mistyHelper } from "@/features/agents/conversations/view/engine/EngineHelpers";
 import { useSideThread } from "@/features/agents/conversations/view/side_thread";
 
@@ -33,7 +31,7 @@ const rowStates = {
 } as const;
 
 interface Task {
-  helper: EngineHelper;
+  helper: TurnHelper;
   stoppable: boolean;
 }
 
@@ -54,13 +52,13 @@ function useChatRuns(conversationId: string) {
 
 function useTasks(conversationId: string) {
   const runs = useChatRuns(conversationId);
-  const turns = useEngineTurnStore((state) => state.byRun);
+  const turns = useTurnItemsStore((state) => state.byRun);
   return useMemo(() => {
     const tasks: Task[] = [];
     let background = 0;
     for (const run of runs) {
-      const turn = turns[run.runId];
-      if (turn && !turn.ended) background += turn.background;
+      const turn = turnView(turns[run.runId]);
+      if (turn) background += turn.background;
       if (turn?.helpers.length) {
         for (const helper of turn.helpers) tasks.push({ helper, stoppable: false });
         continue;
@@ -72,10 +70,10 @@ function useTasks(conversationId: string) {
   }, [runs, turns]);
 }
 
-function TaskBody({ helper }: { helper: EngineHelper }) {
+function TaskBody({ helper }: { helper: TurnHelper }) {
   const summary = helper.summary?.trim();
   if (!helper.steps.length && !summary)
-    return endedState(helper.state) ? (
+    return helperEnded(helper.state) ? (
       <Text as="p" size="meta" tone="muted" wrap className="m-0 px-2 py-1.5">
         It reported nothing back.
       </Text>
@@ -131,8 +129,8 @@ export default function TasksPane({ conversationId }: { conversationId: string }
   };
   if (!tasks.length && !background)
     return <EmptyState title="Nothing is running in the background" />;
-  const running = tasks.filter(({ helper }) => !endedState(helper.state));
-  const ended = tasks.filter(({ helper }) => endedState(helper.state));
+  const running = tasks.filter(({ helper }) => !helperEnded(helper.state));
+  const ended = tasks.filter(({ helper }) => helperEnded(helper.state));
   const rows = (list: Task[]) =>
     list.map(({ helper, stoppable }) => {
       const steps = helper.steps.length;
@@ -146,7 +144,7 @@ export default function TasksPane({ conversationId }: { conversationId: string }
             aria-expanded={open.has(helper.id)}
             onOpen={() => toggle(helper.id)}
             trailing={
-              stoppable && !endedState(helper.state) ? (
+              stoppable && !helperEnded(helper.state) ? (
                 <Button
                   size="sm"
                   disabled={stopping.has(helper.id)}

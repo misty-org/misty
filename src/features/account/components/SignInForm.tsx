@@ -1,6 +1,6 @@
 import { isMistyCloud, mistyWebsite, useServerChoice } from "@/api/deployment/server_choice";
 import { Button } from "@misty/ui";
-import { openUrl } from "@tauri-apps/plugin-opener";
+import { openSystemExternalLink } from "@/shared/platform/open_external_link";
 import type { FormEvent } from "react";
 import { useState } from "react";
 import { useAuth } from "@/features/account/AuthContext";
@@ -132,7 +132,7 @@ export default function SignInForm(props: {
             variant="quiet"
             size="sm"
             className="self-start"
-            onClick={() => void openUrl(`${mistyWebsite()}/sign-in`)}
+            onClick={() => void openSystemExternalLink(`${mistyWebsite()}/sign-in`)}
           >
             Forgot your password?
           </Button>

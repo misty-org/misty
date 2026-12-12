@@ -30,10 +30,12 @@ export function ProjectMembersSection({
   const admin = project.role === "admin";
   useEffect(() => {
     let live = true;
-    void tasksAPI.projectMembers(spaceId, project.id).then(
-      (answer) => live && setMembers(answer.members),
-      failed("The project's members couldn't load."),
-    );
+    void tasksAPI
+      .projectMembers(spaceId, project.id)
+      .then(
+        (answer) => live && setMembers(answer.members),
+        failed("The project's members couldn't load."),
+      );
     return () => {
       live = false;
     };
@@ -53,10 +55,12 @@ export function ProjectMembersSection({
       .addProjectMember(spaceId, project.id, userId)
       .then((answer) => setMembers(answer.members), failed("They couldn't be added."));
   const remove = (userId: string) =>
-    void tasksAPI.removeProjectMember(spaceId, project.id, userId).then(
-      () => setMembers((now) => (now ?? []).filter((member) => member.user_id !== userId)),
-      failed("They couldn't be removed."),
-    );
+    void tasksAPI
+      .removeProjectMember(spaceId, project.id, userId)
+      .then(
+        () => setMembers((now) => (now ?? []).filter((member) => member.user_id !== userId)),
+        failed("They couldn't be removed."),
+      );
   return (
     <SettingsSection title="Members">
       {(members ?? []).map((member) => (
@@ -74,7 +78,9 @@ export function ProjectMembersSection({
             />
             {admin || member.user_id === me ? (
               <IconButton
-                label={member.user_id === me ? "Leave the project" : `Remove ${nameOf(member.user_id)}`}
+                label={
+                  member.user_id === me ? "Leave the project" : `Remove ${nameOf(member.user_id)}`
+                }
                 onClick={() => remove(member.user_id)}
               >
                 <UserMinus />
@@ -85,7 +91,12 @@ export function ProjectMembersSection({
       ))}
       {admin && addable.length ? (
         <SettingsRow label="Add someone from the Space">
-          <OptionSelect value="" placeholder="Pick a person" options={addable} onValueChange={add} />
+          <OptionSelect
+            value=""
+            placeholder="Pick a person"
+            options={addable}
+            onValueChange={add}
+          />
         </SettingsRow>
       ) : null}
     </SettingsSection>

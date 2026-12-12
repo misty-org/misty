@@ -25,14 +25,6 @@ export interface ArtifactVersion {
   created_at: string;
 }
 
-export interface ArtifactRef {
-  id: string;
-  name: string;
-  mime: string;
-  size: number;
-  current_version: number;
-}
-
 export interface ArtifactTags {
   agent_id?: string;
   thread_id?: string;

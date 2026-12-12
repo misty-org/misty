@@ -159,6 +159,7 @@ export function oldestServerMessage(messages: SpaceMessage[]): SpaceMessage | un
 export function messageFromSpaceEvent(event: SpaceEvent): SpaceMessage | undefined {
   const payload = event.payload;
   if (
+    !payload ||
     !event.type.startsWith("message.") ||
     typeof payload.id !== "string" ||
     typeof payload.space_id !== "string" ||

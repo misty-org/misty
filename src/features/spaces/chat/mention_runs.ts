@@ -4,6 +4,7 @@ import { readDeviceHeaders } from "@/features/spaces/api/artifacts";
 import type { SpaceMessage } from "@/features/spaces/api/dto/entities";
 import type { SpaceEvent } from "@/features/spaces/api/dto/entities";
 import {
+  type AiInvocationEvent,
   agentAccountId,
   aiSurfaceAPI,
   computerKit,
@@ -16,10 +17,12 @@ import {
   missingKit,
   missingKitLine,
   spaceAgentsAPI,
+  replyStepsOf,
   subscribeToAiInvocation,
-  toolParts,
+  watchTurnItems,
 } from "@/features/agents";
 import { hasTauriInternals } from "@/shared/platform/tauri";
+import { endMentionRun, startMentionRun } from "./mention_run_store";
 import type { AgentProfile } from "@/shared/schemas";
 import {
   buildMessageSpans,
@@ -88,12 +91,15 @@ export function mentionedAgents(
 }
 
 async function agentFor(message: SpaceMessage, agent: MentionableAgent) {
-  const mine = await listPersonalAgents(agentAccountId()).catch(() => [] as AgentProfile[]);
-  const local = mine.find((item) => item.id === agent.agent_id);
-  if (local) return { agent: local, stored: true };
-  const listed = await spaceAgentsAPI.list(message.space_id).catch(() => ({ agents: [] }));
+  const [mine, listed] = await Promise.all([
+    listPersonalAgents(agentAccountId()).catch(() => [] as AgentProfile[]),
+    spaceAgentsAPI.list(message.space_id).catch(() => ({ agents: [] })),
+  ]);
   const found = listed.agents.find((item) => item.agent_id === agent.agent_id);
-  return found ? { agent: fromSpace(found), stored: false } : null;
+  const outside = found ? !found.project_member : false;
+  const local = mine.find((item) => item.id === agent.agent_id);
+  if (local) return { agent: local, stored: true, outside };
+  return found ? { agent: fromSpace(found), stored: false, outside } : null;
 }
 
 function line(message: SpaceMessage) {
@@ -150,8 +156,6 @@ function promptFor(message: SpaceMessage, agent: MentionableAgent, so: string) {
     .join("\n\n");
 }
 
-const fileName = (path: string) => path.split(/[\\/]/).filter(Boolean).pop() ?? path;
-
 interface Answer {
   text: string;
   steps: string[];
@@ -162,29 +166,29 @@ interface Answer {
 function answerOf(runId: string): Promise<Answer> {
   return new Promise((done) => {
     const answer: Answer = { text: "", steps: [], model: "", failed: false };
+    const events: AiInvocationEvent[] = [];
+    const settle = (extra: Partial<Answer> = {}) => {
+      const reply = replyStepsOf(events);
+      done({ ...answer, steps: reply.steps, model: reply.model || answer.model, ...extra });
+    };
     const stop = subscribeToAiInvocation(followAddress(runId), {
       onEvent: (event) => {
-        const loose = event as { type: string; model?: string | null };
-        if (loose.type === "engine.model" && loose.model) answer.model = loose.model;
-        if (event.type === "tool.completed" || event.type === "tool.failed") {
-          const { verb, subject } = toolParts(event.toolName, false, event.args);
-          const target = event.path ? fileName(event.path) : subject;
-          const step = [verb, target].filter(Boolean).join(" ");
-          answer.steps.push(event.type === "tool.failed" ? `${step} (failed)` : step);
-        }
+        if (event.type === "engine.items") events.push(event);
+        if (event.type === "usage.updated" && event.model) answer.model = event.model;
         if (event.type === "assistant.message") answer.text = event.text;
         if (event.type === "invocation.completed" || event.type === "invocation.canceled") {
+          if (event.type === "invocation.completed" && event.model) answer.model = event.model;
           stop();
-          done(answer);
+          settle();
         }
         if (event.type === "invocation.failed") {
           stop();
-          done({ ...answer, failed: !answer.text, text: answer.text || event.error });
+          settle({ failed: !answer.text, text: answer.text || event.error });
         }
       },
       onError: (error) => {
         stop();
-        done({ ...answer, failed: !answer.text, text: answer.text || error.message });
+        settle({ failed: !answer.text, text: answer.text || error.message });
       },
     });
   });
@@ -206,13 +210,20 @@ async function answerOne(
     return;
   }
   const { agent, stored } = found;
+  if (found.outside) {
+    notify({
+      message: `You need to be added to ${agent.name}'s Project to run it.`,
+      tone: "error",
+    });
+    return;
+  }
   const here = await computerKit();
   const missing = missingKit(kitOf(agent), agent.engine ?? "", here);
   if (missing.length) {
     notify({
       message: `${agent.name} isn't ready on this computer. ${missingKitLine(missing, here)}.`,
       tone: "error",
-      action: { label: "Get ready", onSelect: () => void getReady(missing, agent.engine ?? "") },
+      action: { label: "Get ready", onSelect: () => void getReady(missing) },
     });
     return;
   }
@@ -228,11 +239,22 @@ async function answerOne(
       agentDefinition: stored ? undefined : agent,
       spaceId: message.space_id,
       memoryConversationId: isGroupDirect(message) ? message.conversation_id : undefined,
+      channelId: message.conversation_id || undefined,
       executionMode: "user",
       deviceContexts: await desktopDeviceGrants().catch(() => []),
       idempotencyKey: `mention:${message.id}:${mentioned.agent_id}`,
     });
-    const answer = await answerOf(created.invocationId);
+    watchTurnItems();
+    startMentionRun({
+      runId: created.invocationId,
+      spaceId: message.space_id,
+      agentId: mentioned.agent_id,
+      agentName: agent.name,
+      messageId: message.id,
+    });
+    const answer = await answerOf(created.invocationId).finally(() =>
+      endMentionRun(created.invocationId),
+    );
     if (answer.failed || !answer.text.trim()) {
       notify({
         message: answer.text.trim()

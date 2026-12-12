@@ -58,7 +58,7 @@ export function TaskBoardView({
   return (
     <TaskBoard
       label={label}
-      className="min-h-0 flex-1 px-4 pt-4 pb-1.5"
+      className="min-h-0 flex-1 px-4 pt-4 pb-4"
       onMove={movable ? (cardId, column, before) => onMove(cardId, column, before) : undefined}
       sortedBy={sortedBy}
     >
@@ -103,6 +103,7 @@ export function TaskBoardView({
                   checked: pickedIds.includes(task.id),
                   subtasksOf: (parent) => all.filter((item) => item.parent_task_id === parent.id),
                   onOpenTask,
+                  skipEmptyPriority: true,
                 })}
                 status={task.status}
                 selected={task.id === selectedId}

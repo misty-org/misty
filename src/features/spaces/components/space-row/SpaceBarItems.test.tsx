@@ -91,7 +91,7 @@ describe("the bar's Space menu", () => {
 
 describe("who else is in the Space", () => {
   it("counts the others here and loads their names", () => {
-    inWindow(null);
+    inWindow("home");
     useSpacesStore.setState({
       presenceBySpace: {
         home: [

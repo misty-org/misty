@@ -1,10 +1,11 @@
 import { accountAPI, SecondFactorRequired } from "@/features/account/api/api";
 import { hasTauriInternals } from "@/shared/platform/tauri";
 import { Button, Field, Input, Mark, Separator, Text, useNotice } from "@misty/ui";
-import { openUrl } from "@tauri-apps/plugin-opener";
+import { openSystemExternalLink } from "@/shared/platform/open_external_link";
 import { useEffect, useRef, useState } from "react";
 import { useAuth } from "@/features/account/AuthContext";
 import { deliverGoogleSignInCode } from "@/features/account/google/google_sign_in_code";
+import { hasWebAuthSession, openWebAuthSession } from "@/features/account/google/web_auth_session";
 import {
   accountGoogleSignIn,
   accountGoogleReauthenticate,
@@ -68,7 +69,11 @@ export default function GoogleSignInButton({
     try {
       const launch = async (url: string) => {
         if (popup) popup.location.replace(url);
-        else await openUrl(url);
+        else if (hasWebAuthSession()) {
+          const returned = await openWebAuthSession(url);
+          if (returned === null) operation.abort();
+          else deliverGoogleSignInCode(returned);
+        } else await openSystemExternalLink(url);
       };
       const awaiting = () => setAwaitingCode(true);
       if (reauthenticate)
@@ -78,7 +83,13 @@ export default function GoogleSignInButton({
     } catch (error) {
       if (error instanceof SecondFactorRequired && onSecondFactor) onSecondFactor(error.challenge);
       else if (!operation.signal.aborted)
-        onError(error instanceof Error ? error.message : "Could not sign in with Google.");
+        onError(
+          error instanceof Error
+            ? error.message
+            : typeof error === "string"
+              ? error
+              : "Could not sign in with Google.",
+        );
     } finally {
       popup?.close();
       controller.current = null;

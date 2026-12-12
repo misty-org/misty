@@ -307,28 +307,32 @@ export function TaskRelations({
           <div key={group.kind} className="flex flex-col">
             <SectionHeading title={group.title} as="h3" kind="label" />
             <RowGroup>
-            {items.map((relation) => (
-              <TaskRow
-                key={relation.id}
-                taskKey={relation.task.key}
-                title={relation.task.title}
-                status={relation.task.status}
-                priority={relation.task.priority}
-                assignee={
-                  <PersonOrAgentFace
-                    userId={relation.task.assignee_user_id}
-                    agentId={relation.task.assignee_agent_id}
-                    people={people}
-                  />
-                }
-                onOpen={() => onOpenTask(relation.task.id)}
-                menu={
-                  editable ? (
-                    <MenuItem icon={Trash2} label="Remove link" onSelect={() => remove(relation)} />
-                  ) : undefined
-                }
-              />
-            ))}
+              {items.map((relation) => (
+                <TaskRow
+                  key={relation.id}
+                  taskKey={relation.task.key}
+                  title={relation.task.title}
+                  status={relation.task.status}
+                  priority={relation.task.priority}
+                  assignee={
+                    <PersonOrAgentFace
+                      userId={relation.task.assignee_user_id}
+                      agentId={relation.task.assignee_agent_id}
+                      people={people}
+                    />
+                  }
+                  onOpen={() => onOpenTask(relation.task.id)}
+                  menu={
+                    editable ? (
+                      <MenuItem
+                        icon={Trash2}
+                        label="Remove link"
+                        onSelect={() => remove(relation)}
+                      />
+                    ) : undefined
+                  }
+                />
+              ))}
             </RowGroup>
           </div>
         );
@@ -374,34 +378,37 @@ export function TaskFiles({
         count={attachments.length}
         action={
           editable
-            ? { label: "Attach files", icon: Paperclip, onSelect: () =>
-                void pickFiles({ title: "Attach files", multiple: true }).then((list) => {
-                  if (list.length) onUpload(list);
-                }),
-            }
+            ? {
+                label: "Attach files",
+                icon: Paperclip,
+                onSelect: () =>
+                  void pickFiles({ title: "Attach files", multiple: true }).then((list) => {
+                    if (list.length) onUpload(list);
+                  }),
+              }
             : undefined
         }
       />
       {attachments.length ? (
         <RowGroup>
-      {attachments.map((file) => (
-        <ListRow
-          key={file.id}
-          leading={isImageType(file.mime_type) ? Image : FileText}
-          label={file.name}
-          description={sizeWords(file.byte_size)}
-          onOpen={() =>
-            void spaceAttachmentsAPI
-              .downloadAttachment(spaceId, file.id, file.name)
-              .catch(failed("The file couldn't be downloaded."))
-          }
-          menu={
-            editable && (file.uploader_user_id === me || task.can_manage) ? (
-              <MenuItem icon={Trash2} label="Remove" danger onSelect={() => remove(file)} />
-            ) : undefined
-          }
-        />
-      ))}
+          {attachments.map((file) => (
+            <ListRow
+              key={file.id}
+              leading={isImageType(file.mime_type) ? Image : FileText}
+              label={file.name}
+              description={sizeWords(file.byte_size)}
+              onOpen={() =>
+                void spaceAttachmentsAPI
+                  .downloadAttachment(spaceId, file.id, file.name)
+                  .catch(failed("The file couldn't be downloaded."))
+              }
+              menu={
+                editable && (file.uploader_user_id === me || task.can_manage) ? (
+                  <MenuItem icon={Trash2} label="Remove" danger onSelect={() => remove(file)} />
+                ) : undefined
+              }
+            />
+          ))}
         </RowGroup>
       ) : null}
     </section>

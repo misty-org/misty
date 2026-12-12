@@ -11,12 +11,7 @@ import { chatKey } from "@/features/agents/conversations/state/draft_chat";
 import { useBrowserLog } from "@/features/agents/browser-log/browser_log_store";
 import { useSideThread } from "@/features/agents/conversations/view/side_thread";
 import { chatToolInfo, paneOrder } from "./chat_tools";
-import {
-  sidePanelShown,
-  useSidePanel,
-  type ChatPane,
-  type ChatTool,
-} from "./side_panel_store";
+import { sidePanelShown, useSidePanel, type ChatPane, type ChatTool } from "./side_panel_store";
 
 export function useToolShortcuts(): Record<ChatTool, string> {
   return {

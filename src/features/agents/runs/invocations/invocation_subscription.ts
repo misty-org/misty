@@ -43,7 +43,7 @@ export function subscribeToAiInvocation(
       const waiting = held ?? [];
       held = null;
       for (const event of waiting) deliver(event);
-      if (follow.state === "missing" && !seen.size && !stopped)
+      if (follow.state === "missing" && !stopped)
         handlers.onError(new Error("This run stopped before it finished."));
     })
     .catch((error: unknown) => {

@@ -17,6 +17,3 @@ export function registerAppPage(page: AppPage) {
 }
 
 export const appPageOfScope = (scopeId: string) => pages.get(scopeId);
-
-export const appPageOfApp = (appId: string) =>
-  [...pages.values()].find((page) => page.appId === appId);

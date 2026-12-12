@@ -15,14 +15,12 @@ import { LocalToolRejected, type LocalToolRequest } from "./host";
 import {
   adoptChatTab,
   browserScopeAllowed,
-  browserToolSurface,
   contextFor,
   scopeTaskId,
   type RunEntry,
 } from "./run_contexts";
 import { joinAppPage } from "./app_page_join";
 
-const screenAct = "browser.act";
 const schemaLimit = 16 << 10;
 
 function checkExtractRequest(input: Record<string, unknown>) {
@@ -91,21 +89,9 @@ export async function runBrowserTool(request: LocalToolRequest, started: RunEntr
   if (appPage) await appPage.beforeCall(request.runId);
   const context = contextFor(entry, scopeId, name);
   if (!context) throw new LocalToolRejected("invalid_scope", deviceFailureMessage("invalid_scope"));
-  const surface = browserToolSurface(entry, scopeId);
-  if (name.startsWith("browser.workspace.") || (name === screenAct && surface !== "browser")) {
-    if (
-      entry.executionMode !== "agent" ||
-      entry.windowLabel !== "main" ||
-      !entry.taskId ||
-      surface === "browser"
-    ) {
-      throw notAllowed();
-    }
-  }
   const config: Record<string, unknown> = {
     ...browserToolConfig(entry, request.policyCall),
     taskId: scopeTaskId(entry, scopeId),
-    ...(name === screenAct ? { surface } : {}),
     ...(name === "browser.upload" ? await uploadConfig(entry, request.input, request.runId) : {}),
   };
   if (name === "browser.extract") checkExtractRequest(request.input);

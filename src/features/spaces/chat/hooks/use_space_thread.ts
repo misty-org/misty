@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { spacesAPI } from "@/features/spaces/api/api";
 import type { SpaceEvent, SpaceMember, SpaceMessage } from "@/features/spaces/api/dto/entities";
-import { expectOwnMentions, runOwnMentions } from "@/features/spaces/chat/mention_runs";
+import { mentionRunner } from "@/features/spaces/chat/chat_agent_ports";
 import {
   buildMessageSpans,
   mergeSpaceMessages,
@@ -10,7 +10,20 @@ import {
   type MentionableAgent,
 } from "@/features/spaces/chat/use_space_message_spans_store";
 import { spacesResyncEvent } from "@/features/spaces/list/spaces_resync";
+import { readAPISessionGeneration } from "@/api/client/session";
 import { isWindowViewing } from "./window_viewing";
+
+const recentRepliesByThread = new Map<string, { messages: SpaceMessage[]; hasOlder: boolean }>();
+const maxRecentThreads = 40;
+let recentThreadsGeneration = -1;
+
+function rememberThreadReplies(key: string, messages: SpaceMessage[], hasOlder: boolean) {
+  recentRepliesByThread.delete(key);
+  recentRepliesByThread.set(key, { messages, hasOlder });
+  if (recentRepliesByThread.size > maxRecentThreads) {
+    recentRepliesByThread.delete(recentRepliesByThread.keys().next().value as string);
+  }
+}
 
 export function useSpaceThread(options: {
   spaceId: string;
@@ -23,17 +36,23 @@ export function useSpaceThread(options: {
   beforeSend?: (content: SpaceMessage["content"]) => Promise<void>;
 }) {
   const { spaceId, conversationId, rootId } = options;
-  const [replies, setReplies] = useState<SpaceMessage[]>([]);
-  const [loading, setLoading] = useState(true);
+  const session = readAPISessionGeneration();
+  if (recentThreadsGeneration !== session) {
+    recentRepliesByThread.clear();
+    recentThreadsGeneration = session;
+  }
+  const threadKey = `${session}:${spaceId}:${rootId}`;
+  const warmThread = rootId ? recentRepliesByThread.get(threadKey) : undefined;
+  const [replies, setReplies] = useState<SpaceMessage[]>(() => warmThread?.messages ?? []);
+  const [loading, setLoading] = useState(() => Boolean(rootId && !warmThread));
   const [loadingOlder, setLoadingOlder] = useState(false);
-  const [hasOlder, setHasOlder] = useState(false);
+  const [hasOlder, setHasOlder] = useState(() => warmThread?.hasOlder ?? false);
   const [error, setError] = useState("");
   const sending = useRef(new Set<string>());
   const loadingOlderRef = useRef(false);
   const activeThreadRef = useRef("");
   const latest = useRef(options);
   latest.current = options;
-  const threadKey = `${spaceId}:${rootId}`;
 
   const unreadWhileAway = useRef(false);
   const markRead = useCallback(() => {
@@ -67,19 +86,35 @@ export function useSpaceThread(options: {
     }
     let active = true;
     activeThreadRef.current = threadKey;
-    setReplies([]);
-    setLoading(true);
-    setHasOlder(false);
+    const warm = recentRepliesByThread.get(threadKey);
+    setReplies(warm?.messages ?? []);
+    setLoading(!warm);
+    setHasOlder(warm?.hasOlder ?? false);
     setLoadingOlder(false);
     loadingOlderRef.current = false;
     setError("");
+    const paintSaved = (saved: { messages: SpaceMessage[]; has_older: boolean }) => {
+      if (!active) return;
+      setReplies((current) => {
+        const next = current.length ? current : saved.messages;
+        rememberThreadReplies(threadKey, next, saved.has_older && next.length > 0);
+        return next;
+      });
+      setHasOlder(saved.has_older && saved.messages.length > 0);
+      setLoading(false);
+    };
     const load = () =>
       spacesAPI
-        .threadReplies(spaceId, rootId)
+        .threadReplies(spaceId, rootId, 0, paintSaved)
         .then(({ messages, has_older }) => {
           if (!active) return;
-          setReplies((current) => mergeSpaceMessages(current, messages));
-          setHasOlder(has_older && messages.length > 0);
+          const nextHasOlder = has_older && messages.length > 0;
+          setReplies((current) => {
+            const next = mergeSpaceMessages(current, messages);
+            rememberThreadReplies(threadKey, next, nextHasOlder);
+            return next;
+          });
+          setHasOlder(nextHasOlder);
           setError("");
           markRead();
         })
@@ -157,7 +192,7 @@ export function useSpaceThread(options: {
       setReplies((list) =>
         mergeSpaceMessages(list, [{ ...optimistic, local_delivery_state: "sending" }]),
       );
-      expectOwnMentions(nonce, current.agents, current.currentUser.id);
+      mentionRunner.maybe()?.expectOwnMentions(nonce, current.agents, current.currentUser.id);
       try {
         await current.beforeSend?.(content);
         const response = conversationId
@@ -175,7 +210,9 @@ export function useSpaceThread(options: {
           : await spacesAPI.sendMessage(spaceId, content, [], [], "", nonce, rootId);
         response.message.client_nonce ||= nonce;
         setReplies((list) => mergeSpaceMessages(list, [response.message]));
-        runOwnMentions(response.message, current.agents, current.currentUser.id);
+        mentionRunner
+          .maybe()
+          ?.runOwnMentions(response.message, current.agents, current.currentUser.id);
       } catch (reason) {
         setError(reason instanceof Error ? reason.message : "The reply could not be sent.");
         setReplies((list) =>

@@ -1,0 +1,102 @@
+use crate::app::runtime::MistyRuntime;
+#[cfg(desktop)]
+use crate::app::tray;
+#[cfg(desktop)]
+use crate::browser::agent_pages::agent_control::BrowserExecutionState;
+#[cfg(desktop)]
+use crate::browser::BrowserSessionState;
+use crate::voice;
+use tauri::Manager;
+
+pub fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
+    ::files::configure(app.handle());
+    #[cfg(any(target_os = "macos", windows))]
+    crate::computer_use::init(app.handle());
+    #[cfg(target_os = "macos")]
+    crate::app::macos_window_effects::mac_pip_observer::install(app.handle());
+    #[cfg(target_os = "macos")]
+    crate::app::macos_window_effects::mac_live_resize::install();
+    #[cfg(target_os = "macos")]
+    crate::app::macos_window_effects::mac_traffic_lights::install();
+    #[cfg(target_os = "macos")]
+    {
+        crate::browser::pages::macos::webkit_hooks::set_trusted_media_origins(own_page_origins(
+            app.handle(),
+        ));
+        crate::browser::pages::macos::webkit_hooks::set_open_panel_app(app.handle().clone());
+        crate::browser::pages::macos::webkit_hooks::install();
+    }
+    #[cfg(all(desktop, debug_assertions))]
+    crate::browser::agent_pages::eval_bridge::start_if_requested(app.handle());
+    if let Err(error) = storage::misty_home::ensure_misty_home() {
+        eprintln!("Could not prepare ~/.misty: {error}");
+    }
+    let runtime = MistyRuntime::new();
+    #[cfg(desktop)]
+    {
+        let environment = runtime.environment.clone();
+        crate::app::first_draw::after_first_draw(move || {
+            storage::retired_coding_data::remove_once_in_background(&environment);
+            storage::retired_project_git::remove_once_in_background(&environment);
+            storage::retired_files::remove_once_in_background(&environment);
+        });
+    }
+    #[cfg(desktop)]
+    runtime.agents.restore_folder_grants();
+    crate::engines::commands::allow_linked_folders(&runtime.environment.store());
+    #[cfg(desktop)]
+    crate::repository::restore(runtime.environment.store());
+    crate::files::versions::load_limit(&runtime.environment.store());
+    crate::config::setup(app.handle());
+    app.manage(crate::permissions::Backing(runtime.environment.store()));
+    app.manage(runtime);
+    crate::server_api::init(app.handle());
+    {
+        let retiring = app.handle().clone();
+        std::thread::spawn(move || crate::files::agent_trash::retire(&retiring));
+    }
+    #[cfg(desktop)]
+    crate::files::remember_app(app.handle());
+    crate::engines::start(app);
+    #[cfg(desktop)]
+    crate::permissions::restore(app.handle());
+    #[cfg(desktop)]
+    {
+        let handle = app.handle().clone();
+        crate::app::first_draw::after_first_draw(move || {
+            crate::files::trash::attach(&handle);
+            crate::agents::file_grants::open_granted_folders(&handle);
+        });
+    }
+    #[cfg(desktop)]
+    app.manage(BrowserSessionState::default());
+    app.manage(crate::agents::task_scopes::AgentWorkspaceState::default());
+    app.manage(voice::ShareAudioState::default());
+    #[cfg(desktop)]
+    app.manage(BrowserExecutionState::default());
+    #[cfg(desktop)]
+    if let Err(error) = tray::setup(app) {
+        let error = std::io::Error::other(error);
+        eprintln!("Could not set up the tray: {error}");
+        return Err(error.into());
+    }
+    #[cfg(target_os = "macos")]
+    crate::app::app_menu::setup(app)?;
+    #[cfg(desktop)]
+    {
+        crate::browser::app_windows::restore(app.handle())?;
+    }
+    Ok(())
+}
+
+#[cfg(target_os = "macos")]
+fn own_page_origins(app: &tauri::AppHandle) -> Vec<String> {
+    let own = "tauri://localhost".to_owned();
+    #[cfg(debug_assertions)]
+    if let Some(url) = &app.config().build.dev_url {
+        return vec![own, url.origin().ascii_serialization()];
+    }
+    #[cfg(not(debug_assertions))]
+    let _ = app;
+    vec![own]
+}

@@ -504,7 +504,3 @@ export function toolKind(name: string): ToolKind {
   const plain = name.replace(/^misty[._]/, "").toLowerCase();
   return kindWords.find(([, pattern]) => pattern.test(plain))?.[0] ?? "other";
 }
-
-export function stepDuration(ms: number | undefined): string {
-  return ms && ms >= 1000 ? duration(ms) : "";
-}

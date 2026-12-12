@@ -5,7 +5,7 @@ import ts from "typescript";
 
 const harness = join(dirname(fileURLToPath(import.meta.url)), "..");
 const runtime = join(harness, "crates/page-runtime");
-const webAPI = join(harness, "../src-tauri/features/web_api/src");
+const webAPI = join(harness, "../src-tauri/crates/web-api/src");
 
 export interface PageScript {
   source: string;

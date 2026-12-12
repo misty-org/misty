@@ -1,4 +1,4 @@
-import { routes } from "@/app/shell";
+import { routes } from "@/shell";
 import { Button, IconButton, Mark, Surface, Text } from "@misty/ui";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import type { ComponentType, SVGProps } from "react";

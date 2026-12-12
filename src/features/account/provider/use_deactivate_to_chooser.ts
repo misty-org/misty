@@ -1,6 +1,6 @@
 import { flushWorkspaceRecovery } from "@/features/app-windows";
 import { useNativeSessionStore } from "@/features/account/native-session";
-import { routes } from "@/app/shell";
+import { routes } from "@/shell";
 import { deviceDataErasers } from "@/features/account/account_seams";
 import {
   localAccountScope,

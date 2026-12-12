@@ -1,5 +1,6 @@
 import { useEditorState, type Editor } from "@tiptap/react";
 import {
+  Captions,
   Maximize2,
   Minimize2,
   RotateCcw,
@@ -24,6 +25,10 @@ import {
 } from "lucide-react";
 import { FormatBar, FormatBarGap, FormatButton, OptionSelect } from "@misty/ui";
 import { codeLanguageIds } from "@/shared/lib/highlight/code_languages";
+import {
+  imageTitle,
+  readImageTitle,
+} from "@/features/spaces/journal/notes/components/journal_image";
 
 export interface Suggestion {
   id: string;
@@ -101,9 +106,11 @@ export function blockChoices(files: boolean, pickFiles: () => void): Suggestion[
 export function BlockTools({
   editor,
   onViewImage,
+  onCaption,
 }: {
   editor: Editor;
   onViewImage(image: { src: string; alt: string }): void;
+  onCaption?(caption: string, save: (caption: string) => void): void;
 }) {
   const active = useEditorState({
     editor,
@@ -119,9 +126,18 @@ export function BlockTools({
     const size = (share: number | null) => {
       const width = editor.view.dom.clientWidth;
       const next = share === null ? null : Math.max(80, Math.round(width * share));
+      const caption = readImageTitle(editor.getAttributes("image").title).caption;
       chain()
-        .updateAttributes("image", { width: next, height: null, title: next ? `w=${next}` : null })
+        .updateAttributes("image", { width: next, height: null, title: imageTitle(next, caption) })
         .run();
+    };
+    const editCaption = () => {
+      const titled = readImageTitle(editor.getAttributes("image").title);
+      onCaption?.(titled.caption, (caption) =>
+        chain()
+          .updateAttributes("image", { title: imageTitle(titled.width, caption) })
+          .run(),
+      );
     };
     return (
       <FormatBar label="Picture">
@@ -138,6 +154,11 @@ export function BlockTools({
           <RotateCcw />
         </FormatButton>
         <FormatBarGap />
+        {onCaption ? (
+          <FormatButton label="Caption" onPress={editCaption}>
+            <Captions />
+          </FormatButton>
+        ) : null}
         <FormatButton
           label="View"
           onPress={() => {

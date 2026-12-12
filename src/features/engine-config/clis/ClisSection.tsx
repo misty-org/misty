@@ -83,9 +83,7 @@ function CliRow({ engine }: { engine: EngineId }) {
   const { status, signIn, loading, error, refresh } = useCliVersionStatus(engine);
   const name = ENGINE_NAMES[engine];
   const checking = status === null && !error;
-  const [signingIn, setSigningIn] = useState<{ provider?: string; signOut?: boolean } | null>(
-    null,
-  );
+  const [signingIn, setSigningIn] = useState<{ provider?: string; signOut?: boolean } | null>(null);
   const missing = status !== null && !status.installed;
   const canSignIn = status?.installed === true && signIn !== null && signIn.signedIn !== true;
   let action: ReactNode = null;

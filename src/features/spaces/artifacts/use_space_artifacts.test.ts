@@ -94,28 +94,28 @@ describe("artifact events", () => {
   });
 });
 
-describe("sealed artifact events", () => {
-  it("opens the server's sealed artifact on this computer before anyone hears of it", async () => {
+describe("artifact events", () => {
+  it("reads the server's artifact through Misty's native side before anyone hears of it", async () => {
     const made = artifact("a2");
     api.open.mockResolvedValue(made);
     const seen: ArtifactChange[] = [];
     const stop = onArtifactChange((change) => seen.push(change));
-    const sealed = { id: "a2", project_id: "p1", meta: "TVNEMQ==" };
+    const wire = { id: "a2", project_id: "p1", name: "plan.md", mime: "text/markdown", path: "" };
     dispatchArtifactEvent({
       id: 4,
       space_id: "s1",
       type: "artifact.changed",
-      payload: { artifact: sealed, project_id: "p1" },
+      payload: { artifact: wire, project_id: "p1" },
       created_at: "",
     });
     await waitFor(() => expect(seen).toEqual([{ kind: "changed", spaceId: "s1", artifact: made }]));
-    expect(api.open).toHaveBeenCalledWith(sealed);
+    expect(api.open).toHaveBeenCalledWith(wire);
     api.open.mockRejectedValueOnce(new Error("not ours"));
     dispatchArtifactEvent({
       id: 5,
       space_id: "s1",
       type: "artifact.changed",
-      payload: { artifact: sealed },
+      payload: { artifact: wire },
       created_at: "",
     });
     await Promise.resolve();
@@ -205,12 +205,15 @@ describe("artifact content", () => {
     api.content.mockRejectedValueOnce(undefined);
     act(() => result.current.retry());
     await waitFor(() =>
-      expect(result.current).toMatchObject({ state: "failed", error: "The preview couldn't load." }),
+      expect(result.current).toMatchObject({
+        state: "failed",
+        error: "The preview couldn't load.",
+      }),
     );
     expect(api.content).toHaveBeenCalledTimes(2);
   });
 
-  it("makes thumbnails only for small pictures, once per version", async () => {
+  it("makes covers only for files small enough to draw, once per version", async () => {
     api.content.mockResolvedValue(new Blob(["x"]));
     const list = [
       artifact("pic"),
@@ -222,8 +225,10 @@ describe("artifact content", () => {
     });
     await waitFor(() => expect(result.current).toEqual({ pic: "blob:1" }));
     rerender({ items: [...list] });
-    expect(api.content).toHaveBeenCalledTimes(1);
+    expect(api.content).toHaveBeenCalledTimes(2);
     expect(api.content).toHaveBeenCalledWith("s1", "pic", 1);
+    expect(api.content).toHaveBeenCalledWith("s1", "doc", 1);
+    expect(api.content).not.toHaveBeenCalledWith("s1", "huge", 1);
   });
 
   it("tries a failed thumbnail again next time", async () => {

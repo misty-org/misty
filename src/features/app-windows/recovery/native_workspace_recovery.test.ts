@@ -17,7 +17,7 @@ const native = vi.hoisted(() => ({
   listeners: new Map<string, (message: { payload: unknown }) => void>(),
 }));
 vi.mock("@/shared/platform/tauri", () => import("@/tests/mocks/tauri_host"));
-vi.mock("@/app/shell/use_app_store", () => ({
+vi.mock("@/shell/use_app_store", () => ({
   useAppStore: {
     getState: () => ({
       setError: vi.fn(),

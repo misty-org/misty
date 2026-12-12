@@ -1,38 +1,30 @@
 import { useEffect, useMemo, useState } from "react";
-import { PinOff, Plus } from "lucide-react";
+import { Pin } from "lucide-react";
 import {
   Button,
   ChannelMessage,
   ChannelMessageText,
-  ClosedMark,
   EmptyState,
-  ErrorState,
-  IconButton,
-  ListRow,
   MemberList,
-  MemberRow,
   PaneLoading,
+  PinnedMessageCard,
+  PinnedMessageList,
   notify,
   type FramedPageColumn,
-  type RowState,
 } from "@misty/ui";
 import {
-  ChatAvatar,
-  ChatMemberList,
-  ChatSearchHeader,
-  ChatThreadsHeader,
-  Highlighted,
-  PinnedHeaderBar,
+  spaceChatParts,
   useMemberPicture,
-  useSpacesStore,
-  type SpaceConversation,
-} from "@/features/spaces";
+} from "@/features/agents/spaces-gateway/space_chat_parts";
+import {
+  useSpaceInfo,
+  type SpaceChannelInfo,
+} from "@/features/agents/spaces-gateway/spaces_gateway";
 import type { AgentProfile } from "@/shared/schemas";
 import { AgentAvatar } from "@/features/agents/personal/AgentAvatar";
 import { closeChannelView, jumpToThreadMessage, type ChannelView } from "./channel_view";
 import { threadAPI } from "./thread_api";
-import { threadTitleOf } from "./thread_actions";
-import { loadChannel, loadOlder, refreshPins, useThreadStore } from "./thread_store";
+import { loadOlder, refreshPins, useThreadStore } from "./thread_store";
 import type { AgentThreadRow, OpenedMessage, ThreadPlace } from "./thread_types";
 
 const unreadable = "This message couldn't be opened on this computer.";
@@ -44,6 +36,29 @@ const stampFormat = new Intl.DateTimeFormat(undefined, {
   hour: "numeric",
   minute: "2-digit",
 });
+const timeFormat = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
+const dateFormat = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" });
+
+function formatPinTime(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "";
+  const now = new Date();
+  if (
+    date.getFullYear() === now.getFullYear() &&
+    date.getMonth() === now.getMonth() &&
+    date.getDate() === now.getDate()
+  )
+    return timeFormat.format(date);
+  const yesterday = new Date(now);
+  yesterday.setDate(now.getDate() - 1);
+  if (
+    date.getFullYear() === yesterday.getFullYear() &&
+    date.getMonth() === yesterday.getMonth() &&
+    date.getDate() === yesterday.getDate()
+  )
+    return "Yesterday";
+  return dateFormat.format(date);
+}
 
 export const threadUnread = (thread: AgentThreadRow) => thread.last_seq > thread.read_seq;
 
@@ -59,9 +74,20 @@ function textOf(message: OpenedMessage): string {
   return message.turn?.message.content ?? "";
 }
 
-function PersonFace({ userId, name, version }: { userId: string; name: string; version?: number }) {
+function PersonFace({
+  userId,
+  name,
+  version,
+  size = "lg",
+}: {
+  userId: string;
+  name: string;
+  version?: number;
+  size?: "xs" | "sm" | "default" | "lg";
+}) {
   const picture = useMemberPicture(userId, version);
-  return <ChatAvatar id={userId} name={name} size="lg" src={picture ?? undefined} />;
+  const { ChatAvatar } = spaceChatParts.get();
+  return <ChatAvatar id={userId} name={name} size={size} src={picture ?? undefined} />;
 }
 
 function ThreadMessage({
@@ -115,69 +141,6 @@ function ThreadMessage({
   );
 }
 
-function threadState(thread: AgentThreadRow): RowState {
-  if (thread.lease_user_id) return { kind: "working" };
-  if (threadUnread(thread)) return { kind: "results" };
-  return { kind: "time", at: thread.updated_at };
-}
-
-function AgentThreadsList({
-  channelId,
-  openThreadId,
-  onOpen,
-  onNewThread,
-}: {
-  channelId: string;
-  openThreadId: string;
-  onOpen(threadId: string): void;
-  onNewThread(): void;
-}) {
-  const entry = useThreadStore((state) => state.channels[channelId]);
-  const threads = useMemo(
-    () =>
-      (entry?.threads ?? [])
-        .filter((thread) => !thread.main)
-        .sort((a, b) => b.updated_at.localeCompare(a.updated_at)),
-    [entry?.threads],
-  );
-  if (!entry?.loaded) return <PaneLoading label="Threads" inline />;
-  if (entry.error && !threads.length)
-    return (
-      <ErrorState
-        inline
-        title="Threads couldn’t load"
-        line={entry.error}
-        action={{
-          label: "Try again",
-          variant: "secondary",
-          onClick: () => void loadChannel(entry.place),
-        }}
-      />
-    );
-  if (!threads.length)
-    return (
-      <EmptyState
-        inline
-        title="No threads yet"
-        action={{ label: "New thread", variant: "secondary", onClick: onNewThread }}
-      />
-    );
-  return (
-    <section aria-label="Threads" className="min-h-0 flex-1 overflow-y-auto p-2">
-      {threads.map((thread) => (
-        <ListRow
-          key={thread.id}
-          label={threadTitleOf(entry.titles[thread.id], thread.main)}
-          badge={thread.open ? undefined : <ClosedMark />}
-          selected={thread.id === openThreadId}
-          state={threadState(thread)}
-          onOpen={() => onOpen(thread.id)}
-        />
-      ))}
-    </section>
-  );
-}
-
 function AgentPinnedList({
   place,
   agent,
@@ -194,45 +157,52 @@ function AgentPinnedList({
   useEffect(() => {
     if (loaded) void refreshPins(place).catch(() => undefined);
   }, [place, loaded]);
-  if (!entry?.pinsLoaded) return <PaneLoading label="Pinned messages" inline />;
-  if (!entry.pinned.length) return <EmptyState inline title="Nothing pinned yet" />;
+  if (!entry?.pinsLoaded) return <PaneLoading label="Pinned messages" />;
+  if (!entry.pinned.length)
+    return (
+      <EmptyState
+        icon={Pin}
+        title="No pinned messages"
+        line="Pin important decisions, links, or checklists from this channel to keep them easy to find."
+        explain
+      />
+    );
   const unpin = (message: OpenedMessage) =>
     void threadAPI
       .pin(place.spaceId, place.channelId, place.threadId, message.row.id, false)
       .then(() => refreshPins(place))
       .catch((reason: unknown) => notify({ message: errorText(reason), tone: "error" }));
   return (
-    <section
-      aria-label="Pinned messages"
-      className="misty-scrollbar-flush misty-scrollbar-stable min-h-0 flex-1 overflow-y-auto pt-4 pb-4"
-    >
-      {entry.pinned.map(({ message }) => (
-        <ThreadMessage
-          key={message.row.id}
-          message={message}
-          agent={agent}
-          people={people}
-          tools={
-            <>
-              <Button
-                size="sm"
-                variant="quiet"
-                onClick={() => void jumpToThreadMessage(place, message.row.seq, message.nonce)}
-              >
-                Jump
-              </Button>
-              {canPin ? (
-                <IconButton label="Unpin message" onClick={() => unpin(message)}>
-                  <PinOff />
-                </IconButton>
-              ) : null}
-            </>
-          }
-        >
-          {textOf(message)}
-        </ThreadMessage>
-      ))}
-    </section>
+    <PinnedMessageList>
+      {entry.pinned.map(({ message }) => {
+        const person = message.row.kind === "person";
+        const name = person ? people.nameOf(message.row.sender_user_id) : agent.name;
+        return (
+          <PinnedMessageCard
+            key={message.row.id}
+            name={name}
+            avatar={
+              person ? (
+                <PersonFace
+                  userId={message.row.sender_user_id}
+                  name={name}
+                  version={people.versionOf(message.row.sender_user_id)}
+                  size="xs"
+                />
+              ) : (
+                <AgentAvatar agent={agent} face size="xs" />
+              )
+            }
+            time={formatPinTime(message.row.created_at)}
+            dateTime={message.row.created_at}
+            onJump={() => void jumpToThreadMessage(place, message.row.seq, message.nonce)}
+            onUnpin={canPin ? () => unpin(message) : undefined}
+          >
+            {textOf(message)}
+          </PinnedMessageCard>
+        );
+      })}
+    </PinnedMessageList>
   );
 }
 
@@ -240,16 +210,14 @@ function AgentChannelMembers({
   spaceId,
   channel,
   projectId,
-  agent,
   me,
 }: {
   spaceId: string;
-  channel: SpaceConversation;
+  channel: SpaceChannelInfo;
   projectId: string;
-  agent: AgentProfile;
   me: string;
 }) {
-  const space = useSpacesStore((state) => state.spaces.find((item) => item.id === spaceId));
+  const space = useSpaceInfo(spaceId);
   const [readers, setReaders] = useState<{ key: string; ids: Set<string> } | null>(null);
   const key = `${spaceId}:${projectId}`;
   useEffect(() => {
@@ -257,8 +225,7 @@ function AgentChannelMembers({
     void threadAPI
       .projectMembers(spaceId, projectId)
       .then((answer) => {
-        if (live)
-          setReaders({ key, ids: new Set(answer.members.map((member) => member.user_id)) });
+        if (live) setReaders({ key, ids: new Set(answer.members.map((member) => member.user_id)) });
       })
       .catch(() => {
         if (live) setReaders({ key, ids: new Set() });
@@ -269,6 +236,7 @@ function AgentChannelMembers({
   }, [key, spaceId, projectId]);
   const project = readers?.key === key ? readers.ids : null;
   if (!space || !project) return <MemberList label="Members" loading />;
+  const { ChatMemberList } = spaceChatParts.get();
   const channelReaders = new Set(channel.participants.map((person) => person.user_id));
   return (
     <ChatMemberList
@@ -276,13 +244,7 @@ function AgentChannelMembers({
       spaceId={spaceId}
       currentUserId={me}
       visibleTo={(member) =>
-        project.has(member.user_id) &&
-        (!channelReaders.size || channelReaders.has(member.user_id))
-      }
-      lead={
-        <div className="pt-5">
-          <MemberRow avatar={<AgentAvatar agent={agent} face size="default" />} name={agent.name} />
-        </div>
+        project.has(member.user_id) && (!channelReaders.size || channelReaders.has(member.user_id))
       }
     />
   );
@@ -301,12 +263,11 @@ function useThreadSearch({
   people: ChannelPeople;
   query: string;
 }) {
-  const entry = useThreadStore((state) =>
-    place ? state.threads[place.threadId] : undefined,
-  );
+  const entry = useThreadStore((state) => (place ? state.threads[place.threadId] : undefined));
   const [newestFirst, setNewestFirst] = useState(true);
   const [loading, setLoading] = useState(false);
   const terms = useMemo(() => searchTerms(query), [query]);
+  const { ChatSearchHeader, Highlighted } = spaceChatParts.get();
   const found = useMemo(() => {
     if (!entry || !terms.length) return [];
     const kept = entry.messages.filter((message) => {
@@ -342,8 +303,7 @@ function useThreadSearch({
     </div>
   ) : null;
   let content;
-  if (!entry?.loaded || !place || !agent)
-    content = <PaneLoading label="Search results" inline />;
+  if (!entry?.loaded || !place || !agent) content = <PaneLoading label="Search results" inline />;
   else if (!found.length)
     content = entry.hasOlder ? (
       <EmptyState
@@ -396,20 +356,16 @@ export function useChannelColumn({
   people,
   canPin,
   query,
-  onOpenThread,
-  onNewThread,
 }: {
   view: ChannelView | null;
   spaceId: string;
-  channel: SpaceConversation;
+  channel: SpaceChannelInfo;
   projectId: string;
   place?: ThreadPlace;
   agent?: AgentProfile;
   people: ChannelPeople;
   canPin: boolean;
   query: string;
-  onOpenThread(threadId: string): void;
-  onNewThread(): void;
 }): FramedPageColumn | null {
   const search = useThreadSearch({ place, agent, people, query });
   if (!place || !agent) return null;
@@ -422,33 +378,11 @@ export function useChannelColumn({
       header: search.header,
       content: search.content,
     };
-  if (view === "threads")
-    return {
-      id: "threads",
-      label: "Resize the threads",
-      width: 360,
-      narrow: "cover",
-      header: (
-        <ChatThreadsHeader onClose={closeChannelView}>
-          <IconButton label="New thread" onClick={onNewThread}>
-            <Plus />
-          </IconButton>
-        </ChatThreadsHeader>
-      ),
-      content: (
-        <AgentThreadsList
-          channelId={channel.id}
-          openThreadId={place.threadId}
-          onOpen={onOpenThread}
-          onNewThread={onNewThread}
-        />
-      ),
-    };
   if (view === "pinned")
     return {
       id: "pinned",
       label: "Resize the pinned messages",
-      width: 360,
+      width: 340,
       narrow: "cover",
       header: <PinnedCountBar threadId={place.threadId} />,
       content: <AgentPinnedList place={place} agent={agent} people={people} canPin={canPin} />,
@@ -457,14 +391,13 @@ export function useChannelColumn({
     return {
       id: "members",
       label: "Resize the member list",
-      width: 240,
+      width: 268,
       narrow: "cover",
       content: (
         <AgentChannelMembers
           spaceId={spaceId}
           channel={channel}
           projectId={projectId}
-          agent={agent}
           me={people.me}
         />
       ),
@@ -474,5 +407,6 @@ export function useChannelColumn({
 
 function PinnedCountBar({ threadId }: { threadId: string }) {
   const count = useThreadStore((state) => state.threads[threadId]?.pinned.length ?? 0);
+  const { PinnedHeaderBar } = spaceChatParts.get();
   return <PinnedHeaderBar count={count} onClose={closeChannelView} />;
 }

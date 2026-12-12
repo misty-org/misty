@@ -16,7 +16,7 @@ const context = readFileSync(
   "utf8",
 );
 const sender = readFileSync(
-  new URL("../src-tauri/features/web_api/src/channel/macos.rs", import.meta.url),
+  new URL("../src-tauri/crates/web-api/src/channel/macos.rs", import.meta.url),
   "utf8",
 ).match(/SENDER_SCRIPT: &str = "(.*)";/)[1];
 const script = viewport

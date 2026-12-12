@@ -14,6 +14,7 @@ import {
   Input,
   MenuTrigger,
   PriorityMark,
+  Surface,
   taskPriorityName,
 } from "@misty/ui";
 import { TaskTextEditor } from "./TaskTextEditor";

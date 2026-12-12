@@ -2,7 +2,6 @@ const browserTabAgentCapabilities = [
   "browser.inspect",
   "browser.visual",
   "browser.navigate",
-  "browser.act",
   "browser.snapshot",
   "browser.find",
   "browser.console",

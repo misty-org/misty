@@ -36,6 +36,9 @@ vi.mock("@/features/spaces/apps/app_calls", () => ({
       ({ channelId }: { channelId: string }) => <div>Voice {channelId} in family</div>,
   },
 }));
+vi.mock("@/features/spaces/home/HomePage", () => ({
+  HomePage: ({ spaceId }: { spaceId: string }) => <div>Home in {spaceId}</div>,
+}));
 vi.mock("@/features/spaces/chat/SpaceChatEntry", () => ({
   SpaceChatEntry: ({ spaceId }: { spaceId: string }) => <div>Chat in {spaceId}</div>,
 }));
@@ -56,6 +59,8 @@ it.each([
   ["social", "Chat"],
   ["tasks", "Projects"],
   ["artifacts", "Artifacts"],
+  ["core", "Home"],
+  ["orchestrator", "Home"],
 ])("opens %s as %s directly without an installed app", async (section, label) => {
   render(
     <MemoryRouter

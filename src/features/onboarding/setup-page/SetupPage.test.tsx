@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   installed: new Set<string>(),
   signedIn: new Map<string, boolean | null>(),
+  recentFolders: [] as { path: string; name: string }[],
 }));
 
 vi.mock("@tauri-apps/plugin-opener", () => ({ openUrl: vi.fn(() => Promise.resolve()) }));
@@ -26,46 +27,18 @@ vi.mock("@/shared/platform/native_invoke", () => ({
           signedIn: mocks.signedIn.get(engine) ?? null,
           detail: null,
         };
-      case "direct_apps_catalog":
+      case "agent_recent_folders":
+        return mocks.recentFolders;
+      case "agent_file_grant_create":
         return {
-          total: 1,
-          apps: [
-            {
-              name: "Notion",
-              description: "",
-              url: "https://mcp.notion.com/mcp",
-              app: "notion",
-              icon: "",
-              checked: true,
-            },
-            {
-              name: "Asana",
-              description: "",
-              url: "https://mcp.asana.com/v2/mcp",
-              app: "asana",
-              icon: "",
-              checked: false,
-            },
-          ],
+          id: "g1",
+          agentId: "a1",
+          root: "/tmp/proj",
+          caps: "read",
+          label: "",
+          createdAt: 0,
+          revokedAt: null,
         };
-      case "direct_apps_check":
-        return {
-          "https://mcp.notion.com/mcp": "keyless",
-          "https://mcp.asana.com/v2/mcp": "needs_app",
-        };
-      case "direct_apps_list":
-        return [];
-      case "engines_list":
-        return ["claude", "codex", "grok", "agy"].map((id) => ({
-          id,
-          name: id,
-          installed: mocks.installed.has(id),
-          version: null,
-          supportsImages: true,
-          supportsMcp: true,
-          supportsWebSearch: id !== "agy",
-          modes: [],
-        }));
       default:
         throw new Error(`unexpected ${command}`);
     }
@@ -97,6 +70,7 @@ beforeEach(() => {
   resetCliStatusForTests();
   mocks.installed.clear();
   mocks.signedIn.clear();
+  mocks.recentFolders = [];
   useSetupStore.setState({ welcomed: false, tabSidePending: false });
   useSpacesStore.setState({ spaces: [{ id: "s1" }], snapshotReady: true, error: null } as never);
 });
@@ -130,115 +104,101 @@ it("asks for one next step per engine", () => {
   expect(engineSetupState({ status: status({}), signIn: signIn(true), error: null })).toBe("ready");
 });
 
-it("needs a ready engine that can run Misty to start, with no way to skip", async () => {
+it("needs a ready engine to finish, with no way to skip", async () => {
   renderSetup();
+  expect(screen.getByRole("heading", { name: "Welcome to Misty" })).toBeTruthy();
   expect(await screen.findByRole("button", { name: "Get Claude Code" })).toBeTruthy();
-  expect(screen.getByRole("button", { name: "Start using Misty" }).hasAttribute("disabled")).toBe(
-    true,
-  );
+  expect(screen.getByRole("button", { name: "Done" }).hasAttribute("disabled")).toBe(true);
   expect(screen.queryByRole("button", { name: "Skip for now" })).toBeNull();
 });
 
-it("doesn't count a ready engine that can't run Misty's own work", async () => {
-  mocks.installed.add("agy");
-  mocks.signedIn.set("agy", true);
-  renderSetup();
-  expect(await screen.findByText("Can't run Misty's own work")).toBeTruthy();
-  expect(screen.getByRole("button", { name: "Start using Misty" }).hasAttribute("disabled")).toBe(
-    true,
-  );
-});
-
-it("picks the first capable engine as the default, and lets another be chosen", async () => {
-  mocks.installed.add("claude").add("codex");
-  mocks.signedIn.set("claude", true).set("codex", true);
-  renderSetup();
-  const claude = await screen.findByRole("radio", { name: /claude/i });
-  await waitFor(() => expect(claude.getAttribute("aria-checked")).toBe("true"));
-  const codex = screen.getByRole("radio", { name: /codex/i });
-  expect(codex.getAttribute("aria-checked")).toBe("false");
-  fireEvent.click(codex);
-  await waitFor(() => expect(codex.getAttribute("aria-checked")).toBe("true"));
-  expect(claude.getAttribute("aria-checked")).toBe("false");
-});
-
-it("shows a signed-out engine's sign-in, and a signed-in one as ready", async () => {
+it("shows signed-in engines as ready with no default picker", async () => {
   mocks.installed.add("claude").add("codex");
   mocks.signedIn.set("claude", true).set("codex", false);
   renderSetup();
   expect(await screen.findByRole("button", { name: "Sign in to Codex" })).toBeTruthy();
+  expect(screen.queryByRole("radio")).toBeNull();
   await waitFor(() =>
-    expect(screen.getByRole("button", { name: "Start using Misty" }).hasAttribute("disabled")).toBe(
-      false,
-    ),
+    expect(screen.getByRole("button", { name: "Done" }).hasAttribute("disabled")).toBe(false),
   );
-  expect(screen.queryByRole("button", { name: "Skip for now" })).toBeNull();
 });
 
-it("ends the welcome with the default engine picked", async () => {
+it("ends the welcome when Done is clicked", async () => {
   mocks.installed.add("claude");
   mocks.signedIn.set("claude", true);
   renderSetup();
-  expect(screen.getByRole("heading", { name: "Pick your default engine" })).toBeTruthy();
   await waitFor(() =>
-    expect(screen.getByRole("button", { name: "Start using Misty" }).hasAttribute("disabled")).toBe(
-      false,
-    ),
+    expect(screen.getByRole("button", { name: "Done" }).hasAttribute("disabled")).toBe(false),
   );
-  fireEvent.click(screen.getByRole("button", { name: "Start using Misty" }));
+  fireEvent.click(screen.getByRole("button", { name: "Done" }));
   await waitFor(() => expect(screen.getByTestId("where").textContent).toBe("/agents"));
   expect(useSetupStore.getState().welcomed).toBe(true);
   expect(useSetupStore.getState().tabSidePending).toBe(true);
 });
 
-it("asks someone with no Space to make one first, then picks the engine", async () => {
+it("scans and lists recent folders when Find folders is clicked", async () => {
+  mocks.installed.add("claude");
+  mocks.signedIn.set("claude", true);
+  mocks.recentFolders = [{ path: "/Users/me/misty-org", name: "misty-org" }];
+  renderSetup();
+  fireEvent.click(screen.getByRole("button", { name: "Find folders" }));
+  expect(await screen.findByText("misty-org")).toBeTruthy();
+  expect(screen.getByText("1 selected")).toBeTruthy();
+});
+
+it("shows Space creation inline when the account has no Space", async () => {
   const createSpace = vi.fn(async () => ({ space: { id: "s1" } }));
+  mocks.installed.add("claude");
+  mocks.signedIn.set("claude", true);
   useSpacesStore.setState({ spaces: [], snapshotReady: true, createSpace } as never);
   renderSetup();
-  expect(screen.getByRole("heading", { name: "Make your Space" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Done" }).hasAttribute("disabled")).toBe(true);
   fireEvent.change(screen.getByRole("textbox", { name: "Space name" }), {
     target: { value: " Studio " },
   });
-  fireEvent.click(screen.getByRole("button", { name: "Create Space" }));
+  await waitFor(() =>
+    expect(screen.getByRole("button", { name: "Done" }).hasAttribute("disabled")).toBe(false),
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Done" }));
   await waitFor(() => expect(createSpace).toHaveBeenCalledWith({ name: "Studio" }));
-  expect(await screen.findByRole("heading", { name: "Pick your default engine" })).toBeTruthy();
 });
 
-it("joins a Space through an invite link instead", () => {
+it("joins a Space through an invite link", () => {
   useSpacesStore.setState({ spaces: [], snapshotReady: true } as never);
   renderSetup();
-  fireEvent.change(screen.getByRole("textbox", { name: "Or join with an invite link" }), {
+  fireEvent.click(screen.getByRole("button", { name: "Join with invite" }));
+  fireEvent.change(screen.getByRole("textbox", { name: "Invite link" }), {
     target: { value: "misty://open/invite/abcdefghijklmnopqrstu" },
   });
   fireEvent.click(screen.getByRole("button", { name: "Join" }));
   expect(screen.getByTestId("where").textContent).toBe("/invite/abcdefghijklmnopqrstu");
 });
 
-it("skips the Space step once the account has one, and never brings it back", () => {
+it("hides the Space section once the account has one, and never brings it back", () => {
   useSpacesStore.setState({ spaces: [{ id: "s1" }], snapshotReady: true } as never);
   renderSetup();
-  expect(screen.queryByRole("heading", { name: "Make your Space" })).toBeNull();
+  expect(screen.queryByRole("textbox", { name: "Space name" })).toBeNull();
   act(() => useSpacesStore.setState({ spaces: [] } as never));
-  expect(screen.queryByRole("heading", { name: "Make your Space" })).toBeNull();
-  expect(screen.getByRole("heading", { name: "Pick your default engine" })).toBeTruthy();
+  expect(screen.queryByRole("textbox", { name: "Space name" })).toBeNull();
+  expect(screen.getByRole("heading", { name: "Welcome to Misty" })).toBeTruthy();
 });
 
-it("waits for the Spaces before deciding, then asks for one", () => {
+it("waits for the Spaces before rendering onboarding", () => {
   const load = vi.fn(async () => undefined);
   useSpacesStore.setState({ spaces: [], snapshotReady: false, load } as never);
   renderSetup();
   expect(load).toHaveBeenCalled();
-  expect(screen.queryByRole("heading", { name: "Pick your default engine" })).toBeNull();
-  expect(screen.queryByRole("heading", { name: "Make your Space" })).toBeNull();
+  expect(screen.queryByRole("heading", { name: "Welcome to Misty" })).toBeNull();
   act(() => useSpacesStore.setState({ snapshotReady: true } as never));
-  expect(screen.getByRole("heading", { name: "Make your Space" })).toBeTruthy();
+  expect(screen.getByRole("heading", { name: "Welcome to Misty" })).toBeTruthy();
+  expect(screen.getByRole("textbox", { name: "Space name" })).toBeTruthy();
 });
 
-it("offers Try again when the Spaces can't load, rather than skipping the step", () => {
+it("offers Try again when the Spaces can't load", () => {
   const load = vi.fn(async () => undefined);
   useSpacesStore.setState({ spaces: [], snapshotReady: false, error: "Offline", load } as never);
   renderSetup();
-  expect(screen.queryByRole("heading", { name: "Pick your default engine" })).toBeNull();
+  expect(screen.queryByRole("heading", { name: "Welcome to Misty" })).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Try again" }));
   expect(load).toHaveBeenCalledWith({ force: true });
 });

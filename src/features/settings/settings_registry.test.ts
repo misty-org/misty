@@ -1,4 +1,4 @@
-import "@/app/settings_sections";
+import "@/setup/settings_sections";
 import { describe, expect, it } from "vitest";
 import { settingDefinitions } from "./device-preferences/registry";
 import {
@@ -37,7 +37,7 @@ describe("settings routing", () => {
       "update notice": ["updates", "general"],
       "menu bar": ["menu-bar", "general"],
       "reduce motion": ["accessibility", "appearance"],
-      "default engine": ["models", "agents"],
+      "default engine": ["models", "engines"],
     };
     for (const [link, [section, area]] of Object.entries(links))
       expect(settingsPage(section)?.area, link).toBe(area);
@@ -52,6 +52,12 @@ describe("settings routing", () => {
 });
 
 describe("settings titles", () => {
+  it("keeps every settings page name a single word", () => {
+    for (const area of Object.values(settingsAreas)) {
+      expect(area.label.trim()).not.toMatch(/\s/);
+    }
+  });
+
   it("never repeats a group, page or section title anywhere in settings", async () => {
     const files = import.meta.glob(
       [

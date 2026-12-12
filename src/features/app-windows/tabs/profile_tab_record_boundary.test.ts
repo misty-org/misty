@@ -7,7 +7,7 @@ import { tabFields } from "./profile_tab_record";
 
 const fixture = resolve(
   __dirname,
-  "../../../../src-tauri/features/browser/profiles/testdata/renderer_records.json",
+  "../../../../src-tauri/src/browser/profiles/testdata/renderer_records.json",
 );
 
 const page = (id: string): WorkspaceView => ({

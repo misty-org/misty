@@ -66,9 +66,7 @@ describe("openExternalLink", () => {
     const uninstall = installExternalLinkRouting();
     document.body.innerHTML = '<a href="https://example.com/help" target="_blank">Help</a>';
     document.querySelector<HTMLAnchorElement>("a")?.click();
-    await vi.waitFor(() =>
-      expect(mocks.openUrl).toHaveBeenCalledWith("https://example.com/help"),
-    );
+    await vi.waitFor(() => expect(mocks.openUrl).toHaveBeenCalledWith("https://example.com/help"));
     uninstall();
   });
 
@@ -80,9 +78,7 @@ describe("openExternalLink", () => {
     document
       .querySelector("a")!
       .dispatchEvent(new MouseEvent("auxclick", { button: 1, bubbles: true, cancelable: true }));
-    await vi.waitFor(() =>
-      expect(mocks.openUrl).toHaveBeenCalledWith("https://example.com/help"),
-    );
+    await vi.waitFor(() => expect(mocks.openUrl).toHaveBeenCalledWith("https://example.com/help"));
     uninstall();
   });
 });

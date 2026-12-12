@@ -56,6 +56,8 @@ export interface RowProps {
 
 const rowFields = [
   "canWrite",
+  "canReact",
+  "canCreateThreads",
   "currentUserId",
   "isOwner",
   "nodes",
@@ -146,6 +148,8 @@ function MessageRowView({
     (message.sender_user_id === props.currentUserId ||
       props.isOwner ||
       Boolean(props.canManageMessages));
+  const canReact = props.canReact ?? props.canWrite;
+  const canThread = Boolean(message.reply_count) || (props.canCreateThreads ?? props.canWrite);
   const reactedWith = (emoji: string) =>
     message.reactions?.some((reaction) => reaction.emoji === emoji && reaction.reacted_by_me) ??
     false;
@@ -159,7 +163,7 @@ function MessageRowView({
   const openThread = () => useChatSidePanel.getState().openThread(message.id);
   const edit = () => requestAnimationFrame(() => props.onBeginEditing(message));
   const tools: MessageTool[] = [];
-  if (props.canWrite)
+  if (canReact)
     tools.push({
       id: "react",
       icon: SmilePlus,
@@ -176,7 +180,7 @@ function MessageRowView({
     });
   if (canEdit)
     tools.push({ id: "edit", icon: Pencil, label: "Edit message", quick: true, onSelect: edit });
-  if (sent)
+  if (sent && canThread)
     tools.push({
       id: "thread",
       icon: MessagesSquare,
@@ -194,7 +198,7 @@ function MessageRowView({
       danger: true,
       onSelect: () => props.onDelete(message),
     });
-  const picker = props.canWrite ? (
+  const picker = canReact ? (
     <ChatEmojiPicker
       side="left"
       align="start"
@@ -227,6 +231,7 @@ function MessageRowView({
   const row = (
     <ChannelMessage
       id={`message-${message.id}`}
+      data-message-id={message.id}
       name={agentGone ? `${message.sender_name} (no longer here)` : message.sender_name}
       color={color}
       grouped={grouped}
@@ -281,7 +286,7 @@ function MessageRowView({
             {shownReactions.length ? (
               <ChannelReactions
                 add={
-                  props.canWrite ? (
+                  canReact ? (
                     <ChatEmojiPicker side="right" align="start" onSelect={react}>
                       <AddReactionButton />
                     </ChatEmojiPicker>
@@ -294,7 +299,7 @@ function MessageRowView({
                     emoji={reaction.emoji}
                     count={reaction.count}
                     mine={reaction.reacted_by_me === true}
-                    disabled={!props.canWrite}
+                    disabled={!canReact}
                     onToggle={() => react(reaction.emoji)}
                   />
                 ))}

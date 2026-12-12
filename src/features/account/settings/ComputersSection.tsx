@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from "react";
+import { Check, History, Star } from "lucide-react";
+import { useEffect, useState } from "react";
 import {
   Button,
   Dialog,
@@ -7,81 +8,83 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  ErrorState,
-  Field,
-  Input,
-  PaneLoading,
+  EmptyState,
+  ListRow,
+  MenuItem,
+  Switch,
+  Text,
+  notify,
 } from "@misty/ui";
-import { invoke } from "@/native/invoke";
-import { DesktopSettingsRow as Row } from "@/features/settings";
-import { openDeviceApproval } from "@/features/account/devices/device_approval_store";
-import { NewRecoveryKeyDialog, RestoreRecoveryDialog } from "@/features/account/devices/RecoveryKey";
+import {
+  DesktopSettingsRow as Row,
+  resolveSetting,
+  useDevicePreferences,
+} from "@/features/settings";
+import {
+  readHostRemoteControlAudit,
+  setHostRemoteControl,
+} from "@/features/account/devices/host_remote_control";
+import {
+  computerDevicesOf,
+  installRemoteControlRealtime,
+  useRemoteDevicesStore,
+  type RemoteAuditEntry,
+} from "@/features/account/devices/remote_control";
+import { errorText } from "@/shared/lib/format";
+import { isMobileApp } from "@/shared/platform/mobile";
 
-interface Computer {
-  id: string;
-  name: string;
-  platform: string;
-  confirmed: boolean;
-  current: boolean;
-  code: string | null;
+function formatAuditTime(atMs: number): string {
+  if (!atMs) return "";
+  return new Date(atMs).toLocaleString(undefined, {
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  });
 }
 
-const message = (reason: unknown) => (reason instanceof Error ? reason.message : String(reason));
+function ControlLogDialog({ open, onClose }: { open: boolean; onClose(): void }) {
+  const [entries, setEntries] = useState<RemoteAuditEntry[]>([]);
+  const [loading, setLoading] = useState(false);
 
-function ConfirmComputerDialog(props: { computer: Computer | null; onClose(): void; onConfirmed(): void }) {
-  const [code, setCode] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const confirm = async () => {
-    if (!props.computer) return;
-    setBusy(true);
-    setError("");
-    try {
-      await invoke("device_trust_confirm", { deviceId: props.computer.id, code });
-      setCode("");
-      props.onConfirmed();
-      props.onClose();
-    } catch (reason) {
-      setError(message(reason));
-    } finally {
-      setBusy(false);
-    }
-  };
+  useEffect(() => {
+    if (!open) return;
+    setLoading(true);
+    void readHostRemoteControlAudit(100)
+      .then((list) => setEntries(list))
+      .catch(() => setEntries([]))
+      .finally(() => setLoading(false));
+  }, [open]);
+
   return (
-    <Dialog
-      open={Boolean(props.computer)}
-      onOpenChange={(open) => {
-        if (!open) {
-          setCode("");
-          setError("");
-          props.onClose();
-        }
-      }}
-    >
-      <DialogContent size="sm">
+    <Dialog open={open} onOpenChange={(next) => (next ? undefined : onClose())}>
+      <DialogContent tone="page">
         <DialogHeader>
-          <DialogTitle>Confirm {props.computer?.name || "this computer"}</DialogTitle>
+          <DialogTitle>Control log</DialogTitle>
         </DialogHeader>
         <DialogBody>
-          <Field label="The code in that computer's Settings › Profile" error={error}>
-            <Input
-              value={code}
-              inputMode="numeric"
-              autoComplete="off"
-              onChange={(event) => setCode(event.target.value)}
-            />
-          </Field>
+          {!loading && entries.length === 0 ? (
+            <EmptyState title="No remote control requests recorded on this computer yet" />
+          ) : (
+            <div className="flex flex-col">
+              {entries.map((entry, index) => (
+                <ListRow
+                  key={`${entry.at_ms}-${index}`}
+                  label={`${entry.op} (${entry.outcome})`}
+                  description={entry.subject || entry.detail || entry.from_device_id}
+                  trailing={
+                    <Text size="meta" tone="muted">
+                      {formatAuditTime(entry.at_ms)}
+                    </Text>
+                  }
+                />
+              ))}
+            </div>
+          )}
         </DialogBody>
         <DialogFooter>
-          <Button variant="quiet" onClick={props.onClose}>
-            Cancel
-          </Button>
-          <Button
-            variant="primary"
-            disabled={busy || code.replace(/\D/g, "").length !== 25}
-            onClick={() => void confirm()}
-          >
-            Confirm
+          <Button variant="primary" onClick={onClose}>
+            Done
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -90,63 +93,111 @@ function ConfirmComputerDialog(props: { computer: Computer | null; onClose(): vo
 }
 
 export function ComputersSection() {
-  const [computers, setComputers] = useState<Computer[] | null>(null);
-  const [error, setError] = useState("");
-  const [confirming, setConfirming] = useState<Computer | null>(null);
-  const [restoring, setRestoring] = useState(false);
-  const [making, setMaking] = useState(false);
-  const load = useCallback(() => {
-    setError("");
-    invoke<Computer[]>("device_trust_status")
-      .then(setComputers)
-      .catch((reason) => setError(message(reason)));
-  }, []);
-  useEffect(load, [load]);
+  const devices = useRemoteDevicesStore((state) => state.devices);
+  const load = useRemoteDevicesStore((state) => state.load);
+  const makeMain = useRemoteDevicesStore((state) => state.makeMain);
+  const prefs = useDevicePreferences((state) => state.state);
+  const editPreference = useDevicePreferences((state) => state.edit);
+  const allowRemote = prefs ? Boolean(resolveSetting(prefs, "remote.allow_control").value) : false;
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [logOpen, setLogOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const desktop = !isMobileApp();
 
-  if (!computers && error)
-    return <ErrorState inline title="Computers couldn't load" line={error} action={{ label: "Try again", onClick: load }} />;
-  if (!computers) return <PaneLoading label="Computers" inline />;
-  const sorted = [...computers].sort((a, b) => Number(b.current) - Number(a.current));
+  useEffect(() => {
+    installRemoteControlRealtime();
+    void load();
+  }, [load]);
+
+  const computers = computerDevicesOf(devices);
+
+  const applyRemoteControl = async (enabled: boolean) => {
+    setBusy(true);
+    try {
+      await setHostRemoteControl(enabled);
+      await editPreference("remote.allow_control", enabled);
+      setConfirmOpen(false);
+    } catch (error) {
+      notify({ message: errorText(error), tone: "error" });
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
     <>
-      {sorted.map((computer) => (
+      {desktop ? (
+        <>
+          <Row
+            label="Allow control from my other devices"
+            description="Let your phone and other computers run agents and use terminals here"
+          >
+            <Switch
+              aria-label="Allow control from my other devices"
+              checked={Boolean(allowRemote)}
+              disabled={busy}
+              onCheckedChange={(next) => {
+                if (next) setConfirmOpen(true);
+                else void applyRemoteControl(false);
+              }}
+            />
+          </Row>
+          <Row
+            label="Control log"
+            description="Every remote control request received on this computer"
+          >
+            <Button variant="secondary" onClick={() => setLogOpen(true)}>
+              <History />
+              View log
+            </Button>
+          </Row>
+        </>
+      ) : null}
+      {computers.map((computer) => (
         <Row
           key={computer.id}
-          label={computer.name || computer.platform || "Computer"}
-          description={
-            computer.current
-              ? computer.confirmed
-                ? "This computer"
-                : `This computer, not confirmed yet. Its code is ${computer.code ?? ""}`
-              : computer.confirmed
-                ? computer.platform || undefined
-                : "Not confirmed yet: it can't read your Projects"
+          label={computer.name || "Computer"}
+          description={computer.is_main ? "Main computer" : computer.platform}
+          menu={
+            <MenuItem
+              icon={computer.is_main ? Check : Star}
+              label="Make main"
+              disabled={computer.is_main}
+              onSelect={() => {
+                void makeMain(computer.id).catch((error: unknown) =>
+                  notify({ message: errorText(error), tone: "error" }),
+                );
+              }}
+            />
           }
         >
-          {computer.current && !computer.confirmed ? (
-            <Button variant="secondary" onClick={() => setRestoring(true)}>
-              Use recovery key…
-            </Button>
-          ) : !computer.current && !computer.confirmed ? (
-            <Button variant="secondary" onClick={() => setConfirming(computer)}>
-              Confirm…
-            </Button>
-          ) : null}
+          <Text size="meta" tone="muted">
+            {computer.online ? "Online" : "Asleep"}
+          </Text>
         </Row>
       ))}
-      <Row label="Recovery key" description="Unlocks your Projects if every computer is lost">
-        <Button variant="secondary" onClick={() => setMaking(true)}>
-          Make a new key…
-        </Button>
-      </Row>
-      <Row label="Sign in a device" description="Approve a computer running misty login">
-        <Button variant="secondary" onClick={() => openDeviceApproval()}>
-          Enter code
-        </Button>
-      </Row>
-      <ConfirmComputerDialog computer={confirming} onClose={() => setConfirming(null)} onConfirmed={load} />
-      <RestoreRecoveryDialog open={restoring} onOpenChange={setRestoring} onRestored={load} />
-      <NewRecoveryKeyDialog open={making} onOpenChange={setMaking} />
+      <Dialog open={confirmOpen} onOpenChange={(next) => (next ? undefined : setConfirmOpen(false))}>
+        <DialogContent size="sm">
+          <DialogHeader>
+            <DialogTitle>Allow control from your other devices?</DialogTitle>
+          </DialogHeader>
+          <DialogBody>
+            <Text as="p" size="body" tone="muted" wrap className="m-0">
+              Your phone and other computers signed in to your account can run your agents here,
+              answer approvals, use your terminals and read the folders your agents use.
+            </Text>
+          </DialogBody>
+          <DialogFooter>
+            <Button variant="quiet" disabled={busy} onClick={() => setConfirmOpen(false)}>
+              Cancel
+            </Button>
+            <Button variant="primary" disabled={busy} onClick={() => void applyRemoteControl(true)}>
+              Turn on
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      <ControlLogDialog open={logOpen} onClose={() => setLogOpen(false)} />
     </>
   );
 }

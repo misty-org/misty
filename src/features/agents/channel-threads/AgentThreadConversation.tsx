@@ -1,7 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { cn, ComposerDock, composerScrollClass, PaneLoading, ErrorState, notify } from "@misty/ui";
 import { useUserStore } from "@/features/account/core";
-import { useSpaceChatTyping, useSpacesStore, type SpaceMember } from "@/features/spaces";
+import { useChatTyping } from "@/features/agents/spaces-gateway/space_chat_parts";
+import {
+  useSpaceMembers,
+  type SpaceMemberInfo,
+} from "@/features/agents/spaces-gateway/spaces_gateway";
 import type { AgentProfile } from "@/shared/schemas";
 import { useStableCallback } from "@/shared/hooks/use_stable_callback";
 import { useMistyStore } from "@/features/agents/conversations/state/use_misty_store";
@@ -16,7 +20,7 @@ import {
   AgentComposeError,
   AgentReplyTarget,
 } from "@/features/agents/conversations/view/AgentComposeNotices";
-import { useFollowLatestMessage } from "@/features/agents/conversations/view/use_follow_latest_message";
+import { useChatScroll } from "@/shared/hooks/use_chat_scroll";
 import { replyPrompt } from "@/features/agents/conversations/view/reply_quote";
 import { conversationClass } from "@/features/agents/conversations/view/conversation_class";
 import {
@@ -30,7 +34,18 @@ import {
 import { ChatStart } from "@/features/agents/page/ChatStart";
 import { threadAPI } from "./thread_api";
 import { threadConversation, type ThreadPeople } from "./thread_conversation";
-import { moveThreadFolder, sendThreadMessage, stopThreadTurn } from "./thread_runner";
+import {
+  moveThreadFolder,
+  sendThreadMessage,
+  steerThreadTurn,
+  stopThreadTurn,
+} from "./thread_runner";
+import { answerThreadApproval, mayAnswerTurn } from "./thread_answers";
+import { TurnAnswersContext, type TurnAnswers } from "@/features/agents/turns/turn_answers";
+import { useTurnItemsStore } from "@/features/agents/turns/turn_items_store";
+import { itemList, waitingApprovals } from "@/features/agents/turns/turn_items";
+import { mayStopTurn } from "./turn_stopper";
+import { syncThreadFolder } from "./thread_folder_sync";
 import { sharedTurns, threadPositions } from "./thread_moves";
 import {
   loadOlder,
@@ -45,7 +60,7 @@ import type { ThreadPlace } from "./thread_types";
 import { turnEnded } from "./turn_reducer";
 import "./thread_runtime";
 
-const noMembers: SpaceMember[] = [];
+const noMembers: SpaceMemberInfo[] = [];
 
 const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
@@ -55,6 +70,7 @@ export function AgentThreadConversation({
   title,
   accountId,
   canSend,
+  canApprove = false,
   onCreateThread,
   composer,
 }: {
@@ -63,19 +79,18 @@ export function AgentThreadConversation({
   title: string;
   accountId: string;
   canSend: boolean;
+  canApprove?: boolean;
   onCreateThread(text: string): void;
   composer?: (working: boolean) => ReactNode;
 }) {
   const entry = useThreadStore((state) => state.threads[place.threadId]);
   const thread = useThreadStore((state) => rowIn(state, place.threadId));
-  const members = useSpacesStore((state) => state.membersBySpace[place.spaceId]);
+  const members = useSpaceMembers(place.spaceId);
   const me = useUserStore((state) => state.me?.id || state.accountId || "");
   const myName = useUserStore((state) => state.me?.username || "");
   const [error, setError] = useState("");
   const [reply, setReply] = useState("");
   const [replyMine, setReplyMine] = useState(false);
-  const [loadingOlder, setLoadingOlder] = useState(false);
-  const scrollRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const placeKey = `${place.channelId}:${place.threadId}`;
   const placeRef = useRef(place);
@@ -83,6 +98,7 @@ export function AgentThreadConversation({
 
   useEffect(() => {
     void loadThread(placeRef.current);
+    void syncThreadFolder(placeRef.current);
   }, [placeKey]);
 
   const people = useMemo<ThreadPeople>(
@@ -131,9 +147,17 @@ export function AgentThreadConversation({
     return () => document.removeEventListener("visibilitychange", read);
   }, [newestSeq, readSeq]);
 
-  useFollowLatestMessage(scrollRef, conversation?.messages, working);
+  const scroll = useChatScroll({
+    memoryKey: `thread:${place.threadId}`,
+    ready: Boolean(entry?.loaded && !(entry.error && !entry.messages.length)),
+    size: conversation?.messages.length ?? 0,
+    loadOlder: entry?.hasOlder
+      ? () => loadOlder(placeRef.current).catch((reason: unknown) => setError(errorText(reason)))
+      : undefined,
+  });
+  const scrollRef = scroll.scrollRef;
 
-  const typing = useSpaceChatTyping({
+  const typing = useChatTyping({
     spaceId: place.spaceId,
     conversationId: place.channelId,
     threadId: place.threadId,
@@ -158,6 +182,38 @@ export function AgentThreadConversation({
     clearDraft: () => setDraft(""),
   });
   const permission = usePermissionMode(place.threadId);
+  const answers = useMemo<TurnAnswers>(
+    () => ({
+      mayAnswer: (runId) => {
+        const state = useThreadStore.getState();
+        return mayAnswerTurn(
+          state.threads[place.threadId],
+          runId,
+          me,
+          canApprove,
+          rowIn(state, place.threadId)?.lease_user_id,
+        );
+      },
+      answer: (runId, requestId, decision) =>
+        answerThreadApproval(placeRef.current, runId, requestId, decision),
+      notesInComposer: true,
+    }),
+    [place.threadId, me, canApprove],
+  );
+  const liveRuns = Object.values(entry?.live ?? {})
+    .map((turn) => turn.invocationId)
+    .filter(Boolean)
+    .join(" ");
+  const waitingCard = useTurnItemsStore((state) => {
+    for (const runId of liveRuns ? liveRuns.split(" ") : []) {
+      const card = waitingApprovals(itemList(state.byRun[runId]))[0];
+      if (card) return `${runId} ${card.requestId}`;
+    }
+    return "";
+  });
+  const [denyRun, denyRequest] = waitingCard ? waitingCard.split(" ") : ["", ""];
+  const denies = Boolean(denyRun) && answers.mayAnswer(denyRun!);
+  const denying = useRef(new Set<string>());
 
   const send = async (typed = useMistyStore.getState().query, quote = reply) => {
     const prompt = quote && typed.trim() ? replyPrompt(quote, typed) : typed;
@@ -166,10 +222,27 @@ export function AgentThreadConversation({
       setError("Files can't be sent to a shared thread yet.");
       return;
     }
-    setDraft("");
-    setReply("");
     setError("");
     try {
+      if (denies && denyRun && denyRequest) {
+        if (denying.current.has(denyRequest)) return;
+        denying.current.add(denyRequest);
+        try {
+          await answerThreadApproval(placeRef.current, denyRun, denyRequest, {
+            decision: "deny_with_note",
+            note: prompt,
+          });
+        } catch (reason) {
+          denying.current.delete(denyRequest);
+          throw reason;
+        }
+        setDraft("");
+        setReply("");
+        return;
+      }
+      setDraft("");
+      setReply("");
+      if (await steerThreadTurn(placeRef.current, prompt)) return;
       await sendThreadMessage(placeRef.current, agent.id, prompt);
     } catch (reason) {
       setError(errorText(reason));
@@ -219,23 +292,6 @@ export function AgentThreadConversation({
     setReplyMine(mine);
     textareaRef.current?.focus();
   });
-  const older = async () => {
-    if (loadingOlder || !entry?.hasOlder) return;
-    setLoadingOlder(true);
-    const scroller = scrollRef.current;
-    const before = scroller?.scrollHeight ?? 0;
-    try {
-      await loadOlder(placeRef.current);
-      requestAnimationFrame(() => {
-        if (scroller) scroller.scrollTop += scroller.scrollHeight - before;
-      });
-    } catch (reason) {
-      setError(errorText(reason));
-    } finally {
-      setLoadingOlder(false);
-    }
-  };
-
   if (!entry?.loaded) return <PaneLoading label="Loading the thread" />;
   if (entry.error && !entry.messages.length)
     return (
@@ -247,77 +303,86 @@ export function AgentThreadConversation({
     );
 
   return (
-    <SharedThreadToolsContext.Provider value={tools}>
-      <section
-        className={conversationClass}
-        data-empty={!conversation?.messages.length}
-        aria-label={`${agent.name} thread`}
-      >
-        <div
-          className={cn(
-            "agent-conversation-scroll misty-scrollbar-flush misty-scrollbar-stable min-h-0 flex-1 overflow-auto overscroll-contain [overflow-anchor:none]",
-            composerScrollClass,
-          )}
-          ref={scrollRef}
-          onScroll={(event) => {
-            if (event.currentTarget.scrollTop < 72) void older();
-          }}
+    <TurnAnswersContext.Provider value={answers}>
+      <SharedThreadToolsContext.Provider value={tools}>
+        <section
+          className={conversationClass}
+          data-empty={!conversation?.messages.length}
+          aria-label={`${agent.name} thread`}
         >
-          {loadingOlder ? <PaneLoading label="Loading older messages" inline /> : null}
-          <AgentConversationTranscript
-            view={{
-              conversation,
-              agent,
-              working,
-              onRetry: (prompt) => void send(prompt, ""),
-              onEdit: editPrompt,
-              onReply: replyTo,
-            }}
-            plan={collaboration.proposedPlan}
-            planHistory={collaboration.state?.planHistory}
-            onRunPlan={(prompt) => void send(prompt, "")}
-            onKeepPlanning={() => textareaRef.current?.focus()}
-            emptyContent={<ChatStart agent={agent} />}
-            showCreate={false}
-            onCreate={() => undefined}
-          />
-        </div>
-        {composer ? (
-          composer(working)
-        ) : (
-          <ComposerDock className="agent-compose-area">
-            <AgentTypingLine
-              conversation={conversation}
-              agent={agent}
-              working={working}
-              people={typing.names.map((person) => person.name)}
+          <div
+            className={cn(
+              "agent-conversation-scroll misty-scrollbar-flush misty-scrollbar-stable min-h-0 flex-1 overflow-auto overscroll-contain [overflow-anchor:none]",
+              composerScrollClass,
+            )}
+            ref={scrollRef}
+            onScroll={scroll.onScroll}
+          >
+            <AgentConversationTranscript
+              view={{
+                conversation,
+                agent,
+                working,
+                onRetry: (prompt) => void send(prompt, ""),
+                onEdit: editPrompt,
+                onReply: replyTo,
+              }}
+              plan={collaboration.proposedPlan}
+              planHistory={collaboration.state?.planHistory}
+              onRunPlan={(prompt) => void send(prompt, "")}
+              onKeepPlanning={() => textareaRef.current?.focus()}
+              emptyContent={<ChatStart agent={agent} />}
+              showCreate={false}
+              onCreate={() => undefined}
             />
-            <AgentComposeError error={error || null} dismiss={() => setError("")} />
-            <AgentReplyTarget
-              agentName={agent.name}
-              reply={reply}
-              mine={replyMine}
-              cancel={() => setReply("")}
-            />
-            <AgentConversationComposer
-              agent={agent}
-              accountId={accountId}
-              conversationId={place.threadId}
-              setDraft={setDraft}
-              textareaRef={textareaRef}
-              attachments={attachments}
-              collaboration={collaboration}
-              permission={permission}
-              working={working}
-              send={() => void send()}
-              reportError={setError}
-              onStop={() => stopThreadTurn(placeRef.current)}
-              placeholder={canSend ? undefined : "You can read this thread but not send to it"}
-              status={<ThreadQueueRows place={place} running={working} people={people} />}
-            />
-          </ComposerDock>
-        )}
-      </section>
-    </SharedThreadToolsContext.Provider>
+          </div>
+          {composer ? (
+            composer(working)
+          ) : (
+            <ComposerDock className="agent-compose-area">
+              <AgentTypingLine
+                conversation={conversation}
+                agent={agent}
+                working={working}
+                people={typing.names.map((person) => person.name)}
+              />
+              <AgentComposeError error={error || null} dismiss={() => setError("")} />
+              <AgentReplyTarget
+                agentName={agent.name}
+                reply={reply}
+                mine={replyMine}
+                cancel={() => setReply("")}
+              />
+              <AgentConversationComposer
+                agent={agent}
+                accountId={accountId}
+                conversationId={place.threadId}
+                setDraft={setDraft}
+                textareaRef={textareaRef}
+                attachments={attachments}
+                collaboration={collaboration}
+                permission={permission}
+                working={working}
+                send={() => void send()}
+                reportError={setError}
+                onStop={
+                  mayStopTurn(me, thread, entry?.messages ?? [])
+                    ? () => stopThreadTurn(placeRef.current)
+                    : undefined
+                }
+                placeholder={
+                  !canSend
+                    ? "You can read this thread but not send to it"
+                    : denies
+                      ? "Say why to deny it"
+                      : undefined
+                }
+                status={<ThreadQueueRows place={place} running={working} people={people} />}
+              />
+            </ComposerDock>
+          )}
+        </section>
+      </SharedThreadToolsContext.Provider>
+    </TurnAnswersContext.Provider>
   );
 }

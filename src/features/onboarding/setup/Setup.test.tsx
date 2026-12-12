@@ -1,7 +1,6 @@
-import { cleanup, fireEvent, render, renderHook, screen } from "@testing-library/react";
+import { cleanup } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { settleDeviceSettings } from "@/tests/fake_device_settings";
-import { SetupStepBody, useSetupSteps } from "./SetupSteps";
 import { setupStorageKey, useSetupStore } from "@/features/account/setup/use_setup_store";
 
 const mocks = vi.hoisted(() => ({ native: false, setLayout: vi.fn() }));
@@ -34,15 +33,6 @@ beforeEach(async () => {
 });
 afterEach(cleanup);
 
-it("asks the tab side, then the recovery key, outside the desktop app", () => {
-  expect(renderHook(() => useSetupSteps()).result.current).toEqual(["tabs", "recovery"]);
-});
-
-it("asks the same in the desktop app", () => {
-  mocks.native = true;
-  expect(renderHook(() => useSetupSteps()).result.current).toEqual(["tabs", "recovery"]);
-});
-
 it("keeps asking for the tab side after a restart until it has been asked", async () => {
   useSetupStore.getState().askTabSide();
   await settleDeviceSettings();
@@ -62,12 +52,6 @@ it("does not ask a device that finished the old setup for its tab side", async (
     JSON.stringify({ state: { completedAccounts: { guest: true } }, version: 0 }),
   );
   expect((await restart()).getState().tabSidePending).toBe(false);
-});
-
-it("moves the tabs to the side chosen", () => {
-  render(<SetupStepBody step="tabs" onNext={vi.fn()} />);
-  fireEvent.click(screen.getByRole("radio", { name: /Right/ }));
-  expect(mocks.setLayout).toHaveBeenCalledWith({ navigation: "left", tabs: "right" });
 });
 
 it("treats a device that finished the old setup as welcomed and moves it into misty.db", async () => {

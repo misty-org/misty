@@ -91,7 +91,11 @@ export function DirectApps() {
         inline
         title="Apps couldn't load"
         line={loadError}
-        action={{ label: "Try again", variant: "secondary", onClick: () => void connectionsList.reload() }}
+        action={{
+          label: "Try again",
+          variant: "secondary",
+          onClick: () => void connectionsList.reload(),
+        }}
       />
     );
   }

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type * as Definition from "@/features/agents/personal/agent_definition";
-import type * as Timeline from "@/features/agents/progress/progress_timeline";
+import type * as ReplySteps from "@/features/agents/turns/reply_steps";
 
 const mocks = vi.hoisted(() => ({
   createInvocation: vi.fn(),
@@ -33,8 +33,8 @@ vi.mock("@/features/agents", async () => {
   const definition = await vi.importActual<typeof Definition>(
     "@/features/agents/personal/agent_definition",
   );
-  const timeline = await vi.importActual<typeof Timeline>(
-    "@/features/agents/progress/progress_timeline",
+  const replySteps = await vi.importActual<typeof ReplySteps>(
+    "@/features/agents/turns/reply_steps",
   );
   return {
     desktopDeviceGrants: async () => [],
@@ -50,12 +50,14 @@ vi.mock("@/features/agents", async () => {
     missingKit: () => mocks.missing,
     missingKitLine: () => "Needs Linear on this computer",
     fromSpace: definition.fromSpace,
-    toolParts: timeline.toolParts,
+    replyStepsOf: replySteps.replyStepsOf,
+    watchTurnItems: vi.fn(),
   };
 });
 
 import type { SpaceMessage } from "@/features/spaces/api/dto/entities";
 import { mentionedAgents, runOwnMentions } from "./mention_runs";
+import { useMentionRuns } from "./mention_run_store";
 
 type Handlers = {
   onEvent: (event: Record<string, unknown>) => void;
@@ -120,8 +122,22 @@ describe("which agents a message asks", () => {
 describe("a mention runs on the writer's computer", () => {
   it("runs a teammate's agent and posts its answer as the agent, with its steps", async () => {
     answerWith([
-      { type: "engine.model", model: "sonnet" },
-      { type: "tool.completed", toolName: "Read", path: "/w/plan.md", toolCallId: "t1", id: "1" },
+      { type: "engine.items", output: { type: "session_updated", data: { model: "sonnet" } } },
+      {
+        type: "engine.items",
+        output: {
+          type: "item_upserted",
+          data: {
+            id: "item:run-1:file_read:t1",
+            threadId: "run-1",
+            turnId: "run-1",
+            ordinal: 0,
+            status: "completed",
+            type: "file_read",
+            path: "/w/plan.md",
+          },
+        },
+      },
       { type: "assistant.message", text: "Found it." },
       { type: "invocation.completed" },
     ]);
@@ -136,11 +152,36 @@ describe("a mention runs on the writer's computer", () => {
       content: [{ type: "text", text: "Found it." }],
       model: "sonnet",
     });
-    expect(reply.steps).toHaveLength(1);
+    expect(reply.steps).toEqual(["Read plan.md"]);
     expect(mocks.createInvocation.mock.calls[0]![0]).toMatchObject({
       agentId: "scout",
       spaceId: "s1",
     });
+  });
+
+  it("keeps the run where its asks can be answered until it ends", async () => {
+    let finish: (() => void) | undefined;
+    mocks.subscribe.mockImplementation((_address: string, handlers: Handlers) => {
+      finish = () => {
+        handlers.onEvent({ type: "assistant.message", text: "Done." });
+        handlers.onEvent({ type: "invocation.completed" });
+      };
+      return vi.fn();
+    });
+    const asked = message();
+    runOwnMentions(asked, [scout], "me");
+    await vi.waitFor(() =>
+      expect(useMentionRuns.getState().runs["run-1"]).toEqual({
+        runId: "run-1",
+        spaceId: "s1",
+        agentId: "scout",
+        agentName: "Scout",
+        messageId: asked.id,
+      }),
+    );
+    finish?.();
+    await vi.waitFor(() => expect(useMentionRuns.getState().runs["run-1"]).toBeUndefined());
+    await vi.waitFor(() => expect(mocks.agentReply).toHaveBeenCalled());
   });
 
   it("runs nothing for someone else's message, or twice for one message", async () => {
@@ -160,6 +201,18 @@ describe("a mention runs on the writer's computer", () => {
     await vi.waitFor(() => expect(mocks.notify).toHaveBeenCalled());
     expect(mocks.createInvocation).not.toHaveBeenCalled();
     expect(mocks.notify.mock.calls[0]![0].message).toContain("Needs Linear");
+  });
+
+  it("runs nothing for an agent whose Project the writer isn't in, and says why", async () => {
+    mocks.spaceAgents.mockResolvedValueOnce({
+      agents: [{ agent_id: "scout", agent_name: "Scout", project_member: false }],
+    });
+    runOwnMentions(message(), [scout], "me");
+    await vi.waitFor(() => expect(mocks.notify).toHaveBeenCalled());
+    expect(mocks.createInvocation).not.toHaveBeenCalled();
+    expect(mocks.notify.mock.calls[0]![0].message).toBe(
+      "You need to be added to Scout's Project to run it.",
+    );
   });
 
   it("posts nothing when the run fails, and tells the writer", async () => {

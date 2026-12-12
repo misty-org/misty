@@ -39,3 +39,27 @@ export interface LoginResponse {
 export interface SetupKeyResponse extends LoginResponse {
   password_reset_token?: string;
 }
+
+export interface AccountSessionRow {
+  id: string;
+  name: string;
+  client: string;
+  platform: string;
+  app_version: string;
+  device_id?: string;
+  second_factor: boolean;
+  created_at: string;
+  last_used_at: string;
+  expires_at: string;
+  current: boolean;
+}
+
+export interface AccountDeviceRow {
+  id: string;
+  name: string;
+  platform: string;
+  online: boolean;
+  remote_control: boolean;
+  is_main: boolean;
+  last_seen_at?: string;
+}

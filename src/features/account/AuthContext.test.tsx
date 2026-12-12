@@ -1,4 +1,4 @@
-import "@/app/feature_seams";
+import "@/setup/feature_seams_desktop";
 import { act, StrictMode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { MemoryRouter, Navigate, Outlet, Route, Routes } from "react-router-dom";
@@ -121,7 +121,7 @@ vi.mock("@/features/account/native-session", () => {
     ),
   };
 });
-vi.mock("@/app/shell", () => {
+vi.mock("@/shell", () => {
   const state = {
     signOut: mocks.signOut,
     saveAuthenticatedUser: mocks.saveAuthenticatedUser,

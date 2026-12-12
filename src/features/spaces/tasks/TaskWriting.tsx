@@ -29,35 +29,28 @@ export function TaskTitleField({
     );
   };
   return (
-    <Surface
-      tone="none"
-      edge={editable ? "field" : "none"}
-      radius="lg"
-      className={editable ? "px-2.5 py-1.5" : undefined}
-    >
-      <Textarea
-        ref={ref}
-        variant="title"
-        rows={1}
-        value={shown}
-        readOnly={!editable}
-        maxLength={240}
-        aria-label="Title"
-        data-task-field="title"
-        onChange={(event) => setDraft(event.target.value.replace(/\n/g, ""))}
-        onBlur={commit}
-        onKeyDown={(event) => {
-          if (event.key === "Enter") {
-            event.preventDefault();
-            event.currentTarget.blur();
-          } else if (event.key === "Escape") {
-            event.preventDefault();
-            setDraft(null);
-            event.currentTarget.blur();
-          }
-        }}
-      />
-    </Surface>
+    <Textarea
+      ref={ref}
+      variant="title"
+      rows={1}
+      value={shown}
+      readOnly={!editable}
+      maxLength={240}
+      aria-label="Title"
+      data-task-field="title"
+      onChange={(event) => setDraft(event.target.value.replace(/\n/g, ""))}
+      onBlur={commit}
+      onKeyDown={(event) => {
+        if (event.key === "Enter") {
+          event.preventDefault();
+          event.currentTarget.blur();
+        } else if (event.key === "Escape") {
+          event.preventDefault();
+          setDraft(null);
+          event.currentTarget.blur();
+        }
+      }}
+    />
   );
 }
 
@@ -68,6 +61,7 @@ export function TaskDescription({
   taskId,
   description,
   editable,
+  delay = saveDelay,
   onSave,
   onFiles,
   knownTasks,
@@ -77,6 +71,8 @@ export function TaskDescription({
   taskId: string;
   description: string;
   editable: boolean;
+  /** How long typing rests before it is handed to `onSave`. */
+  delay?: number;
   onSave(description: string): Promise<unknown>;
   onFiles(files: File[]): Promise<UploadedTaskFile[]>;
   knownTasks(): Map<string, KnownTask>;
@@ -132,9 +128,9 @@ export function TaskDescription({
     <div className="flex flex-col gap-1" data-task-field="description">
       <Surface
         tone="none"
-        edge={editable ? "field" : "none"}
+        edge={editable ? "hairline" : "none"}
         radius="lg"
-        className={editable ? "min-h-24 px-2.5 py-1.5" : undefined}
+        className={editable ? "min-h-20 px-3 py-2" : undefined}
       >
         <TaskTextEditor
           ref={editor}
@@ -151,7 +147,7 @@ export function TaskDescription({
           onChange={(markdown) => {
             pending.current = markdown;
             window.clearTimeout(timer.current);
-            timer.current = window.setTimeout(() => void flush.current(), saveDelay);
+            timer.current = window.setTimeout(() => void flush.current(), delay);
           }}
         />
       </Surface>

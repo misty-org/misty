@@ -1,0 +1,68 @@
+[workspace]
+members = [
+    "crates/casual-doc-ai",
+    "crates/casual-doc-command",
+    "crates/casual-doc-diff",
+    "crates/casual-doc-edit",
+    "crates/casual-doc-export",
+    "crates/casual-doc-import",
+    "crates/casual-doc-io",
+    "crates/casual-doc-layout",
+    "crates/casual-doc-model",
+    "crates/casual-doc-odf",
+    "crates/casual-doc-ooxml",
+    "crates/casual-doc-package",
+    "crates/casual-doc-pdf",
+    "crates/casual-doc-pdf-wire",
+    "crates/casual-doc-render",
+    "crates/casual-doc-review",
+    "crates/casual-doc-rtf",
+    "crates/casual-doc-selection",
+    "crates/casual-doc-transaction",
+    "crates/casual-doc-wasm",
+    "crates/opendoc",
+    "crates/opendoc-viewer",
+]
+resolver = "3"
+
+[workspace.package]
+version = "0.0.1"
+edition = "2024"
+rust-version = "1.88.0"
+license = "Apache-2.0"
+repository = "https://github.com/CasualOffice/opendoc"
+authors = ["CasualOffice contributors"]
+
+[workspace.dependencies]
+casual-doc-ai = { path = "crates/casual-doc-ai", version = "=0.0.1" }
+casual-doc-command = { path = "crates/casual-doc-command", version = "=0.0.1" }
+casual-doc-diff = { path = "crates/casual-doc-diff", version = "=0.0.1" }
+casual-doc-edit = { path = "crates/casual-doc-edit", version = "=0.0.1" }
+casual-doc-export = { path = "crates/casual-doc-export", version = "=0.0.1" }
+casual-doc-import = { path = "crates/casual-doc-import", version = "=0.0.1" }
+casual-doc-io = { path = "crates/casual-doc-io", version = "=0.0.1" }
+casual-doc-layout = { path = "crates/casual-doc-layout", version = "=0.0.1" }
+casual-doc-model = { path = "crates/casual-doc-model", version = "=0.0.1" }
+casual-doc-odf = { path = "crates/casual-doc-odf", version = "=0.0.1" }
+casual-doc-ooxml = { path = "crates/casual-doc-ooxml", version = "=0.0.1" }
+casual-doc-package = { path = "crates/casual-doc-package", version = "=0.0.1" }
+casual-doc-pdf = { path = "crates/casual-doc-pdf", version = "=0.0.1" }
+casual-doc-pdf-wire = { path = "crates/casual-doc-pdf-wire", version = "=0.0.1" }
+casual-doc-render = { path = "crates/casual-doc-render", version = "=0.0.1" }
+casual-doc-review = { path = "crates/casual-doc-review", version = "=0.0.1" }
+casual-doc-rtf = { path = "crates/casual-doc-rtf", version = "=0.0.1" }
+casual-doc-selection = { path = "crates/casual-doc-selection", version = "=0.0.1" }
+casual-doc-transaction = { path = "crates/casual-doc-transaction", version = "=0.0.1" }
+casual-doc-wasm = { path = "crates/casual-doc-wasm", version = "=0.0.1" }
+opendoc = { path = "crates/opendoc", version = "=0.0.1" }
+opendoc-viewer = { path = "crates/opendoc-viewer", version = "=0.0.1" }
+schemars = { version = "1.2.3", default-features = false, features = ["derive", "std"] }
+quick-xml = { version = "0.41.0", default-features = false }
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.145"
+unicode-segmentation = "1.13.3"
+zip = { version = "=9.0.5", default-features = false, features = ["deflate-flate2-zlib-rs"] }
+
+[workspace.lints.rust]
+missing_debug_implementations = "warn"
+unsafe_code = "forbid"

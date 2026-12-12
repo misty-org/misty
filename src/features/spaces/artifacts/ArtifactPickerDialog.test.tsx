@@ -56,7 +56,8 @@ function show(props: Partial<Parameters<typeof ArtifactPickerDialog>[0]> = {}) {
   return { onPick, onCancel };
 }
 
-const row = (name: string) => screen.getByText(name).closest("[role=row]") ?? screen.getByText(name);
+const row = (name: string) =>
+  screen.getByText(name).closest("[role=row]") ?? screen.getByText(name);
 
 beforeEach(() => {
   api.list.mockReset();

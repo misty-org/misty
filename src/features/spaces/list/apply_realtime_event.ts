@@ -99,6 +99,8 @@ async function reloadSpacesSnapshot(get: () => SpacesStore) {
 
 export const spaceTaskEvent = "misty:space-task-event";
 
+export const spaceCoreEvent = "misty:space-core-event";
+
 async function applyRealtimeEvent(
   event: SpaceEvent,
   accountId: string,
@@ -112,6 +114,10 @@ async function applyRealtimeEvent(
   if (event.type.startsWith("artifact.")) return dispatchArtifactEvent(event);
   if (event.type.startsWith("agent_thread.") || event.type === "read.agent_thread") {
     window.dispatchEvent(new CustomEvent("misty:agent-thread-event", { detail: event }));
+    return;
+  }
+  if (event.type.startsWith("core.") || event.type === "orchestrator.updated") {
+    window.dispatchEvent(new CustomEvent(spaceCoreEvent, { detail: event }));
     return;
   }
   if (
@@ -221,8 +227,6 @@ async function applyRealtimeEvent(
     }
   } else if (event.type.startsWith("conversation.") || event.type.startsWith("channel_category."))
     window.dispatchEvent(new CustomEvent("misty:space-conversation-event", { detail: event }));
-  else if (event.type.startsWith("direct."))
-    window.dispatchEvent(new CustomEvent("misty:direct-event", { detail: event }));
   else if (event.type.startsWith("node.")) {
     if (event.space_id in get().nodesBySpace)
       await coalescedReload(`nodes:${event.space_id}`, () => get().loadNodes(event.space_id));
@@ -233,7 +237,9 @@ async function applyRealtimeEvent(
     );
     await reloadSpacesSnapshot(get);
     void Promise.resolve(reloadSpaceConversations(event.space_id)).catch(() => undefined);
-  } else if (
+  } else if (event.type === "member.requested" || event.type === "member.request_decided")
+    window.dispatchEvent(new CustomEvent("misty:space-join-request-event", { detail: event }));
+  else if (
     event.type.startsWith("member.") ||
     event.type.startsWith("owner.") ||
     event.type.startsWith("space.")

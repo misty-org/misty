@@ -42,16 +42,17 @@ const mount = () => {
   );
 };
 
-it("puts the chat's controls in its own bar: Threads, Members, Pinned and search", () => {
+it("puts the chat's controls in its own bar: Notifications, Pinned, Members and search", () => {
   mount();
-  expect(screen.getByRole("button", { name: "Threads" })).toBeTruthy();
-  expect(screen.getByRole("button", { name: "Members" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Mute notifications" })).toBeTruthy();
   expect(screen.getByRole("button", { name: "Pinned" })).toBeTruthy();
-  expect(screen.getByRole("searchbox", { name: "Search messages" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Members" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Search messages" })).toBeTruthy();
 });
 
 it("searches the chat's messages when Enter is pressed in the search box", () => {
   mount();
+  fireEvent.click(screen.getByRole("button", { name: "Search messages" }));
   const search = screen.getByRole("searchbox", { name: "Search messages" });
   fireEvent.change(search, { target: { value: "launch plan" } });
   expect(screen.getByTestId("searched").textContent).toBe("");

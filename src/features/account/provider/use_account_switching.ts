@@ -1,4 +1,4 @@
-import { routes } from "@/app/shell";
+import { routes } from "@/shell";
 import { flushWorkspaceRecovery } from "@/features/app-windows";
 import { useNativeSessionStore } from "@/features/account/native-session";
 import { restoreAccountWorkspace, saveAccountWorkspace } from "@/features/app-windows";

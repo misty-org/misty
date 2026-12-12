@@ -1,7 +1,9 @@
 import { notify } from "@misty/ui";
 import { spacesAPI } from "@/features/spaces/api/api";
 import type { SpaceChannelCategory, SpaceConversation } from "@/features/spaces/api/dto/entities";
+import { isPrivateAudience } from "@/features/spaces/api/channel_audience";
 import {
+  peekSpaceConversation,
   reloadSpaceConversations,
   updateSpaceChannelCategories,
   updateSpaceConversations,
@@ -10,10 +12,17 @@ import {
 export const channelDragScope = (spaceId: string) => `space-channels:${spaceId}`;
 export const categoryDragScope = (spaceId: string) => `space-categories:${spaceId}`;
 
-function placeIn(ids: string[], moving: string, targetId: string, after: boolean) {
+function placeIn(
+  ids: string[],
+  moving: string,
+  targetId: string,
+  after: boolean,
+  elsewhere: "start" | "end" | null = null,
+) {
   const rest = ids.filter((id) => id !== moving);
   const at = rest.indexOf(targetId);
-  const index = at < 0 ? (after ? rest.length : 0) : at + (after ? 1 : 0);
+  const outside = elsewhere ?? (after ? "end" : "start");
+  const index = at < 0 ? (outside === "end" ? rest.length : 0) : at + (after ? 1 : 0);
   const order = [...rest.slice(0, index), moving, ...rest.slice(index)];
   const unchanged = ids.length === order.length && order.every((id, i) => id === ids[i]);
   return { order, afterId: index > 0 ? rest[index - 1]! : null, unchanged };
@@ -24,6 +33,14 @@ const settle = (spaceId: string, failure: string) => (request: Promise<unknown>)
     .catch(() => notify({ message: failure, tone: "error" }))
     .finally(() => void reloadSpaceConversations(spaceId).catch(() => undefined));
 
+export function canDragChannel(channel: SpaceConversation | undefined, manage: boolean) {
+  return manage || Boolean(channel && isPrivateAudience(channel));
+}
+
+export function canDropChannel(spaceId: string, moving: string, manage: boolean) {
+  return canDragChannel(peekSpaceConversation(spaceId, moving), manage);
+}
+
 export function dropChannel(
   spaceId: string,
   categoryId: string | null,
@@ -32,11 +49,19 @@ export function dropChannel(
   targetId: string,
   after: boolean,
 ) {
+  const dragged =
+    channels.find((channel) => channel.id === moving) ?? peekSpaceConversation(spaceId, moving);
+  const own = dragged ? isPrivateAudience(dragged) : false;
+  const peers = channels.filter(
+    (channel) => channel.id === moving || isPrivateAudience(channel) === own,
+  );
+  const crossing = Boolean(targetId) && !peers.some((channel) => channel.id === targetId);
   const { order, afterId, unchanged } = placeIn(
-    channels.map((channel) => channel.id),
+    peers.map((channel) => channel.id),
     moving,
     targetId,
     after,
+    crossing ? (own ? "start" : "end") : null,
   );
   if (unchanged) return;
   updateSpaceConversations(spaceId, (current) =>

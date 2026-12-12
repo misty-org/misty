@@ -15,7 +15,7 @@ import {
   SettingsRow,
   SettingsSection,
 } from "@misty/ui";
-import { useSpacesStore } from "@/features/spaces";
+import { useSpaceMembers } from "@/features/agents/spaces-gateway/spaces_gateway";
 import { threadAPI } from "./thread_api";
 import { loadChannel } from "./thread_store";
 import type { AgentThreadRow, ThreadPlace } from "./thread_types";
@@ -37,7 +37,7 @@ export function ThreadMembersDialog({
   const [readers, setReaders] = useState<string[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const members = useSpacesStore((state) => state.membersBySpace[place.spaceId]);
+  const members = useSpaceMembers(place.spaceId);
   useEffect(() => {
     let live = true;
     void threadAPI

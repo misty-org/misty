@@ -3,7 +3,7 @@ import {
   normalizeDockingLayout,
   useDockingLayoutStore,
   validDockingLayout,
-} from "@/app/shell/docking_layout";
+} from "@/shell/docking_layout";
 import { useWorkspaceStore } from "@/features/app-windows/tabs/use_workspace_store";
 
 export function useWindowDockingLayout() {

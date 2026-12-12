@@ -8,6 +8,7 @@ import type {
   ArtifactTags,
   ArtifactVersion,
 } from "@/features/spaces/artifacts/artifact_types";
+import { seedArtifact, seedArtifacts } from "@/features/spaces/artifacts/artifact_handoff";
 
 const spacePath = (spaceId: string) => `/spaces/${encodeURIComponent(spaceId)}/artifacts`;
 const artifactPath = (spaceId: string, id: string) =>
@@ -106,9 +107,15 @@ export const artifactsAPI = {
       projectId: filter.project_id || null,
       agentId: filter.agent_id || null,
       threadId: filter.thread_id || null,
+    }).then((items) => {
+      seedArtifacts(items);
+      return items;
     }),
   get: (spaceId: string, id: string) =>
-    native<Artifact>("project_artifact_get", { spaceId, artifactId: id }),
+    native<Artifact>("project_artifact_get", { spaceId, artifactId: id }).then((item) => {
+      seedArtifact(item);
+      return item;
+    }),
   open,
   async create(
     spaceId: string,
@@ -117,7 +124,8 @@ export const artifactsAPI = {
     options: ArtifactTags & { mime?: string } = {},
   ): Promise<Artifact> {
     const mime = options.mime || (bytes instanceof Blob && bytes.type) || mimeOfName(name);
-    return native<Artifact>("project_artifact_create", await bytesOf(bytes), {
+    const raw = await bytesOf(bytes);
+    const made = await native<Artifact>("project_artifact_create", raw, {
       headers: {
         "x-space": header(spaceId),
         "x-project": header(options.project_id),
@@ -128,6 +136,8 @@ export const artifactsAPI = {
         "x-mime": header(mime),
       },
     });
+    seedArtifact(made, raw);
+    return made;
   },
   async saveVersion(
     spaceId: string,
@@ -135,7 +145,8 @@ export const artifactsAPI = {
     bytes: ArtifactBytes,
     tags: { agent_id?: string; thread_id?: string } = {},
   ): Promise<Artifact> {
-    return native<Artifact>("project_artifact_save_version", await bytesOf(bytes), {
+    const raw = await bytesOf(bytes);
+    const saved = await native<Artifact>("project_artifact_save_version", raw, {
       headers: {
         "x-space": header(spaceId),
         "x-artifact": header(id),
@@ -143,10 +154,16 @@ export const artifactsAPI = {
         "x-thread": header(tags.thread_id),
       },
     });
+    seedArtifact(saved, raw);
+    return saved;
   },
   rename: (spaceId: string, id: string, name: string) =>
-    native<Artifact>("project_artifact_rename", { spaceId, artifactId: id, name }),
-  remove: (spaceId: string, id: string) => request<void>(artifactPath(spaceId, id), { method: "DELETE" }),
+    native<Artifact>("project_artifact_rename", { spaceId, artifactId: id, name }).then((item) => {
+      seedArtifact(item);
+      return item;
+    }),
+  remove: (spaceId: string, id: string) =>
+    request<void>(artifactPath(spaceId, id), { method: "DELETE" }),
   versions: (spaceId: string, id: string) =>
     request<{ versions: ArtifactVersion[] }>(`${artifactPath(spaceId, id)}/versions`).then(
       (answer) => answer.versions,
@@ -159,6 +176,14 @@ export const artifactsAPI = {
     request(`${artifactPath(spaceId, id)}/versions/${version}`, { method: "DELETE" }),
   clearHistory: (spaceId: string, id: string) =>
     request<unknown>(`${artifactPath(spaceId, id)}/versions/clear`, { method: "POST" }).then(open),
+  async bytes(spaceId: string, id: string, version?: number): Promise<Uint8Array> {
+    const raw = await native<ArrayBuffer>("project_artifact_content", {
+      spaceId,
+      artifactId: id,
+      version: version ?? null,
+    });
+    return new Uint8Array(raw);
+  },
   async content(spaceId: string, id: string, version?: number): Promise<Blob> {
     const [artifact, bytes] = await Promise.all([
       artifactsAPI.get(spaceId, id),

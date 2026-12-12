@@ -6,11 +6,14 @@ import {
 } from "@/features/agents/progress/progress_timeline";
 import type { AiInvocationEvent } from "@/features/agents/runs/invocations/invocation_types";
 
-export const endingEvents = new Set(["invocation.completed", "invocation.failed", "invocation.canceled"]);
+export const endingEvents = new Set([
+  "invocation.completed",
+  "invocation.failed",
+  "invocation.canceled",
+]);
 
 const livelyEvent = (type: string) =>
   type === "response.delta" ||
-  type === "thinking.delta" ||
   type === "assistant.message" ||
   type === "assistant.status" ||
   type === "usage.updated" ||
@@ -18,15 +21,9 @@ const livelyEvent = (type: string) =>
   type === "delegation.updated" ||
   type === "citation" ||
   type.startsWith("tool.") ||
-  type.startsWith("engine.") ||
-  type.startsWith("helper.") ||
   endingEvents.has(type);
 
-export const sharedEvent = (event: AiInvocationEvent) =>
-  livelyEvent(event.type) &&
-  event.type !== "engine.title" &&
-  event.type !== "engine.mode" &&
-  event.type !== "engine.choice";
+export const sharedEvent = (event: AiInvocationEvent) => livelyEvent(event.type);
 
 export function blankTurnMessage(id: string, createdAt: string): GlobalAiMessage {
   return {
@@ -53,7 +50,12 @@ export function reduceTurnMessage(
         activity: undefined,
       };
     case "assistant.message":
-      return { ...message, ...withAnswer(message, event.text), state: "streaming", activity: undefined };
+      return {
+        ...message,
+        ...withAnswer(message, event.text),
+        state: "streaming",
+        activity: undefined,
+      };
     case "assistant.status":
       return { ...message, activity: event.text || event.phase, state: "pending" };
     case "tool.started":
@@ -78,8 +80,6 @@ export function reduceTurnMessage(
           },
         ],
       };
-    case "engine.model":
-      return event.model ? { ...message, model: event.model } : message;
     case "usage.updated": {
       const previous = message.usage ?? {};
       const pick = (value: number | null | undefined, kept: number | undefined) =>
@@ -135,5 +135,7 @@ export function reduceTurnMessage(
 }
 
 export function turnEnded(message: GlobalAiMessage): boolean {
-  return message.state === "completed" || message.state === "failed" || message.state === "canceled";
+  return (
+    message.state === "completed" || message.state === "failed" || message.state === "canceled"
+  );
 }

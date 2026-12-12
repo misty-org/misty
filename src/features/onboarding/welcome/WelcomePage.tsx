@@ -1,6 +1,6 @@
-import { routes } from "@/app/shell";
+import { routes } from "@/shell";
 import { mistyPublicPage } from "@/shared/platform/misty_public_url";
-import { Button, FlyingMisty, HeroPage, InlineLink } from "@misty/ui";
+import { Button, HeroPage, InlineLink } from "@misty/ui";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { useLocation, useNavigate } from "react-router-dom";
 import { WelcomeNav } from "@/features/account";
@@ -20,7 +20,6 @@ export function WelcomePage() {
 
   return (
     <HeroPage
-      backdrop={<FlyingMisty />}
       nav={<WelcomeNav />}
       onBack={
         addingAccount

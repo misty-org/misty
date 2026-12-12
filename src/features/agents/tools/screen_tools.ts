@@ -8,7 +8,6 @@ import { browserSessionMs, buildDeviceJob, settleDeviceJob } from "./device_job"
 import type { LocalToolRequest } from "./host";
 import {
   contextAllows,
-  hasDesktopControl,
   joinRunTabs,
   leaveRunTab,
   loadRunEntry,
@@ -123,12 +122,6 @@ function openInOwnTab(request: LocalToolRequest, runId: string, url: string, rea
   });
 }
 
-function screensOf(entry: RunEntry) {
-  return entry.contexts.map(
-    (item) => `${item.displayName.trim() || "Misty browser"} (scopeId ${item.opaqueRef})`,
-  );
-}
-
 async function requestScreen(
   entry: RunEntry,
   kind: ScreenRequest["kind"],
@@ -169,16 +162,6 @@ export async function runScreenOpen(request: LocalToolRequest, entry: RunEntry) 
   else {
     const opened = await openInOwnTab(request, entry.runId, url, reason);
     if (opened) return opened;
-  }
-  if (
-    hasDesktopControl(entry) === desktop &&
-    entry.contexts.some((item) => contextAllows(item, "browser.act"))
-  ) {
-    return {
-      status: "open",
-      screens: screensOf(entry),
-      message: "That screen is already attached to this task. Use browser_act with its scopeId.",
-    };
   }
   return requestScreen(entry, desktop ? "desktop" : "open", url, reason);
 }

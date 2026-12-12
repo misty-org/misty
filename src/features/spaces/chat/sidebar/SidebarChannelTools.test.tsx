@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type {
   Space,
@@ -13,8 +13,11 @@ const api = vi.hoisted(() => ({
   placeConversation: vi.fn(),
   deleteOrClearConversation: vi.fn(),
   updateConversation: vi.fn(),
+  hideConversation: vi.fn(),
+  shareWithSpace: vi.fn(),
 }));
 const ui = vi.hoisted(() => ({ notify: vi.fn() }));
+const agentList = vi.hoisted(() => vi.fn());
 
 vi.mock("@/features/spaces/api/api", async (original) => ({
   ...(await original<object>()),
@@ -22,6 +25,13 @@ vi.mock("@/features/spaces/api/api", async (original) => ({
 }));
 vi.mock("@misty/ui", async (original) => ({ ...(await original<object>()), notify: ui.notify }));
 vi.mock("@/features/account", () => ({ useAuth: () => ({ user: { id: "me" } }) }));
+vi.mock("@/features/agents", () => ({
+  mistyEngine: "misty",
+  openAgentsHub: vi.fn(),
+  saveAgent: vi.fn(),
+  spaceAgentsAPI: { list: agentList },
+  useEnginesList: () => ({ data: [], loading: false }),
+}));
 vi.mock("@/features/spaces/components/space-row/SpaceDialogs", () => ({
   SpaceDialogs: (props: { open: string | null }) =>
     props.open ? <div role="dialog" aria-label={`Space dialog ${props.open}`} /> : null,
@@ -86,6 +96,8 @@ async function openMenu() {
 }
 
 beforeEach(() => {
+  agentList.mockReset();
+  agentList.mockResolvedValue({ agents: [] });
   forgetSpaceResources();
   n += 1;
   spaceId = `space-${n}`;
@@ -206,5 +218,212 @@ describe("a channel's right-click menu", () => {
     await openMenu();
     expect(screen.queryByRole("menuitem", { name: "Invite people" })).toBeNull();
     expect(screen.queryByRole("menuitem", { name: "Delete channel" })).toBeNull();
+  });
+
+  it("closes a direct chat for the person, with nothing to edit", async () => {
+    api.hideConversation.mockResolvedValue(undefined);
+    const ana = channel("ana", {
+      audience: "direct",
+      participants: [
+        { kind: "person", user_id: "me", name: "Me", joined_at: "" },
+        { kind: "person", user_id: "ana", name: "Ana", joined_at: "" },
+      ],
+    });
+    const { onDeleted } = show(ana, { role: "member", permissions: ["messages.read"] });
+    await openMenu();
+    expect(screen.queryByRole("menuitem", { name: "Edit channel" })).toBeNull();
+    expect(screen.queryByRole("menuitem", { name: "Delete chat" })).toBeNull();
+    fireEvent.click(screen.getByRole("menuitem", { name: "Close chat" }));
+    await waitFor(() => expect(onDeleted).toHaveBeenCalled());
+    expect(api.hideConversation).toHaveBeenCalledWith(spaceId, "ana");
+  });
+
+  it("lets the one who stayed delete a direct chat the other person left", async () => {
+    api.deleteOrClearConversation.mockResolvedValue(undefined);
+    const left = channel("left", {
+      audience: "direct",
+      left_at: "2026-01-02",
+      left_name: "ana",
+      participants: [{ kind: "person", user_id: "me", name: "Me", joined_at: "" }],
+    });
+    show(left, { role: "member", permissions: ["messages.read"] });
+    await openMenu();
+    fireEvent.click(screen.getByRole("menuitem", { name: "Delete chat" }));
+    expect(await screen.findByText("Your chat with ana and its messages.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    await waitFor(() =>
+      expect(api.deleteOrClearConversation).toHaveBeenCalledWith(spaceId, "left"),
+    );
+  });
+
+  it("shares a single agent channel with the Space after asking, open to everyone by default", async () => {
+    const mine = channel("mine", {
+      kind: "agent",
+      audience: "single",
+      agent_id: "scout",
+      permissions: ["messages.read", "channels.manage"],
+    });
+    api.shareWithSpace.mockResolvedValue({ ...mine, audience: "space" });
+    show(mine);
+    await openMenu();
+    expect(screen.queryByRole("menuitem", { name: "Channel access" })).toBeNull();
+    fireEvent.click(screen.getByRole("menuitem", { name: "Share with the Space" }));
+    expect(
+      await screen.findByRole("heading", { name: "Share this channel with the Space?" }),
+    ).toBeTruthy();
+    await waitFor(() =>
+      expect(screen.getByRole<HTMLButtonElement>("button", { name: "Share" }).disabled).toBe(false),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Share" }));
+    await waitFor(() =>
+      expect(api.shareWithSpace).toHaveBeenCalledWith(spaceId, "mine", undefined),
+    );
+  });
+
+  it("sends the access picked in the share dialog with the share, keeping its maker in", async () => {
+    useSpaceRolesStore.setState((state) => ({
+      bySpace: {
+        ...state.bySpace,
+        [spaceId]: [
+          { id: "everyone", name: "@everyone", is_default: true, permissions: [] },
+          { id: "crew", name: "Crew", is_default: false, permissions: [] },
+        ] as never,
+      },
+    }));
+    useSpacesStore.setState((state) => ({
+      membersBySpace: { ...state.membersBySpace, [spaceId]: [] },
+    }));
+    const mine = channel("mine", {
+      kind: "agent",
+      audience: "single",
+      agent_id: "scout",
+      permissions: ["messages.read", "channels.manage"],
+    });
+    api.shareWithSpace.mockResolvedValue({ ...mine, audience: "space" });
+    show(mine);
+    await openMenu();
+    fireEvent.click(screen.getByRole("menuitem", { name: "Share with the Space" }));
+    await screen.findByRole("heading", { name: "Share this channel with the Space?" });
+    const everyone = await screen.findByRole("radiogroup", {
+      name: "See the channel, for Everyone",
+    });
+    fireEvent.click(within(everyone).getByRole("radio", { name: /deny/i }));
+    const crew = screen.getByRole("radiogroup", { name: "See the channel, for Crew" });
+    fireEvent.click(within(crew).getByRole("radio", { name: /allow/i }));
+    fireEvent.click(screen.getByRole("button", { name: "Share" }));
+    await waitFor(() =>
+      expect(api.shareWithSpace).toHaveBeenCalledWith(spaceId, "mine", [
+        { role_id: "everyone", allow: [], deny: ["messages.read"] },
+        { role_id: "crew", allow: ["messages.read"], deny: [] },
+        { user_id: "me", allow: ["messages.read"], deny: [] },
+      ]),
+    );
+  });
+
+  it("says a private agent becomes visible when its single channel is shared", async () => {
+    agentList.mockResolvedValue({
+      agents: [{ agent_id: "scout", agent_name: "Scout", visibility: "private" }],
+    });
+    const mine = channel("mine", {
+      kind: "agent",
+      audience: "single",
+      agent_id: "scout",
+      title: "Scout",
+      permissions: ["messages.read", "channels.manage"],
+    });
+    show(mine);
+    await openMenu();
+    fireEvent.click(screen.getByRole("menuitem", { name: "Share with the Space" }));
+    expect(
+      await screen.findByText(
+        "Everyone who can see Scout will read its whole history, every thread. Scout becomes visible to everyone in the Space. This can't be undone.",
+      ),
+    ).toBeTruthy();
+  });
+
+  it("deletes a single agent channel as its maker's own", async () => {
+    const mine = channel("mine", {
+      kind: "agent",
+      audience: "single",
+      title: "Scout",
+      permissions: ["messages.read", "channels.manage"],
+    });
+    show(mine, { role: "member", permissions: ["messages.read", "channels.create_single"] });
+    await openMenu();
+    fireEvent.click(screen.getByRole("menuitem", { name: "Delete channel" }));
+    expect(await screen.findByText("Scout and its messages.")).toBeTruthy();
+  });
+
+  it("offers sharing a single channel only to a maker who may manage channels", async () => {
+    const mine = channel("mine", {
+      kind: "agent",
+      audience: "single",
+      agent_id: "scout",
+      permissions: ["messages.read", "channels.manage"],
+    });
+    show(mine, { role: "member", permissions: ["messages.read", "channels.create_single"] });
+    await openMenu();
+    expect(screen.getByRole("menuitem", { name: "Edit channel" })).toBeTruthy();
+    expect(screen.queryByRole("menuitem", { name: "Share with the Space" })).toBeNull();
+  });
+  it("offers no sharing for a single channel whose agent was removed", async () => {
+    const orphan = channel("orphan", {
+      kind: "agent",
+      audience: "single",
+      agent_id: null,
+      agent_unavailable: "removed",
+      permissions: ["messages.read", "channels.manage"],
+    });
+    show(orphan);
+    await openMenu();
+    expect(screen.getByRole("menuitem", { name: "Delete channel" })).toBeTruthy();
+    expect(screen.queryByRole("menuitem", { name: "Share with the Space" })).toBeNull();
+  });
+
+  it("offers no sharing for a single channel whose agent went private", async () => {
+    const hidden = channel("hidden", {
+      kind: "agent",
+      audience: "single",
+      agent_id: "scout",
+      agent_unavailable: "private",
+      permissions: ["messages.read", "channels.manage"],
+    });
+    show(hidden);
+    await openMenu();
+    expect(screen.queryByRole("menuitem", { name: "Share with the Space" })).toBeNull();
+  });
+
+  it("waits for the roles before sharing, and says when they couldn't load", async () => {
+    const pending: ((error: Error) => void)[] = [];
+    api.roles.mockImplementation(
+      () => new Promise((_, reject: (error: Error) => void) => pending.push(reject)),
+    );
+    useSpacesStore.setState((state) => ({
+      membersBySpace: { ...state.membersBySpace, [spaceId]: [] },
+    }));
+    const mine = channel("mine", {
+      kind: "agent",
+      audience: "single",
+      agent_id: "scout",
+      permissions: ["messages.read", "channels.manage"],
+    });
+    show(mine);
+    await openMenu();
+    fireEvent.click(screen.getByRole("menuitem", { name: "Share with the Space" }));
+    await screen.findByRole("heading", { name: "Share this channel with the Space?" });
+    expect(screen.getByRole("status", { name: "Loading the channel's access" })).toBeTruthy();
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Share" }).disabled).toBe(true);
+    api.roles.mockResolvedValue([
+      { id: "everyone", name: "@everyone", is_default: true, permissions: [], position: 0 },
+    ]);
+    pending.forEach((reject) => reject(new Error("The server is down")));
+    expect(await screen.findByText("The channel's access couldn't load")).toBeTruthy();
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Share" }).disabled).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(
+      await screen.findByRole("radiogroup", { name: "See the channel, for Everyone" }),
+    ).toBeTruthy();
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Share" }).disabled).toBe(false);
+    expect(api.shareWithSpace).not.toHaveBeenCalled();
   });
 });

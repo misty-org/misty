@@ -1,7 +1,6 @@
 import type { AgentProfile, AgentProfileInput } from "@/shared/schemas";
 import { personalAgentsAPI } from "./personal_agents_api";
 import { usePersonalAgentsStore } from "./personal_agents_store";
-import { startMemory } from "@/features/agents/memory/project_memory_api";
 
 function remember(saved: AgentProfile) {
   usePersonalAgentsStore.setState((state) => ({
@@ -17,10 +16,7 @@ export async function saveAgent(
   id?: string,
   options?: { spaceId?: string },
 ): Promise<AgentProfile> {
-  const saved = remember(await personalAgentsAPI.save(input, id, options));
-  if (!id && saved.project_id && !saved.system_managed)
-    void startMemory({ projectId: saved.project_id, agentId: saved.id });
-  return saved;
+  return remember(await personalAgentsAPI.save(input, id, options));
 }
 
 export async function removeAgent(id: string): Promise<void> {

@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const native = vi.hoisted(() => ({ invoke: vi.fn(async (_command: string, _args?: unknown) => {}) }));
+const native = vi.hoisted(() => ({
+  invoke: vi.fn(async (_command: string, _args?: unknown) => {}),
+}));
 vi.mock("@/shared/platform/native_invoke", () => ({ invoke: native.invoke }));
 vi.mock("@/shared/platform/tauri", () => ({
   safeTauriAssetUrl: (path: string, protocol?: string) => `${protocol ?? "asset"}://${path}`,

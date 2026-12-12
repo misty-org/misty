@@ -24,7 +24,6 @@ function memberLine(count: number) {
 export function SpaceSelector({
   space,
   spaces,
-  pictureMark,
 }: {
   space: Space;
   spaces?: ReactNode;
@@ -37,17 +36,7 @@ export function SpaceSelector({
   return (
     <div className="flex min-w-0 items-center">
       <DropdownMenu>
-        <MenuTrigger
-          heading
-          label={name}
-          value={name}
-          mark={
-            <span className="relative size-full">
-              <SpaceAvatar space={space} className="size-full" />
-              {pictureMark}
-            </span>
-          }
-        />
+        <MenuTrigger heading label={name} value={name} />
         <DropdownMenuContent
           kind="card"
           side="bottom"

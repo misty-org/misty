@@ -1,4 +1,4 @@
-import type { useAppStore } from "@/app/shell";
+import type { useAppStore } from "@/shell";
 import type {
   LaunchOnLoginSnapshot,
   ReassignShortcutRequest,
@@ -10,10 +10,12 @@ import type {
 export const settingsSections = [
   "account",
   "status",
-  "computers",
-  "two-factor",
-  "blocked",
   "account-removal",
+  "sessions",
+  "two-factor",
+  "password",
+  "blocked",
+  "website-data",
   "general",
   "menu-bar",
   "updates",
@@ -24,10 +26,15 @@ export const settingsSections = [
   "appearance",
   "display",
   "accessibility",
+  "editor",
+  "voice-audio",
+  "voice-video",
   "shortcuts",
   "models",
   "engines-clis",
   "engines-channels",
+  "agents-behavior",
+  "agents-screens",
   "agents-permissions",
   "agents-approvals",
   "agents-folders",
@@ -36,10 +43,14 @@ export const settingsSections = [
   "agents-sandbox",
   "agents-disk",
   "agents-computer-use",
-  "agents-screens",
+  "connected-apps",
+  "mcp-servers",
 ] as const;
 
 export type SettingsSection = (typeof settingsSections)[number];
+
+export const isSettingsSection = (value: string): value is SettingsSection =>
+  (settingsSections as readonly string[]).includes(value);
 
 export type SettingValue =
   string | number | boolean | Record<string, unknown> | Array<Record<string, unknown>>;

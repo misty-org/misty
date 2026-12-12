@@ -4,6 +4,8 @@ import {
   readRunFollow,
   readRunState,
 } from "@/features/agents/runs/invocations/invocation_subscription";
+import { itemList, itemsToProgress } from "@/features/agents/turns/turn_items";
+import { itemsOfEvents } from "@/features/agents/turns/turn_items_store";
 import type {
   AgentNotebook,
   AgentSubagent,
@@ -36,8 +38,9 @@ export function progressOf(events: AiInvocationEvent[]): RunProgress {
     else if (event.type === "notebook.updated") notebook = event.notebook;
     else if (event.type === "delegation.updated") subagents = event.delegation.children;
   }
+  const items = itemList(itemsOfEvents(events));
   return {
-    items: settleProgress(message.progress) ?? [],
+    items: settleProgress(items.length ? itemsToProgress(items) : message.progress) ?? [],
     ...(citations.length ? { citations } : {}),
     ...(notebook ? { notebook } : {}),
     ...(subagents ? { subagents } : {}),

@@ -40,3 +40,28 @@ describe("claims", () => {
     expect(relativeToFolders("C:\\repo\\src\\x.ts", ["C:\\repo"])).toBe("src/x.ts");
   });
 });
+
+describe("an engine run's items", () => {
+  it("claim the file a change item writes, as a tool event would", () => {
+    const event = {
+      id: "e1",
+      type: "engine.items",
+      output: {
+        type: "item_upserted",
+        data: {
+          id: "item:r:file_change:1",
+          threadId: "r",
+          turnId: "r",
+          ordinal: 0,
+          status: "running",
+          type: "file_change",
+          path: "/w/src/app.ts",
+          changes: [{ path: "/w/src/app.ts", kind: "update" }],
+        },
+      },
+    } as unknown as AiInvocationEvent;
+    const work = nextRunWork(undefined, event, 5);
+    expect(work?.tool).toBe("apply_patch");
+    expect(claimedFiles(work, ["/w"], 5)).toEqual(["src/app.ts"]);
+  });
+});

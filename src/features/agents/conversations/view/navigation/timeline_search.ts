@@ -7,7 +7,6 @@ import {
   type TextSearchOptions,
 } from "./dom_text_search";
 import { FIND_CURRENT_HIGHLIGHT, FIND_MATCH_HIGHLIGHT } from "@misty/ui";
-import { REVEAL_FOLD_EVENT } from "@/features/agents/progress/WorkGroup";
 
 export function messageSearchText(message: GlobalAiMessage): string {
   const parts = [message.content];
@@ -93,39 +92,3 @@ export function paintSearchHighlights(
   }
   return active;
 }
-
-export function firstMatchIn(
-  root: HTMLElement,
-  query: string,
-  messageId: string,
-  options?: TextSearchOptions,
-): Range | null {
-  for (const match of findTextMatches(root, query, options)) {
-    const owner = match.node.parentElement
-      ?.closest("[data-message-id]")
-      ?.getAttribute("data-message-id");
-    if (owner !== messageId) continue;
-    const range = new Range();
-    range.setStart(match.node, match.start);
-    range.setEnd(match.node, match.end);
-    return range;
-  }
-  return null;
-}
-
-export function revealFoldsAround(range: Range | null): boolean {
-  let element: Element | null | undefined = range?.startContainer.parentElement;
-  let opened = false;
-  while (element) {
-    const fold: Element | null = element.closest(".agent-progress-fold");
-    if (!fold) break;
-    if (!fold.hasAttribute("data-open")) {
-      fold.dispatchEvent(new Event(REVEAL_FOLD_EVENT));
-      opened = true;
-    }
-    element = fold.parentElement;
-  }
-  return opened;
-}
-
-export const FOLD_OPEN_MS = 240;

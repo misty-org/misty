@@ -1,0 +1,33 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "person-window-actions",
+  "description": "What a person's own Misty window can do",
+  "platforms": [
+    "macOS",
+    "windows"
+  ],
+  "webviews": [
+    "window-*"
+  ],
+  "permissions": [
+    "action-agent",
+    "action-api-cache",
+    "action-app",
+    "action-auth",
+    "action-browser",
+    "action-browser-recovery",
+    "action-tray",
+    "action-devices",
+    "action-engine-config",
+    "action-files",
+    "action-misty-screen",
+    "action-profile",
+    "action-profile-tabs",
+    "action-sandbox",
+    "action-settings",
+    "action-shortcuts",
+    "action-voice",
+    "action-workspace",
+    "action-agent-extras"
+  ]
+}

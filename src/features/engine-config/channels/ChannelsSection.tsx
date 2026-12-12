@@ -30,12 +30,7 @@ import {
 import { EngineSetupSections } from "@/features/engine-config/engine-setup/EngineSetupSections";
 import { channelsAPI } from "./api";
 import { ChannelRow } from "./ChannelRow";
-import {
-  OFFERED_ENGINES,
-  ENGINE_NAMES,
-  OFFICIAL_EDITABLE_ENGINES,
-  type EngineId,
-} from "./engines";
+import { OFFERED_ENGINES, ENGINE_NAMES, OFFICIAL_EDITABLE_ENGINES, type EngineId } from "./engines";
 import { OfficialEditDialog } from "./OfficialEditDialog";
 import { ProviderDialog, type ProviderFormValue } from "./ProviderDialog";
 import {

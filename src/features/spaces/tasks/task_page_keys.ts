@@ -46,7 +46,6 @@ export function taskPageKeys(s: TasksPageState, g: TaskPageGroups, a: TaskPageAc
     project,
     settingsProject,
     layout,
-    backlog,
     findTask,
     openTask,
     pageTask,
@@ -76,7 +75,7 @@ export function taskPageKeys(s: TasksPageState, g: TaskPageGroups, a: TaskPageAc
       ?.scrollIntoView({ block: "nearest" });
   };
   const reorder = (task: SpaceTask, to: "up" | "down" | "top" | "bottom") => {
-    const sort = backlog ? display.backlogSort : display.sort;
+    const sort = display.sort;
     if (sort.field !== "manual") {
       notify({
         message: `Sorted by ${sortWords[sort.field] ?? sort.field}. Pick manual order in Display to move tasks.`,
@@ -129,7 +128,12 @@ export function taskPageKeys(s: TasksPageState, g: TaskPageGroups, a: TaskPageAc
       else if (second === "s") {
         if (lead) setScope({ kind: "settings", id: lead.id });
       } else if (second === "a" || second === "b") {
-        setView(second === "a" ? "tasks" : "backlog");
+        setView("tasks");
+        if (second === "b")
+          updateDisplay({
+            layout: "list",
+            folded: display.folded.filter((item) => item !== "backlog"),
+          });
         if (wholePage && lead) setScope({ kind: "project", id: lead.id });
       } else return false;
       setPageId(null);

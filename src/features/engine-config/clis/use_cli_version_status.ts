@@ -8,6 +8,7 @@ import {
   useCachedResources,
 } from "@/api/cache/cached_resource";
 import { cliAPI, type CliSignInStatus, type CliVersionStatus } from "./api";
+import { errorText } from "@/shared/lib/format";
 
 interface Probe {
   status: CliVersionStatus | null;
@@ -17,8 +18,6 @@ interface Probe {
 let generation = 0;
 const keyOf = (engine: string) =>
   generation ? `engine-cli/status:${engine}#${generation}` : `engine-cli/status:${engine}`;
-
-const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 async function probe(engine: string): Promise<Probe> {
   const [status, signIn] = await Promise.all([

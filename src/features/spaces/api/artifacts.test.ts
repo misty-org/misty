@@ -25,7 +25,7 @@ beforeEach(() => {
 });
 
 describe("saving artifacts", () => {
-  it("hands the bytes to Misty's native side, which seals them before anything leaves", async () => {
+  it("hands the bytes to Misty's native side, which uploads them", async () => {
     await artifactsAPI.create("team", "Q3 plan.md", new Blob(["hello"]), {
       project_id: "prj",
       agent_id: "scout",

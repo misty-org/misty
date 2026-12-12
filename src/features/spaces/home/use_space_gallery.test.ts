@@ -26,7 +26,7 @@ const chat = (id: string, creator: string) =>
   ({
     id,
     title: id,
-    kind: "group",
+    kind: "text",
     created_by_user_id: creator,
     participants: [],
     updated_at: "2026-11-30T00:00:00Z",

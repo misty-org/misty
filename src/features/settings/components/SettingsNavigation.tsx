@@ -13,14 +13,13 @@ export function SettingsNavigation<Id extends string>(props: {
 }) {
   return (
     <nav aria-label={props.label} className="misty-scrollbar min-h-0 flex-1 overflow-y-auto px-3">
-      <NavList>
+      <NavList className="gap-1.5">
         {props.items.map((entry) => {
           const Icon = entry.icon;
           return (
             <NavRow
               key={entry.id}
               tone="page"
-              compact
               current={props.activeId === entry.id}
               data-settings-nav-entry={entry.id}
               data-misty-window-drag-block="true"

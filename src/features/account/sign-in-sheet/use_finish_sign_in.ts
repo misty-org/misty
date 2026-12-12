@@ -1,4 +1,4 @@
-import { routes } from "@/app/shell/routes";
+import { routes } from "@/shell/routes";
 import { useSetupStore } from "@/features/account/setup/use_setup_store";
 import { useRef } from "react";
 import { useNavigate } from "react-router-dom";

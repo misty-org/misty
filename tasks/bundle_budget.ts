@@ -5,23 +5,25 @@ import { fileURLToPath } from "node:url";
 import { build, type Plugin } from "vite";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
-const appRoot = join(root, "src/app");
+const appRoot = root;
 
 const MB = 1024 * 1024;
 
 export const budgets = {
   windows: {
     main: 2.7 * MB,
-    desktop: 0.58 * MB,
   },
 };
 
-const windows: Record<keyof typeof budgets.windows, { html: string; eager: string[] }> = {
+const windows: Record<
+  keyof typeof budgets.windows,
+  { html: string; eager: string[]; entry?: string }
+> = {
   main: {
     html: "index.html",
-    eager: ["src/app/App.tsx", "src/app/layouts/DesktopLayout/index.tsx", "src/styles/styles.css"],
+    eager: ["src/layouts/DesktopApp.tsx", "src/layouts/DesktopLayout/index.tsx", "src/styles/styles.css"],
+    entry: "src/app/Desktop.tsx",
   },
-  desktop: { html: "desktop.html", eager: [] },
 };
 
 interface ManifestChunk {
@@ -55,9 +57,12 @@ function startupFiles(
   chunks: Record<string, string>,
   page: string,
   eager: string[],
+  entry?: string,
 ): Set<string> {
   const scripts = [...page.matchAll(/<script[^>]*\ssrc="\/?([^"]+)"/g)].map((found) => found[1]);
-  const entries = Object.keys(manifest).filter((key) => scripts.includes(manifest[key].file));
+  const entries = entry
+    ? [keyOf(manifest, chunks, entry)]
+    : Object.keys(manifest).filter((key) => scripts.includes(manifest[key].file));
   if (!entries.length) throw new Error("A page of the build loads no chunk the manifest knows.");
   const roots = entries.flatMap((key) => [key, ...(manifest[key].dynamicImports ?? [])]);
   for (const source of eager) roots.push(keyOf(manifest, chunks, source));
@@ -80,21 +85,26 @@ function startupFiles(
   return files;
 }
 
-async function packagesIn(file: string): Promise<string[]> {
-  const map = await readFile(`${file}.map`, "utf8").catch(() => "");
-  if (!map) return [];
-  const { sources = [], sourcesContent = [] } = JSON.parse(map) as {
-    sources?: string[];
-    sourcesContent?: (string | null)[];
-  };
+function ownerOf(id: string): string {
+  const found = /node_modules\/((?:@[^/]+\/)?[^/]+)/.exec(id);
+  if (found) return found[1];
+  return (
+    /src\/(features\/[^/]+|app|shared|api)\//.exec(id)?.[1] ??
+    /\/(misty-(?:ui|sdk))\//.exec(id)?.[1] ??
+    /\/(packages\/[^/]+)\//.exec(id)?.[1] ??
+    "other"
+  );
+}
+
+async function packagesIn(outDir: string, file: string): Promise<string[]> {
+  const modules = JSON.parse(
+    await readFile(join(outDir, modulesFile), "utf8").catch(() => "{}"),
+  ) as Record<string, Record<string, number>>;
   const sizes = new Map<string, number>();
-  sources.forEach((source, index) => {
-    const found = /node_modules\/((?:@[^/]+\/)?[^/]+)/.exec(source);
-    const name = found
-      ? found[1]
-      : (/src\/(features\/[^/]+|app|shared|api)/.exec(source)?.[1] ?? "other");
-    sizes.set(name, (sizes.get(name) ?? 0) + (sourcesContent[index]?.length ?? 0));
-  });
+  for (const [id, bytes] of Object.entries(modules[file] ?? {})) {
+    const name = ownerOf(id);
+    sizes.set(name, (sizes.get(name) ?? 0) + bytes);
+  }
   return [...sizes.entries()]
     .sort((a, b) => b[1] - a[1])
     .slice(0, 5)
@@ -102,6 +112,7 @@ async function packagesIn(file: string): Promise<string[]> {
 }
 
 const chunksFile = ".vite/chunks.json";
+const modulesFile = ".vite/modules.json";
 
 export function chunkMap(outDir: string): Plugin {
   return {
@@ -109,11 +120,20 @@ export function chunkMap(outDir: string): Plugin {
     apply: "build",
     async writeBundle(_options, bundle) {
       const chunks: Record<string, string> = {};
+      const modules: Record<string, Record<string, number>> = {};
       for (const output of Object.values(bundle))
-        if (output.type === "chunk")
+        if (output.type === "chunk") {
           for (const id of output.moduleIds) chunks[id.split("?")[0]] = output.fileName;
+          const sizes: Record<string, number> = {};
+          for (const [id, module] of Object.entries(output.modules)) {
+            const key = id.split("?")[0];
+            sizes[key] = (sizes[key] ?? 0) + module.renderedLength;
+          }
+          modules[output.fileName] = sizes;
+        }
       await mkdir(join(outDir, ".vite"), { recursive: true });
       await writeFile(join(outDir, chunksFile), JSON.stringify(chunks));
+      await writeFile(join(outDir, modulesFile), JSON.stringify(modules));
     },
   };
 }
@@ -126,9 +146,9 @@ export async function measure(outDir: string) {
     await readFile(join(outDir, chunksFile), "utf8").catch(() => "{}"),
   ) as Record<string, string>;
   const sizes: WindowSize[] = [];
-  for (const [name, { html, eager }] of Object.entries(windows)) {
+  for (const [name, { html, eager, entry }] of Object.entries(windows)) {
     const page = await readFile(join(outDir, html), "utf8");
-    const files = [...startupFiles(manifest, chunks, page, eager)];
+    const files = [...startupFiles(manifest, chunks, page, eager, entry)];
     let bytes = 0;
     for (const file of files) bytes += (await stat(join(outDir, file))).size;
     sizes.push({ name, bytes, files });
@@ -145,7 +165,7 @@ async function explain(outDir: string, window: WindowSize): Promise<string[]> {
   );
   largest.sort((a, b) => b.bytes - a.bytes);
   for (const { file, bytes } of largest.slice(0, 5)) {
-    const packages = await packagesIn(join(outDir, file));
+    const packages = await packagesIn(outDir, file);
     lines.push(
       `    ${file} ${Math.round(bytes / 1024)} kB${packages.length ? `: ${packages.join(", ")}` : ""}`,
     );
@@ -160,7 +180,7 @@ export async function checkBudget(): Promise<string[]> {
       configFile: join(root, ".config/vite.config.ts"),
       mode: "desktop",
       logLevel: "error",
-      build: { outDir, emptyOutDir: true, manifest: true, sourcemap: true },
+      build: { outDir, emptyOutDir: true, manifest: true, sourcemap: false },
       plugins: [chunkMap(outDir)],
     });
     const { sizes } = await measure(outDir);

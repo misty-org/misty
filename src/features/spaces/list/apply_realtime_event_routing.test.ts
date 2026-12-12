@@ -121,8 +121,9 @@ describe("routing realtime events", () => {
     ["task_label.deleted", spaceTaskEvent],
     ["conversation.created", "misty:space-conversation-event"],
     ["channel_category.updated", "misty:space-conversation-event"],
-    ["direct.created", "misty:direct-event"],
     ["note.updated", "misty:space-note-event"],
+    ["member.requested", "misty:space-join-request-event"],
+    ["member.request_decided", "misty:space-join-request-event"],
   ])("hands %s on to the page that shows it", async (type, page) => {
     const heard = listen(page);
     const { apply } = harness({});

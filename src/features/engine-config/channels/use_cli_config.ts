@@ -1,19 +1,9 @@
 // Adapted from desktop-cc-gui (MIT, Copyright (c) 2026 zhukunpenglinyutong).
 // See NOTICE.
 
-import {
-  useCallback,
-  useMemo,
-  useState,
-  type Dispatch,
-  type SetStateAction,
-} from "react";
+import { useCallback, useMemo, useState, type Dispatch, type SetStateAction } from "react";
 import { useCachedResource } from "@/api/cache/cached_resource";
-import {
-  channelsAPI,
-  type EngineChannels,
-  type OfficialConfigDraft,
-} from "./api";
+import { channelsAPI, type EngineChannels, type OfficialConfigDraft } from "./api";
 import type { EngineId } from "./engines";
 import {
   PSEUDO_DISABLED,

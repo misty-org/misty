@@ -18,6 +18,11 @@ export interface FolderGrant {
   revokedAt: number | null;
 }
 
+export interface RecentFolder {
+  path: string;
+  name: string;
+}
+
 export const disk = {
   readBytes: (path: string) => invoke<ArrayBuffer>("files_read_bytes", { path }),
   giveFolder: (request: { agentId: string; path: string; writes?: boolean; label?: string }) =>
@@ -25,6 +30,7 @@ export const disk = {
   folderGrants: (agentId?: string) =>
     invoke<FolderGrant[]>("agent_file_grants_list", { agentId: agentId ?? null }),
   removeFolderGrant: (id: string) => invoke<void>("agent_file_grant_revoke", { id }),
+  recentFolders: () => invoke<RecentFolder[]>("agent_recent_folders"),
   versions: (path: string) => invoke<FileVersion[]>("files_versions", { path }),
   restoreVersion: (path: string, id: number) => invoke<void>("files_version_restore", { path, id }),
   versionCopy: (path: string, id: number) => invoke<string>("files_version_copy", { path, id }),

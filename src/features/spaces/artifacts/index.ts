@@ -8,11 +8,5 @@ export {
   type ArtifactChange,
 } from "./artifact_events";
 export { loadSpaceArtifacts, spaceArtifactsNow, useSpaceArtifacts } from "./use_space_artifacts";
-export type {
-  Artifact,
-  ArtifactBytes,
-  ArtifactRef,
-  ArtifactTags,
-  ArtifactVersion,
-} from "./artifact_types";
+export type { Artifact, ArtifactBytes, ArtifactTags, ArtifactVersion } from "./artifact_types";
 export { spaceArtifactsPath } from "./artifacts_route";

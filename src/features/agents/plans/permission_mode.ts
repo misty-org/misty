@@ -3,20 +3,17 @@ import { useCollaborationStore } from "./store";
 import type { ConversationCollaboration, PermissionMode } from "./plan_types";
 import type { EngineModeOption } from "@/features/agents/engines/engine_modes";
 
-export const DEFAULT_PERMISSION_MODE: PermissionMode = "bypass";
+export const DEFAULT_PERMISSION_MODE: PermissionMode | "" = "";
 
 export function effectivePermissionMode(
   state: ConversationCollaboration | undefined,
   draft: PermissionMode | "",
-): PermissionMode {
+): PermissionMode | "" {
   if (state) return state.permissionMode || DEFAULT_PERMISSION_MODE;
   return draft || DEFAULT_PERMISSION_MODE;
 }
 
-export async function chooseEngineMode(
-  conversationId: string | undefined,
-  mode: EngineModeOption,
-) {
+export async function chooseEngineMode(conversationId: string | undefined, mode: EngineModeOption) {
   await setPermissionMode(conversationId, mode.id);
   await useCollaborationStore
     .getState()

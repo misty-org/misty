@@ -2,6 +2,7 @@ import type { CollaborationEvent } from "@/features/agents/plans/agent_collabora
 import type { AppRequest } from "@/features/agents/connected-apps/api";
 
 import type { ScreenRequest, AiArtifact, AiCitation, MistyUndoReceipt } from "./invocation_types";
+import type { EngineOutput } from "@/features/agents/turns/turn_item_types";
 
 export type AiInvocationState =
   | "queued"
@@ -184,65 +185,14 @@ export type AiInvocationEvent =
       type: "invocation.canceled";
       state: AiInvocationState;
     };
-export interface EngineQuestionOption {
-  label: string;
-  description: string;
-}
-
-export interface EngineQuestion {
-  question: string;
-  header: string;
-  options: EngineQuestionOption[];
-  multiSelect: boolean;
-}
-
 export interface EngineTodo {
   id?: string;
   content: string;
   status?: "pending" | "active" | "complete" | "blocked" | "dropped";
 }
 
-export type EngineHelperKind = "agent" | "task";
-
-export type EngineHelperState = "working" | "waiting" | "done" | "failed" | "stopped";
-
-export interface EnginePlanReview {
-  planId: string;
-  revision: number;
-  engine: string;
-  sessionId: string;
-  title: string;
-  content: string;
-  complete: boolean;
-  reviewKind: "native_request" | "next_turn";
-  status: string;
-}
-
 export type EngineTurnEvent =
-  | { type: "thinking.delta"; delta: string }
-  | {
-      type: "engine.question";
-      requestId: string;
-      toolCallId?: string | null;
-      questions: EngineQuestion[];
-    }
-  | { type: "engine.question_settled"; requestId: string }
-  | { type: "engine.todos"; items: EngineTodo[]; replace: boolean; explanation?: string }
-  | {
-      type: "helper.started" | "helper.updated" | "helper.ended";
-      helperId: string;
-      kind: EngineHelperKind;
-      state: EngineHelperState;
-      title?: string;
-      summary?: string;
-    }
-  | { type: "engine.plan_draft"; planId: string; text: string; replace: boolean }
-  | { type: "engine.plan_review"; review: EnginePlanReview }
-  | { type: "engine.plan_settled"; planId: string; revision: number; status: string }
-  | { type: "engine.compaction"; active: boolean; reason?: string | null }
-  | { type: "engine.retry"; attempt: number; max: number; message: string }
-  | { type: "engine.model"; model?: string | null; effort?: string | null; requested?: boolean }
-  | { type: "engine.background"; pending: number }
+  | { type: "engine.items"; output: EngineOutput }
   | { type: "engine.title"; title: string }
   | { type: "engine.mode"; mode: string; engine: string }
   | { type: "engine.choice"; model?: string | null; effort?: string | null };
