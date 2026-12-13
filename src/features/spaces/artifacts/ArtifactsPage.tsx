@@ -25,6 +25,7 @@ import {
   ErrorState,
   FramedBar,
   FramedPage,
+  useTouch,
   LibraryCreateShelf,
   LibrarySection,
   LibraryTypeIcon,
@@ -42,7 +43,10 @@ import {
 } from "@misty/ui";
 import { requestOpenRoute } from "@/shared/lib/open_route";
 import { MobileBackSlot } from "@/shared/platform/MobileSurface";
-import { projectStartsPort, type ProjectStartsHandle } from "@/features/spaces/overview/section_ports";
+import {
+  projectStartsPort,
+  type ProjectStartsHandle,
+} from "@/features/spaces/overview/section_ports";
 import { opensInDocs } from "@/features/spaces/docs/docs_route";
 import { prefetchLibraryArtifact, warmLibraryAll } from "@/features/spaces/library/library_warmup";
 import { ArtifactDetails } from "./ArtifactDetails";
@@ -128,6 +132,7 @@ export function ArtifactsPage({
     return docsOnly ? inProject.filter(opensInDocs) : inProject;
   }, [everyArtifact.artifacts, projectId, docsOnly, room]);
   const starts = useProjectStartsSafe(spaceId, projectId ?? "");
+  const touch = useTouch();
   const [query, setQuery] = useState("");
   const [kindFilter, setKindFilter] = useState(ALL);
   const [agent, setAgent] = useState(ALL);
@@ -272,7 +277,7 @@ export function ArtifactsPage({
   const items = shown.map(toItem);
   const recentItems = sortArtifacts(artifacts, "updated", "asc").slice(0, recentPerRow).map(toItem);
   const pickOrOpen = (event: { detail: number }, id: string, open: () => void) => {
-    if (event.detail === 1) setPicked(id);
+    if (event.detail === 1 && !touch) setPicked(id);
     else open();
   };
 
@@ -337,109 +342,117 @@ export function ArtifactsPage({
     </>
   );
 
+  const search = (
+    <CollectionSearch
+      aria-label="Search the library"
+      placeholder="Search the library"
+      containerClassName={touch ? "w-full flex-1" : undefined}
+      value={query}
+      onChange={(event) => setQuery(event.target.value)}
+      onClear={() => setQuery("")}
+    />
+  );
+
   return (
     <FramedPage
       autoSaveId="space-artifacts"
       start={start}
       header={
-        <FramedBar
-          start={
-            <div className="flex min-w-0 items-center gap-1.5">
-              <MobileBackSlot />
-              {lead ?? (
-                <Text size="page" weight="semibold">
-                  Library
-                </Text>
-              )}
-            </div>
-          }
-        >
-          <CollectionSearch
-            aria-label="Search the library"
-            placeholder="Search the library"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            onClear={() => setQuery("")}
-          />
-          <CollectionFilterMenu
-            label="Filter artifacts"
-            active={filtered}
-            onReset={() => {
-              setKindFilter(ALL);
-              setAgent(ALL);
-              setProject(ALL);
-            }}
-            groups={[
-              {
-                label: "Type",
-                value: kindFilter,
-                defaultValue: ALL,
-                onChange: setKindFilter,
-                options: [
-                  { value: ALL, label: "All types" },
-                  ...kindOptions.map((k) => ({
-                    value: k,
-                    label: ARTIFACT_VISUAL_LABELS[k],
-                  })),
-                ],
-              },
-              {
-                label: "Agent",
-                value: agent,
-                defaultValue: ALL,
-                onChange: setAgent,
-                options: [
-                  { value: ALL, label: "Every agent" },
-                  ...agentOptions.map((id) => ({
-                    value: id,
-                    label: names.agent(id) || "An agent",
-                  })),
-                ],
-              },
-              {
-                label: "Project",
-                value: project,
-                defaultValue: ALL,
-                onChange: setProject,
-                options: [
-                  { value: ALL, label: "Every project" },
-                  ...projectOptions.map((id) => ({
-                    value: id,
-                    label: names.project(id) || "A project",
-                  })),
-                ],
-              },
-            ]}
-          />
-          <CollectionSortMenu
-            value={order}
-            options={sortOptions}
-            onChange={(next) => {
-              setOrder(next);
-              setDirection("asc");
-            }}
-            direction={direction}
-            onDirectionChange={setDirection}
-          />
-          <ToolbarDivider />
-          <CollectionViewToggle value={view} onChange={setView} />
-          <ToolbarDivider />
-          <IconButton
-            label={detailsShown ? "Hide details" : "Show details"}
-            aria-pressed={detailsShown}
-            onClick={() => setDetailsShown(!detailsShown)}
+        <>
+          <FramedBar
+            start={
+              <div className="flex min-w-0 items-center gap-1.5">
+                <MobileBackSlot />
+                {lead ?? (
+                  <Text size="page" weight="semibold">
+                    Library
+                  </Text>
+                )}
+              </div>
+            }
           >
-            <Info />
-          </IconButton>
-          {room ? (
-            <>
-              <ToolbarDivider />
-              <Button variant="primary" disabled={making} onClick={() => void newDocument(room)}>
-                {`New ${roomKinds[room].noun}`}
-              </Button>
-            </>
-          ) : null}
-        </FramedBar>
+            {touch ? null : search}
+            <CollectionFilterMenu
+              label="Filter artifacts"
+              active={filtered}
+              onReset={() => {
+                setKindFilter(ALL);
+                setAgent(ALL);
+                setProject(ALL);
+              }}
+              groups={[
+                {
+                  label: "Type",
+                  value: kindFilter,
+                  defaultValue: ALL,
+                  onChange: setKindFilter,
+                  options: [
+                    { value: ALL, label: "All types" },
+                    ...kindOptions.map((k) => ({
+                      value: k,
+                      label: ARTIFACT_VISUAL_LABELS[k],
+                    })),
+                  ],
+                },
+                {
+                  label: "Agent",
+                  value: agent,
+                  defaultValue: ALL,
+                  onChange: setAgent,
+                  options: [
+                    { value: ALL, label: "Every agent" },
+                    ...agentOptions.map((id) => ({
+                      value: id,
+                      label: names.agent(id) || "An agent",
+                    })),
+                  ],
+                },
+                {
+                  label: "Project",
+                  value: project,
+                  defaultValue: ALL,
+                  onChange: setProject,
+                  options: [
+                    { value: ALL, label: "Every project" },
+                    ...projectOptions.map((id) => ({
+                      value: id,
+                      label: names.project(id) || "A project",
+                    })),
+                  ],
+                },
+              ]}
+            />
+            <CollectionSortMenu
+              value={order}
+              options={sortOptions}
+              onChange={(next) => {
+                setOrder(next);
+                setDirection("asc");
+              }}
+              direction={direction}
+              onDirectionChange={setDirection}
+            />
+            <ToolbarDivider />
+            <CollectionViewToggle value={view} onChange={setView} />
+            <ToolbarDivider />
+            <IconButton
+              label={detailsShown ? "Hide details" : "Show details"}
+              aria-pressed={detailsShown}
+              onClick={() => setDetailsShown(!detailsShown)}
+            >
+              <Info />
+            </IconButton>
+            {room ? (
+              <>
+                <ToolbarDivider />
+                <Button variant="primary" disabled={making} onClick={() => void newDocument(room)}>
+                  {`New ${roomKinds[room].noun}`}
+                </Button>
+              </>
+            ) : null}
+          </FramedBar>
+          {touch ? <FramedBar size="tools" start={search} /> : null}
+        </>
       }
     >
       <div className="relative flex min-h-0 flex-1 flex-col">

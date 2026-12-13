@@ -176,7 +176,27 @@ async fn auth_http_start(request: tauri::ipc::Request<'_>) -> Result<ResponseHea
                 headers: Vec::new(),
             });
         }
-        let response = send(&outgoing, Some(&slot.cancel)).await?;
+        let mut response = send(&outgoing, Some(&slot.cancel)).await?;
+        if is_login && response.status() == reqwest::StatusCode::CONFLICT {
+            let status = response.status().as_u16();
+            let resp_url = response.url().to_string();
+            let resp_headers = renderer_headers(response.headers());
+            let body = read_limited(response).await;
+            let is_device_mismatch = serde_json::from_slice::<Value>(&body)
+                .ok()
+                .and_then(|v| v.get("code")?.as_str().map(|s| s == "device_mismatch"))
+                .unwrap_or(false);
+            if is_device_mismatch && device::rotate_id().is_some() {
+                response = send(&outgoing, Some(&slot.cancel)).await?;
+            } else {
+                *slot.response.lock().await = Some(Answer::Local(Some(body)));
+                return Ok(ResponseHead {
+                    status,
+                    url: resp_url,
+                    headers: resp_headers,
+                });
+            }
+        }
         capture(&origin, response.headers());
         let head = ResponseHead {
             status: response.status().as_u16(),
@@ -572,7 +592,7 @@ async fn browser_recovery_forget(
 async fn auth_room_ticket(api_base: String, fresh: Option<bool>) -> Result<String, String> {
     let _ = fresh;
     let base = api_base.trim().trim_end_matches('/');
-    let endpoint = url::Url::parse(&format!("{base}/v1/rooms/tickets"))
+    let endpoint = url::Url::parse(&format!("{base}/rooms/tickets"))
         .map_err(|_| "The Misty server address is not valid")?;
     let origin = SessionStore::origin_key(endpoint.as_str());
     let outgoing = Outgoing {
@@ -596,7 +616,7 @@ async fn auth_room_ticket(api_base: String, fresh: Option<bool>) -> Result<Strin
         .json()
         .await
         .map_err(|_| "Invalid room ticket response".to_owned())?;
-    body.get("token")
+    body.get("ticket")
         .and_then(|v| v.as_str())
         .filter(|s| !s.is_empty())
         .map(str::to_owned)

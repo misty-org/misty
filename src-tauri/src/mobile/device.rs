@@ -40,6 +40,14 @@ pub fn id() -> Option<String> {
     held.clone()
 }
 
+pub fn rotate_id() -> Option<String> {
+    let mut held = ID.lock().ok()?;
+    let id = fresh();
+    secrets::write(ACCOUNT, &id).ok()?;
+    *held = Some(id.clone());
+    Some(id)
+}
+
 pub fn name() -> String {
     NAME.get()
         .cloned()

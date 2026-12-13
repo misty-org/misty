@@ -42,7 +42,7 @@ export function useSearchPlaces(
     if (spaceId)
       places.push({
         id: "home",
-        label: "Home",
+        label: "Core",
         icon: spaceIcons.home,
         open: () => go(spaceHomePath(spaceId)),
       });

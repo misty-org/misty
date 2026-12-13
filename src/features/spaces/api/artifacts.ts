@@ -1,5 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { readDeviceHeaders } from "@/api/client/device_headers";
+import { isMobileApp } from "@/shared/platform/mobile";
+import { phoneArtifactCommand } from "./phone_artifacts";
 import { spaceRequest, SpaceRequestError } from "./api";
 import type { SpaceRequestInit } from "./space_request_types";
 import type {
@@ -40,6 +42,10 @@ type InvokeArgs = Parameters<typeof invoke>[1];
 type InvokeOptions = Parameters<typeof invoke>[2];
 
 async function native<T>(command: string, args?: InvokeArgs, options?: InvokeOptions): Promise<T> {
+  if (isMobileApp()) {
+    const headers = options?.headers as Record<string, string> | undefined;
+    return (await phoneArtifactCommand(request, command, args, headers)) as T;
+  }
   try {
     return await (options ? invoke<T>(command, args, options) : invoke<T>(command, args));
   } catch (cause) {

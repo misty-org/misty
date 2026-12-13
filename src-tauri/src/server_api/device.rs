@@ -47,6 +47,10 @@ pub(crate) fn device_id(store: &storage::store::Store) -> Result<String, String>
     {
         return Ok(id);
     }
+    rotate_device_id(store)
+}
+
+pub(crate) fn rotate_device_id(store: &storage::store::Store) -> Result<String, String> {
     let id = format!("dev_{}", uuid::Uuid::new_v4().hyphenated());
     write(store, DEVICE_SCOPE, &serde_json::Value::String(id.clone()))?;
     Ok(id)

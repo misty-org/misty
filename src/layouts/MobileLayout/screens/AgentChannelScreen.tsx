@@ -13,6 +13,7 @@ import {
   Text,
   notify,
   Separator,
+  SafeArea,
 } from "@misty/ui";
 import {
   computerDevicesOf,
@@ -103,7 +104,7 @@ export function AgentChannelScreen({ conversation }: { conversation: SpaceConver
         : `${activeHost.name || "Computer"} is asleep`;
 
   return (
-    <div className="flex h-full min-h-0 flex-col overflow-hidden">
+    <SafeArea className="flex h-full min-h-0 flex-col overflow-hidden">
       <div className="flex shrink-0 items-center justify-between gap-2 px-3 py-1.5">
         <div className="flex min-w-0 items-center gap-1.5">
           <Laptop className="shrink-0" />
@@ -158,6 +159,6 @@ export function AgentChannelScreen({ conversation }: { conversation: SpaceConver
           />
         </BottomSheetBody>
       </BottomSheet>
-    </div>
+    </SafeArea>
   );
 }

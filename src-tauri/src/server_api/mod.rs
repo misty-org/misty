@@ -16,7 +16,7 @@ struct Active {
 }
 
 static ACTIVE: Mutex<Option<Active>> = Mutex::new(None);
-static DEVICE: OnceLock<(String, String)> = OnceLock::new();
+static DEVICE: Mutex<Option<(String, String)>> = Mutex::new(None);
 static APP: OnceLock<AppHandle> = OnceLock::new();
 
 pub(crate) fn init(app: &AppHandle) {
@@ -26,7 +26,9 @@ pub(crate) fn init(app: &AppHandle) {
         .environment
         .store();
     if let Ok(id) = device::device_id(&store) {
-        let _ = DEVICE.set((id, device::computer_name()));
+        if let Ok(mut guard) = DEVICE.lock() {
+            *guard = Some((id, device::computer_name()));
+        }
     }
 }
 
@@ -49,7 +51,17 @@ pub(crate) fn data_dir() -> Option<std::path::PathBuf> {
 }
 
 pub(crate) fn device() -> Option<(String, String)> {
-    DEVICE.get().cloned()
+    DEVICE.lock().ok()?.clone()
+}
+
+pub(crate) fn rotate_device_id() -> Option<(String, String)> {
+    let store = store()?;
+    let id = device::rotate_device_id(&store).ok()?;
+    let entry = (id, device::computer_name());
+    if let Ok(mut guard) = DEVICE.lock() {
+        *guard = Some(entry.clone());
+    }
+    Some(entry)
 }
 
 #[derive(serde::Serialize)]

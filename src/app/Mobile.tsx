@@ -1,4 +1,5 @@
 import "@/setup/feature_seams_shared";
+import "@/setup/feature_seams_mobile";
 import "@/styles/styles.css";
 import "@/styles/app.css";
 import ReactDOM from "react-dom/client";

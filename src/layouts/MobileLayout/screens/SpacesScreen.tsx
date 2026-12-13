@@ -1,5 +1,13 @@
 import { useEffect } from "react";
-import { ErrorState, LargeTitleHeader, PaneLoading, Separator, StackPage } from "@misty/ui";
+import {
+  ErrorState,
+  LargeTitleHeader,
+  PaneFrame,
+  PaneLoading,
+  SafeArea,
+  StackPage,
+  Surface,
+} from "@misty/ui";
 import { NoSpaces, useSpacesStore } from "@/features/spaces";
 import { SpaceInvitations } from "@/layouts/DesktopLayout/SpaceInvitations";
 import { SpaceRailNav } from "@/layouts/DesktopLayout/SpaceRailNav";
@@ -56,17 +64,30 @@ export function SpacesScreen() {
   }
 
   return (
-    <div className="flex h-full min-h-0 w-full overflow-hidden">
-      <div className="flex h-full shrink-0">
-        <SpaceRailNav side="left" />
-      </div>
-      <Separator orientation="vertical" />
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
-        <SpaceInvitations />
-        <div className="min-h-0 flex-1 overflow-hidden">
-          {activeSpace ? <SpaceScreen spaceId={activeSpace.id} /> : null}
+    <Surface tone="chrome" className="h-full w-full">
+      <SafeArea className="flex h-full min-h-0 w-full overflow-hidden">
+        <div className="flex h-full shrink-0">
+          <SpaceRailNav side="left" />
         </div>
-      </div>
-    </div>
+        <PaneFrame
+          className={[
+            "h-full min-w-0 flex-1",
+            "[--pane-edge:var(--color-charcoal-border)] [--pane-seam-color:transparent]",
+            "[--pane-seam-top:calc(var(--spacing)*1.5)] [--pane-seam-bottom:0px]",
+            "[--pane-seam-left:var(--hairline)] [--pane-seam-right:0px]",
+            "[--pane-corner-top-left:calc(var(--pane-radius,0.75rem)+var(--hairline))]",
+            "[--pane-corner-bottom-left:0px]",
+            "[--pane-corner-top-right:0px] [--pane-corner-bottom-right:0px]",
+          ].join(" ")}
+        >
+          <div className="flex h-full min-h-0 flex-col overflow-hidden">
+            <SpaceInvitations />
+            <div className="min-h-0 flex-1 overflow-hidden">
+              {activeSpace ? <SpaceScreen spaceId={activeSpace.id} /> : null}
+            </div>
+          </div>
+        </PaneFrame>
+      </SafeArea>
+    </Surface>
   );
 }

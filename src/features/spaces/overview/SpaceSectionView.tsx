@@ -68,8 +68,8 @@ export async function preloadSpaceSection(section: string) {
 const sectionTabTitles: Record<string, string> = {
   tasks: "Projects",
   artifacts: "Library",
-  core: "Home",
-  orchestrator: "Home",
+  core: "Core",
+  orchestrator: "Core",
 };
 
 export function SpaceSectionView(props: {

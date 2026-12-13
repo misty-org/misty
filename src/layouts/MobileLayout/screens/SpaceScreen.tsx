@@ -132,7 +132,7 @@ function SpacePage({ space }: { space: Space }) {
             }
           >
             <spaceIcons.home aria-hidden="true" />
-            <NavRowLabel className="min-w-0 flex-1">Home</NavRowLabel>
+            <NavRowLabel className="min-w-0 flex-1">Core</NavRowLabel>
           </NavRow>
           <NavRow
             tone="page"

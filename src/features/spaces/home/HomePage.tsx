@@ -27,7 +27,7 @@ export function HomePage({ spaceId }: { spaceId: string }) {
       setConversations(convRes.conversations ?? []);
       setMemories(memRes.memories ?? []);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not load Home");
+      setError(err instanceof Error ? err.message : "Could not load Core");
     } finally {
       setLoading(false);
     }
@@ -90,13 +90,13 @@ export function HomePage({ spaceId }: { spaceId: string }) {
   }, [spaceId, refreshCore, refreshMemories, refreshConversations]);
 
   if (loading && !core) {
-    return <PaneLoading label="Loading Home" />;
+    return <PaneLoading label="Loading Core" />;
   }
 
   if (error || !core) {
     return (
       <ErrorState
-        title="Home could not be loaded"
+        title="Core could not be loaded"
         line={error ?? undefined}
         action={{ label: "Try again", onClick: () => void loadAll() }}
       />
@@ -112,7 +112,7 @@ export function HomePage({ spaceId }: { spaceId: string }) {
             <div className="flex min-w-0 items-center gap-1.5">
               <MobileBackSlot />
               <Text size="title" tone="bright" as="h1" className="min-w-0">
-                <OverflowFadeText>Home</OverflowFadeText>
+                <OverflowFadeText>Core</OverflowFadeText>
               </Text>
             </div>
           }

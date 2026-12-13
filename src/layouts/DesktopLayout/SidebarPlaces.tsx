@@ -36,7 +36,7 @@ export function SidebarPlaces(props: { onOpen(view: WorkspaceView): void }) {
     <>
       {home ? (
         <SidebarRow
-          label="Home"
+          label="Core"
           icon={<spaceIcons.home aria-hidden="true" />}
           current={route.startsWith(home)}
           onPointerEnter={() => void preloadSpaceSection("core").catch(() => undefined)}

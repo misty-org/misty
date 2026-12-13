@@ -274,6 +274,42 @@ pub async fn auth_http_start(
             };
             client.heard(response.status().as_u16(), response.headers());
         }
+        // If this computer's DPoP key rotated (e.g. after re-signing or a Keychain reset)
+        // while an old session still holds our previous device_id, rotate to a fresh device_id
+        // and retry the login once instead of locking the user out.
+        if login && response.status() == reqwest::StatusCode::CONFLICT {
+            let status = response.status().as_u16();
+            let resp_url = response.url().to_string();
+            let resp_headers = session::renderer_headers(response.headers());
+            let body = tokio::select! {
+                bytes = response.bytes() => bytes.map_err(|_| "Could not read the Misty response")?.to_vec(),
+                _ = slot.cancel.notified() => return Err("Request aborted".to_string()),
+            };
+            let is_device_mismatch = serde_json::from_slice::<serde_json::Value>(&body)
+                .ok()
+                .and_then(|v| v.get("code")?.as_str().map(|s| s == "device_mismatch"))
+                .unwrap_or(false);
+            if is_device_mismatch && crate::server_api::rotate_device_id().is_some() {
+                response = tokio::select! {
+                    response = prepared(&client, &outgoing)?.send() => response.map_err(|_| "Could not reach the Misty server")?,
+                    _ = slot.cancel.notified() => return Err("Request aborted".to_string()),
+                };
+                if client.heard(response.status().as_u16(), response.headers()) {
+                    response = tokio::select! {
+                        response = prepared(&client, &outgoing)?.send() => response.map_err(|_| "Could not reach the Misty server")?,
+                        _ = slot.cancel.notified() => return Err("Request aborted".to_string()),
+                    };
+                    client.heard(response.status().as_u16(), response.headers());
+                }
+            } else {
+                *slot.response.lock().await = Some(Answer::Local(Some(body)));
+                return Ok(ResponseHead {
+                    status,
+                    url: resp_url,
+                    headers: resp_headers,
+                });
+            }
+        }
         match client.capture(&url, response.headers())? {
             Captured::Signed if login && response.status().is_success() => {
                 crate::browser::profiles::change_account(Some(&app), || {

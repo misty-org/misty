@@ -1,5 +1,14 @@
 import type { ComponentType, ReactNode } from "react";
-import { BackButton, FramedBar, OverflowFadeText, Text, useStack, useTouch } from "@misty/ui";
+import {
+  BackButton,
+  FramedBar,
+  OverflowFadeText,
+  SafeArea,
+  Text,
+  useHideTabBar,
+  useStack,
+  useTouch,
+} from "@misty/ui";
 
 export interface MobileAttachmentOptions<P> {
   /**
@@ -39,11 +48,13 @@ function MobileAttached<P extends object>({
 }) {
   const touch = useTouch();
   const stack = useStack();
+  useHideTabBar(touch);
   if (!touch) return <DesktopComponent {...props} />;
   const title = typeof options.title === "function" ? options.title(props) : options.title;
   const showChrome = !options.ownsMobileChrome && Boolean(title || stack?.canGoBack);
+  const Frame = showChrome ? SafeArea : "div";
   return (
-    <div
+    <Frame
       data-mobile-attached=""
       className={`flex h-full min-h-0 w-full flex-col overflow-hidden ${options.className ?? ""}`}
     >
@@ -61,10 +72,10 @@ function MobileAttached<P extends object>({
           }
         />
       ) : null}
-      <div className="min-h-0 flex-1 overflow-hidden">
+      <div className="min-h-0 flex-1 overflow-hidden pb-(--inset-bottom)">
         <DesktopComponent {...props} />
       </div>
-    </div>
+    </Frame>
   );
 }
 
@@ -100,7 +111,10 @@ export function MobilePageWrapper({
 }) {
   const stack = useStack();
   return (
-    <div data-mobile-attached="" className="flex h-full min-h-0 w-full flex-col overflow-hidden">
+    <SafeArea
+      data-mobile-attached=""
+      className="flex h-full min-h-0 w-full flex-col overflow-hidden"
+    >
       <FramedBar
         start={
           <div className="flex min-w-0 items-center gap-1.5">
@@ -114,6 +128,6 @@ export function MobilePageWrapper({
         {end}
       </FramedBar>
       <div className="min-h-0 flex-1 overflow-y-auto">{children}</div>
-    </div>
+    </SafeArea>
   );
 }
