@@ -5,7 +5,8 @@ describe("renamed sections", () => {
   it.each([
     ["/spaces/s1/agents", "/spaces/s1/home"],
     ["/spaces/s1/explore", "/spaces/s1/home"],
-    ["/spaces/s1/orchestrator", "/spaces/s1/core"],
+    ["/spaces/s1/core", "/spaces/s1/hub"],
+    ["/spaces/s1/orchestrator", "/spaces/s1/hub"],
   ])("%s opens %s", (old, current) => {
     expect(renamedSectionPath(old)).toBe(current);
   });

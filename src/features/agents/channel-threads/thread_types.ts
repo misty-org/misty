@@ -32,7 +32,7 @@ export interface AgentThreadMessageRow {
   thread_id: string;
   sender_user_id: string;
   runner_user_id: string | null;
-  kind: "person" | "agent" | "move";
+  kind: "person" | "agent" | "move" | "report";
   reply_to: string | null;
   body: unknown;
   client_nonce?: string;
@@ -90,6 +90,7 @@ export interface CoreTaskRef {
   taskId: string;
   coreSpaceId: string;
   requestedBy: string;
+  requestedByUserId?: string;
 }
 
 export interface PersonBody {

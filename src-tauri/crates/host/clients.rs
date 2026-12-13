@@ -6,6 +6,8 @@ use protocol::{HostError, HostEvent, HostFrame, Reply};
 use crate::outbox::Outbox;
 use crate::peer::PeerClass;
 
+pub(crate) type EventSink = Arc<dyn Fn(HostEvent) + Send + Sync>;
+
 pub(crate) struct Client {
     pub outbox: Outbox,
     pub class: PeerClass,
@@ -14,6 +16,8 @@ pub(crate) struct Client {
 #[derive(Default)]
 pub(crate) struct Clients {
     map: Mutex<HashMap<u64, Arc<Client>>>,
+    sinks: Mutex<HashMap<u64, EventSink>>,
+    broadcast_sinks: Mutex<HashMap<u64, EventSink>>,
 }
 
 fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
@@ -55,21 +59,44 @@ impl Clients {
         lock(&self.map).get(&id).cloned()
     }
 
+    pub(crate) fn insert_sink(&self, id: u64, sink: EventSink) {
+        lock(&self.sinks).insert(id, sink);
+    }
+
+    pub(crate) fn remove_sink(&self, id: u64) {
+        lock(&self.sinks).remove(&id);
+    }
+
+    pub(crate) fn insert_broadcast_sink(&self, id: u64, sink: EventSink) {
+        lock(&self.broadcast_sinks).insert(id, sink);
+    }
+
+    pub(crate) fn remove_broadcast_sink(&self, id: u64) {
+        lock(&self.broadcast_sinks).remove(&id);
+    }
+
     pub(crate) fn send(&self, id: u64, event: HostEvent) -> bool {
-        let Some(client) = self.get(id) else {
-            return false;
-        };
-        if is_live(&event) {
-            client.outbox.event(event)
-        } else {
+        if let Some(client) = self.get(id) {
+            if is_live(&event) {
+                return client.outbox.event(event);
+            }
             client.outbox.reply(&HostFrame::Event(event));
-            true
+            return true;
         }
+        if let Some(sink) = lock(&self.sinks).get(&id).cloned() {
+            sink(event);
+            return true;
+        }
+        false
     }
 
     pub(crate) fn send_always(&self, id: u64, event: HostEvent) {
         if let Some(client) = self.get(id) {
             client.outbox.reply(&HostFrame::Event(event));
+            return;
+        }
+        if let Some(sink) = lock(&self.sinks).get(&id).cloned() {
+            sink(event);
         }
     }
 
@@ -96,6 +123,10 @@ impl Clients {
             } else {
                 client.outbox.reply(&HostFrame::Event(event.clone()));
             }
+        }
+        let sinks: Vec<EventSink> = lock(&self.broadcast_sinks).values().cloned().collect();
+        for sink in sinks {
+            sink(event.clone());
         }
     }
 }

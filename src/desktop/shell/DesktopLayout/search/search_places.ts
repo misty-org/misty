@@ -1,8 +1,9 @@
 import { useMemo } from "react";
+import { Waypoints } from "lucide-react";
 import type { WorkspaceView } from "@/features/app-windows";
 import {
   spaceArtifactsPath,
-  spaceHomePath,
+  spaceHubPath,
   spaceTasksPath,
   useWindowSpace,
 } from "@/features/spaces";
@@ -41,10 +42,10 @@ export function useSearchPlaces(
     ];
     if (spaceId)
       places.push({
-        id: "home",
-        label: "Core",
-        icon: spaceIcons.home,
-        open: () => go(spaceHomePath(spaceId)),
+        id: "hub",
+        label: "Hub",
+        icon: Waypoints,
+        open: () => go(spaceHubPath(spaceId)),
       });
     if (spaceId)
       places.push({

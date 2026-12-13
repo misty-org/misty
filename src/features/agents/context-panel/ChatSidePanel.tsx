@@ -1,4 +1,4 @@
-import { Maximize2, Minimize2, Plus, Wrench } from "lucide-react";
+import { Maximize2, Minimize2, PanelRightClose, Plus } from "lucide-react";
 import { useState } from "react";
 import {
   DropdownMenu,
@@ -9,7 +9,7 @@ import {
   TabStrip,
   ToolLines,
   ToolSuspense,
-  ToolkitSurfaceLauncher,
+  Toolkit,
   lazyTool,
 } from "@misty/ui";
 import type { AgentProfile } from "@/shared/schemas";
@@ -172,7 +172,6 @@ export function ChatSidePanelHeader(props: { conversationId: string }) {
   return (
     <TabStrip
       label="Panes"
-      compact
       bordered={false}
       tabs={tabs}
       active={activeTabId}
@@ -209,15 +208,17 @@ export function ChatSidePanelHeader(props: { conversationId: string }) {
       after={<PaneMenu conversationId={props.conversationId} terminalChat={terminalChat} />}
       end={
         <>
-          <IconButton
-            label={widened ? "Restore width" : "Widen"}
-            aria-pressed={widened}
-            onClick={() => panel.toggleWidened()}
-          >
-            {widened ? <Minimize2 /> : <Maximize2 />}
-          </IconButton>
-          <IconButton label="Hide tools" aria-pressed={true} onClick={() => panel.togglePanel()}>
-            <Wrench />
+          {tabs.length ? (
+            <IconButton
+              label={widened ? "Restore width" : "Widen"}
+              aria-pressed={widened}
+              onClick={() => panel.toggleWidened()}
+            >
+              {widened ? <Minimize2 /> : <Maximize2 />}
+            </IconButton>
+          ) : null}
+          <IconButton label="Hide the side panel" onClick={() => panel.hide()}>
+            <PanelRightClose />
           </IconButton>
         </>
       }
@@ -242,8 +243,7 @@ export function ChatSidePanel(props: { conversationId: string; agent: AgentProfi
           agent={props.agent}
         />
       ) : (
-        <ToolkitSurfaceLauncher
-          title="Open a surface"
+        <Toolkit
           tools={paneOrder.map((pane) => ({
             id: pane,
             label: chatToolInfo[pane].name,

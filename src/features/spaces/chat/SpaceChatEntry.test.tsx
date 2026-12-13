@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, expect, it, vi } from "vitest";
@@ -12,7 +12,6 @@ vi.mock("./SpaceChat", () => ({
   SpaceChat: (props: {
     actions?: { id: string; label: string; onSelect?: () => void }[];
     search?: ReactNode;
-    searchedText?: string;
   }) => (
     <div>
       {props.actions?.map((action) => (
@@ -21,7 +20,6 @@ vi.mock("./SpaceChat", () => ({
         </button>
       ))}
       {props.search}
-      <output data-testid="searched">{props.searchedText}</output>
     </div>
   ),
 }));
@@ -48,14 +46,4 @@ it("puts the chat's controls in its own bar: Notifications, Pinned, Members and 
   expect(screen.getByRole("button", { name: "Pinned" })).toBeTruthy();
   expect(screen.getByRole("button", { name: "Members" })).toBeTruthy();
   expect(screen.getByRole("button", { name: "Search messages" })).toBeTruthy();
-});
-
-it("searches the chat's messages when Enter is pressed in the search box", () => {
-  mount();
-  fireEvent.click(screen.getByRole("button", { name: "Search messages" }));
-  const search = screen.getByRole("searchbox", { name: "Search messages" });
-  fireEvent.change(search, { target: { value: "launch plan" } });
-  expect(screen.getByTestId("searched").textContent).toBe("");
-  fireEvent.keyDown(search, { key: "Enter" });
-  expect(screen.getByTestId("searched").textContent).toBe("launch plan");
 });

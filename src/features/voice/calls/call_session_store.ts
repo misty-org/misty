@@ -11,11 +11,24 @@ export interface CallWhere {
   live: boolean;
   canShow: boolean;
   voiceSpaceId?: string;
+  voiceChannelId?: string;
   open(): void;
   isHome(at: { pathname: string; search: string }): boolean;
 }
 
+export interface CallOrchestrator {
+  name: string;
+  joined: boolean;
+  speaking: boolean;
+  status: string;
+  talking: boolean;
+  join(): void;
+  leave(): void;
+  talk(): void;
+}
+
 interface CallSessionState {
+  orchestrator: CallOrchestrator | null;
   where: CallWhere | null;
   controls: CallControls | null;
   nameOf: (userId: string) => string;
@@ -35,6 +48,7 @@ interface CallSessionState {
 }
 
 export const useCallSession = create<CallSessionState>((set) => ({
+  orchestrator: null,
   where: null,
   controls: null,
   nameOf: (userId) => userId,
@@ -49,6 +63,7 @@ export const useCallSession = create<CallSessionState>((set) => ({
   publish: (session) => set(session),
   clear: () =>
     set({
+      orchestrator: null,
       where: null,
       controls: null,
       fullscreen: false,

@@ -1,5 +1,5 @@
-import { runSearch } from "@/features/agents/channel-threads/channel_view";
+import { useChatFindStore } from "@/features/chat-find";
 
 export function requestChatFind(channelId: string, query: string) {
-  runSearch(channelId, query.trim());
+  useChatFindStore.getState().open(channelId, query.trim());
 }

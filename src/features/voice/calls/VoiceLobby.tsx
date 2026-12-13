@@ -1,0 +1,185 @@
+import { useEffect, useRef, useState } from "react";
+import { Mic, MicOff, Video, VideoOff } from "lucide-react";
+import {
+  Avatar,
+  AvatarFallback,
+  AvatarImage,
+  Button,
+  CallControl,
+  CallLobby,
+  CallTile,
+  LobbyFaces,
+  useTouch,
+} from "@misty/ui";
+import { useMemberPicture, useSpacesStore, useVoicePresence } from "@/features/spaces";
+import { useSignedInUserId } from "@/shared/lib/signed_in_account";
+import { personInitials } from "@/shared/lib/person_initials";
+import { personTone } from "@/shared/lib/person_tone";
+import { MicrophoneMenu, useCallAudio } from "./CallAudioControls";
+import { DeviceChoices } from "./DeviceChoices";
+import { OwnCallFace, useOwnCallName } from "./OwnCallFace";
+import { useSavedCamera } from "./call_devices";
+
+const nobody: string[] = [];
+
+function whoIsHere(names: string[]): string {
+  const [first, second, third] = names;
+  if (names.length === 0) return "No one’s here yet";
+  if (names.length === 1) return `${first} is here`;
+  if (names.length === 2) return `${first} and ${second} are here`;
+  if (names.length === 3) return `${first}, ${second} and ${third} are here`;
+  return `${first}, ${second} and ${names.length - 2} others are here`;
+}
+
+function LobbyAvatar({
+  userId,
+  name,
+  version,
+  size,
+}: {
+  userId: string;
+  name: string;
+  version: number;
+  size: "lg" | "xl";
+}) {
+  const picture = useMemberPicture(userId, version);
+  return (
+    <Avatar size={size} tone={personTone(userId)}>
+      {picture ? <AvatarImage src={picture} alt="" /> : null}
+      <AvatarFallback>{personInitials(name)}</AvatarFallback>
+    </Avatar>
+  );
+}
+
+function CameraPreview({ deviceId }: { deviceId: string }) {
+  const ref = useRef<HTMLVideoElement>(null);
+  useEffect(() => {
+    const video = ref.current;
+    let active = true;
+    let stream: MediaStream | null = null;
+    if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) return;
+    void navigator.mediaDevices
+      .getUserMedia({ video: deviceId ? { deviceId: { ideal: deviceId } } : true, audio: false })
+      .then((next) => {
+        if (!active) {
+          next.getTracks().forEach((track) => track.stop());
+          return;
+        }
+        stream = next;
+        if (video) video.srcObject = next;
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+      if (video) video.srcObject = null;
+      stream?.getTracks().forEach((track) => track.stop());
+    };
+  }, [deviceId]);
+  return <video ref={ref} autoPlay playsInline muted aria-hidden="true" />;
+}
+
+export function VoiceLobby({
+  spaceId,
+  channelId,
+  title,
+  joining = false,
+  onJoin,
+}: {
+  spaceId: string;
+  channelId: string;
+  title?: string;
+  joining?: boolean;
+  onJoin: (start: { video: boolean; muted: boolean }) => void;
+}) {
+  const touch = useTouch();
+  const userId = useSignedInUserId();
+  const ownName = useOwnCallName();
+  const members = useSpacesStore((state) => state.membersBySpace[spaceId]);
+  const presentIds = useVoicePresence((state) => state.bySpace[spaceId]?.[channelId] ?? nobody);
+  const audio = useCallAudio();
+  const [cameraOn, setCameraOn] = useState(false);
+  const cameraDevice = useSavedCamera((state) => state.value);
+  const size = cameraOn ? "lg" : "xl";
+
+  const others = presentIds
+    .filter((id) => id !== userId)
+    .map((id) => {
+      const member = members?.find((m) => m.user_id === id);
+      return { id, name: member?.name ?? "Someone", version: member?.avatar_version ?? 0 };
+    });
+
+  return (
+    <CallLobby
+      title={title}
+      line={whoIsHere(others.map((person) => person.name))}
+      faces={
+        others.length > 0 ? (
+          <LobbyFaces
+            size={size}
+            people={others.map((person) => ({
+              id: person.id,
+              name: person.name,
+              face: (
+                <LobbyAvatar
+                  userId={person.id}
+                  name={person.name}
+                  version={person.version}
+                  size={size}
+                />
+              ),
+            }))}
+          />
+        ) : !touch && !cameraOn && userId ? (
+          <OwnCallFace id={userId} />
+        ) : undefined
+      }
+      preview={
+        cameraOn ? (
+          <CallTile
+            name={ownName || "You"}
+            muted={!audio.micOn}
+            mirror
+            picture={<CameraPreview deviceId={cameraDevice} />}
+          />
+        ) : undefined
+      }
+      controls={
+        <>
+          <CallControl
+            label={audio.micOn ? "Mute" : "Unmute"}
+            off={!audio.micOn}
+            onClick={audio.toggleMic}
+            menuLabel="Microphone settings"
+            menu={<MicrophoneMenu audio={audio} />}
+          >
+            {audio.micOn ? <Mic /> : <MicOff />}
+          </CallControl>
+          <CallControl
+            label={cameraOn ? "Turn camera off" : "Turn camera on"}
+            off={!cameraOn}
+            onClick={() => setCameraOn((on) => !on)}
+            menuLabel="Cameras"
+            menu={
+              <DeviceChoices
+                kind="videoinput"
+                value={cameraDevice}
+                onPick={(deviceId) => useSavedCamera.getState().set(deviceId)}
+              />
+            }
+          >
+            {cameraOn ? <Video /> : <VideoOff />}
+          </CallControl>
+        </>
+      }
+      action={
+        <Button
+          variant="primary"
+          disabled={!userId || joining}
+          onClick={() => onJoin({ video: cameraOn, muted: !audio.micOn })}
+        >
+          Join
+        </Button>
+      }
+    />
+  );
+}

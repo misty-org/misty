@@ -165,6 +165,7 @@ async function openAgentTab(scopeId: string, host?: HTMLElement | null): Promise
   tab.lastUsed = Date.now();
   setBrowserRuntimeKeepLive(id, true);
   updateBrowserTab(scopeId, { viewId: id });
+  followAgentPages(noteAgentPage);
   return true;
 }
 

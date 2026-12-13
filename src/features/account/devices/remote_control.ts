@@ -22,27 +22,136 @@ export interface HostStatusResult {
   waiting: number;
   terminals: number;
   engines: number;
+  folders?: string[];
+}
+
+export interface HostRunInfo {
+  run_id: string;
+  state: string;
+  engine?: string | null;
+  agent?: string | null;
+  thread?: { space: string; channel: string; thread: string } | null;
+  request?: string | null;
+  started_at_ms: number;
+}
+
+export interface HostEngineSession {
+  session: string;
+  run_id: string;
+  engine: string;
+  folder?: string | null;
+  open_turn?: string | null;
+  waiting: string[];
+  request?: string | null;
+}
+
+export interface HostRunsResult {
+  runs: HostRunInfo[];
+  engines: HostEngineSession[];
+}
+
+export interface HostTerminalInfo {
+  id: string;
+  title?: string | null;
+  folder?: string;
+  seq: number;
+  created?: boolean;
+  running?: boolean;
+}
+
+export interface HostFolderEntry {
+  name: string;
+  kind: "dir" | "file" | "link" | "other";
+}
+
+export interface HostFolderListResult {
+  entries: HostFolderEntry[];
+}
+
+export interface HostFolderReadResult {
+  text: string;
+  truncated: boolean;
+}
+
+export interface HostChangesResult {
+  git: {
+    repo_name: string;
+    branch?: string | null;
+    ahead?: number | null;
+    behind?: number | null;
+  } | null;
+  files: { status: string; path: string }[];
+  diff: string;
+  truncated: boolean;
+}
+
+export interface HostSubscribeInitial {
+  status: HostStatusResult;
+  runs: HostRunsResult;
+  terminals: HostTerminalInfo[];
+}
+
+export type HostStreamEvent =
+  | { event: "runs.changed"; running: number; waiting: number; runs: HostRunsResult }
+  | {
+      event: "terminal.state";
+      id: string;
+      agent?: string | null;
+      state: string;
+      title?: string | null;
+      cwd?: string | null;
+    }
+  | { event: "terminal.closed"; id: string; code?: number | null }
+  | { event: "run.interrupted"; run_id: string };
+
+export type TerminalStreamEvent =
+  | { event: "snapshot"; id: string; terminal_seq: number; data: string }
+  | { event: "output"; id: string; terminal_seq: number; data: string }
+  | {
+      event: "state";
+      id: string;
+      agent?: string | null;
+      state: string;
+      title?: string | null;
+      cwd?: string | null;
+    }
+  | { event: "closed"; id: string; code?: number | null };
+
+export interface HostStreamHandle<TInitial> {
+  initial: TInitial;
+  streamId: string;
+  close: () => void;
 }
 
 interface RemoteDevicesState {
   devices: AccountDeviceRow[];
+  activeHostId: string;
   loaded: boolean;
   error: string;
   load: () => Promise<AccountDeviceRow[]>;
   makeMain: (id: string) => Promise<void>;
+  setActiveHost: (id: string) => void;
   applyPresence: (deviceId: string, online: boolean, remoteControl?: boolean) => void;
   applyMain: (deviceId: string) => void;
   reset: () => void;
 }
 
 interface PendingRequest {
-  resolve: (value: unknown) => void;
+  resolve: (value: { result: unknown; streamId?: string }) => void;
   reject: (error: Error) => void;
   timer: ReturnType<typeof setTimeout>;
 }
 
+interface StreamSubscription {
+  nextSeq: number;
+  buffered: Map<number, unknown>;
+  onData: (data: unknown) => void;
+  onClose?: (reason: string) => void;
+}
+
 const REQUEST_TIMEOUT_MS = 30_000;
 const pending = new Map<string, PendingRequest>();
+const streams = new Map<string, StreamSubscription>();
 let installed = false;
 let loading: Promise<AccountDeviceRow[]> | null = null;
 
@@ -77,8 +186,21 @@ export function mainComputerOf(devices: AccountDeviceRow[]): AccountDeviceRow | 
   return computers.find((device) => device.is_main) ?? computers[0];
 }
 
+export function activeHostOf(
+  devices: AccountDeviceRow[],
+  activeHostId?: string,
+): AccountDeviceRow | undefined {
+  const computers = computerDevicesOf(devices);
+  if (activeHostId) {
+    const picked = computers.find((device) => device.id === activeHostId);
+    if (picked) return picked;
+  }
+  return mainComputerOf(devices);
+}
+
 export const useRemoteDevicesStore = create<RemoteDevicesState>((set, get) => ({
   devices: [],
+  activeHostId: "",
   loaded: false,
   error: "",
   load: () =>
@@ -108,6 +230,7 @@ export const useRemoteDevicesStore = create<RemoteDevicesState>((set, get) => ({
       ),
     }));
   },
+  setActiveHost: (id) => set({ activeHostId: id }),
   applyPresence: (deviceId, online, remoteControl) => {
     set((state) => ({
       devices: sortDevices(
@@ -130,8 +253,26 @@ export const useRemoteDevicesStore = create<RemoteDevicesState>((set, get) => ({
       ),
     }));
   },
-  reset: () => set({ devices: [], loaded: false, error: "" }),
+  reset: () => set({ devices: [], activeHostId: "", loaded: false, error: "" }),
 }));
+
+export const useHostsStore = useRemoteDevicesStore;
+
+function deliverOrdered(sub: StreamSubscription, seq: number, data: unknown) {
+  if (seq < sub.nextSeq) return;
+  if (seq === sub.nextSeq) {
+    sub.onData(data);
+    sub.nextSeq += 1;
+    while (sub.buffered.has(sub.nextSeq)) {
+      const next = sub.buffered.get(sub.nextSeq);
+      sub.buffered.delete(sub.nextSeq);
+      sub.onData(next);
+      sub.nextSeq += 1;
+    }
+    return;
+  }
+  sub.buffered.set(seq, data);
+}
 
 export function installRemoteControlRealtime(): void {
   if (installed) return;
@@ -155,7 +296,8 @@ export function installRemoteControlRealtime(): void {
     pending.delete(requestId);
     clearTimeout(waiting.timer);
     if (message.ok === true) {
-      waiting.resolve(message.result);
+      const streamId = typeof message.stream_id === "string" ? message.stream_id : undefined;
+      waiting.resolve({ result: message.result, streamId });
     } else {
       const failure = message.error as { code?: string; message?: string } | undefined;
       waiting.reject(new Error(failure?.message || failure?.code || "Remote request failed."));
@@ -176,13 +318,28 @@ export function installRemoteControlRealtime(): void {
           : "That computer is not reachable right now.";
     waiting.reject(new Error(words));
   });
+  onRealtimeMessage("host.stream", (message) => {
+    const streamId = typeof message.stream_id === "string" ? message.stream_id : "";
+    const sub = streams.get(streamId);
+    if (!sub) return;
+    const seq = typeof message.seq === "number" ? message.seq : sub.nextSeq;
+    deliverOrdered(sub, seq, message.data);
+  });
+  onRealtimeMessage("host.stream_close", (message) => {
+    const streamId = typeof message.stream_id === "string" ? message.stream_id : "";
+    const sub = streams.get(streamId);
+    if (!sub) return;
+    streams.delete(streamId);
+    const reason = typeof message.reason === "string" ? message.reason : "closed";
+    sub.onClose?.(reason);
+  });
 }
 
-export async function sendHostRequest<T = unknown>(
+async function rawHostRequest(
   targetDeviceId: string,
   op: string,
-  args: Record<string, unknown> = {},
-): Promise<T> {
+  args: Record<string, unknown>,
+): Promise<{ result: unknown; streamId?: string }> {
   installRemoteControlRealtime();
   const requestId = randomRequestId();
   const serializedArgs = JSON.stringify(args);
@@ -194,16 +351,12 @@ export async function sendHostRequest<T = unknown>(
     op,
     args: serializedArgs,
   });
-  return new Promise<T>((resolve, reject) => {
+  return new Promise((resolve, reject) => {
     const timer = setTimeout(() => {
       pending.delete(requestId);
       reject(new Error("That computer did not answer in time."));
     }, REQUEST_TIMEOUT_MS);
-    pending.set(requestId, {
-      resolve: (value) => resolve(value as T),
-      reject,
-      timer,
-    });
+    pending.set(requestId, { resolve, reject, timer });
     const sent = sendRealtimeMessage({
       type: "host.request",
       request_id: requestId,
@@ -220,6 +373,41 @@ export async function sendHostRequest<T = unknown>(
   });
 }
 
+export async function sendHostRequest<T = unknown>(
+  targetDeviceId: string,
+  op: string,
+  args: Record<string, unknown> = {},
+): Promise<T> {
+  const { result } = await rawHostRequest(targetDeviceId, op, args);
+  return result as T;
+}
+
+export async function openHostStream<TInitial = unknown, TEvent = unknown>(
+  targetDeviceId: string,
+  op: string,
+  args: Record<string, unknown>,
+  handlers: {
+    onData: (event: TEvent) => void;
+    onClose?: (reason: string) => void;
+  },
+): Promise<HostStreamHandle<TInitial>> {
+  const { result, streamId } = await rawHostRequest(targetDeviceId, op, args);
+  if (!streamId) {
+    throw new Error("The host did not open a stream for this request.");
+  }
+  streams.set(streamId, {
+    nextSeq: 1,
+    buffered: new Map(),
+    onData: (data) => handlers.onData(data as TEvent),
+    onClose: handlers.onClose,
+  });
+  const close = () => {
+    if (!streams.delete(streamId)) return;
+    sendRealtimeMessage({ type: "host.stream_close", stream_id: streamId });
+  };
+  return { initial: result as TInitial, streamId, close };
+}
+
 accountResets.listen(() => {
   loading = null;
   for (const [, waiting] of pending) {
@@ -227,5 +415,9 @@ accountResets.listen(() => {
     waiting.reject(new Error("Signed out."));
   }
   pending.clear();
+  for (const [, sub] of streams) {
+    sub.onClose?.("signed_out");
+  }
+  streams.clear();
   useRemoteDevicesStore.getState().reset();
 });

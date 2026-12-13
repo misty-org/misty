@@ -58,6 +58,7 @@ import {
 import { ThreadQueueRows } from "./ThreadQueueRows";
 import { ChannelDevicePicker } from "./ChannelDevicePicker";
 import { HostedRunNotice } from "./HostedRunNotice";
+import { ChatFind } from "@/features/chat-find";
 import { resolveChannelDevice, useChannelDevicesStore } from "./channel_hosting";
 import type { ThreadPlace } from "./thread_types";
 import { turnEnded } from "./turn_reducer";
@@ -76,6 +77,7 @@ export function AgentThreadConversation({
   canApprove = false,
   onCreateThread,
   composer,
+  findKey,
 }: {
   place: ThreadPlace;
   agent: AgentProfile;
@@ -85,7 +87,9 @@ export function AgentThreadConversation({
   canApprove?: boolean;
   onCreateThread(text: string): void;
   composer?: (working: boolean) => ReactNode;
+  findKey?: string;
 }) {
+  const findRoot = useRef<HTMLElement>(null);
   const entry = useThreadStore((state) => state.threads[place.threadId]);
   const thread = useThreadStore((state) => rowIn(state, place.threadId));
   const members = useSpaceMembers(place.spaceId);
@@ -250,8 +254,7 @@ export function AgentThreadConversation({
       const devicesResult = devicesState.byChannel[placeRef.current.channelId];
       const picked = devicesState.pickedByChannel[placeRef.current.channelId];
       const decision = devicesResult ? resolveChannelDevice(devicesResult, picked) : null;
-      const targetDeviceId =
-        decision?.status === "selected" ? decision.device.id : picked;
+      const targetDeviceId = decision?.status === "selected" ? decision.device.id : picked;
       await sendThreadMessage(placeRef.current, agent.id, prompt, {
         ...(targetDeviceId ? { targetDeviceId } : {}),
       });
@@ -317,11 +320,18 @@ export function AgentThreadConversation({
     <TurnAnswersContext.Provider value={answers}>
       <SharedThreadToolsContext.Provider value={tools}>
         <section
+          ref={findRoot}
           className={conversationClass}
           data-empty={!conversation?.messages.length}
           aria-label={`${agent.name} thread`}
         >
           <HostedRunNotice channelId={place.channelId} />
+          <ChatFind
+            findKey={findKey ?? place.threadId}
+            rootRef={findRoot}
+            hasOlder={entry.hasOlder}
+            loadOlder={() => loadOlder(placeRef.current)}
+          />
           <div
             className={cn(
               "agent-conversation-scroll misty-scrollbar-flush misty-scrollbar-stable min-h-0 flex-1 overflow-auto overscroll-contain [overflow-anchor:none]",

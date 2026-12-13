@@ -449,6 +449,8 @@ pub(crate) async fn launch(launch: Launch) -> Result<(), String> {
         "dirs": prepared.req.additional_dirs,
         "key": launch.key,
         "caps": launch.runner.caps,
+        "limits": launch.runner.limits.grok_args(&[]),
+        "hosted": launch.runner.limits.hosted,
     })
     .to_string();
     let attachments = match attachments(&prepared.req.images, &launch.folder) {
@@ -611,6 +613,17 @@ async fn open_live(
     } else {
         Vec::new()
     };
+    if flavor == AcpFlavor::Grok && launch.runner.limits != Default::default() {
+        let servers = tokio::task::spawn_blocking(|| crate::config::mcp::server_names(None))
+            .await
+            .map_err(|error| error.to_string())?;
+        spec.args
+            .extend(launch.runner.limits.grok_args(&servers));
+        for (key, value) in launch.runner.limits.grok_env() {
+            spec.env.retain(|(have, _)| have != key);
+            spec.env.push(((*key).to_string(), (*value).to_string()));
+        }
+    }
     spec.writable = super::claude_core::writable_roots(&launch.run_id, Some(folder.clone()))
         .into_iter()
         .skip(1)

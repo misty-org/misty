@@ -7,6 +7,7 @@ const validSections = new Set([
   "chat",
   "tasks",
   "artifacts",
+  "hub",
   "core",
   "orchestrator",
   "voice",
@@ -21,7 +22,8 @@ const validSections = new Set([
 const renamedSections: Record<string, string> = {
   agents: "home",
   explore: "home",
-  orchestrator: "core",
+  core: "hub",
+  orchestrator: "hub",
 };
 const validSettingsSections = new Set(["general", "members", "connections", "suggestions"]);
 

@@ -1,7 +1,5 @@
-export { CoreVoiceBar } from "./CoreVoiceBar";
 export {
   CoreVoiceSession,
-  isSpokenApproval,
   shouldSpeakReportInCall,
   type CoreVoiceSessionOptions,
 } from "./core_voice_session";
@@ -10,6 +8,7 @@ export {
   coreVoiceStatusOf,
   installCoreVoiceRealtime,
   releaseCoreVoiceTurn,
+  setCoreVoiceJoined,
   setCoreVoiceTurnState,
   syncCoreVoiceTurn,
   useCoreVoiceStore,

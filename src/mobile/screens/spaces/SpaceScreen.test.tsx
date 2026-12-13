@@ -50,6 +50,7 @@ vi.mock("@/features/voice", () => ({
   joinVoiceChannel: vi.fn(),
   useActiveVoiceChannel: () => null,
   useCallSpeaking: () => [],
+  VoiceLobbySheet: () => null,
 }));
 
 vi.mock("@/features/spaces", () => ({

@@ -5,12 +5,18 @@ import type { AccountDeviceRow } from "@/features/account/api/account_types";
 
 const mocks = vi.hoisted(() => ({
   devices: [] as AccountDeviceRow[],
+  activeHostId: "",
   loaded: false,
   error: "",
   load: vi.fn(),
   makeMain: vi.fn(),
+  setActiveHost: vi.fn(),
   installRemoteControlRealtime: vi.fn(),
   sendHostRequest: vi.fn(),
+  hostSubscribe: vi.fn(),
+  hostOpenTerminal: vi.fn(),
+  hostStopTurn: vi.fn(),
+  hostAnswerApproval: vi.fn(),
 }));
 
 vi.mock("@/features/account", () => ({
@@ -21,21 +27,29 @@ vi.mock("@/features/account", () => ({
     }),
   installRemoteControlRealtime: mocks.installRemoteControlRealtime,
   sendHostRequest: mocks.sendHostRequest,
-  useRemoteDevicesStore: (
+  hostSubscribe: mocks.hostSubscribe,
+  hostOpenTerminal: mocks.hostOpenTerminal,
+  hostStopTurn: mocks.hostStopTurn,
+  hostAnswerApproval: mocks.hostAnswerApproval,
+  useHostsStore: (
     pick: (state: {
       devices: AccountDeviceRow[];
+      activeHostId: string;
       loaded: boolean;
       error: string;
       load: typeof mocks.load;
       makeMain: typeof mocks.makeMain;
+      setActiveHost: typeof mocks.setActiveHost;
     }) => unknown,
   ) =>
     pick({
       devices: mocks.devices,
+      activeHostId: mocks.activeHostId,
       loaded: mocks.loaded,
       error: mocks.error,
       load: mocks.load,
       makeMain: mocks.makeMain,
+      setActiveHost: mocks.setActiveHost,
     }),
 }));
 
@@ -68,6 +82,7 @@ beforeEach(() => {
     terminals: 3,
     engines: 4,
   });
+  mocks.hostSubscribe.mockRejectedValue(new Error("fallback"));
 });
 
 afterEach(() => {

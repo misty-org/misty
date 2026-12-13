@@ -40,12 +40,7 @@ import type { AgentProfile } from "@/shared/schemas";
 import { folderSynced } from "@/features/agents/context-panel/folder_synced";
 import { noteThreadFolderPending, noteThreadFolderPushed } from "./thread_folder_sync";
 import { setTurnsMoving } from "@/features/agents/conversations/view/thread_rewind";
-import {
-  forgetSharedSession,
-  pointArtifacts,
-  storeMove,
-  versionOf,
-} from "./thread_folder_move";
+import { forgetSharedSession, pointArtifacts, storeMove, versionOf } from "./thread_folder_move";
 import { threadAPI } from "./thread_api";
 import { useChannelDevicesStore, useHostedRunsStore } from "./channel_hosting";
 import { decodeBody, newNonce } from "./thread_body";
@@ -494,6 +489,7 @@ async function finish(turn: RunningTurn, sessionVersion: number | null) {
                 threadId: place.threadId,
                 outcome,
                 requestedBy: turn.coreTask.requestedBy || turn.senderUserId,
+                requestedByUserId: turn.coreTask.requestedByUserId || turn.senderUserId,
               },
             },
           }),
@@ -568,7 +564,8 @@ async function runTurn(
     const modes = isHosted
       ? {
           collaborationMode: baseModes.collaborationMode,
-          permissionMode: hostedMode === "accept_edits" ? ("accept_edits" as const) : ("ask" as const),
+          permissionMode:
+            hostedMode === "accept_edits" ? ("accept_edits" as const) : ("ask" as const),
         }
       : baseModes;
     const admitRequest = admitLocalTurn(agentAccountId(), place.threadId, {
@@ -639,6 +636,7 @@ async function runTurn(
     const created = await aiSurfaceAPI.createInvocation({
       agentId: agent.id,
       agentDefinition: stored ? undefined : agent,
+      hosted: isHosted,
       spaceId: place.spaceId,
       executionMode: "user",
       windowLabel: hasTauriInternals() ? getCurrentWindow().label : undefined,

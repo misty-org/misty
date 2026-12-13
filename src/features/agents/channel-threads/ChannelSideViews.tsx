@@ -1,16 +1,20 @@
 import { useEffect, useMemo, useState } from "react";
-import { Pin } from "lucide-react";
+import { Pin, Plus } from "lucide-react";
 import {
-  Button,
   ChannelMessage,
   ChannelMessageText,
+  ClosedMark,
   EmptyState,
+  ErrorState,
+  IconButton,
+  ListRow,
   MemberList,
   PaneLoading,
   PinnedMessageCard,
   PinnedMessageList,
   notify,
   type FramedPageColumn,
+  type RowState,
 } from "@misty/ui";
 import {
   spaceChatParts,
@@ -24,7 +28,8 @@ import type { AgentProfile } from "@/shared/schemas";
 import { AgentAvatar } from "@/features/agents/personal/AgentAvatar";
 import { closeChannelView, jumpToThreadMessage, type ChannelView } from "./channel_view";
 import { threadAPI } from "./thread_api";
-import { loadOlder, refreshPins, useThreadStore } from "./thread_store";
+import { threadTitleOf } from "./thread_actions";
+import { loadChannel, refreshPins, useThreadStore } from "./thread_store";
 import type { AgentThreadRow, OpenedMessage, ThreadPlace } from "./thread_types";
 
 const unreadable = "This message couldn't be opened on this computer.";
@@ -70,7 +75,7 @@ export interface ChannelPeople {
 
 function textOf(message: OpenedMessage): string {
   if (message.failed) return unreadable;
-  if (message.row.kind === "person") return message.text ?? "";
+  if (message.row.kind === "person" || message.row.kind === "report") return message.text ?? "";
   return message.turn?.message.content ?? "";
 }
 
@@ -138,6 +143,63 @@ function ThreadMessage({
     >
       <ChannelMessageText>{children}</ChannelMessageText>
     </ChannelMessage>
+  );
+}
+
+function threadState(thread: AgentThreadRow): RowState {
+  if (thread.lease_user_id) return { kind: "working" };
+  if (threadUnread(thread)) return { kind: "results" };
+  return { kind: "time", at: thread.updated_at };
+}
+
+function AgentThreadsList({
+  channelId,
+  openThreadId,
+  onOpen,
+  onNewThread,
+}: {
+  channelId: string;
+  openThreadId: string;
+  onOpen(threadId: string): void;
+  onNewThread?(): void;
+}) {
+  const entry = useThreadStore((state) => state.channels[channelId]);
+  const threads = useMemo(
+    () =>
+      (entry?.threads ?? [])
+        .filter((thread) => !thread.main)
+        .sort((a, b) => b.updated_at.localeCompare(a.updated_at)),
+    [entry?.threads],
+  );
+  if (!entry?.loaded) return <PaneLoading label="Threads" />;
+  if (entry.error && !threads.length)
+    return (
+      <ErrorState
+        title="Threads couldn’t load"
+        line={entry.error}
+        action={{ label: "Try again", onClick: () => void loadChannel(entry.place) }}
+      />
+    );
+  if (!threads.length)
+    return (
+      <EmptyState
+        title="No threads yet"
+        action={onNewThread ? { label: "New thread", onClick: onNewThread } : undefined}
+      />
+    );
+  return (
+    <section aria-label="Threads" className="min-h-0 flex-1 overflow-y-auto p-2">
+      {threads.map((thread) => (
+        <ListRow
+          key={thread.id}
+          label={threadTitleOf(entry.titles[thread.id], thread.main)}
+          badge={thread.open ? undefined : <ClosedMark />}
+          selected={thread.id === openThreadId}
+          state={threadState(thread)}
+          onOpen={() => onOpen(thread.id)}
+        />
+      ))}
+    </section>
   );
 }
 
@@ -250,102 +312,6 @@ function AgentChannelMembers({
   );
 }
 
-const searchTerms = (query: string) => query.toLowerCase().split(/\s+/).filter(Boolean);
-
-function useThreadSearch({
-  place,
-  agent,
-  people,
-  query,
-}: {
-  place?: ThreadPlace;
-  agent?: AgentProfile;
-  people: ChannelPeople;
-  query: string;
-}) {
-  const entry = useThreadStore((state) => (place ? state.threads[place.threadId] : undefined));
-  const [newestFirst, setNewestFirst] = useState(true);
-  const [loading, setLoading] = useState(false);
-  const terms = useMemo(() => searchTerms(query), [query]);
-  const { ChatSearchHeader, Highlighted } = spaceChatParts.get();
-  const found = useMemo(() => {
-    if (!entry || !terms.length) return [];
-    const kept = entry.messages.filter((message) => {
-      const text = textOf(message).toLowerCase();
-      return terms.every((term) => text.includes(term));
-    });
-    return newestFirst ? [...kept].reverse() : kept;
-  }, [entry, terms, newestFirst]);
-  const older = async () => {
-    if (loading || !place) return;
-    setLoading(true);
-    try {
-      await loadOlder(place);
-    } catch (reason) {
-      notify({ message: errorText(reason), tone: "error" });
-    } finally {
-      setLoading(false);
-    }
-  };
-  const header = (
-    <ChatSearchHeader
-      count={entry?.loaded ? found.length : undefined}
-      newestFirst={newestFirst}
-      onToggleOrder={() => setNewestFirst((current) => !current)}
-      onClose={closeChannelView}
-    />
-  );
-  const more = entry?.hasOlder ? (
-    <div className="flex justify-center p-4">
-      <Button variant="secondary" disabled={loading} onClick={() => void older()}>
-        Search older messages
-      </Button>
-    </div>
-  ) : null;
-  let content;
-  if (!entry?.loaded || !place || !agent) content = <PaneLoading label="Search results" inline />;
-  else if (!found.length)
-    content = entry.hasOlder ? (
-      <EmptyState
-        inline
-        title="Nothing matches yet"
-        action={{
-          label: "Search older messages",
-          variant: "secondary",
-          disabled: loading,
-          onClick: () => void older(),
-        }}
-      />
-    ) : (
-      <EmptyState inline title="Nothing matches" />
-    );
-  else
-    content = (
-      <div className="misty-scrollbar-flush misty-scrollbar-stable min-h-0 flex-1 overflow-y-auto pt-1 pb-4">
-        {found.map((message) => (
-          <ThreadMessage
-            key={message.row.id}
-            message={message}
-            agent={agent}
-            people={people}
-            onOpen={() => void jumpToThreadMessage(place, message.row.seq, message.nonce)}
-          >
-            <Highlighted text={textOf(message)} terms={terms} />
-          </ThreadMessage>
-        ))}
-        {more}
-      </div>
-    );
-  return {
-    header,
-    content: (
-      <section aria-label="Search results" className="flex min-h-0 flex-1 flex-col">
-        {content}
-      </section>
-    ),
-  };
-}
-
 export function useChannelColumn({
   view,
   spaceId,
@@ -355,7 +321,8 @@ export function useChannelColumn({
   agent,
   people,
   canPin,
-  query,
+  onOpenThread,
+  onNewThread,
 }: {
   view: ChannelView | null;
   spaceId: string;
@@ -365,19 +332,36 @@ export function useChannelColumn({
   agent?: AgentProfile;
   people: ChannelPeople;
   canPin: boolean;
-  query: string;
+  onOpenThread(threadId: string): void;
+  onNewThread?(): void;
 }): FramedPageColumn | null {
-  const search = useThreadSearch({ place, agent, people, query });
   if (!place || !agent) return null;
-  if (view === "search")
+  if (view === "threads") {
+    const { ChatThreadsHeader } = spaceChatParts.get();
     return {
-      id: "search",
-      label: "Resize the search results",
-      width: 400,
+      id: "threads",
+      label: "Resize the threads",
+      width: 360,
       narrow: "cover",
-      header: search.header,
-      content: search.content,
+      header: (
+        <ChatThreadsHeader onClose={closeChannelView}>
+          {onNewThread ? (
+            <IconButton label="New thread" onClick={onNewThread}>
+              <Plus />
+            </IconButton>
+          ) : null}
+        </ChatThreadsHeader>
+      ),
+      content: (
+        <AgentThreadsList
+          channelId={channel.id}
+          openThreadId={place.threadId}
+          onOpen={onOpenThread}
+          onNewThread={onNewThread}
+        />
+      ),
     };
+  }
   if (view === "pinned")
     return {
       id: "pinned",

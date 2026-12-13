@@ -593,3 +593,51 @@ fn misty_domain_actions_enforce_per_action_safety_tiers() {
         Decision::Refuse { code: "plan_mode", .. }
     ));
 }
+
+fn hub(skills: &[&str]) -> RunFacts {
+    RunFacts {
+        hub_skills: Some(skills.iter().map(|skill| (*skill).to_string()).collect()),
+        ..no_asking()
+    }
+}
+
+#[test]
+fn a_skill_that_is_off_refuses_hubs_tools_for_it() {
+    let taint = Taint::default();
+    let none = hub(&[]);
+    for (tool, action) in [
+        ("app.misty.docs", "read"),
+        ("app.misty.canvas", "write"),
+        ("app.misty.sheets", "set_cells"),
+        ("app.misty.slides", "slide_add"),
+        ("app.misty.projects", "task_create"),
+        ("app.misty.agents", "run_start"),
+        ("app.misty.spaces", "channel_create"),
+        ("task.create", ""),
+        ("browser.navigate", ""),
+        ("web.fetch", ""),
+    ] {
+        assert!(
+            matches!(
+                decide(&none, &taint, tool, &json!({ "action": action })),
+                Decision::Refuse { code: "skill_off", .. }
+            ),
+            "{tool}.{action}"
+        );
+    }
+    assert_eq!(
+        decide(&hub(&["docs"]), &taint, "app.misty.docs", &json!({ "action": "read" })),
+        Decision::Run
+    );
+    assert_eq!(
+        decide(&none, &taint, "app.misty.agents", &json!({ "action": "memory_list" })),
+        Decision::Run
+    );
+}
+
+#[test]
+fn only_hub_runs_carry_skills() {
+    let hub = RunFacts::of_request("r", &json!({ "hub": { "skills": ["docs"] } }));
+    assert_eq!(hub.hub_skills, Some(vec!["docs".to_string()]));
+    assert_eq!(RunFacts::of_request("r", &json!({})).hub_skills, None);
+}

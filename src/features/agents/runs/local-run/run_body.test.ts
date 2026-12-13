@@ -14,6 +14,12 @@ const host = vi.hoisted(() => ({
   choices: { model: "", effort: "" },
   computer: undefined as unknown,
   browser: undefined as unknown,
+  hub: { agent_id: "ada", skills: ["docs"] } as { agent_id: string; skills: string[] },
+}));
+
+vi.mock("@/features/agents/spaces-gateway/spaces_gateway", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  spacesGateway: { get: () => ({ spaceRequest: vi.fn(async () => host.hub) }) },
 }));
 
 vi.mock("@/features/app-windows", () => ({ currentProfile: () => ({ timezone: "UTC" }) }));
@@ -223,5 +229,18 @@ describe("buildRunBody", () => {
     expect(body.computer_use).toEqual({ display: 1 });
     expect(body.browser).toEqual({ tab: "t" });
     expect(body.conversation_title).toBeNull();
+  });
+
+  it("marks Hub's runs with the skills it has on, and a teammate's run as hosted", async () => {
+    host.agent = { ...host.agent, id: "ada", origin: "orchestrator" };
+    const { body } = await buildRunBody(input({ spaceId: "space-1", hosted: true }), "r", "conv");
+    expect(body.hub).toEqual({ skills: ["docs"] });
+    expect(body.hosted).toBe(true);
+    expect(body.agent_kit).toBeUndefined();
+
+    host.hub = { agent_id: "someone-else", skills: [] };
+    expect(
+      (await buildRunBody(input({ spaceId: "space-1" }), "r", "conv")).body.hub,
+    ).toBeUndefined();
   });
 });

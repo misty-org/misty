@@ -152,6 +152,31 @@ pub(crate) async fn start(app: &AppHandle, run_id: String, body: Value) -> Resul
     started
 }
 
+async fn add_shared_servers(servers: &mut Option<Value>, engine: &str, chosen: &Value) {
+    let names: Vec<String> = chosen
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .map(str::to_string)
+        .collect();
+    let Some(servers) = servers.as_mut().and_then(Value::as_object_mut) else {
+        return;
+    };
+    if names.is_empty() {
+        return;
+    }
+    let engine = engine.to_string();
+    let shared = tokio::task::spawn_blocking(move || {
+        crate::config::mcp::shared_servers(&engine, &names)
+    })
+    .await
+    .unwrap_or_default();
+    for (name, server) in shared {
+        servers.entry(name).or_insert(server);
+    }
+}
+
 async fn launch(app: &AppHandle, run_id: String, body: Value) -> Result<(), String> {
     let engine = body["engine"]["id"]
         .as_str()
@@ -272,7 +297,20 @@ async fn launch(app: &AppHandle, run_id: String, body: Value) -> Result<(), Stri
     if facts.parent_run_id.is_empty() && !conversation_text.is_empty() {
         super::thread_turns::begin(app, &run_id, &facts.account, &conversation_text, &folder).await;
     }
-    let mcp_servers = super::mcp::servers_for(app, &run_id).await;
+    let limits = super::core_runner::limits_of(&body);
+    let mut mcp_servers = super::mcp::servers_for(app, &run_id).await;
+    if !limits.hosted {
+        add_shared_servers(&mut mcp_servers, &engine, &body["agent_kit"]["mcp_servers"]).await;
+    }
+    if engine == "agy" {
+        let servers = tokio::task::spawn_blocking(|| crate::config::mcp::server_names(Some("agy")))
+            .await
+            .map_err(|error| error.to_string())?;
+        if let Some(refusal) = limits.antigravity_refusal(&servers) {
+            bridge::fail(&run_id, &refusal);
+            return Ok(());
+        }
+    }
     let key: Vec<String> = ["browser", "computer_use"]
         .into_iter()
         .filter(|flag| body[*flag].as_bool() == Some(true))

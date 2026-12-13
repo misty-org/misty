@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useLocation } from "react-router-dom";
 import {
+  Bot,
+  BotOff,
   EyeOff,
   Hand,
   Headphones,
@@ -9,6 +11,7 @@ import {
   Mic,
   MicOff,
   Minimize,
+  MessageCircle,
   MonitorUp,
   PictureInPicture2,
   Video,
@@ -97,6 +100,7 @@ export function CallStageView() {
     audio: true,
   });
   const ownName = useOwnCallName();
+  const orchestrator = useCallSession((state) => state.orchestrator);
   const live = Boolean(where?.live);
   const canShow = where?.canShow ?? true;
   const voiceSpaceId = where?.voiceSpaceId;
@@ -234,6 +238,18 @@ export function CallStageView() {
     <div className="flex min-h-0 flex-1 flex-col p-3">
       <CallStage focus={focus} pip={pipTile} dimmed={controls.reconnecting}>
         {rest.map((person) => tile(person, false))}
+        {orchestrator?.joined ? (
+          <CallTile
+            key="orchestrator"
+            name={orchestrator.status}
+            speaking={orchestrator.speaking}
+            face={
+              <Avatar size="xl">
+                <AvatarFallback>{personInitials(orchestrator.name)}</AvatarFallback>
+              </Avatar>
+            }
+          />
+        ) : null}
       </CallStage>
       <CallBar>
         <CallControl
@@ -345,6 +361,36 @@ export function CallStageView() {
         </IconButton>
         <CallReactions reactions={callReactions} onPick={controls.react} disabled={!live} />
         <ToolbarDivider />
+        {orchestrator ? (
+          <>
+            {orchestrator.joined ? (
+              <IconButton
+                label={
+                  orchestrator.talking
+                    ? `Done talking to ${orchestrator.name}`
+                    : `Talk to ${orchestrator.name}`
+                }
+                variant={orchestrator.talking ? "primary" : "secondary"}
+                aria-pressed={orchestrator.talking}
+                disabled={!live}
+                onClick={orchestrator.talk}
+              >
+                <MessageCircle />
+              </IconButton>
+            ) : null}
+            <IconButton
+              label={
+                orchestrator.joined
+                  ? `Remove ${orchestrator.name}`
+                  : `Add ${orchestrator.name} to the call`
+              }
+              disabled={!live}
+              onClick={orchestrator.joined ? orchestrator.leave : orchestrator.join}
+            >
+              {orchestrator.joined ? <BotOff /> : <Bot />}
+            </IconButton>
+          </>
+        ) : null}
         {pictureInPicture ? (
           <IconButton label="Picture in picture" onClick={pictureInPicture}>
             <PictureInPicture2 />

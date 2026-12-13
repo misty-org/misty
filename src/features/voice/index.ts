@@ -9,6 +9,7 @@ export {
 } from "./calls/voice_channels";
 export { useCallsAvailable } from "./calls/call_store";
 export { CallDock } from "./calls/CallDock";
+export { VoiceLobbySheet } from "./calls/VoiceLobbySheet";
 export { CallAudioControls } from "./calls/CallAudioControls";
 export { voicePath } from "./calls/call_session_store";
 export { endCallsForAccountReset } from "./calls/call_reset";

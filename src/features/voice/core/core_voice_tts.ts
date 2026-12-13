@@ -1,4 +1,4 @@
-import { coreSpeechToken, elevenLabsTtsWsUrl } from "@/features/spaces";
+import { elevenLabsTtsWsUrl } from "@/features/spaces";
 
 export const CORE_AUDIO_TRACK_NAME = "core";
 export const DEFAULT_CORE_VOICE_ID = "21m00Tcm4TlvDq8ikWAM"; // ElevenLabs Rachel
@@ -36,11 +36,11 @@ export interface CoreSpeechStream {
  */
 export async function openCoreSpeechStream(options: {
   voiceId?: string;
-  fetchToken?: () => Promise<{ token: string; seconds: number }>;
+  fetchToken: () => Promise<{ token: string; seconds: number }>;
   onEnd?: () => void;
 }): Promise<CoreSpeechStream> {
   const voiceId = options.voiceId?.trim() || DEFAULT_CORE_VOICE_ID;
-  const { token } = await (options.fetchToken ?? coreSpeechToken)();
+  const { token } = await options.fetchToken();
   const wsUrl = elevenLabsTtsWsUrl(voiceId, token);
 
   const AudioCtx =

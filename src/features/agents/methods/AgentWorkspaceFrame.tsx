@@ -3,6 +3,9 @@ import { useMistyStore } from "@/features/agents/conversations/state/use_misty_s
 import type { GlobalAiMessage } from "@/features/agents/conversations/state/conversation_types";
 import type { AgentProfile } from "@/shared/schemas";
 import {
+  ACTIVITY_MAX_WIDTH,
+  ACTIVITY_MIN_WIDTH,
+  ACTIVITY_WIDTH,
   CHAT_MIN_WIDTH,
   SIDE_PANEL_MAX_WIDTH,
   SIDE_PANEL_MIN_WIDTH,
@@ -100,40 +103,41 @@ export function AgentWorkspaceFrame({
       <FramedPage
         autoSaveId="agent-chat"
         workMinWidth={CHAT_MIN_WIDTH}
-        header={header}
+        toolbar={sideShown && !activity ? undefined : header}
+        header={sideShown && !activity ? header : undefined}
         end={
-          sideShown
+          activity
             ? {
-                id: "side-panel",
-                label: "Resize the side panel",
-                width: SIDE_PANEL_WIDTH,
-                minWidth: SIDE_PANEL_MIN_WIDTH,
-                maxWidth: SIDE_PANEL_MAX_WIDTH,
+                id: "activity",
+                label: "Resize the activity",
+                width: ACTIVITY_WIDTH,
+                minWidth: ACTIVITY_MIN_WIDTH,
+                maxWidth: ACTIVITY_MAX_WIDTH,
                 narrow: "cover",
-                expanded: widened,
-                header: <ChatSidePanelHeader conversationId={conversationId} />,
-                content: <ChatSidePanel conversationId={conversationId} agent={agent} />,
+                onClose: () => useSidePanel.getState().closeActivity(),
+                content: <ChatActivity conversationId={conversationId} agent={agent} />,
               }
-            : channelColumn
-              ? channelColumn
-              : null
+            : sideShown
+              ? {
+                  id: "side-panel",
+                  label: "Resize the side panel",
+                  width: SIDE_PANEL_WIDTH,
+                  minWidth: SIDE_PANEL_MIN_WIDTH,
+                  maxWidth: SIDE_PANEL_MAX_WIDTH,
+                  narrow: "cover",
+                  expanded: widened,
+                  header: <ChatSidePanelHeader conversationId={conversationId} />,
+                  content: <ChatSidePanel conversationId={conversationId} agent={agent} />,
+                }
+              : (channelColumn ?? null)
         }
       >
-        <div className="relative flex min-h-0 min-w-0 flex-1">
+        <div className="flex min-h-0 min-w-0 flex-1">
           <div className="relative isolate min-h-0 min-w-0 flex-1 overflow-hidden">
             <div ref={chatPageRef} className="flex h-full min-w-0">
               {children}
             </div>
           </div>
-          {activity ? (
-            <div
-              role="dialog"
-              aria-label="Activity"
-              className="absolute right-3 top-3 z-30 flex max-h-[calc(100%-24px)] w-80 flex-col overflow-hidden rounded-[var(--radius-lg)] border border-[var(--line-hairline)] bg-[var(--surface-raised)] shadow-[var(--shadow-lg)]"
-            >
-              <ChatActivity conversationId={conversationId} agent={agent} />
-            </div>
-          ) : null}
         </div>
       </FramedPage>
       {tools ? (

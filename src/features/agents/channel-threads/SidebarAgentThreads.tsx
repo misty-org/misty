@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Pencil, Trash2, Users } from "lucide-react";
+import { DoorOpen, Pencil, Trash2, Users } from "lucide-react";
 import {
   ClosedMark,
   DisclosureButton,
@@ -16,7 +16,7 @@ import {
 } from "@misty/ui";
 import { useUserStore } from "@/features/account/core";
 import type { SpaceChannelInfo } from "@/features/agents/spaces-gateway/spaces_gateway";
-import { deleteThread, renameThread, threadTitleOf } from "./thread_actions";
+import { deleteThread, leaveThread, renameThread, threadTitleOf } from "./thread_actions";
 import { loadChannel, threadPlaceOf, useThreadStore, type ChannelPlace } from "./thread_store";
 import type { AgentThreadRow } from "./thread_types";
 import { ThreadMembersDialog } from "./ThreadMembersDialog";
@@ -100,6 +100,8 @@ export function SidebarAgentThreads({
         {shown.map((thread) => {
           const picked = openThread === thread.id;
           const editable = thread.maker_user_id === me || canManage;
+          const leavable =
+            !thread.open && thread.maker_user_id !== me && thread.members.includes(me);
           return (
             <div key={thread.id} className="group/row relative flex flex-col">
               <NavRow
@@ -116,16 +118,18 @@ export function SidebarAgentThreads({
                 <span className="flex-1" />
                 <ThreadRowMark thread={thread} />
               </NavRow>
-              {editable ? (
+              {editable || leavable ? (
                 <RowTools reveal="cover" ground="chrome">
                   <RowActions label="Thread actions">
                     {() => (
                       <>
-                        <MenuItem
-                          icon={Pencil}
-                          label="Rename"
-                          onSelect={() => setRenaming(thread)}
-                        />
+                        {editable ? (
+                          <MenuItem
+                            icon={Pencil}
+                            label="Rename"
+                            onSelect={() => setRenaming(thread)}
+                          />
+                        ) : null}
                         {!thread.open && thread.maker_user_id === me && place.projectId ? (
                           <MenuItem
                             icon={Users}
@@ -133,26 +137,44 @@ export function SidebarAgentThreads({
                             onSelect={() => setMembersOf(thread)}
                           />
                         ) : null}
-                        <MenuItem
-                          icon={Trash2}
-                          label="Delete"
-                          danger
-                          onSelect={() =>
-                            void confirm({
-                              title: `Delete "${titleOf(thread)}"?`,
-                              what: "Its messages are deleted for everyone in the channel. This can't be undone.",
-                              onConfirm: () =>
-                                deleteThread(threadPlaceOf(thread, place)).catch(
-                                  (error: unknown) => {
-                                    notify({
-                                      message: `Couldn't delete the thread: ${error instanceof Error ? error.message : String(error)}`,
-                                      tone: "error",
-                                    });
-                                  },
-                                ),
-                            })
-                          }
-                        />
+                        {leavable ? (
+                          <MenuItem
+                            icon={DoorOpen}
+                            label="Leave thread"
+                            onSelect={() =>
+                              void leaveThread(threadPlaceOf(thread, place), me).catch(
+                                (error: unknown) => {
+                                  notify({
+                                    message: `Couldn't leave the thread: ${error instanceof Error ? error.message : String(error)}`,
+                                    tone: "error",
+                                  });
+                                },
+                              )
+                            }
+                          />
+                        ) : null}
+                        {editable ? (
+                          <MenuItem
+                            icon={Trash2}
+                            label="Delete"
+                            danger
+                            onSelect={() =>
+                              void confirm({
+                                title: `Delete "${titleOf(thread)}"?`,
+                                what: "Its messages are deleted for everyone in the channel. This can't be undone.",
+                                onConfirm: () =>
+                                  deleteThread(threadPlaceOf(thread, place)).catch(
+                                    (error: unknown) => {
+                                      notify({
+                                        message: `Couldn't delete the thread: ${error instanceof Error ? error.message : String(error)}`,
+                                        tone: "error",
+                                      });
+                                    },
+                                  ),
+                              })
+                            }
+                          />
+                        ) : null}
                       </>
                     )}
                   </RowActions>

@@ -37,7 +37,7 @@ interface NativeConnector {
   on: boolean;
 }
 
-const engineNames: Record<string, string> = {
+export const engineNames: Record<string, string> = {
   claude: "Claude Code",
   codex: "Codex",
   grok: "Grok",
@@ -131,7 +131,9 @@ export function missingKit(
     for (const id of kit[kind]) {
       if (kind === "mcp_servers" && remote.includes(id)) continue;
       const found = here[kind].find((item) => item.id === id);
-      const placed = Boolean(found) && (!engine || Boolean(found?.engines.includes(engine)));
+      const placed =
+        Boolean(found) &&
+        (kind === "mcp_servers" || !engine || Boolean(found?.engines.includes(engine)));
       if (!placed) missing.push({ kind, id });
     }
   }

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { takeCompleteSentences } from "./core_voice_tts";
-import { isSpokenApproval, shouldSpeakReportInCall } from "./core_voice_session";
+import { reportsToSpeak, shouldSpeakReportInCall } from "./core_voice_session";
 import { useCoreVoiceStore } from "./core_voice_store";
 
 describe("Core voice helpers", () => {
@@ -21,12 +21,6 @@ describe("Core voice helpers", () => {
     const second = takeCompleteSentences(`${first.rest}! Anything else? `);
     expect(second.sentences).toEqual(["I started the audit in engineering!", "Anything else?"]);
     expect(second.rest).toBe("");
-  });
-
-  it("recognizes spoken yes/no confirmations", () => {
-    expect(isSpokenApproval("Yes, go ahead and create it")).toBe("yes");
-    expect(isSpokenApproval("No, cancel that")).toBe("no");
-    expect(isSpokenApproval("Wait what engine?")).toBe("unclear");
   });
 
   it("speaks a report only when nobody holds the turn and the requester is still in the call", () => {
@@ -61,5 +55,39 @@ describe("Core voice helpers", () => {
 
     // If Ana left the call, do not speak aloud (remains on the Core page).
     expect(shouldSpeakReportInCall(report, "vc1", new Set(["user_ben"]))).toBe(false);
+  });
+
+  it("queues only new reports of tasks this person asked for, once each", () => {
+    const report = (taskId: string, requestedByUserId: string, createdAt: string) => ({
+      id: taskId,
+      space_id: "sp1",
+      role: "assistant" as const,
+      content: `Task ${taskId} finished.`,
+      created_at: createdAt,
+      meta: {
+        report: {
+          taskId,
+          channelId: "ch1",
+          threadId: "thr1",
+          outcome: "done" as const,
+          requestedBy: "ana",
+          requestedByUserId,
+        },
+      },
+    });
+    const messages = [
+      report("old", "user_ana", "2026-01-01T00:00:00Z"),
+      report("mine", "user_ana", "2026-01-03T00:00:00Z"),
+      report("theirs", "user_ben", "2026-01-03T00:00:00Z"),
+      report("heard", "user_ana", "2026-01-03T00:00:00Z"),
+    ];
+    const queued = reportsToSpeak(
+      messages,
+      "sp1",
+      "user_ana",
+      Date.parse("2026-01-02T00:00:00Z"),
+      new Set(["heard"]),
+    );
+    expect(queued.map((item) => item.report.taskId)).toEqual(["mine"]);
   });
 });

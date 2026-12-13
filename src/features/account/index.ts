@@ -25,13 +25,48 @@ export { ServerSection } from "./settings/ServerSection";
 export { ComputersSection } from "./settings/ComputersSection";
 export { SessionsSection } from "./settings/SessionsSection";
 export {
+  activeHostOf,
   computerDevicesOf,
   installRemoteControlRealtime,
   mainComputerOf,
+  openHostStream,
   sendHostRequest,
+  useHostsStore,
   useRemoteDevicesStore,
+  type HostChangesResult,
+  type HostEngineSession,
+  type HostFolderEntry,
+  type HostFolderListResult,
+  type HostFolderReadResult,
+  type HostRunInfo,
+  type HostRunsResult,
   type HostStatusResult,
+  type HostStreamEvent,
+  type HostStreamHandle,
+  type HostSubscribeInitial,
+  type HostTerminalInfo,
+  type TerminalStreamEvent,
 } from "./devices/remote_control";
+export {
+  hostAnswerApproval,
+  hostAttachTerminal,
+  hostGetChanges,
+  hostListFolder,
+  hostOpenTerminal,
+  hostReadFile,
+  hostRuns,
+  hostStatus,
+  hostSteerTurn,
+  hostStopTurn,
+  hostSubscribe,
+  hostTerminalClose,
+  hostTerminalInput,
+  hostTerminalResize,
+  hostTransport,
+  hostTransportPort,
+  relayHostTransport,
+  type HostTransport,
+} from "./devices/host_transport";
 export { TwoFactorSection } from "./settings/TwoFactorSection";
 export { DeviceApprovalDialog } from "./devices/DeviceApprovalDialog";
 export { openDeviceApproval } from "./devices/device_approval_store";

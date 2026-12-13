@@ -44,10 +44,11 @@ export {
   chatMembersItem,
   chatMuteItem,
   chatPinnedItem,
+  chatThreadsItem,
   useChatBar,
 } from "./chat/components/ChatBarButtons";
 export { PinnedHeaderBar } from "./chat/components/ChatPinnedList";
-export { ChatSearchHeader, Highlighted } from "./chat/components/ChatSearchResults";
+export { ChatThreadsHeader } from "./chat/components/ChatThreadsHeader";
 export { ChatMemberList } from "./chat/components/ChatMemberList";
 export { useSpaceChatTyping } from "./chat/hooks/use_space_chat_typing";
 export { appCallsHost, voiceChannelPage } from "./apps/app_calls";
@@ -60,8 +61,8 @@ export { useWindowSpace } from "./components/space-row/use_window_space";
 export { SpaceAvatar, spaceTone, useSpacePicture } from "./components/SpaceAvatar";
 export { useGroupPictureEditor } from "./components/UseGroupPictureEditor";
 export { SpaceBarMenu, SpacePresence } from "./components/space-row/SpaceBarItems";
-export { useSpaceGallery } from "./home/use_space_gallery";
-export { kindIcon } from "./home/GalleryPreview";
+export { useSpaceGallery } from "./hub/use_space_gallery";
+export { kindIcon } from "./hub/GalleryPreview";
 export { searchSpaceText, type SpaceSearchHit } from "./search/space_search";
 export { MessageContextPreview } from "./search/MessageContextPreview";
 
@@ -121,7 +122,7 @@ export { useAgentsNotReady } from "./chat/hooks/use_agents_not_ready";
 export { expectOwnMentions, runOwnMentions } from "./chat/mention_runs";
 export { TaskNotifier } from "./tasks/TaskNotifier";
 export { spaceArtifactsPath } from "./artifacts/artifacts_route";
-export { spaceHomePath, spaceOrchestratorPath } from "./home/home_api";
+export { spaceHubPath } from "./hub/hub_api";
 export { ArtifactsPage } from "./artifacts/ArtifactsPage";
 export { useSearchableArtifacts, type FoundArtifact } from "./artifacts/artifact_search";
 export { useArtifactThumbs } from "./artifacts/use_artifact_content";
@@ -156,25 +157,18 @@ export {
 } from "./overview/section_ports";
 export { SpaceInvitations } from "./components/SpaceInvitations";
 export { SpaceRailNav } from "./rail/SpaceRailNav";
-export { coreRunSenderPort } from "./home/home_run_host";
+export { hubRunSenderPort } from "./hub/hub_run_host";
+export { spaceCoreEvent } from "./list/apply_realtime_event";
 export {
-  corePromptFor,
-  coreToolsFor,
-  createDefaultCoreToolDeps,
-  runCoreToolLoop,
-  type PendingChannelCreate,
-  type PendingDevicePick,
-} from "./home/core_tools";
+  hubAPI,
+  type HubTaskReport,
+  type SpaceHub,
+  type SpaceHubMessage,
+} from "./hub/hub_api";
 export {
-  orchestratorAPI,
-  type CoreTaskReport,
-  type SpaceOrchestrator,
-} from "./home/home_api";
-export {
-  coreSpeechToken,
-  createTranscriptionTokens,
+  hubSpeechToken,
+  hubTranscriptionToken,
   elevenLabsTtsWsUrl,
   scribeRealtimeUrl,
-  type CoreChatMessage,
-} from "./home/home_relay";
-export { coreConversation } from "./home/home_reply";
+  voiceKeyAPI,
+} from "./hub/voice_tokens";

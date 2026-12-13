@@ -24,11 +24,11 @@ async function loadArtifacts() {
   return { default: LibraryPage };
 }
 const Artifacts = lazyTool(loadArtifacts);
-async function loadSpaceHome() {
-  const { HomePage } = await import("@/features/spaces/home/HomePage");
-  return { default: HomePage };
+async function loadSpaceHub() {
+  const { HubPage } = await import("@/features/spaces/hub/HubPage");
+  return { default: HubPage };
 }
-const SpaceHome = lazyTool(loadSpaceHome);
+const SpaceHub = lazyTool(loadSpaceHub);
 async function loadVoice() {
   return { default: voiceChannelPage.get() };
 }
@@ -48,9 +48,10 @@ export async function preloadSpaceSection(section: string) {
     case "artifacts":
       await loadArtifacts();
       break;
+    case "hub":
     case "core":
     case "orchestrator":
-      await loadSpaceHome();
+      await loadSpaceHub();
       break;
     case "voice":
       await loadVoice();
@@ -68,8 +69,9 @@ export async function preloadSpaceSection(section: string) {
 const sectionTabTitles: Record<string, string> = {
   tasks: "Projects",
   artifacts: "Library",
-  core: "Core",
-  orchestrator: "Core",
+  hub: "Hub",
+  core: "Hub",
+  orchestrator: "Hub",
 };
 
 export function SpaceSectionView(props: {
@@ -145,8 +147,8 @@ export function SpaceSectionView(props: {
           <Tasks spaceId={spaceId} space={space} />
         ) : section === "artifacts" ? (
           <Artifacts spaceId={spaceId} />
-        ) : section === "core" || section === "orchestrator" ? (
-          <SpaceHome spaceId={spaceId} />
+        ) : section === "hub" || section === "core" || section === "orchestrator" ? (
+          <SpaceHub spaceId={spaceId} />
         ) : section === "voice" ? (
           <Voice spaceId={spaceId} channelId={itemId} workspaceTabId={props.workspaceTabId} />
         ) : section === "docs" ? (

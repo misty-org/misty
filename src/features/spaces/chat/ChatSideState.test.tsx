@@ -63,13 +63,9 @@ describe("the chat's side panel", () => {
       conversationId: "c",
       restricted: false,
       membersShown: false,
-      search: { open: false, header: null, content: null },
       thread: null,
       pinnedOpen: false,
     };
-    expect(
-      chatSideColumn({ ...base, search: { open: true, header: null, content: null } })?.id,
-    ).toBe("search");
     expect(chatSideColumn({ ...base, thread: { id: "thread" } as never })?.id).toBe("thread");
     expect(chatSideColumn({ ...base, pinnedOpen: true })?.id).toBe("pinned");
     expect(chatSideColumn(base)).toBeNull();
@@ -86,7 +82,6 @@ describe("the chat's side panel", () => {
       conversation,
       restricted: true,
       membersShown: true,
-      search: { open: false, header: null, content: null },
       thread: null,
       pinnedOpen: false,
     });

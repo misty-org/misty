@@ -116,8 +116,6 @@ function TextChannelScreen(props: {
         spaceName={space.name}
         conversationId={conversationId}
         dm={direct}
-        searchedText={bar.searchedText}
-        onCloseSearch={bar.closeSearch}
         actions={bar.actions}
         search={bar.search}
       />

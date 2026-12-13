@@ -27,7 +27,7 @@ export function threadPositions(messages: readonly OpenedMessage[]): ThreadPosit
       current = chain.findIndex((item) => item.turn.nonce === row.to_turn_nonce);
       continue;
     }
-    if (row.kind === "person") continue;
+    if (row.kind === "person" || row.kind === "report") continue;
     if (current < chain.length - 1) {
       dropped.push(...chain.slice(current + 1).map((item) => item.message));
       chain = chain.slice(0, current + 1);

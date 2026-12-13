@@ -56,6 +56,7 @@ mod reader;
 pub(crate) mod recall;
 mod registry;
 pub mod resolve;
+pub(crate) mod run_limits;
 mod run_prompt;
 pub mod runs;
 mod shell_env;

@@ -16,14 +16,14 @@ export function WebsiteDataSection() {
   const clearBrowser = async () => {
     if (clearingBrowser) return;
     const confirmed = await confirmAction(
-      "Clear all cookies and cached files from the built-in agent browser?",
+      "Clear all cookies and cached files from the built-in browser?",
       "Clear browser data",
     );
     if (!confirmed) return;
     setClearingBrowser(true);
     try {
       await browserLibrary.clearWebsiteData({ kinds: ["cookies", "cache"], since: 0 });
-      notify({ message: "Agent browser data cleared." });
+      notify({ message: "Browser data cleared." });
     } catch {
       notify({ message: "Browser data couldn't be cleared. Try again.", tone: "error" });
     } finally {
@@ -48,8 +48,8 @@ export function WebsiteDataSection() {
     <>
       {native ? (
         <Row
-          label="Agent browser data"
-          description="Clear cookies and cached files stored by the agent browser."
+          label="Browser data"
+          description="Clear cookies and cached files stored by the browser."
         >
           <Button
             variant="secondary"

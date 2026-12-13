@@ -14,6 +14,7 @@ const m = vi.hoisted(() => ({
   pause: vi.fn(),
   resume: vi.fn(),
   navigate: vi.fn(),
+  openBrowser: vi.fn(),
   tabs: new Map<string, { runId?: string; byPerson?: boolean }>(),
 }));
 
@@ -51,7 +52,10 @@ vi.mock("./AgentBrowserStage", () => ({
 }));
 vi.mock("./AgentBrowserTabs", () => ({ newBrowserPage: vi.fn() }));
 vi.mock("./AgentViewSwitcher", () => ({ AgentViewSwitcher: () => <div>Views</div> }));
-vi.mock("@/features/agents/tabs/agent_person_tabs", () => ({ navigateShownTab: m.navigate }));
+vi.mock("@/features/agents/tabs/agent_person_tabs", () => ({
+  navigateShownTab: m.navigate,
+  openChatBrowser: m.openBrowser,
+}));
 vi.mock("@/features/agents/tabs/agent_tabs", () => ({
   agentTab: (scope: string) => m.tabs.get(scope),
 }));
@@ -108,6 +112,7 @@ beforeEach(() => {
   m.pause.mockReset().mockResolvedValue(true);
   m.resume.mockReset().mockResolvedValue(true);
   m.navigate.mockReset();
+  m.openBrowser.mockReset();
   useBrowserLog.setState({ chats: {} });
   seed();
   vi.spyOn(window, "requestAnimationFrame").mockImplementation(() => 0);
@@ -115,8 +120,8 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("AgentBrowser", () => {
-  it("says where pages will show for a chat without an open browser", () => {
-    const empty = "The pages the agent opens show here";
+  it("shows an empty state with New tab for a chat without an open browser", () => {
+    const empty = "No tabs open";
     const { container } = render(<AgentBrowser conversationId="none" />);
     expect(container.textContent).toContain(empty);
     seed("working", "", { hidden: true });

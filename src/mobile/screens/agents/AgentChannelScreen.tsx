@@ -26,11 +26,11 @@ import {
   useHideTabBar,
 } from "@misty/ui";
 import {
+  activeHostOf,
   computerDevicesOf,
   installRemoteControlRealtime,
-  mainComputerOf,
   useAuth,
-  useRemoteDevicesStore,
+  useHostsStore,
 } from "@/features/account";
 import {
   channelLock,
@@ -74,11 +74,12 @@ export function AgentChannelScreen({
     conversation.agent_id,
   );
   const members = useSpacesStore((state) => state.membersBySpace[conversation.space_id]);
-  const devices = useRemoteDevicesStore((state) => state.devices);
-  const loadDevices = useRemoteDevicesStore((state) => state.load);
+  const devices = useHostsStore((state) => state.devices);
+  const activeHostId = useHostsStore((state) => state.activeHostId);
+  const setActiveHost = useHostsStore((state) => state.setActiveHost);
+  const loadDevices = useHostsStore((state) => state.load);
   const channelState = useMobileAgentThreadsStore((state) => state.channels[conversation.id]);
 
-  const [selectedHostId, setSelectedHostId] = useState("");
   const [selectedThreadId, setSelectedThreadId] = useState(initialThreadId ?? "");
   const [hostSheetOpen, setHostSheetOpen] = useState(false);
   const [threadsSheetOpen, setThreadsSheetOpen] = useState(false);
@@ -116,13 +117,10 @@ export function AgentChannelScreen({
   }, [initialThreadId]);
 
   const computers = useMemo(() => computerDevicesOf(devices), [devices]);
-  const activeHost = useMemo(() => {
-    if (selectedHostId) {
-      const picked = computers.find((c) => c.id === selectedHostId);
-      if (picked) return picked;
-    }
-    return mainComputerOf(devices);
-  }, [computers, devices, selectedHostId]);
+  const activeHost = useMemo(
+    () => activeHostOf(devices, activeHostId),
+    [devices, activeHostId],
+  );
 
   const onlineComputers = useMemo(
     () => computers.filter((c) => c.online && c.remote_control),
@@ -341,7 +339,7 @@ export function AgentChannelScreen({
         onOpenChange={setHostSheetOpen}
         computers={computers}
         activeHost={activeHost}
-        onSelect={setSelectedHostId}
+        onSelect={setActiveHost}
       />
 
       {agent ? (

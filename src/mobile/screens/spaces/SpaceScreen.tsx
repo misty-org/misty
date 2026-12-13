@@ -11,6 +11,7 @@ import {
   Trash2,
   UserPlus,
   Users,
+  Waypoints,
 } from "lucide-react";
 import {
   DropdownMenu,
@@ -263,11 +264,11 @@ function SpacePage({ space, onJoinInvite }: { space: Space; onJoinInvite?: () =>
               <NavRow
                 tone="page"
                 onClick={() =>
-                  openMobilePlace({ kind: "section", spaceId: space.id, section: "core" }, true)
+                  openMobilePlace({ kind: "section", spaceId: space.id, section: "hub" }, true)
                 }
               >
-                <spaceIcons.home aria-hidden="true" />
-                <NavRowLabel className="min-w-0 flex-1">Core</NavRowLabel>
+                <Waypoints aria-hidden="true" />
+                <NavRowLabel className="min-w-0 flex-1">Hub</NavRowLabel>
               </NavRow>
               <NavRow
                 tone="page"

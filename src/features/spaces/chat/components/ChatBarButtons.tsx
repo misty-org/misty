@@ -1,19 +1,45 @@
-import { useState, type ReactNode } from "react";
-import { Bell, BellOff, Pin, TextSearch, Users, type LucideIcon } from "lucide-react";
+import type { ReactNode } from "react";
 import {
-  IconButton,
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-  SearchField,
-  type ActionBarItem,
-} from "@misty/ui";
+  Bell,
+  BellOff,
+  MessagesSquare,
+  Pin,
+  TextSearch,
+  Users,
+  type LucideIcon,
+} from "lucide-react";
+import { IconButton, IndicatorDot, type ActionBarItem } from "@misty/ui";
 import { chatCallItems, chatMoreItem, type ChatBarCalls } from "@/shared/hooks/ChatBarItems";
 import { useMuted } from "@/shared/lib/message_notices";
+import { spaceChatFindKey, useChatFindStore } from "@/features/chat-find";
 import { useChatSidePanel } from "@/features/spaces/chat/chat_side_panel_store";
 import { useChatSidebarPreferences } from "@/features/spaces/chat/sidebar/chat_sidebar_preferences";
 
 export type ChatBarMute = ReturnType<typeof useMuted>;
+
+export function chatThreadsItem(props: {
+  unread: number;
+  open: boolean;
+  toggle(): void;
+}): ActionBarItem {
+  const label = props.unread > 0 ? `Threads, ${props.unread} unread` : "Threads";
+  return {
+    id: "threads",
+    icon: MessagesSquare,
+    label,
+    priority: 9,
+    pressed: props.open,
+    onSelect: props.toggle,
+    render: () => (
+      <span className="relative inline-flex">
+        <IconButton label={label} variant="quiet" aria-pressed={props.open} onClick={props.toggle}>
+          <MessagesSquare />
+        </IconButton>
+        {props.unread > 0 ? <IndicatorDot /> : null}
+      </span>
+    ),
+  };
+}
 
 export function chatMuteItem(mute: ChatBarMute): ActionBarItem {
   return {
@@ -59,6 +85,7 @@ export function chatMembersItem(props: {
 
 export function chatBarActions(parts: {
   calls?: ChatBarCalls;
+  threads?: ActionBarItem;
   mute: ActionBarItem;
   pinned: ActionBarItem;
   members: ActionBarItem;
@@ -67,6 +94,7 @@ export function chatBarActions(parts: {
 }): ActionBarItem[] {
   return [
     ...chatCallItems(parts.calls),
+    ...(parts.threads ? [parts.threads] : []),
     parts.mute,
     parts.pinned,
     parts.members,
@@ -75,47 +103,21 @@ export function chatBarActions(parts: {
   ];
 }
 
-export function ChatSearchBox(props: {
-  value: string;
-  onChange(value: string): void;
-  onSearch(value: string): void;
-  onClear(): void;
-}) {
-  const [open, setOpen] = useState(false);
+export function ChatSearchBox(props: { findKey: string }) {
+  const open = useChatFindStore((state) => state.key === props.findKey);
   return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <IconButton
-          label="Search messages"
-          variant="quiet"
-          aria-pressed={open || Boolean(props.value)}
-        >
-          <TextSearch />
-        </IconButton>
-      </PopoverTrigger>
-      <PopoverContent align="end" size="sm" kind="panel">
-        <SearchField
-          autoFocus
-          aria-label="Search messages"
-          placeholder="Find in channel…"
-          value={props.value}
-          onChange={(event) => props.onChange(event.target.value)}
-          onClear={() => {
-            props.onClear();
-            setOpen(false);
-          }}
-          onKeyDown={(event) => {
-            if (event.key === "Enter") {
-              event.preventDefault();
-              props.onSearch(props.value.trim());
-            } else if (event.key === "Escape") {
-              event.preventDefault();
-              setOpen(false);
-            }
-          }}
-        />
-      </PopoverContent>
-    </Popover>
+    <IconButton
+      label="Search messages"
+      variant="quiet"
+      aria-pressed={open}
+      onClick={() => {
+        const find = useChatFindStore.getState();
+        if (open) find.close();
+        else find.open(props.findKey);
+      }}
+    >
+      <TextSearch />
+    </IconButton>
   );
 }
 
@@ -127,14 +129,7 @@ export function useChatBar(props: {
   side?: { label: string; icon: LucideIcon };
   more?: ReactNode;
 }) {
-  const { spaceId, muteId } = props;
-  const [searchText, setSearchText] = useState("");
-  const [searchedText, setSearchedText] = useState("");
-  const closeSearch = () => {
-    setSearchText("");
-    setSearchedText("");
-  };
-
+  const { spaceId, conversationId = "", muteId } = props;
   const threadOpen = useChatSidePanel((panel) => Boolean(panel.threadRootId));
   const pinnedOpen = useChatSidePanel((panel) => panel.pinnedOpen);
   const membersShown = !useChatSidebarPreferences((state) => state.value.hideMembers);
@@ -142,14 +137,12 @@ export function useChatBar(props: {
   const mute = useMuted(spaceId, muteId, "this chat");
 
   const togglePinned = () => {
-    closeSearch();
     const panel = useChatSidePanel.getState();
     if (panel.pinnedOpen) panel.closePinned();
     else panel.openPinned();
   };
-  const sidePressed = membersShown && !searchedText && !threadOpen && !pinnedOpen;
+  const sidePressed = membersShown && !threadOpen && !pinnedOpen;
   const toggleSide = () => {
-    closeSearch();
     useChatSidePanel.getState().reset();
     saveMembers((current) => ({ ...current, hideMembers: sidePressed }));
   };
@@ -167,17 +160,7 @@ export function useChatBar(props: {
     more: props.more,
   });
 
-  const search = (
-    <ChatSearchBox
-      value={searchText}
-      onChange={(value) => {
-        setSearchText(value);
-        if (!value) setSearchedText("");
-      }}
-      onSearch={setSearchedText}
-      onClear={closeSearch}
-    />
-  );
+  const search = <ChatSearchBox findKey={spaceChatFindKey(spaceId, conversationId)} />;
 
-  return { actions, search, searchedText, closeSearch };
+  return { actions, search };
 }

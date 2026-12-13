@@ -202,7 +202,7 @@ async function openRows(
     let result: OpenedMessage;
     if (row.kind === "move") {
       result = { row, nonce };
-    } else if (row.kind === "person") {
+    } else if (row.kind === "person" || row.kind === "report") {
       const body = decodeBody<PersonBody>(row.body);
       result =
         body && typeof body.text === "string"

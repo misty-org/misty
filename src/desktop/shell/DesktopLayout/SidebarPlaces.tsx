@@ -1,7 +1,8 @@
+import { Waypoints } from "lucide-react";
 import type { WorkspaceView } from "@/features/app-windows";
 import {
   spaceArtifactsPath,
-  spaceHomePath,
+  spaceHubPath,
   spaceTasksPath,
   useWindowSpace,
 } from "@/features/spaces";
@@ -31,17 +32,17 @@ export function SidebarPlaces(props: { onOpen(view: WorkspaceView): void }) {
 
   const projects = space ? spaceTasksPath(space.id) : "";
   const library = space ? spaceArtifactsPath(space.id) : "";
-  const home = space ? spaceHomePath(space.id) : "";
+  const hub = space ? spaceHubPath(space.id) : "";
   return (
     <>
-      {home ? (
+      {hub ? (
         <SidebarRow
-          label="Core"
-          icon={<spaceIcons.home aria-hidden="true" />}
-          current={route.startsWith(home)}
-          onPointerEnter={() => void preloadSpaceSection("core").catch(() => undefined)}
-          onFocus={() => void preloadSpaceSection("core").catch(() => undefined)}
-          onOpen={() => openWorkspaceRoute(home, props.onOpen)}
+          label="Hub"
+          icon={<Waypoints aria-hidden="true" />}
+          current={route.startsWith(hub)}
+          onPointerEnter={() => void preloadSpaceSection("hub").catch(() => undefined)}
+          onFocus={() => void preloadSpaceSection("hub").catch(() => undefined)}
+          onOpen={() => openWorkspaceRoute(hub, props.onOpen)}
         />
       ) : null}
       {projects ? (

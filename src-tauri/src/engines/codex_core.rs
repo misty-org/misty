@@ -495,6 +495,16 @@ async fn prepare(launch: &Launch, model: Option<String>) -> Result<Prepared, Str
         launch.system.clone(),
     )?;
     super::codex_provider_env::apply(&mut prepared.built.command).await;
+    if launch.runner.limits != Default::default() {
+        let servers =
+            tokio::task::spawn_blocking(|| crate::config::mcp::server_names(Some("codex")))
+                .await
+                .map_err(|error| error.to_string())?;
+        prepared
+            .built
+            .command
+            .args(launch.runner.limits.codex_args(&servers)?);
+    }
     let command = prepared.built.command.as_std();
     let config =
         super::codex_app::sandbox::permission_profile(&prepared.req).unwrap_or(Value::Null);

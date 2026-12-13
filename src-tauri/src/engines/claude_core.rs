@@ -526,6 +526,7 @@ pub(crate) async fn launch(launch: Launch) -> Result<(), String> {
         "tools": prepared.req.allowed_tools,
         "key": launch.key,
         "caps": launch.runner.caps,
+        "limits": launch.runner.limits.claude_args(),
     })
     .to_string();
     let attachments = attachments(&prepared.req.prompt, &prepared.req.images, &launch.folder)?;
@@ -702,6 +703,7 @@ async fn open_live(
     );
     spec.budget_usd = launch.runner.caps.turn_cost_usd;
     spec.args = text_args(&core.args);
+    spec.args.extend(launch.runner.limits.claude_args());
     spec.reported_modes = super::modes::reported("claude").unwrap_or_default();
     spec.observe = FRAMES.iter().map(|frame| (*frame).to_owned()).collect();
     support::mcp::register_run(&launch.run_id, &launch.folder);

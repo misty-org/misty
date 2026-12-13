@@ -3,20 +3,16 @@ import { sidePanelShown, useSidePanel } from "@/features/agents/context-panel/si
 import { loadOlder, useThreadStore } from "./thread_store";
 import type { ThreadPlace } from "./thread_types";
 
-export type ChannelView = "pinned" | "members" | "search";
+export type ChannelView = "threads" | "pinned" | "members";
 
 interface ChannelViewState {
   channelId: string;
   view: ChannelView | null;
-  text: string;
-  searched: string;
 }
 
 export const useChannelView = create<ChannelViewState>(() => ({
   channelId: "",
   view: null,
-  text: "",
-  searched: "",
 }));
 
 export function useOpenChannelView(channelId: string): ChannelView | null {
@@ -25,40 +21,17 @@ export function useOpenChannelView(channelId: string): ChannelView | null {
 
 export function showChannelView(channelId: string, view: ChannelView) {
   useSidePanel.getState().park();
-  useChannelView.setState((state) => ({
-    channelId,
-    view,
-    ...(view === "search" && state.channelId === channelId ? {} : { text: "", searched: "" }),
-  }));
+  useChannelView.setState({ channelId, view });
 }
 
 export function closeChannelView() {
-  useChannelView.setState({ view: null, text: "", searched: "" });
+  useChannelView.setState({ view: null });
 }
 
 export function toggleChannelView(channelId: string, view: ChannelView) {
   const state = useChannelView.getState();
   if (state.channelId === channelId && state.view === view) closeChannelView();
   else showChannelView(channelId, view);
-}
-
-export function typeSearch(channelId: string, text: string) {
-  useChannelView.setState((state) => {
-    const here = state.channelId === channelId;
-    if (text) return { channelId, text, ...(here ? {} : { view: null, searched: "" }) };
-    return {
-      channelId,
-      text: "",
-      searched: "",
-      view: here && state.view !== "search" ? state.view : null,
-    };
-  });
-}
-
-export function runSearch(channelId: string, query: string) {
-  if (!query) return;
-  useSidePanel.getState().park();
-  useChannelView.setState({ channelId, view: "search", text: query, searched: query });
 }
 
 useSidePanel.subscribe((state, previous) => {

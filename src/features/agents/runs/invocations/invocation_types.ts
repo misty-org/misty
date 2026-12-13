@@ -152,6 +152,7 @@ export interface AiInvocationRequest {
   historyNotes?: unknown;
   agentId?: string;
   agentDefinition?: AgentProfile;
+  hosted?: boolean;
   memoryConversationId?: string;
   channelId?: string;
   taskId?: string;

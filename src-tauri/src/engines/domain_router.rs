@@ -74,7 +74,10 @@ pub fn action_safety(domain: &str, action: &str) -> ActionSafety {
                     | "task_feed"
                     | "labels_list"
             )
-            | ("agents", "inbox_read" | "wait" | "run_status" | "run_read")
+            | (
+                "agents",
+                "inbox_read" | "wait" | "run_status" | "run_read" | "memory_list"
+            )
             | ("memory", "recall" | "space_claims")
             | ("app", "tabs_list" | "ui_state" | "settings_get")
             | (
@@ -235,7 +238,7 @@ const FALLBACK_DOMAINS: &[DomainMeta] = &[
         actions: &[
             "list", "save", "delete", "set_wake", "activity", "channel_create", "channel_archive",
             "run_start", "run_status", "run_read", "delegate", "wait", "message_send",
-            "inbox_read",
+            "inbox_read", "memory_list", "memory_save",
         ],
     },
     DomainMeta {

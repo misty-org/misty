@@ -1,19 +1,23 @@
-use std::collections::{HashMap, VecDeque};
+use std::collections::{BTreeSet, HashMap, VecDeque};
 use std::fs::OpenOptions;
 use std::io::Write;
 use std::path::{Component, Path, PathBuf};
+use std::process::Command;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use protocol::RemoteAuditEntry;
+use base64::Engine as _;
+use protocol::{HostEvent, RemoteAuditEntry, Reply};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
+use crate::clients::Clients;
 use crate::engines::Engines;
 use crate::realtime::Realtime;
 use crate::runs::Runs;
 use crate::settings::Settings;
-use crate::terminals::Terminals;
+use crate::terminals::{OpenRequest as TerminalOpenRequest, Terminals};
 
 const TRUSTED_FILE: &str = "trusted_devices.json";
 const AUDIT_FILE: &str = "remote_control_audit.jsonl";
@@ -21,6 +25,8 @@ const AUDIT_KEEP_MS: u64 = 90 * 24 * 60 * 60 * 1000;
 const MAX_SEEN_JTIS: usize = 512;
 const MAX_READ_BYTES: usize = 256 * 1024;
 const MAX_LIST_ENTRIES: usize = 500;
+const MAX_DIFF_BYTES: usize = 128 * 1024;
+const VIRTUAL_CLIENT_BASE: u64 = 1 << 62;
 
 fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
@@ -62,6 +68,18 @@ fn host_platform() -> &'static str {
     }
 }
 
+fn random_id(prefix: &str) -> String {
+    let mut bytes = [0_u8; 16];
+    let _ = getrandom::fill(&mut bytes);
+    let mut out = String::with_capacity(prefix.len() + 32);
+    out.push_str(prefix);
+    for byte in bytes {
+        use std::fmt::Write as _;
+        let _ = write!(&mut out, "{byte:02x}");
+    }
+    out
+}
+
 #[derive(Deserialize)]
 struct IncomingRequest {
     request_id: String,
@@ -80,28 +98,61 @@ struct TrustedDevices {
     keys: HashMap<String, String>,
 }
 
+enum StreamKind {
+    Terminal { terminal_id: String },
+    HostEvents,
+}
+
+struct ActiveStream {
+    virtual_client: u64,
+    kind: StreamKind,
+}
+
+enum DispatchOutcome {
+    Now(Value),
+    Stream {
+        result: Value,
+        stream_id: String,
+        flush: Box<dyn FnOnce() + Send>,
+    },
+    Async,
+}
+
+struct BufferedStreamState {
+    ready: bool,
+    closed: bool,
+    buffered: Vec<Value>,
+}
+
 pub(crate) struct RemoteControl {
     device_id: Mutex<Option<String>>,
     trusted_path: PathBuf,
     audit_path: PathBuf,
     settings: Arc<Settings>,
+    clients: Arc<Clients>,
     runs: Arc<Runs>,
     terminals: Arc<Terminals>,
     engines: Arc<Engines>,
     realtime: Arc<Realtime>,
+    runtime: tokio::runtime::Handle,
     trusted: Mutex<HashMap<String, String>>,
     seen_jtis: Mutex<VecDeque<(String, u64)>>,
+    streams: Mutex<HashMap<String, ActiveStream>>,
+    next_virtual_client: AtomicU64,
     audit_lock: Mutex<()>,
 }
 
 impl RemoteControl {
+    #[allow(clippy::too_many_arguments)]
     pub(crate) fn new(
         dir: &Path,
         settings: Arc<Settings>,
+        clients: Arc<Clients>,
         runs: Arc<Runs>,
         terminals: Arc<Terminals>,
         engines: Arc<Engines>,
         realtime: Arc<Realtime>,
+        runtime: tokio::runtime::Handle,
     ) -> Arc<Self> {
         let trusted_path = dir.join(TRUSTED_FILE);
         let audit_path = dir.join(AUDIT_FILE);
@@ -112,12 +163,16 @@ impl RemoteControl {
             trusted_path,
             audit_path,
             settings,
+            clients,
             runs,
             terminals,
             engines,
             realtime,
+            runtime,
             trusted: Mutex::new(stored.keys),
             seen_jtis: Mutex::new(VecDeque::new()),
+            streams: Mutex::new(HashMap::new()),
+            next_virtual_client: AtomicU64::new(VIRTUAL_CLIENT_BASE),
             audit_lock: Mutex::new(()),
         });
         control.prune_audit();
@@ -163,9 +218,39 @@ impl RemoteControl {
         entries
     }
 
-    pub(crate) fn handle_frame(self: &Arc<Self>, frame: &Value) {
-        if frame["type"].as_str() != Some("host.request") {
+    pub(crate) fn close_stream(&self, stream_id: &str) {
+        let removed = lock(&self.streams).remove(stream_id);
+        let Some(active) = removed else {
             return;
+        };
+        match active.kind {
+            StreamKind::Terminal { terminal_id } => {
+                self.terminals.detach(active.virtual_client, &terminal_id);
+                self.clients.remove_sink(active.virtual_client);
+            }
+            StreamKind::HostEvents => {
+                self.clients.remove_broadcast_sink(active.virtual_client);
+            }
+        }
+    }
+
+    pub(crate) fn close_all_streams(&self) {
+        let ids: Vec<String> = lock(&self.streams).keys().cloned().collect();
+        for id in ids {
+            self.close_stream(&id);
+        }
+    }
+
+    pub(crate) fn handle_frame(self: &Arc<Self>, frame: &Value) {
+        match frame["type"].as_str() {
+            Some("host.stream_close") => {
+                if let Some(stream_id) = frame["stream_id"].as_str() {
+                    self.close_stream(stream_id);
+                }
+                return;
+            }
+            Some("host.request") => {}
+            _ => return,
         }
         let Ok(request) = serde_json::from_value::<IncomingRequest>(frame.clone()) else {
             return;
@@ -248,11 +333,21 @@ impl RemoteControl {
             );
             return;
         }
-        match self.dispatch(&request.op, &request.args) {
-            Ok(result) => {
+        match self.dispatch(&request, &subject) {
+            Ok(DispatchOutcome::Now(result)) => {
                 self.record_audit(&request.from_device_id, &request.op, &subject, "allowed", "");
                 self.reply_ok(&request.request_id, result);
             }
+            Ok(DispatchOutcome::Stream {
+                result,
+                stream_id,
+                flush,
+            }) => {
+                self.record_audit(&request.from_device_id, &request.op, &subject, "allowed", "");
+                self.reply_ok_stream(&request.request_id, result, &stream_id);
+                flush();
+            }
+            Ok(DispatchOutcome::Async) => {}
             Err((code, message)) => {
                 self.record_audit(
                     &request.from_device_id,
@@ -301,35 +396,180 @@ impl RemoteControl {
         }
     }
 
-    fn dispatch(&self, op: &str, args: &Value) -> Result<Value, (&'static str, String)> {
-        match op {
-            "status.get" => {
-                let (running, waiting) = self.runs.live_count();
-                let terminals = self.terminals.list();
-                let engines = self.engines.list();
-                Ok(json!({
-                    "remote_control": self.settings.kept().remote_control,
-                    "running": running,
-                    "waiting": waiting,
-                    "terminals": terminals.len(),
-                    "engines": engines.len(),
-                }))
+    fn authorized_roots(&self) -> Vec<PathBuf> {
+        let mut roots = BTreeSet::new();
+        for info in self.engines.list() {
+            if let Some(folder) = info.folder {
+                if let Ok(canon) = std::fs::canonicalize(folder) {
+                    roots.insert(canon);
+                }
             }
-            "terminal.list" => {
-                let list: Vec<Value> = self
+        }
+        for term in self.terminals.list() {
+            if let Ok(canon) = std::fs::canonicalize(term.folder) {
+                roots.insert(canon);
+            }
+        }
+        roots.into_iter().collect()
+    }
+
+    fn status_snapshot(&self) -> Value {
+        let (running, waiting) = self.runs.live_count();
+        let terminals = self.terminals.list();
+        let engines = self.engines.list();
+        let folders: Vec<String> = self
+            .authorized_roots()
+            .into_iter()
+            .map(|p| p.to_string_lossy().into_owned())
+            .collect();
+        json!({
+            "remote_control": self.settings.kept().remote_control,
+            "running": running,
+            "waiting": waiting,
+            "terminals": terminals.len(),
+            "engines": engines.len(),
+            "folders": folders,
+        })
+    }
+
+    fn runs_snapshot(&self) -> Value {
+        let runs: Vec<Value> = self
+            .runs
+            .list()
+            .into_iter()
+            .map(|run| {
+                json!({
+                    "run_id": run.run_id,
+                    "state": format!("{:?}", run.state).to_lowercase(),
+                    "engine": run.engine,
+                    "agent": run.agent,
+                    "thread": run.thread,
+                    "request": run.request,
+                    "started_at_ms": run.started_at_ms,
+                })
+            })
+            .collect();
+        let engines: Vec<Value> = self
+            .engines
+            .list()
+            .into_iter()
+            .map(|info| {
+                json!({
+                    "session": info.session,
+                    "run_id": info.run_id,
+                    "engine": info.engine,
+                    "folder": info.folder.map(|p| p.to_string_lossy().into_owned()),
+                    "open_turn": info.open_turn,
+                    "waiting": info.waiting,
+                    "request": info.request,
+                })
+            })
+            .collect();
+        json!({ "runs": runs, "engines": engines })
+    }
+
+    fn terminals_snapshot(&self) -> Vec<Value> {
+        self.terminals
+            .list()
+            .into_iter()
+            .map(|item| {
+                json!({
+                    "id": item.id,
+                    "title": item.title,
+                    "folder": item.folder.to_string_lossy(),
+                    "seq": item.seq,
+                    "created": item.created,
+                    "running": item.running,
+                })
+            })
+            .collect()
+    }
+
+    fn resolve_engine_session(&self, args: &Value) -> Result<String, (&'static str, String)> {
+        if let Some(session) = args.get("session").and_then(Value::as_str).filter(|s| !s.is_empty()) {
+            return Ok(session.to_owned());
+        }
+        if let Some(run_id) = args.get("run_id").and_then(Value::as_str).filter(|s| !s.is_empty()) {
+            if let Some(found) = self.engines.list().into_iter().find(|e| e.run_id == run_id) {
+                return Ok(found.session);
+            }
+            return Err(("not_found", format!("No active engine session for run {run_id}.")));
+        }
+        Err(("invalid", "Missing session or run_id.".into()))
+    }
+
+    fn dispatch(
+        self: &Arc<Self>,
+        request: &IncomingRequest,
+        subject: &str,
+    ) -> Result<DispatchOutcome, (&'static str, String)> {
+        let op = request.op.as_str();
+        let args = &request.args;
+        match op {
+            "status.get" => Ok(DispatchOutcome::Now(self.status_snapshot())),
+            "runs.list" => Ok(DispatchOutcome::Now(self.runs_snapshot())),
+            "host.subscribe" => self.start_host_stream(),
+            "terminal.list" => Ok(DispatchOutcome::Now(json!({
+                "terminals": self.terminals_snapshot()
+            }))),
+            "terminal.open" => {
+                let folder = match args.get("folder").and_then(Value::as_str).filter(|s| !s.is_empty()) {
+                    Some(raw) => self.authorized_path(raw)?,
+                    None => self
+                        .authorized_roots()
+                        .into_iter()
+                        .next()
+                        .ok_or_else(|| ("denied", "No authorized folder is active on this computer.".into()))?,
+                };
+                let id = args
+                    .get("id")
+                    .and_then(Value::as_str)
+                    .filter(|s| !s.is_empty())
+                    .map(str::to_owned)
+                    .unwrap_or_else(|| random_id("term_"));
+                let cols = args
+                    .get("cols")
+                    .and_then(Value::as_u64)
+                    .and_then(|v| u16::try_from(v).ok())
+                    .filter(|&v| v >= 2)
+                    .unwrap_or(80);
+                let rows = args
+                    .get("rows")
+                    .and_then(Value::as_u64)
+                    .and_then(|v| u16::try_from(v).ok())
+                    .filter(|&v| v >= 2)
+                    .unwrap_or(24);
+                let temp_client = self.next_virtual_client.fetch_add(1, Ordering::Relaxed);
+                let info = self
                     .terminals
-                    .list()
-                    .into_iter()
-                    .map(|item| {
-                        json!({
-                            "id": item.id,
-                            "title": item.title,
-                            "seq": item.seq,
-                            "created": item.created,
-                        })
-                    })
-                    .collect();
-                Ok(json!({ "terminals": list }))
+                    .open(
+                        temp_client,
+                        TerminalOpenRequest {
+                            id: id.clone(),
+                            window: "remote".to_owned(),
+                            folder: folder.clone(),
+                            lent: vec![(folder, true)],
+                            engine_folders: self.authorized_roots(),
+                            env: Vec::new(),
+                            cols,
+                            rows,
+                        },
+                    )
+                    .map_err(|err| ("failed", err.to_string()))?;
+                self.terminals.detach(temp_client, &id);
+                Ok(DispatchOutcome::Now(json!({
+                    "id": info.id,
+                    "title": info.title,
+                    "folder": info.folder.to_string_lossy(),
+                    "seq": info.seq,
+                    "created": info.created,
+                    "running": info.running,
+                })))
+            }
+            "terminal.attach" => {
+                let id = str_arg(args, "id")?;
+                let since_seq = args.get("since_seq").and_then(Value::as_u64);
+                self.start_terminal_stream(id, since_seq)
             }
             "terminal.input" => {
                 let id = str_arg(args, "id")?;
@@ -337,7 +577,7 @@ impl RemoteControl {
                 self.terminals
                     .write(id, input.as_bytes().to_vec())
                     .map_err(|err| ("failed", err.to_string()))?;
-                Ok(json!({ "written": input.len() }))
+                Ok(DispatchOutcome::Now(json!({ "written": input.len() })))
             }
             "terminal.resize" => {
                 let id = str_arg(args, "id")?;
@@ -346,12 +586,68 @@ impl RemoteControl {
                 self.terminals
                     .resize(id, cols, rows)
                     .map_err(|err| ("failed", err.to_string()))?;
-                Ok(json!({ "ok": true }))
+                Ok(DispatchOutcome::Now(json!({ "ok": true })))
             }
             "terminal.close" => {
                 let id = str_arg(args, "id")?;
                 self.terminals.close(id);
-                Ok(json!({ "ok": true }))
+                Ok(DispatchOutcome::Now(json!({ "ok": true })))
+            }
+            "approval.answer" => {
+                let session = self.resolve_engine_session(args)?;
+                if let (Some(ask), Some(verdict)) = (
+                    args.get("ask").and_then(Value::as_u64),
+                    args.get("verdict").and_then(Value::as_str),
+                ) {
+                    self.engines
+                        .verdict(&session, ask, verdict)
+                        .map_err(|err| ("failed", err.to_string()))?;
+                    return Ok(DispatchOutcome::Now(json!({ "ok": true })));
+                }
+                let ask_id = str_arg(args, "request_id")?.to_owned();
+                let answer_str = match args.get("answer") {
+                    Some(Value::String(s)) => s.clone(),
+                    Some(other) => serde_json::to_string(other)
+                        .map_err(|err| ("invalid", err.to_string()))?,
+                    None => return Err(("invalid", "Missing answer or verdict.".into())),
+                };
+                let fut = self
+                    .engines
+                    .answer(&session, ask_id, &answer_str, request.from_device_id.clone())
+                    .map_err(|err| ("failed", err.to_string()))?;
+                self.spawn_async_reply(request, subject, fut);
+                Ok(DispatchOutcome::Async)
+            }
+            "turn.steer" => {
+                let session = self.resolve_engine_session(args)?;
+                let text = str_arg(args, "text")?;
+                let run_id = args
+                    .get("run_id")
+                    .and_then(Value::as_str)
+                    .unwrap_or("")
+                    .to_owned();
+                let client_msg_id = args
+                    .get("client_message_id")
+                    .and_then(Value::as_str)
+                    .map(str::to_owned)
+                    .unwrap_or_else(|| random_id("msg_"));
+                let input_json = json!({ "text": text }).to_string();
+                let fut = self
+                    .engines
+                    .send(&session, run_id, &input_json, client_msg_id, Vec::new())
+                    .map_err(|err| ("failed", err.to_string()))?;
+                self.spawn_async_reply(request, subject, fut);
+                Ok(DispatchOutcome::Async)
+            }
+            "turn.stop" => {
+                let session = self.resolve_engine_session(args)?;
+                let force = args.get("force").and_then(Value::as_bool).unwrap_or(false);
+                let fut = self
+                    .engines
+                    .stop(&session, request.from_device_id.clone(), force)
+                    .map_err(|err| ("failed", err.to_string()))?;
+                self.spawn_async_reply(request, subject, fut);
+                Ok(DispatchOutcome::Async)
             }
             "folder.list" => {
                 let target = self.authorized_path(str_arg(args, "path")?)?;
@@ -375,7 +671,7 @@ impl RemoteControl {
                         .unwrap_or("other");
                     items.push(json!({ "name": name, "kind": kind }));
                 }
-                Ok(json!({ "entries": items }))
+                Ok(DispatchOutcome::Now(json!({ "entries": items })))
             }
             "folder.read" => {
                 let target = self.authorized_path(str_arg(args, "path")?)?;
@@ -386,17 +682,332 @@ impl RemoteControl {
                 } else {
                     &bytes[..]
                 };
-                Ok(json!({
+                Ok(DispatchOutcome::Now(json!({
                     "text": String::from_utf8_lossy(slice),
                     "truncated": truncated,
-                }))
+                })))
+            }
+            "changes.get" => {
+                let target = self.authorized_path(str_arg(args, "path")?)?;
+                let git_meta = match crate::git::info(&target) {
+                    Ok(Reply::Git(Some(info))) => json!({
+                        "repo_name": info.repo_name,
+                        "branch": info.branch,
+                        "ahead": info.ahead,
+                        "behind": info.behind,
+                    }),
+                    Ok(_) => Value::Null,
+                    Err(err) => return Err(("failed", err.to_string())),
+                };
+                let status_out = Command::new("git")
+                    .arg("-C")
+                    .arg(&target)
+                    .args(["status", "--porcelain=v1", "-uall"])
+                    .output()
+                    .map_err(|err| ("failed", err.to_string()))?;
+                let mut files = Vec::new();
+                if status_out.status.success() {
+                    for line in String::from_utf8_lossy(&status_out.stdout)
+                        .lines()
+                        .take(MAX_LIST_ENTRIES)
+                    {
+                        if line.len() >= 4 {
+                            files.push(json!({
+                                "status": line[..2].trim(),
+                                "path": line[3..].trim(),
+                            }));
+                        }
+                    }
+                }
+                let diff_out = Command::new("git")
+                    .arg("-C")
+                    .arg(&target)
+                    .args(["diff", "--no-color"])
+                    .output()
+                    .ok();
+                let (diff_text, truncated) = match diff_out {
+                    Some(out) if out.status.success() => {
+                        let truncated = out.stdout.len() > MAX_DIFF_BYTES;
+                        let slice = if truncated {
+                            &out.stdout[..MAX_DIFF_BYTES]
+                        } else {
+                            &out.stdout[..]
+                        };
+                        (String::from_utf8_lossy(slice).into_owned(), truncated)
+                    }
+                    _ => (String::new(), false),
+                };
+                Ok(DispatchOutcome::Now(json!({
+                    "git": git_meta,
+                    "files": files,
+                    "diff": diff_text,
+                    "truncated": truncated,
+                })))
             }
             "usage.get" => {
                 let runs = self.runs.list();
-                Ok(json!({ "runs": runs.len() }))
+                Ok(DispatchOutcome::Now(json!({ "runs": runs.len() })))
             }
             _ => Err(("unsupported", format!("Operation {op} is not supported."))),
         }
+    }
+
+    fn spawn_async_reply(
+        self: &Arc<Self>,
+        request: &IncomingRequest,
+        subject: &str,
+        fut: futures_util::future::BoxFuture<'static, Result<Reply, protocol::HostError>>,
+    ) {
+        let this = self.clone();
+        let request_id = request.request_id.clone();
+        let from_device_id = request.from_device_id.clone();
+        let op = request.op.clone();
+        let subject = subject.to_owned();
+        self.runtime.spawn(async move {
+            match fut.await {
+                Ok(Reply::Engine(raw)) => {
+                    let parsed = serde_json::from_str::<Value>(&raw)
+                        .unwrap_or_else(|_| json!({ "raw": raw }));
+                    this.record_audit(&from_device_id, &op, &subject, "allowed", "");
+                    this.reply_ok(&request_id, parsed);
+                }
+                Ok(_) => {
+                    this.record_audit(&from_device_id, &op, &subject, "allowed", "");
+                    this.reply_ok(&request_id, json!({ "ok": true }));
+                }
+                Err(err) => {
+                    this.record_audit(&from_device_id, &op, &subject, "refused", "failed");
+                    this.reply_error(&request_id, "failed", &err.to_string());
+                }
+            }
+        });
+    }
+
+    fn start_host_stream(self: &Arc<Self>) -> Result<DispatchOutcome, (&'static str, String)> {
+        let stream_id = random_id("str_");
+        let virtual_client = self.next_virtual_client.fetch_add(1, Ordering::Relaxed);
+        let seq = Arc::new(AtomicU64::new(1));
+        let buffer = Arc::new(Mutex::new(BufferedStreamState {
+            ready: false,
+            closed: false,
+            buffered: Vec::new(),
+        }));
+        let this = self.clone();
+        let sid = stream_id.clone();
+        let buf_for_sink = buffer.clone();
+        let seq_for_sink = seq.clone();
+        self.clients.insert_broadcast_sink(
+            virtual_client,
+            Arc::new(move |event| {
+                let payload = match event {
+                    HostEvent::RunsChanged { running, waiting } => json!({
+                        "event": "runs.changed",
+                        "running": running,
+                        "waiting": waiting,
+                        "runs": this.runs_snapshot(),
+                    }),
+                    HostEvent::TerminalState {
+                        id,
+                        agent,
+                        state,
+                        title,
+                        cwd,
+                    } => json!({
+                        "event": "terminal.state",
+                        "id": id,
+                        "agent": agent,
+                        "state": format!("{state:?}").to_lowercase(),
+                        "title": title,
+                        "cwd": cwd.map(|p| p.to_string_lossy().into_owned()),
+                    }),
+                    HostEvent::TerminalClosed { id, code } => json!({
+                        "event": "terminal.closed",
+                        "id": id,
+                        "code": code,
+                    }),
+                    HostEvent::RunInterrupted { run_id } => json!({
+                        "event": "run.interrupted",
+                        "run_id": run_id,
+                    }),
+                    _ => return,
+                };
+                let mut guard = lock(&buf_for_sink);
+                if guard.closed {
+                    return;
+                }
+                if !guard.ready {
+                    guard.buffered.push(payload);
+                    return;
+                }
+                drop(guard);
+                let next_seq = seq_for_sink.fetch_add(1, Ordering::Relaxed);
+                this.emit_stream(&sid, next_seq, payload);
+            }),
+        );
+        lock(&self.streams).insert(
+            stream_id.clone(),
+            ActiveStream {
+                virtual_client,
+                kind: StreamKind::HostEvents,
+            },
+        );
+        let snapshot = json!({
+            "status": self.status_snapshot(),
+            "runs": self.runs_snapshot(),
+            "terminals": self.terminals_snapshot(),
+        });
+        let this_flush = self.clone();
+        let sid_flush = stream_id.clone();
+        Ok(DispatchOutcome::Stream {
+            result: snapshot,
+            stream_id,
+            flush: Box::new(move || {
+                let pending = {
+                    let mut guard = lock(&buffer);
+                    guard.ready = true;
+                    std::mem::take(&mut guard.buffered)
+                };
+                for item in pending {
+                    let next_seq = seq.fetch_add(1, Ordering::Relaxed);
+                    this_flush.emit_stream(&sid_flush, next_seq, item);
+                }
+            }),
+        })
+    }
+
+    fn start_terminal_stream(
+        self: &Arc<Self>,
+        terminal_id: &str,
+        since_seq: Option<u64>,
+    ) -> Result<DispatchOutcome, (&'static str, String)> {
+        let stream_id = random_id("str_");
+        let virtual_client = self.next_virtual_client.fetch_add(1, Ordering::Relaxed);
+        let seq = Arc::new(AtomicU64::new(1));
+        let buffer = Arc::new(Mutex::new(BufferedStreamState {
+            ready: false,
+            closed: false,
+            buffered: Vec::new(),
+        }));
+        let this = self.clone();
+        let sid = stream_id.clone();
+        let buf_for_sink = buffer.clone();
+        let seq_for_sink = seq.clone();
+        self.clients.insert_sink(
+            virtual_client,
+            Arc::new(move |event| {
+                let (payload, end_stream) = match event {
+                    HostEvent::TerminalSnapshot { id, seq, ansi } => (
+                        json!({
+                            "event": "snapshot",
+                            "id": id,
+                            "terminal_seq": seq,
+                            "data": base64::engine::general_purpose::STANDARD.encode(ansi),
+                        }),
+                        false,
+                    ),
+                    HostEvent::TerminalOutput { id, seq, bytes } => (
+                        json!({
+                            "event": "output",
+                            "id": id,
+                            "terminal_seq": seq,
+                            "data": base64::engine::general_purpose::STANDARD.encode(bytes),
+                        }),
+                        false,
+                    ),
+                    HostEvent::TerminalState {
+                        id,
+                        agent,
+                        state,
+                        title,
+                        cwd,
+                    } => (
+                        json!({
+                            "event": "state",
+                            "id": id,
+                            "agent": agent,
+                            "state": format!("{state:?}").to_lowercase(),
+                            "title": title,
+                            "cwd": cwd.map(|p| p.to_string_lossy().into_owned()),
+                        }),
+                        false,
+                    ),
+                    HostEvent::TerminalClosed { id, code } => (
+                        json!({
+                            "event": "closed",
+                            "id": id,
+                            "code": code,
+                        }),
+                        true,
+                    ),
+                    _ => return,
+                };
+                let mut guard = lock(&buf_for_sink);
+                if guard.closed {
+                    return;
+                }
+                if !guard.ready {
+                    guard.buffered.push(payload);
+                    if end_stream {
+                        guard.closed = true;
+                    }
+                    return;
+                }
+                if end_stream {
+                    guard.closed = true;
+                }
+                drop(guard);
+                let next_seq = seq_for_sink.fetch_add(1, Ordering::Relaxed);
+                this.emit_stream(&sid, next_seq, payload);
+                if end_stream {
+                    this.emit_stream_close(&sid);
+                    this.close_stream(&sid);
+                }
+            }),
+        );
+        let info = match self.terminals.attach(virtual_client, terminal_id, since_seq) {
+            Ok(info) => info,
+            Err(err) => {
+                self.clients.remove_sink(virtual_client);
+                return Err(("not_found", err.to_string()));
+            }
+        };
+        lock(&self.streams).insert(
+            stream_id.clone(),
+            ActiveStream {
+                virtual_client,
+                kind: StreamKind::Terminal {
+                    terminal_id: terminal_id.to_owned(),
+                },
+            },
+        );
+        let result = json!({
+            "id": info.id,
+            "title": info.title,
+            "folder": info.folder.to_string_lossy(),
+            "seq": info.seq,
+            "running": info.running,
+        });
+        let this_flush = self.clone();
+        let sid_flush = stream_id.clone();
+        Ok(DispatchOutcome::Stream {
+            result,
+            stream_id,
+            flush: Box::new(move || {
+                let (pending, ended) = {
+                    let mut guard = lock(&buffer);
+                    guard.ready = true;
+                    (std::mem::take(&mut guard.buffered), guard.closed)
+                };
+                for item in pending {
+                    let next_seq = seq.fetch_add(1, Ordering::Relaxed);
+                    this_flush.emit_stream(&sid_flush, next_seq, item);
+                }
+                if ended {
+                    this_flush.emit_stream_close(&sid_flush);
+                    this_flush.close_stream(&sid_flush);
+                }
+            }),
+        })
     }
 
     fn authorized_path(&self, raw: &str) -> Result<PathBuf, (&'static str, String)> {
@@ -408,15 +1019,9 @@ impl RemoteControl {
         {
             return Err(("denied", "Path must be absolute without parent traversal.".into()));
         }
-        let canonical =
-            std::fs::canonicalize(path).map_err(|_| ("not_found", "Folder or file not found.".into()))?;
-        let roots: Vec<PathBuf> = self
-            .engines
-            .list()
-            .into_iter()
-            .filter_map(|info| info.folder)
-            .filter_map(|folder| std::fs::canonicalize(folder).ok())
-            .collect();
+        let canonical = std::fs::canonicalize(path)
+            .map_err(|_| ("not_found", "Folder or file not found.".into()))?;
+        let roots = self.authorized_roots();
         if roots.iter().any(|root| canonical.starts_with(root)) {
             Ok(canonical)
         } else {
@@ -434,12 +1039,41 @@ impl RemoteControl {
         self.realtime.send_raw(frame.to_string());
     }
 
+    fn reply_ok_stream(&self, request_id: &str, result: Value, stream_id: &str) {
+        let frame = json!({
+            "type": "host.answer",
+            "request_id": request_id,
+            "ok": true,
+            "result": result,
+            "stream_id": stream_id,
+        });
+        self.realtime.send_raw(frame.to_string());
+    }
+
     fn reply_error(&self, request_id: &str, code: &str, message: &str) {
         let frame = json!({
             "type": "host.answer",
             "request_id": request_id,
             "ok": false,
             "error": { "code": code, "message": message },
+        });
+        self.realtime.send_raw(frame.to_string());
+    }
+
+    fn emit_stream(&self, stream_id: &str, seq: u64, data: Value) {
+        let frame = json!({
+            "type": "host.stream",
+            "stream_id": stream_id,
+            "seq": seq,
+            "data": data,
+        });
+        self.realtime.send_raw(frame.to_string());
+    }
+
+    fn emit_stream_close(&self, stream_id: &str) {
+        let frame = json!({
+            "type": "host.stream_close",
+            "stream_id": stream_id,
         });
         self.realtime.send_raw(frame.to_string());
     }
@@ -485,7 +1119,10 @@ impl RemoteControl {
             .filter(|entry| entry.at_ms >= cutoff)
             .filter_map(|entry| serde_json::to_string(&entry).ok())
             .collect();
-        let _ = std::fs::write(&self.audit_path, kept.join("\n") + if kept.is_empty() { "" } else { "\n" });
+        let _ = std::fs::write(
+            &self.audit_path,
+            kept.join("\n") + if kept.is_empty() { "" } else { "\n" },
+        );
     }
 }
 
@@ -526,8 +1163,19 @@ fn subject_of(op: &str, args: &Value) -> String {
             .and_then(Value::as_str)
             .unwrap_or("")
             .to_owned(),
-        "folder.list" | "folder.read" => args
+        "terminal.open" => args
+            .get("folder")
+            .and_then(Value::as_str)
+            .unwrap_or("")
+            .to_owned(),
+        "folder.list" | "folder.read" | "changes.get" => args
             .get("path")
+            .and_then(Value::as_str)
+            .unwrap_or("")
+            .to_owned(),
+        "approval.answer" | "turn.steer" | "turn.stop" => args
+            .get("session")
+            .or_else(|| args.get("run_id"))
             .and_then(Value::as_str)
             .unwrap_or("")
             .to_owned(),
@@ -550,7 +1198,12 @@ mod tests {
     fn harness(
         dir: &Path,
         runtime: &tokio::runtime::Runtime,
-    ) -> (Arc<RemoteControl>, Arc<Settings>, mpsc::UnboundedReceiver<String>) {
+    ) -> (
+        Arc<RemoteControl>,
+        Arc<Settings>,
+        Arc<Clients>,
+        mpsc::UnboundedReceiver<String>,
+    ) {
         let clients = Arc::new(Clients::default());
         let journal = Arc::new(Journal::new(dir.join("runs")));
         let settings = Arc::new(Settings::load(dir.join("settings.json")));
@@ -578,9 +1231,18 @@ mod tests {
         );
         let (tx, rx) = mpsc::unbounded_channel();
         realtime.set_test_outgoing(tx);
-        let remote = RemoteControl::new(dir, settings.clone(), runs, terminals, engines, realtime);
+        let remote = RemoteControl::new(
+            dir,
+            settings.clone(),
+            clients.clone(),
+            runs,
+            terminals,
+            engines,
+            realtime,
+            runtime.handle().clone(),
+        );
         remote.set_device_id(Some("dev-computer".to_owned()));
-        (remote, settings, rx)
+        (remote, settings, clients, rx)
     }
 
     fn signed_frame(
@@ -616,7 +1278,7 @@ mod tests {
     fn remote_control_enforces_setting_proof_replay_tofu_and_audit() {
         let dir = tempfile::tempdir().unwrap();
         let runtime = tokio::runtime::Runtime::new().unwrap();
-        let (remote, settings, mut rx) = harness(dir.path(), &runtime);
+        let (remote, settings, _clients, mut rx) = harness(dir.path(), &runtime);
         let phone = ProofKey::generate().unwrap();
 
         let req = signed_frame(
@@ -705,5 +1367,56 @@ mod tests {
         let denied: Value = serde_json::from_str(&rx.try_recv().unwrap()).unwrap();
         assert_eq!(denied["ok"], false);
         assert_eq!(denied["error"]["code"], "denied");
+    }
+
+    #[test]
+    fn host_subscribe_streams_live_events_and_closes_cleanly() {
+        let dir = tempfile::tempdir().unwrap();
+        let runtime = tokio::runtime::Runtime::new().unwrap();
+        let (remote, settings, clients, mut rx) = harness(dir.path(), &runtime);
+        settings
+            .apply(HostSettingsPatch {
+                sounds: None,
+                notices: None,
+                remote_control: Some(true),
+            })
+            .unwrap();
+        let phone = ProofKey::generate().unwrap();
+        let sub = signed_frame(
+            &phone,
+            "req_sub_0123456789ab",
+            "dev-phone",
+            "dev-computer",
+            "host.subscribe",
+            json!({}),
+        );
+        remote.handle_frame(&sub);
+        let answer: Value = serde_json::from_str(&rx.try_recv().unwrap()).unwrap();
+        assert_eq!(answer["ok"], true);
+        let stream_id = answer["stream_id"].as_str().unwrap().to_owned();
+        assert!(stream_id.starts_with("str_"));
+        assert_eq!(answer["result"]["status"]["remote_control"], true);
+
+        clients.broadcast(HostEvent::RunsChanged {
+            running: 2,
+            waiting: 1,
+        });
+        let streamed: Value = serde_json::from_str(&rx.try_recv().unwrap()).unwrap();
+        assert_eq!(streamed["type"], "host.stream");
+        assert_eq!(streamed["stream_id"], stream_id);
+        assert_eq!(streamed["seq"], 1);
+        assert_eq!(streamed["data"]["event"], "runs.changed");
+        assert_eq!(streamed["data"]["running"], 2);
+        assert_eq!(streamed["data"]["waiting"], 1);
+
+        remote.handle_frame(&json!({
+            "type": "host.stream_close",
+            "stream_id": stream_id,
+        }));
+        clients.broadcast(HostEvent::RunsChanged {
+            running: 0,
+            waiting: 0,
+        });
+        assert!(rx.try_recv().is_err());
     }
 }

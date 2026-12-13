@@ -3,7 +3,7 @@ import { FramedPage, type ActionBarItem, type FramedPageColumn } from "@misty/ui
 import { SpaceChatHeader } from "./components/SpaceChatHeader";
 import { SpaceChatComposer } from "./composer/SpaceChatComposer";
 import { ChatStageSplit } from "./components/ChatStageSplit";
-import { useSpaceChatSearch } from "./components/SpaceChatSearch";
+import { ChatFind, spaceChatFindKey } from "@/features/chat-find";
 import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
 import { spaceCan, useMemberColors, useSpaceRoles } from "@/features/spaces/roles/use_space_roles";
 import { useChatSidebarPreferences } from "./sidebar/chat_sidebar_preferences";
@@ -47,8 +47,6 @@ export function SpaceChat({
   conversationId: openConversationId,
   panel = false,
   onBack,
-  searchedText = "",
-  onCloseSearch,
   actions: barActions,
   search: barEnd,
   dm,
@@ -63,8 +61,6 @@ export function SpaceChat({
   conversationId?: string;
   panel?: boolean;
   onBack?: () => void;
-  searchedText?: string;
-  onCloseSearch?: () => void;
   actions?: ReadonlyArray<ActionBarItem>;
   search?: ReactNode;
   dm?: {
@@ -276,15 +272,6 @@ export function SpaceChat({
     user?.id,
   ]);
   usePinnedMessagesSync(spaceId, conversationId);
-  const search = useSpaceChatSearch({
-    spaceId,
-    query: searchedText,
-    conversations: conversationChat.conversations,
-    currentUserId: user?.id,
-    memberColors,
-    blocked: scope.blocked,
-    onClose: onCloseSearch,
-  });
   useChatReadReceipts({
     spaceId,
     conversationId,
@@ -346,7 +333,13 @@ export function SpaceChat({
       }
     : null;
   const chat = (
-    <div ref={chatRootRef} className="flex min-h-0 min-w-0 flex-1 flex-col">
+    <div ref={chatRootRef} className="relative flex min-h-0 min-w-0 flex-1 flex-col">
+      <ChatFind
+        findKey={spaceChatFindKey(spaceId, conversationId)}
+        rootRef={chatRootRef}
+        hasOlder={history === "more"}
+        loadOlder={loadOlder}
+      />
       {dm?.notice ?? null}
       {!conversationId && !dm ? (
         <SpaceSetupCards
@@ -468,8 +461,6 @@ export function SpaceChat({
     restricted: isDirect || privateChannel,
     membersShown,
     dm,
-    search: { open: Boolean(searchedText), header: search.header, content: search.content },
-    onCloseSearch,
     thread: threadColumn,
     pinnedOpen,
   });

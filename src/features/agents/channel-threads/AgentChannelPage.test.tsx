@@ -50,6 +50,7 @@ spaceChatParts.provide({
     bar.extra = parts.extra ?? [];
     return [];
   },
+  chatThreadsItem: () => item("threads"),
   chatMuteItem: () => item("mute"),
   chatPinnedItem: () => item("pinned"),
   chatMembersItem: () => item("members"),

@@ -36,8 +36,6 @@ vi.mock("@/features/spaces", () => ({
   hideChatMembers: mocks.hideChatMembers,
   loadSpaceMembers: mocks.loadSpaceMembers,
   useChatBar: () => ({
-    searchedText: "",
-    closeSearch: vi.fn(),
     actions: undefined,
     search: undefined,
   }),

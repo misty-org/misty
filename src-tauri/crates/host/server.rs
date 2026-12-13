@@ -247,14 +247,17 @@ pub(crate) fn start_with(
     let remote = crate::remote_control::RemoteControl::new(
         &paths.dir,
         settings.clone(),
+        clients.clone(),
         runs.clone(),
         terminals.clone(),
         engines.clone(),
         realtime.clone(),
+        runtime.handle().clone(),
     );
     {
         let remote = remote.clone();
         realtime.on_connected(Arc::new(move |device_id| {
+            remote.close_all_streams();
             remote.set_device_id(device_id);
             remote.send_hello();
         }));

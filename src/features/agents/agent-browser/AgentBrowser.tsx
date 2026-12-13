@@ -20,7 +20,7 @@ import { newBrowserPage } from "./AgentBrowserTabs";
 import { AgentViewSwitcher } from "./AgentViewSwitcher";
 import { browserAddress } from "@/features/agents/context-panel/browser_address";
 import { hostAddress } from "./host_address";
-import { navigateShownTab, toggleChatBrowser } from "@/features/agents/tabs/agent_person_tabs";
+import { navigateShownTab, openChatBrowser } from "@/features/agents/tabs/agent_person_tabs";
 import { agentTab } from "@/features/agents/tabs/agent_tabs";
 import { detachAgentBrowser, useAgentBrowser } from "./agent_browser_store";
 import { BrowserLog } from "@/features/agents/browser-log/BrowserLog";
@@ -56,13 +56,13 @@ export function AgentBrowser({ conversationId }: { conversationId?: string }) {
       </section>
     );
   }
-  if (!chat?.expanded || chat.hidden || !view)
+  if (!chat?.expanded || chat.hidden || !view || !view.tabs.length)
     return (
       <EmptyState
-        title="The pages the agent opens show here"
+        title="No tabs open"
         action={
           conversationId
-            ? { label: "New tab", onClick: () => toggleChatBrowser(conversationId) }
+            ? { label: "New tab", onClick: () => openChatBrowser(conversationId) }
             : undefined
         }
       />
@@ -152,7 +152,7 @@ export function AgentBrowser({ conversationId }: { conversationId?: string }) {
   return (
     <section
       className="flex min-h-0 min-w-0 flex-1 flex-col [--shell-tab-height:calc(var(--spacing)*7.5)] [--window-chrome-left:0px]"
-      aria-label="Agent browser"
+      aria-label="Browser"
     >
       <AgentViewSwitcher chat={chat} />
       <FramedBar

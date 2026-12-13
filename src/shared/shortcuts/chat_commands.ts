@@ -51,7 +51,7 @@ export const chatCommands = [
     allowShadowing: true,
   }),
   command("chat.browser", "Browser", {
-    description: "Open the agent's browser in the side panel.",
+    description: "Open the browser in the side panel.",
     category: "Chat",
     scope: "workspace",
     aliases: ["web", "page"],

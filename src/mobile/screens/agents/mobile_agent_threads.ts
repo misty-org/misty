@@ -166,7 +166,7 @@ function parseTurnBody(raw: unknown): TurnBody | undefined {
 
 function openMessageRow(row: MobileThreadMessageRow): MobileOpenedMessage {
   const nonce = row.client_nonce || row.turn_nonce || row.id;
-  if (row.kind === "person") {
+  if (row.kind === "person" || row.kind === "report") {
     const body = decodeBody<PersonBody>(row.body);
     return { row, nonce, text: body?.text ?? "" };
   }

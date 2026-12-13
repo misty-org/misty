@@ -49,6 +49,7 @@ export const useSidePanel = create<SidePanelState>((set, get) => ({
       active: pane,
       panelOpen: true,
       parked: false,
+      activity: false,
     })),
   toggle: (pane) => {
     const { panes, active, parked } = get();
@@ -68,10 +69,16 @@ export const useSidePanel = create<SidePanelState>((set, get) => ({
   hide: () => set({ panelOpen: false, widened: false, parked: true }),
   togglePanel: () => {
     if (sidePanelShown(get())) get().hide();
-    else set({ panelOpen: true, parked: false });
+    else set({ panelOpen: true, parked: false, activity: false });
   },
   toggleWidened: () => set((state) => ({ widened: !state.widened })),
-  showActivity: () => set({ activity: true }),
+  showActivity: () =>
+    set((state) => ({
+      activity: true,
+      panelOpen: false,
+      widened: false,
+      parked: state.parked || state.panes.length > 0,
+    })),
   toggleActivity: () => (get().activity ? get().closeActivity() : get().showActivity()),
   closeActivity: () => set({ activity: false }),
   park: () =>
@@ -156,9 +163,3 @@ export const useChatDialog = create<{
   show: (open) => set({ open }),
   close: () => set({ open: null }),
 }));
-
-export const useToolkitShown = createDeviceSetting<boolean>({
-  scope: "context-rail-shown",
-  defaults: false,
-  normalize: (stored) => stored === true,
-});

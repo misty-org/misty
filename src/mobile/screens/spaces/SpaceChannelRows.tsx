@@ -15,11 +15,7 @@ import {
 } from "@misty/ui";
 import { useAuth } from "@/features/account";
 import { AgentAvatar } from "@/features/agents";
-import {
-  joinVoiceChannel,
-  useActiveVoiceChannel,
-  useCallSpeaking,
-} from "@/features/voice";
+import { VoiceLobbySheet, useActiveVoiceChannel, useCallSpeaking } from "@/features/voice";
 import {
   ChatAvatar,
   SidebarTextThreads,
@@ -94,13 +90,7 @@ function openChannel(space: Space, conversation: SpaceConversation) {
   openMobilePlace({ kind: "channel", spaceId: space.id, conversationId: conversation.id }, true);
 }
 
-export function EveryoneRow({
-  space,
-  threads,
-}: {
-  space: Space;
-  threads: SpaceThread[];
-}) {
+export function EveryoneRow({ space, threads }: { space: Space; threads: SpaceThread[] }) {
   const notices = useMessageNotices((state) => state.value);
   const muted = noticesMuted(notices, space.id, "");
   const count = useSpaceEveryoneUnread(space.id);
@@ -218,7 +208,12 @@ function DirectRow({ space, conversation }: { space: Space; conversation: SpaceC
   );
   return (
     <ChannelRowContainer space={space} conversation={conversation}>
-      <NavRow face tone="page" muted={muted || left} onClick={() => openChannel(space, conversation)}>
+      <NavRow
+        face
+        tone="page"
+        muted={muted || left}
+        onClick={() => openChannel(space, conversation)}
+      >
         {left ? (
           face
         ) : (
@@ -306,7 +301,6 @@ function AgentRow({ space, conversation }: { space: Space; conversation: SpaceCo
 }
 
 function VoiceRow({ space, conversation }: { space: Space; conversation: SpaceConversation }) {
-  const { user } = useAuth();
   const muted = useRowMuted(space.id, conversation.id);
   const inVoice = useVoicePresence((state) => state.bySpace[space.id]);
   const members = useSpacesStore((state) => state.membersBySpace[space.id]);
@@ -314,44 +308,48 @@ function VoiceRow({ space, conversation }: { space: Space; conversation: SpaceCo
   const speaking = useCallSpeaking();
   const here = active?.spaceId === space.id && active.channelId === conversation.id;
   const people = inVoice?.[conversation.id] ?? [];
+  const [lobbyOpen, setLobbyOpen] = useState(false);
+  const openPage = () =>
+    openMobilePlace(
+      { kind: "section", spaceId: space.id, section: "voice", itemId: conversation.id },
+      true,
+    );
   return (
-    <ChannelRowContainer space={space} conversation={conversation}>
-      <NavRow
-        tone="page"
-        current={here}
-        muted={muted}
-        onClick={() => {
-          if (user?.id && !here)
-            void joinVoiceChannel(
-              { spaceId: space.id, channelId: conversation.id, name: conversation.title },
-              user.id,
-            );
-          openMobilePlace(
-            { kind: "section", spaceId: space.id, section: "voice", itemId: conversation.id },
-            true,
-          );
-        }}
-      >
-        <VoiceIcon aria-hidden="true" />
-        <NavRowLabel bright={here} className="min-w-0 flex-1">
-          {conversation.title}
-        </NavRowLabel>
-        <VoiceFaces
-          people={people.map((userId) => {
-            const member = members?.find((candidate) => candidate.user_id === userId);
-            const name = member?.name ?? "Someone";
-            return {
-              name,
-              speaking: here && speaking.includes(userId),
-              avatar: (
-                <Avatar size="xs" outline={avatarOutline(member?.avatar_decoration)}>
-                  <AvatarFallback>{personInitials(name)}</AvatarFallback>
-                </Avatar>
-              ),
-            };
-          })}
-        />
-      </NavRow>
-    </ChannelRowContainer>
+    <>
+      <ChannelRowContainer space={space} conversation={conversation}>
+        <NavRow
+          tone="page"
+          current={here}
+          muted={muted}
+          onClick={() => (here ? openPage() : setLobbyOpen(true))}
+        >
+          <VoiceIcon aria-hidden="true" />
+          <NavRowLabel bright={here} className="min-w-0 flex-1">
+            {conversation.title}
+          </NavRowLabel>
+          <VoiceFaces
+            people={people.map((userId) => {
+              const member = members?.find((candidate) => candidate.user_id === userId);
+              const name = member?.name ?? "Someone";
+              return {
+                name,
+                speaking: here && speaking.includes(userId),
+                avatar: (
+                  <Avatar size="xs" outline={avatarOutline(member?.avatar_decoration)}>
+                    <AvatarFallback>{personInitials(name)}</AvatarFallback>
+                  </Avatar>
+                ),
+              };
+            })}
+          />
+        </NavRow>
+      </ChannelRowContainer>
+      <VoiceLobbySheet
+        channel={{ spaceId: space.id, channelId: conversation.id, name: conversation.title }}
+        open={lobbyOpen}
+        onOpenChange={setLobbyOpen}
+        onJoined={openPage}
+      />
+    </>
   );
 }

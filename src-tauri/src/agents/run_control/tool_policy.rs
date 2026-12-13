@@ -20,6 +20,7 @@ pub(crate) struct RunFacts {
     pub(crate) computer_use: bool,
     pub(crate) conversation_id: String,
     pub(crate) agent_delete: bool,
+    pub(crate) hub_skills: Option<Vec<String>>,
 }
 
 impl RunFacts {
@@ -64,6 +65,15 @@ impl RunFacts {
                 .unwrap_or_default(),
             computer_use: body["computer_use"].as_bool() == Some(true),
             agent_delete: false,
+            hub_skills: body["hub"].is_object().then(|| {
+                body["hub"]["skills"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter_map(Value::as_str)
+                    .map(str::to_owned)
+                    .collect()
+            }),
         }
     }
 
@@ -343,12 +353,62 @@ fn private_address_refusal(facts: &RunFacts, url: &str) -> Option<Decision> {
     })
 }
 
+fn skill_of(name: &str, input: &Value) -> Option<&'static str> {
+    let action = text(input, "action");
+    match name.strip_prefix("app.misty.") {
+        Some("docs" | "canvas") => Some("docs"),
+        Some("sheets") => Some("sheets"),
+        Some("slides") => Some("slides"),
+        Some("projects") => {
+            (action.starts_with("task") || action.starts_with("label")).then_some("tasks")
+        }
+        Some("agents") => matches!(
+            action,
+            "channel_create" | "channel_archive" | "run_start" | "run_status" | "run_read"
+        )
+        .then_some("channels"),
+        Some("spaces") => matches!(
+            action,
+            "channel_create"
+                | "channel_update"
+                | "channel_delete"
+                | "category_manage"
+                | "message_send"
+                | "message_edit"
+        )
+        .then_some("channels"),
+        Some(_) => None,
+        None if name.starts_with("task.") => Some("tasks"),
+        None if name.starts_with("browser.")
+            || name.starts_with("web.")
+            || name == "screen.open" =>
+        {
+            Some("research")
+        }
+        None => None,
+    }
+}
+
+fn hub_decision(facts: &RunFacts, name: &str, input: &Value) -> Option<Decision> {
+    let skills = facts.hub_skills.as_ref()?;
+    let skill = skill_of(name, input)?;
+    (!skills.iter().any(|on| on == skill)).then(|| Decision::Refuse {
+        code: "skill_off",
+        message: format!(
+            "The {skill} skill is off for Hub in this Space. Nothing was done. Say so to the person; they can turn it on in Hub."
+        ),
+    })
+}
+
 pub(crate) fn decide(facts: &RunFacts, taint: &Taint, name: &str, input: &Value) -> Decision {
     if !allowed_by_list(facts, name) {
         return Decision::Refuse {
             code: "tool_not_allowed",
             message: format!("This agent isn't allowed to use {name}. Nothing was done."),
         };
+    }
+    if let Some(decision) = hub_decision(facts, name, input) {
+        return decision;
     }
     if let Some(domain) = name.strip_prefix("app.misty.") {
         use crate::engines::domain_router::{action_safety, ActionSafety};

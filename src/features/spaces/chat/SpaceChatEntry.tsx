@@ -61,14 +61,5 @@ export function SpaceChatEntry(props: React.ComponentProps<typeof SpaceChat>) {
         )}
       </FramedPage>
     );
-  return (
-    <SpaceChat
-      {...props}
-      dm={direct}
-      searchedText={bar.searchedText}
-      onCloseSearch={bar.closeSearch}
-      actions={bar.actions}
-      search={bar.search}
-    />
-  );
+  return <SpaceChat {...props} dm={direct} actions={bar.actions} search={bar.search} />;
 }

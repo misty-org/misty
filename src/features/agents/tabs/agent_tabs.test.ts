@@ -25,7 +25,13 @@ import {
   useAgentBrowser,
 } from "@/features/agents/agent-browser/agent_browser_store";
 import {
+  addPersonTab,
+  DEFAULT_BROWSER_URL,
+  openChatBrowser,
+} from "./agent_person_tabs";
+import {
   agentTab,
+  closeAgentTab,
   noteAgentPage,
   noteAgentTabJob,
   resetAgentTabs,
@@ -168,5 +174,30 @@ describe("agent tabs", () => {
     expect(agentTab("s0")!.viewId).toBe("v0");
     expect(agentTab("s9")!.viewId).toBe("v9");
     expect(agentTab("other")!.viewId).toBe("vo");
+  });
+
+  it("opens new human browser tabs directly to Google, including after closing the last tab", async () => {
+    openChatBrowser("chat-1");
+    const firstChat = useAgentBrowser.getState().chats["chat-1"]!;
+    const firstScope = firstChat.views[0]!.shownScope;
+    expect(firstChat.expanded).toBe(true);
+    expect(useAgentBrowser.getState().tabs[firstScope]!.url).toBe(DEFAULT_BROWSER_URL);
+
+    const secondScope = addPersonTab("chat-1", firstChat.views[0]!);
+    expect(secondScope).toBeTruthy();
+    expect(useAgentBrowser.getState().tabs[secondScope!]!.url).toBe(DEFAULT_BROWSER_URL);
+    expect(useAgentBrowser.getState().chats["chat-1"]!.views[0]!.status).toBe("done");
+
+    await closeAgentTab(firstScope);
+    await closeAgentTab(secondScope!);
+    expect(useAgentBrowser.getState().chats["chat-1"]!.views[0]!.tabs).toHaveLength(0);
+
+    openChatBrowser("chat-1");
+    const reopened = useAgentBrowser.getState().chats["chat-1"]!;
+    expect(reopened.expanded).toBe(true);
+    expect(reopened.views[0]!.tabs).toHaveLength(1);
+    expect(useAgentBrowser.getState().tabs[reopened.views[0]!.shownScope]!.url).toBe(
+      DEFAULT_BROWSER_URL,
+    );
   });
 });

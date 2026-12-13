@@ -91,9 +91,9 @@ const settingsCatalog: readonly SettingsCatalogEntry[] = [
   },
   {
     key: "security.browser_data",
-    label: "Agent browser data",
+    label: "Browser data",
     page: "website-data",
-    focus: "Agent browser data",
+    focus: "Browser data",
     keywords: ["cookies", "cache", "clear", "website", "storage", "privacy"],
   },
   {

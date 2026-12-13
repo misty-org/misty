@@ -80,6 +80,17 @@ function storedTurn(
   };
 }
 
+function reportMessage(message: OpenedMessage, pinnedAt: string | undefined): GlobalAiMessage {
+  return {
+    ...blankTurnMessage(message.nonce, message.row.created_at),
+    content: message.failed ? unreadable : (message.text ?? ""),
+    state: "completed",
+    activity: undefined,
+    retryable: false,
+    ...(pinnedAt ? { pinnedAt } : {}),
+  };
+}
+
 export function threadConversation(
   entry: ThreadEntry,
   thread: AgentThreadRow | undefined,
@@ -95,6 +106,10 @@ export function threadConversation(
     const pinnedAt = entry.pins[message.row.id];
     if (message.row.kind === "person") {
       messages.push(personMessage(message, people, pinnedAt));
+      continue;
+    }
+    if (message.row.kind === "report") {
+      messages.push(reportMessage(message, pinnedAt));
       continue;
     }
     const live = entry.live[message.nonce];

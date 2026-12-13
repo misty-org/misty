@@ -39,6 +39,8 @@ import { turnLimits } from "./turn_limits";
 import { teammateClaimsNote } from "@/features/agents/now/teammates";
 import { useMistyStore } from "@/features/agents/conversations/state/use_misty_store";
 import { projectNames } from "@/features/agents/personal/project_names";
+import { spacesGateway } from "@/features/agents/spaces-gateway/spaces_gateway";
+import type { AgentProfile } from "@/shared/schemas";
 
 const placeholderTitle = "New conversation";
 
@@ -76,6 +78,16 @@ async function priorWriteReceipts(priorRuns: string[], agentId: string | undefin
 async function deviceNames(contexts: AiInvocationDeviceContext[] | undefined) {
   const name = await computerName();
   return Object.fromEntries((contexts ?? []).map((context) => [context.deviceId, name]));
+}
+
+async function hubFacts(spaceId: string, agent: AgentProfile | null | undefined) {
+  if (!spaceId || agent?.origin !== "orchestrator") return undefined;
+  const hub = await spacesGateway
+    .get()
+    .spaceRequest<{ agent_id?: string; skills?: string[] }>(
+      `/spaces/${encodeURIComponent(spaceId)}/core`,
+    );
+  return hub.agent_id === agent.id ? { skills: hub.skills ?? [] } : undefined;
 }
 
 export async function buildRunBody(
@@ -152,7 +164,9 @@ export async function buildRunBody(
     collaboration: collaborationOf(state, now),
     conversation_title: chat.title,
     project_name: projectName || undefined,
-    agent_kit: agent ? kitOf(agent) : undefined,
+    agent_kit: agent && !input.hosted ? kitOf(agent) : undefined,
+    hosted: input.hosted || undefined,
+    hub: await hubFacts(input.spaceId || (agent ? homeSpaceOf(agent) : ""), agent),
     agent: agent
       ? {
           name: agent.name,

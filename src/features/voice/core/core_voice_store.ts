@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { onRealtimeMessage, sendRealtimeMessage } from "@/api/realtime/realtime_extras";
-import type { CoreTaskReport } from "@/features/spaces";
+import type { HubTaskReport } from "@/features/spaces";
 
 export type CoreVoiceState = "deafened" | "listening" | "thinking" | "speaking";
 
@@ -8,6 +8,7 @@ export interface CoreVoiceChannelStatus {
   state: CoreVoiceState;
   holderUserId: string | null;
   queuedUserIds: string[];
+  joined?: boolean;
 }
 
 export interface CoreVoiceBusyNotice {
@@ -20,7 +21,7 @@ export interface CoreVoiceBusyNotice {
 export interface QueuedSpokenReport {
   spaceId: string;
   content: string;
-  report: CoreTaskReport;
+  report: HubTaskReport;
 }
 
 interface CoreVoiceStoreState {
@@ -98,6 +99,14 @@ export function releaseCoreVoiceTurn(spaceId: string, channelId: string) {
   sendRealtimeMessage({ type: "core.voice.release", space_id: spaceId, channel_id: channelId });
 }
 
+export function setCoreVoiceJoined(spaceId: string, channelId: string, joined: boolean) {
+  sendRealtimeMessage({
+    type: joined ? "core.voice.join" : "core.voice.leave",
+    space_id: spaceId,
+    channel_id: channelId,
+  });
+}
+
 export function syncCoreVoiceTurn(spaceId: string, channelId: string) {
   sendRealtimeMessage({ type: "core.voice.sync", space_id: spaceId, channel_id: channelId });
 }
@@ -123,6 +132,7 @@ export function installCoreVoiceRealtime() {
       state,
       holderUserId,
       queuedUserIds,
+      joined: msg.joined === true,
     });
     const busy = useCoreVoiceStore.getState().busyNotice;
     if (busy && busy.channelId === channelId && state === "deafened") {

@@ -5,7 +5,7 @@ import {
   findTextMatches,
   highlightSupported,
   type TextSearchOptions,
-} from "./dom_text_search";
+} from "@/features/chat-find";
 import { FIND_CURRENT_HIGHLIGHT, FIND_MATCH_HIGHLIGHT } from "@misty/ui";
 
 export function messageSearchText(message: GlobalAiMessage): string {

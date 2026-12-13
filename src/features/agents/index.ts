@@ -178,8 +178,10 @@ export {
   deviceDisplayLabel,
   deviceReadinessProbePort,
   resolveChannelDevice,
+  useChannelDevicesStore,
   useHostedRunsStore,
   type ChannelDevice,
+  type ChannelDevicesResult,
 } from "./channel-threads/channel_hosting";
 export type { AgentSent, CoreTaskRef } from "./channel-threads/thread_types";
 export { listEngines } from "./engines/engines_api";

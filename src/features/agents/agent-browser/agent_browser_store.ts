@@ -121,6 +121,7 @@ export function addBrowserTab(
   conversationId: string,
   view: { id: string; label: string; taskId: string },
   tab: AgentBrowserTab,
+  status: AgentViewStatus = "working",
 ) {
   set((state) => {
     const chat = state.chats[conversationId] ?? {
@@ -138,7 +139,7 @@ export function addBrowserTab(
             ? {
                 ...item,
                 taskId: view.taskId,
-                status: "working" as const,
+                status: status === "done" ? item.status : status,
                 lastActed: Date.now(),
                 tabs: [...item.tabs, tab.scopeId],
                 shownScope: tab.scopeId,
@@ -149,7 +150,7 @@ export function addBrowserTab(
           ...view,
           tabs: [tab.scopeId],
           shownScope: tab.scopeId,
-          status: "working" as const,
+          status,
           lastActed: Date.now(),
         });
     return {
@@ -186,7 +187,7 @@ export function addPersonView(conversationId: string, tab: AgentBrowserTab) {
 }
 
 export const isBrowserOpen = (chat: AgentBrowserChat | undefined) =>
-  Boolean(chat?.expanded && !chat.hidden && chat.views.length);
+  Boolean(chat?.expanded && !chat.hidden && chat.views.some((view) => view.tabs.length > 0));
 
 export function viewOfTab(
   scopeId: string,

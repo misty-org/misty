@@ -31,7 +31,11 @@ function KitRow(props: {
   const chosen = props.kit[props.kind];
   const name = (id: string) => kitItemName(props.kind, id, here);
   const offered = (here?.[props.kind] ?? []).filter(
-    (item) => !props.engine || !item.engines.length || item.engines.includes(props.engine),
+    (item) =>
+      props.kind === "mcp_servers" ||
+      !props.engine ||
+      !item.engines.length ||
+      item.engines.includes(props.engine),
   );
   const label = (id: string) => {
     const from = here?.[props.kind].find((item) => item.id === id)?.from;

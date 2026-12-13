@@ -1,7 +1,13 @@
 import "./feature_seams_shared";
 import { invoke } from "@tauri-apps/api/core";
 import { createElement } from "react";
-import { accountResets, deviceDataErasers, openSignOutSheet } from "@/features/account";
+import {
+  accountResets,
+  deviceDataErasers,
+  hostTransportPort,
+  openSignOutSheet,
+  relayHostTransport,
+} from "@/features/account";
 import {
   MistyMarkdown,
   deviceReadinessProbePort,
@@ -53,7 +59,7 @@ import {
   agentRequests,
   blankOfficeFilesPort,
   chatAiSurface,
-  coreRunSenderPort,
+  hubRunSenderPort,
   expectOwnMentions,
   mentionRunAsks,
   mentionRunner,
@@ -142,7 +148,9 @@ deviceReadinessProbePort.provide(async () => {
   return checks.filter((id): id is string => Boolean(id));
 });
 
-coreRunSenderPort.provide({
+hubRunSenderPort.provide({
   ownDeviceId: () => thisComputerDeviceId(),
   send: (place, agentId, prompt, options) => sendThreadMessage(place, agentId, prompt, options),
 });
+
+hostTransportPort.provide(relayHostTransport);

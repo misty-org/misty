@@ -264,7 +264,7 @@ export const uiRules = {
   duckduckgo: {
     pattern: /duckduckgo/gi,
     allow: searchSiteRecognizers,
-    guidance: "the agent browser opens on a blank page and searches with Google, never DuckDuckGo",
+    guidance: "the browser opens on Google and searches with Google, never DuckDuckGo",
   },
   "half-pixel-edge": {
     pattern: /(?<![\d.])0?\.5px/g,

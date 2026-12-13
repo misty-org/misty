@@ -1,17 +1,16 @@
 import { useEffect, useRef, type RefObject } from "react";
-import { Toolkit } from "@misty/ui";
 import { useShortcutHandler, useShortcutLabel } from "@/features/shortcuts";
 import {
   closeAgentBrowser,
   isBrowserOpen,
   useAgentBrowser,
 } from "@/features/agents/agent-browser/agent_browser_store";
-import { toggleChatBrowser } from "@/features/agents/tabs/agent_person_tabs";
+import { openChatBrowser } from "@/features/agents/tabs/agent_person_tabs";
 import { chatKey } from "@/features/agents/conversations/state/draft_chat";
 import { useBrowserLog } from "@/features/agents/browser-log/browser_log_store";
 import { useSideThread } from "@/features/agents/conversations/view/side_thread";
-import { chatToolInfo, paneOrder } from "./chat_tools";
-import { sidePanelShown, useSidePanel, type ChatPane, type ChatTool } from "./side_panel_store";
+import { chatToolInfo } from "./chat_tools";
+import { useSidePanel, type ChatPane, type ChatTool } from "./side_panel_store";
 
 export function useToolShortcuts(): Record<ChatTool, string> {
   return {
@@ -23,24 +22,6 @@ export function useToolShortcuts(): Record<ChatTool, string> {
     sideChat: useShortcutLabel(chatToolInfo.sideChat.command),
     tasks: useShortcutLabel(chatToolInfo.tasks.command),
   };
-}
-
-export function ChatToolkit() {
-  const shortcuts = useToolShortcuts();
-  const open = useSidePanel((state) => (sidePanelShown(state) ? state.active : null));
-  return (
-    <Toolkit
-      label="Tools"
-      tools={paneOrder.map((pane) => ({
-        id: pane,
-        label: chatToolInfo[pane].name,
-        icon: chatToolInfo[pane].icon,
-        shortcut: shortcuts[pane] || undefined,
-        pressed: open === pane,
-        onSelect: () => useSidePanel.getState().toggle(pane),
-      }))}
-    />
-  );
 }
 
 export function useChatToolShortcuts(shown: RefObject<HTMLElement | null>, active: boolean) {
@@ -63,20 +44,25 @@ export function useChatToolShortcuts(shown: RefObject<HTMLElement | null>, activ
 export function useBrowserPaneSync(conversationId: string, active: boolean) {
   const chat = chatKey(conversationId);
   const agentOpened = useAgentBrowser((state) => isBrowserOpen(state.chats[chat]));
+  const detached = useAgentBrowser((state) => Boolean(state.chats[chat]?.detached));
   const logOpen = useBrowserLog((state) => Boolean(state.chats[chat]));
   const paneOpen = useSidePanel((state) => state.panes.includes("browser"));
-  const was = useRef({ agentOpened, logOpen, paneOpen });
+  const was = useRef({ chat, agentOpened, logOpen, paneOpen });
   useEffect(() => {
     const before = was.current;
-    was.current = { agentOpened, logOpen, paneOpen };
+    was.current = { chat, agentOpened, logOpen, paneOpen };
     if (!active) return;
     if ((agentOpened && !before.agentOpened) || (logOpen && !before.logOpen)) {
       useSidePanel.getState().open("browser");
       return;
     }
-    if (paneOpen && !before.paneOpen && !agentOpened) toggleChatBrowser(chat);
-    if (!paneOpen && before.paneOpen && agentOpened) closeAgentBrowser(chat);
-  }, [active, chat, agentOpened, logOpen, paneOpen]);
+    if (paneOpen && !agentOpened && !detached) {
+      openChatBrowser(chat);
+      return;
+    }
+    if (!paneOpen && before.paneOpen && before.chat === chat && agentOpened)
+      closeAgentBrowser(chat);
+  }, [active, chat, agentOpened, detached, logOpen, paneOpen]);
 }
 
 export function useSideThreadPanes(conversationId: string, active: boolean) {

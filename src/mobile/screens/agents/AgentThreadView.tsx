@@ -102,6 +102,22 @@ function MessageItem({
     );
   }
 
+  if (message.row.kind === "report") {
+    return (
+      <div className="flex flex-col gap-1.5 px-1 py-1">
+        <div className="flex items-center gap-2">
+          <AgentAvatar agent={agent} face size="xs" />
+          <Text size="control" weight="medium" tone="bright">
+            {agent.name}
+          </Text>
+        </div>
+        <Text wrap size="body" className="whitespace-pre-wrap">
+          {message.text ?? ""}
+        </Text>
+      </div>
+    );
+  }
+
   if (message.row.kind === "agent" && message.turn) {
     return (
       <div className="flex flex-col gap-1.5 px-1 py-1">

@@ -30,6 +30,7 @@ import { openRouteEvent } from "@/shared/lib/open_route";
 import { artifactsAPI } from "@/features/spaces/api/artifacts";
 import { announceArtifact } from "@/features/spaces/artifacts/artifact_events";
 import { agentOfRun } from "@/features/spaces/apps/app_agents";
+import { hubRunContext } from "@/features/spaces/hub/hub_orchestrator";
 import {
   registerStandbyTools,
   serveAppTools,
@@ -258,7 +259,9 @@ export function useMistyDomainTools(spaceId: string | undefined) {
             invoke<string>("auth_room_ticket", { apiBase, fresh: opts?.fresh === true }),
           headers: readDeviceHeaders,
         });
+        const hub = agent ? await hubRunContext(spaceId, agent.id, def.name, input) : null;
         return router.call(def.name, input, {
+          ...(hub ? { orchestrator: hub } : {}),
           spaceId,
           agent,
           clients,

@@ -1,20 +1,25 @@
 import { useEffect, useMemo, useState } from "react";
-import { ChevronDown, ChevronRight, FileText, Folder, Plus, Trash2 } from "lucide-react";
+import { FileText, Folder, Plus, Trash2 } from "lucide-react";
 import {
   Button,
+  ChoiceGroup,
   Dialog,
+  DialogBody,
   DialogContent,
-  DialogDescription,
   DialogHeader,
   DialogTitle,
   EmptyState,
+  ErrorState,
+  FramedBar,
+  FramedPage,
   IconButton,
   Input,
-  OverflowFadeText,
   PaneLoading,
-  Pressable,
+  RowTools,
+  Separator,
   Text,
   Textarea,
+  TreeRow,
   notify,
   useConfirmDelete,
 } from "@misty/ui";
@@ -77,7 +82,6 @@ export function MemoryModal({
   onOpenChange,
   spaceId,
   channelId,
-  channelName,
 }: MemoryModalProps) {
   const me = useUserStore((state) => state.me);
   const myHandle = useMemo(() => normalizeHandle(me?.username), [me?.username]);
@@ -86,6 +90,7 @@ export function MemoryModal({
   const [files, setFiles] = useState<ChannelMemoryFile[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
   const [saving, setSaving] = useState(false);
@@ -123,7 +128,7 @@ export function MemoryModal({
     return () => {
       active = false;
     };
-  }, [open, spaceId, channelId]);
+  }, [open, spaceId, channelId, attempt]);
 
   const selected = useMemo(
     () => files.find((item) => fileKey(item) === selectedKey) ?? null,
@@ -222,234 +227,220 @@ export function MemoryModal({
     });
   };
 
-  const renderFileRow = (file: ChannelMemoryFile, indented: boolean) => {
-    const active = fileKey(file) === selectedKey;
-    return (
-      <div
-        key={fileKey(file)}
-        className={`group flex items-center gap-1 rounded-[var(--radius-sm)] pr-1 transition-colors ${
-          indented ? "pl-5" : "pl-0"
-        } ${
-          active
-            ? "bg-[var(--surface-selected)] text-[var(--ink-primary)]"
-            : "text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--ink-primary)]"
-        }`}
-      >
-        <Pressable
-          className="flex min-w-0 flex-1 items-center gap-2 rounded-[var(--radius-sm)] px-2 py-1.5 text-left text-meta"
-          onClick={() => setSelectedKey(fileKey(file))}
-        >
-          {!indented ? <span className="inline-block w-4 shrink-0" aria-hidden="true" /> : null}
-          <FileText aria-hidden="true" />
-          <OverflowFadeText>{file.name}</OverflowFadeText>
-        </Pressable>
-        <IconButton
-          label={`Delete ${file.name}`}
-          size="sm"
-          className="opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100"
-          onClick={() => handleDelete(file)}
-        >
-          <Trash2 />
-        </IconButton>
-      </div>
+  const renderFileRow = (file: ChannelMemoryFile, depth: number) => (
+    <TreeRow
+      key={fileKey(file)}
+      label={file.name}
+      depth={depth}
+      icon={<FileText />}
+      selected={fileKey(file) === selectedKey}
+      onOpen={() => setSelectedKey(fileKey(file))}
+      end={
+        <RowTools reveal="hover">
+          <IconButton label={`Delete ${file.name}`} onClick={() => handleDelete(file)}>
+            <Trash2 />
+          </IconButton>
+        </RowTools>
+      }
+    />
+  );
+
+  let list;
+  if (loading) list = <PaneLoading label="Loading memory" />;
+  else if (error)
+    list = (
+      <ErrorState
+        inline
+        title="Memory couldn't load"
+        line={error}
+        action={{ label: "Try again", onClick: () => setAttempt((count) => count + 1) }}
+      />
     );
-  };
+  else if (!files.length) list = <EmptyState inline title="No memory files yet" />;
+  else
+    list = (
+      <>
+        {spaceFiles.map((file) => renderFileRow(file, 0))}
+        {userFolders.map((folder) => {
+          const isCollapsed = collapsed[folder.handle] === true;
+          return (
+            <div key={folder.handle} className="flex flex-col">
+              <TreeRow
+                label={folder.handle}
+                chevron
+                expanded={!isCollapsed}
+                icon={<Folder />}
+                onOpen={() =>
+                  setCollapsed((prev) => ({ ...prev, [folder.handle]: !isCollapsed }))
+                }
+                end={
+                  <Text size="meta" tone="muted">
+                    {folder.files.length}
+                  </Text>
+                }
+              />
+              {isCollapsed ? null : folder.files.map((file) => renderFileRow(file, 1))}
+            </div>
+          );
+        })}
+      </>
+    );
+
+  const rail = (
+    <div className="flex min-h-0 flex-1 flex-col">
+      {creating ? (
+        <div className="flex flex-col gap-2 p-2">
+          <ChoiceGroup
+            label="Where the file goes"
+            size="sm"
+            fill
+            value={newScope}
+            onChange={setNewScope}
+            options={[
+              { value: "user", label: `${myHandle}/` },
+              { value: "space", label: "Space root" },
+            ]}
+          />
+          <Input
+            autoFocus
+            value={newName}
+            onChange={(event) => setNewName(event.target.value)}
+            placeholder="notes.md"
+            aria-label="New memory file name"
+            onKeyDown={(event) => {
+              if (event.key === "Enter") void handleCreate();
+              if (event.key === "Escape") {
+                event.stopPropagation();
+                setCreating(false);
+              }
+            }}
+          />
+          <div className="flex justify-end gap-2">
+            <Button size="sm" variant="quiet" onClick={() => setCreating(false)}>
+              Cancel
+            </Button>
+            <Button
+              size="sm"
+              variant="primary"
+              disabled={!newName.trim() || saving}
+              onClick={() => void handleCreate()}
+            >
+              Create
+            </Button>
+          </div>
+        </div>
+      ) : null}
+      <div className="min-h-0 flex-1 overflow-y-auto p-2">{list}</div>
+      <Separator />
+      <div className="flex shrink-0 items-center justify-between gap-2 px-3 py-2">
+        <Text size="caption" tone="muted">
+          Auto memory is on.
+        </Text>
+        <Text size="caption" tone="muted">
+          {files.length} {files.length === 1 ? "file" : "files"}
+        </Text>
+      </div>
+    </div>
+  );
 
   return (
     <>
       <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent
-          size="xl"
-          className="flex h-[78vh] max-w-4xl flex-col gap-0 overflow-hidden p-0"
-        >
-          <DialogHeader className="shrink-0 border-b border-[var(--line-hairline)] px-5 py-3.5">
+        <DialogContent size="media" aria-describedby={undefined}>
+          <DialogHeader>
             <DialogTitle>Memory</DialogTitle>
-            <DialogDescription>
-              {channelName
-                ? `Markdown notes shared across ${channelName} and this Space.`
-                : "Markdown notes shared across this channel and Space."}
-            </DialogDescription>
           </DialogHeader>
-
-          <div className="flex min-h-0 flex-1 overflow-hidden">
-            <aside
-              aria-label="Memory files"
-              className="flex w-64 shrink-0 flex-col border-r border-[var(--line-hairline)] bg-[var(--surface-subtle)]"
-            >
-              <div className="flex items-center justify-between px-3 py-2.5">
-                <Text size="meta" tone="muted" weight="medium">
-                  Files
-                </Text>
-                <Button variant="quiet" size="sm" onClick={() => setCreating((value) => !value)}>
-                  <Plus />
-                  New file
-                </Button>
-              </div>
-
-              {creating ? (
-                <div className="mx-2.5 mb-2 flex flex-col gap-2 rounded-[var(--radius-md)] border border-[var(--line-hairline)] bg-[var(--surface-raised)] p-2.5">
-                  <div className="flex gap-1">
-                    <Button
-                      size="sm"
-                      variant={newScope === "user" ? "secondary" : "quiet"}
-                      className="flex-1"
-                      onClick={() => setNewScope("user")}
-                    >
-                      {myHandle}/
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant={newScope === "space" ? "secondary" : "quiet"}
-                      className="flex-1"
-                      onClick={() => setNewScope("space")}
-                    >
-                      Space root
-                    </Button>
-                  </div>
-                  <Input
-                    value={newName}
-                    onChange={(event) => setNewName(event.target.value)}
-                    placeholder="notes.md"
-                    aria-label="New memory file name"
-                    onKeyDown={(event) => {
-                      if (event.key === "Enter") void handleCreate();
-                      if (event.key === "Escape") setCreating(false);
-                    }}
-                  />
-                  <div className="flex justify-end gap-1.5">
-                    <Button size="sm" variant="quiet" onClick={() => setCreating(false)}>
-                      Cancel
-                    </Button>
-                    <Button
-                      size="sm"
-                      disabled={!newName.trim() || saving}
-                      onClick={() => void handleCreate()}
-                    >
-                      Create
-                    </Button>
-                  </div>
-                </div>
-              ) : null}
-
-              <div className="flex-1 overflow-y-auto px-2 pb-2">
-                {loading ? (
-                  <PaneLoading label="Loading memory" />
-                ) : error ? (
-                  <div className="p-3">
-                    <Text size="meta" tone="danger">
-                      {error}
-                    </Text>
-                  </div>
-                ) : files.length === 0 ? (
-                  <div className="px-2 py-6 text-center">
-                    <Text size="meta" tone="muted">
-                      No memory files yet.
-                    </Text>
-                  </div>
-                ) : (
-                  <div className="flex flex-col gap-0.5">
-                    {spaceFiles.map((file) => renderFileRow(file, false))}
-                    {userFolders.map((folder) => {
-                      const isCollapsed = collapsed[folder.handle] === true;
-                      return (
-                        <div key={folder.handle} className="flex flex-col gap-0.5">
-                          <Pressable
-                            className="flex items-center gap-2 rounded-[var(--radius-sm)] px-2 py-1.5 text-left text-meta font-medium text-[var(--ink-secondary)]"
-                            onClick={() =>
-                              setCollapsed((prev) => ({
-                                ...prev,
-                                [folder.handle]: !isCollapsed,
-                              }))
-                            }
-                          >
-                            {isCollapsed ? <ChevronRight /> : <ChevronDown />}
-                            <Folder />
-                            <OverflowFadeText>{folder.handle}</OverflowFadeText>
-                            <span className="ml-auto text-micro font-normal text-[var(--ink-tertiary)]">
-                              {folder.files.length}
-                            </span>
-                          </Pressable>
-                          {!isCollapsed
-                            ? folder.files.map((file) => renderFileRow(file, true))
-                            : null}
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-
-              <div className="flex shrink-0 items-center justify-between border-t border-[var(--line-hairline)] px-3 py-2.5">
-                <Text size="caption" tone="muted">
-                  Auto memory is on.
-                </Text>
-                <Text size="caption" tone="muted">
-                  {files.length} {files.length === 1 ? "file" : "files"}
-                </Text>
-              </div>
-            </aside>
-
-            <section
-              aria-label="Memory editor"
-              className="relative flex min-h-0 min-w-0 flex-1 flex-col bg-[var(--surface-base)]"
-            >
-              {selected ? (
-                <>
-                  <header className="flex shrink-0 flex-col gap-1 border-b border-[var(--line-hairline)] px-5 py-3.5">
-                    <div className="flex items-baseline justify-between gap-4">
-                      <OverflowFadeText className="text-control font-semibold text-[var(--ink-primary)]">
-                        {selected.name}
-                      </OverflowFadeText>
-                      <Text size="caption" tone="muted" className="shrink-0">
-                        {formatUpdatedTime(selected.updated_at)}
+          <DialogBody>
+            <FramedPage
+              autoSaveId="channel-memory"
+              start={{
+                id: "files",
+                label: "Resize the files",
+                width: 260,
+                keep: true,
+                header: (
+                  <FramedBar
+                    start={
+                      <Text size="control" weight="semibold" tone="bright">
+                        Files
                       </Text>
-                    </div>
-                    <div className="flex items-baseline justify-between gap-4">
-                      <OverflowFadeText className="text-caption text-[var(--ink-tertiary)]">
+                    }
+                  >
+                    <Button
+                      variant="quiet"
+                      icon={Plus}
+                      onClick={() => setCreating((value) => !value)}
+                    >
+                      New file
+                    </Button>
+                  </FramedBar>
+                ),
+                content: rail,
+              }}
+              header={
+                selected ? (
+                  <FramedBar
+                    start={
+                      <Text size="control" weight="semibold" tone="bright" full>
+                        {selected.name}
+                      </Text>
+                    }
+                  >
+                    <Text size="meta" tone="muted">
+                      {formatUpdatedTime(selected.updated_at)}
+                    </Text>
+                  </FramedBar>
+                ) : undefined
+              }
+            >
+              <section aria-label="Memory editor" className="flex min-h-0 min-w-0 flex-1 flex-col">
+                {selected ? (
+                  <>
+                    <div className="flex min-w-0 items-center justify-between gap-3 px-3 pt-3">
+                      <Text size="meta" tone="muted" className="min-w-0" full>
                         {selected.path}
-                      </OverflowFadeText>
-                      <Text size="caption" tone="muted" className="shrink-0">
+                      </Text>
+                      <Text size="meta" tone="muted">
                         {contributorLabel(selected)}
                       </Text>
                     </div>
-                  </header>
-
-                  <div className="relative flex min-h-0 flex-1 flex-col">
-                    <Textarea
-                      aria-label={`Contents of ${selected.name}`}
-                      value={draft}
-                      onChange={(event) => setDraft(event.target.value)}
-                      placeholder="Write Markdown notes for this Space and agent..."
-                      className="h-full min-h-0 flex-1 resize-none rounded-none border-0 bg-transparent px-5 py-4 text-meta leading-relaxed shadow-none"
-                    />
+                    <div className="flex min-h-0 flex-1 p-3">
+                      <Textarea
+                        aria-label={`Contents of ${selected.name}`}
+                        value={draft}
+                        onChange={(event) => setDraft(event.target.value)}
+                        placeholder="Write Markdown notes for this Space and agent..."
+                        className="h-full min-h-0 flex-1 resize-none"
+                      />
+                    </div>
                     {dirty ? (
-                      <div className="absolute bottom-4 right-5 flex items-center gap-2 rounded-[var(--radius-md)] border border-[var(--line-hairline)] bg-[var(--surface-raised)] p-1.5 shadow-[var(--shadow-md)]">
+                      <div className="flex shrink-0 justify-end gap-2 px-3 pb-3">
                         <Button
-                          size="sm"
                           variant="quiet"
                           disabled={saving}
                           onClick={() => setDraft(selected.content)}
                         >
                           Discard
                         </Button>
-                        <Button size="sm" disabled={saving} onClick={() => void handleSave()}>
+                        <Button
+                          variant="primary"
+                          disabled={saving}
+                          onClick={() => void handleSave()}
+                        >
                           Save changes
                         </Button>
                       </div>
                     ) : null}
-                  </div>
-                </>
-              ) : (
-                <div className="flex flex-1 items-center justify-center p-6">
+                  </>
+                ) : (
                   <EmptyState
                     title="No file selected"
-                    line="Select a Markdown memory file on the left, or create a new one."
                     action={{ label: "New file", onClick: () => setCreating(true) }}
                   />
-                </div>
-              )}
-            </section>
-          </div>
+                )}
+              </section>
+            </FramedPage>
+          </DialogBody>
         </DialogContent>
       </Dialog>
       {confirmDialog}

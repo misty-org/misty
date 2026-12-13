@@ -1,17 +1,20 @@
 import { Track, type Room } from "livekit-client";
+import { notify } from "@misty/ui";
 import {
-  coreConversation,
-  corePromptFor,
-  coreToolsFor,
-  createDefaultCoreToolDeps,
-  createTranscriptionTokens,
-  orchestratorAPI,
-  runCoreToolLoop,
+  channelHostingAPI,
+  resolveChannelDevice,
+} from "@/features/agents/channel-threads/channel_hosting";
+import { thisComputerDeviceId } from "@/features/agents/personal/use_agents_store";
+import { sendThreadMessage } from "@/features/agents/channel-threads/thread_runner";
+import { loadChannel, loadThread, useThreadStore } from "@/features/agents/channel-threads/thread_store";
+import type { ThreadPlace } from "@/features/agents/channel-threads/thread_types";
+import {
+  hubAPI,
+  hubSpeechToken,
+  hubTranscriptionToken,
   scribeRealtimeUrl,
-  type CoreChatMessage,
-  type PendingChannelCreate,
-  type PendingDevicePick,
-  type SpaceOrchestrator,
+  type SpaceHub,
+  type SpaceHubMessage,
 } from "@/features/spaces";
 import {
   acquireCoreVoiceTurn,
@@ -27,15 +30,23 @@ import {
   type CoreSpeechStream,
 } from "./core_voice_tts";
 
-const AFFIRMATIVE = /\b(yes|yeah|yep|sure|ok|okay|do it|go ahead|create it|please)\b/i;
-const NEGATIVE = /\b(no|nope|cancel|don't|stop|never mind)\b/i;
+const requesterOf = (item: QueuedSpokenReport) =>
+  item.report.requestedByUserId || item.report.requestedBy;
 
-export function isSpokenApproval(text: string): "yes" | "no" | "unclear" {
-  const trimmed = text.trim();
-  if (!trimmed) return "unclear";
-  if (NEGATIVE.test(trimmed)) return "no";
-  if (AFFIRMATIVE.test(trimmed)) return "yes";
-  return "unclear";
+export function reportsToSpeak(
+  messages: readonly SpaceHubMessage[],
+  spaceId: string,
+  userId: string,
+  since: number,
+  heard: ReadonlySet<string>,
+): QueuedSpokenReport[] {
+  return messages.flatMap((message) => {
+    const report = message.meta?.report;
+    if (!report || heard.has(report.taskId)) return [];
+    if (report.requestedByUserId !== userId) return [];
+    if (Date.parse(message.created_at) < since) return [];
+    return [{ spaceId, content: message.content, report }];
+  });
 }
 
 export function shouldSpeakReportInCall(
@@ -45,16 +56,76 @@ export function shouldSpeakReportInCall(
 ): boolean {
   const status = coreVoiceStatusOf(channelId);
   if (status.state !== "deafened") return false;
-  if (!report.report.requestedBy) return false;
-  return presentUserIds.has(report.report.requestedBy);
+  const requester = requesterOf(report);
+  if (!requester) return false;
+  return presentUserIds.has(requester);
 }
+
+async function askHub(
+  spaceId: string,
+  hub: SpaceHub,
+  text: string,
+  signal: AbortSignal,
+): Promise<string> {
+  const channel = {
+    spaceId,
+    channelId: hub.conversation_id,
+    projectId: "",
+    agentId: hub.agent_id,
+  };
+  await loadChannel(channel);
+  const thread = useThreadStore
+    .getState()
+    .channels[hub.conversation_id]?.threads.find((item) => item.main);
+  if (!thread) throw new Error("Hub's chat isn't available.");
+  const place: ThreadPlace = { ...channel, threadId: thread.id };
+  await loadThread(place);
+  const before = lastSeq(place.threadId);
+  const [devices, ownDevice] = await Promise.all([
+    channelHostingAPI.devices(spaceId, hub.conversation_id).catch(() => ({ devices: [] })),
+    thisComputerDeviceId().catch(() => null),
+  ]);
+  const route = resolveChannelDevice(devices, undefined, ownDevice);
+  const sent = await sendThreadMessage(
+    place,
+    hub.agent_id,
+    text,
+    route.status === "selected" ? { targetDeviceId: route.device.id } : undefined,
+  );
+  return answerAfter(place.threadId, sent.message?.seq ?? before, signal);
+}
+
+const lastSeq = (threadId: string) =>
+  Math.max(0, ...(useThreadStore.getState().threads[threadId]?.messages.map((m) => m.row.seq) ?? []));
+
+function answerAfter(threadId: string, seq: number, signal: AbortSignal): Promise<string> {
+  return new Promise((resolve) => {
+    const read = () =>
+      useThreadStore
+        .getState()
+        .threads[threadId]?.messages.find((m) => m.row.seq > seq && m.turn?.done)?.turn?.message
+        .content;
+    const finish = (answer: string) => {
+      unsubscribe();
+      signal.removeEventListener("abort", abandon);
+      resolve(answer.trim());
+    };
+    const abandon = () => finish("");
+    const unsubscribe = useThreadStore.subscribe(() => {
+      const answer = read();
+      if (answer !== undefined) finish(answer);
+    });
+    signal.addEventListener("abort", abandon);
+  });
+}
+
+const listeningLimitMs = 60_000;
+const spokenLimit = 1500;
 
 export interface CoreVoiceSessionOptions {
   spaceId: string;
   channelId: string;
   userId: string;
-  userName: string;
-  model: string;
   speechModel: string;
   room: Room | null;
   getPresentUserIds: () => Set<string>;
@@ -62,7 +133,7 @@ export interface CoreVoiceSessionOptions {
 
 export class CoreVoiceSession {
   private opts: CoreVoiceSessionOptions;
-  private tokens = createTranscriptionTokens();
+  private listeningLimit: ReturnType<typeof setTimeout> | null = null;
   private scribeWs: WebSocket | null = null;
   private micStream: MediaStream | null = null;
   private audioCtx: AudioContext | null = null;
@@ -71,16 +142,7 @@ export class CoreVoiceSession {
   private transcript = "";
   private active = false;
   private speaking = false;
-  private pendingChannelCreate: {
-    proposal: PendingChannelCreate;
-    messages: CoreChatMessage[];
-    core: SpaceOrchestrator;
-  } | null = null;
-  private pendingDevicePick: {
-    pick: PendingDevicePick;
-    messages: CoreChatMessage[];
-    core: SpaceOrchestrator;
-  } | null = null;
+  private reporting = false;
 
   constructor(opts: CoreVoiceSessionOptions) {
     this.opts = opts;
@@ -133,7 +195,8 @@ export class CoreVoiceSession {
     this.active = true;
     this.transcript = "";
     try {
-      const token = await this.tokens.take();
+      const { token } = await hubTranscriptionToken(this.opts.spaceId);
+      this.listeningLimit = setTimeout(() => void this.finishListening(), listeningLimitMs);
       const ws = new WebSocket(scribeRealtimeUrl(token, this.opts.speechModel));
       this.scribeWs = ws;
       ws.onmessage = (event) => {
@@ -177,7 +240,11 @@ export class CoreVoiceSession {
         source.connect(processor);
         processor.connect(ctx.destination);
       }
-    } catch {
+    } catch (error) {
+      notify({
+        message: error instanceof Error ? error.message : "Couldn't start listening",
+        tone: "error",
+      });
       this.stopMic();
       this.active = false;
       releaseCoreVoiceTurn(this.opts.spaceId, this.opts.channelId);
@@ -185,6 +252,8 @@ export class CoreVoiceSession {
   }
 
   private stopMic() {
+    if (this.listeningLimit) clearTimeout(this.listeningLimit);
+    this.listeningLimit = null;
     try {
       this.scribeWs?.close();
     } catch {
@@ -210,96 +279,21 @@ export class CoreVoiceSession {
   }
 
   async handleSpokenRequest(spoken: string): Promise<void> {
-    const { spaceId, channelId, userName } = this.opts;
+    const { spaceId, channelId } = this.opts;
     setCoreVoiceTurnState(spaceId, channelId, "thinking");
     const controller = new AbortController();
     this.abort = controller;
 
     try {
-      // Handle pending spoken confirmation (channel create) from the same speaker.
-      if (this.pendingChannelCreate) {
-        const pending = this.pendingChannelCreate;
-        const answer = isSpokenApproval(spoken);
-        if (answer !== "unclear") {
-          this.pendingChannelCreate = null;
-          const deps = createDefaultCoreToolDeps(spaceId, userName);
-          const toolResult =
-            answer === "yes"
-              ? await deps.createAgentChannel({
-                  name: pending.proposal.name,
-                  purpose: pending.proposal.purpose,
-                  engine: pending.proposal.engine,
-                })
-              : { cancelled: true };
-          const nextMessages: CoreChatMessage[] = [
-            ...pending.messages,
-            {
-              role: "tool",
-              tool_call_id: pending.proposal.toolCallId,
-              name: "agent_channel_create",
-              content: JSON.stringify(toolResult),
-            },
-          ];
-          await this.runModelAndSpeak(pending.core, nextMessages, controller.signal);
-          return;
-        }
-      }
-
-      // Handle pending spoken device pick from the same speaker.
-      if (this.pendingDevicePick) {
-        const pending = this.pendingDevicePick;
-        const lower = spoken.toLowerCase();
-        const matched = pending.pick.readyDevices.find(
-          (d) =>
-            lower.includes(d.name.toLowerCase()) ||
-            lower.includes(d.owner_name.toLowerCase()),
-        );
-        if (matched) {
-          this.pendingDevicePick = null;
-          const deps = createDefaultCoreToolDeps(spaceId, userName);
-          const started = await deps.startRun({
-            channelId: pending.pick.channelId,
-            prompt: pending.pick.prompt,
-            threadTitle: pending.pick.threadTitle,
-            threadId: pending.pick.threadId,
-            deviceId: matched.id,
-            requestedBy: userName,
-          });
-          const nextMessages: CoreChatMessage[] = [
-            ...pending.messages,
-            {
-              role: "tool",
-              tool_call_id: pending.pick.toolCallId,
-              name: "run_start",
-              content: JSON.stringify({
-                threadId: started.threadId,
-                device: started.device,
-                status: started.status,
-              }),
-            },
-          ];
-          await this.runModelAndSpeak(pending.core, nextMessages, controller.signal);
-          return;
-        }
-      }
-
-      const [core, memoriesRes, historyRes] = await Promise.all([
-        orchestratorAPI.get(spaceId),
-        orchestratorAPI.listMemories(spaceId).catch(() => ({ memories: [] })),
-        orchestratorAPI.listMessages(spaceId).catch(() => ({ messages: [] })),
-      ]);
-      if (!core.enabled) {
-        releaseCoreVoiceTurn(spaceId, channelId);
-        return;
-      }
-      await orchestratorAPI.sendMessage(spaceId, spoken);
-      const messages = coreConversation(
-        { ...core, instructions: corePromptFor(core) },
-        memoriesRes.memories ?? [],
-        historyRes.messages ?? [],
-        spoken,
-      );
-      await this.runModelAndSpeak(core, messages, controller.signal);
+      const hub = await hubAPI.get(spaceId);
+      if (!hub.enabled || !hub.conversation_id) return;
+      const answer = await askHub(spaceId, hub, spoken, controller.signal);
+      if (answer) await this.speak(hub, answer);
+    } catch (error) {
+      notify({
+        message: error instanceof Error ? error.message : "Hub couldn't answer",
+        tone: "error",
+      });
     } finally {
       this.abort = null;
       this.speaking = false;
@@ -308,121 +302,53 @@ export class CoreVoiceSession {
     }
   }
 
-  private async runModelAndSpeak(
-    core: SpaceOrchestrator,
-    messages: CoreChatMessage[],
-    signal: AbortSignal,
-  ) {
-    const { spaceId, channelId, userName } = this.opts;
-    const deps = createDefaultCoreToolDeps(spaceId, userName);
-    const tools = coreToolsFor(core);
-
-    let streamedToTts = 0;
-    let speechStream: CoreSpeechStream | null = null;
-    const ensureSpeech = async () => {
-      if (speechStream) return speechStream;
-      setCoreVoiceTurnState(spaceId, channelId, "speaking");
-      this.speaking = true;
-      speechStream = await openCoreSpeechStream({ voiceId: core.voice_id });
-      this.speech = speechStream;
-      const track = speechStream.mediaStreamTrack;
-      if (track && this.opts.room) {
-        await this.opts.room.localParticipant
-          .publishTrack(track, { name: CORE_AUDIO_TRACK_NAME, source: Track.Source.Unknown })
-          .catch(() => undefined);
-      }
-      return speechStream;
-    };
-
-    const result = await runCoreToolLoop({
-      model: this.opts.model,
-      messages,
-      tools,
-      deps,
-      signal,
-      onText: (fullText) => {
-        const delta = fullText.slice(streamedToTts);
-        if (!delta) return;
-        streamedToTts = fullText.length;
-        void ensureSpeech().then((s) => s.pushText(delta)).catch(() => undefined);
-      },
+  private async speak(hub: SpaceHub, text: string) {
+    const { spaceId, channelId } = this.opts;
+    setCoreVoiceTurnState(spaceId, channelId, "speaking");
+    this.speaking = true;
+    const stream = await openCoreSpeechStream({
+      voiceId: hub.voice_id,
+      fetchToken: () => hubSpeechToken(spaceId),
     });
-
-    if (result.pendingChannelCreate) {
-      this.pendingChannelCreate = {
-        proposal: result.pendingChannelCreate,
-        messages: result.messages,
-        core,
-      };
-    }
-    if (result.pendingDevicePick) {
-      this.pendingDevicePick = {
-        pick: result.pendingDevicePick,
-        messages: result.messages,
-        core,
-      };
-    }
-
-    const replyText =
-      result.text.trim() ||
-      (result.tasks.length > 0 ? "On it. I started that for you." : "");
-
-    if (replyText) {
-      const s = await ensureSpeech();
-      if (streamedToTts === 0) s.pushText(replyText);
-      await s.flush();
-      const track = s.mediaStreamTrack;
-      if (track && this.opts.room) {
-        await this.opts.room.localParticipant.unpublishTrack(track).catch(() => undefined);
-      }
-      s.stop();
-      this.speech = null;
-      await orchestratorAPI
-        .postReply(
-          spaceId,
-          replyText,
-          result.tasks.length ? { tasks: result.tasks } : undefined,
-        )
+    this.speech = stream;
+    const track = stream.mediaStreamTrack;
+    if (track && this.opts.room) {
+      await this.opts.room.localParticipant
+        .publishTrack(track, { name: CORE_AUDIO_TRACK_NAME, source: Track.Source.Unknown })
         .catch(() => undefined);
     }
+    stream.pushText(text.slice(0, spokenLimit));
+    await stream.flush();
+    if (track && this.opts.room) {
+      await this.opts.room.localParticipant.unpublishTrack(track).catch(() => undefined);
+    }
+    stream.stop();
+    this.speech = null;
   }
 
   async maybeSpeakNextReport(): Promise<void> {
+    if (this.reporting || this.active || this.speaking) return;
     const store = useCoreVoiceStore.getState();
     const next = store.pendingReports[0];
     if (!next) return;
     const present = this.opts.getPresentUserIds();
     if (!shouldSpeakReportInCall(next, this.opts.channelId, present)) {
       // If requester already left the call, drop from voice queue (it remains on the Core page).
-      if (!present.has(next.report.requestedBy)) {
+      if (!present.has(requesterOf(next))) {
         store.shiftReport();
       }
       return;
     }
     const item = store.shiftReport();
     if (!item) return;
+    this.reporting = true;
     acquireCoreVoiceTurn(this.opts.spaceId, this.opts.channelId);
     setCoreVoiceTurnState(this.opts.spaceId, this.opts.channelId, "speaking");
-    this.speaking = true;
     try {
-      const core = await orchestratorAPI.get(this.opts.spaceId);
-      const stream = await openCoreSpeechStream({ voiceId: core.voice_id });
-      this.speech = stream;
-      const track = stream.mediaStreamTrack;
-      if (track && this.opts.room) {
-        await this.opts.room.localParticipant
-          .publishTrack(track, { name: CORE_AUDIO_TRACK_NAME, source: Track.Source.Unknown })
-          .catch(() => undefined);
-      }
-      stream.pushText(item.content);
-      await stream.flush();
-      if (track && this.opts.room) {
-        await this.opts.room.localParticipant.unpublishTrack(track).catch(() => undefined);
-      }
-      stream.stop();
-      this.speech = null;
+      await this.speak(await hubAPI.get(this.opts.spaceId), item.content);
     } finally {
       this.speaking = false;
+      this.reporting = false;
       releaseCoreVoiceTurn(this.opts.spaceId, this.opts.channelId);
     }
   }
@@ -430,6 +356,5 @@ export class CoreVoiceSession {
   dispose() {
     this.stopMic();
     this.interruptSpeech();
-    this.tokens.dispose();
   }
 }

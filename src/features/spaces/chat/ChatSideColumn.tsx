@@ -16,22 +16,9 @@ export function chatSideColumn(props: {
   restricted: boolean;
   membersShown: boolean;
   dm?: { group: boolean; members?: ReactNode };
-  search: { open: boolean; header: ReactNode; content: ReactNode };
-  onCloseSearch?: () => void;
   thread: FramedPageColumn | null;
   pinnedOpen: boolean;
 }): FramedPageColumn | null {
-  if (props.search.open)
-    return {
-      id: "search",
-      label: "Resize the search results",
-      width: 400,
-      narrow: "cover",
-      header: props.search.header,
-      content: props.search.content,
-      touch: "push",
-      onClose: props.onCloseSearch,
-    };
   if (props.thread) return props.thread;
   if (props.pinnedOpen)
     return {

@@ -18,12 +18,7 @@ interface ChatToggle {
 }
 
 interface SpaceChatParts {
-  ChatSearchBox(props: {
-    value: string;
-    onChange(value: string): void;
-    onSearch(value: string): void;
-    onClear(): void;
-  }): ReactNode;
+  ChatSearchBox(props: { findKey: string }): ReactNode;
   ChatAvatar(props: { id: string; name: string; src?: string; size?: AvatarSize }): ReactNode;
   ChatMemberList(props: {
     space: SpaceInfo;
@@ -31,15 +26,11 @@ interface SpaceChatParts {
     currentUserId?: string;
     visibleTo?(member: SpaceMemberInfo): boolean;
   }): ReactNode;
-  ChatSearchHeader(props: {
-    count?: number;
-    newestFirst: boolean;
-    onToggleOrder(): void;
-    onClose?(): void;
-  }): ReactNode;
-  Highlighted(props: { text: string; terms: string[] }): ReactNode;
+  ChatThreadsHeader(props: { onClose(): void; children?: ReactNode }): ReactNode;
+  chatThreadsItem(props: ChatToggle & { unread: number }): ActionBarItem;
   PinnedHeaderBar(props: { count: number; onClose(): void }): ReactNode;
   chatBarActions(parts: {
+    threads?: ActionBarItem;
     mute: ActionBarItem;
     pinned: ActionBarItem;
     members: ActionBarItem;

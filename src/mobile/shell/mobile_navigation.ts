@@ -3,6 +3,7 @@ import { create } from "zustand";
 export type MobileTab = "spaces" | "search" | "computers" | "you";
 
 export type MobileSpaceSection =
+  | "hub"
   | "core"
   | "tasks"
   | "artifacts"
@@ -81,6 +82,7 @@ export function placePath(place: MobilePlace): MobilePlace[] {
 }
 
 const VALID_SECTIONS = new Set<string>([
+  "hub",
   "core",
   "orchestrator",
   "tasks",
@@ -116,12 +118,14 @@ export function routeToMobilePlace(rawRoute: string): MobilePlace | null {
       if (conversationId || messageId || threadId || section === "chat") {
         return { kind: "channel", spaceId, conversationId, messageId, threadId };
       }
-      return { kind: "section", spaceId, section: "core" };
+      return { kind: "section", spaceId, section: "hub" };
     }
     if (section === "settings") return { kind: "space-settings", spaceId };
     if (section === "members") return { kind: "space-members", spaceId };
     if (VALID_SECTIONS.has(section)) {
-      const normalized = (section === "orchestrator" ? "core" : section) as MobileSpaceSection;
+      const normalized = (
+        section === "orchestrator" || section === "core" ? "hub" : section
+      ) as MobileSpaceSection;
       return { kind: "section", spaceId, section: normalized, itemId };
     }
     return { kind: "space", spaceId };

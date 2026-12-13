@@ -48,7 +48,7 @@ export function chatMoreItem(rows?: ReactNode): ActionBarItem[] {
       render: () => (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <IconButton label="More" variant="quiet">
+            <IconButton label="More" variant="quiet" data-reorder-ignore="">
               <MoreHorizontal />
             </IconButton>
           </DropdownMenuTrigger>
