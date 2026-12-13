@@ -86,7 +86,7 @@ export const threadAPI = {
     spaceId: string,
     channelId: string,
     threadId: string,
-    body: Body & { client_nonce: string; connection_id: string },
+    body: Body & { client_nonce: string; connection_id: string; target_device_id?: string },
   ) => call<AgentSent>(`${threadPath(spaceId, channelId, threadId)}/messages`, "POST", body),
   postTurn: (
     spaceId: string,

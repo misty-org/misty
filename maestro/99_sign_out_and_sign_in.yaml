@@ -1,0 +1,70 @@
+appId: com.mistysys.mobile
+name: "99 Sign Out & Auth Screens"
+---
+# Final-phase flow: signs out of the current session and verifies the
+# Sign in, Create an account (Register), and Server picker screens.
+- launchApp:
+    appId: com.mistysys.mobile
+    clearState: false
+
+- runFlow:
+    when:
+      visible: "You"
+    commands:
+      - tapOn: "You"
+      - scrollUntilVisible:
+          element: "Session"
+          direction: DOWN
+      - scrollUntilVisible:
+          element: "Sign out"
+          direction: DOWN
+      - tapOn:
+          text: "Sign out"
+          rightOf: "Sign out"
+      # Confirm sign-out dialog
+      - extendedWaitUntil:
+          visible: "Sign out of Misty?"
+          timeout: 10000
+      - assertVisible: "You can sign back in on this device anytime."
+      - tapOn:
+          text: "Sign out"
+          below: "Sign out of Misty?"
+
+# Verify Sign in screen appears
+- extendedWaitUntil:
+    visible: "Sign in"
+    timeout: 15000
+- assertVisible: "Create an account"
+- assertVisible: "Server"
+
+# Verify Register screen
+- tapOn: "Create an account"
+- extendedWaitUntil:
+    visible: "Create account"
+    timeout: 10000
+- assertVisible: "Username"
+- assertVisible: "Email"
+- assertVisible: "Password"
+- tapOn: "Back"
+- extendedWaitUntil:
+    visible: "Sign in"
+    timeout: 10000
+
+# Verify Server picker screen
+- tapOn:
+    text: "Change"
+    below: "Server"
+- extendedWaitUntil:
+    visible: "Choose server"
+    timeout: 10000
+- assertVisible: "Misty Cloud"
+- assertVisible: "Custom server"
+- tapOn: "Custom server"
+- assertVisible: "Server address"
+- assertVisible: "Use this server"
+- tapOn: "Misty Cloud"
+- tapOn: "Use Misty Cloud"
+
+- extendedWaitUntil:
+    visible: "Sign in"
+    timeout: 10000

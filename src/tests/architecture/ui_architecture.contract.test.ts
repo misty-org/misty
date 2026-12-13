@@ -16,7 +16,7 @@ import {
 
 const extensions = new Set([".ts", ".tsx"]);
 const customPropertyDefinitionOwners = new Set([
-  "src/layouts/DesktopLayout/docking_geometry.ts",
+  "src/desktop/shell/DesktopLayout/docking_geometry.ts",
   "src/features/settings/preferences/app_theme.ts",
   "src/features/agents/panel/MistyPanelDock.tsx",
   "src/features/agents/methods/AgentWorkspaceFrame.tsx",
@@ -24,12 +24,13 @@ const customPropertyDefinitionOwners = new Set([
 ]);
 const allowedSourceRoots = new Set([
   "api",
-  "app",
+  "desktop",
   "dev",
   "features",
-  "layouts",
   "main.tsx",
+  "mobile",
   "native",
+  "overlay",
   "routing",
   "setup",
   "shared",

@@ -4,6 +4,7 @@
   "version": "0.1.0",
   "build": {
     "beforeDevCommand": "npm run dev:mobile",
+    "beforeBuildCommand": "npm run build:mobile",
     "devUrl": "http://localhost:5175"
   },
   "app": {

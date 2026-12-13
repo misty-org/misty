@@ -26,6 +26,7 @@ vi.mock("@/features/spaces/api/api", async (original) => ({
 vi.mock("@misty/ui", async (original) => ({ ...(await original<object>()), notify: ui.notify }));
 vi.mock("@/features/account", () => ({ useAuth: () => ({ user: { id: "me" } }) }));
 vi.mock("@/features/agents", () => ({
+  ChannelHostingSection: () => null,
   mistyEngine: "misty",
   openAgentsHub: vi.fn(),
   saveAgent: vi.fn(),

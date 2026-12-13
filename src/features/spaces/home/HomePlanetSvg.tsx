@@ -107,12 +107,13 @@ export function CorePlanetSvg({
   const heroSrc = spriteByShape[shape] ?? cloud2d;
   const tintClass = shape === "cloud" ? (hueShiftByColor[appearance.color] ?? "") : "";
 
-  const maxOuterRx = Math.max(160, size.width / 2 - 72);
-  const maxOuterRy = Math.max(120, size.height / 2 - 68);
+  const compact = size.width < 520;
+  const maxOuterRx = Math.max(compact ? 88 : 160, size.width / 2 - (compact ? 64 : 72));
+  const maxOuterRy = Math.max(compact ? 72 : 120, size.height / 2 - (compact ? 76 : 68));
   const outerRx = Math.min(size.width * 0.41, 460, maxOuterRx);
   const outerRy = Math.min(size.height * 0.36, 300, maxOuterRy);
-  const innerRx = Math.min(size.width * 0.27, 300, outerRx * 0.68);
-  const innerRy = Math.min(size.height * 0.24, 200, outerRy * 0.68);
+  const innerRx = Math.min(size.width * 0.27, 300, outerRx * (compact ? 0.72 : 0.68));
+  const innerRy = Math.min(size.height * 0.24, 200, outerRy * (compact ? 0.72 : 0.68));
 
   const { innerAngle, outerAngle } = orbit;
 
@@ -192,7 +193,7 @@ export function CorePlanetSvg({
                 src={buddySprites[idx % buddySprites.length]}
                 alt={channel.title}
                 draggable={false}
-                className="h-24 w-24 object-contain"
+                className={compact ? "h-16 w-16 object-contain" : "h-24 w-24 object-contain"}
               />
               <Text size="caption" tone="bright">
                 {`#${channel.title}`}
@@ -222,7 +223,7 @@ export function CorePlanetSvg({
                 src={feat.src}
                 alt={feat.label}
                 draggable={false}
-                className="h-20 w-20 object-contain"
+                className={compact ? "h-14 w-14 object-contain" : "h-20 w-20 object-contain"}
               />
               <Text size="caption" tone="bright">
                 {feat.label}
@@ -243,7 +244,7 @@ export function CorePlanetSvg({
           src={heroSrc}
           alt={coreName}
           draggable={false}
-          className={`h-44 w-44 object-contain ${tintClass}`}
+          className={`${compact ? "h-32 w-32" : "h-44 w-44"} object-contain ${tintClass}`}
         />
       </Pressable>
     </div>

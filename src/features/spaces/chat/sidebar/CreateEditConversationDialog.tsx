@@ -39,6 +39,7 @@ import { ChannelAccessRows } from "./ChannelAccessRows";
 import { ChannelAgentField } from "./ChannelAgentField";
 import { ChannelEngineField } from "./ChannelEngineField";
 import { DirectPersonField } from "./DirectPersonField";
+import { ChannelHostingSection } from "@/features/agents";
 import {
   accessChanged,
   applyRoleAccess,
@@ -405,6 +406,13 @@ export function CreateEditConversationDialog({
                   ]}
                 />
               </Field>
+            ) : null}
+            {editing && conversation?.kind === "agent" ? (
+              <ChannelHostingSection
+                spaceId={spaceId}
+                channelId={conversation.id}
+                canManage={canManage}
+              />
             ) : null}
             {defaultRole && shared && (editing || mode !== "direct") ? (
               <ChannelAccessRows

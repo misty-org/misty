@@ -5,9 +5,9 @@ import { SetupPage, WelcomePage } from "@/features/onboarding";
 import { SpaceInvitationRedemption } from "@/features/spaces";
 import { UpdatePage } from "@/features/updater";
 import { createBrowserRouter, Navigate } from "react-router-dom";
-import { AppFrameLayout } from "@/layouts/AppFrameLayout";
-import { AppPagesLayout } from "@/layouts/AppPagesLayout";
-import { RootLayout } from "@/layouts/RootLayout";
+import { AppFrameLayout } from "@/desktop/shell/AppFrameLayout";
+import { AppPagesLayout } from "@/desktop/shell/AppPagesLayout";
+import { RootLayout } from "@/desktop/shell/RootLayout";
 import { isDeepLinkRouteAllowed, resolveAuthDeepLinkRoute } from "./navigation";
 function StartupRedirect() {
   const { user } = useAuth();

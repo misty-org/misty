@@ -47,6 +47,7 @@ vi.mock("@/features/account/profile/BannerDialog", () => ({
     file ? <div role="dialog" aria-label={`Banner ${file.name}`} /> : null,
 }));
 
+import { FormFactorProvider } from "@misty/ui";
 import { AuthContext } from "@/features/account/sessions/auth_state";
 import type { AuthContextValue } from "@/features/account/sessions/auth_session";
 import { useUserStore } from "@/features/account/sessions/use_user_store";
@@ -111,6 +112,25 @@ describe("the account's settings", () => {
     expect(screen.getByText("ana@misty.test")).toBeTruthy();
     expect(screen.getByText("u1")).toBeTruthy();
     expect(container.querySelector('img[src="blob:banner"]')).not.toBeNull();
+  });
+
+  it("stacks Username, Email, and User ID rows on touch so labels never crush", async () => {
+    mocks.api.meCached.mockResolvedValue(account);
+    render(
+      <FormFactorProvider value="touch">
+        {signedIn(<AccountSection />)}
+      </FormFactorProvider>,
+    );
+    await flush();
+    const usernameInput = screen.getByLabelText("Username");
+    const usernameRow = usernameInput.closest("[data-slot='settings-row']");
+    const userIdRow = screen.getByText("User ID").closest("[data-slot='settings-row']");
+    const emailRow = screen.getByText("Email").closest("[data-slot='settings-row']");
+    expect(usernameRow?.className).toContain("grid-cols-[minmax(0,1fr)]");
+    expect(userIdRow?.className).toContain("grid-cols-[minmax(0,1fr)]");
+    expect(emailRow?.className).toContain("grid-cols-[minmax(0,1fr)]");
+    expect(usernameInput.className).toContain("flex-1");
+    expect(usernameInput.className).not.toContain("w-60");
   });
 
   it("says the account couldn't load and tries again", async () => {

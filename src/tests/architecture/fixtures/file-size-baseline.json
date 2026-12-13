@@ -1,5 +1,5 @@
 {
   "src-tauri/src/engines/mod.rs": 3281,
-  "src/layouts/DesktopLayout/search/WorkspaceSearch.tsx": 796,
+  "src/desktop/shell/DesktopLayout/search/WorkspaceSearch.tsx": 796,
   "src/features/account/AuthContext.test.tsx": 715
 }

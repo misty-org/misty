@@ -136,7 +136,7 @@ export default tseslint.config(
     rules: {
       "no-restricted-imports": restrict([
         [
-          ["@/api/*", "@/app/*", "@/layouts/*", "@/routing/*", "@/setup/*", "@/features/*", "@/native/*"],
+          ["@/api/*", "@/desktop/*", "@/mobile/*", "@/overlay/*", "@/routing/*", "@/setup/*", "@/features/*", "@/native/*"],
           "shared/ must not depend on any layer above it.",
         ],
         RELATIVE_PARENT,
@@ -148,7 +148,7 @@ export default tseslint.config(
     rules: {
       "no-restricted-imports": restrict([
         [
-          ["@/app/*", "@/layouts/*", "@/routing/*", "@/setup/*", "@/features/*"],
+          ["@/desktop/*", "@/mobile/*", "@/overlay/*", "@/routing/*", "@/setup/*", "@/features/*"],
           "api/ must not depend on application or features.",
         ],
         RELATIVE_PARENT,
@@ -160,7 +160,7 @@ export default tseslint.config(
     rules: {
       "no-restricted-imports": restrict([
         [
-          ["@/api/*", "@/app/*", "@/layouts/*", "@/routing/*", "@/setup/*", "@/features/*"],
+          ["@/api/*", "@/desktop/*", "@/mobile/*", "@/overlay/*", "@/routing/*", "@/setup/*", "@/features/*"],
           "native/ must not depend on application layers.",
         ],
         RELATIVE_PARENT,
@@ -172,8 +172,8 @@ export default tseslint.config(
     rules: {
       "no-restricted-imports": restrict([
         [
-          ["@/app/*", "@/layouts/*", "@/routing/*", "@/setup/*"],
-          "features/ must not import from the app's entry, layouts, routing or setup.",
+          ["@/desktop/*", "@/mobile/*", "@/overlay/*", "@/routing/*", "@/setup/*"],
+          "features/ must not import from desktop, mobile, overlay, routing or setup.",
         ],
         [
           features.filter((other) => other !== feature).map((other) => `@/features/${other}/*/*`),
@@ -184,7 +184,27 @@ export default tseslint.config(
     },
   })),
   {
-    files: ["src/{app,layouts,routing,setup,shell,dev}/**/*.{ts,tsx}"],
+    files: ["src/desktop/**/*.{ts,tsx}"],
+    rules: {
+      "no-restricted-imports": restrict([
+        [["@/mobile/*"], "desktop/ must not import from mobile/."],
+        FEATURE_INTERNALS,
+        RELATIVE_PARENT,
+      ]),
+    },
+  },
+  {
+    files: ["src/mobile/**/*.{ts,tsx}"],
+    rules: {
+      "no-restricted-imports": restrict([
+        [["@/desktop/*"], "mobile/ must not import from desktop/."],
+        FEATURE_INTERNALS,
+        RELATIVE_PARENT,
+      ]),
+    },
+  },
+  {
+    files: ["src/{overlay,routing,setup,shell,dev}/**/*.{ts,tsx}"],
     rules: {
       "no-restricted-imports": restrict([FEATURE_INTERNALS, RELATIVE_PARENT]),
     },

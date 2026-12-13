@@ -1,0 +1,75 @@
+appId: com.mistysys.mobile
+name: "04 Agent Channels"
+---
+- launchApp:
+    appId: com.mistysys.mobile
+    clearState: false
+
+- runFlow: subflows/open_mobile_qa.yaml
+
+# Open New channel dialog and switch to Agent type
+- tapOn: "Mobile QA actions"
+- tapOn: "New channel"
+- assertVisible: "New channel"
+- tapOn: "Agent"
+
+# If this Space has an agent available, create an agent channel and inspect it.
+# Otherwise verify the empty-agent guidance and close the dialog cleanly.
+- runFlow:
+    when:
+      notVisible: "No agents in this Space yet.*"
+    commands:
+      - tapOn:
+          point: "50%,60%"
+      - waitForAnimationToEnd
+      - tapOn: "Core"
+      - waitForAnimationToEnd
+      - tapOn: "Create"
+      - extendedWaitUntil:
+          visible: "Threads"
+          timeout: 15000
+      # Verify remote-host status bar is shown (locked or connected)
+      - assertVisible: "(No computer signed in|Remote host:.*|.*is asleep|.*remote control off)"
+      # Verify locked state controls if no online remote computer is available
+      - runFlow:
+          when:
+            visible: "Send to a computer.*"
+          commands:
+            - assertVisible: "Refresh computers"
+      # Open and verify Thread switcher sheet
+      - tapOn: "Threads"
+      - extendedWaitUntil:
+          visible: "Threads"
+          timeout: 10000
+      - tapOn:
+          text: "Close"
+          optional: true
+      - tapOn:
+          point: "50%,15%"
+          optional: true
+      - waitForAnimationToEnd
+      # Open and verify Remote execution host sheet via Channel actions
+      - tapOn: "Channel actions"
+      - tapOn: "Remote computer"
+      - extendedWaitUntil:
+          visible: "Remote execution host"
+          timeout: 10000
+      - tapOn:
+          text: "Close"
+          optional: true
+      - tapOn:
+          point: "50%,15%"
+          optional: true
+      - waitForAnimationToEnd
+      # Return to Mobile QA Space screen
+      - tapOn: "Back"
+
+- runFlow:
+    when:
+      visible: "No agents in this Space yet.*"
+    commands:
+      - tapOn: "Cancel"
+
+- extendedWaitUntil:
+    visible: "Mobile QA actions"
+    timeout: 10000

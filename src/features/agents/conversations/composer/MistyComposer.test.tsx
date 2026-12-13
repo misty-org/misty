@@ -176,3 +176,16 @@ it("does not send on Enter with a pending attachment", () => {
   fireEvent.keyDown(screen.getByLabelText("Message"), { key: "Enter" });
   expect(submit).not.toHaveBeenCalled();
 });
+
+it("renders safely when attachments are omitted", () => {
+  const submit = vi.fn();
+  render(
+    <MistyComposer
+      value="Hello Core"
+      onChange={vi.fn()}
+      onSubmit={submit}
+    />,
+  );
+  fireEvent.keyDown(screen.getByLabelText("Message"), { key: "Enter" });
+  expect(submit).toHaveBeenCalledOnce();
+});

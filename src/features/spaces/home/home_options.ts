@@ -88,10 +88,19 @@ export const defaultCoreModel = llmOptions[0].value;
 
 export const sttOptions = [
   { value: "scribe_v2_realtime", label: "ElevenLabs Scribe v2 Realtime" },
-  { value: "scribe_v3_live", label: "ElevenLabs Scribe v3 Live" },
 ];
 
 export const defaultCoreSpeechModel = sttOptions[0].value;
+
+export const coreVoiceOptions = [
+  { value: "21m00Tcm4TlvDq8ikWAM", label: "Rachel (Calm, neutral)" },
+  { value: "EXAVITQu4vr4xnSDxMaL", label: "Sarah (Soft, clear)" },
+  { value: "ErXwobaYiN019PkySvjV", label: "Antoni (Warm, steady)" },
+  { value: "pNInz6obpgDQGcFmaJgB", label: "Adam (Deep, clear)" },
+  { value: "TxGEqnHWrfWFTfGW9XjX", label: "Josh (Direct, energetic)" },
+];
+
+export const defaultCoreVoiceId = coreVoiceOptions[0].value;
 
 export const skillOptions = [
   { value: "docs", label: "Docs" },

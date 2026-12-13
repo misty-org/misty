@@ -1,0 +1,53 @@
+appId: com.mistysys.mobile
+---
+# Ensure the Spaces tab is active and open the "Mobile QA" Space,
+# creating it first if it does not yet exist. Never touches any other Space.
+- tapOn: "Spaces"
+
+# If a pushed screen (e.g. Core after Space creation) is open, pop back to the Spaces root.
+- runFlow:
+    when:
+      visible: "Back"
+    commands:
+      - tapOn: "Back"
+
+- extendedWaitUntil:
+    visible: "New Space"
+    timeout: 15000
+
+- runFlow:
+    when:
+      notVisible: "Mobile QA"
+    commands:
+      - tapOn: "New Space"
+      - assertVisible: "Create a Space"
+      - tapOn: "Design team"
+      - inputText: "Mobile QA"
+      - tapOn: "Create Space"
+      - extendedWaitUntil:
+          visible: "(Mobile QA|Back)"
+          timeout: 15000
+      - runFlow:
+          when:
+            visible: "Back"
+          commands:
+            - tapOn: "Back"
+
+- runFlow:
+    when:
+      notVisible: "Mobile QA actions"
+    commands:
+      - tapOn: "Mobile QA"
+      # Workaround for DEF-002: tapping a Space in SpaceRailNav pushes Core on phone.
+      - extendedWaitUntil:
+          visible: "(Projects|Ask Core anything)"
+          timeout: 10000
+      - runFlow:
+          when:
+            visible: "Ask Core anything"
+          commands:
+            - tapOn: "Back"
+
+- extendedWaitUntil:
+    visible: "Projects"
+    timeout: 10000

@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { mobileGraph } from "./mobile_graph.ts";
 import { sourcePath } from "./repository_policy.ts";
 
-const entry = "src/app/Mobile.tsx";
+const entry = "src/mobile/Mobile.tsx";
 const baselinePath = "src/tests/architecture/fixtures/mobile-boundary-baseline.json";
 
 const engineCode: { area: string; test: RegExp }[] = [
@@ -97,7 +97,7 @@ function crossings(): Map<string, string[]> {
 
 describe("mobile entrypoint boundary", () => {
   it("follows the phone's imports from its entry", () => {
-    expect(graph.files).toContain("src/app/Mobile.tsx");
+    expect(graph.files).toContain("src/mobile/Mobile.tsx");
     expect(graph.files).toContain("src/setup/feature_seams_shared.ts");
     expect(graph.files.length).toBeGreaterThan(100);
   });
@@ -150,9 +150,7 @@ describe("mobile entrypoint boundary", () => {
   });
 
   it("registers every command the phone's own code calls", () => {
-    const own = graph.files.filter(
-      (file) => file.startsWith("src/app/Mobile") || file.startsWith("src/layouts/MobileLayout/"),
-    );
+    const own = graph.files.filter((file) => file.startsWith("src/mobile/"));
     const missing = own.flatMap((file) =>
       graph.shapes
         .get(file)!

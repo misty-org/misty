@@ -37,7 +37,6 @@ import {
 } from "@/features/spaces/apps/app_tool_server";
 import { runCanvasAction } from "@/features/spaces/canvas/use_canvas_tools";
 import { runWhiteboardAction } from "@/features/spaces/whiteboard/use_whiteboard_tools";
-import { createOrchestratorRunHost } from "@/features/spaces/home/home_run_host";
 import { createDocsEditorHandler, createSlidesEditorHandler } from "./office_collab";
 import { createSheetsEditorHandler } from "./office_sheets_editor";
 import { roomKinds, roomPath } from "./room_kinds";
@@ -240,7 +239,6 @@ const docsHandler = createDocsEditorHandler();
 const sheetsHandler = createSheetsEditorHandler();
 const slidesHandler = createSlidesEditorHandler();
 const appControl = createAppControlHost();
-const orchestratorHost = createOrchestratorRunHost();
 
 export function useMistyDomainTools(spaceId: string | undefined) {
   useEffect(() => {
@@ -265,7 +263,6 @@ export function useMistyDomainTools(spaceId: string | undefined) {
           agent,
           clients,
           app: appControl,
-          orchestrator: orchestratorHost,
           editors: {
             docs: docsHandler,
             sheets: sheetsHandler,

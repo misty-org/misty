@@ -1,20 +1,57 @@
 import type { OrchestratorRunHost } from "@misty/sdk";
+import { realtimeConnectionId } from "@/api/realtime/realtime_extras";
 import { spacesAPI } from "@/features/spaces/api/api";
 import {
+  channelHostingAPI,
   decodeBody,
-  sendThreadMessage,
+  resolveChannelDevice,
   threadAPI,
+  type AgentSent,
+  type ChannelDevice,
+  type CoreTaskRef,
   type PersonBody,
   type ThreadPlace,
   type TurnBody,
 } from "@/features/agents";
+import { createPort } from "@/shared/lib/seams";
 
-async function resolveChannelPlace(
-  spaceId: string,
-  channelId: string,
-  threadId?: string,
-  threadTitle?: string,
-): Promise<{ place: ThreadPlace; agentId: string }> {
+export interface CoreRunSender {
+  ownDeviceId(): Promise<string | null>;
+  send(
+    place: ThreadPlace,
+    agentId: string,
+    prompt: string,
+    options: { targetDeviceId?: string; coreTask: CoreTaskRef },
+  ): Promise<AgentSent | undefined>;
+}
+
+const defaultMobileCoreRunSender: CoreRunSender = {
+  ownDeviceId: async () => null,
+  async send(place, _agentId, prompt, options) {
+    return threadAPI.send(place.spaceId, place.channelId, place.threadId, {
+      body: { v: 1, text: prompt, coreTask: options.coreTask } as PersonBody,
+      client_nonce: crypto.randomUUID(),
+      connection_id: realtimeConnectionId() || "",
+      ...(options.targetDeviceId ? { target_device_id: options.targetDeviceId } : {}),
+    });
+  },
+};
+
+export const coreRunSenderPort = createPort<CoreRunSender>("core-run-sender");
+
+export interface CoreStartRunResult {
+  taskId?: string;
+  channelId: string;
+  channelName?: string;
+  threadId: string | null;
+  threadTitle?: string;
+  agentId: string;
+  device: { id: string; name: string; owner: string } | null;
+  status: "started" | "queued" | "needs_device" | "waiting";
+  readyDevices?: ChannelDevice[];
+}
+
+async function resolveAgentChannel(spaceId: string, channelId: string) {
   const { conversations } = await spacesAPI.conversations(spaceId);
   const conv = conversations.find((c) => c.id === channelId);
   if (!conv) {
@@ -23,54 +60,116 @@ async function resolveChannelPlace(
   if (conv.kind !== "agent" || !conv.agent_id) {
     throw new Error(`Channel "${conv.title}" is not an agent channel.`);
   }
-  const projectId = conv.project_id ?? "";
-  let resolvedThreadId = threadId;
-  if (!resolvedThreadId) {
-    if (threadTitle) {
-      const created = await threadAPI.create(spaceId, channelId, {
-        open: true,
-        title: threadTitle.trim().slice(0, 200),
-      });
-      resolvedThreadId = created.id;
-    } else {
-      const { threads } = await threadAPI.list(spaceId, channelId);
-      const main = threads.find((t) => t.main) ?? threads[0];
-      if (main) {
-        resolvedThreadId = main.id;
-      } else {
-        const created = await threadAPI.create(spaceId, channelId, { open: true });
-        resolvedThreadId = created.id;
-      }
-    }
-  }
-  return {
-    agentId: conv.agent_id,
-    place: {
-      spaceId,
-      channelId,
-      projectId,
-      agentId: conv.agent_id,
-      threadId: resolvedThreadId,
-    },
-  };
+  return conv;
 }
 
-export function createOrchestratorRunHost(): OrchestratorRunHost {
+export interface CoreOrchestratorRunHost extends Omit<OrchestratorRunHost, "startRun" | "channelDevices"> {
+  channelDevices(input: { spaceId: string; channelId: string }): Promise<{
+    default?: string;
+    devices: Array<{ id: string; name: string; owner: string; ready: boolean; reason?: string }>;
+  }>;
+  startRun(input: {
+    spaceId: string;
+    channelId: string;
+    prompt: string;
+    threadId?: string;
+    threadTitle?: string;
+    deviceId?: string;
+    requestedBy?: string;
+    taskId?: string;
+  }): Promise<CoreStartRunResult>;
+}
+
+export function createOrchestratorRunHost(): CoreOrchestratorRunHost {
   return {
-    async startRun({ spaceId, channelId, prompt, threadId, threadTitle, requestedBy }) {
-      const { place, agentId } = await resolveChannelPlace(
+    async channelDevices({ spaceId, channelId }) {
+      const result = await channelHostingAPI.devices(spaceId, channelId);
+      return {
+        ...(result.default_device_id ? { default: result.default_device_id } : {}),
+        devices: result.devices.map((d) => ({
+          id: d.id,
+          name: d.name,
+          owner: d.owner_name,
+          ready: d.ready,
+          ...(d.reason ? { reason: d.reason } : {}),
+        })),
+      };
+    },
+
+    async startRun({ spaceId, channelId, prompt, threadId, threadTitle, deviceId, requestedBy, taskId }) {
+      const conv = await resolveAgentChannel(spaceId, channelId);
+      const agentId = conv.agent_id!;
+      const projectId = conv.project_id ?? "";
+
+      const sender = coreRunSenderPort.maybe() ?? defaultMobileCoreRunSender;
+      const [devicesResult, ownDeviceId] = await Promise.all([
+        channelHostingAPI.devices(spaceId, channelId).catch(() => ({ devices: [] as ChannelDevice[] })),
+        sender.ownDeviceId().catch(() => null),
+      ]);
+
+      const decision = resolveChannelDevice(devicesResult, deviceId, ownDeviceId);
+      if (decision.status === "needs_device") {
+        return {
+          channelId,
+          channelName: conv.title,
+          threadId: threadId ?? null,
+          threadTitle,
+          agentId,
+          device: null,
+          status: "needs_device",
+          readyDevices: decision.readyDevices,
+        };
+      }
+
+      // New thread by default unless threadId is explicitly provided.
+      let resolvedThreadId = threadId;
+      const cleanTitle = (threadTitle || prompt.split("\n")[0] || "Task").trim().slice(0, 200);
+      if (!resolvedThreadId) {
+        const created = await threadAPI.create(spaceId, channelId, {
+          open: true,
+          title: cleanTitle,
+        });
+        resolvedThreadId = created.id;
+      }
+
+      const place: ThreadPlace = {
         spaceId,
         channelId,
-        threadId,
-        threadTitle,
-      );
-      const text = requestedBy ? `[Requested by ${requestedBy}]\n${prompt}` : prompt;
-      await sendThreadMessage(place, agentId, text);
-      return {
-        channelId,
-        threadId: place.threadId,
+        projectId,
         agentId,
-        status: "started",
+        threadId: resolvedThreadId,
+      };
+      const resolvedTaskId =
+        taskId || `task_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+      const targetDevice = decision.status === "selected" ? decision.device : null;
+
+      const sent = await sender.send(place, agentId, prompt, {
+        ...(targetDevice ? { targetDeviceId: targetDevice.id } : {}),
+        coreTask: {
+          taskId: resolvedTaskId,
+          coreSpaceId: spaceId,
+          requestedBy: requestedBy || "",
+        },
+      });
+
+      const status: CoreStartRunResult["status"] =
+        decision.status === "none"
+          ? "waiting"
+          : sent?.lease
+            ? "started"
+            : "queued";
+
+      return {
+        taskId: resolvedTaskId,
+        channelId,
+        channelName: conv.title,
+        threadId: resolvedThreadId,
+        threadTitle: cleanTitle,
+        agentId,
+        device: targetDevice
+          ? { id: targetDevice.id, name: targetDevice.name, owner: targetDevice.owner_name }
+          : null,
+        status,
       };
     },
 

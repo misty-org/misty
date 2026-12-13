@@ -1,0 +1,173 @@
+appId: com.mistysys.mobile
+name: "05 Search, Computers & You"
+---
+- launchApp:
+    appId: com.mistysys.mobile
+    clearState: false
+
+# --- Search tab ---
+- extendedWaitUntil:
+    visible: "Search"
+    timeout: 15000
+- waitForAnimationToEnd
+- tapOn:
+    point: "39%,93%"
+- extendedWaitUntil:
+    visible: "Search Spaces, channels, agents and messages"
+    timeout: 10000
+
+# Plain text search
+- tapOn: "Search Spaces, channels, agents and messages"
+- inputText: "Mobile QA"
+- extendedWaitUntil:
+    visible: "Mobile QA"
+    timeout: 10000
+- tapOn: "Clear search"
+
+# @ (Agents scope)
+- tapOn: "Search Spaces, channels, agents and messages"
+- inputText: "@"
+- tapOn: "Clear search"
+
+# / (Settings scope)
+- tapOn: "Search Spaces, channels, agents and messages"
+- inputText: "/"
+- extendedWaitUntil:
+    visible: "Settings"
+    timeout: 10000
+- tapOn: "Clear search"
+
+# # (Current Space scope)
+- tapOn: "Search Spaces, channels, agents and messages"
+- inputText: "#"
+- tapOn: "Clear search"
+
+# ! (Messages scope)
+- tapOn: "Search Spaces, channels, agents and messages"
+- inputText: "!Hello"
+- tapOn: "Clear search"
+
+# --- Computers tab ---
+- tapOn:
+    point: "60%,93%"
+- extendedWaitUntil:
+    visible: "Refresh computers"
+    timeout: 10000
+- tapOn: "Refresh computers"
+- extendedWaitUntil:
+    visible: "(Your computers|No computers signed in)"
+    timeout: 10000
+
+# --- You tab ---
+- tapOn:
+    point: "81%,93%"
+- extendedWaitUntil:
+    visible: "Preferences"
+    timeout: 10000
+
+# Notifications & push (full-row tap — DEF-015)
+- scrollUntilVisible:
+    element: "Notifications & push"
+    direction: DOWN
+- tapOn: "Notifications & push"
+- extendedWaitUntil:
+    visible: "Do not disturb"
+    timeout: 10000
+- assertVisible: ".*on this device.*"
+- tapOn:
+    point: "7%,10%"
+- extendedWaitUntil:
+    visible: "Preferences"
+    timeout: 10000
+
+# Audio & video
+- scrollUntilVisible:
+    element: "Audio & video"
+    direction: DOWN
+- tapOn: "Audio & video"
+- extendedWaitUntil:
+    visible: "Noise reduction"
+    timeout: 10000
+- waitForAnimationToEnd
+- tapOn:
+    point: "7%,10%"
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "Account & Security"
+    timeout: 10000
+
+# Theme switch (Light -> Dark)
+- tapOn:
+    text: "Theme"
+    index: 1
+- extendedWaitUntil:
+    visible: "Light"
+    timeout: 5000
+- tapOn: "Light"
+- waitForAnimationToEnd
+- tapOn:
+    text: "Light.*"
+- extendedWaitUntil:
+    visible: "Dark"
+    timeout: 5000
+- tapOn: "Dark"
+- waitForAnimationToEnd
+
+# Profile
+- scrollUntilVisible:
+    element: "Profile"
+    direction: DOWN
+- tapOn: "Profile"
+- extendedWaitUntil:
+    visible: "Username"
+    timeout: 10000
+- tapOn:
+    point: "7%,10%"
+
+# Security (Two-factor & password)
+- scrollUntilVisible:
+    element: "Two-factor & password"
+    direction: DOWN
+    centerElement: true
+- tapOn: "Two-factor & password"
+- extendedWaitUntil:
+    visible: "Security"
+    timeout: 10000
+- tapOn:
+    point: "7%,10%"
+
+# Devices & sessions
+- scrollUntilVisible:
+    element: "Devices & sessions"
+    direction: DOWN
+    centerElement: true
+- tapOn: "Devices & sessions"
+- extendedWaitUntil:
+    visible: "Devices & sessions"
+    timeout: 10000
+- tapOn:
+    point: "7%,10%"
+
+# Blocked people
+- scrollUntilVisible:
+    element: "Blocked people"
+    direction: DOWN
+    centerElement: true
+- tapOn: "Blocked people"
+- extendedWaitUntil:
+    visible: "Blocked people"
+    timeout: 10000
+- tapOn:
+    point: "7%,10%"
+
+# Server
+- scrollUntilVisible:
+    element: "Server"
+    direction: DOWN
+    centerElement: true
+- tapOn: "Server"
+- extendedWaitUntil:
+    visible: "Server"
+    timeout: 10000
+- tapOn:
+    point: "7%,10%"

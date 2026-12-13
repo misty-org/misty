@@ -252,7 +252,10 @@ export function DesktopSettingsRow(props: {
       className="outline-none"
     >
       <SettingsControlLabelContext.Provider value={props.label}>
-        <div data-setting-control className="flex min-w-0 items-center gap-2">
+        <div
+          data-setting-control
+          className={cn("flex min-w-0 items-center gap-2", props.stacked && "w-full")}
+        >
           {props.children}
         </div>
       </SettingsControlLabelContext.Provider>

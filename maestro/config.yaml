@@ -1,0 +1,6 @@
+flows:
+  - "01_spaces_and_channels.yaml"
+  - "02_projects_and_tasks.yaml"
+  - "03_library_and_office.yaml"
+  - "04_agent_channels.yaml"
+  - "05_search_computers_you.yaml"

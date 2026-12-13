@@ -1,0 +1,94 @@
+appId: com.mistysys.mobile
+name: "01 Spaces, Channels & Space Settings"
+---
+- launchApp:
+    appId: com.mistysys.mobile
+    clearState: false
+
+- runFlow: subflows/open_mobile_qa.yaml
+
+# Create a text channel inside Mobile QA
+- tapOn: "Mobile QA actions"
+- assertVisible: "New channel"
+- tapOn: "New channel"
+- assertVisible: "New channel"
+- tapOn: "general"
+- inputText: "qa-e2e-chat"
+- tapOn: "Create"
+
+# Send a message in the new channel
+- extendedWaitUntil:
+    visible: "Message #qa-e2e-chat"
+    timeout: 15000
+- tapOn: "Message #qa-e2e-chat"
+- inputText: "Hello from Maestro E2E"
+- tapOn: "Send message"
+- extendedWaitUntil:
+    visible: "Hello from Maestro E2E"
+    timeout: 10000
+
+# Open reactions & thread on the sent message
+- tapOn: "Hello from Maestro E2E"
+- runFlow:
+    when:
+      visible: "Add reaction"
+    commands:
+      - tapOn: "Add reaction"
+      - tapOn:
+          text: "👍"
+          optional: true
+- runFlow:
+    when:
+      visible: "Create thread"
+    commands:
+      - tapOn: "Create thread"
+      - extendedWaitUntil:
+          visible: "Close thread"
+          timeout: 10000
+      - tapOn: "Close thread"
+
+# Return to Mobile QA Space screen
+- tapOn: "Back"
+- extendedWaitUntil:
+    visible: "Mobile QA actions"
+    timeout: 10000
+
+# Open Space Settings and inspect General, People, Roles, and Channels
+- tapOn: "Mobile QA actions"
+- tapOn: "Space settings"
+- extendedWaitUntil:
+    visible: "Mobile QA settings"
+    timeout: 10000
+
+# General & security
+- tapOn: "General & security"
+- assertVisible: "General"
+- assertVisible: "Space name"
+- tapOn: "Back"
+- assertVisible: "Mobile QA settings"
+
+# People & join requests
+- tapOn: "People & join requests.*"
+- assertVisible: "People"
+- assertVisible: "Members.*"
+- tapOn: "Back"
+- assertVisible: "Mobile QA settings"
+
+# Roles & access
+- tapOn: "Roles & access"
+- assertVisible: "Roles & access"
+- extendedWaitUntil:
+    visible: "Everyone.*"
+    timeout: 10000
+- tapOn: "Back"
+- assertVisible: "Mobile QA settings"
+
+# Channels
+- tapOn: "Channels.*"
+- assertVisible: "Channels"
+- tapOn: "Back"
+- assertVisible: "Mobile QA settings"
+
+# Return to Mobile QA Space screen
+- tapOn: "Back"
+- assertVisible: "Projects"

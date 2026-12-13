@@ -56,6 +56,9 @@ import {
   useThreadStore,
 } from "./thread_store";
 import { ThreadQueueRows } from "./ThreadQueueRows";
+import { ChannelDevicePicker } from "./ChannelDevicePicker";
+import { HostedRunNotice } from "./HostedRunNotice";
+import { resolveChannelDevice, useChannelDevicesStore } from "./channel_hosting";
 import type { ThreadPlace } from "./thread_types";
 import { turnEnded } from "./turn_reducer";
 import "./thread_runtime";
@@ -243,7 +246,15 @@ export function AgentThreadConversation({
       setDraft("");
       setReply("");
       if (await steerThreadTurn(placeRef.current, prompt)) return;
-      await sendThreadMessage(placeRef.current, agent.id, prompt);
+      const devicesState = useChannelDevicesStore.getState();
+      const devicesResult = devicesState.byChannel[placeRef.current.channelId];
+      const picked = devicesState.pickedByChannel[placeRef.current.channelId];
+      const decision = devicesResult ? resolveChannelDevice(devicesResult, picked) : null;
+      const targetDeviceId =
+        decision?.status === "selected" ? decision.device.id : picked;
+      await sendThreadMessage(placeRef.current, agent.id, prompt, {
+        ...(targetDeviceId ? { targetDeviceId } : {}),
+      });
     } catch (reason) {
       setError(errorText(reason));
     }
@@ -310,6 +321,7 @@ export function AgentThreadConversation({
           data-empty={!conversation?.messages.length}
           aria-label={`${agent.name} thread`}
         >
+          <HostedRunNotice channelId={place.channelId} />
           <div
             className={cn(
               "agent-conversation-scroll misty-scrollbar-flush misty-scrollbar-stable min-h-0 flex-1 overflow-auto overscroll-contain [overflow-anchor:none]",
@@ -377,7 +389,12 @@ export function AgentThreadConversation({
                       ? "Say why to deny it"
                       : undefined
                 }
-                status={<ThreadQueueRows place={place} running={working} people={people} />}
+                status={
+                  <div className="flex flex-col gap-1">
+                    <ChannelDevicePicker spaceId={place.spaceId} channelId={place.channelId} />
+                    <ThreadQueueRows place={place} running={working} people={people} />
+                  </div>
+                }
               />
             </ComposerDock>
           )}

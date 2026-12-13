@@ -86,9 +86,16 @@ export interface ThreadPlace {
   threadId: string;
 }
 
+export interface CoreTaskRef {
+  taskId: string;
+  coreSpaceId: string;
+  requestedBy: string;
+}
+
 export interface PersonBody {
   v: 1;
   text: string;
+  coreTask?: CoreTaskRef;
 }
 
 export type StoredTurnMessage = Omit<

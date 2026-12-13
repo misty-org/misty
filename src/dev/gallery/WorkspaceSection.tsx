@@ -18,7 +18,7 @@ const sampleTabs: TabStripTab[] = [
   {
     id: "app",
     label: "App.tsx",
-    full: "src/app/Desktop.tsx",
+    full: "src/desktop/Desktop.tsx",
     icon: <FileCode aria-hidden />,
     closeLabel: "Close App.tsx",
   },

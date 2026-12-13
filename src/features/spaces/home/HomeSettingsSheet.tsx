@@ -21,6 +21,8 @@ import { useCoreChoices, useCoreModel, useCoreSpeechModel } from "./home_choices
 import {
   accessoryOptions,
   colorOptions,
+  coreVoiceOptions,
+  defaultCoreVoiceId,
   eyeOptions,
   layerTitles,
   modelOptionsFor,
@@ -198,8 +200,20 @@ export function CoreSettingsSheet({
           ) : null}
 
           {openLayer === "voice" ? (
-            <SettingsSection title="Speech to text">
-              <SettingsRow label="Model" stacked>
+            <SettingsSection title="Voice">
+              <SettingsRow
+                label="Core's voice"
+                description="One voice per Space, used when Core speaks in voice calls."
+                stacked
+              >
+                <OptionSelect
+                  aria-label="Core voice"
+                  value={core.voice_id || defaultCoreVoiceId}
+                  options={coreVoiceOptions}
+                  onValueChange={(value) => void save({ voice_id: value })}
+                />
+              </SettingsRow>
+              <SettingsRow label="Speech to text" stacked>
                 <OptionSelect
                   aria-label="Speech to text model"
                   value={speechModel}

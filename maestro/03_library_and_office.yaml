@@ -1,0 +1,68 @@
+appId: com.mistysys.mobile
+name: "03 Library & Office Editors"
+---
+- launchApp:
+    appId: com.mistysys.mobile
+    clearState: false
+
+- runFlow: subflows/open_mobile_qa.yaml
+
+# Open Library inside Mobile QA
+- tapOn: "Library"
+- extendedWaitUntil:
+    visible: "Make something new"
+    timeout: 15000
+
+# 1. Document (Docs)
+- tapOn: "Docs"
+- extendedWaitUntil:
+    visible: "Back"
+    timeout: 15000
+- assertNotVisible: "Linked from could not be loaded"
+- assertNotVisible: "could not be loaded"
+- tapOn: "Back"
+- extendedWaitUntil:
+    visible: "Make something new"
+    timeout: 10000
+
+# 2. Sheet (Sheets)
+- tapOn: "Sheets"
+- extendedWaitUntil:
+    visible: "Back"
+    timeout: 15000
+- assertNotVisible: "Linked from could not be loaded"
+- assertNotVisible: "could not be loaded"
+- tapOn: "Back"
+- extendedWaitUntil:
+    visible: "Make something new"
+    timeout: 10000
+
+# 3. Slide (Slides)
+- tapOn: "Slides"
+- extendedWaitUntil:
+    visible: "Back"
+    timeout: 15000
+- assertNotVisible: "Linked from could not be loaded"
+- assertNotVisible: "could not be loaded"
+- tapOn: "Back"
+- extendedWaitUntil:
+    visible: "Make something new"
+    timeout: 10000
+
+# 4. Canvas (Canvas)
+- tapOn: "Canvas"
+- extendedWaitUntil:
+    visible: "Back"
+    timeout: 15000
+- assertNotVisible: "Linked from could not be loaded"
+- assertNotVisible: "could not be loaded"
+- tapOn: "Back"
+- extendedWaitUntil:
+    visible: "Make something new"
+    timeout: 10000
+
+# Return to Mobile QA Space screen
+- tapOn: "Back"
+- extendedWaitUntil:
+    visible: "Projects"
+    timeout: 10000

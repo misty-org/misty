@@ -1,13 +1,18 @@
 import "./feature_seams_shared";
+import { invoke } from "@tauri-apps/api/core";
 import { createElement } from "react";
 import { accountResets, deviceDataErasers, openSignOutSheet } from "@/features/account";
 import {
   MistyMarkdown,
+  deviceReadinessProbePort,
   draftRequestForAgent,
+  listEngines,
   loadAgentChannelPage,
   openAgentThread,
   resetAiSurfaceAccountState,
+  sendThreadMessage,
   startTaskThread,
+  thisComputerDeviceId,
   useAiSurfaceAdapter,
   useProjectStarts,
 } from "@/features/agents";
@@ -15,13 +20,15 @@ import { signOutSheetPort } from "@/features/account/account_seams";
 import { lazyTool } from "@misty/ui";
 import {
   canvasExportPort,
+  canvasLinksIndexerPort,
   canvasNativeRoutesPort,
   exportCanvasAs,
   handleHistory,
   handleImport,
   handleLinks,
+  type CanvasIndexEntry,
 } from "@/features/spaces/canvas";
-import { engineConfigHost } from "@/features/engine-config/host";
+import { cliAPI, engineConfigHost } from "@/features/engine-config/host";
 import {
   dockLeaves,
   spacesDirectory,
@@ -34,17 +41,19 @@ import { linkPreviewPort } from "@/shared/lib/link_preview_port";
 import { workspaceViewTitlePort } from "@/shared/lib/workspace_title_port";
 import { shellNavigationPort } from "@/shell/shell_navigation_port";
 import { requestOpenRoute } from "@/shared/lib/open_route";
-import { useAttentionCounts } from "@/layouts/DesktopLayout/attention";
-import { useFocusedRoute } from "@/layouts/DesktopLayout/SpaceNavigator";
+import { useAttentionCounts } from "@/desktop/shell/DesktopLayout/attention";
+import { useFocusedRoute } from "@/desktop/shell/DesktopLayout/SpaceNavigator";
 import { shortcutScope } from "@/features/shortcuts";
 import type { ShortcutScope } from "@/shared/shortcuts/shortcut_types";
 import { browserLibrary } from "@/features/browser";
+import { screenAudioPort, shareScreenAudio } from "@/features/voice";
 import {
   agentChannelPagePort,
   agentReadiness,
   agentRequests,
   blankOfficeFilesPort,
   chatAiSurface,
+  coreRunSenderPort,
   expectOwnMentions,
   mentionRunAsks,
   mentionRunner,
@@ -73,6 +82,8 @@ projectStartsPort.provide(useProjectStarts);
 openAgentThreadPort.provide((agentId, threadId) => openAgentThread(agentId, threadId));
 startTaskThreadPort.provide(startTaskThread);
 signOutSheetPort.provide(openSignOutSheet);
+screenAudioPort.provide(shareScreenAudio);
+canvasLinksIndexerPort.provide((state) => invoke<CanvasIndexEntry>("canvas_links_index", state));
 canvasNativeRoutesPort.provide([handleImport, handleHistory, handleLinks]);
 canvasExportPort.provide((format, doc, title) =>
   exportCanvasAs(format as Parameters<typeof exportCanvasAs>[0], doc, title),
@@ -117,4 +128,21 @@ shortcutScope.provide(focusedShortcutScope);
 
 engineConfigHost.provide({
   Markdown: MistyMarkdown,
+});
+
+deviceReadinessProbePort.provide(async () => {
+  const engines = await listEngines();
+  const installed = engines.filter((engine) => engine.installed);
+  const checks = await Promise.all(
+    installed.map(async (engine) => {
+      const status = await cliAPI.signedIn(engine.id).catch(() => null);
+      return status?.signedIn === false ? null : engine.id.toLowerCase();
+    }),
+  );
+  return checks.filter((id): id is string => Boolean(id));
+});
+
+coreRunSenderPort.provide({
+  ownDeviceId: () => thisComputerDeviceId(),
+  send: (place, agentId, prompt, options) => sendThreadMessage(place, agentId, prompt, options),
 });

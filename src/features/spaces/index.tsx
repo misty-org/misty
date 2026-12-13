@@ -154,3 +154,27 @@ export {
   projectStartsPort,
   startTaskThreadPort,
 } from "./overview/section_ports";
+export { SpaceInvitations } from "./components/SpaceInvitations";
+export { SpaceRailNav } from "./rail/SpaceRailNav";
+export { coreRunSenderPort } from "./home/home_run_host";
+export {
+  corePromptFor,
+  coreToolsFor,
+  createDefaultCoreToolDeps,
+  runCoreToolLoop,
+  type PendingChannelCreate,
+  type PendingDevicePick,
+} from "./home/core_tools";
+export {
+  orchestratorAPI,
+  type CoreTaskReport,
+  type SpaceOrchestrator,
+} from "./home/home_api";
+export {
+  coreSpeechToken,
+  createTranscriptionTokens,
+  elevenLabsTtsWsUrl,
+  scribeRealtimeUrl,
+  type CoreChatMessage,
+} from "./home/home_relay";
+export { coreConversation } from "./home/home_reply";

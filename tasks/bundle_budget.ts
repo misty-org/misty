@@ -21,8 +21,8 @@ const windows: Record<
 > = {
   main: {
     html: "index.html",
-    eager: ["src/layouts/DesktopApp.tsx", "src/layouts/DesktopLayout/index.tsx", "src/styles/styles.css"],
-    entry: "src/app/Desktop.tsx",
+    eager: ["src/desktop/shell/DesktopApp.tsx", "src/desktop/shell/DesktopLayout/index.tsx", "src/styles/styles.css"],
+    entry: "src/desktop/Desktop.tsx",
   },
 };
 

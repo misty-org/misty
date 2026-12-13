@@ -33,6 +33,7 @@ import {
   projectIcons,
   taskPriorityName,
   taskStatusName,
+  useTouch,
 } from "@misty/ui";
 import { CalendarDays, CalendarRange, FolderKanban, LayoutTemplate, Repeat } from "lucide-react";
 import { tasksAPI } from "./tasks_api";
@@ -83,6 +84,7 @@ export function NewTaskDialog({
   onClose(): void;
   onCreated(task: SpaceTask): void;
 }) {
+  const touch = useTouch();
   const lastMade = useRef<SpaceTask | null>(null);
   const onClose = () => {
     closeDialog();
@@ -405,7 +407,7 @@ export function NewTaskDialog({
               onClick={() => void create()}
             >
               <span>Create task</span>
-              <Kbd>⌘↵</Kbd>
+              {touch ? null : <Kbd>⌘↵</Kbd>}
             </Button>
           </DialogFooter>
         </DialogContent>

@@ -7,7 +7,7 @@ const sourceFiles = walk("src", new Set([".ts", ".tsx"]))
   .map(repositoryPath)
   .filter((file) => !/\.test\.tsx?$/.test(file));
 
-const phoneLayout = /^src\/layouts\/MobileLayout\//;
+const phoneLayout = /^src\/mobile\//;
 
 const gestureParts = new Set([
   "usePan",

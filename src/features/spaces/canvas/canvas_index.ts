@@ -1,10 +1,15 @@
-import { invoke } from "@tauri-apps/api/core";
+import { createPort } from "@/shared/lib/seams";
 import * as Y from "yjs";
 import { artifactsAPI } from "@/features/spaces/api/artifacts";
 import { onArtifactChange } from "@/features/spaces/artifacts/artifact_events";
 import type { Artifact } from "@/features/spaces/artifacts/artifact_types";
 import { roomOf } from "@/features/spaces/rooms/room_kinds";
 import { readCanvasFile } from "./canvas_codec";
+import { indexCanvasStateJs } from "./canvas_index_js";
+
+export const canvasLinksIndexerPort = createPort<(state: Uint8Array) => Promise<CanvasIndexEntry>>(
+  "canvasLinksIndexer",
+);
 
 export type CanvasLinkKind = "link" | "embed" | "relation";
 
@@ -90,7 +95,11 @@ async function turn<T>(work: () => Promise<T>): Promise<T> {
   }
 }
 
-const indexState = (state: Uint8Array) => invoke<CanvasIndexEntry>("canvas_links_index", state);
+const indexState = (state: Uint8Array): Promise<CanvasIndexEntry> => {
+  const nativeIndexer = canvasLinksIndexerPort.maybe();
+  if (nativeIndexer) return nativeIndexer(state);
+  return Promise.resolve(indexCanvasStateJs(state));
+};
 
 function forget(spaceId: string, id: string) {
   const prefix = `${spaceId}:${id}:`;

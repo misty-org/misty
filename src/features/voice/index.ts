@@ -14,3 +14,5 @@ export { voicePath } from "./calls/call_session_store";
 export { endCallsForAccountReset } from "./calls/call_reset";
 export { CallHost } from "./calls/CallHost";
 export { playCallSound } from "./calls/call_sounds";
+export { screenAudioPort } from "./calls/screen_audio_port";
+export { shareScreenAudio } from "./calls/screen_audio";

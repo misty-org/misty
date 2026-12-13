@@ -12,6 +12,7 @@ import {
   notify,
   SettingsRow,
   SettingsSection,
+  useTouch,
 } from "@misty/ui";
 import { addGettingStarted } from "./getting_started";
 import { tasksAPI } from "./tasks_api";
@@ -30,6 +31,7 @@ export function NewProjectDialog({
   onClose(): void;
   onCreated(project: SpaceProject): void;
 }) {
+  const touch = useTouch();
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -72,9 +74,9 @@ export function NewProjectDialog({
         </DialogHeader>
         <DialogBody className="flex flex-col gap-2">
           <SettingsSection>
-            <SettingsRow label="Name">
+            <SettingsRow label="Name" stacked={touch}>
               <Input
-                className="w-56"
+                className={touch ? "w-full" : "w-56 @max-[24rem]/settings:w-full"}
                 value={name}
                 maxLength={80}
                 autoFocus

@@ -1,5 +1,15 @@
 import { useEffect } from "react";
-import { ErrorState, FramedPage, PaneLoading, notify } from "@misty/ui";
+import {
+  ErrorState,
+  FramedBar,
+  FramedPage,
+  OverflowFadeText,
+  PaneLoading,
+  Text,
+  notify,
+  useTouch,
+} from "@misty/ui";
+import { MobileBackSlot } from "@/shared/platform/MobileSurface";
 import type { Space } from "@/features/spaces/api/dto/core";
 import { spaceCan } from "@/features/spaces/roles/use_space_roles";
 import { NewProjectDialog } from "./NewProjectDialog";
@@ -128,6 +138,7 @@ export function TasksPage({ spaceId, space }: { spaceId: string; space: Space })
     if (!data.projects.some((item) => item.id === scope.id && !item.archived_at))
       setScope({ kind: "home" });
   }, [scope, data.projects, data.projectsReady, setScope]);
+  const touch = useTouch();
   const mayCreate = spaceCan(space, "projects.create");
   const tool = scope.kind === "tool" ? scope : null;
   const Tool = tool ? { artifacts: projectArtifacts }[tool.tool].maybe() : undefined;
@@ -161,13 +172,29 @@ export function TasksPage({ spaceId, space }: { spaceId: string; space: Space })
     />
   );
 
+  const mobileFallbackHeader =
+    touch && (noProjects || (!toolbarShown && !pageTask)) ? (
+      <FramedBar
+        start={
+          <div className="flex min-w-0 items-center gap-1.5">
+            <MobileBackSlot />
+            <Text size="control" weight="semibold" tone="bright" className="min-w-0">
+              <OverflowFadeText>Projects</OverflowFadeText>
+            </Text>
+          </div>
+        }
+      />
+    ) : undefined;
+
   return (
     <div ref={root} className="contents" onKeyDown={onPageKeyDown}>
       <FramedPage
         autoSaveId="tasks"
-        headerLine={false}
+        headerLine={Boolean(mobileFallbackHeader)}
         header={
-          noProjects || !toolbarShown ? undefined : (
+          noProjects || !toolbarShown ? (
+            mobileFallbackHeader
+          ) : (
             <TasksToolbar
               s={s}
               g={g}

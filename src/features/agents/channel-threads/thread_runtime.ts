@@ -18,6 +18,7 @@ import {
 } from "./thread_store";
 import { watchHostRealtime } from "./host_realtime";
 import {
+  claimHostedNext,
   claimOwnNext,
   connectionChanged,
   hostConnectionChanged,
@@ -26,6 +27,7 @@ import {
   myId,
   stopAskedBy,
 } from "./thread_runner";
+import { publishDeviceReadiness, useChannelDevicesStore } from "./channel_hosting";
 import { syncLoadedThreadsOnReconnect, syncThreadFolder } from "./thread_folder_sync";
 import type { ThreadPlace } from "./thread_types";
 import { isMobileApp } from "@/shared/platform/mobile";
@@ -76,14 +78,22 @@ export function handleThreadEvent(event: SpaceEventLike) {
     case "agent_thread.queue_changed":
       if (place && loaded) void refreshQueue(place).catch(() => undefined);
       return;
+    case "channel.devices_changed": {
+      const ch = text(payload.conversation_id) || conversationId;
+      const spaceId = event.space_id || channelOfConversation(ch)?.spaceId || "";
+      if (spaceId && ch) void useChannelDevicesStore.getState().load(spaceId, ch).catch(() => undefined);
+      return;
+    }
     case "agent_thread.queue_next":
-      if (place && !isMobileApp() && text(payload.sender_user_id) === myId()) {
+      if (place && !isMobileApp()) {
         const target = text(payload.target_device_id);
-        if (!target) {
-          void claimOwnNext(place, place.agentId, text(payload.entry_id));
-        } else if (loaded) {
-          void refreshQueue(place).catch(() => undefined);
+        const entryId = text(payload.entry_id);
+        if (target) {
+          void claimHostedNext(place, place.agentId, entryId, target);
+        } else if (text(payload.sender_user_id) === myId()) {
+          void claimOwnNext(place, place.agentId, entryId);
         }
+        if (loaded) void refreshQueue(place).catch(() => undefined);
       } else if (place && loaded) {
         void refreshQueue(place).catch(() => undefined);
       }
@@ -157,7 +167,13 @@ export function installThreadRuntime() {
   onRealtimeConnection((connectionId) => {
     connectionChanged(connectionId);
     syncLoadedThreadsOnReconnect();
+    void publishDeviceReadiness(true);
   });
+  if (typeof window !== "undefined") {
+    window.addEventListener("misty:engine-channels-changed", () => {
+      void publishDeviceReadiness(true);
+    });
+  }
   watchHostRealtime({
     changed: (_current, previous) => hostConnectionChanged(previous),
     leaseLost: (place) => hostLeaseLost(place.threadId),

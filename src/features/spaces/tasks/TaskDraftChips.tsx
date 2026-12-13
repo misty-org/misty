@@ -1,5 +1,5 @@
 import type { ReactElement, ReactNode } from "react";
-import { Button, SidewaysScroll, TagDots } from "@misty/ui";
+import { Button, SidewaysScroll, TagDots, useTouch } from "@misty/ui";
 import { Tag } from "lucide-react";
 import { TaskLabelPicker } from "./TaskPickers";
 import { fieldIcons, fieldWords, TaskFieldValue } from "./TaskFieldValue";
@@ -10,6 +10,8 @@ export function ChipRows({ children }: { children: ReactNode }) {
 }
 
 export function ChipRow({ children }: { children: ReactNode }) {
+  const touch = useTouch();
+  if (touch) return <div className="flex min-w-0 flex-wrap gap-2">{children}</div>;
   return (
     <SidewaysScroll fade className="gap-2">
       {children}

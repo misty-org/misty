@@ -33,6 +33,8 @@ export function normalizeCoreAppearance(raw?: Partial<CoreAppearance> | null): C
   };
 }
 
+import type { CoreToolDefinition } from "@misty/sdk";
+
 export interface SpaceOrchestrator {
   space_id: string;
   conversation_id: string;
@@ -40,17 +42,21 @@ export interface SpaceOrchestrator {
   name: string;
   instructions: string;
   context_text: string;
+  voice_id?: string;
   appearance?: CoreAppearance;
   skills?: string[];
   enabled: boolean;
   created_at: string;
   updated_at: string;
+  core_instructions?: string;
+  core_tools?: CoreToolDefinition[];
 }
 
 export interface SpaceOrchestratorPatch {
   name?: string;
   instructions?: string;
   context_text?: string;
+  voice_id?: string;
   appearance?: CoreAppearance;
   skills?: string[];
   enabled?: boolean;
@@ -67,13 +73,40 @@ export interface SpaceCoreMemory {
   created_at: string;
 }
 
+export interface CoreTaskReport {
+  taskId: string;
+  channelId: string;
+  threadId: string;
+  outcome: "done" | "failed" | "stopped" | "limited";
+  requestedBy: string;
+}
+
+export interface CoreStartedTask {
+  taskId: string;
+  channelId: string;
+  channelName?: string;
+  threadId: string;
+  threadTitle?: string;
+  device?: { id: string; name: string; owner: string } | null;
+  status: "started" | "queued" | "waiting";
+  requestedBy: string;
+}
+
+export interface CoreMessageMeta {
+  report?: CoreTaskReport;
+  tasks?: CoreStartedTask[];
+}
+
 export interface SpaceCoreMessage {
   id: string;
   space_id: string;
   role: "user" | "assistant";
   sender_user_id?: string | null;
   sender_name?: string;
+  run_by_user_id?: string | null;
+  run_by_name?: string;
   content: string;
+  meta?: CoreMessageMeta;
   created_at: string;
 }
 
@@ -128,21 +161,21 @@ export const orchestratorAPI = {
     spaceRequest<{ messages: SpaceCoreMessage[] }>(
       `/spaces/${encodeURIComponent(spaceId)}/core/messages`,
     ),
-  sendMessage: (spaceId: string, content: string) =>
+  sendMessage: (spaceId: string, content: string, meta?: CoreMessageMeta) =>
     spaceRequest<{
       message: SpaceCoreMessage;
       reply?: SpaceCoreMessage;
       actions?: CoreActionResult[];
     }>(`/spaces/${encodeURIComponent(spaceId)}/core/messages`, {
       method: "POST",
-      body: JSON.stringify({ content }),
+      body: JSON.stringify({ content, ...(meta ? { meta } : {}) }),
     }),
-  postReply: (spaceId: string, content: string) =>
+  postReply: (spaceId: string, content: string, meta?: CoreMessageMeta) =>
     spaceRequest<{ reply: SpaceCoreMessage }>(
       `/spaces/${encodeURIComponent(spaceId)}/core/replies`,
       {
         method: "POST",
-        body: JSON.stringify({ content }),
+        body: JSON.stringify({ content, ...(meta ? { meta } : {}) }),
       },
     ),
 };

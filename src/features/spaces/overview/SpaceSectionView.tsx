@@ -32,7 +32,7 @@ const SpaceHome = lazyTool(loadSpaceHome);
 async function loadVoice() {
   return { default: voiceChannelPage.get() };
 }
-const Voice = withMobileAttachment(lazyTool(loadVoice), { title: "Voice" });
+const Voice = withMobileAttachment(lazyTool(loadVoice), { ownsMobileChrome: true });
 
 export async function preloadSpaceSection(section: string) {
   switch (section) {

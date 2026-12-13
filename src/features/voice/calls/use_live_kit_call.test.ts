@@ -201,7 +201,9 @@ const screen = vi.hoisted(() => ({
     vi.fn(async () => undefined),
   ),
 }));
-vi.mock("./screen_audio", () => screen);
+vi.mock("./screen_audio_port", () => ({
+  screenAudioPort: { maybe: () => screen.shareScreenAudio },
+}));
 
 const noise = vi.hoisted(() => ({
   applyNoiseReduction: vi.fn(async () => undefined),

@@ -20,7 +20,7 @@ import { callAPI } from "./call_api";
 import { callLimitReached } from "./call_room";
 import { useCallStore, type ActiveCall } from "./call_store";
 import { playCallSound } from "./call_sounds";
-import { shareScreenAudio } from "./screen_audio";
+import { screenAudioPort } from "./screen_audio_port";
 import {
   canPickSpeaker,
   rememberSpeaker,
@@ -835,7 +835,9 @@ export function useLiveKitCall(call: ActiveCall, maxPeople: number): CallControl
         }
         if (!pub && !room.localParticipant.isScreenShareEnabled) return;
         if (!wantAudio || isNonMacDesktop) return;
-        const sending = shareScreenAudio(room, () => {
+        const shareAudio = screenAudioPort.maybe();
+        if (!shareAudio) return;
+        const sending = shareAudio(room, () => {
           if (screenAudio.current === sending) screenAudio.current = undefined;
           notify({ message: "Your screen’s sound stopped.", tone: "error" });
           bump();

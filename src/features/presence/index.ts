@@ -10,3 +10,6 @@ export {
 export { useSignedInUserId } from "@/shared/lib/signed_in_account";
 export { StatusSection } from "./settings/StatusSection";
 export { BlockedSection } from "./settings/BlockedSection";
+export { MobilePresenceRoot } from "./MobilePresenceRoot";
+export { PresenceRoot } from "./PresenceRoot";
+export * from "./StatusMenu";

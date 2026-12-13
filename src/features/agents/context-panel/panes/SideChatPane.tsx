@@ -134,7 +134,9 @@ export default function SideChatPane(props: { conversationId: string; agent: Age
           <Composer
             placeholder={placeholder}
             disabled={!props.agent.enabled}
-            onSend={(text) => sendThreadMessage(place, props.agent.id, text)}
+            onSend={async (text) => {
+              await sendThreadMessage(place, props.agent.id, text);
+            }}
           />
         )}
       />

@@ -6,3 +6,4 @@ interface EngineConfigHost {
 }
 
 export const engineConfigHost = createPort<EngineConfigHost>("engine settings' host");
+export { cliAPI } from "./clis/api";

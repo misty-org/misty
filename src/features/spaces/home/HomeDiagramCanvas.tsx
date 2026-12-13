@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { useTouch } from "@misty/ui";
 import { conversationPath, type SpaceConversation } from "@/features/spaces";
 import { CorePlanetSvg, type CoreLayerId } from "./HomePlanetSvg";
 import { CoreFloatingComposer } from "./HomeFloatingComposer";
@@ -32,6 +33,7 @@ export function CoreDiagramCanvas({
   onConversationsChanged: () => void;
 }) {
   const navigate = useNavigate();
+  const touch = useTouch();
   const appearance = useMemo(() => normalizeCoreAppearance(core.appearance), [core.appearance]);
   const skills = core.skills ?? defaultSkills;
   const [openLayer, setOpenLayer] = useState<CoreLayerId | null>(null);
@@ -48,7 +50,11 @@ export function CoreDiagramCanvas({
 
   return (
     <div className="relative flex h-full min-h-0 flex-1 flex-col overflow-hidden">
-      <div className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden">
+      <div
+        className={`relative flex min-h-0 flex-1 items-center justify-center overflow-hidden ${
+          touch ? "pb-[calc(var(--composer-dock-h,0px)+1rem)]" : ""
+        }`}
+      >
         <CorePlanetSvg
           appearance={appearance}
           coreName={core.name}

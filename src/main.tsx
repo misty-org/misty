@@ -7,7 +7,7 @@ const view: unknown = Reflect.get(window, "__MISTY_VIEW__");
 function startDesktop() {
   const marks = document.documentElement.dataset;
   marks.mistyStarting = "";
-  void import("./app/Desktop")
+  void import("./desktop/Desktop")
     .then(({ startup }) => startup)
     .then(
       () => {
@@ -26,9 +26,9 @@ function startDesktop() {
 }
 
 if (import.meta.env.MISTY_MOBILE) {
-  void import("./app/Mobile");
+  void import("./mobile/Mobile");
 } else if (view === "cursor") {
-  void import("./app/Overlay");
+  void import("./overlay/Overlay");
 } else if (requireDesktopHost()) {
   startDesktop();
 }

@@ -92,7 +92,11 @@ export function NotificationsSection() {
       <DesktopSettingsSection title="Focus" section="notifications-focus">
         <Row
           label="Do not disturb"
-          description="Silence message, task, and agent notifications on this computer."
+          description={
+            touch
+              ? "Silence message, task, and agent notifications on this device."
+              : "Silence message, task, and agent notifications on this computer."
+          }
         >
           <SwitchControl
             checked={dnd}

@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
-import { TooltipProvider } from "@misty/ui";
+import { FormFactorProvider, TooltipProvider } from "@misty/ui";
 import { TaskDisplayMenu } from "./TaskDisplayMenu";
 import { TaskFilterMenu } from "./TaskFilters";
 import type { TaskDisplay } from "./task_display";
@@ -67,4 +67,28 @@ it("announces the active filter count on TaskFilterMenu trigger", () => {
     </TooltipProvider>,
   );
   expect(screen.getByRole("button", { name: "Filter, 1 on" })).toBeTruthy();
+});
+
+it("renders Layout as a 2-column ChoiceList on touch without clipping", () => {
+  const onLayoutChange = vi.fn();
+  render(
+    <FormFactorProvider value="touch" scope="local">
+      <TooltipProvider>
+        <TaskDisplayMenu
+          display={baseDisplay}
+          layout="list"
+          fields={[]}
+          open
+          onOpenChange={() => {}}
+          onLayoutChange={onLayoutChange}
+          onChange={() => {}}
+          onReset={() => {}}
+        />
+      </TooltipProvider>
+    </FormFactorProvider>,
+  );
+  const timelineRadio = screen.getByRole("radio", { name: "Timeline" });
+  expect(timelineRadio.closest("[data-slot='choice-list']")).toBeTruthy();
+  fireEvent.click(timelineRadio);
+  expect(onLayoutChange).toHaveBeenCalledWith("timeline");
 });

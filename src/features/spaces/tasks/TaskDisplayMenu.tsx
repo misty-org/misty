@@ -1,6 +1,8 @@
 import { CalendarDays, ChartGantt, Kanban, List, SlidersHorizontal } from "lucide-react";
 import {
   Button,
+  ChoiceGroup,
+  ChoiceList,
   OptionSelect,
   Popover,
   PopoverActions,
@@ -8,14 +10,15 @@ import {
   PopoverContent,
   PopoverHeader,
   PopoverTrigger,
+  RowGroupLabel,
   RowGroupSection,
   RowGroupStack,
   SettingsRow,
   SettingsSection,
   Switch,
-  ChoiceGroup,
   TogglePills,
   Tooltip,
+  useTouch,
 } from "@misty/ui";
 import type { TaskDisplay, TaskLayout, TaskShown } from "./task_display";
 import type { TaskSortField } from "./task_view";
@@ -64,6 +67,7 @@ export function TaskDisplayMenu({
   onChange(change: Partial<TaskDisplay>): void;
   onReset(): void;
 }) {
+  const touch = useTouch();
   const sort = display.sort;
   const setSort = (next: typeof sort) => onChange({ sort: next });
   const scheduled = layout === "calendar" || layout === "timeline";
@@ -93,18 +97,31 @@ export function TaskDisplayMenu({
         <PopoverBody>
           <RowGroupStack>
             {onLayoutChange ? (
-              <RowGroupSection title="Layout">
-                <div className="p-1">
-                  <ChoiceGroup
+              touch ? (
+                <section aria-label="Layout" className="grid min-w-0 gap-1.5">
+                  <RowGroupLabel title="Layout" />
+                  <ChoiceList
                     label="Layout"
-                    size="sm"
-                    fill
-                    value={layout}
-                    onChange={onLayoutChange}
+                    className="grid-cols-2"
+                    selected={[layout]}
                     options={layoutOptions}
+                    onSelect={(next) => onLayoutChange(next as TaskLayout)}
                   />
-                </div>
-              </RowGroupSection>
+                </section>
+              ) : (
+                <RowGroupSection title="Layout">
+                  <div className="p-1">
+                    <ChoiceGroup
+                      label="Layout"
+                      size="sm"
+                      fill
+                      value={layout}
+                      onChange={onLayoutChange}
+                      options={layoutOptions}
+                    />
+                  </div>
+                </RowGroupSection>
+              )
             ) : null}
             <SettingsSection>
               <SettingsRow compact label="Include subtasks">

@@ -172,3 +172,15 @@ export { EngineQuestionCard } from "./conversations/view/engine/EngineQuestionCa
 export { replyStepsOf, stepsOfItems } from "./turns/reply_steps";
 export type { AiInvocationEvent } from "./runs/invocations/invocation_types";
 export { useTurnItemsStore, watchTurnItems } from "./turns/turn_items_store";
+export { ChannelHostingSection } from "./channel-threads/ChannelHostingSection";
+export {
+  channelHostingAPI,
+  deviceDisplayLabel,
+  deviceReadinessProbePort,
+  resolveChannelDevice,
+  useHostedRunsStore,
+  type ChannelDevice,
+} from "./channel-threads/channel_hosting";
+export type { AgentSent, CoreTaskRef } from "./channel-threads/thread_types";
+export { listEngines } from "./engines/engines_api";
+export { thisComputerDeviceId } from "./personal/use_agents_store";
