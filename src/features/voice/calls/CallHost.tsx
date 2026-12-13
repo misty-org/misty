@@ -1,7 +1,5 @@
 import { lazy, Suspense, useEffect } from "react";
-import { callEncryptionSupported } from "./call_support";
 import { ViewportLayer } from "@misty/ui";
-import { deviceCallKey } from "./call_keys";
 import { CallFullscreen, CallMiniPlayer } from "./CallView";
 import { useCallStore } from "./call_store";
 
@@ -15,7 +13,6 @@ export function CallHost() {
 
   useEffect(() => {
     useCallStore.getState().loadConfig();
-    if (callEncryptionSupported()) void deviceCallKey().catch(() => undefined);
   }, []);
 
   if (!active) return null;

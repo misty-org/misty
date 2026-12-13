@@ -9,7 +9,6 @@ import {
   RoomEvent,
   Track,
   VideoQuality,
-  isE2EESupported,
   type LocalTrackPublication,
   type Participant,
   type RemoteParticipant,
@@ -21,7 +20,6 @@ import { callAPI } from "./call_api";
 import { callLimitReached } from "./call_room";
 import { useCallStore, type ActiveCall } from "./call_store";
 import { playCallSound } from "./call_sounds";
-import { CallKeyProvider, startKeyRotation, type KeyRotation } from "./key_rotation";
 import { shareScreenAudio } from "./screen_audio";
 import {
   canPickSpeaker,
@@ -70,7 +68,6 @@ export interface ScreenSharePreset {
 export interface CallControls {
   room: Room | null;
   people: CallPerson[];
-  baseKey: Uint8Array<ArrayBuffer>;
   micOn: boolean;
   cameraOn: boolean;
   screenOn: boolean;
@@ -101,10 +98,10 @@ export interface CallControls {
 
 const screenSources: Track.Source[] = [Track.Source.ScreenShare, Track.Source.ScreenShareAudio];
 
-function trackOf(participant: Participant, source: Track.Source, self: boolean) {
+function trackOf(participant: Participant, source: Track.Source) {
   const publication = participant.getTrackPublication(source);
   if (!publication?.track || publication.isMuted) return undefined;
-  return self || publication.isEncrypted ? publication.track : undefined;
+  return publication.track;
 }
 
 export const AGENT_VOICE_PREFIX = "agent-voice:";
@@ -115,8 +112,7 @@ function agentVoices(participant: Participant): Track[] {
       (publication) =>
         publication.kind === Track.Kind.Audio &&
         publication.trackName.startsWith(AGENT_VOICE_PREFIX) &&
-        !publication.isMuted &&
-        publication.isEncrypted,
+        !publication.isMuted,
     )
     .map((publication) => publication.track)
     .filter((track): track is Track => Boolean(track));
@@ -146,7 +142,7 @@ function personOf(
     ? []
     : [
         ...[Track.Source.Microphone, Track.Source.ScreenShareAudio]
-          .map((source) => trackOf(participant, source, false))
+          .map((source) => trackOf(participant, source))
           .filter((track): track is Track => Boolean(track)),
         ...agentVoices(participant),
       ];
@@ -156,8 +152,8 @@ function personOf(
     self,
     speaking: participant.isSpeaking,
     micOn: participant.isMicrophoneEnabled,
-    camera: trackOf(participant, Track.Source.Camera, self),
-    screen: trackOf(participant, Track.Source.ScreenShare, self),
+    camera: trackOf(participant, Track.Source.Camera),
+    screen: trackOf(participant, Track.Source.ScreenShare),
     sharing: Boolean(shared && !shared.isMuted),
     watching: self || watching,
     weak:
@@ -181,24 +177,8 @@ const ALONE_WARNING_MS = 4 * 60_000;
 const RECONNECT_GRACE_MS = 4000;
 const RECOVER_AFTER_MS = 10_000;
 const LOWER_HAND_AFTER_MS = 3000;
-const FRAME_ASK_GAP_MS = 4000;
-const FRAME_QUIET_MS = 30_000;
-const FRAME_WARN_AFTER = 3;
 const MIC_TRIES = 4;
 const removedAttribute = "misty.removed";
-
-const frameError = (error: unknown) =>
-  error instanceof Error && /^(InvalidKey|MissingKey)\b/.test(error.message);
-
-const frameSender = (error: unknown) => {
-  const identity = (error as { participantIdentity?: unknown }).participantIdentity;
-  if (typeof identity === "string" && identity) return identity;
-  const message = error instanceof Error ? error.message : "";
-  const named =
-    / for participant (.+)$/.exec(message) ??
-    / key set not found for (.+) at index \d+$/.exec(message);
-  return named?.[1] || undefined;
-};
 
 const removedFor = (room: Room) => room.localParticipant.attributes[removedAttribute];
 
@@ -219,22 +199,6 @@ function receiveQuality(room: Room, quality: VideoQuality) {
   for (const person of room.remoteParticipants.values())
     for (const publication of person.trackPublications.values())
       if (publication.kind === Track.Kind.Video) publication.setVideoQuality(quality);
-}
-
-function encryptionOn(room: Room): Promise<boolean> {
-  if (room.isE2EEEnabled) return Promise.resolve(true);
-  return new Promise((resolve) => {
-    const done = (on: boolean) => {
-      clearTimeout(timer);
-      room.off(RoomEvent.ParticipantEncryptionStatusChanged, changed);
-      resolve(on);
-    };
-    const changed = (enabled: boolean, participant?: Participant) => {
-      if (enabled && participant?.identity === room.localParticipant.identity) done(true);
-    };
-    const timer = setTimeout(() => done(room.isE2EEEnabled), 10_000);
-    room.on(RoomEvent.ParticipantEncryptionStatusChanged, changed);
-  });
 }
 
 export function useLiveKitCall(call: ActiveCall, maxPeople: number): CallControls {
@@ -260,10 +224,7 @@ export function useLiveKitCall(call: ActiveCall, maxPeople: number): CallControl
   const carried = useRef<{ room: Room; hand: boolean } | null>(null);
   const [, setVersion] = useState(0);
   const bump = useCallback(() => setVersion((n) => n + 1), []);
-  const { room: roomName, key, video } = call;
-  const [baseKey, setBaseKey] = useState(key);
-  const baseKeyNow = useRef(baseKey);
-  baseKeyNow.current = baseKey;
+  const { room: roomName, video } = call;
   const moderatedSpace = call.place.kind === "voice" ? call.place.spaceId : "";
   const startMuted = Boolean(call.muted);
   const watching = useRef(new Set<string>());
@@ -304,31 +265,15 @@ export function useLiveKitCall(call: ActiveCall, maxPeople: number): CallControl
   );
 
   useEffect(() => {
-    const useE2EE = !roomName.startsWith("space:");
-    if (useE2EE && !isE2EESupported()) {
-      useCallStore.getState().leave();
-      return;
-    }
     const watched = watching.current;
     let cancelled = false;
     micWanted.current = null;
     deafWanted.current = false;
-    const worker = useE2EE
-      ? new Worker(new URL("livekit-client/e2ee-worker", import.meta.url), {
-          type: "module",
-        })
-      : undefined;
-    const keyProvider = useE2EE ? new CallKeyProvider() : undefined;
-    let keys: KeyRotation | undefined;
     let live = false;
     let aloneTimer: ReturnType<typeof setTimeout> | undefined;
     let reconnectTimer: ReturnType<typeof setTimeout> | undefined;
     let recoverTimer: ReturnType<typeof setTimeout> | undefined;
     let steppedDown = false;
-    let lastFrameError = 0;
-    let lastFrameAsk = 0;
-    let frameAsks = 0;
-    let frameWarned = false;
     const qualityChanged = (quality: ConnectionQuality, participant: Participant) => {
       bump();
       if (participant.identity !== room.localParticipant.identity) return;
@@ -365,7 +310,6 @@ export function useLiveKitCall(call: ActiveCall, maxPeople: number): CallControl
       adaptiveStream: true,
       dynacast: true,
       webAudioMix: true,
-      ...(useE2EE && keyProvider && worker ? { e2ee: { keyProvider, worker } } : {}),
       audioCaptureDefaults: {
         deviceId: chosen("audioinput"),
         // WebRTC built-in NS is kept off so RNNoise handles noise reduction cleanly without double-NS.
@@ -385,48 +329,18 @@ export function useLiveKitCall(call: ActiveCall, maxPeople: number): CallControl
         screenShareEncoding: { maxBitrate: 3_000_000, maxFramerate: 30 },
       },
     });
-    setBaseKey(key);
     setRoom(room);
     const fail = (message: string) => {
       if (cancelled) return;
       notify({ message, tone: "error" });
       useCallStore.getState().leave();
     };
-    const keyed = () => Boolean(keys?.keyed);
     const subscribeAll = () => {
-      if (cancelled || !keyed()) return;
+      if (cancelled) return;
       for (const person of room.remoteParticipants.values())
         for (const publication of person.trackPublications.values())
           subscribe(publication, watching.current.has(person.identity));
       bump();
-    };
-    const encryptionFailed = (error: unknown) => {
-      if (cancelled) return;
-      if (!frameError(error)) {
-        console.error("The call's encryption reported a problem:", error);
-        return;
-      }
-      const now = Date.now();
-      if (now - lastFrameError > FRAME_QUIET_MS) frameAsks = 0;
-      lastFrameError = now;
-      if (!keys?.keyed || now - lastFrameAsk < FRAME_ASK_GAP_MS) return;
-      lastFrameAsk = now;
-      frameAsks += 1;
-      keys.ask();
-      const who = frameSender(error);
-      const known =
-        who && (who === room.localParticipant.identity || room.remoteParticipants.has(who))
-          ? who
-          : undefined;
-      keys.refresh(known);
-      if (known) keys.check(known);
-      if (frameAsks >= FRAME_WARN_AFTER && !frameWarned) {
-        frameWarned = true;
-        notify({
-          message: "Someone in the call can’t be heard or seen on this computer.",
-          tone: "error",
-        });
-      }
     };
     let othersHere = 0;
     const onJoined = () => {
@@ -448,7 +362,7 @@ export function useLiveKitCall(call: ActiveCall, maxPeople: number): CallControl
       .on(
         RoomEvent.TrackPublished,
         (publication: RemoteTrackPublication, person: RemoteParticipant) => {
-          if (keyed()) subscribe(publication, watching.current.has(person.identity));
+          subscribe(publication, watching.current.has(person.identity));
           if (steppedDown && publication.kind === Track.Kind.Video)
             publication.setVideoQuality(VideoQuality.LOW);
           bump();
@@ -502,9 +416,7 @@ export function useLiveKitCall(call: ActiveCall, maxPeople: number): CallControl
         clearTimeout(reconnectTimer);
         reconnectTimer = undefined;
         setReconnecting(false);
-        // Let key_rotation's keyed callback re-subscribe if keys need refresh;
-        // otherwise subscribe right away on fast ICE-only reconnects.
-        if (keyed()) subscribeAll();
+        subscribeAll();
       })
       .on(RoomEvent.MediaDevicesError, (error: Error) => {
         if (!cancelled)
@@ -516,7 +428,6 @@ export function useLiveKitCall(call: ActiveCall, maxPeople: number): CallControl
       .on(RoomEvent.TrackSubscriptionFailed, () => {
         if (!cancelled) bump();
       })
-      .on(RoomEvent.EncryptionError, encryptionFailed)
       .on(RoomEvent.Disconnected, (reason?: DisconnectReason) => {
         if (cancelled) return;
         if (reason === DisconnectReason.ROOM_DELETED) {
@@ -542,43 +453,20 @@ export function useLiveKitCall(call: ActiveCall, maxPeople: number): CallControl
 
     void (async () => {
       try {
-        if (useE2EE && keyProvider) {
-          await keyProvider.remember(key, 0);
-          keyProvider.use(0);
-          await room.setE2EEEnabled(true);
-        }
         const prefetched = prefetchedRef.current;
         prefetchedRef.current = undefined;
         const { token, url, max_video_height } = prefetched ?? (await callAPI.callToken(roomName));
         maxVideoHeightRef.current = max_video_height;
         if (cancelled) return;
-        await room.connect(url, token, { autoSubscribe: !useE2EE });
+        await room.connect(url, token, { autoSubscribe: false });
         othersHere = room.remoteParticipants.size;
         if (cancelled) return;
-        if (useE2EE && (!(await encryptionOn(room)) || cancelled)) {
-          fail("The call couldn’t be encrypted, so it ended.");
-          return;
-        }
         const limit = maxPeopleRef.current;
         if (room.remoteParticipants.size + 1 > limit) {
           fail(`A call holds at most ${limit} people.`);
           return;
         }
-        if (useE2EE && keyProvider) {
-          const started = await startKeyRotation(room, keyProvider, key, {
-            keyed: subscribeAll,
-            base: (next) => {
-              if (cancelled) return;
-              signalsRef.current?.setKey(next);
-              setBaseKey(next);
-            },
-          });
-          if (cancelled) return started.stop();
-          keys = started;
-          await started.ready;
-          if (cancelled) return;
-          subscribeAll();
-        }
+        subscribeAll();
         setAudioBlocked(!room.canPlaybackAudio);
         if (room.remoteParticipants.size) useCallStore.getState().setAnswered();
         useCallStore.getState().setLive();
@@ -658,13 +546,12 @@ export function useLiveKitCall(call: ActiveCall, maxPeople: number): CallControl
       clearTimeout(aloneTimer);
       clearTimeout(reconnectTimer);
       clearTimeout(recoverTimer);
-      keys?.stop();
       void stopScreenAudio();
       suspendNoiseReductionContext();
       setRoom(null);
-      void room.disconnect().finally(() => worker?.terminate());
+      void room.disconnect();
     };
-  }, [roomName, key, video, startMuted, bump, stopScreenAudio, settleMic]);
+  }, [roomName, video, startMuted, bump, stopScreenAudio, settleMic]);
 
   useEffect(() => {
     if (moderatedSpace) prepareVoiceModerators(moderatedSpace);
@@ -674,7 +561,6 @@ export function useLiveKitCall(call: ActiveCall, maxPeople: number): CallControl
     if (!room) return;
     const made = new CallSignals(
       room,
-      baseKeyNow.current,
       {
         changed: bump,
         lowered: () => notify({ message: "A moderator lowered your hand." }),
@@ -701,10 +587,6 @@ export function useLiveKitCall(call: ActiveCall, maxPeople: number): CallControl
       setSignals(null);
     };
   }, [room, moderatedSpace, bump]);
-
-  useEffect(() => {
-    signals?.setKey(baseKey);
-  }, [signals, baseKey]);
 
   const view = signals?.current() ?? noSignals;
   const self = room?.localParticipant.identity ?? "";
@@ -784,7 +666,6 @@ export function useLiveKitCall(call: ActiveCall, maxPeople: number): CallControl
   const controls: CallControls = {
     room,
     people,
-    baseKey,
     micOn,
     cameraOn: Boolean(local?.isCameraEnabled),
     screenOn: Boolean(local?.isScreenShareEnabled),

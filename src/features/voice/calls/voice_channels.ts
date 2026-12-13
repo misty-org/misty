@@ -1,4 +1,3 @@
-import { callEncryptionSupported } from "./call_support";
 import { notify } from "@misty/ui";
 import {
   onRealtimeMessage,
@@ -6,14 +5,11 @@ import {
   sendRealtimeMessage,
   useVoicePresence,
 } from "@/features/spaces";
-import { deviceCallKey, newCallKey, openCallKey, sealCallKey } from "./call_keys";
 import { useCallStore, voiceRoom, type ActiveCall } from "./call_store";
 import { checkCallRoom } from "./call_room";
-import { useCallSession } from "./call_session_store";
 import { useSignedInAccount } from "@/shared/lib/signed_in_account";
 
 const JOIN_WAIT_MS = 5_000;
-const KEY_WAIT_MS = 10_000;
 
 export interface VoiceChannel {
   spaceId: string;
@@ -28,7 +24,6 @@ interface PendingJoin {
   spaceId: string;
   channelId: string;
   full?(): void;
-  key?(sealed: string): void;
 }
 
 const pendingJoins = new Set<PendingJoin>();
@@ -39,7 +34,7 @@ const pendingFor = (spaceId: unknown, channelId: unknown) =>
     (pending) => pending.spaceId === spaceId && pending.channelId === channelId,
   );
 
-function joined(pending: PendingJoin, userId: string): Promise<string[]> {
+function joined(pending: PendingJoin, userId: string): Promise<void> {
   const { spaceId, channelId } = pending;
   return new Promise((resolve, reject) => {
     const listed = () => useVoicePresence.getState().bySpace[spaceId]?.[channelId] ?? [];
@@ -48,7 +43,7 @@ function joined(pending: PendingJoin, userId: string): Promise<string[]> {
       stop();
       pending.full = undefined;
       if (error) reject(error);
-      else resolve(listed());
+      else resolve();
     };
     const stop = useVoicePresence.subscribe(() => {
       if (listed().includes(userId)) finish();
@@ -63,20 +58,6 @@ function joined(pending: PendingJoin, userId: string): Promise<string[]> {
   });
 }
 
-function channelKey(pending: PendingJoin): Promise<string | undefined> {
-  return new Promise((resolve) => {
-    const timer = window.setTimeout(() => {
-      pending.key = undefined;
-      resolve(undefined);
-    }, KEY_WAIT_MS);
-    pending.key = (sealed) => {
-      window.clearTimeout(timer);
-      pending.key = undefined;
-      resolve(sealed);
-    };
-  });
-}
-
 class JoinSuperseded extends Error {}
 
 async function enterVoiceChannel(
@@ -88,8 +69,6 @@ async function enterVoiceChannel(
   const current = isVoice(store.active);
   if (current?.spaceId === channel.spaceId && current.channelId === channel.channelId) return;
   if (store.active && !current) throw new Error("Leave the call you’re in first.");
-  if (!callEncryptionSupported())
-    throw new Error("Calls need end-to-end encryption, which this computer can’t do.");
   const attempt = ++joinAttempt;
   const pending: PendingJoin = { spaceId: channel.spaceId, channelId: channel.channelId };
   pendingJoins.add(pending);
@@ -101,7 +80,7 @@ async function enterVoiceChannel(
   try {
     // Check target room capacity & prefetch its LiveKit token BEFORE leaving any current call,
     // so switching to a full or unreachable channel never strands the user.
-    const [own, check] = await Promise.all([deviceCallKey(), checkCallRoom(room)]);
+    const check = await checkCallRoom(room);
     stillMine();
     if (check.full) throw new Error("This channel is full.");
     if (check.limited) throw new Error("You’ve used this month’s call time.");
@@ -110,36 +89,10 @@ async function enterVoiceChannel(
       type: "voice",
       space_id: channel.spaceId,
       channel_id: channel.channelId,
-      key_id: own.keyId,
     });
     announcedVoice = true;
-    const listed = await joined(pending, userId);
+    await joined(pending, userId);
     stillMine();
-    const present =
-      useVoicePresence.getState().bySpace[channel.spaceId]?.[channel.channelId] ?? listed;
-    const others = (check.people ?? listed).filter(
-      (id) => id !== userId && (!check.people || present.includes(id)),
-    );
-    let key: Uint8Array<ArrayBuffer> | undefined;
-    if (others.length) {
-      const waiting = channelKey(pending);
-      sendRealtimeMessage({
-        type: "voice.key_request",
-        space_id: channel.spaceId,
-        channel_id: channel.channelId,
-        key_id: own.keyId,
-        public_key: own.publicKey,
-      });
-      const sealed = await waiting;
-      stillMine();
-      if (sealed)
-        key = await openCallKey(sealed).catch(() => {
-          throw new Error("The call’s key couldn’t be opened.");
-        });
-      else if (!check.people)
-        throw new Error("Nobody in the channel answered with its key. Try again.");
-      stillMine();
-    }
     const place = {
       kind: "voice" as const,
       spaceId: channel.spaceId,
@@ -152,14 +105,7 @@ async function enterVoiceChannel(
         : undefined;
     useCallStore
       .getState()
-      .join(
-        place,
-        room,
-        key ?? newCallKey(),
-        start.video ?? false,
-        start.muted ?? false,
-        prefetched,
-      );
+      .join(place, room, start.video ?? false, start.muted ?? false, prefetched);
     if (useCallStore.getState().active?.room !== room)
       throw new Error("Leave the call you’re in first.");
   } catch (reason) {
@@ -187,40 +133,6 @@ export async function joinVoiceChannel(
   }
 }
 
-onRealtimeMessage("voice.key_request", (message) => {
-  const place = isVoice(useCallStore.getState().active);
-  const active = useCallStore.getState().active;
-  if (
-    !place ||
-    !active ||
-    message.space_id !== place.spaceId ||
-    message.channel_id !== place.channelId
-  )
-    return;
-  const publicKey = typeof message.public_key === "string" ? message.public_key : "";
-  const keyId = typeof message.key_id === "string" ? message.key_id : "";
-  const from = typeof message.from === "string" ? message.from : "";
-  if (!publicKey || !keyId || !from) return;
-  void sealCallKey(useCallSession.getState().controls?.baseKey ?? active.key, publicKey)
-    .then((sealed) =>
-      sendRealtimeMessage({
-        type: "voice.key",
-        space_id: place.spaceId,
-        channel_id: place.channelId,
-        to_user_id: from,
-        to_key_id: keyId,
-        sealed,
-      }),
-    )
-    .catch(() => undefined);
-});
-
-onRealtimeMessage("voice.key", (message) => {
-  if (typeof message.sealed !== "string") return;
-  const sealed = message.sealed;
-  for (const pending of pendingFor(message.space_id, message.channel_id)) pending.key?.(sealed);
-});
-
 onRealtimeMessage("voice.full", (message) => {
   const waiting = pendingFor(message.space_id, message.channel_id);
   for (const pending of waiting) pending.full?.();
@@ -242,16 +154,7 @@ useCallStore.subscribe((state, previous) => {
 onRealtimeOpen(() => {
   const place = isVoice(useCallStore.getState().active);
   if (!place) return;
-  void deviceCallKey()
-    .then((own) =>
-      sendRealtimeMessage({
-        type: "voice",
-        space_id: place.spaceId,
-        channel_id: place.channelId,
-        key_id: own.keyId,
-      }),
-    )
-    .catch(() => undefined);
+  sendRealtimeMessage({ type: "voice", space_id: place.spaceId, channel_id: place.channelId });
 });
 
 export function useActiveVoiceChannel(): VoiceChannel | undefined {

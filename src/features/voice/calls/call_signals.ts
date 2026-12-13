@@ -9,16 +9,12 @@ const allowed = new Set(callReactions.map((reaction) => reaction.emoji));
 const REACTION_MS = 2400;
 const REACTION_GAP_MS = 250;
 
-const cipherOf = (key: Uint8Array<ArrayBuffer>) =>
-  crypto.subtle.importKey("raw", key, { name: "AES-GCM" }, false, ["encrypt", "decrypt"]);
-
 type Signal =
   | { t: "hand"; up: boolean; at?: number }
   | { t: "deaf"; on: boolean }
   | { t: "react"; emoji: string }
   | { t: "lower" }
-  | { t: "muted" }
-  | { t: "sync" };
+  | { t: "muted" };
 
 function readSignal(value: unknown): Signal | null {
   if (!value || typeof value !== "object") return null;
@@ -34,7 +30,6 @@ function readSignal(value: unknown): Signal | null {
     return { t: "react", emoji: m.emoji };
   if (m.t === "lower") return { t: "lower" };
   if (m.t === "muted") return { t: "muted" };
-  if (m.t === "sync") return { t: "sync" };
   return null;
 }
 
@@ -56,8 +51,6 @@ export interface SignalEvents {
 }
 
 export class CallSignals {
-  private cipher: Promise<CryptoKey>;
-  private previous: Promise<CryptoKey> | undefined;
   private hands = new Map<string, number>();
   private deaf = new Set<string>();
   private reactions = new Map<string, CallReaction>();
@@ -73,26 +66,15 @@ export class CallSignals {
 
   constructor(
     private readonly room: Room,
-    private key: Uint8Array<ArrayBuffer>,
     private readonly events: SignalEvents,
     private readonly mayModerate?: (identity: string) => boolean,
   ) {
-    this.cipher = cipherOf(key);
     room.on(RoomEvent.DataReceived, this.received);
     room.on(RoomEvent.ParticipantConnected, this.joined);
     room.on(RoomEvent.ParticipantDisconnected, this.departed);
   }
 
   current = () => this.view;
-
-  setKey(key: Uint8Array<ArrayBuffer>) {
-    if (this.disposed || key === this.key) return;
-    this.key = key;
-    this.previous = this.cipher;
-    this.cipher = cipherOf(key);
-    this.resend();
-    void this.send({ t: "sync" });
-  }
 
   private moderates(identity: string) {
     return identity !== this.self && Boolean(this.mayModerate?.(identity));
@@ -165,9 +147,6 @@ export class CallSignals {
       case "muted":
         if (this.moderates(identity)) this.events.muted();
         return;
-      case "sync":
-        if (identity !== this.self) this.resend([identity]);
-        return;
       case "react": {
         const now = Date.now();
         if (now - (this.lastReaction.get(identity) ?? 0) < REACTION_GAP_MS) return;
@@ -190,18 +169,7 @@ export class CallSignals {
 
   private async send(signal: Signal, to?: string[]) {
     try {
-      const iv = crypto.getRandomValues(new Uint8Array(12));
-      const sealed = new Uint8Array(
-        await crypto.subtle.encrypt(
-          { name: "AES-GCM", iv },
-          await this.cipher,
-          encoder.encode(JSON.stringify(signal)),
-        ),
-      );
-      const payload = new Uint8Array(iv.length + sealed.length);
-      payload.set(iv, 0);
-      payload.set(sealed, iv.length);
-      await this.room.localParticipant.publishData(payload, {
+      await this.room.localParticipant.publishData(encoder.encode(JSON.stringify(signal)), {
         reliable: true,
         topic,
         ...(to ? { destinationIdentities: to } : {}),
@@ -216,24 +184,11 @@ export class CallSignals {
     received?: string,
   ) => {
     if (received !== topic || !participant || this.disposed) return;
-    void (async () => {
-      const plain = await this.open(payload);
-      const signal = readSignal(JSON.parse(decoder.decode(plain)));
-      if (signal) this.apply(participant.identity, signal);
-    })().catch(() => undefined);
-  };
-
-  private async open(payload: Uint8Array) {
-    const iv = payload.slice(0, 12);
-    const sealed = payload.slice(12);
-    const previous = this.previous;
     try {
-      return await crypto.subtle.decrypt({ name: "AES-GCM", iv }, await this.cipher, sealed);
-    } catch (error) {
-      if (!previous) throw error;
-      return crypto.subtle.decrypt({ name: "AES-GCM", iv }, await previous, sealed);
-    }
-  }
+      const signal = readSignal(JSON.parse(decoder.decode(payload)));
+      if (signal) this.apply(participant.identity, signal);
+    } catch {}
+  };
 
   private joined = (participant: RemoteParticipant) => this.resend([participant.identity]);
 

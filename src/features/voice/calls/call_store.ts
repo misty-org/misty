@@ -1,5 +1,4 @@
 import { create } from "zustand";
-import { callEncryptionSupported } from "./call_support";
 import { callAPI, type CallConfig } from "./call_api";
 
 export type CallPlace = { kind: "voice"; spaceId: string; channelId: string; name: string };
@@ -11,7 +10,6 @@ export interface ActiveCall {
   room: string;
   video: boolean;
   muted?: boolean;
-  key: Uint8Array<ArrayBuffer>;
   prefetched?: CallPrefetch;
   state: "connecting" | "live";
   caller: boolean;
@@ -40,7 +38,6 @@ interface CallState {
   join(
     place: CallPlace,
     room: string,
-    key: Uint8Array<ArrayBuffer>,
     video?: boolean,
     muted?: boolean,
     prefetched?: CallPrefetch,
@@ -77,15 +74,14 @@ export const useCallStore = create<CallState>((set, get) => ({
         configRequested = false;
       });
   },
-  join(place, room, key, video = false, muted = false, prefetched) {
-    if (get().active || !callEncryptionSupported()) return;
+  join(place, room, video = false, muted = false, prefetched) {
+    if (get().active) return;
     set({
       active: {
         place,
         room,
         video,
         muted,
-        key,
         prefetched,
         state: "connecting",
         caller: false,
@@ -108,6 +104,5 @@ export const useCallStore = create<CallState>((set, get) => ({
 }));
 
 export function useCallsAvailable(): boolean {
-  const enabled = useCallStore((state) => Boolean(state.config?.enabled));
-  return enabled && callEncryptionSupported();
+  return useCallStore((state) => Boolean(state.config?.enabled));
 }

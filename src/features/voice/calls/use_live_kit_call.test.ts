@@ -34,7 +34,6 @@ const lk = vi.hoisted(() => {
     setSubscribed = vi.fn();
     setVideoQuality = vi.fn();
     isMuted = false;
-    isEncrypted = true;
     constructor(
       public source: string,
       public kind: string,
@@ -77,14 +76,9 @@ const lk = vi.hoisted(() => {
   }
   const rooms: Room[] = [];
   class Room extends Emitter {
-    isE2EEEnabled = false;
-    autoE2EE = true;
     remoteParticipants = new Map<string, Participant>();
     localParticipant = new LocalParticipant("me");
     connectError: unknown = null;
-    setE2EEEnabled = vi.fn(async (on: boolean) => {
-      if (this.autoE2EE) this.isE2EEEnabled = on;
-    });
     connect = vi.fn(async () => {
       if (this.connectError) throw this.connectError;
       for (const person of lk.waiting) this.remoteParticipants.set(person.identity, person);
@@ -111,7 +105,6 @@ const lk = vi.hoisted(() => {
     Kind,
     waiting: [] as Participant[],
     configure: undefined as undefined | ((room: Room) => void),
-    supported: true,
     volume: 0.5,
   };
 });
@@ -135,45 +128,19 @@ vi.mock("livekit-client", () => ({
     ConnectionQualityChanged: "connectionQualityChanged",
     Reconnecting: "reconnecting",
     Reconnected: "reconnected",
-    EncryptionError: "encryptionError",
     Disconnected: "disconnected",
-    ParticipantEncryptionStatusChanged: "participantEncryptionStatusChanged",
   },
   Track: { Source: lk.Source, Kind: lk.Kind },
   ConnectionQuality: { Excellent: "excellent", Good: "good", Poor: "poor", Lost: "lost" },
   VideoQuality: { LOW: 0, MEDIUM: 1, HIGH: 2 },
   DisconnectReason: { ROOM_DELETED: 5, PARTICIPANT_REMOVED: 4, CLIENT_INITIATED: 1 },
-  isE2EESupported: () => lk.supported,
   createAudioAnalyser: () => ({ calculateVolume: () => lk.volume, cleanup: vi.fn() }),
-}));
-
-const rotation = vi.hoisted(() => ({
-  hooks: null as null | { keyed(): void; base(next: Uint8Array): void },
-  keys: {
-    keyed: true,
-    ready: Promise.resolve(),
-    stop: vi.fn(),
-    ask: vi.fn(),
-    refresh: vi.fn(),
-    check: vi.fn(),
-  },
-}));
-vi.mock("./key_rotation", () => ({
-  CallKeyProvider: class {
-    remember = vi.fn(async () => undefined);
-    use = vi.fn();
-  },
-  startKeyRotation: vi.fn(async (_room: unknown, _provider: unknown, _key: unknown, hooks) => {
-    rotation.hooks = hooks;
-    return rotation.keys;
-  }),
 }));
 
 const signals = vi.hoisted(() => ({
   made: [] as Array<{
     events: { changed(): void; lowered(): void; muted(): void };
     mayModerate?: (identity: string) => boolean;
-    setKey: ReturnType<typeof vi.fn>;
     tellMuted: ReturnType<typeof vi.fn>;
     lowerHandOf: ReturnType<typeof vi.fn>;
     react: ReturnType<typeof vi.fn>;
@@ -187,7 +154,6 @@ vi.mock("./call_signals", () => ({
       deaf: new Set<string>(),
       reactions: new Map(),
     };
-    setKey = vi.fn();
     tellMuted = vi.fn();
     lowerHandOf = vi.fn();
     dispose = vi.fn();
@@ -198,7 +164,6 @@ vi.mock("./call_signals", () => ({
     me: string;
     constructor(
       room: { localParticipant: { identity: string } },
-      _key: unknown,
       public events: { changed(): void; lowered(): void; muted(): void },
       public mayModerate?: (identity: string) => boolean,
     ) {
@@ -276,14 +241,10 @@ vi.mock("./call_devices", async () => {
   };
 });
 
-vi.mock("./call_keys", () => ({
-  newCallKey: () => new Uint8Array(32),
-}));
 vi.mock("./call_room", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   checkCallRoom: vi.fn(),
 }));
-vi.mock("./call_support", () => ({ callEncryptionSupported: () => true }));
 
 import { useCallStore, type ActiveCall } from "./call_store";
 import { savedCallDevice, useSavedCallAudio, useSavedNoiseReduction } from "./call_devices";
@@ -291,29 +252,11 @@ import { AGENT_VOICE_PREFIX, useLiveKitCall } from "./use_live_kit_call";
 
 type FakeRoom = InstanceType<typeof lk.Room>;
 
-class FakeWorker {
-  terminate = vi.fn();
-}
-
-const RealURL = URL;
-class LenientURL extends RealURL {
-  constructor(url: string | URL, base?: string | URL) {
-    try {
-      super(url, base);
-    } catch {
-      super(String(url), "file:///");
-    }
-  }
-}
-
-const key = new Uint8Array(32) as Uint8Array<ArrayBuffer>;
-
 function makeCall(extra: Partial<ActiveCall> = {}): ActiveCall {
   return {
     place: { kind: "voice", spaceId: "sp1", channelId: "d1", name: "Call" },
     room: "dm:d1",
     video: false,
-    key,
     state: "connecting",
     caller: true,
     answered: false,
@@ -339,16 +282,11 @@ async function joined(extra: Partial<ActiveCall> = {}, maxPeople = 8) {
 const flush = () => act(async () => {});
 
 beforeEach(() => {
-  vi.stubGlobal("Worker", FakeWorker);
-  vi.stubGlobal("URL", LenientURL);
   lk.rooms.length = 0;
   lk.waiting = [];
   lk.configure = undefined;
-  lk.supported = true;
   lk.volume = 0.5;
   signals.made.length = 0;
-  rotation.keys.keyed = true;
-  rotation.keys.ready = Promise.resolve();
   devices.speakerPickable = true;
   useSavedCallAudio.setState({ value: { muted: false, deafened: false } });
   useSavedNoiseReduction.setState({ value: true });
@@ -357,15 +295,13 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.useRealTimers();
-  vi.unstubAllGlobals();
   vi.clearAllMocks();
 });
 
 describe("joining", () => {
-  it("connects encrypted, goes live, plays the join sound and turns the microphone on", async () => {
+  it("connects, goes live, plays the join sound and turns the microphone on", async () => {
     lk.waiting = [person("ana")];
     const { result, room } = await joined();
-    expect(room.setE2EEEnabled).toHaveBeenCalledWith(true);
     expect(api.callToken).toHaveBeenCalledWith("dm:d1");
     expect(room.connect).toHaveBeenCalledWith("wss://calls", "t", { autoSubscribe: false });
     expect(useCallStore.getState().active?.answered).toBe(true);
@@ -418,14 +354,6 @@ describe("joining", () => {
     expect(result.current.micOn).toBe(false);
   });
 
-  it("leaves at once where encryption isn't supported", async () => {
-    lk.supported = false;
-    useCallStore.setState({ active: makeCall() });
-    renderHook(() => useLiveKitCall(makeCall(), 4));
-    expect(useCallStore.getState().active).toBeNull();
-    expect(lk.rooms).toHaveLength(0);
-  });
-
   it("ends a call that holds more people than allowed", async () => {
     lk.waiting = [person("ana"), person("ben")];
     useCallStore.setState({ active: makeCall() });
@@ -435,41 +363,6 @@ describe("joining", () => {
       message: "A call holds at most 2 people.",
       tone: "error",
     });
-  });
-
-  it("waits for encryption to start and ends the call if it never does", async () => {
-    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-    lk.configure = (room) => {
-      room.autoE2EE = false;
-    };
-    useCallStore.setState({ active: makeCall() });
-    renderHook(() => useLiveKitCall(makeCall(), 4));
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(0);
-    });
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(10_000);
-    });
-    expect(useCallStore.getState().active).toBeNull();
-    expect(ui.notify).toHaveBeenCalledWith({
-      message: "The call couldn’t be encrypted, so it ended.",
-      tone: "error",
-    });
-  });
-
-  it("goes on once this person's encryption reports itself on", async () => {
-    lk.configure = (room) => {
-      room.autoE2EE = false;
-    };
-    useCallStore.setState({ active: makeCall() });
-    renderHook(() => useLiveKitCall(makeCall(), 4));
-    await waitFor(() => expect(lk.rooms.at(-1)?.connect).toHaveBeenCalled());
-    const room = lk.rooms.at(-1) as FakeRoom;
-    await flush();
-    act(() => room.emit("participantEncryptionStatusChanged", true, person("ana")));
-    expect(useCallStore.getState().active?.state).toBe("connecting");
-    act(() => room.emit("participantEncryptionStatusChanged", true, room.localParticipant));
-    await waitFor(() => expect(useCallStore.getState().active?.state).toBe("live"));
   });
 
   it("says a call is full when the server refuses for that", async () => {
@@ -523,20 +416,12 @@ describe("joining", () => {
     );
   });
 
-  it("on leaving plays the leave sound, stops the keys and disconnects", async () => {
+  it("on leaving plays the leave sound and disconnects", async () => {
     const { unmount, room } = await joined();
     unmount();
     await flush();
     expect(sounds.playCallSound).toHaveBeenCalledWith("leave");
-    expect(rotation.keys.stop).toHaveBeenCalled();
     expect(room.disconnect).toHaveBeenCalled();
-  });
-
-  it("tells each person's key change to the signals", async () => {
-    await joined();
-    const next = new Uint8Array(32).fill(7);
-    act(() => rotation.hooks?.base(next));
-    expect(signals.made.at(-1)?.setKey).toHaveBeenCalledWith(next);
   });
 });
 
@@ -571,17 +456,17 @@ describe("people coming and going", () => {
     expect(result.current.people.map((p) => p.id)).toEqual(["me"]);
   });
 
-  it("hears only encrypted sound, including an agent's voice", async () => {
+  it("hears a person's microphone and an agent's voice", async () => {
     const ana = person("ana");
-    const plain = ana.publish(new lk.Publication(lk.Source.Microphone, lk.Kind.Audio, { a: 1 }));
-    plain.isEncrypted = false;
+    const mic = ana.publish(new lk.Publication(lk.Source.Microphone, lk.Kind.Audio, { a: 1 }));
     const voice = ana.publish(
       new lk.Publication(lk.Source.Unknown, lk.Kind.Audio, { v: 1 }, `${AGENT_VOICE_PREFIX}scout`),
     );
     lk.waiting = [ana];
     const { result } = await joined();
     const heard = result.current.people.find((p) => p.id === "ana")?.audio;
-    expect(heard).toEqual([voice.track]);
+    expect(heard).toEqual([mic.track, voice.track]);
+    expect(mic.setSubscribed).toHaveBeenCalledWith(true);
   });
 
   it("warns someone left alone that the call will end", async () => {
@@ -694,42 +579,6 @@ describe("connection", () => {
       expect(ui.notify).toHaveBeenCalledWith({ message });
       unmount();
     }
-  });
-
-  it("asks for keys again when frames can't be decrypted, and warns after repeated failures", async () => {
-    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
-    const ana = person("ana");
-    lk.waiting = [ana];
-    useCallStore.setState({ active: makeCall() });
-    renderHook(() => useLiveKitCall(makeCall(), 4));
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(0);
-    });
-    const room = lk.rooms.at(-1) as FakeRoom;
-    const missing = Object.assign(new Error("MissingKey for participant ana"), {});
-    act(() => room.emit("encryptionError", missing));
-    expect(rotation.keys.ask).toHaveBeenCalledTimes(1);
-    expect(rotation.keys.refresh).toHaveBeenCalledWith("ana");
-    expect(rotation.keys.check).toHaveBeenCalledWith("ana");
-
-    act(() => room.emit("encryptionError", missing));
-    expect(rotation.keys.ask).toHaveBeenCalledTimes(1);
-
-    for (let i = 0; i < 2; i++) {
-      vi.setSystemTime(Date.now() + 5000);
-      act(() =>
-        room.emit("encryptionError", new Error("InvalidKey key set not found for zed at index 2")),
-      );
-    }
-    expect(rotation.keys.refresh).toHaveBeenLastCalledWith(undefined);
-    expect(ui.notify).toHaveBeenCalledWith({
-      message: "Someone in the call can’t be heard or seen on this computer.",
-      tone: "error",
-    });
-
-    const other = vi.spyOn(console, "error").mockImplementation(() => undefined);
-    act(() => room.emit("encryptionError", new Error("worker crashed")));
-    expect(other).toHaveBeenCalled();
   });
 });
 

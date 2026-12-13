@@ -47,7 +47,6 @@ const person = (id: string, extra: object = {}) => ({
 function controls(extra: object = {}) {
   return {
     room: null,
-    baseKey: new Uint8Array(1),
     people: [person("me", { self: true }), person("ana", { audio: [track("t1")] })],
     deafened: false,
     reconnecting: false,

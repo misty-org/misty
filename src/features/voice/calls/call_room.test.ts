@@ -10,20 +10,15 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-it("lists who is already in the room and keeps the prefetched token", async () => {
-  api.callToken.mockResolvedValue({ token: "t", url: "u", room: "r", people: ["ana", 3, "ben"] });
+it("keeps the prefetched token and video limit", async () => {
+  api.callToken.mockResolvedValue({ token: "t", url: "u", room: "r", max_video_height: 720 });
   await expect(checkCallRoom("dm:1")).resolves.toEqual({
     full: false,
     token: "t",
     url: "u",
-    people: ["ana", "ben"],
+    max_video_height: 720,
   });
   expect(api.callToken).toHaveBeenCalledWith("dm:1");
-});
-
-it("says nothing of people when the server doesn't", async () => {
-  api.callToken.mockResolvedValue({ token: "t", url: "u", room: "r" });
-  await expect(checkCallRoom("dm:1")).resolves.toEqual({ full: false, token: "t", url: "u" });
 });
 
 it("says the room is full only for that error", async () => {

@@ -15,7 +15,6 @@ export const callAPI = {
       token: string;
       url: string;
       room: string;
-      people?: string[];
       max_video_height?: number;
     }>(`/calls/${id(room)}/token`, {
       method: "POST",

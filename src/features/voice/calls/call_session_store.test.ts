@@ -9,7 +9,6 @@ it("builds the address of a voice channel's call", () => {
   const base = {
     room: "r",
     video: false,
-    key: new Uint8Array(32),
     state: "live",
     caller: false,
     answered: true,

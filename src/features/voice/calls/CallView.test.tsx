@@ -50,7 +50,6 @@ function controlsWith(people: CallPerson[], extra: Partial<CallControls> = {}): 
   return {
     room: null,
     people,
-    baseKey: new Uint8Array(32),
     micOn: true,
     cameraOn: false,
     screenOn: false,
