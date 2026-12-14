@@ -28,7 +28,6 @@ vi.mock("@/features/spaces/api/artifacts", () => ({
 }));
 vi.mock("@/features/agents", () => ({
   spaceAgentsAPI: { list: vi.fn() },
-  useProjectStarts: () => ({ makeAgent: vi.fn(), openChat: vi.fn(), ask: vi.fn(), dialog: null }),
 }));
 vi.mock("@/features/files", () => ({ FileNameIcon: () => null }));
 vi.mock("@/features/spaces/tasks/tasks_api", () => ({ tasksAPI: { projects: vi.fn() } }));

@@ -47,7 +47,16 @@ export const tasksAPI = {
     }),
   projects: (spaceId: string) =>
     spaceRequest<{ projects: SpaceProject[] }>(`${space(spaceId)}/projects`),
-  createProject: (spaceId: string, input: { name: string; key?: string }) =>
+  createProject: (
+    spaceId: string,
+    input: {
+      name: string;
+      key?: string;
+      description?: string;
+      repository_url?: string;
+      repository_default_branch?: string;
+    },
+  ) =>
     spaceRequest<SpaceProject>(`${space(spaceId)}/projects`, json("POST", input)),
   updateProject: (
     spaceId: string,
@@ -56,6 +65,8 @@ export const tasksAPI = {
       name?: string;
       key?: string;
       description?: string;
+      repository_url?: string;
+      repository_default_branch?: string;
       archived?: boolean;
       position?: number;
       revision?: number;

@@ -152,7 +152,6 @@ export {
   blankOfficeFilesPort,
   nativeEditorsPort,
   openAgentThreadPort,
-  projectStartsPort,
   startTaskThreadPort,
 } from "./overview/section_ports";
 export { SpaceInvitations } from "./components/SpaceInvitations";

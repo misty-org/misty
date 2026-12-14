@@ -43,10 +43,6 @@ import {
 } from "@misty/ui";
 import { requestOpenRoute } from "@/shared/lib/open_route";
 import { MobileBackSlot } from "@/shared/platform/MobileSurface";
-import {
-  projectStartsPort,
-  type ProjectStartsHandle,
-} from "@/features/spaces/overview/section_ports";
 import { opensInDocs } from "@/features/spaces/docs/docs_route";
 import { prefetchLibraryArtifact, warmLibraryAll } from "@/features/spaces/library/library_warmup";
 import { ArtifactDetails } from "./ArtifactDetails";
@@ -71,17 +67,7 @@ import { useArtifactThumbs } from "./use_artifact_content";
 import { roomKinds, roomOf, roomPath, type RoomKind } from "@/features/spaces/rooms/room_kinds";
 import { useSpaceArtifacts } from "./use_space_artifacts";
 import { failureText, useNewLibraryDocument } from "./use_new_library_document";
-import { libraryCreateItems, libraryStarters } from "./library_create";
-
-const emptyProjectStarts: ProjectStartsHandle = {
-  ask: () => undefined,
-  dialog: null,
-};
-
-function useProjectStartsSafe(spaceId: string, projectId: string): ProjectStartsHandle {
-  const hook = projectStartsPort.maybe();
-  return hook ? hook(spaceId, projectId) : emptyProjectStarts;
-}
+import { libraryCreateItems } from "./library_create";
 
 const sortOptions = [
   {
@@ -131,7 +117,6 @@ export function ArtifactsPage({
     if (room) return inProject.filter((artifact) => roomKinds[room].opens(artifact.name));
     return docsOnly ? inProject.filter(opensInDocs) : inProject;
   }, [everyArtifact.artifacts, projectId, docsOnly, room]);
-  const starts = useProjectStartsSafe(spaceId, projectId ?? "");
   const touch = useTouch();
   const [query, setQuery] = useState("");
   const [kindFilter, setKindFilter] = useState(ALL);
@@ -299,10 +284,7 @@ export function ArtifactsPage({
   ) : !artifacts.length ? (
     <>
       {showCreate ? <LibraryCreateShelf items={createItems} /> : null}
-      <EmptyState
-        title="Nothing in your library yet"
-        starters={libraryStarters(newDocument, () => starts.ask("Make "))}
-      />
+      <EmptyState title="Nothing in your library yet" />
     </>
   ) : !items.length ? (
     <EmptyState title="No items match" line="Try another search or filter." />
@@ -480,7 +462,6 @@ export function ArtifactsPage({
         />
       ) : null}
       {dialog}
-      {starts.dialog}
     </FramedPage>
   );
 }

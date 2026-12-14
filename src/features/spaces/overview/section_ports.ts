@@ -1,4 +1,4 @@
-import type { ComponentType, ReactNode } from "react";
+import type { ComponentType } from "react";
 import { createPort } from "@/shared/lib/seams";
 import type { SpaceConversation } from "@/features/spaces/api/dto/entities";
 
@@ -6,11 +6,6 @@ export interface AgentChannelPageProps {
   spaceId: string;
   channel: SpaceConversation;
   threadId?: string;
-}
-
-export interface ProjectStartsHandle {
-  ask(prompt: string): void;
-  dialog: ReactNode;
 }
 
 export interface NativeEditorProps {
@@ -37,9 +32,6 @@ export interface BlankOfficeFiles {
 export const agentChannelPagePort =
   createPort<ComponentType<AgentChannelPageProps>>("agentChannelPage");
 
-export const projectStartsPort =
-  createPort<(spaceId: string, projectId: string) => ProjectStartsHandle>("projectStarts");
-
 export const openAgentThreadPort =
   createPort<(agentId: string, threadId?: string) => void>("openAgentThread");
 
@@ -50,13 +42,3 @@ export const startTaskThreadPort = createPort<
 export const nativeEditorsPort = createPort<NativeEditorsBundle>("nativeEditors");
 
 export const blankOfficeFilesPort = createPort<BlankOfficeFiles>("blankOfficeFiles");
-
-const emptyProjectStarts: ProjectStartsHandle = {
-  ask: () => undefined,
-  dialog: null,
-};
-
-export function useProjectStartsSafe(spaceId: string, projectId: string): ProjectStartsHandle {
-  const hook = projectStartsPort.maybe();
-  return hook ? hook(spaceId, projectId) : emptyProjectStarts;
-}

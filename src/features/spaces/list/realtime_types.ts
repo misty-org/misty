@@ -1,7 +1,7 @@
 import type { SpaceEvent } from "@/features/spaces/api/dto/entities";
 import type { MemberAgentStatus } from "./member_agents";
 
-export type PresencePlace = "app";
+export type PresencePlace = "app" | "channel" | "thread" | "hub" | "project" | "file";
 
 export type SpacePresenceViewer = {
   user_id: string;

@@ -1,5 +1,3 @@
-import { useState } from "react";
-import { CalendarDays, ListTodo, Plus } from "lucide-react";
 import {
   EmptyState,
   ErrorState,
@@ -11,9 +9,7 @@ import {
   addDays,
   dayDate,
   dayString,
-  notify,
 } from "@misty/ui";
-import { useProjectStartsSafe } from "@/features/spaces/overview/section_ports";
 import { useSpaceCan } from "@/features/spaces/roles/use_space_roles";
 import { ProjectStarters } from "./ProjectStarters";
 import { TaskBoardView } from "./TaskBoardView";
@@ -24,75 +20,9 @@ import type { TasksPageState } from "./use_tasks_page_state";
 import type { TaskPageGroups } from "./use_task_page_groups";
 import type { TaskPageActions } from "./use_task_page_actions";
 import { sortWords } from "./task_page_keys";
-import { addGettingStarted, gettingStarted, gettingStartedCards } from "./getting_started";
+import { gettingStarted, gettingStartedCards } from "./getting_started";
 
 const cardIcons = [spaceIcons.agents, spaceIcons.chat, spaceIcons.artifacts, spaceIcons.projects];
-
-function ProjectEmpty({
-  kind,
-  spaceId,
-  projectId,
-  onNewTask,
-  onAddDates,
-  onGettingStarted,
-}: {
-  kind: "tasks" | "schedule";
-  spaceId: string;
-  projectId: string;
-  onNewTask(): void;
-  onAddDates(): void;
-  onGettingStarted(): Promise<unknown>;
-}) {
-  const starts = useProjectStartsSafe(spaceId, projectId);
-  const [adding, setAdding] = useState(false);
-  const addStarted = () => {
-    setAdding(true);
-    void onGettingStarted()
-      .catch(() =>
-        notify({ message: "The getting-started tasks couldn't be added.", tone: "error" }),
-      )
-      .finally(() => setAdding(false));
-  };
-  return (
-    <>
-      {kind === "tasks" ? (
-        <EmptyState
-          title="No open tasks"
-          starters={[
-            { label: "New task", icon: Plus, onClick: onNewTask },
-            {
-              label: "Add getting-started tasks",
-              icon: ListTodo,
-              onClick: addStarted,
-              disabled: adding,
-            },
-            {
-              label: "Ask an agent to file tasks",
-              icon: spaceIcons.chat,
-              onClick: () =>
-                starts.ask("Look through this project and file tasks for what needs doing next."),
-            },
-          ]}
-        />
-      ) : (
-        <EmptyState
-          title="No scheduled tasks"
-          starters={[
-            { label: "New task", icon: Plus, onClick: onNewTask },
-            { label: "Add dates to a task", icon: CalendarDays, onClick: onAddDates },
-            {
-              label: "Ask an agent to plan the week",
-              icon: spaceIcons.chat,
-              onClick: () =>
-                starts.ask("Plan my week: give this project's open tasks start and due dates."),
-            },
-          ]}
-        />
-      )}
-      {starts.dialog}
-    </>
-  );
-}
 
 function StartedRow({
   projectId,
@@ -143,7 +73,6 @@ export function TasksBody({
 }) {
   const {
     spaceId,
-    me,
     data,
     people,
     scope,
@@ -202,10 +131,6 @@ export function TasksBody({
     (query || filterCount(filter))
   )
     return <EmptyState title="No tasks match" />;
-  const startGettingStarted = () =>
-    scope.kind === "project"
-      ? addGettingStarted(spaceId, scope.id, { labels: data.labels, assignee: me || undefined })
-      : Promise.resolve();
   const started =
     scope.kind === "project" ? (
       <StartedRow
@@ -243,24 +168,8 @@ export function TasksBody({
       </>
     );
   if (layout === "calendar" || layout === "timeline") {
-    if (!scheduled.length && !filterCount(filter) && !query && scope.kind === "project")
-      return (
-        <ProjectEmpty
-          kind="schedule"
-          spaceId={spaceId}
-          projectId={scope.id}
-          onNewTask={() => startTask()}
-          onAddDates={() => (openTasks[0] ? open(openTasks[0]) : startTask())}
-          onGettingStarted={startGettingStarted}
-        />
-      );
     if (!scheduled.length && !filterCount(filter) && !query)
-      return (
-        <EmptyState
-          title="No scheduled tasks"
-          line="Give tasks a start date, a due date or both to place them here."
-        />
-      );
+      return <EmptyState title="No scheduled tasks" />;
     const byId = (id: string) => findTask(id);
     return layout === "calendar" ? (
       <TaskCalendar
@@ -302,37 +211,8 @@ export function TasksBody({
       />
     );
   }
-  if (
-    !ordered.length &&
-    !openTasks.length &&
-    !filterCount(filter) &&
-    !query &&
-    scope.kind === "project"
-  )
-    return (
-      <ProjectEmpty
-        kind="tasks"
-        spaceId={spaceId}
-        projectId={scope.id}
-        onNewTask={() => startTask()}
-        onAddDates={() => startTask()}
-        onGettingStarted={startGettingStarted}
-      />
-    );
   if (!ordered.length && !openTasks.length && !filterCount(filter) && !query)
-    return (
-      <EmptyState
-        title={scope.kind === "mine" ? "Nothing on your plate" : "No open tasks"}
-        line={
-          scope.kind === "mine"
-            ? "Tasks given to you show here."
-            : "Make the first one, or ask an agent to file what it finds."
-        }
-        action={
-          scope.kind === "project" ? { label: "New task", onClick: () => startTask() } : undefined
-        }
-      />
-    );
+    return <EmptyState title={scope.kind === "mine" ? "Nothing on your plate" : "No open tasks"} />;
   return (
     <>
       {started}

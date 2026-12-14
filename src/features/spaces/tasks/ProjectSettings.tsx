@@ -48,6 +48,7 @@ import { failed } from "./task_errors";
 import { FieldDialog, fieldKindNames } from "./ProjectFieldDialog";
 import { ProjectColumnsSection } from "./ProjectColumnsSection";
 import { ProjectMembersSection } from "./ProjectMembersSection";
+import { ProjectRepositorySection } from "./ProjectRepositorySection";
 import { TemplateDialog } from "./ProjectTemplateDialog";
 import { LabelsPage } from "./LabelsPage";
 import { orderedFields } from "./TaskDraftChips";
@@ -266,6 +267,11 @@ export function ProjectSettings({
                     />
                   </SettingsRow>
                 </SettingsSection>
+                <ProjectRepositorySection
+                  spaceId={spaceId}
+                  project={project}
+                  manage={manage}
+                />
                 {manage ? (
                   <SettingsSection title="Danger zone">
                     <SettingsRow label="Archive project">

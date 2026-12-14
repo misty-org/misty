@@ -2,9 +2,13 @@ import { useState, type ReactNode } from "react";
 import {
   CalendarDays,
   ChartGantt,
+  CircleDot,
   Copy,
+  GitCommitHorizontal,
+  GitPullRequest,
   Kanban,
   List,
+  ListTodo,
   Pencil,
   Plus,
   Settings,
@@ -30,6 +34,9 @@ import type { ProjectView, TaskLayout } from "./task_display";
 import type { TasksPageState } from "./use_tasks_page_state";
 import type { TaskPageGroups } from "./use_task_page_groups";
 import type { TaskPageActions } from "./use_task_page_actions";
+import type { ProjectRepoSurface } from "./ProjectRepositoryViews";
+
+export type ProjectSurface = "tasks" | ProjectRepoSurface;
 
 const layoutIcon: Record<TaskLayout, typeof List> = {
   list: List,
@@ -44,12 +51,16 @@ export function TasksToolbar({
   a,
   nav,
   onPreferences,
+  surface = "tasks",
+  onSurfaceChange,
 }: {
   s: TasksPageState;
   g: TaskPageGroups;
   a: TaskPageActions;
   nav: ReactNode;
   onPreferences?: () => void;
+  surface?: ProjectSurface;
+  onSurfaceChange?: (next: ProjectSurface) => void;
 }) {
   const {
     me,
@@ -125,6 +136,42 @@ export function TasksToolbar({
           </div>
         }
       >
+        {project && onSurfaceChange ? (
+          <div role="group" aria-label="Project sections" className="flex items-center gap-0.5">
+            <IconButton
+              label="Tasks"
+              variant={surface === "tasks" ? "secondary" : "quiet"}
+              aria-pressed={surface === "tasks"}
+              onClick={() => onSurfaceChange("tasks")}
+            >
+              <ListTodo />
+            </IconButton>
+            <IconButton
+              label="Issues"
+              variant={surface === "issues" ? "secondary" : "quiet"}
+              aria-pressed={surface === "issues"}
+              onClick={() => onSurfaceChange("issues")}
+            >
+              <CircleDot />
+            </IconButton>
+            <IconButton
+              label="Pull requests"
+              variant={surface === "prs" ? "secondary" : "quiet"}
+              aria-pressed={surface === "prs"}
+              onClick={() => onSurfaceChange("prs")}
+            >
+              <GitPullRequest />
+            </IconButton>
+            <IconButton
+              label="Commits"
+              variant={surface === "commits" ? "secondary" : "quiet"}
+              aria-pressed={surface === "commits"}
+              onClick={() => onSurfaceChange("commits")}
+            >
+              <GitCommitHorizontal />
+            </IconButton>
+          </div>
+        ) : null}
         {onPreferences ? (
           <IconButton label="Preferences" onClick={onPreferences}>
             <Settings />
@@ -136,7 +183,9 @@ export function TasksToolbar({
           </Button>
         ) : null}
       </FramedBar>
-      <PullTabBar
+      {surface === "tasks" ? (
+        <>
+          <PullTabBar
         label="Project views"
         trailing={
           <Button
@@ -223,6 +272,8 @@ export function TasksToolbar({
           onReset={resetDisplay}
         />
       </FramedBar>
+        </>
+      ) : null}
       {renaming ? (
         <RenameItemDialog
           key={renaming.id}

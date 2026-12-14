@@ -92,7 +92,7 @@ export function SpacesScreen() {
             "[--pane-edge:var(--color-charcoal-border)] [--pane-seam-color:transparent]",
             "[--pane-seam-top:calc(var(--spacing)*1.5)] [--pane-seam-bottom:0px]",
             "[--pane-seam-left:var(--hairline)] [--pane-seam-right:0px]",
-            "[--pane-corner-top-left:calc(var(--pane-radius,0.75rem)+var(--hairline))]",
+            "[--pane-corner-top-left:calc(var(--pane-radius,0.75rem)+var(--pane-seam-top,0px))]",
             "[--pane-corner-bottom-left:0px]",
             "[--pane-corner-top-right:0px] [--pane-corner-bottom-right:0px]",
           ].join(" ")}

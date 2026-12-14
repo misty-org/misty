@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import {
   ErrorState,
   FramedBar,
@@ -28,15 +28,17 @@ import { useTasksPageState } from "./use_tasks_page_state";
 import { useTaskPageGroups } from "./use_task_page_groups";
 import { useTaskPageActions } from "./use_task_page_actions";
 import { taskPageKeys } from "./task_page_keys";
-import { TasksToolbar } from "./TasksToolbar";
+import { TasksToolbar, type ProjectSurface } from "./TasksToolbar";
 import { TasksBody } from "./TasksBody";
 import { ArchiveDialog } from "./TaskArchiveDialog";
+import { ProjectRepositoryViews } from "./ProjectRepositoryViews";
 
 export function TasksPage({ spaceId, space }: { spaceId: string; space: Space }) {
   const s = useTasksPageState(spaceId);
   const g = useTaskPageGroups(s);
   const a = useTaskPageActions(s, g);
   const onPageKeyDown = taskPageKeys(s, g, a);
+  const [repoSurface, setRepoSurface] = useState<ProjectSurface>("tasks");
   const {
     me,
     data,
@@ -186,6 +188,10 @@ export function TasksPage({ spaceId, space }: { spaceId: string; space: Space })
       />
     ) : undefined;
 
+  useEffect(() => {
+    setRepoSurface("tasks");
+  }, [project?.id]);
+
   return (
     <div ref={root} className="contents" onKeyDown={onPageKeyDown}>
       <FramedPage
@@ -200,6 +206,8 @@ export function TasksPage({ spaceId, space }: { spaceId: string; space: Space })
               g={g}
               a={a}
               nav={nav}
+              surface={repoSurface}
+              onSurfaceChange={setRepoSurface}
               onPreferences={
                 project ? () => setScope({ kind: "settings", id: project.id }) : undefined
               }
@@ -212,7 +220,7 @@ export function TasksPage({ spaceId, space }: { spaceId: string; space: Space })
           aria-label="Projects"
           data-scope={scopeKey(scope)}
           className={
-            pageTask || wholePage || layout !== "list"
+            pageTask || wholePage || layout !== "list" || (project && repoSurface !== "tasks")
               ? "relative flex min-h-0 min-w-0 flex-1 flex-col outline-none"
               : "relative min-h-0 min-w-0 flex-1 overflow-y-auto outline-none"
           }
@@ -257,6 +265,17 @@ export function TasksPage({ spaceId, space }: { spaceId: string; space: Space })
               {...viewProps(pageTask)}
               onClose={() => setPageId(null)}
               onBack={() => setPageId(null)}
+            />
+          ) : project && repoSurface !== "tasks" ? (
+            <ProjectRepositoryViews
+              spaceId={spaceId}
+              project={project}
+              surface={repoSurface}
+              onOpenSettings={() => setScope({ kind: "settings", id: project.id })}
+              onTaskCreated={(taskId) => {
+                setRepoSurface("tasks");
+                setOpenId(taskId);
+              }}
             />
           ) : (
             <TasksBody s={s} g={g} a={a} menu={menu} />

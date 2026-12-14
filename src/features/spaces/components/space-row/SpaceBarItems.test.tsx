@@ -90,7 +90,7 @@ describe("the bar's Space menu", () => {
 });
 
 describe("who else is in the Space", () => {
-  it("counts the others here and loads their names", () => {
+  it("shows avatars for the others here and loads their names", () => {
     inWindow("home");
     useSpacesStore.setState({
       presenceBySpace: {
@@ -102,7 +102,8 @@ describe("who else is in the Space", () => {
       },
     } as never);
     show(<SpacePresence />);
-    expect(screen.getByText("1 here")).toBeTruthy();
+    expect(screen.getByLabelText("1 here")).toBeTruthy();
+    expect(screen.queryByText("1 here")).toBeNull();
     expect(loadMembers).toHaveBeenCalledWith("home");
   });
 
@@ -112,7 +113,7 @@ describe("who else is in the Space", () => {
       presenceBySpace: { team: [{ user_id: "me", active: true }] },
     } as never);
     show(<SpacePresence />);
-    expect(screen.queryByText(/here/)).toBeNull();
+    expect(screen.queryByLabelText(/here/)).toBeNull();
     expect(loadMembers).not.toHaveBeenCalled();
   });
 });

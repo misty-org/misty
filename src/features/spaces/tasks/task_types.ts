@@ -40,6 +40,8 @@ export interface SpaceProject {
   name: string;
   key: string;
   description: string;
+  repository_url?: string;
+  repository_default_branch?: string;
   position: number;
   owner_user_id: string;
   role: "admin" | "member";
