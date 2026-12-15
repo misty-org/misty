@@ -43,9 +43,9 @@ describe("desktop routes", () => {
     expect(at()).toBe("/agents?agent=remembered");
   });
 
-  it("sends retired web pages to Agents", () => {
+  it("sends retired web pages to Home", () => {
     const { at } = setup("/discover");
-    expect(at()).toBe("/agents");
+    expect(at()).toBe("/home");
   });
 
   it("opens a route's surface as the active tab", () => {

@@ -50,6 +50,9 @@ vi.mock("./agent_directory", () => ({
     connectors: [],
   }),
 }));
+if (!HTMLElement.prototype.scrollIntoView) {
+  HTMLElement.prototype.scrollIntoView = () => undefined;
+}
 afterEach(cleanup);
 it("keeps the agent list beside the selected configuration and excludes threads", () => {
   render(

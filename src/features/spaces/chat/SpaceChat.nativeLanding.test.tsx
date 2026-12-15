@@ -82,7 +82,7 @@ it("shows existing Everyone messages when opening Misty without a conversation s
       <SpaceChat spaceId="space-a" spaceName="Our Space" />
     </MemoryRouter>,
   );
-  expect(ui.getByRole("heading", { name: "everyone" })).toBeTruthy();
+  expect(ui.getByRole("heading", { name: "general" })).toBeTruthy();
   expect(ui.getByText("Our earlier Space conversation")).toBeTruthy();
   expect(ui.queryByText("No Misty conversations yet")).toBeNull();
   expect(conversations).not.toHaveBeenCalled();

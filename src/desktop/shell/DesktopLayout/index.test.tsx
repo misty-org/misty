@@ -26,16 +26,26 @@ vi.mock("@/features/account", async (importOriginal) => ({
   AccountSuspendedNotice: () => null,
 }));
 
-vi.mock("@/features/app-windows", async (importOriginal) => ({
-  ...(await importOriginal<Record<string, unknown>>()),
-  useWindowDockingLayout: () => ({ navigation: "right", tabs: "left" }),
-  useWorkspaceStore: (selector: (state: { openSurface: () => void }) => unknown) =>
-    selector({
-      openSurface: vi.fn(),
-    }),
-  workspaceSurfaceFromRoute: () => null,
-  findDockLeaf: () => null,
-}));
+vi.mock("@/features/app-windows", async (importOriginal) => {
+  const storeState = {
+    layout: {
+      root: { type: "leaf" as const, id: "pane-1", views: [], activeViewId: null },
+      focusedPaneId: "pane-1",
+    },
+    openSurface: vi.fn(),
+  };
+  const useWorkspaceStore = Object.assign(
+    (selector: (state: typeof storeState) => unknown) => selector(storeState),
+    { getState: () => storeState },
+  );
+  return {
+    ...(await importOriginal<Record<string, unknown>>()),
+    useWindowDockingLayout: () => ({ navigation: "right", tabs: "left" }),
+    useWorkspaceStore,
+    workspaceSurfaceFromRoute: () => null,
+    findDockLeaf: () => null,
+  };
+});
 
 vi.mock("./AccountIsland", () => ({ AccountIsland: () => null, AccountTab: () => null }));
 vi.mock("./WorkspaceCanvas", () => ({
