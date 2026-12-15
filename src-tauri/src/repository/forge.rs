@@ -52,6 +52,25 @@ pub struct ForgePrReviewComment {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+pub struct GitStatusEntry {
+    pub path: String,
+    pub status: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GitRepoStatus {
+    pub branch: String,
+    pub upstream: Option<String>,
+    pub ahead: u32,
+    pub behind: u32,
+    pub staged: Vec<GitStatusEntry>,
+    pub unstaged: Vec<GitStatusEntry>,
+    pub untracked: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct ForgePullRequest {
     pub number: u64,
     pub title: String,
@@ -64,6 +83,13 @@ pub struct ForgePullRequest {
     pub review_decision: Option<String>,
     pub checks: Vec<ForgePrCheck>,
     pub review_comments: Vec<ForgePrReviewComment>,
+    pub body: String,
+    pub created_at: String,
+    pub updated_at: String,
+    pub additions: u32,
+    pub deletions: u32,
+    pub changed_files: u32,
+    pub labels: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -296,6 +322,13 @@ async fn fetch_bitbucket_prs_rest(remote_url: &str) -> Result<Vec<ForgePullReque
             review_decision,
             checks,
             review_comments,
+            body: item["description"].as_str().unwrap_or("").to_owned(),
+            created_at: item["created_on"].as_str().unwrap_or("").to_owned(),
+            updated_at: item["updated_on"].as_str().unwrap_or("").to_owned(),
+            additions: 0,
+            deletions: 0,
+            changed_files: 0,
+            labels: Vec::new(),
         });
     }
     Ok(prs)
@@ -671,7 +704,10 @@ fn parse_gitlab_checks(item: &serde_json::Value) -> Vec<ForgePrCheck> {
 }
 
 #[tauri::command]
-pub async fn repo_pr_list(folder: String) -> Result<Vec<ForgePullRequest>, String> {
+pub async fn repo_pr_list(
+    folder: String,
+    state: Option<String>,
+) -> Result<Vec<ForgePullRequest>, String> {
     let folder_for_detect = folder.clone();
     let (forge, remote_url) = tokio::task::spawn_blocking(move || {
         let cwd = validate_folder(&folder_for_detect)?;
@@ -722,12 +758,26 @@ pub async fn repo_pr_list(folder: String) -> Result<Vec<ForgePullRequest>, Strin
                         review_decision: None,
                         checks: Vec::new(),
                         review_comments: Vec::new(),
+                        body: item["description"].as_str().unwrap_or("").to_owned(),
+                        created_at: item["created_on"].as_str().unwrap_or("").to_owned(),
+                        updated_at: item["updated_on"].as_str().unwrap_or("").to_owned(),
+                        additions: 0,
+                        deletions: 0,
+                        changed_files: 0,
+                        labels: Vec::new(),
                     })
                     .collect());
             }
         }
         return fetch_bitbucket_prs_rest(&remote_url).await;
     }
+
+    let state_filter = match state.as_deref() {
+        Some("closed") => "closed",
+        Some("merged") => "merged",
+        Some("all") => "all",
+        _ => "open",
+    };
 
     tokio::task::spawn_blocking(move || {
         let cwd = validate_folder(&folder)?;
@@ -740,10 +790,12 @@ pub async fn repo_pr_list(folder: String) -> Result<Vec<ForgePullRequest>, Strin
                 &[
                     "pr",
                     "list",
+                    "--state",
+                    state_filter,
                     "--limit",
                     "50",
                     "--json",
-                    "number,title,state,author,headRefName,baseRefName,url,isDraft,reviewDecision,statusCheckRollup,reviews,comments",
+                    "number,title,state,author,headRefName,baseRefName,url,isDraft,reviewDecision,statusCheckRollup,reviews,comments,body,createdAt,updatedAt,additions,deletions,changedFiles,labels",
                 ],
                 cwd,
             )?,
@@ -811,6 +863,32 @@ pub async fn repo_pr_list(folder: String) -> Result<Vec<ForgePullRequest>, Strin
                 parse_github_checks(&item)
             };
             let review_comments = parse_github_review_comments(&item);
+            let body = item["body"]
+                .as_str()
+                .or_else(|| item["description"].as_str())
+                .unwrap_or("")
+                .to_owned();
+            let created_at = item["createdAt"]
+                .as_str()
+                .or_else(|| item["created_at"].as_str())
+                .unwrap_or("")
+                .to_owned();
+            let updated_at = item["updatedAt"]
+                .as_str()
+                .or_else(|| item["updated_at"].as_str())
+                .unwrap_or("")
+                .to_owned();
+            let additions = item["additions"].as_u64().unwrap_or(0) as u32;
+            let deletions = item["deletions"].as_u64().unwrap_or(0) as u32;
+            let changed_files = item["changedFiles"].as_u64().unwrap_or(0) as u32;
+            let labels = item["labels"]
+                .as_array()
+                .map(|arr| {
+                    arr.iter()
+                        .filter_map(|l| l["name"].as_str().or_else(|| l.as_str()).map(str::to_owned))
+                        .collect()
+                })
+                .unwrap_or_default();
             prs.push(ForgePullRequest {
                 number,
                 title,
@@ -823,9 +901,375 @@ pub async fn repo_pr_list(folder: String) -> Result<Vec<ForgePullRequest>, Strin
                 review_decision,
                 checks,
                 review_comments,
+                body,
+                created_at,
+                updated_at,
+                additions,
+                deletions,
+                changed_files,
+                labels,
             });
         }
         Ok(prs)
+    })
+    .await
+    .map_err(|err| err.to_string())?
+}
+
+#[tauri::command]
+pub async fn repo_pr_diff(folder: String, number: u64) -> Result<GitPatchDiff, String> {
+    tokio::task::spawn_blocking(move || {
+        let cwd = validate_folder(&folder)?;
+        let num = number.to_string();
+        let patch = match detect_forge(cwd) {
+            "gitlab" => run_cli("glab", &["mr", "diff", &num], cwd)?,
+            _ => run_cli("gh", &["pr", "diff", &num], cwd)?,
+        };
+        let files = split_unified_patch(&patch);
+        Ok(GitPatchDiff {
+            ref_label: format!("#{num}"),
+            patch,
+            files,
+        })
+    })
+    .await
+    .map_err(|err| err.to_string())?
+}
+
+#[tauri::command]
+pub async fn repo_pr_comment(
+    folder: String,
+    number: u64,
+    body: String,
+) -> Result<String, String> {
+    tokio::task::spawn_blocking(move || {
+        let cwd = validate_folder(&folder)?;
+        let text = body.trim();
+        if text.is_empty() {
+            return Err("Comment cannot be empty.".into());
+        }
+        let num = number.to_string();
+        match detect_forge(cwd) {
+            "gitlab" => run_cli("glab", &["mr", "note", &num, "-m", text], cwd),
+            _ => run_cli("gh", &["pr", "comment", &num, "--body", text], cwd),
+        }
+    })
+    .await
+    .map_err(|err| err.to_string())?
+}
+
+#[tauri::command]
+pub async fn repo_pr_review(
+    folder: String,
+    number: u64,
+    event: String,
+    body: String,
+) -> Result<String, String> {
+    tokio::task::spawn_blocking(move || {
+        let cwd = validate_folder(&folder)?;
+        let num = number.to_string();
+        let text = body.trim();
+        let flag = match event.as_str() {
+            "approve" => "--approve",
+            "request-changes" => "--request-changes",
+            _ => "--comment",
+        };
+        let mut args: Vec<&str> = vec!["pr", "review", &num, flag];
+        if !text.is_empty() {
+            args.push("--body");
+            args.push(text);
+        } else if flag != "--approve" {
+            return Err("A review message is required.".into());
+        }
+        run_cli("gh", &args, cwd)
+    })
+    .await
+    .map_err(|err| err.to_string())?
+}
+
+#[tauri::command]
+pub async fn repo_pr_checkout(folder: String, number: u64) -> Result<String, String> {
+    tokio::task::spawn_blocking(move || {
+        let cwd = validate_folder(&folder)?;
+        let num = number.to_string();
+        match detect_forge(cwd) {
+            "gitlab" => run_cli("glab", &["mr", "checkout", &num], cwd),
+            _ => run_cli("gh", &["pr", "checkout", &num], cwd),
+        }
+    })
+    .await
+    .map_err(|err| err.to_string())?
+}
+
+#[tauri::command]
+pub async fn repo_pr_create(
+    folder: String,
+    title: String,
+    body: String,
+    base: Option<String>,
+    draft: bool,
+) -> Result<String, String> {
+    tokio::task::spawn_blocking(move || {
+        let cwd = validate_folder(&folder)?;
+        let clean_title = title.trim();
+        if clean_title.is_empty() {
+            return Err("Pull request title is required.".into());
+        }
+        let base_trimmed = base
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty() && !s.starts_with('-'))
+            .map(str::to_owned);
+        let mut args: Vec<&str> = vec!["pr", "create", "--title", clean_title, "--body", body.trim()];
+        if let Some(ref b) = base_trimmed {
+            args.push("--base");
+            args.push(b);
+        }
+        if draft {
+            args.push("--draft");
+        }
+        run_cli("gh", &args, cwd)
+    })
+    .await
+    .map_err(|err| err.to_string())?
+}
+
+#[tauri::command]
+pub async fn repo_git_status(folder: String) -> Result<GitRepoStatus, String> {
+    tokio::task::spawn_blocking(move || {
+        let cwd = validate_folder(&folder)?;
+        let raw = run_cli("git", &["status", "--porcelain=v2", "--branch"], cwd)?;
+        let mut branch = String::new();
+        let mut upstream = None;
+        let mut ahead = 0u32;
+        let mut behind = 0u32;
+        let mut staged = Vec::new();
+        let mut unstaged = Vec::new();
+        let mut untracked = Vec::new();
+
+        for line in raw.lines() {
+            if let Some(rest) = line.strip_prefix("# branch.head ") {
+                branch = rest.trim().to_owned();
+            } else if let Some(rest) = line.strip_prefix("# branch.upstream ") {
+                upstream = Some(rest.trim().to_owned());
+            } else if let Some(rest) = line.strip_prefix("# branch.ab ") {
+                let mut parts = rest.split_whitespace();
+                if let Some(a) = parts.next().and_then(|s| s.strip_prefix('+')) {
+                    ahead = a.parse().unwrap_or(0);
+                }
+                if let Some(b) = parts.next().and_then(|s| s.strip_prefix('-')) {
+                    behind = b.parse().unwrap_or(0);
+                }
+            } else if let Some(path) = line.strip_prefix("? ") {
+                untracked.push(path.to_owned());
+            } else if line.starts_with("1 ") || line.starts_with("2 ") {
+                let is_rename = line.starts_with("2 ");
+                let mut parts = line.splitn(if is_rename { 10 } else { 9 }, ' ');
+                let _kind = parts.next();
+                let xy = parts.next().unwrap_or("..");
+                let path_field = parts.last().unwrap_or("");
+                let path = if is_rename {
+                    path_field.split('\t').next().unwrap_or(path_field)
+                } else {
+                    path_field
+                };
+                let mut chars = xy.chars();
+                let x = chars.next().unwrap_or('.');
+                let y = chars.next().unwrap_or('.');
+                if x != '.' {
+                    staged.push(GitStatusEntry {
+                        path: path.to_owned(),
+                        status: x.to_string(),
+                    });
+                }
+                if y != '.' {
+                    unstaged.push(GitStatusEntry {
+                        path: path.to_owned(),
+                        status: y.to_string(),
+                    });
+                }
+            }
+        }
+        Ok(GitRepoStatus {
+            branch,
+            upstream,
+            ahead,
+            behind,
+            staged,
+            unstaged,
+            untracked,
+        })
+    })
+    .await
+    .map_err(|err| err.to_string())?
+}
+
+fn synthetic_untracked_patch(cwd: &Path, rel: &str) -> Option<GitDiffFile> {
+    let full = cwd.join(rel);
+    let meta = std::fs::metadata(&full).ok()?;
+    if !meta.is_file() || meta.len() > 256 * 1024 {
+        return None;
+    }
+    let bytes = std::fs::read(&full).ok()?;
+    let text = String::from_utf8(bytes).ok()?;
+    let lines: Vec<&str> = text.lines().collect();
+    let count = lines.len();
+    let mut patch = format!(
+        "diff --git a/{rel} b/{rel}\nnew file mode 100644\n--- /dev/null\n+++ b/{rel}\n@@ -0,0 +1,{count} @@\n"
+    );
+    for l in &lines {
+        patch.push('+');
+        patch.push_str(l);
+        patch.push('\n');
+    }
+    Some(GitDiffFile {
+        path: rel.to_owned(),
+        previous_path: None,
+        added: count as u32,
+        removed: 0,
+        patch,
+    })
+}
+
+#[tauri::command]
+pub async fn repo_git_working_diff(
+    folder: String,
+    scope: String,
+    base_ref: Option<String>,
+) -> Result<GitPatchDiff, String> {
+    tokio::task::spawn_blocking(move || {
+        let cwd = validate_folder(&folder)?;
+        let (ref_label, patch, include_untracked) = match scope.as_str() {
+            "staged" => (
+                "staged".to_owned(),
+                run_cli("git", &["diff", "--unified=3", "--cached"], cwd)?,
+                false,
+            ),
+            "unstaged" => (
+                "unstaged".to_owned(),
+                run_cli("git", &["diff", "--unified=3"], cwd)?,
+                true,
+            ),
+            "base" => {
+                let requested = base_ref
+                    .as_deref()
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty() && !s.starts_with('-'))
+                    .map(str::to_owned)
+                    .unwrap_or_else(|| default_base_branch(cwd));
+                let range = format!("{requested}...HEAD");
+                let p = run_cli("git", &["diff", "--unified=3", &range], cwd)
+                    .or_else(|_| {
+                        run_cli("git", &["diff", "--unified=3", &format!("origin/{requested}...HEAD")], cwd)
+                    })
+                    .unwrap_or_default();
+                (requested, p, false)
+            }
+            _ => (
+                "working tree".to_owned(),
+                run_cli("git", &["diff", "--unified=3", "HEAD"], cwd)
+                    .or_else(|_| run_cli("git", &["diff", "--unified=3"], cwd))?,
+                true,
+            ),
+        };
+        let mut files = split_unified_patch(&patch);
+        let mut full_patch = patch;
+        if include_untracked {
+            if let Ok(raw) = run_cli("git", &["ls-files", "--others", "--exclude-standard"], cwd) {
+                for rel in raw.lines().filter(|l| !l.trim().is_empty()).take(50) {
+                    if !files.iter().any(|f| f.path == rel) {
+                        if let Some(f) = synthetic_untracked_patch(cwd, rel) {
+                            full_patch.push_str(&f.patch);
+                            files.push(f);
+                        }
+                    }
+                }
+            }
+        }
+        Ok(GitPatchDiff {
+            ref_label,
+            patch: full_patch,
+            files,
+        })
+    })
+    .await
+    .map_err(|err| err.to_string())?
+}
+
+#[tauri::command]
+pub async fn repo_git_stage(folder: String, paths: Vec<String>) -> Result<String, String> {
+    tokio::task::spawn_blocking(move || {
+        let cwd = validate_folder(&folder)?;
+        if paths.is_empty() {
+            return run_cli("git", &["add", "-A"], cwd);
+        }
+        let mut args: Vec<&str> = vec!["add", "--"];
+        for p in &paths {
+            args.push(p.as_str());
+        }
+        run_cli("git", &args, cwd)
+    })
+    .await
+    .map_err(|err| err.to_string())?
+}
+
+#[tauri::command]
+pub async fn repo_git_unstage(folder: String, paths: Vec<String>) -> Result<String, String> {
+    tokio::task::spawn_blocking(move || {
+        let cwd = validate_folder(&folder)?;
+        if paths.is_empty() {
+            return run_cli("git", &["reset", "HEAD"], cwd);
+        }
+        let mut args: Vec<&str> = vec!["reset", "HEAD", "--"];
+        for p in &paths {
+            args.push(p.as_str());
+        }
+        run_cli("git", &args, cwd)
+    })
+    .await
+    .map_err(|err| err.to_string())?
+}
+
+#[tauri::command]
+pub async fn repo_git_discard(
+    folder: String,
+    path: String,
+    untracked: bool,
+) -> Result<String, String> {
+    tokio::task::spawn_blocking(move || {
+        let cwd = validate_folder(&folder)?;
+        let clean = path.trim();
+        if clean.is_empty() || clean.starts_with('/') || clean.contains("..") {
+            return Err("Invalid file path.".into());
+        }
+        if untracked {
+            let target = cwd.join(clean);
+            if target.is_file() {
+                std::fs::remove_file(&target).map_err(|err| err.to_string())?;
+            }
+            return Ok(String::new());
+        }
+        run_cli("git", &["checkout", "--", clean], cwd)
+    })
+    .await
+    .map_err(|err| err.to_string())?
+}
+
+#[tauri::command]
+pub async fn repo_git_push(folder: String) -> Result<String, String> {
+    tokio::task::spawn_blocking(move || {
+        let cwd = validate_folder(&folder)?;
+        run_cli("git", &["push"], cwd)
+    })
+    .await
+    .map_err(|err| err.to_string())?
+}
+
+#[tauri::command]
+pub async fn repo_git_pull(folder: String) -> Result<String, String> {
+    tokio::task::spawn_blocking(move || {
+        let cwd = validate_folder(&folder)?;
+        run_cli("git", &["pull", "--ff-only"], cwd)
     })
     .await
     .map_err(|err| err.to_string())?

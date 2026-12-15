@@ -259,10 +259,10 @@ export function ProjectIssuesView({
   const visibleTabs = openTabs.filter((num) => issues.some((item) => item.number === num));
 
   return (
-    <section aria-label="Issues" className="flex min-h-0 min-w-0 flex-1 flex-col">
-      <SplitPanes direction="horizontal" className="min-h-0 flex-1">
-        <SplitPane defaultSize={36} minSize={24} maxSize={52}>
-          <div className="flex h-full min-h-0 flex-col">
+    <section aria-label="Issues" className="flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+      <SplitPanes direction="horizontal" className="min-h-0 flex-1 overflow-hidden">
+        <SplitPane defaultSize={36} minSize={24} maxSize={52} className="flex min-h-0 flex-col overflow-hidden">
+          <div className="flex h-full min-h-0 flex-col overflow-hidden">
             <div className="flex flex-col gap-2 border-b border-charcoal-border p-3">
               <SearchField
                 framed
@@ -423,9 +423,9 @@ export function ProjectIssuesView({
 
         <SplitHandle direction="horizontal" seam label="Resize issues list" />
 
-        <SplitPane>
+        <SplitPane className="flex min-h-0 flex-col overflow-hidden">
           {activeIssue ? (
-            <div className="flex h-full min-h-0 flex-col">
+            <div className="flex h-full min-h-0 flex-col overflow-hidden">
               {visibleTabs.length > 0 ? (
                 <div className="flex shrink-0 items-center gap-1 overflow-x-auto border-b border-charcoal-border px-3 py-1.5">
                   {visibleTabs.map((num) => {

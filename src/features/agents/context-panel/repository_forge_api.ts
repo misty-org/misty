@@ -22,6 +22,21 @@ export interface GitPatchDiff {
   files: GitDiffFile[];
 }
 
+export interface GitStatusEntry {
+  path: string;
+  status: string;
+}
+
+export interface GitRepoStatus {
+  branch: string;
+  upstream?: string | null;
+  ahead: number;
+  behind: number;
+  staged: GitStatusEntry[];
+  unstaged: GitStatusEntry[];
+  untracked: string[];
+}
+
 export interface ForgePrCheck {
   name: string;
   status: string;
@@ -49,6 +64,13 @@ export interface ForgePullRequest {
   reviewDecision?: string | null;
   checks?: ForgePrCheck[];
   reviewComments?: ForgePrReviewComment[];
+  body?: string;
+  createdAt?: string;
+  updatedAt?: string;
+  additions?: number;
+  deletions?: number;
+  changedFiles?: number;
+  labels?: string[];
 }
 
 export interface ForgeIssueComment {
@@ -78,7 +100,24 @@ export interface RepoRemoteInfo {
   defaultBranch: string;
 }
 
+export type WorkingDiffScope = "all" | "staged" | "unstaged" | "base";
+
 export const repositoryForgeAPI = {
+  status: (folder: string) => invoke<GitRepoStatus>("repo_git_status", { folder }),
+  workingDiff: (folder: string, scope: WorkingDiffScope, baseRef?: string) =>
+    invoke<GitPatchDiff>("repo_git_working_diff", {
+      folder,
+      scope,
+      baseRef: baseRef ?? null,
+    }),
+  stage: (folder: string, paths: string[] = []) =>
+    invoke<string>("repo_git_stage", { folder, paths }),
+  unstage: (folder: string, paths: string[] = []) =>
+    invoke<string>("repo_git_unstage", { folder, paths }),
+  discard: (folder: string, path: string, untracked: boolean) =>
+    invoke<string>("repo_git_discard", { folder, path, untracked }),
+  push: (folder: string) => invoke<string>("repo_git_push", { folder }),
+  pull: (folder: string) => invoke<string>("repo_git_pull", { folder }),
   diffBase: (folder: string, baseRef?: string) =>
     invoke<GitPatchDiff>("repo_git_diff_base", { folder, baseRef: baseRef ?? null }),
   commitDiff: (folder: string, sha: string) =>
@@ -94,7 +133,34 @@ export const repositoryForgeAPI = {
       parentFolder,
       directoryName: directoryName ?? null,
     }),
-  pullRequests: (folder: string) => invoke<ForgePullRequest[]>("repo_pr_list", { folder }),
+  pullRequests: (folder: string, state: "open" | "closed" | "merged" | "all" = "open") =>
+    invoke<ForgePullRequest[]>("repo_pr_list", { folder, state }),
+  pullRequestDiff: (folder: string, number: number) =>
+    invoke<GitPatchDiff>("repo_pr_diff", { folder, number }),
+  commentPullRequest: (folder: string, number: number, body: string) =>
+    invoke<string>("repo_pr_comment", { folder, number, body }),
+  reviewPullRequest: (
+    folder: string,
+    number: number,
+    event: "approve" | "request-changes" | "comment",
+    body: string,
+  ) => invoke<string>("repo_pr_review", { folder, number, event, body }),
+  checkoutPullRequest: (folder: string, number: number) =>
+    invoke<string>("repo_pr_checkout", { folder, number }),
+  createPullRequest: (
+    folder: string,
+    title: string,
+    body: string,
+    base?: string,
+    draft = false,
+  ) =>
+    invoke<string>("repo_pr_create", {
+      folder,
+      title,
+      body,
+      base: base ?? null,
+      draft,
+    }),
   mergePullRequest: (folder: string, number: number, autoMerge = false) =>
     invoke<string>("repo_pr_merge", { folder, number, autoMerge }),
   issues: (folder: string, state: "open" | "closed" | "all" = "open") =>

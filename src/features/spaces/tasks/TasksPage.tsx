@@ -249,7 +249,7 @@ export function TasksPage({ spaceId, space }: { spaceId: string; space: Space })
           data-scope={scopeKey(scope)}
           className={
             pageTask || wholePage || layout !== "list" || (project && repoSurface !== "tasks")
-              ? "relative flex min-h-0 min-w-0 flex-1 flex-col outline-none"
+              ? "relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden outline-none"
               : "relative min-h-0 min-w-0 flex-1 overflow-y-auto outline-none"
           }
         >

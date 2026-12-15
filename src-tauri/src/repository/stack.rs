@@ -106,7 +106,7 @@ fn topological_order(nodes: &[PrStackNode], base_branch: &str) -> Vec<PrStackNod
 
 #[tauri::command]
 pub async fn repo_pr_stack_graph(folder: String) -> Result<PrStackGraph, String> {
-    let prs: Vec<ForgePullRequest> = repo_pr_list(folder.clone()).await.unwrap_or_default();
+    let prs: Vec<ForgePullRequest> = repo_pr_list(folder.clone(), None).await.unwrap_or_default();
 
     tokio::task::spawn_blocking(move || {
         let cwd = validate_folder(&folder)?;

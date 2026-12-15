@@ -102,7 +102,7 @@ pub async fn repo_pr_watch_add(
     let mut initial_comments = Vec::new();
     let mut initial_decision = None;
 
-    if let Ok(prs) = repo_pr_list(folder.clone()).await {
+    if let Ok(prs) = repo_pr_list(folder.clone(), None).await {
         if let Some(pr) = prs.into_iter().find(|item| item.number == pr_number) {
             initial_failed = pr
                 .checks
@@ -157,7 +157,7 @@ pub async fn repo_pr_watch_poll(
 
     let mut prs_by_folder = std::collections::HashMap::new();
     for f in target_folders {
-        if let Ok(prs) = repo_pr_list(f.clone()).await {
+        if let Ok(prs) = repo_pr_list(f.clone(), None).await {
             prs_by_folder.insert(f, prs);
         }
     }
