@@ -1,10 +1,8 @@
 import {
   ArrowUp,
   ArrowUpDown,
-  CheckCircle2,
   ChevronDown,
   ChevronRight,
-  CircleDot,
   ExternalLink,
   Filter,
   Link2,
@@ -17,8 +15,6 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  Avatar,
-  AvatarFallback,
   Button,
   Dialog,
   DialogBody,
@@ -32,6 +28,7 @@ import {
   EmptyState,
   ErrorState,
   Field,
+  ForgeMark,
   IconButton,
   Input,
   MenuRadioGroup,
@@ -48,40 +45,25 @@ import {
   notify,
 } from "@misty/ui";
 import { openExternalLink } from "@/shared/platform/open_external_link";
-import { personInitials } from "@/shared/lib/person_initials";
 import {
   repositoryForgeAPI,
   type ForgeIssue,
 } from "@/features/agents/project_repository";
+import {
+  ForgeLabelBadge,
+  ForgeMarkdown,
+  ForgeUserAvatar,
+  IssueStateIcon,
+  forgeKindFromUrl,
+  forgeLabelName,
+  relativeTime,
+} from "./forge_visuals";
 
 type IssueStateFilter = "open" | "closed" | "all";
 type IssueSort = "newest" | "updated" | "oldest";
 
-function relativeTime(iso?: string): string {
-  if (!iso) return "";
-  const parsed = Date.parse(iso);
-  if (Number.isNaN(parsed)) return "";
-  const sec = Math.max(0, Math.round((Date.now() - parsed) / 1000));
-  if (sec < 60) return "just now";
-  const mins = Math.round(sec / 60);
-  if (mins < 60) return `${mins}m ago`;
-  const hours = Math.round(mins / 60);
-  if (hours < 24) return `${hours}h ago`;
-  const days = Math.round(hours / 24);
-  if (days < 30) return `${days}d ago`;
-  return new Date(parsed).toLocaleDateString();
-}
-
 function isClosed(state: string): boolean {
   return state.toLowerCase() === "closed";
-}
-
-function IssueStateIcon({ state }: { state: string }) {
-  return isClosed(state) ? (
-    <CheckCircle2 className="size-4 shrink-0 text-cream-muted" aria-hidden="true" />
-  ) : (
-    <CircleDot className="size-4 shrink-0 text-tone-added" aria-hidden="true" />
-  );
 }
 
 export function ProjectIssuesView({
@@ -95,6 +77,7 @@ export function ProjectIssuesView({
   webUrl: string | null;
   onCreateTask(issue: ForgeIssue): Promise<void>;
 }) {
+  const forge = forgeKindFromUrl(webUrl);
   const [stateFilter, setStateFilter] = useState<IssueStateFilter>("open");
   const [sort, setSort] = useState<IssueSort>("newest");
   const [labelFilter, setLabelFilter] = useState<string>("all");
@@ -141,11 +124,15 @@ export function ProjectIssuesView({
   }, [load]);
 
   const allLabels = useMemo(() => {
-    const set = new Set<string>();
+    const map = new Map<string, string | undefined>();
     for (const issue of issues) {
-      for (const label of issue.labels) set.add(label);
+      for (const label of issue.labels) {
+        if (!map.has(label) || !map.get(label)) {
+          map.set(label, issue.labelColors?.[label]);
+        }
+      }
     }
-    return [...set].sort((a, b) => a.localeCompare(b));
+    return [...map.entries()].sort((a, b) => a[0].localeCompare(b[0]));
   }, [issues]);
 
   const filtered = useMemo(() => {
@@ -263,7 +250,7 @@ export function ProjectIssuesView({
       <SplitPanes direction="horizontal" className="min-h-0 flex-1 overflow-hidden">
         <SplitPane defaultSize={36} minSize={24} maxSize={52} className="flex min-h-0 flex-col overflow-hidden">
           <div className="flex h-full min-h-0 flex-col overflow-hidden">
-            <div className="flex flex-col gap-2 border-b border-charcoal-border p-3">
+            <div className="flex shrink-0 flex-col gap-2 border-b border-charcoal-border p-3">
               <SearchField
                 framed
                 containerClassName="w-full"
@@ -273,11 +260,11 @@ export function ProjectIssuesView({
                 placeholder="Search issues"
                 aria-label="Search issues"
               />
-              <div className="flex items-center justify-between gap-1">
-                <div className="flex items-center gap-1">
+              <div className="flex items-center justify-between gap-1.5">
+                <div className="flex items-center gap-1.5">
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
-                      <Button variant="quiet" icon={ArrowUpDown}>
+                      <Button variant="secondary" icon={ArrowUpDown}>
                         Sort
                       </Button>
                     </DropdownMenuTrigger>
@@ -295,7 +282,7 @@ export function ProjectIssuesView({
 
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
-                      <Button variant="quiet" icon={Filter}>
+                      <Button variant="secondary" icon={Filter} iconEnd={ChevronDown}>
                         {stateFilter === "open"
                           ? "Open"
                           : stateFilter === "closed"
@@ -320,7 +307,7 @@ export function ProjectIssuesView({
                       <DropdownMenuTrigger asChild>
                         <IconButton
                           label={labelFilter === "all" ? "Filter by label" : `Label: ${labelFilter}`}
-                          variant={labelFilter === "all" ? "quiet" : "secondary"}
+                          variant={labelFilter === "all" ? "secondary" : "primary"}
                         >
                           <Tag />
                         </IconButton>
@@ -328,7 +315,7 @@ export function ProjectIssuesView({
                       <DropdownMenuContent align="start">
                         <MenuRadioGroup value={labelFilter} onValueChange={setLabelFilter}>
                           <MenuRadioItem value="all" label="All labels" />
-                          {allLabels.map((label) => (
+                          {allLabels.map(([label]) => (
                             <MenuRadioItem key={label} value={label} label={label} />
                           ))}
                         </MenuRadioGroup>
@@ -337,21 +324,24 @@ export function ProjectIssuesView({
                   ) : null}
                 </div>
 
-                <div className="flex items-center gap-0.5">
-                  <IconButton label="New issue" onClick={() => setCreatingIssue(true)}>
+                <div className="flex items-center gap-1">
+                  <IconButton variant="secondary" label="New issue" onClick={() => setCreatingIssue(true)}>
                     <Plus />
                   </IconButton>
-                  <IconButton label="Refresh issues" onClick={() => void load()}>
+                  <IconButton variant="secondary" label="Refresh issues" onClick={() => void load()}>
                     <RefreshCw />
                   </IconButton>
                 </div>
               </div>
             </div>
 
-            <div className="flex items-center justify-between gap-2 px-3.5 py-2 text-meta text-cream-muted">
-              <OverflowFadeText className="min-w-0 flex-1">
-                {repoLabel ? `GitHub · ${repoLabel}` : "GitHub"}
-              </OverflowFadeText>
+            <div className="flex shrink-0 items-center justify-between gap-2 px-3.5 py-2 text-meta text-cream-muted">
+              <div className="flex min-w-0 flex-1 items-center gap-2">
+                <ForgeMark kind={forge} className="text-cream" />
+                <OverflowFadeText className="min-w-0 flex-1">
+                  {repoLabel ? `${forgeLabelName(forge)} · ${repoLabel}` : forgeLabelName(forge)}
+                </OverflowFadeText>
+              </div>
               <Text size="caption" tone="muted" className="shrink-0">
                 {filtered.length === 1 ? "1 issue" : `${filtered.length} issues`}
               </Text>
@@ -386,11 +376,11 @@ export function ProjectIssuesView({
                         wash="row"
                         selected={selected}
                         onClick={() => selectIssue(issue.number)}
-                        className="flex flex-col gap-1 rounded-lg px-2.5 py-2 text-left"
+                        className="flex flex-col gap-1.5 rounded-lg px-2.5 py-2 text-left"
                       >
                         <div className="flex items-center gap-2">
                           <IssueStateIcon state={issue.state} />
-                          <Text size="meta" tone="muted" className="shrink-0">
+                          <Text size="meta" tone="muted" className="shrink-0 tabular-nums">
                             {`#${issue.number}`}
                           </Text>
                           <OverflowFadeText className="min-w-0 flex-1 text-control font-medium text-cream-bright">
@@ -398,16 +388,27 @@ export function ProjectIssuesView({
                           </OverflowFadeText>
                         </div>
                         <div className="flex items-center justify-between gap-2 pl-6">
-                          <div className="flex min-w-0 items-center gap-1.5">
-                            <Avatar size="xs">
-                              <AvatarFallback>{personInitials(issue.author || "?")}</AvatarFallback>
-                            </Avatar>
-                            <OverflowFadeText className="min-w-0 text-meta text-cream-muted">
+                          <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-hidden">
+                            <ForgeUserAvatar login={issue.author} forge={forge} size="glyph" />
+                            <OverflowFadeText className="min-w-0 shrink text-meta text-cream-muted">
                               {issue.author || "unknown"}
                             </OverflowFadeText>
+                            {issue.labels.slice(0, 2).map((label) => (
+                              <ForgeLabelBadge
+                                key={label}
+                                name={label}
+                                color={issue.labelColors?.[label]}
+                                className="shrink-0"
+                              />
+                            ))}
+                            {issue.labels.length > 2 ? (
+                              <Text size="caption" tone="muted" className="shrink-0">
+                                {`+${issue.labels.length - 2}`}
+                              </Text>
+                            ) : null}
                           </div>
                           {stamp ? (
-                            <Text size="caption" tone="muted" className="shrink-0">
+                            <Text size="caption" tone="muted" className="shrink-0 tabular-nums">
                               {stamp}
                             </Text>
                           ) : null}
@@ -435,14 +436,16 @@ export function ProjectIssuesView({
                     return (
                       <div
                         key={num}
-                        className={`group flex items-center gap-1.5 rounded-lg px-2 py-1 ${
-                          current ? "bg-control-hover text-cream-bright" : "text-cream-muted hover:bg-row-hover"
+                        className={`group flex items-center gap-1.5 rounded-lg border px-2 py-1 ${
+                          current
+                            ? "border-charcoal-border-strong bg-control-hover text-cream-bright"
+                            : "border-transparent text-cream-muted hover:bg-row-hover"
                         }`}
                       >
                         <button
                           type="button"
                           onClick={() => selectIssue(num)}
-                          className="flex items-center gap-1.5 text-meta font-medium"
+                          className="flex items-center gap-1.5 text-meta font-medium tabular-nums"
                         >
                           <IssueStateIcon state={tabIssue.state} />
                           <span>{`#${num}`}</span>
@@ -468,12 +471,19 @@ export function ProjectIssuesView({
                   <button
                     type="button"
                     onClick={() => activeIssue.url && void openExternalLink(activeIssue.url)}
-                    className="inline-flex min-w-0 items-center gap-1.5 text-meta text-cream-muted hover:text-cream-bright"
+                    className="inline-flex min-w-0 items-center gap-1.5 text-meta hover:underline"
                   >
-                    <OverflowFadeText>
-                      {repoLabel ? `${repoLabel} #${activeIssue.number}` : `#${activeIssue.number}`}
-                    </OverflowFadeText>
-                    {activeIssue.url ? <ExternalLink className="size-3.5 shrink-0" /> : null}
+                    {repoLabel ? (
+                      <OverflowFadeText className="text-cream-muted">{repoLabel}</OverflowFadeText>
+                    ) : null}
+                    <span
+                      className={`inline-flex shrink-0 items-center gap-1 font-medium tabular-nums ${
+                        isClosed(activeIssue.state) ? "text-tone-violet" : "text-tone-green"
+                      }`}
+                    >
+                      <span>{`#${activeIssue.number}`}</span>
+                      {activeIssue.url ? <ExternalLink className="size-3.5 shrink-0" /> : null}
+                    </span>
                   </button>
 
                   <div className="flex shrink-0 items-center gap-1">
@@ -482,7 +492,7 @@ export function ProjectIssuesView({
                         <Button
                           variant="secondary"
                           disabled={updatingState}
-                          icon={isClosed(activeIssue.state) ? CheckCircle2 : CircleDot}
+                          icon={<IssueStateIcon state={activeIssue.state} />}
                           iconEnd={ChevronDown}
                         >
                           {isClosed(activeIssue.state) ? "Closed" : "Open"}
@@ -531,12 +541,8 @@ export function ProjectIssuesView({
                     {activeIssue.title}
                   </Text>
                   <div className="flex items-center gap-2 text-meta text-cream-muted">
-                    <Avatar size="xs">
-                      <AvatarFallback>
-                        {personInitials(activeIssue.author || "?")}
-                      </AvatarFallback>
-                    </Avatar>
-                    <Text size="meta" weight="medium" tone="default">
+                    <ForgeUserAvatar login={activeIssue.author} forge={forge} size="xs" />
+                    <Text size="meta" weight="medium" tone="bright">
                       {activeIssue.author || "unknown"}
                     </Text>
                     {activeIssue.createdAt ? (
@@ -555,12 +561,11 @@ export function ProjectIssuesView({
                   <div className="flex flex-wrap items-center gap-1.5">
                     {activeIssue.labels.length > 0 ? (
                       activeIssue.labels.map((label) => (
-                        <span
+                        <ForgeLabelBadge
                           key={label}
-                          className="rounded-md bg-control-hover px-2 py-0.5 text-caption font-medium text-cream"
-                        >
-                          {label}
-                        </span>
+                          name={label}
+                          color={activeIssue.labelColors?.[label]}
+                        />
                       ))
                     ) : (
                       <Text size="meta" tone="muted">
@@ -577,9 +582,7 @@ export function ProjectIssuesView({
                     {(activeIssue.assignees?.length ?? 0) > 0 ? (
                       activeIssue.assignees!.map((assignee) => (
                         <span key={assignee} className="inline-flex items-center gap-1.5 text-cream">
-                          <Avatar size="xs">
-                            <AvatarFallback>{personInitials(assignee)}</AvatarFallback>
-                          </Avatar>
+                          <ForgeUserAvatar login={assignee} forge={forge} size="glyph" />
                           <span>{assignee}</span>
                         </span>
                       ))
@@ -605,15 +608,13 @@ export function ProjectIssuesView({
                     )}
                   </button>
                   {descOpen ? (
-                    <div className="whitespace-pre-wrap text-body leading-relaxed text-cream">
-                      {activeIssue.body?.trim() ? (
-                        activeIssue.body
-                      ) : (
-                        <Text size="meta" tone="muted">
-                          No description provided.
-                        </Text>
-                      )}
-                    </div>
+                    activeIssue.body?.trim() ? (
+                      <ForgeMarkdown text={activeIssue.body} />
+                    ) : (
+                      <Text size="meta" tone="muted">
+                        No description provided.
+                      </Text>
+                    )
                   ) : null}
                 </div>
 
@@ -640,14 +641,10 @@ export function ProjectIssuesView({
                         {activeIssue.comments!.map((comment) => (
                           <div
                             key={comment.id}
-                            className="flex flex-col gap-1.5 rounded-xl bg-row-hover p-3"
+                            className="flex flex-col gap-2 rounded-xl border border-charcoal-border bg-row-hover p-3"
                           >
                             <div className="flex items-center gap-2 text-meta">
-                              <Avatar size="xs">
-                                <AvatarFallback>
-                                  {personInitials(comment.author)}
-                                </AvatarFallback>
-                              </Avatar>
+                              <ForgeUserAvatar login={comment.author} forge={forge} size="xs" />
                               <Text size="meta" weight="medium" tone="bright">
                                 {comment.author}
                               </Text>
@@ -657,8 +654,8 @@ export function ProjectIssuesView({
                                 </Text>
                               ) : null}
                             </div>
-                            <div className="whitespace-pre-wrap pl-6 text-control text-cream">
-                              {comment.body}
+                            <div className="pl-7">
+                              <ForgeMarkdown text={comment.body} />
                             </div>
                           </div>
                         ))}
@@ -673,7 +670,7 @@ export function ProjectIssuesView({
               </div>
 
               <div className="shrink-0 p-4 pt-2">
-                <div className="flex flex-col gap-2 rounded-xl border border-charcoal-border bg-charcoal-card p-2.5">
+                <div className="flex flex-col gap-2 rounded-xl border border-charcoal-border-strong bg-charcoal-card p-2.5">
                   <Textarea
                     rows={2}
                     aria-label="Leave a comment"

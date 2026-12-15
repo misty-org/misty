@@ -71,6 +71,7 @@ export interface ForgePullRequest {
   deletions?: number;
   changedFiles?: number;
   labels?: string[];
+  labelColors?: Record<string, string>;
 }
 
 export interface ForgeIssueComment {
@@ -87,6 +88,7 @@ export interface ForgeIssue {
   author: string;
   url: string;
   labels: string[];
+  labelColors?: Record<string, string>;
   body?: string;
   createdAt?: string;
   updatedAt?: string;

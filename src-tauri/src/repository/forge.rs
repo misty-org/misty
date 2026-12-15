@@ -1,3 +1,4 @@
+use std::collections::HashMap;
 use std::path::Path;
 use std::process::Command;
 
@@ -90,6 +91,8 @@ pub struct ForgePullRequest {
     pub deletions: u32,
     pub changed_files: u32,
     pub labels: Vec<String>,
+    #[serde(default)]
+    pub label_colors: HashMap<String, String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -110,6 +113,8 @@ pub struct ForgeIssue {
     pub author: String,
     pub url: String,
     pub labels: Vec<String>,
+    #[serde(default)]
+    pub label_colors: HashMap<String, String>,
     pub body: String,
     pub created_at: String,
     pub updated_at: String,
@@ -329,6 +334,7 @@ async fn fetch_bitbucket_prs_rest(remote_url: &str) -> Result<Vec<ForgePullReque
             deletions: 0,
             changed_files: 0,
             labels: Vec::new(),
+            label_colors: HashMap::new(),
         });
     }
     Ok(prs)
@@ -375,6 +381,7 @@ async fn fetch_bitbucket_issues_rest(remote_url: &str) -> Result<Vec<ForgeIssue>
                 .unwrap_or("")
                 .to_owned(),
             labels,
+            label_colors: HashMap::new(),
             body: item["content"]["raw"].as_str().unwrap_or("").to_owned(),
             created_at: item["created_on"].as_str().unwrap_or("").to_owned(),
             updated_at: item["updated_on"].as_str().unwrap_or("").to_owned(),
@@ -703,6 +710,22 @@ fn parse_gitlab_checks(item: &serde_json::Value) -> Vec<ForgePrCheck> {
     checks
 }
 
+fn parse_labels_and_colors(item: &serde_json::Value) -> (Vec<String>, HashMap<String, String>) {
+    let mut labels = Vec::new();
+    let mut colors = HashMap::new();
+    if let Some(arr) = item["labels"].as_array() {
+        for l in arr {
+            if let Some(name) = l["name"].as_str().or_else(|| l.as_str()) {
+                labels.push(name.to_owned());
+                if let Some(color) = l["color"].as_str().filter(|c| !c.trim().is_empty()) {
+                    colors.insert(name.to_owned(), color.trim().to_owned());
+                }
+            }
+        }
+    }
+    (labels, colors)
+}
+
 #[tauri::command]
 pub async fn repo_pr_list(
     folder: String,
@@ -765,6 +788,7 @@ pub async fn repo_pr_list(
                         deletions: 0,
                         changed_files: 0,
                         labels: Vec::new(),
+                        label_colors: HashMap::new(),
                     })
                     .collect());
             }
@@ -881,14 +905,7 @@ pub async fn repo_pr_list(
             let additions = item["additions"].as_u64().unwrap_or(0) as u32;
             let deletions = item["deletions"].as_u64().unwrap_or(0) as u32;
             let changed_files = item["changedFiles"].as_u64().unwrap_or(0) as u32;
-            let labels = item["labels"]
-                .as_array()
-                .map(|arr| {
-                    arr.iter()
-                        .filter_map(|l| l["name"].as_str().or_else(|| l.as_str()).map(str::to_owned))
-                        .collect()
-                })
-                .unwrap_or_default();
+            let (labels, label_colors) = parse_labels_and_colors(&item);
             prs.push(ForgePullRequest {
                 number,
                 title,
@@ -908,6 +925,7 @@ pub async fn repo_pr_list(
                 deletions,
                 changed_files,
                 labels,
+                label_colors,
             });
         }
         Ok(prs)
@@ -1367,14 +1385,7 @@ pub async fn repo_issue_list(
                 .or_else(|| item["web_url"].as_str())
                 .unwrap_or("")
                 .to_owned();
-            let labels = item["labels"]
-                .as_array()
-                .map(|arr| {
-                    arr.iter()
-                        .filter_map(|l| l["name"].as_str().or_else(|| l.as_str()).map(str::to_owned))
-                        .collect()
-                })
-                .unwrap_or_default();
+            let (labels, label_colors) = parse_labels_and_colors(&item);
             let body = item["body"]
                 .as_str()
                 .or_else(|| item["description"].as_str())
@@ -1436,6 +1447,7 @@ pub async fn repo_issue_list(
                 author,
                 url,
                 labels,
+                label_colors,
                 body,
                 created_at,
                 updated_at,

@@ -1,11 +1,12 @@
 import {
+  Badge,
   Button,
   PriorityMark,
   PropertyList,
   SearchablePicker,
-  TagDots,
   TaskDue,
   TaskStatusMark,
+  tagToneItem,
   taskPriorities,
   taskPriorityName,
   taskStatuses,
@@ -52,7 +53,6 @@ function PropertyButton({
   return (
     <Button
       variant={chip ? "secondary" : "quiet"}
-      size="sm"
       justify="start"
       icon={icon}
       aria-label={label}
@@ -236,14 +236,23 @@ function propertyItems(
             <PropertyButton
               label="Labels"
               field="labels"
-              icon={
+              value={
                 taskLabels.length ? (
-                  <TagDots
-                    tags={taskLabels.map((label) => ({ name: label.name, color: label.tone }))}
-                  />
-                ) : undefined
+                  <span className="flex flex-wrap items-center gap-1">
+                    {taskLabels.map((label) => (
+                      <Badge
+                        key={label.id}
+                        tone={tagToneItem(label.tone)}
+                        variant={tagToneItem(label.tone) ? "default" : "secondary"}
+                      >
+                        {label.name}
+                      </Badge>
+                    ))}
+                  </span>
+                ) : (
+                  "Add labels"
+                )
               }
-              value={taskLabels.map((label) => label.name).join(", ") || "Add labels"}
             />
           }
         />

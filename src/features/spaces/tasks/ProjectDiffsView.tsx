@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
+  Badge,
   Button,
   DiffFileHeader,
   DiffView,
@@ -35,9 +36,11 @@ import {
   SplitPanes,
   Text,
   Textarea,
+  ToolPath,
   notify,
   useConfirmDelete,
 } from "@misty/ui";
+import { FileNameIcon } from "@/features/files/picker/FileNameIcon";
 import { openExternalLink } from "@/shared/platform/open_external_link";
 import {
   repositoryForgeAPI,
@@ -45,6 +48,7 @@ import {
   type GitRepoStatus,
   type WorkingDiffScope,
 } from "@/features/agents/project_repository";
+import { GitFileStatusBadge } from "./forge_visuals";
 
 const scopeLabels: Record<WorkingDiffScope, string> = {
   all: "Working tree",
@@ -52,6 +56,11 @@ const scopeLabels: Record<WorkingDiffScope, string> = {
   unstaged: "Unstaged",
   base: "Against base",
 };
+
+function fileNameFromPath(path: string): string {
+  const cut = Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\"));
+  return cut >= 0 ? path.slice(cut + 1) : path;
+}
 
 export function ProjectDiffsView({
   checkout,
@@ -179,14 +188,19 @@ export function ProjectDiffsView({
             <div className="flex shrink-0 flex-col gap-2 border-b border-charcoal-border p-3">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex min-w-0 items-center gap-1.5">
-                  <GitBranch className="size-4 shrink-0 text-cream-muted" aria-hidden="true" />
+                  <GitBranch className="size-4 shrink-0 text-tone-violet" aria-hidden="true" />
                   <OverflowFadeText className="text-control font-medium text-cream-bright">
                     {status?.branch || defaultBranch || "HEAD"}
                   </OverflowFadeText>
-                  {status && (status.ahead > 0 || status.behind > 0) ? (
-                    <Text size="caption" tone="muted" className="shrink-0">
-                      {`${status.ahead ? `↑${status.ahead}` : ""}${status.ahead && status.behind ? " " : ""}${status.behind ? `↓${status.behind}` : ""}`}
-                    </Text>
+                  {status?.ahead ? (
+                    <Badge tone="green" className="shrink-0 font-mono tabular-nums">
+                      {`↑${status.ahead}`}
+                    </Badge>
+                  ) : null}
+                  {status?.behind ? (
+                    <Badge tone="amber" className="shrink-0 font-mono tabular-nums">
+                      {`↓${status.behind}`}
+                    </Badge>
                   ) : null}
                 </div>
                 <div className="flex shrink-0 items-center gap-0.5">
@@ -227,7 +241,7 @@ export function ProjectDiffsView({
                 />
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
-                    <Button variant="quiet" icon={Filter}>
+                    <Button variant="secondary" icon={Filter}>
                       {scopeLabels[scope]}
                     </Button>
                   </DropdownMenuTrigger>
@@ -282,12 +296,15 @@ export function ProjectDiffsView({
                         onClick={() => setSelectedFile(file.path)}
                         className="flex items-center justify-between gap-2 rounded-lg px-2.5 py-1.5"
                       >
-                        <OverflowFadeText className="min-w-0 flex-1 text-control">
-                          {file.path}
-                        </OverflowFadeText>
-                        <span className="flex shrink-0 items-center gap-1 text-caption">
-                          {file.added ? <span className="text-tone-added">+{file.added}</span> : null}
-                          {file.removed ? <span className="text-danger">-{file.removed}</span> : null}
+                        <div className="flex min-w-0 flex-1 items-center gap-2">
+                          <FileNameIcon name={fileNameFromPath(file.path)} className="size-4" />
+                          <OverflowFadeText className="min-w-0 flex-1 text-control">
+                            <ToolPath path={file.path} />
+                          </OverflowFadeText>
+                        </div>
+                        <span className="flex shrink-0 items-center gap-1 font-mono text-caption tabular-nums">
+                          {file.added ? <span className="text-tone-green">+{file.added}</span> : null}
+                          {file.removed ? <span className="text-tone-red">-{file.removed}</span> : null}
                         </span>
                       </Pressable>
                     ))}
@@ -315,7 +332,7 @@ export function ProjectDiffsView({
                   {staged.length > 0 ? (
                     <div className="flex flex-col gap-0.5">
                       <div className="flex items-center justify-between px-2 py-1">
-                        <Text size="meta" weight="medium" tone="muted">
+                        <Text size="meta" weight="medium" tone="added">
                           {`Staged (${staged.length})`}
                         </Text>
                         <IconButton
@@ -339,16 +356,20 @@ export function ProjectDiffsView({
                               onClick={() => setSelectedFile(entry.path)}
                               className="flex min-w-0 flex-1 items-center justify-between gap-2 rounded-lg px-2.5 py-1.5"
                             >
-                              <OverflowFadeText className="min-w-0 flex-1 text-control">
-                                {entry.path}
-                              </OverflowFadeText>
-                              <span className="flex shrink-0 items-center gap-1 text-caption">
+                              <div className="flex min-w-0 flex-1 items-center gap-2">
+                                <FileNameIcon name={fileNameFromPath(entry.path)} className="size-4" />
+                                <OverflowFadeText className="min-w-0 flex-1 text-control">
+                                  <ToolPath path={entry.path} />
+                                </OverflowFadeText>
+                              </div>
+                              <span className="flex shrink-0 items-center gap-1.5 font-mono text-caption tabular-nums">
                                 {stats?.added ? (
-                                  <span className="text-tone-added">+{stats.added}</span>
+                                  <span className="text-tone-green">+{stats.added}</span>
                                 ) : null}
                                 {stats?.removed ? (
-                                  <span className="text-danger">-{stats.removed}</span>
+                                  <span className="text-tone-red">-{stats.removed}</span>
                                 ) : null}
+                                <GitFileStatusBadge status={entry.status} />
                               </span>
                             </Pressable>
                             <RowTools reveal="hover">
@@ -374,7 +395,7 @@ export function ProjectDiffsView({
                   {unstaged.length > 0 ? (
                     <div className="flex flex-col gap-0.5">
                       <div className="flex items-center justify-between px-2 py-1">
-                        <Text size="meta" weight="medium" tone="muted">
+                        <Text size="meta" weight="medium" tone="changed">
                           {`Changes (${unstaged.length})`}
                         </Text>
                         <IconButton
@@ -398,16 +419,20 @@ export function ProjectDiffsView({
                               onClick={() => setSelectedFile(entry.path)}
                               className="flex min-w-0 flex-1 items-center justify-between gap-2 rounded-lg px-2.5 py-1.5"
                             >
-                              <OverflowFadeText className="min-w-0 flex-1 text-control">
-                                {entry.path}
-                              </OverflowFadeText>
-                              <span className="flex shrink-0 items-center gap-1 text-caption">
+                              <div className="flex min-w-0 flex-1 items-center gap-2">
+                                <FileNameIcon name={fileNameFromPath(entry.path)} className="size-4" />
+                                <OverflowFadeText className="min-w-0 flex-1 text-control">
+                                  <ToolPath path={entry.path} />
+                                </OverflowFadeText>
+                              </div>
+                              <span className="flex shrink-0 items-center gap-1.5 font-mono text-caption tabular-nums">
                                 {stats?.added ? (
-                                  <span className="text-tone-added">+{stats.added}</span>
+                                  <span className="text-tone-green">+{stats.added}</span>
                                 ) : null}
                                 {stats?.removed ? (
-                                  <span className="text-danger">-{stats.removed}</span>
+                                  <span className="text-tone-red">-{stats.removed}</span>
                                 ) : null}
+                                <GitFileStatusBadge status={entry.status} />
                               </span>
                             </Pressable>
                             <RowTools reveal="hover">
@@ -452,12 +477,13 @@ export function ProjectDiffsView({
                             onClick={() => setSelectedFile(path)}
                             className="flex min-w-0 flex-1 items-center justify-between gap-2 rounded-lg px-2.5 py-1.5"
                           >
-                            <OverflowFadeText className="min-w-0 flex-1 text-control">
-                              {path}
-                            </OverflowFadeText>
-                            <Text size="caption" className="shrink-0 text-tone-added">
-                              New
-                            </Text>
+                            <div className="flex min-w-0 flex-1 items-center gap-2">
+                              <FileNameIcon name={fileNameFromPath(path)} className="size-4" />
+                              <OverflowFadeText className="min-w-0 flex-1 text-control">
+                                <ToolPath path={path} />
+                              </OverflowFadeText>
+                            </div>
+                            <GitFileStatusBadge status="U" />
                           </Pressable>
                           <RowTools reveal="hover">
                             <IconButton
@@ -539,10 +565,10 @@ export function ProjectDiffsView({
                       ? "1 file changed"
                       : `${shownFiles.length} files changed`}
                   </Text>
-                  <Text size="meta" className="text-tone-added">
+                  <Text size="meta" className="font-mono text-tone-green tabular-nums">
                     +{totalAdded}
                   </Text>
-                  <Text size="meta" tone="danger">
+                  <Text size="meta" className="font-mono text-tone-red tabular-nums">
                     -{totalRemoved}
                   </Text>
                 </div>
@@ -596,6 +622,9 @@ export function ProjectDiffsView({
                       <DiffFileHeader
                         path={file.path}
                         previousPath={file.previousPath ?? undefined}
+                        leading={
+                          <FileNameIcon name={fileNameFromPath(file.path)} className="size-4" />
+                        }
                         added={file.added}
                         removed={file.removed}
                         open={open}

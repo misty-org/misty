@@ -14,7 +14,6 @@ import {
   GitMerge,
   GitPullRequest,
   Link2,
-  MessageSquare,
   Plus,
   RefreshCw,
   Tag,
@@ -23,8 +22,7 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  Avatar,
-  AvatarFallback,
+  Badge,
   Button,
   Dialog,
   DialogBody,
@@ -40,6 +38,7 @@ import {
   EmptyState,
   ErrorState,
   Field,
+  ForgeMark,
   FramedBar,
   IconButton,
   Input,
@@ -58,54 +57,56 @@ import {
   Text,
   Textarea,
   notify,
+  type ItemTone,
 } from "@misty/ui";
+import { FileNameIcon } from "@/features/files/picker/FileNameIcon";
 import { openExternalLink } from "@/shared/platform/open_external_link";
-import { personInitials } from "@/shared/lib/person_initials";
 import {
   repositoryForgeAPI,
   type ForgePullRequest,
   type GitPatchDiff,
 } from "@/features/agents/project_repository";
+import {
+  ForgeLabelBadge,
+  ForgeMarkdown,
+  ForgeUserAvatar,
+  PrStateIcon,
+  forgeKindFromUrl,
+  forgeLabelName,
+  relativeTime,
+} from "./forge_visuals";
 
 type PrStateFilter = "open" | "merged" | "closed" | "all";
 type PrSort = "newest" | "updated" | "oldest";
 type PrDetailTab = "overview" | "files";
 
-function relativeTime(iso?: string | null): string {
-  if (!iso) return "";
-  const parsed = Date.parse(iso);
-  if (Number.isNaN(parsed)) return "";
-  const sec = Math.max(0, Math.round((Date.now() - parsed) / 1000));
-  if (sec < 60) return "just now";
-  const mins = Math.round(sec / 60);
-  if (mins < 60) return `${mins}m ago`;
-  const hours = Math.round(mins / 60);
-  if (hours < 24) return `${hours}h ago`;
-  const days = Math.round(hours / 24);
-  if (days < 30) return `${days}d ago`;
-  return new Date(parsed).toLocaleDateString();
+function fileNameFromPath(path: string): string {
+  const cut = Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\"));
+  return cut >= 0 ? path.slice(cut + 1) : path;
 }
 
-function reviewLabel(decision?: string | null): string | null {
+function reviewBadge(decision?: string | null): { label: string; tone: ItemTone } | null {
   if (!decision) return null;
-  if (decision === "APPROVED") return "Approved";
-  if (decision === "CHANGES_REQUESTED") return "Changes requested";
-  if (decision === "REVIEW_REQUIRED") return "Review required";
-  return decision.replace(/_/g, " ");
+  if (decision === "APPROVED") return { label: "Approved", tone: "green" };
+  if (decision === "CHANGES_REQUESTED") return { label: "Changes requested", tone: "red" };
+  if (decision === "REVIEW_REQUIRED") return { label: "Review required", tone: "amber" };
+  return { label: decision.replace(/_/g, " "), tone: "blue" };
 }
 
-function PrStateIcon({ pr }: { pr: ForgePullRequest }) {
+function prStateTone(pr: ForgePullRequest): ItemTone | undefined {
   const state = pr.state.toLowerCase();
-  if (state === "merged") {
-    return <GitMerge className="size-4 shrink-0 text-cream-muted" aria-hidden="true" />;
-  }
-  if (state === "closed") {
-    return <XCircle className="size-4 shrink-0 text-danger" aria-hidden="true" />;
-  }
-  if (pr.isDraft) {
-    return <GitPullRequest className="size-4 shrink-0 text-cream-muted" aria-hidden="true" />;
-  }
-  return <GitPullRequest className="size-4 shrink-0 text-tone-added" aria-hidden="true" />;
+  if (state === "merged") return "violet";
+  if (state === "closed") return "red";
+  if (pr.isDraft) return undefined;
+  return "green";
+}
+
+function prAccentTextClass(pr: ForgePullRequest): string {
+  const state = pr.state.toLowerCase();
+  if (state === "merged") return "text-tone-violet";
+  if (state === "closed") return "text-tone-red";
+  if (pr.isDraft) return "text-cream-muted";
+  return "text-tone-green";
 }
 
 export function ProjectPullRequestsView({
@@ -119,6 +120,7 @@ export function ProjectPullRequestsView({
   defaultBranch: string;
   webUrl: string | null;
 }) {
+  const forge = forgeKindFromUrl(webUrl);
   const [stateFilter, setStateFilter] = useState<PrStateFilter>("open");
   const [sort, setSort] = useState<PrSort>("newest");
   const [query, setQuery] = useState("");
@@ -351,6 +353,7 @@ export function ProjectPullRequestsView({
   };
 
   const visibleTabs = openTabs.filter((num) => prs.some((item) => item.number === num));
+  const review = activePr ? reviewBadge(activePr.reviewDecision) : null;
 
   return (
     <section aria-label="Pull requests" className="flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
@@ -367,11 +370,11 @@ export function ProjectPullRequestsView({
                 placeholder="Search pull requests"
                 aria-label="Search pull requests"
               />
-              <div className="flex items-center justify-between gap-1">
-                <div className="flex items-center gap-1">
+              <div className="flex items-center justify-between gap-1.5">
+                <div className="flex items-center gap-1.5">
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
-                      <Button variant="quiet" icon={ArrowUpDown}>
+                      <Button variant="secondary" icon={ArrowUpDown}>
                         Sort
                       </Button>
                     </DropdownMenuTrigger>
@@ -389,7 +392,7 @@ export function ProjectPullRequestsView({
 
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
-                      <Button variant="quiet" icon={Filter}>
+                      <Button variant="secondary" icon={Filter} iconEnd={ChevronDown}>
                         {stateFilter === "open"
                           ? "Open"
                           : stateFilter === "merged"
@@ -413,11 +416,11 @@ export function ProjectPullRequestsView({
                   </DropdownMenu>
                 </div>
 
-                <div className="flex items-center gap-0.5">
-                  <IconButton label="New pull request" onClick={() => setCreatingPr(true)}>
+                <div className="flex items-center gap-1">
+                  <IconButton variant="secondary" label="New pull request" onClick={() => setCreatingPr(true)}>
                     <Plus />
                   </IconButton>
-                  <IconButton label="Refresh pull requests" onClick={() => void load()}>
+                  <IconButton variant="secondary" label="Refresh pull requests" onClick={() => void load()}>
                     <RefreshCw />
                   </IconButton>
                 </div>
@@ -425,9 +428,12 @@ export function ProjectPullRequestsView({
             </div>
 
             <div className="flex shrink-0 items-center justify-between gap-2 px-3.5 py-2 text-meta text-cream-muted">
-              <OverflowFadeText className="min-w-0 flex-1">
-                {repoLabel ? `GitHub · ${repoLabel}` : "GitHub"}
-              </OverflowFadeText>
+              <div className="flex min-w-0 flex-1 items-center gap-2">
+                <ForgeMark kind={forge} className="text-cream" />
+                <OverflowFadeText className="min-w-0 flex-1">
+                  {repoLabel ? `${forgeLabelName(forge)} · ${repoLabel}` : forgeLabelName(forge)}
+                </OverflowFadeText>
+              </div>
               <Text size="caption" tone="muted" className="shrink-0">
                 {filtered.length === 1 ? "1 PR" : `${filtered.length} PRs`}
               </Text>
@@ -459,17 +465,19 @@ export function ProjectPullRequestsView({
                     const totalChecks = pr.checks?.length ?? 0;
                     const passedChecks = (pr.checks ?? []).filter((c) => c.status === "pass").length;
                     const failedChecks = (pr.checks ?? []).filter((c) => c.status === "fail").length;
+                    const checkTone: ItemTone =
+                      failedChecks > 0 ? "red" : passedChecks === totalChecks ? "green" : "amber";
                     return (
                       <Pressable
                         key={pr.number}
                         wash="row"
                         selected={selected}
                         onClick={() => selectPr(pr.number)}
-                        className="flex flex-col gap-1 rounded-lg px-2.5 py-2 text-left"
+                        className="flex flex-col gap-1.5 rounded-lg px-2.5 py-2 text-left"
                       >
                         <div className="flex items-center gap-2">
-                          <PrStateIcon pr={pr} />
-                          <Text size="meta" tone="muted" className="shrink-0">
+                          <PrStateIcon state={pr.state} isDraft={pr.isDraft} />
+                          <Text size="meta" tone="muted" className="shrink-0 tabular-nums">
                             {`#${pr.number}`}
                           </Text>
                           <OverflowFadeText className="min-w-0 flex-1 text-control font-medium text-cream-bright">
@@ -477,25 +485,20 @@ export function ProjectPullRequestsView({
                           </OverflowFadeText>
                         </div>
                         <div className="flex items-center justify-between gap-2 pl-6">
-                          <div className="flex min-w-0 items-center gap-1.5">
-                            <Avatar size="xs">
-                              <AvatarFallback>{personInitials(pr.author || "?")}</AvatarFallback>
-                            </Avatar>
-                            <OverflowFadeText className="min-w-0 text-meta text-cream-muted">
+                          <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-hidden">
+                            <ForgeUserAvatar login={pr.author} forge={forge} size="glyph" />
+                            <OverflowFadeText className="min-w-0 shrink text-meta text-cream-muted">
                               {`${pr.author || "unknown"} · ${pr.headRef}`}
                             </OverflowFadeText>
                           </div>
-                          <div className="flex shrink-0 items-center gap-2">
+                          <div className="flex shrink-0 items-center gap-1.5">
                             {totalChecks > 0 ? (
-                              <Text
-                                size="caption"
-                                tone={failedChecks > 0 ? "danger" : "muted"}
-                              >
+                              <Badge tone={checkTone} className="tabular-nums">
                                 {`${passedChecks}/${totalChecks}`}
-                              </Text>
+                              </Badge>
                             ) : null}
                             {stamp ? (
-                              <Text size="caption" tone="muted">
+                              <Text size="caption" tone="muted" className="tabular-nums">
                                 {stamp}
                               </Text>
                             ) : null}
@@ -525,18 +528,18 @@ export function ProjectPullRequestsView({
                       return (
                         <div
                           key={num}
-                          className={`group flex items-center gap-1.5 rounded-lg px-2 py-1 ${
+                          className={`group flex items-center gap-1.5 rounded-lg border px-2 py-1 ${
                             current
-                              ? "bg-control-hover text-cream-bright"
-                              : "text-cream-muted hover:bg-row-hover"
+                              ? "border-charcoal-border-strong bg-control-hover text-cream-bright"
+                              : "border-transparent text-cream-muted hover:bg-row-hover"
                           }`}
                         >
                           <button
                             type="button"
                             onClick={() => selectPr(num)}
-                            className="flex items-center gap-1.5 text-meta font-medium"
+                            className="flex items-center gap-1.5 text-meta font-medium tabular-nums"
                           >
-                            <PrStateIcon pr={tabPr} />
+                            <PrStateIcon state={tabPr.state} isDraft={tabPr.isDraft} />
                             <span>{`#${num}`}</span>
                           </button>
                           {visibleTabs.length > 1 ? (
@@ -586,12 +589,12 @@ export function ProjectPullRequestsView({
                             : `${activePr.headRef} → ${activePr.baseRef}`}
                         </Text>
                         {activePr.additions ? (
-                          <Text size="meta" className="text-tone-added">
+                          <Text size="meta" className="font-mono text-tone-green tabular-nums">
                             +{activePr.additions}
                           </Text>
                         ) : null}
                         {activePr.deletions ? (
-                          <Text size="meta" tone="danger">
+                          <Text size="meta" className="font-mono text-tone-red tabular-nums">
                             -{activePr.deletions}
                           </Text>
                         ) : null}
@@ -636,6 +639,12 @@ export function ProjectPullRequestsView({
                             <DiffFileHeader
                               path={file.path}
                               previousPath={file.previousPath ?? undefined}
+                              leading={
+                                <FileNameIcon
+                                  name={fileNameFromPath(file.path)}
+                                  className="size-4"
+                                />
+                              }
                               added={file.added}
                               removed={file.removed}
                               open={open}
@@ -666,12 +675,17 @@ export function ProjectPullRequestsView({
                       <button
                         type="button"
                         onClick={() => activePr.url && void openExternalLink(activePr.url)}
-                        className="inline-flex min-w-0 items-center gap-1.5 text-meta text-cream-muted hover:text-cream-bright"
+                        className="inline-flex min-w-0 items-center gap-1.5 text-meta hover:underline"
                       >
-                        <OverflowFadeText>
-                          {repoLabel ? `${repoLabel} #${activePr.number}` : `#${activePr.number}`}
-                        </OverflowFadeText>
-                        {activePr.url ? <ExternalLink className="size-3.5 shrink-0" /> : null}
+                        {repoLabel ? (
+                          <OverflowFadeText className="text-cream-muted">{repoLabel}</OverflowFadeText>
+                        ) : null}
+                        <span
+                          className={`inline-flex shrink-0 items-center gap-1 font-medium tabular-nums ${prAccentTextClass(activePr)}`}
+                        >
+                          <span>{`#${activePr.number}`}</span>
+                          {activePr.url ? <ExternalLink className="size-3.5 shrink-0" /> : null}
+                        </span>
                       </button>
 
                       <div className="flex shrink-0 items-center gap-1">
@@ -743,10 +757,8 @@ export function ProjectPullRequestsView({
                         {activePr.title}
                       </Text>
                       <div className="flex flex-wrap items-center gap-2 text-meta text-cream-muted">
-                        <Avatar size="xs">
-                          <AvatarFallback>{personInitials(activePr.author || "?")}</AvatarFallback>
-                        </Avatar>
-                        <Text size="meta" weight="medium" tone="default">
+                        <ForgeUserAvatar login={activePr.author} forge={forge} size="xs" />
+                        <Text size="meta" weight="medium" tone="bright">
                           {activePr.author || "unknown"}
                         </Text>
                         {activePr.createdAt ? (
@@ -754,13 +766,13 @@ export function ProjectPullRequestsView({
                             {`opened ${relativeTime(activePr.createdAt)}`}
                           </Text>
                         ) : null}
-                        <Text size="meta" tone="muted">
+                        <Badge tone="blue" className="font-mono">
                           {`${activePr.headRef} → ${activePr.baseRef}`}
-                        </Text>
+                        </Badge>
                         {activePr.additions || activePr.deletions ? (
-                          <span className="inline-flex items-center gap-1.5">
-                            <span className="text-tone-added">+{activePr.additions ?? 0}</span>
-                            <span className="text-danger">-{activePr.deletions ?? 0}</span>
+                          <span className="inline-flex items-center gap-1.5 font-mono tabular-nums">
+                            <span className="text-tone-green">+{activePr.additions ?? 0}</span>
+                            <span className="text-tone-red">-{activePr.deletions ?? 0}</span>
                           </span>
                         ) : null}
                       </div>
@@ -771,15 +783,18 @@ export function ProjectPullRequestsView({
                         <GitPullRequest className="size-3.5 shrink-0" aria-hidden="true" />
                         <span>Status</span>
                       </div>
-                      <Text size="meta">
-                        {activePr.isDraft
-                          ? "Draft"
-                          : activePr.state.charAt(0).toUpperCase() +
-                            activePr.state.slice(1).toLowerCase()}
-                        {reviewLabel(activePr.reviewDecision)
-                          ? `, ${reviewLabel(activePr.reviewDecision)}`
-                          : ""}
-                      </Text>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <Badge
+                          tone={prStateTone(activePr)}
+                          variant={activePr.isDraft ? "secondary" : "default"}
+                        >
+                          {activePr.isDraft
+                            ? "Draft"
+                            : activePr.state.charAt(0).toUpperCase() +
+                              activePr.state.slice(1).toLowerCase()}
+                        </Badge>
+                        {review ? <Badge tone={review.tone}>{review.label}</Badge> : null}
+                      </div>
 
                       {(activePr.labels?.length ?? 0) > 0 ? (
                         <>
@@ -789,12 +804,11 @@ export function ProjectPullRequestsView({
                           </div>
                           <div className="flex flex-wrap items-center gap-1.5">
                             {activePr.labels!.map((label) => (
-                              <span
+                              <ForgeLabelBadge
                                 key={label}
-                                className="rounded-md bg-control-hover px-2 py-0.5 text-caption font-medium text-cream"
-                              >
-                                {label}
-                              </span>
+                                name={label}
+                                color={activePr.labelColors?.[label]}
+                              />
                             ))}
                           </div>
                         </>
@@ -815,15 +829,13 @@ export function ProjectPullRequestsView({
                         )}
                       </button>
                       {descOpen ? (
-                        <div className="whitespace-pre-wrap text-body leading-relaxed text-cream">
-                          {activePr.body?.trim() ? (
-                            activePr.body
-                          ) : (
-                            <Text size="meta" tone="muted">
-                              No description provided.
-                            </Text>
-                          )}
-                        </div>
+                        activePr.body?.trim() ? (
+                          <ForgeMarkdown text={activePr.body} />
+                        ) : (
+                          <Text size="meta" tone="muted">
+                            No description provided.
+                          </Text>
+                        )
                       ) : null}
                     </div>
 
@@ -851,17 +863,17 @@ export function ProjectPullRequestsView({
                                 <div className="flex min-w-0 items-center gap-2">
                                   {check.status === "pass" ? (
                                     <CheckCircle2
-                                      className="size-4 shrink-0 text-tone-added"
+                                      className="size-4 shrink-0 text-tone-green"
                                       aria-hidden="true"
                                     />
                                   ) : check.status === "fail" ? (
                                     <XCircle
-                                      className="size-4 shrink-0 text-danger"
+                                      className="size-4 shrink-0 text-tone-red"
                                       aria-hidden="true"
                                     />
                                   ) : (
                                     <Clock
-                                      className="size-4 shrink-0 text-cream-muted"
+                                      className="size-4 shrink-0 text-tone-amber"
                                       aria-hidden="true"
                                     />
                                   )}
@@ -907,14 +919,11 @@ export function ProjectPullRequestsView({
                             {activePr.reviewComments!.map((comment) => (
                               <div
                                 key={comment.id}
-                                className="flex flex-col gap-1.5 rounded-xl bg-row-hover p-3"
+                                className="flex flex-col gap-2 rounded-xl border border-charcoal-border bg-row-hover p-3"
                               >
                                 <div className="flex items-center justify-between gap-2 text-meta">
                                   <div className="flex items-center gap-2">
-                                    <MessageSquare
-                                      className="size-3.5 shrink-0 text-cream-muted"
-                                      aria-hidden="true"
-                                    />
+                                    <ForgeUserAvatar login={comment.author} forge={forge} size="xs" />
                                     <Text size="meta" weight="medium" tone="bright">
                                       {comment.author}
                                     </Text>
@@ -925,15 +934,15 @@ export function ProjectPullRequestsView({
                                     ) : null}
                                   </div>
                                   {comment.path ? (
-                                    <Text size="caption" tone="muted">
+                                    <Badge variant="secondary" className="font-mono">
                                       {comment.line
                                         ? `${comment.path}:${comment.line}`
                                         : comment.path}
-                                    </Text>
+                                    </Badge>
                                   ) : null}
                                 </div>
-                                <div className="whitespace-pre-wrap pl-5 text-control text-cream">
-                                  {comment.body}
+                                <div className="pl-7">
+                                  <ForgeMarkdown text={comment.body} />
                                 </div>
                               </div>
                             ))}
@@ -948,7 +957,7 @@ export function ProjectPullRequestsView({
                   </div>
 
                   <div className="shrink-0 p-4 pt-2">
-                    <div className="flex flex-col gap-2 rounded-xl border border-charcoal-border bg-charcoal-card p-2.5">
+                    <div className="flex flex-col gap-2 rounded-xl border border-charcoal-border-strong bg-charcoal-card p-2.5">
                       <Textarea
                         rows={2}
                         aria-label="Leave a comment"

@@ -7,6 +7,7 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
+  Badge,
   Button,
   DiffFileHeader,
   DiffView,
@@ -25,6 +26,7 @@ import {
   Text,
   notify,
 } from "@misty/ui";
+import { FileNameIcon } from "@/features/files/picker/FileNameIcon";
 import { pickPaths } from "@/shared/lib/file_pick";
 import { openExternalLink } from "@/shared/platform/open_external_link";
 import {
@@ -34,6 +36,7 @@ import {
   type GitDiffFile,
   type GitPatchDiff,
 } from "@/features/agents/project_repository";
+import { ForgeUserAvatar, forgeKindFromUrl } from "./forge_visuals";
 import { tasksAPI } from "./tasks_api";
 import { ProjectDiffsView } from "./ProjectDiffsView";
 import { ProjectIssuesView } from "./ProjectIssuesView";
@@ -70,6 +73,11 @@ function repoWebUrl(raw: string): string | null {
   return null;
 }
 
+function fileNameFromPath(path: string): string {
+  const cut = Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\"));
+  return cut >= 0 ? path.slice(cut + 1) : path;
+}
+
 function CommitDiffFiles({
   files,
   layout,
@@ -96,10 +104,10 @@ function CommitDiffFiles({
             <Text size="meta" tone="muted">
               {files.length === 1 ? "1 file changed" : `${files.length} files changed`}
             </Text>
-            <Text size="meta" className="text-tone-added">
+            <Text size="meta" className="font-mono text-tone-green tabular-nums">
               +{totalAdded}
             </Text>
-            <Text size="meta" tone="danger">
+            <Text size="meta" className="font-mono text-tone-red tabular-nums">
               -{totalRemoved}
             </Text>
           </div>
@@ -132,6 +140,7 @@ function CommitDiffFiles({
               <DiffFileHeader
                 path={file.path}
                 previousPath={file.previousPath ?? undefined}
+                leading={<FileNameIcon name={fileNameFromPath(file.path)} className="size-4" />}
                 added={file.added}
                 removed={file.removed}
                 open={open}
@@ -434,7 +443,7 @@ export function ProjectRepositoryViews({
       >
         {repoLabel ? (
           <div className="hidden items-center gap-1.5 sm:flex">
-            <GitBranch className="size-3.5 shrink-0 text-cream-muted" aria-hidden="true" />
+            <GitBranch className="size-3.5 shrink-0 text-tone-violet" aria-hidden="true" />
             <Text as="span" bare size="meta" tone="muted">
               {branchLabel ? `${repoLabel} (${branchLabel})` : repoLabel}
             </Text>
@@ -471,21 +480,28 @@ export function ProjectRepositoryViews({
                     wash="row"
                     selected={selectedCommit?.sha === commit.sha}
                     onClick={() => setSelectedSha(commit.sha)}
-                    className="flex flex-col gap-0.5 rounded-lg px-2.5 py-2 text-left"
+                    className="flex flex-col gap-1.5 rounded-lg px-2.5 py-2 text-left"
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <OverflowFadeText className="min-w-0 flex-1 text-control font-medium">
+                      <OverflowFadeText className="min-w-0 flex-1 text-control font-medium text-cream-bright">
                         {commit.subject}
                       </OverflowFadeText>
-                      <Text size="caption" tone="muted" className="shrink-0">
+                      <Badge tone="blue" className="shrink-0 font-mono text-micro">
                         {commit.shortSha}
-                      </Text>
+                      </Badge>
                     </div>
                     <div className="flex items-center justify-between gap-2">
-                      <Text size="meta" tone="muted">
-                        {commit.author}
-                      </Text>
-                      <Text size="caption" tone="muted">
+                      <div className="flex min-w-0 items-center gap-1.5">
+                        <ForgeUserAvatar
+                          login={commit.author}
+                          forge={forgeKindFromUrl(webUrl)}
+                          size="glyph"
+                        />
+                        <OverflowFadeText className="min-w-0 text-meta text-cream-muted">
+                          {commit.author}
+                        </OverflowFadeText>
+                      </div>
+                      <Text size="caption" tone="muted" className="shrink-0 tabular-nums">
                         {shortDate(commit.dateIso)}
                       </Text>
                     </div>
@@ -499,14 +515,28 @@ export function ProjectRepositoryViews({
             <div className="flex h-full min-h-0 flex-col overflow-hidden">
               {selectedCommit ? (
                 <div className="flex shrink-0 items-center justify-between gap-3 border-b border-charcoal-border px-4 py-2.5">
-                  <div className="min-w-0">
+                  <div className="flex min-w-0 flex-col gap-1">
                     <OverflowFadeText className="text-control font-semibold text-cream-bright">
                       {selectedCommit.subject}
                     </OverflowFadeText>
-                    <Text size="meta" tone="muted">
-                      {selectedCommit.author}, {selectedCommit.shortSha}
-                      {selectedCommit.dateIso ? `, ${shortDate(selectedCommit.dateIso)}` : ""}
-                    </Text>
+                    <div className="flex items-center gap-2 text-meta text-cream-muted">
+                      <ForgeUserAvatar
+                        login={selectedCommit.author}
+                        forge={forgeKindFromUrl(webUrl)}
+                        size="glyph"
+                      />
+                      <Text size="meta" tone="default">
+                        {selectedCommit.author}
+                      </Text>
+                      <Badge tone="blue" className="font-mono text-micro">
+                        {selectedCommit.shortSha}
+                      </Badge>
+                      {selectedCommit.dateIso ? (
+                        <Text size="caption" tone="muted">
+                          {shortDate(selectedCommit.dateIso)}
+                        </Text>
+                      ) : null}
+                    </div>
                   </div>
                 </div>
               ) : null}
