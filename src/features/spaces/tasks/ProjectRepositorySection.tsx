@@ -1,4 +1,3 @@
-import { Download, FolderOpen, GitBranch, Play, Unlink } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button, SettingsRow, SettingsSection, notify } from "@misty/ui";
 import { pickPaths } from "@/shared/lib/file_pick";
@@ -139,7 +138,6 @@ export function ProjectRepositorySection({
           {manage ? (
             <Button
               variant="secondary"
-              icon={GitBranch}
               disabled={busy}
               onClick={() => setLinking(true)}
             >
@@ -147,7 +145,7 @@ export function ProjectRepositorySection({
             </Button>
           ) : null}
           {manage && project.repository_url ? (
-            <Button variant="quiet" icon={Unlink} disabled={busy} onClick={() => void unlinkRepo()}>
+            <Button variant="danger" disabled={busy} onClick={() => void unlinkRepo()}>
               Unlink
             </Button>
           ) : null}
@@ -159,24 +157,22 @@ export function ProjectRepositorySection({
           description={checkout ?? "Not cloned on this device yet."}
         >
           <div className="flex items-center gap-2">
+            <Button
+              variant="secondary"
+              disabled={busy}
+              onClick={() => void locateLocalFolder()}
+            >
+              {checkout ? "Change folder" : "Locate folder"}
+            </Button>
             {project.repository_url && !checkout ? (
               <Button
                 variant="primary"
-                icon={Download}
                 disabled={busy}
                 onClick={() => void cloneRepo()}
               >
                 Clone
               </Button>
             ) : null}
-            <Button
-              variant="secondary"
-              icon={FolderOpen}
-              disabled={busy}
-              onClick={() => void locateLocalFolder()}
-            >
-              {checkout ? "Change folder" : "Locate folder"}
-            </Button>
           </div>
         </SettingsRow>
       ) : null}
@@ -188,7 +184,6 @@ export function ProjectRepositorySection({
         >
           <Button
             variant="secondary"
-            icon={Play}
             disabled={runningScript !== null}
             onClick={() => void runScript(name)}
           >

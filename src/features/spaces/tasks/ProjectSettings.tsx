@@ -1,5 +1,4 @@
 import {
-  Archive,
   Columns3,
   Download,
   Pencil,
@@ -277,7 +276,6 @@ export function ProjectSettings({
                     <SettingsRow label="Archive project">
                       <Button
                         variant="secondary"
-                        icon={Archive}
                         onClick={() =>
                           void tasksAPI
                             .updateProject(spaceId, project.id, { archived: true })
