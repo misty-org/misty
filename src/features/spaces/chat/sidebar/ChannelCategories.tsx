@@ -44,6 +44,8 @@ export function ChannelHeadingTools(props: {
   const create = useCanCreateChannels(props.spaceId);
   const { upsert, upsertCategory, removeCategory, reload } = useSpaceConversations(props.spaceId);
   const [creating, setCreating] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const showTools = props.hovered || menuOpen;
   const [dialog, setDialog] = useState<CategoryDialog>(null);
   const { confirm, dialog: confirmDialog } = useConfirmDelete();
   const remove = () => {
@@ -62,7 +64,7 @@ export function ChannelHeadingTools(props: {
   if (!manage && !create) return null;
   return (
     <>
-      <RowTools reveal={props.hovered ? "always" : "hover"}>
+      <RowTools reveal={showTools ? "always" : "hover"}>
         {create ? (
           <IconButton label="Create channel" onClick={() => setCreating(true)}>
             <Plus />
@@ -71,7 +73,8 @@ export function ChannelHeadingTools(props: {
         {manage ? (
           <RowActions
             label={category ? "Category actions" : "Channel actions"}
-            className={props.hovered ? "opacity-100" : undefined}
+            onOpenChange={setMenuOpen}
+            className={showTools ? "opacity-100" : undefined}
           >
             {() => (
               <>
