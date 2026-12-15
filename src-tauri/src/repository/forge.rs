@@ -423,7 +423,7 @@ pub async fn repo_git_diff_base(
             .unwrap_or_else(|| default_base_branch(cwd));
 
         let range_primary = format!("{requested}...HEAD");
-        let patch = run_cli("git", &["diff", "--unified=3", &range_primary], cwd)
+        let mut patch = run_cli("git", &["diff", "--unified=3", &range_primary], cwd)
             .or_else(|_| {
                 let origin_range = format!("origin/{requested}...HEAD");
                 run_cli("git", &["diff", "--unified=3", &origin_range], cwd)
@@ -433,9 +433,19 @@ pub async fn repo_git_diff_base(
                 run_cli("git", &["diff", "--unified=3", &two_dot], cwd)
             })?;
 
+        let mut ref_label = requested;
+        if patch.trim().is_empty() {
+            if let Ok(working) = run_cli("git", &["diff", "--unified=3", "HEAD"], cwd) {
+                if !working.trim().is_empty() {
+                    patch = working;
+                    ref_label = "working tree".to_owned();
+                }
+            }
+        }
+
         let files = split_unified_patch(&patch);
         Ok(GitPatchDiff {
-            ref_label: requested,
+            ref_label,
             patch,
             files,
         })

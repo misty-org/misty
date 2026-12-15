@@ -559,6 +559,7 @@ export function ProjectRepositoryViews({
                 <div className="flex items-center gap-1.5">
                   <Button
                     variant="secondary"
+                    className="flex-1"
                     disabled={committing || !commitMessage.trim()}
                     onClick={() => void handleCommit(false)}
                   >
@@ -615,7 +616,7 @@ export function ProjectRepositoryViews({
               </div>
             </div>
           </SplitPane>
-          <SplitHandle direction="horizontal" label="Resize panes" />
+          <SplitHandle direction="horizontal" seam label="Resize panes" />
           <SplitPane>
             <DiffFilesPane
               files={filteredDiffFiles}
@@ -664,7 +665,7 @@ export function ProjectRepositoryViews({
                 </div>
               </div>
             </SplitPane>
-            <SplitHandle direction="horizontal" label="Resize panes" />
+            <SplitHandle direction="horizontal" seam label="Resize panes" />
             <SplitPane>
               <div className="flex h-full min-h-0 flex-col">
                 {selectedCommit ? (
@@ -699,7 +700,19 @@ export function ProjectRepositoryViews({
         )
       ) : surface === "prs" ? (
         filteredPrs.length === 0 ? (
-          <EmptyState title={query ? "No matching pull requests" : "No open pull requests"} />
+          <EmptyState
+            title={query ? "No matching pull requests" : "No open pull requests"}
+            line={
+              query
+                ? "Try clearing your filter to see all open pull requests."
+                : `Open pull requests for ${repoLabel || "this repository"} will appear here with checks and reviews.`
+            }
+            action={
+              !query && webUrl
+                ? { label: "Open on GitHub", onClick: () => void openExternalLink(`${webUrl}/pulls`) }
+                : undefined
+            }
+          />
         ) : (
           <SplitPanes direction="horizontal" className="min-h-0 flex-1">
             <SplitPane defaultSize={38} minSize={22} maxSize={55}>
@@ -758,7 +771,7 @@ export function ProjectRepositoryViews({
                 </div>
               </div>
             </SplitPane>
-            <SplitHandle direction="horizontal" label="Resize panes" />
+            <SplitHandle direction="horizontal" seam label="Resize panes" />
             <SplitPane>
               {selectedPr ? (
                 <div className="misty-scrollbar-stable flex h-full flex-col gap-4 overflow-y-auto p-4">
@@ -895,7 +908,19 @@ export function ProjectRepositoryViews({
           </SplitPanes>
         )
       ) : filteredIssues.length === 0 ? (
-        <EmptyState title={query ? "No matching issues" : "No open issues"} />
+        <EmptyState
+          title={query ? "No matching issues" : "No open issues"}
+          line={
+            query
+              ? "Try clearing your filter to see all open issues."
+              : `Open issues for ${repoLabel || "this repository"} will appear here.`
+          }
+          action={
+            !query && webUrl
+              ? { label: "Open on GitHub", onClick: () => void openExternalLink(`${webUrl}/issues`) }
+              : undefined
+          }
+        />
       ) : (
         <div className="misty-scrollbar-stable min-h-0 flex-1 overflow-y-auto p-3">
           <RowGroup>
