@@ -1,6 +1,7 @@
 export {
   repositoryForgeAPI,
   type ForgeIssue,
+  type ForgeIssueComment,
   type ForgePrCheck,
   type ForgePrReviewComment,
   type ForgePullRequest,

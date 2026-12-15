@@ -68,6 +68,15 @@ pub struct ForgePullRequest {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+pub struct ForgeIssueComment {
+    pub id: String,
+    pub author: String,
+    pub body: String,
+    pub created_at: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct ForgeIssue {
     pub number: u64,
     pub title: String,
@@ -75,6 +84,11 @@ pub struct ForgeIssue {
     pub author: String,
     pub url: String,
     pub labels: Vec<String>,
+    pub body: String,
+    pub created_at: String,
+    pub updated_at: String,
+    pub assignees: Vec<String>,
+    pub comments: Vec<ForgeIssueComment>,
 }
 
 pub(crate) fn validate_folder(folder: &str) -> Result<&Path, String> {
@@ -328,6 +342,14 @@ async fn fetch_bitbucket_issues_rest(remote_url: &str) -> Result<Vec<ForgeIssue>
                 .unwrap_or("")
                 .to_owned(),
             labels,
+            body: item["content"]["raw"].as_str().unwrap_or("").to_owned(),
+            created_at: item["created_on"].as_str().unwrap_or("").to_owned(),
+            updated_at: item["updated_on"].as_str().unwrap_or("").to_owned(),
+            assignees: item["assignee"]["display_name"]
+                .as_str()
+                .map(|s| vec![s.to_owned()])
+                .unwrap_or_default(),
+            comments: Vec::new(),
         });
     }
     Ok(issues)
@@ -837,7 +859,10 @@ pub async fn repo_pr_merge(folder: String, number: u64, auto_merge: bool) -> Res
 }
 
 #[tauri::command]
-pub async fn repo_issue_list(folder: String) -> Result<Vec<ForgeIssue>, String> {
+pub async fn repo_issue_list(
+    folder: String,
+    state: Option<String>,
+) -> Result<Vec<ForgeIssue>, String> {
     let folder_for_detect = folder.clone();
     let (forge, remote_url) = tokio::task::spawn_blocking(move || {
         let cwd = validate_folder(&folder_for_detect)?;
@@ -852,6 +877,12 @@ pub async fn repo_issue_list(folder: String) -> Result<Vec<ForgeIssue>, String> 
         return fetch_bitbucket_issues_rest(&remote_url).await;
     }
 
+    let state_filter = match state.as_deref() {
+        Some("closed") => "closed",
+        Some("all") => "all",
+        _ => "open",
+    };
+
     tokio::task::spawn_blocking(move || {
         let cwd = validate_folder(&folder)?;
         let raw = match forge {
@@ -862,10 +893,12 @@ pub async fn repo_issue_list(folder: String) -> Result<Vec<ForgeIssue>, String> 
                 &[
                     "issue",
                     "list",
+                    "--state",
+                    state_filter,
                     "--limit",
                     "50",
                     "--json",
-                    "number,title,state,author,url,labels",
+                    "number,title,state,author,url,labels,body,createdAt,updatedAt,assignees,comments",
                 ],
                 cwd,
             )?,
@@ -898,6 +931,60 @@ pub async fn repo_issue_list(folder: String) -> Result<Vec<ForgeIssue>, String> 
                         .collect()
                 })
                 .unwrap_or_default();
+            let body = item["body"]
+                .as_str()
+                .or_else(|| item["description"].as_str())
+                .unwrap_or("")
+                .to_owned();
+            let created_at = item["createdAt"]
+                .as_str()
+                .or_else(|| item["created_at"].as_str())
+                .unwrap_or("")
+                .to_owned();
+            let updated_at = item["updatedAt"]
+                .as_str()
+                .or_else(|| item["updated_at"].as_str())
+                .unwrap_or("")
+                .to_owned();
+            let assignees = item["assignees"]
+                .as_array()
+                .map(|arr| {
+                    arr.iter()
+                        .filter_map(|a| {
+                            a["login"]
+                                .as_str()
+                                .or_else(|| a["username"].as_str())
+                                .or_else(|| a.as_str())
+                                .map(str::to_owned)
+                        })
+                        .collect()
+                })
+                .unwrap_or_default();
+            let comments = item["comments"]
+                .as_array()
+                .map(|arr| {
+                    arr.iter()
+                        .enumerate()
+                        .map(|(idx, c)| ForgeIssueComment {
+                            id: c["id"]
+                                .as_str()
+                                .map(str::to_owned)
+                                .unwrap_or_else(|| format!("comment-{number}-{idx}")),
+                            author: c["author"]["login"]
+                                .as_str()
+                                .or_else(|| c["author"]["username"].as_str())
+                                .unwrap_or("unknown")
+                                .to_owned(),
+                            body: c["body"].as_str().unwrap_or("").to_owned(),
+                            created_at: c["createdAt"]
+                                .as_str()
+                                .or_else(|| c["created_at"].as_str())
+                                .unwrap_or("")
+                                .to_owned(),
+                        })
+                        .collect()
+                })
+                .unwrap_or_default();
             issues.push(ForgeIssue {
                 number,
                 title,
@@ -905,9 +992,93 @@ pub async fn repo_issue_list(folder: String) -> Result<Vec<ForgeIssue>, String> 
                 author,
                 url,
                 labels,
+                body,
+                created_at,
+                updated_at,
+                assignees,
+                comments,
             });
         }
         Ok(issues)
+    })
+    .await
+    .map_err(|err| err.to_string())?
+}
+
+#[tauri::command]
+pub async fn repo_issue_comment(
+    folder: String,
+    number: u64,
+    body: String,
+) -> Result<String, String> {
+    tokio::task::spawn_blocking(move || {
+        let cwd = validate_folder(&folder)?;
+        let text = body.trim();
+        if text.is_empty() {
+            return Err("Comment cannot be empty.".into());
+        }
+        let num = number.to_string();
+        match detect_forge(cwd) {
+            "gitlab" => run_cli("glab", &["issue", "note", &num, "-m", text], cwd),
+            _ => run_cli("gh", &["issue", "comment", &num, "--body", text], cwd),
+        }
+    })
+    .await
+    .map_err(|err| err.to_string())?
+}
+
+#[tauri::command]
+pub async fn repo_issue_set_state(
+    folder: String,
+    number: u64,
+    state: String,
+) -> Result<String, String> {
+    tokio::task::spawn_blocking(move || {
+        let cwd = validate_folder(&folder)?;
+        let num = number.to_string();
+        let closing = state.eq_ignore_ascii_case("closed");
+        match detect_forge(cwd) {
+            "gitlab" => run_cli(
+                "glab",
+                &["issue", if closing { "close" } else { "reopen" }, &num],
+                cwd,
+            ),
+            _ => run_cli(
+                "gh",
+                &["issue", if closing { "close" } else { "reopen" }, &num],
+                cwd,
+            ),
+        }
+    })
+    .await
+    .map_err(|err| err.to_string())?
+}
+
+#[tauri::command]
+pub async fn repo_issue_create(
+    folder: String,
+    title: String,
+    body: String,
+    labels: Vec<String>,
+) -> Result<String, String> {
+    tokio::task::spawn_blocking(move || {
+        let cwd = validate_folder(&folder)?;
+        let clean_title = title.trim();
+        if clean_title.is_empty() {
+            return Err("Issue title is required.".into());
+        }
+        let mut args: Vec<&str> = vec!["issue", "create", "--title", clean_title, "--body", body.trim()];
+        let joined_labels = labels
+            .iter()
+            .map(|l| l.trim())
+            .filter(|l| !l.is_empty())
+            .collect::<Vec<_>>()
+            .join(",");
+        if !joined_labels.is_empty() {
+            args.push("--label");
+            args.push(&joined_labels);
+        }
+        run_cli("gh", &args, cwd)
     })
     .await
     .map_err(|err| err.to_string())?

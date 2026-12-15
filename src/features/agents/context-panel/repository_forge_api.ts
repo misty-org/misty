@@ -51,6 +51,13 @@ export interface ForgePullRequest {
   reviewComments?: ForgePrReviewComment[];
 }
 
+export interface ForgeIssueComment {
+  id: string;
+  author: string;
+  body: string;
+  createdAt: string;
+}
+
 export interface ForgeIssue {
   number: number;
   title: string;
@@ -58,6 +65,11 @@ export interface ForgeIssue {
   author: string;
   url: string;
   labels: string[];
+  body?: string;
+  createdAt?: string;
+  updatedAt?: string;
+  assignees?: string[];
+  comments?: ForgeIssueComment[];
 }
 
 export interface RepoRemoteInfo {
@@ -85,5 +97,12 @@ export const repositoryForgeAPI = {
   pullRequests: (folder: string) => invoke<ForgePullRequest[]>("repo_pr_list", { folder }),
   mergePullRequest: (folder: string, number: number, autoMerge = false) =>
     invoke<string>("repo_pr_merge", { folder, number, autoMerge }),
-  issues: (folder: string) => invoke<ForgeIssue[]>("repo_issue_list", { folder }),
+  issues: (folder: string, state: "open" | "closed" | "all" = "open") =>
+    invoke<ForgeIssue[]>("repo_issue_list", { folder, state }),
+  commentIssue: (folder: string, number: number, body: string) =>
+    invoke<string>("repo_issue_comment", { folder, number, body }),
+  setIssueState: (folder: string, number: number, state: "open" | "closed") =>
+    invoke<string>("repo_issue_set_state", { folder, number, state }),
+  createIssue: (folder: string, title: string, body: string, labels: string[] = []) =>
+    invoke<string>("repo_issue_create", { folder, title, body, labels }),
 };

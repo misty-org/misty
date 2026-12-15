@@ -1,7 +1,6 @@
 import {
   AlignJustify,
   CheckCircle2,
-  CircleDot,
   Clock,
   Columns2,
   ExternalLink,
@@ -9,7 +8,6 @@ import {
   GitMerge,
   GitPullRequest,
   MessageSquare,
-  Plus,
   RefreshCw,
   Upload,
   XCircle,
@@ -46,6 +44,7 @@ import {
   type GitPatchDiff,
 } from "@/features/agents/project_repository";
 import { tasksAPI } from "./tasks_api";
+import { ProjectIssuesView } from "./ProjectIssuesView";
 import { type SpaceProject } from "./task_types";
 import {
   shortRepoName,
@@ -201,7 +200,6 @@ export function ProjectRepositoryViews({
   const [diffLayout, setDiffLayout] = useState<"auto" | "unified" | "split">("auto");
   const [commitMessage, setCommitMessage] = useState("");
   const [committing, setCommitting] = useState(false);
-  const [issues, setIssues] = useState<ForgeIssue[]>([]);
   const [prs, setPrs] = useState<ForgePullRequest[]>([]);
   const [selectedPrNumber, setSelectedPrNumber] = useState<number | null>(null);
   const [commits, setCommits] = useState<GitCommitItem[]>([]);
@@ -223,7 +221,6 @@ export function ProjectRepositoryViews({
         setDiff(result);
         setSelectedFile(null);
       }
-      if (surface === "issues") setIssues(await repositoryForgeAPI.issues(checkout));
       if (surface === "prs") {
         const list = await repositoryForgeAPI.pullRequests(checkout);
         setPrs(list);
@@ -358,18 +355,6 @@ export function ProjectRepositoryViews({
     return files.filter((file) => file.path.toLowerCase().includes(q));
   }, [diff, query]);
 
-  const filteredIssues = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (!q) return issues;
-    return issues.filter(
-      (item) =>
-        item.title.toLowerCase().includes(q) ||
-        String(item.number).includes(q) ||
-        item.author.toLowerCase().includes(q) ||
-        item.labels.some((label) => label.toLowerCase().includes(q)),
-    );
-  }, [issues, query]);
-
   const filteredPrs = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) return prs;
@@ -485,14 +470,23 @@ export function ProjectRepositoryViews({
     );
   }
 
+  if (surface === "issues" && checkout) {
+    return (
+      <ProjectIssuesView
+        checkout={checkout}
+        repoLabel={repoLabel}
+        webUrl={webUrl}
+        onCreateTask={createTaskFromIssue}
+      />
+    );
+  }
+
   const label =
     surface === "diffs"
       ? "Diffs"
-      : surface === "issues"
-        ? "Issues"
-        : surface === "prs"
-          ? "Pull requests"
-          : "Commits";
+      : surface === "prs"
+        ? "Pull requests"
+        : "Commits";
   const selectedPr = filteredPrs.find((pr) => pr.number === selectedPrNumber) ?? filteredPrs[0] ?? null;
   const selectedCommit =
     filteredCommits.find((commit) => commit.sha === selectedSha) ?? filteredCommits[0] ?? null;
@@ -907,67 +901,7 @@ export function ProjectRepositoryViews({
             </SplitPane>
           </SplitPanes>
         )
-      ) : filteredIssues.length === 0 ? (
-        <EmptyState
-          title={query ? "No matching issues" : "No open issues"}
-          line={
-            query
-              ? "Try clearing your filter to see all open issues."
-              : `Open issues for ${repoLabel || "this repository"} will appear here.`
-          }
-          action={
-            !query && webUrl
-              ? { label: "Open on GitHub", onClick: () => void openExternalLink(`${webUrl}/issues`) }
-              : undefined
-          }
-        />
-      ) : (
-        <div className="misty-scrollbar-stable min-h-0 flex-1 overflow-y-auto p-3">
-          <RowGroup>
-            {filteredIssues.map((issue) => (
-              <div
-                key={issue.number}
-                className="flex items-center justify-between gap-3 rounded-lg px-3 py-2.5 hover:bg-control-hover"
-              >
-                <Pressable
-                  onClick={() => issue.url && void openExternalLink(issue.url)}
-                  className="flex min-w-0 flex-1 items-start gap-2.5 text-left"
-                >
-                  <CircleDot
-                    className="mt-0.5 size-4 shrink-0 text-cream-muted"
-                    aria-hidden="true"
-                  />
-                  <div className="min-w-0 flex-1">
-                    <OverflowFadeText className="text-control font-medium">
-                      {`#${issue.number} ${issue.title}`}
-                    </OverflowFadeText>
-                    <Text as="p" bare size="meta" tone="muted">
-                      {issue.author}
-                      {issue.labels.length ? `, ${issue.labels.join(", ")}` : ""}
-                    </Text>
-                  </div>
-                </Pressable>
-                <div className="flex shrink-0 items-center gap-0.5">
-                  <IconButton
-                    label={`Create task from #${issue.number}`}
-                    onClick={() => void createTaskFromIssue(issue)}
-                  >
-                    <Plus />
-                  </IconButton>
-                  {issue.url ? (
-                    <IconButton
-                      label={`Open #${issue.number} in browser`}
-                      onClick={() => void openExternalLink(issue.url)}
-                    >
-                      <ExternalLink />
-                    </IconButton>
-                  ) : null}
-                </div>
-              </div>
-            ))}
-          </RowGroup>
-        </div>
-      )}
+      ) : null}
     </section>
   );
 }
