@@ -7,6 +7,7 @@ import { personalChannelRoute } from "./use_space_landing";
 
 vi.mock("@/features/spaces", () => ({
   useWindowSpace: () => ({ id: "mine", is_personal: true }),
+  spaceHubPath: (id: string) => `/spaces/${id}/hub`,
   spaceTasksPath: (id: string) => `/spaces/${id}/tasks`,
   spaceArtifactsPath: (id: string) => `/spaces/${id}/artifacts`,
 }));
@@ -21,13 +22,14 @@ vi.mock("./space_navigation", () => ({ openSidebarRoute: vi.fn(), openWorkspaceR
 
 afterEach(cleanup);
 
-it("omits Inbox from navigation and search", () => {
+it("shows Hub, Projects, and Library in navigation and omits Inbox", () => {
   const open = vi.fn();
   render(<SidebarPlaces onOpen={open} />);
-  expect(screen.queryByRole("button", { name: "Hub" })).toBeNull();
+  expect(screen.getByRole("button", { name: "Hub" })).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Inbox" })).toBeNull();
   expect(screen.queryByText("AI chat")).toBeNull();
   for (const [name, path] of [
+    ["Hub", "hub"],
     ["Projects", "tasks"],
     ["Library", "artifacts"],
   ]) {

@@ -61,6 +61,7 @@ export function ChannelRowMenu(props: {
   const [editing, setEditing] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [sharing, setSharing] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
   const conversation = props.conversation;
   const audience = conversation ? channelAudience(conversation) : "space";
   const mine = Boolean(conversation?.permissions?.includes("channels.manage"));
@@ -156,31 +157,37 @@ export function ChannelRowMenu(props: {
       ) : null}
     </>
   );
+  const showTools = hovered || menuOpen;
   const tools = (
-    <RowTools reveal={touch ? (hovered ? "always" : "hover") : "cover"} ground="chrome">
+    <RowTools reveal={touch ? (showTools ? "always" : "hover") : "cover"} ground="chrome">
       {props.threadAction}
-      <RowActions label="Channel actions" className={hovered ? "opacity-100" : undefined}>
+      <RowActions
+        label="Channel actions"
+        onOpenChange={setMenuOpen}
+        className={showTools ? "opacity-100" : undefined}
+      >
         {actions}
       </RowActions>
     </RowTools>
   );
   return (
     <>
-      {props.threadAction !== undefined ? (
-        <div {...events} className="group/row relative flex flex-col">
-          {props.children}
-          {touch ? (
-            <div className="absolute inset-y-0 right-1 flex items-center bg-charcoal-sidebar" data-reorder-ignore="">
-              {tools}
-            </div>
-          ) : tools}
-        </div>
-      ) : (
+      <div {...events} className="group/row relative flex flex-col">
         <ContextMenu>
           <ContextMenuTrigger asChild>{props.children}</ContextMenuTrigger>
           <ContextMenuContent>{actions()}</ContextMenuContent>
         </ContextMenu>
-      )}
+        {touch ? (
+          <div
+            className="absolute inset-y-0 right-1 flex items-center bg-charcoal-sidebar"
+            data-reorder-ignore=""
+          >
+            {tools}
+          </div>
+        ) : (
+          tools
+        )}
+      </div>
       {rights.space ? (
         <SpaceDialogs space={rights.space} open={dialog} onClose={() => setDialog(null)} />
       ) : null}
