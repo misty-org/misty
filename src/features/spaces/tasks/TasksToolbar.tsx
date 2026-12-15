@@ -4,6 +4,7 @@ import {
   ChartGantt,
   CircleDot,
   Copy,
+  FileDiff,
   GitCommitHorizontal,
   GitPullRequest,
   Kanban,
@@ -137,39 +138,27 @@ export function TasksToolbar({
         }
       >
         {project && onSurfaceChange ? (
-          <div role="group" aria-label="Project sections" className="flex items-center gap-0.5">
-            <IconButton
-              label="Tasks"
-              variant={surface === "tasks" ? "secondary" : "quiet"}
-              aria-pressed={surface === "tasks"}
-              onClick={() => onSurfaceChange("tasks")}
-            >
-              <ListTodo />
-            </IconButton>
-            <IconButton
-              label="Issues"
-              variant={surface === "issues" ? "secondary" : "quiet"}
-              aria-pressed={surface === "issues"}
-              onClick={() => onSurfaceChange("issues")}
-            >
-              <CircleDot />
-            </IconButton>
-            <IconButton
-              label="Pull requests"
-              variant={surface === "prs" ? "secondary" : "quiet"}
-              aria-pressed={surface === "prs"}
-              onClick={() => onSurfaceChange("prs")}
-            >
-              <GitPullRequest />
-            </IconButton>
-            <IconButton
-              label="Commits"
-              variant={surface === "commits" ? "secondary" : "quiet"}
-              aria-pressed={surface === "commits"}
-              onClick={() => onSurfaceChange("commits")}
-            >
-              <GitCommitHorizontal />
-            </IconButton>
+          <div role="group" aria-label="Project sections" className="flex items-center gap-1">
+            {(
+              [
+                { id: "tasks", label: "Tasks", icon: ListTodo },
+                { id: "diffs", label: "Diffs", icon: FileDiff },
+                { id: "prs", label: "PRs", icon: GitPullRequest },
+                { id: "issues", label: "Issues", icon: CircleDot },
+                { id: "commits", label: "Commits", icon: GitCommitHorizontal },
+              ] as const
+            ).map((item) => (
+              <Button
+                key={item.id}
+                size="sm"
+                icon={item.icon}
+                variant={surface === item.id ? "secondary" : "quiet"}
+                aria-pressed={surface === item.id}
+                onClick={() => onSurfaceChange(item.id)}
+              >
+                {item.label}
+              </Button>
+            ))}
           </div>
         ) : null}
         {onPreferences ? (
@@ -177,8 +166,8 @@ export function TasksToolbar({
             <SlidersHorizontal />
           </IconButton>
         ) : null}
-        {projects.length ? (
-          <Button variant="primary" onClick={() => startTask()}>
+        {projects.length && surface === "tasks" ? (
+          <Button size="sm" variant="primary" onClick={() => startTask()}>
             New task
           </Button>
         ) : null}

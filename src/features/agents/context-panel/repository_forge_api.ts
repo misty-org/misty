@@ -8,6 +8,35 @@ export interface GitCommitItem {
   dateIso: string;
 }
 
+export interface GitDiffFile {
+  path: string;
+  previousPath?: string | null;
+  added: number;
+  removed: number;
+  patch: string;
+}
+
+export interface GitPatchDiff {
+  refLabel: string;
+  patch: string;
+  files: GitDiffFile[];
+}
+
+export interface ForgePrCheck {
+  name: string;
+  status: string;
+  url?: string | null;
+}
+
+export interface ForgePrReviewComment {
+  id: string;
+  author: string;
+  body: string;
+  path?: string | null;
+  line?: number | null;
+  createdAt?: string | null;
+}
+
 export interface ForgePullRequest {
   number: number;
   title: string;
@@ -17,6 +46,9 @@ export interface ForgePullRequest {
   baseRef: string;
   url: string;
   isDraft: boolean;
+  reviewDecision?: string | null;
+  checks?: ForgePrCheck[];
+  reviewComments?: ForgePrReviewComment[];
 }
 
 export interface ForgeIssue {
@@ -35,6 +67,10 @@ export interface RepoRemoteInfo {
 }
 
 export const repositoryForgeAPI = {
+  diffBase: (folder: string, baseRef?: string) =>
+    invoke<GitPatchDiff>("repo_git_diff_base", { folder, baseRef: baseRef ?? null }),
+  commitDiff: (folder: string, sha: string) =>
+    invoke<GitPatchDiff>("repo_git_commit_diff", { folder, sha }),
   commits: (folder: string, limit = 100) =>
     invoke<GitCommitItem[]>("repo_git_commits", { folder, limit }),
   commitAndPush: (folder: string, message: string, push: boolean) =>
