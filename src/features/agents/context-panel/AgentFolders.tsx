@@ -15,12 +15,12 @@ export function useFolderGrants(agentId: string) {
 
 export const reloadFolderGrants = () => refreshWatchedCachedResources("agents/folder-grants:");
 
-async function addFolder(agentId: string) {
+export async function addFolder(agentId: string) {
   const [path] = await pickPaths({ folders: true, title: "Add a folder" });
   if (path && (await giveFolderTo(agentId, path))) await reloadFolderGrants();
 }
 
-function GrantMenu({ grant }: { grant: FolderGrant }) {
+export function GrantMenu({ grant }: { grant: FolderGrant }) {
   const act = (work: Promise<unknown>, fallback: string) =>
     void work.then(reloadFolderGrants, (cause: unknown) =>
       notify({ message: cause instanceof Error ? cause.message : fallback, tone: "error" }),

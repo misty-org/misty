@@ -127,7 +127,7 @@ export { useAgentsNotReady } from "./chat/hooks/use_agents_not_ready";
 export { expectOwnMentions, runOwnMentions } from "./chat/mention_runs";
 export { TaskNotifier } from "./tasks/TaskNotifier";
 export { spaceArtifactsPath } from "./artifacts/artifacts_route";
-export { spaceAgentsPath } from "./routes/space_route";
+export { spaceAgentsPath, spaceHubPath } from "./routes/space_route";
 export { ArtifactsPage } from "./artifacts/ArtifactsPage";
 export { useSearchableArtifacts, type FoundArtifact } from "./artifacts/artifact_search";
 export { useArtifactThumbs } from "./artifacts/use_artifact_content";

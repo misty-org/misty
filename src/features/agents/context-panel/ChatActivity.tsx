@@ -8,6 +8,7 @@ import {
   Coins,
   FileDiff,
   FolderOpen,
+  FolderPlus,
   Hourglass,
   MessagesSquare,
   Receipt,
@@ -57,11 +58,14 @@ import {
   syncThreadById,
   useThreadFolderSyncState,
 } from "@/features/agents/channel-threads/thread_folder_sync";
-import { useSidePanel } from "./side_panel_store";
-import { ContextSection, SessionSection } from "./ActivitySessionSections";
+import { useChatDialog, useSidePanel } from "./side_panel_store";
+import { ConnectorsSection, ContextSection, SessionSection } from "./ActivitySessionSections";
 import { useChatFolder } from "@/features/agents/shared-folders/chat_folder";
+import { requestAgentSettings } from "@/shared/lib/open_agent_settings";
 
+import { AlwaysGrantRows } from "./AlwaysGrantRows";
 import { EnvironmentSettings } from "./EnvironmentSettings";
+import { GrantMenu, addFolder, useFolderGrants } from "./AgentFolders";
 export { folderGrantsKey, useFolderGrants, reloadFolderGrants } from "./AgentFolders";
 
 export const nameOf = (path: string) => path.split(/[\\/]/).filter(Boolean).pop() ?? path;
@@ -145,6 +149,7 @@ function EnvironmentSection({
   onConfigure(): void;
 }) {
   const { folder } = useChatFolder(conversationId);
+  const grants = useFolderGrants(agent.id);
   const project = useProjectName(agent);
   const sync = useThreadFolderSyncState(conversationId);
   const multiplayer = isMultiplayerThread(conversationId);
@@ -184,16 +189,34 @@ function EnvironmentSection({
           />
         }
         label={agent.name}
+        onOpen={() => requestAgentSettings(agent.id)}
       />
       {agent.project_id ? (
-        <ActivityRow icon={spaceIcons.projects} label={project || "Project"} />
+        <ActivityRow
+          icon={spaceIcons.projects}
+          label={project || "Project"}
+          onOpen={onConfigure}
+        />
       ) : null}
       <ActivityRow
         icon={FolderOpen}
         label="Workspace"
-        value={folder ? <OverflowFadeText>{folder}</OverflowFadeText> : undefined}
+        value={folder ? <OverflowFadeText>{nameOf(folder)}</OverflowFadeText> : undefined}
         onOpen={() => showChatFolder(conversationId)}
       />
+      {(grants.data ?? []).map((grant) => (
+        <ActivityRow
+          key={grant.id}
+          leading={<FileNameIcon name={nameOf(grant.root)} kind="folder" />}
+          label={nameOf(grant.root)}
+          value={grant.caps === "read" ? "Read only" : undefined}
+          onOpen={() => useSidePanel.getState().open("files")}
+          menuLabel={`${nameOf(grant.root)} actions`}
+          menu={<GrantMenu grant={grant} />}
+        />
+      ))}
+      <ActivityRow icon={FolderPlus} label="Add folder" onOpen={() => void addFolder(agent.id)} />
+      <AlwaysGrantRows conversationId={conversationId} />
     </ActivitySection>
   );
 }
@@ -377,6 +400,7 @@ export function ChatActivity(props: {
     <ActivityPanel>
       <EnvironmentSection {...props} onConfigure={() => setConfiguring(true)} />
       <SessionSection {...props} />
+      <ConnectorsSection agent={props.agent} />
       <ContextSection {...props} />
       <PlanSections conversationId={props.conversationId} />
       <OutputSection {...props} />

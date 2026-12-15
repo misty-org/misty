@@ -5,8 +5,13 @@ export function spaceAgentsPath(spaceId: string) {
   return `/spaces/${encodeURIComponent(spaceId)}/agents`;
 }
 
+export function spaceHubPath(spaceId: string) {
+  return `/spaces/${encodeURIComponent(spaceId)}/hub`;
+}
+
 const validSections = new Set([
   "home",
+  "hub",
   "social",
   "chat",
   "tasks",
@@ -24,7 +29,6 @@ const validSections = new Set([
 ]);
 const renamedSections: Record<string, string> = {
   explore: "home",
-  hub: "tasks",
   core: "ai",
   orchestrator: "ai",
 };

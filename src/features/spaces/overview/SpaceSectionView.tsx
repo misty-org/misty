@@ -19,6 +19,11 @@ async function loadAgents() {
   return { default: SpaceAgentsPage };
 }
 const Agents = lazyTool(loadAgents);
+async function loadHub() {
+  const { HubPage } = await import("@/features/spaces/hub/HubPage");
+  return { default: HubPage };
+}
+const Hub = lazyTool(loadHub);
 async function loadTasks() {
   const { TasksPage } = await import("@/features/spaces/tasks/TasksPage");
   return { default: TasksPage };
@@ -47,6 +52,9 @@ export async function preloadSpaceSection(section: string) {
     case "chat":
       await loadChat();
       break;
+    case "hub":
+      await loadHub();
+      break;
     case "agents":
       await loadAgents();
       break;
@@ -73,6 +81,7 @@ export async function preloadSpaceSection(section: string) {
 }
 
 const sectionTabTitles: Record<string, string> = {
+  hub: "Hub",
   agents: "Agents",
   tasks: "Projects",
   artifacts: "Library",
@@ -146,7 +155,9 @@ export function SpaceSectionView(props: {
   return (
     <div className="relative h-full min-h-0 overflow-hidden">
       <ToolSuspense label="Loading page" what="the page">
-        {section === "ai" ? (
+        {section === "hub" ? (
+          <Hub key={spaceId} spaceId={spaceId} />
+        ) : section === "ai" ? (
           <Assistant
             key={spaceId}
             spaceId={spaceId}

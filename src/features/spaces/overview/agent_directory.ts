@@ -71,7 +71,17 @@ async function listAgents(spaceId: string | undefined, signal: AbortSignal) {
     const saved = unique.get(row.agent_id);
     if (!saved || row.revision > saved.revision) unique.set(row.agent_id, row);
   }
-  return [...unique.values()].sort(
+  const hasMain = [...unique.values()].some((row) => row.main);
+  const deduped = hasMain
+    ? [...unique.values()].filter(
+        (row) =>
+          row.main ||
+          (row.agent_id !== "orchestrator" &&
+            row.origin !== "orchestrator" &&
+            row.description !== "Master orchestrator for this Space"),
+      )
+    : [...unique.values()];
+  return deduped.sort(
     (a, b) => Number(!!b.main) - Number(!!a.main) || a.agent_name.localeCompare(b.agent_name),
   );
 }
