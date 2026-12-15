@@ -56,6 +56,7 @@ import {
   IssueStateIcon,
   forgeKindFromUrl,
   forgeLabelName,
+  formatForgeError,
   relativeTime,
 } from "./forge_visuals";
 
@@ -113,7 +114,7 @@ export function ProjectIssuesView({
         return first;
       });
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Couldn't load issues.");
+      setError(formatForgeError(cause, "Couldn't load issues."));
     } finally {
       setLoading(false);
     }
@@ -188,7 +189,7 @@ export function ProjectIssuesView({
       await load();
     } catch (cause) {
       notify({
-        message: cause instanceof Error ? cause.message : "Couldn't post comment.",
+        message: formatForgeError(cause, "Couldn't post comment."),
         tone: "error",
       });
     } finally {
@@ -210,7 +211,7 @@ export function ProjectIssuesView({
       await load();
     } catch (cause) {
       notify({
-        message: cause instanceof Error ? cause.message : "Couldn't update issue state.",
+        message: formatForgeError(cause, "Couldn't update issue state."),
         tone: "error",
       });
     } finally {
@@ -235,7 +236,7 @@ export function ProjectIssuesView({
       await load();
     } catch (cause) {
       notify({
-        message: cause instanceof Error ? cause.message : "Couldn't create issue.",
+        message: formatForgeError(cause, "Couldn't create issue."),
         tone: "error",
       });
     } finally {

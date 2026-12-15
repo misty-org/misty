@@ -73,6 +73,7 @@ import {
   PrStateIcon,
   forgeKindFromUrl,
   forgeLabelName,
+  formatForgeError,
   relativeTime,
 } from "./forge_visuals";
 
@@ -165,7 +166,7 @@ export function ProjectPullRequestsView({
         return first;
       });
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Couldn't load pull requests.");
+      setError(formatForgeError(cause, "Couldn't load pull requests."));
     } finally {
       setLoading(false);
     }
@@ -216,7 +217,7 @@ export function ProjectPullRequestsView({
       .catch((cause) => {
         if (!cancelled) {
           setPrDiff(null);
-          setPrDiffError(cause instanceof Error ? cause.message : "Couldn't load PR diff.");
+          setPrDiffError(formatForgeError(cause, "Couldn't load PR diff."));
         }
       })
       .finally(() => {
@@ -254,7 +255,7 @@ export function ProjectPullRequestsView({
       await load();
     } catch (cause) {
       notify({
-        message: cause instanceof Error ? cause.message : "Couldn't post comment.",
+        message: formatForgeError(cause, "Couldn't post comment."),
         tone: "error",
       });
     } finally {
@@ -270,7 +271,7 @@ export function ProjectPullRequestsView({
       notify({ message: `Checked out ${activePr.headRef}.` });
     } catch (cause) {
       notify({
-        message: cause instanceof Error ? cause.message : "Couldn't check out branch.",
+        message: formatForgeError(cause, "Couldn't check out branch."),
         tone: "error",
       });
     } finally {
@@ -287,7 +288,7 @@ export function ProjectPullRequestsView({
       await load();
     } catch (cause) {
       notify({
-        message: cause instanceof Error ? cause.message : "Merge failed.",
+        message: formatForgeError(cause, "Merge failed."),
         tone: "error",
       });
     } finally {
@@ -317,7 +318,7 @@ export function ProjectPullRequestsView({
       await load();
     } catch (cause) {
       notify({
-        message: cause instanceof Error ? cause.message : "Review failed.",
+        message: formatForgeError(cause, "Review failed."),
         tone: "error",
       });
     } finally {
@@ -344,7 +345,7 @@ export function ProjectPullRequestsView({
       await load();
     } catch (cause) {
       notify({
-        message: cause instanceof Error ? cause.message : "Couldn't create pull request.",
+        message: formatForgeError(cause, "Couldn't create pull request."),
         tone: "error",
       });
     } finally {

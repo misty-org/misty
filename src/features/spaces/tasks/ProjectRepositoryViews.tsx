@@ -36,7 +36,7 @@ import {
   type GitDiffFile,
   type GitPatchDiff,
 } from "@/features/agents/project_repository";
-import { ForgeUserAvatar, forgeKindFromUrl } from "./forge_visuals";
+import { ForgeUserAvatar, forgeKindFromUrl, formatForgeError } from "./forge_visuals";
 import { tasksAPI } from "./tasks_api";
 import { ProjectDiffsView } from "./ProjectDiffsView";
 import { ProjectIssuesView } from "./ProjectIssuesView";
@@ -200,7 +200,7 @@ export function ProjectRepositoryViews({
         prev && list.some((commit) => commit.sha === prev) ? prev : (list[0]?.sha ?? null),
       );
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Couldn't load commits.");
+      setError(formatForgeError(cause, "Couldn't load commits."));
     } finally {
       setLoading(false);
     }
@@ -228,9 +228,7 @@ export function ProjectRepositoryViews({
       .catch((cause) => {
         if (!cancelled) {
           setCommitDiff(null);
-          setCommitDiffError(
-            cause instanceof Error ? cause.message : "Couldn't load commit diff.",
-          );
+          setCommitDiffError(formatForgeError(cause, "Couldn't load commit diff."));
         }
       })
       .finally(() => {
@@ -252,7 +250,7 @@ export function ProjectRepositoryViews({
       notify({ message: `Cloned to ${cloned}.` });
     } catch (cause) {
       notify({
-        message: cause instanceof Error ? cause.message : "Couldn't clone that repository.",
+        message: formatForgeError(cause, "Couldn't clone that repository."),
         tone: "error",
       });
     } finally {
@@ -269,7 +267,7 @@ export function ProjectRepositoryViews({
       notify({ message: "Linked local checkout on this device." });
     } catch (cause) {
       notify({
-        message: cause instanceof Error ? cause.message : "Couldn't locate that folder.",
+        message: formatForgeError(cause, "Couldn't locate that folder."),
         tone: "error",
       });
     } finally {
@@ -288,7 +286,7 @@ export function ProjectRepositoryViews({
       onTaskCreated?.(created.id);
     } catch (cause) {
       notify({
-        message: cause instanceof Error ? cause.message : "Couldn't create task.",
+        message: formatForgeError(cause, "Couldn't create task."),
         tone: "error",
       });
     }

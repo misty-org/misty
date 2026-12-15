@@ -130,11 +130,31 @@ pub(crate) fn validate_folder(folder: &str) -> Result<&Path, String> {
     Ok(path)
 }
 
+fn augmented_cli_path() -> String {
+    let current = std::env::var("PATH").unwrap_or_default();
+    let sep = if cfg!(windows) { ";" } else { ":" };
+    let extras: &[&str] = if cfg!(target_os = "macos") {
+        &["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin"]
+    } else if cfg!(windows) {
+        &[]
+    } else {
+        &["/usr/local/bin", "/usr/bin", "/bin"]
+    };
+    let mut parts: Vec<&str> = current.split(sep).filter(|p| !p.is_empty()).collect();
+    for extra in extras {
+        if !parts.contains(extra) {
+            parts.push(extra);
+        }
+    }
+    parts.join(sep)
+}
+
 pub(crate) fn run_cli(program: &str, args: &[&str], cwd: &Path) -> Result<String, String> {
     let output = Command::new(program)
         .args(args)
         .current_dir(cwd)
         .env("GIT_TERMINAL_PROMPT", "0")
+        .env("PATH", augmented_cli_path())
         .output()
         .map_err(|err| format!("Couldn't run `{program}`: {err}"))?;
     if !output.status.success() {
@@ -148,6 +168,19 @@ pub(crate) fn run_cli(program: &str, args: &[&str], cwd: &Path) -> Result<String
         });
     }
     Ok(String::from_utf8_lossy(&output.stdout).into_owned())
+}
+
+fn push_with_upstream_fallback(cwd: &Path) -> Result<String, String> {
+    match run_cli("git", &["push"], cwd) {
+        Ok(out) => Ok(out),
+        Err(err)
+            if err.contains("has no upstream branch")
+                || err.contains("no upstream configured") =>
+        {
+            run_cli("git", &["push", "-u", "origin", "HEAD"], cwd)
+        }
+        Err(err) => Err(err),
+    }
 }
 
 pub(crate) fn detect_forge(cwd: &Path) -> &'static str {
@@ -587,10 +620,15 @@ pub async fn repo_git_commit_and_push(
         if msg.is_empty() {
             return Err("Write a commit message first.".into());
         }
-        run_cli("git", &["add", "-A"], cwd)?;
+        let has_staged = run_cli("git", &["diff", "--cached", "--name-only"], cwd)
+            .map(|s| !s.trim().is_empty())
+            .unwrap_or(false);
+        if !has_staged {
+            run_cli("git", &["add", "-A"], cwd)?;
+        }
         let commit_out = run_cli("git", &["commit", "-m", msg], cwd)?;
         if push {
-            run_cli("git", &["push"], cwd)?;
+            push_with_upstream_fallback(cwd)?;
         }
         Ok(commit_out)
     })
@@ -1106,6 +1144,14 @@ pub async fn repo_git_status(folder: String) -> Result<GitRepoStatus, String> {
                         status: y.to_string(),
                     });
                 }
+            } else if line.starts_with("u ") {
+                let path = line.splitn(11, ' ').last().unwrap_or("");
+                if !path.is_empty() {
+                    unstaged.push(GitStatusEntry {
+                        path: path.to_owned(),
+                        status: "U".to_owned(),
+                    });
+                }
             }
         }
         Ok(GitRepoStatus {
@@ -1236,13 +1282,20 @@ pub async fn repo_git_unstage(folder: String, paths: Vec<String>) -> Result<Stri
     tokio::task::spawn_blocking(move || {
         let cwd = validate_folder(&folder)?;
         if paths.is_empty() {
-            return run_cli("git", &["reset", "HEAD"], cwd);
+            return run_cli("git", &["reset", "HEAD"], cwd)
+                .or_else(|_| run_cli("git", &["rm", "--cached", "-r", "."], cwd));
         }
         let mut args: Vec<&str> = vec!["reset", "HEAD", "--"];
         for p in &paths {
             args.push(p.as_str());
         }
-        run_cli("git", &args, cwd)
+        run_cli("git", &args, cwd).or_else(|_| {
+            let mut rm_args: Vec<&str> = vec!["rm", "--cached", "--"];
+            for p in &paths {
+                rm_args.push(p.as_str());
+            }
+            run_cli("git", &rm_args, cwd)
+        })
     })
     .await
     .map_err(|err| err.to_string())?
@@ -1277,7 +1330,7 @@ pub async fn repo_git_discard(
 pub async fn repo_git_push(folder: String) -> Result<String, String> {
     tokio::task::spawn_blocking(move || {
         let cwd = validate_folder(&folder)?;
-        run_cli("git", &["push"], cwd)
+        push_with_upstream_fallback(cwd)
     })
     .await
     .map_err(|err| err.to_string())?

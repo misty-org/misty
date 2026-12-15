@@ -48,7 +48,7 @@ import {
   type GitRepoStatus,
   type WorkingDiffScope,
 } from "@/features/agents/project_repository";
-import { GitFileStatusBadge } from "./forge_visuals";
+import { GitFileStatusBadge, formatForgeError } from "./forge_visuals";
 
 const scopeLabels: Record<WorkingDiffScope, string> = {
   all: "Working tree",
@@ -100,7 +100,7 @@ export function ProjectDiffsView({
         prev && nextDiff.files.some((file) => file.path === prev) ? prev : null,
       );
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Couldn't load repository changes.");
+      setError(formatForgeError(cause, "Couldn't load repository changes."));
     } finally {
       setLoading(false);
     }
@@ -119,7 +119,7 @@ export function ProjectDiffsView({
       await load();
     } catch (cause) {
       notify({
-        message: cause instanceof Error ? cause.message : "Git operation failed.",
+        message: formatForgeError(cause, "Git operation failed."),
         tone: "error",
       });
     } finally {
@@ -137,7 +137,7 @@ export function ProjectDiffsView({
       await load();
     } catch (cause) {
       notify({
-        message: cause instanceof Error ? cause.message : "Commit failed.",
+        message: formatForgeError(cause, "Commit failed."),
         tone: "error",
       });
     } finally {

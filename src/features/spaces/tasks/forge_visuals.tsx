@@ -56,6 +56,16 @@ export function forgeLabelName(kind: ForgeKind): string {
   return "GitHub";
 }
 
+export function formatForgeError(cause: unknown, fallback: string): string {
+  if (cause instanceof Error && cause.message.trim()) return cause.message.trim();
+  if (typeof cause === "string" && cause.trim()) return cause.trim();
+  if (cause && typeof cause === "object" && "message" in cause) {
+    const msg = (cause as { message?: unknown }).message;
+    if (typeof msg === "string" && msg.trim()) return msg.trim();
+  }
+  return fallback;
+}
+
 export function relativeTime(iso?: string | null): string {
   if (!iso) return "";
   const parsed = Date.parse(iso);
