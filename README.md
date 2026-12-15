@@ -8,33 +8,36 @@
   <a href="https://mistysys.com">Website</a> ·
   <a href="https://mistysys.com/docs">Docs</a> ·
   <a href="https://discord.gg/B5WgSw6uX">Discord</a> ·
+  <a href="https://github.com/misty-org/misty/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22">Good first issues</a> ·
   <a href="https://github.com/misty-org/misty/releases">Download</a>
 </p>
 
-Misty is a desktop app (Tauri, Rust and React) where people and their agents work together. Agents run on
-engines you install, Claude Code, Codex, Grok or Antigravity, under your own sign-in. Shared Spaces (chat,
-calls and projects) live on a [Misty server](https://github.com/misty-org/misty-server), hosted or your own.
-Every agent runs on your computer: Misty holds no model keys and sends no prompts to the server.
+Misty is an open-source desktop app (Tauri, Rust, and React) where people and their AI agents work together. Agents run locally on engines you already use (Claude Code, Codex, Grok, or Antigravity) under your own sign-in. Shared Spaces — chat, voice calls, tasks, git diffs, PRs, issues, and live docs — sync through a [Misty server](https://github.com/misty-org/misty-server), hosted or self-hosted. Every agent runs on your computer: Misty holds no model keys and sends no prompts to the server.
 
 ## What's inside
 
-- **Agents on any engine.** Misty installs the engine and signs you in, with no terminal to type into. Agents
-  work in folders Misty keeps for them and on the web in a browser of their own, which you watch or take over.
-- **Spaces.** Chat, voice calls, and projects with tasks, agents and the artifacts they make, shared with
-  whoever you invite.
-- **Rooms.** Docs, where you and your agents edit the same document live.
+- **Agents on any engine.** Run Claude Code, Codex, Grok, or Antigravity side-by-side inside granted folders or isolated git worktrees, with approval cards, activity timelines, and an embedded browser you can watch or take over.
+- **Spaces.** Text channels, voice calls, direct messages, and shared agent threads with whoever you invite.
+- **Projects.** Tasks alongside native repository Diffs (staging, unstaging, commits, push/pull), Pull Requests, Issues, and Commit history.
+- **Library & Rooms.** Collaborative docs, canvases, sheets, slides, and artifacts created with your agents.
 
 ## Install
 
-Download the latest build for macOS or Windows from
-[Releases](https://github.com/misty-org/misty/releases). Misty is in beta, so expect rough edges and tell us
-about them on [Discord](https://discord.gg/B5WgSw6uX).
+Download the latest beta build for macOS or Windows from [Releases](https://github.com/misty-org/misty/releases).
 
-To build it yourself or send a change, see [CONTRIBUTING.md](CONTRIBUTING.md).
+## Contributing & Help Wanted
 
-## Learn more
+We're actively looking for contributors and design-minded builders — especially **React/TypeScript UI engineers** (`@misty/ui` + Desktop), **Rust/Tauri systems engineers**, and **product designers**.
 
-The [docs](https://mistysys.com/docs) cover agents, Spaces, running your own server, and building apps for
-Misty with the [SDK](https://github.com/misty-org/misty-sdk) and [design system](https://github.com/misty-org/misty-ui).
+1. Browse open [`good first issue`](https://github.com/misty-org/misty/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) or [`help wanted`](https://github.com/misty-org/misty/issues?q=is%3Aissue+is%3Aopen+label%3A%22help+wanted%22) issues.
+2. Follow [CONTRIBUTING.md](CONTRIBUTING.md) to get a local build running in ~10 minutes.
+3. Say hi in [Discord](https://discord.gg/B5WgSw6uX) if you want help picking a slice or pairing on setup.
 
-Misty is open source under the [AGPL-3.0-or-later](LICENSE).
+## Repositories
+
+- [`misty`](https://github.com/misty-org/misty) — Desktop & mobile Tauri + React app
+- [`misty-ui`](https://github.com/misty-org/misty-ui) — Shared React + Tailwind v4 design system (`@misty/ui`)
+- [`misty-server`](https://github.com/misty-org/misty-server) — Self-hostable sync, Spaces, and realtime server
+- [`misty-sdk`](https://github.com/misty-org/misty-sdk) — SDK for building Misty apps
+
+Misty is open source under [AGPL-3.0-or-later](LICENSE).

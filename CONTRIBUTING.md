@@ -1,79 +1,87 @@
 # Contributing to Misty
 
-For work on conversations, agents or files, see the [product direction](docs/product_direction.md),
-[agent environments](docs/agent_environments.md) and [Library ownership](docs/library_ownership.md).
-These plans distinguish proposed behavior from the current implementation.
+Thanks for helping build Misty! Whether you're polishing a UI surface in `@misty/ui`, tightening Rust/Tauri host commands, or fixing a small bug, this guide gets you from clone to working PR quickly.
+
+## Picking something to work on
+
+- Start with [`good first issue`](https://github.com/misty-org/misty/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) or [`help wanted`](https://github.com/misty-org/misty/issues?q=is%3Aissue+is%3Aopen+label%3A%22help+wanted%22) issues.
+- Drop a quick comment on an issue before starting so nobody duplicates work, or hop into [Discord](https://discord.gg/B5WgSw6uX) to ask questions.
 
 ## Repository layout
 
 | Path | What lives there |
 | --- | --- |
-| `src/` | The React and TypeScript app, organized by feature under `src/features/`. Components come from `@misty/ui` (the `misty-ui` repository). |
-| `src-tauri/` | The Tauri app in Rust. Each feature, with its macOS and Windows code, tests and worker programs, is in `src-tauri/src/<feature>/`. |
-| `src-tauri/crates/web-api/` | The web API layer, the native layer that adds the web APIs the system webviews leave out. |
-| `tasks/` | The dev runner behind `npm run tauri` and the Node tests for the scripts the app injects into pages. |
-| `.githooks/` | The public-history guard the pre-push hook runs. There is no hosted CI. |
+| `src/` | React + TypeScript frontend organized by feature under `src/features/`. Shared UI primitives live in [`misty-ui`](https://github.com/misty-org/misty-ui) (`@misty/ui`). |
+| `src-tauri/` | Rust Tauri 2 host, native commands, permissions/ACLs (`src-tauri/permissions/`), and worker binaries. |
+| `src-tauri/crates/web-api/` | Native web API layer for embedded browser webviews. |
+| `tasks/` | Dev runner (`npm run tauri`) and Node tests for injected browser scripts. |
+| `.githooks/` | Local git hooks (secret scanning via `gitleaks`, Conventional Commits, checks). |
 
 ## Prerequisites
 
-- Git, Node.js 24.12 or newer and npm 11 or newer.
-- Rust through rustup. `rust-toolchain.toml` pins the version.
-- Xcode on macOS, or Visual Studio Build Tools with the C++ workload and WebView2 on Windows.
-- On macOS, an Apple Development signing certificate (create one in Xcode). Development builds are
-  signed with it so Keychain access survives rebuilds. Set `MISTY_DEV_SIGNING_IDENTITY` if you have
-  more than one.
+- **Git** and **GitHub CLI (`gh`)** (used by the Projects Issues & Pull Requests views; run `gh auth login` once).
+- **Node.js 24.12+** and **npm 11+**.
+- **Rust via `rustup`:** `rust-toolchain.toml` pins the expected toolchain (currently `1.96.0`; Rust `1.91+` is required by `tauri 2.12+`).
+- **Platform build tools:** Xcode Command Line Tools on macOS, or Visual Studio Build Tools (C++ workload + WebView2) on Windows.
+- **macOS signing (optional for local dev):** An Apple Development signing certificate in Xcode keeps Keychain grants alive across rebuilds. Set `MISTY_DEV_SIGNING_IDENTITY` if you have multiple identities.
 
 ## Get started
 
 ```sh
+git clone https://github.com/misty-org/misty.git
+cd misty
 npm ci
 npm run tauri dev
 ```
 
-This starts Vite and the app together and rebuilds the native side when Rust changes. Until you
-choose a server in the app, it has none; set `MISTY_PUBLIC_API_URL` in your shell to point it at a
-Misty server's API.
+This starts Vite and the Tauri app together and automatically rebuilds Rust when native files change.
 
-To run your own server, follow [misty-server](https://github.com/misty-org/misty-server)'s
-Self-hosting section.
+- **Connecting a server:** Set `MISTY_PUBLIC_API_URL` in your shell or pick a server in the app. To run your own server locally, see [misty-server](https://github.com/misty-org/misty-server).
+- **Developing with local `@misty/ui`:** Clone [`misty-ui`](https://github.com/misty-org/misty-ui) alongside `misty` (`../misty-ui`). When changing `@misty/ui` exports or JSDoc, run `npm run catalog && npm run typecheck && npm test` inside `misty-ui`.
 
-## Checks
+## Adding a new Tauri command (important)
 
-Run these before you open a pull request:
+Misty enforces strict Tauri 2 command ACLs. Whenever you add a `#[tauri::command]`:
 
-- `npm run check` covers formatting, types, lint, the frontend tests, the script tests and the
-  dependency audit.
-- `cd src-tauri && cargo test` runs the app's Rust tests.
+1. Register it in `src-tauri/src/app/handlers/more_commands.rs`.
+2. Add its snake_case name to `src-tauri/permissions/app_commands.in`.
+3. Add `"allow-<kebab-case-name>"` to the matching set in `src-tauri/permissions/actions/actions.toml`.
+4. Verify with `cargo test --manifest-path src-tauri/Cargo.toml --lib app_command_policy`.
 
-Keep files small and split by responsibility (about 300 lines at most), extend an existing
-component rather than adding a parallel one, and don't leave dead code behind.
+Commands missing from the ACL files will compile but be rejected at runtime.
 
 ## UI rules
 
-Everything visible is built from `@misty/ui`. A feature combines shared components and doesn't
-pick its own colors, borders, corners, sizes or spacing. If it needs a look the shared set doesn't
-have, add it to `@misty/ui` first. `src/tests/architecture/ui_rules.ts` enforces this. Some of
-the rules:
+Everything visible in `misty` is built from `@misty/ui`:
 
-- Sentence case for labels, buttons and headings.
-- No "Loading…" text; first loads use skeletons shaped like the content.
-- Selections in menus are checkmarks, and long names fade out instead of ending in an ellipsis.
-- Spacing comes from the 4px scale. Controls in one row share one height.
-- Deleting always asks first.
+- Update or extend `@misty/ui` first instead of styling raw HTML controls or picking one-off colors inside `misty`.
+- Use standard `md` (`h-8`, 32px) buttons — avoid `size="sm"` buttons in toolbars, settings rows, and dialogs.
+- No keyboard shortcut hints (`<Kbd>`) inside popups or dialogs.
+- Use semantic tokens (`text-tone-green`, `text-tone-violet`, `text-tone-red`, `text-tone-amber`, `text-tone-blue`, `Badge tone/color`) instead of raw Tailwind palette colors or hardcoded hex strings.
+- Sentence case for labels, buttons, and headings; fade overflowing labels with `OverflowFadeText` instead of CSS ellipsis.
+- Always confirm destructive actions (`useConfirmDelete` / `ConfirmDeleteDialog`).
+- Surface real Tauri rejection strings in errors (Tauri rejects with strings, not always `Error` instances).
+
+## Verification before opening a PR
+
+```sh
+# Frontend typecheck & tests
+npx tsc --noEmit
+npm test
+
+# Rust compilation & ACL policy test
+cargo test --manifest-path src-tauri/Cargo.toml --lib app_command_policy
+```
+
+Keep files focused (~300 lines where practical), extend existing components rather than creating parallel ones, and leave no dead code behind.
 
 ## Commits
 
-- Write the subject as a plain sentence that says what changed.
-- Never change a database migration that has already run; add a new one.
+- Use **Conventional Commits** (`feat(projects): ...`, `fix(ui): ...`, `docs(contributing): ...`).
+- Keep commits small and focused.
+- Never edit an already-run database migration; add a new migration instead.
 
-## License
+## License & Security
 
-Misty is licensed under the [GNU AGPL-3.0-or-later](LICENSE), with the attribution term in
-[NOTICE](NOTICE). By opening a pull request you agree that your contribution is licensed under the
-same terms. Code taken from other projects keeps its license header and is credited in `NOTICE`.
-Its license must be compatible with the AGPL: MIT, BSD, Apache-2.0, MPL-2.0 and LGPL are;
-proprietary and non-commercial licenses are not.
-
-## Security
-
-Report vulnerabilities privately, as [SECURITY.md](SECURITY.md) describes, not in a public issue.
+- Misty is licensed under [GNU AGPL-3.0-or-later](LICENSE) with the attribution term in [NOTICE](NOTICE). By opening a PR you agree your contribution is licensed under the same terms.
+- Report security issues privately — see [SECURITY.md](SECURITY.md).
