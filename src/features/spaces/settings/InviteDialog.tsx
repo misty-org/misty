@@ -9,7 +9,6 @@ import {
   DialogTitle,
   FieldError,
   Input,
-  Kbd,
   RowGroupLabel,
   notify,
 } from "@misty/ui";
@@ -30,14 +29,8 @@ export function InviteDialog(props: {
           <DialogTitle>{`Invite to ${spaceNavigationName(props.space)}`}</DialogTitle>
         </DialogHeader>
         {props.open ? <InviteBody space={props.space} /> : null}
-        <DialogFooter
-          start={
-            <span className="inline-flex items-center gap-1 text-meta text-cream-muted">
-              <Kbd>Esc</Kbd> Close
-            </span>
-          }
-        >
-          <Button variant="primary" size="lg" onClick={() => props.onOpenChange(false)}>
+        <DialogFooter>
+          <Button variant="primary" onClick={() => props.onOpenChange(false)}>
             Done
           </Button>
         </DialogFooter>

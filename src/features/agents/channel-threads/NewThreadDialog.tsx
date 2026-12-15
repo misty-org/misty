@@ -10,7 +10,6 @@ import {
   Field,
   FieldError,
   Input,
-  Kbd,
   RowGroupStack,
 } from "@misty/ui";
 
@@ -71,13 +70,7 @@ export function NewThreadDialog({
             {error ? <FieldError message={error} /> : null}
           </RowGroupStack>
         </DialogBody>
-        <DialogFooter
-          start={
-            <span className="inline-flex items-center gap-1 text-meta text-cream-muted">
-              <Kbd>Esc</Kbd> Cancel
-            </span>
-          }
-        >
+        <DialogFooter>
           <Button variant="quiet" disabled={busy} onClick={onClose}>
             Cancel
           </Button>

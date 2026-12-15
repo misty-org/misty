@@ -8,7 +8,6 @@ import {
   FieldError,
   IconButton,
   Input,
-  Kbd,
   Text,
   notify,
   useTouch,
@@ -499,42 +498,21 @@ function ProjectSourceDialog(props: CreateProjectProps | LinkRepositoryProps) {
           </div>
         )}
 
-        {/* Footer */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-charcoal-border px-4 py-2.5 text-meta text-cream-muted">
-          {step === "sources" ? (
-            <div className="flex flex-wrap items-center gap-3">
-              <span className="inline-flex items-center gap-1">
-                <Kbd>↑</Kbd>
-                <Kbd>↓</Kbd> Navigate
-              </span>
-              <span className="inline-flex items-center gap-1">
-                <Kbd>Enter</Kbd> Select
-              </span>
-              <span className="inline-flex items-center gap-1">
-                <Kbd>Esc</Kbd> Close
-              </span>
-            </div>
-          ) : (
-            <>
-              <span className="inline-flex items-center gap-1">
-                <Kbd>Esc</Kbd> Close
-              </span>
-              <div className="flex items-center gap-2">
-                <Button variant="quiet" size="sm" disabled={busy} onClick={goBack}>
-                  Back
-                </Button>
-                <Button
-                  variant="primary"
-                  size="sm"
-                  disabled={!ready || busy}
-                  onClick={() => void submit()}
-                >
-                  {linking ? "Link repository" : "Create project"}
-                </Button>
-              </div>
-            </>
-          )}
-        </div>
+        {step !== "sources" ? (
+          <div className="flex items-center justify-end gap-2 border-t border-charcoal-border px-4 py-2.5">
+            <Button variant="quiet" size="sm" disabled={busy} onClick={goBack}>
+              Back
+            </Button>
+            <Button
+              variant="primary"
+              size="sm"
+              disabled={!ready || busy}
+              onClick={() => void submit()}
+            >
+              {linking ? "Link repository" : "Create project"}
+            </Button>
+          </div>
+        ) : null}
       </DialogContent>
     </Dialog>
   );

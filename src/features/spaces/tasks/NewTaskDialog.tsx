@@ -19,7 +19,6 @@ import {
   DropdownMenuContent,
   FieldError,
   Input,
-  Kbd,
   LetterTile,
   MenuRadioGroup,
   MenuRadioItem,
@@ -407,7 +406,6 @@ export function NewTaskDialog({
               onClick={() => void create()}
             >
               <span>Create task</span>
-              {touch ? null : <Kbd>⌘↵</Kbd>}
             </Button>
           </DialogFooter>
         </DialogContent>
