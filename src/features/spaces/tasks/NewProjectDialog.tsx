@@ -396,8 +396,6 @@ function ProjectSourceDialog(props: CreateProjectProps | LinkRepositoryProps) {
                 </div>
                 <Button
                   variant="secondary"
-                  size="sm"
-                  icon={FolderOpen}
                   disabled={picking || busy}
                   onClick={() => void pickLocalFolder()}
                 >
@@ -499,13 +497,12 @@ function ProjectSourceDialog(props: CreateProjectProps | LinkRepositoryProps) {
         )}
 
         {step !== "sources" ? (
-          <div className="flex items-center justify-end gap-2 border-t border-charcoal-border px-4 py-2.5">
-            <Button variant="quiet" size="sm" disabled={busy} onClick={goBack}>
+          <div className="flex items-center justify-end gap-2 border-t border-charcoal-border px-4 py-3">
+            <Button variant="quiet" disabled={busy} onClick={goBack}>
               Back
             </Button>
             <Button
               variant="primary"
-              size="sm"
               disabled={!ready || busy}
               onClick={() => void submit()}
             >

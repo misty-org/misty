@@ -138,26 +138,25 @@ export function TasksToolbar({
         }
       >
         {project && onSurfaceChange ? (
-          <div role="group" aria-label="Project sections" className="flex items-center gap-1">
+          <div role="group" aria-label="Project sections" className="flex items-center gap-0.5">
             {(
               [
-                { id: "tasks", label: "Tasks", icon: ListTodo },
-                { id: "diffs", label: "Diffs", icon: FileDiff },
-                { id: "prs", label: "PRs", icon: GitPullRequest },
-                { id: "issues", label: "Issues", icon: CircleDot },
-                { id: "commits", label: "Commits", icon: GitCommitHorizontal },
+                { id: "tasks", label: "Tasks", Icon: ListTodo },
+                { id: "diffs", label: "Diffs", Icon: FileDiff },
+                { id: "prs", label: "Pull requests", Icon: GitPullRequest },
+                { id: "issues", label: "Issues", Icon: CircleDot },
+                { id: "commits", label: "Commits", Icon: GitCommitHorizontal },
               ] as const
-            ).map((item) => (
-              <Button
-                key={item.id}
-                size="sm"
-                icon={item.icon}
-                variant={surface === item.id ? "secondary" : "quiet"}
-                aria-pressed={surface === item.id}
-                onClick={() => onSurfaceChange(item.id)}
+            ).map(({ id, label, Icon }) => (
+              <IconButton
+                key={id}
+                label={label}
+                variant={surface === id ? "secondary" : "quiet"}
+                aria-pressed={surface === id}
+                onClick={() => onSurfaceChange(id)}
               >
-                {item.label}
-              </Button>
+                <Icon />
+              </IconButton>
             ))}
           </div>
         ) : null}
@@ -167,7 +166,7 @@ export function TasksToolbar({
           </IconButton>
         ) : null}
         {projects.length && surface === "tasks" ? (
-          <Button size="sm" variant="primary" onClick={() => startTask()}>
+          <Button variant="primary" onClick={() => startTask()}>
             New task
           </Button>
         ) : null}

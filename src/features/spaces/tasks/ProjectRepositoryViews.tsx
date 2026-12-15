@@ -1,12 +1,17 @@
 import {
+  AlignJustify,
   CheckCircle2,
   CircleDot,
   Clock,
+  Columns2,
   ExternalLink,
   GitBranch,
+  GitMerge,
   GitPullRequest,
   MessageSquare,
+  Plus,
   RefreshCw,
+  Upload,
   XCircle,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -123,17 +128,23 @@ function DiffFilesPane({
           </div>
         }
       >
-        <div role="group" aria-label="Diff layout" className="flex items-center gap-1">
-          {(["auto", "unified", "split"] as const).map((mode) => (
-            <Button
-              key={mode}
-              size="sm"
-              variant={layout === mode ? "secondary" : "quiet"}
-              onClick={() => onLayoutChange(mode)}
-            >
-              {mode === "auto" ? "Auto" : mode === "unified" ? "Unified" : "Split"}
-            </Button>
-          ))}
+        <div role="group" aria-label="Diff layout" className="flex items-center gap-0.5">
+          <IconButton
+            label="Unified diff"
+            variant={layout === "unified" ? "secondary" : "quiet"}
+            aria-pressed={layout === "unified"}
+            onClick={() => onLayoutChange("unified")}
+          >
+            <AlignJustify />
+          </IconButton>
+          <IconButton
+            label="Split diff"
+            variant={layout === "split" || layout === "auto" ? "secondary" : "quiet"}
+            aria-pressed={layout === "split" || layout === "auto"}
+            onClick={() => onLayoutChange("split")}
+          >
+            <Columns2 />
+          </IconButton>
         </div>
       </FramedBar>
       <div className="misty-scrollbar-stable min-h-0 flex-1 overflow-y-auto">
@@ -401,7 +412,7 @@ export function ProjectRepositoryViews({
               </Text>
             </div>
             <div className="flex items-center gap-2">
-              <Button size="sm" variant="primary" onClick={onOpenSettings}>
+              <Button variant="primary" onClick={onOpenSettings}>
                 Link repository
               </Button>
             </div>
@@ -435,9 +446,6 @@ export function ProjectRepositoryViews({
               <ExternalLink />
             </IconButton>
           ) : null}
-          <Button size="sm" variant="quiet" onClick={onOpenSettings}>
-            Settings
-          </Button>
         </FramedBar>
         <div className="flex min-h-0 flex-1 items-center justify-center p-6">
           <div className="w-full max-w-md">
@@ -456,7 +464,6 @@ export function ProjectRepositoryViews({
               </div>
               <div className="flex items-center gap-2">
                 <Button
-                  size="sm"
                   variant="primary"
                   disabled={busy}
                   onClick={() => void cloneRepo()}
@@ -464,7 +471,6 @@ export function ProjectRepositoryViews({
                   Clone repository
                 </Button>
                 <Button
-                  size="sm"
                   variant="secondary"
                   disabled={busy}
                   onClick={() => void locateFolder()}
@@ -552,21 +558,20 @@ export function ProjectRepositoryViews({
                 />
                 <div className="flex items-center gap-1.5">
                   <Button
-                    size="sm"
                     variant="secondary"
                     disabled={committing || !commitMessage.trim()}
                     onClick={() => void handleCommit(false)}
                   >
                     Commit
                   </Button>
-                  <Button
-                    size="sm"
+                  <IconButton
+                    label="Commit and push"
                     variant="primary"
                     disabled={committing || !commitMessage.trim()}
                     onClick={() => void handleCommit(true)}
                   >
-                    Commit & push
-                  </Button>
+                    <Upload />
+                  </IconButton>
                 </div>
               </div>
               <div className="misty-scrollbar-stable min-h-0 flex-1 overflow-y-auto p-1.5">
@@ -770,9 +775,9 @@ export function ProjectRepositoryViews({
                           : ""}
                       </Text>
                     </div>
-                    <div className="flex shrink-0 items-center gap-1.5">
-                      <Button
-                        size="sm"
+                    <div className="flex shrink-0 items-center gap-1">
+                      <IconButton
+                        label={`Merge #${selectedPr.number}`}
                         variant="primary"
                         disabled={selectedPr.isDraft}
                         onClick={() =>
@@ -791,8 +796,8 @@ export function ProjectRepositoryViews({
                             )
                         }
                       >
-                        Merge
-                      </Button>
+                        <GitMerge />
+                      </IconButton>
                       {selectedPr.url ? (
                         <IconButton
                           label={`Open #${selectedPr.number} in browser`}
@@ -838,7 +843,6 @@ export function ProjectRepositoryViews({
                             </div>
                             {check.url ? (
                               <IconButton
-                                size="sm"
                                 label={`Open ${check.name}`}
                                 onClick={() => void openExternalLink(check.url!)}
                               >
@@ -918,17 +922,15 @@ export function ProjectRepositoryViews({
                     </Text>
                   </div>
                 </Pressable>
-                <div className="flex shrink-0 items-center gap-1.5">
-                  <Button
-                    size="sm"
-                    variant="secondary"
+                <div className="flex shrink-0 items-center gap-0.5">
+                  <IconButton
+                    label={`Create task from #${issue.number}`}
                     onClick={() => void createTaskFromIssue(issue)}
                   >
-                    Create task
-                  </Button>
+                    <Plus />
+                  </IconButton>
                   {issue.url ? (
                     <IconButton
-                      size="sm"
                       label={`Open #${issue.number} in browser`}
                       onClick={() => void openExternalLink(issue.url)}
                     >
