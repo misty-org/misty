@@ -115,6 +115,7 @@ fn settling_closes_every_open_item_and_cancels_requests() {
             reason: None,
             options: vec![],
             target_item: Some(running.clone()),
+            action: None,
             answer: None,
         },
         None,

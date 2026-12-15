@@ -236,6 +236,11 @@ async fn accept_edits_passes_an_edit_in_the_folder_and_asks_for_a_command() {
         _ => unreachable!(),
     }
     let approval = of_kind(&items, "approval_request")[0];
+    let encoded = serde_json::to_value(approval).unwrap();
+    let cmd = serde_json::to_value(command[0]).unwrap();
+    assert_eq!(encoded["action"]["type"], "command");
+    assert_eq!(encoded["action"]["command"], cmd["command"]);
+    assert_eq!(encoded["action"]["cwd"], cmd["cwd"]);
     match &approval.body {
         ItemBody::ApprovalRequest { target_item, .. } => {
             assert_eq!(target_item.as_ref(), Some(&command[0].id))
@@ -317,6 +322,13 @@ async fn supervised_asks_before_an_edit_and_a_deny_leaves_it_undone() {
         vec![(RequestKind::FileChange, Some(ApprovalDecision::Deny))]
     );
     assert_eq!(of_kind(&items, "file_change")[0].status, ItemStatus::Failed);
+    let encoded = serde_json::to_value(of_kind(&items, "approval_request")[0]).unwrap();
+    assert_eq!(encoded["kind"], "file-change");
+    assert_eq!(encoded["action"]["type"], "file_change");
+    let changes = &encoded["action"]["changes"];
+    assert_eq!(changes[0]["kind"], "add");
+    assert_eq!(changes[0]["diff"], "ok\n");
+    assert!(changes[0]["path"].as_str().unwrap().ends_with("note.txt"));
     assert_eq!(played.close().await, vec![Some(0)]);
 }
 

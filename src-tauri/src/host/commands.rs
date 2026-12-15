@@ -1,11 +1,14 @@
-use std::collections::HashSet;
-use std::path::PathBuf;
-use std::sync::{Mutex, PoisonError};
+use std::collections::{HashMap, HashSet};
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex, PoisonError};
+use std::time::Duration;
 
 use protocol::{
-    ClientMessage, GitInfo, HostError, HostSettingsPatch, RemoteAuditEntry, Reply, ThreadRef,
-    WorktreeInfo, WorktreeRequest,
+    remote::{Remote, RemoteHost, Remotes},
+    AgentState, ClientMessage, GitInfo, HostError, HostEvent, HostSettingsPatch, PluginInfo,
+    RemoteAuditEntry, Reply, TerminalInfo, ThreadRef, WorktreeInfo, WorktreeRequest,
 };
+use tauri::Emitter as _;
 
 use super::{current, failed};
 
@@ -150,15 +153,28 @@ pub async fn host_alerts(
     webview: tauri::Webview,
     sounds: bool,
     notices: bool,
+    agent_finished: bool,
+    agent_needs_input: bool,
 ) -> Result<(), String> {
     person_window(&webview)?;
     ask(ClientMessage::Settings(HostSettingsPatch {
         sounds: Some(sounds),
         notices: Some(notices),
+        agent_finished: Some(agent_finished),
+        agent_needs_input: Some(agent_needs_input),
         ..HostSettingsPatch::default()
     }))
     .await
     .map(|_| ())
+}
+
+#[tauri::command]
+pub async fn host_remote_control_get(webview: tauri::Webview) -> Result<bool, String> {
+    person_window(&webview)?;
+    match ask(ClientMessage::RemoteControlGet).await? {
+        Reply::RemoteControl(enabled) => Ok(enabled),
+        _ => Err("This computer couldn't report its remote control setting.".into()),
+    }
 }
 
 #[tauri::command]
@@ -292,5 +308,678 @@ pub async fn host_git_info(
     match ask_git(ClientMessage::GitInfo { path }).await? {
         Reply::Git(info) => Ok(info),
         _ => Err("Misty's agents host didn't read the folder's Git.".into()),
+    }
+}
+
+#[derive(Debug, Clone, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RemoteAttachResult {
+    pub id: String,
+    pub name: String,
+    pub target: String,
+    pub command: String,
+    pub folder: String,
+    pub bridged: bool,
+    pub session: String,
+}
+
+#[derive(Debug, Clone, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RemoteMachineStatus {
+    pub name: String,
+    pub target: String,
+    pub local: bool,
+    pub online: bool,
+    pub session: String,
+    pub forward_agent: bool,
+    pub host_version: Option<String>,
+    pub terminals: u32,
+    pub running: u32,
+    pub waiting: u32,
+    pub error: Option<String>,
+    pub bootstrap_command: String,
+}
+
+#[derive(Debug, Clone, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct HostSessionsInfo {
+    pub channel: String,
+    pub current_session: String,
+    pub sessions: Vec<String>,
+    pub bootstrap_command: String,
+}
+
+struct ActiveRemoteBridge {
+    host: Arc<tokio::sync::Mutex<Option<RemoteHost>>>,
+    remote_id: String,
+}
+
+fn remote_bridges() -> &'static Mutex<HashMap<String, Arc<ActiveRemoteBridge>>> {
+    static BRIDGES: std::sync::LazyLock<Mutex<HashMap<String, Arc<ActiveRemoteBridge>>>> =
+        std::sync::LazyLock::new(Mutex::default);
+    &BRIDGES
+}
+
+fn agent_state_str(state: AgentState) -> &'static str {
+    match state {
+        AgentState::Idle => "idle",
+        AgentState::Working => "working",
+        AgentState::Blocked => "blocked",
+        AgentState::Unknown => "unknown",
+    }
+}
+
+#[tauri::command]
+pub async fn host_remotes_list(webview: tauri::Webview) -> Result<Vec<Remote>, String> {
+    person_window(&webview)?;
+    let paths = super::current_paths()?;
+    Remotes::at(&paths)
+        .list()
+        .map_err(|error| error.to_string())
+}
+
+#[tauri::command]
+pub async fn host_remotes_save(
+    webview: tauri::Webview,
+    name: String,
+    target: String,
+    forward_agent: Option<bool>,
+    session: Option<String>,
+) -> Result<Vec<Remote>, String> {
+    person_window(&webview)?;
+    let paths = super::current_paths()?;
+    Remotes::at(&paths)
+        .add(Remote {
+            name,
+            target,
+            forward_agent: forward_agent.unwrap_or(false),
+            session,
+        })
+        .map_err(|error| error.to_string())
+}
+
+#[tauri::command]
+pub async fn host_remotes_remove(webview: tauri::Webview, name: String) -> Result<bool, String> {
+    person_window(&webview)?;
+    let paths = super::current_paths()?;
+    Remotes::at(&paths)
+        .remove(&name)
+        .map_err(|error| error.to_string())
+}
+
+#[tauri::command]
+pub async fn host_remote_sessions(
+    webview: tauri::Webview,
+    session: Option<String>,
+) -> Result<HostSessionsInfo, String> {
+    person_window(&webview)?;
+    let paths = super::current_paths()?;
+    let target_session = session
+        .map(|s| s.trim().to_owned())
+        .filter(|s| !s.is_empty())
+        .unwrap_or_else(|| paths.session.clone());
+    let bootstrap_command =
+        protocol::remote::bootstrap_command(&paths.channel, &target_session)?;
+    let sessions = protocol::remote::list_local_sessions(&paths.channel);
+    Ok(HostSessionsInfo {
+        channel: paths.channel,
+        current_session: paths.session,
+        sessions,
+        bootstrap_command,
+    })
+}
+
+#[tauri::command]
+pub async fn host_remotes_status(
+    webview: tauri::Webview,
+) -> Result<Vec<RemoteMachineStatus>, String> {
+    person_window(&webview)?;
+    let paths = super::current_paths()?;
+    let remotes = Remotes::at(&paths)
+        .list()
+        .map_err(|error| error.to_string())?;
+    let mut results = Vec::with_capacity(remotes.len() + 1);
+
+    // Always include local machine status first.
+    let local_bootstrap =
+        protocol::remote::bootstrap_command(&paths.channel, &paths.session).unwrap_or_default();
+    match ask(ClientMessage::Info).await {
+        Ok(Reply::Info(info)) => results.push(RemoteMachineStatus {
+            name: "This machine".into(),
+            target: "local".into(),
+            local: true,
+            online: true,
+            session: info.session,
+            forward_agent: false,
+            host_version: Some(info.host_version),
+            terminals: info.terminals,
+            running: info.running,
+            waiting: info.waiting,
+            error: None,
+            bootstrap_command: local_bootstrap,
+        }),
+        Err(err) => results.push(RemoteMachineStatus {
+            name: "This machine".into(),
+            target: "local".into(),
+            local: true,
+            online: false,
+            session: paths.session.clone(),
+            forward_agent: false,
+            host_version: None,
+            terminals: 0,
+            running: 0,
+            waiting: 0,
+            error: Some(err),
+            bootstrap_command: local_bootstrap,
+        }),
+        _ => {}
+    }
+
+    // Probe all saved remotes concurrently with a 5s per-machine timeout.
+    let mut handles = Vec::with_capacity(remotes.len());
+    for remote in remotes {
+        let paths = paths.clone();
+        handles.push(tauri::async_runtime::spawn(async move {
+            let session = remote
+                .session
+                .clone()
+                .filter(|s| !s.is_empty())
+                .unwrap_or_else(|| paths.session.clone());
+            let bootstrap_command =
+                protocol::remote::bootstrap_command(&paths.channel, &session).unwrap_or_default();
+            let probed = tokio::time::timeout(Duration::from_secs(5), async {
+                let connected = protocol::remote::connect_with_options(
+                    Path::new("ssh"),
+                    &paths,
+                    &remote.target,
+                    env!("CARGO_PKG_VERSION"),
+                    remote.forward_agent,
+                    Some(&session),
+                )
+                .await?;
+                let info = connected.client().request(ClientMessage::Info).await;
+                connected.close().await;
+                info
+            })
+            .await;
+            match probed {
+                Ok(Ok(Reply::Info(info))) => RemoteMachineStatus {
+                    name: remote.name,
+                    target: remote.target,
+                    local: false,
+                    online: true,
+                    session: info.session,
+                    forward_agent: remote.forward_agent,
+                    host_version: Some(info.host_version),
+                    terminals: info.terminals,
+                    running: info.running,
+                    waiting: info.waiting,
+                    error: None,
+                    bootstrap_command,
+                },
+                Ok(Ok(_)) => RemoteMachineStatus {
+                    name: remote.name,
+                    target: remote.target,
+                    local: false,
+                    online: false,
+                    session,
+                    forward_agent: remote.forward_agent,
+                    host_version: None,
+                    terminals: 0,
+                    running: 0,
+                    waiting: 0,
+                    error: Some("unexpected host reply".into()),
+                    bootstrap_command,
+                },
+                Ok(Err(err)) => RemoteMachineStatus {
+                    name: remote.name,
+                    target: remote.target,
+                    local: false,
+                    online: false,
+                    session,
+                    forward_agent: remote.forward_agent,
+                    host_version: None,
+                    terminals: 0,
+                    running: 0,
+                    waiting: 0,
+                    error: Some(host_said(err)),
+                    bootstrap_command,
+                },
+                Err(_) => RemoteMachineStatus {
+                    name: remote.name,
+                    target: remote.target,
+                    local: false,
+                    online: false,
+                    session,
+                    forward_agent: remote.forward_agent,
+                    host_version: None,
+                    terminals: 0,
+                    running: 0,
+                    waiting: 0,
+                    error: Some("SSH connection timed out".into()),
+                    bootstrap_command,
+                },
+            }
+        }));
+    }
+    for handle in handles {
+        if let Ok(status) = handle.await {
+            results.push(status);
+        }
+    }
+    Ok(results)
+}
+
+#[allow(clippy::too_many_arguments)]
+#[tauri::command]
+pub async fn host_remote_attach(
+    webview: tauri::Webview,
+    name: String,
+    target: Option<String>,
+    folder: Option<String>,
+    cols: Option<u16>,
+    rows: Option<u16>,
+    use_bridge: Option<bool>,
+    forward_agent: Option<bool>,
+    session: Option<String>,
+) -> Result<RemoteAttachResult, String> {
+    person_window(&webview)?;
+    let paths = super::current_paths()?;
+    let saved_remote = Remotes::at(&paths)
+        .list()
+        .map_err(|error| error.to_string())?
+        .into_iter()
+        .find(|remote| remote.name == name);
+    let resolved_target = match target.filter(|t| !t.trim().is_empty()) {
+        Some(target) => target.trim().to_owned(),
+        None => saved_remote
+            .as_ref()
+            .map(|remote| remote.target.clone())
+            .ok_or_else(|| format!("No saved SSH machine named {name:?}."))?,
+    };
+    let effective_forward_agent = forward_agent
+        .unwrap_or_else(|| saved_remote.as_ref().is_some_and(|r| r.forward_agent));
+    let effective_session = session
+        .map(|s| s.trim().to_owned())
+        .filter(|s| !s.is_empty())
+        .or_else(|| saved_remote.as_ref().and_then(|r| r.session.clone()))
+        .unwrap_or_else(|| paths.session.clone());
+    let folder_path = folder
+        .filter(|value| !value.trim().is_empty())
+        .map(PathBuf::from)
+        .or_else(|| std::env::var_os("HOME").map(PathBuf::from))
+        .unwrap_or_else(|| PathBuf::from("/"));
+    let safe_name: String = name
+        .chars()
+        .map(|ch| if ch.is_ascii_alphanumeric() { ch.to_ascii_lowercase() } else { '-' })
+        .take(24)
+        .collect();
+    static COUNTER: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+    let seq = COUNTER.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let stamp = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis())
+        .unwrap_or(0);
+    let window = webview.label().to_owned();
+
+    if use_bridge.unwrap_or(false) {
+        // Connect over framed SSH stdio to the remote Misty host bridge instead of typing
+        // binary bridge frames into a local xterm PTY.
+        let id = format!("bridge-{safe_name}-{stamp}-{seq}");
+        let remote = protocol::remote::connect_with_options(
+            Path::new("ssh"),
+            &paths,
+            &resolved_target,
+            env!("CARGO_PKG_VERSION"),
+            effective_forward_agent,
+            Some(&effective_session),
+        )
+        .await
+        .map_err(host_said)?;
+        let mut events = remote.client().events();
+        let opened = remote
+            .client()
+            .request(ClientMessage::TerminalOpen {
+                id: id.clone(),
+                account: String::new(),
+                window: window.clone(),
+                folder: folder_path.clone(),
+                lent: Vec::new(),
+                engine_folders: Vec::new(),
+                env: Vec::new(),
+                cols: cols.unwrap_or(100),
+                rows: rows.unwrap_or(30),
+            })
+            .await
+            .map_err(host_said)?;
+        let opened_folder = match opened {
+            Reply::Terminal(info) => info.folder.display().to_string(),
+            _ => folder_path.display().to_string(),
+        };
+        let bridge = Arc::new(ActiveRemoteBridge {
+            host: Arc::new(tokio::sync::Mutex::new(Some(remote))),
+            remote_id: id.clone(),
+        });
+        remote_bridges()
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .insert(id.clone(), bridge);
+
+        let stream_id = id.clone();
+        let target_webview = webview.clone();
+        tauri::async_runtime::spawn(async move {
+            loop {
+                match events.recv().await {
+                    Ok(HostEvent::TerminalOutput { id, bytes, .. }) if id == stream_id => {
+                        let data = String::from_utf8_lossy(&bytes).into_owned();
+                        let _ = target_webview.emit(
+                            "misty://terminal-output",
+                            serde_json::json!([{ "id": stream_id, "data": data }]),
+                        );
+                    }
+                    Ok(HostEvent::TerminalSnapshot { id, ansi, .. }) if id == stream_id => {
+                        let data = String::from_utf8_lossy(&ansi).into_owned();
+                        let _ = target_webview.emit(
+                            "misty://terminal-output",
+                            serde_json::json!([{ "id": stream_id, "data": data, "reset": true }]),
+                        );
+                    }
+                    Ok(HostEvent::TerminalState {
+                        id,
+                        agent,
+                        state,
+                        title,
+                        custom_label,
+                        resume_command,
+                        ..
+                    }) if id == stream_id => {
+                        let _ = target_webview.emit(
+                            "misty://terminal-state",
+                            serde_json::json!({
+                                "id": stream_id,
+                                "agent": agent,
+                                "state": agent_state_str(state),
+                                "title": title,
+                                "customLabel": custom_label,
+                                "resumeCommand": resume_command,
+                            }),
+                        );
+                    }
+                    Ok(HostEvent::TerminalClosed { id, .. }) if id == stream_id => {
+                        let _ = target_webview.emit(
+                            "misty://terminal-closed",
+                            serde_json::json!({ "id": stream_id }),
+                        );
+                        break;
+                    }
+                    Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => continue,
+                    Err(tokio::sync::broadcast::error::RecvError::Closed) => break,
+                    _ => {}
+                }
+            }
+            let removed = remote_bridges()
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .remove(&stream_id);
+            if let Some(entry) = removed {
+                let host = entry.host.lock().await.take();
+                if let Some(host) = host {
+                    host.close().await;
+                }
+            }
+        });
+
+        let command = protocol::remote::bridge_command(&paths.channel, &effective_session)?;
+        return Ok(RemoteAttachResult {
+            id,
+            name,
+            target: resolved_target,
+            command,
+            folder: opened_folder,
+            bridged: true,
+            session: effective_session,
+        });
+    }
+
+    let command = protocol::remote::ssh_command_with_options(
+        &resolved_target,
+        None,
+        effective_forward_agent,
+    )?;
+    let id = format!("ssh-{safe_name}-{stamp}-{seq}");
+    let _ = ask(ClientMessage::TerminalOpen {
+        id: id.clone(),
+        account: String::new(),
+        window,
+        folder: folder_path.clone(),
+        lent: Vec::new(),
+        engine_folders: Vec::new(),
+        env: Vec::new(),
+        cols: cols.unwrap_or(100),
+        rows: rows.unwrap_or(30),
+    })
+    .await?;
+    let _ = ask(ClientMessage::TerminalWrite {
+        id: id.clone(),
+        bytes: format!("{command}\n").into_bytes(),
+    })
+    .await?;
+    Ok(RemoteAttachResult {
+        id,
+        name,
+        target: resolved_target,
+        command,
+        folder: folder_path.display().to_string(),
+        bridged: false,
+        session: effective_session,
+    })
+}
+
+#[tauri::command]
+pub async fn host_remote_terminal_write(
+    webview: tauri::Webview,
+    id: String,
+    data: String,
+) -> Result<(), String> {
+    person_window(&webview)?;
+    let bridge = remote_bridges()
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .get(&id)
+        .cloned()
+        .ok_or_else(|| "That remote terminal has closed.".to_owned())?;
+    let guard = bridge.host.lock().await;
+    let host = guard
+        .as_ref()
+        .ok_or_else(|| "That remote terminal has closed.".to_owned())?;
+    host.client()
+        .request(ClientMessage::TerminalWrite {
+            id: bridge.remote_id.clone(),
+            bytes: data.into_bytes(),
+        })
+        .await
+        .map_err(host_said)?;
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn host_remote_terminal_resize(
+    webview: tauri::Webview,
+    id: String,
+    cols: u16,
+    rows: u16,
+) -> Result<(), String> {
+    person_window(&webview)?;
+    let bridge = remote_bridges()
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .get(&id)
+        .cloned()
+        .ok_or_else(|| "That remote terminal has closed.".to_owned())?;
+    let guard = bridge.host.lock().await;
+    let host = guard
+        .as_ref()
+        .ok_or_else(|| "That remote terminal has closed.".to_owned())?;
+    host.client()
+        .request(ClientMessage::TerminalResize {
+            id: bridge.remote_id.clone(),
+            cols,
+            rows,
+        })
+        .await
+        .map_err(host_said)?;
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn host_remote_terminal_close(
+    webview: tauri::Webview,
+    id: String,
+) -> Result<(), String> {
+    person_window(&webview)?;
+    let bridge = remote_bridges()
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .remove(&id);
+    if let Some(bridge) = bridge {
+        if let Some(host) = bridge.host.lock().await.take() {
+            let _ = host
+                .client()
+                .request(ClientMessage::TerminalClose {
+                    id: bridge.remote_id.clone(),
+                })
+                .await;
+            host.close().await;
+        }
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn host_terminal_set_label(
+    webview: tauri::Webview,
+    id: String,
+    label: Option<String>,
+) -> Result<TerminalInfo, String> {
+    person_window(&webview)?;
+    match ask(ClientMessage::TerminalSetLabel { id, label }).await? {
+        Reply::Terminal(info) => Ok(info),
+        _ => Err("Misty's agents host didn't update the terminal label.".into()),
+    }
+}
+
+#[tauri::command]
+pub async fn host_terminal_resume(
+    webview: tauri::Webview,
+    id: String,
+) -> Result<Vec<String>, String> {
+    person_window(&webview)?;
+    match ask_git(ClientMessage::TerminalResume { id }).await? {
+        Reply::Json(raw) => serde_json::from_str(&raw).map_err(|e| e.to_string()),
+        _ => Err("Misty's agents host didn't resume the terminal agent.".into()),
+    }
+}
+
+#[tauri::command]
+pub async fn host_terminal_read(
+    webview: tauri::Webview,
+    id: String,
+    lines: Option<usize>,
+) -> Result<String, String> {
+    person_window(&webview)?;
+    let lines = lines.unwrap_or(2000).clamp(1, 10_000);
+    let bridge = remote_bridges()
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .get(&id)
+        .cloned();
+    if let Some(bridge) = bridge {
+        let guard = bridge.host.lock().await;
+        let host = guard
+            .as_ref()
+            .ok_or_else(|| "That remote terminal has closed.".to_owned())?;
+        return match host
+            .client()
+            .request(ClientMessage::TerminalRead {
+                id: bridge.remote_id.clone(),
+                lines,
+            })
+            .await
+            .map_err(host_said)?
+        {
+            Reply::TerminalText { text, .. } => Ok(text),
+            _ => Ok(String::new()),
+        };
+    }
+    match ask_git(ClientMessage::TerminalRead { id, lines }).await? {
+        Reply::TerminalText { text, .. } => Ok(text),
+        _ => Ok(String::new()),
+    }
+}
+
+#[tauri::command]
+pub async fn host_plugins_list(webview: tauri::Webview) -> Result<Vec<PluginInfo>, String> {
+    person_window(&webview)?;
+    match ask(ClientMessage::PluginList).await? {
+        Reply::Plugins(list) => Ok(list),
+        _ => Ok(Vec::new()),
+    }
+}
+
+#[tauri::command]
+pub async fn host_plugin_toggle(
+    webview: tauri::Webview,
+    name: String,
+    enabled: bool,
+) -> Result<Vec<PluginInfo>, String> {
+    person_window(&webview)?;
+    match ask(ClientMessage::PluginToggle { name, enabled }).await? {
+        Reply::Plugins(list) => Ok(list),
+        _ => Err("Misty's agents host didn't update the plugin.".into()),
+    }
+}
+
+#[tauri::command]
+pub async fn host_plugin_install(
+    webview: tauri::Webview,
+    source: String,
+    name: Option<String>,
+) -> Result<Vec<PluginInfo>, String> {
+    person_window(&webview)?;
+    match ask_git(ClientMessage::PluginInstall { source, name }).await? {
+        Reply::Plugins(list) => Ok(list),
+        _ => Err("Misty's agents host didn't install the plugin.".into()),
+    }
+}
+
+#[tauri::command]
+pub async fn host_plugin_uninstall(
+    webview: tauri::Webview,
+    name: String,
+) -> Result<Vec<PluginInfo>, String> {
+    person_window(&webview)?;
+    match ask_git(ClientMessage::PluginUninstall { name }).await? {
+        Reply::Plugins(list) => Ok(list),
+        _ => Err("Misty's agents host didn't uninstall the plugin.".into()),
+    }
+}
+
+#[tauri::command]
+pub async fn host_plugin_invoke(
+    webview: tauri::Webview,
+    name: String,
+    method: String,
+    params_json: Option<String>,
+) -> Result<String, String> {
+    person_window(&webview)?;
+    match ask_git(ClientMessage::PluginInvoke {
+        name,
+        method,
+        params_json: params_json.unwrap_or_else(|| "{}".into()),
+    })
+    .await?
+    {
+        Reply::Json(raw) => Ok(raw),
+        _ => Err("Misty's agents host didn't return a plugin reply.".into()),
     }
 }

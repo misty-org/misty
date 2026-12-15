@@ -57,6 +57,8 @@ fn every_request_and_frame_survives_the_wire() {
             sounds: Some(false),
             notices: Some(true),
             remote_control: None,
+            agent_finished: Some(true),
+            agent_needs_input: Some(false),
         }),
         ClientMessage::Stop {
             runs: StopRuns::Keep,
@@ -130,6 +132,8 @@ fn every_request_and_frame_survives_the_wire() {
             state: AgentState::Blocked,
             title: None,
             cwd: Some(PathBuf::from("/tmp")),
+            custom_label: Some("Build".into()),
+            resume_command: Some(vec!["claude".into(), "--resume".into(), "abc".into()]),
         }),
     ];
     for frame in frames {

@@ -81,27 +81,81 @@ pub async fn skills_discover(folder: Option<String>) -> Result<Vec<SharedSkillEn
     .map_err(|err| err.to_string())?
 }
 
+pub(crate) fn is_op_reference(value: &str) -> bool {
+    let trimmed = value.trim();
+    trimmed.starts_with("op://") && trimmed.split('/').count() >= 5
+}
+
+pub(crate) fn resolve_op_reference(reference: &str) -> Result<String, String> {
+    let trimmed = reference.trim();
+    if !is_op_reference(trimmed) {
+        return Err("Invalid 1Password reference (expected op://vault/item/field).".into());
+    }
+    let output = Command::new("op")
+        .args(["read", trimmed])
+        .output()
+        .map_err(|err| format!("Couldn't run 1Password CLI (`op`): {err}"))?;
+    if !output.status.success() {
+        let stderr = String::from_utf8_lossy(&output.stderr).trim().to_owned();
+        return Err(if stderr.is_empty() {
+            "1Password CLI failed to read that reference.".into()
+        } else {
+            stderr
+        });
+    }
+    Ok(String::from_utf8_lossy(&output.stdout)
+        .trim_end_matches('\n')
+        .to_owned())
+}
+
+/// Resolves any `op://vault/item/field` references inside `value` (either as the
+/// entire string or embedded such as `Bearer op://vault/item/token`).
+/// Returns `(resolved_string, warnings)` so launch never fails if `op` is
+/// missing or signed out.
+pub(crate) fn resolve_op_string_with<F>(value: &str, mut resolver: F) -> (String, Vec<String>)
+where
+    F: FnMut(&str) -> Result<String, String>,
+{
+    if !value.contains("op://") {
+        return (value.to_owned(), Vec::new());
+    }
+    let trimmed = value.trim();
+    if is_op_reference(trimmed) && !trimmed.contains(char::is_whitespace) {
+        return match resolver(trimmed) {
+            Ok(secret) => (secret, Vec::new()),
+            Err(err) => (value.to_owned(), vec![err]),
+        };
+    }
+    let mut out = String::with_capacity(value.len());
+    let mut warnings = Vec::new();
+    let mut rest = value;
+    while let Some(pos) = rest.find("op://") {
+        out.push_str(&rest[..pos]);
+        let after = &rest[pos..];
+        let end = after
+            .find(|c: char| c.is_whitespace() || matches!(c, '"' | '\'' | ',' | ';'))
+            .unwrap_or(after.len());
+        let token = &after[..end];
+        if is_op_reference(token) {
+            match resolver(token) {
+                Ok(secret) => out.push_str(&secret),
+                Err(err) => {
+                    warnings.push(err);
+                    out.push_str(token);
+                }
+            }
+        } else {
+            out.push_str(token);
+        }
+        rest = &after[end..];
+    }
+    out.push_str(rest);
+    (out, warnings)
+}
+
 #[tauri::command]
 pub async fn onepassword_resolve(reference: String) -> Result<String, String> {
-    tokio::task::spawn_blocking(move || {
-        let trimmed = reference.trim();
-        if !trimmed.starts_with("op://") || trimmed.split('/').count() < 5 {
-            return Err("Invalid 1Password reference (expected op://vault/item/field).".into());
-        }
-        let output = Command::new("op")
-            .args(["read", trimmed])
-            .output()
-            .map_err(|err| format!("Couldn't run 1Password CLI (`op`): {err}"))?;
-        if !output.status.success() {
-            let stderr = String::from_utf8_lossy(&output.stderr).trim().to_owned();
-            return Err(if stderr.is_empty() {
-                "1Password CLI failed to read that reference.".into()
-            } else {
-                stderr
-            });
-        }
-        Ok(String::from_utf8_lossy(&output.stdout).trim_end_matches('\n').to_owned())
-    })
-    .await
-    .map_err(|err| err.to_string())?
+    tokio::task::spawn_blocking(move || resolve_op_reference(&reference))
+        .await
+        .map_err(|err| err.to_string())?
 }

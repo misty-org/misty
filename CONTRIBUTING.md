@@ -1,5 +1,9 @@
 # Contributing to Misty
 
+For work on conversations, agents or files, see the [product direction](docs/product_direction.md),
+[agent environments](docs/agent_environments.md) and [Library ownership](docs/library_ownership.md).
+These plans distinguish proposed behavior from the current implementation.
+
 ## Repository layout
 
 | Path | What lives there |

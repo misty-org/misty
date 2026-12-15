@@ -35,25 +35,20 @@ build needs network, for Zig to fetch its packages.
 | `crate::pane::terminal::GhosttyPaneCore` | `osc::GhosttyPaneCore` (the fields the theme restore uses) | the same |
 | `crate::ghostty` | `ghostty_vt`, re-exported as `herdr::ghostty` | as in Herdr's `main.rs` |
 | `HERDR_ENV`, `HERDR_*` variables | `MISTY_HOST`, `MISTY_HOST_*` | Misty's names |
-| `assets/sounds/*.mp3` | the operating system's own sounds | the recordings' origin isn't stated in Herdr's repository (brief risk R9) |
+| `assets/sounds/*.mp3` | Misty’s Warm Keys cues in `sounds/` | Soundza’s CC0 samples are credited in `NOTICE` |
 | `detect::manifest_update` fetching | none | decision D6: bundled manifests only, never herdr.dev |
 
-## Not copied yet
+## Wired vs. remaining Herdr modules
 
-`src/persist/writer.rs` (the run journal writes each change atomically with `persist::io` instead, and syncs
-output every 64 KiB or second as it is written), `src/server/headless/lifecycle.rs` (live handoff's steps are
-written for the host in `handoff_flow.rs` with it as the reference), `src/api/{event_hub,wait,subscriptions}.rs`
-(the agent API in `api.rs` is Misty's own: JSON lines on `host-api.sock`, per-run tokens, its waits on a
-broadcast of run changes), the rest of `src/remote*` (installing Herdr on the other computer, its TUI attach and
-endpoint switching) and `src/platform/ssh_agent.rs` (forwarding the SSH agent), and the reference-only
-files (`src/terminal/runtime.rs`, `src/pane*.rs`, `src/server/headless/notifications.rs`) that the host's own
-terminals, journal and notices are written from.
-
-The host's own terminals (`terminals.rs`) are Misty's, written with Herdr's pane runtime as the reference: a
-portable-pty pair per terminal, a reader feeding a `ghostty_vt::Terminal` and a 1 MiB ring, Herdr's detection
-(`detect::foreground_job`, `identify_agent_in_job`, `detect_agent_with_osc`) run once output settles, and
-bracketed paste as Herdr's `terminal_attach.rs` does it. Herdr's PTY actor (`herdr/pty`) and its terminal
-state arbiter (`herdr/terminal/state.rs`) are copied but not used by them yet.
+`herdr/persist/writer.rs` (debounced/coalescing crash-safe snapshot writer), `herdr/terminal/state.rs`
+(state arbiter + OSC 7501 `take_status_queries`/`take_status_reports`), and `herdr/background_agent.rs`
+are wired into `terminals.rs`, with terminal agent transition alerts routed through `notify.rs` and
+`herdr::sound::play`. `PeerClass::Bridge` in `server.rs` allows framed terminal RPCs over SSH stdio
+with optional `ForwardAgent` (`crates/protocol/remote.rs`). `api.rs` covers terminal state waits,
+terminal event subscriptions, schema export, and external status reporting (`crates/host/SKILL.md`).
+`plugins.rs` runs Herdr-manifest-compatible plugins in isolated subprocesses over JSON-RPC stdio.
+`herdr/pty` remains available beside `portable-pty`, and Herdr's standalone TUI layout/renderer is
+intentionally omitted in favor of Misty's native Terminal pane.
 
 ## Copied files
 
@@ -103,6 +98,7 @@ state arbiter (`herdr/terminal/state.rs`) are copied but not used by them yet.
 | `src/pane/osc.rs` | `herdr/osc.rs` | A | the theme restore works on a small terminal core of its own instead of Herdr's pane; the agent tracker is visible to the host's terminals, which read titles and progress through it |
 | `src/pane.rs and src/pane/terminal.rs` | `herdr/pane.rs` | Parts | only these types are kept; Herdr's pane runtime is its TUI's |
 | `src/persist/io.rs` | `herdr/persist/io.rs` | A | only the atomic JSON writer and a reader are kept, for the host's own files; Herdr's workspace snapshots are cut |
+| `src/persist/writer.rs` | `herdr/persist/writer.rs` | A | debounced/coalescing crash-safe terminal snapshot writer wired into `terminals.rs` |
 | `-` | `herdr/persist/mod.rs` | Misty | the persist module's root, holding only `io` |
 | `src/platform/client_state.rs` | `herdr/platform/client_state.rs` | V | its module paths, which sit under the host's herdr module |
 | `src/platform/fallback.rs` | `herdr/platform/fallback.rs` | V | its module paths, which sit under the host's herdr module |
@@ -128,7 +124,7 @@ state arbiter (`herdr/terminal/state.rs`) are copied but not used by them yet.
 | `src/session.rs` | `herdr/session.rs` | A |  |
 | `src/server/shutdown.rs` | `herdr/shutdown.rs` | V | its module paths, which sit under the host's herdr module |
 | `src/server/socket_paths.rs` | `herdr/socket_paths.rs` | A | only socket preparation and permissions are kept, with Misty's message |
-| `src/sound.rs` | `herdr/sound.rs` | A | plays the operating system's own notification sounds instead of bundled recordings, with on and off passed in |
+| `src/sound.rs` | `herdr/sound.rs` | A | plays Misty’s bundled Warm Keys cues with the system player when enabled |
 | `src/terminal/history_read.rs` | `herdr/terminal/history_read.rs` | V | its module paths, which sit under the host's herdr module |
 | `src/terminal/id.rs` | `herdr/terminal/id.rs` | V | its module paths, which sit under the host's herdr module |
 | `src/terminal/metadata.rs` | `herdr/terminal/metadata.rs` | V | its module paths, which sit under the host's herdr module |

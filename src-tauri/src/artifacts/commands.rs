@@ -53,20 +53,18 @@ fn body(request: &tauri::ipc::Request<'_>) -> Result<Arc<Vec<u8>>, String> {
 pub async fn project_artifacts_list(
     webview: tauri::Webview,
     space_id: String,
-    project_id: Option<String>,
     agent_id: Option<String>,
     thread_id: Option<String>,
 ) -> Result<Vec<Artifact>, String> {
     person_window(&webview)?;
     checked(&[&space_id])?;
-    for tag in [&project_id, &agent_id, &thread_id].into_iter().flatten() {
+    for tag in [&agent_id, &thread_id].into_iter().flatten() {
         checked(&[tag])?;
     }
     let server = crate::server_api::active()?;
     let filter = Filter {
         agent_id: agent_id.as_deref(),
         thread_id: thread_id.as_deref(),
-        project_id: project_id.as_deref(),
     };
     Ok(super::list(&server, &space_id, &filter).await?)
 }
@@ -87,7 +85,7 @@ pub async fn project_artifact_get(
 pub async fn project_artifact_open(webview: tauri::Webview, artifact: Value) -> Result<Artifact, String> {
     person_window(&webview)?;
     let wire: Wire = serde_json::from_value(artifact).map_err(|_| "That artifact can't be read.".to_string())?;
-    checked(&[&wire.id, &wire.project_id])?;
+    checked(&[&wire.id])?;
     super::open_wire(wire)
 }
 
@@ -110,13 +108,12 @@ pub async fn project_artifact_create(webview: tauri::Webview, request: tauri::ip
     person_window(&webview)?;
     let bytes = body(&request)?;
     let space = header(&request, "x-space");
-    let project = header(&request, "x-project");
     let agent = header(&request, "x-agent");
     let thread = header(&request, "x-thread");
     let path = header(&request, "x-path");
     let name = header(&request, "x-name");
     let mime = header(&request, "x-mime");
-    checked(&[&space, &project])?;
+    checked(&[&space])?;
     for tag in [&agent, &thread] {
         if !tag.is_empty() {
             checked(&[tag])?;
@@ -129,7 +126,6 @@ pub async fn project_artifact_create(webview: tauri::Webview, request: tauri::ip
     let tags = Tags {
         agent_id: &agent,
         thread_id: &thread,
-        project_id: &project,
         path: &path,
     };
     super::create(&server, &space, &Source::Bytes(bytes), name.trim(), &mime, &tags).await

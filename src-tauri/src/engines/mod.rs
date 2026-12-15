@@ -242,13 +242,67 @@ pub trait Engine: Send + Sync {
         PlanApproval::Legacy
     }
 }
+pub struct AcpEngine(pub engine::AcpFlavor);
+
+impl Engine for AcpEngine {
+    fn id(&self) -> &'static str {
+        engine::EngineKind::Acp(self.0).id()
+    }
+
+    fn drives_own_transport(&self) -> bool {
+        true
+    }
+
+    fn host_command(&self, _req: &SendRequest, bin: &str) -> Result<BuiltCommand, String> {
+        let mut cmd = command_for_binary(bin);
+        for arg in self.0.default_args() {
+            cmd.arg(arg);
+        }
+        Ok(BuiltCommand {
+            command: cmd,
+            stdin_payload: None,
+            keep_stdin_open: true,
+            cleanup_files: Vec::new(),
+            preassigned_session_id: None,
+        })
+    }
+
+    fn supports_images(&self) -> bool {
+        true
+    }
+    fn supports_effort(&self) -> bool {
+        true
+    }
+    fn supports_mcp(&self) -> bool {
+        true
+    }
+    fn supports_web_search(&self) -> bool {
+        true
+    }
+
+    fn modes(&self) -> &'static [modes::EngineMode] {
+        use modes::{mode, ModeKind::*};
+        const MODES: &[modes::EngineMode] = &[
+            mode("default", "Supervised", Asks, "manual"),
+            mode("accept-edits", "Accept edits", Edits, "auto"),
+            mode("plan", "Plan", Plans, "plan"),
+            mode("auto", "Full access", NoAsking, "bypass"),
+        ];
+        MODES
+    }
+
+    fn folder_sandbox(&self) -> bool {
+        cfg!(target_os = "macos")
+    }
+}
+
 pub fn engine_by_id(id: &str) -> Option<Box<dyn Engine>> {
     match id {
         "claude" => Some(Box::new(claude::ClaudeEngine::new())),
         "codex" => Some(Box::new(codex::CodexEngine)),
         "agy" => Some(Box::new(agy::AgyEngine)),
         "grok" => Some(Box::new(grok::GrokEngine)),
-        _ => None,
+        other => acp_core::flavor_of(other).map(|flavor| Box::new(AcpEngine(flavor)) as Box<dyn Engine>),
     }
 }
 pub(crate) fn engine_home(env_key: Option<&str>, default_dir: &str) -> PathBuf {
@@ -333,7 +387,9 @@ fn codex_bin_from_home(
         .then(|| resolve::resolve_launchable_cli_binary(&candidate.to_string_lossy()))
 }
 pub(crate) fn cli_binary_name(engine_id: &str) -> &str {
-    engine_id
+    engine::EngineKind::from_id(engine_id)
+        .map(engine::EngineKind::binary_name)
+        .unwrap_or(engine_id)
 }
 #[allow(
     clippy::disallowed_methods,
@@ -470,6 +526,12 @@ pub fn engine_name(id: &str) -> &'static str {
         "codex" => "Codex",
         "agy" => "Antigravity",
         "grok" => "Grok CLI",
+        "opencode" => "OpenCode",
+        "cursor" => "Cursor",
+        "kiro" => "Kiro",
+        "pi" => "Pi",
+        "muse" => "Muse",
+        "fx" => "fx",
         _ => "Engine",
     }
 }
@@ -571,7 +633,7 @@ pub(crate) fn adopt_hosted(info: &protocol::EngineInfo) {
     match info.engine.as_str() {
         "claude" => claude_core::adopt(info, &chat_run, &conversation),
         "codex" => codex_core::adopt(info, &chat_run, &folder),
-        "grok" | "agy" => acp_core::adopt(info, &chat_run, &folder),
+        other if acp_core::flavor_of(other).is_some() => acp_core::adopt(info, &chat_run, &folder),
         _ => return,
     }
     if let Some(app) = runs::app() {
@@ -684,6 +746,11 @@ fn prepare_launch(
     let settings = crate::engines::support::settings::read_settings().unwrap_or_default();
     let model = model
         .filter(|m| !m.trim().is_empty())
+        .or_else(|| {
+            provider
+                .as_ref()
+                .and_then(|p| crate::config::provider_files::channel_field(engine, p, "model"))
+        })
         .or_else(|| settings.default_models.get(engine).cloned())
         .filter(|m| !m.trim().is_empty());
     let model = if engine == "claude" {
@@ -780,6 +847,7 @@ pub(crate) fn claude_core_request(
     model: Option<String>,
     effort: Option<String>,
     permission: &str,
+    provider_id: Option<String>,
     mcp_servers: Option<Value>,
     allowed_tools: Option<Vec<String>>,
     system: Option<String>,
@@ -795,7 +863,7 @@ pub(crate) fn claude_core_request(
         effort,
         Some(permission.to_owned()),
         launch_dirs(state, Some(run_id)),
-        None,
+        provider_id,
         mcp_servers,
         allowed_tools,
         system,
@@ -827,6 +895,7 @@ pub(crate) fn acp_core_request(
     model: Option<String>,
     effort: Option<String>,
     permission: &str,
+    provider_id: Option<String>,
     mcp_servers: Option<Value>,
     system: Option<String>,
 ) -> Result<(CoreRequest, Vec<PathBuf>), String> {
@@ -841,7 +910,7 @@ pub(crate) fn acp_core_request(
         effort,
         Some(permission.to_owned()),
         launch_dirs(state, Some(run_id)),
-        None,
+        provider_id,
         mcp_servers,
         None,
         system,

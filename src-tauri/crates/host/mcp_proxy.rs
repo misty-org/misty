@@ -11,6 +11,14 @@ pub(crate) const CLOSED_MESSAGE: &str =
 const REQUEST_LIMIT: usize = 1 << 20;
 const READ_DEADLINE: Duration = Duration::from_secs(10);
 
+/// Paths forwarded through the host MCP proxy when Misty is running.
+/// Includes both Misty's built-in `/mcp` endpoint and the shared OAuth gateway `/mcp/upstream/*`.
+#[allow(dead_code)]
+pub(crate) fn is_forwarded_path(path: &str) -> bool {
+    let bare = path.split('?').next().unwrap_or(path);
+    bare == "/mcp" || bare.starts_with("/mcp/upstream/")
+}
+
 #[derive(Default)]
 struct Upstream {
     port: Option<u16>,

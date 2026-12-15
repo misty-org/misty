@@ -41,13 +41,7 @@ fn the_matrix_follows_the_brief() {
 
 #[test]
 fn every_engine_interrupts_and_queues() {
-    for engine in [
-        EngineKind::Claude,
-        EngineKind::Codex,
-        EngineKind::ACP,
-        EngineKind::GROK,
-        EngineKind::AGY,
-    ] {
+    for engine in EngineKind::ALL {
         let caps = Capabilities::for_engine(engine);
         assert!(caps.turns.supports_interrupt, "{engine:?}");
         assert!(caps.turns.supports_queued_messages, "{engine:?}");

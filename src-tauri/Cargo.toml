@@ -23,6 +23,7 @@ members = [
     "crates/agents",
     "crates/web-api",
     "crates/session",
+    "crates/thread-folder",
 ]
 
 [lib]
@@ -81,6 +82,7 @@ shell = { path = "crates/shell" }
 misty_page_runtime = { path = "../harness/crates/page-runtime" }
 web-api = { path = "crates/web-api" }
 files = { path = "crates/files" }
+thread-folder = { path = "crates/thread-folder" }
 engine = { path = "crates/engine" }
 oc-model = { path = "../packages/canvas/crates/oc-model", features = ["yrs"] }
 yrs = { version = "0.28", features = ["sync"] }

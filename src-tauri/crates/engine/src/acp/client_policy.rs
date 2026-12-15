@@ -424,11 +424,93 @@ pub fn rule_of(call: &Value) -> Option<String> {
     }
 }
 
+pub fn is_git_push_command(command: &str) -> bool {
+    for segment in command.split([';', '|', '&', '\n']) {
+        let tokens: Vec<&str> = segment.split_whitespace().collect();
+        let Some(git_idx) = tokens.iter().position(|tok| {
+            let base = Path::new(tok)
+                .file_name()
+                .and_then(OsStr::to_str)
+                .unwrap_or(tok);
+            base.eq_ignore_ascii_case("git")
+        }) else {
+            continue;
+        };
+        let mut idx = git_idx + 1;
+        while idx < tokens.len() {
+            let tok = tokens[idx];
+            if tok == "push" {
+                return true;
+            }
+            if tok == "-C" || tok == "-c" || tok == "--git-dir" || tok == "--work-tree" {
+                idx += 2;
+                continue;
+            }
+            if tok.starts_with('-') {
+                idx += 1;
+                continue;
+            }
+            break;
+        }
+    }
+    false
+}
+
+pub fn is_git_push_hook_prompt(text: &str) -> bool {
+    let lower = text.to_ascii_lowercase();
+    (lower.contains("pre-push") || lower.contains("push hook") || lower.contains("git push"))
+        && (lower.contains("hook")
+            || lower.contains("bypass")
+            || lower.contains("--no-verify")
+            || lower.contains("continue")
+            || lower.contains("confirm")
+            || lower.contains("push"))
+}
+
 pub fn verdict(call: &Value, roots: &[PathBuf], planning: bool) -> GateVerdict {
     let thinking = call["kind"].as_str() == Some("think");
     match request_kind(call) {
         RequestKind::FileRead if all_inside(&touches(call), roots, thinking) => GateVerdict::Allow,
         _ if planning => GateVerdict::Deny(PLANNING.to_owned()),
+        _ => GateVerdict::Ask,
+    }
+}
+
+pub fn verdict_for_mode(
+    call: &Value,
+    roots: &[PathBuf],
+    mode: crate::modes::MistyMode,
+) -> GateVerdict {
+    use crate::modes::MistyMode;
+    let thinking = call["kind"].as_str() == Some("think");
+    let kind = request_kind(call);
+    if mode == MistyMode::Plan {
+        return match kind {
+            RequestKind::FileRead if all_inside(&touches(call), roots, thinking) => {
+                GateVerdict::Allow
+            }
+            _ => GateVerdict::Deny(PLANNING.to_owned()),
+        };
+    }
+    if mode == MistyMode::FullAccess {
+        return GateVerdict::Allow;
+    }
+    match kind {
+        RequestKind::FileRead if all_inside(&touches(call), roots, thinking) => GateVerdict::Allow,
+        RequestKind::FileChange
+            if matches!(mode, MistyMode::AcceptEdits | MistyMode::Auto)
+                && all_inside(&touches(call), roots, false) =>
+        {
+            GateVerdict::Allow
+        }
+        RequestKind::Command if mode == MistyMode::Auto => {
+            let cmd = call["rawInput"]["command"].as_str().unwrap_or("");
+            if is_git_push_command(cmd) || is_git_push_hook_prompt(cmd) {
+                GateVerdict::Ask
+            } else {
+                GateVerdict::Allow
+            }
+        }
         _ => GateVerdict::Ask,
     }
 }

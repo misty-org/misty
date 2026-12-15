@@ -16,11 +16,23 @@ use crate::codex::{CodexAdapter, CodexSession};
 use crate::engine::EngineKind;
 use crate::gate::SharedGate;
 use crate::ids::{RequestId, ThreadId, TurnId};
+use crate::jsonl::{JsonlAdapter, JsonlProtocol, JsonlSession};
 use crate::output::OutputSink;
 use crate::transport::Spawner;
 use crate::turn_runner::{
     Caps, RunnerConfig, RunnerCore, SendOutcome, StopOutcome, TurnRunner, Waker,
 };
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum WireProtocol {
+    #[default]
+    Auto,
+    Acp,
+    StreamJson,
+    PiRpc,
+    GenericJsonl,
+}
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -90,6 +102,46 @@ impl HostedSpec {
 
     fn interrupt_timeout(&self) -> Option<Duration> {
         self.interrupt_timeout_ms.map(Duration::from_millis)
+    }
+
+    pub fn wire_protocol(&self) -> WireProtocol {
+        match self.thread_config["protocol"].as_str() {
+            Some("acp") => WireProtocol::Acp,
+            Some("stream_json") | Some("stream-json") => WireProtocol::StreamJson,
+            Some("pi_rpc") | Some("pi-rpc") => WireProtocol::PiRpc,
+            Some("generic_jsonl") | Some("generic-jsonl") | Some("jsonl") => {
+                WireProtocol::GenericJsonl
+            }
+            _ => WireProtocol::Auto,
+        }
+    }
+
+    pub fn resolved_jsonl_protocol(&self) -> Option<JsonlProtocol> {
+        match self.wire_protocol() {
+            WireProtocol::StreamJson => Some(JsonlProtocol::StreamJson),
+            WireProtocol::PiRpc => Some(JsonlProtocol::PiRpc),
+            WireProtocol::GenericJsonl => Some(JsonlProtocol::GenericJsonl),
+            WireProtocol::Acp => None,
+            WireProtocol::Auto => {
+                let has_stream_json = self
+                    .args
+                    .windows(2)
+                    .any(|w| w[0] == "--output-format" && w[1] == "stream-json")
+                    || self.args.iter().any(|a| a == "--output-format=stream-json");
+                if has_stream_json {
+                    return Some(JsonlProtocol::StreamJson);
+                }
+                let has_pi_rpc = self
+                    .args
+                    .windows(2)
+                    .any(|w| w[0] == "--mode" && w[1] == "rpc")
+                    || self.args.iter().any(|a| a == "--mode=rpc");
+                if has_pi_rpc {
+                    return Some(JsonlProtocol::PiRpc);
+                }
+                None
+            }
+        }
     }
 }
 
@@ -286,6 +338,32 @@ impl Session for AcpSession {
     }
 }
 
+impl Session for JsonlSession {
+    fn open_turn(&self) -> Option<TurnId> {
+        JsonlSession::open_turn(self)
+    }
+
+    fn native_session(&self) -> Option<String> {
+        JsonlSession::native_session(self)
+    }
+
+    fn answer_by(
+        &self,
+        request: RequestId,
+        _answer: RequestAnswer,
+        _by: String,
+    ) -> BoxFuture<'static, Result<(), String>> {
+        Box::pin(async move { Err(format!("Nothing is waiting for an answer as {request}.")) })
+    }
+
+    fn call(&self, call: Call) -> BoxFuture<'static, Result<Value, String>> {
+        let session = self.clone();
+        Box::pin(async move {
+            generic_call(call, session.running().await, session.background_pending())
+        })
+    }
+}
+
 fn generic_call(call: Call, running: bool, background: u32) -> Result<Value, String> {
     match call {
         Call::ContextUsage => Ok(Value::Null),
@@ -442,6 +520,20 @@ pub fn open(spec: &HostedSpec, hooks: Hooks) -> Arc<dyn Driver> {
             })
         }
         EngineKind::Acp(flavor) => {
+            if let Some(jsonl_protocol) = spec.resolved_jsonl_protocol() {
+                let mut adapter = JsonlAdapter::new(spec.engine, jsonl_protocol, spawner);
+                if let Some(observer) = observer {
+                    adapter = adapter.with_observer(observer);
+                }
+                if let Some(timeout) = spec.interrupt_timeout() {
+                    adapter = adapter.with_interrupt_timeout(timeout);
+                }
+                let session = adapter.open(open, core.sink());
+                return Arc::new(Hosted {
+                    runner: TurnRunner::new(core, session),
+                    skills,
+                });
+            }
             let mut adapter =
                 AcpAdapter::new(flavor, spawner, gate).with_writable(spec.writable.clone());
             if let Some(observer) = observer {

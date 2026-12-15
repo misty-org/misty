@@ -139,7 +139,8 @@ impl Notices {
         if app_attached || !kept.notices || !self.first(&key) {
             return;
         }
-        (self.deliver)(notice, kept.sounds);
+        let enabled = notice.sound.is_some_and(|sound| kept.sound_enabled(sound));
+        (self.deliver)(notice, enabled);
     }
 
     pub(crate) fn turn_ended(&self, meta: &Meta, failed: bool, app_attached: bool) {
@@ -170,7 +171,7 @@ impl Notices {
                 route: meta.thread.as_ref().and_then(route_of),
                 sound: Some(sound),
             },
-            kept.sounds,
+            kept.sound_enabled(sound),
         );
     }
 
@@ -187,7 +188,7 @@ impl Notices {
                 route,
                 sound,
             },
-            kept.sounds,
+            sound.is_some_and(|sound| kept.sound_enabled(sound)),
         );
     }
 
@@ -214,9 +215,51 @@ impl Notices {
                 route,
                 sound: None,
             },
-            kept.sounds,
+            false,
         );
         true
+    }
+
+    pub(crate) fn terminal_agent_transition(
+        &self,
+        terminal_id: &str,
+        agent: Option<&str>,
+        title: Option<&str>,
+        before: protocol::AgentState,
+        after: protocol::AgentState,
+        app_attached: bool,
+    ) {
+        if before != protocol::AgentState::Working {
+            return;
+        }
+        let (kind, verb, sound) = match after {
+            protocol::AgentState::Blocked => ("blocked", "is waiting for input", Sound::Request),
+            protocol::AgentState::Idle => ("done", "finished", Sound::Done),
+            _ => return,
+        };
+        let kept = self.settings.kept();
+        let key = format!("terminal:{terminal_id}:{kind}");
+        if !self.first(&key) {
+            return;
+        }
+        let enabled = kept.sound_enabled(sound);
+        if app_attached || !kept.notices {
+            crate::herdr::sound::play(sound.into(), enabled);
+            return;
+        }
+        let who = agent
+            .map(str::trim)
+            .filter(|name| !name.is_empty())
+            .unwrap_or("Terminal agent");
+        (self.deliver)(
+            Notice {
+                title: clip(&format!("{who} {verb}"), TITLE_CHARS),
+                body: clip(title.unwrap_or_default(), BODY_CHARS),
+                route: None,
+                sound: Some(sound),
+            },
+            enabled,
+        );
     }
 }
 
@@ -386,6 +429,30 @@ mod tests {
         };
         notices.run_changed(RunState::Running, &other, false);
         assert_eq!(seen.lock().unwrap().len(), 2);
+    }
+
+    #[test]
+    fn disabling_one_agent_sound_preserves_both_notices_and_the_other_sound() {
+        let (settings, notices, seen) = collect();
+        settings
+            .apply(protocol::HostSettingsPatch {
+                agent_finished: Some(false),
+                ..Default::default()
+            })
+            .unwrap();
+        notices.run_changed(RunState::Running, &meta(RunState::Waiting, None), false);
+        notices.run_changed(RunState::Running, &meta(RunState::Exited, Some(0)), false);
+        settings
+            .apply(protocol::HostSettingsPatch {
+                agent_finished: Some(true),
+                agent_needs_input: Some(false),
+                ..Default::default()
+            })
+            .unwrap();
+        notices.asked_by_app("Waiting", "", "/", Some(Sound::Request));
+        notices.asked_by_app("Finished", "", "/", Some(Sound::Done));
+        let enabled: Vec<_> = seen.lock().unwrap().iter().map(|entry| entry.1).collect();
+        assert_eq!(enabled, [true, false, false, true]);
     }
 
     #[test]

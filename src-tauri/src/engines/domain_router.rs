@@ -11,7 +11,7 @@ pub enum ActionSafety {
     Destructive,
 }
 
-const ALL_DOMAINS: [&str; 15] = [
+const ALL_DOMAINS: [&str; 20] = [
     "help",
     "docs",
     "sheets",
@@ -27,6 +27,11 @@ const ALL_DOMAINS: [&str; 15] = [
     "files",
     "apps",
     "integrations",
+    "worktree",
+    "preview",
+    "device",
+    "theme",
+    "forge",
 ];
 
 const MAX_UPLOAD_BYTES: u64 = 50 * 1024 * 1024;
@@ -76,7 +81,7 @@ pub fn action_safety(domain: &str, action: &str) -> ActionSafety {
             )
             | (
                 "agents",
-                "inbox_read" | "wait" | "run_status" | "run_read" | "memory_list"
+                "inbox_read" | "wait" | "run_status" | "run_read" | "task_status"
             )
             | ("memory", "recall" | "space_claims")
             | ("app", "tabs_list" | "ui_state" | "settings_get")
@@ -86,6 +91,10 @@ pub fn action_safety(domain: &str, action: &str) -> ActionSafety {
             )
             | ("apps", "tools")
             | ("integrations", "schemas" | "connected")
+            | ("worktree", "status")
+            | ("preview", "logs")
+            | ("device", "screenshot")
+            | ("forge", "issue_list" | "issue_get" | "pr_list" | "pr_get")
     );
     if is_read {
         return ActionSafety::Read;
@@ -112,6 +121,7 @@ pub fn action_safety(domain: &str, action: &str) -> ActionSafety {
                 "task_delete" | "task_comment_delete" | "task_link_delete"
             )
             | ("files", "trash")
+            | ("forge", "pr_merge")
     );
     if is_destructive {
         return ActionSafety::Destructive;
@@ -138,6 +148,8 @@ pub fn action_safety(domain: &str, action: &str) -> ActionSafety {
             | ("agents", "save" | "set_wake")
             | ("app", "settings_update" | "status_set")
             | ("integrations", "connect" | "execute")
+            | ("worktree", "settle")
+            | ("forge", "pr_create" | "pr_review" | "issue_create")
     );
     if is_admin {
         return ActionSafety::Admin;
@@ -234,11 +246,11 @@ const FALLBACK_DOMAINS: &[DomainMeta] = &[
     },
     DomainMeta {
         name: "agents",
-        description: "Manage Space agents, create/archive agent channels, start/read runs, delegate tasks, and message other agents.",
+        description: "Manage Space agents, create/archive agent channels, start/read runs, delegate tasks, check task status, and message other agents.",
         actions: &[
             "list", "save", "delete", "set_wake", "activity", "channel_create", "channel_archive",
-            "run_start", "run_status", "run_read", "delegate", "wait", "message_send",
-            "inbox_read", "memory_list", "memory_save",
+            "run_start", "run_status", "run_read", "delegate", "delegate_task", "task_status",
+            "wait", "message_send", "inbox_read",
         ],
     },
     DomainMeta {
@@ -273,6 +285,34 @@ const FALLBACK_DOMAINS: &[DomainMeta] = &[
         name: "integrations",
         description: "Search, inspect, connect, and execute tools on user-connected external apps (Notion, Linear, Gmail, etc.).",
         actions: &["search", "schemas", "connected", "connect", "execute"],
+    },
+    DomainMeta {
+        name: "worktree",
+        description: "Manage Git worktrees with automatic misty.json setup, copy/symlink, and settle lifecycle hooks.",
+        actions: &["list", "status", "create", "settle", "remove"],
+    },
+    DomainMeta {
+        name: "preview",
+        description: "Open, inspect, reload, and manage live web previews for running dev servers.",
+        actions: &["list", "open", "reload", "close", "logs"],
+    },
+    DomainMeta {
+        name: "device",
+        description: "Discover and control local mobile simulators and emulators (iOS Simulator / Android ADB).",
+        actions: &["list", "boot", "open_url", "screenshot"],
+    },
+    DomainMeta {
+        name: "theme",
+        description: "Inspect and switch the Misty desktop appearance theme.",
+        actions: &["get", "list", "set"],
+    },
+    DomainMeta {
+        name: "forge",
+        description: "List, read, create, review, and merge Git forge issues and pull requests in the working repository.",
+        actions: &[
+            "issue_list", "issue_get", "issue_create", "issue_comment", "pr_list", "pr_get",
+            "pr_create", "pr_review", "pr_merge",
+        ],
     },
 ];
 
@@ -353,7 +393,14 @@ pub fn tools(planning: bool) -> Vec<Value> {
                     .collect();
                 // For hybrid `agents`, keep Rust-native actions alongside SDK actions.
                 if meta.name == "agents" {
-                    for extra in ["delegate", "wait", "message_send", "inbox_read"] {
+                    for extra in [
+                        "delegate",
+                        "delegate_task",
+                        "task_status",
+                        "wait",
+                        "message_send",
+                        "inbox_read",
+                    ] {
                         if !merged.iter().any(|a| a == extra) {
                             merged.push(extra.to_string());
                         }
@@ -429,9 +476,14 @@ pub fn rust_help(arguments: &Value) -> Option<Value> {
         }));
     }
 
-    if !matches!(domain, "files" | "memory" | "apps" | "integrations")
-        && !(domain == "agents"
-            && matches!(action, "delegate" | "wait" | "message_send" | "inbox_read"))
+    if !matches!(
+        domain,
+        "files" | "memory" | "apps" | "integrations" | "worktree" | "preview" | "device" | "theme" | "forge"
+    ) && !(domain == "agents"
+        && matches!(
+            action,
+            "delegate" | "delegate_task" | "task_status" | "wait" | "message_send" | "inbox_read"
+        ))
     {
         return None;
     }
@@ -522,6 +574,222 @@ fn rust_action_schema(domain: &str, action: &str) -> Option<Value> {
         ("apps", "tools") => Some(
             json!({ "description": "List tools offered by an installed Misty app.", "inputSchema": { "type": "object", "properties": { "app": { "type": "string" } }, "required": ["app"] } }),
         ),
+        ("agents", "delegate_task") => Some(json!({
+            "description": "Delegate a scoped subtask to a background agent with an optional engine/model target.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "goal": { "type": "string" },
+                    "context": { "type": "string" },
+                    "engine": { "type": "string" },
+                    "model": { "type": "string" }
+                },
+                "required": ["goal"]
+            }
+        })),
+        ("agents", "task_status") => Some(json!({
+            "description": "Check the live status of delegated background agent tasks.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "taskId": { "type": "string" }
+                }
+            }
+        })),
+        ("worktree", "list") => Some(json!({
+            "description": "List Git worktrees for the current repository.",
+            "inputSchema": { "type": "object", "properties": {} }
+        })),
+        ("worktree", "status") => Some(json!({
+            "description": "Show git status and branch for a worktree.",
+            "inputSchema": { "type": "object", "properties": { "path": { "type": "string" } } }
+        })),
+        ("worktree", "create") => Some(json!({
+            "description": "Create a new Git worktree and run misty.json copyFiles, symlinkFiles, and setup hooks.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "branch": { "type": "string" },
+                    "path": { "type": "string" },
+                    "base": { "type": "string" }
+                },
+                "required": ["branch"]
+            }
+        })),
+        ("worktree", "settle") => Some(json!({
+            "description": "Run misty.json settle hooks and optionally remove the worktree when removeOnSettle is enabled.",
+            "inputSchema": {
+                "type": "object",
+                "properties": { "path": { "type": "string" } },
+                "required": ["path"]
+            }
+        })),
+        ("worktree", "remove") => Some(json!({
+            "description": "Force-remove a Git worktree by path.",
+            "inputSchema": {
+                "type": "object",
+                "properties": { "path": { "type": "string" } },
+                "required": ["path"]
+            }
+        })),
+        ("preview", "open") => Some(json!({
+            "description": "Open a live web preview URL in Misty.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "url": { "type": "string" },
+                    "title": { "type": "string" }
+                },
+                "required": ["url"]
+            }
+        })),
+        ("preview", "list" | "reload" | "close" | "logs") => Some(json!({
+            "description": "Inspect or control active Misty web previews.",
+            "inputSchema": {
+                "type": "object",
+                "properties": { "id": { "type": "string" }, "url": { "type": "string" } }
+            }
+        })),
+        ("device", "list") => Some(json!({
+            "description": "List available local iOS Simulators and Android emulators.",
+            "inputSchema": { "type": "object", "properties": {} }
+        })),
+        ("device", "boot") => Some(json!({
+            "description": "Boot a simulator device by UDID.",
+            "inputSchema": {
+                "type": "object",
+                "properties": { "udid": { "type": "string" } },
+                "required": ["udid"]
+            }
+        })),
+        ("device", "open_url") => Some(json!({
+            "description": "Open a URL inside a booted simulator device.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "udid": { "type": "string" },
+                    "url": { "type": "string" }
+                },
+                "required": ["url"]
+            }
+        })),
+        ("device", "screenshot") => Some(json!({
+            "description": "Capture a PNG screenshot from a booted simulator into the working folder.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "udid": { "type": "string" },
+                    "path": { "type": "string" }
+                }
+            }
+        })),
+        ("theme", "get" | "list") => Some(json!({
+            "description": "Read the active Misty theme or list built-in themes.",
+            "inputSchema": { "type": "object", "properties": {} }
+        })),
+        ("theme", "set") => Some(json!({
+            "description": "Switch the Misty desktop theme.",
+            "inputSchema": {
+                "type": "object",
+                "properties": { "theme": { "type": "string" } },
+                "required": ["theme"]
+            }
+        })),
+        ("forge", "issue_list") => Some(json!({
+            "description": "List issues in the current Git forge repository via gh CLI.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "state": { "type": "string", "enum": ["open", "closed", "all"] },
+                    "limit": { "type": "integer" }
+                }
+            }
+        })),
+        ("forge", "issue_get") => Some(json!({
+            "description": "Read details for a single issue number.",
+            "inputSchema": {
+                "type": "object",
+                "properties": { "number": { "type": "integer" } },
+                "required": ["number"]
+            }
+        })),
+        ("forge", "issue_create") => Some(json!({
+            "description": "Create a new forge issue.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "title": { "type": "string" },
+                    "body": { "type": "string" },
+                    "labels": { "type": "array", "items": { "type": "string" } }
+                },
+                "required": ["title"]
+            }
+        })),
+        ("forge", "issue_comment") => Some(json!({
+            "description": "Post a comment on a forge issue.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "number": { "type": "integer" },
+                    "body": { "type": "string" }
+                },
+                "required": ["number", "body"]
+            }
+        })),
+        ("forge", "pr_list") => Some(json!({
+            "description": "List pull requests in the current repository.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "state": { "type": "string", "enum": ["open", "closed", "merged", "all"] },
+                    "limit": { "type": "integer" }
+                }
+            }
+        })),
+        ("forge", "pr_get") => Some(json!({
+            "description": "Read details and checks for a pull request.",
+            "inputSchema": {
+                "type": "object",
+                "properties": { "number": { "type": "integer" } },
+                "required": ["number"]
+            }
+        })),
+        ("forge", "pr_create") => Some(json!({
+            "description": "Create a pull request from the current branch.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "title": { "type": "string" },
+                    "body": { "type": "string" },
+                    "base": { "type": "string" },
+                    "draft": { "type": "boolean" }
+                },
+                "required": ["title"]
+            }
+        })),
+        ("forge", "pr_review") => Some(json!({
+            "description": "Submit a review (comment, approve, or request-changes) on a pull request.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "number": { "type": "integer" },
+                    "event": { "type": "string", "enum": ["comment", "approve", "request-changes"] },
+                    "body": { "type": "string" }
+                },
+                "required": ["number"]
+            }
+        })),
+        ("forge", "pr_merge") => Some(json!({
+            "description": "Merge a pull request.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "number": { "type": "integer" },
+                    "method": { "type": "string", "enum": ["merge", "squash", "rebase"] }
+                },
+                "required": ["number"]
+            }
+        })),
         ("apps", "call") => Some(
             json!({ "description": "Call a tool on an installed Misty app.", "inputSchema": { "type": "object", "properties": { "app": { "type": "string" }, "tool": { "type": "string" }, "input": { "type": "object" } }, "required": ["app", "tool"] } }),
         ),
@@ -594,7 +862,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn exposes_fifteen_unified_domain_tools_including_help() {
+    fn exposes_twenty_unified_domain_tools_including_help() {
         let offered = tools(false);
         let names: Vec<&str> = offered.iter().filter_map(|t| t["name"].as_str()).collect();
         assert_eq!(
@@ -614,7 +882,12 @@ mod tests {
                 "app",
                 "files",
                 "apps",
-                "integrations"
+                "integrations",
+                "worktree",
+                "preview",
+                "device",
+                "theme",
+                "forge"
             ]
         );
         for name in names {

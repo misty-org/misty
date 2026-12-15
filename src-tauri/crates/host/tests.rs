@@ -257,8 +257,7 @@ fn a_connection_that_never_says_hello_hears_nothing_and_is_closed() {
         text: "secret".into(),
     });
     let began = std::time::Instant::now();
-    let read =
-        protocol::wire::read_message::<_, HostFrame>(&mut stream, protocol::wire::MAX_FRAME);
+    let read = protocol::wire::read_message::<_, HostFrame>(&mut stream, protocol::wire::MAX_FRAME);
     assert!(
         matches!(
             read,
@@ -885,4 +884,78 @@ fn signing_out_ends_the_hosts_own_session_on_the_server_and_misty_never_starts_i
         runtime.block_on(hub.client()),
         Err(HostError::Gone)
     ));
+}
+
+// Launched only by misty-server/scripts/test-background-host.sh. This is the
+// actual server::start, IPC client, in-memory test vault and realtime loop.
+// The Go fixture controls the loopback server and installs only fake CLIs.
+#[cfg(unix)]
+#[test]
+#[ignore = "requires the local Misty Go server and disposable PostgreSQL harness"]
+fn go_background_host_contract() {
+    use protocol::HostSessionRequest;
+    use std::io::{BufRead, Write};
+    let base = std::env::var("MISTY_FIXTURE_URL").unwrap();
+    let url = url::Url::parse(&base).unwrap();
+    assert_eq!(url.scheme(), "http");
+    assert_eq!(url.host_str(), Some("127.0.0.1"));
+    let account = std::env::var("MISTY_FIXTURE_USER").unwrap();
+    let session = protocol::paths::session_name(&url.origin().ascii_serialization(), &account);
+    let running = start_as(app_policy(), &session);
+    let mut lines = std::io::stdin().lock().lines();
+    runtime().block_on(async {
+        let app = hub_for(&running.paths);
+        assert!(app
+            .request(ClientMessage::Settings(protocol::HostSettingsPatch {
+                remote_control: Some(true),
+                notices: Some(false),
+                sounds: Some(false),
+                ..Default::default()
+            }))
+            .await
+            .is_ok());
+        assert_eq!(
+            app.request(ClientMessage::RemoteControlGet).await,
+            Ok(Reply::RemoteControl(true))
+        );
+        let proof = app
+            .request(ClientMessage::HostSession(HostSessionRequest::Proof {
+                method: "POST".into(),
+                url: format!("{base}/me/sessions/host"),
+                nonce: None,
+            }))
+            .await
+            .unwrap();
+        let Reply::Proof(signed) = proof else {
+            panic!("host did not issue its proof")
+        };
+        println!("\nHOST_PROOF {signed}");
+        std::io::stdout().flush().unwrap();
+        let tokens: serde_json::Value =
+            serde_json::from_str(&lines.next().unwrap().unwrap()).unwrap();
+        let reply = app
+            .close_after(vec![ClientMessage::HostSession(HostSessionRequest::Keep {
+                api_base: base,
+                account,
+                access: tokens["access_token"].as_str().unwrap().into(),
+                refresh: tokens["refresh_token"].as_str().unwrap().into(),
+            })])
+            .await;
+        assert_eq!(reply, [Ok(Reply::Done)]);
+    });
+    for _ in 0..100 {
+        if running.host.test_app_count() == 0 {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    assert_eq!(running.host.test_app_count(), 0);
+    println!("HOST_NO_DESKTOP");
+    std::io::stdout().flush().unwrap();
+    assert_eq!(lines.next().unwrap().unwrap(), "stop");
+    assert_eq!(running.host.test_app_count(), 0);
+    running
+        .host
+        .request_stop(crate::herdr::shutdown::ShutdownReason::Unknown);
+    running.serving.join().unwrap();
 }

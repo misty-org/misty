@@ -61,19 +61,31 @@ pub fn publish(snapshot: &WidgetSnapshot) -> Result<(), String> {
         *slot = Some(trimmed.clone());
     }
 
+    let json = serde_json::to_vec(&trimmed).map_err(|e| e.to_string())?;
     if let Some(path) = SNAPSHOT_PATH
         .get_or_init(Default::default)
         .lock()
         .ok()
         .and_then(|p| p.clone())
     {
-        let json = serde_json::to_vec(&trimmed).map_err(|e| e.to_string())?;
         if let Some(parent) = path.parent() {
             let _ = std::fs::create_dir_all(parent);
         }
-        std::fs::write(&path, json).map_err(|e| format!("Could not write widget snapshot: {e}"))?;
+        std::fs::write(&path, &json).map_err(|e| format!("Could not write widget snapshot: {e}"))?;
     }
+    #[cfg(target_os = "ios")]
+    ios_publish_widget(&json);
     Ok(())
+}
+
+#[cfg(target_os = "ios")]
+fn ios_publish_widget(json: &[u8]) {
+    if let Ok(text) = std::str::from_utf8(json) {
+        if let Some(cls) = objc2::runtime::AnyClass::get(c"MistyNativeBridges") {
+            let ns = objc2_foundation::NSString::from_str(text);
+            let _: () = unsafe { objc2::msg_send![cls, publishWidgetJson: &*ns] };
+        }
+    }
 }
 
 #[cfg(target_os = "android")]

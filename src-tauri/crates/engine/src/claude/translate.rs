@@ -936,7 +936,18 @@ impl State {
                     .as_mut()
                     .and_then(|turn| turn.blocks.remove(&(scope, index)));
                 match block {
-                    Some(Block::Text(id)) | Some(Block::Thinking(id)) => {
+                    Some(Block::Text(id)) => {
+                        if let Some(turn) = self.turn.as_mut() {
+                            out.extend(turn.store.complete(&id, ItemStatus::Completed, now));
+                            out.extend(crate::rich_items::emit_rich_items(
+                                &mut turn.store,
+                                &id,
+                                now,
+                                "claude",
+                            ));
+                        }
+                    }
+                    Some(Block::Thinking(id)) => {
                         if let Some(turn) = self.turn.as_mut() {
                             out.extend(turn.store.complete(&id, ItemStatus::Completed, now));
                         }
@@ -1145,6 +1156,12 @@ impl State {
                         );
                         out.extend(upsert);
                         out.extend(turn.store.complete(&id, ItemStatus::Completed, now));
+                        out.extend(crate::rich_items::emit_rich_items(
+                            &mut turn.store,
+                            &id,
+                            now,
+                            "claude",
+                        ));
                     }
                 }
                 _ => {}
@@ -1207,6 +1224,14 @@ impl State {
                 ItemStatus::Completed
             };
             out.extend(turn.store.complete(&id, status, now));
+            if status == ItemStatus::Completed {
+                out.extend(crate::rich_items::emit_rich_items(
+                    &mut turn.store,
+                    &id,
+                    now,
+                    "claude",
+                ));
+            }
             if matches!(name.as_str(), "Agent" | "Task") && !background {
                 if let Some(sub) = self.subagents.get(native).cloned() {
                     out.extend(turn.store.update(&sub, now, |item| {
@@ -1264,6 +1289,12 @@ impl State {
                 );
                 out.extend(upsert);
                 out.extend(turn.store.complete(&id, ItemStatus::Completed, now));
+                out.extend(crate::rich_items::emit_rich_items(
+                    &mut turn.store,
+                    &id,
+                    now,
+                    "claude",
+                ));
             }
         }
         let usage = usage_of(value).map(|mut usage| {
@@ -1661,6 +1692,11 @@ impl State {
                         reason,
                         options: Vec::new(),
                         target_item: target,
+                        action: Some(crate::approval_action::ApprovalAction::claude(
+                            &asking.tool,
+                            &asking.input,
+                            asking.kind,
+                        )),
                         answer: None,
                     },
                     Some(NativeRef::Strong(native.to_owned())),

@@ -1,15 +1,17 @@
 #![allow(dead_code)]
 
-use super::Capability;
+use super::{Capability, Target};
 use block2::RcBlock;
 use objc2::rc::Retained;
 use objc2_foundation::{NSArray, NSError, NSString};
 use objc2_ui_kit::UIApplication;
 use objc2_user_notifications::{
-    UNAuthorizationOptions, UNAuthorizationStatus, UNNotificationSettings,
-    UNUserNotificationCenter,
+    UNAuthorizationOptions, UNAuthorizationStatus, UNNotificationSettings, UNUserNotificationCenter,
 };
-use std::sync::atomic::{AtomicU8, Ordering};
+use std::{
+    ffi::{c_char, CStr},
+    sync::atomic::{AtomicU8, Ordering},
+};
 use tauri::{AppHandle, Runtime};
 
 const CAP_NOT_ASKED: u8 = 0;
@@ -102,4 +104,59 @@ pub(super) fn remove_delivered(thread: &str) {
     let id: Retained<NSString> = NSString::from_str(thread);
     let ids = NSArray::from_retained_slice(&[id]);
     center.removeDeliveredNotificationsWithIdentifiers(&ids);
+}
+
+#[no_mangle]
+pub extern "C" fn misty_ios_apns_token(hex: *const c_char) {
+    if hex.is_null() {
+        return;
+    }
+    let Ok(raw) = unsafe { CStr::from_ptr(hex) }.to_str() else {
+        return;
+    };
+    let token = raw.trim().to_owned();
+    if token.is_empty() {
+        return;
+    }
+    super::learned(Target::Apns {
+        environment: super::environment(),
+        token,
+    });
+}
+
+#[no_mangle]
+pub extern "C" fn misty_ios_activity_token(thread: *const c_char, token: *const c_char) {
+    if thread.is_null() || token.is_null() {
+        return;
+    }
+    let (Ok(thread), Ok(token)) = (
+        unsafe { CStr::from_ptr(thread) }.to_str(),
+        unsafe { CStr::from_ptr(token) }.to_str(),
+    ) else {
+        return;
+    };
+    if thread.is_empty()
+        || token.is_empty()
+        || !super::super::activity::active()
+            .iter()
+            .any(|(a, _)| a.thread_id == thread)
+    {
+        return;
+    }
+    super::learned(Target::ApnsActivity {
+        environment: super::environment(),
+        thread: thread.to_owned(),
+        token: token.to_owned(),
+    });
+}
+
+#[no_mangle]
+pub extern "C" fn misty_ios_push_opened(route: *const c_char) {
+    if route.is_null() {
+        return;
+    }
+    let Ok(raw) = unsafe { CStr::from_ptr(route) }.to_str() else {
+        return;
+    };
+    super::opened(raw);
 }

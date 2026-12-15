@@ -152,7 +152,12 @@ pub(crate) async fn start(app: &AppHandle, run_id: String, body: Value) -> Resul
     started
 }
 
-async fn add_shared_servers(servers: &mut Option<Value>, engine: &str, chosen: &Value) {
+async fn add_shared_servers(
+    app: &AppHandle,
+    servers: &mut Option<Value>,
+    engine: &str,
+    chosen: &Value,
+) {
     let names: Vec<String> = chosen
         .as_array()
         .into_iter()
@@ -160,21 +165,20 @@ async fn add_shared_servers(servers: &mut Option<Value>, engine: &str, chosen: &
         .filter_map(Value::as_str)
         .map(str::to_string)
         .collect();
-    let Some(servers) = servers.as_mut().and_then(Value::as_object_mut) else {
-        return;
-    };
-    if names.is_empty() {
-        return;
+    if let Some(map) = servers.as_mut().and_then(Value::as_object_mut) {
+        if !names.is_empty() {
+            let engine = engine.to_string();
+            let shared = tokio::task::spawn_blocking(move || {
+                crate::config::mcp::shared_servers(&engine, &names)
+            })
+            .await
+            .unwrap_or_default();
+            for (name, server) in shared {
+                map.entry(name).or_insert(server);
+            }
+        }
     }
-    let engine = engine.to_string();
-    let shared = tokio::task::spawn_blocking(move || {
-        crate::config::mcp::shared_servers(&engine, &names)
-    })
-    .await
-    .unwrap_or_default();
-    for (name, server) in shared {
-        servers.entry(name).or_insert(server);
-    }
+    super::mcp::rewrite_oauth_servers(app, servers).await;
 }
 
 async fn launch(app: &AppHandle, run_id: String, body: Value) -> Result<(), String> {
@@ -242,33 +246,11 @@ async fn launch(app: &AppHandle, run_id: String, body: Value) -> Result<(), Stri
         &body["engine"]["teammates"],
     );
     let fresh = session.is_none();
-    let project = {
-        let from_agent = body["agent_memory"]["project_id"]
-            .as_str()
-            .unwrap_or("")
-            .to_owned();
-        if from_agent.is_empty() && !conversation.is_empty() {
-            let (db, account, conversation) =
-                (db.clone(), facts.account.clone(), conversation.clone());
-            tokio::task::spawn_blocking(move || {
-                super::chat_folder::project_of(&db, &account, &conversation)
-            })
-            .await
-            .ok()
-            .flatten()
-            .unwrap_or_default()
-        } else {
-            from_agent
-        }
-    };
     super::agent_memory::before_turn(app, &run_id, &body, &engine).await;
     let system = system_text([
         agent_note(&body["agent"]),
         kit_note(&body["agent_kit"]),
-        Some(work_note(
-            body["project_name"].as_str().unwrap_or(""),
-            !project.is_empty(),
-        )),
+        Some(work_note(crate::artifacts::tools::space_of(&body).is_some())),
         Some(BROWSER_NOTE.to_string()),
         super::agent_memory::memory_note(&body, &engine, !fresh).await,
         if fresh {
@@ -300,8 +282,9 @@ async fn launch(app: &AppHandle, run_id: String, body: Value) -> Result<(), Stri
     let limits = super::core_runner::limits_of(&body);
     let mut mcp_servers = super::mcp::servers_for(app, &run_id).await;
     if !limits.hosted {
-        add_shared_servers(&mut mcp_servers, &engine, &body["agent_kit"]["mcp_servers"]).await;
+        add_shared_servers(app, &mut mcp_servers, &engine, &body["agent_kit"]["mcp_servers"]).await;
     }
+    super::mcp::resolve_servers_secrets(&mut mcp_servers).await;
     if engine == "agy" {
         let servers = tokio::task::spawn_blocking(|| crate::config::mcp::server_names(Some("agy")))
             .await
@@ -330,6 +313,7 @@ async fn launch(app: &AppHandle, run_id: String, body: Value) -> Result<(), Stri
                 .collect(),
             model: pick("model"),
             effort: pick("effort"),
+            profile_id: pick("profile_id"),
             permission: permission.to_string(),
             sandboxed: engine_impl.folder_sandbox(),
             mcp_servers,
@@ -358,6 +342,7 @@ async fn launch(app: &AppHandle, run_id: String, body: Value) -> Result<(), Stri
                 .collect(),
             model: pick("model"),
             effort: pick("effort"),
+            profile_id: pick("profile_id"),
             permission: permission.to_string(),
             mcp_servers,
             system,
@@ -371,8 +356,11 @@ async fn launch(app: &AppHandle, run_id: String, body: Value) -> Result<(), Stri
         return Ok(());
     }
     if core_acp {
+        let engine_static = engine::EngineKind::from_id(&engine)
+            .map(engine::EngineKind::id)
+            .unwrap_or("agy");
         let started = super::acp_core::launch(super::acp_core::Launch {
-            engine: if engine == "grok" { "grok" } else { "agy" },
+            engine: engine_static,
             run_id: run_id.clone(),
             account: facts.account.clone(),
             conversation: conversation_text.clone(),
@@ -385,6 +373,7 @@ async fn launch(app: &AppHandle, run_id: String, body: Value) -> Result<(), Stri
                 .collect(),
             model: pick("model"),
             effort: pick("effort"),
+            profile_id: pick("profile_id"),
             permission: permission.to_string(),
             sandboxed: engine_impl.folder_sandbox(),
             mcp_servers,

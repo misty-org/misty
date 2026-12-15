@@ -91,6 +91,23 @@ struct IncomingRequest {
     args: Value,
     #[serde(default)]
     proof: String,
+    #[serde(default)]
+    two_factor_verified: bool,
+}
+
+fn requires_two_factor(op: &str) -> bool {
+    matches!(
+        op,
+        "terminal.list"
+            | "terminal.open"
+            | "terminal.attach"
+            | "terminal.input"
+            | "terminal.resize"
+            | "terminal.close"
+            | "folder.list"
+            | "folder.read"
+            | "turn.steer"
+    )
 }
 
 #[derive(Default, Serialize, Deserialize)]
@@ -188,7 +205,7 @@ impl RemoteControl {
             "type": "host.hello",
             "name": computer_name(),
             "platform": host_platform(),
-            "remote_control": true,
+            "remote_control": self.settings.kept().remote_control,
         });
         self.realtime.send_raw(frame.to_string());
     }
@@ -255,6 +272,14 @@ impl RemoteControl {
         let Ok(request) = serde_json::from_value::<IncomingRequest>(frame.clone()) else {
             return;
         };
+        if !self.settings.kept().remote_control {
+            self.reply_error(
+                &request.request_id,
+                "remote_control_off",
+                "Remote control is off on this computer.",
+            );
+            return;
+        }
         let subject = subject_of(&request.op, &request.args);
         let target_device = lock(&self.device_id).clone().unwrap_or_default();
         let args_bytes = compact_args(&request.args);
@@ -318,9 +343,33 @@ impl RemoteControl {
             );
             return;
         }
+        if requires_two_factor(&request.op)
+            && !request.two_factor_verified
+            && !request.from_device_id.eq_ignore_ascii_case(&target_device)
+        {
+            self.record_audit(
+                &request.from_device_id,
+                &request.op,
+                &subject,
+                "refused",
+                "two_factor_required",
+            );
+            self.reply_error(
+                &request.request_id,
+                "two_factor_required",
+                "Turn on two-factor authentication to use terminals, folders, or steering from another device.",
+            );
+            return;
+        }
         match self.dispatch(&request, &subject) {
             Ok(DispatchOutcome::Now(result)) => {
-                self.record_audit(&request.from_device_id, &request.op, &subject, "allowed", "");
+                self.record_audit(
+                    &request.from_device_id,
+                    &request.op,
+                    &subject,
+                    "allowed",
+                    "",
+                );
                 self.reply_ok(&request.request_id, result);
             }
             Ok(DispatchOutcome::Stream {
@@ -328,7 +377,13 @@ impl RemoteControl {
                 stream_id,
                 flush,
             }) => {
-                self.record_audit(&request.from_device_id, &request.op, &subject, "allowed", "");
+                self.record_audit(
+                    &request.from_device_id,
+                    &request.op,
+                    &subject,
+                    "allowed",
+                    "",
+                );
                 self.reply_ok_stream(&request.request_id, result, &stream_id);
                 flush();
             }
@@ -384,6 +439,9 @@ impl RemoteControl {
     fn authorized_roots(&self) -> Vec<PathBuf> {
         let mut roots = BTreeSet::new();
         for info in self.engines.list() {
+            if info.thread.is_some() {
+                continue;
+            }
             if let Some(folder) = info.folder {
                 if let Ok(canon) = std::fs::canonicalize(folder) {
                     roots.insert(canon);
@@ -422,6 +480,7 @@ impl RemoteControl {
             .runs
             .list()
             .into_iter()
+            .filter(|run| run.thread.is_none())
             .map(|run| {
                 json!({
                     "run_id": run.run_id,
@@ -438,6 +497,7 @@ impl RemoteControl {
             .engines
             .list()
             .into_iter()
+            .filter(|info| info.thread.is_none())
             .map(|info| {
                 json!({
                     "session": info.session,
@@ -471,16 +531,33 @@ impl RemoteControl {
     }
 
     fn resolve_engine_session(&self, args: &Value) -> Result<String, (&'static str, String)> {
-        if let Some(session) = args.get("session").and_then(Value::as_str).filter(|s| !s.is_empty()) {
-            return Ok(session.to_owned());
+        let session = args
+            .get("session")
+            .and_then(Value::as_str)
+            .filter(|s| !s.is_empty());
+        let run = args
+            .get("run_id")
+            .and_then(Value::as_str)
+            .filter(|s| !s.is_empty());
+        if session.is_none() && run.is_none() {
+            return Err(("invalid", "Missing session or run_id.".into()));
         }
-        if let Some(run_id) = args.get("run_id").and_then(Value::as_str).filter(|s| !s.is_empty()) {
-            if let Some(found) = self.engines.list().into_iter().find(|e| e.run_id == run_id) {
-                return Ok(found.session);
-            }
-            return Err(("not_found", format!("No active engine session for run {run_id}.")));
+        let target = self
+            .engines
+            .list()
+            .into_iter()
+            .find(|e| session.is_none_or(|s| s == e.session) && run.is_none_or(|r| r == e.run_id))
+            .ok_or((
+                "not_found",
+                "The engine session is no longer active.".into(),
+            ))?;
+        if target.thread.is_some() {
+            return Err((
+                "forbidden",
+                "Use the conversation to control this run.".into(),
+            ));
         }
-        Err(("invalid", "Missing session or run_id.".into()))
+        Ok(target.session)
     }
 
     fn dispatch(
@@ -498,13 +575,18 @@ impl RemoteControl {
                 "terminals": self.terminals_snapshot()
             }))),
             "terminal.open" => {
-                let folder = match args.get("folder").and_then(Value::as_str).filter(|s| !s.is_empty()) {
+                let folder = match args
+                    .get("folder")
+                    .and_then(Value::as_str)
+                    .filter(|s| !s.is_empty())
+                {
                     Some(raw) => self.authorized_path(raw)?,
-                    None => self
-                        .authorized_roots()
-                        .into_iter()
-                        .next()
-                        .ok_or_else(|| ("denied", "No authorized folder is active on this computer.".into()))?,
+                    None => self.authorized_roots().into_iter().next().ok_or_else(|| {
+                        (
+                            "denied",
+                            "No authorized folder is active on this computer.".into(),
+                        )
+                    })?,
                 };
                 let id = args
                     .get("id")
@@ -592,13 +674,19 @@ impl RemoteControl {
                 let ask_id = str_arg(args, "request_id")?.to_owned();
                 let answer_str = match args.get("answer") {
                     Some(Value::String(s)) => s.clone(),
-                    Some(other) => serde_json::to_string(other)
-                        .map_err(|err| ("invalid", err.to_string()))?,
+                    Some(other) => {
+                        serde_json::to_string(other).map_err(|err| ("invalid", err.to_string()))?
+                    }
                     None => return Err(("invalid", "Missing answer or verdict.".into())),
                 };
                 let fut = self
                     .engines
-                    .answer(&session, ask_id, &answer_str, request.from_device_id.clone())
+                    .answer(
+                        &session,
+                        ask_id,
+                        &answer_str,
+                        request.from_device_id.clone(),
+                    )
                     .map_err(|err| ("failed", err.to_string()))?;
                 self.spawn_async_reply(request, subject, fut);
                 Ok(DispatchOutcome::Async)
@@ -797,12 +885,16 @@ impl RemoteControl {
                         state,
                         title,
                         cwd,
+                        custom_label,
+                        resume_command,
                     } => json!({
                         "event": "terminal.state",
                         "id": id,
                         "agent": agent,
                         "state": format!("{state:?}").to_lowercase(),
                         "title": title,
+                        "custom_label": custom_label,
+                        "resume_command": resume_command,
                         "cwd": cwd.map(|p| p.to_string_lossy().into_owned()),
                     }),
                     HostEvent::TerminalClosed { id, code } => json!({
@@ -905,6 +997,8 @@ impl RemoteControl {
                         state,
                         title,
                         cwd,
+                        custom_label,
+                        resume_command,
                     } => (
                         json!({
                             "event": "state",
@@ -912,6 +1006,8 @@ impl RemoteControl {
                             "agent": agent,
                             "state": format!("{state:?}").to_lowercase(),
                             "title": title,
+                            "custom_label": custom_label,
+                            "resume_command": resume_command,
                             "cwd": cwd.map(|p| p.to_string_lossy().into_owned()),
                         }),
                         false,
@@ -949,7 +1045,10 @@ impl RemoteControl {
                 }
             }),
         );
-        let info = match self.terminals.attach(virtual_client, terminal_id, since_seq) {
+        let info = match self
+            .terminals
+            .attach(virtual_client, terminal_id, since_seq)
+        {
             Ok(info) => info,
             Err(err) => {
                 self.clients.remove_sink(virtual_client);
@@ -1002,7 +1101,10 @@ impl RemoteControl {
                 .components()
                 .any(|component| matches!(component, Component::ParentDir))
         {
-            return Err(("denied", "Path must be absolute without parent traversal.".into()));
+            return Err((
+                "denied",
+                "Path must be absolute without parent traversal.".into(),
+            ));
         }
         let canonical = std::fs::canonicalize(path)
             .map_err(|_| ("not_found", "Folder or file not found.".into()))?;
@@ -1010,7 +1112,10 @@ impl RemoteControl {
         if roots.iter().any(|root| canonical.starts_with(root)) {
             Ok(canonical)
         } else {
-            Err(("denied", "That path is not inside an active agent folder.".into()))
+            Err((
+                "denied",
+                "That path is not inside an active agent folder.".into(),
+            ))
         }
     }
 
@@ -1136,10 +1241,7 @@ fn u16_arg(args: &Value, key: &str) -> Result<u16, (&'static str, String)> {
 fn subject_of(op: &str, args: &Value) -> String {
     match op {
         "terminal.input" => {
-            let bytes = args
-                .get("data")
-                .and_then(Value::as_str)
-                .map_or(0, str::len);
+            let bytes = args.get("data").and_then(Value::as_str).map_or(0, str::len);
             let id = args.get("id").and_then(Value::as_str).unwrap_or("");
             format!("{id}: input, {bytes} bytes")
         }
@@ -1260,11 +1362,49 @@ mod tests {
     }
 
     #[test]
-    fn remote_control_enforces_setting_proof_replay_tofu_and_audit() {
+    fn remote_control_enforces_two_factor_proof_replay_tofu_and_audit() {
         let dir = tempfile::tempdir().unwrap();
         let runtime = tokio::runtime::Runtime::new().unwrap();
         let (remote, settings, _clients, mut rx) = harness(dir.path(), &runtime);
+        remote.send_hello();
+        let hello: Value = serde_json::from_str(&rx.try_recv().unwrap()).unwrap();
+        assert_eq!(hello["remote_control"], false);
         let phone = ProofKey::generate().unwrap();
+
+        let term_no_2fa = signed_frame(
+            &phone,
+            "req_0123456789abcde0",
+            "dev-phone",
+            "dev-computer",
+            "terminal.list",
+            json!({}),
+        );
+        remote.handle_frame(&term_no_2fa);
+        let denied: Value = serde_json::from_str(&rx.try_recv().unwrap()).unwrap();
+        assert_eq!(denied["error"]["code"], "remote_control_off");
+        settings
+            .apply(protocol::HostSettingsPatch {
+                remote_control: Some(true),
+                ..Default::default()
+            })
+            .unwrap();
+        remote.handle_frame(&term_no_2fa);
+        let reply: Value = serde_json::from_str(&rx.try_recv().unwrap()).unwrap();
+        assert_eq!(reply["ok"], false);
+        assert_eq!(reply["error"]["code"], "two_factor_required");
+
+        let mut term_with_2fa = signed_frame(
+            &phone,
+            "req_0123456789abcde1",
+            "dev-phone",
+            "dev-computer",
+            "terminal.list",
+            json!({}),
+        );
+        term_with_2fa["two_factor_verified"] = json!(true);
+        remote.handle_frame(&term_with_2fa);
+        let reply: Value = serde_json::from_str(&rx.try_recv().unwrap()).unwrap();
+        assert_eq!(reply["ok"], true);
 
         let req = signed_frame(
             &phone,
@@ -1276,20 +1416,7 @@ mod tests {
         );
         remote.handle_frame(&req);
         let reply: Value = serde_json::from_str(&rx.try_recv().unwrap()).unwrap();
-        assert_eq!(reply["ok"], false);
-        assert_eq!(reply["error"]["code"], "off");
-
-        settings
-            .apply(HostSettingsPatch {
-                sounds: None,
-                notices: None,
-                remote_control: Some(true),
-            })
-            .unwrap();
-        remote.handle_frame(&req);
-        let reply: Value = serde_json::from_str(&rx.try_recv().unwrap()).unwrap();
         assert_eq!(reply["ok"], true);
-        assert_eq!(reply["result"]["remote_control"], true);
 
         remote.handle_frame(&req);
         let replay: Value = serde_json::from_str(&rx.try_recv().unwrap()).unwrap();
@@ -1325,7 +1452,7 @@ mod tests {
         let ok: Value = serde_json::from_str(&rx.try_recv().unwrap()).unwrap();
         assert_eq!(ok["ok"], true);
 
-        let secret_input = signed_frame(
+        let mut secret_input = signed_frame(
             &other_phone,
             "req_1122334455667788",
             "dev-phone",
@@ -1333,6 +1460,7 @@ mod tests {
             "terminal.input",
             json!({ "id": "t1", "data": "super-secret-password\n" }),
         );
+        secret_input["two_factor_verified"] = json!(true);
         remote.handle_frame(&secret_input);
         let _ = rx.try_recv().unwrap();
         let audit = remote.audit(20);
@@ -1340,7 +1468,7 @@ mod tests {
         assert!(audit[0].subject.contains("input, 22 bytes"));
         assert!(!audit[0].subject.contains("super-secret-password"));
 
-        let traversal = signed_frame(
+        let mut traversal = signed_frame(
             &other_phone,
             "req_9988776655443322",
             "dev-phone",
@@ -1348,6 +1476,7 @@ mod tests {
             "folder.read",
             json!({ "path": "/etc/../etc/passwd" }),
         );
+        traversal["two_factor_verified"] = json!(true);
         remote.handle_frame(&traversal);
         let denied: Value = serde_json::from_str(&rx.try_recv().unwrap()).unwrap();
         assert_eq!(denied["ok"], false);
@@ -1361,9 +1490,8 @@ mod tests {
         let (remote, settings, clients, mut rx) = harness(dir.path(), &runtime);
         settings
             .apply(HostSettingsPatch {
-                sounds: None,
-                notices: None,
                 remote_control: Some(true),
+                ..Default::default()
             })
             .unwrap();
         let phone = ProofKey::generate().unwrap();

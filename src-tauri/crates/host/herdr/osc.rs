@@ -508,9 +508,9 @@ pub(crate) struct AgentOscStateTracker {
 }
 
 #[derive(Debug)]
-pub(super) struct ProgramStatusQuery {
-    pub(super) end_offset: usize,
-    pub(super) bel: bool,
+pub(crate) struct ProgramStatusQuery {
+    pub(crate) end_offset: usize,
+    pub(crate) bel: bool,
 }
 
 impl AgentOscStateTracker {
@@ -549,11 +549,11 @@ impl AgentOscStateTracker {
         terminal_title_changed
     }
 
-    pub(super) fn take_status_queries(&mut self) -> Vec<ProgramStatusQuery> {
+    pub(crate) fn take_status_queries(&mut self) -> Vec<ProgramStatusQuery> {
         std::mem::take(&mut self.status_queries)
     }
 
-    pub(super) fn take_status_reports(&mut self) -> Vec<Option<ProgramStatus>> {
+    pub(crate) fn take_status_reports(&mut self) -> Vec<Option<ProgramStatus>> {
         std::mem::take(&mut self.status_reports)
     }
 
@@ -583,7 +583,7 @@ impl AgentOscStateTracker {
     /// inherit OSC evidence emitted by a previous process. The in-flight parse
     /// state is kept: a sequence spanning the agent change finalizes normally
     /// and is attributed to the new agent.
-    pub(super) fn clear_retained(&mut self) {
+    pub(crate) fn clear_retained(&mut self) {
         self.latest_title = None;
         self.latest_progress = None;
     }

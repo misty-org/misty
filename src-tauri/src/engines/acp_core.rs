@@ -68,6 +68,12 @@ pub(crate) fn flavor_of(engine: &str) -> Option<AcpFlavor> {
     match engine {
         "grok" => Some(AcpFlavor::Grok),
         "agy" => Some(AcpFlavor::Agy),
+        "opencode" => Some(AcpFlavor::OpenCode),
+        "cursor" => Some(AcpFlavor::Cursor),
+        "kiro" => Some(AcpFlavor::Kiro),
+        "pi" => Some(AcpFlavor::Pi),
+        "muse" => Some(AcpFlavor::Muse),
+        "fx" => Some(AcpFlavor::Fx),
         _ => None,
     }
 }
@@ -388,6 +394,7 @@ pub(crate) struct Launch {
     pub(crate) images: Vec<String>,
     pub(crate) model: Option<String>,
     pub(crate) effort: Option<String>,
+    pub(crate) profile_id: Option<String>,
     pub(crate) permission: String,
     pub(crate) sandboxed: bool,
     pub(crate) mcp_servers: Option<Value>,
@@ -429,6 +436,7 @@ pub(crate) async fn launch(launch: Launch) -> Result<(), String> {
         model,
         launch.effort.clone(),
         &launch.permission,
+        launch.profile_id.clone(),
         launch.mcp_servers.clone(),
         launch.system.clone(),
     )?;
@@ -446,6 +454,7 @@ pub(crate) async fn launch(launch: Launch) -> Result<(), String> {
         "permission": launch.permission,
         "model": prepared.req.model,
         "effort": prepared.req.effort,
+        "profile": launch.profile_id,
         "dirs": prepared.req.additional_dirs,
         "key": launch.key,
         "caps": launch.runner.caps,
@@ -679,6 +688,12 @@ pub(crate) fn adopt(info: &protocol::EngineInfo, chat_run: &str, folder: &str) {
     let (engine, flavor) = match info.engine.as_str() {
         "grok" => ("grok", AcpFlavor::Grok),
         "agy" => ("agy", AcpFlavor::Agy),
+        "opencode" => ("opencode", AcpFlavor::OpenCode),
+        "cursor" => ("cursor", AcpFlavor::Cursor),
+        "kiro" => ("kiro", AcpFlavor::Kiro),
+        "pi" => ("pi", AcpFlavor::Pi),
+        "muse" => ("muse", AcpFlavor::Muse),
+        "fx" => ("fx", AcpFlavor::Fx),
         _ => return,
     };
     let key = super::hosted::live_key_of(&info.session).to_owned();

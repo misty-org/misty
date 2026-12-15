@@ -106,3 +106,49 @@ fn calls_and_outcomes_travel_as_json() {
         serde_json::from_value(serde_json::to_value(StopOutcome::Unresponsive).unwrap()).unwrap();
     assert_eq!(back, StopOutcome::Unresponsive);
 }
+
+#[test]
+fn resolves_jsonl_wire_protocol_from_args_or_thread_config() {
+    let mut spec = HostedSpec {
+        engine: EngineKind::CURSOR,
+        thread: ThreadId::from("t-cursor"),
+        folder: PathBuf::from("/tmp"),
+        extra_dirs: Vec::new(),
+        binary: PathBuf::from("cursor-agent"),
+        env: Vec::new(),
+        resume: None,
+        selection: Selection::default(),
+        policy: RuntimePolicy::of(MistyMode::AcceptEdits, false),
+        mcp: Value::Null,
+        system: None,
+        budget_usd: None,
+        args: Vec::new(),
+        reported_modes: Vec::new(),
+        thread_config: Value::Null,
+        writable: Vec::new(),
+        observe: Vec::new(),
+        caps: Caps::default(),
+        interrupt_timeout_ms: None,
+    };
+    assert_eq!(spec.resolved_jsonl_protocol(), None);
+
+    spec.args = vec!["--output-format".into(), "stream-json".into()];
+    assert_eq!(
+        spec.resolved_jsonl_protocol(),
+        Some(JsonlProtocol::StreamJson)
+    );
+
+    spec.args = vec!["--mode".into(), "rpc".into()];
+    assert_eq!(spec.resolved_jsonl_protocol(), Some(JsonlProtocol::PiRpc));
+
+    spec.args = Vec::new();
+    spec.thread_config = json!({ "protocol": "generic_jsonl" });
+    assert_eq!(
+        spec.resolved_jsonl_protocol(),
+        Some(JsonlProtocol::GenericJsonl)
+    );
+
+    spec.thread_config = json!({ "protocol": "acp" });
+    spec.args = vec!["--output-format".into(), "stream-json".into()];
+    assert_eq!(spec.resolved_jsonl_protocol(), None);
+}

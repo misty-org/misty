@@ -364,6 +364,18 @@ pub(crate) fn session_paths(origin: &str, account_id: &str) -> Result<SessionPat
     SessionPaths::locate(&channel(), &session)
 }
 
+pub(crate) fn current_paths() -> Result<SessionPaths, String> {
+    if let Some(paths) = signed_slot()
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .as_ref()
+        .map(|signed| signed.paths.clone())
+    {
+        return Ok(paths);
+    }
+    SessionPaths::locate(&channel(), "default")
+}
+
 pub(crate) fn account_changed(url: &url::Url, account: Option<&str>) {
     let Some(account) = account.filter(|id| !id.is_empty()) else {
         let left = current_slot()

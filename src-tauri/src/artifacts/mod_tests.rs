@@ -15,7 +15,6 @@ fn scratch() -> tempfile::TempDir {
 
 #[derive(Default)]
 pub(crate) struct Held {
-    pub(crate) project: String,
     pub(crate) name: String,
     pub(crate) mime: String,
     pub(crate) path: String,
@@ -38,7 +37,6 @@ fn wire(id: &str, held: &Held) -> Value {
     json!({
         "id": id,
         "space_id": "sp",
-        "project_id": held.project,
         "name": held.name,
         "mime": held.mime,
         "path": held.path,
@@ -88,7 +86,6 @@ fn answer(storage: &mut Storage, multipart: Option<u64>, seen: &Seen, origin: &s
             let id = body["id"].as_str().unwrap_or("").to_owned();
             let bytes = storage.uploads.remove(body["upload_id"].as_str().unwrap_or("")).unwrap_or_default();
             let held = Held {
-                project: body["project_id"].as_str().unwrap_or("").to_owned(),
                 name: body["name"].as_str().unwrap_or("").to_owned(),
                 mime: body["mime"].as_str().unwrap_or("").to_owned(),
                 path: body["path"].as_str().unwrap_or("").to_owned(),
@@ -171,11 +168,10 @@ pub(crate) async fn space_server(multipart: Option<u64>) -> (Fake, Arc<Mutex<Sto
     (fake, storage)
 }
 
-fn tags<'a>(project: &'a str, path: &'a str) -> Tags<'a> {
+fn tags(path: &str) -> Tags<'_> {
     Tags {
         agent_id: "scout",
         thread_id: "th_1",
-        project_id: project,
         path,
     }
 }
@@ -192,7 +188,7 @@ async fn an_artifact_goes_up_as_its_own_bytes_and_comes_back() {
     let file = dir.path().join("report.pdf");
     std::fs::write(&file, b"the report").unwrap();
 
-    let saved = create(&server, "sp", &Source::File(file), "Q3 report.pdf", "", &tags("prj", "out/report.pdf"))
+    let saved = create(&server, "sp", &Source::File(file), "Q3 report.pdf", "", &tags("out/report.pdf"))
         .await
         .unwrap();
 
@@ -212,7 +208,7 @@ async fn an_artifact_goes_up_as_its_own_bytes_and_comes_back() {
     assert_eq!(made["name"], "Q3 report.pdf");
     assert_eq!(made["mime"], "application/pdf");
     assert_eq!(made["path"], "out/report.pdf");
-    assert_eq!(made["project_id"], "prj");
+    assert!(made.get("project_id").is_none());
     assert_eq!(made["agent_id"], "scout");
     assert_eq!(made["thread_id"], "th_1");
     assert!(made.get("meta").is_none());
@@ -236,7 +232,7 @@ async fn an_artifact_goes_up_as_its_own_bytes_and_comes_back() {
 async fn a_new_version_names_its_number_and_a_race_tries_again() {
     let (fake, storage) = space_server(None).await;
     let server = fake.signed_in("ada");
-    let made = create(&server, "sp", &bytes(b"first"), "notes.md", "", &tags("prj", ""))
+    let made = create(&server, "sp", &bytes(b"first"), "notes.md", "", &tags(""))
         .await
         .unwrap();
     storage.lock().unwrap().conflicts = 1;
@@ -264,7 +260,7 @@ async fn a_new_version_names_its_number_and_a_race_tries_again() {
 async fn renaming_sends_the_new_name() {
     let (fake, _) = space_server(None).await;
     let server = fake.signed_in("ada");
-    let made = create(&server, "sp", &bytes(b"x"), "plan.md", "", &tags("prj", "out/plan.md"))
+    let made = create(&server, "sp", &bytes(b"x"), "plan.md", "", &tags("out/plan.md"))
         .await
         .unwrap();
 
@@ -284,7 +280,7 @@ async fn a_large_artifact_goes_up_in_parts_that_cover_its_bytes_exactly() {
     let (fake, storage) = space_server(Some(4)).await;
     let server = fake.signed_in("ada");
 
-    let made = create(&server, "sp", &bytes(b"abcdefg"), "clip.mp4", "", &tags("prj", ""))
+    let made = create(&server, "sp", &bytes(b"abcdefg"), "clip.mp4", "", &tags(""))
         .await
         .unwrap();
 
@@ -309,19 +305,15 @@ async fn a_large_artifact_goes_up_in_parts_that_cover_its_bytes_exactly() {
 async fn a_save_that_cannot_happen_fails_plainly() {
     let (fake, _) = space_server(None).await;
     let server = fake.signed_in("ada");
-    let none = create(&server, "none", &bytes(b"a"), "a.txt", "", &tags("prj", ""))
+    let none = create(&server, "none", &bytes(b"a"), "a.txt", "", &tags(""))
         .await
         .unwrap_err();
     assert_eq!(none, "The server didn't start the upload.");
-    let full = create(&server, "full", &bytes(b"a"), "a.txt", "", &tags("prj", ""))
+    let full = create(&server, "full", &bytes(b"a"), "a.txt", "", &tags(""))
         .await
         .unwrap_err();
     assert_eq!(full, "This Space has no room left for that.");
-    let projectless = create(&server, "sp", &bytes(b"a"), "a.txt", "", &tags("", ""))
-        .await
-        .unwrap_err();
-    assert!(projectless.contains("Project"), "{projectless}");
-    let missing = create(&server, "sp", &Source::File(scratch().path().join("gone")), "x", "", &tags("prj", ""))
+    let missing = create(&server, "sp", &Source::File(scratch().path().join("gone")), "x", "", &tags(""))
         .await
         .unwrap_err();
     assert!(missing.starts_with("Misty couldn't read"), "{missing}");
@@ -348,13 +340,12 @@ async fn listing_follows_every_page_and_opens_each_description() {
     let (fake, _) = space_server(None).await;
     let server = fake.signed_in("ada");
     for name in ["a.md", "b.md"] {
-        create(&server, "sp", &bytes(b"x"), name, "", &tags("prj", "")).await.unwrap();
+        create(&server, "sp", &bytes(b"x"), name, "", &tags("")).await.unwrap();
     }
 
     let filter = Filter {
         agent_id: Some("scout"),
         thread_id: Some(""),
-        project_id: None,
     };
     let mut names: Vec<String> = list(&server, "sp", &filter).await.unwrap().into_iter().map(|one| one.name).collect();
     names.sort();

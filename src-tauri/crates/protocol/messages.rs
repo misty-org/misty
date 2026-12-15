@@ -2,7 +2,7 @@ use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 
-pub const PROTOCOL_VERSION: u32 = 1;
+pub const PROTOCOL_VERSION: u32 = 2;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Request {
@@ -163,6 +163,8 @@ pub struct HostSettingsPatch {
     pub sounds: Option<bool>,
     pub notices: Option<bool>,
     pub remote_control: Option<bool>,
+    pub agent_finished: Option<bool>,
+    pub agent_needs_input: Option<bool>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -177,11 +179,12 @@ pub enum Stream {
     Stderr,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum AgentState {
     Idle,
     Working,
     Blocked,
+    #[default]
     Unknown,
 }
 
@@ -382,6 +385,36 @@ pub enum ClientMessage {
         turn_id: Option<String>,
         body_json: String,
     },
+    PluginList,
+    PluginToggle {
+        name: String,
+        enabled: bool,
+    },
+    PluginInstall {
+        source: String,
+        #[serde(default)]
+        name: Option<String>,
+    },
+    PluginUninstall {
+        name: String,
+    },
+    PluginInvoke {
+        name: String,
+        method: String,
+        params_json: String,
+    },
+    TerminalSetLabel {
+        id: String,
+        label: Option<String>,
+    },
+    TerminalResume {
+        id: String,
+    },
+    TerminalRead {
+        id: String,
+        lines: usize,
+    },
+    RemoteControlGet,
 }
 
 impl ClientMessage {
@@ -441,6 +474,15 @@ impl ClientMessage {
             Self::McpTokens => "mcp.tokens",
             Self::RemoteControlAudit { .. } => "remote.audit",
             Self::RemoteControlTrust { .. } => "remote.trust",
+            Self::PluginList => "plugin.list",
+            Self::PluginToggle { .. } => "plugin.toggle",
+            Self::PluginInstall { .. } => "plugin.install",
+            Self::PluginUninstall { .. } => "plugin.uninstall",
+            Self::PluginInvoke { .. } => "plugin.invoke",
+            Self::TerminalSetLabel { .. } => "terminal.set_label",
+            Self::TerminalResume { .. } => "terminal.resume",
+            Self::TerminalRead { .. } => "terminal.read",
+            Self::RemoteControlGet => "remote.get",
         }
     }
 
@@ -454,6 +496,8 @@ impl ClientMessage {
                 | Self::Worktree(_)
                 | Self::EngineAnswer { .. }
                 | Self::EngineCall { .. }
+                | Self::PluginInstall { .. }
+                | Self::PluginInvoke { .. }
         )
     }
 
@@ -514,7 +558,32 @@ pub enum Reply {
     Engines(Vec<EngineInfo>),
     McpTokens(Vec<(String, String)>),
     RemoteControlAudit(Vec<RemoteAuditEntry>),
+    Plugins(Vec<PluginInfo>),
+    TerminalText { id: String, text: String },
     Json(String),
+    RemoteControl(bool),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PluginInfo {
+    pub name: String,
+    pub version: String,
+    pub description: String,
+    pub entry: String,
+    pub permissions: Vec<String>,
+    pub enabled: bool,
+    pub path: PathBuf,
+    pub source: String,
+    #[serde(default)]
+    pub runtime: Option<String>,
+    #[serde(default)]
+    pub hooks: Vec<String>,
+    #[serde(default)]
+    pub commands: Vec<String>,
+    #[serde(default)]
+    pub keybindings: Vec<String>,
+    #[serde(default)]
+    pub running: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -552,6 +621,16 @@ pub struct TerminalInfo {
     pub created: bool,
     pub running: bool,
     pub title: Option<String>,
+    #[serde(default)]
+    pub resume_command: Option<Vec<String>>,
+    #[serde(default)]
+    pub agent: Option<String>,
+    #[serde(default)]
+    pub state: AgentState,
+    #[serde(default)]
+    pub custom_label: Option<String>,
+    #[serde(default)]
+    pub cwd: Option<PathBuf>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -618,6 +697,10 @@ pub enum HostEvent {
         state: AgentState,
         title: Option<String>,
         cwd: Option<PathBuf>,
+        #[serde(default)]
+        custom_label: Option<String>,
+        #[serde(default)]
+        resume_command: Option<Vec<String>>,
     },
     TerminalClosed {
         id: String,

@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
-use protocol::{HostError, Reply, RunState, WorktreeRequest};
+use protocol::{AgentState, HostError, Reply, RunState, WorktreeRequest};
 use interprocess::TryClone as _;
 use serde_json::{json, Value};
 
@@ -21,6 +21,8 @@ pub(crate) const TOKEN_ENV: &str = "MISTY_HOST_TOKEN";
 pub(crate) struct Api {
     runs: Arc<Runs>,
     worktrees: Arc<crate::git::Worktrees>,
+    terminals: Arc<crate::terminals::Terminals>,
+    plugins: Option<Arc<crate::plugins::Plugins>>,
     runtime: tokio::runtime::Handle,
     noticed: Mutex<std::collections::HashMap<String, Instant>>,
 }
@@ -44,6 +46,25 @@ fn state_name(state: RunState) -> &'static str {
         RunState::Waiting => "waiting",
         RunState::Exited => "done",
         RunState::Interrupted | RunState::Resumed => "interrupted",
+    }
+}
+
+fn agent_state_name(state: AgentState) -> &'static str {
+    match state {
+        AgentState::Idle => "idle",
+        AgentState::Working => "working",
+        AgentState::Blocked => "blocked",
+        AgentState::Unknown => "unknown",
+    }
+}
+
+fn parse_agent_state(raw: &str) -> Option<AgentState> {
+    match raw.trim().to_ascii_lowercase().as_str() {
+        "idle" | "done" => Some(AgentState::Idle),
+        "working" | "running" => Some(AgentState::Working),
+        "blocked" | "waiting" => Some(AgentState::Blocked),
+        "unknown" | "clear" => Some(AgentState::Unknown),
+        _ => None,
     }
 }
 
@@ -100,14 +121,49 @@ fn in_scope(scope: &Scope, account: &str, space: Option<&str>) -> bool {
 }
 
 impl Api {
+    #[cfg(test)]
     pub(crate) fn new(
         runs: Arc<Runs>,
         worktrees: Arc<crate::git::Worktrees>,
         runtime: tokio::runtime::Handle,
     ) -> Arc<Self> {
+        Self::with_terminals(
+            runs,
+            worktrees,
+            crate::terminals::Terminals::new(Arc::default()),
+            runtime,
+        )
+    }
+
+    #[cfg(test)]
+    pub(crate) fn with_terminals(
+        runs: Arc<Runs>,
+        worktrees: Arc<crate::git::Worktrees>,
+        terminals: Arc<crate::terminals::Terminals>,
+        runtime: tokio::runtime::Handle,
+    ) -> Arc<Self> {
         Arc::new(Self {
             runs,
             worktrees,
+            terminals,
+            plugins: None,
+            runtime,
+            noticed: Mutex::new(Default::default()),
+        })
+    }
+
+    pub(crate) fn with_terminals_and_plugins(
+        runs: Arc<Runs>,
+        worktrees: Arc<crate::git::Worktrees>,
+        terminals: Arc<crate::terminals::Terminals>,
+        plugins: Arc<crate::plugins::Plugins>,
+        runtime: tokio::runtime::Handle,
+    ) -> Arc<Self> {
+        Arc::new(Self {
+            runs,
+            worktrees,
+            terminals,
+            plugins: Some(plugins),
             runtime,
             noticed: Mutex::new(Default::default()),
         })
@@ -187,7 +243,7 @@ impl Api {
                 continue;
             };
             if method == "events.subscribe" {
-                self.subscribe(&mut writer, id, &scope);
+                self.subscribe(&mut writer, id, &scope, &params);
                 return;
             }
             let result = self.call(&scope, &method, &params);
@@ -209,6 +265,23 @@ impl Api {
             }
             "git.info" => git_info(scope, params),
             "agent.prompt" => self.prompt(scope, params),
+            "terminal.list" => Ok(json!({ "terminals": self.terminal_list() })),
+            "terminal.spawn" => self.terminal_spawn(scope, params),
+            "terminal.prompt" => self.terminal_prompt(params),
+            "terminal.read" => self.terminal_read(params),
+            "terminal.wait" => self.terminal_wait(params),
+            "terminal.close" => self.terminal_close(params),
+            "terminal.resize" => self.terminal_resize(params),
+            "terminal.split" => self.terminal_split(scope, params),
+            "terminal.label" => self.terminal_label(params),
+            "terminal.resume" => self.terminal_resume(params),
+            "status.report" => self.status_report(params),
+            "schema" => Ok(api_schema()),
+            "plugin.list" => self.plugin_list(),
+            "plugin.install" => self.plugin_install(params),
+            "plugin.remove" | "plugin.uninstall" => self.plugin_uninstall(params),
+            "plugin.enable" => self.plugin_toggle(params, true),
+            "plugin.disable" => self.plugin_toggle(params, false),
             "" => Err(failure("bad_request", "say which method")),
             other => Err(failure("unknown_method", format!("there is no {other}"))),
         }
@@ -364,6 +437,342 @@ impl Api {
             "timed_out": waited.is_err(),
             "state": state_name(waited.ok().flatten().unwrap_or(state)),
         }))
+    }
+
+    fn terminal_list(&self) -> Vec<Value> {
+        self.terminals
+            .list()
+            .into_iter()
+            .map(|info| {
+                json!({
+                    "id": info.id,
+                    "folder": info.folder,
+                    "cwd": info.cwd,
+                    "title": info.title,
+                    "custom_label": info.custom_label,
+                    "agent": info.agent,
+                    "state": agent_state_name(info.state),
+                    "running": info.running,
+                    "seq": info.seq,
+                    "resume_command": info.resume_command,
+                })
+            })
+            .collect()
+    }
+
+    fn terminal_spawn(&self, scope: &Scope, params: &Value) -> Result<Value, Failure> {
+        let folder = path_param(params, "folder")?;
+        within(scope, &[&folder], false)?;
+        let id = params["id"]
+            .as_str()
+            .filter(|raw| !raw.trim().is_empty())
+            .map(str::to_owned)
+            .unwrap_or_else(|| {
+                static COUNTER: std::sync::atomic::AtomicU64 =
+                    std::sync::atomic::AtomicU64::new(1);
+                let seq = COUNTER.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                format!("api-term-{seq}")
+            });
+        let cols = params["cols"].as_u64().unwrap_or(100).clamp(20, 400) as u16;
+        let rows = params["rows"].as_u64().unwrap_or(30).clamp(5, 200) as u16;
+        let info = self
+            .terminals
+            .open(
+                0,
+                crate::terminals::OpenRequest {
+                    id: id.clone(),
+                    window: "api".to_owned(),
+                    folder,
+                    lent: scope.grants.clone(),
+                    engine_folders: Vec::new(),
+                    env: Vec::new(),
+                    cols,
+                    rows,
+                },
+            )
+            .map_err(host_failure)?;
+        if let Some(command) = params["command"].as_str().filter(|cmd| !cmd.is_empty()) {
+            let mut bytes = command.as_bytes().to_vec();
+            if !bytes.ends_with(b"\n") {
+                bytes.push(b'\n');
+            }
+            self.terminals.write(&id, bytes).map_err(host_failure)?;
+        }
+        Ok(json!({ "terminal": info }))
+    }
+
+    fn terminal_prompt(&self, params: &Value) -> Result<Value, Failure> {
+        let id = params["id"]
+            .as_str()
+            .filter(|raw| !raw.is_empty())
+            .ok_or_else(|| failure("bad_request", "say which terminal id"))?;
+        let text = params["text"]
+            .as_str()
+            .ok_or_else(|| failure("bad_request", "say what text to send"))?;
+        let submit = params["submit"].as_bool().unwrap_or(true);
+        let mut bytes = text.as_bytes().to_vec();
+        if submit && !bytes.ends_with(b"\n") && !bytes.ends_with(b"\r") {
+            bytes.push(b'\n');
+        }
+        self.terminals.write(id, bytes).map_err(host_failure)?;
+        Ok(json!({ "id": id, "written": true }))
+    }
+
+    fn terminal_read(&self, params: &Value) -> Result<Value, Failure> {
+        let id = params["id"]
+            .as_str()
+            .filter(|raw| !raw.is_empty())
+            .ok_or_else(|| failure("bad_request", "say which terminal id"))?;
+        let lines = params["lines"].as_u64().unwrap_or(100) as usize;
+        let text = self.terminals.read_text(id, lines).map_err(host_failure)?;
+        Ok(json!({ "id": id, "text": text }))
+    }
+
+    fn terminal_wait(&self, params: &Value) -> Result<Value, Failure> {
+        let id = params["id"]
+            .as_str()
+            .filter(|raw| !raw.is_empty())
+            .ok_or_else(|| failure("bad_request", "say which terminal id"))?;
+        let pattern = params["pattern"].as_str().filter(|p| !p.is_empty());
+        let wanted_state = params["state"]
+            .as_str()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(str::to_ascii_lowercase);
+        if let Some(ref st) = wanted_state {
+            if !matches!(st.as_str(), "idle" | "working" | "blocked" | "done") {
+                return Err(failure(
+                    "bad_request",
+                    "state must be idle, working, blocked, or done",
+                ));
+            }
+        }
+        let lines = params["lines"].as_u64().unwrap_or(100) as usize;
+        let timeout = params["timeout_ms"]
+            .as_u64()
+            .map(Duration::from_millis)
+            .unwrap_or(Duration::from_secs(30))
+            .min(MOST_WAIT);
+        let deadline = Instant::now() + timeout;
+        loop {
+            let text = self.terminals.read_text(id, lines).map_err(host_failure)?;
+            let info = self.terminals.info_of(id).map_err(host_failure)?;
+            let running = info.running;
+            let state_str = agent_state_name(info.state);
+            let pattern_matched = pattern.is_some_and(|needle| text.contains(needle));
+            let state_matched = wanted_state.as_deref().is_some_and(|target| match target {
+                "done" => !running || info.state == AgentState::Idle,
+                "idle" => info.state == AgentState::Idle,
+                "working" => info.state == AgentState::Working,
+                "blocked" => info.state == AgentState::Blocked,
+                _ => false,
+            });
+            let satisfied = match (pattern.is_some(), wanted_state.is_some()) {
+                (true, true) => pattern_matched && state_matched,
+                (true, false) => pattern_matched,
+                (false, true) => state_matched,
+                (false, false) => !running,
+            };
+            if satisfied || !running {
+                return Ok(json!({
+                    "id": id,
+                    "matched": satisfied,
+                    "running": running,
+                    "state": state_str,
+                    "agent": info.agent,
+                    "timed_out": false,
+                    "text": text,
+                }));
+            }
+            if Instant::now() >= deadline {
+                return Ok(json!({
+                    "id": id,
+                    "matched": false,
+                    "running": running,
+                    "state": state_str,
+                    "agent": info.agent,
+                    "timed_out": true,
+                    "text": text,
+                }));
+            }
+            std::thread::sleep(Duration::from_millis(50));
+        }
+    }
+
+    fn terminal_close(&self, params: &Value) -> Result<Value, Failure> {
+        let id = params["id"]
+            .as_str()
+            .filter(|raw| !raw.is_empty())
+            .ok_or_else(|| failure("bad_request", "say which terminal id"))?;
+        let _ = self.terminals.info_of(id).map_err(host_failure)?;
+        self.terminals.close(id);
+        Ok(json!({ "id": id, "closed": true }))
+    }
+
+    fn terminal_resize(&self, params: &Value) -> Result<Value, Failure> {
+        let id = params["id"]
+            .as_str()
+            .filter(|raw| !raw.is_empty())
+            .ok_or_else(|| failure("bad_request", "say which terminal id"))?;
+        let cols = params["cols"]
+            .as_u64()
+            .ok_or_else(|| failure("bad_request", "say cols"))?
+            .clamp(2, 500) as u16;
+        let rows = params["rows"]
+            .as_u64()
+            .ok_or_else(|| failure("bad_request", "say rows"))?
+            .clamp(2, 300) as u16;
+        self.terminals.resize(id, cols, rows).map_err(host_failure)?;
+        Ok(json!({ "id": id, "cols": cols, "rows": rows }))
+    }
+
+    fn terminal_split(&self, scope: &Scope, params: &Value) -> Result<Value, Failure> {
+        let parent_id = params["id"]
+            .as_str()
+            .filter(|raw| !raw.is_empty())
+            .ok_or_else(|| failure("bad_request", "say which terminal id to split"))?;
+        let direction = params["direction"]
+            .as_str()
+            .filter(|d| matches!(*d, "horizontal" | "vertical"))
+            .unwrap_or("horizontal");
+        let parent = self.terminals.info_of(parent_id).map_err(host_failure)?;
+        let folder = parent.cwd.unwrap_or(parent.folder);
+        within(scope, &[&folder], false)?;
+        let cols = params["cols"].as_u64().unwrap_or(100).clamp(20, 400) as u16;
+        let rows = params["rows"].as_u64().unwrap_or(30).clamp(5, 200) as u16;
+        let new_id = params["new_id"]
+            .as_str()
+            .filter(|raw| !raw.trim().is_empty())
+            .map(str::to_owned)
+            .unwrap_or_else(|| {
+                static SPLIT_COUNTER: std::sync::atomic::AtomicU64 =
+                    std::sync::atomic::AtomicU64::new(1);
+                let seq = SPLIT_COUNTER.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                format!("{parent_id}-split-{seq}")
+            });
+        let info = self
+            .terminals
+            .open(
+                0,
+                crate::terminals::OpenRequest {
+                    id: new_id.clone(),
+                    window: parent.window,
+                    folder,
+                    lent: scope.grants.clone(),
+                    engine_folders: Vec::new(),
+                    env: Vec::new(),
+                    cols,
+                    rows,
+                },
+            )
+            .map_err(host_failure)?;
+        if let Some(command) = params["command"].as_str().filter(|cmd| !cmd.is_empty()) {
+            let mut bytes = command.as_bytes().to_vec();
+            if !bytes.ends_with(b"\n") {
+                bytes.push(b'\n');
+            }
+            self.terminals.write(&new_id, bytes).map_err(host_failure)?;
+        }
+        Ok(json!({
+            "parent_id": parent_id,
+            "direction": direction,
+            "terminal": info,
+        }))
+    }
+
+    fn terminal_label(&self, params: &Value) -> Result<Value, Failure> {
+        let id = params["id"]
+            .as_str()
+            .filter(|raw| !raw.is_empty())
+            .ok_or_else(|| failure("bad_request", "say which terminal id"))?;
+        let label = params["label"].as_str().map(str::to_owned);
+        let info = self.terminals.set_label(id, label).map_err(host_failure)?;
+        Ok(json!({ "id": info.id, "custom_label": info.custom_label }))
+    }
+
+    fn terminal_resume(&self, params: &Value) -> Result<Value, Failure> {
+        let id = params["id"]
+            .as_str()
+            .filter(|raw| !raw.is_empty())
+            .ok_or_else(|| failure("bad_request", "say which terminal id"))?;
+        let argv = self.terminals.resume_agent(id).map_err(host_failure)?;
+        Ok(json!({ "id": id, "command": argv }))
+    }
+
+    fn status_report(&self, params: &Value) -> Result<Value, Failure> {
+        let id = params["id"]
+            .as_str()
+            .filter(|raw| !raw.is_empty())
+            .ok_or_else(|| failure("bad_request", "say which terminal id"))?;
+        let raw_state = params["state"]
+            .as_str()
+            .ok_or_else(|| failure("bad_request", "say which state (idle, working, blocked, done, clear)"))?;
+        let state = parse_agent_state(raw_state).ok_or_else(|| {
+            failure(
+                "bad_request",
+                "state must be idle, working, blocked, done, or clear",
+            )
+        })?;
+        let agent = params["agent"]
+            .as_str()
+            .or_else(|| params["app"].as_str())
+            .map(str::to_owned);
+        let info = self
+            .terminals
+            .report_status(id, state, agent)
+            .map_err(host_failure)?;
+        Ok(json!({
+            "id": info.id,
+            "agent": info.agent,
+            "state": agent_state_name(info.state),
+        }))
+    }
+
+    fn plugin_list(&self) -> Result<Value, Failure> {
+        let Some(plugins) = self.plugins.as_ref() else {
+            return Ok(json!({ "plugins": [] }));
+        };
+        Ok(json!({ "plugins": plugins.list() }))
+    }
+
+    fn plugin_install(&self, params: &Value) -> Result<Value, Failure> {
+        let plugins = self
+            .plugins
+            .as_ref()
+            .ok_or_else(|| failure("not_available", "plugins are not enabled on this host"))?;
+        let source = params["source"]
+            .as_str()
+            .filter(|s| !s.trim().is_empty())
+            .ok_or_else(|| failure("bad_request", "say which plugin source folder or Git URL"))?;
+        let name = params["name"].as_str();
+        let list = plugins.install(source, name).map_err(host_failure)?;
+        Ok(json!({ "plugins": list }))
+    }
+
+    fn plugin_uninstall(&self, params: &Value) -> Result<Value, Failure> {
+        let plugins = self
+            .plugins
+            .as_ref()
+            .ok_or_else(|| failure("not_available", "plugins are not enabled on this host"))?;
+        let name = params["name"]
+            .as_str()
+            .filter(|s| !s.trim().is_empty())
+            .ok_or_else(|| failure("bad_request", "say which plugin name"))?;
+        let list = plugins.uninstall(name).map_err(host_failure)?;
+        Ok(json!({ "plugins": list }))
+    }
+
+    fn plugin_toggle(&self, params: &Value, enabled: bool) -> Result<Value, Failure> {
+        let plugins = self
+            .plugins
+            .as_ref()
+            .ok_or_else(|| failure("not_available", "plugins are not enabled on this host"))?;
+        let name = params["name"]
+            .as_str()
+            .filter(|s| !s.trim().is_empty())
+            .ok_or_else(|| failure("bad_request", "say which plugin name"))?;
+        let list = plugins.toggle(name, enabled).map_err(host_failure)?;
+        Ok(json!({ "plugins": list }))
     }
 
     fn notice(&self, scope: &Scope, params: &Value) -> Result<Value, Failure> {
@@ -569,8 +978,11 @@ impl Api {
         }
     }
 
-    fn subscribe(&self, writer: &mut LocalStream, id: Value, scope: &Scope) {
-        let mut changes = self.runs.subscribe();
+    fn subscribe(&self, writer: &mut LocalStream, id: Value, scope: &Scope, params: &Value) {
+        let mut run_changes = self.runs.subscribe();
+        let mut terminal_events = self.terminals.subscribe_events();
+        let include_output = params["include_output"].as_bool().unwrap_or(true);
+        let filter_terminal = params["terminal_id"].as_str().map(str::to_owned);
         if answer(writer, id, Ok(json!({ "subscribed": true }))).is_err() {
             return;
         }
@@ -578,28 +990,143 @@ impl Api {
         let space = scope.space.clone();
         self.runtime.block_on(async move {
             loop {
-                let change = match changes.recv().await {
-                    Ok(change) => change,
-                    Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => continue,
-                    Err(tokio::sync::broadcast::error::RecvError::Closed) => return,
+                let line_opt = tokio::select! {
+                    change = run_changes.recv() => {
+                        match change {
+                            Ok(change) => {
+                                if change.account != account || space.is_none() || change.space != space {
+                                    None
+                                } else {
+                                    Some(json!({
+                                        "event": "agent.state",
+                                        "run_id": change.run_id,
+                                        "state": state_name(change.state),
+                                    }))
+                                }
+                            }
+                            Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => None,
+                            Err(tokio::sync::broadcast::error::RecvError::Closed) => return,
+                        }
+                    }
+                    term = terminal_events.recv() => {
+                        match term {
+                            Ok(crate::terminals::TerminalApiEvent::State {
+                                id,
+                                agent,
+                                state,
+                                title,
+                                custom_label,
+                                cwd,
+                                resume_command,
+                            }) => {
+                                if filter_terminal.as_deref().is_some_and(|want| want != id) {
+                                    None
+                                } else {
+                                    Some(json!({
+                                        "event": "terminal.state",
+                                        "id": id,
+                                        "agent": agent,
+                                        "state": agent_state_name(state),
+                                        "title": title,
+                                        "custom_label": custom_label,
+                                        "cwd": cwd,
+                                        "resume_command": resume_command,
+                                    }))
+                                }
+                            }
+                            Ok(crate::terminals::TerminalApiEvent::Output { id, seq, text }) => {
+                                if !include_output || filter_terminal.as_deref().is_some_and(|want| want != id) {
+                                    None
+                                } else {
+                                    Some(json!({
+                                        "event": "terminal.output",
+                                        "id": id,
+                                        "seq": seq,
+                                        "text": text,
+                                    }))
+                                }
+                            }
+                            Ok(crate::terminals::TerminalApiEvent::Closed { id, code }) => {
+                                if filter_terminal.as_deref().is_some_and(|want| want != id) {
+                                    None
+                                } else {
+                                    Some(json!({
+                                        "event": "terminal.closed",
+                                        "id": id,
+                                        "code": code,
+                                    }))
+                                }
+                            }
+                            Ok(crate::terminals::TerminalApiEvent::Opened { id, folder }) => {
+                                if filter_terminal.as_deref().is_some_and(|want| want != id) {
+                                    None
+                                } else {
+                                    Some(json!({
+                                        "event": "terminal.opened",
+                                        "id": id,
+                                        "folder": folder,
+                                    }))
+                                }
+                            }
+                            Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => None,
+                            Err(tokio::sync::broadcast::error::RecvError::Closed) => return,
+                        }
+                    }
                 };
-                if change.account != account || space.is_none() || change.space != space {
-                    continue;
-                }
-                let line = json!({
-                    "event": "agent.state",
-                    "run_id": change.run_id,
-                    "state": state_name(change.state),
-                });
-                if writeln!(writer, "{line}")
-                    .and_then(|()| writer.flush())
-                    .is_err()
-                {
-                    return;
+                if let Some(line) = line_opt {
+                    if writeln!(writer, "{line}")
+                        .and_then(|()| writer.flush())
+                        .is_err()
+                    {
+                        return;
+                    }
                 }
             }
         });
     }
+}
+
+fn api_schema() -> Value {
+    json!({
+        "version": crate::server::VERSION,
+        "protocol": "json-lines",
+        "osc7501": {
+            "query": "\\x1b]7501;?\\x07",
+            "reply": "\\x1b]7501;v=1\\x07",
+            "report": "\\x1b]7501;state=<working|blocked|idle|done|error|clear>[:app=<agent>]\\x07"
+        },
+        "methods": [
+            { "name": "ping", "params": {}, "description": "Check host liveness and version" },
+            { "name": "schema", "params": {}, "description": "Describe available RPC methods, events, and OSC 7501 protocol" },
+            { "name": "terminal.list", "params": {}, "description": "List open terminals with detected agent, state, custom label, cwd, and resume_command" },
+            { "name": "terminal.spawn", "params": { "folder": "string", "id?": "string", "cols?": "u16", "rows?": "u16", "command?": "string" }, "description": "Spawn a new terminal" },
+            { "name": "terminal.split", "params": { "id": "string", "direction?": "horizontal|vertical", "command?": "string" }, "description": "Split a terminal in its current working directory" },
+            { "name": "terminal.prompt", "params": { "id": "string", "text": "string", "submit?": "bool" }, "description": "Write input/prompt text to a terminal" },
+            { "name": "terminal.read", "params": { "id": "string", "lines?": "usize" }, "description": "Read trailing lines from the ghostty-vt scrollback buffer" },
+            { "name": "terminal.wait", "params": { "id": "string", "pattern?": "string", "state?": "idle|working|blocked|done", "lines?": "usize", "timeout_ms?": "u64" }, "description": "Wait for output pattern, state predicate, or process exit" },
+            { "name": "terminal.resize", "params": { "id": "string", "cols": "u16", "rows": "u16" }, "description": "Resize a terminal PTY and ghostty-vt emulator" },
+            { "name": "terminal.close", "params": { "id": "string" }, "description": "Persist and close a terminal" },
+            { "name": "terminal.label", "params": { "id": "string", "label?": "string|null" }, "description": "Set or clear a host-synced custom status label" },
+            { "name": "terminal.resume", "params": { "id": "string" }, "description": "Run the detected agent resume_command in a terminal" },
+            { "name": "status.report", "params": { "id": "string", "state": "idle|working|blocked|done|clear", "agent?": "string" }, "description": "Report agent/program status for a terminal (OSC 7501 equivalent)" },
+            { "name": "events.subscribe", "params": { "terminal_id?": "string", "include_output?": "bool" }, "description": "Stream agent.state, terminal.opened, terminal.state, terminal.output, and terminal.closed JSON-line events" },
+            { "name": "plugin.list", "params": {}, "description": "List installed terminal plugins" },
+            { "name": "plugin.install", "params": { "source": "string", "name?": "string" }, "description": "Install a terminal plugin from a local folder or Git URL" },
+            { "name": "plugin.uninstall", "params": { "name": "string" }, "description": "Uninstall a terminal plugin" },
+            { "name": "plugin.enable", "params": { "name": "string" }, "description": "Enable a terminal plugin" },
+            { "name": "plugin.disable", "params": { "name": "string" }, "description": "Disable a terminal plugin" },
+            { "name": "agent.list", "params": {}, "description": "List Space agent runs" },
+            { "name": "agent.wait", "params": { "run_id": "string", "until?": "done|waiting|change", "timeout_ms?": "u64" }, "description": "Wait for an agent run state change" },
+            { "name": "agent.prompt", "params": { "channel": "string", "text": "string", "thread?": "string" }, "description": "Prompt another agent in the same Space" },
+            { "name": "output.wait", "params": { "run_id": "string", "stream?": "stdout|stderr", "from?": "u64", "timeout_ms?": "u64" }, "description": "Stream output from a managed run" },
+            { "name": "notification.show", "params": { "title": "string", "body?": "string" }, "description": "Show a desktop notification" },
+            { "name": "git.info", "params": { "path": "string" }, "description": "Inspect Git repository and branch status" },
+            { "name": "worktree.list", "params": { "repo": "string" }, "description": "List Git worktrees" },
+            { "name": "worktree.add", "params": { "repo": "string", "path": "string", "branch?": "string", "new_branch?": "bool", "base?": "string" }, "description": "Add a Git worktree" },
+            { "name": "worktree.remove", "params": { "path": "string", "force?": "bool" }, "description": "Remove a Git worktree" }
+        ],
+        "events": ["agent.state", "terminal.opened", "terminal.state", "terminal.output", "terminal.closed"]
+    })
 }
 
 fn answer(

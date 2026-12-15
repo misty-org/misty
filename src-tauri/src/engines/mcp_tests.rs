@@ -129,3 +129,30 @@ fn most_tools_wait_behind_the_gateway_by_area() {
     assert_eq!(area_of("recall"), None);
     assert!(tools::is_misty_wire_name(MISTY_TOOLS) && tools::is_misty_wire_name(MISTY_CALL));
 }
+
+#[test]
+fn onepassword_references_in_mcp_env_and_headers_resolve_safely() {
+    let mut server = json!({
+        "command": "npx",
+        "env": {
+            "API_KEY": "op://Dev/Linear/api-key",
+            "PLAIN": "unchanged"
+        },
+        "headers": {
+            "Authorization": "Bearer op://Dev/GitHub/token",
+            "X-Broken": "op://Dev/Missing/secret"
+        }
+    });
+    let warnings = resolve_server_secrets_with(&mut server, &mut |reference| match reference {
+        "op://Dev/Linear/api-key" => Ok("lin_secret_123".to_owned()),
+        "op://Dev/GitHub/token" => Ok("ghp_secret_456".to_owned()),
+        other => Err(format!("not signed in for {other}")),
+    });
+    assert_eq!(server["env"]["API_KEY"], "lin_secret_123");
+    assert_eq!(server["env"]["PLAIN"], "unchanged");
+    assert_eq!(server["headers"]["Authorization"], "Bearer ghp_secret_456");
+    // Unresolved secret stays untouched and records a safe warning instead of failing
+    assert_eq!(server["headers"]["X-Broken"], "op://Dev/Missing/secret");
+    assert_eq!(warnings.len(), 1);
+    assert!(warnings[0].contains("headers.X-Broken"));
+}

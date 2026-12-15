@@ -4283,6 +4283,7 @@ dependencies = [
  "sha2 0.10.9",
  "signal-hook",
  "tempfile",
+ "thread-folder",
  "time",
  "tokio",
  "tokio-tungstenite",
@@ -5976,6 +5977,7 @@ dependencies = [
  "tauri-plugin-updater",
  "tempfile",
  "thiserror 2.0.21",
+ "thread-folder",
  "tokio",
  "toml 1.1.2+spec-1.1.0",
  "toml_edit 0.25.12+spec-1.1.0",
@@ -10148,6 +10150,18 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn 3.0.3",
+]
+
+[[package]]
+name = "thread-folder"
+version = "0.1.0-beta.1"
+dependencies = [
+ "blake3",
+ "fastcdc",
+ "files",
+ "serde",
+ "serde_json",
+ "uuid",
 ]
 
 [[package]]

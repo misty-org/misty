@@ -130,9 +130,12 @@ fn safe_id(id: &str) -> bool {
 }
 
 pub(crate) fn place_in(run_id: &str, body: &Value) -> Option<Place> {
-    let project = body["agent_memory"]["project_id"]
-        .as_str()
-        .filter(|id| safe_id(id))?;
+    body["agent_memory"].as_object()?;
+    let project = match body["agent_memory"]["project_id"].as_str().unwrap_or("") {
+        "" => SPACE_MIRROR,
+        id if safe_id(id) => id,
+        _ => return None,
+    };
     let agent = body["agent_id"].as_str().filter(|id| safe_id(id))?;
     let by = body["agent_memory"]["by"]
         .as_str()

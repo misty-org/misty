@@ -11,9 +11,12 @@ fn ids_round_trip() {
         assert_eq!(MistyMode::from_id(mode.id()), Some(mode));
         assert_eq!(MistyMode::of(mode.runtime(), mode.interaction()), mode);
     }
-    assert_eq!(MistyMode::from_id("auto"), None);
+    assert_eq!(MistyMode::from_id("auto"), Some(MistyMode::Auto));
+    assert_eq!(MistyMode::from_id("unknown"), None);
     assert_eq!(MistyMode::Plan.runtime(), RuntimeMode::Supervised);
+    assert_eq!(MistyMode::Auto.runtime(), RuntimeMode::Auto);
     assert_eq!(MistyMode::AcceptEdits.label(), "Accept edits");
+    assert_eq!(MistyMode::Auto.label(), "Auto");
 }
 
 #[test]
@@ -21,15 +24,15 @@ fn the_offered_modes_follow_what_each_engine_enforces() {
     use MistyMode::*;
     assert_eq!(
         support_for(EngineKind::Claude, true, &[]).offered,
-        [Supervised, AcceptEdits, Plan, FullAccess]
+        [Supervised, AcceptEdits, Auto, Plan, FullAccess]
     );
     assert_eq!(
         support_for(EngineKind::Claude, false, &[]).offered,
-        [Supervised, AcceptEdits, Plan]
+        [Supervised, AcceptEdits, Auto, Plan]
     );
     assert_eq!(
         support_for(EngineKind::Codex, true, &[]).offered,
-        [Supervised, AcceptEdits, Plan, FullAccess]
+        [Supervised, AcceptEdits, Auto, Plan, FullAccess]
     );
     assert_eq!(
         support_for(EngineKind::GROK, true, &[]).offered,
@@ -37,7 +40,15 @@ fn the_offered_modes_follow_what_each_engine_enforces() {
     );
     assert_eq!(
         support_for(EngineKind::AGY, true, &[]).offered,
-        [Supervised, AcceptEdits, FullAccess]
+        [Supervised, AcceptEdits, Auto, FullAccess]
+    );
+    assert_eq!(
+        support_for(EngineKind::OPENCODE, true, &[]).offered,
+        [Supervised, AcceptEdits, Auto, Plan, FullAccess]
+    );
+    assert_eq!(
+        support_for(EngineKind::PI, true, &[]).offered,
+        [Supervised, AcceptEdits, Auto, FullAccess]
     );
     assert_eq!(
         support_for(EngineKind::ACP, true, &[]).offered,
@@ -196,19 +207,19 @@ fn saved_modes_migrate_per_engine() {
     use MistyMode::*;
     assert_eq!(
         migrate_saved(EngineKind::Claude, None, Some("auto")),
-        Some(AcceptEdits)
+        Some(Auto)
     );
     assert_eq!(
         migrate_saved(EngineKind::AGY, None, Some("auto")),
-        Some(AcceptEdits)
+        Some(Auto)
     );
     assert_eq!(
         migrate_saved(EngineKind::AGY, Some("auto"), None),
-        Some(FullAccess)
+        Some(Auto)
     );
-    assert_eq!(migrate_saved(EngineKind::Claude, Some("auto"), None), None);
-    assert_eq!(migrate_saved(EngineKind::Codex, Some("auto"), None), None);
-    assert_eq!(migrate_saved(EngineKind::GROK, Some("auto"), None), None);
+    assert_eq!(migrate_saved(EngineKind::Claude, Some("auto"), None), Some(Auto));
+    assert_eq!(migrate_saved(EngineKind::Codex, Some("auto"), None), Some(Auto));
+    assert_eq!(migrate_saved(EngineKind::GROK, Some("auto"), None), Some(Auto));
     assert_eq!(
         migrate_saved(EngineKind::Codex, Some("default"), None),
         Some(AcceptEdits)

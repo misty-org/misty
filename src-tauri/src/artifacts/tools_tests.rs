@@ -12,7 +12,6 @@ fn scratch() -> tempfile::TempDir {
 fn place(folder: Option<PathBuf>) -> Place {
     Place {
         space: "sp".into(),
-        project: String::new(),
         agent: "scout".into(),
         thread: "th".into(),
         chat: "th".into(),
@@ -116,7 +115,6 @@ async fn made(server: &crate::server_api::Server, name: &str, thread: &str, path
     let tags = Tags {
         agent_id: "scout",
         thread_id: thread,
-        project_id: "prj",
         path,
     };
     create(server, "sp", &Source::Bytes(std::sync::Arc::new(body.to_vec())), name, "", &tags)
@@ -155,9 +153,6 @@ async fn reading_opens_the_asked_version_into_the_artifacts_folder() {
     assert_eq!(read(&server, &run, &json!({ "id": " " })).await.unwrap_err().0, "bad_input");
     assert_eq!(read(&server, &place(None), &json!({ "id": first.id })).await.unwrap_err().0, "no_folder");
     assert_eq!(read(&server, &run, &json!({ "id": "art_9" })).await.unwrap_err().0, "not_found");
-    let mut elsewhere = place(Some(root.path().to_path_buf()));
-    elsewhere.project = "other".into();
-    assert_eq!(read(&server, &elsewhere, &json!({ "id": first.id })).await.unwrap_err().0, "not_found");
 }
 
 #[test]
@@ -180,8 +175,7 @@ async fn uploading_an_output_again_makes_a_new_version_of_its_artifact() {
     let server = fake.signed_in("ada");
     let root = run_folder();
     let db = store(&root);
-    let mut run = place(Some(root.path().to_path_buf()));
-    run.project = "prj".into();
+    let run = place(Some(root.path().to_path_buf()));
 
     let (first, before) = save(&server, &db, &run, &json!({ "path": "outputs/charts/chart.png", "name": "Q3: chart.png" }))
         .await
@@ -189,7 +183,6 @@ async fn uploading_an_output_again_makes_a_new_version_of_its_artifact() {
     assert_eq!(before, 0);
     assert_eq!(first.name, "Q3  chart.png");
     assert_eq!(first.path, "charts/chart.png");
-    assert_eq!(first.project_id, "prj");
     assert_eq!(saved(&first, before)["new_version"], false);
     let made_one = fake
         .seen()
@@ -198,7 +191,7 @@ async fn uploading_an_output_again_makes_a_new_version_of_its_artifact() {
         .next_back()
         .unwrap()
         .json();
-    assert_eq!(made_one["project_id"], "prj");
+    assert!(made_one.get("project_id").is_none());
     assert_eq!(made_one["agent_id"], "scout");
     assert_eq!(made_one["thread_id"], "th");
     assert_eq!(
@@ -220,7 +213,6 @@ async fn uploading_an_output_again_makes_a_new_version_of_its_artifact() {
 
     let mut other = place(Some(root.path().to_path_buf()));
     other.chat = "another".into();
-    other.project = "prj".into();
     let (separate, before) = save(&server, &db, &other, &json!({ "path": "charts/chart.png" }))
         .await
         .unwrap();
@@ -234,8 +226,7 @@ async fn an_upload_never_overwrites_a_newer_version() {
     let server = fake.signed_in("ada");
     let root = run_folder();
     let db = store(&root);
-    let mut run = place(Some(root.path().to_path_buf()));
-    run.project = "prj".into();
+    let run = place(Some(root.path().to_path_buf()));
     let (first, _) = save(&server, &db, &run, &json!({ "path": "charts/chart.png" }))
         .await
         .unwrap();
@@ -284,9 +275,6 @@ async fn opening_an_artifact_brings_it_into_outputs_linked_to_it() {
     assert_eq!(again["path"], "outputs/plan (2).md", "the same output, not a copy");
     assert_eq!(open(&server, &db, &run, &json!({ "id": " " })).await.unwrap_err().0, "bad_input");
     assert_eq!(open(&server, &db, &place(None), &json!({ "id": theirs.id })).await.unwrap_err().0, "no_folder");
-    let mut elsewhere = place(Some(root.path().to_path_buf()));
-    elsewhere.project = "other".into();
-    assert_eq!(open(&server, &db, &elsewhere, &json!({ "id": theirs.id })).await.unwrap_err().0, "not_found");
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -326,12 +314,11 @@ async fn a_save_that_cannot_happen_says_why() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn listing_shows_the_project_s_artifacts_or_only_this_agent_s() {
+async fn listing_shows_the_space_s_artifacts_or_only_this_agent_s() {
     let (fake, _) = space_server(None).await;
     let server = fake.signed_in("ada");
     let one = made(&server, "chart.png", "th", "out/chart.png", b"png").await;
-    let mut run = place(None);
-    run.project = "prj".into();
+    let run = place(None);
 
     let all = list(&server, &run, &json!({})).await.unwrap();
     assert_eq!(all["artifacts"][0]["id"], one.id);
@@ -346,6 +333,6 @@ async fn listing_shows_the_project_s_artifacts_or_only_this_agent_s() {
         .filter(|one| one.method == "GET")
         .map(|one| one.decoded_path())
         .collect();
-    assert!(listed[0].contains("project_id=prj") && !listed[0].contains("agent_id"));
+    assert!(!listed[0].contains("project_id") && !listed[0].contains("agent_id"));
     assert!(listed.iter().any(|path| path.contains("agent_id=scout")));
 }

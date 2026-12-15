@@ -6,10 +6,10 @@ pub(crate) mod android;
 pub(crate) mod ios;
 
 use serde::{Deserialize, Serialize};
-use std::sync::Mutex;
+use std::sync::{Mutex, OnceLock};
 use tauri::{
     plugin::{Builder, TauriPlugin},
-    AppHandle, Runtime,
+    AppHandle, Emitter, Runtime,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -51,7 +51,28 @@ pub enum Target {
     },
 }
 
+// A notification tap may precede WebView creation. Keep the latest intent
+// in memory only. Both startup and live wakeups consume the same slot.
+static OPENING: Mutex<Option<String>> = Mutex::new(None);
+
+pub fn take_opening() -> Option<String> {
+    OPENING.lock().ok()?.take()
+}
+
 static TARGETS: Mutex<Vec<Target>> = Mutex::new(Vec::new());
+type EventEmitter = Box<dyn Fn(&str, &str) + Send + Sync>;
+static EMITTER: OnceLock<Mutex<Option<EventEmitter>>> = OnceLock::new();
+
+pub const PUSH_OPENED_EVENT: &str = "misty://push-opened";
+pub const PUSH_TOKEN_EVENT: &str = "misty://push-token";
+
+fn emit_event(event: &str, payload: &str) {
+    if let Ok(guard) = EMITTER.get_or_init(Default::default).lock() {
+        if let Some(emitter) = guard.as_ref() {
+            emitter(event, payload);
+        }
+    }
+}
 
 pub fn environment() -> Environment {
     if cfg!(debug_assertions) {
@@ -95,6 +116,8 @@ pub(crate) fn learned(target: Target) {
     };
     targets.retain(|known| !same_slot(known, &target));
     targets.push(target);
+    drop(targets);
+    emit_event(PUSH_TOKEN_EVENT, "updated");
 }
 
 pub(crate) fn forgotten(target: &Target) {
@@ -104,7 +127,13 @@ pub(crate) fn forgotten(target: &Target) {
 }
 
 pub(crate) fn opened(route: &str) {
-    let _ = route;
+    let trimmed = route.trim();
+    if !trimmed.is_empty() && trimmed.len() <= 2048 {
+        if let Ok(mut slot) = OPENING.lock() {
+            *slot = Some(trimmed.to_owned());
+        }
+        emit_event(PUSH_OPENED_EVENT, trimmed);
+    }
 }
 
 pub fn set_badge(count: u32) {
@@ -135,7 +164,13 @@ fn same_slot(a: &Target, b: &Target) -> bool {
 
 pub fn init<R: Runtime>() -> TauriPlugin<R> {
     Builder::new("push")
-        .setup(|_app, _api| {
+        .setup(|app, _api| {
+            let handle = app.clone();
+            if let Ok(mut slot) = EMITTER.get_or_init(Default::default).lock() {
+                *slot = Some(Box::new(move |event, payload| {
+                    let _ = handle.emit(event, payload.to_owned());
+                }));
+            }
             #[cfg(target_os = "ios")]
             ios::install()?;
             Ok(())

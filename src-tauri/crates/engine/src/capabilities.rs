@@ -427,6 +427,16 @@ fn agy() -> Capabilities {
     caps
 }
 
+fn named_acp(supports_resume: bool, supports_plan: bool) -> Capabilities {
+    let mut caps = ACP_GENERIC;
+    caps.sessions.supports_model_switch_in_session = true;
+    caps.sessions.supports_runtime_mode_switch_in_session = true;
+    caps.turns.supports_native_resume = supports_resume;
+    caps.planning.emits_proposed_plan = supports_plan;
+    caps.runtime_policy.enforcement = Enforcement::ClientBoundary;
+    caps
+}
+
 impl Capabilities {
     pub fn for_engine(engine: EngineKind) -> Self {
         match engine {
@@ -435,6 +445,12 @@ impl Capabilities {
             EngineKind::Acp(AcpFlavor::Generic) => ACP_GENERIC,
             EngineKind::Acp(AcpFlavor::Grok) => grok(),
             EngineKind::Acp(AcpFlavor::Agy) => agy(),
+            EngineKind::Acp(AcpFlavor::OpenCode) => named_acp(true, true),
+            EngineKind::Acp(AcpFlavor::Cursor) => named_acp(true, true),
+            EngineKind::Acp(AcpFlavor::Kiro) => named_acp(true, false),
+            EngineKind::Acp(AcpFlavor::Pi) => named_acp(true, false),
+            EngineKind::Acp(AcpFlavor::Muse) => named_acp(false, false),
+            EngineKind::Acp(AcpFlavor::Fx) => named_acp(false, false),
         }
     }
 

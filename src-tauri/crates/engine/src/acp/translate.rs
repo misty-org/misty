@@ -579,6 +579,12 @@ impl State {
                 }
                 item.finish(ItemStatus::Completed, now);
             }));
+            out.extend(crate::rich_items::emit_rich_items(
+                &mut turn.store,
+                &id,
+                now,
+                "acp",
+            ));
         }
         out
     }
@@ -602,6 +608,12 @@ impl State {
                 }
                 item.finish(ItemStatus::Completed, now);
             }));
+            out.extend(crate::rich_items::emit_rich_items(
+                &mut turn.store,
+                &id,
+                now,
+                "acp",
+            ));
         }
         let slot = if reasoning {
             &mut turn.thought
@@ -910,6 +922,14 @@ impl State {
                 item.finish(end, now);
             }
         }));
+        if done && status == "completed" {
+            out.extend(crate::rich_items::emit_rich_items(
+                &mut turn.store,
+                &id,
+                now,
+                "acp",
+            ));
+        }
         let helper = (done && self.helpers.contains_key(&call))
             .then(|| turn.store.id_for_native("subagent", &call).cloned())
             .flatten();
@@ -1144,6 +1164,7 @@ impl State {
                         reason: None,
                         options: asking.options.clone(),
                         target_item: target,
+                        action: None,
                         answer: None,
                     },
                     Some(NativeRef::Weak(native.to_owned())),

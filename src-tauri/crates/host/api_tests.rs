@@ -568,3 +568,118 @@ fn a_prompt_reaches_misty_as_a_note_for_another_agent_of_the_same_space() {
         })
     );
 }
+
+#[test]
+fn terminal_api_supports_schema_status_report_wait_state_label_and_events() {
+    let fixture = fixture();
+    let workspace = tempfile::tempdir().unwrap();
+    let folder = workspace.path().canonicalize().unwrap();
+    let env = fixture.runs.api_env(
+        "t-run",
+        "acct",
+        Some(&thread("s1", "t1")),
+        &[(folder.clone(), true)],
+        Some("/usr/bin"),
+    );
+    let token = env
+        .into_iter()
+        .find(|(name, _)| name == TOKEN_ENV)
+        .map(|(_, token)| token)
+        .unwrap();
+
+    // schema method documents OSC 7501 & methods
+    let schema = ask(&fixture, &token, "schema", json!({}));
+    assert_eq!(schema["result"]["protocol"], "json-lines");
+    assert!(schema["result"]["methods"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|m| m["name"] == "status.report"));
+
+    // Spawn a terminal in the granted folder
+    let spawned = ask(
+        &fixture,
+        &token,
+        "terminal.spawn",
+        json!({ "id": "api-t1", "folder": folder.to_string_lossy() }),
+    );
+    assert_eq!(spawned["result"]["terminal"]["id"], "api-t1", "{spawned}");
+
+    // Subscribe to events in a background reader
+    let mut sub_stream = ipc::connect_local_stream(&fixture.socket).unwrap();
+    writeln!(
+        sub_stream,
+        "{}",
+        json!({
+            "id": 99,
+            "token": token,
+            "method": "events.subscribe",
+            "params": { "terminal_id": "api-t1", "include_output": false }
+        })
+    )
+    .unwrap();
+    let mut sub_reader = BufReader::new(sub_stream);
+    let mut sub_ack = String::new();
+    sub_reader.read_line(&mut sub_ack).unwrap();
+    assert!(sub_ack.contains("\"subscribed\":true"), "{sub_ack}");
+
+    // Set custom label & report status
+    let labeled = ask(
+        &fixture,
+        &token,
+        "terminal.label",
+        json!({ "id": "api-t1", "label": "Build" }),
+    );
+    assert_eq!(labeled["result"]["custom_label"], "Build");
+
+    let reported = ask(
+        &fixture,
+        &token,
+        "status.report",
+        json!({ "id": "api-t1", "state": "blocked", "agent": "claude" }),
+    );
+    assert_eq!(reported["result"]["state"], "blocked");
+    assert_eq!(reported["result"]["agent"], "claude");
+
+    // terminal.list returns agent, state, and custom_label
+    let listed = ask(&fixture, &token, "terminal.list", json!({}));
+    let entry = listed["result"]["terminals"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|t| t["id"] == "api-t1")
+        .unwrap();
+    assert_eq!(entry["agent"], "claude");
+    assert_eq!(entry["state"], "blocked");
+    assert_eq!(entry["custom_label"], "Build");
+
+    // terminal.wait matches state predicate immediately
+    let waited = ask(
+        &fixture,
+        &token,
+        "terminal.wait",
+        json!({ "id": "api-t1", "state": "blocked", "timeout_ms": 1000 }),
+    );
+    assert_eq!(waited["result"]["matched"], true);
+    assert_eq!(waited["result"]["timed_out"], false);
+    assert_eq!(waited["result"]["state"], "blocked");
+
+    // Resize & close
+    let resized = ask(
+        &fixture,
+        &token,
+        "terminal.resize",
+        json!({ "id": "api-t1", "cols": 120, "rows": 40 }),
+    );
+    assert_eq!(resized["result"]["cols"], 120);
+
+    // Subscriber received terminal.state event
+    let mut evt_line = String::new();
+    sub_reader.read_line(&mut evt_line).unwrap();
+    let evt: Value = serde_json::from_str(&evt_line).unwrap();
+    assert_eq!(evt["event"], "terminal.state");
+    assert_eq!(evt["id"], "api-t1");
+
+    let closed = ask(&fixture, &token, "terminal.close", json!({ "id": "api-t1" }));
+    assert_eq!(closed["result"]["closed"], true);
+}

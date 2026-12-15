@@ -630,7 +630,7 @@ fn a_skill_that_is_off_refuses_hubs_tools_for_it() {
         Decision::Run
     );
     assert_eq!(
-        decide(&none, &taint, "app.misty.agents", &json!({ "action": "memory_list" })),
+        decide(&none, &taint, "app.misty.agents", &json!({ "action": "run_status" })),
         Decision::Run
     );
 }

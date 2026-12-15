@@ -161,22 +161,6 @@ pub(crate) fn current(db: &Store, conversation: &str) -> Option<PathBuf> {
         .filter(|folder| ::files::fs::is_dir(folder))
 }
 
-pub(crate) fn project_of(db: &Store, account: &str, conversation: &str) -> Option<String> {
-    db.connect()
-        .ok()?
-        .query_row(
-            "SELECT json_extract(a.document, '$.project_id') FROM agent_chats c
-             JOIN agent_chats a ON a.account = c.account AND a.kind = 'agent'
-                 AND a.id = json_extract(c.document, '$.agentId')
-             WHERE c.account = ?1 AND c.kind = 'conversation' AND c.id = ?2",
-            params![account, conversation],
-            |row| row.get::<_, Option<String>>(0),
-        )
-        .ok()
-        .flatten()
-        .filter(|project| !project.is_empty())
-}
-
 pub(crate) fn start_thread(
     db: &Store,
     account: &str,

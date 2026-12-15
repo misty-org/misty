@@ -54,13 +54,16 @@ pub struct Attachment {
 pub enum PlanReviewState {
     Draft,
     Waiting {
+        #[serde(rename = "requestId", alias = "request_id")]
         request_id: RequestId,
     },
     Approved {
+        #[serde(rename = "byUser", alias = "by_user")]
         by_user: Option<String>,
     },
     KeepPlanning {
         note: Option<String>,
+        #[serde(rename = "byUser", alias = "by_user")]
         by_user: Option<String>,
     },
     Superseded,
@@ -93,6 +96,7 @@ pub enum FileChangeKind {
     Update,
     Delete,
     Move,
+    Unknown,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -224,6 +228,8 @@ pub enum ItemBody {
         reason: Option<String>,
         options: Vec<ApprovalOption>,
         target_item: Option<ItemId>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        action: Option<crate::approval_action::ApprovalAction>,
         answer: Option<ApprovalAnswer>,
     },
     InputRequest {

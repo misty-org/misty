@@ -8,7 +8,11 @@ pub fn env_for(engine: &str) -> HashMap<String, String> {
 }
 
 pub fn channel_for(engine: &str) -> Option<Value> {
-    match crate::config::channels::resolve_provider(engine, None) {
+    channel_for_id(engine, None)
+}
+
+pub fn channel_for_id(engine: &str, provider_id: Option<&str>) -> Option<Value> {
+    match crate::config::channels::resolve_provider(engine, provider_id) {
         Ok(provider) => provider,
         Err(error) => {
             eprintln!("[engine channels] {engine}: {error}");

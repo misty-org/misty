@@ -4,6 +4,7 @@ use serde::Serialize;
 use tauri::State;
 
 use super::clones::{self, RepositoryClone};
+use super::discover::{self, DiscoveredRepo};
 use super::lock::{self, Requirements};
 use super::{remote, worktree};
 use crate::app::runtime::MistyRuntime;
@@ -154,6 +155,15 @@ pub async fn repository_forget_clone(
         .ok_or("That isn't a repository address Misty can use.")?;
     let db = state.environment.store();
     blocking(move || clones::forget(&db, &account, &key)).await
+}
+
+#[tauri::command]
+pub async fn repository_discover_repos(
+    webview: tauri::Webview,
+    root: String,
+) -> Result<Vec<DiscoveredRepo>, String> {
+    person_window(&webview)?;
+    blocking(move || discover::discover_repos(std::path::Path::new(&root))).await
 }
 
 #[tauri::command]

@@ -9,9 +9,15 @@ use protocol::{AgentState, HostError, HostEvent, TerminalInfo};
 use portable_pty::{native_pty_system, MasterPty, PtySize};
 
 use crate::clients::Clients;
+use crate::herdr::agent_resume;
+use crate::herdr::background_agent::{AgentJobStatus, AgentJobTracker};
 use crate::herdr::detect;
-use crate::herdr::osc::AgentOscStateTracker;
+use crate::herdr::osc::{AgentOscStateTracker, ProgramStatusQuery};
+use crate::herdr::persist::writer::PersistenceWriter;
+use crate::herdr::terminal::state::TerminalState as HerdrTerminalState;
 use crate::herdr::terminal::title::stripped_terminal_title;
+use crate::herdr::terminal::TerminalId;
+use crate::notify::Notices;
 
 pub(crate) const MOST_OPEN: usize = 32;
 const RING_BYTES: usize = 1024 * 1024;
@@ -39,7 +45,40 @@ pub(crate) struct OpenRequest {
     pub rows: u16,
 }
 
-type Seen = (Option<String>, AgentState, Option<String>, Option<PathBuf>);
+type Seen = (
+    Option<String>,
+    AgentState,
+    Option<String>,
+    Option<PathBuf>,
+    Option<String>,
+    Option<Vec<String>>,
+);
+
+#[derive(Debug, Clone)]
+pub(crate) enum TerminalApiEvent {
+    Opened {
+        id: String,
+        folder: PathBuf,
+    },
+    State {
+        id: String,
+        agent: Option<String>,
+        state: AgentState,
+        title: Option<String>,
+        custom_label: Option<String>,
+        cwd: Option<PathBuf>,
+        resume_command: Option<Vec<String>>,
+    },
+    Output {
+        id: String,
+        seq: u64,
+        text: String,
+    },
+    Closed {
+        id: String,
+        code: Option<i32>,
+    },
+}
 
 struct Screen {
     vt: Option<ghostty_vt::Terminal>,
@@ -49,26 +88,33 @@ struct Screen {
     subscribers: HashSet<u64>,
     cwd: Option<PathBuf>,
     osc: AgentOscStateTracker,
+    herdr_state: HerdrTerminalState,
+    job_tracker: AgentJobTracker,
     title: Option<String>,
     seen: Option<Seen>,
+    resume_command: Option<Vec<String>>,
     closed: bool,
     code: Option<i32>,
 }
 
 impl Screen {
-    fn push(&mut self, bytes: &[u8]) -> u64 {
+    fn push(&mut self, bytes: &[u8]) -> (u64, Vec<ProgramStatusQuery>, Vec<Option<detect::ProgramStatus>>) {
         let start = self.seq;
         if let Some(vt) = self.vt.as_mut() {
             vt.write(bytes);
             for change in vt.take_pwd_changes() {
                 if let Some(cwd) = cwd_from_osc7(&change) {
-                    self.cwd = Some(cwd);
+                    self.cwd = Some(cwd.clone());
+                    self.herdr_state.cwd = cwd;
                 }
             }
         }
         if self.osc.observe(bytes) {
             self.title = self.osc.terminal_title().and_then(stripped_terminal_title);
+            self.herdr_state.set_terminal_title(self.osc.terminal_title().map(str::to_owned));
         }
+        let queries = self.osc.take_status_queries();
+        let reports = self.osc.take_status_reports();
         self.ring.extend(bytes);
         let over = self.ring.len().saturating_sub(RING_BYTES);
         if over > 0 {
@@ -76,7 +122,27 @@ impl Screen {
             self.ring_start += over as u64;
         }
         self.seq += bytes.len() as u64;
-        start
+        (start, queries, reports)
+    }
+
+    fn effective_agent(&self) -> Option<String> {
+        self.herdr_state
+            .effective_agent_label()
+            .map(str::to_owned)
+            .or_else(|| self.seen.as_ref().and_then(|s| s.0.clone()))
+    }
+
+    fn effective_state(&self) -> AgentState {
+        let herdr = state_of(self.herdr_state.state);
+        if herdr != AgentState::Unknown {
+            herdr
+        } else {
+            self.seen.as_ref().map(|s| s.1).unwrap_or(AgentState::Unknown)
+        }
+    }
+
+    fn custom_label(&self) -> Option<String> {
+        self.herdr_state.manual_label.clone()
     }
 
     fn snapshot(&self) -> Vec<u8> {
@@ -95,8 +161,13 @@ impl Screen {
     }
 
     fn tail_text(&self) -> String {
+        self.tail_lines(DETECT_ROWS)
+    }
+
+    fn tail_lines(&self, max_lines: usize) -> String {
         let Some(vt) = self.vt.as_ref() else {
-            return String::new();
+            return String::from_utf8_lossy(&self.ring.iter().copied().collect::<Vec<_>>())
+                .into_owned();
         };
         (|| -> Result<String, ghostty_vt::Error> {
             let total = vt.total_rows()?;
@@ -104,11 +175,159 @@ impl Screen {
             if total == 0 || cols == 0 {
                 return Ok(String::new());
             }
-            let start = total.saturating_sub(DETECT_ROWS);
+            let start = total.saturating_sub(max_lines.max(1));
             vt.read_text_screen((0, start as u32), (cols - 1, (total - 1) as u32), false)
         })()
         .unwrap_or_default()
     }
+}
+
+const PERSIST_SCROLLBACK_LINES: usize = 500;
+const PERSIST_MAX_BYTES: usize = 64 * 1024;
+
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub(crate) struct PersistedTerminalSnapshot {
+    pub id: String,
+    pub folder: PathBuf,
+    pub cols: u16,
+    pub rows: u16,
+    pub title: Option<String>,
+    pub cwd: Option<PathBuf>,
+    pub scrollback_text: String,
+    #[serde(default)]
+    pub screen_ansi: Option<String>,
+    #[serde(default)]
+    pub custom_label: Option<String>,
+    #[serde(default)]
+    pub agent: Option<String>,
+    #[serde(default)]
+    pub state: AgentState,
+    #[serde(default)]
+    pub resume_command: Option<Vec<String>>,
+    pub saved_at_ms: u64,
+}
+
+fn snapshot_filename(id: &str) -> String {
+    let mut encoded = String::with_capacity(id.len() + 5);
+    for byte in id.bytes() {
+        if byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_') {
+            encoded.push(byte as char);
+        } else {
+            encoded.push_str(&format!("_{byte:02x}"));
+        }
+    }
+    if encoded.is_empty() {
+        encoded.push_str("terminal");
+    }
+    encoded.push_str(".json");
+    encoded
+}
+
+fn save_snapshot(dir: &Path, snapshot: &PersistedTerminalSnapshot) {
+    let path = dir.join(snapshot_filename(&snapshot.id));
+    if let Err(error) = crate::herdr::persist::io::save_json_to_path(&path, snapshot) {
+        tracing::warn!(id = %snapshot.id, %error, "couldn't persist terminal snapshot");
+    }
+}
+
+#[allow(
+    clippy::disallowed_methods,
+    clippy::disallowed_types,
+    reason = "terminal snapshots live in the host's own session folder"
+)]
+fn load_snapshot(dir: &Path, id: &str) -> Option<PersistedTerminalSnapshot> {
+    let path = dir.join(snapshot_filename(id));
+    let bytes = std::fs::read(&path).ok()?;
+    serde_json::from_slice(&bytes).ok()
+}
+
+fn restore_banner(snapshot: &PersistedTerminalSnapshot) -> Vec<u8> {
+    let trimmed = snapshot.scrollback_text.trim_end();
+    if trimmed.is_empty() && snapshot.resume_command.is_none() {
+        return Vec::new();
+    }
+    let mut out = String::new();
+    if !trimmed.is_empty() {
+        out.push_str("\x1b[2m--- Restored scrollback ---\x1b[0m\r\n");
+        for line in trimmed.lines() {
+            out.push_str(line);
+            out.push_str("\r\n");
+        }
+        out.push_str("\x1b[2m--- End restored scrollback ---\x1b[0m\r\n");
+    }
+    if let Some(cmd) = &snapshot.resume_command {
+        out.push_str(&format!(
+            "\x1b[2m[Agent resume available: {}]\x1b[0m\r\n",
+            cmd.join(" ")
+        ));
+    }
+    out.into_bytes()
+}
+
+fn official_source_and_name(agent: detect::Agent) -> Option<(&'static str, &'static str)> {
+    match agent {
+        detect::Agent::Claude => Some(("herdr:claude", "claude")),
+        detect::Agent::Codex => Some(("herdr:codex", "codex")),
+        detect::Agent::GithubCopilot => Some(("herdr:copilot", "copilot")),
+        detect::Agent::Devin => Some(("herdr:devin", "devin")),
+        detect::Agent::Droid => Some(("herdr:droid", "droid")),
+        detect::Agent::Kimi => Some(("herdr:kimi", "kimi")),
+        detect::Agent::Mastracode => Some(("herdr:mastracode", "mastracode")),
+        detect::Agent::Pi => Some(("herdr:pi", "pi")),
+        detect::Agent::Omp => Some(("herdr:omp", "omp")),
+        detect::Agent::Hermes => Some(("herdr:hermes", "hermes")),
+        detect::Agent::OpenCode => Some(("herdr:opencode", "opencode")),
+        detect::Agent::Qodercli => Some(("herdr:qodercli", "qodercli")),
+        detect::Agent::Qwen => Some(("herdr:qwen", "qwen")),
+        detect::Agent::Kilo => Some(("herdr:kilo", "kilo")),
+        detect::Agent::Cursor => Some(("herdr:cursor", "cursor")),
+        detect::Agent::Antigravity => Some(("herdr:antigravity_cli", "agy")),
+        detect::Agent::Grok => Some(("herdr:grok", "grok")),
+        detect::Agent::Letta => Some(("herdr:letta", "letta")),
+        _ => None,
+    }
+}
+
+fn flag_value(args: &[String], flag: &str) -> Option<String> {
+    let prefix = format!("{flag}=");
+    for (idx, arg) in args.iter().enumerate() {
+        if let Some(rest) = arg.strip_prefix(&prefix) {
+            if !rest.is_empty() && !rest.starts_with('-') {
+                return Some(rest.to_owned());
+            }
+        }
+        if arg == flag {
+            if let Some(next) = args.get(idx + 1) {
+                if !next.is_empty() && !next.starts_with('-') {
+                    return Some(next.clone());
+                }
+            }
+        }
+    }
+    None
+}
+
+pub(crate) fn detect_resume_command(agent: detect::Agent, args: &[String]) -> Option<Vec<String>> {
+    if let Some(persisted) = agent_resume::persisted_session_from_launch_args(agent, args) {
+        if let Some(plan) = agent_resume::plan(&persisted.source, &persisted.agent, &persisted.session_ref) {
+            if agent_resume::validate_resume_argv(&plan.argv).is_ok() {
+                return Some(plan.argv);
+            }
+        }
+    }
+    let (source, name) = official_source_and_name(agent)?;
+    let session_value = flag_value(args, "--resume")
+        .or_else(|| flag_value(args, "--session"))
+        .or_else(|| flag_value(args, "--conversation"))
+        .or_else(|| flag_value(args, "--thread"))?;
+    let session_path = Path::new(&session_value)
+        .is_absolute()
+        .then(|| session_value.clone());
+    let session_ref =
+        agent_resume::session_ref_from_report(source, name, Some(session_value), session_path)?;
+    let plan = agent_resume::plan(source, name, &session_ref)?;
+    agent_resume::validate_resume_argv(&plan.argv).ok()?;
+    Some(plan.argv)
 }
 
 fn cursor(vt: &ghostty_vt::Terminal) -> Result<ghostty_vt::RenderCursor, ghostty_vt::Error> {
@@ -331,6 +550,14 @@ pub(crate) struct TerminalRecord {
     pub cwd: Option<PathBuf>,
     #[serde(default)]
     pub title: Option<String>,
+    #[serde(default)]
+    pub resume_command: Option<Vec<String>>,
+    #[serde(default)]
+    pub agent: Option<String>,
+    #[serde(default)]
+    pub state: AgentState,
+    #[serde(default)]
+    pub custom_label: Option<String>,
 }
 
 #[cfg(unix)]
@@ -446,6 +673,11 @@ impl Terminal {
             created,
             running: !screen.closed,
             title: screen.title.clone(),
+            resume_command: screen.resume_command.clone(),
+            agent: screen.effective_agent(),
+            state: screen.effective_state(),
+            custom_label: screen.custom_label(),
+            cwd: screen.cwd.clone(),
         }
     }
 
@@ -475,16 +707,265 @@ pub(crate) struct Terminals {
     open: Mutex<HashMap<String, Arc<Terminal>>>,
     home: PathBuf,
     gate: Arc<Gate>,
+    snapshot_dir: Option<PathBuf>,
+    persist_writer: Option<PersistenceWriter>,
+    notices: Option<Arc<Notices>>,
+    events: tokio::sync::broadcast::Sender<TerminalApiEvent>,
 }
 
 impl Terminals {
+    #[cfg(test)]
     pub(crate) fn new(clients: Arc<Clients>) -> Arc<Self> {
+        let (events, _) = tokio::sync::broadcast::channel(512);
         Arc::new(Self {
             clients,
             open: Mutex::new(HashMap::new()),
             home: home_folder(),
             gate: Arc::new(Gate::new()),
+            snapshot_dir: None,
+            persist_writer: None,
+            notices: None,
+            events,
         })
+    }
+
+    #[allow(dead_code)]
+    pub(crate) fn with_persistence(clients: Arc<Clients>, snapshot_dir: PathBuf) -> Arc<Self> {
+        let (events, _) = tokio::sync::broadcast::channel(512);
+        Arc::new(Self {
+            clients,
+            open: Mutex::new(HashMap::new()),
+            home: home_folder(),
+            gate: Arc::new(Gate::new()),
+            snapshot_dir: Some(snapshot_dir),
+            persist_writer: Some(PersistenceWriter::new()),
+            notices: None,
+            events,
+        })
+    }
+
+    pub(crate) fn with_persistence_and_notices(
+        clients: Arc<Clients>,
+        snapshot_dir: PathBuf,
+        notices: Arc<Notices>,
+    ) -> Arc<Self> {
+        let (events, _) = tokio::sync::broadcast::channel(512);
+        Arc::new(Self {
+            clients,
+            open: Mutex::new(HashMap::new()),
+            home: home_folder(),
+            gate: Arc::new(Gate::new()),
+            snapshot_dir: Some(snapshot_dir),
+            persist_writer: Some(PersistenceWriter::new()),
+            notices: Some(notices),
+            events,
+        })
+    }
+
+    pub(crate) fn subscribe_events(&self) -> tokio::sync::broadcast::Receiver<TerminalApiEvent> {
+        self.events.subscribe()
+    }
+
+    fn build_snapshot(&self, terminal: &Terminal) -> PersistedTerminalSnapshot {
+        use base64::Engine as _;
+        let (cols, rows) = *lock(&terminal.size);
+        let screen = lock(&terminal.screen);
+        let mut text = screen.tail_lines(PERSIST_SCROLLBACK_LINES);
+        if text.len() > PERSIST_MAX_BYTES {
+            let mut start = text.len() - PERSIST_MAX_BYTES;
+            while !text.is_char_boundary(start) {
+                start += 1;
+            }
+            text = text[start..].to_owned();
+        }
+        let raw_ansi = screen.snapshot();
+        let screen_ansi = if raw_ansi.is_empty() {
+            None
+        } else {
+            let start = raw_ansi.len().saturating_sub(PERSIST_MAX_BYTES);
+            Some(base64::engine::general_purpose::STANDARD.encode(&raw_ansi[start..]))
+        };
+        let saved_at_ms = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_millis() as u64)
+            .unwrap_or(0);
+        PersistedTerminalSnapshot {
+            id: terminal.id.clone(),
+            folder: terminal.folder.clone(),
+            cols,
+            rows,
+            title: screen.title.clone(),
+            cwd: screen.cwd.clone(),
+            scrollback_text: text,
+            screen_ansi,
+            custom_label: screen.custom_label(),
+            agent: screen.effective_agent(),
+            state: screen.effective_state(),
+            resume_command: screen.resume_command.clone(),
+            saved_at_ms,
+        }
+    }
+
+    fn schedule_persist(&self, terminal: &Terminal) {
+        let (Some(dir), Some(writer)) = (self.snapshot_dir.as_deref(), self.persist_writer.as_ref())
+        else {
+            return;
+        };
+        let snapshot = self.build_snapshot(terminal);
+        writer.schedule(dir.join(snapshot_filename(&snapshot.id)), &snapshot);
+    }
+
+    fn persist_terminal(&self, terminal: &Terminal) {
+        let Some(dir) = self.snapshot_dir.as_deref() else {
+            return;
+        };
+        let snapshot = self.build_snapshot(terminal);
+        let path = dir.join(snapshot_filename(&snapshot.id));
+        if let Some(writer) = self.persist_writer.as_ref() {
+            writer.save_now(path, &snapshot);
+        } else {
+            save_snapshot(dir, &snapshot);
+        }
+    }
+
+    pub(crate) fn info_of(&self, id: &str) -> Result<TerminalInfo, HostError> {
+        Ok(self.get(id)?.info(false))
+    }
+
+    pub(crate) fn set_label(
+        &self,
+        id: &str,
+        label: Option<String>,
+    ) -> Result<TerminalInfo, HostError> {
+        let terminal = self.get(id)?;
+        let (subscribers, seen) = {
+            let mut screen = lock(&terminal.screen);
+            match label.map(|l| l.trim().to_owned()).filter(|l| !l.is_empty()) {
+                Some(l) => screen.herdr_state.set_manual_label(l),
+                None => screen.herdr_state.clear_manual_label(),
+            }
+            let seen: Seen = (
+                screen.effective_agent(),
+                screen.effective_state(),
+                screen.title.clone(),
+                screen.cwd.clone(),
+                screen.custom_label(),
+                screen.resume_command.clone(),
+            );
+            screen.seen = Some(seen.clone());
+            (screen.subscribers.iter().copied().collect::<Vec<_>>(), seen)
+        };
+        self.emit_state(&terminal.id, &subscribers, &seen);
+        self.schedule_persist(&terminal);
+        Ok(terminal.info(false))
+    }
+
+    pub(crate) fn report_status(
+        &self,
+        id: &str,
+        state: AgentState,
+        agent: Option<String>,
+    ) -> Result<TerminalInfo, HostError> {
+        let terminal = self.get(id)?;
+        let program_status = match state {
+            AgentState::Unknown => None,
+            other => Some(detect::ProgramStatus {
+                state: herdr_state_of(other),
+                agent: agent.as_deref().and_then(detect::parse_agent_label),
+            }),
+        };
+        self.apply_program_status(&terminal, program_status);
+        Ok(terminal.info(false))
+    }
+
+    pub(crate) fn resume_agent(&self, id: &str) -> Result<Vec<String>, HostError> {
+        let terminal = self.get(id)?;
+        let argv = lock(&terminal.screen)
+            .resume_command
+            .clone()
+            .ok_or_else(|| HostError::NotFound("no resumable agent session recorded for this terminal".into()))?;
+        agent_resume::validate_resume_argv(&argv).map_err(HostError::Denied)?;
+        let line = shell_join(&argv);
+        self.write(id, format!("{line}\n").into_bytes())?;
+        Ok(argv)
+    }
+
+    fn emit_state(&self, id: &str, subscribers: &[u64], seen: &Seen) {
+        for client in subscribers.iter().copied() {
+            self.clients.send(
+                client,
+                HostEvent::TerminalState {
+                    id: id.to_owned(),
+                    agent: seen.0.clone(),
+                    state: seen.1,
+                    title: seen.2.clone(),
+                    cwd: seen.3.clone(),
+                    custom_label: seen.4.clone(),
+                    resume_command: seen.5.clone(),
+                },
+            );
+        }
+        let _ = self.events.send(TerminalApiEvent::State {
+            id: id.to_owned(),
+            agent: seen.0.clone(),
+            state: seen.1,
+            title: seen.2.clone(),
+            custom_label: seen.4.clone(),
+            cwd: seen.3.clone(),
+            resume_command: seen.5.clone(),
+        });
+    }
+
+    fn apply_program_status(&self, terminal: &Terminal, status: Option<detect::ProgramStatus>) {
+        let now = Instant::now();
+        let (subscribers, previous_state, seen_opt) = {
+            let mut screen = lock(&terminal.screen);
+            let previous_state = screen.effective_state();
+            if screen
+                .herdr_state
+                .set_program_status_at(status, now)
+                .is_none()
+            {
+                return;
+            }
+            let seen: Seen = (
+                screen.effective_agent(),
+                screen.effective_state(),
+                screen.title.clone(),
+                screen.cwd.clone(),
+                screen.custom_label(),
+                screen.resume_command.clone(),
+            );
+            if screen.seen.as_ref() == Some(&seen) {
+                return;
+            }
+            screen.seen = Some(seen.clone());
+            (
+                screen.subscribers.iter().copied().collect::<Vec<_>>(),
+                previous_state,
+                Some(seen),
+            )
+        };
+        if let Some(seen) = seen_opt {
+            self.emit_state(&terminal.id, &subscribers, &seen);
+            if let Some(notices) = self.notices.as_ref() {
+                notices.terminal_agent_transition(
+                    &terminal.id,
+                    seen.0.as_deref(),
+                    seen.2.as_deref(),
+                    previous_state,
+                    seen.1,
+                    self.clients.apps() > 0,
+                );
+            }
+            self.schedule_persist(terminal);
+        }
+    }
+
+    pub(crate) fn read_text(&self, id: &str, tail_lines: usize) -> Result<String, HostError> {
+        let terminal = self.get(id)?;
+        let screen = lock(&terminal.screen);
+        Ok(screen.tail_lines(tail_lines.clamp(1, SCROLLBACK_LINES)))
     }
 
     fn get(&self, id: &str) -> Result<Arc<Terminal>, HostError> {
@@ -531,6 +1012,16 @@ impl Terminals {
             .ok()
             .filter(|folder| folder.is_dir())
             .ok_or_else(|| HostError::NotFound("That folder is gone.".into()))?;
+        let restored = self
+            .snapshot_dir
+            .as_deref()
+            .and_then(|dir| load_snapshot(dir, &request.id));
+        let start_cwd = restored
+            .as_ref()
+            .and_then(|snap| snap.cwd.as_deref())
+            .and_then(|p| std::fs::canonicalize(p).ok())
+            .filter(|p| p.is_dir())
+            .unwrap_or_else(|| folder.clone());
         let writable = writable_folders(&request, &self.home);
         let pair = native_pty_system()
             .openpty(pty_size(request.cols, request.rows))
@@ -538,7 +1029,7 @@ impl Terminals {
                 HostError::Failed(format!("A terminal could not be opened: {error}"))
             })?;
         let env = terminal_env(&request.env, &self.home);
-        let running = start(&pair, &folder, &writable, &self.home, &env)?;
+        let running = start(&pair, &start_cwd, &writable, &self.home, &env)?;
         drop(pair.slave);
         let reader = pair
             .master
@@ -560,25 +1051,59 @@ impl Terminals {
             ghostty_vt::Terminal::new(request.cols.max(2), request.rows.max(2), SCROLLBACK_LINES)
                 .map_err(|error| tracing::warn!(?error, "the terminal emulator didn't start"))
                 .ok();
+        let mut herdr_state = HerdrTerminalState::new(TerminalId::alloc(), start_cwd.clone());
+        if let Some(label) = restored.as_ref().and_then(|snap| snap.custom_label.clone()) {
+            herdr_state.set_manual_label(label);
+        }
+        if let Some(title) = restored.as_ref().and_then(|snap| snap.title.clone()) {
+            herdr_state.set_terminal_title(Some(title));
+        }
+        let mut initial_screen = Screen {
+            vt,
+            ring: VecDeque::new(),
+            ring_start: 0,
+            seq: 0,
+            subscribers: HashSet::from([client]),
+            cwd: Some(start_cwd),
+            osc: AgentOscStateTracker::default(),
+            herdr_state,
+            job_tracker: AgentJobTracker::default(),
+            title: restored.as_ref().and_then(|snap| snap.title.clone()),
+            seen: None,
+            resume_command: restored.as_ref().and_then(|snap| snap.resume_command.clone()),
+            closed: false,
+            code: None,
+        };
+        if let Some(snap) = restored.as_ref() {
+            use base64::Engine as _;
+            let restored_ansi = snap
+                .screen_ansi
+                .as_deref()
+                .and_then(|b64| base64::engine::general_purpose::STANDARD.decode(b64).ok())
+                .filter(|bytes| !bytes.is_empty());
+            if let Some(ansi) = restored_ansi {
+                let _ = initial_screen.push(&ansi);
+                if let Some(cmd) = &snap.resume_command {
+                    let note = format!(
+                        "\r\n\x1b[2m[Agent resume available: {}]\x1b[0m\r\n",
+                        cmd.join(" ")
+                    );
+                    let _ = initial_screen.push(note.as_bytes());
+                }
+            } else {
+                let banner = restore_banner(snap);
+                if !banner.is_empty() {
+                    let _ = initial_screen.push(&banner);
+                }
+            }
+        }
         let (input, inputs) = mpsc::channel();
         let (detect, detects) = mpsc::channel();
         let terminal = Arc::new(Terminal {
             id: request.id.clone(),
-            folder,
+            folder: folder.clone(),
             window: Mutex::new(request.window),
-            screen: Mutex::new(Screen {
-                vt,
-                ring: VecDeque::new(),
-                ring_start: 0,
-                seq: 0,
-                subscribers: HashSet::from([client]),
-                cwd: None,
-                osc: AgentOscStateTracker::default(),
-                title: None,
-                seen: None,
-                closed: false,
-                code: None,
-            }),
+            screen: Mutex::new(initial_screen),
             input: Mutex::new(Some(input)),
             master: Mutex::new(pair.master),
             size: Mutex::new((request.cols.max(2), request.rows.max(2))),
@@ -590,6 +1115,10 @@ impl Terminals {
         spawn_writer(&terminal.id, writer, inputs);
         self.spawn_detector(terminal.clone(), detects);
         self.spawn_reader(terminal.clone(), reader, running);
+        let _ = self.events.send(TerminalApiEvent::Opened {
+            id: terminal.id.clone(),
+            folder,
+        });
         tracing::info!(event = "host.terminal.open", id = %terminal.id, "a terminal opened");
         Ok(terminal.info(true))
     }
@@ -630,7 +1159,7 @@ impl Terminals {
                     );
                 }
             }
-            if let Some((agent, state, title, cwd)) = screen.seen.clone() {
+            if let Some((agent, state, title, cwd, custom_label, resume_command)) = screen.seen.clone() {
                 self.clients.send_always(
                     client,
                     HostEvent::TerminalState {
@@ -639,6 +1168,21 @@ impl Terminals {
                         state,
                         title,
                         cwd,
+                        custom_label,
+                        resume_command,
+                    },
+                );
+            } else if screen.custom_label().is_some() || screen.resume_command.is_some() {
+                self.clients.send_always(
+                    client,
+                    HostEvent::TerminalState {
+                        id: id.to_owned(),
+                        agent: screen.effective_agent(),
+                        state: screen.effective_state(),
+                        title: screen.title.clone(),
+                        cwd: screen.cwd.clone(),
+                        custom_label: screen.custom_label(),
+                        resume_command: screen.resume_command.clone(),
                     },
                 );
             }
@@ -653,6 +1197,15 @@ impl Terminals {
             }
         }
         Ok(terminal.info(false))
+    }
+
+    pub(crate) fn has_terminal(&self, id: &str) -> bool {
+        self.get(id).is_ok()
+    }
+
+    pub(crate) fn subscribed(&self, client: u64, id: &str) -> bool {
+        self.get(id)
+            .is_ok_and(|terminal| lock(&terminal.screen).subscribers.contains(&client))
     }
 
     pub(crate) fn detach(&self, client: u64, id: &str) {
@@ -703,6 +1256,7 @@ impl Terminals {
     pub(crate) fn close(&self, id: &str) {
         let removed = lock(&self.open).remove(id);
         if let Some(terminal) = removed {
+            self.persist_terminal(&terminal);
             terminal.end();
             tracing::info!(event = "host.terminal.close", %id, "a terminal was closed");
         }
@@ -711,6 +1265,7 @@ impl Terminals {
     pub(crate) fn close_all(&self) {
         let all: Vec<Arc<Terminal>> = lock(&self.open).drain().map(|(_, t)| t).collect();
         for terminal in all {
+            self.persist_terminal(&terminal);
             terminal.end();
         }
     }
@@ -751,19 +1306,44 @@ impl Terminals {
                             break;
                         };
                         let bytes = &chunk[..read];
-                        let mut screen = lock(&terminal.screen);
-                        let seq = screen.push(bytes);
-                        for client in screen.subscribers.iter().copied() {
-                            terminals.clients.send(
-                                client,
-                                HostEvent::TerminalOutput {
-                                    id: terminal.id.clone(),
-                                    seq,
-                                    bytes: bytes.to_vec(),
-                                },
-                            );
+                        let (seq, queries, reports) = {
+                            let mut screen = lock(&terminal.screen);
+                            let (seq, queries, reports) = screen.push(bytes);
+                            for client in screen.subscribers.iter().copied() {
+                                terminals.clients.send(
+                                    client,
+                                    HostEvent::TerminalOutput {
+                                        id: terminal.id.clone(),
+                                        seq,
+                                        bytes: bytes.to_vec(),
+                                    },
+                                );
+                            }
+                            (seq, queries, reports)
+                        };
+                        if !queries.is_empty() {
+                            if let Some(input) = lock(&terminal.input).as_ref() {
+                                for query in queries {
+                                    let reply: Vec<u8> = if query.bel {
+                                        b"\x1b]7501;v=1\x07".to_vec()
+                                    } else {
+                                        b"\x1b]7501;v=1\x1b\\".to_vec()
+                                    };
+                                    let _ = input.send(Input::Bytes(reply));
+                                }
+                            }
                         }
-                        drop(screen);
+                        for report in reports {
+                            terminals.apply_program_status(&terminal, report);
+                        }
+                        if terminals.events.receiver_count() > 0 {
+                            let _ = terminals.events.send(TerminalApiEvent::Output {
+                                id: terminal.id.clone(),
+                                seq,
+                                text: String::from_utf8_lossy(bytes).into_owned(),
+                            });
+                        }
+                        terminals.schedule_persist(&terminal);
                         if let Some(detect) = lock(&terminal.detect).as_ref() {
                             let _ = detect.send(());
                         }
@@ -785,6 +1365,7 @@ impl Terminals {
             };
             if let Some(terminals) = terminals.upgrade() {
                 if terminals.holds(&terminal) {
+                    terminals.persist_terminal(&terminal);
                     for client in subscribers {
                         terminals.clients.send_always(
                             client,
@@ -794,6 +1375,10 @@ impl Terminals {
                             },
                         );
                     }
+                    let _ = terminals.events.send(TerminalApiEvent::Closed {
+                        id: terminal.id.clone(),
+                        code,
+                    });
                     terminals.forget_later(terminal.clone(), KEPT_AFTER_EXIT);
                 }
             }
@@ -905,6 +1490,10 @@ impl Terminals {
                     screen: base64::engine::general_purpose::STANDARD.encode(screen.snapshot()),
                     cwd: screen.cwd.clone(),
                     title: screen.title.clone(),
+                    resume_command: screen.resume_command.clone(),
+                    agent: screen.effective_agent(),
+                    state: screen.effective_state(),
+                    custom_label: screen.custom_label(),
                 };
                 Some((record, fd))
             })
@@ -930,6 +1519,45 @@ impl Terminals {
         }
         let (input, inputs) = mpsc::channel();
         let (detect, detects) = mpsc::channel();
+        let initial_cwd = record.cwd.clone().unwrap_or_else(|| record.folder.clone());
+        let mut herdr_state = HerdrTerminalState::new(TerminalId::alloc(), initial_cwd);
+        if let Some(label) = record.custom_label.clone() {
+            herdr_state.set_manual_label(label);
+        }
+        if let Some(title) = record.title.clone() {
+            herdr_state.set_terminal_title(Some(title));
+        }
+        if record.agent.is_some() || record.state != AgentState::Unknown {
+            let parsed_agent = record
+                .agent
+                .as_deref()
+                .and_then(detect::parse_agent_label);
+            herdr_state.set_detected_state_with_screen_signals_at(
+                parsed_agent,
+                herdr_state_of(record.state),
+                record.state == AgentState::Blocked,
+                record.state == AgentState::Idle,
+                record.state == AgentState::Working,
+                false,
+                Instant::now(),
+            );
+        }
+        let restored_seen: Option<Seen> = if record.agent.is_some()
+            || record.state != AgentState::Unknown
+            || record.custom_label.is_some()
+            || record.resume_command.is_some()
+        {
+            Some((
+                record.agent.clone(),
+                record.state,
+                record.title.clone(),
+                record.cwd.clone(),
+                record.custom_label.clone(),
+                record.resume_command.clone(),
+            ))
+        } else {
+            None
+        };
         let terminal = Arc::new(Terminal {
             id: record.id.clone(),
             folder: record.folder,
@@ -942,8 +1570,11 @@ impl Terminals {
                 subscribers: HashSet::new(),
                 cwd: record.cwd,
                 osc: AgentOscStateTracker::default(),
+                herdr_state,
+                job_tracker: AgentJobTracker::default(),
                 title: record.title,
-                seen: None,
+                seen: restored_seen,
+                resume_command: record.resume_command,
                 closed: false,
                 code: None,
             }),
@@ -987,42 +1618,133 @@ impl Terminals {
     }
 
     fn detect(&self, terminal: &Terminal) {
-        let agent = terminal
-            .pid
-            .and_then(detect::foreground_job)
-            .and_then(|job| detect::identify_agent_in_job(&job))
-            .map(|(agent, _)| agent);
-        let mut screen = lock(&terminal.screen);
-        let text = screen.tail_text();
-        let found = detect::detect_agent_with_osc(
-            agent,
-            &text,
-            screen.osc.latest_title(),
-            screen.osc.latest_progress(),
-        );
-        let seen: Seen = (
-            agent.map(|agent| detect::agent_label(agent).to_owned()),
-            state_of(found.state),
-            screen.title.clone(),
-            screen.cwd.clone(),
-        );
-        if screen.seen.as_ref() == Some(&seen) {
-            return;
-        }
-        screen.seen = Some(seen.clone());
-        let subscribers: Vec<u64> = screen.subscribers.iter().copied().collect();
-        drop(screen);
-        for client in subscribers {
-            self.clients.send(
-                client,
-                HostEvent::TerminalState {
-                    id: terminal.id.clone(),
-                    agent: seen.0.clone(),
-                    state: seen.1,
-                    title: seen.2.clone(),
-                    cwd: seen.3.clone(),
-                },
+        let now = Instant::now();
+        let job = terminal.pid.and_then(detect::foreground_job);
+        let matched = job
+            .as_ref()
+            .and_then(detect::identify_agent_process_in_job);
+        let identified_agent = matched.as_ref().map(|(agent, _, _)| *agent);
+        let identified_pid = matched.as_ref().map(|(_, _, pid)| *pid);
+        let foreground_group = job.as_ref().map(|j| j.process_group_id);
+        let detected_resume = matched.as_ref().and_then(|(agent, _, pid)| {
+            let proc = job.as_ref()?.processes.iter().find(|p| p.pid == *pid)?;
+            let argv = proc.argv.as_deref()?;
+            let args = argv.get(1..).unwrap_or(&[]);
+            detect_resume_command(*agent, args)
+        });
+        let (subscribers, previous_state, seen_opt) = {
+            let mut screen = lock(&terminal.screen);
+            let previous_state = screen.effective_state();
+            if let Some(cmd) = detected_resume {
+                screen.resume_command = Some(cmd);
+            }
+            let current_agent = screen.herdr_state.detected_agent;
+            let mut job_status = AgentJobStatus::Unknown;
+            let mut effective_agent = identified_agent;
+            let mut process_exited = false;
+            if let Some(shell_pid) = terminal.pid {
+                if current_agent.is_some() && identified_agent.is_none() {
+                    job_status = screen.job_tracker.status(
+                        true,
+                        shell_pid,
+                        foreground_group,
+                        crate::herdr::platform::live_pane_process_group,
+                    );
+                    match job_status {
+                        AgentJobStatus::Background => {
+                            // Keep the suspended/backgrounded agent's identity alive.
+                            effective_agent = current_agent;
+                        }
+                        AgentJobStatus::ExitedInBackground | AgentJobStatus::Unknown => {
+                            process_exited = true;
+                        }
+                        AgentJobStatus::ReplacedInFront => {}
+                    }
+                } else if current_agent.is_some()
+                    && identified_agent == current_agent
+                    && screen.job_tracker.in_background()
+                    && screen.job_tracker.replaced_in_front(
+                        identified_pid,
+                        crate::herdr::platform::process_start_token,
+                    )
+                {
+                    job_status = AgentJobStatus::ReplacedInFront;
+                    screen.herdr_state.set_detected_state_with_screen_signals_at(
+                        current_agent,
+                        detect::AgentState::Unknown,
+                        false,
+                        false,
+                        false,
+                        true,
+                        now,
+                    );
+                    screen.osc.clear_retained();
+                } else if current_agent.is_some()
+                    && identified_agent.is_some()
+                    && identified_agent != current_agent
+                {
+                    screen.osc.clear_retained();
+                }
+            }
+            let text = screen.tail_text();
+            let found = detect::detect_agent_with_osc(
+                effective_agent,
+                &text,
+                screen.osc.latest_title(),
+                screen.osc.latest_progress(),
             );
+            let mutation = screen.herdr_state.set_detected_state_with_screen_signals_at(
+                effective_agent,
+                found.state,
+                found.state == detect::AgentState::Blocked,
+                found.state == detect::AgentState::Idle,
+                found.state == detect::AgentState::Working,
+                process_exited,
+                now,
+            );
+            if mutation.agent_released {
+                screen.osc.clear_retained();
+            }
+            let updated_current_agent = screen.herdr_state.detected_agent;
+            screen.job_tracker.observe(
+                job_status,
+                updated_current_agent,
+                identified_agent,
+                identified_pid,
+                crate::herdr::platform::process_start_token,
+            );
+            let seen: Seen = (
+                screen.effective_agent(),
+                screen.effective_state(),
+                screen.title.clone(),
+                screen.cwd.clone(),
+                screen.custom_label(),
+                screen.resume_command.clone(),
+            );
+            if screen.seen.as_ref() == Some(&seen) {
+                (Vec::new(), previous_state, None)
+            } else {
+                screen.seen = Some(seen.clone());
+                (
+                    screen.subscribers.iter().copied().collect::<Vec<_>>(),
+                    previous_state,
+                    Some(seen),
+                )
+            }
+        };
+        if let Some(seen) = seen_opt {
+            self.emit_state(&terminal.id, &subscribers, &seen);
+            if let Some(notices) = self.notices.as_ref() {
+                notices.terminal_agent_transition(
+                    &terminal.id,
+                    seen.0.as_deref(),
+                    seen.2.as_deref(),
+                    previous_state,
+                    seen.1,
+                    self.clients.apps() > 0,
+                );
+            }
+            self.schedule_persist(terminal);
         }
     }
 }
@@ -1034,6 +1756,32 @@ fn state_of(state: detect::AgentState) -> AgentState {
         detect::AgentState::Blocked => AgentState::Blocked,
         detect::AgentState::Unknown => AgentState::Unknown,
     }
+}
+
+fn herdr_state_of(state: AgentState) -> detect::AgentState {
+    match state {
+        AgentState::Idle => detect::AgentState::Idle,
+        AgentState::Working => detect::AgentState::Working,
+        AgentState::Blocked => detect::AgentState::Blocked,
+        AgentState::Unknown => detect::AgentState::Unknown,
+    }
+}
+
+fn shell_join(argv: &[String]) -> String {
+    argv.iter()
+        .map(|arg| {
+            if !arg.is_empty()
+                && arg.bytes().all(|b| {
+                    b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b'/' | b':' | b'=')
+                })
+            {
+                arg.clone()
+            } else {
+                format!("'{}'", arg.replace('\'', "'\\''"))
+            }
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
 }
 
 fn paste_payload(text: &str, bracketed: bool) -> Vec<u8> {
@@ -1288,15 +2036,18 @@ mod tests {
             subscribers: HashSet::new(),
             cwd: None,
             osc: AgentOscStateTracker::default(),
+            herdr_state: HerdrTerminalState::new(TerminalId::alloc(), PathBuf::from("/")),
+            job_tracker: AgentJobTracker::default(),
             title: None,
             seen: None,
+            resume_command: None,
             closed: false,
             code: None,
         };
-        assert_eq!(screen.push(b"hello"), 0);
+        assert_eq!(screen.push(b"hello").0, 0);
         assert_eq!(screen.snapshot(), b"hello");
         let big = vec![b'x'; RING_BYTES];
-        assert_eq!(screen.push(&big), 5);
+        assert_eq!(screen.push(&big).0, 5);
         assert_eq!(screen.seq, (RING_BYTES + 5) as u64);
         assert_eq!(screen.ring_start, 5);
         assert_eq!(screen.ring.len(), RING_BYTES);
@@ -1311,8 +2062,11 @@ mod tests {
             subscribers: HashSet::new(),
             cwd: None,
             osc: AgentOscStateTracker::default(),
+            herdr_state: HerdrTerminalState::new(TerminalId::alloc(), PathBuf::from("/")),
+            job_tracker: AgentJobTracker::default(),
             title: None,
             seen: None,
+            resume_command: None,
             closed: false,
             code: None,
         }
@@ -1432,5 +2186,98 @@ mod tests {
         assert_eq!(get("HOME"), Some("/Users/me"));
         assert_eq!(get("TERM_PROGRAM"), Some("Misty"));
         assert_eq!(get("SECRET"), None);
+    }
+
+    #[test]
+    fn agent_resume_command_is_detected_from_launch_args() {
+        assert_eq!(
+            detect_resume_command(
+                detect::Agent::Codex,
+                &["resume".into(), "codex-sess-42".into()]
+            ),
+            Some(vec![
+                "codex".into(),
+                "resume".into(),
+                "codex-sess-42".into()
+            ])
+        );
+        assert_eq!(
+            detect_resume_command(
+                detect::Agent::Claude,
+                &["--resume".into(), "claude-sess-7".into()]
+            ),
+            Some(vec![
+                "claude".into(),
+                "--resume".into(),
+                "claude-sess-7".into()
+            ])
+        );
+        assert_eq!(
+            detect_resume_command(
+                detect::Agent::OpenCode,
+                &["--session=oc-99".into()]
+            ),
+            Some(vec![
+                "opencode".into(),
+                "--session".into(),
+                "oc-99".into()
+            ])
+        );
+        assert_eq!(
+            detect_resume_command(detect::Agent::Codex, &["resume".into(), "--last".into()]),
+            None
+        );
+    }
+
+    #[test]
+    fn terminal_snapshots_persist_scrollback_and_resume_command_to_disk() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut vt = ghostty_vt::Terminal::new(40, 10, SCROLLBACK_LINES).unwrap();
+        vt.write(b"hello from previous session\r\nsecond line\r\n");
+        let screen = screen_with(vt);
+        let snapshot = PersistedTerminalSnapshot {
+            id: "term/with:chars".into(),
+            folder: dir.path().to_path_buf(),
+            cols: 40,
+            rows: 10,
+            title: Some("Claude".into()),
+            cwd: Some(dir.path().to_path_buf()),
+            scrollback_text: screen.tail_lines(PERSIST_SCROLLBACK_LINES),
+            screen_ansi: None,
+            custom_label: Some("Deploy".into()),
+            agent: Some("claude".into()),
+            state: AgentState::Working,
+            resume_command: Some(vec!["claude".into(), "--resume".into(), "abc".into()]),
+            saved_at_ms: 12345,
+        };
+        save_snapshot(dir.path(), &snapshot);
+        let loaded = load_snapshot(dir.path(), "term/with:chars").unwrap();
+        assert_eq!(loaded, snapshot);
+        let banner = String::from_utf8(restore_banner(&loaded)).unwrap();
+        assert!(banner.contains("Restored scrollback"));
+        assert!(banner.contains("hello from previous session"));
+        assert!(banner.contains("claude --resume abc"));
+    }
+
+    #[test]
+    fn osc_7501_queries_and_status_reports_arbitrate_herdr_state() {
+        let mut screen = screen_with(ghostty_vt::Terminal::new(40, 10, SCROLLBACK_LINES).unwrap());
+        let (_, queries, reports) = screen.push(b"\x1b]7501;?\x07\x1b]7501;state=working:app=claude\x1b\\");
+        assert_eq!(queries.len(), 1);
+        assert!(queries[0].bel);
+        assert_eq!(reports.len(), 1);
+        let status = reports[0].expect("expected program status");
+        assert_eq!(status.state, detect::AgentState::Working);
+        assert_eq!(status.agent, Some(detect::Agent::Claude));
+
+        screen.herdr_state.set_program_status_at(Some(status), Instant::now());
+        assert_eq!(screen.effective_agent().as_deref(), Some("claude"));
+        assert_eq!(screen.effective_state(), AgentState::Working);
+
+        // OSC 7501 clear releases program status authority.
+        let (_, _, clear_reports) = screen.push(b"\x1b]7501;state=clear\x07");
+        assert_eq!(clear_reports, vec![None]);
+        screen.herdr_state.set_program_status_at(None, Instant::now());
+        assert_eq!(screen.effective_state(), AgentState::Unknown);
     }
 }

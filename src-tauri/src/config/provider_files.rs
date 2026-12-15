@@ -210,25 +210,99 @@ pub fn is_blocked_env_key(key: &str) -> bool {
     )
 }
 
-pub fn env_mapping(engine: &str) -> [(&'static str, &'static str); 3] {
+pub fn env_mapping(engine: &str) -> [(&'static str, &'static str); 4] {
     match engine {
         "claude" => [
             ("baseUrl", "ANTHROPIC_BASE_URL"),
             ("apiKey", "ANTHROPIC_AUTH_TOKEN"),
             ("model", "ANTHROPIC_MODEL"),
+            ("configDir", "CLAUDE_CONFIG_DIR"),
         ],
         "grok" => [
             ("baseUrl", "GROK_BASE_URL"),
             ("apiKey", "GROK_API_KEY"),
             ("model", "GROK_MODEL"),
+            ("configDir", "GROK_HOME"),
         ],
         "codex" => [
             ("baseUrl", "OPENAI_BASE_URL"),
             ("apiKey", "OPENAI_API_KEY"),
             ("model", ""),
+            ("configDir", "CODEX_HOME"),
         ],
-        _ => [("baseUrl", ""), ("apiKey", ""), ("model", "")],
+        "agy" => [
+            ("baseUrl", "ANTIGRAVITY_BASE_URL"),
+            ("apiKey", "ANTIGRAVITY_API_KEY"),
+            ("model", "ANTIGRAVITY_MODEL"),
+            ("configDir", "ANTIGRAVITY_HOME"),
+        ],
+        "opencode" => [
+            ("baseUrl", "OPENCODE_BASE_URL"),
+            ("apiKey", "OPENCODE_API_KEY"),
+            ("model", "OPENCODE_MODEL"),
+            ("configDir", "OPENCODE_CONFIG_DIR"),
+        ],
+        "cursor" => [
+            ("baseUrl", "CURSOR_BASE_URL"),
+            ("apiKey", "CURSOR_API_KEY"),
+            ("model", "CURSOR_MODEL"),
+            ("configDir", "CURSOR_CONFIG_DIR"),
+        ],
+        "kiro" => [
+            ("baseUrl", "KIRO_BASE_URL"),
+            ("apiKey", "KIRO_API_KEY"),
+            ("model", "KIRO_MODEL"),
+            ("configDir", "KIRO_HOME"),
+        ],
+        "pi" => [
+            ("baseUrl", "PI_BASE_URL"),
+            ("apiKey", "PI_API_KEY"),
+            ("model", "PI_MODEL"),
+            ("configDir", "PI_CODING_AGENT_DIR"),
+        ],
+        "muse" => [
+            ("baseUrl", "MUSE_BASE_URL"),
+            ("apiKey", "MUSE_API_KEY"),
+            ("model", "MUSE_MODEL"),
+            ("configDir", "MUSE_HOME"),
+        ],
+        "fx" => [
+            ("baseUrl", "FX_BASE_URL"),
+            ("apiKey", "FX_API_KEY"),
+            ("model", "FX_MODEL"),
+            ("configDir", "FX_HOME"),
+        ],
+        _ => [
+            ("baseUrl", ""),
+            ("apiKey", ""),
+            ("model", ""),
+            ("configDir", ""),
+        ],
     }
+}
+
+fn field_aliases(field: &str) -> &'static [&'static str] {
+    match field {
+        "baseUrl" => &["baseUrl", "endpointUrl"],
+        "model" => &["model", "customModel"],
+        "apiKey" => &["apiKey", "apiKeyRef"],
+        "configDir" => &["configDir"],
+        _ => &[],
+    }
+}
+
+fn resolve_maybe_op(raw: String) -> String {
+    if !raw.contains("op://") {
+        return raw;
+    }
+    let (resolved, warnings) = crate::engines::skills_secrets::resolve_op_string_with(
+        &raw,
+        crate::engines::skills_secrets::resolve_op_reference,
+    );
+    for warning in warnings {
+        eprintln!("[engine channels] 1Password secret resolution skipped ({warning})");
+    }
+    resolved
 }
 
 pub fn non_empty_str(value: Option<&Value>) -> Option<String> {
@@ -252,6 +326,11 @@ fn channel_env_maps(
 }
 
 pub fn channel_field(engine: &str, provider: &Value, field: &str) -> Option<String> {
+    for alias in field_aliases(field) {
+        if let Some(v) = non_empty_str(provider.get(*alias)) {
+            return Some(v);
+        }
+    }
     if let Some(v) = non_empty_str(provider.get(field)) {
         return Some(v);
     }
@@ -292,8 +371,21 @@ pub fn channel_env(engine: &str, provider: &Value) -> Result<HashMap<String, Str
             continue;
         }
         if let Some(v) = channel_field(engine, provider, field) {
+            let value = if field == "configDir" {
+                support::expand_user_path(&v).to_string_lossy().into_owned()
+            } else if field == "apiKey" {
+                resolve_maybe_op(v)
+            } else {
+                v
+            };
             seen.insert(var.to_string());
-            out.insert(var.to_string(), v);
+            out.insert(var.to_string(), value);
+        }
+    }
+    // Resolve any op:// references embedded in arbitrary env values.
+    for val in out.values_mut() {
+        if val.contains("op://") {
+            *val = resolve_maybe_op(std::mem::take(val));
         }
     }
     if engine == "codex" && !seen.contains("OPENAI_API_KEY") {

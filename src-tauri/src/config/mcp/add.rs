@@ -6,7 +6,9 @@ use crate::config::engine_runs::run_ok;
 
 const ADD_LIMIT: Duration = Duration::from_secs(60);
 
-const ENGINES: &[&str] = &["claude", "codex", "grok", "agy"];
+const ENGINES: &[&str] = &[
+    "claude", "codex", "grok", "agy", "opencode", "cursor", "kiro", "pi", "muse", "fx",
+];
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase", tag = "transport")]

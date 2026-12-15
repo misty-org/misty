@@ -9,6 +9,7 @@ use crate::engine::{AcpFlavor, EngineKind};
 pub enum RuntimeMode {
     Supervised,
     AcceptEdits,
+    Auto,
     FullAccess,
 }
 
@@ -24,14 +25,16 @@ pub enum InteractionMode {
 pub enum MistyMode {
     Supervised,
     AcceptEdits,
+    Auto,
     Plan,
     FullAccess,
 }
 
 impl MistyMode {
-    pub const ALL: [MistyMode; 4] = [
+    pub const ALL: [MistyMode; 5] = [
         MistyMode::Supervised,
         MistyMode::AcceptEdits,
+        MistyMode::Auto,
         MistyMode::Plan,
         MistyMode::FullAccess,
     ];
@@ -40,6 +43,7 @@ impl MistyMode {
         match self {
             Self::Supervised => "supervised",
             Self::AcceptEdits => "accept-edits",
+            Self::Auto => "auto",
             Self::Plan => "plan",
             Self::FullAccess => "full-access",
         }
@@ -49,6 +53,7 @@ impl MistyMode {
         match self {
             Self::Supervised => "Supervised",
             Self::AcceptEdits => "Accept edits",
+            Self::Auto => "Auto",
             Self::Plan => "Plan",
             Self::FullAccess => "Full access",
         }
@@ -62,6 +67,7 @@ impl MistyMode {
         match self {
             Self::Supervised | Self::Plan => RuntimeMode::Supervised,
             Self::AcceptEdits => RuntimeMode::AcceptEdits,
+            Self::Auto => RuntimeMode::Auto,
             Self::FullAccess => RuntimeMode::FullAccess,
         }
     }
@@ -78,6 +84,7 @@ impl MistyMode {
             (InteractionMode::Plan, _) => Self::Plan,
             (InteractionMode::Default, RuntimeMode::Supervised) => Self::Supervised,
             (InteractionMode::Default, RuntimeMode::AcceptEdits) => Self::AcceptEdits,
+            (InteractionMode::Default, RuntimeMode::Auto) => Self::Auto,
             (InteractionMode::Default, RuntimeMode::FullAccess) => Self::FullAccess,
         }
     }
@@ -120,15 +127,43 @@ pub fn support(
     acp_modes: &[String],
 ) -> ModeSupport {
     let accept_edits = match engine {
-        EngineKind::Claude | EngineKind::Codex | EngineKind::Acp(AcpFlavor::Agy) => true,
+        EngineKind::Claude
+        | EngineKind::Codex
+        | EngineKind::Acp(
+            AcpFlavor::Agy
+            | AcpFlavor::OpenCode
+            | AcpFlavor::Cursor
+            | AcpFlavor::Kiro
+            | AcpFlavor::Pi
+            | AcpFlavor::Muse
+            | AcpFlavor::Fx,
+        ) => true,
         EngineKind::Acp(AcpFlavor::Grok) => false,
         EngineKind::Acp(AcpFlavor::Generic) => acp_accept_edits_id(acp_modes).is_some(),
+    };
+    let auto_mode = match engine {
+        EngineKind::Claude
+        | EngineKind::Codex
+        | EngineKind::Acp(
+            AcpFlavor::Agy
+            | AcpFlavor::OpenCode
+            | AcpFlavor::Cursor
+            | AcpFlavor::Kiro
+            | AcpFlavor::Pi
+            | AcpFlavor::Muse
+            | AcpFlavor::Fx,
+        ) => true,
+        EngineKind::Acp(AcpFlavor::Grok) => false,
+        EngineKind::Acp(AcpFlavor::Generic) => acp_modes.iter().any(|id| id == "auto"),
     };
     let plan = caps.planning.emits_proposed_plan;
     let full_access = sandboxed && !matches!(engine, EngineKind::Acp(AcpFlavor::Generic));
     let mut offered = vec![MistyMode::Supervised];
     if accept_edits {
         offered.push(MistyMode::AcceptEdits);
+    }
+    if auto_mode {
+        offered.push(MistyMode::Auto);
     }
     if plan {
         offered.push(MistyMode::Plan);
@@ -197,6 +232,7 @@ pub fn native(
             let permission_mode = match mode {
                 MistyMode::Supervised => claude_supervised_value(claude_reported),
                 MistyMode::AcceptEdits => "acceptEdits",
+                MistyMode::Auto => "auto",
                 MistyMode::Plan => "plan",
                 MistyMode::FullAccess => "bypassPermissions",
             };
@@ -209,6 +245,7 @@ pub fn native(
             let (approval, sandbox) = match mode {
                 MistyMode::Supervised => ("untrusted", "read-only"),
                 MistyMode::AcceptEdits | MistyMode::Plan => ("untrusted", "workspace-write"),
+                MistyMode::Auto => ("on-request", "workspace-write"),
                 MistyMode::FullAccess => ("never", "workspace-write"),
             };
             NativeMode::Codex {
@@ -225,6 +262,7 @@ pub fn native(
             let id = match mode {
                 MistyMode::Supervised => "default",
                 MistyMode::AcceptEdits => "accept-edits",
+                MistyMode::Auto => "auto",
                 MistyMode::Plan => "plan",
                 MistyMode::FullAccess => "auto",
             };
@@ -233,9 +271,28 @@ pub fn native(
                 sandbox: mode == MistyMode::FullAccess,
             }
         }
+        EngineKind::Acp(
+            AcpFlavor::OpenCode
+            | AcpFlavor::Cursor
+            | AcpFlavor::Kiro
+            | AcpFlavor::Pi
+            | AcpFlavor::Muse
+            | AcpFlavor::Fx,
+        ) => NativeMode::Acp {
+            mode_id: match mode {
+                MistyMode::Supervised => Some(owned("default")),
+                MistyMode::AcceptEdits => {
+                    Some(acp_accept_edits_id(acp_modes).unwrap_or("accept-edits").to_owned())
+                }
+                MistyMode::Auto => Some(owned("auto")),
+                MistyMode::Plan => Some(owned("plan")),
+                MistyMode::FullAccess => Some(owned("full-access")),
+            },
+        },
         EngineKind::Acp(AcpFlavor::Generic) => NativeMode::Acp {
             mode_id: match mode {
                 MistyMode::AcceptEdits => acp_accept_edits_id(acp_modes).map(owned),
+                MistyMode::Auto => Some(owned("auto")),
                 MistyMode::Plan => Some(owned("plan")),
                 _ => None,
             },
@@ -246,7 +303,8 @@ pub fn native(
 fn legacy_permission(value: &str) -> Option<MistyMode> {
     match value {
         "ask" | "manual" => Some(MistyMode::Supervised),
-        "auto" => Some(MistyMode::AcceptEdits),
+        "auto" => Some(MistyMode::Auto),
+        "accept-edits" => Some(MistyMode::AcceptEdits),
         "plan" => Some(MistyMode::Plan),
         "bypass" => Some(MistyMode::FullAccess),
         _ => None,
@@ -266,9 +324,9 @@ fn legacy_engine_mode(engine: EngineKind, value: &str) -> Option<MistyMode> {
         (EngineKind::Acp(AcpFlavor::Grok), "always-approve") => Some(FullAccess),
         (EngineKind::Acp(AcpFlavor::Agy), "default") => Some(Supervised),
         (EngineKind::Acp(AcpFlavor::Agy), "accept-edits") => Some(AcceptEdits),
-        (EngineKind::Acp(AcpFlavor::Agy), "auto") => Some(FullAccess),
-        (EngineKind::Acp(AcpFlavor::Generic), "default") => Some(Supervised),
-        (EngineKind::Acp(AcpFlavor::Generic), "accept-edits" | "acceptEdits") => Some(AcceptEdits),
+        (EngineKind::Acp(AcpFlavor::Agy), "auto") => Some(Auto),
+        (EngineKind::Acp(_), "default") => Some(Supervised),
+        (EngineKind::Acp(_), "accept-edits" | "acceptEdits") => Some(AcceptEdits),
         _ => None,
     }
 }

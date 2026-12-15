@@ -48,17 +48,6 @@ fn record_chat(db: &Store, conversation: &str, agent: &str, updated: i64) {
         .unwrap();
 }
 
-fn record_agent(db: &Store, agent: &str, project: &str) {
-    db.connect()
-        .unwrap()
-        .execute(
-            "INSERT INTO agent_chats (account, kind, id, document, updated_at)
-             VALUES ('ana', 'agent', ?1, json_object('id', ?1, 'project_id', ?2), 0)",
-            params![agent, project],
-        )
-        .unwrap();
-}
-
 #[test]
 fn a_run_with_no_chat_gets_a_folder_of_its_own_that_ends_with_it() {
     let (_dir, root, db) = data_store();
@@ -101,19 +90,6 @@ fn an_agents_run_with_no_chat_uses_its_last_chat_folder_with_the_asker() {
         for_run(&db, "ana", "", "milo", "run_b").unwrap(),
         root.join("runs/run_b")
     );
-}
-
-#[test]
-fn a_chats_project_is_its_agents_project() {
-    let (_dir, _root, db) = data_store();
-    record_chat(&db, "chat1", "juno", 1);
-    record_chat(&db, "chat2", "milo", 1);
-    record_agent(&db, "juno", "prj_1");
-    record_agent(&db, "milo", "");
-    assert_eq!(project_of(&db, "ana", "chat1").as_deref(), Some("prj_1"));
-    assert_eq!(project_of(&db, "ana", "chat2"), None);
-    assert_eq!(project_of(&db, "ana", "nobody"), None);
-    assert_eq!(project_of(&db, "lee", "chat1"), None);
 }
 
 #[test]

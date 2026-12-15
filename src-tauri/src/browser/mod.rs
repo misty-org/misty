@@ -192,6 +192,8 @@ pub mod page_text;
 pub mod pages;
 #[cfg(desktop)]
 pub mod profiles;
+#[cfg(desktop)]
+pub mod recording;
 pub mod site_data;
 pub mod site_icons;
 #[cfg(test)]

@@ -7,6 +7,7 @@ use super::Engine;
 pub enum ModeKind {
     Asks,
     Edits,
+    Auto,
     Plans,
     NoAsking,
 }
@@ -15,7 +16,8 @@ impl ModeKind {
     pub(crate) fn of_legacy(value: &str) -> Option<Self> {
         match value {
             "ask" | "manual" | "supervised" => Some(Self::Asks),
-            "auto" | "accept-edits" => Some(Self::Edits),
+            "accept-edits" => Some(Self::Edits),
+            "auto" => Some(Self::Auto),
             "plan" => Some(Self::Plans),
             "bypass" | "full-access" => Some(Self::NoAsking),
             _ => None,
@@ -57,19 +59,15 @@ fn misty_mode(kind: ModeKind) -> engine::modes::MistyMode {
     match kind {
         ModeKind::Asks => MistyMode::Supervised,
         ModeKind::Edits => MistyMode::AcceptEdits,
+        ModeKind::Auto => MistyMode::Auto,
         ModeKind::Plans => MistyMode::Plan,
         ModeKind::NoAsking => MistyMode::FullAccess,
     }
 }
 
 pub(crate) fn enforced(engine_id: &str, modes: &[EngineMode], sandboxed: bool) -> Vec<EngineMode> {
-    use engine::{AcpFlavor, EngineKind};
-    let kind = match engine_id {
-        "claude" => EngineKind::Claude,
-        "codex" => EngineKind::Codex,
-        "grok" => EngineKind::Acp(AcpFlavor::Grok),
-        "agy" => EngineKind::Acp(AcpFlavor::Agy),
-        _ => return modes.to_vec(),
+    let Some(kind) = engine::EngineKind::from_id(engine_id) else {
+        return modes.to_vec();
     };
     let caps = engine::capabilities::Capabilities::for_engine(kind);
     let support = engine::modes::support(kind, &caps, sandboxed, &[]);
@@ -252,7 +250,8 @@ pub(crate) fn chosen<'a>(
 
 pub(crate) fn closest(modes: &[EngineMode], kind: ModeKind) -> Option<&EngineMode> {
     let order: &[ModeKind] = match kind {
-        ModeKind::NoAsking => &[ModeKind::NoAsking, ModeKind::Edits, ModeKind::Asks],
+        ModeKind::NoAsking => &[ModeKind::NoAsking, ModeKind::Auto, ModeKind::Edits, ModeKind::Asks],
+        ModeKind::Auto => &[ModeKind::Auto, ModeKind::Edits, ModeKind::Asks],
         ModeKind::Edits => &[ModeKind::Edits, ModeKind::Asks],
         ModeKind::Plans => &[ModeKind::Plans, ModeKind::Asks],
         ModeKind::Asks => &[ModeKind::Asks],

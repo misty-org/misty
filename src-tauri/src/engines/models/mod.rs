@@ -154,8 +154,98 @@ pub async fn list_engine_models(engine: String) -> Result<EngineCatalog, String>
         "grok" => Ok(grok_catalog()),
         "claude" => Ok(claude_catalog()),
         "agy" => Ok(agy_catalog().await),
+        "opencode" | "cursor" | "kiro" | "pi" | "muse" | "fx" => Ok(acp_engine_catalog(&engine).await),
         _ => Ok(EngineCatalog::authoritative(Vec::new())),
     }
+}
+
+fn default_models_for(engine: &str) -> Vec<EngineModel> {
+    let entry = |id: &str, name: &str, provider: &str| EngineModel {
+        id: id.to_owned(),
+        name: Some(name.to_owned()),
+        description: None,
+        provider: provider.to_owned(),
+        context_window: None,
+    };
+    match engine {
+        "opencode" => vec![
+            entry("default", "Default", "opencode"),
+            entry("anthropic/claude-sonnet-4-5", "Claude Sonnet 4.5", "anthropic"),
+            entry("openai/gpt-5", "GPT-5", "openai"),
+            entry("google/gemini-2.5-pro", "Gemini 2.5 Pro", "google"),
+        ],
+        "cursor" => vec![
+            entry("default", "Auto", "cursor"),
+            entry("claude-4-sonnet", "Claude 4 Sonnet", "anthropic"),
+            entry("claude-4-opus", "Claude 4 Opus", "anthropic"),
+            entry("gpt-5", "GPT-5", "openai"),
+        ],
+        "kiro" => vec![
+            entry("default", "Auto", "kiro"),
+            entry("claude-sonnet-4", "Claude Sonnet 4", "anthropic"),
+            entry("claude-3.7-sonnet", "Claude 3.7 Sonnet", "anthropic"),
+        ],
+        "pi" => vec![
+            entry("default", "Default", "pi"),
+            entry("claude-sonnet-4", "Claude Sonnet 4", "anthropic"),
+            entry("gpt-5", "GPT-5", "openai"),
+            entry("gemini-2.5-pro", "Gemini 2.5 Pro", "google"),
+        ],
+        "muse" => vec![
+            entry("default", "Default", "muse"),
+            entry("claude-sonnet-4", "Claude Sonnet 4", "anthropic"),
+        ],
+        "fx" => vec![entry("default", "Default", "fx")],
+        _ => Vec::new(),
+    }
+}
+
+fn parse_line_models(engine: &str, output: &str) -> Vec<EngineModel> {
+    let mut models = Vec::new();
+    for line in output.lines() {
+        let trimmed = line.trim();
+        if trimmed.is_empty() || trimmed.starts_with('#') || trimmed.starts_with('-') {
+            continue;
+        }
+        let (id, name) = if let Some((left, right)) = trimmed.split_once('\t') {
+            (left.trim(), Some(right.trim().to_owned()))
+        } else {
+            let first = trimmed.split_whitespace().next().unwrap_or("");
+            (first, None)
+        };
+        if id.is_empty() || id.len() > 160 || !super::plain_choice(id) {
+            continue;
+        }
+        if !models.iter().any(|m: &EngineModel| m.id == id) {
+            models.push(EngineModel {
+                id: id.to_owned(),
+                name: name.filter(|n| !n.is_empty() && n != id),
+                description: None,
+                provider: engine.to_owned(),
+                context_window: None,
+            });
+        }
+    }
+    models
+}
+
+async fn acp_engine_catalog(engine: &str) -> EngineCatalog {
+    let settings = crate::engines::support::settings::read_settings().unwrap_or_default();
+    let bin = super::engine_bin(&settings, engine);
+    let probe_args: &[&str] = match engine {
+        "opencode" | "cursor" | "kiro" => &["models"],
+        "pi" => &["--list-models"],
+        _ => &[],
+    };
+    if !probe_args.is_empty() {
+        if let Ok(output) = run_probe(&bin, probe_args, "models").await {
+            let parsed = parse_line_models(engine, &output);
+            if !parsed.is_empty() {
+                return EngineCatalog::authoritative(parsed);
+            }
+        }
+    }
+    EngineCatalog::authoritative(default_models_for(engine))
 }
 
 async fn agy_catalog() -> EngineCatalog {

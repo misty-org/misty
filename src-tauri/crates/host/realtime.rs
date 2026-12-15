@@ -14,6 +14,8 @@ const SERVICE: &str = "com.mistysys.desktop";
 const FIRST_RETRY: Duration = Duration::from_millis(500);
 const LAST_RETRY: Duration = Duration::from_secs(120);
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(20);
+const PING_EVERY: Duration = Duration::from_secs(20);
+const PONG_WAIT: Duration = Duration::from_secs(45);
 const MOST_TEXT: usize = 24 * 1024;
 const MOST_NONCE: usize = 64;
 const APP_VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -67,6 +69,7 @@ struct Saved {
 
 #[derive(Clone)]
 struct Lease {
+    headless: bool,
     thread: ThreadRef,
     run_id: String,
     owner: Option<u64>,
@@ -84,6 +87,7 @@ pub(crate) type Emit = Arc<dyn Fn(HostEvent) + Send + Sync>;
 pub(crate) type StopRun = Arc<dyn Fn(&str) + Send + Sync>;
 pub(crate) type Apps = Arc<dyn Fn() -> usize + Send + Sync>;
 pub(crate) type HostControlHook = Arc<dyn Fn(&serde_json::Value) + Send + Sync>;
+pub(crate) type SpaceEventHook = Arc<dyn Fn(&serde_json::Value) + Send + Sync>;
 pub(crate) type ConnectedHook = Arc<dyn Fn(Option<String>) + Send + Sync>;
 
 pub(crate) struct Realtime {
@@ -101,6 +105,7 @@ pub(crate) struct Realtime {
     runtime: Mutex<Option<tokio::runtime::Handle>>,
     stop_run: std::sync::OnceLock<StopRun>,
     host_control: std::sync::OnceLock<HostControlHook>,
+    space_event: std::sync::OnceLock<SpaceEventHook>,
     connected: std::sync::OnceLock<ConnectedHook>,
     refreshing: tokio::sync::Mutex<()>,
 }
@@ -125,6 +130,16 @@ fn endpoint(base: &url::Url, path: &str) -> url::Url {
     endpoint.set_path(&format!("{}{path}", base.path().trim_end_matches('/')));
     endpoint.set_query(None);
     endpoint
+}
+
+fn endpoint_with_query(base: &url::Url, path_and_query: &str) -> url::Url {
+    let (path, query) = match path_and_query.split_once('?') {
+        Some((p, q)) => (p, Some(q)),
+        None => (path_and_query, None),
+    };
+    let mut url = endpoint(base, path);
+    url.set_query(query);
+    url
 }
 
 fn segment(value: &str) -> String {
@@ -186,6 +201,7 @@ impl Realtime {
             runtime: Mutex::new(None),
             stop_run: std::sync::OnceLock::new(),
             host_control: std::sync::OnceLock::new(),
+            space_event: std::sync::OnceLock::new(),
             connected: std::sync::OnceLock::new(),
             refreshing: tokio::sync::Mutex::new(()),
         })
@@ -203,6 +219,10 @@ impl Realtime {
 
     pub(crate) fn on_host_control(&self, hook: HostControlHook) {
         let _ = self.host_control.set(hook);
+    }
+
+    pub(crate) fn on_space_event(&self, hook: SpaceEventHook) {
+        let _ = self.space_event.set(hook);
     }
 
     pub(crate) fn on_connected(&self, hook: ConnectedHook) {
@@ -231,21 +251,54 @@ impl Realtime {
             }
             return;
         }
-        if kind != Some("agent_stop") && kind != Some("agent_answer") {
+        if kind == Some("event") {
+            if frame["event"]["type"].as_str() == Some("agent_thread.queue_next")
+                && ((self.apps)() == 0 || frame["event"]["payload"]["host_only"] == true)
+            {
+                if let Some(hook) = self.space_event.get() {
+                    hook(&frame);
+                }
+            }
             return;
         }
-        if (self.apps)() > 0 {
+        if !matches!(
+            kind,
+            Some("agent_stop") | Some("agent_answer") | Some("agent_steer")
+        ) {
+            return;
+        }
+        let thread = frame["thread_id"].as_str().unwrap_or("");
+        // Never dispatch an observer's controls, even if the thread also has a
+        // local Desktop window or has just changed runners.
+        if !self
+            .status()
+            .account
+            .is_some_and(|id| !id.is_empty() && frame["by_user_id"] == id)
+            || frame["message_id"].as_str().is_none_or(str::is_empty)
+        {
+            return;
+        }
+        let headless = lock(&self.leases)
+            .get(thread)
+            .is_some_and(|lease| lease.headless);
+        if !headless && (self.apps)() > 0 {
             (self.emit)(HostEvent::RealtimeMessage {
                 text: text.to_owned(),
             });
             return;
         }
+        if headless {
+            if let Some(hook) = self.space_event.get() {
+                hook(&frame);
+            }
+            return;
+        }
         if kind != Some("agent_stop") {
             return;
         }
-        let thread = frame["thread_id"].as_str().unwrap_or("");
         let run = lock(&self.leases)
             .get(thread)
+            .filter(|lease| !lease.headless)
             .map(|lease| lease.run_id.clone());
         if let (Some(run), Some(stop)) = (run, self.stop_run.get()) {
             stop(&run);
@@ -256,9 +309,26 @@ impl Realtime {
         self.connection.borrow().clone()
     }
 
-    #[cfg(test)]
     pub(crate) fn watch_connection(&self) -> watch::Receiver<Option<String>> {
         self.connection.subscribe()
+    }
+
+    // A server session marker must never select an arbitrary local provider ID.
+    // Scope-bound IDs stay in the host account's vault, outside the synced folder.
+    pub(crate) fn native_session(&self, key: &str) -> Option<String> {
+        self.vault
+            .load(SERVICE, &format!("thread-session/{}/{key}", self.session))
+            .ok()?
+    }
+
+    pub(crate) fn remember_native_session(&self, key: &str, value: &str) -> bool {
+        self.vault
+            .store(
+                SERVICE,
+                &format!("thread-session/{}/{key}", self.session),
+                value,
+            )
+            .is_ok()
     }
 
     pub(crate) fn status(&self) -> HostSessionState {
@@ -408,12 +478,24 @@ impl Realtime {
         thread: ThreadRef,
         run_id: String,
     ) -> Result<(), HostError> {
+        let mut leases = lock(&self.leases);
         if self.connection_id().is_none() {
             return Err(HostError::Gone);
         }
-        lock(&self.leases).insert(
+        if let Some(current) = leases.get(&thread.thread) {
+            // A duplicate registration from the same caller is harmless. Never
+            // replace the writer if a desktop reconnects during a queued claim.
+            if current.thread == thread && current.owner == owner && current.run_id == run_id {
+                return Ok(());
+            }
+            return Err(HostError::Denied(
+                "This thread already has a running turn.".into(),
+            ));
+        }
+        leases.insert(
             thread.thread.clone(),
             Lease {
+                headless: owner.is_some_and(|id| id >= crate::space_runner::VIRTUAL_CLIENT_BASE),
                 thread,
                 run_id,
                 owner,
@@ -422,8 +504,31 @@ impl Realtime {
         Ok(())
     }
 
-    pub(crate) fn release(&self, thread: &ThreadRef) {
-        lock(&self.leases).remove(&thread.thread);
+    pub(crate) fn release_desktop(&self, client: u64, thread: &ThreadRef) -> Result<(), HostError> {
+        let mut leases = lock(&self.leases);
+        if leases.get(&thread.thread).is_some_and(|lease| {
+            lease.headless
+                || lease.thread != *thread
+                || lease.owner.is_some_and(|owner| owner != client)
+        }) {
+            return Err(HostError::Denied(
+                "This turn belongs to another runner.".into(),
+            ));
+        }
+        leases.remove(&thread.thread);
+        Ok(())
+    }
+
+    pub(crate) fn desktop_departed(self: &Arc<Self>) {
+        self.let_go(&|_, owner| {
+            owner.is_some_and(|id| id >= crate::space_runner::VIRTUAL_CLIENT_BASE)
+        });
+    }
+
+    pub(crate) fn runs_headless(&self, meta: &crate::journal::Meta) -> bool {
+        lock(&self.leases)
+            .values()
+            .any(|lease| lease.headless && meta.runs(&lease.run_id))
     }
 
     pub(crate) fn lease_count(&self) -> u32 {
@@ -476,7 +581,21 @@ impl Realtime {
         }
     }
 
+    pub(crate) fn headless_thread(&self, thread: &str) -> bool {
+        lock(&self.leases)
+            .get(thread)
+            .is_some_and(|lease| lease.headless)
+    }
+
+    pub(crate) fn send_from_app(&self, text: String) -> Result<(), HostError> {
+        self.send_frame(text, false)
+    }
+
     pub(crate) fn send(&self, text: String) -> Result<(), HostError> {
+        self.send_frame(text, true)
+    }
+
+    fn send_frame(&self, text: String, internal: bool) -> Result<(), HostError> {
         if text.len() > MOST_TEXT {
             return Err(HostError::Denied("that message is too long".into()));
         }
@@ -484,7 +603,10 @@ impl Realtime {
             serde_json::from_str(&text).map_err(|_| HostError::Denied("that isn't JSON".into()))?;
         let thread = frame["thread_id"].as_str().unwrap_or("");
         match frame["type"].as_str() {
-            Some("agent_turn_event") if lock(&self.leases).contains_key(thread) => {}
+            Some("agent_turn_event" | "agent_answer_ack")
+                if lock(&self.leases)
+                    .get(thread)
+                    .is_some_and(|lease| internal || !lease.headless) => {}
             Some("agent_turn_event") => {
                 return Err(HostError::Denied(
                     "the host holds no run of that thread".into(),
@@ -507,13 +629,33 @@ impl Realtime {
             let mut leases = lock(&self.leases);
             let ended: Vec<Lease> = leases
                 .values()
-                .filter(|lease| meta.runs(&lease.run_id) && (unowned || lease.owner.is_none()))
+                .filter(|lease| {
+                    !lease.headless
+                        && meta.runs(&lease.run_id)
+                        && (unowned || lease.owner.is_none())
+                })
                 .cloned()
                 .collect();
             leases.retain(|_, lease| !ended.iter().any(|it| it.thread == lease.thread));
             ended
         };
         self.release_all(ended);
+    }
+
+    pub(crate) fn forget_run(&self, thread: &ThreadRef, run_id: &str) {
+        let mut leases = lock(&self.leases);
+        if leases
+            .get(&thread.thread)
+            .is_some_and(|lease| lease.run_id == run_id)
+        {
+            leases.remove(&thread.thread);
+        }
+    }
+
+    pub(crate) async fn release_lease(&self, thread: &ThreadRef, connection: &str) {
+        if let Err(error) = self.release_on_server(thread, connection).await {
+            tracing::warn!(?error, "couldn't release a thread's run");
+        }
     }
 
     async fn release_on_server(&self, thread: &ThreadRef, connection: &str) -> Result<(), Failure> {
@@ -562,22 +704,44 @@ impl Realtime {
                 ),
             ),
         };
+        // A late failure from the previous connection must never be posted
+        // over a replacement lease or remove its writer on a stale reply.
+        if body["connection_id"].as_str() != self.connection_id().as_deref()
+            || body["connection_id"].is_null()
+        {
+            return Err(Failure::Server(
+                "The host is no longer connected to this run.".into(),
+            ));
+        }
+        let held_run = {
+            let leases = lock(&self.leases);
+            match leases.get(&thread.thread) {
+                Some(lease)
+                    if lease.thread != *thread || body["body"]["invocationId"] != lease.run_id =>
+                {
+                    return Err(Failure::Server(
+                        "The host is running a different turn.".into(),
+                    ));
+                }
+                Some(lease) => Some(lease.run_id.clone()),
+                None => None,
+            }
+        };
         let reply = self.call_method(method, &path, body).await?;
         if reply.get("lease").and_then(|v| v.as_bool()) == Some(false) {
-            lock(&self.leases).remove(&thread.thread);
+            if let Some(run_id) = held_run {
+                self.forget_run(thread, &run_id);
+            }
         }
         Ok(reply)
     }
 
-    #[allow(dead_code)]
     pub(crate) async fn take_queue_entry(
         &self,
         thread: &ThreadRef,
         entry_id: &str,
+        connection: &str,
     ) -> Result<serde_json::Value, Failure> {
-        let connection = self
-            .connection_id()
-            .ok_or_else(|| Failure::Server("host is not connected".into()))?;
         let path = format!(
             "/spaces/{}/conversations/{}/agent-threads/{}/queue/{}/claim",
             segment(&thread.space),
@@ -585,8 +749,11 @@ impl Realtime {
             segment(&thread.thread),
             segment(entry_id),
         );
-        self.call(&path, serde_json::json!({ "connection_id": connection }))
-            .await
+        self.call(
+            &path,
+            serde_json::json!({ "connection_id": connection, "environment_schema": 1 }),
+        )
+        .await
     }
 
     fn saved(&self) -> Option<Saved> {
@@ -658,8 +825,10 @@ impl Realtime {
                 .header("x-misty-token-transport", "bearer")
                 .header("X-Misty-CSRF", "1")
                 .header("X-Misty-App-Version", APP_VERSION)
-                .header(session::HEADER, proof)
-                .json(body);
+                .header(session::HEADER, proof);
+            if method != reqwest::Method::GET {
+                request = request.json(body);
+            }
             if let Some(credential) = credential {
                 request = request.header(
                     reqwest::header::AUTHORIZATION,
@@ -728,13 +897,217 @@ impl Realtime {
         }
         match serde_json::to_string(&saved) {
             Ok(raw) => {
-                if let Err(error) = self.vault.store(SERVICE, &session_entry(&self.session), &raw) {
+                if let Err(error) = self
+                    .vault
+                    .store(SERVICE, &session_entry(&self.session), &raw)
+                {
                     tracing::warn!(%error, "couldn't keep the host's new session in the keychain");
                 }
             }
             Err(error) => tracing::warn!(%error, "couldn't write the host's session"),
         }
         Ok(access)
+    }
+
+    pub(crate) async fn get(&self, path: &str) -> Result<serde_json::Value, Failure> {
+        self.call_method(reqwest::Method::GET, path, serde_json::Value::Null)
+            .await
+    }
+
+    pub(crate) async fn get_optional(
+        &self,
+        path: &str,
+    ) -> Result<Option<serde_json::Value>, Failure> {
+        let saved = self.saved().ok_or(Failure::SignedOut)?;
+        let base = base_of(&saved.api_base).map_err(|_| Failure::SignedOut)?;
+        let url = endpoint_with_query(&base, path);
+        let mut refreshed = false;
+        let mut stale: Option<String> = None;
+        loop {
+            let held = lock(&self.state).access.clone();
+            let access = match held {
+                Some(access) if stale.is_none() => access,
+                _ => {
+                    refreshed = true;
+                    self.fresh_access(stale.as_deref()).await?
+                }
+            };
+            let response = self
+                .send_json(
+                    reqwest::Method::GET,
+                    &url,
+                    Some(&access),
+                    Some(&access),
+                    &serde_json::Value::Null,
+                )
+                .await?;
+            let status = response.status().as_u16();
+            if status == 401 && !refreshed {
+                stale = Some(access);
+                continue;
+            }
+            if status == 401 {
+                self.signed_out();
+                return Err(Failure::SignedOut);
+            }
+            if status == 404 {
+                return Ok(None);
+            }
+            if !(200..300).contains(&status) {
+                return Err(Failure::Server(format!("{path} answered {status}")));
+            }
+            let bytes = response
+                .bytes()
+                .await
+                .map_err(|error| Failure::Server(error.to_string()))?;
+            return Ok(Some(
+                serde_json::from_slice(&bytes).unwrap_or(serde_json::Value::Null),
+            ));
+        }
+    }
+
+    pub(crate) async fn post_json(
+        &self,
+        path: &str,
+        body: serde_json::Value,
+    ) -> Result<serde_json::Value, Failure> {
+        self.call_method(reqwest::Method::POST, path, body).await
+    }
+
+    pub(crate) async fn put_json(
+        &self,
+        path: &str,
+        body: serde_json::Value,
+    ) -> Result<serde_json::Value, Failure> {
+        self.call_method(reqwest::Method::PUT, path, body).await
+    }
+
+    pub(crate) async fn get_bytes(&self, path: &str, max_bytes: usize) -> Result<Vec<u8>, Failure> {
+        let saved = self.saved().ok_or(Failure::SignedOut)?;
+        let base = base_of(&saved.api_base).map_err(|_| Failure::SignedOut)?;
+        let url = endpoint_with_query(&base, path);
+        let mut refreshed = false;
+        let mut stale: Option<String> = None;
+        loop {
+            let held = lock(&self.state).access.clone();
+            let access = match held {
+                Some(access) if stale.is_none() => access,
+                _ => {
+                    refreshed = true;
+                    self.fresh_access(stale.as_deref()).await?
+                }
+            };
+            let response = self
+                .send_json(
+                    reqwest::Method::GET,
+                    &url,
+                    Some(&access),
+                    Some(&access),
+                    &serde_json::Value::Null,
+                )
+                .await?;
+            let status = response.status().as_u16();
+            if status == 401 && !refreshed {
+                stale = Some(access);
+                continue;
+            }
+            if status == 401 {
+                self.signed_out();
+                return Err(Failure::SignedOut);
+            }
+            if !(200..300).contains(&status) {
+                return Err(Failure::Server(format!("{path} answered {status}")));
+            }
+            let bytes = response
+                .bytes()
+                .await
+                .map_err(|error| Failure::Server(error.to_string()))?;
+            if bytes.len() > max_bytes {
+                return Err(Failure::Server(format!(
+                    "{path} exceeded max chunk size ({} > {max_bytes})",
+                    bytes.len()
+                )));
+            }
+            return Ok(bytes.to_vec());
+        }
+    }
+
+    pub(crate) async fn put_bytes(
+        &self,
+        path_and_query: &str,
+        bytes: Vec<u8>,
+    ) -> Result<(), Failure> {
+        let saved = self.saved().ok_or(Failure::SignedOut)?;
+        let base = base_of(&saved.api_base).map_err(|_| Failure::SignedOut)?;
+        let url = endpoint_with_query(&base, path_and_query);
+        let mut refreshed = false;
+        let mut stale: Option<String> = None;
+        loop {
+            let held = lock(&self.state).access.clone();
+            let access = match held {
+                Some(access) if stale.is_none() => access,
+                _ => {
+                    refreshed = true;
+                    self.fresh_access(stale.as_deref()).await?
+                }
+            };
+            let response = self
+                .send_raw_bytes(reqwest::Method::PUT, &url, &access, bytes.clone())
+                .await?;
+            let status = response.status().as_u16();
+            if status == 401 && !refreshed {
+                stale = Some(access);
+                continue;
+            }
+            if status == 401 {
+                self.signed_out();
+                return Err(Failure::SignedOut);
+            }
+            if !(200..300).contains(&status) {
+                return Err(Failure::Server(format!(
+                    "{path_and_query} answered {status}"
+                )));
+            }
+            return Ok(());
+        }
+    }
+
+    async fn send_raw_bytes(
+        &self,
+        method: reqwest::Method,
+        url: &url::Url,
+        access: &str,
+        bytes: Vec<u8>,
+    ) -> Result<reqwest::Response, Failure> {
+        for _ in 0..2 {
+            let nonce = lock(&self.state).nonce.clone();
+            let proof = self
+                .sign(method.as_str(), url, Some(access), nonce.as_deref())
+                .map_err(Failure::Server)?;
+            let response = self
+                .http
+                .request(method.clone(), url.clone())
+                .header("x-misty-token-transport", "bearer")
+                .header("X-Misty-CSRF", "1")
+                .header("X-Misty-App-Version", APP_VERSION)
+                .header(session::HEADER, proof)
+                .header(
+                    reqwest::header::AUTHORIZATION,
+                    format!("{} {access}", session::SCHEME),
+                )
+                .header(reqwest::header::CONTENT_TYPE, "application/octet-stream")
+                .body(bytes.clone())
+                .send()
+                .await
+                .map_err(|error| Failure::Server(format!("couldn't reach the server: {error}")))?;
+            if self.heard(&response) {
+                continue;
+            }
+            return Ok(response);
+        }
+        Err(Failure::Server(
+            "the server kept asking for a fresh proof".into(),
+        ))
     }
 
     async fn call(
@@ -820,11 +1193,20 @@ impl Realtime {
         lock(&self.outgoing).take();
         let lost: Vec<Lease> = lock(&self.leases).drain().map(|(_, lease)| lease).collect();
         if had {
+            tracing::info!(
+                event = "host.realtime.down",
+                "the host disconnected from the Space server"
+            );
             (self.emit)(HostEvent::RealtimeChanged {
                 connection_id: None,
             });
         }
         for lease in lost {
+            if lease.headless {
+                if let Some(stop) = self.stop_run.get() {
+                    stop(&lease.run_id);
+                }
+            }
             (self.emit)(HostEvent::LeaseLost {
                 thread: lease.thread,
             });
@@ -911,16 +1293,53 @@ impl Realtime {
         );
         let hang_up = self.hang_up.notified();
         tokio::pin!(hang_up);
+        let mut ping_every = tokio::time::interval(PING_EVERY);
+        ping_every.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+        ping_every.tick().await;
+        let mut last_heard = tokio::time::Instant::now();
         loop {
             tokio::select! {
                 received = socket.next() => match received {
                     Some(Ok(Message::Close(_))) | None | Some(Err(_)) => return Ok(true),
-                    Some(Ok(Message::Text(text))) => self.heard_from_server(&text),
-                    Some(Ok(_)) => {}
+                    Some(Ok(Message::Text(text))) => {
+                        last_heard = tokio::time::Instant::now();
+                        self.heard_from_server(&text);
+                    }
+                    Some(Ok(Message::Ping(payload))) => {
+                        last_heard = tokio::time::Instant::now();
+                        if tokio::time::timeout(REQUEST_TIMEOUT, socket.send(Message::Pong(payload)))
+                            .await
+                            .map_or(true, |res| res.is_err())
+                        {
+                            return Ok(true);
+                        }
+                    }
+                    Some(Ok(_)) => {
+                        last_heard = tokio::time::Instant::now();
+                    }
                 },
+                _ = ping_every.tick() => {
+                    if last_heard.elapsed() >= PONG_WAIT {
+                        tracing::warn!(
+                            event = "host.realtime.timeout",
+                            "the Space server stopped answering pings; reconnecting"
+                        );
+                        let _ = socket.close(None).await;
+                        return Ok(true);
+                    }
+                    if tokio::time::timeout(REQUEST_TIMEOUT, socket.send(Message::Ping(Vec::new().into())))
+                        .await
+                        .map_or(true, |res| res.is_err())
+                    {
+                        return Ok(true);
+                    }
+                }
                 text = outgoing.recv() => match text {
                     Some(text) => {
-                        if socket.send(Message::Text(text.into())).await.is_err() {
+                        if tokio::time::timeout(REQUEST_TIMEOUT, socket.send(Message::Text(text.into())))
+                            .await
+                            .map_or(true, |res| res.is_err())
+                        {
                             return Ok(true);
                         }
                     }

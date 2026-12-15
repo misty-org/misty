@@ -31,6 +31,10 @@ const EXIT_WAIT: Duration = Duration::from_secs(2);
 pub struct Remote {
     pub name: String,
     pub target: String,
+    #[serde(default)]
+    pub forward_agent: bool,
+    #[serde(default)]
+    pub session: Option<String>,
 }
 
 pub fn validate_target(target: &str) -> Result<(), String> {
@@ -88,9 +92,17 @@ impl Remotes {
     pub fn add(&self, remote: Remote) -> io::Result<Vec<Remote>> {
         validate_remote_name(&remote.name).map_err(io::Error::other)?;
         validate_target(&remote.target).map_err(io::Error::other)?;
+        if let Some(session) = remote.session.as_deref().filter(|s| !s.is_empty()) {
+            validate_name(session).map_err(io::Error::other)?;
+        }
         let remote = Remote {
             name: remote.name.trim().to_owned(),
             target: remote.target,
+            forward_agent: remote.forward_agent,
+            session: remote.session.and_then(|s| {
+                let t = s.trim().to_owned();
+                (!t.is_empty()).then_some(t)
+            }),
         };
         let mut remotes = self.list()?;
         remotes.retain(|kept| kept.name != remote.name);
@@ -155,7 +167,89 @@ pub fn bridge_command(channel: &str, session: &str) -> Result<String, String> {
     ))
 }
 
+pub fn bootstrap_command(channel: &str, session: &str) -> Result<String, String> {
+    validate_name(channel)?;
+    validate_name(session)?;
+    Ok(format!(
+        "mkdir -p \"${{MISTY_DATA_ROOT:-$HOME}}/.misty/shared/host/{channel}/{session}/remote\" && \
+if command -v misty-agents >/dev/null 2>&1; then \
+ln -sf \"$(command -v misty-agents)\" \"${{MISTY_DATA_ROOT:-$HOME}}/.misty/shared/host/{channel}/{session}/remote/misty-agents\"; \
+fi && \
+\"${{MISTY_DATA_ROOT:-$HOME}}/.misty/shared/host/{channel}/{session}/remote/misty-agents\" host --session {session} --channel {channel} &"
+    ))
+}
+
+#[allow(
+    clippy::disallowed_methods,
+    clippy::disallowed_types,
+    reason = "lists named host sessions inside Misty's own host folder"
+)]
+pub fn list_local_sessions(channel: &str) -> Vec<String> {
+    if validate_name(channel).is_err() {
+        return Vec::new();
+    }
+    let Some(root) = crate::paths::misty_root() else {
+        return Vec::new();
+    };
+    let dir = crate::paths::host_root(&root, channel);
+    let Ok(entries) = std::fs::read_dir(&dir) else {
+        return Vec::new();
+    };
+    let mut names: Vec<String> = entries
+        .flatten()
+        .filter(|entry| entry.path().is_dir())
+        .filter_map(|entry| entry.file_name().into_string().ok())
+        .filter(|name| validate_name(name).is_ok())
+        .collect();
+    names.sort();
+    names
+}
+
+pub fn ssh_command(target: &str, bridge: Option<(&str, &str)>) -> Result<String, String> {
+    ssh_command_with_options(target, bridge, false)
+}
+
+pub fn ssh_command_with_options(
+    target: &str,
+    bridge: Option<(&str, &str)>,
+    forward_agent: bool,
+) -> Result<String, String> {
+    validate_target(target)?;
+    let mut parts = vec![
+        "ssh".to_owned(),
+        "-o".to_owned(),
+        "ServerAliveInterval=15".to_owned(),
+        "-o".to_owned(),
+        "ServerAliveCountMax=4".to_owned(),
+    ];
+    if forward_agent {
+        parts.push("-A".to_owned());
+        parts.push("-o".to_owned());
+        parts.push("ForwardAgent=yes".to_owned());
+    }
+    if let Some((channel, session)) = bridge {
+        let cmd = bridge_command(channel, session)?;
+        parts.push("-t".to_owned());
+        parts.push("--".to_owned());
+        parts.push(target.to_owned());
+        parts.push(format!("'{}'", cmd.replace('\'', "'\\''")));
+    } else {
+        parts.push("--".to_owned());
+        parts.push(target.to_owned());
+    }
+    Ok(parts.join(" "))
+}
+
 pub fn ssh_args(target: &str, control: Option<&Path>, command: &str) -> Vec<String> {
+    ssh_args_with_options(target, control, command, false)
+}
+
+pub fn ssh_args_with_options(
+    target: &str,
+    control: Option<&Path>,
+    command: &str,
+    forward_agent: bool,
+) -> Vec<String> {
     let mut args: Vec<String> = [
         "-T",
         "-C",
@@ -177,6 +271,13 @@ pub fn ssh_args(target: &str, control: Option<&Path>, command: &str) -> Vec<Stri
     .into_iter()
     .map(str::to_owned)
     .collect();
+    if forward_agent {
+        args.extend([
+            "-A".to_owned(),
+            "-o".to_owned(),
+            "ForwardAgent=yes".to_owned(),
+        ]);
+    }
     if let Some(control) = control {
         args.extend([
             "-o".to_owned(),
@@ -243,7 +344,7 @@ pub async fn connect(
     target: &str,
     app_version: &str,
 ) -> Result<RemoteHost, HostError> {
-    connect_with(Path::new("ssh"), local, target, app_version).await
+    connect_with_options(Path::new("ssh"), local, target, app_version, false, None).await
 }
 
 pub async fn connect_with(
@@ -252,8 +353,23 @@ pub async fn connect_with(
     target: &str,
     app_version: &str,
 ) -> Result<RemoteHost, HostError> {
+    connect_with_options(ssh, local, target, app_version, false, None).await
+}
+
+pub async fn connect_with_options(
+    ssh: &Path,
+    local: &SessionPaths,
+    target: &str,
+    app_version: &str,
+    forward_agent: bool,
+    session_override: Option<&str>,
+) -> Result<RemoteHost, HostError> {
     validate_target(target).map_err(HostError::Denied)?;
-    let command = bridge_command(&local.channel, &local.session).map_err(HostError::Denied)?;
+    let session = session_override
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .unwrap_or(local.session.as_str());
+    let command = bridge_command(&local.channel, session).map_err(HostError::Denied)?;
     #[cfg(unix)]
     let control = {
         let control = control_path();
@@ -265,7 +381,12 @@ pub async fn connect_with(
     #[cfg(not(unix))]
     let control: Option<PathBuf> = None;
     let mut child = tokio::process::Command::new(ssh)
-        .args(ssh_args(target, control.as_deref(), &command))
+        .args(ssh_args_with_options(
+            target,
+            control.as_deref(),
+            &command,
+            forward_agent,
+        ))
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())

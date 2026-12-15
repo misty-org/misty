@@ -49,6 +49,7 @@ struct SessionState {
 }
 
 struct Session {
+    headless: bool,
     key: String,
     run_id: String,
     account: String,
@@ -77,11 +78,13 @@ impl Session {
             account: self.account.clone(),
             thread: self.thread.clone(),
             engine: self.engine.clone(),
-            folder: Some(self.folder.clone()),
+            folder: (!self.headless).then(|| self.folder.clone()),
             open_turn: driver
                 .and_then(|driver| driver.open_turn())
                 .map(|turn| turn.as_str().to_owned()),
-            native_session: driver.and_then(|driver| driver.native_session()),
+            native_session: driver
+                .filter(|_| !self.headless)
+                .and_then(|driver| driver.native_session()),
             seq: state.seq,
             turn_from: state
                 .turn_from
@@ -154,6 +157,7 @@ impl ProcessControl for HostControl {
 }
 
 struct HostSpawner {
+    headless: bool,
     processes: Arc<Processes>,
     run_id: String,
     account: String,
@@ -187,7 +191,12 @@ impl Spawner for HostSpawner {
     fn spawn(&self, spec: CommandSpec) -> BoxFuture<'static, std::io::Result<Spawned>> {
         let request = SpawnRequest {
             process: format!(
-                "host.{}.{}",
+                "{}{}.{}",
+                if self.headless {
+                    crate::space_runner::PROCESS_PREFIX
+                } else {
+                    "host."
+                },
                 self.next.fetch_add(1, Ordering::Relaxed),
                 self.run_id
             ),
@@ -295,6 +304,12 @@ impl Engines {
             .ok_or_else(|| HostError::NotFound(format!("engine session {key}")))
     }
 
+    // The background runner owns its event sink for the whole lease. Reopening
+    // Desktop must not take it over or bypass server-authorized run controls.
+    pub(crate) fn owned_by_runner(&self, key: &str) -> bool {
+        self.get(key).is_ok_and(|session| session.headless)
+    }
+
     pub(crate) fn count(&self) -> usize {
         lock(&self.map).len()
     }
@@ -312,6 +327,9 @@ impl Engines {
     pub(crate) fn list(&self) -> Vec<EngineInfo> {
         lock(&self.map)
             .values()
+            // The desktop adopts orphaned engines on reconnect. Background
+            // sessions already have an owner and must stay out of that flow.
+            .filter(|session| !session.headless)
             .map(|session| session.info())
             .collect()
     }
@@ -401,14 +419,21 @@ impl Engines {
                 state.idle,
             )
         };
-        if let Some(journal) = &session.journal {
+        // A background turn's transcript lives on the server. Internal
+        // provider events may contain a document or expanded history that
+        // does not belong in a local replay log.
+        if let Some(journal) = session.journal.as_ref().filter(|_| !session.headless) {
             journal.append_output(seq, &raw, matches!(output, EngineOutput::ItemDelta(_)));
         }
         if let Some(waiting) = waiting_changed {
             let _ = self.runs.note(&session.run_id, RunNote::Waiting(waiting));
         }
         if let EngineOutput::SessionUpdated(record) = &output {
-            if let Some(native) = record.native_session_id.as_deref() {
+            if let Some(native) = record
+                .native_session_id
+                .as_deref()
+                .filter(|_| !session.headless)
+            {
                 if session
                     .journal
                     .as_ref()
@@ -514,6 +539,7 @@ impl Engines {
                 .open(&request.run_id, &request.account, request.thread.clone());
         let slot: Arc<OnceLock<Weak<Session>>> = Arc::new(OnceLock::new());
         let session = Arc::new(Session {
+            headless: client >= crate::space_runner::VIRTUAL_CLIENT_BASE,
             key: request.session.clone(),
             run_id: request.run_id.clone(),
             account: request.account.clone(),
@@ -549,6 +575,7 @@ impl Engines {
             &spec,
             Hooks {
                 spawner: Arc::new(HostSpawner {
+                    headless: session.headless,
                     processes: self.processes.clone(),
                     run_id: request.run_id.clone(),
                     account: request.account.clone(),

@@ -535,6 +535,48 @@ pub async fn thread_folder<R: tauri::Runtime>(
     Ok(ThreadFolder { native: true })
 }
 
+#[tauri::command]
+pub async fn engine_thread_popout<R: tauri::Runtime>(
+    app: tauri::AppHandle<R>,
+    webview: tauri::Webview<R>,
+    thread_id: String,
+    title: Option<String>,
+    url_path: Option<String>,
+) -> Result<String, String> {
+    person_window(&webview)?;
+    let clean_id = thread_id.trim();
+    if clean_id.is_empty() || clean_id.len() > 200 || clean_id.chars().any(char::is_control) {
+        return Err("Invalid thread ID for pop-out window.".into());
+    }
+    let slug: String = clean_id
+        .chars()
+        .map(|c| if c.is_ascii_alphanumeric() { c } else { '-' })
+        .take(48)
+        .collect();
+    let label = format!("thread-popout-{slug}");
+    use tauri::Manager as _;
+    if let Some(existing) = app.get_webview_window(&label) {
+        let _ = existing.unminimize();
+        let _ = existing.set_focus();
+        return Ok(label);
+    }
+    let path = url_path
+        .map(|p| p.trim().trim_start_matches('/').to_owned())
+        .filter(|p| !p.is_empty())
+        .unwrap_or_else(|| format!("?popoutThread={clean_id}"));
+    let window_title = title
+        .map(|t| t.trim().to_owned())
+        .filter(|t| !t.is_empty())
+        .unwrap_or_else(|| "Misty Thread".into());
+    tauri::WebviewWindowBuilder::new(&app, &label, tauri::WebviewUrl::App(path.into()))
+        .title(window_title)
+        .inner_size(960.0, 720.0)
+        .min_inner_size(520.0, 420.0)
+        .build()
+        .map_err(|err| format!("Couldn't open pop-out thread window: {err}"))?;
+    Ok(label)
+}
+
 #[cfg(test)]
 #[path = "commands_tests.rs"]
 mod tests;

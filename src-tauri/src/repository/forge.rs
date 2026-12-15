@@ -15,6 +15,43 @@ pub struct GitCommitItem {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+pub struct GitDiffFile {
+    pub path: String,
+    pub previous_path: Option<String>,
+    pub added: u32,
+    pub removed: u32,
+    pub patch: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GitPatchDiff {
+    pub ref_label: String,
+    pub patch: String,
+    pub files: Vec<GitDiffFile>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ForgePrCheck {
+    pub name: String,
+    pub status: String, // "pass" | "fail" | "pending"
+    pub url: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ForgePrReviewComment {
+    pub id: String,
+    pub author: String,
+    pub body: String,
+    pub path: Option<String>,
+    pub line: Option<u32>,
+    pub created_at: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct ForgePullRequest {
     pub number: u64,
     pub title: String,
@@ -24,6 +61,9 @@ pub struct ForgePullRequest {
     pub base_ref: String,
     pub url: String,
     pub is_draft: bool,
+    pub review_decision: Option<String>,
+    pub checks: Vec<ForgePrCheck>,
+    pub review_comments: Vec<ForgePrReviewComment>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -37,7 +77,7 @@ pub struct ForgeIssue {
     pub labels: Vec<String>,
 }
 
-fn validate_folder(folder: &str) -> Result<&Path, String> {
+pub(crate) fn validate_folder(folder: &str) -> Result<&Path, String> {
     let path = Path::new(folder);
     if folder.is_empty() || !path.is_dir() {
         return Err("That folder does not exist.".into());
@@ -45,7 +85,7 @@ fn validate_folder(folder: &str) -> Result<&Path, String> {
     Ok(path)
 }
 
-fn run_cli(program: &str, args: &[&str], cwd: &Path) -> Result<String, String> {
+pub(crate) fn run_cli(program: &str, args: &[&str], cwd: &Path) -> Result<String, String> {
     let output = Command::new(program)
         .args(args)
         .current_dir(cwd)
@@ -65,12 +105,14 @@ fn run_cli(program: &str, args: &[&str], cwd: &Path) -> Result<String, String> {
     Ok(String::from_utf8_lossy(&output.stdout).into_owned())
 }
 
-fn detect_forge(cwd: &Path) -> &'static str {
+pub(crate) fn detect_forge(cwd: &Path) -> &'static str {
     let url = run_cli("git", &["remote", "get-url", "origin"], cwd)
         .unwrap_or_default()
         .to_lowercase();
     if url.contains("gitlab") {
         "gitlab"
+    } else if url.contains("bitbucket") {
+        "bitbucket"
     } else if url.contains("dev.azure.com") || url.contains("visualstudio.com") {
         "azure"
     } else if url.contains("codeberg.org") || url.contains("forgejo") || url.contains("gitea") {
@@ -78,6 +120,353 @@ fn detect_forge(cwd: &Path) -> &'static str {
     } else {
         "github"
     }
+}
+
+fn parse_bitbucket_slug(remote_url: &str) -> Option<(String, String)> {
+    let trimmed = remote_url.trim().trim_end_matches('/').trim_end_matches(".git");
+    // Handles git@bitbucket.org:workspace/repo and https://bitbucket.org/workspace/repo
+    let after_host = if let Some(idx) = trimmed.find("bitbucket.org:") {
+        &trimmed[idx + "bitbucket.org:".len()..]
+    } else if let Some(idx) = trimmed.find("bitbucket.org/") {
+        &trimmed[idx + "bitbucket.org/".len()..]
+    } else {
+        return None;
+    };
+    let mut parts = after_host.split('/').filter(|s| !s.is_empty());
+    let workspace = parts.next()?.to_owned();
+    let repo = parts.next()?.to_owned();
+    Some((workspace, repo))
+}
+
+fn bitbucket_client_request(client: &reqwest::Client, url: &str) -> reqwest::RequestBuilder {
+    let mut req = client.get(url);
+    if let Ok(token) = std::env::var("BITBUCKET_TOKEN") {
+        if !token.trim().is_empty() {
+            req = req.bearer_auth(token.trim());
+            return req;
+        }
+    }
+    if let (Ok(user), Ok(pass)) = (
+        std::env::var("BITBUCKET_USERNAME"),
+        std::env::var("BITBUCKET_APP_PASSWORD"),
+    ) {
+        if !user.trim().is_empty() && !pass.trim().is_empty() {
+            req = req.basic_auth(user.trim(), Some(pass.trim()));
+        }
+    }
+    req
+}
+
+async fn fetch_bitbucket_prs_rest(remote_url: &str) -> Result<Vec<ForgePullRequest>, String> {
+    let (workspace, repo) = parse_bitbucket_slug(remote_url)
+        .ok_or_else(|| "Couldn't determine Bitbucket workspace/repository from origin URL.".to_owned())?;
+    let client = reqwest::Client::new();
+    let url = format!(
+        "https://api.bitbucket.org/2.0/repositories/{workspace}/{repo}/pullrequests?state=OPEN&pagelen=50"
+    );
+    let resp = bitbucket_client_request(&client, &url)
+        .send()
+        .await
+        .map_err(|err| format!("Bitbucket API request failed: {err}"))?;
+    if !resp.status().is_success() {
+        return Err(format!("Bitbucket API returned {}", resp.status()));
+    }
+    let payload: serde_json::Value = resp
+        .json()
+        .await
+        .map_err(|err| format!("Couldn't parse Bitbucket PR response: {err}"))?;
+    let values = payload["values"].as_array().cloned().unwrap_or_default();
+    let mut prs = Vec::with_capacity(values.len());
+    for item in values {
+        let number = item["id"].as_u64().unwrap_or(0);
+        let title = item["title"].as_str().unwrap_or("").to_owned();
+        let state = item["state"].as_str().unwrap_or("OPEN").to_owned();
+        let author = item["author"]["display_name"]
+            .as_str()
+            .or_else(|| item["author"]["nickname"].as_str())
+            .unwrap_or("")
+            .to_owned();
+        let head_ref = item["source"]["branch"]["name"]
+            .as_str()
+            .unwrap_or("")
+            .to_owned();
+        let base_ref = item["destination"]["branch"]["name"]
+            .as_str()
+            .unwrap_or("")
+            .to_owned();
+        let pr_url = item["links"]["html"]["href"]
+            .as_str()
+            .unwrap_or("")
+            .to_owned();
+        let is_draft = item["draft"].as_bool().unwrap_or(false);
+
+        let mut checks = Vec::new();
+        if let Some(statuses_url) = item["links"]["statuses"]["href"].as_str() {
+            if let Ok(s_resp) = bitbucket_client_request(&client, statuses_url).send().await {
+                if let Ok(s_json) = s_resp.json::<serde_json::Value>().await {
+                    if let Some(arr) = s_json["values"].as_array() {
+                        for st in arr {
+                            let state_str = st["state"].as_str().unwrap_or("").to_uppercase();
+                            let status = match state_str.as_str() {
+                                "SUCCESSFUL" => "pass",
+                                "FAILED" | "STOPPED" => "fail",
+                                _ => "pending",
+                            };
+                            checks.push(ForgePrCheck {
+                                name: st["name"]
+                                    .as_str()
+                                    .or_else(|| st["key"].as_str())
+                                    .unwrap_or("build")
+                                    .to_owned(),
+                                status: status.to_owned(),
+                                url: st["url"].as_str().map(str::to_owned),
+                            });
+                        }
+                    }
+                }
+            }
+        }
+
+        let mut review_comments = Vec::new();
+        if let Some(comments_url) = item["links"]["comments"]["href"].as_str() {
+            if let Ok(c_resp) = bitbucket_client_request(&client, comments_url).send().await {
+                if let Ok(c_json) = c_resp.json::<serde_json::Value>().await {
+                    if let Some(arr) = c_json["values"].as_array() {
+                        for cm in arr.iter().take(20) {
+                            let body = cm["content"]["raw"].as_str().unwrap_or("").trim();
+                            if body.is_empty() {
+                                continue;
+                            }
+                            review_comments.push(ForgePrReviewComment {
+                                id: cm["id"].to_string(),
+                                author: cm["user"]["display_name"]
+                                    .as_str()
+                                    .unwrap_or("")
+                                    .to_owned(),
+                                body: body.to_owned(),
+                                path: cm["inline"]["path"].as_str().map(str::to_owned),
+                                line: cm["inline"]["to"].as_u64().map(|n| n as u32),
+                                created_at: cm["created_on"].as_str().map(str::to_owned),
+                            });
+                        }
+                    }
+                }
+            }
+        }
+
+        let review_decision = item["participants"].as_array().and_then(|participants| {
+            if participants
+                .iter()
+                .any(|p| p["state"].as_str() == Some("changes_requested"))
+            {
+                Some("CHANGES_REQUESTED".to_owned())
+            } else if participants
+                .iter()
+                .any(|p| p["approved"].as_bool() == Some(true))
+            {
+                Some("APPROVED".to_owned())
+            } else {
+                None
+            }
+        });
+
+        prs.push(ForgePullRequest {
+            number,
+            title,
+            state,
+            author,
+            head_ref,
+            base_ref,
+            url: pr_url,
+            is_draft,
+            review_decision,
+            checks,
+            review_comments,
+        });
+    }
+    Ok(prs)
+}
+
+async fn fetch_bitbucket_issues_rest(remote_url: &str) -> Result<Vec<ForgeIssue>, String> {
+    let (workspace, repo) = parse_bitbucket_slug(remote_url)
+        .ok_or_else(|| "Couldn't determine Bitbucket workspace/repository from origin URL.".to_owned())?;
+    let client = reqwest::Client::new();
+    let url = format!(
+        "https://api.bitbucket.org/2.0/repositories/{workspace}/{repo}/issues?pagelen=50"
+    );
+    let resp = bitbucket_client_request(&client, &url)
+        .send()
+        .await
+        .map_err(|err| format!("Bitbucket API request failed: {err}"))?;
+    if !resp.status().is_success() {
+        return Err(format!("Bitbucket API returned {}", resp.status()));
+    }
+    let payload: serde_json::Value = resp
+        .json()
+        .await
+        .map_err(|err| format!("Couldn't parse Bitbucket issues response: {err}"))?;
+    let values = payload["values"].as_array().cloned().unwrap_or_default();
+    let mut issues = Vec::with_capacity(values.len());
+    for item in values {
+        let mut labels = Vec::new();
+        if let Some(kind) = item["kind"].as_str() {
+            labels.push(kind.to_owned());
+        }
+        if let Some(priority) = item["priority"].as_str() {
+            labels.push(priority.to_owned());
+        }
+        issues.push(ForgeIssue {
+            number: item["id"].as_u64().unwrap_or(0),
+            title: item["title"].as_str().unwrap_or("").to_owned(),
+            state: item["state"].as_str().unwrap_or("open").to_owned(),
+            author: item["reporter"]["display_name"]
+                .as_str()
+                .unwrap_or("")
+                .to_owned(),
+            url: item["links"]["html"]["href"]
+                .as_str()
+                .unwrap_or("")
+                .to_owned(),
+            labels,
+        });
+    }
+    Ok(issues)
+}
+
+pub(crate) fn split_unified_patch(patch: &str) -> Vec<GitDiffFile> {
+    let mut files = Vec::new();
+    let mut current_lines: Vec<&str> = Vec::new();
+
+    let flush = |lines: &mut Vec<&str>, out: &mut Vec<GitDiffFile>| {
+        if lines.is_empty() {
+            return;
+        }
+        let mut path = String::new();
+        let mut previous_path: Option<String> = None;
+        let mut added: u32 = 0;
+        let mut removed: u32 = 0;
+
+        for line in lines.iter() {
+            if let Some(rest) = line.strip_prefix("diff --git ") {
+                let parts: Vec<&str> = rest.split_whitespace().collect();
+                if parts.len() >= 2 {
+                    let a = parts[0].trim_start_matches("a/").trim_matches('"');
+                    let b = parts[1].trim_start_matches("b/").trim_matches('"');
+                    path = b.to_owned();
+                    if a != b {
+                        previous_path = Some(a.to_owned());
+                    }
+                }
+            } else if let Some(rest) = line.strip_prefix("+++ b/") {
+                let cleaned = rest.trim().trim_matches('"');
+                if !cleaned.is_empty() && cleaned != "/dev/null" {
+                    path = cleaned.to_owned();
+                }
+            } else if let Some(rest) = line.strip_prefix("--- a/") {
+                let cleaned = rest.trim().trim_matches('"');
+                if !cleaned.is_empty() && cleaned != "/dev/null" && !path.is_empty() && cleaned != path {
+                    previous_path = Some(cleaned.to_owned());
+                }
+            } else if line.starts_with('+') && !line.starts_with("+++") {
+                added += 1;
+            } else if line.starts_with('-') && !line.starts_with("---") {
+                removed += 1;
+            }
+        }
+
+        if !path.is_empty() {
+            let chunk = lines.join("\n") + "\n";
+            out.push(GitDiffFile {
+                path,
+                previous_path,
+                added,
+                removed,
+                patch: chunk,
+            });
+        }
+        lines.clear();
+    };
+
+    for line in patch.lines() {
+        if line.starts_with("diff --git ") {
+            flush(&mut current_lines, &mut files);
+        }
+        current_lines.push(line);
+    }
+    flush(&mut current_lines, &mut files);
+    files
+}
+
+fn default_base_branch(cwd: &Path) -> String {
+    run_cli(
+        "git",
+        &["symbolic-ref", "--short", "refs/remotes/origin/HEAD"],
+        cwd,
+    )
+    .ok()
+    .and_then(|s| s.trim().strip_prefix("origin/").map(str::to_owned))
+    .unwrap_or_else(|| "main".to_owned())
+}
+
+#[tauri::command]
+pub async fn repo_git_diff_base(
+    folder: String,
+    base_ref: Option<String>,
+) -> Result<GitPatchDiff, String> {
+    tokio::task::spawn_blocking(move || {
+        let cwd = validate_folder(&folder)?;
+        let requested = base_ref
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty() && !s.starts_with('-'))
+            .map(str::to_owned)
+            .unwrap_or_else(|| default_base_branch(cwd));
+
+        let range_primary = format!("{requested}...HEAD");
+        let patch = run_cli("git", &["diff", "--unified=3", &range_primary], cwd)
+            .or_else(|_| {
+                let origin_range = format!("origin/{requested}...HEAD");
+                run_cli("git", &["diff", "--unified=3", &origin_range], cwd)
+            })
+            .or_else(|_| {
+                let two_dot = format!("{requested}..HEAD");
+                run_cli("git", &["diff", "--unified=3", &two_dot], cwd)
+            })?;
+
+        let files = split_unified_patch(&patch);
+        Ok(GitPatchDiff {
+            ref_label: requested,
+            patch,
+            files,
+        })
+    })
+    .await
+    .map_err(|err| err.to_string())?
+}
+
+#[tauri::command]
+pub async fn repo_git_commit_diff(folder: String, sha: String) -> Result<GitPatchDiff, String> {
+    tokio::task::spawn_blocking(move || {
+        let cwd = validate_folder(&folder)?;
+        let clean = sha.trim();
+        if clean.is_empty()
+            || clean.starts_with('-')
+            || !clean
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || matches!(c, '^' | '~' | '.' | '-' | '_' | '/'))
+        {
+            return Err("Invalid commit SHA.".into());
+        }
+        let patch = run_cli("git", &["show", "--format=", "--patch", clean], cwd)?;
+        let files = split_unified_patch(&patch);
+        Ok(GitPatchDiff {
+            ref_label: clean.to_owned(),
+            patch,
+            files,
+        })
+    })
+    .await
+    .map_err(|err| err.to_string())?
 }
 
 #[tauri::command]
@@ -137,11 +526,179 @@ pub async fn repo_git_commit_and_push(
     .map_err(|err| err.to_string())?
 }
 
+fn parse_github_checks(item: &serde_json::Value) -> Vec<ForgePrCheck> {
+    let mut checks = Vec::new();
+    let Some(rollup) = item["statusCheckRollup"].as_array() else {
+        return checks;
+    };
+    for entry in rollup {
+        let name = entry["name"]
+            .as_str()
+            .or_else(|| entry["context"].as_str())
+            .unwrap_or("check")
+            .to_owned();
+        let raw_status = entry["conclusion"]
+            .as_str()
+            .filter(|s| !s.is_empty())
+            .or_else(|| entry["state"].as_str())
+            .or_else(|| entry["status"].as_str())
+            .unwrap_or("PENDING")
+            .to_uppercase();
+        let status = match raw_status.as_str() {
+            "SUCCESS" | "NEUTRAL" | "SKIPPED" => "pass",
+            "FAILURE" | "ERROR" | "TIMED_OUT" | "CANCELLED" | "ACTION_REQUIRED" | "STARTUP_FAILURE" => {
+                "fail"
+            }
+            _ => "pending",
+        };
+        let url = entry["detailsUrl"]
+            .as_str()
+            .or_else(|| entry["targetUrl"].as_str())
+            .map(str::to_owned);
+        checks.push(ForgePrCheck {
+            name,
+            status: status.to_owned(),
+            url,
+        });
+    }
+    checks
+}
+
+fn parse_github_review_comments(item: &serde_json::Value) -> Vec<ForgePrReviewComment> {
+    let mut comments = Vec::new();
+    if let Some(reviews) = item["reviews"].as_array() {
+        for (idx, review) in reviews.iter().enumerate() {
+            let body = review["body"].as_str().unwrap_or("").trim();
+            if body.is_empty() {
+                continue;
+            }
+            comments.push(ForgePrReviewComment {
+                id: review["id"]
+                    .as_str()
+                    .map(str::to_owned)
+                    .unwrap_or_else(|| format!("review-{idx}")),
+                author: review["author"]["login"]
+                    .as_str()
+                    .unwrap_or("")
+                    .to_owned(),
+                body: body.to_owned(),
+                path: None,
+                line: None,
+                created_at: review["submittedAt"].as_str().map(str::to_owned),
+            });
+        }
+    }
+    if let Some(arr) = item["comments"].as_array() {
+        for (idx, comment) in arr.iter().take(20).enumerate() {
+            let body = comment["body"].as_str().unwrap_or("").trim();
+            if body.is_empty() {
+                continue;
+            }
+            comments.push(ForgePrReviewComment {
+                id: comment["id"]
+                    .as_str()
+                    .map(str::to_owned)
+                    .unwrap_or_else(|| format!("comment-{idx}")),
+                author: comment["author"]["login"]
+                    .as_str()
+                    .unwrap_or("")
+                    .to_owned(),
+                body: body.to_owned(),
+                path: comment["path"].as_str().map(str::to_owned),
+                line: comment["line"].as_u64().map(|n| n as u32),
+                created_at: comment["createdAt"].as_str().map(str::to_owned),
+            });
+        }
+    }
+    comments
+}
+
+fn parse_gitlab_checks(item: &serde_json::Value) -> Vec<ForgePrCheck> {
+    let mut checks = Vec::new();
+    if let Some(pipeline) = item["head_pipeline"].as_object() {
+        let state = pipeline
+            .get("status")
+            .and_then(|v| v.as_str())
+            .unwrap_or("pending")
+            .to_lowercase();
+        let status = match state.as_str() {
+            "success" => "pass",
+            "failed" | "canceled" => "fail",
+            _ => "pending",
+        };
+        checks.push(ForgePrCheck {
+            name: "GitLab pipeline".to_owned(),
+            status: status.to_owned(),
+            url: pipeline
+                .get("web_url")
+                .and_then(|v| v.as_str())
+                .map(str::to_owned),
+        });
+    }
+    checks
+}
+
 #[tauri::command]
 pub async fn repo_pr_list(folder: String) -> Result<Vec<ForgePullRequest>, String> {
+    let folder_for_detect = folder.clone();
+    let (forge, remote_url) = tokio::task::spawn_blocking(move || {
+        let cwd = validate_folder(&folder_for_detect)?;
+        let forge = detect_forge(cwd);
+        let url = run_cli("git", &["remote", "get-url", "origin"], cwd).unwrap_or_default();
+        Ok::<(&'static str, String), String>((forge, url))
+    })
+    .await
+    .map_err(|err| err.to_string())??;
+
+    if forge == "bitbucket" {
+        let folder_cli = folder.clone();
+        let cli_result = tokio::task::spawn_blocking(move || {
+            let cwd = validate_folder(&folder_cli)?;
+            run_cli("bb", &["pr", "list", "--json"], cwd)
+        })
+        .await
+        .map_err(|err| err.to_string())?;
+        if let Ok(raw) = cli_result {
+            if let Ok(items) = serde_json::from_str::<Vec<serde_json::Value>>(&raw) {
+                return Ok(items
+                    .into_iter()
+                    .map(|item| ForgePullRequest {
+                        number: item["id"].as_u64().or_else(|| item["number"].as_u64()).unwrap_or(0),
+                        title: item["title"].as_str().unwrap_or("").to_owned(),
+                        state: item["state"].as_str().unwrap_or("OPEN").to_owned(),
+                        author: item["author"]["display_name"]
+                            .as_str()
+                            .or_else(|| item["author"]["nickname"].as_str())
+                            .unwrap_or("")
+                            .to_owned(),
+                        head_ref: item["source"]["branch"]["name"]
+                            .as_str()
+                            .or_else(|| item["headRefName"].as_str())
+                            .unwrap_or("")
+                            .to_owned(),
+                        base_ref: item["destination"]["branch"]["name"]
+                            .as_str()
+                            .or_else(|| item["baseRefName"].as_str())
+                            .unwrap_or("")
+                            .to_owned(),
+                        url: item["links"]["html"]["href"]
+                            .as_str()
+                            .or_else(|| item["url"].as_str())
+                            .unwrap_or("")
+                            .to_owned(),
+                        is_draft: item["draft"].as_bool().unwrap_or(false),
+                        review_decision: None,
+                        checks: Vec::new(),
+                        review_comments: Vec::new(),
+                    })
+                    .collect());
+            }
+        }
+        return fetch_bitbucket_prs_rest(&remote_url).await;
+    }
+
     tokio::task::spawn_blocking(move || {
         let cwd = validate_folder(&folder)?;
-        let forge = detect_forge(cwd);
         let raw = match forge {
             "gitlab" => run_cli("glab", &["mr", "list", "-F", "json"], cwd)?,
             "tea" => run_cli("tea", &["pr", "list", "-o", "json"], cwd)?,
@@ -154,7 +711,7 @@ pub async fn repo_pr_list(folder: String) -> Result<Vec<ForgePullRequest>, Strin
                     "--limit",
                     "50",
                     "--json",
-                    "number,title,state,author,headRefName,baseRefName,url,isDraft",
+                    "number,title,state,author,headRefName,baseRefName,url,isDraft,reviewDecision,statusCheckRollup,reviews,comments",
                 ],
                 cwd,
             )?,
@@ -199,6 +756,29 @@ pub async fn repo_pr_list(folder: String) -> Result<Vec<ForgePullRequest>, Strin
                 .as_bool()
                 .or_else(|| item["draft"].as_bool())
                 .unwrap_or(false);
+            let review_decision = item["reviewDecision"]
+                .as_str()
+                .filter(|s| !s.is_empty())
+                .map(str::to_owned)
+                .or_else(|| {
+                    if forge == "gitlab" {
+                        if item["approved"].as_bool() == Some(true) {
+                            Some("APPROVED".to_owned())
+                        } else if item["detailed_merge_status"].as_str() == Some("not_approved") {
+                            Some("REVIEW_REQUIRED".to_owned())
+                        } else {
+                            None
+                        }
+                    } else {
+                        None
+                    }
+                });
+            let checks = if forge == "gitlab" {
+                parse_gitlab_checks(&item)
+            } else {
+                parse_github_checks(&item)
+            };
+            let review_comments = parse_github_review_comments(&item);
             prs.push(ForgePullRequest {
                 number,
                 title,
@@ -208,6 +788,9 @@ pub async fn repo_pr_list(folder: String) -> Result<Vec<ForgePullRequest>, Strin
                 base_ref,
                 url,
                 is_draft,
+                review_decision,
+                checks,
+                review_comments,
             });
         }
         Ok(prs)
@@ -229,6 +812,7 @@ pub async fn repo_pr_merge(folder: String, number: u64, auto_merge: bool) -> Res
                     run_cli("glab", &["mr", "merge", &num, "--yes"], cwd)
                 }
             }
+            "bitbucket" => run_cli("bb", &["pr", "merge", &num], cwd),
             _ => {
                 if auto_merge {
                     run_cli("gh", &["pr", "merge", &num, "--auto", "--squash"], cwd)
@@ -244,9 +828,22 @@ pub async fn repo_pr_merge(folder: String, number: u64, auto_merge: bool) -> Res
 
 #[tauri::command]
 pub async fn repo_issue_list(folder: String) -> Result<Vec<ForgeIssue>, String> {
+    let folder_for_detect = folder.clone();
+    let (forge, remote_url) = tokio::task::spawn_blocking(move || {
+        let cwd = validate_folder(&folder_for_detect)?;
+        let forge = detect_forge(cwd);
+        let url = run_cli("git", &["remote", "get-url", "origin"], cwd).unwrap_or_default();
+        Ok::<(&'static str, String), String>((forge, url))
+    })
+    .await
+    .map_err(|err| err.to_string())??;
+
+    if forge == "bitbucket" {
+        return fetch_bitbucket_issues_rest(&remote_url).await;
+    }
+
     tokio::task::spawn_blocking(move || {
         let cwd = validate_folder(&folder)?;
-        let forge = detect_forge(cwd);
         let raw = match forge {
             "gitlab" => run_cli("glab", &["issue", "list", "-F", "json"], cwd)?,
             "tea" => run_cli("tea", &["issues", "list", "-o", "json"], cwd)?,
@@ -397,4 +994,48 @@ pub async fn repo_git_clone(
     })
     .await
     .map_err(|err| err.to_string())?
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn splits_unified_patch_by_file() {
+        let patch = "\
+diff --git a/src/a.ts b/src/a.ts
+--- a/src/a.ts
++++ b/src/a.ts
+@@ -1,2 +1,3 @@
+ const x = 1;
+-const y = 2;
++const y = 3;
++const z = 4;
+diff --git a/src/old.ts b/src/new.ts
+--- a/src/old.ts
++++ b/src/new.ts
+@@ -1 +1 @@
+-a
++b
+";
+        let files = split_unified_patch(patch);
+        assert_eq!(files.len(), 2);
+        assert_eq!(files[0].path, "src/a.ts");
+        assert_eq!(files[0].added, 2);
+        assert_eq!(files[0].removed, 1);
+        assert_eq!(files[1].path, "src/new.ts");
+        assert_eq!(files[1].previous_path.as_deref(), Some("src/old.ts"));
+    }
+
+    #[test]
+    fn parses_bitbucket_remote_urls() {
+        assert_eq!(
+            parse_bitbucket_slug("git@bitbucket.org:acme/widget.git"),
+            Some(("acme".to_owned(), "widget".to_owned()))
+        );
+        assert_eq!(
+            parse_bitbucket_slug("https://bitbucket.org/acme/widget.git"),
+            Some(("acme".to_owned(), "widget".to_owned()))
+        );
+    }
 }

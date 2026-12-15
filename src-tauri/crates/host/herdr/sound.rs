@@ -1,12 +1,7 @@
 // Copied from Herdr (https://github.com/herdrdev/herdr, src/sound.rs, commit fc0f99a5),
-// licensed under the Apache License, Version 2.0. Changed by Misty: plays the operating system's own notification sounds instead of bundled recordings, with on and off passed in. See NOTICE.
+// licensed under the Apache License, Version 2.0. Changed by Misty: plays bundled Warm Keys cues with on and off passed in. See NOTICE.
 
-//! Sound notifications for agent state changes.
-//!
-//! Plays the operating system's own notification sounds via system audio
-//! tools: afplay (macOS) or Windows MediaPlayer. No Rust audio dependencies.
-
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::{Command, Output};
 
 use tracing::warn;
@@ -36,14 +31,15 @@ impl From<protocol::Sound> for Sound {
 /// Play a notification sound in a background thread.
 /// Silently does nothing if sounds are off or no audio player is available.
 pub fn play(sound: Sound, enabled: bool) {
-    if !enabled || sound_playback_disabled_by_env() {
+    if cfg!(test) || !enabled || sound_playback_disabled_by_env() {
         return;
     }
-    let Some(path) = system_sound_path(sound) else {
-        return;
-    };
+    #[cfg(any(windows, target_os = "macos"))]
     std::thread::spawn(move || {
-        if let Err(err) = play_file(&path) {
+        let result = sound_file(sound)
+            .map_err(|err| err.to_string())
+            .and_then(|path| play_file(&path));
+        if let Err(err) = result {
             warn!(sound = ?sound, err = %err, "sound playback failed");
         }
     });
@@ -53,28 +49,17 @@ fn sound_playback_disabled_by_env() -> bool {
     std::env::var_os(DISABLE_SOUND_ENV).is_some() || std::env::var_os("NEXTEST").is_some()
 }
 
-#[cfg(target_os = "macos")]
-fn system_sound_path(sound: Sound) -> Option<PathBuf> {
-    let name = match sound {
-        Sound::Done => "Glass.aiff",
-        Sound::Request => "Ping.aiff",
-    };
-    Some(Path::new("/System/Library/Sounds").join(name))
-}
+#[cfg(any(windows, target_os = "macos", test))]
+fn sound_file(sound: Sound) -> std::io::Result<tempfile::TempPath> {
+    use std::io::Write;
 
-#[cfg(windows)]
-fn system_sound_path(sound: Sound) -> Option<PathBuf> {
-    let name = match sound {
-        Sound::Done => "Windows Notify System Generic.wav",
-        Sound::Request => "Windows Notify Messaging.wav",
+    let bytes: &[u8] = match sound {
+        Sound::Done => include_bytes!("../sounds/warm_keys_falling.mp3"),
+        Sound::Request => include_bytes!("../sounds/warm_keys_rising.mp3"),
     };
-    let windows = std::env::var_os("SystemRoot").unwrap_or_else(|| "C:\\Windows".into());
-    Some(PathBuf::from(windows).join("Media").join(name))
-}
-
-#[cfg(not(any(windows, target_os = "macos")))]
-fn system_sound_path(_sound: Sound) -> Option<PathBuf> {
-    None
+    let mut file = tempfile::Builder::new().suffix(".mp3").tempfile()?;
+    file.write_all(bytes)?;
+    Ok(file.into_temp_path())
 }
 
 fn play_file(path: &Path) -> Result<(), String> {
@@ -190,11 +175,21 @@ fn run_windows_player(path: &Path) -> Result<Output, String> {
 mod tests {
     use super::*;
 
-    #[cfg(target_os = "macos")]
     #[test]
-    fn the_system_sounds_are_there() {
-        for sound in [Sound::Done, Sound::Request] {
-            assert!(system_sound_path(sound).unwrap().exists());
+    fn warm_keys_falls_on_completion_and_rises_when_input_is_needed() {
+        let rising: &[u8] = include_bytes!("../sounds/warm_keys_rising.mp3");
+        let falling: &[u8] = include_bytes!("../sounds/warm_keys_falling.mp3");
+        assert_ne!(rising, falling);
+        for (event, expected) in [
+            (protocol::Sound::Done, falling),
+            (protocol::Sound::Request, rising),
+        ] {
+            let file = sound_file(event.into()).unwrap();
+            let path = file.to_path_buf();
+            assert_eq!(path.extension().unwrap(), "mp3");
+            assert_eq!(std::fs::read(&path).unwrap(), expected);
+            drop(file);
+            assert!(!path.exists());
         }
     }
 

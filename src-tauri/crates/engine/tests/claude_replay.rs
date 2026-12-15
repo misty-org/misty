@@ -321,6 +321,12 @@ async fn a_command_asks_and_runs_once_allowed() {
         .iter()
         .find(|item| item.kind() == "approval_request")
         .unwrap();
+    let encoded = serde_json::to_value(approval).unwrap();
+    assert_eq!(encoded["action"]["type"], "command");
+    assert_eq!(
+        encoded["action"]["command"],
+        serde_json::to_value(command).unwrap()["command"]
+    );
     match &approval.body {
         ItemBody::ApprovalRequest {
             answer,
@@ -1108,6 +1114,18 @@ async fn allow_for_this_thread_on_a_write_with_no_rule_to_add_sends_a_plain_allo
         .await
         .unwrap();
     let write = run.request("approval_request").await;
+    let latest = run.final_items();
+    let approval = latest
+        .iter()
+        .find(|i| i.kind() == "approval_request")
+        .unwrap();
+    let encoded = serde_json::to_value(approval).unwrap();
+    assert_eq!(encoded["kind"], "file-change");
+    assert_eq!(encoded["action"]["type"], "file_change");
+    let change = &encoded["action"]["changes"][0];
+    assert_eq!(change["kind"], "write");
+    assert!(change["path"].as_str().unwrap().ends_with("hello.txt"));
+    assert_eq!(change["after"], "hi");
     run.session
         .answer(
             write,

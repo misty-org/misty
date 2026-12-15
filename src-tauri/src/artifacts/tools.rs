@@ -24,16 +24,15 @@ const MOST_READ: u64 = 4 * 1024 * 1024 * 1024;
 const READ_FOLDER: &str = "artifacts";
 
 const INSTRUCTIONS: &str =
-    "The Project's artifacts are its shared files, which every member sees. artifacts_save \
+    "The Space's artifacts are its shared files, which every member sees. artifacts_save \
 uploads a file from your outputs/ folder, only when the person asks or the Space's memory (memory_read \
 with scope \"space\") says to; uploading the same output again makes a new version of its artifact, and an upload is refused \
-when the artifact changed since you took it in. artifacts_list lists the Project's artifacts, \
+when the artifact changed since you took it in. artifacts_list lists the Space's artifacts, \
 artifacts_read fetches one into your folder to read, and artifacts_open brings one into outputs/ to work \
 on, so its next upload is a new version of it.";
 
 struct Place {
     space: String,
-    project: String,
     agent: String,
     thread: String,
     chat: String,
@@ -41,7 +40,7 @@ struct Place {
     folder: Option<PathBuf>,
 }
 
-fn space_of(body: &Value) -> Option<String> {
+pub(crate) fn space_of(body: &Value) -> Option<String> {
     [&body["engine"]["space"], &body["agent_memory"]["space_id"]]
         .into_iter()
         .filter_map(Value::as_str)
@@ -54,7 +53,6 @@ fn place_of(run_id: &str) -> Option<Place> {
     let thread = body["conversation_id"].as_str().unwrap_or("").to_owned();
     Some(Place {
         space: space_of(&body)?,
-        project: body["agent_memory"]["project_id"].as_str().unwrap_or("").to_owned(),
         agent: body["agent_id"].as_str().unwrap_or("").to_owned(),
         chat: thread.clone(),
         thread,
@@ -85,7 +83,7 @@ pub(crate) fn offered(run_id: &str) -> Vec<Value> {
     vec![
         json!({
             "name": ARTIFACTS_SAVE,
-            "description": "Upload a file from your outputs/ folder to this Project's artifacts, where every member finds it. Do this only when the person asks or the Space's memory (memory_read with scope \"space\") says to. Uploading the same output again makes a new version of its artifact; earlier versions are kept. The upload is refused if the artifact has a newer version than the one this output started from: take that in first with artifacts_open. Secrets, keys, installed dependencies, build output and system files never upload.",
+            "description": "Upload a file from your outputs/ folder to this Space's artifacts, where every member finds it. Do this only when the person asks or the Space's memory (memory_read with scope \"space\") says to. Uploading the same output again makes a new version of its artifact; earlier versions are kept. The upload is refused if the artifact has a newer version than the one this output started from: take that in first with artifacts_open. Secrets, keys, installed dependencies, build output and system files never upload.",
             "inputSchema": {
                 "type": "object",
                 "additionalProperties": false,
@@ -98,7 +96,7 @@ pub(crate) fn offered(run_id: &str) -> Vec<Value> {
         }),
         json!({
             "name": ARTIFACTS_LIST,
-            "description": "List this Project's artifacts: their ids, names, kinds, sizes, versions and which agent and thread made them.",
+            "description": "List this Space's artifacts: their ids, names, kinds, sizes, versions and which agent and thread made them.",
             "inputSchema": {
                 "type": "object",
                 "additionalProperties": false,
@@ -110,7 +108,7 @@ pub(crate) fn offered(run_id: &str) -> Vec<Value> {
         }),
         json!({
             "name": ARTIFACTS_READ,
-            "description": "Fetch an artifact of this Project into your folder (under artifacts/) and answer where it landed. The newest version unless a version is given.",
+            "description": "Fetch an artifact of this Space into your folder (under artifacts/) and answer where it landed. The newest version unless a version is given.",
             "inputSchema": {
                 "type": "object",
                 "additionalProperties": false,
@@ -124,7 +122,7 @@ pub(crate) fn offered(run_id: &str) -> Vec<Value> {
         }),
         json!({
             "name": ARTIFACTS_OPEN,
-            "description": "Bring an artifact of this Project into your outputs/ folder to work on it, linked to that artifact, so its next upload with artifacts_save is a new version of it. The newest version unless a version is given. Answers where it landed.",
+            "description": "Bring an artifact of this Space into your outputs/ folder to work on it, linked to that artifact, so its next upload with artifacts_save is a new version of it. The newest version unless a version is given. Answers where it landed.",
             "inputSchema": {
                 "type": "object",
                 "additionalProperties": false,
@@ -250,16 +248,6 @@ pub(crate) async fn call(
             place.chat = crate::engines::chat_folder::chat_of_folder(&db, folder).unwrap_or_default();
         }
     }
-    if place.project.is_empty() && !place.thread.is_empty() {
-        let (store, account, thread) = (db.clone(), place.account.clone(), place.thread.clone());
-        place.project = tokio::task::spawn_blocking(move || {
-            crate::engines::chat_folder::project_of(&store, &account, &thread)
-        })
-        .await
-        .ok()
-        .flatten()
-        .unwrap_or_default();
-    }
     match name {
         SAVE => {
             let (artifact, before) = save(&server, &db, &place, &input).await?;
@@ -293,7 +281,6 @@ async fn list(
     let mine = input["mine"].as_bool() == Some(true);
     let filter = super::Filter {
         agent_id: mine.then_some(place.agent.as_str()),
-        project_id: Some(place.project.as_str()).filter(|project| !project.is_empty()),
         ..Default::default()
     };
     let found = super::list(server, &place.space, &filter)
@@ -381,7 +368,6 @@ async fn save(
             let tags = super::Tags {
                 agent_id: &place.agent,
                 thread_id: &place.thread,
-                project_id: &place.project,
                 path: &path,
             };
             let saved = super::create(server, &place.space, &source, &name, "", &tags)
@@ -435,9 +421,6 @@ async fn open(
     let artifact = super::get(server, &place.space, id)
         .await
         .map_err(server_refused)?;
-    if !place.project.is_empty() && artifact.project_id != place.project {
-        return Err(refused("not_found", "That artifact isn't in this agent's Project."));
-    }
     let path = super::outputs::path_of(db, &place.account, &place.chat, &artifact.id)
         .filter(|path| plain_relative(path).is_some())
         .unwrap_or_else(|| free_name(&outputs, &safe_name(&artifact.name)));
@@ -481,9 +464,6 @@ async fn read(
     let artifact = super::get(server, &place.space, id)
         .await
         .map_err(server_refused)?;
-    if !place.project.is_empty() && artifact.project_id != place.project {
-        return Err(refused("not_found", "That artifact isn't in this agent's Project."));
-    }
     let into = folder.join(READ_FOLDER);
     ::files::fs::create_dir_all(&into).map_err(|error| refused("io", error.to_string()))?;
     let to = into.join(safe_name(&artifact.name));
@@ -533,10 +513,9 @@ pub async fn chat_output_upload(
     }
     let db = state.environment.store();
     let (store, owner, chat) = (db.clone(), account.clone(), conversation.clone());
-    let (folder, project, agent) = tokio::task::spawn_blocking(move || {
+    let (folder, agent) = tokio::task::spawn_blocking(move || {
         (
             crate::engines::chat_folder::current(&store, &chat),
-            crate::engines::chat_folder::project_of(&store, &owner, &chat).unwrap_or_default(),
             agent_of_chat(&store, &owner, &chat),
         )
     })
@@ -545,7 +524,6 @@ pub async fn chat_output_upload(
     let folder = folder.ok_or("This chat has no folder on this computer yet.")?;
     let place = Place {
         space: space_id,
-        project,
         agent,
         thread: conversation.clone(),
         chat: conversation,

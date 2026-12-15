@@ -13,7 +13,7 @@ use crate::herdr::detect::Agent;
 /// Where the process that identified as the current agent is now, when the
 /// foreground probe no longer finds that agent.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum AgentJobStatus {
+pub(crate) enum AgentJobStatus {
     /// Untracked, still in the foreground, or gone without having been held.
     Unknown,
     /// Alive outside the foreground, such as a job stopped with ctrl-z.
@@ -33,7 +33,7 @@ struct AgentProcess {
 }
 
 #[derive(Debug, Default)]
-pub(super) struct AgentJobTracker {
+pub(crate) struct AgentJobTracker {
     process: Option<AgentProcess>,
     in_background: bool,
 }
@@ -41,7 +41,7 @@ pub(super) struct AgentJobTracker {
 impl AgentJobTracker {
     /// A held agent must be rechecked even when lifecycle-hook authority would
     /// otherwise skip probing, so a job killed in the background is noticed.
-    pub(super) fn in_background(&self) -> bool {
+    pub(crate) fn in_background(&self) -> bool {
         self.in_background
     }
 
@@ -50,7 +50,7 @@ impl AgentJobTracker {
     ///
     /// `live_group(shell_pid, pid, start_token)` returns the process group of
     /// that exact process while it is alive in the pane's terminal session.
-    pub(super) fn status(
+    pub(crate) fn status(
         &self,
         agent_missing: bool,
         shell_pid: u32,
@@ -77,7 +77,7 @@ impl AgentJobTracker {
 
     /// While an agent is held, a same-kind agent in front is that agent only
     /// when its pid and start token match the held process.
-    pub(super) fn replaced_in_front(
+    pub(crate) fn replaced_in_front(
         &self,
         identified_pid: Option<u32>,
         start_token: impl FnOnce(u32) -> Option<u64>,
@@ -89,7 +89,7 @@ impl AgentJobTracker {
             .is_none_or(|pid| pid != held.pid || start_token(pid) != Some(held.start_token))
     }
 
-    pub(super) fn observe(
+    pub(crate) fn observe(
         &mut self,
         status: AgentJobStatus,
         current_agent: Option<Agent>,

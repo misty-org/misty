@@ -8,6 +8,7 @@ fn asking(asked: Asked, params: Value) -> Asking {
         params,
         rule: None,
         target: None,
+        action: ApprovalAction::Unavailable,
         prompt: String::new(),
         reason: None,
     }
@@ -137,6 +138,10 @@ fn answers_are_keyed_by_codexs_question_ids() {
     );
     assert!(answer_map(&ids, &json!({ "Something else?": "x" })).is_err());
     assert!(answer_map(&ids, &json!("x")).is_err());
+    assert_eq!(
+        answer_map(&ids, &Value::Null).unwrap(),
+        json!({"answers":{}})
+    );
 }
 
 #[test]
@@ -411,4 +416,64 @@ fn a_plan_keeps_its_turn_open_until_answered_and_a_stop_then_ends_it() {
             if item.kind() == "proposed_plan" && item.status == ItemStatus::Cancelled
     )));
     assert_eq!(state.turn_open(), None);
+}
+
+#[test]
+fn a_changed_patch_cannot_receive_the_previous_approval() {
+    let mut state = State::new(ThreadId::from("thread"), None, false);
+    started_turn(&mut state);
+    let body = file_change_body(&[wire::FileUpdateChange {
+        path: "/p/one".into(),
+        kind: wire::PatchChangeKind::Add,
+        diff: "first".into(),
+    }]);
+    let (id, _) = state.turn.as_mut().unwrap().store.begin(
+        body,
+        Some(NativeRef::Strong("patch".into())),
+        None,
+        2,
+    );
+    let ask = state.on_request(
+        &json!(5),
+        wire::server_request::ITEM_FILE_CHANGE_REQUEST_APPROVAL,
+        &json!({"itemId":"patch"}),
+        3,
+    );
+    assert!(matches!(&ask[..], [Effect::Gate { .. }]));
+    let waiting = state.gate_result("5", GateVerdict::Ask, 4);
+    let request = items(&waiting)
+        .into_iter()
+        .find_map(|item| match item.body {
+            ItemBody::ApprovalRequest {
+                request_id,
+                action: Some(ApprovalAction::FileChange { .. }),
+                ..
+            } => Some(request_id),
+            _ => None,
+        })
+        .unwrap();
+    state.turn.as_mut().unwrap().store.update(&id, 5, |item| {
+        if let ItemBody::FileChange { changes, .. } = &mut item.body {
+            changes[0].diff = Some("second".into());
+        }
+    });
+    assert!(state
+        .answer(
+            &request,
+            RequestAnswer::Approval(ApprovalDecision::AllowOnce),
+            "ana",
+            6
+        )
+        .is_err());
+    let deny = state
+        .answer(
+            &request,
+            RequestAnswer::Approval(ApprovalDecision::Deny),
+            "ana",
+            7,
+        )
+        .unwrap();
+    assert!(deny
+        .iter()
+        .any(|effect| matches!(effect,Effect::Reply{result,..} if result["decision"]=="decline")));
 }

@@ -71,27 +71,37 @@ fn remotes_are_kept_privately_in_the_hosts_folder() {
         .add(Remote {
             name: " Studio ".into(),
             target: "me@studio".into(),
+            forward_agent: false,
+            session: None,
         })
         .unwrap();
     remotes
         .add(Remote {
             name: "Studio".into(),
             target: "me@studio.local".into(),
+            forward_agent: true,
+            session: Some("work".into()),
         })
         .unwrap();
     remotes
         .add(Remote {
             name: "Laptop".into(),
             target: "laptop".into(),
+            forward_agent: false,
+            session: None,
         })
         .unwrap();
     let kept = remotes.list().unwrap();
     assert_eq!(kept.len(), 2);
     assert_eq!(kept[0].target, "me@studio.local");
+    assert!(kept[0].forward_agent);
+    assert_eq!(kept[0].session.as_deref(), Some("work"));
     assert!(remotes
         .add(Remote {
             name: "Bad".into(),
             target: "-oProxyCommand=x".into(),
+            forward_agent: false,
+            session: None,
         })
         .is_err());
     assert!(remotes.remove("Laptop").unwrap());
@@ -130,4 +140,30 @@ fn the_control_socket_sits_in_a_short_private_place() {
     let control = control_path();
     assert!(control.starts_with("/tmp"));
     assert!(control.as_os_str().len() - 2 + 40 + 17 <= 104);
+}
+
+#[test]
+fn ssh_command_validates_target_and_supports_bridge_or_shell() {
+    let plain = ssh_command("me@studio", None).unwrap();
+    assert!(plain.starts_with("ssh "));
+    assert!(plain.ends_with("-- me@studio"));
+
+    let bridged = ssh_command("me@studio", Some(("rel", "a-1"))).unwrap();
+    assert!(bridged.contains("-t -- me@studio"));
+    assert!(bridged.contains("misty-agents"));
+    assert!(bridged.contains("host bridge --session a-1 --channel rel"));
+
+    assert!(ssh_command("-oProxyCommand=x", None).is_err());
+
+    let forwarded = ssh_command_with_options("me@studio", None, true).unwrap();
+    assert!(forwarded.contains("-A"));
+    assert!(forwarded.contains("ForwardAgent=yes"));
+
+    let args = ssh_args_with_options("me@studio", None, "echo hi", true);
+    assert!(args.iter().any(|a| a == "-A"));
+    assert!(args.iter().any(|a| a == "ForwardAgent=yes"));
+
+    let boot = bootstrap_command("rel", "a-1").unwrap();
+    assert!(boot.contains("misty-agents"));
+    assert!(boot.contains("--session a-1 --channel rel"));
 }

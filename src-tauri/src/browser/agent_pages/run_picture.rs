@@ -49,7 +49,16 @@ async fn capture(view: tauri::Webview) -> Result<String, String> {
         .ok_or_else(|| "The capture had no picture.".into())
 }
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(windows)]
+async fn capture(view: tauri::Webview) -> Result<String, String> {
+    let picture = crate::browser::pages::windows::capture::capture(view).await?;
+    picture["dataUrl"]
+        .as_str()
+        .map(str::to_owned)
+        .ok_or_else(|| "The capture had no picture.".into())
+}
+
+#[cfg(not(any(target_os = "macos", windows)))]
 async fn capture(_view: tauri::Webview) -> Result<String, String> {
-    Err("Step pictures are taken on macOS.".into())
+    Err("Step pictures are taken on macOS and Windows.".into())
 }

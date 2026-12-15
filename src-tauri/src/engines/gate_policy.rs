@@ -77,16 +77,34 @@ pub(crate) fn verdict(mode: ModeKind, request: &Request) -> Verdict {
         return Verdict::Deny(PLANNING);
     }
     let no_asking = mode == ModeKind::NoAsking;
+    let is_auto = mode == ModeKind::Auto;
     let ours = !request.engine_decided;
     let allow_if = |pass: bool| if pass { Verdict::Allow } else { Verdict::Ask };
     match request.kind {
-        RequestKind::Command => allow_if(no_asking),
+        RequestKind::Command => {
+            if no_asking {
+                return Verdict::Allow;
+            }
+            if is_auto && ours {
+                let cmd = request.input["command"]
+                    .as_str()
+                    .or_else(|| request.input["cmd"].as_str())
+                    .unwrap_or("");
+                if engine::acp::client_policy::is_git_push_command(cmd)
+                    || engine::acp::client_policy::is_git_push_hook_prompt(cmd)
+                {
+                    return Verdict::Ask;
+                }
+                return Verdict::Allow;
+            }
+            Verdict::Ask
+        }
         RequestKind::FileRead => {
             allow_if(no_asking || (ours && all_inside(&request.touches, &request.roots, true)))
         }
         RequestKind::FileChange => allow_if(
             no_asking
-                || (mode == ModeKind::Edits
+                || (matches!(mode, ModeKind::Edits | ModeKind::Auto)
                     && ours
                     && !request.removes
                     && all_inside(&request.touches, &request.roots, false)),

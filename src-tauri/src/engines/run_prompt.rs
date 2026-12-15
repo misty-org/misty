@@ -39,7 +39,7 @@ pub(super) fn history_note(history: &Value) -> Option<String> {
     ))
 }
 
-pub(super) fn work_note(project_name: &str, in_project: bool) -> String {
+pub(super) fn work_note(in_space: bool) -> String {
     let mut note = String::from(
         "# Where you work\nThis folder is your own working folder for this chat, kept by Misty on this \
 computer. Put what you make for the person (documents, pictures, video, audio, designs, data, reports, a \
@@ -47,21 +47,15 @@ script they asked for) in outputs/ at the top of your folder, and do any other w
 folder. The person sees what is in outputs/. A folder the person gives you is theirs: what you write there \
 is their own files, never an output and never shared.",
     );
-    if in_project {
-        let name = project_name.trim();
-        let named = if name.is_empty() || name.chars().any(char::is_control) {
-            "your Project".to_owned()
-        } else {
-            format!("the Project {name}")
-        };
-        note.push_str(&format!(
-            "\n\nNothing you make is shared with anyone unless you upload it to {named}'s artifacts with \
+    if in_space {
+        note.push_str(
+            "\n\nNothing you make is shared with anyone unless you upload it to the Space's artifacts with \
 artifacts_save, which you do only when the person asks or the Space's memory says to (read it with \
 memory_read and scope \"space\"). \
 Uploading the same output again makes a new version of its artifact. Never overwrite a newer version of an \
 artifact: when an upload is refused because the artifact changed since you took it in, take in the newer \
-version first with artifacts_open, make your changes on it, then upload again."
-        ));
+version first with artifacts_open, make your changes on it, then upload again.",
+        );
     } else {
         note.push_str(" Nothing you make is shared with anyone.");
     }
@@ -382,10 +376,10 @@ mod tests {
 
     #[test]
     fn the_work_note_states_mistys_own_rules() {
-        let note = work_note("Website", true);
+        let note = work_note(true);
         assert!(note.starts_with("# Where you work\n"));
         assert!(note.contains("outputs/"));
-        assert!(note.contains("the Project Website's artifacts"));
+        assert!(note.contains("the Space's artifacts"));
         assert!(note.contains("artifacts_save"));
         assert!(note.contains("the Space's memory says to"));
         assert!(note.contains("scope \"space\""));
@@ -397,8 +391,7 @@ mod tests {
         assert!(note.contains("ask the person first"));
         assert!(!note.contains("branch"));
         assert!(!note.contains("commit"));
-        assert!(work_note("", true).contains("your Project's artifacts"));
-        let alone = work_note("Website", false);
+        let alone = work_note(false);
         assert!(alone.contains("outputs/"));
         assert!(!alone.contains("artifacts_save"));
         assert!(alone.contains("Nothing you make is shared"));

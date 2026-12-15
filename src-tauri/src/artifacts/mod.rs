@@ -38,7 +38,6 @@ pub(crate) struct Artifact {
     pub version_count: u64,
     pub agent_id: String,
     pub thread_id: String,
-    pub project_id: String,
     pub path: String,
     pub created_by: String,
     pub updated_by: String,
@@ -51,8 +50,6 @@ pub(crate) struct Wire {
     pub id: String,
     #[serde(default)]
     pub space_id: String,
-    #[serde(default)]
-    pub project_id: String,
     #[serde(default)]
     pub name: String,
     #[serde(default)]
@@ -85,7 +82,6 @@ pub(crate) struct Wire {
 pub(crate) struct Filter<'a> {
     pub agent_id: Option<&'a str>,
     pub thread_id: Option<&'a str>,
-    pub project_id: Option<&'a str>,
 }
 
 #[derive(Deserialize)]
@@ -99,7 +95,6 @@ struct Page {
 pub(crate) struct Tags<'a> {
     pub agent_id: &'a str,
     pub thread_id: &'a str,
-    pub project_id: &'a str,
     pub path: &'a str,
 }
 
@@ -194,7 +189,6 @@ pub(crate) fn open_wire(wire: Wire) -> Result<Artifact, String> {
         version_count: wire.version_count,
         agent_id: wire.agent_id,
         thread_id: wire.thread_id,
-        project_id: wire.project_id,
         path: wire.path,
         created_by: wire.created_by,
         updated_by: wire.updated_by,
@@ -280,7 +274,6 @@ async fn list_wires(server: &Server, space: &str, filter: &Filter<'_>) -> Result
             for (key, value) in [
                 ("agent_id", filter.agent_id),
                 ("thread_id", filter.thread_id),
-                ("project_id", filter.project_id),
             ] {
                 if let Some(value) = value.filter(|value| !value.is_empty()) {
                     query.append_pair(key, value);
@@ -392,10 +385,6 @@ fn retry(error: &ServerError, attempt: usize) -> bool {
 }
 
 pub(crate) async fn create(server: &Server, space: &str, source: &Source, name: &str, mime: &str, tags: &Tags<'_>) -> Result<Artifact, String> {
-    let project = tags.project_id;
-    if project.is_empty() {
-        return Err("An artifact belongs to a Project. Pick one to save it in.".into());
-    }
     if !good_name(name) {
         return Err("That name can't be used for an artifact.".into());
     }
@@ -409,7 +398,6 @@ pub(crate) async fn create(server: &Server, space: &str, source: &Source, name: 
         "mime": mime,
         "path": tags.path,
         "upload_id": upload_id,
-        "project_id": project,
     });
     for (field, value) in [("agent_id", tags.agent_id), ("thread_id", tags.thread_id)] {
         if !value.is_empty() {

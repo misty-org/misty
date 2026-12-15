@@ -3,52 +3,10 @@
 // and the Grok config render the launch path uses. The channel store itself belongs to the
 // provider channel feature (`engines::channels`).
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 
 use serde_json::Value;
 use toml_edit::{value, DocumentMut, Item, Table};
-
-fn is_blocked_env_key(key: &str) -> bool {
-    let upper = key.to_ascii_uppercase();
-    if upper.starts_with("DYLD_")
-        || upper.starts_with("LD_")
-        || upper.starts_with("GIT_CONFIG_KEY_")
-        || upper.starts_with("GIT_CONFIG_VALUE_")
-    {
-        return true;
-    }
-    matches!(
-        upper.as_str(),
-        "NODE_OPTIONS"
-            | "NODE_REPL_EXTERNAL_MODULE"
-            | "NODE_EXTRA_CA_CERTS"
-            | "BASH_ENV"
-            | "ENV"
-            | "SHELLOPTS"
-            | "PYTHONSTARTUP"
-            | "PYTHONINSPECT"
-            | "PYTHONPATH"
-            | "RUBYOPT"
-            | "PERL5OPT"
-            | "PATH"
-            | "HTTP_PROXY"
-            | "HTTPS_PROXY"
-            | "ALL_PROXY"
-            | "GIT_SSH"
-            | "GIT_SSH_COMMAND"
-            | "GIT_CONFIG_GLOBAL"
-            | "GIT_CONFIG_SYSTEM"
-            | "GIT_CONFIG_COUNT"
-            | "GIT_TEMPLATE_DIR"
-            | "GIT_EXEC_PATH"
-            | "SSH_ASKPASS"
-            | "PROMPT_COMMAND"
-            | "EDITOR"
-            | "GIT_PAGER"
-            | "PAGER"
-            | "IFS"
-    )
-}
 
 fn env_mapping(engine: &str) -> [(&'static str, &'static str); 3] {
     match engine {
@@ -103,66 +61,7 @@ fn channel_field(engine: &str, provider: &Value, field: &str) -> Option<String> 
 }
 
 pub fn channel_env(engine: &str, provider: &Value) -> Result<HashMap<String, String>, String> {
-    let mut out: HashMap<String, String> = HashMap::new();
-    let mut seen = HashSet::new();
-    for map in channel_env_maps(provider) {
-        for (key, val) in map {
-            if seen.contains(key) || is_blocked_env_key(key) {
-                if is_blocked_env_key(key) {
-                    eprintln!("[provider_files] refusing to inject blocked env key: {key}");
-                }
-                continue;
-            }
-            let scalar = match val {
-                Value::String(s) => s.clone(),
-                Value::Number(n) => n.to_string(),
-                Value::Bool(b) => b.to_string(),
-                _ => continue,
-            };
-            if scalar.trim().is_empty() {
-                continue;
-            }
-            seen.insert(key.clone());
-            out.insert(key.clone(), scalar);
-        }
-    }
-    for (field, var) in env_mapping(engine) {
-        if var.is_empty() || seen.contains(var) {
-            continue;
-        }
-        if let Some(v) = channel_field(engine, provider, field) {
-            seen.insert(var.to_string());
-            out.insert(var.to_string(), v);
-        }
-    }
-    if engine == "codex" && !seen.contains("OPENAI_API_KEY") {
-        if let Some(key) = non_empty_str(
-            provider
-                .get("settingsConfig")
-                .and_then(|s| s.get("auth"))
-                .and_then(|a| a.get("OPENAI_API_KEY")),
-        ) {
-            out.insert("OPENAI_API_KEY".to_string(), key);
-        }
-    }
-    if engine == "grok" {
-        if let Some(base) = out.remove("GROK_BASE_URL") {
-            let base = base.trim_end_matches('/');
-            for key in [
-                "GROK_MODELS_BASE_URL",
-                "GROK_XAI_API_BASE_URL",
-                "GROK_CLI_CHAT_PROXY_BASE_URL",
-            ] {
-                out.entry(key.into()).or_insert_with(|| base.to_string());
-            }
-            out.entry("GROK_MODELS_LIST_URL".into())
-                .or_insert_with(|| format!("{base}/models"));
-        }
-        if let Some(key) = out.remove("GROK_API_KEY") {
-            out.entry("XAI_API_KEY".into()).or_insert(key);
-        }
-    }
-    Ok(out)
+    crate::config::provider_files::channel_env(engine, provider)
 }
 
 pub fn render_grok(base: &str, provider: &Value) -> Result<String, String> {

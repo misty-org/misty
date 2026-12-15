@@ -13,6 +13,15 @@ any later version (see LICENSE), with this additional term under section 7(b):
 This term is a requirement to preserve reasonable author attributions, as section 7(b) allows.
 It adds no other restriction, and it does not limit any right the license grants.
 
+Message and agent sounds
+
+  The cues in src-tauri/crates/host/sounds adapt
+  samples from Soundza's SoundKit UI
+  (https://soundza.com/soundkit/ui), released under CC0 1.0
+  (https://creativecommons.org/publicdomain/zero/1.0/).
+  The Warm Drop message alert layers pitch-shifted, filtered Short Pop and Warm Piano Bell.
+  The Warm Keys agent alerts use Warm Piano Bell with pitch shifts, layering and reverb.
+
 Third-party code
 
 Parts of Misty are adapted from other open-source projects. Each adapted file names its source in
@@ -339,10 +348,12 @@ Spacedrive (https://github.com/spacedriveapp/spacedrive)
 
 Herdr (https://github.com/herdrdev/herdr)
   Misty's agents host (src-tauri/crates/host, src-tauri/crates/protocol) is based on Herdr:
-  its pseudo-terminal actor, agent state detection and its manifests, agent resume, worktrees and Git
-  discovery, notifications and sounds, named sessions, local sockets, live handoff, the run journal's
-  writer, platform process inspection and daemon launch, its API's waits and subscriptions, and its SSH
-  remote transport.
+  its pseudo-terminal actor, agent state detection and its manifests, OSC 7501 status arbitration
+  and background-agent tracking, agent resume, worktrees and Git discovery, notifications and
+  sounds, named sessions, local sockets, live handoff, the crash-safe persistence writer
+  (herdr/persist/writer.rs) and run journal, platform process inspection and daemon launch, its
+  API's waits, subscriptions and Herdr-manifest-compatible plugin runtime, and its SSH remote
+  transport with agent forwarding.
   Misty also builds, from Herdr's repository at commit fc0f99a5 (pinned in src-tauri/Cargo.toml):
   Herdr's patched portable-pty 0.9.0 (itself MIT, Copyright (c) 2018 Wez Furlong) and Herdr's
   binding to libghostty-vt (Ghostty, MIT, Copyright (c) 2024 Mitchell Hashimoto, Ghostty
@@ -433,6 +444,9 @@ T3 Code source code (https://github.com/pingdotgg/t3code)
   the app's turn items (src/features/agents/turns) mirror its turn items, also changed by Misty.
   A Space's Home (src/features/spaces/home/home_threads.ts) follows its thread list status, its
   thread list sections and paging and its pin order keys, also changed by Misty.
+  Additional parity surfaces — source control stacks/watchers, multi-engine providers & JSON-line adapters, shared MCP OAuth
+  gateway, browser recordings/cookie import/window snapshots, and devices — follow T3 Code's
+  contracts and user-facing workflows, implemented in Rust and changed by Misty.
 
   MIT License
 

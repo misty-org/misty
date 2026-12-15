@@ -358,7 +358,7 @@ fn write_passes(shared: &Shared, params: &Value) -> bool {
     let policy = lock(&shared.launch).open.policy.clone();
     match support_of(shared, &policy).resolve(Some(policy.mode())) {
         modes::MistyMode::FullAccess => true,
-        modes::MistyMode::AcceptEdits => params["path"]
+        modes::MistyMode::AcceptEdits | modes::MistyMode::Auto => params["path"]
             .as_str()
             .is_some_and(|path| client_policy::confine(&shared.write_roots, path).is_ok()),
         _ => false,
@@ -485,6 +485,27 @@ fn command_of(shared: &Shared, open: &OpenSession, native: Option<&NativeMode>) 
         (AcpFlavor::Agy, native) => {
             let sandbox = matches!(native, Some(NativeMode::Agy { sandbox: true, .. }));
             agy::args(sandbox, &open.extra_dirs, &open.args)
+        }
+        (
+            flavor @ (AcpFlavor::OpenCode
+            | AcpFlavor::Cursor
+            | AcpFlavor::Kiro
+            | AcpFlavor::Pi
+            | AcpFlavor::Muse
+            | AcpFlavor::Fx),
+            _,
+        ) => {
+            let mut args: Vec<std::ffi::OsString> = flavor
+                .default_args()
+                .iter()
+                .map(std::ffi::OsString::from)
+                .collect();
+            for arg in &open.args {
+                if !args.contains(arg) {
+                    args.push(arg.clone());
+                }
+            }
+            args
         }
         (AcpFlavor::Generic, _) => open.args.clone(),
     };
@@ -627,20 +648,57 @@ async fn after_attach(
             }
         }
         (
-            AcpFlavor::Generic,
-            Some(NativeMode::Acp {
+            AcpFlavor::Generic
+            | AcpFlavor::OpenCode
+            | AcpFlavor::Cursor
+            | AcpFlavor::Kiro
+            | AcpFlavor::Pi
+            | AcpFlavor::Muse
+            | AcpFlavor::Fx,
+            native,
+        ) => {
+            if let Some(wanted) = open.selection.model.as_deref() {
+                match shared
+                    .call(
+                        "session/set_model",
+                        json!({ "sessionId": session, "modelId": wanted }),
+                        CALL_TIMEOUT,
+                    )
+                    .await
+                {
+                    Ok(set) => {
+                        let mut resolved_model = None;
+                        if let Some(updated) = set.get("configOptions").filter(|o| !o.is_null()) {
+                            let (updated_model, updated_effort) =
+                                choices_of(&json!({ "configOptions": updated }));
+                            resolved_model = updated_model;
+                            if updated_effort.is_some() {
+                                effort = updated_effort;
+                            }
+                        }
+                        model = resolved_model.or_else(|| Some(wanted.to_owned()));
+                    }
+                    Err(AdapterError::Protocol(_)) => {
+                        // Some generic ACP servers do not implement session/set_model.
+                    }
+                    Err(error) => return Err(error),
+                }
+            }
+            if let Some(NativeMode::Acp {
                 mode_id: Some(mode),
-            }),
-        ) if lock(&shared.acp_modes).iter().any(|id| id == mode) => {
-            shared
-                .call(
-                    "session/set_mode",
-                    json!({ "sessionId": session, "modeId": mode }),
-                    CALL_TIMEOUT,
-                )
-                .await?;
+            }) = native
+            {
+                if lock(&shared.acp_modes).iter().any(|id| id == mode) {
+                    shared
+                        .call(
+                            "session/set_mode",
+                            json!({ "sessionId": session, "modeId": mode }),
+                            CALL_TIMEOUT,
+                        )
+                        .await?;
+                }
+            }
         }
-        _ => {}
     }
     let (model, effort) = shared.flavor.served(model, effort);
     Ok((model, effort))

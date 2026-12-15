@@ -5,6 +5,7 @@ use serde::de::DeserializeOwned;
 use serde_json::{json, Value};
 
 use crate::adapter::{PlanDecision, RequestAnswer, TurnInput};
+use crate::approval_action::ApprovalAction;
 use crate::approvals::{
     declined_message, ApprovalAnswer, ApprovalDecision, AskContext, Grant, Grants, RequestKind,
 };
@@ -62,6 +63,7 @@ struct Asking {
     params: Value,
     rule: Option<String>,
     target: Option<ItemId>,
+    action: ApprovalAction,
     prompt: String,
     reason: Option<String>,
 }
@@ -154,7 +156,7 @@ fn change_kind(kind: &wire::PatchChangeKind) -> (FileChangeKind, Option<String>)
             Some(to) => (FileChangeKind::Move, Some(to.clone())),
             None => (FileChangeKind::Update, None),
         },
-        wire::PatchChangeKind::Unknown => (FileChangeKind::Update, None),
+        wire::PatchChangeKind::Unknown => (FileChangeKind::Unknown, None),
     }
 }
 
@@ -386,6 +388,9 @@ fn questions_of(
 }
 
 fn answer_map(ids: &HashMap<String, String>, answers: &Value) -> Result<Value, &'static str> {
+    if answers.is_null() {
+        return Ok(json!({ "answers": {} }));
+    }
     let mut out = serde_json::Map::new();
     let Some(answers) = answers.as_object() else {
         return Err("answers must be an object");
@@ -1409,6 +1414,14 @@ impl State {
         if !completed {
             return out;
         }
+        if !is_plan && finish == ItemStatus::Completed {
+            out.extend(crate::rich_items::emit_rich_items(
+                &mut turn.store,
+                &id,
+                now,
+                "codex",
+            ));
+        }
         if is_plan {
             out.extend(self.propose_plan(&id, &native, now));
         }
@@ -1502,6 +1515,16 @@ impl State {
         ["command", "file_change", "tool"]
             .iter()
             .find_map(|kind| turn.store.id_for_native(kind, native).cloned())
+    }
+
+    fn review_action(
+        &self,
+        kind: RequestKind,
+        params: &Value,
+        target: Option<&ItemId>,
+    ) -> ApprovalAction {
+        let item = target.and_then(|id| self.turn.as_ref()?.store.get(id));
+        ApprovalAction::codex(kind, params, item.map(|item| &item.body))
     }
 
     fn on_request(&mut self, id: &Value, method: &str, params: &Value, now: i64) -> Vec<Effect> {
@@ -1609,6 +1632,7 @@ impl State {
             kind,
             params: params.clone(),
             rule: rule.clone(),
+            action: self.review_action(kind, params, target.as_ref()),
             target,
             prompt,
             reason,
@@ -1713,6 +1737,7 @@ impl State {
                 reason: asking.reason.clone(),
                 options: Vec::new(),
                 target_item: asking.target.clone(),
+                action: Some(asking.action.clone()),
                 answer: None,
             },
             Some(NativeRef::Strong(native.to_owned())),
@@ -1756,6 +1781,14 @@ impl State {
         let mut out: Vec<Effect> = Vec::new();
         match (&pending, answer) {
             (Pending::Approval { asking, item }, RequestAnswer::Approval(decision)) => {
+                // Codex supplies file patches on a separate item. A later
+                // upsert must not substitute a different patch after review.
+                if decision.allows()
+                    && asking.action
+                        != self.review_action(asking.kind, &asking.params, asking.target.as_ref())
+                {
+                    return Err("the requested action changed");
+                }
                 out.push(Effect::Reply {
                     id: asking.id.clone(),
                     result: approval_reply(asking, &decision),

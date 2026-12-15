@@ -338,6 +338,13 @@ impl Processes {
                 .open(&request.run_id, &request.account, request.thread.clone());
         let extra_env = journal
             .as_ref()
+            // Space connectors use the authenticated server resolver. Giving
+            // the provider a local host API token would widen that grant.
+            .filter(|_| {
+                !request
+                    .process
+                    .starts_with(crate::space_runner::PROCESS_PREFIX)
+            })
             .map(|_| {
                 let path = request
                     .spec
@@ -610,8 +617,10 @@ impl Processes {
                 Ok(read) => read,
             };
             let bytes = &chunk[..read];
-            if let Some((journal, index)) = &proc.journal {
-                journal.write(*index, stream, bytes);
+            if !proc.key.starts_with(crate::space_runner::PROCESS_PREFIX) {
+                if let Some((journal, index)) = &proc.journal {
+                    journal.write(*index, stream, bytes);
+                }
             }
             if stream == Stream::Stdout {
                 if let Some(local) = lock(&proc.local).as_ref() {
@@ -723,8 +732,10 @@ impl Processes {
         bytes: Vec<u8>,
         done: Box<dyn FnOnce(Result<(), HostError>) + Send>,
     ) {
-        if let Some((journal, _)) = self.get(key).ok().and_then(|proc| proc.journal.clone()) {
-            journal.note_stdin(&bytes);
+        if !key.starts_with(crate::space_runner::PROCESS_PREFIX) {
+            if let Some((journal, _)) = self.get(key).ok().and_then(|proc| proc.journal.clone()) {
+                journal.note_stdin(&bytes);
+            }
         }
         self.to_stdin(key, StdinOp::Write(bytes, done));
     }

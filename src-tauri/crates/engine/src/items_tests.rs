@@ -31,6 +31,16 @@ fn an_item_serializes_flat_with_its_type() {
 }
 
 #[test]
+fn plan_review_ids_are_camel_case_and_legacy_journals_still_load() {
+    let waiting: PlanReviewState =
+        serde_json::from_value(json!({"state":"waiting","request_id":"q"})).unwrap();
+    assert_eq!(serde_json::to_value(waiting).unwrap()["requestId"], "q");
+    let approved: PlanReviewState =
+        serde_json::from_value(json!({"state":"approved","by_user":"me"})).unwrap();
+    assert_eq!(serde_json::to_value(approved).unwrap()["byUser"], "me");
+}
+
+#[test]
 fn nested_fields_are_camel_case_and_round_trip() {
     let original = item(ItemBody::ApprovalRequest {
         request_id: RequestId::from("r1"),
@@ -39,6 +49,7 @@ fn nested_fields_are_camel_case_and_round_trip() {
         reason: None,
         options: vec![],
         target_item: Some(ItemId::from("i0")),
+        action: None,
         answer: Some(ApprovalAnswer {
             decision: ApprovalDecision::AllowOnce,
             by_user: "ana".into(),
