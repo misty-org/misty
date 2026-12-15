@@ -1,3 +1,4 @@
+import { personPortrait } from "@/shared/lib/person_portrait";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
@@ -83,12 +84,16 @@ describe("useAccountAvatarUrl", () => {
     expect(container.querySelector("output")?.dataset.avatarUrl).toBe("blob:avatar-2");
   });
 
-  it("uses the fallback path when the account has no uploaded avatar", async () => {
+  it("uses a stable portrait without fetching when there is no upload", async () => {
     await act(async () => {
       root.render(<AvatarUrlProbe accountId="account-1" avatarVersion={0} />);
     });
 
     expect(mocks.accountFetchAvatar).not.toHaveBeenCalled();
+    expect(container.querySelector("output")?.dataset.avatarUrl).toBe(personPortrait("account-1"));
+    await act(async () => {
+      root.render(<AvatarUrlProbe accountId={null} avatarVersion={0} />);
+    });
     expect(container.querySelector("output")?.dataset.avatarUrl).toBe("");
   });
 });

@@ -30,6 +30,7 @@ export const spaceAgentSchema = z.object({
   can_edit: z._default(z.boolean(), false),
   allow_wake: z._default(z.boolean(), false),
   project_member: z._default(z.boolean(), true),
+  main: z.optional(z.boolean()),
   skills: z._default(z.array(z.string()), []),
   plugins: z._default(z.array(z.string()), []),
   mcp_servers: z._default(z.array(z.string()), []),

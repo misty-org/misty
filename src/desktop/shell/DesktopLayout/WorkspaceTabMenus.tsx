@@ -2,6 +2,8 @@ import {
   canShowSideBySide,
   dockLeaves,
   layoutTabs,
+  maxWorkspacePanes,
+  splitKeepsGrid,
   useWorkspaceStore,
   type WorkspaceTab,
   type WorkspaceTabGroup,
@@ -30,9 +32,41 @@ export function TabMenu(props: {
   onChanged(): void;
 }) {
   const { tab, groups } = props;
+  const leaves = dockLeaves(tab.root);
+  const target = leaves.find((pane) => pane.id === tab.focusedPaneId) ?? leaves[0];
+  const candidates = layoutTabs(store().layout)
+    .filter((other) => other.id !== tab.id)
+    .flatMap((other) => dockLeaves(other.root).map((pane) => pane.views[0]))
+    .filter((view): view is WorkspaceView => !!view && !view.placeholder);
   const others = groups.filter((group) => group.id !== tab.group);
   return (
     <>
+      {target &&
+        leaves.length < maxWorkspacePanes &&
+        (["right", "down"] as const).map(
+          (direction) =>
+            splitKeepsGrid(tab.root, target.id, direction) && (
+              <MenuSubmenu
+                key={direction}
+                label={direction === "right" ? "Split right" : "Split below"}
+                width="sm"
+              >
+                {candidates.length ? (
+                  candidates.map((view) => (
+                    <MenuItem
+                      key={view.id}
+                      label={view.title || view.route}
+                      onSelect={() => {
+                        if (store().dockView(view.id, target.id, direction)) props.onChanged();
+                      }}
+                    />
+                  ))
+                ) : (
+                  <MenuItem label="Open another tab first" disabled />
+                )}
+              </MenuSubmenu>
+            ),
+        )}
       {others.length ? (
         <MenuSubmenu label={tab.group ? "Move tab to group" : "Add tab to group"} width="sm">
           <MenuItem label="New group" onSelect={() => store().newTabGroup(tab.id)} />

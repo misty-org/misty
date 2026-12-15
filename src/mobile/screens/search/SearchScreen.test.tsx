@@ -277,7 +277,7 @@ describe("SearchScreen", () => {
     expect(mocks.nav.setTab).toHaveBeenCalledWith("you");
 
     fireEvent.change(input, { target: { value: "computers" } });
-    fireEvent.click(screen.getByRole("button", { name: "Computers" }));
+    fireEvent.click(screen.getByRole("button", { name: "Devices" }));
     expect(mocks.nav.setTab).toHaveBeenCalledWith("computers");
   });
 

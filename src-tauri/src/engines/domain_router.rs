@@ -269,7 +269,7 @@ const FALLBACK_DOMAINS: &[DomainMeta] = &[
     },
     DomainMeta {
         name: "files",
-        description: "Files on this computer: list, search, read, write, move, copy, archive, and version history.",
+        description: "Files on this device: list, search, read, write, move, copy, archive, and version history.",
         actions: &[
             "list", "search", "info", "stat", "read", "glob", "grep", "search_content", "reveal",
             "create_folder", "rename", "move", "copy", "write", "history", "restore", "trash", "tag",

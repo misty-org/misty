@@ -16,7 +16,7 @@ vi.mock("@/api/client/device_headers", () => ({ readDeviceHeaders: async () => (
 import { SpaceRequestError } from "./api";
 import { artifactsAPI, mimeOfName } from "./artifacts";
 
-const opened = { id: "art_1", name: "plan.md", mime: "text/markdown", project_id: "prj" };
+const opened = { id: "art_1", name: "plan.md", mime: "text/markdown" };
 
 beforeEach(() => {
   mocks.invoke.mockReset();
@@ -27,7 +27,6 @@ beforeEach(() => {
 describe("saving artifacts", () => {
   it("hands the bytes to Misty's native side, which uploads them", async () => {
     await artifactsAPI.create("team", "Q3 plan.md", new Blob(["hello"]), {
-      project_id: "prj",
       agent_id: "scout",
       thread_id: "th 1",
       path: "out/plan.md",
@@ -37,7 +36,6 @@ describe("saving artifacts", () => {
     expect(new TextDecoder().decode(bytes as Uint8Array)).toBe("hello");
     expect((options as { headers: Record<string, string> }).headers).toEqual({
       "x-space": "team",
-      "x-project": "prj",
       "x-agent": "scout",
       "x-thread": "th%201",
       "x-path": "out%2Fplan.md",
@@ -89,7 +87,6 @@ describe("reading artifacts", () => {
     await expect(artifactsAPI.list("team", { agent_id: "scout" })).resolves.toEqual([opened]);
     expect(mocks.invoke).toHaveBeenCalledWith("project_artifacts_list", {
       spaceId: "team",
-      projectId: null,
       agentId: "scout",
       threadId: null,
     });

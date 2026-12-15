@@ -254,7 +254,7 @@ export default function ChangesPane({ conversationId }: { conversationId: string
       return (
         <ErrorState
           title="Couldn't read the changes"
-          line="Something went wrong on this computer. Try again in a moment."
+          line="Something went wrong on this device. Try again in a moment."
           action={{ label: "Try again", onClick: () => void changes.reload() }}
         />
       );

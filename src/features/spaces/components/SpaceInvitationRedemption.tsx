@@ -1,3 +1,4 @@
+import { shellSwitchSpace } from "@/shell/shell_navigation_port";
 import { Users } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
@@ -70,6 +71,7 @@ export function SpaceInvitationRedemption() {
         return;
       }
       const spaceId = String(space.id);
+      shellSwitchSpace(spaceId);
       navigate(`/spaces/${encodeURIComponent(spaceId)}`, { replace: true });
       if (!useUserStore.getState().me?.second_factor && (await blockedBySecondFactor(spaceId)))
         notifySecondFactorNeeded(name);

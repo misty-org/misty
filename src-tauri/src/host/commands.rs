@@ -173,7 +173,7 @@ pub async fn host_remote_control_get(webview: tauri::Webview) -> Result<bool, St
     person_window(&webview)?;
     match ask(ClientMessage::RemoteControlGet).await? {
         Reply::RemoteControl(enabled) => Ok(enabled),
-        _ => Err("This computer couldn't report its remote control setting.".into()),
+        _ => Err("This device couldn't report its remote control setting.".into()),
     }
 }
 

@@ -237,7 +237,7 @@ impl Api {
                     id,
                     Err(failure(
                         "not_allowed",
-                        "that token isn't a run's of this computer",
+                        "that token isn't a run's of this device",
                     )),
                 );
                 continue;

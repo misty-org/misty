@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { BellOff, EyeOff, Settings, Share2, ShieldCheck, Trash2 } from "lucide-react";
+import { BellOff, EyeOff, SlidersHorizontal, Share2, ShieldCheck, Trash2 } from "lucide-react";
 import {
   ConfirmDeleteDialog,
   MenuCheckItem,
@@ -48,7 +48,9 @@ export function ChannelRowContainer({
   const canManage = !referenceOnly && (space.role === "owner" || spaceCan(space, "channels.manage"));
   const mine = Boolean(conversation.permissions?.includes("channels.manage"));
   const canEdit =
-    !referenceOnly && (audience === "space" ? canManage : audience === "single" && mine);
+    !conversation.is_orchestrator &&
+    !referenceOnly &&
+    (audience === "space" ? canManage : audience === "single" && mine);
   const canShare =
     Boolean(conversation.agent_id) &&
     !conversation.agent_unavailable &&
@@ -143,7 +145,7 @@ export function ChannelRowContainer({
                   {canEdit ? (
                     <>
                       <MenuSeparator />
-                      <MenuItem icon={Settings} label="Edit channel" onSelect={() => setEditing(true)} />
+                      <MenuItem icon={SlidersHorizontal} label="Edit channel" onSelect={() => setEditing(true)} />
                       {audience === "space" ? (
                         <MenuItem
                           icon={ShieldCheck}

@@ -21,7 +21,15 @@ export type RealtimeEnvelope =
   | { type: "event"; event: SpaceEvent }
   | {
       type: "control";
-      action: "member.removed" | "member.left" | "space.deleted" | "invitation.changed";
+      action:
+        | "member.removed"
+        | "member.left"
+        | "space.deleted"
+        | "invitation.changed"
+        | "friends.changed"
+        | "direct.changed"
+        | "library.changed"
+        | "personal_agent.changed";
       space_id: string;
     }
   | { type: "presence"; space_id: string; viewers: SpacePresenceViewer[] }

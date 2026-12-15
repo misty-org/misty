@@ -27,14 +27,19 @@ export function channelLayout(
   categories: SpaceChannelCategory[],
 ): ChannelLayout {
   const known = new Set(categories.map((category) => category.id));
-  const channels = conversations
-    .filter((channel) => !channel.is_orchestrator && !channel.archived_at)
-    .sort(byPlace);
+  const defaultId = categories.find((category) => category.default)?.id;
+  const categoryId = (channel: SpaceConversation) =>
+    channel.category_id && known.has(channel.category_id)
+      ? channel.category_id
+      : channel.is_orchestrator
+        ? defaultId
+        : undefined;
+  const channels = conversations.filter((channel) => !channel.archived_at).sort(byPlace);
   return {
-    loose: channels.filter((channel) => !channel.category_id || !known.has(channel.category_id)),
+    loose: channels.filter((channel) => !categoryId(channel)),
     categories: [...categories].sort(byPosition).map((category) => ({
       category,
-      channels: channels.filter((channel) => channel.category_id === category.id),
+      channels: channels.filter((channel) => categoryId(channel) === category.id),
     })),
   };
 }

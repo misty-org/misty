@@ -1,8 +1,11 @@
+import { personPortraits } from "@/shared/lib/person_portrait";
 import { usePictureEditor } from "@/shared/hooks/UsePictureEditor";
 import { avatarOutline } from "@/shared/lib/avatar_decoration";
 import { accountAPI } from "@/features/account/api/api";
 import { useUserStore } from "@/features/account/sessions/use_user_store";
 import { seedAccountAvatar, useAccountAvatarUrl } from "./use_account_avatar_url";
+
+const portraits = personPortraits.map((src, index) => ({ src, label: "Portrait " + (index + 1) }));
 
 export function useAccountPictureEditor() {
   const me = useUserStore((state) => state.me);
@@ -11,6 +14,7 @@ export function useAccountPictureEditor() {
   return usePictureEditor({
     previewKey: `person:${id}`,
     src: src || null,
+    portraits,
     outline: avatarOutline(me?.avatar_decoration) ?? null,
     uploadPicture: async (png, url) => {
       const { avatar_version } = await accountAPI.uploadAvatar(png);

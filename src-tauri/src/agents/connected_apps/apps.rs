@@ -8,7 +8,7 @@ pub(super) async fn on_store<T: Send + 'static>(
     let store = store.clone();
     tokio::task::spawn_blocking(move || work(&store))
         .await
-        .map_err(|_| "Misty couldn't read this computer's app requests.".to_owned())?
+        .map_err(|_| "Misty couldn't read this device's app requests.".to_owned())?
 }
 
 pub async fn current_request(store: &Store, id: &str) -> Result<Option<Request>, String> {

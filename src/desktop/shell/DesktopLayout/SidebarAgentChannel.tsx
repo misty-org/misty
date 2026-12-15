@@ -11,7 +11,7 @@ import {
 } from "@/features/agents";
 import type { AgentProfile } from "@/shared/schemas";
 import { channelAudience, type SpaceConversation } from "@/features/spaces";
-import { ClosedMark, IconButton, NavRow, NavRowLabel, RowTools, StateMark } from "@misty/ui";
+import { ClosedMark, IconButton, NavRow, NavRowLabel, StateMark } from "@misty/ui";
 import { faceSlotClass } from "./styles";
 
 export type SidebarAgentPlace = {
@@ -32,9 +32,9 @@ export function SidebarAgentChannel({
   conversation: SpaceConversation;
   agent?: AgentProfile;
   here: SidebarAgentPlace;
-  menu(row: ReactNode): ReactNode;
-  onOpen(threadId?: string): void;
-  onOpenClosed(): void;
+  menu(row: ReactNode, threadAction: ReactNode): ReactNode;
+  onOpen(threadId?: string, event?: React.MouseEvent): void;
+  onOpenClosed(event: React.MouseEvent): void;
 }) {
   const threads = useAgentChannelThreads(spaceId, conversation);
   const [creating, setCreating] = useState(false);
@@ -52,6 +52,7 @@ export function SidebarAgentChannel({
             {single ? <ClosedMark label="Only you" /> : null}
             <span className="flex-1" />
           </NavRow>,
+          null,
         )}
       </div>
     );
@@ -66,36 +67,32 @@ export function SidebarAgentChannel({
   };
   return (
     <div className="flex flex-col">
-      <div className="group/row relative flex flex-col">
-        {menu(
-          <NavRow
-            face
-            current={isHere}
-            className="gap-2.5"
-            aria-busy={threads.working || undefined}
-            onClick={() => onOpen()}
-          >
-            <span className={faceSlotClass}>{face ? <AgentAvatar agent={face} face /> : null}</span>
-            <NavRowLabel bright={isHere || threads.working || threads.unread} className="min-w-0">
-              {conversation.title}
-            </NavRowLabel>
-            {single ? <ClosedMark label="Only you" /> : null}
-            <span className="flex-1" />
-            {working ? (
-              <StateMark kind="working" label="Working" />
-            ) : unread ? (
-              <StateMark kind="results" />
-            ) : null}
-          </NavRow>,
-        )}
-        {unavailable ? null : (
-          <RowTools reveal="cover" ground="chrome">
-            <IconButton label="New thread" onClick={() => setCreating(true)}>
-              <Plus />
-            </IconButton>
-          </RowTools>
-        )}
-      </div>
+      {menu(
+        <NavRow
+          face
+          current={isHere}
+          className="gap-2.5"
+          aria-busy={threads.working || undefined}
+          onClick={(event) => onOpen(undefined, event)}
+        >
+          <span className={faceSlotClass}>{face ? <AgentAvatar agent={face} face /> : null}</span>
+          <NavRowLabel bright={isHere || threads.working || threads.unread} className="min-w-0">
+            {conversation.title}
+          </NavRowLabel>
+          {single ? <ClosedMark label="Only you" /> : null}
+          <span className="flex-1" />
+          {working ? (
+            <StateMark kind="working" label="Working" />
+          ) : unread ? (
+            <StateMark kind="results" />
+          ) : null}
+        </NavRow>,
+        unavailable ? null : (
+          <IconButton label="New thread" onClick={() => setCreating(true)}>
+            <Plus />
+          </IconButton>
+        ),
+      )}
       <SidebarAgentThreads
         state={threads}
         openThread={here.conversation === conversation.id ? here.thread : null}

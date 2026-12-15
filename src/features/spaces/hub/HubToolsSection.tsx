@@ -117,7 +117,7 @@ export function HubToolsSection({ spaceId, hub }: { spaceId: string; hub: SpaceH
         ) : servers.length === 0 ? (
           <div className="px-3 py-2">
             <Text size="meta" tone="muted">
-              No MCP servers on this computer.
+              No MCP servers on this device.
             </Text>
           </div>
         ) : (
@@ -129,12 +129,12 @@ export function HubToolsSection({ spaceId, hub }: { spaceId: string; hub: SpaceH
               description={
                 server.engines.length
                   ? server.engines.map((id) => engineNames[id] ?? id).join(", ")
-                  : "Not on this computer"
+                  : "Not on this device"
               }
               menu={
                 server.engines.length ? (
                   <MenuItem
-                    label="Remove from this computer"
+                    label="Remove from this device"
                     onSelect={() => setRemoving(server)}
                   />
                 ) : undefined
@@ -205,7 +205,7 @@ export function HubToolsSection({ spaceId, hub }: { spaceId: string; hub: SpaceH
           title={`Remove "${removing.name}"?`}
           what={`It's removed from ${removing.engines
             .map((id) => engineNames[id] ?? id)
-            .join(" and ")} on this computer, not only from Hub.`}
+            .join(" and ")} on this device, not only from Hub.`}
           confirmLabel="Remove"
           onConfirm={() => remove(removing)}
         />

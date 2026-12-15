@@ -48,22 +48,22 @@ export function RemoteHostSheet({
       <BottomSheetBody>
         {computers.length === 0 ? (
           <EmptyState
-            title="No computer signed in"
-            line="Sign in to Misty on your Mac or Windows computer to run this agent from your phone."
+            title="No device signed in"
+            line="Sign in to Misty on your Mac or Windows device to run this agent from your phone."
           />
         ) : (
           <ChoiceList
-            label="Pick remote computer"
+            label="Pick remote device"
             selected={activeHost ? [activeHost.id] : []}
             onSelect={(id) => {
               onSelect(id);
               onOpenChange(false);
               const picked = computers.find((c) => c.id === id);
-              if (picked) notify({ message: `Using ${picked.name || "Computer"}` });
+              if (picked) notify({ message: `Using ${picked.name || "Device"}` });
             }}
             options={computers.map((c) => ({
               value: c.id,
-              label: `${c.name || "Computer"} (${
+              label: `${c.name || "Device"} (${
                 !c.remote_control ? "Remote control off" : c.online ? "Online" : "Asleep"
               }${c.is_main ? ", main" : ""})`,
             }))}

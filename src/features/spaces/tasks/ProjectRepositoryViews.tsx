@@ -3,7 +3,6 @@ import {
   Download,
   ExternalLink,
   FolderOpen,
-  GitBranch,
   GitPullRequest,
   Plus,
   RefreshCw,
@@ -27,7 +26,7 @@ import {
   type ForgeIssue,
   type ForgePullRequest,
   type GitCommitItem,
-} from "@/features/agents/context-panel/repository_forge_api";
+} from "@/features/agents/project_repository";
 import { tasksAPI } from "./tasks_api";
 import { type SpaceProject } from "./task_types";
 import {
@@ -80,30 +79,6 @@ export function ProjectRepositoryViews({
     setQuery("");
     void load();
   }, [load]);
-
-  const linkRepo = async () => {
-    setBusy(true);
-    try {
-      const [picked] = await pickPaths({ folders: true, title: "Choose a Git repository folder" });
-      if (!picked) return;
-      const info = await repositoryForgeAPI.remoteInfo(picked);
-      if (project.can_manage) {
-        await tasksAPI.updateProject(spaceId, project.id, {
-          repository_url: info.url,
-          repository_default_branch: info.defaultBranch,
-        });
-      }
-      setCheckout(project.id, info.root || picked);
-      notify({ message: `Linked ${shortRepoName(info.url)}.` });
-    } catch (cause) {
-      notify({
-        message: cause instanceof Error ? cause.message : "Couldn't link that repository.",
-        tone: "error",
-      });
-    } finally {
-      setBusy(false);
-    }
-  };
 
   const cloneRepo = async () => {
     if (!project.repository_url) return;
@@ -202,11 +177,6 @@ export function ProjectRepositoryViews({
             line="Link a Git repository to this project so everyone in this Space can clone it and browse issues, pull requests, and commits."
           />
           <div className="flex flex-wrap items-center justify-center gap-2">
-            {project.can_manage ? (
-              <Button variant="primary" icon={GitBranch} disabled={busy} onClick={() => void linkRepo()}>
-                Link repository
-              </Button>
-            ) : null}
             <Button variant="secondary" onClick={onOpenSettings}>
               Project settings
             </Button>
@@ -222,13 +192,23 @@ export function ProjectRepositoryViews({
         <div className="flex max-w-md flex-col items-center gap-4 text-center">
           <EmptyState
             title={`Clone ${shortRepoName(project.repository_url)}`}
-            line={`This project is linked to ${project.repository_url}. Clone it on this computer to browse issues, pull requests, and commits.`}
+            line={`This project is linked to ${project.repository_url}. Clone it on this device to browse issues, pull requests, and commits.`}
           />
           <div className="flex flex-wrap items-center justify-center gap-2">
-            <Button variant="primary" icon={Download} disabled={busy} onClick={() => void cloneRepo()}>
+            <Button
+              variant="primary"
+              icon={Download}
+              disabled={busy}
+              onClick={() => void cloneRepo()}
+            >
               Clone repository
             </Button>
-            <Button variant="secondary" icon={FolderOpen} disabled={busy} onClick={() => void locateFolder()}>
+            <Button
+              variant="secondary"
+              icon={FolderOpen}
+              disabled={busy}
+              onClick={() => void locateFolder()}
+            >
               Locate existing folder
             </Button>
           </div>
@@ -237,8 +217,7 @@ export function ProjectRepositoryViews({
     );
   }
 
-  const label =
-    surface === "issues" ? "Issues" : surface === "prs" ? "Pull requests" : "Commits";
+  const label = surface === "issues" ? "Issues" : surface === "prs" ? "Pull requests" : "Commits";
 
   return (
     <section aria-label={label} className="flex min-h-0 min-w-0 flex-1 flex-col">
@@ -290,7 +269,10 @@ export function ProjectRepositoryViews({
                     onClick={() => issue.url && void openExternalLink(issue.url)}
                     className="flex min-w-0 flex-1 items-start gap-2.5 text-left"
                   >
-                    <CircleDot className="mt-0.5 size-4 shrink-0 text-ink-muted" aria-hidden="true" />
+                    <CircleDot
+                      className="mt-0.5 size-4 shrink-0 text-ink-muted"
+                      aria-hidden="true"
+                    />
                     <div className="min-w-0">
                       <Text as="p" bare size="control" className="truncate">
                         #{issue.number} {issue.title}

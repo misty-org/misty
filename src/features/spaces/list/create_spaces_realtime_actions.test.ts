@@ -245,7 +245,26 @@ describe("the Spaces realtime connection", () => {
     expect(resynced).toHaveBeenCalled();
   });
 
-  it("resyncs an empty replay that needs it and every control message", async () => {
+  it.each(["friends.changed", "direct.changed", "library.changed", "personal_agent.changed"])(
+    "delivers %s to Home without refreshing Spaces",
+    async (action) => {
+      const socket = await connected();
+      await flush();
+      api.snapshot.mockClear();
+      const receive = vi.fn();
+      const off = onRealtimeMessage("control", receive);
+      try {
+        socket.message({ type: "control", action, space_id: "" });
+        await flush();
+        expect(receive).toHaveBeenCalledWith(expect.objectContaining({ action }));
+        expect(api.snapshot).not.toHaveBeenCalled();
+      } finally {
+        off();
+      }
+    },
+  );
+
+  it("resyncs an empty replay that needs it and Space control messages", async () => {
     const socket = await connected();
     await flush();
     api.snapshot.mockClear();

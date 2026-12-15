@@ -12,6 +12,7 @@ export function usePictureEditor({
   title,
   shape,
   previewKey,
+  portraits,
   src,
   outline,
   uploadPicture,
@@ -22,6 +23,7 @@ export function usePictureEditor({
   title?: string;
   shape?: "circle" | "tile";
   previewKey: string;
+  portraits?: readonly { src: string; label: string }[];
   src: string | null;
   outline: string | null;
   uploadPicture: (png: Blob, url: string) => Promise<void>;
@@ -56,6 +58,7 @@ export function usePictureEditor({
   const dialog = open ? (
     <PictureEditorDialog
       key={previewKey}
+      portraits={portraits}
       title={title}
       shape={shape}
       src={src}

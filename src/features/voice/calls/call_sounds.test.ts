@@ -1,73 +1,125 @@
-import { afterEach, beforeAll, expect, it, vi } from "vitest";
-import type * as CallSoundsModule from "./call_sounds";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import type * as CallSounds from "./call_sounds";
+
+let playCallSound: typeof CallSounds.playCallSound;
+let previewSound: typeof CallSounds.previewSound;
 
 const sink = vi.hoisted(() => ({ wake: vi.fn(), destination: { name: "out" } }));
-vi.mock("./speaker_sink", () => ({
-  speakerSink: vi.fn(() => ({ destination: sink.destination, wake: sink.wake, close: vi.fn() })),
-}));
+vi.mock("./speaker_sink", () => ({ speakerSink: () => sink }));
 
-const made = vi.hoisted(() => ({
-  oscillators: [] as {
-    frequency: { value: number };
-    start: ReturnType<typeof vi.fn>;
-    stop: ReturnType<typeof vi.fn>;
-    connect: ReturnType<typeof vi.fn>;
-  }[],
-  contexts: 0,
+const fetchSample = vi.fn(async (_url: string) => new Response(new Uint8Array([1])));
+const decode = vi.fn(async (bytes: ArrayBuffer) => ({ bytes }));
+const createSource = vi.fn(() => ({
+  buffer: null,
+  connect: vi.fn(),
+  start: vi.fn(),
+  stop: vi.fn(),
+  onended: null as (() => void) | null,
 }));
-
+const opened = vi.fn();
 class FakeContext {
-  currentTime = 10;
   constructor() {
-    made.contexts += 1;
+    opened();
   }
-  createOscillator() {
-    const gainParam = {
-      setValueAtTime: vi.fn(),
-      linearRampToValueAtTime: vi.fn(),
-      exponentialRampToValueAtTime: vi.fn(),
-    };
-    const gain = { gain: gainParam, connect: vi.fn(() => gain) };
-    const oscillator = {
-      type: "",
-      frequency: { value: 0 },
-      connect: vi.fn(() => gain),
-      start: vi.fn(),
-      stop: vi.fn(),
-    };
-    made.oscillators.push(oscillator);
-    return oscillator;
-  }
-  createGain() {
-    const gain = {
-      gain: {
-        setValueAtTime: vi.fn(),
-        linearRampToValueAtTime: vi.fn(),
-        exponentialRampToValueAtTime: vi.fn(),
-      },
-      connect: vi.fn((to: unknown) => to),
-    };
-    return gain;
-  }
+  decodeAudioData = decode;
+  createBufferSource = createSource;
 }
 
-let sounds: typeof CallSoundsModule;
-
-beforeAll(async () => {
+beforeEach(async () => {
+  vi.resetModules();
+  ({ playCallSound, previewSound } = await import("./call_sounds"));
   vi.stubGlobal("AudioContext", FakeContext);
-  sounds = await import("./call_sounds");
+  vi.stubGlobal("fetch", fetchSample);
 });
 
 afterEach(() => {
-  made.oscillators.length = 0;
-  vi.useRealTimers();
+  vi.unstubAllGlobals();
+  vi.clearAllMocks();
 });
 
-it("plays each note of a sound on one shared audio context", () => {
-  sounds.playCallSound("join");
-  sounds.playCallSound("mute");
-  expect(made.contexts).toBe(1);
-  expect(made.oscillators.map((o) => o.frequency.value)).toEqual([523.25, 659.25, 783.99, 392]);
-  expect(made.oscillators[0].start).toHaveBeenCalledWith(10.01);
-  expect(sink.wake).toHaveBeenCalledTimes(2);
+it("routes call and message sounds through the saved speaker and caches the message clip", async () => {
+  const cues = [
+    "join",
+    "leave",
+    "personJoined",
+    "personLeft",
+    "mute",
+    "unmute",
+    "message",
+  ] as const;
+  for (const sound of cues) playCallSound(sound);
+  playCallSound("message");
+  await vi.waitFor(() => expect(createSource).toHaveBeenCalledTimes(8));
+  expect(fetchSample.mock.calls.map(([url]) => url.split("/").pop())).toEqual([
+    "join.mp3",
+    "leave.mp3",
+    "person_joined.mp3",
+    "person_left.mp3",
+    "mute.mp3",
+    "unmute.mp3",
+    "message.mp3",
+  ]);
+  expect(decode).toHaveBeenCalledTimes(7);
+  expect(opened).toHaveBeenCalledTimes(1);
+  expect(sink.wake).toHaveBeenCalledTimes(8);
+  for (const source of createSource.mock.results) {
+    expect(source.value.buffer).not.toBeNull();
+    expect(source.value.connect).toHaveBeenCalledWith(sink.destination);
+    expect(source.value.start).toHaveBeenCalledOnce();
+  }
+});
+
+it.each([
+  ["agentFinished", "warm_keys_falling.mp3"],
+  ["agentNeedsInput", "warm_keys_rising.mp3"],
+] as const)(
+  "previews the host's %s clip and waits for playback to finish",
+  async (id, filename) => {
+    const controller = new AbortController();
+    const done = previewSound(id, controller.signal);
+    await vi.waitFor(() => expect(createSource).toHaveBeenCalledOnce());
+    expect(fetchSample.mock.calls[0][0]).toMatch(new RegExp(filename + "$"));
+    const source = createSource.mock.results[0].value;
+    expect(source.connect).toHaveBeenCalledWith(sink.destination);
+    expect(source.start).toHaveBeenCalledOnce();
+    controller.abort();
+    expect(source.stop).toHaveBeenCalledOnce();
+    source.onended();
+    await done;
+  },
+);
+
+it("skips disabled call cues before loading but still allows their previews", async () => {
+  const { useSoundPreferences } = await import("@/shared/lib/sound_preferences");
+  useSoundPreferences.setState(({ value }) => ({ value: { ...value, mute: false } }));
+  playCallSound("mute");
+  expect(opened).not.toHaveBeenCalled();
+  playCallSound("unmute");
+  await vi.waitFor(() => expect(createSource).toHaveBeenCalledOnce());
+  expect(fetchSample.mock.calls[0][0]).toMatch(/unmute\.mp3$/);
+  const done = previewSound("mute", new AbortController().signal);
+  await vi.waitFor(() => expect(createSource).toHaveBeenCalledTimes(2));
+  createSource.mock.results[1].value.onended();
+  await done;
+});
+
+it("drops a cancelled preview while decoding without silencing a real alert", async () => {
+  const controller = new AbortController();
+  const done = previewSound("message", controller.signal);
+  controller.abort();
+  await done;
+  expect(createSource).not.toHaveBeenCalled();
+  playCallSound("message");
+  await vi.waitFor(() => expect(createSource).toHaveBeenCalledOnce());
+  expect(decode).toHaveBeenCalledOnce();
+});
+
+it("retries a sample on the next request if decoding fails", async () => {
+  decode.mockRejectedValueOnce(new Error("Decode failed"));
+  playCallSound("unmute");
+  await vi.waitFor(() => expect(decode).toHaveBeenCalledOnce());
+  expect(createSource).not.toHaveBeenCalled();
+  playCallSound("unmute");
+  await vi.waitFor(() => expect(createSource).toHaveBeenCalledOnce());
+  expect(decode).toHaveBeenCalledTimes(2);
 });

@@ -1,77 +1,112 @@
-import { useEffect } from "react";
-import { Check, Laptop } from "lucide-react";
-import {
-  Button,
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuTrigger,
-  MenuItem,
-  OverflowFadeText,
-} from "@misty/ui";
+import { useCallback, useEffect, useState } from "react";
+import { onRealtimeConnection, onRealtimeMessage } from "@/api/realtime/realtime_extras";
+import { Laptop } from "lucide-react";
+import { deviceIcons, devicePlatform, MenuItem, MenuRadioGroup, MenuRadioItem } from "@misty/ui";
+import { composerPicker } from "@/features/agents/conversations/composer/controls/ComposerControls";
 import {
   deviceDisplayLabel,
   resolveChannelDevice,
   useChannelDevicesStore,
 } from "./channel_hosting";
 
-export function ChannelDevicePicker({
+export function useChannelDevicePicker({
   spaceId,
   channelId,
-  ownDeviceId,
 }: {
   spaceId: string;
   channelId: string;
-  ownDeviceId?: string | null;
 }) {
+  const ownDeviceId = useChannelDevicesStore((state) => state.localDeviceId);
   const result = useChannelDevicesStore((state) => state.byChannel[channelId]);
   const picked = useChannelDevicesStore((state) => state.pickedByChannel[channelId]);
   const load = useChannelDevicesStore((state) => state.load);
   const setPicked = useChannelDevicesStore((state) => state.setPicked);
 
-  useEffect(() => {
-    void load(spaceId, channelId).catch(() => undefined);
+  const [failed, setFailed] = useState(false);
+  const refresh = useCallback(() => {
+    void load(spaceId, channelId).then(
+      () => setFailed(false),
+      () => setFailed(true),
+    );
   }, [spaceId, channelId, load]);
 
-  if (!result) return null;
+  useEffect(() => {
+    refresh();
+    const disconnect = onRealtimeConnection((id) => {
+      if (id) refresh();
+    });
+    const unsubscribe = onRealtimeMessage("device.presence", refresh);
+    return () => {
+      disconnect();
+      unsubscribe();
+    };
+  }, [refresh]);
+
+  // The host reports engine readiness after connecting, without a channel event.
+  const waiting =
+    !result?.devices.length ||
+    (ownDeviceId
+      ? !result.devices.some((device) => device.id === ownDeviceId && device.ready)
+      : !result.devices.some((device) => device.ready));
+  useEffect(() => {
+    if (!waiting) return;
+    const timers = [1500, 5000, 15000].map((delay) => window.setTimeout(refresh, delay));
+    return () => timers.forEach((timer) => window.clearTimeout(timer));
+  }, [waiting, refresh]);
+
+  if (!result)
+    return failed
+      ? composerPicker({
+          id: "device",
+          icon: Laptop,
+          name: "Device",
+          value: "Devices unavailable",
+          priority: 4,
+          rows: <MenuItem label="Try again" onSelect={refresh} />,
+        })
+      : null;
 
   const decision = resolveChannelDevice(result, picked, ownDeviceId);
   const selected = decision.status === "selected" ? decision.device : null;
   const label = selected
-    ? `Runs on ${deviceDisplayLabel(selected)}`
+    ? deviceDisplayLabel(selected)
     : decision.status === "needs_device"
       ? "Choose device"
       : "No device ready";
 
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button type="button" variant="quiet" size="sm" icon={Laptop}>
-          {label}
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="start">
-        {result.devices.length === 0 ? (
-          <MenuItem disabled label="No computers available" />
-        ) : (
-          result.devices.map((device) => {
-            const isSelected = selected?.id === device.id;
+  return composerPicker({
+    id: "device",
+    icon: selected ? deviceIcons[devicePlatform(selected.platform)] : Laptop,
+    name: "Device",
+    value: label,
+    onOpen: refresh,
+    priority: 4,
+    rows:
+      result.devices.length === 0 ? (
+        <MenuItem disabled label="No devices available" />
+      ) : (
+        <MenuRadioGroup
+          showIcons
+          value={selected?.id ?? ""}
+          onValueChange={(id) => setPicked(channelId, id)}
+        >
+          {result.devices.map((device) => {
             const title = `${deviceDisplayLabel(device)}${device.is_default ? " (default)" : ""}${
               !device.ready && device.reason ? ` — ${reasonLabel(device.reason)}` : ""
             }`;
             return (
-              <MenuItem
+              <MenuRadioItem
                 key={device.id}
+                icon={deviceIcons[devicePlatform(device.platform)]}
                 disabled={!device.ready}
-                onSelect={() => setPicked(channelId, device.id)}
-                icon={isSelected ? <Check aria-hidden /> : undefined}
-                label={<OverflowFadeText>{title}</OverflowFadeText>}
+                value={device.id}
+                label={title}
               />
             );
-          })
-        )}
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
+          })}
+        </MenuRadioGroup>
+      ),
+  });
 }
 
 function reasonLabel(reason: string): string {

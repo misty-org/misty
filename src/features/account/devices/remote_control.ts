@@ -312,10 +312,10 @@ export function installRemoteControlRealtime(): void {
     const reason = typeof message.reason === "string" ? message.reason : "unavailable";
     const words =
       reason === "asleep"
-        ? "That computer is asleep."
+        ? "That device is asleep."
         : reason === "off"
-          ? "Remote control is off on that computer."
-          : "That computer is not reachable right now.";
+          ? "Remote control is off on that device."
+          : "That device is not reachable right now.";
     waiting.reject(new Error(words));
   });
   onRealtimeMessage("host.stream", (message) => {
@@ -354,7 +354,7 @@ async function rawHostRequest(
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => {
       pending.delete(requestId);
-      reject(new Error("That computer did not answer in time."));
+      reject(new Error("That device did not answer in time."));
     }, REQUEST_TIMEOUT_MS);
     pending.set(requestId, { resolve, reject, timer });
     const sent = sendRealtimeMessage({

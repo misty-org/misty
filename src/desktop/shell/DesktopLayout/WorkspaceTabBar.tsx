@@ -32,6 +32,8 @@ import { platform } from "@/shared/platform/os";
 import { useSearchDialog } from "./search/search_store";
 import { SidebarNav } from "./SidebarNav";
 import {
+  type PresencePlace,
+  setViewingPlace,
   artifactIdFromRoute,
   ChatAvatar,
   useAgentPaceStore,
@@ -39,8 +41,6 @@ import {
   useSpacesStore,
   useWindowSpace,
 } from "@/features/spaces";
-import { setViewingPlace } from "@/features/spaces/list/create_spaces_realtime_actions";
-import type { PresencePlace } from "@/features/spaces/list/realtime_types";
 import { useUserStore } from "@/features/account/core";
 import { setPageMuted, usePageMedia, type PlayingPage } from "@/features/browser";
 import { usePlayingSources } from "./page_media_views";
@@ -53,7 +53,6 @@ import { windowsCaptionSlotId } from "./WindowsTitlebarControls";
 
 function presencePlaceFromRoute(route: string): { place: PresencePlace; itemId: string } | null {
   const clean = route.split("?")[0] ?? "";
-  if (/\/spaces\/[^/]+\/hub(?:\/|$)/.test(clean)) return { place: "hub", itemId: "" };
   const threadMatch = clean.match(/\/threads\/([^/]+)/);
   if (threadMatch?.[1]) return { place: "thread", itemId: decodeURIComponent(threadMatch[1]) };
   const channelMatch = clean.match(/\/channels\/([^/]+)/);
@@ -67,7 +66,7 @@ function presencePlaceFromRoute(route: string): { place: PresencePlace; itemId: 
 
 function routeFromPresencePlace(spaceId: string, place?: string, itemId?: string): string | null {
   if (!place) return null;
-  if (place === "hub") return `/spaces/${encodeURIComponent(spaceId)}/hub`;
+  if (place === "hub") return `/spaces/${encodeURIComponent(spaceId)}/tasks`;
   if (place === "channel" && itemId)
     return `/spaces/${encodeURIComponent(spaceId)}/channels/${encodeURIComponent(itemId)}`;
   if (place === "project" && itemId)
@@ -81,10 +80,11 @@ function PresenceAvatar(props: {
   userId: string;
   name: string;
   avatarVersion?: number;
+  portraitSlot?: number | null;
   avatarDecoration?: unknown;
   size?: "xs" | "sm";
 }) {
-  const picture = useMemberPicture(props.userId, props.avatarVersion ?? 0);
+  const picture = useMemberPicture(props.userId, props.avatarVersion ?? 0, props.portraitSlot);
   return (
     <ChatAvatar
       id={props.userId}
@@ -201,6 +201,7 @@ export function WorkspaceTabBar(props: {
                   <PresenceAvatar
                     userId={viewer.user_id}
                     name={name}
+                    portraitSlot={member?.portrait_slot}
                     avatarVersion={member?.avatar_version}
                     avatarDecoration={member?.avatar_decoration}
                     size="xs"
@@ -335,9 +336,13 @@ export function WorkspaceTabBar(props: {
                               <PresenceAvatar
                                 userId={viewer.user_id}
                                 name={avatarName}
-                                avatarVersion={member?.avatar_version ?? (isMe ? me?.avatar_version : 0)}
+                                portraitSlot={member?.portrait_slot}
+                                avatarVersion={
+                                  member?.avatar_version ?? (isMe ? me?.avatar_version : 0)
+                                }
                                 avatarDecoration={
-                                  member?.avatar_decoration ?? (isMe ? me?.avatar_decoration : undefined)
+                                  member?.avatar_decoration ??
+                                  (isMe ? me?.avatar_decoration : undefined)
                                 }
                                 size="xs"
                               />
@@ -378,9 +383,13 @@ export function WorkspaceTabBar(props: {
                               <PresenceAvatar
                                 userId={viewer.user_id}
                                 name={avatarName}
-                                avatarVersion={member?.avatar_version ?? (isMe ? me?.avatar_version : 0)}
+                                portraitSlot={member?.portrait_slot}
+                                avatarVersion={
+                                  member?.avatar_version ?? (isMe ? me?.avatar_version : 0)
+                                }
                                 avatarDecoration={
-                                  member?.avatar_decoration ?? (isMe ? me?.avatar_decoration : undefined)
+                                  member?.avatar_decoration ??
+                                  (isMe ? me?.avatar_decoration : undefined)
                                 }
                                 size="xs"
                               />

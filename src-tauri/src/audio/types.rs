@@ -123,7 +123,7 @@ impl fmt::Display for CaptureError {
         match self {
             CaptureError::PermissionDenied => f.write_str("Audio access was not allowed."),
             CaptureError::Unsupported(what) => {
-                write!(f, "{what} isn't available on this computer.")
+                write!(f, "{what} isn't available on this device.")
             }
             CaptureError::NoSuchProcess => f.write_str("That app isn't playing audio right now."),
             CaptureError::Device(message) => write!(f, "The audio device stopped: {message}"),

@@ -1,4 +1,5 @@
-import type { LucideIcon } from "lucide-react";
+import { Sparkles, type LucideIcon } from "lucide-react";
+import { MistyMark } from "@misty/ui";
 import { AgentAvatar, defaultAgentOf, usePersonalAgentsStore } from "@/features/agents";
 import { spaceWorkspaceToolFromRoute, type WorkspaceView } from "@/features/app-windows";
 import { appIcons, spaceIcons } from "@misty/ui";
@@ -29,6 +30,7 @@ export function WorkspaceTabIcon({ view }: { view?: WorkspaceView }) {
   if (!view || view.placeholder || view.route === "/new") return null;
   const url = new URL(view.route, "https://misty.local");
   const parts = url.pathname.split("/").filter(Boolean);
+  if (view.surfaceId === "home") return <MistyMark size={16} />;
   if (view.surfaceId === "agents") {
     const place = url.searchParams.get("view");
     if (!place) return <AgentTabFace agentId={url.searchParams.get("agent")} />;
@@ -37,6 +39,7 @@ export function WorkspaceTabIcon({ view }: { view?: WorkspaceView }) {
   }
   if (view.surfaceId === "space") {
     if (!parts[1]) return <Glyph icon={spaceIcons.space} />;
+    if (parts[2] === "ai") return <Glyph icon={Sparkles} />;
     if (parts[2] === "voice") return <Glyph icon={spaceIcons.voice} />;
     if (parts[2] === "docs") return <Glyph icon={spaceIcons.docs} />;
     if (parts[2] === "slides") return <Glyph icon={roomKinds.slides.icon} />;
@@ -44,6 +47,7 @@ export function WorkspaceTabIcon({ view }: { view?: WorkspaceView }) {
     if (parts[2] === "canvas") return <Glyph icon={roomKinds.canvas.icon} />;
     if (parts[2] === "whiteboard") return <Glyph icon={roomKinds.whiteboard.icon} />;
     const tool = spaceWorkspaceToolFromRoute(view.route);
+    if (tool === "agents") return <Glyph icon={spaceIcons.agents} />;
     if (tool === "tasks") return <Glyph icon={spaceIcons.projects} />;
     if (tool === "artifacts") return <Glyph icon={spaceIcons.artifacts} />;
     return <Glyph icon={spaceIcons.channel} />;

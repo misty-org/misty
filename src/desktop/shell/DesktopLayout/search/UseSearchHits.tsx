@@ -19,6 +19,7 @@ import {
   useSearchableArtifacts,
   useSpaceGallery,
   useWindowSpace,
+  useSpacesStore,
 } from "@/features/spaces";
 import { FileNameIcon } from "@/features/files";
 import { itemToneClass } from "@misty/ui";
@@ -72,6 +73,7 @@ export function useSearchHits(context: SearchContext): SearchResults {
   const words = query.text;
   const { user } = useAuth();
   const space = useWindowSpace();
+  const personalId = useSpacesStore((state) => state.spaces.find((item) => item.is_personal)?.id);
   const spaceId = enabled ? (space?.id ?? "") : "";
   const base = spaceId ? `/spaces/${encodeURIComponent(spaceId)}` : "";
   const agents = usePersonalAgentsStore((state) => state.agents);
@@ -113,7 +115,7 @@ export function useSearchHits(context: SearchContext): SearchResults {
     }
 
     for (const page of pages) {
-      if (page.space && !base) continue;
+      if (page.space && (!base || spaceId === personalId)) continue;
       const match = typed ? matchScore(page.label, words) : 0;
       if (!match) continue;
       hits.push({
@@ -150,6 +152,7 @@ export function useSearchHits(context: SearchContext): SearchResults {
     }
 
     for (const channel of Object.values(channels)) {
+      if (personalId && channel.place.spaceId === personalId) continue;
       const agent = agentOf(channel.place.agentId);
       if (!agent) continue;
       for (const thread of channel.threads) {
@@ -330,6 +333,8 @@ export function useSearchHits(context: SearchContext): SearchResults {
     openIn,
     commands,
     channels,
+    personalId,
+    spaceId,
     opened,
     gallery.items,
     found.artifacts,

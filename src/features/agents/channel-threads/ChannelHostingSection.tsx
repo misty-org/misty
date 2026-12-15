@@ -82,7 +82,7 @@ export function ChannelHostingSection({
                 Take runs
               </Text>
               <Text size="meta" tone="muted" wrap>
-                Allow other members to run this channel on this computer
+                Allow other members to run this channel on this device
               </Text>
             </div>
             <Switch

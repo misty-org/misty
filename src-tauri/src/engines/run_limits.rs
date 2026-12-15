@@ -79,7 +79,7 @@ impl RunLimits {
 
     pub(crate) fn antigravity_refusal(&self, servers: &[String]) -> Option<String> {
         (self.hosted && others(servers).next().is_some()).then(|| {
-            "A teammate's run can't use Antigravity on this computer while it has MCP servers of its own, because Misty can't switch them off for one run.".to_string()
+            "A teammate's run can't use Antigravity on this device while it has MCP servers of its own, because Misty can't switch them off for one run.".to_string()
         })
     }
 }

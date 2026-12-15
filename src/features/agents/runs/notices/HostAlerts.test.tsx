@@ -1,6 +1,12 @@
 import { cleanup, render } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 
+import { useSoundPreferences } from "@/shared/lib/sound_preferences";
+
+vi.mock("@/shared/platform/native_invoke", () => ({
+  invoke: vi.fn(async () => ({ revision: 0, state: null })),
+}));
+
 const host = vi.hoisted(() => ({
   calls: [] as [string, unknown][],
   dnd: false,
@@ -45,31 +51,47 @@ vi.mock("@/features/agents/personal/agent_account", () => ({ useAgentAccountId: 
 
 import { HostAlerts } from "./HostAlerts";
 
-afterEach(cleanup);
+const defaults = { sounds: true, notices: true, agentFinished: true, agentNeedsInput: true };
+
+afterEach(() => {
+  cleanup();
+  host.calls.length = 0;
+  host.listeners.length = 0;
+  host.connected.length = 0;
+  host.dnd = false;
+  host.settings = {};
+  useSoundPreferences.setState(useSoundPreferences.getInitialState());
+});
 
 it("tells the agents host whether to sound and show alerts, once per change", () => {
   render(<HostAlerts />);
-  expect(host.calls).toEqual([["host_alerts", { sounds: true, notices: true }]]);
+  expect(host.calls).toEqual([["host_alerts", defaults]]);
   for (const listener of host.listeners) listener();
   expect(host.calls).toHaveLength(1);
   host.dnd = true;
   host.settings["agents.run_sounds"] = false;
   for (const listener of host.listeners) listener();
-  expect(host.calls.at(-1)).toEqual(["host_alerts", { sounds: false, notices: false }]);
+  expect(host.calls.at(-1)).toEqual([
+    "host_alerts",
+    { ...defaults, sounds: false, notices: false },
+  ]);
   expect(host.calls).toHaveLength(2);
 });
 
 it("tells a host that Misty attaches to again what was chosen while Misty was closed", async () => {
-  host.calls.length = 0;
-  host.connected.length = 0;
-  host.dnd = false;
-  host.settings = {};
   render(<HostAlerts />);
   await Promise.resolve();
-  expect(host.calls).toEqual([["host_alerts", { sounds: true, notices: true }]]);
+  expect(host.calls).toEqual([["host_alerts", defaults]]);
+  useSoundPreferences.setState(({ value }) => ({ value: { ...value, agentFinished: false } }));
+  expect(host.calls.at(-1)).toEqual(["host_alerts", { ...defaults, agentFinished: false }]);
+  useSoundPreferences.setState(({ value }) => ({ value: { ...value, mute: false } }));
+  expect(host.calls).toHaveLength(2);
   host.dnd = true;
   for (const connected of host.connected) connected();
-  expect(host.calls.at(-1)).toEqual(["host_alerts", { sounds: true, notices: false }]);
+  expect(host.calls.at(-1)).toEqual([
+    "host_alerts",
+    { ...defaults, agentFinished: false, notices: false },
+  ]);
   for (const connected of host.connected) connected();
-  expect(host.calls).toHaveLength(3);
+  expect(host.calls).toHaveLength(4);
 });

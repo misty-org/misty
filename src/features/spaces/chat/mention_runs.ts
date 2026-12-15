@@ -221,7 +221,7 @@ async function answerOne(
   const missing = missingKit(kitOf(agent), agent.engine ?? "", here);
   if (missing.length) {
     notify({
-      message: `${agent.name} isn't ready on this computer. ${missingKitLine(missing, here)}.`,
+      message: `${agent.name} isn't ready on this device. ${missingKitLine(missing, here)}.`,
       tone: "error",
       action: { label: "Get ready", onSelect: () => void getReady(missing) },
     });

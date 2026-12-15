@@ -56,7 +56,7 @@ import {
   useThreadStore,
 } from "./thread_store";
 import { ThreadQueueRows } from "./ThreadQueueRows";
-import { ChannelDevicePicker } from "./ChannelDevicePicker";
+import { useChannelDevicePicker } from "./ChannelDevicePicker";
 import { HostedRunNotice } from "./HostedRunNotice";
 import { ChatFind } from "@/features/chat-find";
 import { resolveChannelDevice, useChannelDevicesStore } from "./channel_hosting";
@@ -253,7 +253,9 @@ export function AgentThreadConversation({
       const devicesState = useChannelDevicesStore.getState();
       const devicesResult = devicesState.byChannel[placeRef.current.channelId];
       const picked = devicesState.pickedByChannel[placeRef.current.channelId];
-      const decision = devicesResult ? resolveChannelDevice(devicesResult, picked) : null;
+      const decision = devicesResult
+        ? resolveChannelDevice(devicesResult, picked, devicesState.localDeviceId)
+        : null;
       const targetDeviceId = decision?.status === "selected" ? decision.device.id : picked;
       await sendThreadMessage(placeRef.current, agent.id, prompt, {
         ...(targetDeviceId ? { targetDeviceId } : {}),
@@ -306,6 +308,8 @@ export function AgentThreadConversation({
     setReplyMine(mine);
     textareaRef.current?.focus();
   });
+  const devicePicker = useChannelDevicePicker(place);
+
   if (!entry?.loaded) return <PaneLoading label="Loading the thread" />;
   if (entry.error && !entry.messages.length)
     return (
@@ -399,12 +403,8 @@ export function AgentThreadConversation({
                       ? "Say why to deny it"
                       : undefined
                 }
-                status={
-                  <div className="flex flex-col gap-1">
-                    <ChannelDevicePicker spaceId={place.spaceId} channelId={place.channelId} />
-                    <ThreadQueueRows place={place} running={working} people={people} />
-                  </div>
-                }
+                devicePicker={devicePicker}
+                status={<ThreadQueueRows place={place} running={working} people={people} />}
               />
             </ComposerDock>
           )}

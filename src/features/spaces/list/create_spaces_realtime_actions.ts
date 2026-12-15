@@ -178,7 +178,18 @@ export function createSpacesRealtimeActions(
                   void resyncSpaces(get);
                 }
               } else if (envelope.type === "control") {
-                void resyncSpaces(get);
+                if (
+                  [
+                    "friends.changed",
+                    "direct.changed",
+                    "library.changed",
+                    "personal_agent.changed",
+                  ].includes(envelope.action)
+                ) {
+                  dispatchRealtimeExtra(envelope);
+                } else {
+                  void resyncSpaces(get);
+                }
               } else if (envelope.type === "event") {
                 applyRealtimeEventSafely(envelope.event, accountId, get, set, realtimeScope);
               } else if (envelope.type === "presence") {

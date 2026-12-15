@@ -111,14 +111,14 @@ export function browserToolFailure(operation: string, error: unknown, stopped = 
 const computerMessages: Record<string, string> = {
   invalid_scope: "that path is outside the shared folder",
   unsupported_content: "that file or page is not readable text",
-  device_unavailable: "the user's computer is offline",
-  device_timeout: "the user's computer did not answer in time",
-  workspace_unavailable: "the Misty browser is not open on the user's computer",
-  device_grant_invalid: "the user's computer could not confirm this request",
+  device_unavailable: "the user's device is offline",
+  device_timeout: "the user's device did not answer in time",
+  workspace_unavailable: "the Misty browser is not open on the user's device",
+  device_grant_invalid: "the user's device could not confirm this request",
 };
 
 const computerMessage = (code: string) =>
-  computerMessages[code] ?? `the user's computer could not do that (${code})`;
+  computerMessages[code] ?? `the user's device could not do that (${code})`;
 
 const computerReads = new Set(["folder.list", "folder.read"]);
 

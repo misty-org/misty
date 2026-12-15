@@ -205,7 +205,7 @@ pub(super) async fn open_with_preset(preset: &Preset, path: &Path) -> Result<(),
     {
         let Some(program) = program_candidates(preset).into_iter().next() else {
             return Err(format!(
-                "{} isn't installed on this computer.",
+                "{} isn't installed on this device.",
                 preset.mac_app
             ));
         };

@@ -11,7 +11,7 @@ export function LaunchOnLoginRow(props: SettingsContentProps) {
       description={
         unsupported
           ? "Unavailable on this platform."
-          : "Start Misty when you sign in to this computer."
+          : "Start Misty when you sign in to this device."
       }
     >
       <SwitchControl

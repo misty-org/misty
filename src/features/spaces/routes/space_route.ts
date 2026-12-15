@@ -1,15 +1,18 @@
 import { useMemo } from "react";
 import { useLocation } from "react-router-dom";
 
+export function spaceAgentsPath(spaceId: string) {
+  return `/spaces/${encodeURIComponent(spaceId)}/agents`;
+}
+
 const validSections = new Set([
   "home",
   "social",
   "chat",
   "tasks",
+  "agents",
   "artifacts",
-  "hub",
-  "core",
-  "orchestrator",
+  "ai",
   "voice",
   "docs",
   "slides",
@@ -20,10 +23,10 @@ const validSections = new Set([
   "settings",
 ]);
 const renamedSections: Record<string, string> = {
-  agents: "home",
   explore: "home",
-  core: "hub",
-  orchestrator: "hub",
+  hub: "tasks",
+  core: "ai",
+  orchestrator: "ai",
 };
 const validSettingsSections = new Set(["general", "members", "connections", "suggestions"]);
 
@@ -40,7 +43,7 @@ export function useSpaceRoute(): SpaceRoute {
   const location = useLocation();
   const search = useMemo(() => new URLSearchParams(location.search), [location.search]);
   const routeParts = location.pathname.split("/").filter(Boolean);
-  const defaultSection = "home";
+  const defaultSection = "tasks";
   const requestedSection = routeParts[2] ?? defaultSection;
   const routeSection = renamedSections[requestedSection] ?? requestedSection;
   const requestedSettingsSection =

@@ -191,6 +191,6 @@
     "owner": "device",
     "type": "boolean",
     "platforms": ["desktop"],
-    "keywords": ["remote", "control", "phone", "computer", "host"]
+    "keywords": ["remote", "control", "phone", "device", "computer", "host"]
   }
 ]

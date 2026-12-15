@@ -85,7 +85,7 @@ export function SignOutSheet() {
         <DialogHeader>
           <DialogTitle>Sign out of Misty?</DialogTitle>
           <DialogDescription id="sign-out-description">
-            Your agents and chats stay on this computer for when you sign in again.
+            Your agents and chats stay on this device for when you sign in again.
             {stops ? ` ${stops}` : ""}
           </DialogDescription>
         </DialogHeader>
@@ -100,7 +100,7 @@ export function SignOutSheet() {
           <div className="grid min-w-0 gap-0.5">
             <Label htmlFor={removeDataId}>
               <Text as="span" size="control" tone="default" weight="regular" wrap>
-                Also remove my browsing data from this computer
+                Also remove my browsing data from this device
               </Text>
             </Label>
             <Text id={`${removeDataId}-detail`} size="meta" tone="muted" wrap>

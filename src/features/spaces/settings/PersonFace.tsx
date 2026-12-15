@@ -7,11 +7,12 @@ export function PersonFace(props: {
   id: string;
   name: string;
   pictureVersion?: number;
+  portraitSlot?: number | null;
   outline?: string;
   me?: boolean;
   noPresence?: boolean;
 }) {
-  const picture = useMemberPicture(props.id, props.pictureVersion ?? 0);
+  const picture = useMemberPicture(props.id, props.pictureVersion ?? 0, props.portraitSlot);
   const account = useAccountPresence((state) => state.byUser[props.id]);
   const face = (
     <ChatAvatar

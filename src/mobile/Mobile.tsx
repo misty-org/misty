@@ -169,8 +169,8 @@ function MobileTabs() {
       <TabBarItem value="search" label="Search" icon={appIcons.search}>
         <StackNavigator label="Search" initialRoutes={searchRoutes} />
       </TabBarItem>
-      <TabBarItem value="computers" label="Computers" icon={appIcons.computers}>
-        <StackNavigator label="Computers" initialRoutes={computersRoutes} />
+      <TabBarItem value="computers" label="Devices" icon={appIcons.computers}>
+        <StackNavigator label="Devices" initialRoutes={computersRoutes} />
       </TabBarItem>
       <TabBarItem value="you" label="You" icon={appIcons.you}>
         <StackNavigator label="You" initialRoutes={youRoutes} />

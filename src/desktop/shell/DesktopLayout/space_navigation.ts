@@ -14,6 +14,18 @@ export function openWorkspaceRoute(route: string, onOpen: (view: WorkspaceView) 
   onOpen({ ...view, route });
 }
 
+export function openSidebarRoute(
+  route: string,
+  onOpen: (view: WorkspaceView) => void,
+  event?: Pick<MouseEvent, "ctrlKey" | "metaKey">,
+) {
+  if (event?.ctrlKey || event?.metaKey) return openWorkspaceRouteIn(route, "tab", onOpen);
+  const surface = workspaceSurfaceFromRoute(route);
+  if (!surface) return;
+  const view = useWorkspaceStore.getState().openSidebarDestination({ ...surface, route });
+  if (view) onOpen(view);
+}
+
 export type OpenPlace = "tab" | "left" | "right" | "up" | "down";
 
 export function openWorkspaceRouteIn(

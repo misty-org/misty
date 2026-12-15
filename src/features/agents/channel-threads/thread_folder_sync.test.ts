@@ -11,6 +11,7 @@ vi.mock("./thread_folder", () => ({
 }));
 vi.mock("@/api/realtime/realtime_extras", () => ({
   onRealtimeConnection: vi.fn(),
+  realtimeConnectionId: () => "",
   onRealtimeMessage: vi.fn(),
 }));
 

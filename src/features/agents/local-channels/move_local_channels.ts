@@ -385,20 +385,20 @@ export function moveLocalChannels(): Promise<void> {
       if (!pass.unfinished) settled.add(account);
       if (pass.refused.length)
         notify({
-          message: `Misty couldn't make a single agent channel for ${pass.refused.join(", ")}, so it stays on this computer.`,
+          message: `Misty couldn't make a single agent channel for ${pass.refused.join(", ")}, so it stays on this device.`,
         });
       if (pass.tell)
         notify({
           message:
-            "Some agent channels on this computer couldn't move to their Space yet. Misty tries again each time it opens.",
+            "Some agent channels on this device couldn't move to their Space yet. Misty tries again each time it opens.",
           tone: "error",
         });
       if (pass.moved)
         notify({
           message:
             pass.moved === 1
-              ? "Moved 1 agent channel from this computer into its Space."
-              : `Moved ${pass.moved} agent channels from this computer into their Spaces.`,
+              ? "Moved 1 agent channel from this device into its Space."
+              : `Moved ${pass.moved} agent channels from this device into their Spaces.`,
         });
     })
     .catch(() => undefined)

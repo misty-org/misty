@@ -151,8 +151,7 @@ useSidePanel.subscribe((state, previous) => {
 export type ChatDialog =
   | { kind: "memory" }
   | { kind: "connectors" }
-  | { kind: "versions"; path: string }
-  | { kind: "environment"; conversationId: string };
+  | { kind: "versions"; path: string };
 
 export const useChatDialog = create<{
   open: ChatDialog | null;

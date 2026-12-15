@@ -53,7 +53,7 @@ const steps: Step[] = [
       ["Watch its steps as it works", false],
     ],
     description: [
-      "Every chat works in a folder of its own on this computer, so your agents can work side by side without stepping on each other.",
+      "Every chat works in a folder of its own on this device, so your agents can work side by side without stepping on each other.",
       "1. Open your agent and send it a first message.\n2. Open its steps to see what it did, one by one.",
     ].join("\n\n"),
   },
@@ -64,7 +64,7 @@ const steps: Step[] = [
     start: 1,
     due: 3,
     description: [
-      "What an agent makes stays on this computer until you add it to the Project's artifacts, where everyone in the Project sees it and every upload is a new version you can go back to.",
+      "What an agent makes stays on this device until you add it to the Project's artifacts, where everyone in the Project sees it and every upload is a new version you can go back to.",
       '1. Ask your agent for something to keep, like "make a logo for this project".\n2. Add it to artifacts, or ask the agent to.\n3. Find it under Artifacts, with every version.',
     ].join("\n\n"),
   },

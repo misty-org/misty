@@ -11,6 +11,7 @@ type Conversation = {
   audience?: "space" | "single" | "direct";
   agent_id?: string;
   readable?: boolean;
+  is_orchestrator?: boolean;
   unread_count?: number;
 };
 
@@ -116,7 +117,10 @@ vi.mock("@/features/spaces", () => ({
   channelLayout: (conversations: Conversation[]) => ({
     loose: [],
     categories: [
-      { category: { id: "channels", name: "Channels", default: true }, channels: conversations },
+      {
+        category: { id: "channels", name: "Channels", default: true },
+        channels: conversations,
+      },
     ],
   }),
   ChannelCategoryList: ({
@@ -213,13 +217,10 @@ vi.mock("./SidebarDirectChannel", () => ({
 }));
 vi.mock("./SidebarPlaces", () => ({ SidebarPlaces: () => <span>Places</span> }));
 vi.mock("./SpaceSwitcher", () => ({
-  SpacePictureMark: () => null,
-  SpaceSwitchItems: () => null,
   SpaceSwitcher: () => null,
-  useOtherSpacesMark: () => undefined,
 }));
 vi.mock("./space_navigation", () => ({
-  openWorkspaceRoute: (route: string) => world.opened.push(route),
+  openSidebarRoute: vi.fn((route: string) => world.opened.push(route)),
 }));
 
 const { SpaceNavigator } = await import("./SpaceNavigator");
@@ -262,6 +263,11 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("a Space in the sidebar", () => {
+  it("omits Inbox from the Space header", () => {
+    show();
+    expect(screen.queryByRole("button", { name: "Inbox" })).toBeNull();
+  });
+
   it("lists a direct chat among the channels and opens it like a text channel", () => {
     world.conversations = [
       { id: "d1", title: "Ana Lima", kind: "text", audience: "direct", unread_count: 1 },
@@ -273,7 +279,7 @@ describe("a Space in the sidebar", () => {
     expect(world.opened).toEqual(["/spaces/team/social/misty?conversation=d1"]);
   });
 
-  it("names the Space and lists everyone and its channels with their unread counts", () => {
+  it("names the Space and lists general and its channels with their unread counts", () => {
     world.everyoneUnread = 4;
     world.conversations = [
       { id: "c1", title: "design", kind: "text", unread_count: 2 },
@@ -287,7 +293,7 @@ describe("a Space in the sidebar", () => {
     expect(screen.getByLabelText("4 unread")).toBeTruthy();
     expect(screen.getByLabelText("2 unread")).toBeTruthy();
     expect(screen.queryByLabelText("7 unread")).toBeNull();
-    fireEvent.click(row(/everyone/));
+    fireEvent.click(row(/general/));
     fireEvent.click(row(/design/));
     expect(world.opened).toEqual([
       "/spaces/team/social/misty",
@@ -355,10 +361,31 @@ describe("a Space in the sidebar", () => {
     expect(world.opened).toEqual(["/spaces/team/social/misty?conversation=a2"]);
   });
 
-  it("shows nothing in a new tab", () => {
-    world.route = "/new";
-    const { container } = show();
-    expect(container.textContent).toBe("");
+  it("opens main through the regular agent channel row", () => {
+    world.conversations = [
+      {
+        id: "a1",
+        title: "main",
+        kind: "agent",
+        agent_id: "main-1",
+        readable: true,
+        is_orchestrator: true,
+      },
+    ];
+    show();
+    expect(screen.queryByText("AI chat")).toBeNull();
+    const main = row(/^main$/);
+    expect(main.closest("section")).toBe(row(/general/).closest("section"));
+    fireEvent.click(main);
+    expect(world.opened).toEqual(["/spaces/team/social/misty?conversation=a1"]);
+  });
+
+  it.each(["/new", ""])("keeps the Space navigable at %s", (route) => {
+    world.route = route;
+    show();
+    expect(screen.getByText("Places")).toBeTruthy();
+    fireEvent.click(row(/general/));
+    expect(world.opened).toEqual(["/spaces/team/social/misty"]);
   });
 });
 
@@ -368,6 +395,7 @@ describe("the rest of the sidebar", () => {
     world.space = null;
     show();
     expect(screen.getByText("Places")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Inbox" })).toBeNull();
     expect(screen.queryByText("No Spaces yet")).toBeNull();
     expect(screen.queryByRole("button", { name: "New Space" })).toBeNull();
   });

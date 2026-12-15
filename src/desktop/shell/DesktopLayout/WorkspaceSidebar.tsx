@@ -1,5 +1,7 @@
 import type { TabSide } from "@/shell/docking_layout";
-import type { WorkspaceView } from "@/features/app-windows";
+import { useWindowSpace } from "@/features/spaces";
+import { PersonalSidebar } from "./PersonalSidebar";
+import { useSpaceWindowStore, type WorkspaceView } from "@/features/app-windows";
 import { cn, inwardSide, OverlaySideProvider, PaneFrame, Surface } from "@misty/ui";
 import { useSpaceMentionCounting } from "./attention";
 import { SpaceNavigator } from "./SpaceNavigator";
@@ -11,6 +13,9 @@ export function WorkspaceSidebar(props: {
 }) {
   const position = props.position ?? "left";
   const left = position === "left";
+  const space = useWindowSpace();
+  const noSpace = useSpaceWindowStore((state) => state.identity.spaceId === null);
+  const home = noSpace || space?.is_personal;
   useSpaceMentionCounting();
   return (
     <OverlaySideProvider value={inwardSide[position]}>
@@ -48,7 +53,11 @@ export function WorkspaceSidebar(props: {
                 : "border-l-[length:var(--hairline)] border-[var(--pane-edge)]",
             )}
           >
-            <SpaceNavigator side={position} onOpen={props.onOpen} />
+            {home ? (
+              <PersonalSidebar onOpen={props.onOpen} />
+            ) : (
+              <SpaceNavigator onOpen={props.onOpen} />
+            )}
           </Surface>
         </PaneFrame>
       </header>

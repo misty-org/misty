@@ -151,7 +151,6 @@ function CanvasRoom(props: {
       async upload(file, onProgress) {
         const saved = await artifactsAPI.create(spaceId, file.name, file, {
           mime: file.type || undefined,
-          ...(artifact.project_id ? { project_id: artifact.project_id } : {}),
         });
         announceArtifact(saved);
         onProgress?.(1);
@@ -194,7 +193,7 @@ function CanvasRoom(props: {
         );
       },
     }),
-    [spaceId, artifact.project_id, doc, assets, api, navigate],
+    [spaceId, doc, assets, api, navigate],
   );
 
   return (

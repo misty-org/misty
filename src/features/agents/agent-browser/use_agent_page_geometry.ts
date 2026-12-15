@@ -37,6 +37,10 @@ export function useAgentPageGeometry(
       const host = hostRef.current;
       const bounds = host && agentPageHostShown(host) ? visibleBrowserBounds(host) : null;
       if (!bounds) {
+        // An occluded window may temporarily report zero dimensions. Keep the
+        // last placement until the window returns, unless the tab actually left.
+        if (host?.isConnected && document.hidden && !host.closest("[data-tab-kept], [hidden]"))
+          return;
         if (shown) void hideAdoptedBrowserPage(viewId);
         shown = false;
         return;

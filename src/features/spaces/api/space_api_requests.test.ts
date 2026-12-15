@@ -79,6 +79,12 @@ describe("Space requests", () => {
     [() => spacesAPI.people(), "GET", "/me/space-people", undefined],
     [() => spacesAPI.invitationPreview("t/1"), "GET", "/space-invitations/t%2F1", undefined],
     [() => spacesAPI.redeemInvitation("t1"), "POST", "/space-invitations/t1", { accept: true }],
+    [
+      () => spacesAPI.renameGeneralChannel("s1", "Lobby"),
+      "PATCH",
+      "/spaces/s1",
+      { general_channel_name: "Lobby" },
+    ],
     [() => spacesAPI.rename("s1", "Lab"), "PATCH", "/spaces/s1", { name: "Lab" }],
     [() => spacesAPI.delete("s1", "Lab"), "DELETE", "/spaces/s1", { confirmation: "Lab" }],
     [() => spacesAPI.removeSpacePicture("s1"), "DELETE", "/spaces/s1/avatar", undefined],

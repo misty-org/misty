@@ -1,4 +1,4 @@
-import { useCallback, useState, type ReactNode } from "react";
+import { useCallback, useState } from "react";
 import type { Space } from "@/features/spaces/api/dto/entities";
 import {
   DropdownMenu,
@@ -21,14 +21,7 @@ function memberLine(count: number) {
   return count === 1 ? "1 member" : `${count} members`;
 }
 
-export function SpaceSelector({
-  space,
-  spaces,
-}: {
-  space: Space;
-  spaces?: ReactNode;
-  pictureMark?: ReactNode;
-}) {
+export function SpaceSelector({ space }: { space: Space }) {
   const [dialog, setDialog] = useState<SpaceDialog>(null);
   const close = useCallback(() => setDialog(null), []);
   const name = spaceNavigationName(space);
@@ -57,7 +50,6 @@ export function SpaceSelector({
           />
           <ProfileCardName name={name} line={memberLine(space.member_count)} />
           <SpaceSettingsItems space={space} onDialog={setDialog} card />
-          {spaces}
         </DropdownMenuContent>
       </DropdownMenu>
       <SpaceDialogs space={space} open={dialog} onClose={close} />

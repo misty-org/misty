@@ -40,7 +40,7 @@ export function KeepAwakeSection() {
   useNotice(Boolean(error), { message: error, tone: "error", onDismiss: () => setError("") });
   return (
     <DesktopSettingsRow
-      label="Keep computers awake"
+      label="Keep devices awake"
       description="While an agent works. The display can still turn off."
     >
       <SwitchControl

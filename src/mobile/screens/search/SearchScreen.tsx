@@ -239,7 +239,7 @@ export function SearchScreen() {
     if (scope === "all" || scope === "agents" || scope === "space") {
       for (const space of targetSpaces) {
         const spaceName = spaceNavigationName(space);
-        const spaceConversations = channels[space.id] ?? [];
+        const spaceConversations = space.is_personal ? [] : channels[space.id] ?? [];
         const representedChannels = new Set<string>();
         const agentEntry = agentsBySpace[space.id];
         const agents = agentEntry && "agents" in agentEntry ? agentEntry.agents : [];
@@ -271,7 +271,7 @@ export function SearchScreen() {
         }
 
         for (const conversation of spaceConversations) {
-          if (conversation.archived_at || conversation.is_orchestrator) continue;
+          if (conversation.archived_at) continue;
           const title = conversationName(conversation, user?.id);
           if (conversation.kind === "agent") {
             if (representedChannels.has(conversation.id)) continue;

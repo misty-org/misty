@@ -11,7 +11,7 @@ import {
   ListTodo,
   Pencil,
   Plus,
-  Settings,
+  SlidersHorizontal,
   Trash2,
 } from "lucide-react";
 import {
@@ -130,7 +130,7 @@ export function TasksToolbar({
     <div className="flex min-w-0 flex-col">
       <FramedBar
         start={
-          <div className="flex min-w-0 items-center gap-1.5">
+          <div className="flex min-w-0 items-center gap-2">
             <MobileBackSlot />
             {nav}
           </div>
@@ -174,7 +174,7 @@ export function TasksToolbar({
         ) : null}
         {onPreferences ? (
           <IconButton label="Preferences" onClick={onPreferences}>
-            <Settings />
+            <SlidersHorizontal />
           </IconButton>
         ) : null}
         {projects.length ? (
@@ -186,92 +186,89 @@ export function TasksToolbar({
       {surface === "tasks" ? (
         <>
           <PullTabBar
-        label="Project views"
-        trailing={
-          <Button
-            variant="quiet"
-            size="sm"
-            icon={Plus}
-            onClick={() => {
-              setPageId(null);
-              setPicked([]);
-              projectViews.create(layout);
-              if (project) setScope({ kind: "project", id: project.id });
-            }}
-          >
-            New view
-          </Button>
-        }
-      >
-        {projectViews.views.map((item) => (
-          <PullTab
-            key={item.id}
-            active={item.id === projectViews.activeView.id}
-            icon={layoutIcon[item.layout]}
-            label={item.name}
-            onSelect={() => openView(item.id)}
-            onDoubleClick={() => setRenaming(item)}
-            menuLabel={`${item.name} options`}
-            menu={
-              <>
-                <MenuItem icon={Pencil} label="Rename" onSelect={() => setRenaming(item)} />
-                <MenuItem
-                  icon={Copy}
-                  label="Duplicate"
-                  onSelect={() => projectViews.duplicate(item.id)}
-                />
-                {projectViews.views.length > 1 ? (
-                  <>
-                    <MenuSeparator />
-                    <MenuItem
-                      icon={Trash2}
-                      label="Delete"
-                      danger
-                      onSelect={() => projectViews.remove(item.id)}
-                    />
-                  </>
-                ) : null}
-              </>
+            label="Project views"
+            trailing={
+              <PullTab
+                label="New view"
+                icon={Plus}
+                onSelect={() => {
+                  setPageId(null);
+                  setPicked([]);
+                  projectViews.create(layout);
+                  if (project) setScope({ kind: "project", id: project.id });
+                }}
+              />
             }
-          />
-        ))}
-      </PullTabBar>
-      <FramedBar
-        size="tools"
-        start={
-          <SearchField
-            ref={search}
-            framed
-            containerClassName="w-full"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            onClear={() => setQuery("")}
-            placeholder="Filter by keyword or by field"
-            aria-label="Filter by keyword or by field"
-            maxLength={256}
-          />
-        }
-      >
-        <TaskFilterMenu
-          filter={filter}
-          tasks={scopedTasks}
-          people={people}
-          labels={data.labels}
-          me={me}
-          fields={scopeFields}
-          onFilter={setFilter}
-        />
-        <TaskDisplayMenu
-          display={display}
-          layout={layout}
-          fields={setup?.fields ?? []}
-          open={displayOpen}
-          onOpenChange={setDisplayOpen}
-          onLayoutChange={changeLayout}
-          onChange={updateDisplay}
-          onReset={resetDisplay}
-        />
-      </FramedBar>
+          >
+            {projectViews.views.map((item) => (
+              <PullTab
+                key={item.id}
+                active={item.id === projectViews.activeView.id}
+                icon={layoutIcon[item.layout]}
+                label={item.name}
+                onSelect={() => openView(item.id)}
+                onDoubleClick={() => setRenaming(item)}
+                menuLabel={`${item.name} options`}
+                menu={
+                  <>
+                    <MenuItem icon={Pencil} label="Rename" onSelect={() => setRenaming(item)} />
+                    <MenuItem
+                      icon={Copy}
+                      label="Duplicate"
+                      onSelect={() => projectViews.duplicate(item.id)}
+                    />
+                    {projectViews.views.length > 1 ? (
+                      <>
+                        <MenuSeparator />
+                        <MenuItem
+                          icon={Trash2}
+                          label="Delete"
+                          danger
+                          onSelect={() => projectViews.remove(item.id)}
+                        />
+                      </>
+                    ) : null}
+                  </>
+                }
+              />
+            ))}
+          </PullTabBar>
+          <FramedBar
+            size="tools"
+            start={
+              <SearchField
+                ref={search}
+                framed
+                containerClassName="w-full"
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                onClear={() => setQuery("")}
+                placeholder="Filter by keyword or by field"
+                aria-label="Filter by keyword or by field"
+                maxLength={256}
+              />
+            }
+          >
+            <TaskFilterMenu
+              filter={filter}
+              tasks={scopedTasks}
+              people={people}
+              labels={data.labels}
+              me={me}
+              fields={scopeFields}
+              onFilter={setFilter}
+            />
+            <TaskDisplayMenu
+              display={display}
+              layout={layout}
+              fields={setup?.fields ?? []}
+              open={displayOpen}
+              onOpenChange={setDisplayOpen}
+              onLayoutChange={changeLayout}
+              onChange={updateDisplay}
+              onReset={resetDisplay}
+            />
+          </FramedBar>
         </>
       ) : null}
       {renaming ? (

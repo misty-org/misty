@@ -44,6 +44,7 @@ export function SpaceDialogs({
     setLeaveOpen(true);
     onClose();
   }, [open, clearError, setLeaveOpen, onClose]);
+  if (space.is_personal) return null;
   return (
     <>
       <Suspense fallback={null}>

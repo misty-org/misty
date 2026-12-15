@@ -600,7 +600,7 @@ impl Host {
             {
                 return Handled::Now(
                     Err(HostError::Denied(
-                        "control from other devices is off on this computer".into(),
+                        "control from other devices is off on this device".into(),
                     )),
                     true,
                 );

@@ -172,7 +172,7 @@ export function SessionsSection() {
           </Button>
         </Row>
       ) : null}
-      <Row label="Sign in a device" description="Approve a computer running misty login">
+      <Row label="Sign in a device" description="Approve a device running misty login">
         <Button variant="secondary" onClick={() => openDeviceApproval()}>
           Enter code
         </Button>

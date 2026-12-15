@@ -78,7 +78,7 @@ export function UnsavedQuitGuard() {
     >
       <AlertDialogContent className="max-w-sm">
         <AlertDialogHeader>
-          <AlertDialogTitle>Some changes are not saved on this computer</AlertDialogTitle>
+          <AlertDialogTitle>Some changes are not saved on this device</AlertDialogTitle>
           <AlertDialogDescription>{changes} exist only in this window.</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>

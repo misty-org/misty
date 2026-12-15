@@ -115,7 +115,15 @@ export function AgentWorkspaceFrame({
                 maxWidth: ACTIVITY_MAX_WIDTH,
                 narrow: "cover",
                 onClose: () => useSidePanel.getState().closeActivity(),
-                content: <ChatActivity conversationId={conversationId} agent={agent} />,
+                content: (
+                  <ChatActivity
+                    channelName={channelName}
+                    channelId={channelId}
+                    key={`${agent.id}:${conversationId}`}
+                    conversationId={conversationId}
+                    agent={agent}
+                  />
+                ),
               }
             : sideShown
               ? {

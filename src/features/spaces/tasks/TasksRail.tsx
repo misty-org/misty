@@ -97,14 +97,14 @@ export function ProjectPicker({
   const remove = async (item: SpaceProject) => {
     const done = await onConfirm({
       title: `Delete ${item.name}?`,
-      what: "The project, its tasks, artifacts, memory and agents go for good.",
+      what: "The project, its tasks, memory and agents go for good.",
       onConfirm: () => tasksAPI.deleteProject(spaceId, item.id),
     });
     if (done && openId === item.id) onScope({ kind: "home" });
   };
   return (
     <DropdownMenu>
-      <MenuTrigger heading label="Pick a project" value={project?.name ?? "Projects"} />
+      <MenuTrigger heading="page" label="Pick a project" value={project?.name ?? "Projects"} />
       <DropdownMenuContent
         kind="card"
         side="bottom"

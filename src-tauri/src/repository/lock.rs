@@ -81,7 +81,7 @@ fn reached_message(reached: Option<bool>, url: &str) -> Result<(), String> {
     if reached == Some(false) {
         let place = remote::host_of(url).unwrap_or_else(|| "the repository".into());
         return Err(format!(
-            "Git couldn't reach {place}: sign in with Git on this computer first."
+            "Git couldn't reach {place}: sign in with Git on this device first."
         ));
     }
     Ok(())

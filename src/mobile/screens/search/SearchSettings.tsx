@@ -126,8 +126,8 @@ export const mobileSettingEntries: SettingEntry[] = [
   },
   {
     id: "computers",
-    label: "Computers",
-    keywords: ["remote", "host", "desktop"],
+    label: "Devices",
+    keywords: ["remote", "host", "desktop", "computers"],
     leading: appIcons.computers,
     target: { kind: "tab", tab: "computers" },
   },

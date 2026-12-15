@@ -19,7 +19,7 @@ export function SidebarDirectChannel(props: {
   here: boolean;
   muted: boolean;
   menu(row: ReactNode): ReactNode;
-  onOpen(): void;
+  onOpen(event: React.MouseEvent): void;
 }) {
   const { conversation } = props;
   const peer = directPeer(conversation, props.me);
@@ -28,7 +28,7 @@ export function SidebarDirectChannel(props: {
     state.membersBySpace[props.spaceId]?.find((item) => item.user_id === peerId),
   );
   const presence = useAccountPresence((state) => state.byUser[peerId]);
-  const picture = useMemberPicture(peerId, member?.avatar_version ?? 0);
+  const picture = useMemberPicture(peerId, member?.avatar_version ?? 0, member?.portrait_slot);
   const name = conversationName(conversation, props.me);
   const left = Boolean(conversation.left_at);
   const unread = props.muted ? 0 : (conversation.unread_count ?? 0);

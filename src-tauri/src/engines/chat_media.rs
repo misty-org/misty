@@ -123,7 +123,7 @@ pub async fn chat_media_load<R: tauri::Runtime>(
     let db = state.environment.store();
     let bytes = blocking(move || {
         let folder = chat_folder::current(&db, &conversation)
-            .ok_or("This chat has no folder on this computer yet.")?;
+            .ok_or("This chat has no folder on this device yet.")?;
         let path = PathBuf::from(&path);
         let path = if path.is_absolute() {
             path

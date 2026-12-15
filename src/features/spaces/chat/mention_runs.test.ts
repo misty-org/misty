@@ -48,7 +48,7 @@ vi.mock("@/features/agents", async () => {
     computerKit: async () => ({ mcp_servers: [], connectors: [] }),
     kitOf: () => ({ mcp_servers: [], connectors: [] }),
     missingKit: () => mocks.missing,
-    missingKitLine: () => "Needs Linear on this computer",
+    missingKitLine: () => "Needs Linear on this device",
     fromSpace: definition.fromSpace,
     replyStepsOf: replySteps.replyStepsOf,
     watchTurnItems: vi.fn(),

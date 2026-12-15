@@ -35,7 +35,6 @@ function opened(wire: Wire): Artifact {
     version_count: 0,
     agent_id: "",
     thread_id: "",
-    project_id: "",
     path: "",
     created_by: "",
     updated_by: "",
@@ -125,8 +124,6 @@ async function create(
   header: (name: string) => string,
 ): Promise<Artifact> {
   const space = header("x-space");
-  if (!header("x-project"))
-    throw new Error("An artifact belongs to a Project. Pick one to save it in.");
   const uploadId = await upload(request, space, bytes);
   const wire = await request<Wire>(
     spacePath(space),
@@ -136,7 +133,6 @@ async function create(
       mime: header("x-mime"),
       path: header("x-path"),
       upload_id: uploadId,
-      project_id: header("x-project"),
       ...named({ agent_id: header("x-agent"), thread_id: header("x-thread") }),
     }),
   );
@@ -182,7 +178,6 @@ export async function phoneArtifactCommand(
   switch (command) {
     case "project_artifacts_list":
       return list(request, values.spaceId, {
-        project_id: values.projectId,
         agent_id: values.agentId,
         thread_id: values.threadId,
       });

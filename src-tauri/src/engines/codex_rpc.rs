@@ -38,7 +38,7 @@ impl RpcError {
 impl std::fmt::Display for RpcError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::NotInstalled => f.write_str("Codex isn't installed on this computer."),
+            Self::NotInstalled => f.write_str("Codex isn't installed on this device."),
             Self::Refused { message, .. } if !message.trim().is_empty() => {
                 f.write_str(message.trim())
             }

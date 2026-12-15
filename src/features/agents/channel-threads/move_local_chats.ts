@@ -635,7 +635,7 @@ const refusedLine = (agents: AgentHome[]) => {
       : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
   return `Misty couldn't make an agent channel for ${list}, so ${
     names.length === 1 ? "its chats stay" : "their chats stay"
-  } on this computer.`;
+  } on this device.`;
 };
 
 let inFlight: Promise<void> | null = null;

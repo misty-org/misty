@@ -1,39 +1,28 @@
 import {
   ArrowDownUp,
-  Bot,
-  Brain,
   Coins,
   DatabaseZap,
-  FastForward,
   FoldVertical,
   Gauge,
   Layers,
-  Plug,
   RefreshCw,
-  ScrollText,
-  Settings,
   Timer,
 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import {
   ActionBar,
   ActivityRow,
-  ActivityMore,
   ActivitySection,
   ContextUsage,
   type ContextUsageTone,
-  IconButton,
-  LetterTile,
   iconBarItem,
   Mark,
   OverflowFadeText,
 } from "@misty/ui";
 import type { AgentProfile } from "@/shared/schemas";
-import { requestAgentSettings } from "@/shared/lib/open_agent_settings";
 import { mistyEngine, useEnginesList } from "@/features/agents/engines/engines_api";
 import { useChatChoices } from "@/features/agents/conversations/composer/controls/composer_choices";
 import { effortLabel } from "@/features/agents/conversations/composer/controls/engine_options";
-import { kitItemName, useComputerKit } from "@/features/agents/kit/agent_kit";
 import { helperEnded } from "@/features/agents/turns/turn_items";
 import { usageLimits, windowLength, type LimitWindow } from "@/features/engine-config/usage";
 import {
@@ -45,8 +34,6 @@ import {
 } from "./chat_session";
 import { formatCost } from "./chat_usage";
 import { formatTokens } from "@/features/agents/conversations/view/meta/format";
-import { useChatDialog } from "./side_panel_store";
-import { useAgentPace } from "@/features/agents/spaces-gateway/spaces_gateway";
 
 const MIN_SPIN_MS = 600;
 
@@ -111,10 +98,6 @@ export function SessionSection({
   const plans = mergeLimitWindows(limits.windows, liveLimits).sort(
     (a, b) => Number(b.kind === "session") - Number(a.kind === "session"),
   );
-  const memory = !agent.system_managed;
-  const paceMode = useAgentPace((state) => state.mode);
-  const togglePace = useAgentPace((state) => state.toggleMode);
-  const settings = () => requestAgentSettings(agent.id);
   return (
     <ActivitySection
       title="Session"
@@ -125,21 +108,6 @@ export function SessionSection({
         </span>
       }
     >
-      <ActivityRow icon={Bot} label={agent.name} onOpen={settings} />
-      <ActivityRow
-        icon={FastForward}
-        label="Agent pace"
-        value={paceMode === "fast" ? "Fast forward" : "Human-like"}
-        onOpen={togglePace}
-      />
-      <ActivityRow icon={ScrollText} label="Instructions" onOpen={settings} />
-      {memory ? (
-        <ActivityRow
-          icon={Brain}
-          label="Memory"
-          onOpen={() => useChatDialog.getState().show({ kind: "memory" })}
-        />
-      ) : null}
       {usage.replies ? (
         <ActivityRow
           icon={ArrowDownUp}
@@ -153,7 +121,7 @@ export function SessionSection({
       {usage.cacheHit === undefined ? null : (
         <ActivityRow
           icon={DatabaseZap}
-          label="Cache hit"
+          label="Cache"
           value={`${Math.round(usage.cacheHit * 100)}%`}
         />
       )}
@@ -163,18 +131,18 @@ export function SessionSection({
       {helpers ? (
         <ActivityRow
           icon={Layers}
-          label="Sub-agents"
+          label="Helpers"
           value={helpers === 1 ? "1 working" : `${helpers} working`}
         />
       ) : null}
       {outside && !reportsLimits ? (
-        <ActivityRow icon={Timer} label="Plan usage" value="Not reported" />
+        <ActivityRow icon={Timer} label="Usage" value="Not reported" />
       ) : null}
       {plans.map((plan, index) => (
         <ActivityRow
           key={`${plan.kind}:${plan.label ?? index}`}
           icon={Timer}
-          label={`${windowName(plan)} usage`}
+          label={windowName(plan)}
           value={
             <span className="flex items-center gap-1">
               {Math.round(plan.usedPercent)}%
@@ -204,47 +172,6 @@ export function SessionSection({
   );
 }
 
-const MOST_CONNECTORS = 3;
-
-export function ConnectorsSection({ agent }: { agent: AgentProfile }) {
-  const here = useComputerKit();
-  const [all, setAll] = useState(false);
-  const chosen = agent.connectors ?? [];
-  const choose = () => useChatDialog.getState().show({ kind: "connectors" });
-  const shown = all ? chosen : chosen.slice(0, MOST_CONNECTORS);
-  return (
-    <ActivitySection
-      title="Connectors"
-      end={
-        <IconButton label="Choose connectors" onClick={choose}>
-          <Settings />
-        </IconButton>
-      }
-    >
-      {chosen.length ? null : <ActivityRow icon={Plug} label="Add connectors" onOpen={choose} />}
-      {shown.map((id) => {
-        const name = kitItemName("connectors", id, here);
-        const present = Boolean(here?.connectors.some((item) => item.id === id));
-        return (
-          <ActivityRow
-            key={id}
-            leading={<LetterTile name={name} size="glyph" />}
-            label={name}
-            action={here && !present ? { label: "Sign in", onSelect: choose } : undefined}
-          />
-        );
-      })}
-      {chosen.length > MOST_CONNECTORS ? (
-        <ActivityMore
-          label={all ? "Show less" : "Show more"}
-          expanded={all}
-          onSelect={() => setAll((value) => !value)}
-        />
-      ) : null}
-    </ActivitySection>
-  );
-}
-
 const partTones: ContextUsageTone[] = ["blue", "orange", "cyan", "purple", "pink"];
 
 export function ContextSection({
@@ -264,7 +191,12 @@ export function ContextSection({
     .filter((category) => category.kind === "used" && category.tokens > 0)
     .map((category, index) => ({
       id: category.name,
-      label: category.name,
+      label:
+        category.name === "System prompt"
+          ? "Prompt"
+          : category.name === "System tools"
+            ? "Tools"
+            : category.name,
       tokens: category.tokens,
       tone: partTones[index] ?? ("grey" as const),
     }));
@@ -274,7 +206,7 @@ export function ContextSection({
       {breakdown?.autoCompactAt ? (
         <ActivityRow
           icon={FoldVertical}
-          label="Auto-compact at"
+          label="Compaction"
           value={formatTokens(breakdown.autoCompactAt)}
         />
       ) : null}

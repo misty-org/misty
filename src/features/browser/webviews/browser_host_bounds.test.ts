@@ -78,13 +78,20 @@ it("scales the place by the app's zoom", () => {
   });
 });
 
-it("has no place for a host that is gone, hidden or too small", () => {
+it("has no place for a host that is gone or too small", () => {
   const detached = document.createElement("div");
   expect(visibleBrowserBounds(detached)).toBeNull();
   expect(visibleBrowserBounds(host({ left: 10, top: 10, right: 11, bottom: 300 }))).toBeNull();
+});
+
+it("keeps the native page in place when the app window is inactive", () => {
+  const page = host({ left: 10, top: 20, right: 110, bottom: 120 });
   const hidden = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
-  expect(visibleBrowserBounds(host({ left: 0, top: 0, right: 100, bottom: 100 }))).toBeNull();
-  hidden.mockRestore();
+  try {
+    expect(visibleBrowserBounds(page)).toEqual({ x: 10, y: 20, width: 100, height: 100 });
+  } finally {
+    hidden.mockRestore();
+  }
 });
 
 it("rounds the corners the page meets inside a rounded pane", () => {

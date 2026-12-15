@@ -77,7 +77,7 @@ function ControlLogDialog({ open, onClose }: { open: boolean; onClose(): void })
         </DialogHeader>
         <DialogBody>
           {!loading && entries.length === 0 ? (
-            <EmptyState title="No remote control requests recorded on this computer yet" />
+            <EmptyState title="No remote control requests recorded on this device yet" />
           ) : (
             <div className="flex flex-col">
               {entries.map((entry, index) => (
@@ -180,13 +180,13 @@ function LiveHostDialog({
       <DialogContent tone="page">
         <DialogHeader>
           <DialogTitle>
-            {name || "Computer"}
+            {name || "Device"}
             {streaming ? <Badge className="ml-2">Live</Badge> : null}
           </DialogTitle>
         </DialogHeader>
         <DialogBody className="flex flex-col gap-3">
           {error ? (
-            <EmptyState title="Computer couldn't be reached" line={error} />
+            <EmptyState title="Device couldn't be reached" line={error} />
           ) : status ? (
             <>
               <PropertyList
@@ -329,7 +329,7 @@ export function ComputersSection() {
         <>
           <Row
             label="Allow control from my other devices"
-            description="Let your phone and other computers run agents and use terminals here"
+            description="Let your phone and other devices run agents and use terminals here"
           >
             <Switch
               aria-label="Allow control from my other devices"
@@ -343,7 +343,7 @@ export function ComputersSection() {
           </Row>
           <Row
             label="Control log"
-            description="Every remote control request received on this computer"
+            description="Every remote control request received on this device"
           >
             <Button variant="secondary" onClick={() => setLogOpen(true)}>
               <History />
@@ -355,10 +355,10 @@ export function ComputersSection() {
       {computers.map((computer) => (
         <Row
           key={computer.id}
-          label={computer.name || "Computer"}
+          label={computer.name || "Device"}
           description={
             [
-              computer.is_main ? "Main computer" : computer.platform,
+              computer.is_main ? "Main device" : computer.platform,
               activeHostId === computer.id ? "Active remote host" : null,
             ]
               .filter(Boolean)
@@ -371,7 +371,7 @@ export function ComputersSection() {
                   icon={Activity}
                   label="Inspect live host"
                   onSelect={() =>
-                    setInspecting({ id: computer.id, name: computer.name || "Computer" })
+                    setInspecting({ id: computer.id, name: computer.name || "Device" })
                   }
                 />
               ) : null}
@@ -382,7 +382,7 @@ export function ComputersSection() {
                   disabled={activeHostId === computer.id}
                   onSelect={() => {
                     setActiveHost(computer.id);
-                    notify({ message: `Using ${computer.name || "Computer"} for remote actions` });
+                    notify({ message: `Using ${computer.name || "Device"} for remote actions` });
                   }}
                 />
               ) : null}
@@ -415,7 +415,7 @@ export function ComputersSection() {
           </DialogHeader>
           <DialogBody>
             <Text as="p" size="body" tone="muted" wrap className="m-0">
-              Your phone and other computers signed in to your account can run your agents here,
+              Your phone and other devices signed in to your account can run your agents here,
               answer approvals, use your terminals and read the folders your agents use.
             </Text>
           </DialogBody>

@@ -47,7 +47,7 @@ export function SpaceBarMenu() {
 }
 
 function SpacePresenceFace(props: { userId: string; member?: SpaceMember }) {
-  const picture = useMemberPicture(props.userId, props.member?.avatar_version ?? 0);
+  const picture = useMemberPicture(props.userId, props.member?.avatar_version ?? 0, props.member?.portrait_slot);
   return (
     <span className="flex rounded-full ring-2 ring-charcoal-sidebar">
       <ChatAvatar

@@ -62,7 +62,7 @@ export async function answerFor(
     return {
       state: "failed",
       code: "tool_unavailable",
-      message: "That tool is not available on this computer.",
+      message: "That tool is not available on this device.",
     };
   }
   try {

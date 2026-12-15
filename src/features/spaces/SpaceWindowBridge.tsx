@@ -10,8 +10,8 @@ export function SpaceWindowBridge() {
     if (!ready) return;
     const current = spaceWindow().spaceId;
     if (current && spaces.some((space) => space.id === current)) return;
-    const next = spaces[0]?.id ?? null;
-    if (next !== current) switchSpaceWindow(next);
+    const target = spaces.find((space) => space.is_personal)?.id ?? null;
+    if (target !== current) switchSpaceWindow(target);
   }, [ready, spaces]);
   return null;
 }

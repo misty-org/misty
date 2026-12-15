@@ -207,7 +207,7 @@ async function entryOf(request: LocalToolRequest): Promise<RunEntry> {
   if (!entry)
     throw new LocalToolRejected(
       "run_context_unknown",
-      "This computer has no record of what this run may use, so nothing was done.",
+      "This device has no record of what this run may use, so nothing was done.",
     );
   return entry;
 }

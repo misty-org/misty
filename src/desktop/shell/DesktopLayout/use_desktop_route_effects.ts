@@ -1,6 +1,7 @@
 import { routes } from "@/shell";
 import {
   activeLayoutView,
+  spaceWindow,
   allLayoutViews,
   isRetiredWebRoute,
   useWorkspaceStore,
@@ -42,6 +43,14 @@ export function useDesktopRouteEffects(options: {
     }
     if (isRetiredWebRoute(currentRoute)) {
       navigate(routes.agents, { replace: true });
+      return;
+    }
+    if (
+      (currentRoute === routes.agents || currentRoute === routes.spaces) &&
+      !spaceWindow().spaceId
+    ) {
+      const active = activeLayoutView(useWorkspaceStore.getState().layout);
+      navigate(active?.surfaceId === "home" ? active.route : routes.home, { replace: true });
       return;
     }
     const surface = workspaceSurfaceFromRoute(currentRoute);

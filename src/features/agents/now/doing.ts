@@ -25,7 +25,7 @@ const toolWords: [prefix: string, words: string, code: string][] = [
   ["message.", "Posting in the Space", "space"],
   ["mcp__misty__app_", "Working in an app", "app"],
   ["mcp__misty__", "Working in the Space", "space"],
-  ["screen.", "Using the computer", "computer"],
+  ["screen.", "Using the device", "computer"],
   ["apps.", "Using a connected app", "app"],
   ["agent.", "Working with another agent", "agents"],
 ];

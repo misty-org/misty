@@ -14,6 +14,11 @@ async function loadChat() {
   return { default: SpaceChatEntry };
 }
 const Chat = lazyTool(loadChat);
+async function loadAgents() {
+  const { SpaceAgentsPage } = await import("./SpaceAgentsPage");
+  return { default: SpaceAgentsPage };
+}
+const Agents = lazyTool(loadAgents);
 async function loadTasks() {
   const { TasksPage } = await import("@/features/spaces/tasks/TasksPage");
   return { default: TasksPage };
@@ -24,11 +29,11 @@ async function loadArtifacts() {
   return { default: LibraryPage };
 }
 const Artifacts = lazyTool(loadArtifacts);
-async function loadSpaceHub() {
-  const { HubPage } = await import("@/features/spaces/hub/HubPage");
-  return { default: HubPage };
+async function loadAssistant() {
+  return import("./SpaceAssistant");
 }
-const SpaceHub = lazyTool(loadSpaceHub);
+const Assistant = lazyTool(loadAssistant);
+
 async function loadVoice() {
   return { default: voiceChannelPage.get() };
 }
@@ -42,16 +47,17 @@ export async function preloadSpaceSection(section: string) {
     case "chat":
       await loadChat();
       break;
+    case "agents":
+      await loadAgents();
+      break;
     case "tasks":
       await loadTasks();
       break;
     case "artifacts":
       await loadArtifacts();
       break;
-    case "hub":
-    case "core":
-    case "orchestrator":
-      await loadSpaceHub();
+    case "ai":
+      await loadAssistant();
       break;
     case "voice":
       await loadVoice();
@@ -67,11 +73,10 @@ export async function preloadSpaceSection(section: string) {
 }
 
 const sectionTabTitles: Record<string, string> = {
+  agents: "Agents",
   tasks: "Projects",
   artifacts: "Library",
-  hub: "Hub",
-  core: "Hub",
-  orchestrator: "Hub",
+  ai: "main",
 };
 
 export function SpaceSectionView(props: {
@@ -81,7 +86,7 @@ export function SpaceSectionView(props: {
   workspaceTabId?: string;
 }) {
   const { spaceId, itemId = "" } = props;
-  const section = props.section || "home";
+  const section = props.section || "tasks";
   const { user, transitioning } = useAuth();
   const { spaces, snapshotReady, loading, error, load, loadSpace } = useSpacesStore(
     useShallow((state) => ({
@@ -130,9 +135,7 @@ export function SpaceSectionView(props: {
   }
 
   const editors = nativeEditorsPort.maybe();
-  const renderEditor = (
-    kind: "Docs" | "Slides" | "Sheets" | "Canvas" | "Whiteboard",
-  ) => {
+  const renderEditor = (kind: "Docs" | "Slides" | "Sheets" | "Canvas" | "Whiteboard") => {
     const Editor = editors?.[kind];
     if (Editor) {
       return <Editor spaceId={spaceId} artifactId={itemId} workspaceTabId={props.workspaceTabId} />;
@@ -143,12 +146,19 @@ export function SpaceSectionView(props: {
   return (
     <div className="relative h-full min-h-0 overflow-hidden">
       <ToolSuspense label="Loading page" what="the page">
-        {section === "tasks" ? (
+        {section === "ai" ? (
+          <Assistant
+            key={spaceId}
+            spaceId={spaceId}
+            spaceName={space.name}
+            workspaceTabId={props.workspaceTabId}
+          />
+        ) : section === "agents" ? (
+          <Agents key={spaceId} spaceId={spaceId} />
+        ) : section === "tasks" ? (
           <Tasks spaceId={spaceId} space={space} />
         ) : section === "artifacts" ? (
           <Artifacts spaceId={spaceId} />
-        ) : section === "hub" || section === "core" || section === "orchestrator" ? (
-          <SpaceHub spaceId={spaceId} />
         ) : section === "voice" ? (
           <Voice spaceId={spaceId} channelId={itemId} workspaceTabId={props.workspaceTabId} />
         ) : section === "docs" ? (

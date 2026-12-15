@@ -19,6 +19,8 @@ export function workspaceSurfaceFromRoute(pathname: string): OpenWorkspaceSurfac
     path === "/register"
   )
     return null;
+  if (path === "/home" || path.startsWith("/home/"))
+    return request("home", "tool:home", "Home", pathname, "home", "single");
   if (path === "/scheduled")
     return request("agents", "tool:agents", "Agents", "/agents", "agents", "single");
   if (path === "/spaces" || path.startsWith("/spaces/")) {
@@ -98,9 +100,11 @@ export function workspaceSurfaceFromRoute(pathname: string): OpenWorkspaceSurfac
   return null;
 }
 
-type SpaceWorkspaceTool = "social" | "tasks" | "artifacts" | "space";
+type SpaceWorkspaceTool = "ai" | "social" | "tasks" | "artifacts" | "agents" | "space";
 
 const spaceToolTitles: Record<SpaceWorkspaceTool, string> = {
+  ai: "main",
+  agents: "Agents",
   tasks: "Projects",
   artifacts: "Library",
   social: "Chat",
@@ -131,7 +135,9 @@ function request(
 }
 
 function spaceToolFromSection(section: string | undefined): SpaceWorkspaceTool {
+  if (section === "ai") return section;
   if (section === "chat" || section === "social") return "social";
+  if (section === "agents") return "agents";
   if (section === "tasks") return "tasks";
   if (section === "artifacts") return "artifacts";
   return "space";

@@ -1,5 +1,6 @@
 export const routes = {
   root: "/",
+  home: "/home",
   agents: "/agents",
   invite: "/invite",
   newTab: "/new",

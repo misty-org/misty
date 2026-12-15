@@ -1,9 +1,8 @@
 import { useMemo } from "react";
-import { Waypoints } from "lucide-react";
 import type { WorkspaceView } from "@/features/app-windows";
 import {
+  spaceAgentsPath,
   spaceArtifactsPath,
-  spaceHubPath,
   spaceTasksPath,
   useWindowSpace,
 } from "@/features/spaces";
@@ -28,25 +27,21 @@ export function useSearchPlaces(
 ): SearchPlace[] {
   const space = useWindowSpace();
   const spaceId = space?.id ?? "";
+  const personal = !space || space.is_personal;
   return useMemo(() => {
     const go = (route: string) =>
       newTab ? openWorkspaceRouteIn(route, "tab", onOpen) : openWorkspaceRoute(route, onOpen);
-    const places: SearchPlace[] = [
-      {
-        id: "chat",
-        label: "Chat",
-        icon: spaceIcons.chat,
-        shortcutId: "app.open_chat",
-        open: () => openNewTab(onOpen),
-      },
-    ];
-    if (spaceId)
-      places.push({
-        id: "hub",
-        label: "Hub",
-        icon: Waypoints,
-        open: () => go(spaceHubPath(spaceId)),
-      });
+    const places: SearchPlace[] = personal
+      ? []
+      : [
+          {
+            id: "chat",
+            label: "Chat",
+            icon: spaceIcons.chat,
+            shortcutId: "app.open_chat",
+            open: () => openNewTab(onOpen),
+          },
+        ];
     if (spaceId)
       places.push({
         id: "projects",
@@ -62,6 +57,12 @@ export function useSearchPlaces(
         icon: spaceIcons.artifacts,
         open: () => go(spaceArtifactsPath(spaceId)),
       });
+    places.push({
+      id: "agents",
+      label: "Agents",
+      icon: spaceIcons.agents,
+      open: () => go(personal ? "/home/agents" : spaceAgentsPath(spaceId)),
+    });
     return places;
-  }, [spaceId, onOpen, newTab]);
+  }, [spaceId, personal, onOpen, newTab]);
 }

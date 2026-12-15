@@ -59,7 +59,7 @@ afterEach(() => vi.useRealTimers());
 
 describe("no app connected", () => {
   const message =
-    "Apps aren't connected on this computer. Use the app's web page in the browser instead.";
+    "Apps aren't connected on this device. Use the app's web page in the browser instead.";
   it.each([
     ["integration.search", { queries: ["read my mail"] }, "apps_tool_search"],
     ["integration.schemas", { tool_slugs: ["GMAIL_SEND_EMAIL"] }, "apps_tool_schemas"],

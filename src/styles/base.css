@@ -45,22 +45,14 @@
     background-color: black;
   }
 
+  /* Native pages sit below the renderer while Misty menus are open. Clear only
+     the chain containing a live page, including nested agent and dock surfaces.
+     Sibling controls, popup backgrounds and loading placeholders keep their fill. */
   html[data-browser-page-presented],
-  html[data-browser-page-presented] body,
-  html[data-browser-page-presented] #root,
-  html[data-browser-page-presented] [data-misty-desktop-frame],
-  html[data-browser-page-presented] [data-misty-route-shell],
-  html[data-browser-page-presented] [data-workspace-panes],
-  html[data-browser-page-presented] [data-workspace-pane]:has([data-browser-page-host]),
-  html[data-browser-page-presented]
-    [data-workspace-pane]:has([data-browser-page-host])
-    > [data-pane-layer],
-  html[data-browser-page-presented] [data-browser-page-host] {
+  html[data-browser-page-presented] :has([data-browser-page-host][data-browser-page-presented]),
+  [data-browser-page-host][data-browser-page-presented] {
     background-color: transparent !important;
-  }
-
-  html[data-browser-overlay-active] [data-browser-page-host] {
-    background-color: transparent !important;
+    background-image: none !important;
   }
 
   html [data-browser-page-host][data-browser-page-awaiting] {

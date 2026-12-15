@@ -33,7 +33,7 @@ interface SpaceChatParts {
     threads?: ActionBarItem;
     mute: ActionBarItem;
     pinned: ActionBarItem;
-    members: ActionBarItem;
+    members?: ActionBarItem;
     extra?: ActionBarItem[];
     more?: ReactNode;
   }): ActionBarItem[];

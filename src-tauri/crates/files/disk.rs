@@ -147,7 +147,7 @@ impl ClosedPlaces {
             return Some("That folder holds Misty's own data.");
         }
         if self.keychains.iter().any(|folder| under(folder, real)) {
-            return Some("That folder holds the computer's keychains.");
+            return Some("That folder holds the device's keychains.");
         }
         None
     }
@@ -323,14 +323,14 @@ fn owned_by_person(real: &Path) -> io::Result<()> {
         if mine(real) == Some(false) {
             return Err(closed(
                 real,
-                "That item belongs to another user of this computer.",
+                "That item belongs to another user of this device.",
             ));
         }
         let folder = real.parent().unwrap_or(real);
         if mine(folder) != Some(true) {
             return Err(closed(
                 real,
-                "That folder belongs to another user of this computer.",
+                "That folder belongs to another user of this device.",
             ));
         }
     }

@@ -47,7 +47,7 @@ export async function pointArtifacts(threadId: string, runIds: string[], forward
       forward,
     });
     if (moved.elsewhere.length)
-      notify({ message: "Artifacts from turns run on other computers were left as they are." });
+      notify({ message: "Artifacts from turns run on other devices were left as they are." });
   } catch (error) {
     notify({
       message: `The folder moved, but its artifacts couldn't follow: ${errorText(error)}`,

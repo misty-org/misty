@@ -8,7 +8,7 @@ export interface Artifact {
   version_count: number;
   agent_id: string;
   thread_id: string;
-  project_id: string;
+  project_id?: string;
   path: string;
   created_by: string;
   updated_by: string;
@@ -28,7 +28,6 @@ export interface ArtifactVersion {
 export interface ArtifactTags {
   agent_id?: string;
   thread_id?: string;
-  project_id?: string;
   path?: string;
 }
 

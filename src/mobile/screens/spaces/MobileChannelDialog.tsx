@@ -307,7 +307,7 @@ export function MobileChannelDialog({
                   />
                 ) : (
                   <Text size="meta" tone="muted" wrap>
-                    No agents in this Space yet. Create an agent on your computer first.
+                    No agents in this Space yet. Create an agent on your device first.
                   </Text>
                 )}
               </Field>

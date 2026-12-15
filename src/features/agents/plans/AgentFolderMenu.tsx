@@ -102,7 +102,7 @@ export function ChatFolderMenu({ conversationId }: { conversationId: string | un
               value={folder.id}
               label={folder.displayName}
               disabled={!folder.available}
-              reason={folder.available ? undefined : "This folder isn't on this computer now"}
+              reason={folder.available ? undefined : "This folder isn't on this device now"}
             />
           ))}
         </MenuRadioGroup>

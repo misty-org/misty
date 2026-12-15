@@ -93,7 +93,7 @@ function TaskMore({ props, current }: { props: TaskViewProps; current: SpaceTask
   );
 }
 
-export function TaskPanel({ floating = false, ...input }: TaskViewProps & { floating?: boolean }) {
+export function TaskPanel(input: TaskViewProps) {
   const { detail, failed, load } = useTaskDetail(input.spaceId, input.task.id);
   const [picker, setPicker] = useState<TaskRelationKind | "parent" | null>(null);
   const [addingLink, setAddingLink] = useState(false);
@@ -111,13 +111,7 @@ export function TaskPanel({ floating = false, ...input }: TaskViewProps & { floa
     setAddingSubtask,
   );
   return (
-    <SidePanel
-      label={`${current.key} ${current.title}`}
-      name={current.key}
-      floating={floating}
-      width={500}
-      onClose={props.onClose}
-    >
+    <SidePanel label={`${current.key} ${current.title}`} name={current.key} onClose={props.onClose}>
       <SidePanelHeader>
         <div className="flex items-center gap-0.5">
           <IconButton label="Previous task" shortcut="K" onClick={() => props.onStep(-1)}>

@@ -34,7 +34,7 @@ export function ArtifactVersionPanel({
   return (
     <ErrorState
       title="The artifact couldn't open"
-      line={error || "It isn't among this Project's artifacts."}
+      line={error || "It isn't among this Space's files."}
       action={{ label: "Try again", variant: "secondary", onClick: retry }}
     />
   );

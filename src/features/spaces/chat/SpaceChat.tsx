@@ -43,6 +43,7 @@ import { useFirstUnreadId } from "./hooks/use_first_unread";
 import { useChatSidePanel } from "./chat_side_panel_store";
 export function SpaceChat({
   spaceId,
+  spaceName,
   workspaceTabId,
   conversationId: openConversationId,
   panel = false,
@@ -121,17 +122,21 @@ export function SpaceChat({
       state.membersBySpace[spaceId]?.find((member) => member.user_id === user?.id)?.role_ids,
   );
   const mentionableRoles = useMemo(() => {
+    if (space?.is_personal) return [];
     const anyRole = space?.role === "owner" || spaceCan(space, "administrator");
     return (roles ?? []).filter((role) => !role.is_default && (role.mentionable || anyRole));
   }, [roles, space]);
   const memberColors = useMemberColors(spaceId);
   const everyoneUnread = useSpaceEveryoneUnread(spaceId);
   const preferences = useChatSidebarPreferences((state) => state.value);
-  const membersShown = !preferences.hideMembers;
+  const membersShown = !space?.is_personal && !preferences.hideMembers;
   const conversation = scope.activeConversation;
   const isDirect = Boolean(dm);
   const channelName =
-    dm?.name ?? (conversation ? conversationName(conversation, user?.id) : "everyone");
+    dm?.name ??
+    (conversation
+      ? conversationName(conversation, user?.id)
+      : space?.general_channel_name || "general");
   const defaultRoleId = roles?.find((role) => role.is_default)?.id;
   const privateChannel = Boolean(conversation && isPrivateChannel(conversation, defaultRoleId));
   const canManageMessages = conversation?.permissions
@@ -139,7 +144,8 @@ export function SpaceChat({
       spaceCan(space, "administrator") ||
       space?.role === "owner"
     : spaceCan(space, "messages.manage");
-  useWorkspaceViewTitle(workspaceTabId, channelName);
+  const chatTitle = isDirect ? channelName + " · " + (space?.name || spaceName) : channelName;
+  useWorkspaceViewTitle(workspaceTabId, chatTitle);
   const firstUnreadId = useFirstUnreadId({
     spaceId,
     conversationId,
@@ -345,7 +351,7 @@ export function SpaceChat({
         <SpaceSetupCards
           spaceId={spaceId}
           isOwner={access.isOwner}
-          showInvitation={searchParams.get("created") === "1"}
+          showInvitation={!space?.is_personal && searchParams.get("created") === "1"}
           dismissible
         />
       ) : null}
@@ -470,7 +476,7 @@ export function SpaceChat({
       face={dm?.face}
       group={Boolean(dm?.group)}
       locked={privateChannel}
-      name={dm?.name ?? channelName}
+      name={chatTitle}
       actions={barActions}
       end={barEnd}
     />

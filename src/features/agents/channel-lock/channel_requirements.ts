@@ -62,6 +62,6 @@ export function channelLockTitle(reason: ChannelLockReason, engineName: string):
   if (reason.kind === "engine-get") return `Install ${engineName} to use this channel`;
   if (reason.kind === "engine-sign-in")
     return `You must sign in to ${engineName} to use this channel`;
-  if (!engineName) return "Send to a computer to use this channel";
-  return `Send to a computer with ${engineName} to use this channel`;
+  if (!engineName) return "Send to a device to use this channel";
+  return `Send to a device with ${engineName} to use this channel`;
 }

@@ -33,7 +33,7 @@ export function useSearchableArtifacts(spaceId: string): {
     return artifacts.map((artifact) => ({
       artifact,
       kind: artifactKindNames[artifactKind(artifact)],
-      project: names.get(artifact.project_id) ?? "",
+      project: names.get(artifact.project_id ?? "") ?? "",
       size: formatArtifactBytes(artifact.size),
       ...artifactOpenRoute(spaceId, artifact),
     }));

@@ -289,7 +289,7 @@ function AgentMessageView(props: AgentMessageProps) {
             {live && !itemized && !status.talking ? (
               <LiveStatus
                 phrase={
-                  message.runBy ? `${status.phrase} on ${message.runBy}'s computer` : status.phrase
+                  message.runBy ? `${status.phrase} on ${message.runBy}'s device` : status.phrase
                 }
                 waiting={status.waiting}
                 since={status.since}

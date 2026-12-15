@@ -114,6 +114,7 @@ describe("routing realtime events", () => {
 
   it.each([
     ["artifact.changed", "misty:space-artifact-event"],
+    ["channel.devices_changed", "misty:agent-thread-event"],
     ["agent_thread.updated", "misty:agent-thread-event"],
     ["task.created", spaceTaskEvent],
     ["project.updated", spaceTaskEvent],

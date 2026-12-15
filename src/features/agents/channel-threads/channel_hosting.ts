@@ -5,9 +5,8 @@ import { spacesGateway } from "@/features/agents/spaces-gateway/spaces_gateway";
 import { createPort } from "@/shared/lib/seams";
 import { isMobileApp } from "@/shared/platform/mobile";
 
-export const deviceReadinessProbePort = createPort<() => Promise<string[]>>(
-  "device-readiness-probe",
-);
+export const deviceReadinessProbePort =
+  createPort<() => Promise<string[]>>("device-readiness-probe");
 
 export type HostingMode = "accept_edits" | "supervised";
 
@@ -71,9 +70,9 @@ export function resolveChannelDevice(
 }
 
 export function deviceDisplayLabel(device: ChannelDevice): string {
-  if (device.is_own) return device.name || "this computer";
+  if (device.is_own) return device.name || "this device";
   const owner = device.owner_name || "Member";
-  return `${owner}'s ${device.name || "computer"}`;
+  return `${owner}'s ${device.name || "device"}`;
 }
 
 async function hostingRequest<T>(path: string, method = "GET", body?: unknown): Promise<T> {
@@ -95,7 +94,8 @@ export const channelHostingAPI = {
     spaceId: string,
     channelId: string,
     body: { device_id?: string; take_runs: boolean; hosting_mode: HostingMode },
-  ) => hostingRequest<ChannelDevicesResult>(`${channelBase(spaceId, channelId)}/hosting`, "PUT", body),
+  ) =>
+    hostingRequest<ChannelDevicesResult>(`${channelBase(spaceId, channelId)}/hosting`, "PUT", body),
   setDefaultDevice: (spaceId: string, channelId: string, deviceId: string) =>
     hostingRequest<ChannelDevicesResult>(
       `${channelBase(spaceId, channelId)}/default-device`,
@@ -105,6 +105,7 @@ export const channelHostingAPI = {
 };
 
 interface ChannelDevicesState {
+  localDeviceId?: string;
   byChannel: Record<string, ChannelDevicesResult>;
   pickedByChannel: Record<string, string | undefined>;
   load: (spaceId: string, channelId: string) => Promise<ChannelDevicesResult>;
@@ -117,8 +118,14 @@ export const useChannelDevicesStore = create<ChannelDevicesState>((set, get) => 
   byChannel: {},
   pickedByChannel: {},
   async load(spaceId, channelId) {
-    const result = await channelHostingAPI.devices(spaceId, channelId);
-    set((state) => ({ byChannel: { ...state.byChannel, [channelId]: result } }));
+    const [result, headers] = await Promise.all([
+      channelHostingAPI.devices(spaceId, channelId),
+      readDeviceHeaders(),
+    ]);
+    set((state) => ({
+      localDeviceId: isMobileApp() ? undefined : headers["X-Misty-Device"],
+      byChannel: { ...state.byChannel, [channelId]: result },
+    }));
     return result;
   },
   setPicked(channelId, deviceId) {

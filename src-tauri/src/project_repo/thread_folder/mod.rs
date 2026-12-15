@@ -282,9 +282,9 @@ impl<'a> Upload<'a> {
 
 fn refusal(error: ServerError) -> String {
     match error.code.as_str() {
-        "version_conflict" => "The thread's folder moved on since this computer last had it. Take in the newer one first.".into(),
+        "version_conflict" => "The thread's folder moved on since this device last had it. Take in the newer one first.".into(),
         "chunks_missing" => "Some of the folder's pieces didn't reach the server. Try again.".into(),
-        "not_runner" => "Only the computer running this thread's turn can save its folder.".into(),
+        "not_runner" => "Only the device running this thread's turn can save its folder.".into(),
         "space_storage_quota_exceeded" => "This Space has no room left for the thread's folder.".into(),
         "too_large" => "A piece of the thread's folder was too large for the server.".into(),
         _ => error.message,
@@ -456,7 +456,7 @@ fn nonce_of(turn_nonce: &str) -> Result<(), String> {
 fn connection_of(connection_id: &str) -> Result<(), String> {
     (!connection_id.is_empty() && connection_id.len() <= 256 && connection_id.chars().all(|c| c.is_ascii_graphic()))
         .then_some(())
-        .ok_or_else(|| "Only the computer running this thread's turn can save its folder.".to_string())
+        .ok_or_else(|| "Only the device running this thread's turn can save its folder.".to_string())
 }
 
 #[derive(Clone, Debug, Serialize)]

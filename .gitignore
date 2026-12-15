@@ -148,6 +148,7 @@
 !src/shared/assets/agents/*.webp
 !src/shared/assets/agents/*.png
 !src/shared/assets/agents/*.svg
+!src/shared/assets/portraits/*.svg
 
 # Live acceptance evidence (misty check acceptance)
 /.misty/acceptance/
@@ -157,6 +158,7 @@
 !src/features/**/*.png
 !src/features/**/*.webp
 !src-tauri/crates/host/sounds/*.mp3
+!src/features/voice/calls/sounds/*.mp3
 !src-tauri/gen/apple/Assets.xcassets/**/*.png
 /src-tauri/src/**/worker/target/
 

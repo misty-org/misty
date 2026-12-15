@@ -4,7 +4,6 @@ import {
   Laptop,
   ListTree,
   MoreHorizontal,
-  Settings,
   SlidersHorizontal,
 } from "lucide-react";
 import {
@@ -191,12 +190,12 @@ export function AgentChannelScreen({
   const engineLabel = lockReason?.engine ? engineDisplayName(lockReason.engine) : "";
 
   const hostStatus = !activeHost
-    ? "No computer signed in"
+    ? "No device signed in"
     : !activeHost.remote_control
-      ? `${activeHost.name || "Computer"}, remote control off`
+      ? `${activeHost.name || "Device"}, remote control off`
       : activeHost.online
-        ? `Remote host: ${activeHost.name || "Computer"}`
-        : `${activeHost.name || "Computer"} is asleep`;
+        ? `Remote host: ${activeHost.name || "Device"}`
+        : `${activeHost.name || "Device"} is asleep`;
 
   const headerTitle =
     activeThread && !activeThread.main
@@ -218,7 +217,7 @@ export function AgentChannelScreen({
           />
           <MenuItem
             icon={<Laptop />}
-            label="Remote computer"
+            label="Remote device"
             onSelect={() => setHostSheetOpen(true)}
           />
           {!unavailable ? (
@@ -230,7 +229,7 @@ export function AgentChannelScreen({
           ) : null}
           {!unavailable && agent ? (
             <MenuItem
-              icon={<Settings />}
+              icon={<SlidersHorizontal />}
               label="Agent settings"
               onSelect={() => setSettingsSheetOpen(true)}
             />
@@ -256,11 +255,11 @@ export function AgentChannelScreen({
             <div className="flex w-full min-w-0 max-w-full flex-wrap justify-center gap-2">
               {computers.length > 0 ? (
                 <Button variant="primary" onClick={() => setHostSheetOpen(true)}>
-                  Choose remote computer
+                  Choose remote device
                 </Button>
               ) : null}
               <Button variant="secondary" onClick={() => void loadDevices()}>
-                Refresh computers
+                Refresh devices
               </Button>
             </div>
           ) : null}
@@ -323,7 +322,7 @@ export function AgentChannelScreen({
         <div className="flex shrink-0 items-center gap-1.5">
           {activeHost?.online && activeHost.remote_control ? <Badge>Online</Badge> : null}
           {computers.length > 0 ? (
-            <IconButton label="Choose remote computer" onClick={() => setHostSheetOpen(true)}>
+            <IconButton label="Choose remote device" onClick={() => setHostSheetOpen(true)}>
               <SlidersHorizontal />
             </IconButton>
           ) : null}

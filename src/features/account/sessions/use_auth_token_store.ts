@@ -62,7 +62,7 @@ export async function saveAccountAuthToken(
     recordTokenDebugEvent({
       level: "error",
       scope: "account-auth-token",
-      message: "Could not store Misty account sessions in this computer's keystore.",
+      message: "Could not store Misty account sessions in this device's keystore.",
       detail: errorDetail(error),
     });
     await syncManagedAiToken(token);
@@ -100,7 +100,7 @@ async function loadAccountAuthToken(): Promise<string | null> {
     recordTokenDebugEvent({
       level: "error",
       scope: "account-auth-token",
-      message: "Could not read Misty account sessions from this computer's keystore.",
+      message: "Could not read Misty account sessions from this device's keystore.",
       detail: errorDetail(error),
     });
   }

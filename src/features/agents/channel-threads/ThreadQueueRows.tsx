@@ -69,7 +69,7 @@ export function ThreadQueueRows({
           const targetDevice = targetId ? devices.find((device) => device.id === targetId) : undefined;
           const waitingAsleep = Boolean(targetId && targetDevice && !targetDevice.online);
           const label = waitingAsleep
-            ? `Waits for ${targetDevice?.name || "computer"} to wake`
+            ? `Waits for ${targetDevice?.name || "device"} to wake`
             : mine
               ? "Queued"
               : `Queued by ${name}`;
@@ -110,7 +110,7 @@ export function ThreadQueueRows({
                   ) : undefined
                 }
               >
-                {entry.failed ? "This message couldn't be opened on this computer." : entry.text}
+                {entry.failed ? "This message couldn't be opened on this device." : entry.text}
               </ComposerStatusRow>
             </div>
           );

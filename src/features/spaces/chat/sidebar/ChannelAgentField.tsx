@@ -14,7 +14,9 @@ export function ChannelAgentField(props: {
   onMake(): void;
 }) {
   const listed = props.agents?.filter(
-    (agent) => !props.shared || agent.visibility === "public" || agent.owner_user_id === props.me,
+    (agent) =>
+      !agent.main &&
+      (!props.shared || agent.visibility === "public" || agent.owner_user_id === props.me),
   );
   const picked = props.making ? undefined : listed?.find((agent) => agent.agent_id === props.value);
   const goesPublic = Boolean(

@@ -55,6 +55,7 @@ export function hideBrowserRuntime(id: string, graceMs = 0): Promise<void> {
   cancelDeferredHide(id);
   setBrowserPagePresented(id, false);
   return enqueue(id, async () => {
+    if (desiredVisibleRuntimeIds.has(id)) return;
     await invoke("browser_webview_hide", { request: hideRequest(id) }).catch(() => undefined);
   });
 }

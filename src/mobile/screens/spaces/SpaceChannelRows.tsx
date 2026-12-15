@@ -106,7 +106,7 @@ export function EveryoneRow({ space, threads }: { space: Space; threads: SpaceTh
       >
         <ChannelIcon aria-hidden="true" />
         <NavRowLabel bright={unread > 0} className="min-w-0 flex-1">
-          everyone
+          {space.general_channel_name || "general"}
         </NavRowLabel>
         <CountMark count={unread} label={`${unread} unread`} />
       </NavRow>
@@ -193,7 +193,7 @@ function DirectRow({ space, conversation }: { space: Space; conversation: SpaceC
     state.membersBySpace[space.id]?.find((item) => item.user_id === peerId),
   );
   const presence = useAccountPresence((state) => state.byUser[peerId]);
-  const picture = useMemberPicture(peerId, member?.avatar_version ?? 0);
+  const picture = useMemberPicture(peerId, member?.avatar_version ?? 0, member?.portrait_slot);
   const name = conversationName(conversation, user?.id);
   const left = Boolean(conversation.left_at);
   const unread = muted ? 0 : (conversation.unread_count ?? 0);

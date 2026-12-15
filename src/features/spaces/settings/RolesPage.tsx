@@ -427,6 +427,7 @@ function RoleMembers(props: { role: SpaceRoleDef; state: SpaceRolesState; editab
               <PersonFace
                 id={member.user_id}
                 name={member.name}
+                portraitSlot={member.portrait_slot}
                 pictureVersion={member.avatar_version}
                 outline={avatarOutline(member.avatar_decoration)}
               />

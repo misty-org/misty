@@ -138,6 +138,8 @@ export function spaceErrorMessage(code: string | undefined, fallback: string): s
     project_has_files: "Some of this project's tasks have files on them. Remove the files first.",
     project_key_taken: "That Space already has a project with this key. Change the key first.",
     offline_reference_only: "Spaces are unavailable while Misty reconnects.",
+    remote_control_off:
+      "Remote control is off on the selected device. Choose another device or run it here.",
     agent_model_unavailable:
       "The engine's model is unavailable. Pick another default engine in Settings › Agents.",
     provider_not_configured:
@@ -183,6 +185,11 @@ export const spacesAPI = {
     spaceRequest<Space>(`/spaces/${encodeURIComponent(spaceId)}`, {
       method: "PATCH",
       body: JSON.stringify({ name }),
+    }),
+  renameGeneralChannel: (spaceId: string, name: string) =>
+    spaceRequest<Space>(`/spaces/${encodeURIComponent(spaceId)}`, {
+      method: "PATCH",
+      body: JSON.stringify({ general_channel_name: name }),
     }),
   delete: (spaceId: string, confirmation: string) =>
     spaceRequest(`/spaces/${encodeURIComponent(spaceId)}`, {

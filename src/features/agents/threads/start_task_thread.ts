@@ -7,7 +7,7 @@ export async function startTaskThread(input: {
   instruction: string;
 }): Promise<string> {
   const agent = usePersonalAgentsStore.getState().agents.find((item) => item.id === input.agentId);
-  if (!agent) throw new Error("That agent isn't set up on this computer.");
+  if (!agent) throw new Error("That agent isn't set up on this device.");
   const place = await startAgentThread({
     agentId: agent.id,
     title: input.title,

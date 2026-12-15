@@ -14,7 +14,7 @@ export interface ThreadPeople {
   versionOf(userId: string): number | undefined;
 }
 
-const unreadable = "This message couldn't be opened on this computer.";
+const unreadable = "This message couldn't be opened on this device.";
 
 function author(people: ThreadPeople, userId: string): MessageAuthor {
   return {

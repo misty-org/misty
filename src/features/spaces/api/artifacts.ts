@@ -106,11 +106,10 @@ const mimeByExtension: Record<string, string> = {
 export const artifactsAPI = {
   list: (
     spaceId: string,
-    filter: { agent_id?: string; thread_id?: string; project_id?: string } = {},
+    filter: { agent_id?: string; thread_id?: string } = {},
   ): Promise<Artifact[]> =>
     native<Artifact[]>("project_artifacts_list", {
       spaceId,
-      projectId: filter.project_id || null,
       agentId: filter.agent_id || null,
       threadId: filter.thread_id || null,
     }).then((items) => {
@@ -134,7 +133,6 @@ export const artifactsAPI = {
     const made = await native<Artifact>("project_artifact_create", raw, {
       headers: {
         "x-space": header(spaceId),
-        "x-project": header(options.project_id),
         "x-agent": header(options.agent_id),
         "x-thread": header(options.thread_id),
         "x-path": header(options.path),

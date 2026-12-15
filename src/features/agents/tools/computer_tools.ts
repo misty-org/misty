@@ -23,7 +23,7 @@ async function runComputerTool(
 ) {
   const name = request.name;
   const context = contextFor(entry, scopeId, name);
-  if (!context) throw new LocalToolRejected("device_unavailable", "the user's computer is offline");
+  if (!context) throw new LocalToolRejected("device_unavailable", "the user's device is offline");
   const outcome = await settleDeviceJob(
     buildDeviceJob({
       entry,

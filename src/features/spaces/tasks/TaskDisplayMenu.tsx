@@ -2,7 +2,6 @@ import { CalendarDays, ChartGantt, Kanban, List, SlidersHorizontal } from "lucid
 import {
   Button,
   ChoiceGroup,
-  ChoiceList,
   OptionSelect,
   Popover,
   PopoverActions,
@@ -11,14 +10,11 @@ import {
   PopoverHeader,
   PopoverTrigger,
   RowGroupLabel,
-  RowGroupSection,
   RowGroupStack,
   SettingsRow,
-  SettingsSection,
   Switch,
   TogglePills,
   Tooltip,
-  useTouch,
 } from "@misty/ui";
 import type { TaskDisplay, TaskLayout, TaskShown } from "./task_display";
 import type { TaskSortField } from "./task_view";
@@ -67,7 +63,6 @@ export function TaskDisplayMenu({
   onChange(change: Partial<TaskDisplay>): void;
   onReset(): void;
 }) {
-  const touch = useTouch();
   const sort = display.sort;
   const setSort = (next: typeof sort) => onChange({ sort: next });
   const scheduled = layout === "calendar" || layout === "timeline";
@@ -97,33 +92,18 @@ export function TaskDisplayMenu({
         <PopoverBody>
           <RowGroupStack>
             {onLayoutChange ? (
-              touch ? (
-                <section aria-label="Layout" className="grid min-w-0 gap-1.5">
-                  <RowGroupLabel title="Layout" />
-                  <ChoiceList
-                    label="Layout"
-                    className="grid-cols-2"
-                    selected={[layout]}
-                    options={layoutOptions}
-                    onSelect={(next) => onLayoutChange(next as TaskLayout)}
-                  />
-                </section>
-              ) : (
-                <RowGroupSection title="Layout">
-                  <div className="p-1">
-                    <ChoiceGroup
-                      label="Layout"
-                      size="sm"
-                      fill
-                      value={layout}
-                      onChange={onLayoutChange}
-                      options={layoutOptions}
-                    />
-                  </div>
-                </RowGroupSection>
-              )
+              <section className="grid min-w-0 gap-1.5">
+                <RowGroupLabel title="Layout" />
+                <ChoiceGroup
+                  label="Layout"
+                  track="grid"
+                  value={layout}
+                  onChange={onLayoutChange}
+                  options={layoutOptions}
+                />
+              </section>
             ) : null}
-            <SettingsSection>
+            <div className="grid min-w-0 gap-1">
               <SettingsRow compact label="Include subtasks">
                 <Switch
                   checked={display.includeSubtasks}
@@ -160,6 +140,7 @@ export function TaskDisplayMenu({
                   <SettingsRow compact label="Order" disabled={sort.field === "manual"}>
                     <ChoiceGroup
                       label="Order"
+                      track="bare"
                       size="sm"
                       value={sort.descending ? "down" : "up"}
                       disabled={sort.field === "manual"}
@@ -203,34 +184,34 @@ export function TaskDisplayMenu({
                   </SettingsRow>
                 </>
               ) : null}
-            </SettingsSection>
+            </div>
             {scheduled ? null : (
-              <RowGroupSection title={layout === "board" ? "Show on cards" : "Show on rows"}>
-                <div className="p-1">
-                  <TogglePills
-                    label={layout === "board" ? "Show on cards" : "Show on rows"}
-                    options={propertyOptions}
-                    selected={selectedProperties}
-                    onToggle={(id, on) => {
-                      if (id.startsWith("built:")) {
-                        const key = id.slice(6) as TaskShown;
-                        onChange({
-                          hidden: on
-                            ? display.hidden.filter((value) => value !== key)
-                            : [...display.hidden, key],
-                        });
-                      } else {
-                        const fieldId = id.slice(6);
-                        onChange({
-                          hiddenFields: on
-                            ? display.hiddenFields.filter((value) => value !== fieldId)
-                            : [...display.hiddenFields, fieldId],
-                        });
-                      }
-                    }}
-                  />
-                </div>
-              </RowGroupSection>
+              <section className="grid min-w-0 gap-1.5">
+                <RowGroupLabel title={layout === "board" ? "Show on cards" : "Show on rows"} />
+                <TogglePills
+                  bare
+                  label={layout === "board" ? "Show on cards" : "Show on rows"}
+                  options={propertyOptions}
+                  selected={selectedProperties}
+                  onToggle={(id, on) => {
+                    if (id.startsWith("built:")) {
+                      const key = id.slice(6) as TaskShown;
+                      onChange({
+                        hidden: on
+                          ? display.hidden.filter((value) => value !== key)
+                          : [...display.hidden, key],
+                      });
+                    } else {
+                      const fieldId = id.slice(6);
+                      onChange({
+                        hiddenFields: on
+                          ? display.hiddenFields.filter((value) => value !== fieldId)
+                          : [...display.hiddenFields, fieldId],
+                      });
+                    }
+                  }}
+                />
+              </section>
             )}
           </RowGroupStack>
         </PopoverBody>

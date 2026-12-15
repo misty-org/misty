@@ -92,9 +92,9 @@ vi.mock("@/features/spaces", () => ({
   spaceCan: (space: Space | undefined, permission: string) => {
     if (!space) return false;
     if (space.role === "owner") return true;
-    return (space.permissions ?? ["space.leave", "channels.create_single", "direct.start"]).includes(
-      permission as never,
-    );
+    return (
+      space.permissions ?? ["space.leave", "channels.create_single", "direct.start"]
+    ).includes(permission as never);
   },
   spaceNavigationName: (space: Space) => space.name,
   spaceRequest: mocks.spaceRequest,
@@ -127,15 +127,17 @@ vi.mock("@/features/spaces", () => ({
   useSpaceResource: () => ({ data: [], error: null }),
   useSpaceThreads: () => mocks.threads,
   useSpacesStore: Object.assign(
-    (pick: (state: {
-      spaces: Space[];
-      snapshotReady: boolean;
-      error: null;
-      referenceOnly: boolean;
-      membersBySpace: Record<string, never[]>;
-      leaveSpace: typeof mocks.leaveSpace;
-      load: () => Promise<void>;
-    }) => unknown) =>
+    (
+      pick: (state: {
+        spaces: Space[];
+        snapshotReady: boolean;
+        error: null;
+        referenceOnly: boolean;
+        membersBySpace: Record<string, never[]>;
+        leaveSpace: typeof mocks.leaveSpace;
+        load: () => Promise<void>;
+      }) => unknown,
+    ) =>
       pick({
         spaces: mocks.spaces,
         snapshotReady: true,
@@ -176,10 +178,9 @@ vi.mock("@/shared/lib/message_notices", () => ({
 
 vi.mock("@/mobile/shell/mobile_navigation", () => ({
   openMobilePlace: nav.openMobilePlace,
-  useMobileNavigation: Object.assign(
-    (pick: (state: typeof nav) => unknown) => pick(nav),
-    { getState: () => nav },
-  ),
+  useMobileNavigation: Object.assign((pick: (state: typeof nav) => unknown) => pick(nav), {
+    getState: () => nav,
+  }),
 }));
 
 vi.mock("@/mobile/shell/space_agents", () => ({
@@ -276,6 +277,34 @@ describe("SpaceScreen", () => {
       },
       true,
     );
+  });
+
+  it("opens main as an agent channel only in a shared Space", () => {
+    mocks.spaces = [{ id: "sp-1", name: "Acme", role: "owner" } as Space];
+    mocks.categories = [{ id: "cat-1", name: "Channels", default: true }];
+    mocks.conversations = [
+      {
+        id: "ch-main",
+        title: "main",
+        kind: "agent",
+        agent_id: "agent-main",
+        category_id: "cat-1",
+        is_orchestrator: true,
+        audience: "space",
+      } as SpaceConversation,
+    ];
+    renderSpace("sp-1");
+    expect(screen.queryByText("AI chat")).toBeNull();
+    fireEvent.click(screen.getByText("main"));
+    expect(nav.openMobilePlace).toHaveBeenCalledWith(
+      { kind: "channel", spaceId: "sp-1", conversationId: "ch-main" },
+      true,
+    );
+    cleanup();
+    mocks.spaces = [{ ...mocks.spaces[0]!, is_personal: true }];
+    renderSpace("sp-1");
+    expect(screen.queryByText("Channels")).toBeNull();
+    expect(screen.queryByText("main")).toBeNull();
   });
 
   it("opens channel row actions menu for editable channels", () => {

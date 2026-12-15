@@ -23,6 +23,18 @@ afterEach(() => {
 });
 
 describe("the channel layout", () => {
+  it("places main in the default category until it has an explicit category", () => {
+    const main = conversation("main", { kind: "agent", is_orchestrator: true });
+    const categories = [category("other", 0), { ...category("channels", 1), default: true }];
+    const layout = channelLayout([main], categories);
+    expect(layout.loose).toEqual([]);
+    expect(channelsIn(layout, "channels")).toEqual([main]);
+    const moved = { ...main, category_id: "other" };
+    const next = channelLayout([moved], categories);
+    expect(channelsIn(next, "other")).toEqual([moved]);
+    expect(channelsIn(next, "channels")).toEqual([]);
+  });
+
   it("sorts channels into their categories and keeps the rest loose", () => {
     const layout = channelLayout(
       [

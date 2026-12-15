@@ -318,7 +318,7 @@ function lostRun(turn: RunningTurn, error: unknown) {
   turn.unsubscribe?.();
   running.delete(turn.place.threadId);
   dropLive(turn.place.threadId, turn.nonce);
-  notify({ message: "This computer lost the thread's run, so the turn stopped.", tone: "error" });
+  notify({ message: "This device lost the thread's run, so the turn stopped.", tone: "error" });
 }
 
 async function applySession(
@@ -419,7 +419,7 @@ async function pushFolder(turn: RunningTurn) {
     if (pushed.stayed_local.length)
       noteTurn(
         turn,
-        `These files stayed on the computer that ran this turn: ${stayedList(pushed.stayed_local)}.`,
+        `These files stayed on the device that ran this turn: ${stayedList(pushed.stayed_local)}.`,
       );
   } catch (error) {
     noteThreadFolderPending(turn.place.threadId);
@@ -600,7 +600,7 @@ async function runTurn(
     }
     const missing = missingKit(kitOf(agent), agent.engine ?? "", here);
     if (missing.length)
-      return fail(`${agent.name} isn't ready on this computer. ${missingKitLine(missing, here)}.`);
+      return fail(`${agent.name} isn't ready on this device. ${missingKitLine(missing, here)}.`);
 
     const pullFolder = async () => {
       try {
@@ -631,18 +631,18 @@ async function runTurn(
     } catch (error) {
       if (!turn.pulled)
         return fail(
-          `The thread's folder couldn't be brought to this computer: ${errorText(error)}`,
+          `The thread's folder couldn't be brought to this device: ${errorText(error)}`,
         );
       throw error;
     }
     if (elsewhere)
-      noteTurn(turn, `These files stayed on the computer that made them: ${elsewhere}.`);
+      noteTurn(turn, `These files stayed on the device that made them: ${elsewhere}.`);
     const asked =
       person.senderUserId && person.senderUserId !== myId()
         ? `${nameIn(place.spaceId, person.senderUserId)} asked:\n${person.text}`
         : person.text;
     const prompt = elsewhere
-      ? `${asked}\n\nThese files stayed on the computer that made them: ${elsewhere}.`
+      ? `${asked}\n\nThese files stayed on the device that made them: ${elsewhere}.`
       : asked;
     const created = await aiSurfaceAPI.createInvocation({
       agentId: agent.id,
@@ -709,8 +709,10 @@ async function runTurn(
   }
 }
 
-function connectionOrThrow(): string {
-  const connectionId = hostConnectionId() ?? realtimeConnectionId();
+function connectionOrThrow(hosted = false): string {
+  const connectionId = hosted
+    ? (hostConnectionId() ?? realtimeConnectionId())
+    : realtimeConnectionId();
   if (!connectionId)
     throw new Error("Misty isn't connected to the Space right now. Try again in a moment.");
   return connectionId;
@@ -776,10 +778,13 @@ export async function sendThreadMessage(
 export async function claimQueued(
   place: ThreadPlace,
   agentId: string,
-  entry: Pick<AgentQueueEntryRow, "id" | "client_nonce" | "sender_user_id" | "body">,
+  entry: Pick<
+    AgentQueueEntryRow,
+    "id" | "client_nonce" | "sender_user_id" | "body" | "target_device_id"
+  >,
   text: string,
 ) {
-  const connectionId = connectionOrThrow();
+  const connectionId = connectionOrThrow(Boolean(entry.target_device_id));
   const decoded = decodeBody<PersonBody>(entry.body);
   const body: PersonBody = {
     v: 1,

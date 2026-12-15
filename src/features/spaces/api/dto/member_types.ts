@@ -14,6 +14,7 @@ export interface SpaceMember {
   joined_at: string;
   read_message_seq: number;
   avatar_version?: number;
+  portrait_slot?: number | null;
   avatar_decoration?: AvatarDecoration;
   role_ids?: string[];
 }

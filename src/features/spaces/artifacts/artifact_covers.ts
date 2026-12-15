@@ -1,10 +1,19 @@
 import * as Y from "yjs";
 import type { Artifact } from "./artifact_types";
-import { artifactDisplayTitle, artifactVisualKind } from "./artifact_kinds";
-import { readCanvasFile } from "@/features/spaces/canvas/canvas_codec";
+import { artifactDisplayTitle, artifactVisualKind, artifactKind } from "./artifact_kinds";
+import { loadCanvas } from "@/features/spaces/canvas/canvas_codec";
 
 export type CoverKind =
-  "image" | "docs" | "slides" | "sheets" | "whiteboard" | "canvas" | "note" | "pdf";
+  | "video"
+  | "audio"
+  | "image"
+  | "docs"
+  | "slides"
+  | "sheets"
+  | "whiteboard"
+  | "canvas"
+  | "note"
+  | "pdf";
 
 const COVER_W = 960;
 const COVER_H = 336;
@@ -15,6 +24,8 @@ const INSET_Y = 26;
 const IMAGE_EDGE = 640;
 
 const LIMITS: Record<CoverKind, number> = {
+  video: 25_000_000,
+  audio: 5_000_000,
   image: 12_000_000,
   docs: 25_000_000,
   slides: 40_000_000,
@@ -36,21 +47,19 @@ export function coverKind(artifact: Pick<Artifact, "mime" | "name" | "size">): C
 }
 
 function pickKind(artifact: Pick<Artifact, "mime" | "name">): CoverKind | null {
-  const ext = extensionOf(artifact.name);
-  if (artifact.mime.toLowerCase() === "application/pdf" || ext === "pdf") return "pdf";
-  if (ext === "xlsx" || ext === "xlsm") return "sheets";
-  if (ext === "docx" || ext === "odt" || ext === "rtf") return "docs";
-  switch (artifactVisualKind(artifact)) {
-    case "image":
-      return "image";
-    case "slides":
-      return "slides";
-    case "whiteboard":
-      return "whiteboard";
-    case "canvas":
-      return "canvas";
-    case "note":
+  const kind = artifactVisualKind(artifact);
+  if (extensionOf(artifact.name) === "pdf" || artifact.mime.toLowerCase() === "application/pdf")
+    return "pdf";
+  if (kind !== "file") return kind;
+  const fileKind = artifactKind(artifact);
+  switch (fileKind) {
+    case "audio":
+      return fileKind;
+    case "text":
+    case "data":
       return "note";
+    case "sheet":
+      return "sheets";
     default:
       return null;
   }
@@ -142,6 +151,62 @@ async function imageCover(blob: Blob): Promise<Blob> {
   return small && small.size < blob.size ? small : blob;
 }
 
+async function videoCover(blob: Blob): Promise<Blob> {
+  const video = document.createElement("video");
+  const url = URL.createObjectURL(blob);
+  video.muted = true;
+  video.playsInline = true;
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error("Video frame unavailable.")), 10000);
+      video.onerror = () => {
+        clearTimeout(timer);
+        reject(new Error("Video decoding failed."));
+      };
+      video.onloadedmetadata = () => {
+        video.currentTime = Math.min(1, video.duration / 4);
+      };
+      const ready = () => {
+        clearTimeout(timer);
+        resolve();
+      };
+      if (typeof video.requestVideoFrameCallback === "function")
+        video.requestVideoFrameCallback(ready);
+      else video.onseeked = ready;
+      video.preload = "auto";
+      video.src = url;
+    });
+    const { canvas, ctx } = sheet();
+    const scale = Math.min(COVER_W / video.videoWidth, COVER_H / video.videoHeight);
+    canvas.width = Math.max(1, Math.round(video.videoWidth * scale));
+    canvas.height = Math.max(1, Math.round(video.videoHeight * scale));
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+    return await asPicture(canvas);
+  } finally {
+    video.removeAttribute("src");
+    video.load();
+    URL.revokeObjectURL(url);
+  }
+}
+
+async function audioCover(blob: Blob): Promise<Blob> {
+  const decoder = new OfflineAudioContext(1, 1, 8000);
+  const audio = await decoder.decodeAudioData(await blob.arrayBuffer());
+  const samples = audio.getChannelData(0);
+  const { canvas, ctx } = sheet();
+  ctx.fillStyle = themeColor("--misty-theme-text-muted");
+  const bars = 60;
+  for (let i = 0; i < bars; i++) {
+    let peak = 0;
+    const end = Math.floor(((i + 1) * samples.length) / bars);
+    for (let j = Math.floor((i * samples.length) / bars); j < end; j++)
+      peak = Math.max(peak, Math.abs(samples[j]));
+    const height = Math.max(5, Math.sqrt(peak) * (COVER_H - 2 * INSET_Y));
+    ctx.fillRect(INSET_X + i * 9, (COVER_H - height) / 2, 5, height);
+  }
+  return asPicture(canvas);
+}
+
 async function docsCover(blob: Blob): Promise<Blob> {
   const { renderDocsCover } = await import("@misty/ui/docs/cover");
   const page = await bitmapOf(
@@ -166,10 +231,15 @@ async function slidesCover(blob: Blob): Promise<Blob> {
   }
 }
 
-async function sheetsCover(blob: Blob): Promise<Blob> {
+async function sheetsCover(blob: Blob, name: string): Promise<Blob> {
   const { renderSheetsCover } = await import("@misty/ui/sheets/cover");
   const grid = await bitmapOf(
-    await renderSheetsCover(new Uint8Array(await blob.arrayBuffer()), 640, 300),
+    await renderSheetsCover(
+      new Uint8Array(await blob.arrayBuffer()),
+      640,
+      300,
+      extensionOf(name) || "csv",
+    ),
   );
   try {
     return await contained(grid, true);
@@ -203,22 +273,39 @@ async function pdfCover(blob: Blob): Promise<Blob> {
 async function whiteboardCover(blob: Blob): Promise<Blob> {
   const parsed = JSON.parse(await blob.text()) as {
     elements?: unknown[];
+    appState?: { viewBackgroundColor?: string };
     files?: Record<string, unknown>;
   };
   const elements = (parsed.elements ?? []).filter(
     (element) =>
       element && typeof element === "object" && !(element as { isDeleted?: boolean }).isDeleted,
   );
-  if (!elements.length) throw new Error("This board is empty.");
-  const { exportToCanvas } = await import("@excalidraw/excalidraw");
-  const drawn = await exportToCanvas({
-    elements: elements as Parameters<typeof exportToCanvas>[0]["elements"],
-    files: (parsed.files ?? null) as Parameters<typeof exportToCanvas>[0]["files"],
-    appState: { exportBackground: false, exportWithDarkMode: coverTheme() === "dark" },
-    maxWidthOrHeight: COVER_W,
-    exportPadding: 8,
-  });
-  return contained(drawn, false);
+  const { canvas, ctx } = sheet();
+  const width = COVER_W - INSET_X * 2;
+  const height = COVER_H - INSET_Y * 2;
+  ctx.fillStyle = "#fff";
+  const background = parsed.appState?.viewBackgroundColor;
+  if (background && background !== "transparent") ctx.fillStyle = background;
+  ctx.fillRect(INSET_X, INSET_Y, width, height);
+  ctx.fillStyle = "rgba(80, 90, 115, 0.22)";
+  for (let x = INSET_X + 14; x < INSET_X + width; x += 24)
+    for (let y = INSET_Y + 10; y < INSET_Y + height; y += 24) ctx.fillRect(x, y, 3, 3);
+  if (elements.length) {
+    const { exportToCanvas } = await import("@excalidraw/excalidraw");
+    const drawn = await exportToCanvas({
+      elements: elements as Parameters<typeof exportToCanvas>[0]["elements"],
+      files: (parsed.files ?? null) as Parameters<typeof exportToCanvas>[0]["files"],
+      appState: { exportBackground: false, exportWithDarkMode: false },
+      maxWidthOrHeight: COVER_W,
+      exportPadding: 8,
+    });
+    const scale = Math.min((width - 30) / drawn.width, (height - 30) / drawn.height);
+    const w = drawn.width * scale,
+      h = drawn.height * scale;
+    ctx.drawImage(drawn, (COVER_W - w) / 2, (COVER_H - h) / 2, w, h);
+  }
+  edge(ctx, INSET_X, INSET_Y, width, height);
+  return asPicture(canvas);
 }
 
 interface Block {
@@ -232,7 +319,11 @@ function textOf(node: Y.XmlElement | Y.XmlText | Y.XmlHook): string {
       .toDelta()
       .map((part: { insert?: unknown }) => (typeof part.insert === "string" ? part.insert : ""))
       .join("");
-  if (node instanceof Y.XmlElement) return node.toArray().map(textOf).join(" ");
+  if (node instanceof Y.XmlElement) {
+    const label =
+      node.getAttribute("label") || node.getAttribute("title") || node.getAttribute("alt");
+    return node.toArray().map(textOf).join(" ") || String(label ?? "");
+  }
   return "";
 }
 
@@ -251,23 +342,22 @@ function blocksOf(node: Y.XmlElement | Y.XmlText | Y.XmlHook): Block[] {
   return text ? [{ heading: name === "heading", text }] : [];
 }
 
-function canvasPage(text: string): { title: string; blocks: Block[] } {
-  const file = readCanvasFile(text);
+function canvasPage(name: string, text: string): { title: string; blocks: Block[] } {
   const doc = new Y.Doc();
-  if (file?.state) {
-    const raw = atob(file.state);
-    const bytes = new Uint8Array(raw.length);
-    for (let at = 0; at < raw.length; at += 1) bytes[at] = raw.charCodeAt(at);
-    Y.applyUpdate(doc, bytes);
+  try {
+    loadCanvas(doc, text);
+    const title =
+      String(doc.getMap<unknown>("meta").get("title") ?? "").trim() || artifactDisplayTitle(name);
+    const blocks = doc.getXmlFragment("content").toArray().flatMap(blocksOf);
+    return { title, blocks };
+  } finally {
+    doc.destroy();
   }
-  const title = String(doc.getMap<unknown>("meta").get("title") ?? "");
-  const blocks = doc.getXmlFragment("content").toArray().flatMap(blocksOf);
-  doc.destroy();
-  return { title, blocks };
 }
 
 function notePage(name: string, text: string): { title: string; blocks: Block[] } {
   const blocks = text
+    .slice(0, 16000)
     .split(/\r?\n/)
     .map((line) => line.trim())
     .filter(Boolean)
@@ -282,7 +372,7 @@ function notePage(name: string, text: string): { title: string; blocks: Block[] 
 function wrap(ctx: CanvasRenderingContext2D, text: string, width: number): string[] {
   const lines: string[] = [];
   let line = "";
-  for (const word of text.split(" ")) {
+  for (const word of text.slice(0, 1500).split(" ")) {
     const next = line ? `${line} ${word}` : word;
     if (ctx.measureText(next).width > width && line) {
       lines.push(line);
@@ -298,7 +388,7 @@ async function textCover(page: { title: string; blocks: Block[] }): Promise<Blob
   await document.fonts?.ready;
   const { canvas, ctx } = sheet();
   const x = (COVER_W - PAPER_W) / 2;
-  ctx.fillStyle = themeColor("--misty-theme-card");
+  ctx.fillStyle = themeColor("--misty-theme-border");
   ctx.fillRect(x, PAPER_TOP, PAPER_W, COVER_H);
   edge(ctx, x, PAPER_TOP, PAPER_W, COVER_H);
   const inner = PAPER_W - 72;
@@ -307,7 +397,7 @@ async function textCover(page: { title: string; blocks: Block[] }): Promise<Blob
     ctx.font = "600 32px Inter, system-ui, sans-serif";
     ctx.fillStyle = themeColor("--misty-theme-text-bright");
     for (const line of wrap(ctx, page.title, inner).slice(0, 2)) {
-      ctx.fillText(line, x + 36, y);
+      ctx.fillText(line, x + 36, y, inner);
       y += 40;
     }
     y += 10;
@@ -322,7 +412,7 @@ async function textCover(page: { title: string; blocks: Block[] }): Promise<Blob
     if (block.heading) y += 6;
     for (const line of wrap(ctx, block.text, inner)) {
       if (y > COVER_H) break;
-      ctx.fillText(line, x + 36, y);
+      ctx.fillText(line, x + 36, y, inner);
       y += step;
     }
     y += 6;
@@ -337,6 +427,10 @@ export async function drawCover(
   blob: Blob,
 ): Promise<Blob> {
   switch (kind) {
+    case "video":
+      return videoCover(blob);
+    case "audio":
+      return audioCover(blob);
     case "image":
       return imageCover(blob);
     case "docs":
@@ -344,13 +438,13 @@ export async function drawCover(
     case "slides":
       return slidesCover(blob);
     case "sheets":
-      return sheetsCover(blob);
+      return sheetsCover(blob, artifact.name);
     case "pdf":
       return pdfCover(blob);
     case "whiteboard":
       return whiteboardCover(blob);
     case "canvas":
-      return textCover(canvasPage(await blob.text()));
+      return textCover(canvasPage(artifact.name, await blob.text()));
     case "note":
       return textCover(notePage(artifact.name, await blob.text()));
   }

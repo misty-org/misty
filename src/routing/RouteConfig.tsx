@@ -45,9 +45,10 @@ export const router = createBrowserRouter([
                 element: null,
               },
               {
-                path: "spaces/*",
+                path: "home/*",
                 element: null,
               },
+              { path: "spaces/*", element: null },
               {
                 path: "browser/*",
                 element: null,

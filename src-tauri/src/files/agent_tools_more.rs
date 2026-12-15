@@ -161,7 +161,7 @@ pub(super) fn read(input: &Value) -> Result<Value, String> {
     }
     if placeholder(&meta) {
         return Err(format!(
-            "{name} is only in the cloud, not on this computer, so it wasn't downloaded to read."
+            "{name} is only in the cloud, not on this device, so it wasn't downloaded to read."
         ));
     }
     let most = input["maxBytes"]

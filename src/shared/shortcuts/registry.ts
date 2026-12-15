@@ -36,7 +36,7 @@ const shellCommands: ShortcutCommandDefinition[] = [
     nativeMenu: true,
   }),
   command("account.sign_out", "Sign out", {
-    description: "Sign out of Misty on this computer.",
+    description: "Sign out of Misty on this device.",
     category: "Misty",
     aliases: ["log out", "account"],
     allowInEditable: true,

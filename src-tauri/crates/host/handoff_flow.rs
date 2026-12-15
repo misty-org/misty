@@ -203,7 +203,12 @@ pub(crate) fn receive(socket: &Path, token: &str) -> std::io::Result<(Imported, 
     write_line(&mut stream, token)?;
     let line = read_line_unbuffered(&mut stream)?;
     let manifest: Manifest = serde_json::from_str(&line).map_err(std::io::Error::other)?;
-    if manifest.version != HANDOFF_VERSION || manifest.protocol != PROTOCOL_VERSION {
+    // The JSON handoff format stayed at version 1. New terminal fields
+    // have serde defaults, even though normal client traffic changed.
+    if manifest.version != HANDOFF_VERSION
+        || !(manifest.protocol == PROTOCOL_VERSION
+            || (manifest.protocol, PROTOCOL_VERSION) == (1, 2))
+    {
         return Err(std::io::Error::other(format!(
             "this host can't take over from Misty {}",
             manifest.source_version

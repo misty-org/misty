@@ -15,7 +15,7 @@ export function MemberFace({
   const member = useSpacesStore((state) =>
     state.membersBySpace[spaceId]?.find((item) => item.user_id === userId),
   );
-  const picture = useMemberPicture(userId, member?.avatar_version ?? 0);
+  const picture = useMemberPicture(userId, member?.avatar_version ?? 0, member?.portrait_slot);
   return (
     <ChatAvatar
       id={userId}

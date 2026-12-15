@@ -76,6 +76,28 @@ export function useTaskEvents(spaceId: string, onEvent: (event: SpaceEvent) => v
   }, [spaceId]);
 }
 
+export async function saveProjectRepository(
+  spaceId: string,
+  projectId: string,
+  url: string,
+  branch: string,
+) {
+  const saved = await tasksAPI.updateProject(spaceId, projectId, {
+    repository_url: url,
+    repository_default_branch: branch,
+  });
+  const key = projectsKey(spaceId);
+  const projects = peekSpaceResource<SpaceProject[]>(key);
+  if (projects) {
+    setSpaceResource(
+      key,
+      projects.map((item) =>
+        item.id === projectId && item.revision <= saved.revision ? saved : item,
+      ),
+    );
+  }
+}
+
 export function useTasksData(spaceId: string) {
   const projects = useSpaceResource(projectsKey(spaceId), () =>
     tasksAPI.projects(spaceId).then((result) => result.projects),

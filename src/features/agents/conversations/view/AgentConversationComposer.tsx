@@ -70,6 +70,7 @@ export function AgentConversationComposer({
   working,
   send,
   reportError,
+  devicePicker,
   status,
   onStop,
   placeholder,
@@ -85,6 +86,7 @@ export function AgentConversationComposer({
   working: boolean;
   send: () => void;
   reportError: (message: string) => void;
+  devicePicker: ActionBarItem | null;
   status?: ReactNode;
   onStop?: () => void;
   placeholder?: string;
@@ -167,6 +169,7 @@ export function AgentConversationComposer({
       choices,
       disabled,
     }),
+    devicePicker,
     vimItem({ on: vimOn, mode: vimMode }),
   ].filter((item): item is ActionBarItem => Boolean(item));
 

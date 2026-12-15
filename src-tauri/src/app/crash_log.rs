@@ -69,7 +69,7 @@ pub fn app_reveal_crash_log(webview: tauri::Webview, app: tauri::AppHandle) -> R
     if !crate::browser::app_windows::is_person_window(webview.label()) {
         return Err("Only the main workspace can show the log".into());
     }
-    let path = LOG_PATH.get().ok_or("There is no log on this computer")?;
+    let path = LOG_PATH.get().ok_or("There is no log on this device")?;
     app.opener()
         .reveal_item_in_dir(path)
         .map_err(|error| error.to_string())

@@ -41,6 +41,8 @@ it("renders View options with layout switcher and compact TogglePills", () => {
     </TooltipProvider>,
   );
   const boardRadio = screen.getByRole("radio", { name: "Board" });
+  expect(boardRadio.closest("[data-slot=row-group]")).toBeNull();
+  expect(screen.getByRole("radio", { name: "List" }).getAttribute("aria-checked")).toBe("true");
   fireEvent.click(boardRadio);
   expect(onLayoutChange).toHaveBeenCalledWith("board");
   const keysPill = screen.getByRole("button", { name: "Task keys" });
@@ -69,7 +71,7 @@ it("announces the active filter count on TaskFilterMenu trigger", () => {
   expect(screen.getByRole("button", { name: "Filter, 1 on" })).toBeTruthy();
 });
 
-it("renders Layout as a 2-column ChoiceList on touch without clipping", () => {
+it("shows the same two-column layout choices on touch", () => {
   const onLayoutChange = vi.fn();
   render(
     <FormFactorProvider value="touch" scope="local">
@@ -88,7 +90,7 @@ it("renders Layout as a 2-column ChoiceList on touch without clipping", () => {
     </FormFactorProvider>,
   );
   const timelineRadio = screen.getByRole("radio", { name: "Timeline" });
-  expect(timelineRadio.closest("[data-slot='choice-list']")).toBeTruthy();
+  expect(timelineRadio.closest("[role=radiogroup]")?.classList.contains("grid-cols-2")).toBe(true);
   fireEvent.click(timelineRadio);
   expect(onLayoutChange).toHaveBeenCalledWith("timeline");
 });

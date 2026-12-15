@@ -183,7 +183,7 @@ export function TurnItemsBody(props: {
       ) : null}
       {live && (!status.talking || waiting) ? (
         <LiveStatus
-          phrase={props.runBy ? `${phrase} on ${props.runBy}'s computer` : phrase}
+          phrase={props.runBy ? `${phrase} on ${props.runBy}'s device` : phrase}
           waiting={waiting}
           since={status.since}
           tokens={props.tokens}

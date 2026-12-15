@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 
+import { personPortrait } from "@/shared/lib/person_portrait";
 import { memberPicture } from "@/features/spaces/members/member_pictures";
 import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
 import type { SpaceMessage } from "@/features/spaces/api/dto/entities";
@@ -139,14 +140,14 @@ export function useMemberAvatarUrls(
       if (message.sender_kind === "person" && message.sender_user_id) {
         const now = current.get(message.sender_user_id);
         if (now !== undefined) {
-          if (now > 0) versionsByMember.set(message.sender_user_id, now);
+          versionsByMember.set(message.sender_user_id, now);
           return;
         }
       }
       if (
         message.sender_kind !== "person" ||
         !message.sender_user_id ||
-        (message.sender_avatar_version ?? 0) <= 0
+        message.origin?.author_avatar_url
       ) {
         return;
       }
@@ -216,13 +217,15 @@ export function useMemberAvatarUrls(
   }, [avatarRequestKey, spaceId]);
 
   return useMemo(() => {
-    let shown = urls;
-    for (const { memberId } of avatarRequests) {
-      const preview = previews.get(`person:${memberId}`);
-      if (!preview || shown.get(memberId) === preview) continue;
-      if (shown === urls) shown = new Map(urls);
-      shown.set(memberId, preview);
+    const shown = new Map<string, string>();
+    const slots = new Map(members?.map((m) => [m.user_id, m.portrait_slot]));
+    for (const { memberId, version } of avatarRequests) {
+      const url =
+        previews.get(`person:${memberId}`) ??
+        (version > 0 ? urls.get(memberId) : null) ??
+        personPortrait(memberId, slots.get(memberId));
+      if (url) shown.set(memberId, url);
     }
     return shown;
-  }, [urls, previews, avatarRequests]);
+  }, [urls, previews, avatarRequests, members]);
 }

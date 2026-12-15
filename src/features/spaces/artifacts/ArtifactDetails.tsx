@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { Download, Eye, RotateCcw, Trash2 } from "lucide-react";
 import {
   ActivityItem,
   CodeText,
+  LibraryVisualPreview,
   ListRow,
   MenuItem,
   MenuSeparator,
@@ -19,9 +20,11 @@ import {
   type PropertyListItem,
 } from "@misty/ui";
 import { artifactsAPI } from "@/features/spaces/api/artifacts";
+import { roomOf } from "@/features/spaces/rooms/room_kinds";
 import { announceArtifact } from "./artifact_events";
 import {
   artifactKind,
+  artifactVisualKind,
   artifactKindIcons,
   artifactTypeLabel,
   formatArtifactBytes,
@@ -45,16 +48,37 @@ const failureText = (cause: unknown, fallback: string) =>
 const previewKinds = new Set<ArtifactKind>(["image", "video", "audio", "text", "data", "sheet"]);
 const textKinds = new Set<ArtifactKind>(["text", "data", "sheet"]);
 
-function ArtifactPreview(props: { artifact: Artifact; version: number }) {
-  const { artifact, version } = props;
-  const kind = artifactKind(artifact);
-  const current = version === artifact.current_version;
-  const shown = useMemo(() => (current ? [artifact] : []), [artifact, current]);
-  const cover = useArtifactThumbs(shown)[artifact.id];
-  if (cover && kind !== "image")
+function ArtifactPreview({
+  artifact,
+  version,
+  size,
+}: {
+  artifact: Artifact;
+  version: number;
+  size?: number;
+}) {
+  const useCover =
+    roomOf(artifact) !== null || artifactKind(artifact) === "pdf" || /\.pdf$/i.test(artifact.name);
+  const shown =
+    version === artifact.current_version
+      ? artifact
+      : size === undefined
+        ? null
+        : { ...artifact, current_version: version, size };
+  const cover = useArtifactThumbs(useCover && shown ? [shown] : [])[artifact.id];
+  if (useCover)
     return (
-      <div className="aspect-video w-full overflow-hidden">
-        <img src={cover} alt="" draggable={false} className="size-full object-cover object-top" />
+      <div className="grid aspect-video w-full place-items-center overflow-hidden">
+        {cover ? (
+          <img
+            src={cover}
+            alt={artifact.name}
+            draggable={false}
+            className="size-full object-cover object-top"
+          />
+        ) : (
+          <LibraryVisualPreview kind={artifactVisualKind(artifact)} />
+        )}
       </div>
     );
   return <ArtifactContentPreview artifact={artifact} version={version} />;
@@ -147,7 +171,7 @@ function ArtifactActivity(props: {
   const people = useTaskPeople(artifact.space_id);
   if (versions === null)
     return error ? (
-      <RowGroupStack className="p-3">
+      <RowGroupStack className="min-h-0 overflow-y-auto p-3">
         <ListRow
           label={error}
           menu={<MenuItem icon={RotateCcw} label="Try again" onSelect={props.onRetry} />}
@@ -163,7 +187,7 @@ function ArtifactActivity(props: {
       : (people.members.find((member) => member.user_id === version.saved_by_user_id)?.name ??
         "Someone");
   return (
-    <ul className="flex flex-col gap-4 p-3">
+    <ul className="flex min-h-0 flex-col gap-4 overflow-y-auto p-3">
       {versions.map((version) => {
         const current = version.version === artifact.current_version;
         return (
@@ -234,10 +258,10 @@ export function ArtifactDetails(props: {
   names: ArtifactNames;
   manages: boolean;
   version?: number;
-  floating?: boolean;
+  projectNames?: string;
   onClose(): void;
 }) {
-  const { artifact, names, manages, onClose, floating } = props;
+  const { artifact, names, manages, onClose } = props;
   const spaceId = artifact.space_id;
   const [shown, setShown] = useState(props.version ?? artifact.current_version);
   const [busy, setBusy] = useState(false);
@@ -254,14 +278,14 @@ export function ArtifactDetails(props: {
     ? names.agent(artifact.agent_id)
     : names.member(artifact.created_by);
 
+  const projects =
+    props.projectNames || (artifact.project_id && names.project(artifact.project_id));
   const facts: PropertyListItem[] = [
     { label: "Type", value: artifactTypeLabel(artifact) },
     { label: "Size", value: formatArtifactBytes(artifact.size) },
     { label: "Versions", value: String(artifact.version_count) },
     { label: "Made by", value: madeBy || "Someone in this Space" },
-    ...(artifact.project_id
-      ? [{ label: "Project", value: names.project(artifact.project_id) || "A project" }]
-      : []),
+    ...(projects ? [{ label: "Project", value: projects }] : []),
     { label: "Updated", value: formatArtifactDate(artifact.updated_at) },
     ...(shown === artifact.current_version
       ? []
@@ -312,13 +336,7 @@ export function ArtifactDetails(props: {
   };
 
   return (
-    <SidePanel
-      label={`Details of ${artifact.name}`}
-      name={artifact.name}
-      floating={floating}
-      width={floating ? 360 : undefined}
-      onClose={onClose}
-    >
+    <SidePanel label={`Details of ${artifact.name}`} name={artifact.name} onClose={onClose}>
       <PullTabBar label="Artifact details" className="pt-2">
         <PullTab active={tab === "details"} label="Details" onSelect={() => setTab("details")} />
         <PullTab active={tab === "activity"} label="Activity" onSelect={() => setTab("activity")} />
@@ -340,8 +358,13 @@ export function ArtifactDetails(props: {
           onDelete={(version) => void removeVersion(version)}
         />
       ) : (
-        <RowGroupStack className="p-3">
-          <ArtifactPreview key={`${artifact.id}:${shown}`} artifact={artifact} version={shown} />
+        <RowGroupStack className="min-h-0 overflow-y-auto p-3">
+          <ArtifactPreview
+            key={`${artifact.id}:${shown}`}
+            artifact={artifact}
+            version={shown}
+            size={versions?.find((item) => item.version === shown)?.size}
+          />
           <PropertyList layout="grouped" label="Artifact details" items={facts} />
         </RowGroupStack>
       )}

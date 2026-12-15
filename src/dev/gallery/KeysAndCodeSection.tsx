@@ -55,7 +55,7 @@ export function KeysAndCodeSection() {
       </GalleryRow>
       <GalleryRow label="Paragraph">
         <Text size="body" tone="muted" wrap className="max-w-sm">
-          Agents in this Space can read its notes and files. They work on your computer, on your own
+          Agents in this Space can read its notes and files. They work on your device, on your own
           keys, and only take requests from you.
         </Text>
       </GalleryRow>

@@ -33,7 +33,7 @@ function sessionOpened(
   programs: boolean,
   tabs: string[],
 ) {
-  const place = "this computer";
+  const place = "this device";
   const opened = reused
     ? `Your own browser tab on ${place} is already open`
     : `Your own browser tab is open on ${place}`;

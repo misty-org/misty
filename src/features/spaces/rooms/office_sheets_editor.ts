@@ -76,7 +76,6 @@ export function createSheetsEditorHandler(): EditorHandler {
         ctx.spaceId,
         name,
         new Blob([toArrayBuffer(bytes)], { type: roomKinds.sheets.mime }),
-        typeof input.projectId === "string" ? { project_id: input.projectId } : undefined,
       );
       announceArtifact(created);
       return jsonResult(created);

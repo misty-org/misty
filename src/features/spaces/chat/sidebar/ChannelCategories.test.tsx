@@ -129,6 +129,22 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("channel categories in the sidebar", () => {
+  it("reveals the heading tools on pointer entry even without CSS hover support", async () => {
+    await show();
+    const category = within(section("Work"));
+    const toggle = category.getByRole("button", { name: "Work" });
+    const heading = toggle.closest('[data-slot="nav-group-heading"]')!;
+    const tools = heading.querySelector('[data-slot="row-tools"]');
+    expect(heading.querySelector('[data-slot="row-tools-cover"]')).toBeNull();
+    expect(tools).toBeTruthy();
+    for (const action of ["Create channel", "Category actions"])
+      expect(tools?.contains(category.getByRole("button", { name: action }))).toBe(true);
+    fireEvent.pointerOver(toggle, { pointerType: "mouse" });
+    expect(heading.hasAttribute("data-touch-hover")).toBe(true);
+    fireEvent.pointerOut(heading, { pointerType: "mouse" });
+    expect(heading.hasAttribute("data-touch-hover")).toBe(false);
+  });
+
   it("shows each category with its channels, and folds one away keeping the open channel", async () => {
     await show(["art"]);
     expect(within(section("Work")).getByRole("button", { name: "design" })).toBeTruthy();
@@ -189,11 +205,28 @@ describe("channel categories in the sidebar", () => {
     expect(await screen.findByRole("heading", { name: "New channel" })).toBeTruthy();
   });
 
+  it("renames the default category while keeping it protected from deletion", async () => {
+    const initial = { ...category("default", "Channels", 0), default: true };
+    api.conversations.mockResolvedValue({
+      conversations: [channel("general")],
+      categories: [initial],
+    });
+    api.updateCategory.mockResolvedValue({ ...initial, name: "Team" });
+    await show();
+    await openMenu("Category actions", section("Channels"));
+    expect(screen.queryByRole("menuitem", { name: "Delete category" })).toBeNull();
+    fireEvent.click(screen.getByRole("menuitem", { name: "Rename category" }));
+    fireEvent.change(await screen.findByRole("textbox"), { target: { value: "Team" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByRole("region", { name: "Team" })).toBeTruthy();
+    expect(api.updateCategory).toHaveBeenCalledWith(spaceId, "default", { name: "Team" });
+  });
+
   it("renames a category", async () => {
     api.updateCategory.mockResolvedValue(category("fun", "Play", 1));
     await show();
     await openMenu("Category actions", section("Fun"));
-    fireEvent.click(screen.getByRole("menuitem", { name: "Edit category" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Rename category" }));
     const field = await screen.findByRole("textbox");
     expect((field as HTMLInputElement).value).toBe("Fun");
     fireEvent.change(field, { target: { value: "Play" } });

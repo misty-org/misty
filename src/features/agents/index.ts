@@ -59,7 +59,7 @@ export { VersionsSection } from "./settings/VersionsSection";
 export { SandboxPermissionsSection } from "./settings/SandboxPermissionsSection";
 export { KeepAwakeSection } from "./settings/KeepAwakeSection";
 
-export { spaceAgentsAPI, type SpaceAgent } from "./api/space_agents";
+export { spaceAgentsAPI, type SpaceAgent, type SpaceAgentDefinition } from "./api/space_agents";
 export { removeAgent, saveAgent } from "./personal/save_agent";
 export { spacesGateway } from "./spaces-gateway/spaces_gateway";
 export { spaceChatParts } from "./spaces-gateway/space_chat_parts";
@@ -194,3 +194,5 @@ export {
   type KeptTerminal,
 } from "./context-panel/terminal/terminal_api";
 export { useTerminalLive } from "./context-panel/terminal/terminal_live";
+
+export { AgentFolders } from "./context-panel/AgentFolders";

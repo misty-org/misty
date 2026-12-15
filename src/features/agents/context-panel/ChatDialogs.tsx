@@ -7,6 +7,8 @@ import {
   DialogHeader,
   DialogTitle,
   ListRow,
+  Mark,
+  hasMark,
   MenuItem,
   notify,
   RowGroupSection,
@@ -19,18 +21,7 @@ import { DirectApps } from "@/features/agents/connected-apps/DirectApps";
 import { computerKit, kitItemName, useComputerKit } from "@/features/agents/kit/agent_kit";
 import { updateAgent } from "@/features/agents/personal/save_agent";
 import { useFilesStore } from "./files/files_store";
-import { requestAgentSettings } from "@/shared/lib/open_agent_settings";
-import { useChatFolder } from "@/features/agents/shared-folders/chat_folder";
-import { mistyEngine, useEnginesList } from "@/features/agents/engines/engines_api";
-import {
-  accessName,
-  addFolder,
-  GrantMenu,
-  nameOf,
-  showChatFolder,
-  useFolderGrants,
-  useProjectName,
-} from "./ChatActivity";
+import { nameOf } from "./ChatActivity";
 import { useChatDialog } from "./side_panel_store";
 
 const close = () => useChatDialog.getState().close();
@@ -61,36 +52,38 @@ function ConnectorsDialog({ agent }: { agent: AgentProfile }) {
     <Dialog open onOpenChange={(open) => !open && close()}>
       <DialogContent size="lg" layout="scroll" aria-describedby={undefined}>
         <DialogHeader>
-          <DialogTitle>{`${agent.name}'s connectors`}</DialogTitle>
+          <DialogTitle>Connectors</DialogTitle>
         </DialogHeader>
         <DialogBody>
           <RowGroupStack>
             {ids.length ? (
-              <RowGroupSection title="On this agent">
+              <RowGroupSection title={agent.name}>
                 {ids.map((id) => {
                   const name = kitItemName("connectors", id, here);
+                  const mark = [id, name].find(hasMark);
                   const on = chosen.includes(id);
                   const present = offered.some((item) => item.id === id);
                   return (
                     <ListRow
                       key={id}
                       label={name}
-                      description={on ? (present ? "On" : "Signed out on this computer") : "Off"}
+                      leading={mark ? <Mark of={mark} size={18} /> : undefined}
+                      description={on ? (present ? "On" : "Signed out on this device") : "Off"}
                       trailing={
-                        !on ? (
+                        !on && agent.can_edit !== false ? (
                           <Button
                             size="sm"
                             disabled={busy}
                             onClick={() => void save([...chosen, id])}
                           >
-                            Turn on
+                            Enable
                           </Button>
                         ) : undefined
                       }
                       menu={
-                        on ? (
+                        on && agent.can_edit !== false ? (
                           <MenuItem
-                            label="Turn off"
+                            label="Disable"
                             disabled={busy}
                             onSelect={() => void save(chosen.filter((each) => each !== id))}
                           />
@@ -102,100 +95,6 @@ function ConnectorsDialog({ agent }: { agent: AgentProfile }) {
               </RowGroupSection>
             ) : null}
             <DirectApps />
-          </RowGroupStack>
-        </DialogBody>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-function EnvironmentDialog({
-  agent,
-  conversationId,
-}: {
-  agent: AgentProfile;
-  conversationId: string;
-}) {
-  const project = useProjectName(agent);
-  const engines = useEnginesList().data;
-  const { folder } = useChatFolder(conversationId);
-  const grants = useFolderGrants(agent.id).data ?? [];
-  const engineId = agent.engine || mistyEngine;
-  const engine =
-    engineId === mistyEngine
-      ? "Misty"
-      : (engines?.find((item) => item.id === engineId)?.name ?? engineId);
-  const memory = !agent.system_managed;
-  return (
-    <Dialog open onOpenChange={(open) => !open && close()}>
-      <DialogContent size="lg" layout="scroll" aria-describedby={undefined}>
-        <DialogHeader>
-          <DialogTitle>Environment</DialogTitle>
-        </DialogHeader>
-        <DialogBody>
-          <RowGroupStack>
-            <RowGroupSection title="Project">
-              <ListRow
-                label={project || (agent.project_id ? "Project" : "No project")}
-                description={`${agent.name} works only here, with its tasks, memory and artifacts`}
-                trailing={
-                  memory ? (
-                    <Button
-                      size="sm"
-                      onClick={() => useChatDialog.getState().show({ kind: "memory" })}
-                    >
-                      Memory
-                    </Button>
-                  ) : undefined
-                }
-              />
-            </RowGroupSection>
-            <RowGroupSection title="Agent">
-              <ListRow
-                label={agent.name}
-                description={`Runs on ${engine} on this computer`}
-                trailing={
-                  <Button
-                    size="sm"
-                    onClick={() => {
-                      close();
-                      requestAgentSettings(agent.id);
-                    }}
-                  >
-                    Settings
-                  </Button>
-                }
-              />
-            </RowGroupSection>
-            <RowGroupSection title="Working folder">
-              <ListRow
-                label="This chat's folder"
-                description={folder || "Made on the first run"}
-                trailing={
-                  <Button size="sm" onClick={() => showChatFolder(conversationId)}>
-                    Show folder
-                  </Button>
-                }
-              />
-            </RowGroupSection>
-            <RowGroupSection
-              title="Folders it can reach"
-              count={grants.length}
-              action={{ label: "Add folder", onSelect: () => void addFolder(agent.id) }}
-            >
-              {grants.length ? (
-                grants.map((grant) => (
-                  <ListRow
-                    key={grant.id}
-                    label={nameOf(grant.root)}
-                    description={`${grant.root}, ${accessName(grant).toLowerCase()}`}
-                    menu={<GrantMenu grant={grant} />}
-                  />
-                ))
-              ) : (
-                <ListRow label="Only its working folder" />
-              )}
-            </RowGroupSection>
           </RowGroupStack>
         </DialogBody>
       </DialogContent>
@@ -248,7 +147,5 @@ export function ChatDialogs({
       return <ConnectorsDialog agent={agent} />;
     case "versions":
       return <VersionsDialog path={open.path} />;
-    case "environment":
-      return <EnvironmentDialog agent={agent} conversationId={open.conversationId} />;
   }
 }

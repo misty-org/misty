@@ -13,6 +13,7 @@ import {
   Badge,
   Button,
   ComputerRow,
+  devicePlatform,
   EmptyState,
   IconButton,
   LargeTitleHeader,
@@ -137,8 +138,8 @@ function ComputerDetailScreen({ deviceId }: { deviceId: string }) {
   if (!device) {
     return (
       <StackPage>
-        <MobilePageWrapper title="Computer">
-          <EmptyState title="Computer is no longer signed in" />
+        <MobilePageWrapper title="Device">
+          <EmptyState title="Device is no longer signed in" />
         </MobilePageWrapper>
       </StackPage>
     );
@@ -171,7 +172,7 @@ function ComputerDetailScreen({ deviceId }: { deviceId: string }) {
   return (
     <StackPage>
       <MobilePageWrapper
-        title={device.name || "Computer"}
+        title={device.name || "Device"}
         end={
           <div className="flex items-center gap-1.5">
             {streaming ? <Badge>Live</Badge> : null}
@@ -384,7 +385,7 @@ function ComputerDetailScreen({ deviceId }: { deviceId: string }) {
                 variant="secondary"
                 onClick={() => {
                   setActiveHost(device.id);
-                  notify({ message: `Using ${device.name || "Computer"} for remote actions` });
+                  notify({ message: `Using ${device.name || "Device"} for remote actions` });
                 }}
               >
                 Use for remote actions
@@ -400,13 +401,13 @@ function ComputerDetailScreen({ deviceId }: { deviceId: string }) {
                   setPromoting(true);
                   void makeMain(device.id)
                     .then(() =>
-                      notify({ message: `${device.name || "Computer"} is now your main computer` }),
+                      notify({ message: `${device.name || "Device"} is now your main device` }),
                     )
                     .catch((reason) => notify({ message: errorText(reason), tone: "error" }))
                     .finally(() => setPromoting(false));
                 }}
               >
-                Make main computer
+                Make main device
               </Button>
             ) : null}
           </div>
@@ -433,9 +434,9 @@ export function ComputersScreen() {
   return (
     <StackPage className="flex flex-col">
       <LargeTitleHeader
-        title="Computers"
+        title="Devices"
         actions={
-          <IconButton label="Refresh computers" onClick={() => void load()}>
+          <IconButton label="Refresh devices" onClick={() => void load()}>
             <RefreshCw />
           </IconButton>
         }
@@ -443,20 +444,20 @@ export function ComputersScreen() {
       <PullToRefresh onRefresh={() => void load()} className="min-h-0 flex-1 px-3 pb-4">
         {!loaded ? (
           <PaneLoading
-            label="Loading computers"
-            what="your computers"
+            label="Loading devices"
+            what="your devices"
             error={error || null}
             onRetry={() => void load()}
           />
         ) : computers.length === 0 ? (
-          <EmptyState title="No computers signed in" />
+          <EmptyState title="No devices signed in" />
         ) : (
           <div className="flex flex-col gap-2">
             <Text size="meta" tone="muted" className="px-2 pt-1">
-              Your computers
+              Your devices
             </Text>
             {computers.map((computer) => {
-              const platform = computer.platform.toLowerCase().includes("win") ? "windows" : "mac";
+              const platform = devicePlatform(computer.platform);
               const line = [
                 computer.is_main ? "Main" : null,
                 !computer.remote_control
@@ -471,13 +472,13 @@ export function ComputersScreen() {
                 <ComputerRow
                   key={computer.id}
                   platform={platform}
-                  name={computer.name || "Computer"}
+                  name={computer.name || "Device"}
                   line={line}
                   asleep={!computer.online}
                   onOpen={() =>
                     stack?.push({
                       key: `computer:${computer.id}`,
-                      title: computer.name || "Computer",
+                      title: computer.name || "Device",
                       render: () => <ComputerDetailScreen deviceId={computer.id} />,
                     })
                   }

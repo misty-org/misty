@@ -276,7 +276,7 @@ impl RemoteControl {
             self.reply_error(
                 &request.request_id,
                 "remote_control_off",
-                "Remote control is off on this computer.",
+                "Remote control is off on this device.",
             );
             return;
         }
@@ -339,7 +339,7 @@ impl RemoteControl {
             self.reply_error(
                 &request.request_id,
                 "device_key_changed",
-                "That device's key changed; confirm it on this computer first.",
+                "That device's key changed; confirm it on this device first.",
             );
             return;
         }
@@ -584,7 +584,7 @@ impl RemoteControl {
                     None => self.authorized_roots().into_iter().next().ok_or_else(|| {
                         (
                             "denied",
-                            "No authorized folder is active on this computer.".into(),
+                            "No authorized folder is active on this device.".into(),
                         )
                     })?,
                 };

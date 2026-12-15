@@ -281,7 +281,7 @@ export function AgentThreadView({
         const targetDevice = targetId ? devices.find((d) => d.id === targetId) : undefined;
         const label =
           targetId && targetDevice && !targetDevice.online
-            ? `Waits for ${targetDevice.name || "computer"} to wake`
+            ? `Waits for ${targetDevice.name || "device"} to wake`
             : mine
               ? "Queued"
               : `Queued by ${senderName}`;

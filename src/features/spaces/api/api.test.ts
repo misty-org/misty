@@ -40,6 +40,12 @@ describe("fileNameFromPath", () => {
 });
 
 describe("spaceErrorMessage", () => {
+  it("explains a remote device refusal without displaying the JSON response", () => {
+    expect(spaceErrorMessage("remote_control_off", '{"code":"remote_control_off"}')).toBe(
+      "Remote control is off on the selected device. Choose another device or run it here.",
+    );
+  });
+
   it("does not expose raw provider OAuth errors to members", () => {
     expect(
       spaceErrorMessage(

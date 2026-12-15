@@ -57,7 +57,7 @@ impl Permission {
         match self {
             Permission::DesktopControl => Prompt {
                 title: "Let Misty control other apps?",
-                message: "Agents will be able to see your screen, click and type in other apps on this computer while a task runs. You can stop them at any time with Escape or Stop.",
+                message: "Agents will be able to see your screen, click and type in other apps on this device while a task runs. You can stop them at any time with Escape or Stop.",
             },
         }
     }

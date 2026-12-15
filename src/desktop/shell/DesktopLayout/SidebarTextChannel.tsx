@@ -3,7 +3,7 @@ import { useState, type ReactNode } from "react";
 import { NewThreadDialog, type NewThreadChoice } from "@/features/agents";
 import { SidebarTextThreads, spacesAPI } from "@/features/spaces";
 import type { SpaceThread } from "@/features/spaces";
-import { IconButton, RowTools } from "@misty/ui";
+import { IconButton } from "@misty/ui";
 
 export function SidebarTextChannel({
   spaceId,
@@ -11,6 +11,7 @@ export function SidebarTextChannel({
   threads,
   openThread,
   row,
+  menu,
   onOpenThread,
 }: {
   spaceId: string;
@@ -18,7 +19,8 @@ export function SidebarTextChannel({
   threads: SpaceThread[];
   openThread: string | null;
   row: ReactNode;
-  onOpenThread(rootId: string): void;
+  menu(row: ReactNode, threadAction: ReactNode): ReactNode;
+  onOpenThread(rootId: string, event?: React.MouseEvent): void;
 }) {
   const [creating, setCreating] = useState(false);
   const create = async (choice: NewThreadChoice) => {
@@ -30,14 +32,12 @@ export function SidebarTextChannel({
   };
   return (
     <div className="flex flex-col">
-      <div className="group/row relative flex flex-col">
-        {row}
-        <RowTools reveal="cover" ground="chrome">
-          <IconButton label="New thread" onClick={() => setCreating(true)}>
-            <Plus />
-          </IconButton>
-        </RowTools>
-      </div>
+      {menu(
+        row,
+        <IconButton label="New thread" onClick={() => setCreating(true)}>
+          <Plus />
+        </IconButton>,
+      )}
       <SidebarTextThreads
         threads={threads}
         conversationId={conversationId}

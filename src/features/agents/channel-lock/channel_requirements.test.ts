@@ -71,10 +71,10 @@ describe("the channel lock", () => {
 
   it("names the engine the person needs, and leaves it out when it isn't known", () => {
     expect(channelLockTitle({ kind: "phone", engine: "claude" }, "Claude Code")).toBe(
-      "Send to a computer with Claude Code to use this channel",
+      "Send to a device with Claude Code to use this channel",
     );
     expect(channelLockTitle({ kind: "phone", engine: "" }, "")).toBe(
-      "Send to a computer to use this channel",
+      "Send to a device to use this channel",
     );
     expect(channelLockTitle({ kind: "engine-sign-in", engine: "codex" }, "Codex")).toBe(
       "You must sign in to Codex to use this channel",

@@ -231,6 +231,21 @@ describe("artifact content", () => {
     expect(api.content).not.toHaveBeenCalledWith("s1", "huge", 1);
   });
 
+  it("drops the previous cover immediately when a new version is requested", async () => {
+    api.content
+      .mockResolvedValueOnce(new Blob(["old"]))
+      .mockRejectedValueOnce(new Error("Unavailable"));
+    const { result, rerender } = renderHook(
+      (version: number) => useArtifactThumbs([artifact("revised", { current_version: version })]),
+      { initialProps: 1 },
+    );
+    await waitFor(() => expect(result.current.revised).toBe("blob:3"));
+    rerender(2);
+    expect(result.current.revised).toBeUndefined();
+    await waitFor(() => expect(api.content).toHaveBeenCalledWith("s1", "revised", 2));
+    expect(result.current.revised).toBeUndefined();
+  });
+
   it("tries a failed thumbnail again next time", async () => {
     api.content.mockRejectedValueOnce(new Error("no"));
     const one = [artifact("retry", { current_version: 7 })];

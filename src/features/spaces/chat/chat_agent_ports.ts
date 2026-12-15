@@ -37,5 +37,5 @@ export interface MentionRunAsks {
 }
 
 export const mentionRunAsks = createPort<(runIds: readonly string[]) => MentionRunAsks>(
-  "the asks of the mention runs this computer runs",
+  "the asks of the mention runs this device runs",
 );

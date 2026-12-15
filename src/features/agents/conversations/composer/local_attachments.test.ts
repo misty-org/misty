@@ -84,8 +84,8 @@ describe("a file attached to a message", () => {
     const attached = await uploadMistyImage(file(["hi"], "a.txt", "text/plain"), {});
     await deleteMistyImage({ ...attached, previewUrl: "blob:preview" });
     expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:preview");
-    await expect(localAttachmentImage(attached.id)).rejects.toThrow("no longer on this computer");
-    await expect(localAttachmentFile(attached.id)).rejects.toThrow("no longer on this computer");
+    await expect(localAttachmentImage(attached.id)).rejects.toThrow("no longer on this device");
+    await expect(localAttachmentFile(attached.id)).rejects.toThrow("no longer on this device");
   });
 
   it("leaves a draft attachment alone when it's removed", async () => {

@@ -48,17 +48,27 @@ describe("keeping the window's Space in step with the Space list", () => {
     expect(windows.switchSpaceWindow).not.toHaveBeenCalled();
   });
 
-  it("moves a window off a Space the person is no longer in", () => {
+  it("returns Home after losing access to the current Space", () => {
     useSpacesStore.setState({ spaces: [{ id: "s2" }] as never, snapshotReady: true });
     render(<SpaceWindowBridge />);
-    expect(windows.switchSpaceWindow).toHaveBeenCalledWith("s2");
+    expect(windows.switchSpaceWindow).toHaveBeenCalledWith(null);
   });
 
-  it("opens a window with no Space on the first Space", () => {
+  it("keeps Home selected when Spaces load", () => {
     windows.current = { spaceId: null };
     useSpacesStore.setState({ spaces: [{ id: "s2" }] as never, snapshotReady: true });
     render(<SpaceWindowBridge />);
-    expect(windows.switchSpaceWindow).toHaveBeenCalledWith("s2");
+    expect(windows.switchSpaceWindow).not.toHaveBeenCalled();
+  });
+
+  it("opens the account’s personal Space even when it is not first", () => {
+    windows.current = { spaceId: null };
+    useSpacesStore.setState({
+      spaces: [{ id: "s1" }, { id: "mine", is_personal: true }] as never,
+      snapshotReady: true,
+    });
+    render(<SpaceWindowBridge />);
+    expect(windows.switchSpaceWindow).toHaveBeenCalledWith("mine");
   });
 
   it("leaves a window with no Space when the account has none", () => {

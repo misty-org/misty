@@ -412,7 +412,7 @@ impl Realtime {
         let base = base_of(&api_base)?;
         if protocol::paths::session_name(&origin_of(&base), &account) != self.session {
             return Err(HostError::Denied(
-                "that account belongs to another of this computer's hosts".into(),
+                "that account belongs to another of this device's hosts".into(),
             ));
         }
         if access.is_empty() || refresh.is_empty() {

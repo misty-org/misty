@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { spaceRequest } from "@/features/spaces/api/api";
-import { agentThreadEvent } from "@/features/agents/channel-threads/thread_events";
+import { agentThreadEvent } from "@/features/agents";
 import type { MemberAgentStatus } from "@/features/spaces/list/member_agents";
 
 export interface HubThreadRow {
@@ -60,12 +60,14 @@ export async function setThreadLifecycle(
   channelId: string,
   threadId: string,
   patch: {
+    pinned?: boolean;
     settled?: boolean;
     snoozed_until?: string | null;
     group_name?: string | null;
   },
 ) {
   return spaceRequest<{
+    pinned_at?: string | null;
     settled_at: string | null;
     snoozed_until: string | null;
     group_name: string | null;

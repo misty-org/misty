@@ -156,6 +156,6 @@ export function missingKitLine(missing: MissingKitItem[], here: ComputerKit | nu
   if (!missing.length) return "";
   const names = missing.map((item) => kitItemName(item.kind, item.id, here));
   return names.length === 1
-    ? `Needs ${names[0]} on this computer`
-    : `Needs ${names.slice(0, -1).join(", ")} and ${names.at(-1)} on this computer`;
+    ? `Needs ${names[0]} on this device`
+    : `Needs ${names.slice(0, -1).join(", ")} and ${names.at(-1)} on this device`;
 }

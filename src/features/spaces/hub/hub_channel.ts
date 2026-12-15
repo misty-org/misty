@@ -1,9 +1,5 @@
 import { CORE_SYSTEM_INSTRUCTIONS } from "@misty/sdk";
-import {
-  spaceAgentsAPI,
-  type SpaceAgent,
-  type SpaceAgentDefinition,
-} from "@/features/agents/api/space_agents";
+import { spaceAgentsAPI, type SpaceAgent, type SpaceAgentDefinition } from "@/features/agents";
 import { hubAPI, type SpaceHub, type SpaceHubMemory } from "./hub_api";
 import { spacesAPI } from "@/features/spaces/api/api";
 
@@ -58,11 +54,7 @@ export function hubInstructions(hub: SpaceHub, memories: SpaceHubMemory[] = []):
     .join("\n");
 }
 
-export async function setUpHub(
-  spaceId: string,
-  hub: SpaceHub,
-  engine: string,
-): Promise<SpaceHub> {
+export async function setUpHub(spaceId: string, hub: SpaceHub, engine: string): Promise<SpaceHub> {
   const made = await createHubAgentChannel(spaceId, {
     name: hub.name,
     purpose: hubInstructions(hub),
@@ -114,7 +106,7 @@ export async function syncHubAgent(spaceId: string, hub: SpaceHub): Promise<void
 
 export async function setHubEngine(spaceId: string, hub: SpaceHub, engine: string): Promise<void> {
   const agent = await hubAgent(spaceId, hub);
-  if (!agent) throw new Error("Hub's agent isn't available.");
+  if (!agent) throw new Error("The Orchestrator is unavailable.");
   await putHubAgent(spaceId, agent, {
     engine_id: engine,
     engine_model: "",
@@ -128,9 +120,9 @@ export async function setHubServers(
   servers: string[],
 ): Promise<SpaceAgent> {
   const agent = await hubAgent(spaceId, hub);
-  if (!agent) throw new Error("Hub's agent isn't available.");
+  if (!agent) throw new Error("The Orchestrator is unavailable.");
   await putHubAgent(spaceId, agent, { mcp_servers: [...new Set(servers)] });
   const saved = await hubAgent(spaceId, hub);
-  if (!saved) throw new Error("Hub's agent isn't available.");
+  if (!saved) throw new Error("The Orchestrator is unavailable.");
   return saved;
 }

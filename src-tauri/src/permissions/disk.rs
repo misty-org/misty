@@ -16,7 +16,7 @@ pub fn allow_agent_delete(app: &AppHandle) -> bool {
     let (send, receive) = std::sync::mpsc::channel();
     app.dialog()
         .message(
-            "Letting agents delete files puts your computer at serious risk. A deleted file can't be recovered, and Misty isn't responsible for anything that's lost. Agents will still ask before every delete.",
+            "Letting agents delete files puts your device at serious risk. A deleted file can't be recovered, and Misty isn't responsible for anything that's lost. Agents will still ask before every delete.",
         )
         .title("Let agents delete files?")
         .kind(MessageDialogKind::Warning)

@@ -459,8 +459,25 @@ fn connector(paths: SessionPaths) -> Connect {
 }
 
 async fn connect_or_start(paths: &SessionPaths) -> Result<HostClient, HostError> {
-    if let Ok(client) = connect(paths).await {
-        return Ok(client);
+    match connect(paths).await {
+        Ok(client) => return Ok(client),
+        // A running launch agent ignores kickstart. Ask the old host to
+        // transfer its work even when the app version hasn't changed.
+        #[cfg(unix)]
+        Err(error @ HostError::Incompatible(_)) if protocol::PROTOCOL_VERSION == 2 => {
+            let program = crate::app::workers::program().map_err(HostError::Failed)?;
+            let ready = socket_appears(&paths.client_socket);
+            match HostClient::handoff_v1(paths, APP_VERSION, &program).await {
+                Ok(()) => {}
+                // A newer host rejects both hellos. Keep its original diagnosis.
+                Err(HostError::Incompatible(_)) => return Err(error),
+                Err(other) => return Err(other),
+            }
+            let _ = tokio::time::timeout(START_WAIT * 3, ready).await;
+            return connect(paths).await;
+        }
+        Err(error @ HostError::Incompatible(_)) => return Err(error),
+        Err(_) => {}
     }
     let program = crate::app::workers::program().map_err(HostError::Failed)?;
     let ready = socket_appears(&paths.client_socket);

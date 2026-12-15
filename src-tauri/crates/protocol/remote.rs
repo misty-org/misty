@@ -51,7 +51,7 @@ pub fn validate_target(target: &str) -> Result<(), String> {
         Ok(())
     } else {
         Err(format!(
-            "{target:?} isn't a computer SSH can reach: write it as host, user@host or ssh://user@host:port"
+            "{target:?} isn't a device SSH can reach: write it as host, user@host or ssh://user@host:port"
         ))
     }
 }
@@ -107,7 +107,7 @@ impl Remotes {
         let mut remotes = self.list()?;
         remotes.retain(|kept| kept.name != remote.name);
         if remotes.len() >= MOST_REMOTES {
-            return Err(io::Error::other("a computer keeps at most 64 remotes"));
+            return Err(io::Error::other("a device keeps at most 64 remotes"));
         }
         remotes.push(remote);
         self.save(&remotes)?;
@@ -297,28 +297,28 @@ pub fn explain(stderr: &str) -> Option<&'static str> {
     if lower.contains("host key verification failed")
         || lower.contains("remote host identification has changed")
     {
-        return Some("SSH doesn't know that computer's key yet: connect to it once with ssh in a terminal and accept its key");
+        return Some("SSH doesn't know that device's key yet: connect to it once with ssh in a terminal and accept its key");
     }
     if lower.contains("permission denied")
         && (lower.contains("publickey")
             || lower.contains("keyboard-interactive")
             || lower.contains("password"))
     {
-        return Some("SSH couldn't sign in to that computer: add your key to ssh-agent with ssh-add, then try again");
+        return Some("SSH couldn't sign in to that device: add your key to ssh-agent with ssh-add, then try again");
     }
     if lower.contains("no such file or directory") || lower.contains("not found") {
         return Some(
-            "Misty isn't set up on that computer: open Misty there and sign in to the same account",
+            "Misty isn't set up on that device: open Misty there and sign in to the same account",
         );
     }
     if lower.contains("the host isn't running") {
-        return Some("Misty's agents host isn't running on that computer");
+        return Some("Misty's agents host isn't running on that device");
     }
     if lower.contains("could not resolve hostname")
         || lower.contains("connection refused")
         || lower.contains("timed out")
     {
-        return Some("SSH couldn't reach that computer");
+        return Some("SSH couldn't reach that device");
     }
     None
 }
@@ -429,7 +429,7 @@ pub async fn connect_with_options(
                     .to_owned();
             Err(HostError::Failed(match explain(&said) {
                 Some(hint) => hint.to_owned(),
-                None if said.is_empty() => "the other computer closed the connection".to_owned(),
+                None if said.is_empty() => "the other device closed the connection".to_owned(),
                 None => said,
             }))
         }

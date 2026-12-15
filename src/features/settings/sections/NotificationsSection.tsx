@@ -14,6 +14,7 @@ import {
 } from "@/features/settings/mobile_push";
 import { useTaskNotices, type DueReminder } from "@/shared/lib/task_notices";
 import { PreferenceRow } from "./PreferenceRow";
+import { SoundPreviews } from "./SoundPreviews";
 
 const spaceChoices = [
   { value: "mentions", label: "Mentions" },
@@ -95,7 +96,7 @@ export function NotificationsSection() {
           description={
             touch
               ? "Silence message, task, and agent notifications on this device."
-              : "Silence message, task, and agent notifications on this computer."
+              : "Silence message, task, and agent notifications on this device."
           }
         >
           <SwitchControl
@@ -112,13 +113,6 @@ export function NotificationsSection() {
             options={spaceChoices}
             disabled={false}
             onValueChange={(spaces) => change({ spaces: spaces as typeof prefs.spaces })}
-          />
-        </Row>
-        <Row label="Message sound">
-          <SwitchControl
-            checked={prefs.sound}
-            disabled={false}
-            onChange={(sound) => change({ sound })}
           />
         </Row>
         <Row label="Count on the app icon">
@@ -150,6 +144,7 @@ export function NotificationsSection() {
         <PreferenceRow id="agents.run_notifications" />
         <PreferenceRow id="agents.run_sounds" />
       </DesktopSettingsSection>
+      <SoundPreviews />
     </>
   );
 }

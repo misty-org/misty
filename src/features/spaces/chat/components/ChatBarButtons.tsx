@@ -12,6 +12,7 @@ import { IconButton, IndicatorDot, type ActionBarItem } from "@misty/ui";
 import { chatCallItems, chatMoreItem, type ChatBarCalls } from "@/shared/hooks/ChatBarItems";
 import { useMuted } from "@/shared/lib/message_notices";
 import { spaceChatFindKey, useChatFindStore } from "@/features/chat-find";
+import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
 import { useChatSidePanel } from "@/features/spaces/chat/chat_side_panel_store";
 import { useChatSidebarPreferences } from "@/features/spaces/chat/sidebar/chat_sidebar_preferences";
 
@@ -88,7 +89,7 @@ export function chatBarActions(parts: {
   threads?: ActionBarItem;
   mute: ActionBarItem;
   pinned: ActionBarItem;
-  members: ActionBarItem;
+  members?: ActionBarItem;
   extra?: ActionBarItem[];
   more?: ReactNode;
 }): ActionBarItem[] {
@@ -97,7 +98,7 @@ export function chatBarActions(parts: {
     ...(parts.threads ? [parts.threads] : []),
     parts.mute,
     parts.pinned,
-    parts.members,
+    ...(parts.members ? [parts.members] : []),
     ...(parts.extra ?? []),
     ...chatMoreItem(parts.more),
   ];
@@ -130,6 +131,9 @@ export function useChatBar(props: {
   more?: ReactNode;
 }) {
   const { spaceId, conversationId = "", muteId } = props;
+  const personal = useSpacesStore(
+    (state) => state.spaces.find((space) => space.id === spaceId)?.is_personal,
+  );
   const threadOpen = useChatSidePanel((panel) => Boolean(panel.threadRootId));
   const pinnedOpen = useChatSidePanel((panel) => panel.pinnedOpen);
   const membersShown = !useChatSidebarPreferences((state) => state.value.hideMembers);
@@ -151,12 +155,14 @@ export function useChatBar(props: {
     calls: props.calls,
     mute: chatMuteItem(mute),
     pinned: chatPinnedItem({ open: pinnedOpen, toggle: togglePinned }),
-    members: chatMembersItem({
-      open: sidePressed,
-      toggle: toggleSide,
-      label: props.side?.label,
-      icon: props.side?.icon,
-    }),
+    members: personal
+      ? undefined
+      : chatMembersItem({
+          open: sidePressed,
+          toggle: toggleSide,
+          label: props.side?.label,
+          icon: props.side?.icon,
+        }),
     more: props.more,
   });
 

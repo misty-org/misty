@@ -6,12 +6,11 @@ import {
   LogOut,
   MoreHorizontal,
   Plus,
-  Settings,
+  SlidersHorizontal,
   ShieldCheck,
   Trash2,
   UserPlus,
   Users,
-  Waypoints,
 } from "lucide-react";
 import {
   DropdownMenu,
@@ -57,10 +56,7 @@ import { ChannelRow, EveryoneRow } from "./SpaceChannelRows";
 import { LeaveSpaceConfirmDialog, SpaceInviteDialog } from "./SpaceDialogs";
 import { pushSpaceSettingsSection, type SpaceSettingsSection } from "./SpaceSettingsScreen";
 
-type CategoryDialogState =
-  | { kind: "create" }
-  | { kind: "edit"; id: string; name: string }
-  | null;
+type CategoryDialogState = { kind: "create" } | { kind: "edit"; id: string; name: string } | null;
 
 export function SpaceScreen({
   spaceId,
@@ -110,7 +106,9 @@ function SpaceMenu({
     <DropdownMenu>
       <MenuTrigger label={`${spaceNavigationName(space)} actions`} icon={MoreHorizontal} iconOnly />
       <DropdownMenuContent align="end" aria-label={spaceNavigationName(space)}>
-        {canInvite ? <MenuItem icon={<UserPlus />} label="Invite people" onSelect={onInvite} /> : null}
+        {canInvite ? (
+          <MenuItem icon={<UserPlus />} label="Invite people" onSelect={onInvite} />
+        ) : null}
         {canCreateChannel ? (
           <MenuItem icon={<Plus />} label="New channel" onSelect={onNewChannel} />
         ) : null}
@@ -125,7 +123,7 @@ function SpaceMenu({
           onSelect={() => onOpenSettings("roles")}
         />
         <MenuItem
-          icon={<Settings />}
+          icon={<SlidersHorizontal />}
           label="Space settings"
           onSelect={() => onOpenSettings("root")}
         />
@@ -180,8 +178,11 @@ function SpacePage({ space, onJoinInvite }: { space: Space; onJoinInvite?: () =>
   const { confirm, dialog: confirmDialog } = useConfirmDelete();
 
   const canManageChannels =
-    !referenceOnly && (space.role === "owner" || spaceCan(space, "channels.manage"));
+    !space.is_personal &&
+    !referenceOnly &&
+    (space.role === "owner" || spaceCan(space, "channels.manage"));
   const canCreateChannel =
+    !space.is_personal &&
     !referenceOnly &&
     (canManageChannels ||
       spaceCan(space, "channels.create_single") ||
@@ -264,11 +265,11 @@ function SpacePage({ space, onJoinInvite }: { space: Space; onJoinInvite?: () =>
               <NavRow
                 tone="page"
                 onClick={() =>
-                  openMobilePlace({ kind: "section", spaceId: space.id, section: "hub" }, true)
+                  openMobilePlace({ kind: "section", spaceId: space.id, section: "agents" }, true)
                 }
               >
-                <Waypoints aria-hidden="true" />
-                <NavRowLabel className="min-w-0 flex-1">Hub</NavRowLabel>
+                <spaceIcons.agents aria-hidden="true" />
+                <NavRowLabel className="min-w-0 flex-1">Agents</NavRowLabel>
               </NavRow>
               <NavRow
                 tone="page"
@@ -293,7 +294,7 @@ function SpacePage({ space, onJoinInvite }: { space: Space; onJoinInvite?: () =>
               </NavRow>
             </NavList>
           </div>
-          {error && !conversations.length ? (
+          {space.is_personal ? null : error && !conversations.length ? (
             <ErrorState
               inline
               title="Channels couldn’t load"
@@ -336,7 +337,7 @@ function SpacePage({ space, onJoinInvite }: { space: Space; onJoinInvite?: () =>
                             {canManageChannels && !group.category.default ? (
                               <>
                                 <MenuItem
-                                  icon={Settings}
+                                  icon={SlidersHorizontal}
                                   label="Rename category"
                                   onSelect={() =>
                                     setCategoryDialog({
@@ -399,10 +400,7 @@ function SpacePage({ space, onJoinInvite }: { space: Space; onJoinInvite?: () =>
             );
             return;
           }
-          openMobilePlace(
-            { kind: "channel", spaceId: space.id, conversationId: saved.id },
-            true,
-          );
+          openMobilePlace({ kind: "channel", spaceId: space.id, conversationId: saved.id }, true);
         }}
       />
       {categoryDialog ? (

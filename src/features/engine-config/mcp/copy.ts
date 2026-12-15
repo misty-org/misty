@@ -81,7 +81,7 @@ export const copy = {
     "A check starts the stdio server from its config (npx may download packages) or connects to its address, completes the handshake, then stops it. It only shows that Misty can connect right now. Opening the page checks the servers in your own config, reusing results under 3 minutes old; Check all runs them again. Servers configured inside a folder are never checked on their own, and a check shows what will run first.",
   probeConfirmTitle: "Run the MCP config from this folder?",
   probeConfirmDetail:
-    "These servers are defined in config files inside the folder, which can come with a cloned repository. Checking them really starts these commands or connects to these addresses on this computer, so continue only if you trust the repository. Your environment variables aren't filled into addresses or headers during the check.",
+    "These servers are defined in config files inside the folder, which can come with a cloned repository. Checking them really starts these commands or connects to these addresses on this device, so continue only if you trust the repository. Your environment variables aren't filled into addresses or headers during the check.",
   probeConfirmRun: "Run check",
   probeConfirmCommand: "Command",
   probeConfirmCwd: "Folder",

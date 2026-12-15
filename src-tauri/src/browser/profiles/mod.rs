@@ -73,7 +73,7 @@ fn set_aside(path: &std::path::Path) -> Result<(), String> {
 
 fn open_key(identity: &str, path: &std::path::Path) -> Result<LocalKey, String> {
     match secure_store::local_records_key(identity)
-        .map_err(|_| "This computer's key storage is unavailable.")?
+        .map_err(|_| "This device's key storage is unavailable.")?
     {
         Some(key) => Ok(key),
         None => {
@@ -81,7 +81,7 @@ fn open_key(identity: &str, path: &std::path::Path) -> Result<LocalKey, String> 
                 set_aside(path)?;
             }
             secure_store::create_local_records_key(identity)
-                .map_err(|_| "This computer's key storage is unavailable.".to_owned())
+                .map_err(|_| "This device's key storage is unavailable.".to_owned())
         }
     }
 }
@@ -131,7 +131,7 @@ pub(crate) fn lock_database(path: &std::path::Path) -> Result<fs::File, String> 
         std::thread::sleep(LOCK_RETRY);
     }
     file.try_lock()
-        .map_err(|_| "Another Misty process owns this computer's local storage")?;
+        .map_err(|_| "Another Misty process owns this device's local storage")?;
     Ok(file)
 }
 

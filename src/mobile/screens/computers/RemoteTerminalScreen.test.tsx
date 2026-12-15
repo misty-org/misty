@@ -42,7 +42,7 @@ describe("RemoteTerminalScreen", () => {
       <FormFactorProvider value="touch">
         <TooltipProvider shortcutHints={false}>
           <StackNavigator
-            label="Computers"
+            label="Devices"
             initialRoutes={[
               {
                 key: "term",

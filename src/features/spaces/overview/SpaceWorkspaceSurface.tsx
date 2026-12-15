@@ -33,7 +33,9 @@ export function SpaceWorkspaceSurface({ tab }: { tab: WorkspaceView }) {
     if (!route.activeSpaceId) return;
     const base = `/spaces/${encodeURIComponent(route.activeSpaceId)}`;
     if (location.pathname === base) {
-      navigate(`${base}/home${location.search}${location.hash}`, { replace: true });
+      navigate(`${defaultSpaceRoute(route.activeSpaceId)}${location.search}${location.hash}`, {
+        replace: true,
+      });
     }
     const renamed = renamedSectionPath(location.pathname);
     if (renamed) navigate(`${renamed}${location.search}${location.hash}`, { replace: true });

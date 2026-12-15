@@ -41,7 +41,7 @@ export function assigneeName(
 }
 
 function MemberTaskFace({ member, size }: { member: SpaceMember; size: AvatarSize }) {
-  const picture = useMemberPicture(member.user_id, member.avatar_version ?? 0);
+  const picture = useMemberPicture(member.user_id, member.avatar_version ?? 0, member.portrait_slot);
   return (
     <ChatAvatar
       id={member.user_id}

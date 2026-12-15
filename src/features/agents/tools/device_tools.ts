@@ -44,7 +44,7 @@ function tool(name: string, run: ToolRun): LocalToolHandler {
     if (!entry) {
       throw new LocalToolRejected(
         "run_context_unknown",
-        "This computer has no record of what this run may use, so nothing was done. The person can ask again to start a new run.",
+        "This device has no record of what this run may use, so nothing was done. The person can ask again to start a new run.",
       );
     }
     const result = await run({ ...request, name }, entry);

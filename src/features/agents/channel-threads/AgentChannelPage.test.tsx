@@ -31,6 +31,7 @@ vi.mock("@/features/agents/context-panel/ChatDialogs", () => ({
 vi.mock("@/features/agents/spaces-gateway/spaces_gateway", async (original) => ({
   ...(await original<object>()),
   useSpaceMembers: () => [],
+  useSpaceInfo: () => ({ id: "team", is_personal: false }),
 }));
 
 import { useUserStore } from "@/features/account/core";

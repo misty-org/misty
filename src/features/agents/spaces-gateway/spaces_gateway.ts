@@ -20,6 +20,7 @@ export interface SpaceArtifactTags {
 }
 
 export interface SpaceInfo {
+  is_personal?: boolean;
   id: string;
   name: string;
 }

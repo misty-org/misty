@@ -18,13 +18,15 @@ export function SidebarAccountBar(props: {
     >
       <div
         className={cn(
-          "flex min-w-0 flex-1 flex-col justify-end gap-1.5 pt-1.5 pb-3",
+          "relative flex min-w-0 flex-1 flex-col justify-end gap-1.5 pt-1.5 pb-3",
           left ? "pl-2 pr-2" : "pr-2 pl-2",
         )}
         data-misty-window-drag-block="true"
       >
         {props.above ? (
-          <div className="pointer-events-auto flex flex-col gap-1.5">{props.above}</div>
+          <div className="pointer-events-auto absolute inset-x-2 bottom-full flex flex-col gap-1.5 group-data-sidebar-hidden/footer:hidden">
+            {props.above}
+          </div>
         ) : null}
         <Surface
           tone="page"

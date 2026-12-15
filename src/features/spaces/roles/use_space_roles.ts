@@ -41,6 +41,19 @@ const memberDefaults: SpacePermission[] = [
 
 export function spaceCan(space: Space | undefined, permission: SpacePermission): boolean {
   if (!space) return false;
+  if (
+    space.is_personal &&
+    [
+      "administrator",
+      "space.invite",
+      "roles.manage",
+      "members.remove",
+      "direct.start",
+      "space.transfer",
+      "space.delete",
+    ].includes(permission)
+  )
+    return false;
   if (space.role === "owner") return true;
   const granted = space.permissions ?? memberDefaults;
   return granted.includes("administrator") || granted.includes(permission);

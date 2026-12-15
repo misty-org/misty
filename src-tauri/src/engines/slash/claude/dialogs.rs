@@ -232,7 +232,7 @@ pub(super) async fn sandbox(context: &Context) -> Result<Output, String> {
             "Sandbox",
             vec![note(
                 None,
-                "Claude Code's sandbox isn't available on this computer.",
+                "Claude Code's sandbox isn't available on this device.",
             )],
         ));
     }

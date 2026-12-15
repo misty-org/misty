@@ -14,7 +14,9 @@ const thumbKey = (
   artifact: Pick<Artifact, "space_id" | "id" | "current_version" | "mime" | "name" | "size">,
 ) => {
   const base = `${artifact.space_id}:${artifact.id}:${artifact.current_version}`;
-  return coverKind(artifact) === "image" ? base : `${base}:${coverTheme()}:large`;
+  const kind = coverKind(artifact);
+  if (kind === "image") return base;
+  return `${base}:${coverTheme()}:v2:${kind}:${artifact.name}`;
 };
 
 async function inTurn<T>(work: () => Promise<T>): Promise<T> {
@@ -85,21 +87,26 @@ export function useArtifactThumbs(artifacts: Artifact[]): Record<string, string>
   });
   useEffect(() => {
     let live = true;
-    for (const artifact of latest.current)
+    for (const artifact of latest.current) {
+      const key = thumbKey(artifact);
       void thumbOf(artifact).then(
         (url) => {
           if (live)
-            setUrls((current) =>
-              current[artifact.id] === url ? current : { ...current, [artifact.id]: url },
-            );
+            setUrls((current) => (current[key] === url ? current : { ...current, [key]: url }));
         },
         () => undefined,
       );
+    }
     return () => {
       live = false;
     };
   }, [wantedKey]);
-  return urls;
+  const visible: Record<string, string> = {};
+  for (const artifact of wanted) {
+    const url = urls[thumbKey(artifact)];
+    if (url) visible[artifact.id] = url;
+  }
+  return visible;
 }
 
 export type ArtifactContent =

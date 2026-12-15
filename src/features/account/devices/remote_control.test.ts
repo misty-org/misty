@@ -104,7 +104,7 @@ describe("remote_control", () => {
       request_id: sent[0].request_id,
       reason: "asleep",
     } as Record<string, unknown>);
-    await expect(promise).rejects.toThrow("That computer is asleep.");
+    await expect(promise).rejects.toThrow("That device is asleep.");
   });
 
   it("opens multiplexed host streams in sequence order and closes cleanly", async () => {

@@ -1,8 +1,10 @@
+import { dockLeaves, layoutTabs, workspaceSurfaceFromRoute } from "@/features/app-windows";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger, TooltipProvider } from "@misty/ui";
 import { useWorkspaceStore } from "@/features/app-windows/tabs/use_workspace_store";
+import { openSidebarRoute } from "./space_navigation";
 import { GroupMenu, TabMenu, groupName } from "./WorkspaceTabMenus";
 
 const actions = {
@@ -54,6 +56,49 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("a tab's menu", () => {
+  it.each([
+    ["Split right", "horizontal"],
+    ["Split below", "vertical"],
+  ])("combines existing tabs via %s", (label, direction) => {
+    const state = useWorkspaceStore.getState;
+    const first = state().addSurface({
+      ...workspaceSurfaceFromRoute("/spaces/s/tasks")!,
+      title: "Projects",
+    });
+    const second = state().addSurface({
+      ...workspaceSurfaceFromRoute("/home/friends")!,
+      title: "Friends",
+    });
+    const tab = layoutTabs(state().layout).find(
+      (t) => dockLeaves(t.root)[0]?.views[0]?.id === first.id,
+    )!;
+    const changed = vi.fn();
+    inMenu(<TabMenu tab={tab} groups={[]} onClose={vi.fn()} onChanged={changed} />);
+    fireEvent.click(within(submenu(new RegExp(label))).getByRole("menuitem", { name: "Friends" }));
+    expect(changed).toHaveBeenCalledOnce();
+    expect(state().layout.root).toMatchObject({ type: "split", direction });
+    expect(dockLeaves(state().layout.root).map((pane) => pane.views[0].id)).toEqual([
+      first.id,
+      second.id,
+    ]);
+  });
+  it("keeps the other pane in place when opening a sidebar page", () => {
+    const state = useWorkspaceStore.getState;
+    const open = vi.fn();
+    openSidebarRoute("/spaces/s/tasks", open);
+    const left = state().layout.focusedPaneId;
+    openSidebarRoute("/spaces/s/artifacts", open, { metaKey: true, ctrlKey: false });
+    const right = open.mock.calls[1]![0].id;
+    expect(state().dockView(right, left, "right")).toBe(true);
+    openSidebarRoute("/spaces/s/agents", open);
+    expect(dockLeaves(state().layout.root).map((pane) => pane.views[0].route)).toEqual([
+      "/spaces/s/tasks",
+      "/spaces/s/agents",
+    ]);
+    expect(open.mock.calls[2]![0].id).toBe(right);
+    expect(state().navigatePane(-1)?.route).toBe("/spaces/s/artifacts");
+  });
+
   it("adds a lone tab to a new group and closes it", () => {
     const onClose = vi.fn();
     inMenu(

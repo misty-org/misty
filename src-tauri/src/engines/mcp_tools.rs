@@ -249,7 +249,7 @@ const AREAS: [(&str, &[&str], &str); 4] = [
     (
         "computer",
         &["files_"],
-        "files on this computer and the places Files reaches: list, find, read, write, move, versions",
+        "files on this device and the places Files reaches: list, find, read, write, move, versions",
     ),
     (
         "space",

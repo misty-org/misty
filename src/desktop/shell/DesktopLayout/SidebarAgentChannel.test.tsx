@@ -57,7 +57,12 @@ function show(conversation: SpaceConversation) {
         spaceId="team"
         conversation={conversation}
         here={{ conversation: null, thread: null }}
-        menu={(row) => row}
+        menu={(row, threadAction) => (
+          <>
+            {row}
+            {threadAction}
+          </>
+        )}
         onOpen={vi.fn()}
         onOpenClosed={vi.fn()}
       />

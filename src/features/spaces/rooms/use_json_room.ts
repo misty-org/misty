@@ -37,7 +37,7 @@ export function useJsonRoom(artifact: Artifact, appId: string, codec: RoomCodec)
   const [liveFailed, setLiveFailed] = useState(false);
   const [round, setRound] = useState(0);
   const [opened, setOpened] = useState<OpenedRoom>({ state: "loading" });
-  const live = Boolean(artifact.project_id) && !liveFailed;
+  const live = !liveFailed;
 
   useEffect(() => {
     if (!live) return;

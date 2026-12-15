@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { syncBrowserBackdrop } from "./browser_backdrop";
 import {
   browserBlockingOverlayOpen,
   browserNoticeRects,
@@ -46,6 +47,7 @@ export function useBrowserOverlaySuspension(): void {
     let frame = 0;
     const synchronize = () => {
       frame = 0;
+      syncBrowserBackdrop();
       setBrowserWebviewsSuspended(browserBlockingOverlayOpen(), reason);
       setBrowserNoticeRects(browserNoticeRects());
     };
@@ -65,17 +67,19 @@ export function useBrowserOverlaySuspension(): void {
     const observer = new MutationObserver(changed);
     observer.observe(document.body, {
       attributes: true,
-      attributeFilter: ["data-state"],
+      attributeFilter: ["data-state", "data-browser-page-presented", "data-tab-kept", "hidden"],
       childList: true,
       subtree: true,
     });
     window.addEventListener("resize", schedule);
+    window.addEventListener("misty:workspace-geometry-changed", schedule);
     synchronize();
     reconcileBrowserOverlayState();
     return () => {
       if (frame) window.cancelAnimationFrame(frame);
       observer.disconnect();
       window.removeEventListener("resize", schedule);
+      window.removeEventListener("misty:workspace-geometry-changed", schedule);
       setBrowserWebviewsSuspended(false, reason);
       setBrowserNoticeRects([]);
     };

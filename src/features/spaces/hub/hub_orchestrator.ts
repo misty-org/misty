@@ -5,18 +5,25 @@ import { hubAPI } from "./hub_api";
 import { createHubRunHost } from "./hub_run_host";
 import { syncHubAgent } from "./hub_channel";
 
+interface SpaceRunHost extends OrchestratorRunHost {
+  listMemories(): ReturnType<typeof hubAPI.listMemories>;
+  saveMemory(
+    input: Parameters<typeof hubAPI.createMemory>[1],
+  ): ReturnType<typeof hubAPI.createMemory>;
+}
+
 export async function hubRunContext(
   spaceId: string,
   agentId: string,
   tool: string,
   input: unknown,
-): Promise<OrchestratorRunHost | undefined> {
+): Promise<SpaceRunHost | undefined> {
   const action = String((input as { action?: unknown } | null)?.action ?? "");
   const deletes = action.includes("delete");
   if (tool !== "agents" && !deletes) return undefined;
   const hub = await hubAPI.get(spaceId).catch(() => null);
   if (!hub?.agent_id || hub.agent_id !== agentId) return undefined;
-  if (deletes) throw new Error("Hub never deletes anything.");
+  if (deletes) throw new Error("The Orchestrator cannot delete items.");
   const host = createHubRunHost();
   const user = useUserStore.getState();
   const asker = Object.values(useHostedRunsStore.getState().runs).find(

@@ -27,7 +27,7 @@ export const SidebarRow = forwardRef<
     icon?: ReactNode;
     label: string;
     command?: string;
-    onOpen?(): void;
+    onOpen?: ComponentPropsWithoutRef<"button">["onClick"];
   }
 >(function SidebarRow({ current, icon, label, command, onOpen, className, ...props }, ref) {
   return (

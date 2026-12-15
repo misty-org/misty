@@ -708,9 +708,9 @@ impl SpaceRunner {
                     &now_iso8601(),
                     0,
                     if engine_opened {
-                        "The computer couldn't confirm this turn. Check what happened before retrying."
+                        "The device couldn't confirm this turn. Check what happened before retrying."
                     } else {
-                        "The computer couldn't start this turn. Check its engine and permissions, then retry."
+                        "The device couldn't start this turn. Check its engine and permissions, then retry."
                     },
                     &[],
                     "failed",
@@ -834,7 +834,7 @@ impl SpaceRunner {
             .ok_or("Missing host device")?;
         let binary = resolve_engine_binary(resolved.engine);
         if !runtime::signed_in(resolved.engine, &binary).await {
-            return Err("The engine is unavailable or needs sign-in on this computer".into());
+            return Err("The engine is unavailable or needs sign-in on this device".into());
         }
         let session = context::RunContext::new(
             &self.realtime,
@@ -1106,7 +1106,7 @@ impl SpaceRunner {
                                     final_state = "failed";
                                     if protected {
                                         failure_text = Some(
-                                            "This computer could not complete the restricted run."
+                                            "This device could not complete the restricted run."
                                                 .into(),
                                         );
                                     } else if !failure.message.trim().is_empty() {
@@ -1170,7 +1170,7 @@ impl SpaceRunner {
                     %error,
                     "headless folder push failed before store_turn"
                 );
-                content.push_str("\n\nThis computer couldn't sync the working folder. Check the files here before continuing on another computer.");
+                content.push_str("\n\nThis device couldn't sync the working folder. Check the files here before continuing on another device.");
                 final_state = "failed";
             }
             if final_state == "complete" {

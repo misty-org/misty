@@ -112,7 +112,11 @@ async function applyRealtimeEvent(
   if (accountId !== scope.currentAccountId()) return;
   const generation = scope.accountGeneration();
   if (event.type.startsWith("artifact.")) return dispatchArtifactEvent(event);
-  if (event.type.startsWith("agent_thread.") || event.type === "read.agent_thread") {
+  if (
+    event.type.startsWith("agent_thread.") ||
+    event.type === "read.agent_thread" ||
+    event.type === "channel.devices_changed"
+  ) {
     window.dispatchEvent(new CustomEvent("misty:agent-thread-event", { detail: event }));
     return;
   }

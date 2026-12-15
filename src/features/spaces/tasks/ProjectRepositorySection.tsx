@@ -2,18 +2,15 @@ import { Download, FolderOpen, GitBranch, Play, Unlink } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button, SettingsRow, SettingsSection, notify } from "@misty/ui";
 import { pickPaths } from "@/shared/lib/file_pick";
-import { repositoryForgeAPI } from "@/features/agents/context-panel/repository_forge_api";
 import {
+  repositoryForgeAPI,
   skillsAndProjectAPI,
   type MistyJsonConfig,
-} from "@/features/agents/tools/skills_and_project_api";
-import { tasksAPI } from "./tasks_api";
+} from "@/features/agents/project_repository";
+import { LinkRepositoryDialog } from "./NewProjectDialog";
+import { saveProjectRepository } from "./use_tasks";
 import { type SpaceProject } from "./task_types";
-import {
-  shortRepoName,
-  useProjectCheckout,
-  useProjectRepositoryStore,
-} from "./project_repository_store";
+import { useProjectCheckout, useProjectRepositoryStore } from "./project_repository_store";
 
 export function ProjectRepositorySection({
   spaceId,
@@ -29,6 +26,7 @@ export function ProjectRepositorySection({
   const checkout = useProjectCheckout(project.id);
   const setCheckout = useProjectRepositoryStore((state) => state.setCheckout);
   const clearCheckout = useProjectRepositoryStore((state) => state.clearCheckout);
+  const [linking, setLinking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [runningScript, setRunningScript] = useState<string | null>(null);
   const [mistyJson, setMistyJson] = useState<MistyJsonConfig | null>(null);
@@ -51,31 +49,6 @@ export function ProjectRepositorySection({
       cancelled = true;
     };
   }, [checkout]);
-
-  const linkLocalFolder = async () => {
-    setBusy(true);
-    try {
-      const [picked] = await pickPaths({ folders: true, title: "Choose a Git repository folder" });
-      if (!picked) return;
-      const info = await repositoryForgeAPI.remoteInfo(picked);
-      if (manage) {
-        await tasksAPI.updateProject(spaceId, project.id, {
-          repository_url: info.url,
-          repository_default_branch: info.defaultBranch,
-        });
-        onChanged?.();
-      }
-      setCheckout(project.id, info.root || picked);
-      notify({ message: `Linked ${shortRepoName(info.url)}.` });
-    } catch (cause) {
-      notify({
-        message: cause instanceof Error ? cause.message : "Couldn't link that repository.",
-        tone: "error",
-      });
-    } finally {
-      setBusy(false);
-    }
-  };
 
   const locateLocalFolder = async () => {
     setBusy(true);
@@ -117,10 +90,7 @@ export function ProjectRepositorySection({
     setBusy(true);
     try {
       if (manage) {
-        await tasksAPI.updateProject(spaceId, project.id, {
-          repository_url: "",
-          repository_default_branch: "",
-        });
+        await saveProjectRepository(spaceId, project.id, "", "");
         onChanged?.();
       }
       clearCheckout(project.id);
@@ -151,8 +121,8 @@ export function ProjectRepositorySection({
     }
   };
 
-  const scriptEntries = (["setup", "dev", "settle"] as const).filter(
-    (name) => Boolean(mistyJson?.scripts?.[name]),
+  const scriptEntries = (["setup", "dev", "settle"] as const).filter((name) =>
+    Boolean(mistyJson?.scripts?.[name]),
   );
 
   return (
@@ -171,18 +141,13 @@ export function ProjectRepositorySection({
               variant="secondary"
               icon={GitBranch}
               disabled={busy}
-              onClick={() => void linkLocalFolder()}
+              onClick={() => setLinking(true)}
             >
               {project.repository_url ? "Change" : "Link repository"}
             </Button>
           ) : null}
           {manage && project.repository_url ? (
-            <Button
-              variant="quiet"
-              icon={Unlink}
-              disabled={busy}
-              onClick={() => void unlinkRepo()}
-            >
+            <Button variant="quiet" icon={Unlink} disabled={busy} onClick={() => void unlinkRepo()}>
               Unlink
             </Button>
           ) : null}
@@ -191,7 +156,7 @@ export function ProjectRepositorySection({
       {project.repository_url || checkout ? (
         <SettingsRow
           label="Local checkout on this device"
-          description={checkout ?? "Not cloned on this computer yet."}
+          description={checkout ?? "Not cloned on this device yet."}
         >
           <div className="flex items-center gap-2">
             {project.repository_url && !checkout ? (
@@ -231,6 +196,17 @@ export function ProjectRepositorySection({
           </Button>
         </SettingsRow>
       ))}
+      {linking && manage ? (
+        <LinkRepositoryDialog
+          spaceId={spaceId}
+          project={project}
+          onClose={() => setLinking(false)}
+          onLinked={() => {
+            setLinking(false);
+            onChanged?.();
+          }}
+        />
+      ) : null}
     </SettingsSection>
   );
 }

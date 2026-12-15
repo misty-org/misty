@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { notify } from "@misty/ui";
 import { requestOpenRoute } from "@/shared/lib/open_route";
-import { tasksAPI } from "@/features/spaces/tasks/tasks_api";
 import { artifactsAPI } from "@/features/spaces/api/artifacts";
 import {
   getBlankDocxBytes,
@@ -47,11 +46,10 @@ async function starterContent(kind: RoomKind): Promise<Blob> {
 
 export function useNewLibraryDocument(options: {
   spaceId: string;
-  projectId?: string;
   room?: RoomKind;
   artifacts: Artifact[];
 }) {
-  const { spaceId, projectId, room, artifacts } = options;
+  const { spaceId, room, artifacts } = options;
   const [making, setMaking] = useState(false);
 
   const newDocument = (kind: RoomKind = room ?? "docs") => {
@@ -69,7 +67,6 @@ export function useNewLibraryDocument(options: {
       version_count: 1,
       agent_id: "",
       thread_id: "",
-      project_id: projectId ?? "",
       path: "",
       created_by: "",
       updated_by: "",
@@ -80,12 +77,8 @@ export function useNewLibraryDocument(options: {
     const creation = (async () => {
       setMaking(true);
       try {
-        const home =
-          projectId ??
-          (await tasksAPI.projects(spaceId).catch(() => ({ projects: [] }))).projects[0]?.id;
         const made = await artifactsAPI.create(spaceId, name, await starterContent(kind), {
           mime: info.mime,
-          ...(home ? { project_id: home } : {}),
         });
         announceArtifact(made);
         return made;

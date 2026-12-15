@@ -1,3 +1,4 @@
+import { personPortraits } from "@/shared/lib/person_portrait";
 import {
   act,
   cleanup,
@@ -8,11 +9,7 @@ import {
   waitFor,
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type {
-  SpaceConversation,
-  SpaceMember,
-  SpaceMessage,
-} from "@/features/spaces/api/dto/entities";
+import type { SpaceMember, SpaceMessage } from "@/features/spaces/api/dto/entities";
 
 const api = vi.hoisted(() => ({ personAvatar: vi.fn(), threads: vi.fn() }));
 const ui = vi.hoisted(() => ({ notify: vi.fn() }));
@@ -203,7 +200,12 @@ describe("faces and stamps beside messages", () => {
       membersBySpace: {
         sp: [
           { user_id: "ana", name: "Ana", avatar_version: 3 } as unknown as SpaceMember,
-          { user_id: "none", name: "N", avatar_version: 0 } as unknown as SpaceMember,
+          {
+            user_id: "none",
+            name: "N",
+            avatar_version: 0,
+            portrait_slot: 0,
+          } as unknown as SpaceMember,
         ],
       },
     });
@@ -217,7 +219,10 @@ describe("faces and stamps beside messages", () => {
     await waitFor(() => expect(result.current.get("ana")).toBeTruthy());
     await waitFor(() => expect(result.current.get("left")).toBeTruthy());
     expect(api.personAvatar).toHaveBeenCalledWith("ana", expect.any(Number));
-    expect(result.current.has("none")).toBe(false);
+    expect(result.current.get("none")).toBe(personPortraits[0]);
+    expect(api.personAvatar).not.toHaveBeenCalledWith("none", expect.anything());
+    act(() => showPicturePreview("person:none", "blob:temp"));
+    expect(result.current.get("none")).toBe("blob:temp");
     act(() => showPicturePreview("person:ana", "blob:preview"));
     expect(result.current.get("ana")).toBe("blob:preview");
   });

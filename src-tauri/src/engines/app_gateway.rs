@@ -23,7 +23,7 @@ pub fn tools() -> Vec<Value> {
     vec![
         json!({
             "name": APPS_LIST,
-            "description": "List the apps installed on this computer that agents can use, apps open now or in this Space first, each with what it is for and the category of document it works on (text, canvas, scene, image, timeline, pages, table, or tools for an app with no shared document). Find the app for the job here, then list its tools with app_tools.",
+            "description": "List the apps installed on this device that agents can use, apps open now or in this Space first, each with what it is for and the category of document it works on (text, canvas, scene, image, timeline, pages, table, or tools for an app with no shared document). Find the app for the job here, then list its tools with app_tools.",
             "inputSchema": {
                 "type": "object",
                 "properties": {

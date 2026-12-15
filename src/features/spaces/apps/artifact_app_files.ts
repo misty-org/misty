@@ -76,10 +76,8 @@ export function createArtifactFileCalls(
   host: Pick<FileHost, "pickFiles" | "saved"> & { openRoute?(path: string): void },
 ): ArtifactFileCalls {
   const opened = new Map<string, Artifact>();
-  let project = "";
   const remember = (artifact: Artifact) => {
     opened.set(artifact.name, artifact);
-    project = artifact.project_id || project;
     return artifact;
   };
 
@@ -109,9 +107,7 @@ export function createArtifactFileCalls(
     const name = nameOf(params.name);
     const bytes = await bytesOf(params.data);
     const mime = typeof params.mime === "string" && params.mime ? params.mime : undefined;
-    const made = await guard(() =>
-      artifactsAPI.create(spaceId, name, bytes, { mime, project_id: project || undefined }),
-    );
+    const made = await guard(() => artifactsAPI.create(spaceId, name, bytes, { mime }));
     announceArtifact(made);
     return made;
   };

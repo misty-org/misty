@@ -66,7 +66,7 @@ pub(crate) fn computer_name() -> String {
         .take(MAX_NAME)
         .collect();
     if clean.trim().is_empty() {
-        "This computer".to_owned()
+        "This device".to_owned()
     } else {
         clean.trim().to_owned()
     }

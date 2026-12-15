@@ -76,7 +76,7 @@ export function SidebarAgentThreads({
   state: ChannelThreadsState;
   openThread: string | null;
   canManage: boolean;
-  onOpenThread(threadId: string): void;
+  onOpenThread(threadId: string, event: React.MouseEvent): void;
 }) {
   const me = useUserStore((store) => store.me?.id || store.accountId || "");
   const [all, setAll] = useState(false);
@@ -109,7 +109,7 @@ export function SidebarAgentThreads({
                 hover="fill"
                 current={picked}
                 className="text-meta"
-                onClick={() => onOpenThread(thread.id)}
+                onClick={(event) => onOpenThread(thread.id, event)}
               >
                 <NavRowLabel bright={picked || threadUnread(thread)} className="min-w-0 text-meta">
                   {titleOf(thread)}

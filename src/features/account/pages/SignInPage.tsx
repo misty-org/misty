@@ -118,7 +118,7 @@ export default function SignIn() {
                     menu={
                       <MenuItem
                         icon={Trash2}
-                        label="Remove from this computer"
+                        label="Remove from this device"
                         onSelect={() => void handleRemove(account)}
                       />
                     }

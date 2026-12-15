@@ -181,7 +181,11 @@ function MemberItem(props: {
   color?: string;
   isMe: boolean;
 }) {
-  const picture = useMemberPicture(props.member.user_id, props.member.avatar_version);
+  const picture = useMemberPicture(
+    props.member.user_id,
+    props.member.avatar_version,
+    props.member.portrait_slot,
+  );
   const openPerson = usePersonOpener();
   const member = props.member;
   return (

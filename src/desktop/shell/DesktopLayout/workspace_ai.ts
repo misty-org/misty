@@ -8,11 +8,12 @@ import type { WorkspaceSurfaceId, WorkspaceView } from "@/features/app-windows";
 
 const surfaceLabels: Record<WorkspaceSurfaceId, string> = {
   space: "Space",
+  home: "Home",
   agents: "Agents",
 };
 
 export function workspaceAiAdapter(tab: WorkspaceView | undefined): AiSurfaceAdapter | null {
-  if (!tab) return null;
+  if (!tab || tab.surfaceId === "home") return null;
   const surfaceId = aiSurfaceForView(tab);
   const context = aiContextForView(tab);
   return {
@@ -26,7 +27,7 @@ export function workspaceAiAdapter(tab: WorkspaceView | undefined): AiSurfaceAda
 }
 
 function aiSurfaceForView(tab: WorkspaceView): AiSurfaceId {
-  if (tab.surfaceId !== "space") return tab.surfaceId;
+  if (tab.surfaceId === "agents") return tab.surfaceId;
   const parts = tab.route.split("?")[0].split("/").filter(Boolean);
   const section = parts[2] ?? "";
   if (section === "social" || section === "chat") return "space.chat";

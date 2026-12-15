@@ -5,6 +5,7 @@ import { spaceCan } from "@/features/spaces/roles/use_space_roles";
 export type SpaceSettingsPage = "overview" | "people" | "roles";
 
 export function spaceSettingsPages(space: Space): SpaceSettingsPage[] {
+  if (space.is_personal) return [];
   const pages: SpaceSettingsPage[] = [];
   if (canEditSpace(space) || canDeleteSpace(space) || canManageSecurity(space))
     pages.push("overview");

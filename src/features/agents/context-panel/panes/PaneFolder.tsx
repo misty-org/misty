@@ -9,7 +9,7 @@ export function PaneFolder(props: { conversationId: string; children(folder: str
     return (
       <ErrorState
         title="Couldn't read the chat's folder"
-        line="Something went wrong on this computer. Try again in a moment."
+        line="Something went wrong on this device. Try again in a moment."
         action={{ label: "Try again", icon: RotateCw, onClick: retry }}
       />
     );

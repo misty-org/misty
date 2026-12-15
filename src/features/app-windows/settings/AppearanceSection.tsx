@@ -9,12 +9,18 @@ import {
 import { useEffect, useRef, useState } from "react";
 import { Button, Text } from "@misty/ui";
 import { DesktopSettingsRow as SettingsRow } from "@/features/settings";
-import { ChoiceControl, SliderControl, stringSetting } from "@/features/settings/SettingsControls";
+import {
+  ChoiceControl,
+  DropdownControl,
+  SliderControl,
+  stringSetting,
+} from "@/features/settings/SettingsControls";
 import type { SettingsContentProps } from "@/features/settings/settings_types";
 import {
   clearContentBackdrop,
   hydrateContentBackdrop,
   setContentBackdropFile,
+  setContentBackdropIdlePauseSeconds,
   setContentBackdropOpacity,
   useContentBackdrop,
 } from "./content_backdrop_store";
@@ -24,6 +30,7 @@ export function AppearanceSection(props: SettingsContentProps) {
   const backdropName = useContentBackdrop((state) => state.name);
   const backdropKind = useContentBackdrop((state) => state.kind);
   const backdropOpacity = useContentBackdrop((state) => state.opacity);
+  const backdropIdlePauseSeconds = useContentBackdrop((state) => state.idlePauseSeconds);
   const [opacityDraft, setOpacityDraft] = useState<number | null>(null);
 
   useEffect(() => {
@@ -34,7 +41,7 @@ export function AppearanceSection(props: SettingsContentProps) {
 
   return (
     <>
-      <SettingsRow label="Theme" description="System follows your computer.">
+      <SettingsRow label="Theme" description="System follows your device.">
         <ChoiceControl
           value={stringSetting(props.document, "appearance", "theme_mode", "dark")}
           disabled={props.working}
@@ -107,6 +114,27 @@ export function AppearanceSection(props: SettingsContentProps) {
               setOpacityDraft(null);
               setContentBackdropOpacity(value);
             }}
+          />
+        </SettingsRow>
+      ) : null}
+      {backdropKind === "video" ? (
+        <SettingsRow
+          label="Pause video when away"
+          description="Freeze the background video after you leave the window to save GPU and battery."
+        >
+          <DropdownControl
+            value={String(backdropIdlePauseSeconds)}
+            disabled={props.working}
+            options={[
+              { value: "10", label: "10 seconds" },
+              { value: "15", label: "15 seconds" },
+              { value: "30", label: "30 seconds" },
+              { value: "60", label: "1 minute" },
+              { value: "120", label: "2 minutes" },
+              { value: "300", label: "5 minutes" },
+              { value: "0", label: "Never" },
+            ]}
+            onValueChange={(value) => setContentBackdropIdlePauseSeconds(Number(value))}
           />
         </SettingsRow>
       ) : null}

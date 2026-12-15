@@ -5,7 +5,7 @@ use std::process::{Child, Command, Stdio};
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
-pub(crate) const NO_GIT: &str = "Git isn't installed on this computer.";
+pub(crate) const NO_GIT: &str = "Git isn't installed on this device.";
 pub(crate) const QUICK: Duration = Duration::from_secs(30);
 pub(crate) const FETCH: Duration = Duration::from_secs(10 * 60);
 pub(crate) const CLONE: Duration = Duration::from_secs(60 * 60);
@@ -118,7 +118,7 @@ fn plain_error(stderr: &str, reaching: Option<&str>) -> String {
     ];
     if unreachable.iter().any(|sign| lower.contains(sign)) {
         let place = reaching.unwrap_or("the repository");
-        return format!("Git couldn't reach {place}: sign in with Git on this computer first.");
+        return format!("Git couldn't reach {place}: sign in with Git on this device first.");
     }
     if lower.contains("not a git repository") {
         return "That folder isn't a Git repository.".into();

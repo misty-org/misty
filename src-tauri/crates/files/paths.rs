@@ -125,7 +125,7 @@ pub fn normalize_asked(path: &Path) -> io::Result<PathBuf> {
     if !crate::is_local_path(path) {
         return Err(io::Error::new(
             io::ErrorKind::PermissionDenied,
-            "Only this computer's own drives can be opened.",
+            "Only this device's own drives can be opened.",
         ));
     }
     let mut normal = PathBuf::new();

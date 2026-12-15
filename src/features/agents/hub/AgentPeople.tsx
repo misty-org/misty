@@ -269,8 +269,8 @@ function AgentPersonRow({
         title={`Delete “${agent.name}”?`}
         what={
           chatCount
-            ? `${agent.name} and its ${chatCount === 1 ? "chat" : `${chatCount} chats`} will be deleted from this computer. This can't be undone.`
-            : `${agent.name} will be deleted from this computer. This can't be undone.`
+            ? `${agent.name} and its ${chatCount === 1 ? "chat" : `${chatCount} chats`} will be deleted from this device. This can't be undone.`
+            : `${agent.name} will be deleted from this device. This can't be undone.`
         }
         onConfirm={() => deleteAgent(agent)}
       />

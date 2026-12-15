@@ -15,6 +15,7 @@ import {
 } from "@misty/ui";
 import { avatarColorClass, avatarInkClass } from "@/shared/lib/avatar_palette";
 import { spaceInitials } from "@/features/spaces/components/SpaceAvatar";
+import { JoinWithInvite } from "./JoinWithInvite";
 import { CreateSpaceInvitePeople } from "./CreateSpaceInvitePeople";
 import type { useCreateSpaceDialog } from "./use_create_space_dialog";
 
@@ -60,6 +61,7 @@ export function CreateSpaceDialog({ dialog }: { dialog: ReturnType<typeof useCre
           </DialogBody>
 
           <DialogFooter>
+            <JoinWithInvite onJoin={dialog.close} />
             <FieldError className="mr-auto min-w-0" message={dialog.createError} />
             <Button
               type="button"

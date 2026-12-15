@@ -35,14 +35,16 @@ function LobbyAvatar({
   userId,
   name,
   version,
+  slot,
   size,
 }: {
   userId: string;
   name: string;
   version: number;
+  slot?: number | null;
   size: "lg" | "xl";
 }) {
-  const picture = useMemberPicture(userId, version);
+  const picture = useMemberPicture(userId, version, slot);
   return (
     <Avatar size={size} tone={personTone(userId)}>
       {picture ? <AvatarImage src={picture} alt="" /> : null}
@@ -105,7 +107,12 @@ export function VoiceLobby({
     .filter((id) => id !== userId)
     .map((id) => {
       const member = members?.find((m) => m.user_id === id);
-      return { id, name: member?.name ?? "Someone", version: member?.avatar_version ?? 0 };
+      return {
+        id,
+        name: member?.name ?? "Someone",
+        version: member?.avatar_version ?? 0,
+        slot: member?.portrait_slot,
+      };
     });
 
   return (
@@ -124,6 +131,7 @@ export function VoiceLobby({
                   userId={person.id}
                   name={person.name}
                   version={person.version}
+                  slot={person.slot}
                   size={size}
                 />
               ),

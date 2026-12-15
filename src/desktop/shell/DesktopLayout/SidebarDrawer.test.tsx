@@ -51,7 +51,11 @@ beforeEach(() => {
   native.tauri = false;
   for (const fn of [native.tracking, native.suspended, native.modernStyle, native.lights])
     fn.mockClear();
-  Element.prototype.getBoundingClientRect = () => box as DOMRect;
+  Element.prototype.getBoundingClientRect = function () {
+    return (
+      this.hasAttribute("data-sidebar-hidden") ? { ...box, top: 730, height: 70 } : box
+    ) as DOMRect;
+  };
   HTMLElement.prototype.setPointerCapture = () => undefined;
   useSidebarCollapsedStore.setState({ collapsed: false });
   useSidebarWidthStore.setState({ width: 320 });
@@ -70,6 +74,29 @@ describe("the sidebar drawer", () => {
     expect(drawer(container).dataset.collapsed).toBeUndefined();
     expect(screen.getByRole("separator", { name: "Resize sidebar" })).toBeTruthy();
   });
+
+  it.each(["left", "right"] as const)(
+    "keeps the %s profile available through collapse and peek",
+    (side) => {
+      const { container } = show(side);
+      const profile = screen.getByText("Profile");
+      act(() => useSidebarCollapsedStore.setState({ collapsed: true }));
+      expect(screen.getByText("Sidebar rows").closest("[inert]")).not.toBeNull();
+      expect(profile.closest('[inert], [aria-hidden="true"], .invisible')).toBeNull();
+      const edge = side === "left" ? 3 : 297;
+      pointer(edge, 760);
+      expect(drawer(container).dataset.revealed).toBeUndefined();
+      pointer(edge);
+      expect(drawer(container).dataset.revealed).toBe("true");
+      pointer(600);
+      act(() => void vi.advanceTimersByTime(200));
+      expect(drawer(container).dataset.revealed).toBeUndefined();
+      expect(screen.getByText("Profile")).toBe(profile);
+      expect(profile.closest('[inert], [aria-hidden="true"], .invisible')).toBeNull();
+      act(() => useSidebarCollapsedStore.setState({ collapsed: false }));
+      expect(screen.getByText("Profile")).toBe(profile);
+    },
+  );
 
   it("slides out from the window's edge while hidden, and back once the pointer leaves", () => {
     useSidebarCollapsedStore.setState({ collapsed: true });
@@ -110,6 +137,18 @@ describe("the sidebar drawer", () => {
     expect(drawer(container).dataset.revealed).toBeUndefined();
     pointer(303);
     expect(drawer(container).dataset.revealed).toBe("true");
+  });
+
+  it("restores a hidden sidebar by dragging its revealed edge", () => {
+    useSidebarCollapsedStore.setState({ collapsed: true });
+    show();
+    pointer(3);
+    const handle = screen.getByRole("separator", { name: "Resize sidebar" });
+    fireEvent.pointerDown(handle, { button: 0, pointerId: 1 });
+    fireEvent.pointerMove(handle, { clientX: 400 });
+    fireEvent.pointerUp(handle);
+    expect(useSidebarCollapsedStore.getState().collapsed).toBe(false);
+    expect(useSidebarWidthStore.getState().width).toBeGreaterThan(320);
   });
 
   it("follows the pointer over native pages too", () => {

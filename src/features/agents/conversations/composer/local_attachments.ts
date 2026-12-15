@@ -77,12 +77,12 @@ export async function localAttachmentsForRun(
 
 export async function localAttachmentImage(id: string): Promise<Blob> {
   const row = await read(agentAccountId(), id);
-  if (!row) throw new Error("This attachment is no longer on this computer.");
+  if (!row) throw new Error("This attachment is no longer on this device.");
   return blobOfDataUrl(row.data_url, row.mime_type);
 }
 
 export async function localAttachmentFile(id: string): Promise<Blob> {
   const row = await read(agentAccountId(), id);
-  if (!row) throw new Error("This attachment is no longer on this computer.");
+  if (!row) throw new Error("This attachment is no longer on this device.");
   return blobOfDataUrl(row.original_data_url, row.original_mime_type);
 }

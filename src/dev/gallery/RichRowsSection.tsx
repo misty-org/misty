@@ -28,7 +28,7 @@ import {
   Clapperboard,
   Paperclip,
   Pencil,
-  Settings,
+  SlidersHorizontal,
   Sheet,
 } from "lucide-react";
 import { useState } from "react";
@@ -173,7 +173,7 @@ export function RichRowsSection() {
                       items={[
                         iconBarItem({
                           id: "settings",
-                          icon: Settings,
+                          icon: SlidersHorizontal,
                           label: "Agent settings",
                           size: "sm",
                           priority: 1,

@@ -58,17 +58,18 @@ export async function captureRegionFile(): Promise<File | null> {
   return new File([bytes], "Screen capture.jpg", { type });
 }
 
-function picker(input: {
+export function composerPicker(input: {
   id: string;
-  icon: LucideIcon | ReactNode;
+  icon: ActionBarItem["icon"];
   name: string;
   value: string;
   priority: number;
   rows: ReactNode;
   disabled?: boolean;
   shrink?: boolean;
+  onOpen?: () => void;
 }): ActionBarItem {
-  const icon = input.icon as ActionBarItem["icon"];
+  const { icon } = input;
   return {
     id: input.id,
     icon,
@@ -78,7 +79,11 @@ function picker(input: {
     disabled: input.disabled,
     menu: input.rows,
     render: (mode: ActionBarMode) => (
-      <DropdownMenu>
+      <DropdownMenu
+        onOpenChange={(open) => {
+          if (open) input.onOpen?.();
+        }}
+      >
         {mode === "icon" ? (
           <MenuTrigger
             label={`${input.name}: ${input.value}`}
@@ -94,11 +99,11 @@ function picker(input: {
             value={input.value}
             chevron={false}
             disabled={input.disabled}
-            className="max-w-full"
+            className="max-w-full [&_[data-platform-mark=apple]]:-translate-y-px"
             data-composer-control={input.id}
           />
         )}
-        <DropdownMenuContent align="start" side="top" className="w-64" data-misty-layer-portal>
+        <DropdownMenuContent align="start" side="top" width="md" data-misty-layer-portal>
           {input.rows}
         </DropdownMenuContent>
       </DropdownMenu>
@@ -141,7 +146,7 @@ export function engineModeItem(props: {
       </MenuRadioGroup>
     </>
   );
-  return picker({
+  return composerPicker({
     id: "mode",
     icon: modeIcons[current.kind],
     name: "Mode",
@@ -154,7 +159,7 @@ export function engineModeItem(props: {
 
 export function vimItem(props: { on: boolean; mode: VimMode }): ActionBarItem | null {
   if (!props.on) return null;
-  return picker({
+  return composerPicker({
     id: "vim",
     icon: Keyboard,
     name: "Vim",

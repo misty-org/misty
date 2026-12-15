@@ -13,7 +13,7 @@ import {
 } from "@misty/ui";
 import { inviteToken } from "./invite_token";
 
-export function JoinWithInvite() {
+export function JoinWithInvite({ onJoin }: { onJoin?: () => void } = {}) {
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const [link, setLink] = useState("");
@@ -23,11 +23,12 @@ export function JoinWithInvite() {
     if (!token) return setError("That isn't an invite link.");
     setOpen(false);
     setLink("");
+    onJoin?.();
     void navigate(`/invite/${encodeURIComponent(token)}`);
   };
   return (
     <>
-      <Button variant="quiet" onClick={() => setOpen(true)}>
+      <Button type="button" variant="quiet" onClick={() => setOpen(true)}>
         Join with an invite
       </Button>
       <Dialog

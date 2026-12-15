@@ -269,3 +269,71 @@ fn a_frame_too_big_for_the_other_side_is_refused_before_it_is_sent() {
     })
     .is_ok());
 }
+
+#[cfg(unix)]
+#[tokio::test]
+async fn legacy_host_only_receives_a_handoff_for_its_own_session() {
+    use crate::{HostClient, SessionPaths};
+    use std::os::unix::fs::PermissionsExt;
+
+    let root = tempfile::tempdir().unwrap();
+    std::fs::set_permissions(root.path(), std::fs::Permissions::from_mode(0o700)).unwrap();
+    let mut paths = SessionPaths::new(root.path(), "dev", "account").unwrap();
+    paths.client_socket = root.path().join("host.sock");
+    let listener = tokio::net::UnixListener::bind(&paths.client_socket).unwrap();
+    let program = root.path().join("misty-agents");
+
+    for session in ["another", "account"] {
+        let server = async {
+            let (mut stream, _) = listener.accept().await.unwrap();
+            let hello: Request = read_message_async(&mut stream, MAX_FRAME).await.unwrap();
+            assert!(matches!(
+                hello.body,
+                ClientMessage::Hello {
+                    protocol: 1,
+                    kind: ClientKind::App,
+                    ..
+                }
+            ));
+            let welcome = Welcome {
+                protocol: 1,
+                host_version: "same".into(),
+                session: session.into(),
+                pid: 123,
+                started_at_ms: 0,
+            };
+            write_message_async(
+                &mut stream,
+                &HostFrame::Reply {
+                    req: hello.req,
+                    result: Ok(Reply::Welcome(welcome)),
+                },
+            )
+            .await
+            .unwrap();
+            let next = read_message_async::<_, Request>(&mut stream, MAX_FRAME).await;
+            if session != paths.session {
+                assert!(matches!(next, Err(FramingError::UnexpectedEof)));
+                return;
+            }
+            let request = next.unwrap();
+            assert_eq!(
+                request.body,
+                ClientMessage::Handoff {
+                    import_exe: Some(program.clone())
+                }
+            );
+            write_message_async(
+                &mut stream,
+                &HostFrame::Reply {
+                    req: request.req,
+                    result: Ok(Reply::Done),
+                },
+            )
+            .await
+            .unwrap();
+        };
+        let (result, ()) = tokio::join!(HostClient::handoff_v1(&paths, "same", &program), server);
+        assert_eq!(result.is_ok(), session == paths.session);
+    }
+}

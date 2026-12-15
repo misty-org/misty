@@ -91,7 +91,7 @@ async fn nothing_is_sent_without_the_account_s_session() {
     let other = Server::new(fake.base.clone(), "bob".into()).unwrap();
     let error = other.send(Method::GET, "/spaces", None).await.unwrap_err();
     assert_eq!(error.code, "signed_out");
-    assert!(fake.seen().is_empty(), "no request left this computer");
+    assert!(fake.seen().is_empty(), "no request left this device");
 }
 
 #[tokio::test(flavor = "multi_thread")]

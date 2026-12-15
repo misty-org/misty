@@ -13,6 +13,7 @@ const api = vi.hoisted(() => ({
   placeConversation: vi.fn(),
   deleteOrClearConversation: vi.fn(),
   updateConversation: vi.fn(),
+  renameGeneralChannel: vi.fn(),
   hideConversation: vi.fn(),
   shareWithSpace: vi.fn(),
 }));
@@ -73,7 +74,11 @@ function Listing() {
   );
 }
 
-function show(conversation: SpaceConversation | undefined, space: Partial<Space> = {}) {
+function show(
+  conversation: SpaceConversation | undefined,
+  space: Partial<Space> = {},
+  onNewThread?: () => void,
+) {
   useSpacesStore.setState({
     spaces: [{ id: spaceId, role: "owner", ...space } as Space],
     referenceOnly: false,
@@ -82,7 +87,12 @@ function show(conversation: SpaceConversation | undefined, space: Partial<Space>
   render(
     <>
       <Listing />
-      <ChannelRowMenu spaceId={spaceId} conversation={conversation} onDeleted={onDeleted}>
+      <ChannelRowMenu
+        spaceId={spaceId}
+        conversation={conversation}
+        onDeleted={onDeleted}
+        threadAction={onNewThread && <Button onClick={onNewThread}>New thread</Button>}
+      >
         <Button>Row</Button>
       </ChannelRowMenu>
     </>,
@@ -123,7 +133,7 @@ beforeEach(() => {
 
 afterEach(cleanup);
 
-describe("a channel's right-click menu", () => {
+describe("channel actions", () => {
   it("offers inviting, muting and the owner's tools, leaving moving to dragging", async () => {
     show(channel("random", { position: 1 }));
     await openMenu();
@@ -133,6 +143,47 @@ describe("a channel's right-click menu", () => {
     expect(screen.queryByRole("menuitem", { name: "Move up" })).toBeNull();
     expect(screen.queryByRole("menuitem", { name: "Move down" })).toBeNull();
     expect(screen.getByRole("menuitem", { name: "Delete channel" })).toBeTruthy();
+  });
+
+  it.each(["general", "main"])("renames %s without exposing deletion", async (name) => {
+    const main = channel("main", { kind: "agent", is_orchestrator: true });
+    api.renameGeneralChannel.mockResolvedValue({ general_channel_name: "Lobby" });
+    api.updateConversation.mockResolvedValue(channel("main", { title: "Lobby" }));
+    const create = vi.fn();
+    show(name === "main" ? main : undefined, {}, create);
+    await screen.findByText("general");
+    const row = screen.getByRole("button", { name: "Row" });
+    fireEvent.pointerOver(row, { pointerType: "mouse" });
+    expect(row.parentElement?.hasAttribute("data-touch-hover")).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "New thread" }));
+    expect(create).toHaveBeenCalledOnce();
+    fireEvent.pointerDown(screen.getByRole("button", { name: "Channel actions" }), {
+      button: 0,
+      pointerType: "mouse",
+      ctrlKey: false,
+    });
+    const rename = await screen.findByRole("menuitem", { name: "Rename channel" });
+    expect(rename.querySelector(".lucide-pencil")).toBeTruthy();
+    expect(screen.queryByRole("menuitem", { name: "Delete channel" })).toBeNull();
+    fireEvent.click(screen.getByRole("menuitem", { name: "Rename channel" }));
+    const input = await screen.findByRole("textbox");
+    expect((input as HTMLInputElement).value).toBe(name);
+    fireEvent.change(input, { target: { value: "Lobby" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(screen.queryByRole("textbox")).toBeNull());
+    if (name === "main") {
+      expect(api.updateConversation).toHaveBeenCalledWith(spaceId, "main", "Lobby");
+      expect(screen.getByText("Lobby")).toBeTruthy();
+    } else {
+      expect(api.renameGeneralChannel).toHaveBeenCalledWith(spaceId, "Lobby");
+      expect(useSpacesStore.getState().spaces[0]?.general_channel_name).toBe("Lobby");
+    }
+  });
+
+  it("keeps default channel names read-only for members without management rights", async () => {
+    show(undefined, { role: "member", permissions: ["messages.read"] });
+    await openMenu();
+    expect(screen.queryByRole("menuitem", { name: "Rename channel" })).toBeNull();
   });
 
   it("opens the invite dialog", async () => {

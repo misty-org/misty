@@ -219,9 +219,9 @@ function describeStep(step: RunStep, options: { folder?: string; page?: string }
     return `Read ${page}`;
   }
   if (key.startsWith("computer.")) {
-    if (action.includes("type") || action.includes("key")) return "Typed on the computer";
-    if (action.includes("scroll")) return "Scrolled on the computer";
-    return "Used the computer";
+    if (action.includes("type") || action.includes("key")) return "Typed on the device";
+    if (action.includes("scroll")) return "Scrolled on the device";
+    return "Used the device";
   }
   if (key === "screen.look") return "Looked at your screen";
   if (key.startsWith("file.") || key.startsWith("folder.")) {

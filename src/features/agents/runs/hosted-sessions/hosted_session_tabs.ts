@@ -101,7 +101,7 @@ export async function signedSessionTab(
         device_id: device.id,
         kind: "browser_tab",
         opaque_ref: tabScope,
-        display_name: `Browser on ${snapshot.device.displayName || "this computer"}`,
+        display_name: `Browser on ${snapshot.device.displayName || "this device"}`,
         capabilities: browserTabAgentFileCapabilities,
         metadata: {
           kind: "browser_tab",

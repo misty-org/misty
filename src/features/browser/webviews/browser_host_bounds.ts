@@ -4,7 +4,8 @@ import { opaqueColorHex } from "./opaque_color_hex";
 import type { BrowserBounds } from "@/features/app-windows";
 
 export function visibleBrowserBounds(host: HTMLElement): BrowserBounds | null {
-  if (!host.isConnected || document.visibilityState === "hidden") return null;
+  // Window occlusion does not change where the native page belongs.
+  if (!host.isConnected) return null;
   const rect = host.getBoundingClientRect();
   const x = Math.max(0, rect.left);
   const y = Math.max(0, rect.top);

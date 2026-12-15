@@ -3,7 +3,8 @@ import { lazyTool } from "@misty/ui";
 import { accountResets } from "@/features/account";
 import { withMobileAttachment } from "@/shared/platform/MobileSurface";
 import { projectNames, spaceChatParts, spacesGateway } from "@/features/agents";
-import { callsForApps, endCallsForAccountReset } from "@/features/voice";
+import { soundPreviewPort } from "@/features/settings/sound_previews";
+import { callsForApps, endCallsForAccountReset, previewSound } from "@/features/voice";
 import {
   artifactGateway,
   handoffGateway,
@@ -80,6 +81,7 @@ accountResets.listen(() => {
 });
 
 projectNames.provide(projectNameIn);
+soundPreviewPort.provide(previewSound);
 
 appCallsHost.provide(callsForApps);
 voiceChannelPage.provide(VoiceChannelPage);

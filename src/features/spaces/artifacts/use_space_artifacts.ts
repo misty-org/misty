@@ -58,19 +58,31 @@ export function loadSpaceArtifacts(spaceId: string, force = false): Promise<void
   follow(spaceId, entry);
   if (entry.loading) return entry.loading;
   if (entry.state.loaded && !force) return Promise.resolve();
+  const before = new Set(entry.state.artifacts);
   entry.loading = artifactsAPI
     .list(spaceId)
     .then(
-      (artifacts) =>
-        set(spaceId, { artifacts: artifacts.sort(newestFirst), loaded: true, error: "" }),
-      (cause: unknown) =>
+      (artifacts) => {
+        if (entries.get(spaceId) !== entry) return;
+        const changed = entry.state.artifacts.filter((item) => !before.has(item));
+        const ids = new Set(changed.map((item) => item.id));
+        const listed = artifacts.filter((item) => item.space_id === spaceId && !ids.has(item.id));
+        set(spaceId, {
+          artifacts: [...changed, ...listed].sort(newestFirst),
+          loaded: true,
+          error: "",
+        });
+      },
+      (cause: unknown) => {
+        if (entries.get(spaceId) !== entry) return;
         set(spaceId, {
           ...entry.state,
           error:
             cause instanceof Error && cause.message
               ? cause.message
               : "The artifacts couldn't load.",
-        }),
+        });
+      },
     )
     .finally(() => {
       entry.loading = null;

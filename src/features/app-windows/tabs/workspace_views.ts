@@ -3,7 +3,7 @@ import type { DockingLayout } from "@/shell/docking_layout";
 
 export { browserHomeUrl } from "@/features/app-windows/addresses/browser_home";
 
-export type WorkspaceSurfaceId = "space" | "agents";
+export type WorkspaceSurfaceId = "space" | "agents" | "home";
 
 export type WorkspaceGroupKey = `space:${string}` | `tool:${WorkspaceSurfaceId}` | `app:${string}`;
 type WorkspaceInstancePolicy = "multiple" | "single";

@@ -73,7 +73,7 @@ pub struct DeviceView {
 #[tauri::command]
 pub fn server_device(webview: tauri::Webview) -> Result<Option<DeviceView>, String> {
     if !crate::browser::app_windows::is_person_window(webview.label()) {
-        return Err("Only Misty's own windows can read this computer's id.".into());
+        return Err("Only Misty's own windows can read this device's id.".into());
     }
     Ok(device().map(|(id, name)| DeviceView { id, name }))
 }

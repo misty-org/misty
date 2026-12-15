@@ -1,18 +1,9 @@
 import { useEffect, useState } from "react";
-import {
-  ErrorState,
-  FramedBar,
-  FramedPage,
-  OverflowFadeText,
-  PaneLoading,
-  Text,
-  notify,
-  useTouch,
-} from "@misty/ui";
+import { ErrorState, FramedBar, FramedPage, PaneLoading, Text, notify, useTouch } from "@misty/ui";
 import { MobileBackSlot } from "@/shared/platform/MobileSurface";
 import type { Space } from "@/features/spaces/api/dto/core";
 import { spaceCan } from "@/features/spaces/roles/use_space_roles";
-import { NewProjectDialog } from "./NewProjectDialog";
+import { LinkRepositoryDialog, NewProjectDialog } from "./NewProjectDialog";
 import { ProjectStarters } from "./ProjectStarters";
 import { ProjectSettings } from "./ProjectSettings";
 import { LabelsPage } from "./LabelsPage";
@@ -31,6 +22,7 @@ import { taskPageKeys } from "./task_page_keys";
 import { TasksToolbar, type ProjectSurface } from "./TasksToolbar";
 import { TasksBody } from "./TasksBody";
 import { ArchiveDialog } from "./TaskArchiveDialog";
+import { useProjectCheckout } from "./project_repository_store";
 import { ProjectRepositoryViews } from "./ProjectRepositoryViews";
 
 export function TasksPage({ spaceId, space }: { spaceId: string; space: Space }) {
@@ -39,6 +31,7 @@ export function TasksPage({ spaceId, space }: { spaceId: string; space: Space })
   const a = useTaskPageActions(s, g);
   const onPageKeyDown = taskPageKeys(s, g, a);
   const [repoSurface, setRepoSurface] = useState<ProjectSurface>("tasks");
+  const [pendingSurface, setPendingSurface] = useState<ProjectSurface | null>(null);
   const {
     me,
     data,
@@ -147,9 +140,18 @@ export function TasksPage({ spaceId, space }: { spaceId: string; space: Space })
 
   const toolbarShown =
     !pageTask && (scope.kind === "mine" || (scope.kind === "project" && project !== undefined));
+  const checkout = useProjectCheckout(project?.id);
+  const selectSurface = (next: ProjectSurface) => {
+    if (next !== "tasks" && project?.can_manage && !project.repository_url && !checkout) {
+      setPendingSurface(next);
+      return;
+    }
+    setRepoSurface(next);
+  };
   const noProjects = data.projectsReady && projects.length === 0;
 
   const onRailScope = (next: TaskScope) => {
+    setOpenId(null);
     setScope(next);
     if (next.kind !== "project") setView("tasks");
     setPicked([]);
@@ -174,32 +176,58 @@ export function TasksPage({ spaceId, space }: { spaceId: string; space: Space })
     />
   );
 
-  const mobileFallbackHeader =
-    touch && (noProjects || (!toolbarShown && !pageTask)) ? (
+  const fallbackHeader =
+    !pageTask && (touch || scope.kind === "home") ? (
       <FramedBar
         start={
-          <div className="flex min-w-0 items-center gap-1.5">
+          <>
             <MobileBackSlot />
-            <Text size="control" weight="semibold" tone="bright" className="min-w-0">
-              <OverflowFadeText>Projects</OverflowFadeText>
+            <Text size="page" weight="semibold">
+              Projects
             </Text>
-          </div>
+          </>
         }
       />
     ) : undefined;
 
   useEffect(() => {
     setRepoSurface("tasks");
+    setPendingSurface(null);
   }, [project?.id]);
 
   return (
     <div ref={root} className="contents" onKeyDown={onPageKeyDown}>
       <FramedPage
         autoSaveId="tasks"
-        headerLine={Boolean(mobileFallbackHeader)}
-        header={
+        toolbarLine={
+          noProjects || !toolbarShown || repoSurface !== "tasks" || a.pickedTasks.length > 0
+        }
+        end={
+          openTask && !pageTask && toolbarShown && repoSurface === "tasks"
+            ? {
+                id: "task",
+                label: "Resize task details",
+                width: 480,
+                minWidth: 340,
+                narrow: "cover",
+                onClose: () => setOpenId(null),
+                content: (
+                  <TaskPanel
+                    key={openTask.id}
+                    {...viewProps(openTask)}
+                    onClose={() => setOpenId(null)}
+                    onOpenPage={(task) => {
+                      setPageId(task.id);
+                      setOpenId(null);
+                    }}
+                  />
+                ),
+              }
+            : null
+        }
+        toolbar={
           noProjects || !toolbarShown ? (
-            mobileFallbackHeader
+            fallbackHeader
           ) : (
             <TasksToolbar
               s={s}
@@ -207,7 +235,7 @@ export function TasksPage({ spaceId, space }: { spaceId: string; space: Space })
               a={a}
               nav={nav}
               surface={repoSurface}
-              onSurfaceChange={setRepoSurface}
+              onSurfaceChange={selectSurface}
               onPreferences={
                 project ? () => setScope({ kind: "settings", id: project.id }) : undefined
               }
@@ -280,20 +308,20 @@ export function TasksPage({ spaceId, space }: { spaceId: string; space: Space })
           ) : (
             <TasksBody s={s} g={g} a={a} menu={menu} />
           )}
-          {openTask && !pageTask ? (
-            <TaskPanel
-              key={openTask.id}
-              floating
-              {...viewProps(openTask)}
-              onClose={() => setOpenId(null)}
-              onOpenPage={(task) => {
-                setPageId(task.id);
-                setOpenId(null);
-              }}
-            />
-          ) : null}
         </main>
       </FramedPage>
+      {pendingSurface && project?.can_manage ? (
+        <LinkRepositoryDialog
+          key={project.id}
+          spaceId={spaceId}
+          project={project}
+          onClose={() => setPendingSurface(null)}
+          onLinked={() => {
+            setRepoSurface(pendingSurface);
+            setPendingSurface(null);
+          }}
+        />
+      ) : null}
       {settingsProject ? (
         <ProjectSettings
           spaceId={spaceId}

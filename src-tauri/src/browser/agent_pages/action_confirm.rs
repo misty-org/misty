@@ -242,7 +242,7 @@ pub(crate) async fn ask_to_adopt<R: Runtime>(
         Question {
             id: &id,
             kind: "action",
-            control: "Move the chats kept signed out on this computer to this account.",
+            control: "Move the chats kept signed out on this device to this account.",
             reason: "",
             site: "",
             origin: "",

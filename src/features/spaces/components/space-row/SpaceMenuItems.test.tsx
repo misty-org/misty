@@ -3,17 +3,8 @@ import type { ReactNode } from "react";
 import { afterEach, expect, it, vi } from "vitest";
 import type { Space } from "@/features/spaces/api/dto/entities";
 
-const spaces: Space[] = [];
-vi.mock("@/features/spaces/list/use_spaces_store", () => ({
-  useSpacesStore: (selector: (state: { spaces: Space[] }) => unknown) => selector({ spaces }),
-}));
-vi.mock("@/features/app-windows", async (original) => ({
-  ...(await original<object>()),
-  switchSpaceWindow: vi.fn(),
-}));
-
 import { DropdownMenu, DropdownMenuContent } from "@misty/ui";
-import { SpaceMenuItems, SpaceSettingsItems } from "./SpaceMenuItems";
+import { SpaceSettingsItems } from "./SpaceMenuItems";
 
 afterEach(cleanup);
 
@@ -44,22 +35,14 @@ const own = space({ id: "own", name: "Home" });
 const team = space({ id: "team", name: "Team" });
 const theirs = space({ id: "theirs", name: "Theirs", role: "member", owner_user_id: "them" });
 
-it("lists every Space in the switcher, in the order they come", () => {
-  spaces.splice(0, spaces.length, own, team, theirs);
-  open(<SpaceMenuItems space={team} onDialog={vi.fn()} onCreate={vi.fn()} />);
-  const rows = screen
-    .getAllByRole("menuitemcheckbox")
-    .map((item) => item.textContent ?? "")
-    .slice(0, 3);
-  expect(rows.map((text, index) => text.endsWith(["Home", "Team", "Theirs"][index]!))).toEqual([
-    true,
-    true,
-    true,
-  ]);
+it("keeps the Space list and creation action out of the current Space menu", () => {
+  open(<SpaceSettingsItems space={team} onDialog={vi.fn()} card />);
+  expect(screen.queryByText("New Space")).toBeNull();
+  expect(screen.queryByText(team.name)).toBeNull();
+  expect(screen.getByRole("menuitem", { name: "Preferences" })).toBeTruthy();
 });
 
 it("never offers its owner Delete or Leave in the menu", () => {
-  spaces.splice(0, spaces.length, own, team);
   open(<SpaceSettingsItems space={own} onDialog={vi.fn()} />);
   expect(screen.queryByRole("menuitem", { name: /Delete/ })).toBeNull();
   expect(screen.queryByRole("menuitem", { name: /Leave/ })).toBeNull();
@@ -67,7 +50,6 @@ it("never offers its owner Delete or Leave in the menu", () => {
 });
 
 it("keeps Delete out of the menu: its owner finds it in Preferences", () => {
-  spaces.splice(0, spaces.length, own, team);
   open(<SpaceSettingsItems space={team} onDialog={vi.fn()} />);
   expect(screen.queryByRole("menuitem", { name: /Delete/ })).toBeNull();
   expect(screen.getByRole("menuitem", { name: "Preferences" })).toBeTruthy();
@@ -75,7 +57,6 @@ it("keeps Delete out of the menu: its owner finds it in Preferences", () => {
 });
 
 it("offers People and Leave to a member who manages nothing", () => {
-  spaces.splice(0, spaces.length, own, theirs);
   open(
     <SpaceSettingsItems space={{ ...theirs, permissions: ["messages.read"] }} onDialog={vi.fn()} />,
   );

@@ -161,7 +161,7 @@ export const SettingsWorkspace = memo(function SettingsWorkspace(props: Settings
           <ErrorState
             inline
             title="Settings couldn't load"
-            line="Something went wrong on this computer. Try again in a moment."
+            line="Something went wrong on this device. Try again in a moment."
             action={{ label: "Try again", onClick: () => void load() }}
           />
         ) : (

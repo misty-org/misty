@@ -426,6 +426,7 @@ function MemberPerson(props: {
         <PersonFace
           id={member.user_id}
           name={member.name}
+          portraitSlot={member.portrait_slot}
           pictureVersion={member.avatar_version}
           outline={avatarOutline(member.avatar_decoration)}
           me={me}

@@ -7,6 +7,7 @@ export type * from "./member_types";
 export type * from "./conversation_types";
 
 export interface Space {
+  general_channel_name?: string;
   id: string;
   security_domain_id?: string;
   owner_user_id: string;
@@ -15,6 +16,7 @@ export interface Space {
   member_count: number;
   pending_count: number;
   is_shared: boolean;
+  is_personal?: boolean;
   avatar_version?: number;
   avatar_decoration?: AvatarDecoration;
   permissions?: SpacePermission[];

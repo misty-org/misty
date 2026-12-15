@@ -1,4 +1,4 @@
-import { FolderPlus, Plus, Settings, Trash2 } from "lucide-react";
+import { FolderPlus, Plus, Pencil, Trash2 } from "lucide-react";
 import { useRef, useState, type ReactNode } from "react";
 import {
   IconButton,
@@ -27,6 +27,7 @@ import type { ChannelCategoryGroup, ChannelLayout } from "./channel_layout";
 import { toggleCategory, useCollapsedCategories } from "./collapsed_categories";
 import { CreateEditConversationDialog } from "./CreateEditConversationDialog";
 import { useCanCreateChannels, useCanManageChannels } from "./NewChannelButton";
+import { useChannelHover } from "./use_channel_hover";
 import { useSpaceConversations } from "./use_space_conversations";
 
 type CategoryDialog = "create" | "edit" | null;
@@ -34,6 +35,7 @@ type CategoryDialog = "create" | "edit" | null;
 export function ChannelHeadingTools(props: {
   spaceId: string;
   category?: SpaceChannelCategory | null;
+  hovered?: boolean;
   categories: SpaceChannelCategory[];
   onCreated(conversation: SpaceConversation): void;
 }) {
@@ -60,14 +62,17 @@ export function ChannelHeadingTools(props: {
   if (!manage && !create) return null;
   return (
     <>
-      <RowTools reveal="hover">
+      <RowTools reveal={props.hovered ? "always" : "hover"}>
         {create ? (
           <IconButton label="Create channel" onClick={() => setCreating(true)}>
             <Plus />
           </IconButton>
         ) : null}
         {manage ? (
-          <RowActions label={category ? "Category actions" : "Channel actions"}>
+          <RowActions
+            label={category ? "Category actions" : "Channel actions"}
+            className={props.hovered ? "opacity-100" : undefined}
+          >
             {() => (
               <>
                 <MenuItem
@@ -75,13 +80,15 @@ export function ChannelHeadingTools(props: {
                   label="Create category"
                   onSelect={() => setDialog("create")}
                 />
+                {category ? (
+                  <MenuItem
+                    icon={Pencil}
+                    label="Rename category"
+                    onSelect={() => setDialog("edit")}
+                  />
+                ) : null}
                 {category && !category.default ? (
                   <>
-                    <MenuItem
-                      icon={Settings}
-                      label="Edit category"
-                      onSelect={() => setDialog("edit")}
-                    />
                     <MenuSeparator />
                     <MenuItem icon={Trash2} label="Delete category" danger onSelect={remove} />
                   </>
@@ -106,7 +113,7 @@ export function ChannelHeadingTools(props: {
       {dialog ? (
         <RenameItemDialog
           key={dialog === "edit" ? category?.id : "create"}
-          title={dialog === "edit" ? "Edit category" : "Create category"}
+          title={dialog === "edit" ? "Rename category" : "Create category"}
           confirmLabel={dialog === "edit" ? "Save" : "Create"}
           initialName={dialog === "edit" ? (category?.name ?? "") : ""}
           onConfirm={async (name) => {
@@ -188,6 +195,7 @@ function CategorySection(props: CategorySectionProps & { manage: boolean }) {
   const manage = props.manage;
   const collapsed = useCollapsedCategories((state) => state.value.includes(category.id));
   const heading = useRef<HTMLDivElement>(null);
+  const { hovered, events } = useChannelHover();
   usePointerDropTarget(heading, {
     scope: channelDragScope(props.spaceId),
     hit: (_x, _y, drag) => {
@@ -211,12 +219,14 @@ function CategorySection(props: CategorySectionProps & { manage: boolean }) {
         ref={heading}
         name={category.name}
         collapsible={{ open: !collapsed, onToggle: () => toggleCategory(category.id) }}
-        className="group/row"
+        className="group/row relative"
+        {...events}
         data-reorder-handle={manage ? "" : undefined}
       >
         <ChannelHeadingTools
           spaceId={props.spaceId}
           category={category}
+          hovered={hovered}
           categories={props.categories}
           onCreated={props.onCreated}
         />

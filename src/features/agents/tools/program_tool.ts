@@ -21,7 +21,7 @@ export async function runProgramTool(request: LocalToolRequest, entry: RunEntry)
   const target = sessionTarget(entry);
   if (!target || !contextAllows(target, "browser.run")) {
     throw invalidRequest(
-      "This run has no browser of its own on this computer, so browser_run is not available; use screen_open and the page tools.",
+      "This run has no browser of its own on this device, so browser_run is not available; use screen_open and the page tools.",
     );
   }
   const outcome = await settleDeviceJob(

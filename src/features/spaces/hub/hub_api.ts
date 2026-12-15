@@ -5,14 +5,7 @@ export type HubEyeStyle = "sparkle" | "happy" | "sleepy" | "curious" | "wink" | 
 export type HubMouthStyle = "smile" | "grin" | "cat" | "calm" | "surprised";
 export type HubColorTheme = "blue" | "violet" | "green" | "amber" | "pink";
 export type HubAccessory =
-  | "headphones"
-  | "beret"
-  | "cap"
-  | "bow"
-  | "sprout"
-  | "crown"
-  | "halo"
-  | "none";
+  "headphones" | "beret" | "cap" | "bow" | "sprout" | "crown" | "halo" | "none";
 
 export interface HubAppearance {
   shape?: HubShape;
@@ -118,10 +111,6 @@ export interface SpaceHubMessage {
   content: string;
   meta?: HubMessageMeta;
   created_at: string;
-}
-
-export function spaceHubPath(spaceId: string): string {
-  return `/spaces/${encodeURIComponent(spaceId)}/hub`;
 }
 
 export const hubAPI = {

@@ -63,7 +63,7 @@ export function WebsiteDataSection() {
       {user?.id ? (
         <Row
           label="Local cache"
-          description="Clear cached Spaces and account data kept on this computer."
+          description="Clear cached Spaces and account data kept on this device."
         >
           <Button variant="secondary" disabled={clearingCache} onClick={() => void clearCache()}>
             Clear cache

@@ -38,7 +38,7 @@ export function AgentDeleteSection() {
       <ErrorState
         inline
         title="Couldn't read this permission"
-        line="Something went wrong on this computer. Try again in a moment."
+        line="Something went wrong on this device. Try again in a moment."
         action={{ label: "Try again", onClick: () => void listing.reload() }}
       />
     );

@@ -57,6 +57,8 @@ export { SpaceSectionView } from "./overview/SpaceSectionView";
 export { SpaceSettings } from "./settings/SpaceSettings";
 export { type SpaceSettingsPage } from "./settings/space_settings_pages";
 export { SpaceWindowBridge } from "./SpaceWindowBridge";
+export { AgentWorkspace } from "./overview/AgentWorkspace";
+export { setViewingPlace } from "./list/create_spaces_realtime_actions";
 export { useWindowSpace } from "./components/space-row/use_window_space";
 export { SpaceAvatar, spaceTone, useSpacePicture } from "./components/SpaceAvatar";
 export { useGroupPictureEditor } from "./components/UseGroupPictureEditor";
@@ -89,7 +91,10 @@ export { channelLayout } from "./chat/sidebar/channel_layout";
 export { ChannelRowMenu } from "./chat/sidebar/SidebarChannelTools";
 export { SidebarTextThreads } from "./chat/sidebar/SidebarTextThreads";
 export { useSpaceThreads } from "./chat/sidebar/use_space_threads";
-export { useSpaceEveryoneUnread } from "./chat/space_conversations_resource";
+export {
+  useSpaceConversationList,
+  useSpaceEveryoneUnread,
+} from "./chat/space_conversations_resource";
 export { ChatAvatar } from "./chat/components/ChatAvatar";
 export { useDirectChat } from "./chat/components/DirectChat";
 export { AgentChannelClosed } from "./chat/components/ConversationStates";
@@ -122,7 +127,7 @@ export { useAgentsNotReady } from "./chat/hooks/use_agents_not_ready";
 export { expectOwnMentions, runOwnMentions } from "./chat/mention_runs";
 export { TaskNotifier } from "./tasks/TaskNotifier";
 export { spaceArtifactsPath } from "./artifacts/artifacts_route";
-export { spaceHubPath } from "./hub/hub_api";
+export { spaceAgentsPath } from "./routes/space_route";
 export { ArtifactsPage } from "./artifacts/ArtifactsPage";
 export { useSearchableArtifacts, type FoundArtifact } from "./artifacts/artifact_search";
 export { useArtifactThumbs } from "./artifacts/use_artifact_content";
@@ -158,12 +163,7 @@ export { SpaceInvitations } from "./components/SpaceInvitations";
 export { SpaceRailNav } from "./rail/SpaceRailNav";
 export { hubRunSenderPort } from "./hub/hub_run_host";
 export { spaceCoreEvent } from "./list/apply_realtime_event";
-export {
-  hubAPI,
-  type HubTaskReport,
-  type SpaceHub,
-  type SpaceHubMessage,
-} from "./hub/hub_api";
+export { hubAPI, type HubTaskReport, type SpaceHub, type SpaceHubMessage } from "./hub/hub_api";
 export {
   hubSpeechToken,
   hubTranscriptionToken,

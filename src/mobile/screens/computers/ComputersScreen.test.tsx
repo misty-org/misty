@@ -60,8 +60,8 @@ function renderComputers() {
     <FormFactorProvider value="touch">
       <TooltipProvider shortcutHints={false}>
         <StackNavigator
-          label="Computers"
-          initialRoutes={[{ key: "computers", title: "Computers", render: () => <ComputersScreen /> }]}
+          label="Devices"
+          initialRoutes={[{ key: "computers", title: "Devices", render: () => <ComputersScreen /> }]}
         />
       </TooltipProvider>
     </FormFactorProvider>,
@@ -95,8 +95,8 @@ describe("ComputersScreen", () => {
 
     expect(mocks.installRemoteControlRealtime).toHaveBeenCalledTimes(1);
     expect(mocks.load).toHaveBeenCalledTimes(1);
-    expect(screen.queryByText("No computers signed in")).toBeNull();
-    expect(screen.queryByText("Your computers")).toBeNull();
+    expect(screen.queryByText("No devices signed in")).toBeNull();
+    expect(screen.queryByText("Your devices")).toBeNull();
   });
 
   it("shows error state when loading fails and retries on Try again", () => {
@@ -125,7 +125,7 @@ describe("ComputersScreen", () => {
 
     renderComputers();
 
-    expect(screen.getByText("No computers signed in")).toBeTruthy();
+    expect(screen.getByText("No devices signed in")).toBeTruthy();
   });
 
   it("renders signed-in computers and refreshes via the header button", () => {
@@ -151,13 +151,13 @@ describe("ComputersScreen", () => {
 
     renderComputers();
 
-    expect(screen.getByText("Your computers")).toBeTruthy();
+    expect(screen.getByText("Your devices")).toBeTruthy();
     expect(screen.getByText("Studio Mac")).toBeTruthy();
     expect(screen.getByText("Main, Online")).toBeTruthy();
     expect(screen.getByText("Desk PC")).toBeTruthy();
     expect(screen.getByText("Asleep")).toBeTruthy();
 
-    fireEvent.click(screen.getByRole("button", { name: "Refresh computers" }));
+    fireEvent.click(screen.getByRole("button", { name: "Refresh devices" }));
     expect(mocks.load).toHaveBeenCalledTimes(2);
   });
 
@@ -187,7 +187,7 @@ describe("ComputersScreen", () => {
       expect(mocks.sendHostRequest).toHaveBeenCalledTimes(2);
     });
 
-    fireEvent.click(screen.getByRole("button", { name: "Make main computer" }));
+    fireEvent.click(screen.getByRole("button", { name: "Make main device" }));
     await waitFor(() => {
       expect(mocks.makeMain).toHaveBeenCalledWith("mac-2");
     });

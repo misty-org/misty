@@ -56,7 +56,7 @@ static LOCK: Mutex<()> = Mutex::new(());
 
 fn read(account: &str) -> Result<Vec<Connection>, String> {
     let raw = crate::account::credential_store::load(SERVICE, &entry(account))
-        .map_err(|_| "Misty couldn't read this computer's app connections.".to_owned())?;
+        .map_err(|_| "Misty couldn't read this device's app connections.".to_owned())?;
     Ok(raw
         .and_then(|text| serde_json::from_str(&text).ok())
         .unwrap_or_default())

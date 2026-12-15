@@ -59,7 +59,7 @@ export function doingLabel(doing: string, state: MemberAgentStatus["state"]): st
       shell: "Running a command",
       files: "Working with files",
       space: "Working in the Space",
-      computer: "Using the computer",
+      computer: "Using the device",
       app: "Using a connected app",
       agents: "Working with another agent",
       thinking: "Thinking",

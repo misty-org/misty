@@ -28,7 +28,7 @@ export function HostedRunNotice({ channelId }: { channelId: string }) {
       className="flex items-center justify-between gap-2 border-b border-border/60 bg-muted/30 px-3 py-1.5"
     >
       <Text size="meta" tone="muted" className="min-w-0 flex-1">
-        Hosting {current.requesterName}&apos;s run on this computer
+        Hosting {current.requesterName}&apos;s run on this device
         {hosted.length > 1 ? ` (+${hosted.length - 1} more)` : ""}
       </Text>
       <div className="flex items-center gap-1.5 shrink-0">

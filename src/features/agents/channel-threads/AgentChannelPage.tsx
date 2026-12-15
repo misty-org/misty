@@ -4,6 +4,7 @@ import { Wrench } from "lucide-react";
 import { ChannelHeader, EmptyState, ErrorState, PaneLoading, Surface } from "@misty/ui";
 import { spaceChatParts } from "@/features/agents/spaces-gateway/space_chat_parts";
 import {
+  useSpaceInfo,
   useSpaceMembers,
   type SpaceChannelInfo,
 } from "@/features/agents/spaces-gateway/spaces_gateway";
@@ -47,6 +48,7 @@ function ThreadBar({
   view: ChannelView | null;
   tools: boolean;
 }) {
+  const personal = useSpaceInfo(spaceId)?.is_personal;
   const sideShown = useSidePanel(sidePanelShown);
   const activity = useSidePanel((state) => state.activity);
   const shortcuts = useToolShortcuts();
@@ -80,10 +82,12 @@ function ThreadBar({
           open: view === "pinned",
           toggle: () => toggleChannelView(channel.id, "pinned"),
         }),
-        members: chatMembersItem({
-          open: view === "members",
-          toggle: () => toggleChannelView(channel.id, "members"),
-        }),
+        members: personal
+          ? undefined
+          : chatMembersItem({
+              open: view === "members",
+              toggle: () => toggleChannelView(channel.id, "members"),
+            }),
         extra: tools
           ? [
               {
@@ -157,7 +161,9 @@ export default function AgentChannelPage({
     [activeThreadId, channelPlace],
   );
   const [creating, setCreating] = useState<{ title: string } | null>(null);
-  const view = useOpenChannelView(channel.id);
+  const openView = useOpenChannelView(channel.id);
+  const personal = useSpaceInfo(spaceId)?.is_personal;
+  const view = personal && openView === "members" ? null : openView;
   const members = useSpaceMembers(spaceId);
   const myName = useUserStore((state) => state.me?.username || "");
   const people = useMemo<ChannelPeople>(

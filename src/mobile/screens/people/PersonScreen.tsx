@@ -63,7 +63,7 @@ export function PersonScreen({ spaceId, userId }: { spaceId: string; userId: str
   }, [members, spaceId, attempt]);
   const presence = useAccountPresence((state) => state.byUser[userId]);
   const custom = useAccountPresence((state) => state.customByUser[userId]);
-  const picture = useMemberPicture(userId, member?.avatar_version ?? 0);
+  const picture = useMemberPicture(userId, member?.avatar_version ?? 0, member?.portrait_slot);
   const blocked = useBlockedIds().has(userId);
   const me = user?.id === userId;
   const bar = (

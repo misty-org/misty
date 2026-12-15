@@ -65,7 +65,7 @@ async fn media_loads_only_from_the_chat_s_own_folder() {
     let chat = Chat::new();
     assert_eq!(
         chat.load("media/clip.mp4").await.err().unwrap(),
-        "This chat has no folder on this computer yet."
+        "This chat has no folder on this device yet."
     );
     chat.link();
     assert!(chat.load("media/clip.mp4").await.is_ok());

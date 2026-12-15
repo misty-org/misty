@@ -1,4 +1,8 @@
-import { onRealtimeConnection, onRealtimeMessage } from "@/api/realtime/realtime_extras";
+import {
+  onRealtimeConnection,
+  onRealtimeMessage,
+  realtimeConnectionId,
+} from "@/api/realtime/realtime_extras";
 import type { SpaceEventLike } from "./thread_events";
 import { readLiveBody } from "@/features/agents/turns/turn_body";
 import { watchTurnItems } from "@/features/agents/turns/turn_items_store";
@@ -81,7 +85,11 @@ export function handleThreadEvent(event: SpaceEventLike) {
     case "channel.devices_changed": {
       const ch = text(payload.conversation_id) || conversationId;
       const spaceId = event.space_id || channelOfConversation(ch)?.spaceId || "";
-      if (spaceId && ch) void useChannelDevicesStore.getState().load(spaceId, ch).catch(() => undefined);
+      if (spaceId && ch)
+        void useChannelDevicesStore
+          .getState()
+          .load(spaceId, ch)
+          .catch(() => undefined);
       return;
     }
     case "agent_thread.queue_next":
@@ -164,10 +172,11 @@ export function installThreadRuntime() {
   onRealtimeMessage("agent_answer_refused", (message) =>
     receiveRefusal(text(message.thread_id), text(message.request_id), text(message.code)),
   );
+  if (realtimeConnectionId()) void publishDeviceReadiness(true);
   onRealtimeConnection((connectionId) => {
     connectionChanged(connectionId);
     syncLoadedThreadsOnReconnect();
-    void publishDeviceReadiness(true);
+    if (connectionId) void publishDeviceReadiness(true);
   });
   if (typeof window !== "undefined") {
     window.addEventListener("misty:engine-channels-changed", () => {

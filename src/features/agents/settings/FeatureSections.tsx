@@ -62,7 +62,7 @@ export function AgentFoldersSection() {
               void (async () => {
                 if (
                   !(await confirmAction(
-                    `Stop sharing “${s.displayName}” with agents? Its files stay on this computer.`,
+                    `Stop sharing “${s.displayName}” with agents? Its files stay on this device.`,
                     "Stop sharing",
                   ))
                 )

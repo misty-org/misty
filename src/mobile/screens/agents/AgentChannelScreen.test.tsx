@@ -319,11 +319,11 @@ describe("AgentChannelScreen", () => {
     });
     renderScreen();
     expect(
-      screen.getByText("Send to a computer with Claude Code to use this channel"),
+      screen.getByText("Send to a device with Claude Code to use this channel"),
     ).toBeTruthy();
-    const chooseButtons = screen.getAllByRole("button", { name: "Choose remote computer" });
+    const chooseButtons = screen.getAllByRole("button", { name: "Choose remote device" });
     expect(chooseButtons.length).toBeGreaterThan(0);
-    const refreshButton = screen.getByRole("button", { name: "Refresh computers" });
+    const refreshButton = screen.getByRole("button", { name: "Refresh devices" });
     const actionsRow = refreshButton.parentElement;
     expect(actionsRow?.className).toContain("flex-wrap");
     expect(actionsRow?.className).toContain("justify-center");
@@ -341,7 +341,7 @@ describe("AgentChannelScreen", () => {
   it("opens remote host picker sheet and lets the user switch hosts", async () => {
     renderScreen();
     await screen.findByText("Hello Scout");
-    fireEvent.click(screen.getByRole("button", { name: "Choose remote computer" }));
+    fireEvent.click(screen.getByRole("button", { name: "Choose remote device" }));
     expect(await screen.findByText("Remote execution host")).toBeTruthy();
     fireEvent.click(screen.getByText("Mac Studio (Asleep)"));
     expect(screen.getByText("Mac Studio is asleep")).toBeTruthy();

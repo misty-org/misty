@@ -65,7 +65,7 @@ async function read<T>(command: string, args?: Record<string, unknown>): Promise
   } catch (cause) {
     throw (
       refusal(cause) ??
-      new LocalToolRejected("apps_unreachable", "Misty couldn't reach this computer's apps.")
+      new LocalToolRejected("apps_unreachable", "Misty couldn't reach this device's apps.")
     );
   }
 }

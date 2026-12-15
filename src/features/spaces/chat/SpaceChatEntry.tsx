@@ -4,7 +4,11 @@ import { FramedPage, ToolSuspense } from "@misty/ui";
 import { agentChannelPagePort } from "@/features/spaces/overview/section_ports";
 import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
 import { useChatBar } from "./components/ChatBarButtons";
-import { AgentChannelClosed, ConversationUnavailable } from "./components/ConversationStates";
+import {
+  AgentChannelClosed,
+  ConversationLoadState,
+  ConversationUnavailable,
+} from "./components/ConversationStates";
 import { spaceChatPath } from "./chat_route";
 import { useSpaceConversationList } from "./space_conversations_resource";
 import { chatMuteId } from "@/shared/lib/message_notices";
@@ -12,10 +16,13 @@ import { loadSpaceMembers } from "./load_space_members";
 import { SpaceChat } from "./SpaceChat";
 import { useDirectChat } from "./components/DirectChat";
 
-export function SpaceChatEntry(props: React.ComponentProps<typeof SpaceChat>) {
+export function SpaceChatEntry({
+  assistantChannel,
+  ...props
+}: React.ComponentProps<typeof SpaceChat> & { assistantChannel?: string }) {
   const { spaceId } = props;
   const [params] = useSearchParams();
-  const conversationId = params.get("conversation") ?? "";
+  const conversationId = assistantChannel ?? params.get("conversation") ?? "";
   const threadId = params.get("thread") ?? undefined;
   const navigate = useNavigate();
   const listed = useSpaceConversationList(conversationId ? spaceId : "");
@@ -39,6 +46,21 @@ export function SpaceChatEntry(props: React.ComponentProps<typeof SpaceChat>) {
     muteId: chatMuteId(spaceId, conversationId),
   });
   const AgentChannelPage = agentChannelPagePort.maybe();
+  const backToChat = () => navigate(spaceChatPath(spaceId), { replace: true });
+  if (conversationId && !listed.data)
+    return (
+      <ConversationLoadState
+        error={listed.error ? "Check your connection and try again." : ""}
+        onRetry={() => void listed.reload()}
+      />
+    );
+  if (
+    conversationId &&
+    (!openConversation ||
+      openConversation.archived_at ||
+      (!agentChannel && openConversation.readable === false))
+  )
+    return <ConversationUnavailable onBack={backToChat} />;
   if (
     AgentChannelPage &&
     agentChannel?.readable &&
@@ -53,11 +75,9 @@ export function SpaceChatEntry(props: React.ComponentProps<typeof SpaceChat>) {
     return (
       <FramedPage>
         {agentChannel.readable ? (
-          <ConversationUnavailable
-            onBack={() => navigate(spaceChatPath(spaceId), { replace: true })}
-          />
+          <ConversationUnavailable onBack={backToChat} />
         ) : (
-          <AgentChannelClosed projectName={agentChannel.project_name} />
+          <AgentChannelClosed projectName={agentChannel.project_name} onBack={backToChat} />
         )}
       </FramedPage>
     );

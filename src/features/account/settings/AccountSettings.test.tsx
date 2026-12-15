@@ -233,7 +233,7 @@ describe("the account's settings", () => {
 
 const session = (id: string, patch: Record<string, unknown> = {}) => ({
   id,
-  name: `Computer ${id}`,
+  name: `Device ${id}`,
   client: "desktop",
   platform: "macos",
   app_version: "",
@@ -255,7 +255,7 @@ describe("the account's sessions", () => {
     const rows = [...container.querySelectorAll("[data-setting-label]")].map((row) =>
       row.getAttribute("data-setting-label"),
     );
-    expect(rows.slice(0, 2)).toEqual(["Studio Mac", "Computer s2"]);
+    expect(rows.slice(0, 2)).toEqual(["Studio Mac", "Device s2"]);
     expect(screen.getByText("This device")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Studio Mac actions" })).toBeNull();
     expect(screen.getAllByRole("button", { name: /actions$/ })).toHaveLength(1);
@@ -268,19 +268,19 @@ describe("the account's sessions", () => {
     mocks.api.signOutSession.mockResolvedValue(undefined);
     render(signedIn(<SessionsSection />));
     await flush();
-    fireEvent.pointerDown(screen.getByRole("button", { name: "Computer s2 actions" }), {
+    fireEvent.pointerDown(screen.getByRole("button", { name: "Device s2 actions" }), {
       button: 0,
       ctrlKey: false,
       pointerType: "mouse",
     });
     fireEvent.click(await screen.findByRole("menuitem", { name: "Sign out" }));
     const dialog = screen.getByRole("dialog");
-    expect(within(dialog).getByText("Sign out of Computer s2?")).toBeTruthy();
+    expect(within(dialog).getByText("Sign out of Device s2?")).toBeTruthy();
     expect(mocks.api.signOutSession).not.toHaveBeenCalled();
     fireEvent.click(within(dialog).getByRole("button", { name: "Sign out" }));
     await flush();
     expect(mocks.api.signOutSession).toHaveBeenCalledWith("s2");
-    expect(mocks.notify).toHaveBeenCalledWith({ message: "Computer s2 was signed out." });
+    expect(mocks.notify).toHaveBeenCalledWith({ message: "Device s2 was signed out." });
   });
 
   it("signs out every other session at once", async () => {

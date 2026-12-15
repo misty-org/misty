@@ -1,20 +1,10 @@
 import { useEffect, useMemo, useState, type ComponentProps, type ReactNode } from "react";
-import {
-  ArrowDownAZ,
-  ArrowDownWideNarrow,
-  CalendarClock,
-  Download,
-  ExternalLink,
-  Info,
-  Layers,
-  Pencil,
-  Trash2,
-} from "lucide-react";
+import { useSearchParams } from "react-router-dom";
+import { Download, ExternalLink, FileSearch, Info, Pencil, Trash2, Upload } from "lucide-react";
 import {
   Button,
   createUiMemory,
   IconButton,
-  CollectionFilterMenu,
   CollectionItems,
   CollectionPage,
   CollectionSearch,
@@ -35,6 +25,7 @@ import {
   MenuSeparator,
   notify,
   RenameItemDialog,
+  SidePanel,
   Text,
   ToolbarDivider,
   useCollectionView,
@@ -50,7 +41,6 @@ import { useArtifactNames } from "./use_artifact_names";
 import { artifactsAPI } from "@/features/spaces/api/artifacts";
 import { announceArtifact, announceArtifactDeleted } from "./artifact_events";
 import {
-  ARTIFACT_VISUAL_LABELS,
   artifactDisplayTitle,
   artifactTypeLabel,
   artifactVersionsText,
@@ -65,58 +55,55 @@ import type { Artifact } from "./artifact_types";
 import { useArtifactManage } from "./artifact_access";
 import { useArtifactThumbs } from "./use_artifact_content";
 import { roomKinds, roomOf, roomPath, type RoomKind } from "@/features/spaces/rooms/room_kinds";
+import { useSpaceCan } from "@/features/spaces/roles/use_space_roles";
+import { useArtifactProjects } from "./use_artifact_projects";
+import { useLibraryUpload } from "./use_library_upload";
 import { useSpaceArtifacts } from "./use_space_artifacts";
 import { failureText, useNewLibraryDocument } from "./use_new_library_document";
 import { libraryCreateItems } from "./library_create";
-
-const sortOptions = [
-  {
-    value: "updated",
-    label: "Last updated",
-    icon: CalendarClock,
-    directions: ["Newest first", "Oldest first"],
-  },
-  { value: "name", label: "Name", icon: ArrowDownAZ, directions: ["A to Z", "Z to A"] },
-  { value: "type", label: "Type", icon: Layers, directions: ["A to Z", "Z to A"] },
-  {
-    value: "size",
-    label: "Size",
-    icon: ArrowDownWideNarrow,
-    directions: ["Largest first", "Smallest first"],
-  },
-] as const;
-
-const ALL = "all";
+import { ArtifactFilters, ALL, sortOptions } from "./ArtifactFilters";
 
 const detailsMemory = createUiMemory<boolean>({
   scope: "library-details",
   normalize: (stored) => (typeof stored === "boolean" ? stored : undefined),
 });
 
-export function ArtifactsPage({
-  spaceId,
-  projectId,
-  start,
-  docsOnly,
-  room,
-  lead,
-}: {
+type Section = "recent" | "artifacts";
+
+type LibraryProps = {
   room?: RoomKind;
   spaceId: string;
   projectId?: string;
   start?: ComponentProps<typeof FramedPage>["start"];
   docsOnly?: boolean;
   lead?: ReactNode;
-}) {
+};
+
+export function ArtifactsPage(props: LibraryProps) {
+  const [params] = useSearchParams();
+  const initialId = params.get("artifact");
+  return (
+    <Library
+      key={`${props.spaceId}:${props.projectId ?? ""}:${initialId ?? ""}`}
+      {...props}
+      initialId={initialId}
+    />
+  );
+}
+
+function Library(props: LibraryProps & { initialId: string | null }) {
+  const { spaceId, projectId, start, docsOnly, room, lead, initialId } = props;
   const everyArtifact = useSpaceArtifacts(spaceId);
   const { loaded, error, retry } = everyArtifact;
+  const links = useArtifactProjects(spaceId, everyArtifact.artifacts);
+  const { projects } = links;
   const artifacts = useMemo(() => {
     const inProject = projectId
-      ? everyArtifact.artifacts.filter((item) => item.project_id === projectId)
+      ? everyArtifact.artifacts.filter((item) => projects.get(item.id)?.includes(projectId))
       : everyArtifact.artifacts;
     if (room) return inProject.filter((artifact) => roomKinds[room].opens(artifact.name));
     return docsOnly ? inProject.filter(opensInDocs) : inProject;
-  }, [everyArtifact.artifacts, projectId, docsOnly, room]);
+  }, [everyArtifact.artifacts, projects, projectId, docsOnly, room]);
   const touch = useTouch();
   const [query, setQuery] = useState("");
   const [kindFilter, setKindFilter] = useState(ALL);
@@ -126,14 +113,26 @@ export function ArtifactsPage({
   const [direction, setDirection] = useState<CollectionSortDirection>("asc");
   const [view, setView] = useCollectionView("space-artifacts", "list");
   const [renaming, setRenaming] = useState<Artifact | null>(null);
-  const [picked, setPicked] = useState<string | null>(null);
-  const detailsShown = detailsMemory.useEntry("shown") ?? true;
-  const setDetailsShown = (shown: boolean) => detailsMemory.set("shown", shown);
-  const pickedArtifact = picked ? artifacts.find((artifact) => artifact.id === picked) : undefined;
+  const [selection, setSelection] = useState({ id: initialId, section: "artifacts" as Section });
+  const picked = selection.id;
+  const setPicked = (id: string | null, section: Section = "artifacts") =>
+    setSelection({ id, section });
+  const [linkedDetails, setLinkedDetails] = useState(Boolean(initialId));
+  const remembered = detailsMemory.useEntry("shown") ?? true;
+  const detailsShown = linkedDetails || remembered;
+  const setDetailsShown = (shown: boolean) => {
+    setLinkedDetails(false);
+    detailsMemory.set("shown", shown);
+  };
+  const closeDetails = () => setDetailsShown(false);
   const { confirm, dialog } = useConfirmDelete();
   const manages = useArtifactManage(spaceId);
 
   const names = useArtifactNames(spaceId);
+  const projectNames = (id: string) =>
+    projects.get(id)?.map(names.project).filter(Boolean).join(", ") ?? "";
+  const canWrite = useSpaceCan(spaceId, "artifacts.write");
+  const upload = useLibraryUpload(spaceId, setPicked);
 
   useEffect(() => {
     warmLibraryAll();
@@ -148,7 +147,7 @@ export function ArtifactsPage({
           (artifact) =>
             (kindFilter === ALL || artifactVisualKind(artifact) === kindFilter) &&
             (agent === ALL || artifact.agent_id === agent) &&
-            (project === ALL || artifact.project_id === project) &&
+            (project === ALL || projects.get(artifact.id)?.includes(project)) &&
             (!needle ||
               artifact.name.toLocaleLowerCase().includes(needle) ||
               artifactTypeLabel(artifact).toLocaleLowerCase().includes(needle)),
@@ -156,23 +155,31 @@ export function ArtifactsPage({
         order,
         direction,
       ),
-    [artifacts, kindFilter, agent, project, needle, order, direction],
+    [artifacts, kindFilter, agent, project, projects, needle, order, direction],
   );
+  const pickedArtifact = shown.find((artifact) => artifact.id === picked);
+  useEffect(() => {
+    if (loaded && picked && !pickedArtifact && !links.loading)
+      setSelection({ id: null, section: "artifacts" });
+  }, [loaded, picked, pickedArtifact, links.loading]);
   const [recentPerRow, setRecentPerRow] = useState(5);
   const { making, newDocument } = useNewLibraryDocument({
     spaceId,
-    projectId,
     room,
     artifacts: everyArtifact.artifacts,
   });
 
-  const openEntry = (artifact: Artifact) => {
+  const openEntry = (artifact: Artifact, section: Section) => {
     const kind = roomOf(artifact);
     if (kind) {
       requestOpenRoute(roomPath(spaceId, kind, artifact.id), true);
       return;
     }
-    download(artifact);
+    if (touch) download(artifact);
+    else {
+      setPicked(artifact.id, section);
+      setDetailsShown(true);
+    }
   };
 
   const kindOptions = useMemo(
@@ -184,7 +191,7 @@ export function ArtifactsPage({
   );
   const agentOptions = [...new Set(artifacts.map((artifact) => artifact.agent_id).filter(Boolean))];
   const projectOptions = [
-    ...new Set(artifacts.map((artifact) => artifact.project_id).filter(Boolean)),
+    ...new Set(artifacts.flatMap((artifact) => projects.get(artifact.id) ?? [])),
   ];
 
   const download = (artifact: Artifact) =>
@@ -208,69 +215,91 @@ export function ArtifactsPage({
   const madeBy = (artifact: Artifact) =>
     artifact.agent_id ? names.agent(artifact.agent_id) : names.member(artifact.created_by);
 
-  const toItem = (artifact: Artifact): CollectionItem => {
-    const thumb = thumbs[artifact.id];
-    const visualKind = artifactVisualKind(artifact);
-    const title = artifactDisplayTitle(artifact.name);
-    return {
-      id: artifact.id,
-      title,
-      icon: <LibraryTypeIcon kind={visualKind} />,
-      preview: thumb ? (
-        <img src={thumb} alt="" draggable={false} />
-      ) : (
-        <LibraryVisualPreview kind={visualKind} />
-      ),
-      category: artifactTypeLabel(artifact),
-      updated: formatArtifactRelativeDate(artifact.updated_at),
-      updatedAt: artifact.updated_at,
-      creator: madeBy(artifact) || "Someone in this Space",
-      metadata: {
-        Size: formatArtifactBytes(artifact.size),
-        Versions: artifactVersionsText(artifact.version_count),
-        Project: artifact.project_id ? names.project(artifact.project_id) || "—" : "—",
-      },
-      sortValues: { Size: artifact.size, Versions: artifact.version_count },
-      menuLabel: `Actions for ${title}`,
-      menu: () => (
-        <>
-          <MenuItem
-            icon={ExternalLink}
-            label="Open in new tab"
-            onSelect={() => openEntry(artifact)}
-          />
-          <MenuItem icon={Download} label="Download" onSelect={() => download(artifact)} />
-          <MenuItem icon={Pencil} label="Rename" onSelect={() => setRenaming(artifact)} />
-          {manages(artifact) ? (
-            <>
-              <MenuSeparator />
+  const toItem =
+    (section: Section) =>
+    (artifact: Artifact): CollectionItem => {
+      const thumb = thumbs[artifact.id];
+      const visualKind = artifactVisualKind(artifact);
+      const title = artifactDisplayTitle(artifact.name);
+      return {
+        id: artifact.id,
+        title,
+        icon: <LibraryTypeIcon kind={visualKind} />,
+        preview: thumb ? (
+          <img src={thumb} alt="" draggable={false} />
+        ) : visualKind === "file" || visualKind === "video" ? (
+          <span className="flex flex-col items-center gap-2">
+            <LibraryTypeIcon kind={visualKind} />
+            <Text size="meta" tone="muted">
+              {artifactTypeLabel(artifact)} · {formatArtifactBytes(artifact.size)}
+            </Text>
+          </span>
+        ) : (
+          <LibraryVisualPreview kind={visualKind} />
+        ),
+        category: artifactTypeLabel(artifact),
+        updated: formatArtifactRelativeDate(artifact.updated_at),
+        updatedAt: artifact.updated_at,
+        creator: madeBy(artifact) || "Someone in this Space",
+        metadata: {
+          Size: formatArtifactBytes(artifact.size),
+          Versions: artifactVersionsText(artifact.version_count),
+          Project: projectNames(artifact.id) || "—",
+        },
+        sortValues: { Size: artifact.size, Versions: artifact.version_count },
+        menuLabel: `Actions for ${title}`,
+        menu: () => (
+          <>
+            <MenuItem
+              icon={roomOf(artifact) ? ExternalLink : FileSearch}
+              label={roomOf(artifact) ? "Open in new tab" : "Preview"}
+              onSelect={() => openEntry(artifact, section)}
+            />
+            <MenuItem icon={Download} label="Download" onSelect={() => download(artifact)} />
+            {!touch && canWrite ? (
               <MenuItem
-                icon={Trash2}
-                label="Delete"
-                danger
-                onSelect={() => void remove(artifact)}
+                icon={Upload}
+                label="Upload new version"
+                disabled={upload.busy}
+                onSelect={() => void upload.pick(artifact)}
               />
-            </>
-          ) : null}
-        </>
-      ),
-      selectable: true,
-      onOpen: () => openEntry(artifact),
-      onPrepare: () => prefetchLibraryArtifact(artifact),
+            ) : null}
+            <MenuItem icon={Pencil} label="Rename" onSelect={() => setRenaming(artifact)} />
+            {manages(artifact) ? (
+              <>
+                <MenuSeparator />
+                <MenuItem
+                  icon={Trash2}
+                  label="Delete"
+                  danger
+                  onSelect={() => void remove(artifact)}
+                />
+              </>
+            ) : null}
+          </>
+        ),
+        selectable: true,
+        onOpen: () => openEntry(artifact, section),
+        onPrepare: () => prefetchLibraryArtifact(artifact),
+      };
     };
-  };
-  const items = shown.map(toItem);
-  const recentItems = sortArtifacts(artifacts, "updated", "asc").slice(0, recentPerRow).map(toItem);
-  const pickOrOpen = (event: { detail: number }, id: string, open: () => void) => {
-    if (event.detail === 1 && !touch) setPicked(id);
-    else open();
-  };
+  const items = shown.map(toItem("artifacts"));
+  const recentItems = sortArtifacts(artifacts, "updated", "asc")
+    .slice(0, recentPerRow)
+    .map(toItem("recent"));
+  const pickOrOpen =
+    (section: Section) => (event: { detail: number }, id: string, open: () => void) => {
+      if (event.detail === 1 && !touch) setPicked(id, section);
+      else open();
+    };
 
   const createItems = libraryCreateItems(making, newDocument);
 
   const filtered = kindFilter !== ALL || agent !== ALL || project !== ALL;
-  const showCreate = !room && !docsOnly && !filtered && !needle;
+  const showCreate = canWrite && !projectId && !room && !docsOnly && !filtered && !needle;
   const showRecent = !filtered && !needle && recentItems.length > 0;
+  const inRecent =
+    showRecent && selection.section === "recent" && recentItems.some((item) => item.id === picked);
   const body = !loaded ? (
     error ? (
       <ErrorState
@@ -281,10 +310,19 @@ export function ArtifactsPage({
     ) : (
       <PaneLoading label="Loading the library" />
     )
+  ) : projectId && links.error ? (
+    <ErrorState
+      title="Project files couldn’t load"
+      action={{ label: "Try again", onClick: () => void links.retry({ force: true }) }}
+    />
+  ) : projectId && links.loading ? (
+    <PaneLoading label="Loading project files" />
   ) : !artifacts.length ? (
     <>
       {showCreate ? <LibraryCreateShelf items={createItems} /> : null}
-      <EmptyState title="Nothing in your library yet" />
+      <EmptyState
+        title={projectId ? "No files linked to this project" : "Nothing in your library yet"}
+      />
     </>
   ) : !items.length ? (
     <EmptyState title="No items match" line="Try another search or filter." />
@@ -300,8 +338,8 @@ export function ArtifactsPage({
             categoryLabel="Type"
             creatorLabel="Made by"
             showLastActivity
-            selectedIds={picked ? [picked] : []}
-            onSelect={pickOrOpen}
+            selectedIds={picked && inRecent ? [picked] : []}
+            onSelect={pickOrOpen("recent")}
             onShownOrder={(_ids, perRow) => setRecentPerRow(Math.max(1, perRow))}
           />
         </LibrarySection>
@@ -317,8 +355,8 @@ export function ArtifactsPage({
           creatorLabel="Made by"
           fields={["Size", "Versions", "Project"]}
           showLastActivity
-          selectedIds={picked ? [picked] : []}
-          onSelect={pickOrOpen}
+          selectedIds={picked && !inRecent ? [picked] : []}
+          onSelect={pickOrOpen("artifacts")}
         />
       </LibrarySection>
     </>
@@ -339,11 +377,36 @@ export function ArtifactsPage({
     <FramedPage
       autoSaveId="space-artifacts"
       start={start}
-      header={
+      end={
+        detailsShown && !touch
+          ? {
+              id: "details",
+              label: "Resize library details",
+              width: 360,
+              minWidth: 280,
+              narrow: pickedArtifact ? "cover" : "hide",
+              content: pickedArtifact ? (
+                <ArtifactDetails
+                  key={pickedArtifact.id}
+                  artifact={pickedArtifact}
+                  names={names}
+                  projectNames={projectNames(pickedArtifact.id)}
+                  manages={manages(pickedArtifact)}
+                  onClose={closeDetails}
+                />
+              ) : (
+                <SidePanel label="Library details" name="Details" onClose={closeDetails}>
+                  <EmptyState icon={FileSearch} line="Select an artifact" />
+                </SidePanel>
+              ),
+            }
+          : null
+      }
+      toolbar={
         <>
           <FramedBar
             start={
-              <div className="flex min-w-0 items-center gap-1.5">
+              <div className="flex min-w-0 items-center gap-2">
                 <MobileBackSlot />
                 {lead ?? (
                   <Text size="page" weight="semibold">
@@ -354,55 +417,27 @@ export function ArtifactsPage({
             }
           >
             {touch ? null : search}
-            <CollectionFilterMenu
-              label="Filter artifacts"
-              active={filtered}
-              onReset={() => {
-                setKindFilter(ALL);
-                setAgent(ALL);
-                setProject(ALL);
-              }}
-              groups={[
-                {
-                  label: "Type",
-                  value: kindFilter,
-                  defaultValue: ALL,
-                  onChange: setKindFilter,
-                  options: [
-                    { value: ALL, label: "All types" },
-                    ...kindOptions.map((k) => ({
-                      value: k,
-                      label: ARTIFACT_VISUAL_LABELS[k],
-                    })),
-                  ],
-                },
-                {
-                  label: "Agent",
-                  value: agent,
-                  defaultValue: ALL,
-                  onChange: setAgent,
-                  options: [
-                    { value: ALL, label: "Every agent" },
-                    ...agentOptions.map((id) => ({
-                      value: id,
-                      label: names.agent(id) || "An agent",
-                    })),
-                  ],
-                },
-                {
-                  label: "Project",
-                  value: project,
-                  defaultValue: ALL,
-                  onChange: setProject,
-                  options: [
-                    { value: ALL, label: "Every project" },
-                    ...projectOptions.map((id) => ({
-                      value: id,
-                      label: names.project(id) || "A project",
-                    })),
-                  ],
-                },
-              ]}
+            {!touch && canWrite && !projectId && !room && !docsOnly ? (
+              <IconButton
+                label={upload.busy ? "Uploading files" : "Upload files"}
+                disabled={upload.busy || !loaded}
+                onClick={() => void upload.pick()}
+              >
+                <Upload />
+              </IconButton>
+            ) : null}
+            <ArtifactFilters
+              filtered={filtered}
+              kindFilter={kindFilter}
+              setKindFilter={setKindFilter}
+              agent={agent}
+              setAgent={setAgent}
+              project={project}
+              setProject={setProject}
+              kindOptions={kindOptions}
+              agentOptions={agentOptions}
+              projectOptions={projectId ? [] : projectOptions}
+              names={names}
             />
             <CollectionSortMenu
               value={order}
@@ -437,19 +472,21 @@ export function ArtifactsPage({
         </>
       }
     >
-      <div className="relative flex min-h-0 flex-1 flex-col">
-        <CollectionPage>{body}</CollectionPage>
-        {detailsShown && pickedArtifact ? (
-          <ArtifactDetails
-            key={pickedArtifact.id}
-            artifact={pickedArtifact}
-            names={names}
-            manages={manages(pickedArtifact)}
-            floating
-            onClose={() => setDetailsShown(false)}
-          />
-        ) : null}
-      </div>
+      <CollectionPage
+        onClick={(event) => {
+          if (
+            !(event.target as HTMLElement).closest(
+              "button, a, [role=button], [data-collection-row]",
+            )
+          )
+            setPicked(null);
+        }}
+        onKeyDown={(event) => {
+          if (event.key === "Escape" && !event.defaultPrevented) setPicked(null);
+        }}
+      >
+        {body}
+      </CollectionPage>
       {renaming ? (
         <RenameItemDialog
           key={renaming.id}

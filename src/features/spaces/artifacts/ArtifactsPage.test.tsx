@@ -162,6 +162,35 @@ describe("ArtifactsPage", () => {
     expect(await screen.findByText("No items match")).toBeTruthy();
   });
 
+  it("highlights only the clicked copy when a file appears twice", async () => {
+    api.list.mockResolvedValue([artifact("plan")]);
+    show();
+    const [recent, all] = await screen.findAllByText("plan.txt");
+    fireEvent.click(recent!, { detail: 1 });
+    expect(recent!.closest("[data-selected]")).toBeTruthy();
+    expect(all!.closest("[data-selected]")).toBeNull();
+    fireEvent.click(all!, { detail: 1 });
+    expect(recent!.closest("[data-selected]")).toBeNull();
+    expect(all!.closest("[data-selected]")).toBeTruthy();
+    expect(screen.getByLabelText("Details of plan.txt")).toBeTruthy();
+  });
+
+  it("keeps the details prompt in the right column when a selection clears", async () => {
+    api.list.mockResolvedValue([artifact("plan")]);
+    show();
+    const [item] = await screen.findAllByText("plan.txt");
+    const prompt = screen.getByText("Select an artifact");
+    expect(prompt.closest('[data-slot="framed-page-column"]')?.getAttribute("data-side")).toBe(
+      "end",
+    );
+    expect(api.versions).not.toHaveBeenCalled();
+    fireEvent.click(item!, { detail: 1 });
+    expect(screen.queryByText("Select an artifact")).toBeNull();
+    fireEvent.change(screen.getByLabelText("Search the library"), { target: { value: "budget" } });
+    expect(screen.getByText("Select an artifact")).toBeTruthy();
+    expect(screen.queryByLabelText("Details of plan.txt")).toBeNull();
+  });
+
   it("shows a picked artifact's details, with its versions", async () => {
     api.list.mockResolvedValue([artifact("plan")]);
     show();

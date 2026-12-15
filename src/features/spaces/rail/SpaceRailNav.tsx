@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type DragEvent } from "react";
+import { useEffect, useMemo, useState, type ReactNode, type DragEvent } from "react";
 import { FolderMinus, FolderPlus, Pencil, Plus, Ungroup } from "lucide-react";
 import {
   ContextMenu,
@@ -73,10 +73,16 @@ function zoneOf(event: DragEvent<HTMLElement>, allowInside: boolean): SpaceRailD
 }
 
 export function SpaceRailNav(props: {
+  start?: ReactNode;
   side: "left" | "right";
   onOpen?: (view: WorkspaceView) => void;
 }) {
-  const spaces = useSpacesStore((state) => state.spaces);
+  const allSpaces = useSpacesStore((state) => state.spaces);
+  const hasHome = Boolean(props.start);
+  const spaces = useMemo(
+    () => (hasHome ? allSpaces.filter((space) => !space.is_personal) : allSpaces),
+    [allSpaces, hasHome],
+  );
   const invitations = useSpacesStore((state) => state.invitations.length);
   const openSpace = useShellActiveSpace();
   const focusedRoute = useShellFocusedRoute();
@@ -96,7 +102,7 @@ export function SpaceRailNav(props: {
 
   const selectSpace = (space: Space) => {
     if (space.id !== openSpace?.id) shellSwitchSpace(space.id);
-    if (isNewTab) shellOpenRoute(spaceChatPath(space.id));
+    else if (isNewTab) shellOpenRoute(spaceChatPath(space.id));
   };
 
   const { entries, visibleKeys, groupBySpace } = useMemo(() => {
@@ -161,7 +167,7 @@ export function SpaceRailNav(props: {
             <SpaceRailItem
               label={space.name}
               compact={Boolean(group)}
-              selected={!isNewTab && space.id === openSpace?.id}
+              selected={space.id === openSpace?.id}
               count={mark?.count}
               state={mark?.state}
               tooltipSide={tooltipSide}
@@ -253,6 +259,7 @@ export function SpaceRailNav(props: {
   return (
     <>
       <SpaceRail
+        start={props.start}
         label="Spaces"
         className="pt-[var(--pane-seam-top,0px)] pb-16"
         onDragOver={(event) => {
@@ -277,7 +284,7 @@ export function SpaceRailNav(props: {
           if (entry.kind === "space") return renderSpaceItem(entry.space);
           const { group, spaces: members, key: gKey } = entry;
           const groupMark = combineMarks(members.map((space) => counts.bySpace.get(space.id)));
-          const groupSelected = !isNewTab && members.some((space) => space.id === openSpace?.id);
+          const groupSelected = members.some((space) => space.id === openSpace?.id);
           const hint = dropHint?.targetKey === gKey ? dropHint.position : null;
 
           return (

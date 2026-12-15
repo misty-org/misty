@@ -133,3 +133,18 @@ it("waits for the next page before hiding the old one", async () => {
   await kept;
   expect(commands("browser_webview_hide")).toHaveLength(1);
 });
+
+it("cancels a queued hide when the page is already wanted again", async () => {
+  await showAdoptedBrowserPage("page-1", "key", bounds);
+  let flush = async () => {};
+  windows.enqueue.mockImplementationOnce((_id, task) => {
+    flush = task;
+    return Promise.resolve();
+  });
+  const hiding = hideAdoptedBrowserPage("page-1");
+  await showAdoptedBrowserPage("page-1", "key", bounds);
+  await flush();
+  await hiding;
+  expect(commands("browser_webview_hide")).toEqual([]);
+  expect(windows.visibleRuntimeIds.has("page-1")).toBe(true);
+});

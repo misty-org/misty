@@ -23,6 +23,7 @@ export {
   allLayoutViews,
   isEmptyTab,
   layoutTabs,
+  mapLayoutViews,
   paneViewLabel,
   tabLabel,
   workspaceTabsById,
@@ -87,8 +88,10 @@ export { AccessibilitySection } from "./settings/AccessibilitySection";
 export { AppearanceSection, WindowSection } from "./settings/AppearanceSection";
 export {
   clearContentBackdrop,
+  DEFAULT_CONTENT_BACKDROP_IDLE_PAUSE_SECONDS,
   hydrateContentBackdrop,
   setContentBackdropFile,
+  setContentBackdropIdlePauseSeconds,
   setContentBackdropOpacity,
   useContentBackdrop,
 } from "./settings/content_backdrop_store";

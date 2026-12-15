@@ -306,7 +306,7 @@ pub(crate) fn ensure(
         remote::remote_key(&url).ok_or("That isn't a repository address Misty can use.")?;
     let base = remote::checked_commit(base)?.to_owned();
     let checked = clones::checked_clone(db, git, account, &remote_key, protected)?
-        .ok_or("Set up the repository on this computer first.")?;
+        .ok_or("Set up the repository on this device first.")?;
     let (owner, folder) = owner_of(db, thread)?;
     if let Some(existing) = recorded(db, account, &owner)? {
         if existing.remote_key != remote_key || !same_place(&existing.clone, &checked.root) {

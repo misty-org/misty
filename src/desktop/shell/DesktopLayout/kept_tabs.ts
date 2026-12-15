@@ -3,7 +3,7 @@ import type { WorkspaceDockNode, WorkspaceView } from "@/features/app-windows";
 
 export function keepsLayoutWhileHidden(view: WorkspaceView): boolean {
   if (view.placeholder) return false;
-  return view.surfaceId === "space" || view.surfaceId === "agents";
+  return view.surfaceId === "space" || view.surfaceId === "agents" || view.surfaceId === "home";
 }
 
 export function treeKeepsLayoutWhileHidden(root: WorkspaceDockNode): boolean {

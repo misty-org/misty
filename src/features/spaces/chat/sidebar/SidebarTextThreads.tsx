@@ -14,7 +14,7 @@ export function SidebarTextThreads({
   threads: SpaceThread[];
   conversationId: string;
   openThread: string | null;
-  onOpenThread(rootId: string): void;
+  onOpenThread(rootId: string, event: React.MouseEvent): void;
 }) {
   const [all, setAll] = useState(false);
   const mine = useMemo(
@@ -37,7 +37,7 @@ export function SidebarTextThreads({
             hover="fill"
             current={picked}
             className="text-meta"
-            onClick={() => onOpenThread(thread.root.id)}
+            onClick={(event) => onOpenThread(thread.root.id, event)}
           >
             <NavRowLabel bright={picked || thread.unread_count > 0} className="min-w-0 text-meta">
               {spansToText(thread.root.content) || "Message"}

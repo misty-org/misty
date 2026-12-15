@@ -170,7 +170,7 @@ fn build_menu(app: &AppHandle<Wry>, state: &TrayMenuState) -> Result<BuiltMenu, 
     }
     if crate::computer_use::screen_in_use() {
         add(
-            &item(STOP_SCREEN, "Computer use is on — Stop", true, None)?,
+            &item(STOP_SCREEN, "Device use is on — Stop", true, None)?,
             Some(Glyph::Symbol("hand.raised")),
         )?;
     }

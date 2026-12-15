@@ -14,8 +14,9 @@ import {
   useTouch,
 } from "@misty/ui";
 import { pickPaths } from "@/shared/lib/file_pick";
-import { repositoryForgeAPI } from "@/features/agents/context-panel/repository_forge_api";
+import { repositoryForgeAPI } from "@/features/agents/project_repository";
 import { addGettingStarted } from "./getting_started";
+import { saveProjectRepository } from "./use_tasks";
 import { tasksAPI } from "./tasks_api";
 import type { SpaceProject } from "./task_types";
 import { shortRepoName, useProjectRepositoryStore } from "./project_repository_store";
@@ -37,26 +38,45 @@ function normalizeGithubRepo(raw: string): { url: string; suggestedName: string 
     .replace(/\.git$/i, "")
     .replace(/^\/+|\/+$/g, "");
   const parts = cleaned.split("/").filter(Boolean);
-  if (parts.length !== 2) return null;
+  if (
+    parts.length !== 2 ||
+    parts.some((part) => !/^[a-z0-9_.-]+$/i.test(part) || /^\.{1,2}$/.test(part))
+  )
+    return null;
   return {
     url: `https://github.com/${parts[0]}/${parts[1]}.git`,
     suggestedName: parts[1],
   };
 }
 
-export function NewProjectDialog({
-  spaceId,
-  guided,
-  me,
-  onClose,
-  onCreated,
-}: {
+interface SourceDialogProps {
   spaceId: string;
+  onClose(): void;
+}
+
+interface CreateProjectProps extends SourceDialogProps {
   guided: boolean;
   me?: string;
-  onClose(): void;
   onCreated(project: SpaceProject): void;
-}) {
+}
+
+interface LinkRepositoryProps extends SourceDialogProps {
+  project: SpaceProject;
+  onLinked(): void;
+}
+
+export function NewProjectDialog(props: CreateProjectProps) {
+  return <ProjectSourceDialog {...props} />;
+}
+
+export function LinkRepositoryDialog(props: LinkRepositoryProps) {
+  if (!props.project.can_manage) return null;
+  return <ProjectSourceDialog {...props} />;
+}
+
+function ProjectSourceDialog(props: CreateProjectProps | LinkRepositoryProps) {
+  const { spaceId, onClose } = props;
+  const linking = "project" in props;
   const touch = useTouch();
   const [step, setStep] = useState<SourceStep>("sources");
   const [query, setQuery] = useState("");
@@ -66,6 +86,7 @@ export function NewProjectDialog({
   const [description, setDescription] = useState("");
   const [repoUrl, setRepoUrl] = useState("");
   const [githubSlug, setGithubSlug] = useState("");
+  const [localUrl, setLocalUrl] = useState("");
   const [repoBranch, setRepoBranch] = useState("");
   const [localFolder, setLocalFolder] = useState("");
   const [picking, setPicking] = useState(false);
@@ -86,7 +107,7 @@ export function NewProjectDialog({
             {
               id: "local" as const,
               title: "Local folder",
-              description: "Browse a Git folder on disk and share its remote with your Space",
+              description: "Choose a local repository and share its remote with your Space",
               icon: FolderOpen,
             },
           ]
@@ -94,23 +115,23 @@ export function NewProjectDialog({
       {
         id: "url",
         title: "Git URL",
-        description: "Link or clone from a remote HTTPS / SSH URL",
+        description: "Paste an HTTPS or SSH remote URL",
         icon: Link2,
       },
       {
         id: "github",
         title: "GitHub repository",
-        description: "Link GitHub owner/repo so teammates can clone it",
+        description: "Enter a GitHub repository as owner/repo",
         icon: GitBranch,
       },
     ];
+    const available = linking ? all.filter((item) => item.id !== "blank") : all;
     const q = query.trim().toLowerCase();
-    if (!q) return all;
-    return all.filter(
-      (item) =>
-        item.title.toLowerCase().includes(q) || item.description.toLowerCase().includes(q),
+    if (!q) return available;
+    return available.filter(
+      (item) => item.title.toLowerCase().includes(q) || item.description.toLowerCase().includes(q),
     );
-  }, [query, touch]);
+  }, [linking, query, touch]);
 
   useEffect(() => {
     if (selectedIndex >= sources.length) {
@@ -126,9 +147,9 @@ export function NewProjectDialog({
       if (!picked) return;
       const info = await repositoryForgeAPI.remoteInfo(picked);
       setLocalFolder(info.root || picked);
-      setRepoUrl(info.url);
+      setLocalUrl(info.url);
       setRepoBranch(info.defaultBranch);
-      if (!name.trim()) {
+      if (!linking && !name.trim()) {
         const repoName = shortRepoName(info.url).split("/").pop() ?? "";
         if (repoName) setName(repoName);
       }
@@ -159,9 +180,10 @@ export function NewProjectDialog({
 
   const effectiveRepoUrl = useMemo(() => {
     if (step === "github") return normalizeGithubRepo(githubSlug)?.url ?? "";
-    if (step === "url" || step === "local") return repoUrl.trim();
+    if (step === "local") return localUrl.trim();
+    if (step === "url") return repoUrl.trim();
     return "";
-  }, [githubSlug, repoUrl, step]);
+  }, [githubSlug, localUrl, repoUrl, step]);
 
   const effectiveName = useMemo(() => {
     if (name.trim()) return name.trim();
@@ -174,32 +196,43 @@ export function NewProjectDialog({
 
   const ready =
     step !== "sources" &&
-    Boolean(effectiveName) &&
+    !picking &&
+    (linking || Boolean(effectiveName)) &&
     (step === "blank" || Boolean(effectiveRepoUrl));
 
-  const create = async () => {
-    if (!ready || busy) return;
+  const submit = async () => {
+    if (busy || picking) return;
     if (step === "github" && !normalizeGithubRepo(githubSlug)) {
       setError("Enter a GitHub repository as owner/repo.");
       return;
     }
+    if (!ready) return;
     setBusy(true);
     setError("");
     let project: SpaceProject;
     try {
-      const trimmedBranch = repoBranch.trim();
+      const trimmedBranch = step === "local" ? repoBranch.trim() : "";
+      if (linking) {
+        await saveProjectRepository(spaceId, props.project.id, effectiveRepoUrl, trimmedBranch);
+        if (step === "local") setCheckout(props.project.id, localFolder);
+        else if (props.project.repository_url !== effectiveRepoUrl)
+          useProjectRepositoryStore.getState().clearCheckout(props.project.id);
+        props.onLinked();
+        return;
+      }
       project = await tasksAPI.createProject(spaceId, {
         name: effectiveName,
         description: description.trim() || undefined,
         repository_url: effectiveRepoUrl || undefined,
-        repository_default_branch:
-          effectiveRepoUrl && trimmedBranch ? trimmedBranch : undefined,
+        repository_default_branch: effectiveRepoUrl && trimmedBranch ? trimmedBranch : undefined,
       });
     } catch (cause) {
       setError(
         cause instanceof Error && cause.message
           ? cause.message
-          : "The project couldn't be made. Try again.",
+          : linking
+            ? "Couldn't link that repository. Try again."
+            : "The project couldn't be made. Try again.",
       );
       setBusy(false);
       return;
@@ -207,9 +240,9 @@ export function NewProjectDialog({
     if (step === "local" && localFolder) setCheckout(project.id, localFolder);
     setBusy(false);
     onClose();
-    onCreated(project);
-    if (guided)
-      void addGettingStarted(spaceId, project.id, { assignee: me }).catch(() =>
+    props.onCreated(project);
+    if (props.guided)
+      void addGettingStarted(spaceId, project.id, { assignee: props.me }).catch(() =>
         notify({ message: "The getting-started tasks couldn't be added.", tone: "error" }),
       );
   };
@@ -220,6 +253,7 @@ export function NewProjectDialog({
 
   const handleKeyDown = (event: React.KeyboardEvent) => {
     if (step === "sources") {
+      if ((event.target as HTMLElement).tagName !== "INPUT") return;
       if (event.key === "ArrowDown") {
         event.preventDefault();
         setSelectedIndex((idx) => (sources.length ? (idx + 1) % sources.length : 0));
@@ -254,7 +288,9 @@ export function NewProjectDialog({
           ? "Git URL"
           : step === "github"
             ? "GitHub repository"
-            : "New project";
+            : linking
+              ? "Link repository"
+              : "New project";
 
   return (
     <Dialog open onOpenChange={(open) => (open ? undefined : leave())}>
@@ -275,8 +311,8 @@ export function NewProjectDialog({
                 type="text"
                 value={query}
                 autoFocus
-                placeholder="Search…"
-                aria-label="Search project sources"
+                placeholder={linking ? "Search repository sources…" : "Search…"}
+                aria-label={linking ? "Search repository sources" : "Search project sources"}
                 onChange={(event) => {
                   setQuery(event.target.value);
                   setSelectedIndex(0);
@@ -299,16 +335,19 @@ export function NewProjectDialog({
         {/* Body */}
         {step === "sources" ? (
           <div className="p-2.5">
-            <Text
-              as="div"
-              bare
-              size="meta"
-              tone="muted"
-              className="px-2.5 pt-1 pb-1.5 font-medium"
-            >
-              Sources
+            <Text as="div" bare size="meta" tone="muted" className="px-2.5 pt-1 pb-1.5 font-medium">
+              {linking ? `Link repository to ${props.project.name}` : "Sources"}
             </Text>
-            <div role="listbox" aria-label="Project sources" className="grid gap-0.5">
+            <div
+              role="listbox"
+              aria-label={linking ? "Repository sources" : "Project sources"}
+              className="grid gap-0.5"
+            >
+              {sources.length === 0 && (
+                <Text tone="muted" className="p-2.5">
+                  No matching sources
+                </Text>
+              )}
               {sources.map((item, idx) => {
                 const Icon = item.icon;
                 const active = idx === selectedIndex;
@@ -349,9 +388,9 @@ export function NewProjectDialog({
                   <Text as="div" bare size="control" className="mt-0.5 truncate font-mono">
                     {localFolder || "No folder chosen yet"}
                   </Text>
-                  {repoUrl ? (
+                  {localUrl ? (
                     <Text as="div" bare size="meta" tone="muted" className="mt-0.5 truncate">
-                      {shortRepoName(repoUrl)}
+                      {shortRepoName(localUrl)}
                       {repoBranch ? ` · ${repoBranch}` : ""}
                     </Text>
                   ) : null}
@@ -374,6 +413,7 @@ export function NewProjectDialog({
                   Git URL
                 </Text>
                 <Input
+                  aria-label="Git URL"
                   value={repoUrl}
                   autoFocus
                   placeholder="https://github.com/org/repo.git or git@github.com:org/repo.git"
@@ -383,7 +423,7 @@ export function NewProjectDialog({
                     setError("");
                   }}
                   onKeyDown={(event) => {
-                    if (event.key === "Enter") void create();
+                    if (event.key === "Enter") void submit();
                   }}
                 />
               </div>
@@ -395,6 +435,7 @@ export function NewProjectDialog({
                   GitHub repository
                 </Text>
                 <Input
+                  aria-label="GitHub repository"
                   value={githubSlug}
                   autoFocus
                   placeholder="owner/repo (e.g. misty-org/misty)"
@@ -404,35 +445,37 @@ export function NewProjectDialog({
                     setError("");
                   }}
                   onKeyDown={(event) => {
-                    if (event.key === "Enter") void create();
+                    if (event.key === "Enter") void submit();
                   }}
                 />
               </div>
             ) : null}
 
-            <div className="grid gap-1.5">
-              <Text as="label" bare size="meta" tone="muted">
-                Project name{step === "url" || step === "github" ? " (optional)" : ""}
-              </Text>
-              <Input
-                value={name}
-                maxLength={80}
-                autoFocus={step === "blank" || step === "local"}
-                placeholder={
-                  step === "url" || step === "github"
-                    ? effectiveName || "Defaults to repository name"
-                    : "e.g. Mobile App"
-                }
-                disabled={busy}
-                onChange={(event) => {
-                  setName(event.target.value);
-                  setError("");
-                }}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter") void create();
-                }}
-              />
-            </div>
+            {!linking && (
+              <div className="grid gap-1.5">
+                <Text as="label" bare size="meta" tone="muted">
+                  Project name{step === "url" || step === "github" ? " (optional)" : ""}
+                </Text>
+                <Input
+                  value={name}
+                  maxLength={80}
+                  autoFocus={step === "blank" || step === "local"}
+                  placeholder={
+                    step === "url" || step === "github"
+                      ? effectiveName || "Defaults to repository name"
+                      : "e.g. Mobile App"
+                  }
+                  disabled={busy}
+                  onChange={(event) => {
+                    setName(event.target.value);
+                    setError("");
+                  }}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter") void submit();
+                  }}
+                />
+              </div>
+            )}
 
             {step === "blank" ? (
               <div className="grid gap-1.5">
@@ -446,7 +489,7 @@ export function NewProjectDialog({
                   disabled={busy}
                   onChange={(event) => setDescription(event.target.value)}
                   onKeyDown={(event) => {
-                    if (event.key === "Enter") void create();
+                    if (event.key === "Enter") void submit();
                   }}
                 />
               </div>
@@ -484,9 +527,9 @@ export function NewProjectDialog({
                   variant="primary"
                   size="sm"
                   disabled={!ready || busy}
-                  onClick={() => void create()}
+                  onClick={() => void submit()}
                 >
-                  Create project
+                  {linking ? "Link repository" : "Create project"}
                 </Button>
               </div>
             </>

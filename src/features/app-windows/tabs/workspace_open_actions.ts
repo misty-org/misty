@@ -14,6 +14,7 @@ import {
 } from "@/features/app-windows/panes/dock_tree";
 import type { WorkspaceView } from "./workspace_views";
 import {
+  canCloseWorkspaceView,
   compareViewRecency,
   lastUsedUpdatesForView,
   nextWorkspaceFocusTimestamp,
@@ -21,6 +22,7 @@ import {
 import { createDefaultWorkspaceView } from "./workspace_default_view";
 import type { StoreApi } from "zustand";
 import type { WorkspaceStore } from "./use_workspace_store";
+import { pushPaneView } from "@/features/app-windows/panes/pane_history";
 import { withLayout } from "./workspace_layout_update";
 
 export function workspaceOpenActions(
@@ -28,7 +30,12 @@ export function workspaceOpenActions(
   get: () => WorkspaceStore,
 ): Pick<
   WorkspaceStore,
-  "openSurface" | "openDestination" | "commitPlaceholder" | "addSurface" | "newTab"
+  | "openSurface"
+  | "openSidebarDestination"
+  | "openDestination"
+  | "commitPlaceholder"
+  | "addSurface"
+  | "newTab"
 > {
   return {
     openSurface: (request) => {
@@ -93,6 +100,53 @@ export function workspaceOpenActions(
         },
       });
       return tab;
+    },
+    openSidebarDestination: (request) => {
+      const current = get();
+      // Explicit copies can be more recent than the original sidebar tab.
+      const section =
+        /^\/spaces\/[^/]+\/(ai|tasks|artifacts|agents)$|^\/home\/(friends|agents|library)$/.test(
+          request.route,
+        );
+      const original = allLayoutViews(current.layout)
+        .filter((view) => {
+          if (view.placeholder) return false;
+          if (!section) return view.route === request.route;
+          // Preserve the selected project, folder or filter in an existing section.
+          const path = view.route.split(/[?#]/)[0];
+          return path === request.route || path.startsWith(request.route + "/");
+        })
+        .sort((a, b) => a.createdAt - b.createdAt)[0];
+      if (original) {
+        current.focusView(original.id);
+        return original;
+      }
+      const active = activeLayoutView(current.layout);
+      if (!active || active.placeholder || active.fresh) return current.openSurface(request);
+      if (!canCloseWorkspaceView(active)) return null;
+      const view: WorkspaceView = {
+        ...active,
+        route: request.route,
+        groupKey: request.groupKey,
+        surfaceId: request.surfaceId,
+        title: request.title,
+        state: request.state ?? {},
+        lastFocusedAt: nextWorkspaceFocusTimestamp(current.layout),
+      };
+      const layout = {
+        ...current.layout,
+        root: mapDockLeaf(current.layout.root, current.layout.focusedPaneId, (pane) =>
+          pushPaneView(pane, view),
+        ),
+      };
+      set({
+        ...withLayout(current, layout),
+        lastUsedViewByGroup: {
+          ...current.lastUsedViewByGroup,
+          ...lastUsedUpdatesForView(view, view.id),
+        },
+      });
+      return view;
     },
     openDestination: (request) => {
       const current = get();

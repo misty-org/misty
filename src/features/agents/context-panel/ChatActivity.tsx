@@ -8,12 +8,11 @@ import {
   Coins,
   FileDiff,
   FolderOpen,
-  FolderPlus,
   Hourglass,
   MessagesSquare,
   Receipt,
   RefreshCw,
-  Settings,
+  SlidersHorizontal,
   SquareArrowOutUpRight,
   TimerReset,
   Upload,
@@ -24,18 +23,17 @@ import {
   ActivityRow,
   ActivitySection,
   IconButton,
-  MenuCheckItem,
   MenuItem,
+  Mark,
+  hasMark,
   notify,
+  OverflowFadeText,
   Spinner,
   spaceIcons,
   ToolLines,
 } from "@misty/ui";
 import type { AgentProfile } from "@/shared/schemas";
-import { useCachedResource, refreshWatchedCachedResources } from "@/api/cache/cached_resource";
-import { pickPaths } from "@/shared/lib/file_pick";
-import { disk, FileNameIcon, type FolderGrant } from "@/features/files";
-import { giveFolderTo } from "@/features/agents/grants/GiveFolderDialog";
+import { FileNameIcon } from "@/features/files";
 import { projectNames } from "@/features/agents/personal/project_names";
 import { MOST_TURNS, useSessionGoals } from "@/features/agents/goals/session_goals";
 import { chatKey } from "@/features/agents/conversations/state/draft_chat";
@@ -59,26 +57,19 @@ import {
   syncThreadById,
   useThreadFolderSyncState,
 } from "@/features/agents/channel-threads/thread_folder_sync";
-import { useChatDialog, useSidePanel } from "./side_panel_store";
-import { ConnectorsSection, ContextSection, SessionSection } from "./ActivitySessionSections";
-import { AlwaysGrantRows } from "./AlwaysGrantRows";
+import { useSidePanel } from "./side_panel_store";
+import { ContextSection, SessionSection } from "./ActivitySessionSections";
+import { useChatFolder } from "@/features/agents/shared-folders/chat_folder";
+
+import { EnvironmentSettings } from "./EnvironmentSettings";
+export { folderGrantsKey, useFolderGrants, reloadFolderGrants } from "./AgentFolders";
 
 export const nameOf = (path: string) => path.split(/[\\/]/).filter(Boolean).pop() ?? path;
 
 const failed = (cause: unknown, fallback: string) =>
   notify({ message: cause instanceof Error ? cause.message : fallback, tone: "error" });
 
-export const folderGrantsKey = (agentId: string) => `agents/folder-grants:${agentId}`;
-
-export function useFolderGrants(agentId: string) {
-  return useCachedResource(agentId ? folderGrantsKey(agentId) : null, () =>
-    disk.folderGrants(agentId),
-  );
-}
-
-export const reloadFolderGrants = () => refreshWatchedCachedResources("agents/folder-grants:");
-
-export function useProjectName(agent: AgentProfile) {
+function useProjectName(agent: AgentProfile) {
   const [name, setName] = useState("");
   useEffect(() => {
     const lookup = projectNames.maybe();
@@ -139,51 +130,21 @@ function PlanSections({ conversationId }: { conversationId: string }) {
   );
 }
 
-export const accessName = (grant: FolderGrant) =>
-  grant.caps === "read_write" ? "Read and change" : "Read only";
-
-export async function addFolder(agentId: string) {
-  const [path] = await pickPaths({ folders: true, title: "Add a folder" });
-  if (path && (await giveFolderTo(agentId, path))) await reloadFolderGrants();
-}
-
-export const showChatFolder = (conversationId: string) =>
+const showChatFolder = (conversationId: string) =>
   void chatActivityAPI
     .showFolder(conversationId)
     .catch((cause: unknown) => failed(cause, "Couldn't show the folder."));
 
-export function GrantMenu({ grant }: { grant: FolderGrant }) {
-  const act = (work: Promise<unknown>, fallback: string) =>
-    void work.then(reloadFolderGrants, (cause: unknown) => failed(cause, fallback));
-  return (
-    <>
-      <MenuCheckItem
-        label="Read only"
-        checked={grant.caps === "read"}
-        onCheckedChange={(readOnly) =>
-          act(
-            disk.giveFolder({ agentId: grant.agentId, path: grant.root, writes: !readOnly }),
-            "The folder's access couldn't be changed.",
-          )
-        }
-      />
-      <MenuItem
-        icon={CircleSlash}
-        label="Remove access"
-        onSelect={() => act(disk.removeFolderGrant(grant.id), "The folder couldn't be removed.")}
-      />
-    </>
-  );
-}
-
 function EnvironmentSection({
   conversationId,
   agent,
+  onConfigure,
 }: {
   conversationId: string;
   agent: AgentProfile;
+  onConfigure(): void;
 }) {
-  const grants = useFolderGrants(agent.id);
+  const { folder } = useChatFolder(conversationId);
   const project = useProjectName(agent);
   const sync = useThreadFolderSyncState(conversationId);
   const multiplayer = isMultiplayerThread(conversationId);
@@ -207,40 +168,32 @@ function EnvironmentSection({
               </IconButton>
             )
           ) : null}
-          <IconButton
-            label="Environment details"
-            onClick={() => useChatDialog.getState().show({ kind: "environment", conversationId })}
-          >
-            <Settings />
+          <IconButton label="Configure" onClick={onConfigure}>
+            <SlidersHorizontal />
           </IconButton>
         </div>
       }
     >
+      <ActivityRow
+        leading={
+          <Mark
+            of={
+              agent.engine && hasMark("engine:" + agent.engine) ? "engine:" + agent.engine : "misty"
+            }
+            size={18}
+          />
+        }
+        label={agent.name}
+      />
       {agent.project_id ? (
-        <ActivityRow
-          icon={spaceIcons.projects}
-          label={project || "Project"}
-          onOpen={() => useChatDialog.getState().show({ kind: "environment", conversationId })}
-        />
+        <ActivityRow icon={spaceIcons.projects} label={project || "Project"} />
       ) : null}
       <ActivityRow
         icon={FolderOpen}
-        label="Working folder"
+        label="Workspace"
+        value={folder ? <OverflowFadeText>{folder}</OverflowFadeText> : undefined}
         onOpen={() => showChatFolder(conversationId)}
       />
-      {(grants.data ?? []).map((grant) => (
-        <ActivityRow
-          key={grant.id}
-          leading={<FileNameIcon name={nameOf(grant.root)} kind="folder" />}
-          label={nameOf(grant.root)}
-          value={grant.caps === "read" ? "Read only" : undefined}
-          onOpen={() => useSidePanel.getState().open("files")}
-          menuLabel={`${nameOf(grant.root)} actions`}
-          menu={<GrantMenu grant={grant} />}
-        />
-      ))}
-      <ActivityRow icon={FolderPlus} label="Add folder" onOpen={() => void addFolder(agent.id)} />
-      <AlwaysGrantRows conversationId={conversationId} />
     </ActivitySection>
   );
 }
@@ -255,7 +208,7 @@ function TurnStatsSection({ conversationId }: { conversationId: string }) {
   const turns = stats.finished + stats.stopped;
   return (
     <ActivitySection
-      title="Turn stats"
+      title="Turns"
       subject={turns === 1 ? "1 turn" : `${turns} turns`}
       open={open}
       onToggle={() => setOpen((value) => !value)}
@@ -270,19 +223,21 @@ function TurnStatsSection({ conversationId }: { conversationId: string }) {
         }
       />
       {stats.lastMs ? (
-        <ActivityRow icon={Clock} label="Last turn" value={tookText(stats.lastMs)} />
+        <ActivityRow icon={Clock} label="Last" value={tookText(stats.lastMs)} />
       ) : null}
       {stats.averageMs ? (
-        <ActivityRow icon={Hourglass} label="Average turn" value={tookText(stats.averageMs)} />
+        <ActivityRow icon={Hourglass} label="Average" value={tookText(stats.averageMs)} />
       ) : null}
       {stats.longestMs && turns > 1 ? (
-        <ActivityRow icon={TimerReset} label="Longest turn" value={tookText(stats.longestMs)} />
+        <ActivityRow icon={TimerReset} label="Longest" value={tookText(stats.longestMs)} />
       ) : null}
       {stats.lastIn !== undefined ? (
         <ActivityRow
           icon={Coins}
-          label="Last turn tokens"
-          value={`${formatTokens(stats.lastIn)} in, ${formatTokens(stats.lastOut ?? 0)} out`}
+          label="Tokens"
+          value={
+            <OverflowFadeText>{`Last turn: ${formatTokens(stats.lastIn)} in, ${formatTokens(stats.lastOut ?? 0)} out`}</OverflowFadeText>
+          }
         />
       ) : null}
       {stats.lastReasoning ? (
@@ -291,8 +246,8 @@ function TurnStatsSection({ conversationId }: { conversationId: string }) {
       {stats.averageCostUsd !== undefined ? (
         <ActivityRow
           icon={Receipt}
-          label="Cost per turn"
-          value={formatCost(stats.averageCostUsd)}
+          label="Cost"
+          value={`${formatCost(stats.averageCostUsd)} per turn`}
         />
       ) : null}
     </ActivitySection>
@@ -410,12 +365,18 @@ function ChangeSection({ conversationId }: { conversationId: string }) {
   );
 }
 
-export function ChatActivity(props: { conversationId: string; agent: AgentProfile }) {
+export function ChatActivity(props: {
+  conversationId: string;
+  agent: AgentProfile;
+  channelName?: string;
+  channelId?: string;
+}) {
+  const [configuring, setConfiguring] = useState(false);
+  if (configuring) return <EnvironmentSettings {...props} onBack={() => setConfiguring(false)} />;
   return (
     <ActivityPanel>
-      <EnvironmentSection {...props} />
+      <EnvironmentSection {...props} onConfigure={() => setConfiguring(true)} />
       <SessionSection {...props} />
-      <ConnectorsSection agent={props.agent} />
       <ContextSection {...props} />
       <PlanSections conversationId={props.conversationId} />
       <OutputSection {...props} />

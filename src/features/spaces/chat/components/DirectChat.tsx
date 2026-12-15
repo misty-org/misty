@@ -33,7 +33,7 @@ export function useDirectChat(spaceId: string, conversation: SpaceConversation |
     state.membersBySpace[spaceId]?.find((item) => item.user_id === peerId),
   );
   const space = useSpacesStore((state) => state.spaces.find((item) => item.id === spaceId));
-  const picture = useMemberPicture(peerId, member?.avatar_version ?? 0);
+  const picture = useMemberPicture(peerId, member?.avatar_version ?? 0, member?.portrait_slot);
   return useMemo(() => {
     if (!direct) return undefined;
     const name = conversationName(direct, user?.id);

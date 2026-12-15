@@ -1,3 +1,4 @@
+import { personPortrait } from "@/shared/lib/person_portrait";
 import { useEffect, useMemo, useState } from "react";
 import { useMistyStore, useAgentsNow, useTeammateAgents } from "@/features/agents";
 import { useWindowSpace } from "@/features/spaces/components/space-row/use_window_space";
@@ -41,7 +42,10 @@ export function SpaceAgentsBroadcast() {
             agentId: agent.id,
             name: agent.name,
             owner: person(userId),
-            ownerPicture: faces[userId] ?? undefined,
+            ownerPicture:
+              faces[userId] ??
+              personPortrait(userId, members?.find((m) => m.user_id === userId)?.portrait_slot) ??
+              undefined,
             state: agent.state,
             doing: doingLabel(agent.doing, agent.state),
             files: agent.state === "resting" ? [] : (agent.files ?? []),
@@ -52,7 +56,7 @@ export function SpaceAgentsBroadcast() {
     const timer = window.setInterval(show, 20_000);
     return () => window.clearInterval(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `person` is rebuilt every render
-  }, [spaceId, heard, faces]);
+  }, [spaceId, heard, faces, members]);
   useEffect(() => {
     if (!spaceId || !shared || !members) return;
     let live = true;

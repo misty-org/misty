@@ -32,7 +32,7 @@ import { threadTitleOf } from "./thread_actions";
 import { loadChannel, refreshPins, useThreadStore } from "./thread_store";
 import type { AgentThreadRow, OpenedMessage, ThreadPlace } from "./thread_types";
 
-const unreadable = "This message couldn't be opened on this computer.";
+const unreadable = "This message couldn't be opened on this device.";
 const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error));
 const stampFormat = new Intl.DateTimeFormat(undefined, {
   month: "numeric",

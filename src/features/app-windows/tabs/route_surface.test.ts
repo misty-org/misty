@@ -1,6 +1,22 @@
 import { describe, expect, it } from "vitest";
 import { isRetiredWebRoute, workspaceSurfaceFromRoute } from "./route_surface";
 
+describe("Personal Home", () => {
+  it.each(["/home", "/home/friends", "/home/messages/dm_1", "/home/library", "/home/agents"])(
+    "keeps %s in one account tab",
+    (route) => {
+      expect(workspaceSurfaceFromRoute(route)).toMatchObject({
+        surfaceId: "home",
+        groupKey: "tool:home",
+        instanceKey: "home",
+        instancePolicy: "single",
+        route,
+      });
+      expect(isRetiredWebRoute(route)).toBe(false);
+    },
+  );
+});
+
 describe("browser workspace deep links", () => {
   it.each(["/settings", "/account", "/signin", "/register"])(
     "keeps %s outside the workspace",
@@ -39,6 +55,12 @@ describe("browser workspace deep links", () => {
 });
 
 it("restores Space tools as split-capable surfaces in the current global workspace", () => {
+  expect(workspaceSurfaceFromRoute("/spaces/family/agents")).toMatchObject({
+    surfaceId: "space",
+    groupKey: "space:family:agents",
+    title: "Agents",
+    route: "/spaces/family/agents",
+  });
   expect(workspaceSurfaceFromRoute("/spaces/family/tasks")).toMatchObject({
     surfaceId: "space",
     groupKey: "space:family:tasks",
@@ -48,10 +70,6 @@ it("restores Space tools as split-capable surfaces in the current global workspa
   for (const old of ["/spaces/family/files", "/spaces/family/library", "/spaces/family/media"])
     expect(workspaceSurfaceFromRoute(old)).toMatchObject({ groupKey: "space:family:space" });
   expect(workspaceSurfaceFromRoute("/spaces")).toMatchObject({ surfaceId: "space" });
-});
-
-it("does not open the retired Home page as a tab", () => {
-  expect(workspaceSurfaceFromRoute("/home")).toBeNull();
 });
 
 it("opens the retired Scheduled link as Agents", () => {

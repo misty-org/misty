@@ -1,5 +1,5 @@
 import { CircleSlash, FilePen, FileText, Plug, ShieldCheck, SquareTerminal } from "lucide-react";
-import { ActivityRow, MenuItem, notify } from "@misty/ui";
+import { ActivityRow, MenuItem, PaneLoading, Text, notify } from "@misty/ui";
 import { useCachedResource } from "@/api/cache/cached_resource";
 import { alwaysGrantsKey, reloadAlwaysGrants } from "@/features/agents/turns/always_grants";
 import { agentAccountId } from "@/features/agents/personal/agent_account";
@@ -23,7 +23,13 @@ export function channelOfConversation(conversationId: string): string {
   return findThreadPlace(conversationId)?.channelId ?? "";
 }
 
-export function AlwaysGrantRows({ conversationId }: { conversationId: string }) {
+export function AlwaysGrantRows({
+  conversationId,
+  showEmpty,
+}: {
+  conversationId: string;
+  showEmpty?: boolean;
+}) {
   const channel = channelOfConversation(conversationId);
   const grants = useCachedResource(
     channel && hasTauriInternals() ? alwaysGrantsKey(channel) : null,
@@ -32,6 +38,21 @@ export function AlwaysGrantRows({ conversationId }: { conversationId: string }) 
   const remove = (grant: AlwaysGrant) =>
     void removeAlwaysGrant(agentAccountId(), channel, grant).then(reloadAlwaysGrants, () =>
       notify({ message: "That approval couldn't be removed.", tone: "error" }),
+    );
+  if (showEmpty && (grants.loading || grants.error))
+    return (
+      <PaneLoading
+        inline
+        label="Permissions"
+        error={grants.error ? "Couldn’t load permissions." : null}
+        onRetry={() => void grants.reload()}
+      />
+    );
+  if (showEmpty && !grants.data?.length)
+    return (
+      <Text tone="muted" wrap>
+        No saved approvals for this channel.
+      </Text>
     );
   return (grants.data ?? []).map((grant) => (
     <ActivityRow

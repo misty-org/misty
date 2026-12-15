@@ -72,6 +72,45 @@ impl HostClient {
         app_version: &str,
         kind: ClientKind,
     ) -> Result<Self, HostError> {
+        Self::over_version(stream, app_version, kind, PROTOCOL_VERSION).await
+    }
+
+    // Hello and Handoff have the same wire layout in v1 and v2. Never expose
+    // the legacy connection to callers that could send other requests.
+    #[cfg(unix)]
+    pub async fn handoff_v1(
+        paths: &crate::SessionPaths,
+        app_version: &str,
+        program: &Path,
+    ) -> Result<(), HostError> {
+        let stream = connect_local(&paths.client_socket)
+            .await
+            .map_err(|error| HostError::Failed(error.to_string()))?;
+        let client = Self::over_version(stream, app_version, ClientKind::App, 1).await?;
+        if client.welcome.protocol != 1 || client.welcome.session != paths.session {
+            return Err(HostError::Failed(
+                "Unexpected agents host during upgrade".into(),
+            ));
+        }
+        match client
+            .request(ClientMessage::Handoff {
+                import_exe: Some(program.to_owned()),
+            })
+            .await?
+        {
+            Reply::Done => Ok(()),
+            other => Err(HostError::Failed(format!(
+                "Unexpected handoff reply: {other:?}"
+            ))),
+        }
+    }
+
+    async fn over_version<S: HostStream>(
+        stream: S,
+        app_version: &str,
+        kind: ClientKind,
+        protocol: u32,
+    ) -> Result<Self, HostError> {
         let (reader, writer) = tokio::io::split(stream);
         let pending: Pending = Arc::default();
         let (events, _) = broadcast::channel(EVENT_BACKLOG);
@@ -108,7 +147,7 @@ impl HostClient {
         };
         let reply = client
             .request(ClientMessage::Hello {
-                protocol: PROTOCOL_VERSION,
+                protocol,
                 app_version: app_version.to_owned(),
                 kind,
             })

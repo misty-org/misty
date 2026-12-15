@@ -3,8 +3,8 @@ import { create } from "zustand";
 export type MobileTab = "spaces" | "search" | "computers" | "you";
 
 export type MobileSpaceSection =
-  | "hub"
-  | "core"
+  | "agents"
+  | "ai"
   | "tasks"
   | "artifacts"
   | "voice"
@@ -49,8 +49,7 @@ export const useMobileNavigation = create<{
   open: (place, push = false) =>
     set((state) => ({
       tab: "spaces",
-      activeSpaceId:
-        "spaceId" in place && place.spaceId ? place.spaceId : state.activeSpaceId,
+      activeSpaceId: "spaceId" in place && place.spaceId ? place.spaceId : state.activeSpaceId,
       opening: { place, push, nonce: (get().opening?.nonce ?? 0) + 1 },
     })),
   reset: () => set({ tab: "spaces", activeSpaceId: "", opening: null }),
@@ -82,6 +81,8 @@ export function placePath(place: MobilePlace): MobilePlace[] {
 }
 
 const VALID_SECTIONS = new Set<string>([
+  "agents",
+  "ai",
   "hub",
   "core",
   "orchestrator",
@@ -118,13 +119,17 @@ export function routeToMobilePlace(rawRoute: string): MobilePlace | null {
       if (conversationId || messageId || threadId || section === "chat") {
         return { kind: "channel", spaceId, conversationId, messageId, threadId };
       }
-      return { kind: "section", spaceId, section: "hub" };
+      return { kind: "section", spaceId, section: "tasks" };
     }
     if (section === "settings") return { kind: "space-settings", spaceId };
     if (section === "members") return { kind: "space-members", spaceId };
     if (VALID_SECTIONS.has(section)) {
       const normalized = (
-        section === "orchestrator" || section === "core" ? "hub" : section
+        section === "orchestrator" || section === "core"
+          ? "ai"
+          : section === "hub"
+            ? "tasks"
+            : section
       ) as MobileSpaceSection;
       return { kind: "section", spaceId, section: normalized, itemId };
     }

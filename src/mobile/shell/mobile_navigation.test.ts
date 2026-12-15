@@ -11,6 +11,19 @@ import {
 describe("the phone's places", () => {
   beforeEach(() => useMobileNavigation.setState({ tab: "search", opening: null }));
 
+  it.each([
+    ["hub", "tasks"],
+    ["core", "ai"],
+    ["orchestrator", "ai"],
+    ["agents", "agents"],
+  ])("opens %s on the new destination", (path, section) => {
+    expect(routeToMobilePlace("/spaces/s1/" + path)).toMatchObject({
+      kind: "section",
+      spaceId: "s1",
+      section,
+    });
+  });
+
   it("reads a Space, a channel and a thread from a link", () => {
     expect(mobileLinkPlace("space/s1")).toEqual({ kind: "space", spaceId: "s1" });
     expect(mobileLinkPlace("space/s1/c/c1")).toEqual({

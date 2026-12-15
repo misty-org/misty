@@ -262,7 +262,6 @@ export function createDocsEditorHandler(): EditorHandler {
         ctx.spaceId,
         name,
         new Blob([toArrayBuffer(bytes)], { type: roomKinds.docs.mime }),
-        typeof input.projectId === "string" ? { project_id: input.projectId } : undefined,
       );
       announceArtifact(created);
       return jsonResult(created);
@@ -528,7 +527,6 @@ export function createSlidesEditorHandler(): EditorHandler {
         ctx.spaceId,
         name,
         new Blob([toArrayBuffer(bytes)], { type: roomKinds.slides.mime }),
-        typeof input.projectId === "string" ? { project_id: input.projectId } : undefined,
       );
       announceArtifact(created);
       return jsonResult(created);

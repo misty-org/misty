@@ -47,7 +47,7 @@ export function SandboxPermissionsSection() {
       <ErrorState
         inline
         title="Couldn't read these permissions"
-        line="Something went wrong on this computer. Try again in a moment."
+        line="Something went wrong on this device. Try again in a moment."
         action={{ label: "Try again", onClick: () => void refresh() }}
       />
     );

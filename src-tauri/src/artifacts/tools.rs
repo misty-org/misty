@@ -521,7 +521,7 @@ pub async fn chat_output_upload(
     })
     .await
     .map_err(|error| error.to_string())?;
-    let folder = folder.ok_or("This chat has no folder on this computer yet.")?;
+    let folder = folder.ok_or("This chat has no folder on this device yet.")?;
     let place = Place {
         space: space_id,
         agent,

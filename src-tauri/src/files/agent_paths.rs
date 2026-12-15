@@ -12,7 +12,7 @@ pub fn admit(path: &str, access: Access) -> Result<PathBuf, String> {
 
 pub(crate) fn admit_path(path: &Path, access: Access) -> Result<PathBuf, String> {
     if !path.is_absolute() || !::files::is_local_path(path) {
-        return Err("Agents name full paths on this computer's own drives.".into());
+        return Err("Agents name full paths on this device's own drives.".into());
     }
     if path
         .components()

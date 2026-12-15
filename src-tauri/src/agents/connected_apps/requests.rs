@@ -82,7 +82,7 @@ impl Request {
 }
 
 pub(super) fn storage(error: rusqlite::Error) -> String {
-    format!("Misty couldn't read this computer's app requests. {error}")
+    format!("Misty couldn't read this device's app requests. {error}")
 }
 
 fn save(account: &str, connection: &Connection, request: &Request) -> rusqlite::Result<()> {
