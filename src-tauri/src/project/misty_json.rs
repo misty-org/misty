@@ -1,10 +1,11 @@
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet};
 use std::path::{Component, Path, PathBuf};
 use std::process::Command;
 use std::sync::{LazyLock, Mutex};
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -39,7 +40,13 @@ pub struct MistyJsonCleanup {
 #[serde(rename_all = "camelCase")]
 pub struct MistyJsonConfig {
     #[serde(default)]
+    pub source_file: Option<String>,
+    #[serde(default)]
+    pub sha256: Option<String>,
+    #[serde(default)]
     pub scripts: MistyJsonScripts,
+    #[serde(default)]
+    pub custom_scripts: BTreeMap<String, String>,
     #[serde(default)]
     pub worktree: MistyJsonWorktree,
     #[serde(default)]
@@ -65,20 +72,110 @@ pub struct MistyJsonHookReport {
 
 static SYNC_WATCHERS: LazyLock<Mutex<HashSet<PathBuf>>> = LazyLock::new(Mutex::default);
 
-pub fn read_config(folder: &str) -> Result<Option<MistyJsonConfig>, String> {
-    let file = Path::new(folder).join("misty.json");
-    if !file.is_file() {
-        return Ok(None);
-    }
-    let raw = std::fs::read_to_string(&file)
-        .map_err(|err| format!("Couldn't read misty.json: {err}"))?;
-    let cfg: MistyJsonConfig =
-        serde_json::from_str(&raw).map_err(|err| format!("Invalid misty.json: {err}"))?;
-    if let Some(ref dir) = cfg.worktree.directory {
-        if dir.contains("..") {
-            return Err("misty.json worktree.directory must not contain '..'.".into());
+fn sha256_hex(raw: &[u8]) -> String {
+    let mut hasher = Sha256::new();
+    hasher.update(raw);
+    format!("{:x}", hasher.finalize())
+}
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct OrcaYamlConfig {
+    #[serde(default)]
+    scripts: BTreeMap<String, String>,
+    #[serde(default)]
+    worktree: MistyJsonWorktree,
+    #[serde(default)]
+    cleanup: MistyJsonCleanup,
+    #[serde(default)]
+    keep_default_branch_current: bool,
+}
+
+#[derive(Debug, Default, Deserialize)]
+struct T3ScriptItem {
+    name: Option<String>,
+    command: Option<String>,
+}
+
+#[derive(Debug, Default, Deserialize)]
+struct T3JsonConfig {
+    #[serde(default)]
+    scripts: Vec<T3ScriptItem>,
+}
+
+fn parse_orca_yaml(raw: &str) -> Result<MistyJsonConfig, String> {
+    let parsed: OrcaYamlConfig =
+        serde_yaml::from_str(raw).map_err(|err| format!("Invalid orca.yaml: {err}"))?;
+    let mut cfg = MistyJsonConfig {
+        worktree: parsed.worktree,
+        cleanup: parsed.cleanup,
+        keep_default_branch_current: parsed.keep_default_branch_current,
+        ..Default::default()
+    };
+    for (key, value) in parsed.scripts {
+        let trimmed = value.trim().to_owned();
+        if trimmed.is_empty() {
+            continue;
+        }
+        match key.as_str() {
+            "setup" => cfg.scripts.setup = Some(trimmed),
+            "dev" => cfg.scripts.dev = Some(trimmed),
+            "settle" => cfg.scripts.settle = Some(trimmed),
+            _ => {
+                cfg.custom_scripts.insert(key, trimmed);
+            }
         }
     }
+    Ok(cfg)
+}
+
+fn parse_t3_json(raw: &str) -> Result<MistyJsonConfig, String> {
+    let parsed: T3JsonConfig =
+        serde_json::from_str(raw).map_err(|err| format!("Invalid t3.json: {err}"))?;
+    let mut cfg = MistyJsonConfig::default();
+    for item in parsed.scripts {
+        let Some(name) = item.name.as_deref().map(str::trim).filter(|s| !s.is_empty()) else {
+            continue;
+        };
+        let Some(cmd) = item.command.as_deref().map(str::trim).filter(|s| !s.is_empty()) else {
+            continue;
+        };
+        match name {
+            "setup" => cfg.scripts.setup = Some(cmd.to_owned()),
+            "dev" => cfg.scripts.dev = Some(cmd.to_owned()),
+            "settle" => cfg.scripts.settle = Some(cmd.to_owned()),
+            _ => {
+                cfg.custom_scripts.insert(name.to_owned(), cmd.to_owned());
+            }
+        }
+    }
+    Ok(cfg)
+}
+
+pub fn read_config(folder: &str) -> Result<Option<MistyJsonConfig>, String> {
+    let candidates = ["misty.json", "orca.yaml", "orca.yml", "t3.json"];
+    let base = Path::new(folder);
+    let Some(filename) = candidates.into_iter().find(|name| base.join(name).is_file()) else {
+        return Ok(None);
+    };
+    let file = base.join(filename);
+    let raw = std::fs::read_to_string(&file)
+        .map_err(|err| format!("Couldn't read {filename}: {err}"))?;
+    let digest = sha256_hex(raw.as_bytes());
+    let mut cfg = match filename {
+        "misty.json" => serde_json::from_str::<MistyJsonConfig>(&raw)
+            .map_err(|err| format!("Invalid misty.json: {err}"))?,
+        "orca.yaml" | "orca.yml" => parse_orca_yaml(&raw)?,
+        "t3.json" => parse_t3_json(&raw)?,
+        _ => unreachable!(),
+    };
+    if let Some(ref dir) = cfg.worktree.directory {
+        if dir.contains("..") {
+            return Err(format!("{filename} worktree.directory must not contain '..'."));
+        }
+    }
+    cfg.source_file = Some(filename.to_owned());
+    cfg.sha256 = Some(digest);
     Ok(Some(cfg))
 }
 
@@ -409,9 +506,9 @@ pub async fn project_misty_json_run(folder: String, script: String) -> Result<St
             "setup" => cfg.scripts.setup,
             "dev" => cfg.scripts.dev,
             "settle" => cfg.scripts.settle,
-            _ => return Err(format!("Unknown misty.json script: {script}")),
+            other => cfg.custom_scripts.get(other).cloned(),
         }
-        .ok_or_else(|| format!("misty.json has no `{script}` script."))?;
+        .ok_or_else(|| format!("Config has no `{script}` script."))?;
         run_shell_script(Path::new(&folder), &script, &command)
     })
     .await
@@ -500,5 +597,53 @@ mod tests {
         assert!(safe_relative_path("../secret").is_err());
         assert!(safe_relative_path("/etc/passwd").is_err());
         assert!(safe_relative_path(".env.local").is_ok());
+    }
+
+    #[test]
+    fn reads_orca_yaml_and_tracks_sha256_changes() {
+        let scratch = std::env::temp_dir().join(format!("misty-orca-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&scratch).unwrap();
+        std::fs::write(
+            scratch.join("orca.yaml"),
+            "scripts:\n  setup: echo hi\n  lint: npm run lint\n",
+        )
+        .unwrap();
+        let first = read_config(&scratch.to_string_lossy()).unwrap().unwrap();
+        assert_eq!(first.source_file.as_deref(), Some("orca.yaml"));
+        assert_eq!(first.scripts.setup.as_deref(), Some("echo hi"));
+        assert_eq!(
+            first.custom_scripts.get("lint").map(String::as_str),
+            Some("npm run lint")
+        );
+        let hash1 = first.sha256.clone().unwrap();
+        assert_eq!(hash1.len(), 64);
+
+        std::fs::write(
+            scratch.join("orca.yaml"),
+            "scripts:\n  setup: echo changed\n",
+        )
+        .unwrap();
+        let second = read_config(&scratch.to_string_lossy()).unwrap().unwrap();
+        assert_ne!(second.sha256.as_deref(), Some(hash1.as_str()));
+        let _ = std::fs::remove_dir_all(&scratch);
+    }
+
+    #[test]
+    fn reads_t3_json_scripts() {
+        let scratch = std::env::temp_dir().join(format!("misty-t3-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&scratch).unwrap();
+        std::fs::write(
+            scratch.join("t3.json"),
+            r#"{"scripts":[{"name":"dev","command":"npm run dev"},{"name":"test","command":"npm test"}]}"#,
+        )
+        .unwrap();
+        let cfg = read_config(&scratch.to_string_lossy()).unwrap().unwrap();
+        assert_eq!(cfg.source_file.as_deref(), Some("t3.json"));
+        assert_eq!(cfg.scripts.dev.as_deref(), Some("npm run dev"));
+        assert_eq!(
+            cfg.custom_scripts.get("test").map(String::as_str),
+            Some("npm test")
+        );
+        let _ = std::fs::remove_dir_all(&scratch);
     }
 }

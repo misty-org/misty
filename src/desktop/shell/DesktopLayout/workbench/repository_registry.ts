@@ -1,0 +1,146 @@
+import { createDeviceSettingMap } from "@/shared/lib/device_setting_map";
+
+export interface LocalRepositoryEntry {
+  id: string;
+  name: string;
+  path: string;
+  isGit: boolean;
+  executionHostId: string;
+  pinned?: boolean;
+  hidden?: boolean;
+  folded?: boolean;
+  addedAt: number;
+}
+
+const empty: LocalRepositoryEntry[] = [];
+
+export function normalizeRepositoryPath(raw: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed) return "";
+  if (trimmed === "/" || /^[A-Za-z]:[\\/]?$/.test(trimmed)) return trimmed;
+  return trimmed.replace(/[\\/]+$/, "");
+}
+
+export function repositoryNameFromPath(path: string): string {
+  const clean = normalizeRepositoryPath(path);
+  const parts = clean.split(/[\\/]/).filter(Boolean);
+  return parts[parts.length - 1] || clean || "Repository";
+}
+
+export function normalizeRepositoryList(raw: unknown): LocalRepositoryEntry[] | undefined {
+  if (!Array.isArray(raw)) return undefined;
+  const seen = new Set<string>();
+  const out: LocalRepositoryEntry[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== "object") continue;
+    const entry = item as Partial<LocalRepositoryEntry>;
+    const path = typeof entry.path === "string" ? normalizeRepositoryPath(entry.path) : "";
+    if (!path || seen.has(path)) continue;
+    seen.add(path);
+    const id =
+      typeof entry.id === "string" && /^repo-[a-zA-Z0-9_-]{4,80}$/.test(entry.id)
+        ? entry.id
+        : `repo-${out.length + 1}`;
+    const name =
+      typeof entry.name === "string" && entry.name.trim()
+        ? entry.name.trim().slice(0, 100)
+        : repositoryNameFromPath(path);
+    out.push({
+      id,
+      name,
+      path,
+      isGit: entry.isGit !== false,
+      executionHostId:
+        typeof entry.executionHostId === "string" && entry.executionHostId.trim()
+          ? entry.executionHostId.trim().slice(0, 80)
+          : "local",
+      ...(entry.pinned === true ? { pinned: true } : {}),
+      ...(entry.hidden === true ? { hidden: true } : {}),
+      ...(entry.folded === true ? { folded: true } : {}),
+      addedAt:
+        typeof entry.addedAt === "number" && Number.isFinite(entry.addedAt) && entry.addedAt > 0
+          ? entry.addedAt
+          : 0,
+    });
+  }
+  return out;
+}
+
+// Strictly device-local. Repositories live in the global Work zone and never sync to Spaces.
+const storage = createDeviceSettingMap<LocalRepositoryEntry[]>({
+  scope: "shell.local-repositories.v1",
+  normalize: normalizeRepositoryList,
+});
+
+export function useRepositoryRegistry(scope: string | undefined): LocalRepositoryEntry[] {
+  return storage.useEntry(scope) ?? empty;
+}
+
+export function getRepositoryRegistry(scope: string): LocalRepositoryEntry[] {
+  return storage.get(scope) ?? empty;
+}
+
+export function addLocalRepository(
+  scope: string,
+  input: {
+    path: string;
+    name?: string;
+    isGit?: boolean;
+    executionHostId?: string;
+  },
+): LocalRepositoryEntry | undefined {
+  const path = normalizeRepositoryPath(input.path);
+  if (!path) return undefined;
+  let result: LocalRepositoryEntry | undefined;
+  storage.set(scope, (prev = empty) => {
+    const existing = prev.find((item) => item.path === path);
+    if (existing) {
+      result = {
+        ...existing,
+        name: input.name?.trim() || existing.name,
+        isGit: input.isGit ?? existing.isGit,
+        executionHostId: input.executionHostId?.trim() || existing.executionHostId,
+        hidden: false,
+      };
+      return prev.map((item) => (item.id === existing.id ? result! : item));
+    }
+    result = {
+      id: `repo-${crypto.randomUUID()}`,
+      name: input.name?.trim() || repositoryNameFromPath(path),
+      path,
+      isGit: input.isGit ?? true,
+      executionHostId: input.executionHostId?.trim() || "local",
+      addedAt: Date.now(),
+    };
+    return [...prev, result];
+  });
+  return result;
+}
+
+export function updateLocalRepository(
+  scope: string,
+  id: string,
+  patch: Partial<Pick<LocalRepositoryEntry, "name" | "isGit" | "executionHostId" | "pinned" | "hidden" | "folded">>,
+) {
+  storage.set(scope, (prev = empty) =>
+    prev.map((item) =>
+      item.id === id
+        ? {
+            ...item,
+            ...patch,
+            name: patch.name !== undefined ? patch.name.trim() || item.name : item.name,
+          }
+        : item,
+    ),
+  );
+}
+
+export function toggleRepositoryFolded(scope: string, id: string) {
+  storage.set(scope, (prev = empty) =>
+    prev.map((item) => (item.id === id ? { ...item, folded: !item.folded } : item)),
+  );
+}
+
+export function removeLocalRepository(scope: string, id: string) {
+  storage.set(scope, (prev = empty) => prev.filter((item) => item.id !== id));
+}

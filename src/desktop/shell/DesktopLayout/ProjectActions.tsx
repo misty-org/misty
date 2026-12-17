@@ -33,6 +33,10 @@ import {
   useConfirmDelete,
 } from "@misty/ui";
 import { DesktopSettingsRow as Row, DesktopSettingsSection as Section } from "@/features/settings";
+import { invoke } from "@/native/invoke";
+import { hasTauriInternals } from "@/shared/platform/tauri";
+import { isScriptConfigTrusted, trustScriptConfig } from "./workbench/script_trust";
+import { ScriptTrustDialog, type ScriptTrustPrompt } from "./workbench/ScriptTrustDialog";
 import { readWorkspaceFolder } from "./workbench/workspaces/workspace_folder";
 import {
   actionFrom,
@@ -66,6 +70,27 @@ const blank: ProjectAction = { name: "", command: "", icon: "play" };
 type Edit = { index?: number; initial: ProjectAction };
 type State = { scope: string; rows: ProjectAction[] };
 type Props = ProjectActionOwner & { onRevoked(): void };
+
+interface RepoScriptSummary {
+  sourceFile?: string | null;
+  sha256?: string | null;
+  scripts?: { setup?: string | null; dev?: string | null; settle?: string | null };
+  customScripts?: Record<string, string>;
+}
+
+function repoScriptsList(cfg: RepoScriptSummary | null): Array<{ name: string; command: string }> {
+  if (!cfg) return [];
+  const entries: Array<{ name: string; command: string }> = [];
+  for (const key of ["setup", "dev", "settle"] as const) {
+    const cmd = cfg.scripts?.[key]?.trim();
+    if (cmd) entries.push({ name: key, command: cmd });
+  }
+  for (const [key, cmd] of Object.entries(cfg.customScripts ?? {})) {
+    const trimmed = cmd.trim();
+    if (trimmed) entries.push({ name: key, command: trimmed });
+  }
+  return entries;
+}
 
 function EditAction({
   edit,
@@ -192,6 +217,9 @@ export function ProjectActions(props: Props) {
   const [edit, setEdit] = useState<Edit>();
   const [imports, setImports] = useState<ProjectAction[] | null>();
   const [checking, setChecking] = useState(false);
+  const [repoCfg, setRepoCfg] = useState<RepoScriptSummary | null>(null);
+  const [trustPrompt, setTrustPrompt] = useState<ScriptTrustPrompt | null>(null);
+  const [runningScript, setRunningScript] = useState<string | null>(null);
   const { confirm, dialog } = useConfirmDelete();
   const active = useRef(false);
   useLayoutEffect(() => {
@@ -217,6 +245,24 @@ export function ProjectActions(props: Props) {
       current = false;
     };
   }, [account, profile, spaceId, projectId, root, refresh]);
+
+  useEffect(() => {
+    if (!hasTauriInternals() || !root) {
+      setRepoCfg(null);
+      return;
+    }
+    let current = true;
+    void invoke<RepoScriptSummary | null>("project_misty_json_read", { folder: root })
+      .then((cfg) => {
+        if (current) setRepoCfg(cfg ?? null);
+      })
+      .catch(() => {
+        if (current) setRepoCfg(null);
+      });
+    return () => {
+      current = false;
+    };
+  }, [root, refresh]);
 
   async function authorized() {
     if (!active.current) return false;
@@ -258,6 +304,37 @@ export function ProjectActions(props: Props) {
       if (active.current) notify({ message: "Command copied." });
     } catch {
       if (active.current) notify({ message: "Couldn’t copy the command.", tone: "error" });
+    }
+  }
+  async function executeRepoScript(scriptName: string) {
+    setRunningScript(scriptName);
+    try {
+      await invoke<string>("project_misty_json_run", { folder: root, script: scriptName });
+      if (active.current) notify({ message: `Ran ${scriptName}.` });
+    } catch (error) {
+      if (active.current) {
+        notify({
+          tone: "error",
+          message: error instanceof Error ? error.message : String(error),
+        });
+      }
+    } finally {
+      if (active.current) setRunningScript(null);
+    }
+  }
+  function requestRunRepoScript(scriptName: string, command: string) {
+    if (!state || !repoCfg?.sha256) return;
+    const file = repoCfg.sourceFile || "misty.json";
+    if (isScriptConfigTrusted(state.scope, root, file, repoCfg.sha256)) {
+      void executeRepoScript(scriptName);
+    } else {
+      setTrustPrompt({
+        repoPath: root,
+        file,
+        sha256: repoCfg.sha256,
+        scriptName,
+        command,
+      });
     }
   }
   if (state === undefined) return <PaneLoading label="Reading local actions" />;
@@ -365,9 +442,42 @@ export function ProjectActions(props: Props) {
             </Button>
           </Row>
         ))}
+      {repoScriptsList(repoCfg).map((script) => (
+        <Row
+          key={`repo-script:${script.name}`}
+          label={`${script.name} (${repoCfg?.sourceFile ?? "misty.json"})`}
+          leading={<Play />}
+          description={
+            <Text size="meta" tone="muted" wrap>
+              {script.command}
+            </Text>
+          }
+        >
+          <Button
+            icon={Play}
+            variant="secondary"
+            disabled={runningScript !== null}
+            onClick={() => requestRunRepoScript(script.name, script.command)}
+          >
+            Run
+          </Button>
+        </Row>
+      ))}
       {edit && (
         <EditAction edit={edit} rows={rows} close={() => setEdit(undefined)} submit={persist} />
       )}
+      <ScriptTrustDialog
+        prompt={trustPrompt}
+        busy={runningScript !== null}
+        onCancel={() => setTrustPrompt(null)}
+        onTrustAndRun={() => {
+          if (!trustPrompt || !state) return;
+          const next = trustPrompt;
+          trustScriptConfig(state.scope, next.repoPath, next.file, next.sha256);
+          setTrustPrompt(null);
+          void executeRepoScript(next.scriptName);
+        }}
+      />
       {dialog}
     </Section>
   );
