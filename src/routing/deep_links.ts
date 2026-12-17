@@ -6,6 +6,7 @@ import { deliverGoogleSignInCode } from "@/features/account";
 import { deviceCodeFromLink, openDeviceApproval, openSetupDeepLink } from "@/features/account";
 import { isLinkTargetWindow } from "@/features/app-windows";
 import { isSettingsSection, openSettings } from "@/features/settings";
+import { OAUTH_CALLBACK_EVENT, type OAuthCallbackEventDetail } from "@/features/plugins/oauth_broker_client";
 import { hasTauriInternals } from "@/shared/platform/tauri";
 import type { UnlistenFn } from "@tauri-apps/api/event";
 import { getCurrent, onOpenUrl } from "@tauri-apps/plugin-deep-link";
@@ -115,6 +116,21 @@ export function routeForMistyDeepLink(
   }
   if (first === "auth" && rest[0] === "google" && rest[1] === "complete") {
     deliverGoogleSignInCode(url.searchParams.get("code") ?? "");
+    return null;
+  }
+  if (first === "oauth" && rest.length === 1 && rest[0] === "callback") {
+    if (!url.hash && (url.searchParams.has("code") || url.searchParams.has("error"))) {
+      window.dispatchEvent(
+        new CustomEvent<OAuthCallbackEventDetail>(OAUTH_CALLBACK_EVENT, {
+          detail: {
+            url: rawUrl,
+            code: url.searchParams.get("code") ?? "",
+            state: url.searchParams.get("state") ?? "",
+            error: url.searchParams.get("error") ?? "",
+          },
+        }),
+      );
+    }
     return null;
   }
   if (first === "auth") {

@@ -81,6 +81,7 @@ import {
 import { useThreadPromptHistory } from "@/features/agents/conversations/composer/use_thread_prompt_history";
 import type { PromptHistory } from "@/features/agents/conversations/composer/thread_prompt_history";
 import { usePromptHistoryNav } from "@/features/agents/conversations/composer/use_prompt_history_nav";
+import { useBrowserElementToChatListener } from "@/features/agents/agent-browser/browser_chat_bridge";
 
 const engineNames: Record<string, string> = {
   claude: "Claude Code",
@@ -267,6 +268,7 @@ export function AgentConversationComposer({
             .join(", ")}.`,
         );
     });
+  useBrowserElementToChatListener(conversationId, setDraft, textareaRef);
   const stash = usePromptStash({
     accountId,
     conversationId,

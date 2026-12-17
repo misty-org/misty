@@ -111,12 +111,36 @@ export function useBrowserPicker({
     );
   }
 
+  const sendToChat =
+    available && onSendToChat && selection?.selector && active.current === selection.session
+      ? async (note?: string) => {
+          const { session, selector, mode } = selection;
+          if (!selector || !current(session)) return;
+          try {
+            const path = await pick(session, "verify");
+            if (!current(session) || !valid(path) || path !== selector) {
+              notify({ message: "This element changed. Select it again.", tone: "error" });
+              return;
+            }
+            await onSendToChat({ selector, url, mode, ...(note?.trim() ? { note: note.trim() } : {}) });
+            if (!current(session)) return;
+            close();
+            notify({ message: "Sent selected element to chat." });
+          } catch {
+            if (current(session)) {
+              notify({ message: "Couldn’t send the selected element to chat.", tone: "error" });
+            }
+          }
+        }
+      : undefined;
+
   const panel: BrowserElementPickerProps | undefined =
     available && selection && active.current === selection.session
       ? {
           mode: selection.mode,
           selector: selection.selector,
           onCancel: close,
+          ...(sendToChat ? { onSendToChat: (note) => sendToChat(note) } : {}),
           onCopy: async (note) => {
             const { session, selector } = selection;
             if (!selector || !current(session)) return;
@@ -143,28 +167,6 @@ export function useBrowserPicker({
                 });
             }
           },
-        }
-      : undefined;
-  const sendToChat =
-    available && onSendToChat && selection?.selector && active.current === selection.session
-      ? async (note?: string) => {
-          const { session, selector, mode } = selection;
-          if (!selector || !current(session)) return;
-          try {
-            const path = await pick(session, "verify");
-            if (!current(session) || !valid(path) || path !== selector) {
-              notify({ message: "This element changed. Select it again.", tone: "error" });
-              return;
-            }
-            await onSendToChat({ selector, url, mode, ...(note?.trim() ? { note: note.trim() } : {}) });
-            if (!current(session)) return;
-            close();
-            notify({ message: "Sent selected element to chat." });
-          } catch {
-            if (current(session)) {
-              notify({ message: "Couldn’t send the selected element to chat.", tone: "error" });
-            }
-          }
         }
       : undefined;
 

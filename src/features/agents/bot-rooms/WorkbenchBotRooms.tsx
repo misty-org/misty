@@ -10,6 +10,7 @@ import {
   EmptyState,
   PaneLoading,
   Text,
+  notify,
   useConfirmDelete,
   type RoomBot,
   type RoomMembers,
@@ -25,7 +26,7 @@ import { AgentAvatar } from "@/features/agents/personal/AgentAvatar";
 import { usePersonalAgentsStore } from "@/features/agents/personal/personal_agents_store";
 import { botRooms, type Room, type RoomSummary } from "./room_records";
 import { ownRoomBot, roomAgents } from "./room_runs";
-import { botRoomEngineLabel } from "./provider_capabilities";
+import { botRoomEngineLabel, recoverInterruptedRoomReplies } from "./provider_capabilities";
 import { EngineSupportMatrix } from "./EngineSupportMatrix";
 import { useRoomTurn } from "./use_room_turn";
 import { RoomHistory } from "./RoomHistory";
@@ -76,6 +77,7 @@ function RoomPage({ owner, roomId, onOpen, onBusyChange }: Page & { owner: Draft
   const [opening, setOpening] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [recoveryNotice, setRecoveryNotice] = useState("");
   const mounted = useRef(false);
   const loading = usePersonalAgentsStore((state) => state.loading);
   const agents = usePersonalAgentsStore((state) =>
@@ -93,6 +95,7 @@ function RoomPage({ owner, roomId, onOpen, onBusyChange }: Page & { owner: Draft
   useLayoutEffect(() => {
     mounted.current = true;
     let valid = true;
+    setRecoveryNotice("");
     void (async () => {
       try {
         assertDraftOwner(owner);
@@ -102,7 +105,30 @@ function RoomPage({ owner, roomId, onOpen, onBusyChange }: Page & { owner: Draft
         setRooms(list);
         if (roomId !== "list") {
           const selected = await botRooms.read(owner, roomId);
-          if (valid) setRoom(selected);
+          if (!valid) return;
+          if (selected) {
+            const recovery = recoverInterruptedRoomReplies(selected);
+            if (recovery.recoveredCount > 0) {
+              let persisted = recovery.room;
+              try {
+                persisted = await botRooms.save(owner, recovery.room, selected);
+              } catch (cause) {
+                if (valid) setError(message(cause));
+              }
+              if (!valid) return;
+              setRoom(persisted);
+              const engines = recovery.recoveredEngines.map(botRoomEngineLabel).join(", ");
+              const notice = `Recovered ${recovery.recoveredCount} interrupted ${
+                recovery.recoveredCount === 1 ? "reply" : "replies"
+              } (${engines}). Retry to continue.`;
+              setRecoveryNotice(notice);
+              notify({ message: notice });
+            } else {
+              setRoom(selected);
+            }
+          } else {
+            setRoom(selected);
+          }
         }
       } catch (reason) {
         if (valid) {
@@ -123,7 +149,7 @@ function RoomPage({ owner, roomId, onOpen, onBusyChange }: Page & { owner: Draft
     .map((agent) => ({
       id: agent.id,
       name: agent.name,
-      engine: agent.engine === "claude" ? "Claude Code" : "Codex",
+      engine: botRoomEngineLabel(agent.engine),
       avatar: <AgentAvatar agent={agent} compact />,
     }));
   const members = (room?.botIds ?? []).map(
@@ -224,6 +250,11 @@ function RoomPage({ owner, roomId, onOpen, onBusyChange }: Page & { owner: Draft
         scrollKey={room?.turns.at(-1)?.id}
         composer={
           <>
+            {recoveryNotice && !editing && (
+              <Text role="status" size="meta" tone="muted" className="px-3" wrap>
+                {recoveryNotice}
+              </Text>
+            )}
             {(error || turn.error) && !editing && (
               <Text role="alert" size="meta" tone="danger" className="px-3" wrap>
                 {error || turn.error}

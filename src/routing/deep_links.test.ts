@@ -264,3 +264,40 @@ describe("Personal Library share routes", () => {
       expect(resolve(bad), bad).toBeNull();
   });
 });
+
+describe("OAuth broker callback deep links", () => {
+  it("dispatches misty:oauth-callback without navigating and ignores hash-bearing links", () => {
+    const received: unknown[] = [];
+    const listener = (event: Event) => received.push((event as CustomEvent).detail);
+    window.addEventListener("misty:oauth-callback", listener);
+    try {
+      expect(
+        routeForMistyDeepLink(
+          "misty://oauth/callback?code=abc123&state=st-1",
+          isDeepLinkRouteAllowed,
+          resolveAuthDeepLinkRoute,
+        ),
+      ).toBeNull();
+      expect(received).toEqual([
+        {
+          url: "misty://oauth/callback?code=abc123&state=st-1",
+          code: "abc123",
+          state: "st-1",
+          error: "",
+        },
+      ]);
+
+      received.length = 0;
+      expect(
+        routeForMistyDeepLink(
+          "misty://oauth/callback?code=abc123&state=st-1#frag",
+          isDeepLinkRouteAllowed,
+          resolveAuthDeepLinkRoute,
+        ),
+      ).toBeNull();
+      expect(received).toHaveLength(0);
+    } finally {
+      window.removeEventListener("misty:oauth-callback", listener);
+    }
+  });
+});
