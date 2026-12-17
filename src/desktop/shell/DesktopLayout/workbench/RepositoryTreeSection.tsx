@@ -12,6 +12,7 @@ import {
   PinOff,
   Plus,
   RefreshCw,
+  Server,
   SquareTerminal,
   Trash2,
 } from "lucide-react";
@@ -168,6 +169,7 @@ export function useRepositoryTreeSection({
   onVisitFolder,
   onCreateWorktree,
   onOpenClone,
+  onPickHost,
 }: {
   account: string;
   scope: string;
@@ -182,6 +184,7 @@ export function useRepositoryTreeSection({
   onVisitFolder(path: string, show?: boolean): Promise<void>;
   onCreateWorktree(repo: LinkedRepository): void;
   onOpenClone(): void;
+  onPickHost?(repo: LocalRepositoryEntry): void;
 }): WorkbenchSection {
   const desktop = hasTauriInternals();
   const [showHidden, setShowHidden] = useState(false);
@@ -264,6 +267,13 @@ export function useRepositoryTreeSection({
           label="Show in folder"
           onSelect={() => void onVisitFolder(repo.path, true)}
         />
+        {onPickHost && (
+          <MenuItem
+            icon={Server}
+            label="Execution host"
+            onSelect={() => onPickHost(repo)}
+          />
+        )}
         <MenuSeparator />
         <MenuItem
           icon={repo.pinned ? PinOff : Pin}
@@ -283,10 +293,20 @@ export function useRepositoryTreeSection({
       </>
     );
 
+    const hostTag =
+      repo.executionHostId && repo.executionHostId !== "local"
+        ? repo.executionHostId.replace(/^(?:ssh|device):/, "")
+        : undefined;
     rows.push({
       id: `repo:${repo.id}`,
       title: repo.name,
-      detail: repo.isGit ? (worktrees.length ? `${worktrees.length}` : undefined) : "Folder",
+      detail: hostTag
+        ? hostTag
+        : repo.isGit
+          ? worktrees.length
+            ? `${worktrees.length}`
+            : undefined
+          : "Folder",
       keywords: repo.path,
       icon: repo.isGit ? <FolderGit2 /> : <FolderOpen />,
       foldable: hasChildren

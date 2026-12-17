@@ -23,7 +23,7 @@ const summary = z.object({
 const reply = z.object({
   id: z.string().min(1),
   name: z.string(),
-  engine: z.enum(["codex", "claude"]),
+  engine: z.enum(["codex", "claude", "gemini", "grok", "agy"]),
   phase: z.enum(["preparing", "running", "completed", "failed", "stopped"]),
   text: z.string(),
 });

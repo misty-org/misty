@@ -99,6 +99,8 @@
     "browser_webview_close",
     "browser_webview_create",
     "browser_private_profiles",
+    "browser_cookies_sources",
+    "browser_cookies_import",
     "browser_webview_find",
     "browser_webview_pick_element",
     "browser_webview_forward",

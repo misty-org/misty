@@ -18,6 +18,7 @@ import {
   pageViewport,
 } from "./browser_display";
 import { browserSearchEngine, browserSearchOptions } from "@/features/browser/browser_search";
+import { BrowserProfileManager } from "./BrowserProfileManager";
 
 export function BrowserSection({ document, working, onSettingChange }: SettingsContentProps) {
   const page = defaultDisplay(document);
@@ -107,6 +108,7 @@ export function BrowserSection({ document, working, onSettingChange }: SettingsC
           Manage data
         </Button>
       </DesktopSettingsRow>
+      <BrowserProfileManager />
     </>
   );
 }

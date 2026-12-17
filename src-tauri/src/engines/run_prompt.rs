@@ -262,8 +262,19 @@ pub(super) fn supports_private_attachments(engine: &str) -> bool {
     matches!(engine, "claude" | "codex")
 }
 
-fn invalid_private_session(body: &Value, engine: &str) -> bool {
-    !supports_private_attachments(engine)
+/// Private text-only scratch sessions (such as local bot rooms) are supported
+/// across all five offered CLI engines when no attachments are present.
+pub(super) fn supports_private_scratch(engine: &str) -> bool {
+    matches!(engine, "claude" | "codex" | "gemini" | "grok" | "agy")
+}
+
+fn invalid_private_session(body: &Value, engine: &str, scratch_only: bool) -> bool {
+    let supported = if scratch_only {
+        supports_private_scratch(engine)
+    } else {
+        supports_private_attachments(engine)
+    };
+    !supported
         || !matches!(
             body["permission_mode"].as_str(),
             Some("supervised" | "plan")
@@ -295,7 +306,7 @@ fn invalid_private_session(body: &Value, engine: &str) -> bool {
 pub(super) fn validate_scratch(body: &Value, engine: &str) -> Result<(), String> {
     let id = body["conversation_id"].as_str().and_then(|value| value.strip_prefix("scratch_"));
     let model = body["engine"]["model"].as_str().unwrap_or("");
-    if !cfg!(desktop) || invalid_private_session(body, engine)
+    if !cfg!(desktop) || invalid_private_session(body, engine, true)
         || body["private_scratch"] != true || !body["private_worktree"].is_null()
         || body["private_attachments"] == true || body["engine"]["fresh"] != true
         || !id.is_some_and(|id| uuid::Uuid::parse_str(id).is_ok_and(|key| key.get_version_num() == 4 && key.to_string() == id))
@@ -348,7 +359,7 @@ fn comparison_files(body: &Value) -> bool {
 
 pub(super) fn validate_comparison(body: &Value, engine: &str) -> Result<(), String> {
     let model = body["engine"]["model"].as_str().unwrap_or("");
-    if invalid_private_session(body, engine)
+    if invalid_private_session(body, engine, false)
         || !comparison_files(body)
         || !body["channel_id"].is_null()
         || !body["task_id"].is_null()
@@ -379,7 +390,7 @@ pub(super) fn private_inputs(
 ) -> Result<(Vec<PathBuf>, Vec<PathBuf>), String> {
     let attachments = &body["attachments"];
     let rows = attachments.as_array().ok_or("Select a file to review.")?;
-    if invalid_private_session(body, engine)
+    if invalid_private_session(body, engine, false)
         || !(1..=4).contains(&rows.len())
         || rows.iter().any(|row| match row["mime_type"].as_str() {
             Some("image/jpeg" | "image/png" | "image/webp") => !accepts_images,
@@ -521,6 +532,37 @@ mod tests {
         assert!(!supports_private_attachments("agy"));
         assert!(!supports_private_attachments("grok"));
         assert!(!supports_private_attachments(""));
+    }
+
+    #[test]
+    fn scratch_sessions_support_all_five_engines_without_attachments() {
+        let id = format!("scratch_{}", uuid::Uuid::new_v4());
+        let base = json!({
+            "conversation_id": id,
+            "permission_mode": "supervised",
+            "collaboration_mode": "act",
+            "private_scratch": true,
+            "private_attachments": false,
+            "attachments": [],
+            "prompt": "Compare approaches",
+            "engine": { "fresh": true }
+        });
+        for engine in ["claude", "codex", "gemini", "grok", "agy"] {
+            assert!(supports_private_scratch(engine));
+            assert!(validate_scratch(&base, engine).is_ok(), "scratch failed for {engine}");
+        }
+        assert!(!supports_private_scratch("unknown"));
+        assert!(validate_scratch(&base, "unknown").is_err());
+
+        let mut with_attachments = base.clone();
+        with_attachments["private_attachments"] = json!(true);
+        assert!(validate_scratch(&with_attachments, "gemini").is_err());
+        assert!(validate_scratch(&with_attachments, "grok").is_err());
+        assert!(validate_scratch(&with_attachments, "agy").is_err());
+
+        let mut non_empty = base;
+        non_empty["attachments"] = json!([{ "name": "a.txt" }]);
+        assert!(validate_scratch(&non_empty, "gemini").is_err());
     }
 
     #[test]

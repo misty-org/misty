@@ -47,6 +47,18 @@ function hunks(patch: string) {
   return first === -1 ? "" : patch.slice(first).replace(/\n+$/, "");
 }
 
+export function formatMultilineCommentBody(
+  body: string,
+  startLine: number | undefined,
+  line: number,
+): string {
+  if (startLine === undefined || startLine === line) return body;
+  if (!Number.isInteger(startLine) || startLine <= 0 || startLine > line) {
+    throw Error("Choose a valid line range on the GitLab diff.");
+  }
+  return `Lines ${startLine}-${line}\n\n${body}`;
+}
+
 export async function readGitLabFiles(
   scope: GitLabScope,
   diff: GitPatchDiff,
@@ -111,18 +123,55 @@ export async function readGitLabFiles(
       scope.verify();
     },
     async post({ path, body, left, line, startLine }: PRLineDraft) {
-      if (startLine !== undefined && startLine !== line)
-        throw Error("Choose one line on the GitLab diff.");
+      const formattedBody = formatMultilineCommentBody(body, startLine, line);
       const { page, revision } = target(path);
       const result = await repositoryForgeAPI.gitlabLineComment(scope.target, page, {
         path,
-        body,
+        body: formattedBody,
         left,
         line,
         revision,
       });
       scope.verify();
       return result;
+    },
+    async postBatch(drafts: readonly PRLineDraft[]) {
+      const uniquePaths = [...new Set(drafts.map((d) => d.path))];
+      for (const path of uniquePaths) {
+        const { page, revision } = target(path);
+        const latest = await repositoryForgeAPI.gitlabReviewFiles(scope.target, page);
+        if (
+          !active() ||
+          latest.revision !== snapshot ||
+          !latest.files.some((file) => file.path === path && file.revision === revision)
+        ) {
+          throw Error(changed);
+        }
+        scope.verify();
+      }
+      const posted: Array<{ draft: PRLineDraft; id: string; threadId: string }> = [];
+      const failed: Array<{ draft: PRLineDraft; error: string }> = [];
+      for (const draft of drafts) {
+        try {
+          const formattedBody = formatMultilineCommentBody(draft.body, draft.startLine, draft.line);
+          const { page, revision } = target(draft.path);
+          const result = await repositoryForgeAPI.gitlabLineComment(scope.target, page, {
+            path: draft.path,
+            body: formattedBody,
+            left: draft.left,
+            line: draft.line,
+            revision,
+          });
+          scope.verify();
+          posted.push({ draft, ...result });
+        } catch (cause) {
+          failed.push({
+            draft,
+            error: cause instanceof Error ? cause.message : "Failed to post GitLab comment.",
+          });
+        }
+      }
+      return { posted, failed };
     },
   };
 }

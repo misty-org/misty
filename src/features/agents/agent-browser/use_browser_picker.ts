@@ -8,6 +8,20 @@ import { visibleBrowserSurface } from "@/shared/shortcuts/browser_commands";
 
 type Session = { id: string; scopeId: string; token: string };
 type Pick = { session: Session; mode: BrowserPickMode; selector?: string };
+
+export interface PickedElementPayload {
+  selector: string;
+  url: string;
+  mode: BrowserPickMode;
+  note?: string;
+}
+
+export function formatPickedElementPrompt(payload: PickedElementPayload): string {
+  const lines = [`Page: ${payload.url}`, `Selector: ${payload.selector}`];
+  if (payload.note?.trim()) lines.unshift(payload.note.trim());
+  return lines.join("\n");
+}
+
 type Options = {
   owner: string;
   page: string;
@@ -15,6 +29,7 @@ type Options = {
   url: string;
   enabled: boolean;
   section: RefObject<HTMLElement | null>;
+  onSendToChat?: (payload: PickedElementPayload) => void | Promise<void>;
 };
 const pick = (session: Session, operation: "start" | "verify" | "cancel") =>
   invoke<string | null>("browser_webview_pick_element", { request: { ...session, operation } });
@@ -34,7 +49,15 @@ async function copyAfterVerification(verified: Promise<string>) {
   }
 }
 
-export function useBrowserPicker({ owner, page, scopeId, url, enabled, section }: Options) {
+export function useBrowserPicker({
+  owner,
+  page,
+  scopeId,
+  url,
+  enabled,
+  section,
+  onSendToChat,
+}: Options) {
   const [selection, setSelection] = useState<Pick>();
   const active = useRef<Session | undefined>(undefined);
   const available = enabled && !!page && !!scopeId && /^https?:\/\//i.test(url);
@@ -122,5 +145,28 @@ export function useBrowserPicker({ owner, page, scopeId, url, enabled, section }
           },
         }
       : undefined;
-  return { start: available ? start : undefined, token: selection?.session.token, panel };
+  const sendToChat =
+    available && onSendToChat && selection?.selector && active.current === selection.session
+      ? async (note?: string) => {
+          const { session, selector, mode } = selection;
+          if (!selector || !current(session)) return;
+          try {
+            const path = await pick(session, "verify");
+            if (!current(session) || !valid(path) || path !== selector) {
+              notify({ message: "This element changed. Select it again.", tone: "error" });
+              return;
+            }
+            await onSendToChat({ selector, url, mode, ...(note?.trim() ? { note: note.trim() } : {}) });
+            if (!current(session)) return;
+            close();
+            notify({ message: "Sent selected element to chat." });
+          } catch {
+            if (current(session)) {
+              notify({ message: "Couldn’t send the selected element to chat.", tone: "error" });
+            }
+          }
+        }
+      : undefined;
+
+  return { start: available ? start : undefined, token: selection?.session.token, panel, sendToChat };
 }

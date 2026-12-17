@@ -244,12 +244,21 @@ impl From<String> for CommitFailure {
     }
 }
 
+fn commit_args<'a>(msg: &'a str, signed: bool) -> Vec<&'a str> {
+    if signed {
+        vec!["commit", "-S", "-m", msg]
+    } else {
+        vec!["commit", "-m", msg]
+    }
+}
+
 #[tauri::command]
 pub async fn repo_git_commit_and_push(
     folder: String,
     message: String,
     push: bool,
     selection: Option<String>,
+    signed: Option<bool>,
 ) -> Result<String, CommitFailure> {
     tokio::task::spawn_blocking(move || {
         let cwd = validate_folder(&folder)?;
@@ -261,7 +270,8 @@ pub async fn repo_git_commit_and_push(
             ));
         }
         prepare_commit(cwd, selection.as_deref())?;
-        let commit_out = run_cli("git", &["commit", "-m", msg], cwd)?;
+        let args = commit_args(msg, signed.unwrap_or(false));
+        let commit_out = run_cli("git", &args, cwd)?;
         if push {
             push_with_upstream_fallback(cwd)
                 .map_err(|push_error| CommitFailure::AfterCommit { push_error })?;
@@ -825,6 +835,7 @@ mod tests {
                 text.into(),
                 text == "c",
                 Some("all".into()),
+                None,
             )
             .await;
             if text == "c" {
@@ -865,10 +876,20 @@ mod tests {
                 .await
                 .is_err()
         );
-        let err = repo_git_commit_and_push(folder, "empty".into(), true, Some("staged".into()))
-            .await
-            .unwrap_err();
+        let err =
+            repo_git_commit_and_push(folder, "empty".into(), true, Some("staged".into()), None)
+                .await
+                .unwrap_err();
         assert!(serde_json::to_value(err).unwrap().is_string());
+    }
+
+    #[test]
+    fn commit_args_respects_signed_flag() {
+        assert_eq!(commit_args("feat: test", false), vec!["commit", "-m", "feat: test"]);
+        assert_eq!(
+            commit_args("feat: test", true),
+            vec!["commit", "-S", "-m", "feat: test"]
+        );
     }
 
     #[test]

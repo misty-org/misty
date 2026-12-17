@@ -16,6 +16,7 @@ import {
 import { turnView } from "@/features/agents/turns/turn_view";
 import { answerOf } from "@/features/agents/turns/turn_items";
 import { reviewedPrompt, type RoomReview } from "./room_context";
+import { isBotRoomEngine } from "./provider_capabilities";
 import { botRooms, type BotReply, type Room } from "./room_records";
 
 export function ownRoomBot(owner: DraftOwner, bot: AgentProfile) {
@@ -26,7 +27,7 @@ export function ownRoomBot(owner: DraftOwner, bot: AgentProfile) {
     bot.space_id === owner.spaceId &&
     bot.enabled &&
     !bot.system_managed &&
-    (bot.engine === "codex" || bot.engine === "claude")
+    isBotRoomEngine(bot.engine)
   );
 }
 export function roomAgents(owner: DraftOwner, ids: string[]) {
@@ -40,13 +41,9 @@ export function roomAgents(owner: DraftOwner, ids: string[]) {
     throw Error("Reopen this group in its original account.");
   return ids.map((id) => {
     const agent = roster.agents.find((bot) => bot.id === id);
-    if (
-      !agent ||
-      !ownRoomBot(owner, agent) ||
-      (agent.engine !== "codex" && agent.engine !== "claude")
-    )
+    if (!agent || !ownRoomBot(owner, agent) || !isBotRoomEngine(agent.engine))
       throw Error("A group member is no longer available. Check the group members.");
-    return { agent, engine: agent.engine as BotReply["engine"] };
+    return { agent, engine: agent.engine };
   });
 }
 const changed = "The selected bots changed. Review who replies and try again.";

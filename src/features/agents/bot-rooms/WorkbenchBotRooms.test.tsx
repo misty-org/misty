@@ -46,7 +46,10 @@ vi.mock("@/features/agents/personal/personal_agents_store", () => {
   };
 });
 vi.mock("@/features/agents/personal/AgentAvatar", () => ({ AgentAvatar: () => null }));
-vi.mock("@/features/agents/engines/engines_api", () => ({ listEngines: fixture.prepare }));
+vi.mock("@/features/agents/engines/engines_api", () => ({
+  listEngines: fixture.prepare,
+  useEnginesList: () => ({ data: [] }),
+}));
 vi.mock("@/native/invoke", () => ({ invoke: fixture.store }));
 vi.mock("@/features/agents/channel-threads/PrivateFileReview", () => ({
   usePrivateOutput: () => ({ content: "Live" }),

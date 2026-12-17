@@ -64,6 +64,10 @@ macro_rules! with_more_commands {
             #[cfg(desktop)]
             crate::browser::commands::browser_webview_find,
             crate::browser::commands::browser_private_profiles,
+            #[cfg(desktop)]
+            crate::browser::commands::browser_cookies_sources,
+            #[cfg(desktop)]
+            crate::browser::commands::browser_cookies_import,
             crate::browser::commands::browser_webview_pick_element,
             #[cfg(desktop)]
             crate::browser::commands::browser_webview_forward,

@@ -23,6 +23,9 @@ import {
 import { hasTauriInternals } from "@/shared/platform/tauri";
 import { readAPISessionGeneration } from "@/api/client/session";
 import { localPagePath, navigationKey, useNavigationOwner } from "./shell_modes";
+import { OAuthBrokerConnect } from "@/features/plugins/OAuthBrokerConnect";
+import { OAUTH_BROKER_PROVIDERS } from "@/features/plugins/oauth_broker_client";
+import { HostPickerDialog } from "./workbench/HostPicker";
 
 function ComputerList({
   scope,
@@ -105,6 +108,7 @@ export function ConnectionsSection({ onOpenResource }: SettingsContentProps) {
   const signedIn = useUserStore((state) => state.me?.id);
   const space = useSpaceWindowStore((state) => state.identity.spaceId);
   const scope = navigationKey(account, profile, windowId, space);
+  const [hostsOpen, setHostsOpen] = useState(false);
   return (
     <>
       <Section title="Connected server">
@@ -134,6 +138,35 @@ export function ConnectionsSection({ onOpenResource }: SettingsContentProps) {
       ) : (
         <Row label="Sign in to see your computers">{null}</Row>
       )}
+      <Section
+        title="SSH remote hosts"
+        description="Connect repos and worktrees to remote machines running misty-agents host bridge."
+      >
+        <Row
+          label="Saved SSH hosts"
+          description="Add or remove SSH targets and inspect remote host status."
+        >
+          <Button variant="secondary" onClick={() => setHostsOpen(true)}>
+            Manage SSH hosts
+          </Button>
+        </Row>
+      </Section>
+      <Section
+        title="Forges and issue trackers"
+        description="Sign in through the stateless OAuth broker. Tokens are stored only in your OS keyring."
+      >
+        <div className="flex flex-col gap-2">
+          {OAUTH_BROKER_PROVIDERS.map((provider) => (
+            <OAuthBrokerConnect key={provider} provider={provider} />
+          ))}
+        </div>
+      </Section>
+      <HostPickerDialog
+        open={hostsOpen}
+        title="SSH remote hosts"
+        manageOnly
+        onClose={() => setHostsOpen(false)}
+      />
     </>
   );
 }

@@ -351,8 +351,20 @@ export const repositoryForgeAPI = {
     invoke<GitPatchDiff>("repo_git_commit_diff", { folder, sha, parentNumber }),
   commits: (folder: string, limit = 100, anchor?: string, offset?: number) =>
     invoke<GitCommitItem[]>("repo_git_commits", { folder, limit, anchor, offset }),
-  commitAndPush: (folder: string, message: string, push: boolean, selection?: "all" | "staged") =>
-    invoke<string>("repo_git_commit_and_push", { folder, message, push, selection }),
+  commitAndPush: (
+    folder: string,
+    message: string,
+    push: boolean,
+    selection?: "all" | "staged",
+    signed?: boolean,
+  ) =>
+    invoke<string>("repo_git_commit_and_push", {
+      folder,
+      message,
+      push,
+      selection,
+      ...(signed !== undefined ? { signed } : {}),
+    }),
   remoteInfo: (folder: string) => invoke<RepoRemoteInfo>("repo_git_remote_info", { folder }),
   clone: (url: string, parentFolder: string, directoryName?: string) =>
     invoke<string>("repo_git_clone", {

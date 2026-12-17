@@ -38,6 +38,7 @@ import {
 import { useWorkspaceFolder } from "./workbench/workspaces/workspace_folder";
 import { useCheckoutReports } from "./workbench/workspaces/workspace_checkout_status";
 import { WorkspaceInspectorPanel } from "./workbench/workspaces/WorkspaceInspectorPanel";
+import { RemotePortsSummary } from "./workbench/RemotePortsSummary";
 
 function navigateRoute(route: string) {
   window.dispatchEvent(new CustomEvent(openRouteEvent, { detail: { route } }));
@@ -66,14 +67,17 @@ export function RightSidebarPortsPanel({
     );
   }
   return (
-    <WorkspaceInspectorPanel
-      inline
-      scope={scope}
-      entries={catalog.items}
-      active={activeWorkspaceId}
-      spaceId={space?.id ?? null}
-      onClose={onClose}
-    />
+    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+      <WorkspaceInspectorPanel
+        inline
+        scope={scope}
+        entries={catalog.items}
+        active={activeWorkspaceId}
+        spaceId={space?.id ?? null}
+        onClose={onClose}
+      />
+      <RemotePortsSummary scope={scope} />
+    </div>
   );
 }
 
