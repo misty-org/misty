@@ -27,7 +27,7 @@ vi.mock("@/native/invoke", () => ({ invoke: m.invoke }));
 vi.mock("@/features/agents/runs/invocations/api", () => ({
   aiSurfaceAPI: { pauseInvocation: m.pause, resumeInvocation: m.resume },
 }));
-vi.mock("@/features/browser", () => import("@/features/browser/webviews/BrowserNavigationButtons"));
+vi.mock("@/features/browser", async () => ({ ...(await import("@/features/browser/webviews/BrowserNavigationButtons")), browserProfileScope: () => "scope", isValidDataStoreIdentifier: () => false, useBrowserProfiles: () => [] }));
 vi.mock("@/shared/platform/desktop_os", () => ({ desktopOs: () => "macos" }));
 vi.mock("./AgentBrowserStage", () => ({
   AgentBrowserStage: (props: { locked: boolean; newTab?: React.ReactNode }) => (

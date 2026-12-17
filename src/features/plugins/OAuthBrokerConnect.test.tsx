@@ -1,5 +1,6 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { OAUTH_CALLBACK_EVENT } from "./oauth_broker_client";
 import { OAuthBrokerConnect } from "./OAuthBrokerConnect";
 
 const mocks = vi.hoisted(() => ({
@@ -83,5 +84,74 @@ describe("OAuthBrokerConnect", () => {
 
     await waitFor(() => expect(screen.getByText("Connected")).toBeTruthy());
     expect(onConnected).toHaveBeenCalled();
+  });
+
+  it("auto-captures misty:oauth-callback deep-link events matching state and ignores mismatched state", async () => {
+    mocks.apiRequest
+      .mockResolvedValueOnce({
+        providers: [{ id: "linear", name: "Linear", configured: true, supportsPkce: true }],
+      })
+      .mockResolvedValueOnce({
+        authorize_url: "https://linear.app/oauth/authorize?state=st-linear",
+        state: "st-linear",
+        callback_url: "https://api.mistysys.com/oauth/providers/linear/callback",
+      })
+      .mockResolvedValueOnce({
+        access_token: "lin_secret",
+        token_type: "Bearer",
+      });
+
+    mocks.invoke
+      .mockResolvedValueOnce({
+        provider: "linear",
+        connected: false,
+        mode: "none",
+        protection: "os-keyring",
+      })
+      .mockResolvedValueOnce({
+        provider: "linear",
+        connected: true,
+        mode: "byo",
+        protection: "os-keyring",
+      });
+
+    const onConnected = vi.fn();
+    render(<OAuthBrokerConnect provider="linear" onConnected={onConnected} />);
+
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Connect with Linear" })).toBeTruthy(),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Connect with Linear" }));
+    await waitFor(() => expect(mocks.openExternalLink).toHaveBeenCalled());
+
+    act(() => {
+      window.dispatchEvent(
+        new CustomEvent(OAUTH_CALLBACK_EVENT, {
+          detail: {
+            url: "misty://oauth/callback?code=wrong&state=other-state",
+            code: "wrong",
+            state: "other-state",
+            error: "",
+          },
+        }),
+      );
+    });
+    expect(onConnected).not.toHaveBeenCalled();
+
+    act(() => {
+      window.dispatchEvent(
+        new CustomEvent(OAUTH_CALLBACK_EVENT, {
+          detail: {
+            url: "misty://oauth/callback?code=code-99&state=st-linear",
+            code: "code-99",
+            state: "st-linear",
+            error: "",
+          },
+        }),
+      );
+    });
+
+    await waitFor(() => expect(screen.getByText("Connected")).toBeTruthy());
+    expect(onConnected).toHaveBeenCalledOnce();
   });
 });

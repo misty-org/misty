@@ -10,6 +10,7 @@ import {
   updateBrowserTab,
   viewOfTab,
   type AgentBrowserTab,
+  type NamedTabProfile,
   type PrivateTabProfile,
 } from "@/features/agents/agent-browser/agent_browser_store";
 import { privatePageEligible } from "./private_profile";
@@ -142,11 +143,12 @@ async function openAgentTab(scopeId: string, host?: HTMLElement | null): Promise
   const tab = tabs.get(scopeId);
   if (!tab) return false;
   const profile = tab.privateProfile;
+  const named = !profile && tab.byPerson && !tab.taskId && !tab.runId ? tab.namedProfile : undefined;
   if (profile && (!tab.url || !privatePageEligible(tab, profile))) return false;
   if (tab.viewId) return true;
   await makeRoom(scopeId);
   if (profile && (tabs.get(scopeId) !== tab || !privatePageEligible(tab, profile))) return false;
-  const id = (profile ? "agent-private-" : "agent-") + crypto.randomUUID();
+  const id = (profile ? "agent-private-" : named ? "person-profile-" : "agent-") + crypto.randomUUID();
   const finished = viewOfTab(scopeId)?.view.status === "done";
   const shown = shownPageBox(host);
   try {
@@ -157,13 +159,14 @@ async function openAgentTab(scopeId: string, host?: HTMLElement | null): Promise
         url: tab.url || browserHomeUrl(),
         originSpaceId: "",
         ...(profile ? { privateProfile: { id: profile.id, scope: profile.scope } } : {}),
-        agentRunId: finished ? undefined : tab.runId,
+        ...(named ? { storeId: named.storeId } : {}),
+        agentRunId: finished || named ? undefined : tab.runId,
         ...(shown ?? agentPageBounds()),
       },
     });
     if (profile && (tabs.get(scopeId) !== tab || !privatePageEligible(tab, profile)))
       throw Error("Profile changed");
-    if (!profile && !finished)
+    if (!profile && !named && !finished)
       await invoke("agent_workspace_bind_scope", { taskId: tab.taskId, scopeId });
     if (!shown) await invoke("browser_webview_hide", { request: { id, keepLive: true } });
   } catch {
@@ -208,7 +211,10 @@ export function switchPrivateProfile(
     tab.url = "";
     tab.title = "";
     tab.viewId = "";
-    if (allowed) tab.privateProfile = profile;
+    if (allowed) {
+      tab.privateProfile = profile;
+      if (profile) tab.namedProfile = undefined;
+    }
     updateBrowserTab(scopeId, {
       viewId: "",
       url: "",
@@ -216,6 +222,51 @@ export function switchPrivateProfile(
       loading: false,
       faviconUrl: undefined,
       privateProfile: tab.privateProfile,
+      namedProfile: tab.namedProfile,
+    });
+    if (!allowed) throw Error("Tab changed");
+  });
+}
+
+export function switchNamedProfile(
+  scopeId: string,
+  profile: NamedTabProfile | undefined,
+  current: () => boolean,
+) {
+  const tab = tabs.get(scopeId);
+  const page = tab?.viewId;
+  return serial(scopeId, async () => {
+    if (
+      !tab?.byPerson ||
+      tab.taskId ||
+      tab.runId ||
+      tab.busy ||
+      tab.viewId !== page ||
+      tabs.get(scopeId) !== tab ||
+      !current()
+    )
+      throw Error("Tab changed");
+    if (page) {
+      await invoke("browser_webview_close", { request: { id: page } });
+      setBrowserRuntimeKeepLive(page, false);
+    }
+    if (tabs.get(scopeId) !== tab || tab.viewId !== page) throw Error("Tab changed");
+    const allowed = current();
+    tab.url = "";
+    tab.title = "";
+    tab.viewId = "";
+    if (allowed) {
+      tab.privateProfile = undefined;
+      tab.namedProfile = profile;
+    }
+    updateBrowserTab(scopeId, {
+      viewId: "",
+      url: "",
+      title: "",
+      loading: false,
+      faviconUrl: undefined,
+      privateProfile: undefined,
+      namedProfile: tab.namedProfile,
     });
     if (!allowed) throw Error("Tab changed");
   });

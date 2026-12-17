@@ -28,6 +28,14 @@ export const OAUTH_BROKER_ENV_PREFIXES: Record<OAuthBrokerProviderId, string> = 
 };
 
 export const DEFAULT_OAUTH_REDIRECT_URI = "misty://oauth/callback";
+export const OAUTH_CALLBACK_EVENT = "misty:oauth-callback";
+
+export interface OAuthCallbackEventDetail {
+  url: string;
+  code: string;
+  state: string;
+  error: string;
+}
 
 export interface OAuthBrokerProvider {
   id: string;

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Badge, Button, Input, Text, notify } from "@misty/ui";
 import { openExternalLink } from "@/shared/platform/open_external_link";
 import { hasTauriInternals } from "@/shared/platform/tauri";
@@ -6,6 +6,7 @@ import {
   DEFAULT_OAUTH_REDIRECT_URI,
   OAUTH_BROKER_ENV_PREFIXES,
   OAUTH_BROKER_PROVIDER_LABELS,
+  OAUTH_CALLBACK_EVENT,
   disconnectOAuthProvider,
   exchangeOAuthBrokerCode,
   generatePkcePair,
@@ -15,6 +16,7 @@ import {
   startOAuthBrokerFlow,
   type OAuthBrokerProvider,
   type OAuthBrokerProviderId,
+  type OAuthCallbackEventDetail,
   type OAuthKeyringStatus,
 } from "./oauth_broker_client";
 
@@ -50,6 +52,7 @@ export function OAuthBrokerConnect({
   const [callbackInput, setCallbackInput] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const completingRef = useRef(false);
 
   const refresh = useCallback(async () => {
     const controller = new AbortController();
@@ -90,27 +93,56 @@ export function OAuthBrokerConnect({
     }
   };
 
+  const completeWithUrl = useCallback(
+    async (rawUrl: string) => {
+      if (!pending || !rawUrl.trim() || completingRef.current) return;
+      completingRef.current = true;
+      setError("");
+      setBusy(true);
+      try {
+        const { code } = parseOAuthCallbackUrl(rawUrl, pending.state);
+        const result = await exchangeOAuthBrokerCode(provider, {
+          code,
+          redirectUri: pending.callbackUrl,
+          codeVerifier: pending.verifier,
+        });
+        setKeyringStatus(result.status);
+        setPending(null);
+        setCallbackInput("");
+        notify({ message: `Connected ${displayName} via OAuth.` });
+        onConnected?.();
+      } catch (cause) {
+        setError(cause instanceof Error ? cause.message : `Could not complete ${displayName} OAuth.`);
+      } finally {
+        completingRef.current = false;
+        setBusy(false);
+      }
+    },
+    [displayName, onConnected, pending, provider],
+  );
+
+  useEffect(() => {
+    if (!pending) return;
+    const onCallback = (event: Event) => {
+      const detail = (event as CustomEvent<OAuthCallbackEventDetail>).detail;
+      if (!detail || detail.state !== pending.state) return;
+      if (detail.error) {
+        setError(detail.error);
+        setPending(null);
+        return;
+      }
+      if (detail.url) {
+        setCallbackInput(detail.url);
+        void completeWithUrl(detail.url);
+      }
+    };
+    window.addEventListener(OAUTH_CALLBACK_EVENT, onCallback);
+    return () => window.removeEventListener(OAUTH_CALLBACK_EVENT, onCallback);
+  }, [completeWithUrl, pending]);
+
   const handleComplete = async () => {
-    if (!pending || !callbackInput.trim() || busy) return;
-    setError("");
-    setBusy(true);
-    try {
-      const { code } = parseOAuthCallbackUrl(callbackInput, pending.state);
-      const result = await exchangeOAuthBrokerCode(provider, {
-        code,
-        redirectUri: pending.callbackUrl,
-        codeVerifier: pending.verifier,
-      });
-      setKeyringStatus(result.status);
-      setPending(null);
-      setCallbackInput("");
-      notify({ message: `Connected ${displayName} via OAuth.` });
-      onConnected?.();
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : `Could not complete ${displayName} OAuth.`);
-    } finally {
-      setBusy(false);
-    }
+    if (busy) return;
+    await completeWithUrl(callbackInput);
   };
 
   const handleDisconnect = async () => {
@@ -208,7 +240,7 @@ export function OAuthBrokerConnect({
       {pending && (
         <div className="flex flex-col gap-1.5 pt-1">
           <Text size="meta" tone="muted">
-            Paste the callback URL after approving in your browser to finish signing in.
+            Approve in your browser to finish automatically, or paste the callback URL below.
           </Text>
           <div className="flex items-center gap-1.5">
             <Input

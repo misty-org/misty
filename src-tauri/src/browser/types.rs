@@ -6,6 +6,8 @@ pub struct BrowserWebviewCreateRequest {
     #[serde(default)]
     pub private_profile: Option<PrivateBinding>,
     #[serde(default)]
+    pub store_id: Option<String>,
+    #[serde(default)]
     pub origin_space_id: Option<String>,
     pub id: String,
     pub url: String,

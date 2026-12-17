@@ -23,3 +23,8 @@ export {
 export type { PageMedia, PageMediaAction, PageMediaPage, PlayingPage } from "./media/page_media";
 export { BrowserSection } from "./settings/BrowserSection";
 export { WebsiteDataSection } from "./settings/WebsiteDataSection";
+export {
+  browserProfileScope,
+  isValidDataStoreIdentifier,
+  useBrowserProfiles,
+} from "./settings/browser_profiles";

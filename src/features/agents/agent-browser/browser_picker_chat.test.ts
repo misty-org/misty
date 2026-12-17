@@ -1,6 +1,10 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { formatPickedElementPrompt, useBrowserPicker } from "./use_browser_picker";
+import {
+  sendPickedElementToChat,
+  useBrowserElementToChatListener,
+} from "./browser_chat_bridge";
 
 const mocks = vi.hoisted(() => ({
   invoke: vi.fn(),
@@ -75,5 +79,38 @@ describe("useBrowserPicker sendToChat", () => {
       await result.current.sendToChat?.("Stale");
     });
     expect(onSendToChat).not.toHaveBeenCalled();
+  });
+
+  it("bridges picked elements into the matching conversation composer draft", () => {
+    let draft = "Existing note";
+    const setDraft = vi.fn((update: string | ((prev: string) => string)) => {
+      draft = typeof update === "function" ? update(draft) : update;
+    });
+    const focus = vi.fn();
+    const textareaRef = { current: { focus } as unknown as HTMLTextAreaElement };
+
+    renderHook(() => useBrowserElementToChatListener("conv-1", setDraft, textareaRef));
+
+    act(() => {
+      sendPickedElementToChat("conv-other", {
+        selector: "body > :nth-child(1)",
+        url: "https://example.com",
+        mode: "copy",
+      });
+    });
+    expect(setDraft).not.toHaveBeenCalled();
+
+    act(() => {
+      sendPickedElementToChat("conv-1", {
+        selector: "body > :nth-child(4)",
+        url: "https://example.com/settings",
+        mode: "annotate",
+        note: "Make header sticky",
+      });
+    });
+    expect(draft).toBe(
+      "Existing note\n\nMake header sticky\nPage: https://example.com/settings\nSelector: body > :nth-child(4)",
+    );
+    expect(focus).toHaveBeenCalledOnce();
   });
 });

@@ -6,6 +6,11 @@ export interface PrivateTabProfile {
   id: string;
   name: string;
 }
+export interface NamedTabProfile {
+  id: string;
+  name: string;
+  storeId: string;
+}
 export interface AgentBrowserTab {
   scopeId: string;
   title: string;
@@ -15,6 +20,7 @@ export interface AgentBrowserTab {
   faviconUrl?: string;
   pinned?: boolean;
   privateProfile?: PrivateTabProfile;
+  namedProfile?: NamedTabProfile;
 }
 
 export type AgentViewStatus = "working" | "waiting" | "done";

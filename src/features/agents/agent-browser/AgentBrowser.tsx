@@ -47,6 +47,8 @@ import {
 } from "@misty/ui";
 import { AgentBrowserStage } from "./AgentBrowserStage";
 import { canSelectProfile, PrivateBrowserProfiles } from "./PrivateBrowserProfiles";
+import { NamedBrowserProfileMenu } from "./NamedBrowserProfileMenu";
+import { sendPickedElementToChat } from "./browser_chat_bridge";
 import { newBrowserPage } from "./AgentBrowserTabs";
 import { AgentViewSwitcher } from "./AgentViewSwitcher";
 import { browserAddress } from "@/features/agents/context-panel/browser_address";
@@ -191,6 +193,7 @@ export function AgentBrowser({ conversationId }: { conversationId?: string }) {
       hardReload && chat?.expanded && !chat.hidden && !log && !working && !shown?.loading,
     ),
     section,
+    onSendToChat: (payload) => sendPickedElementToChat(conversationId, payload),
   });
   const reopen = useReopenBrowserTab(
     conversationId,
@@ -333,7 +336,7 @@ export function AgentBrowser({ conversationId }: { conversationId?: string }) {
           else if (target.page === page) picker.start?.(target.mode);
         }}
       >
-        <BrowserPageIdentity profile={recents.profileName} privateName={profile?.name} />
+        <BrowserPageIdentity profile={shown?.namedProfile ? shown.namedProfile.name : recents.profileName} privateName={profile?.name} />
         {profileKey && (
           <MenuItem
             icon={UserRound}
@@ -341,6 +344,7 @@ export function AgentBrowser({ conversationId }: { conversationId?: string }) {
             onSelect={() => setManager(profileKey)}
           />
         )}
+        <NamedBrowserProfileMenu view={view} page={shown} />
         <MenuItem
           icon={Plus}
           label={profile ? "New tab in " + profile.name : "New tab"}
