@@ -121,6 +121,7 @@ fn bundled_tui_opens_in_an_isolated_host_pty() {
     let pane_count = || pane_list().len();
     let request = |client: &str| OpenRequest {
         id: client.into(),
+        account: None,
         window: "window-42".into(),
         folder: if use_scratch {
             PathBuf::new()
@@ -483,6 +484,7 @@ command = ["/usr/bin/touch", "action-ran"]
         let shell = "mode-terminal-scratch-604f16ad-86c0-4fe6-bcec-002df55dbf3a";
         let request = OpenRequest {
             id: shell.into(),
+            account: None,
             window: "window-42".into(),
             folder: PathBuf::new(),
             lent: Vec::new(),

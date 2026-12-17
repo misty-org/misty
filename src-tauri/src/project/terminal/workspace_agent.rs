@@ -155,6 +155,7 @@ pub async fn project_terminal_agent_open<R: tauri::Runtime>(
     let opened = crate::host::current()?
         .request(ClientMessage::TerminalAgentOpen(TerminalAgentLaunch {
             id: id.clone(),
+            account: Some(owner.0.clone()),
             window: window.clone(),
             folder: folder.clone(),
             engine,

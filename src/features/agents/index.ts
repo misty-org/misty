@@ -227,6 +227,13 @@ export { thisComputerDeviceId } from "./personal/use_agents_store";
 export { TerminalConnectionCheck } from "./context-panel/terminal/TerminalConnectionCheck";
 export { useChatFolder } from "./shared-folders/chat_folder";
 export { TerminalView } from "./context-panel/terminal/TerminalView";
+export {
+  closePairedShell,
+  connectPairedShell,
+  isPairedHerdr,
+  openPairedShell,
+  type PairedShell,
+} from "./context-panel/terminal/paired_terminal";
 export { useTerminalChat } from "./context-panel/terminal/TerminalChat";
 export {
   listTerminalAgents,
@@ -243,9 +250,12 @@ export {
 } from "./context-panel/terminal/ModeTerminal";
 export {
   TERMINAL_CLOSED_EVENT,
+  TERMINAL_GONE,
+  TERMINAL_OUTPUT_EVENT,
   TERMINAL_STATE_EVENT,
   terminalAPI,
   type KeptTerminal,
+  type TerminalOutputChunk,
 } from "./context-panel/terminal/terminal_api";
 export { useTerminalLive } from "./context-panel/terminal/terminal_live";
 export {

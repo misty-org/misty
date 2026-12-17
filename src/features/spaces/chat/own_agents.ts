@@ -22,7 +22,13 @@ export function useMentionableAgents(
   return useMemo(() => {
     if (!userId || !agents) return [];
     return agents
-      .filter((agent) => agent.enabled && !agent.system_managed && agent.space_id === spaceId)
+      .filter(
+        (agent) =>
+          agent.enabled &&
+          !agent.system_managed &&
+          agent.space_id === spaceId &&
+          agent.owner_user_id === userId,
+      )
       .map((agent) => ({
         agent_id: agent.id,
         agent_name: agent.name,

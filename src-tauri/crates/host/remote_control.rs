@@ -688,6 +688,7 @@ impl RemoteControl {
                         temp_client,
                         TerminalOpenRequest {
                             id: id.clone(),
+                            account: None,
                             window: "remote".to_owned(),
                             folder: folder.clone(),
                             lent: vec![(folder, true)],

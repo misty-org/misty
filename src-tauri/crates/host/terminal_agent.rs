@@ -86,6 +86,7 @@ impl Terminals {
             client,
             OpenRequest {
                 id: launch.id,
+                account: launch.account,
                 window: launch.window,
                 folder: launch.folder,
                 lent: Vec::new(),
@@ -163,6 +164,7 @@ printf '%s:%s:%s\n' "${CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS-none}" "$GIT_TERMINA
             std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o700)).unwrap();
             let launch = TerminalAgentLaunch {
                 id: format!("mode-terminal-agent-d347b9da-651a-40d8-9adf-58ff119413d{index}"),
+                account: None,
                 window: "test".into(),
                 engine,
                 program,
@@ -211,6 +213,7 @@ printf '%s:%s:%s\n' "${CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS-none}" "$GIT_TERMINA
             .unwrap();
         let mut launch = TerminalAgentLaunch {
             id: "mode-terminal-agent-d347b9da-651a-40d8-9adf-58ff119413dd".into(),
+            account: None,
             window: "main".into(),
             engine: protocol::TerminalAgent::Codex,
             program: bin.join(name),

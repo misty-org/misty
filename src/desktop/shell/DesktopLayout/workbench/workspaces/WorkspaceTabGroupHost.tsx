@@ -15,6 +15,7 @@ import {
   type ResourceSession,
 } from "@misty/ui";
 import { WorkspaceTabContent, worktreeTabIcon } from "./WorkspaceTabContent";
+import { closeExecutionHostTerminal, useExecutionHostId } from "./execution_host_terminal";
 import {
   closeWorktreeTab,
   focusWorktreeTab,
@@ -299,6 +300,7 @@ export function WorkspaceTabGroupHost({
   workspaceName,
   layout,
   folder,
+  executionHostId,
   sessions = [],
   renderTab,
   onOpenExplorer,
@@ -311,6 +313,7 @@ export function WorkspaceTabGroupHost({
   workspaceName?: string;
   layout: TabGroupLayout;
   folder?: string;
+  executionHostId?: string;
   sessions?: readonly ResourceSession[];
   renderTab?(tab: WorktreeTab, groupId: string): ReactNode;
   onOpenExplorer?(): void;
@@ -318,6 +321,8 @@ export function WorkspaceTabGroupHost({
   onStartTerminal?(): Promise<string | undefined>;
   onOpenSimulator?(): void;
 }) {
+  const detectedHostId = useExecutionHostId(scope, folder);
+  const resolvedHostId = executionHostId ?? detectedHostId;
   const defaultRender = (tab: WorktreeTab, groupId: string) => (
     <WorkspaceTabContent
       scope={scope}
@@ -326,8 +331,12 @@ export function WorkspaceTabGroupHost({
       groupId={groupId}
       tab={tab}
       folder={folder}
+      executionHostId={resolvedHostId}
       sessions={sessions}
-      onCloseTab={() => closeWorktreeTab(scope, workspaceId, groupId, tab.id)}
+      onCloseTab={() => {
+        if (tab.kind === "terminal") closeExecutionHostTerminal(scope, tab.target);
+        closeWorktreeTab(scope, workspaceId, groupId, tab.id);
+      }}
       onOpenExplorer={onOpenExplorer}
       onOpenReview={onOpenReview}
       onStartTerminal={onStartTerminal}

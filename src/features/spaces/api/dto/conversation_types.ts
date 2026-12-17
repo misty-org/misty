@@ -16,6 +16,7 @@ export interface SpaceMessageSender {
   user_id?: string;
   agent_id?: string;
   run_by_user_id?: string;
+  run_by_name?: string;
   display_name: string;
   avatar_version?: number;
   avatar_decoration?: AvatarDecoration;

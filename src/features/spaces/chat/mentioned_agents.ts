@@ -3,6 +3,7 @@ import type { MentionableAgent } from "./use_space_message_spans_store";
 export function mentionedAgents(
   spans: SpaceMessage["content"],
   agents: readonly MentionableAgent[],
+  ownerUserId?: string,
 ): MentionableAgent[] {
   const ids = [
     ...new Set(
@@ -13,7 +14,10 @@ export function mentionedAgents(
   ];
   return ids
     .flatMap((id) => {
-      const agent = agents.find((item) => item.agent_id === id);
+      const agent = agents.find(
+        (item) =>
+          item.agent_id === id && (!ownerUserId || item.owner_user_id === ownerUserId),
+      );
       return agent ? [agent] : [];
     })
     .slice(0, 3);

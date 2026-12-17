@@ -3,8 +3,11 @@ import {
   addForwardedPort,
   executionHostLabel,
   formatPortForwardCommand,
+  listActivePortForwards,
   removeForwardedPort,
   saveSshRemote,
+  startPortForward,
+  stopPortForward,
   validatePort,
   validateSshTarget,
 } from "./ssh_hosts";
@@ -65,5 +68,45 @@ describe("ssh_hosts", () => {
     });
     expect(rule.localPort).toBe(8080);
     removeForwardedPort("scope-test", rule.id);
+  });
+
+  it("lists, starts, and stops managed SSH port forwards via host commands", async () => {
+    mocks.invoke.mockResolvedValueOnce([]);
+    expect(await listActivePortForwards()).toEqual([]);
+    expect(mocks.invoke).toHaveBeenCalledWith("host_remote_forward_list");
+
+    mocks.invoke.mockResolvedValueOnce({
+      id: "fwd-1",
+      target: "dev@box",
+      localPort: 8080,
+      remotePort: 3000,
+      pid: 4242,
+    });
+    const started = await startPortForward({
+      id: "fwd-1",
+      target: "dev@box",
+      localPort: 8080,
+      remotePort: 3000,
+    });
+    expect(started.pid).toBe(4242);
+    expect(mocks.invoke).toHaveBeenCalledWith("host_remote_forward_start", {
+      id: "fwd-1",
+      target: "dev@box",
+      localPort: 8080,
+      remotePort: 3000,
+    });
+
+    expect(() =>
+      startPortForward({
+        id: "fwd-bad",
+        target: "-oProxyCommand=id",
+        localPort: 8080,
+        remotePort: 3000,
+      }),
+    ).toThrow();
+
+    mocks.invoke.mockResolvedValueOnce(true);
+    expect(await stopPortForward("fwd-1")).toBe(true);
+    expect(mocks.invoke).toHaveBeenCalledWith("host_remote_forward_stop", { id: "fwd-1" });
   });
 });

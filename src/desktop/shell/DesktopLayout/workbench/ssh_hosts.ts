@@ -32,6 +32,14 @@ export interface ForwardedPortRule {
   label?: string;
 }
 
+export interface ActivePortForward {
+  id: string;
+  target: string;
+  localPort: number;
+  remotePort: number;
+  pid?: number | null;
+}
+
 const emptyPorts: ForwardedPortRule[] = [];
 
 /**
@@ -93,6 +101,30 @@ export function removeSshRemote(name: string): Promise<boolean> {
 
 export function readHostRemotesStatus(): Promise<RemoteMachineStatus[]> {
   return invoke<RemoteMachineStatus[]>("host_remotes_status");
+}
+
+export function listActivePortForwards(): Promise<ActivePortForward[]> {
+  return invoke<ActivePortForward[]>("host_remote_forward_list");
+}
+
+export function startPortForward(
+  rule: Pick<ForwardedPortRule, "id" | "target" | "localPort" | "remotePort">,
+): Promise<ActivePortForward> {
+  const cleanTarget = validateSshTarget(rule.target);
+  if (!cleanTarget) throw new Error("Invalid SSH target.");
+  if (!validatePort(rule.localPort) || !validatePort(rule.remotePort)) {
+    throw new Error("Ports must be integers between 1024 and 65535.");
+  }
+  return invoke<ActivePortForward>("host_remote_forward_start", {
+    id: rule.id,
+    target: cleanTarget,
+    localPort: rule.localPort,
+    remotePort: rule.remotePort,
+  });
+}
+
+export function stopPortForward(id: string): Promise<boolean> {
+  return invoke<boolean>("host_remote_forward_stop", { id });
 }
 
 export function executionHostLabel(

@@ -33,7 +33,7 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("agents to mention", () => {
-  it("lists every enabled agent in this Space, whoever made it", () => {
+  it("lists only the caller's own enabled agents in this Space", () => {
     const { result } = renderHook(() => useMentionableAgents("me", "s"));
     expect(load).toHaveBeenCalledWith("acct");
     act(() => {
@@ -48,7 +48,6 @@ describe("agents to mention", () => {
     });
     expect(result.current).toEqual([
       { agent_id: "a1", agent_name: "Scout", owner_user_id: "me" },
-      { agent_id: "a4", agent_name: "Bo's", owner_user_id: "bo" },
     ]);
   });
 

@@ -486,6 +486,7 @@ impl Api {
                 0,
                 crate::terminals::OpenRequest {
                     id: id.clone(),
+                    account: None,
                     window: "api".to_owned(),
                     folder,
                     lent: scope.grants.clone(),
@@ -661,6 +662,7 @@ impl Api {
                 0,
                 crate::terminals::OpenRequest {
                     id: new_id.clone(),
+                    account: parent.account,
                     window: parent.window,
                     folder,
                     lent: scope.grants.clone(),

@@ -217,6 +217,7 @@ mod tests {
     fn live_identity_requires_the_same_unblocked_pane_and_an_explicit_supported_resume() {
         let mut info = TerminalInfo {
             id: "pane".into(),
+            account: None,
             window: "window".into(),
             folder: "/work".into(),
             seq: 3,

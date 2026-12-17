@@ -813,6 +813,7 @@ impl Host {
                     client,
                     terminals::OpenRequest {
                         id,
+                        account: (!owner.account.is_empty()).then(|| owner.account.clone()),
                         window,
                         folder,
                         engine_folders,
@@ -827,6 +828,7 @@ impl Host {
                 .map(Reply::Terminal)),
             ClientMessage::TerminalOpen {
                 id,
+                account,
                 window,
                 folder,
                 lent,
@@ -834,13 +836,13 @@ impl Host {
                 env,
                 cols,
                 rows,
-                ..
             } => now(self
                 .terminals
                 .open(
                     client,
                     terminals::OpenRequest {
                         id,
+                        account: (!account.is_empty()).then_some(account),
                         window,
                         folder,
                         lent,
