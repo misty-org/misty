@@ -257,4 +257,22 @@ export const threadAPI = {
     call<{ members: { user_id: string }[] }>(
       `/spaces/${encodeURIComponent(spaceId)}/projects/${encodeURIComponent(projectId)}/members`,
     ),
+  promoteThreads: (
+    spaceId: string,
+    body: {
+      name: string;
+      threads: Array<{
+        conversation_id: string;
+        thread_id: string;
+        agent_id: string;
+        last_seq: number;
+        session_version: number;
+      }>;
+    },
+  ) =>
+    call<{ project_id: string; space_id: string; thread_ids: string[] }>(
+      `/spaces/${encodeURIComponent(spaceId)}/agent-threads/promote`,
+      "POST",
+      body,
+    ),
 };

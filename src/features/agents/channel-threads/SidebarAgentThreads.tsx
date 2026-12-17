@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { DoorOpen, Pencil, Trash2, Users } from "lucide-react";
+import { DoorOpen, FolderPlus, Pencil, Trash2, Users } from "lucide-react";
 import {
   ClosedMark,
   DisclosureButton,
@@ -20,6 +20,7 @@ import { deleteThread, leaveThread, renameThread, threadTitleOf } from "./thread
 import { loadChannel, threadPlaceOf, useThreadStore, type ChannelPlace } from "./thread_store";
 import type { AgentThreadRow } from "./thread_types";
 import { ThreadMembersDialog } from "./ThreadMembersDialog";
+import { PromoteThreadsDialog, eligibleThreadsForPromotion } from "./PromoteThreadsDialog";
 
 const firstThreads = 5;
 
@@ -84,6 +85,7 @@ export function SidebarAgentThreads({
   const [all, setAll] = useState(false);
   const [renaming, setRenaming] = useState<AgentThreadRow | null>(null);
   const [membersOf, setMembersOf] = useState<AgentThreadRow | null>(null);
+  const [promoting, setPromoting] = useState(false);
   const { confirm, dialog } = useConfirmDelete();
   const threads = useMemo(
     () =>
@@ -94,6 +96,7 @@ export function SidebarAgentThreads({
   );
   const place = state.place;
   if (!threads.length || !place) return null;
+  const promotableCount = canManage && place.agentId ? eligibleThreadsForPromotion(threads).length : 0;
   const shown = all ? threads : threads.slice(0, firstThreads);
   const titleOf = (thread: AgentThreadRow) => threadTitleOf(state.titles[thread.id], thread.main);
   return (
@@ -133,6 +136,13 @@ export function SidebarAgentThreads({
                             icon={Pencil}
                             label="Rename"
                             onSelect={() => setRenaming(thread)}
+                          />
+                        ) : null}
+                        {promotableCount >= 2 ? (
+                          <MenuItem
+                            icon={FolderPlus}
+                            label="Promote multiple threads…"
+                            onSelect={() => setPromoting(true)}
                           />
                         ) : null}
                         {!thread.open && thread.maker_user_id === me && place.projectId ? (
@@ -212,6 +222,21 @@ export function SidebarAgentThreads({
           thread={membersOf}
           me={me}
           onClose={() => setMembersOf(null)}
+        />
+      ) : null}
+      {promoting && place.agentId ? (
+        <PromoteThreadsDialog
+          open={promoting}
+          spaceId={place.spaceId}
+          channelId={place.channelId}
+          agentId={place.agentId}
+          threads={threads}
+          titles={state.titles}
+          onClose={() => setPromoting(false)}
+          onPromoted={() => {
+            void loadChannel(place);
+            notify({ message: "Promoted selected threads to a new project." });
+          }}
         />
       ) : null}
       {dialog}
